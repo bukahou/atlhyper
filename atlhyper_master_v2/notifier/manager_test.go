@@ -44,7 +44,7 @@ func (noAgents) ListAgents() ([]agentmodel.AgentInfo, error) { return nil, nil }
 
 func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *recordingSender) {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())

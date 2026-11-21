@@ -196,6 +196,7 @@ Agent ──▶ Periodic Heartbeat ──▶ Master (connection state maintenanc
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
@@ -230,6 +231,8 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | Yes | - | Admin username |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
 | `MASTER_JWT_SECRET` | Yes | - | JWT signing key |
+| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
 | `MASTER_GATEWAY_PORT` | No | `8080` | Web/API port |
 | `MASTER_AGENTSDK_PORT` | No | `8081` | Agent data port |
 | `MASTER_PUBLIC_URL` | No | - | Address users open this system at (e.g. `https://atlhyper.example.com`). Used to put an incident link in notifications; when unset, notifications carry no link |

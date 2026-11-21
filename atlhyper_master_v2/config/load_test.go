@@ -20,9 +20,13 @@ func clearEnv(t *testing.T) {
 	}
 }
 
+// testEncryptionKey 测试用占位加密密钥（⛔ 不是真实密钥；≥ 32 字节）
+const testEncryptionKey = "encryption-key-placeholder-not-real-0123456789"
+
 func setRequired(t *testing.T) {
 	t.Helper()
 	t.Setenv("MASTER_JWT_SECRET", "jwt-secret-placeholder-not-real")
+	t.Setenv("MASTER_ENCRYPTION_KEY", testEncryptionKey)
 	t.Setenv("MASTER_ADMIN_USERNAME", "admin-placeholder")
 	t.Setenv("MASTER_ADMIN_PASSWORD", "password-placeholder")
 }
@@ -74,6 +78,8 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Timeout.CommandPoll", c.Timeout.CommandPoll, 60 * time.Second},
 		{"JWT.SecretKey", c.JWT.SecretKey, "jwt-secret-placeholder-not-real"},
 		{"JWT.TokenExpiry", c.JWT.TokenExpiry, 24 * time.Hour},
+		{"Encryption.Key", c.Encryption.Key, testEncryptionKey},
+		{"Encryption.PreviousKeys", len(c.Encryption.PreviousKeys), 0},
 		{"Admin.Username", c.Admin.Username, "admin-placeholder"},
 		{"Admin.Password", c.Admin.Password, "password-placeholder"},
 		{"Admin.DisplayName", c.Admin.DisplayName, ""},
@@ -123,7 +129,8 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_ISSUER":  "https://id.example.com", "MASTER_OIDC_CLIENT_ID": "cid",
 		"MASTER_OIDC_CLIENT_SECRET": "secret-placeholder", "MASTER_OIDC_REDIRECT_URL": "https://example.com/oidc",
 		"MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long", "MASTER_OIDC_COOKIE_SECURE": "false",
-		"MASTER_OIDC_DISPLAY_NAME": "Akasha",
+		"MASTER_OIDC_DISPLAY_NAME":        "Akasha",
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS": "old-key-placeholder-a, old-key-placeholder-b",
 	}
 	for k, v := range env {
 		t.Setenv(k, v)
@@ -161,6 +168,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_BEDROCK_REGION":                   {c.AI.BedrockRegion, "us-east-1"},
 		"MASTER_AI_GITHUB_PRIVATE_REPOS":             {[]string(c.AI.GitHubPrivateRepos), []string{"example-org/a", "example-org/b"}},
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS":            {[]string(c.Encryption.PreviousKeys), []string{"old-key-placeholder-a", "old-key-placeholder-b"}},
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
 		"GITHUB_APP_SLUG":                            {c.GitHub.AppSlug, "slug"},
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
@@ -182,6 +190,7 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_TIMEOUT_COMMAND_POLL": {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
 		"MASTER_OIDC_COOKIE_SECURE":   {"MASTER_OIDC_COOKIE_SECURE": "ture"},
 		"MASTER_JWT_SECRET":           {"MASTER_JWT_SECRET": ""},
+		"MASTER_ENCRYPTION_KEY":       {"MASTER_ENCRYPTION_KEY": ""},
 		"MASTER_ADMIN_PASSWORD":       {"MASTER_ADMIN_PASSWORD": ""},
 	}
 	for key, env := range cases {
@@ -213,5 +222,15 @@ func TestLoad_OIDCRequiresCredentials(t *testing.T) {
 	t.Setenv("MASTER_OIDC_COOKIE_SECRET", "too-short")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_OIDC_COOKIE_SECRET") {
 		t.Fatalf("Cookie 密钥过短应失败，实际 %v", err)
+	}
+}
+
+// 加密密钥是凭证：至少 32 字节，过短时启动失败并指出变量名
+func TestLoad_EncryptionKeyTooShortFails(t *testing.T) {
+	clearEnv(t)
+	setRequired(t)
+	t.Setenv("MASTER_ENCRYPTION_KEY", "too-short-placeholder")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_ENCRYPTION_KEY") {
+		t.Fatalf("加密密钥过短应失败，实际 %v", err)
 	}
 }

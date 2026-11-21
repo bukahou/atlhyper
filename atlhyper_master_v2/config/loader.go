@@ -19,6 +19,9 @@ var log = logger.Module("Config")
 // oidcCookieSecretMinBytes 状态 cookie 签名密钥的最短长度
 const oidcCookieSecretMinBytes = 32
 
+// encryptionKeyMinBytes 凭据加密密钥的最短长度（与 Cookie 签名密钥同一条线）
+const encryptionKeyMinBytes = 32
+
 // Load 从环境变量读取配置。
 // 格式写错、必填缺失都返回错误并指出变量名，⛔ 不静默用默认值；为空的变量按未设置处理（取默认值）。
 func Load() (AppConfig, error) {
@@ -50,11 +53,14 @@ func LoadConfig() {
 
 // validate 跨字段的校验（单个字段的必填已由标签声明）
 func (c AppConfig) validate() error {
+	var errs []error
+	if len(c.Encryption.Key) < encryptionKeyMinBytes {
+		errs = append(errs, fmt.Errorf("MASTER_ENCRYPTION_KEY: 过短（需 ≥ %d 字节）", encryptionKeyMinBytes))
+	}
 	if !c.OIDC.Enabled() {
-		return nil
+		return errors.Join(errs...)
 	}
 	// 启用 OIDC 时凭证类配置必填：忘配时启动即失败，优于「默默登不进去」
-	var errs []error
 	for key, value := range map[string]string{
 		"MASTER_OIDC_CLIENT_ID":     c.OIDC.ClientID,
 		"MASTER_OIDC_CLIENT_SECRET": c.OIDC.ClientSecret,

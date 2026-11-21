@@ -32,7 +32,7 @@ func TestAIProvider_APIKeyEncryptedAndNeverLeaksCiphertext(t *testing.T) {
 	}
 
 	// 换了加密密钥：解不开
-	if err := repo.SetEncryptionSecret("another-test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("another-test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	got, err = db.AIProvider.GetByID(ctx, p.ID)

@@ -7,17 +7,17 @@ import (
 	"AtlHyper/common/crypto"
 )
 
-// 全局加密器（用于 AI Provider 的 API Key 与通知接收人配置的加密）
-var globalEncryptor *crypto.Encryptor
+// 全局密钥环（AI Provider 的 API Key、通知发件与接收人配置的加密）：当前密钥加密，旧密钥只用于解密
+var secretsKeyring *crypto.Keyring
 
-// SetEncryptionSecret 设置加密密钥
-// 必须在 Init() 之前调用
-func SetEncryptionSecret(secret string) error {
-	enc, err := crypto.NewEncryptor(secret)
+// SetEncryptionKeys 设置加密密钥：primary 负责加密，previous 只用于解密（轮换期间旧数据仍能读出，
+// 启动时由 RekeyStoredSecrets 改用当前密钥重新加密）。必须在 Init() 之前调用
+func SetEncryptionKeys(primary string, previous ...string) error {
+	keyring, err := crypto.NewKeyring(primary, previous...)
 	if err != nil {
 		return err
 	}
-	globalEncryptor = enc
+	secretsKeyring = keyring
 	return nil
 }
 

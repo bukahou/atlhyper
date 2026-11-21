@@ -69,6 +69,12 @@ type JWTConfig struct {
 	TokenExpiry time.Duration `env:"MASTER_JWT_TOKEN_EXPIRY" envDefault:"24h"` // Token 有效期
 }
 
+// EncryptionConfig 凭据加密（模型服务 API Key、通知发件与接收人配置落库前加密）
+type EncryptionConfig struct {
+	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
+	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
+}
+
 // AdminConfig 默认管理员配置
 type AdminConfig struct {
 	Username    string `env:"MASTER_ADMIN_USERNAME,required,notEmpty"` // 管理员用户名
@@ -146,6 +152,7 @@ type AppConfig struct {
 	EventAlert EventAlertConfig
 	Timeout    TimeoutConfig
 	JWT        JWTConfig
+	Encryption EncryptionConfig
 	Admin      AdminConfig
 	AI         AIConfig
 	GitHub     GitHubConfig

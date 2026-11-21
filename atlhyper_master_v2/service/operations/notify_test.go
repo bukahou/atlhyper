@@ -24,7 +24,7 @@ var notifyTestNow = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 
 func newNotifyTestService(t *testing.T) (*NotifyService, *database.DB) {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())

@@ -498,6 +498,8 @@ type AIProviderDialect interface {
 	UpdateRoles(id int64, rolesJSON string) (query string, args []any)
 	IncrementUsage(id int64, requests, tokens int64, cost float64) (query string, args []any)
 	UpdateStatus(id int64, status, errorMsg string) (query string, args []any)
+	// UpdateAPIKey 只改密文（换加密密钥后重新加密用），⛔ 不动其他字段与 updated_at
+	UpdateAPIKey(id int64, sealedAPIKey string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIProvider, error)
 }
 

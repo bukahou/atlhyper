@@ -195,6 +195,7 @@ Agent ──▶ 定时心跳 ──▶ Master（连接状态维护）
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
@@ -229,6 +230,8 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
 | `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 已存凭据（模型服务 API Key、通知设置）的加密密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 轮换 `MASTER_ENCRYPTION_KEY` 时只用于解密的旧密钥（逗号分隔）；启动时自动改用当前密钥重新加密 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 数据端口 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户从浏览器访问本系统的地址（如 `https://atlhyper.example.com`）。用于在通知里带上事件页面的链接；不配则通知不带链接 |
