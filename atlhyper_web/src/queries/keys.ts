@@ -134,8 +134,7 @@ export const clusterKeys = {
 
 export const observeKeys = {
   /** 各信号的数据新鲜度。不分信号：四个观测页共用同一份 */
-  signalFreshness: (clusterId: string, mode: DataSourceMode) =>
-    ["observe", "signal-freshness", { clusterId, mode }] as const,
+  signalFreshness: (clusterId: string) => ["observe", "signal-freshness", { clusterId }] as const,
 };
 
 export const metricsKeys = {

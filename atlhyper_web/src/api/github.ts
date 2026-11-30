@@ -19,16 +19,19 @@ export type RepoServiceRef = Schemas["RepoServiceRef"];
 // 响应类型
 // ============================================================
 
+/** GitHub App 的连接状态 */
+export interface GitHubConnection {
+  /** 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */
+  configured: boolean;
+  connected: boolean;
+  accountLogin: string;
+  avatarUrl: string;
+  installationId: number;
+}
+
 interface ConnectionResponse {
   message: string;
-  data: {
-    /** 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */
-    configured: boolean;
-    connected: boolean;
-    accountLogin: string;
-    avatarUrl: string;
-    installationId: number;
-  };
+  data: GitHubConnection;
 }
 
 interface ConnectResponse {

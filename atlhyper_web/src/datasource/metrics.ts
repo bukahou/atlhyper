@@ -15,7 +15,6 @@ import * as observe from "@/api/observe-metrics";
 import * as nodeMetrics from "@/api/node-metrics";
 import type { NodeMetricsView, Point, Summary } from "@/types/node-metrics";
 import type { HardwareHealth } from "@/types/hardware";
-import type { FreshnessResponse } from "@/types/observe";
 
 /** 集群节点指标快照：汇总 + 每个节点的当前读数 */
 export interface ClusterNodeMetricsSnapshot {
@@ -44,16 +43,6 @@ export async function getClusterNodeMetrics(
 export async function getHardwareHealth(clusterId: string, signal?: AbortSignal): Promise<HardwareHealth> {
   if (getDataSourceMode("metrics") === "mock") return mock.mockGetHardwareHealth();
   return (await observe.getMetricsHardware(clusterId, signal)).data.data;
-}
-
-/**
- * 各信号的数据新鲜度。
- *
- * 没有演示数据 —— 演示模式下数据是编的，谈新鲜度没有意义，返回 null 让徽章显示「未知」。
- */
-export async function getSignalFreshness(clusterId: string, signal?: AbortSignal): Promise<FreshnessResponse | null> {
-  if (getDataSourceMode("metrics") === "mock") return null;
-  return (await observe.getSignalFreshness(clusterId, signal)).data.data ?? null;
 }
 
 /** 单个节点最近 hours 小时的历史时序 */

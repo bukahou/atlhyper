@@ -1,17 +1,16 @@
 import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升
+// vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升；api 层返回 axios 形状（{ data: { data } }）
 const github = vi.hoisted(() => ({
-  getGitHubConnection: vi.fn(),
-  getAuthorizedRepos: vi.fn(),
-  connectGitHub: vi.fn(),
-  disconnectGitHub: vi.fn(),
-  completeGitHubInstallation: vi.fn(),
+  getConnection: vi.fn(),
+  getRepos: vi.fn(),
+  connect: vi.fn(),
+  disconnect: vi.fn(),
+  callback: vi.fn(),
+  setRepoServices: vi.fn(),
 }));
-const dataSourceMode = vi.hoisted(() => ({ current: "api" }));
-vi.mock("@/datasource/github", () => github);
-vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => dataSourceMode.current }));
+vi.mock("@/api/github", () => github);
 
 import {
   completeGitHubInstallationMutation,
@@ -22,7 +21,8 @@ import {
 } from "./github";
 import { githubKeys } from "./keys";
 
-const connectionKey = githubKeys.connection("api");
+const connectionKey = githubKeys.connection();
+const wrap = <T,>(data: T) => ({ data: { data } });
 
 function invalidated(client: QueryClient, key: readonly unknown[]): boolean {
   return client.getQueryState(key)?.isInvalidated === true;
@@ -30,7 +30,6 @@ function invalidated(client: QueryClient, key: readonly unknown[]): boolean {
 
 beforeEach(() => {
   for (const call of Object.values(github)) call.mockReset();
-  dataSourceMode.current = "api";
 });
 
 describe("启用条件", () => {
@@ -47,17 +46,21 @@ describe("启用条件", () => {
 });
 
 describe("键与信号", () => {
-  it("键里带数据源", () => {
-    expect(githubConnectionQuery(true).queryKey).toEqual(["github", "connection", { mode: "api" }]);
+  it("键里没有数据源模式（新界面不读旧的模块演示开关）", () => {
+    expect(githubConnectionQuery(true).queryKey).toEqual(["github", "connection"]);
+    expect(githubReposQuery(true, true).queryKey).toEqual(["github", "repos"]);
   });
 
-  it("把取消信号交给数据源", async () => {
-    github.getGitHubConnection.mockResolvedValue({ connected: true });
+  it("解包后返回，并把取消信号交给 api 层", async () => {
+    github.getConnection.mockResolvedValue(wrap({ configured: true, connected: true }));
+    github.getRepos.mockResolvedValue(wrap(null));
     const client = new QueryClient();
 
-    await client.fetchQuery(githubConnectionQuery(true));
+    await expect(client.fetchQuery(githubConnectionQuery(true))).resolves.toEqual({ configured: true, connected: true });
+    await expect(client.fetchQuery(githubReposQuery(true, true))).resolves.toEqual([]);
 
-    expect(github.getGitHubConnection.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
+    expect(github.getConnection.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
+    expect(github.getRepos.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
   });
 });
 
@@ -66,17 +69,17 @@ describe("写操作", () => {
     const client = new QueryClient();
     client.setQueryData(connectionKey, { connected: false });
 
-    github.connectGitHub.mockResolvedValue({ authUrl: "https://example.com/authorize" });
+    github.connect.mockResolvedValue(wrap({ authUrl: "https://example.com/authorize" }));
     await client.getMutationCache().build(client, connectGitHubMutation()).execute();
     expect(invalidated(client, connectionKey)).toBe(false);
 
-    github.connectGitHub.mockResolvedValue({ connected: true });
+    github.connect.mockResolvedValue(wrap({ connected: true }));
     await client.getMutationCache().build(client, connectGitHubMutation()).execute();
     expect(invalidated(client, connectionKey)).toBe(true);
   });
 
   it("断开连接：无论成败都重新取连接状态", async () => {
-    github.disconnectGitHub.mockRejectedValue(new Error("502"));
+    github.disconnect.mockRejectedValue(new Error("502"));
     const client = new QueryClient();
     client.setQueryData(connectionKey, { connected: true });
 
@@ -85,7 +88,7 @@ describe("写操作", () => {
   });
 
   it("安装回跳：登记成功后让连接状态重新取数", async () => {
-    github.completeGitHubInstallation.mockResolvedValue({ connected: true });
+    github.callback.mockResolvedValue(wrap({ connected: true }));
     const client = new QueryClient();
     client.setQueryData(connectionKey, { connected: false });
 
@@ -94,7 +97,7 @@ describe("写操作", () => {
       .build(client, completeGitHubInstallationMutation())
       .execute({ installationId: 42, setupAction: "install" });
 
-    expect(github.completeGitHubInstallation).toHaveBeenCalledWith(42, "install");
+    expect(github.callback).toHaveBeenCalledWith(42, "install");
     expect(invalidated(client, connectionKey)).toBe(true);
   });
 });
