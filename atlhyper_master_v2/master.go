@@ -33,6 +33,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -160,6 +161,9 @@ func NewMaster() (*Master, error) {
 	})
 	log.Info("AIOps 引擎初始化完成")
 
+	// 4.5 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点）
+	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents)
+
 	// 5. 初始化 Processor（写入路径）
 	proc := processor.NewProcessor(processor.Config{
 		Store: store,
@@ -174,6 +178,8 @@ func NewMaster() (*Master, error) {
 			}
 			// AIOps 引擎处理
 			aiopsEngine.OnSnapshot(clusterID)
+			// 变更记录
+			changeRecorder.OnSnapshot(clusterID)
 		},
 	})
 	log.Info("数据处理器初始化完成")
@@ -206,13 +212,14 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		About:       query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
-		Store:       store,
-		Bus:         bus,
-		EventRepo:   db.Event,
-		SLORepo:     db.SLO,
-		AIOpsEngine: aiopsEngine,
-		AIOpsAI:     aiopsEnricher,
+		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
+		ChangeEventRepo: db.ChangeEvents,
+		Store:           store,
+		Bus:             bus,
+		EventRepo:       db.Event,
+		SLORepo:         db.SLO,
+		AIOpsEngine:     aiopsEngine,
+		AIOpsAI:         aiopsEnricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      db.Audit,
 			Command:    db.Command,
@@ -347,6 +354,7 @@ func NewMaster() (*Master, error) {
 		},
 		Snapshots: store,
 		Events:    db.Event,
+		Changes:   svc,
 	}
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
@@ -434,6 +442,7 @@ func NewMaster() (*Master, error) {
 			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: db.Audit.DeleteBefore},
 			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: db.AIOpsIncident.DeleteResolvedBefore},
 			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: db.AIReport.DeleteBefore},
+			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
 		},
 	}, nil
 }

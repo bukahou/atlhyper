@@ -1383,6 +1383,7 @@ func TestConvertConfigMap_BasicFields(t *testing.T) {
 			Name:              "app-config",
 			Namespace:         "default",
 			UID:               types.UID("cm-uid"),
+			ResourceVersion:   "4711",
 			CreationTimestamp: metav1.Time{Time: stableTime()},
 			Labels:            map[string]string{"app": "web"},
 		},
@@ -1394,6 +1395,9 @@ func TestConvertConfigMap_BasicFields(t *testing.T) {
 
 	result := ConvertConfigMap(cm)
 
+	if result.ResourceVersion != "4711" {
+		t.Errorf("ResourceVersion = %q", result.ResourceVersion)
+	}
 	if result.Name != "app-config" {
 		t.Errorf("Name = %q", result.Name)
 	}
@@ -1440,6 +1444,7 @@ func TestConvertSecret_BasicFields(t *testing.T) {
 			Name:              "tls-cert",
 			Namespace:         "default",
 			UID:               types.UID("secret-uid"),
+			ResourceVersion:   "815",
 			CreationTimestamp: metav1.Time{Time: stableTime()},
 		},
 		Type: corev1.SecretTypeTLS,
@@ -1451,6 +1456,9 @@ func TestConvertSecret_BasicFields(t *testing.T) {
 
 	result := ConvertSecret(secret)
 
+	if result.ResourceVersion != "815" {
+		t.Errorf("ResourceVersion = %q", result.ResourceVersion)
+	}
 	if result.Name != "tls-cert" {
 		t.Errorf("Name = %q", result.Name)
 	}

@@ -1052,6 +1052,7 @@ func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 			k8sCm.Labels,
 			k8sCm.CreationTimestamp.Time,
 		),
+		ResourceVersion: k8sCm.ResourceVersion,
 	}
 
 	// 只存 key，不存 value
@@ -1077,7 +1078,8 @@ func ConvertSecret(k8sSecret *corev1.Secret) cluster.Secret {
 			k8sSecret.Labels,
 			k8sSecret.CreationTimestamp.Time,
 		),
-		Type: string(k8sSecret.Type),
+		Type:            string(k8sSecret.Type),
+		ResourceVersion: k8sSecret.ResourceVersion,
 	}
 
 	// 只存 key，不存 value

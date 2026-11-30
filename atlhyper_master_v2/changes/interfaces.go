@@ -1,0 +1,33 @@
+// Package changes 变更记录：比对前后两份快照，发现发布、扩缩容、改配置、任务、封锁节点，写进 change_events。
+//
+// AtlHyper 自己下发的写指令不在这里记（指令历史就是它的来源），查询时由 service 层合并。
+package changes
+
+import "time"
+
+// Keep 变更记录保留多久（主控的定期清理按它删）
+const Keep = 30 * 24 * time.Hour
+
+// Recorder 收到快照后比对并记录变更
+type Recorder interface {
+	// OnSnapshot 处理某个集群刚收到的快照；Master 启动后每个集群的第一份只作基线
+	OnSnapshot(clusterID string)
+}
+
+// 变更的种类（与规格里的 ChangeKind 一致）
+const (
+	KindRollout        = "rollout"
+	KindScale          = "scale"
+	KindConfigChanged  = "config_changed"
+	KindCronJobStarted = "cronjob_started"
+	KindJobFinished    = "job_finished"
+	KindNodeCordoned   = "node_cordoned"
+	KindNodeUncordoned = "node_uncordoned"
+	KindCommand        = "command" // AtlHyper 下发的写指令（来自指令历史）
+)
+
+// 变更的来源
+const (
+	SourceK8s      = "k8s"
+	SourceAtlHyper = "atlhyper"
+)

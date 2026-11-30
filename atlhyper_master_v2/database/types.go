@@ -199,13 +199,20 @@ type CommandHistory struct {
 
 // CommandQueryOpts 命令查询选项
 type CommandQueryOpts struct {
-	ClusterID string // 集群 ID
-	Source    string // web / ai
-	Status    string // pending / running / success / failed / timeout
-	Action    string // restart / scale / delete_pod / cordon / uncordon
-	Search    string // 模糊搜索目标名称
-	Limit     int
-	Offset    int
+	ClusterID string   // 集群 ID
+	Source    string   // web / ai
+	Status    string   // pending / running / success / failed / timeout
+	Action    string   // restart / scale / delete_pod / cordon / uncordon
+	Search    string   // 模糊搜索目标名称
+	Actions   []string // 动作属于其中之一（空 = 不限）
+	// 目标对象精确匹配（空 = 不限）；类型不分大小写
+	TargetKind      string
+	TargetNamespace string
+	TargetName      string
+	Since           time.Time // 创建时间不早于（零值 = 不限）
+	Until           time.Time // 创建时间早于（零值 = 不限）
+	Limit           int
+	Offset          int
 }
 
 // Setting 系统设置

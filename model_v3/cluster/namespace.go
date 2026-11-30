@@ -52,6 +52,8 @@ func (n *Namespace) IsTerminating() bool { return n.Status.Phase == "Terminating
 type ConfigMap struct {
 	model_v3.CommonMeta
 	DataKeys []string `json:"dataKeys,omitempty"`
+	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）
+	ResourceVersion string `json:"resourceVersion,omitempty"`
 }
 
 func (c *ConfigMap) KeyCount() int { return len(c.DataKeys) }
@@ -61,6 +63,8 @@ type Secret struct {
 	model_v3.CommonMeta
 	Type     string   `json:"type"`
 	DataKeys []string `json:"dataKeys,omitempty"`
+	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）
+	ResourceVersion string `json:"resourceVersion,omitempty"`
 }
 
 func (s *Secret) KeyCount() int              { return len(s.DataKeys) }

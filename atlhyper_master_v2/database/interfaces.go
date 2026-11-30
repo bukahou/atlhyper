@@ -47,6 +47,7 @@ type DB struct {
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
 	RepoServices  RepoServiceRepository
+	ChangeEvents  ChangeEventRepository // 接口定义见 interfaces_change.go
 
 	Conn *sql.DB // 导出供 repo 包使用
 
@@ -388,6 +389,7 @@ type Dialect interface {
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect
+	ChangeEvent() ChangeEventDialect
 	Migrate(db *sql.DB) error
 	// SchemaVersion 已执行到的表结构迁移编号
 	SchemaVersion(db *sql.DB) (int64, error)
