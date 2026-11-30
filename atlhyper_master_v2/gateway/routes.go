@@ -344,6 +344,7 @@ func (r *Router) registerRoutes() {
 		perm  perm
 	}{
 		{insight.ScopeInfra, pMetricsRead},
+		{insight.ScopeNode, pMetricsRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}

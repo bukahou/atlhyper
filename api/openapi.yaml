@@ -349,6 +349,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/node:
+    get:
+      operationId: getNodeInsight
+      summary: 节点详情顶上那句结论（吃紧的原因来自哪个 Pod、其余 Pod、这个节点的硬件）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 节点名
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪，或没有这个节点
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -1463,6 +1497,7 @@ components:
           - ok
           - warn
           - crit
+          - unknown
         headline:
           $ref: '#/components/schemas/InsightPhrase'
         detail:
@@ -1500,6 +1535,15 @@ components:
       - infra.hardware
       - infra.hardware_more
       - infra.nodes_no_reading
+      - node.memory_tight
+      - node.disk
+      - node.ok
+      - node.no_reading
+      - node.usage
+      - node.pod_restarting
+      - node.others_ok
+      - node.hardware
+      - node.hardware_ok
     InsightAction:
       type: object
       additionalProperties: false

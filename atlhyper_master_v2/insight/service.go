@@ -31,6 +31,7 @@ func NewInsightService(src Sources) *Service {
 	s := &Service{rules: map[string]rule{}}
 	if src.Infra != nil {
 		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, req) }
+		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
 	}
 	return s
 }

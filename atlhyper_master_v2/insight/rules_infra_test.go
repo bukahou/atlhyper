@@ -138,7 +138,7 @@ func TestService_Build(t *testing.T) {
 	if _, err := s.Build(context.Background(), Request{Scope: ScopeInfra}); !errors.Is(err, ErrNotReady) {
 		t.Errorf("数据没就绪：%v", err)
 	}
-	if len(s.Scopes()) != 1 || NewInsightService(Sources{}).Scopes() == nil {
+	if len(s.Scopes()) != 2 || NewInsightService(Sources{}).Scopes() == nil {
 		t.Errorf("scopes %v", s.Scopes())
 	}
 }

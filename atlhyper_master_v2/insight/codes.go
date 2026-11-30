@@ -3,6 +3,7 @@ package insight
 // scope
 const (
 	ScopeInfra = "infra"
+	ScopeNode  = "node" // key = 节点名
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -20,6 +21,17 @@ const (
 	CodeInfraHardware      = "infra.hardware"         // {node, part}：硬件要注意的第一处
 	CodeInfraHardwareMore  = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
 	CodeInfraNodesNoData   = "infra.nodes_no_reading" // {count}：几个节点没有读数
+
+	// 节点详情
+	CodeNodeMemoryTight   = "node.memory_tight"   // {pct, pod}：内存用到多少、压力来自哪个 Pod（内存用得最多的，可能为空）
+	CodeNodeDisk          = "node.disk"           // {pct}
+	CodeNodeOK            = "node.ok"             // {}
+	CodeNodeNoReading     = "node.no_reading"     // {}
+	CodeNodeUsage         = "node.usage"          // {cpuPct, memoryPct}
+	CodeNodePodRestarting = "node.pod_restarting" // {pod, restarts}
+	CodeNodeOthersOK      = "node.others_ok"      // {count}：其余没重启过的 Pod 个数
+	CodeNodeHardware      = "node.hardware"       // {part}
+	CodeNodeHardwareOK    = "node.hardware_ok"    // {}
 )
 
 // 按钮
@@ -34,5 +46,7 @@ func AllCodes() []string {
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
+		CodeNodeMemoryTight, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
+		CodeNodePodRestarting, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
 	}
 }
