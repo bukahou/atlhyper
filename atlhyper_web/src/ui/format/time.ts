@@ -31,3 +31,11 @@ export function shortDateTime(iso: string | null | undefined, now: Date): string
   const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   return d.getFullYear() === now.getFullYear() ? md : `${d.getFullYear()}-${md}`;
 }
+
+/** 一段时长（秒）写成「3 分钟 / 5 小时 / 12 天」，取最大的整单位 */
+export function spanText(seconds: number, text: { minutes: string; hours: string; days: string }): string {
+  const s = Math.max(0, Math.floor(seconds));
+  if (s >= 86400) return text.days.replace("{n}", String(Math.floor(s / 86400)));
+  if (s >= 3600) return text.hours.replace("{n}", String(Math.floor(s / 3600)));
+  return text.minutes.replace("{n}", String(Math.max(1, Math.floor(s / 60))));
+}

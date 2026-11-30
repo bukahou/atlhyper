@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, shortDateTime } from "./time";
+import { ago, shortDateTime, spanText } from "./time";
 
 const text = { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" };
 const now = new Date("2026-11-30T05:32:00Z");
@@ -23,5 +23,15 @@ describe("shortDateTime", () => {
   it("同一年不写年份，跨年写", () => {
     expect(shortDateTime("2026-11-28T07:02:00Z", now)).toMatch(/^11-28 \d\d:02$/);
     expect(shortDateTime("2025-12-31T00:00:00Z", now)).toMatch(/^2025-12-31 /);
+  });
+});
+
+describe("spanText", () => {
+  const text = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
+  it("取最大的整单位；不到一分钟按一分钟", () => {
+    expect(spanText(20, text)).toBe("1 分钟");
+    expect(spanText(3599, text)).toBe("59 分钟");
+    expect(spanText(3600 * 5 + 10, text)).toBe("5 小时");
+    expect(spanText(86400 * 12 + 3600, text)).toBe("12 天");
   });
 });

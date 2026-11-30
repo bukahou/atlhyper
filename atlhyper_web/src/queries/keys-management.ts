@@ -35,6 +35,8 @@ export const adminKeys = {
   auditPage: (filter: AuditPageFilter) => ["admin", "audit-logs", "page", filter] as const,
   /** 一条指令的执行结果（审计展开时取） */
   commandStatus: (commandId: string) => ["admin", "command-status", commandId] as const,
+  /** 关于：版本与各部分状态 */
+  about: () => ["admin", "about"] as const,
   commandHistory: (clusterId: string, filter: CommandHistoryFilter) =>
     ["admin", "command-history", { clusterId, ...filter }] as const,
   /** 集群注册表：已登记的集群 + 正在上报但未登记的集群 */
