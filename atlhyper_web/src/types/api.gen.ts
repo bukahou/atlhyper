@@ -146,6 +146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/insights/infra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施页顶上那句结论（节点在不在线、谁吃紧、硬件要注意的） */
+        get: operations["getInfraInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/audit/logs": {
         parameters: {
             query?: never;
@@ -566,6 +583,32 @@ export interface components {
                  */
                 memoryPct: number | null;
             }[];
+        };
+        /** @description 每页顶上那句结论；后端只给代码和参数，句子模板在前端 */
+        Insight: {
+            scope: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit";
+            headline: components["schemas"]["InsightPhrase"];
+            detail: components["schemas"]["InsightPhrase"][];
+            actions: components["schemas"]["InsightAction"][];
+        };
+        InsightPhrase: {
+            code: components["schemas"]["InsightCode"];
+            /** @description 字符串或数字；单位由代码的模板定 */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @enum {string} */
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading";
+        InsightAction: {
+            /** @enum {string} */
+            code: "view_node" | "view_capacity";
+            target: {
+                kind: string;
+                ref: string;
+            };
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1752,6 +1795,51 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getInfraInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 数据还没有就绪 */
             404: {
                 headers: {
                     [name: string]: unknown;

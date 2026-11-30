@@ -284,6 +284,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/infra:
+    get:
+      operationId: getInfraInsight
+      summary: 基础设施页顶上那句结论（节点在不在线、谁吃紧、硬件要注意的）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -1379,6 +1407,85 @@ components:
                 type: number
                 format: double
                 nullable: true
+    Insight:
+      type: object
+      additionalProperties: false
+      required:
+      - scope
+      - tone
+      - headline
+      - detail
+      - actions
+      description: 每页顶上那句结论；后端只给代码和参数，句子模板在前端
+      properties:
+        scope:
+          type: string
+        tone:
+          type: string
+          enum:
+          - ok
+          - warn
+          - crit
+        headline:
+          $ref: '#/components/schemas/InsightPhrase'
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightAction'
+    InsightPhrase:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - params
+      properties:
+        code:
+          $ref: '#/components/schemas/InsightCode'
+        params:
+          type: object
+          additionalProperties: true
+          description: 字符串或数字；单位由代码的模板定
+    InsightCode:
+      type: string
+      enum:
+      - infra.offline
+      - infra.memory_tight
+      - infra.disk
+      - infra.ok
+      - infra.node_memory
+      - infra.node_disk
+      - infra.pod_restarting
+      - infra.usage
+      - infra.hardware
+      - infra.hardware_more
+      - infra.nodes_no_reading
+    InsightAction:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - target
+      properties:
+        code:
+          type: string
+          enum:
+          - view_node
+          - view_capacity
+        target:
+          type: object
+          additionalProperties: false
+          required:
+          - kind
+          - ref
+          properties:
+            kind:
+              type: string
+            ref:
+              type: string
     ErrorResponse:
       type: object
       additionalProperties: false
