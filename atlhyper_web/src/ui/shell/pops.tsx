@@ -1,0 +1,216 @@
+"use client";
+
+/**
+ * 顶栏与侧栏的五个下拉：切换集群、数据有多新、自定义时间、最近的通知、账号。
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useAuthStore } from "@/store/authStore";
+import { useClusterStore } from "@/store/clusterStore";
+import { clusterListQuery } from "@/queries/session";
+import { signalFreshnessQuery } from "@/queries/observe-freshness";
+import { notifyDeliveriesQuery } from "@/queries/notify";
+import { fill } from "@/ui/format/template";
+import { ago, shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { uiRangeStore } from "@/ui/hooks/useUiRange";
+import { useUiTheme } from "@/ui/theme";
+import { Dot, Seg, UiLink } from "@/ui/primitives/basic";
+import { Field } from "@/ui/primitives/layout";
+import { Popover } from "@/ui/overlays/Popover";
+import { Locked } from "@/ui/states/Locked";
+import { paths } from "@/ui/paths";
+
+type PopProps = { anchor: HTMLElement | null; onClose: () => void };
+
+export function ClusterPop({ anchor, onClose }: PopProps) {
+  const { t } = useI18n();
+  const s = t.ui.pops;
+  const now = useNow();
+  const can = useCan();
+  const { clusterId } = useCurrentCluster();
+  const setCurrent = useClusterStore((st) => st.setCurrentCluster);
+  const clusters = useQuery(clusterListQuery());
+  return (
+    <Popover anchor={anchor} onClose={onClose}>
+      <h3>{s.clusterTitle}</h3>
+      {(clusters.data ?? []).map((c) => (
+        <button
+          key={c.clusterId}
+          type="button"
+          className="pi"
+          onClick={() => {
+            setCurrent(c.clusterId);
+            onClose();
+          }}
+        >
+          <Dot tone={c.status === "online" ? "ok" : ""} />
+          <span>
+            <b>{c.clusterId}</b>
+            <small>
+              {c.status === "online"
+                ? fill(s.clusterOnline, { nodes: c.nodeCount })
+                : fill(s.clusterOffline, { time: shortDateTime(c.lastSeen, now) })}
+              {c.clusterId === clusterId ? ` · ${s.clusterCurrent}` : ""}
+            </small>
+          </span>
+        </button>
+      ))}
+      {clusters.data?.length === 0 && <p className="xs mut2">{s.clusterNone}</p>}
+      {can("clusters.manage") && (
+        <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>
+      )}
+    </Popover>
+  );
+}
+
+export function FreshPop({ anchor, onClose }: PopProps) {
+  const { t } = useI18n();
+  const s = t.ui.pops;
+  const now = useNow(5_000);
+  const { clusterId } = useCurrentCluster();
+  const fresh = useQuery(signalFreshnessQuery(clusterId));
+  const agoText = t.ui.time.ago;
+  return (
+    <Popover anchor={anchor} onClose={onClose}>
+      <h3>{s.freshTitle}</h3>
+      {(fresh.data?.signals ?? []).map((sig) => (
+        <div className="pr" key={sig.signal}>
+          <span>
+            <Dot tone={sig.status === "stale" || sig.status === "absent" ? "warn" : "ok"} />
+            {s.signals[sig.signal]}
+          </span>
+          <em>{sig.lastDataAt ? ago(sig.lastDataAt, now, agoText) : s.freshNever}</em>
+        </div>
+      ))}
+      {fresh.data && (
+        <div className="pr">
+          <span>
+            <Dot tone={fresh.data.collectorHealthy ? "ok" : "crit"} />
+            {s.collector}
+          </span>
+          <em>{fresh.data.collectorHealthy ? s.collectorUp : s.collectorDown}</em>
+        </div>
+      )}
+      <p className="xs mut2">{s.freshHint}</p>
+    </Popover>
+  );
+}
+
+const toLocalInput = (d: Date) => {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+};
+
+export function RangePop({ anchor, onClose }: PopProps) {
+  const { t } = useI18n();
+  const s = t.ui.pops;
+  const [to, setTo] = useState(() => toLocalInput(new Date()));
+  const [from, setFrom] = useState(() => toLocalInput(new Date(Date.now() - 3600_000)));
+  const shift = (days: number) => {
+    const end = new Date(Date.now() - days * 86400_000);
+    setTo(toLocalInput(end));
+    setFrom(toLocalInput(new Date(end.getTime() - 3600_000)));
+  };
+  const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
+  return (
+    <Popover anchor={anchor} onClose={onClose}>
+      <h3>{s.rangeTitle}</h3>
+      <div className="pform">
+        <Field label={s.rangeFrom}><input className="input" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+        <Field label={s.rangeTo}><input className="input" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+      </div>
+      <div className="chips">
+        <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
+        <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
+      </div>
+      <button
+        type="button"
+        className="btn sm primary"
+        disabled={!valid}
+        onClick={() => {
+          uiRangeStore.set(`custom:${new Date(from).toISOString()}~${new Date(to).toISOString()}`);
+          toast(s.rangeApplied);
+          onClose();
+        }}
+      >
+        {s.rangeApply}
+      </button>
+    </Popover>
+  );
+}
+
+export function BellPop({ anchor, onClose }: PopProps) {
+  const { t } = useI18n();
+  const s = t.ui.pops;
+  const now = useNow();
+  const can = useCan();
+  const allowed = can("notify.manage");
+  const deliveries = useQuery(notifyDeliveriesQuery({ status: "", limit: 3, offset: 0 }, allowed));
+  return (
+    <Popover anchor={anchor} onClose={onClose}>
+      <h3>{s.bellTitle}</h3>
+      {!allowed ? (
+        <Locked need="notify.manage" />
+      ) : (
+        <>
+          {(deliveries.data?.items ?? []).map((d) => (
+            <div className="pi" key={d.id}>
+              <Dot tone={d.status === "failed" || d.status === "abandoned" ? "warn" : ""} />
+              <span>
+                <b>{d.alertTitle}</b>
+                <small>{fill(s.bellItem, { time: shortDateTime(d.createdAt, now), receiver: d.receiverName })}</small>
+              </span>
+            </div>
+          ))}
+          {deliveries.data?.items.length === 0 && <p className="xs mut2">{s.bellEmpty}</p>}
+          <UiLink className="pl" href={paths.notify("sent")} onClick={onClose}>{s.bellSettings}</UiLink>
+        </>
+      )}
+    </Popover>
+  );
+}
+
+export function UserPop({ anchor, onClose }: PopProps) {
+  const { t, language, setLanguage } = useI18n();
+  const s = t.ui.pops;
+  const { theme, setTheme } = useUiTheme();
+  const user = useAuthStore((st) => st.user);
+  const logout = useAuthStore((st) => st.logout);
+  const can = useCan();
+  return (
+    <Popover anchor={anchor} onClose={onClose}>
+      <h3>{user ? `${user.displayName || user.username} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
+      <div className="pr">
+        <span>{s.language}</span>
+        <Seg label={s.language} value={language} onChange={setLanguage} options={[{ value: "zh", label: "中文" }, { value: "ja", label: "日本語" }]} />
+      </div>
+      <div className="pr">
+        <span>{s.theme}</span>
+        <Seg label={s.theme} value={theme} onChange={setTheme} options={[{ value: "dark", label: s.dark }, { value: "light", label: s.light }]} />
+      </div>
+      {user ? (
+        <>
+          {can("user.manage") && <UiLink className="pl" href={paths.settings("members")} onClick={onClose}>{s.members}</UiLink>}
+          <button
+            type="button"
+            className="pl"
+            onClick={() => {
+              logout();
+              toast(s.loggedOut);
+              onClose();
+            }}
+          >
+            {s.logout}
+          </button>
+        </>
+      ) : (
+        <UiLink className="pl" href={paths.login()} onClick={onClose}>{s.loginLink}</UiLink>
+      )}
+    </Popover>
+  );
+}
