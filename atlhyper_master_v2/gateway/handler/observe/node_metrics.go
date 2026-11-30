@@ -298,10 +298,13 @@ func calculateSummary(nodes []*metrics.NodeMetrics) metrics.Summary {
 // buildNodeHistoryFromTimeline 从 Ring Buffer 时间线构建历史数据
 func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) map[string][]model.TimeSeriesPoint {
 	data := map[string][]model.TimeSeriesPoint{
-		"cpu":    {},
-		"memory": {},
-		"disk":   {},
-		"temp":   {},
+		"cpu":         {},
+		"memory":      {},
+		"disk":        {},
+		"temp":        {},
+		"memPressure": {},
+		"diskIO":      {},
+		"network":     {}, // 时间线里没有「主网卡」的判定，这一路只在预聚合时序里有
 	}
 
 	for _, e := range entries {
@@ -315,8 +318,10 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 				data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Memory.UsagePct})
 				if d := node.GetPrimaryDisk(); d != nil {
 					data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: d.UsagePct})
+					data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: d.ReadBytesPerSec + d.WriteBytesPerSec})
 				}
 				data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Temperature.CPUTempC})
+				data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: node.PSI.MemSomePct})
 				break
 			}
 		}
@@ -328,10 +333,13 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 // buildNodeHistoryFromConcentrator 从 Concentrator 预聚合时序构建历史数据
 func buildNodeHistoryFromConcentrator(points []cluster.NodeMetricsPoint) map[string][]model.TimeSeriesPoint {
 	data := map[string][]model.TimeSeriesPoint{
-		"cpu":    make([]model.TimeSeriesPoint, 0, len(points)),
-		"memory": make([]model.TimeSeriesPoint, 0, len(points)),
-		"disk":   make([]model.TimeSeriesPoint, 0, len(points)),
-		"temp":   make([]model.TimeSeriesPoint, 0, len(points)),
+		"cpu":         make([]model.TimeSeriesPoint, 0, len(points)),
+		"memory":      make([]model.TimeSeriesPoint, 0, len(points)),
+		"disk":        make([]model.TimeSeriesPoint, 0, len(points)),
+		"temp":        make([]model.TimeSeriesPoint, 0, len(points)),
+		"memPressure": make([]model.TimeSeriesPoint, 0, len(points)), // 有进程在等内存的时间占比（PSI some）
+		"diskIO":      make([]model.TimeSeriesPoint, 0, len(points)), // 主磁盘读 + 写，字节 / 秒
+		"network":     make([]model.TimeSeriesPoint, 0, len(points)), // 主网卡收 + 发，字节 / 秒
 	}
 
 	for _, p := range points {
@@ -340,6 +348,9 @@ func buildNodeHistoryFromConcentrator(points []cluster.NodeMetricsPoint) map[str
 		data["memory"] = append(data["memory"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemPct})
 		data["disk"] = append(data["disk"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskPct})
 		data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: p.CPUTempC})
+		data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: p.MemSomePct})
+		data["diskIO"] = append(data["diskIO"], model.TimeSeriesPoint{Timestamp: ts, Value: p.DiskReadBps + p.DiskWriteBps})
+		data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: p.NetRxBps + p.NetTxBps})
 	}
 
 	return data
