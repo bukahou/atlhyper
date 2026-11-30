@@ -331,3 +331,7 @@ button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;t
 .field-error{color:var(--crit)!important}
 .field-errors{display:grid;gap:4px}
 .w5{font-weight:500}
+.pform.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:560px){.pform.three{grid-template-columns:1fr}}
+.t-warn{color:var(--warn)}
+.stack{display:grid;gap:4px;min-width:0}
