@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/github/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 已授权的仓库，带对应的服务与最近一次提交 */
+        get: operations["listGitHubRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/repos/{owner}/{repo}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 把一个仓库对应的服务整组换掉（空数组 = 清掉） */
+        put: operations["setGitHubRepoServices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/service-accounts": {
         parameters: {
             query?: never;
@@ -216,6 +250,34 @@ export interface components {
             durationMs: number;
             /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
             commandId?: string;
+        };
+        GitHubRepoListResponse: {
+            data: components["schemas"]["GitHubRepo"][];
+        };
+        GitHubRepo: {
+            fullName: string;
+            defaultBranch: string;
+            private: boolean;
+            mappingEnabled: boolean;
+            services: components["schemas"]["RepoServiceRef"][];
+            lastCommit?: components["schemas"]["GitHubCommit"];
+            /**
+             * @description unavailable = 这一次没从 GitHub 取到（比如限流），lastCommit 不出现
+             * @enum {string}
+             */
+            lastCommitStatus: "ok" | "unavailable";
+        };
+        GitHubCommit: {
+            sha: string;
+            message: string;
+            author: string;
+            avatarUrl: string;
+            /** Format: date-time */
+            date: string;
+        };
+        RepoServiceRef: {
+            namespace: string;
+            name: string;
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1262,6 +1324,84 @@ export interface operations {
                 };
             };
             /** @description 参数写错（kind、success、since、until） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listGitHubRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没连 GitHub 时 data 为空数组） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoListResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setGitHubRepoServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                repo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    services: components["schemas"]["RepoServiceRef"][];
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存（重复的合并） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        services: components["schemas"]["RepoServiceRef"][];
+                    };
+                };
+            };
+            /** @description 仓库名、命名空间或服务名不合法，或请求体不对 */
             400: {
                 headers: {
                     [name: string]: unknown;

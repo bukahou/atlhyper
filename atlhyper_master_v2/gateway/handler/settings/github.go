@@ -25,11 +25,13 @@ var githubLog = logger.Module("GitHub-Handler")
 type GitHubQuery interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
+	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 type GitHubOps interface {
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	DeleteGitHubInstallation(ctx context.Context) error
+	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 type GitHubHandler struct {
@@ -284,13 +286,33 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 		configMap[c.Repo] = c.MappingEnabled
 	}
 
+	services, err := h.querySvc.ListRepoServices(r.Context())
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "获取仓库对应的服务失败")
+		return
+	}
+	byRepo := make(map[string][]repoServiceRef)
+	for _, s := range services {
+		byRepo[s.Repo] = append(byRepo[s.Repo], repoServiceRef{Namespace: s.Namespace, Name: s.Service})
+	}
+
+	commits := h.lastCommits(r.Context(), repos)
+
 	// 组合结果
-	result := make([]github.AuthorizedRepo, len(repos))
+	result := make([]repoView, len(repos))
 	for i, repo := range repos {
-		result[i] = github.AuthorizedRepo{
-			Repository:     repo,
-			MappingEnabled: configMap[repo.FullName],
+		v := repoView{
+			AuthorizedRepo:   github.AuthorizedRepo{Repository: repo, MappingEnabled: configMap[repo.FullName]},
+			Services:         byRepo[repo.FullName],
+			LastCommitStatus: lastCommitUnavailable,
 		}
+		if v.Services == nil {
+			v.Services = []repoServiceRef{}
+		}
+		if c, ok := commits[repo.FullName]; ok {
+			v.LastCommit, v.LastCommitStatus = &c, lastCommitOK
+		}
+		result[i] = v
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
@@ -298,30 +320,15 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RepoSubRoute 路由分发 /api/github/repos/{owner}/{repo}/{action}
-func (h *GitHubHandler) RepoSubRoute(w http.ResponseWriter, r *http.Request) {
-	path := r.URL.Path
-	if strings.HasSuffix(path, "/dirs") {
-		h.RepoDirs(w, r)
-	} else {
-		handler.WriteError(w, http.StatusNotFound, "未知的路由")
-	}
-}
-
-// RepoDirs GET /api/github/repos/:repo/dirs — 获取仓库顶层目录
+// RepoDirs GET /api/github/repos/{owner}/{repo}/dirs — 获取仓库顶层目录
 func (h *GitHubHandler) RepoDirs(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	owner, name := r.PathValue("owner"), r.PathValue("repo")
+	if !githubNamePattern.MatchString(owner) || !githubNamePattern.MatchString(name) {
+		handler.WriteError(w, http.StatusBadRequest, "仓库名不合法")
 		return
 	}
 
-	repo := extractRepoFromPath(r.URL.Path, "/api/github/repos/", "/dirs")
-	if repo == "" {
-		handler.WriteError(w, http.StatusBadRequest, "缺少仓库名")
-		return
-	}
-
-	dirs, err := h.ghClient.ListTopDirs(r.Context(), repo, "")
+	dirs, err := h.ghClient.ListTopDirs(r.Context(), owner+"/"+name, "")
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "获取目录失败: "+err.Error())
 		return
@@ -330,25 +337,4 @@ func (h *GitHubHandler) RepoDirs(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"data": dirs,
 	})
-}
-
-// extractRepoFromPath 从 URL 路径中提取仓库名
-// 例如：/api/github/repos/example-org/shop/mapping → "example-org/shop"
-func extractRepoFromPath(path, prefix, suffix string) string {
-	if !strings.HasPrefix(path, prefix) {
-		return ""
-	}
-	rest := strings.TrimPrefix(path, prefix)
-	if suffix != "" {
-		idx := strings.LastIndex(rest, suffix)
-		if idx >= 0 {
-			rest = rest[:idx]
-		}
-	}
-	// rest should be "owner/repo"
-	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) < 2 {
-		return ""
-	}
-	return parts[0] + "/" + parts[1]
 }

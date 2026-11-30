@@ -516,6 +516,13 @@ type GitHubInstallation struct {
 	CreatedAt      time.Time `json:"createdAt"`
 }
 
+// RepoService GitHub 仓库与集群服务的一条对应
+type RepoService struct {
+	Repo      string // owner/name
+	Namespace string
+	Service   string
+}
+
 // RepoConfig 仓库映射配置
 type RepoConfig struct {
 	ID             int64     `json:"id"`

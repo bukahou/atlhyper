@@ -54,6 +54,12 @@ func (s *fakeGitHubStore) UpsertGitHubInstallation(_ context.Context, inst *data
 	return nil
 }
 func (s *fakeGitHubStore) DeleteGitHubInstallation(context.Context) error { s.saved = nil; return nil }
+func (s *fakeGitHubStore) ListRepoServices(context.Context) ([]database.RepoService, error) {
+	return nil, nil
+}
+func (s *fakeGitHubStore) ReplaceRepoServices(context.Context, string, []database.RepoService) error {
+	return nil
+}
 
 func postCallback(h *GitHubHandler, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()

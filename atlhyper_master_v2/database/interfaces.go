@@ -46,6 +46,7 @@ type DB struct {
 
 	GitHubInstall GitHubInstallationRepository
 	RepoConfig    RepoConfigRepository
+	RepoServices  RepoServiceRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
 }
@@ -331,6 +332,14 @@ type GitHubInstallationRepository interface {
 	Delete(ctx context.Context) error
 }
 
+// RepoServiceRepository GitHub 仓库与服务的对应
+type RepoServiceRepository interface {
+	// List 全部对应，按仓库、命名空间、服务排序
+	List(ctx context.Context) ([]RepoService, error)
+	// Replace 把一个仓库的对应整组换成 services（空 = 清掉）；先删后插在同一个事务里
+	Replace(ctx context.Context, repo string, services []RepoService) error
+}
+
 // RepoConfigRepository 仓库映射配置接口
 type RepoConfigRepository interface {
 	Upsert(ctx context.Context, config *RepoConfig) error
@@ -375,7 +384,16 @@ type Dialect interface {
 	AIOpsIncident() AIOpsIncidentDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
+	RepoService() RepoServiceDialect
 	Migrate(db *sql.DB) error
+}
+
+// RepoServiceDialect 仓库与服务对应的 SQL 方言
+type RepoServiceDialect interface {
+	SelectAll() (query string, args []any)
+	DeleteByRepo(repo string) (query string, args []any)
+	Insert(s RepoService) (query string, args []any)
+	ScanRow(rows *sql.Rows) (RepoService, error)
 }
 
 // AuditDialect 审计日志 SQL 方言

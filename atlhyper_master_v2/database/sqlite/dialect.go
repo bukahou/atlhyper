@@ -34,6 +34,7 @@ type Dialect struct {
 
 	gitHubInstall *gitHubInstallDialect
 	repoConfig    *repoConfigDialect
+	repoService   *repoServiceDialect
 }
 
 // NewDialect 创建 SQLite 方言
@@ -63,6 +64,7 @@ func NewDialect() *Dialect {
 
 		gitHubInstall: &gitHubInstallDialect{},
 		repoConfig:    &repoConfigDialect{},
+		repoService:   &repoServiceDialect{},
 	}
 }
 
@@ -90,6 +92,7 @@ func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiops
 
 func (d *Dialect) GitHubInstall() database.GitHubInstallDialect { return d.gitHubInstall }
 func (d *Dialect) RepoConfig() database.RepoConfigDialect       { return d.repoConfig }
+func (d *Dialect) RepoService() database.RepoServiceDialect     { return d.repoService }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
 }

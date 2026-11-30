@@ -123,11 +123,12 @@ func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database
 type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
 	repoConfigRepo    database.RepoConfigRepository
+	repoServiceRepo   database.RepoServiceRepository
 }
 
 // NewGitHubQuery 创建 GitHubQuery
-func NewGitHubQuery(githubInstallRepo database.GitHubInstallationRepository, repoConfigRepo database.RepoConfigRepository) *GitHubQuery {
-	return &GitHubQuery{githubInstallRepo: githubInstallRepo, repoConfigRepo: repoConfigRepo}
+func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig, repoServiceRepo: repos.RepoServices}
 }
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
@@ -198,6 +199,7 @@ type AdminRepos struct {
 type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
 	RepoConfig    database.RepoConfigRepository
+	RepoServices  database.RepoServiceRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖
@@ -234,7 +236,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit, deps.AdminRepos.Command,
 			deps.AdminRepos.AIProvider, deps.AdminRepos.AISettings, deps.AdminRepos.AIModel,
 			deps.AdminRepos.AIBudget, deps.AdminRepos.AIReport),
-		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos.GitHubInstall, deps.GitHubRepos.RepoConfig),
+		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),

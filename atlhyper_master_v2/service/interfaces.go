@@ -127,6 +127,8 @@ type QueryGitHub interface {
 	GetGitHubInstallation(ctx context.Context) (*database.GitHubInstallation, error)
 	// ListRepoConfigs 已配置的仓库列表
 	ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error)
+	// ListRepoServices 仓库与服务的全部对应
+	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
 
 // QueryUser 用户读取能力。
@@ -251,6 +253,8 @@ type OpsGitHub interface {
 	UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error
 	// DeleteGitHubInstallation 解除 GitHub App 安装
 	DeleteGitHubInstallation(ctx context.Context) error
+	// ReplaceRepoServices 把一个仓库对应的服务整组换掉
+	ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error
 }
 
 // OpsUser 用户写入能力。

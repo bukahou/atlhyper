@@ -418,7 +418,8 @@ func (r *Router) registerRoutes() {
 		r.routeAudited(mPost, pGitHubManage, "/api/github/connect", "create", "github", githubH.Connect)
 		r.routeAudited(mDelete, pGitHubManage, "/api/github/disconnect", "delete", "github", githubH.Disconnect)
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
-		r.route(mGet, pGitHubManage, "/api/github/repos/", githubH.RepoSubRoute)
+		r.route(mGet, pGitHubManage, "/api/github/repos/{owner}/{repo}/dirs", githubH.RepoDirs)
+		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
 	}
 }
 

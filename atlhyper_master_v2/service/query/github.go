@@ -17,3 +17,7 @@ func (q *GitHubQuery) GetGitHubInstallation(ctx context.Context) (*database.GitH
 func (q *GitHubQuery) ListRepoConfigs(ctx context.Context) ([]*database.RepoConfig, error) {
 	return q.repoConfigRepo.List(ctx)
 }
+
+func (q *GitHubQuery) ListRepoServices(ctx context.Context) ([]database.RepoService, error) {
+	return q.repoServiceRepo.List(ctx)
+}

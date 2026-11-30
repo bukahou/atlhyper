@@ -223,6 +223,7 @@ func NewMaster() (*Master, error) {
 		GitHubRepos: query.GitHubRepos{
 			GitHubInstall: db.GitHubInstall,
 			RepoConfig:    db.RepoConfig,
+			RepoServices:  db.RepoServices,
 		},
 		UserRepo:     db.User,
 		IdentityRepo: db.UserIdentity,
@@ -245,7 +246,7 @@ func NewMaster() (*Master, error) {
 	sloOps := operations.NewSLOService(db.SLO)
 
 	// 初始化 GitHub 集成写入服务
-	githubOps := operations.NewGitHubService(db.GitHubInstall)
+	githubOps := operations.NewGitHubService(db.GitHubInstall, db.RepoServices)
 
 	// 初始化用户写入服务
 	userOps := operations.NewUserService(db.User, db.UserIdentity)

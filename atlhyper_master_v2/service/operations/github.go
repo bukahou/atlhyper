@@ -13,11 +13,16 @@ import (
 // GitHubService GitHub 集成的写入操作
 type GitHubService struct {
 	githubInstallRepo database.GitHubInstallationRepository
+	repoServiceRepo   database.RepoServiceRepository
 }
 
 // NewGitHubService 创建 GitHubService
-func NewGitHubService(githubInstallRepo database.GitHubInstallationRepository) *GitHubService {
-	return &GitHubService{githubInstallRepo: githubInstallRepo}
+func NewGitHubService(githubInstallRepo database.GitHubInstallationRepository, repoServiceRepo database.RepoServiceRepository) *GitHubService {
+	return &GitHubService{githubInstallRepo: githubInstallRepo, repoServiceRepo: repoServiceRepo}
+}
+
+func (s *GitHubService) ReplaceRepoServices(ctx context.Context, repo string, services []database.RepoService) error {
+	return s.repoServiceRepo.Replace(ctx, repo, services)
 }
 
 func (s *GitHubService) UpsertGitHubInstallation(ctx context.Context, inst *database.GitHubInstallation) error {
