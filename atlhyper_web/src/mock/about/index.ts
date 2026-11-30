@@ -20,3 +20,6 @@ export const MOCK_ABOUT: AboutResponse = {
     { key: "llm", state: "ok", detail: { code: "about.llm_ok", params: { provider: "Demo model" } } },
   ],
 };
+
+/** 演示时「页面」一行也用虚构版本：真实的页面版本不和演示数据出现在同一视图 */
+export const MOCK_WEB_VERSION = "v1.5.0-0000000";

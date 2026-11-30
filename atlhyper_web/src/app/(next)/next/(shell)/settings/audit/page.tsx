@@ -2,7 +2,7 @@
 
 /**
  * 设置 · 审计：筛选（全部 / 只看失败 / 只看操作 / 只看读取，时间范围）、记录（分页）、展开看详情与执行结果。
- * 筛选与分页在后端。需要 audit.read；没有时整页演示数据 + 横幅。
+ * 筛选与分页在后端。需要 audit.read；没有时整页演示数据 + 横幅（演示数据按同样的筛选条件取）。
  */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import type { AuditLogItem } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { auditPageQuery } from "@/queries/admin";
 import type { AuditPageFilter } from "@/queries/keys";
-import { MOCK_AUDIT_LOGS } from "@/mock/audit";
+import { mockAuditPage } from "@/mock/audit";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -49,6 +49,7 @@ export default function AuditPage() {
     };
   }, [filter, range, offset, minute]);
   const page = useQuery(auditPageQuery(query, real));
+  const demo = useMemo(() => mockAuditPage(query), [query]);
 
   const choose = (next: Filter) => {
     setFilter(next);
@@ -84,7 +85,7 @@ export default function AuditPage() {
 
   return (
     <SettingsFrame section="audit" mode={mode} actions={actions}>
-      {real ? <QueryBlock query={page}>{(p) => records(p.items, p.total)}</QueryBlock> : records(MOCK_AUDIT_LOGS, MOCK_AUDIT_LOGS.length)}
+      {real ? <QueryBlock query={page}>{(p) => records(p.items, p.total)}</QueryBlock> : records(demo.items, demo.total)}
     </SettingsFrame>
   );
 }
