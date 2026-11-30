@@ -9,9 +9,10 @@ import type { Permission } from "@/types/auth";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, LockedBtn } from "@/ui/primitives/basic";
 import { useLockText } from "@/ui/hooks/useLockText";
-import { paths } from "@/ui/paths";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
 
 export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {
+  const loginHref = useLoginHref();
   const { t } = useI18n();
   const text = useLockText(need, "see");
   return (
@@ -19,7 +20,7 @@ export function Locked({ need, note }: { need: Permission; note?: ReactNode }) {
       <Icon name="lock" />
       <b>{text.title}</b>
       <span>{note ?? text.hint}</span>
-      {!text.loggedIn && <Btn small href={paths.login()}>{t.ui.common.login}</Btn>}
+      {!text.loggedIn && <Btn small href={loginHref}>{t.ui.common.login}</Btn>}
     </div>
   );
 }

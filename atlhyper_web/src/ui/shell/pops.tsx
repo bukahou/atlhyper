@@ -24,6 +24,7 @@ import { Field } from "@/ui/primitives/layout";
 import { Popover } from "@/ui/overlays/Popover";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
 
 type PopProps = { anchor: HTMLElement | null; onClose: () => void };
 
@@ -176,6 +177,7 @@ export function BellPop({ anchor, onClose }: PopProps) {
 }
 
 export function UserPop({ anchor, onClose }: PopProps) {
+  const loginHref = useLoginHref();
   const { t, language, setLanguage } = useI18n();
   const s = t.ui.pops;
   const { theme, setTheme } = useUiTheme();
@@ -209,7 +211,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
           </button>
         </>
       ) : (
-        <UiLink className="pl" href={paths.login()} onClick={onClose}>{s.loginLink}</UiLink>
+        <UiLink className="pl" href={loginHref} onClick={onClose}>{s.loginLink}</UiLink>
       )}
     </Popover>
   );

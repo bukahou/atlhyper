@@ -12,6 +12,7 @@ import { Icon, type IconName } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";
 import { Skeleton, UiLink } from "@/ui/primitives/basic";
 import { paths, SETTINGS_SECTIONS, type SettingsSection } from "@/ui/paths";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { useCrumbs } from "@/ui/shell/crumbs";
 
 const ICONS: Record<SettingsSection, IconName> = {
@@ -27,6 +28,7 @@ export function useSettingsMode(perm: Permission): "loading" | "real" | "demo" {
 }
 
 export function SettingsFrame({ section, mode, actions, children }: { section: SettingsSection; mode: "loading" | "real" | "demo"; actions?: ReactNode; children: ReactNode }) {
+  const loginHref = useLoginHref();
   const { t } = useI18n();
   const s = t.ui.settings;
   useCrumbs([{ label: s.title, href: paths.settings() }, { label: s.sections[section].title }]);
@@ -36,7 +38,7 @@ export function SettingsFrame({ section, mode, actions, children }: { section: S
         <div className="banner">
           <Icon name="alert" />
           <span>{t.ui.states.demoBanner}</span>
-          <UiLink href={paths.login()}>{t.ui.common.login}</UiLink>
+          <UiLink href={loginHref}>{t.ui.common.login}</UiLink>
         </div>
       )}
       <main className="content">

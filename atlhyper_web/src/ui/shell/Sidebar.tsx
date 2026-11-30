@@ -17,6 +17,7 @@ import { Icon } from "@/ui/primitives/icons";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { paths, UI_BASE } from "@/ui/paths";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
 
@@ -35,6 +36,7 @@ export function Brand() {
 }
 
 export function Sidebar() {
+  const loginHref = useLoginHref();
   const { t } = useI18n();
   const s = t.ui.shell;
   const can = useCan();
@@ -92,7 +94,7 @@ export function Sidebar() {
             </UiLink>
           ))
         ) : (
-          <UiLink href={paths.login()}>
+          <UiLink href={loginHref}>
             <Icon name="lock" />
             <span>
               {s.loginToAsk}
@@ -134,7 +136,7 @@ export function Sidebar() {
                 <small>{s.notLoggedIn}</small>
               </span>
             </PopoverButton>
-            <Btn small href={paths.login()}>{t.ui.common.login}</Btn>
+            <Btn small href={loginHref}>{t.ui.common.login}</Btn>
           </div>
         )}
       </div>
