@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apiKeyRequired } from "./providerKey";
+import { apiKeyRequired } from "./ai-provider-form";
 
 describe("apiKeyRequired", () => {
   it("Ollama 自部署、Anthropic（留空走集群身份免密钥）可以不填 key", () => {

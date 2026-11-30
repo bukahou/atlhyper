@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
-import { initialProviderForm, presetModelsOf, withCustomModelToggled, withProviderVendor } from "./provider-form";
+import { initialProviderForm, presetModelsOf, providerCreateBody, providerFormProblems, providerUpdateChanges, withCustomModelToggled, withProviderVendor } from "./ai-provider-form";
 
 const models = [
   { provider: "gemini", models: ["gemini-a", "gemini-b"] },
@@ -71,5 +71,29 @@ describe("withCustomModelToggled / presetModelsOf", () => {
 
   it("没有登记的厂商返回空列表", () => {
     expect(presetModelsOf(models, "unknown")).toEqual([]);
+  });
+});
+
+describe("providerFormProblems / 请求体", () => {
+  const blank = initialProviderForm(null, models);
+  it("新建：名称、模型必填；需要密钥的厂商必须填密钥", () => {
+    expect(providerFormProblems({ ...blank, name: " " }, null)).toEqual(["nameRequired", "apiKeyRequired"]);
+    expect(providerFormProblems({ ...blank, name: "a", provider: "ollama", model: "", customModel: "", useCustomModel: true }, null)).toEqual(["modelRequired"]);
+    expect(providerFormProblems({ ...blank, name: "a", apiKey: "k" }, null)).toEqual([]);
+  });
+  it("编辑：密钥留空 = 保持原有，不算问题；请求体里也不带密钥", () => {
+    const editing = savedProvider({ provider: "gemini", model: "gemini-a" });
+    const draft = initialProviderForm(editing, models);
+    expect(providerFormProblems(draft, editing)).toEqual([]);
+    expect(providerUpdateChanges(draft)).not.toHaveProperty("apiKey");
+    expect(providerUpdateChanges({ ...draft, apiKey: " new " }).apiKey).toBe("new");
+  });
+  it("编辑时地址传空串（清空），新建时空地址不传", () => {
+    const draft = { ...blank, name: "a", apiKey: "k", baseUrl: "  " };
+    expect(providerCreateBody(draft).baseUrl).toBeUndefined();
+    expect(providerUpdateChanges(draft).baseUrl).toBe("");
+  });
+  it("手填模型优先", () => {
+    expect(providerCreateBody({ ...blank, name: "a", apiKey: "k", useCustomModel: true, customModel: " m-x " }).model).toBe("m-x");
   });
 });

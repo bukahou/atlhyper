@@ -6,7 +6,7 @@ import {
   withCustomModelToggled,
   withProviderVendor,
   type ProviderFormDraft,
-} from "./provider-form";
+} from "@/lib/ai-provider-form";
 
 interface UseProviderFormOptions {
   editingProvider: AIProvider | null;

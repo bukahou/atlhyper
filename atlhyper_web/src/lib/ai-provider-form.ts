@@ -1,4 +1,4 @@
-import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
+import type { AIProvider, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
 
 /** 新建 Provider 时默认选中的厂商 */
 export const DEFAULT_PROVIDER_VENDOR = "gemini";
@@ -76,5 +76,56 @@ export function withCustomModelToggled(
     ...draft,
     useCustomModel,
     model: !useCustomModel && presets.length > 0 ? presets[0] : draft.model,
+  };
+}
+
+/**
+ * 新建提供商时可以不填 key 的类型：Ollama 自部署；Anthropic 留空则用集群身份免密钥访问
+ * （Workload Identity Federation，由后端的 SDK 凭证链处理）。与后端 apiKeyRequired 一致。
+ */
+const KEYLESS_PROVIDERS: ReadonlySet<string> = new Set(["ollama", "anthropic"]);
+
+export function apiKeyRequired(provider: string): boolean {
+  return !KEYLESS_PROVIDERS.has(provider);
+}
+
+/** 表单里实际选中的模型名（手填优先） */
+export function modelOfForm(draft: ProviderFormDraft): string {
+  return (draft.useCustomModel ? draft.customModel : draft.model).trim();
+}
+
+export type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired";
+
+/** 表单的问题；空数组 = 可以保存。新建时需要密钥的厂商必须填，编辑时留空 = 保持原有密钥 */
+export function providerFormProblems(draft: ProviderFormDraft, editing: AIProvider | null): ProviderFormProblem[] {
+  const problems: ProviderFormProblem[] = [];
+  if (!draft.name.trim()) problems.push("nameRequired");
+  if (!modelOfForm(draft)) problems.push("modelRequired");
+  if (!editing && !draft.apiKey.trim() && apiKeyRequired(draft.provider)) problems.push("apiKeyRequired");
+  return problems;
+}
+
+/** 新建的请求体 */
+export function providerCreateBody(draft: ProviderFormDraft): ProviderCreateRequest {
+  return {
+    name: draft.name.trim(),
+    provider: draft.provider,
+    apiKey: draft.apiKey.trim(),
+    model: modelOfForm(draft),
+    baseUrl: draft.baseUrl.trim() || undefined,
+    description: draft.description,
+  };
+}
+
+/** 编辑的请求体：密钥留空不传（保持原有）；地址传空串 = 清空，恢复默认地址 */
+export function providerUpdateChanges(draft: ProviderFormDraft): ProviderUpdateRequest {
+  const apiKey = draft.apiKey.trim();
+  return {
+    name: draft.name.trim(),
+    provider: draft.provider,
+    model: modelOfForm(draft),
+    baseUrl: draft.baseUrl.trim(),
+    description: draft.description,
+    ...(apiKey ? { apiKey } : {}),
   };
 }

@@ -672,6 +672,13 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 		handler.WriteError(w, http.StatusInternalServerError, "failed to list budgets")
 		return
 	}
+	providers, err := h.svc.ListAIProviders(ctx)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
+		return
+	}
+	holders := roleHolders(providers)
+	budgets = budgetsInRoleOrder(budgets)
 
 	type budgetResponse struct {
 		Role string `json:"role"`
@@ -699,6 +706,8 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 		ScheduleStartTime      string `json:"scheduleStartTime,omitempty"`
 		ScheduleEndTime        string `json:"scheduleEndTime,omitempty"`
 		FallbackProviderID     *int64 `json:"fallbackProviderId"`
+		// Provider 现在持有这个用途的模型；没分配为 null
+		Provider *assignedProvider `json:"provider"`
 	}
 
 	items := make([]budgetResponse, 0, len(budgets))
@@ -722,6 +731,7 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 			ScheduleStartTime:       b.ScheduleStartTime,
 			ScheduleEndTime:         b.ScheduleEndTime,
 			FallbackProviderID:      b.FallbackProviderID,
+			Provider:                holders[b.Role],
 		}
 		if b.DailyResetAt != nil {
 			item.DailyResetAt = b.DailyResetAt.Format(time.RFC3339)

@@ -43,6 +43,7 @@ export const mockBudgets: RoleBudget[] = [
     autoTriggerMinSeverity: "high",
     autoTriggerMode: "auto",
     fallbackProviderId: 2,
+    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash" },
   },
   {
     role: "chat",
@@ -63,6 +64,7 @@ export const mockBudgets: RoleBudget[] = [
     autoTriggerMinSeverity: "off",
     autoTriggerMode: "manual",
     fallbackProviderId: null,
+    provider: { id: 1, name: "Gemini 本番", model: "gemini-2.0-flash" },
   },
   {
     role: "analysis",
@@ -85,6 +87,7 @@ export const mockBudgets: RoleBudget[] = [
     scheduleStartTime: "02:00",
     scheduleEndTime: "06:00",
     fallbackProviderId: null,
+    provider: null,
   },
 ];
 

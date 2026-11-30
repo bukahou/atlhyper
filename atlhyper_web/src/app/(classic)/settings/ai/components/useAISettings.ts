@@ -13,7 +13,7 @@ import {
   updateAIGlobalSettingsMutation,
   updateAIProviderMutation,
 } from "@/queries/ai-settings";
-import { apiKeyRequired } from "./providerKey";
+import { apiKeyRequired } from "@/lib/ai-provider-form";
 
 /** 全局设置还没取到时输入框里显示的超时（秒） */
 const DEFAULT_TOOL_TIMEOUT_SECONDS = 30;

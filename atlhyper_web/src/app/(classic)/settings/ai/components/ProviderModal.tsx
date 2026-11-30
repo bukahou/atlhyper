@@ -4,7 +4,7 @@ import { X, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
 import { useProviderForm } from "./useProviderForm";
-import { apiKeyRequired } from "./providerKey";
+import { apiKeyRequired } from "@/lib/ai-provider-form";
 
 interface ProviderModalProps {
   isOpen: boolean;

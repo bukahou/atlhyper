@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -73,3 +75,54 @@ func TestUpdateBudget_RejectsInvalidLimits(t *testing.T) {
 }
 
 func ptrInt64(v int64) *int64 { return &v }
+
+func (s *stubBudgetSvc) ListAIProviders(context.Context) ([]*database.AIProvider, error) {
+	return []*database.AIProvider{
+		{ID: 3, Name: "主力", Model: "model-a", Roles: []string{"chat", "analysis"}},
+		{ID: 4, Name: "备用", Model: "model-b"},
+	}, nil
+}
+
+// 预算列表每行带上分配到的模型（没分配为 null），按固定的用途顺序排列
+func TestListBudgets_CarriesAssignedProviderInRoleOrder(t *testing.T) {
+	svc := &stubBudgetSvc{budgets: []*database.AIRoleBudget{{Role: "background"}, {Role: "analysis"}, {Role: "chat"}}}
+	rec := postJSON(t, NewAIProviderHandler(svc).BudgetsHandler, http.MethodGet, "/api/v2/ai/budgets", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	var resp struct {
+		Data []struct {
+			Role     string `json:"role"`
+			Provider *struct {
+				ID    int64  `json:"id"`
+				Name  string `json:"name"`
+				Model string `json:"model"`
+			} `json:"provider"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, row := range resp.Data {
+		order = append(order, row.Role)
+	}
+	if strings.Join(order, ",") != "background,chat,analysis" {
+		t.Errorf("order = %v", order)
+	}
+	for _, row := range resp.Data {
+		switch row.Role {
+		case "background":
+			if row.Provider != nil {
+				t.Errorf("background 未分配，应为 null")
+			}
+		default:
+			if row.Provider == nil || row.Provider.ID != 3 || row.Provider.Model != "model-a" {
+				t.Errorf("%s provider = %+v", row.Role, row.Provider)
+			}
+		}
+	}
+	if !strings.Contains(rec.Body.String(), `"provider":null`) {
+		t.Errorf("未分配时应显式返回 null: %s", rec.Body.String())
+	}
+}
