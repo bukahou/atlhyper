@@ -57,4 +57,5 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.GitHubInstall = newGitHubInstallRepo(db.Conn, dialect.GitHubInstall())
 	db.RepoConfig = newRepoConfigRepo(db.Conn, dialect.RepoConfig())
 	db.RepoServices = newRepoServiceRepo(db.Conn, dialect.RepoService())
+	db.ChangeEvents = newChangeEventRepo(db.Conn, dialect.ChangeEvent())
 }

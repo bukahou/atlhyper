@@ -1,0 +1,98 @@
+package changes
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
+)
+
+var log = logger.Module("Changes")
+
+// writeTimeout 一份快照比出来的变更写库的上限（在快照回调里同步执行，不能拖住后面的处理）
+const writeTimeout = 5 * time.Second
+
+// SnapshotSource 读集群的最新快照（datahub.Store 满足）
+type SnapshotSource interface {
+	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
+}
+
+// ChangeRecorder 每个集群记住上一份快照的状态，新快照到了就比对、写库
+type ChangeRecorder struct {
+	source SnapshotSource
+	repo   database.ChangeEventRepository
+	now    func() time.Time
+	newID  func() string
+
+	mu   sync.Mutex
+	prev map[string]snapshotState
+}
+
+// NewChangeRecorder 创建变更记录器
+func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepository) *ChangeRecorder {
+	return &ChangeRecorder{
+		source: source,
+		repo:   repo,
+		now:    time.Now,
+		newID:  func() string { return uuid.New().String() },
+		prev:   map[string]snapshotState{},
+	}
+}
+
+// OnSnapshot 比对并记录；读不到快照或写库失败只留日志，不影响快照的其他处理
+func (r *ChangeRecorder) OnSnapshot(clusterID string) {
+	snap, err := r.source.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		log.Warn("变更比对：读不到快照", "cluster", clusterID, "err", err)
+		return
+	}
+	curr := newSnapshotState(snap)
+
+	r.mu.Lock()
+	prev, seen := r.prev[clusterID]
+	var found []change
+	if seen {
+		found = diffStates(prev, curr)
+		curr = carryStale(prev, curr)
+	}
+	r.prev[clusterID] = curr
+	r.mu.Unlock()
+
+	if !seen || len(found) == 0 {
+		return
+	}
+	at := snap.FetchedAt
+	if at.IsZero() {
+		at = r.now()
+	}
+	events := make([]database.ChangeEvent, 0, len(found))
+	for _, c := range found {
+		events = append(events, database.ChangeEvent{
+			ID: r.newID(), ClusterID: clusterID, At: at.UTC(), Kind: c.kind, EntityKey: c.entityKey,
+			Detail: encodeDetail(c.detail), Source: SourceK8s,
+		})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+	if err := r.repo.InsertBatch(ctx, events); err != nil {
+		log.Error("变更写库失败，这一批没有记下", "cluster", clusterID, "count", len(events), "err", err)
+	}
+}
+
+func entityType(key string) string {
+	_, t, _ := aiops.SplitEntityKey(key)
+	return t
+}
+
+func entityName(key string) string {
+	_, _, n := aiops.SplitEntityKey(key)
+	return n
+}
+
+var _ Recorder = (*ChangeRecorder)(nil)

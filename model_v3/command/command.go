@@ -3,6 +3,7 @@ package command
 
 import (
 	"errors"
+	"sort"
 	"time"
 )
 
@@ -73,3 +74,26 @@ const (
 	ActionQueryLogs        = "query_logs"
 	ActionQueryMetrics     = "query_metrics"
 )
+
+// writeActions 会改动集群的动作；其余动作只读
+var writeActions = map[string]bool{
+	ActionScale:       true,
+	ActionRestart:     true,
+	ActionDelete:      true,
+	ActionCordon:      true,
+	ActionUncordon:    true,
+	ActionUpdateImage: true,
+}
+
+// IsWriteAction 这个动作会不会改动集群（变更时间线只收这些）
+func IsWriteAction(action string) bool { return writeActions[action] }
+
+// WriteActions 全部写动作，按名字排序
+func WriteActions() []string {
+	out := make([]string, 0, len(writeActions))
+	for a := range writeActions {
+		out = append(out, a)
+	}
+	sort.Strings(out)
+	return out
+}

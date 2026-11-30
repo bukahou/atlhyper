@@ -118,6 +118,32 @@ func (d *commandDialect) buildWhereClause(opts database.CommandQueryOpts) (strin
 		conditions = append(conditions, "target_name LIKE ?")
 		args = append(args, "%"+opts.Search+"%")
 	}
+	if opts.TargetKind != "" {
+		conditions = append(conditions, "LOWER(target_kind) = LOWER(?)")
+		args = append(args, opts.TargetKind)
+	}
+	if opts.TargetNamespace != "" {
+		conditions = append(conditions, "target_namespace = ?")
+		args = append(args, opts.TargetNamespace)
+	}
+	if opts.TargetName != "" {
+		conditions = append(conditions, "target_name = ?")
+		args = append(args, opts.TargetName)
+	}
+	if len(opts.Actions) > 0 {
+		conditions = append(conditions, "action IN ("+strings.TrimSuffix(strings.Repeat("?,", len(opts.Actions)), ",")+")")
+		for _, a := range opts.Actions {
+			args = append(args, a)
+		}
+	}
+	if !opts.Since.IsZero() {
+		conditions = append(conditions, "created_at >= ?")
+		args = append(args, utcStamp(opts.Since))
+	}
+	if !opts.Until.IsZero() {
+		conditions = append(conditions, "created_at < ?")
+		args = append(args, utcStamp(opts.Until))
+	}
 
 	if len(conditions) == 0 {
 		return "", args
