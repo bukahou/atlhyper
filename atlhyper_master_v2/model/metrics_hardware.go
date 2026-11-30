@@ -217,4 +217,24 @@ type NodeMetricsView struct {
 	// ConntrackUsagePct 连接跟踪表占用率；取不到上限时为 null
 	ConntrackUsagePct *float64   `json:"conntrackUsagePct"`
 	Levels            NodeLevels `json:"levels"`
+
+	// 以下是基础设施节点表要的（从 K8s 快照与时序补）
+	Role   string           `json:"role"`   // control-plane / worker；K8s 里没有这个节点时为空
+	Pods   int              `json:"pods"`   // 这个节点上还没结束的 Pod
+	Series *NodeUsageSeries `json:"series"` // 最近 1 小时每分钟一点；没有时序时为 null
+	Status ViewStatus       `json:"status"` // code：memory_tight / disk / ok / unknown
 }
+
+// NodeUsageSeries 节点 CPU 与内存的使用率时序（百分比，按时间先后）
+type NodeUsageSeries struct {
+	CPU    []float64 `json:"cpu"`
+	Memory []float64 `json:"memory"`
+}
+
+// 节点状态代码
+const (
+	NodeStatusMemoryTight = "memory_tight"
+	NodeStatusDisk        = "disk"
+	NodeStatusOK          = "ok"
+	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常
+)

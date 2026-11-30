@@ -1186,6 +1186,42 @@ components:
                       $ref: '#/components/schemas/ResourceGroup'
                     count:
                       type: integer
+    ViewStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - tone
+      - code
+      description: 一行的状态标签：颜色 + 代码（前端按代码出中日文）
+      properties:
+        tone:
+          type: string
+          enum:
+          - ok
+          - warn
+          - crit
+          - unknown
+        code:
+          type: string
+          description: 各列表自己的枚举（节点：memory_tight / disk / ok / unknown）
+    NodeUsageSeries:
+      type: object
+      additionalProperties: false
+      required:
+      - cpu
+      - memory
+      description: 节点 CPU 与内存的使用率时序（百分比，按时间先后）
+      properties:
+        cpu:
+          type: array
+          items:
+            type: number
+            format: double
+        memory:
+          type: array
+          items:
+            type: number
+            format: double
     ErrorResponse:
       type: object
       additionalProperties: false
@@ -2130,6 +2166,19 @@ components:
           type: integer
         vmstat:
           $ref: '#/components/schemas/NodeVMStat'
+        role:
+          type: string
+          description: control-plane / worker；K8s 里没有这个节点时为空串
+        pods:
+          type: integer
+          description: 这个节点上还没结束的 Pod
+        series:
+          allOf:
+          - $ref: '#/components/schemas/NodeUsageSeries'
+          nullable: true
+          description: 最近 1 小时每分钟一点；没有时序时为 null
+        status:
+          $ref: '#/components/schemas/ViewStatus'
       required:
       - conntrackUsagePct
       - cpu
@@ -2149,6 +2198,10 @@ components:
       - temperature
       - timestamp
       - vmstat
+      - role
+      - pods
+      - series
+      - status
       type: object
     NodeNetwork:
       additionalProperties: false

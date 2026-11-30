@@ -478,6 +478,18 @@ export interface components {
                 }[];
             }[];
         };
+        /** @description 一行的状态标签：颜色 + 代码（前端按代码出中日文） */
+        ViewStatus: {
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 各列表自己的枚举（节点：memory_tight / disk / ok / unknown） */
+            code: string;
+        };
+        /** @description 节点 CPU 与内存的使用率时序（百分比，按时间先后） */
+        NodeUsageSeries: {
+            cpu: number[];
+            memory: number[];
+        };
         /** @description 错误响应 */
         ErrorResponse: {
             /** @description 给人看的错误说明（程序判断看状态码，不看这段文字） */
@@ -882,6 +894,13 @@ export interface components {
             /** Format: int64 */
             uptime?: number;
             vmstat: components["schemas"]["NodeVMStat"];
+            /** @description control-plane / worker；K8s 里没有这个节点时为空串 */
+            role: string;
+            /** @description 这个节点上还没结束的 Pod */
+            pods: number;
+            /** @description 最近 1 小时每分钟一点；没有时序时为 null */
+            series: components["schemas"]["NodeUsageSeries"] | null;
+            status: components["schemas"]["ViewStatus"];
         };
         NodeNetwork: {
             interface: string;
