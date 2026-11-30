@@ -31,10 +31,10 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
         <Icon name="menu" />
       </button>
       <div className="crumb">
-        <span>{clusterId}</span>
+        <span className="crumb-cluster">{clusterId}</span>
         {crumbs.map((c, i) => (
           <span key={i} style={{ display: "contents" }}>
-            <span>/</span>
+            <span className="crumb-sep">/</span>
             {i === crumbs.length - 1 || !c.href ? <b>{c.label}</b> : <UiLink href={c.href}>{c.label}</UiLink>}
           </span>
         ))}
