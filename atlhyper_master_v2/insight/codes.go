@@ -28,17 +28,6 @@ const (
 	ActionViewCapacity = "view_capacity"
 )
 
-// 硬件部件（infra.hardware 的 part 参数）
-const (
-	PartDiskAwait = "disk_await"
-	PartCPUTemp   = "cpu_temp"
-	PartDiskTemp  = "disk_temp"
-	PartOtherTemp = "other_temp"
-	PartUndervolt = "undervolt"
-	PartFan       = "fan"
-	PartCPUFreq   = "cpu_freq"
-)
-
 // AllCodes 全部句子代码（核对规格用）
 func AllCodes() []string {
 	return []string{

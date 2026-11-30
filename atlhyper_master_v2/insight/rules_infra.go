@@ -126,45 +126,19 @@ func unknownNodes(views []model.NodeMetricsView) int {
 	return n
 }
 
-// hardwareAttention 硬件矩阵里第一个要注意的节点与部件，以及另外还有几个节点要注意
+// hardwareAttention 要注意的硬件里排第一的那一处，以及另外还有几个节点要注意（顺序由硬件判定给出）
 func hardwareAttention(health *model.HardwareHealthResponse) (node, part string, more int) {
-	if health == nil {
+	if health == nil || len(health.Issues) == 0 {
 		return "", "", 0
 	}
-	for i := range health.Rows {
-		r := &health.Rows[i]
-		p := worstPart(r)
-		if p == "" {
-			continue
-		}
-		if node == "" {
-			node, part = r.NodeName, p
-		} else {
-			more++
+	first := health.Issues[0]
+	others := map[string]bool{}
+	for _, is := range health.Issues {
+		if is.NodeName != first.NodeName {
+			others[is.NodeName] = true
 		}
 	}
-	return node, part, more
-}
-
-func worstPart(r *model.HardwareRow) string {
-	bad := func(s model.HardwareStatus) bool { return s == model.HardwareWarn || s == model.HardwareCrit }
-	switch {
-	case r.DiskAwait != nil && bad(r.DiskAwait.Status):
-		return PartDiskAwait
-	case r.CPUTemp != nil && bad(r.CPUTemp.Status):
-		return PartCPUTemp
-	case r.DiskTemp != nil && bad(r.DiskTemp.Status):
-		return PartDiskTemp
-	case r.OtherTemp != nil && bad(r.OtherTemp.Status):
-		return PartOtherTemp
-	case r.Undervolt != nil && bad(r.Undervolt.Status):
-		return PartUndervolt
-	case r.Fan != nil && bad(r.Fan.Status):
-		return PartFan
-	case r.CPUFreq != nil && bad(r.CPUFreq.Status):
-		return PartCPUFreq
-	}
-	return ""
+	return first.NodeName, first.Part, len(others)
 }
 
 func mostRestarted(pods []cluster.Pod) (string, int32) {

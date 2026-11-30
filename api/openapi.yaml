@@ -1742,10 +1742,52 @@ components:
           type: array
         summary:
           $ref: '#/components/schemas/HardwareSummary'
+        issues:
+          description: 要注意的硬件项（crit 在前，其余按节点顺序）
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+          type: array
+        checks:
+          description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
+          type: integer
       required:
       - rows
       - summary
+      - issues
+      - checks
       type: object
+    HardwareIssue:
+      type: object
+      additionalProperties: false
+      required:
+      - nodeName
+      - part
+      - status
+      - value
+      - unit
+      - device
+      properties:
+        nodeName:
+          type: string
+        part:
+          type: string
+          description: disk_await / cpu_temp / disk_temp / other_temp / undervolt / fan / cpu_freq
+        status:
+          type: string
+          enum:
+          - warn
+          - crit
+        value:
+          type: number
+          format: double
+          nullable: true
+          description: 没有数值的项（如欠压）为 null
+        unit:
+          type: string
+          description: ms / celsius / rpm / percent；没有数值时为空串
+        device:
+          type: string
+          description: 磁盘设备名或传感器名；没有时为空串
     HardwareMaxAwait:
       additionalProperties: false
       description: 速览：集群最差磁盘延迟

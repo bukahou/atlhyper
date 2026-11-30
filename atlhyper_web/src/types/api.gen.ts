@@ -717,6 +717,26 @@ export interface components {
         HardwareHealthResponse: {
             rows: components["schemas"]["HardwareRow"][];
             summary: components["schemas"]["HardwareSummary"];
+            /** @description 要注意的硬件项（crit 在前，其余按节点顺序） */
+            issues: components["schemas"]["HardwareIssue"][];
+            /** @description 一共判定了多少项硬件（各节点有读数的硬件格之和） */
+            checks: number;
+        };
+        HardwareIssue: {
+            nodeName: string;
+            /** @description disk_await / cpu_temp / disk_temp / other_temp / undervolt / fan / cpu_freq */
+            part: string;
+            /** @enum {string} */
+            status: "warn" | "crit";
+            /**
+             * Format: double
+             * @description 没有数值的项（如欠压）为 null
+             */
+            value: number | null;
+            /** @description ms / celsius / rpm / percent；没有数值时为空串 */
+            unit: string;
+            /** @description 磁盘设备名或传感器名；没有时为空串 */
+            device: string;
         };
         /** @description 速览：集群最差磁盘延迟 */
         HardwareMaxAwait: {

@@ -28,9 +28,8 @@ func okViews() []model.NodeMetricsView {
 
 // node-03 的一块盘响应变慢（原型两种状态都有这一句）
 func slowDiskHealth() *model.HardwareHealthResponse {
-	return &model.HardwareHealthResponse{Rows: []model.HardwareRow{
-		{NodeName: "node-01"},
-		{NodeName: "node-03", DiskAwait: &model.HardwareAwaitCell{Device: "sdb", Status: model.HardwareWarn}},
+	return &model.HardwareHealthResponse{Issues: []model.HardwareIssue{
+		{NodeName: "node-03", Part: model.HardwarePartDiskAwait, Status: model.HardwareWarn, Device: "sdb"},
 	}}
 }
 

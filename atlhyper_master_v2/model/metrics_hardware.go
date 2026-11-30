@@ -130,7 +130,32 @@ type HardwareSummary struct {
 type HardwareHealthResponse struct {
 	Rows    []HardwareRow   `json:"rows"`
 	Summary HardwareSummary `json:"summary"`
+	// Issues 要注意的硬件项（crit 在前，其余按节点顺序）；基础设施页的「硬件健康」直接列它
+	Issues []HardwareIssue `json:"issues"`
+	// Checks 一共判定了多少项硬件（各节点有读数的硬件格之和）
+	Checks int `json:"checks"`
 }
+
+// HardwareIssue 一处要注意的硬件
+type HardwareIssue struct {
+	NodeName string         `json:"nodeName"`
+	Part     string         `json:"part"` // HardwarePart*
+	Status   HardwareStatus `json:"status"`
+	Value    *float64       `json:"value"`  // 没有数值的项（如欠压）为 null
+	Unit     string         `json:"unit"`   // ms / celsius / rpm / percent；没有数值时为空串
+	Device   string         `json:"device"` // 磁盘设备名或传感器名；没有时为空串
+}
+
+// 硬件部件（顺序即同一节点里谁先说）
+const (
+	HardwarePartDiskAwait = "disk_await"
+	HardwarePartCPUTemp   = "cpu_temp"
+	HardwarePartDiskTemp  = "disk_temp"
+	HardwarePartOtherTemp = "other_temp"
+	HardwarePartUndervolt = "undervolt"
+	HardwarePartFan       = "fan"
+	HardwarePartCPUFreq   = "cpu_freq"
+)
 
 // ──────────────────────────────────────────────────────────────
 // 节点对比表（GET /api/v2/observe/metrics/compare）
