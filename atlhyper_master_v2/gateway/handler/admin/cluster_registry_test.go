@@ -114,7 +114,7 @@ func TestClusterRegistryList(t *testing.T) {
 	}
 	want := `{"message":"获取成功","data":[{"clusterId":"c1","name":"生产","description":"","registered":true,` +
 		`"tokenIssued":true,"tokenPrefix":"atlk_Ab3","tokenIssuedAt":"2026-11-14T10:00:00Z",` +
-		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","authenticated":true}],"total":1}`
+		`"status":"online","lastSeen":"2026-11-14T10:05:00Z","agentVersion":"","authenticated":true}],"total":1}`
 	assertSameJSON(t, rec.Body.String(), want)
 }
 
@@ -164,7 +164,7 @@ func TestClusterRegistryRegister_ReturnsTheNewRow(t *testing.T) {
 		t.Fatalf("交给 service 的请求不对: %+v", svc.registered)
 	}
 	want := `{"message":"已登记","data":{"clusterId":"c1","name":"生产","description":"东京","registered":true,` +
-		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","authenticated":false}}`
+		`"tokenIssued":false,"tokenPrefix":"","tokenIssuedAt":"","status":"never","lastSeen":"","agentVersion":"","authenticated":false}}`
 	assertSameJSON(t, rec.Body.String(), want)
 }
 

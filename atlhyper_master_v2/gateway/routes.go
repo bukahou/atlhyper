@@ -330,6 +330,8 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/nodes/uncordon", "execute", "node", opsH.NodeUncordon)
 
 	r.route(mGet, pAuditRead, "/api/v2/audit/logs", auditH.List)
+	// 关于页：组件的确切版本对攻击者有用，和审计同一档（2 级）
+	r.route(mGet, pAuditRead, "/api/v2/about", handler.NewAboutHandler(r.service).Get)
 
 	// 通知设置：策略、当前告警、送达记录、接收人、路由规则、静默（读写同一权限；非 GET 一律审计）
 	r.route(mGet, pNotifyManage, "/api/v2/notify/policy", notifyH.GetPolicy)
@@ -418,7 +420,8 @@ func (r *Router) registerRoutes() {
 		r.routeAudited(mPost, pGitHubManage, "/api/github/connect", "create", "github", githubH.Connect)
 		r.routeAudited(mDelete, pGitHubManage, "/api/github/disconnect", "delete", "github", githubH.Disconnect)
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
-		r.route(mGet, pGitHubManage, "/api/github/repos/", githubH.RepoSubRoute)
+		r.route(mGet, pGitHubManage, "/api/github/repos/{owner}/{repo}/dirs", githubH.RepoDirs)
+		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
 	}
 }
 

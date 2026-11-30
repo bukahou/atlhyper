@@ -12,6 +12,7 @@ import { getDataSourceMode } from "@/config/data-source";
 import * as mock from "@/mock/github";
 import type { MockAuthorizedRepo, MockGitHubConnection } from "@/mock/github/data";
 import * as api from "@/api/github";
+import type { RepoServiceRef } from "@/api/github";
 
 /** GitHub App 的连接状态 */
 export async function getGitHubConnection(signal?: AbortSignal): Promise<MockGitHubConnection> {
@@ -41,4 +42,9 @@ export async function completeGitHubInstallation(installationId: number, setupAc
 
 export async function disconnectGitHub(): Promise<void> {
   await api.disconnect();
+}
+
+/** 把一个仓库对应的服务整组换掉 */
+export async function setRepoServices(fullName: string, services: RepoServiceRef[]): Promise<void> {
+  await api.setRepoServices(fullName, services);
 }

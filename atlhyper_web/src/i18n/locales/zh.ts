@@ -1,5 +1,6 @@
 import type { Translations } from "@/types/i18n";
 import { zhNotifications } from "./notify-zh";
+import { uiZh } from "./ui-zh";
 import { zhIncidentDetail, zhIncidentGrouping } from "./incident-zh";
 
 export const zh: Translations = {
@@ -2593,4 +2594,5 @@ kubectl -n default set resources deployment/nginx-deployment --limits=memory=256
     groupSettings: "设置",
     groupAiops: "AIOps",
   },
+  ui: uiZh,
 };

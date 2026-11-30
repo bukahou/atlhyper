@@ -161,6 +161,176 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/about:
+    get:
+      operationId: getAbout
+      summary: 设置 · 关于：各组件的版本与状态
+      description: 组件的确切版本对攻击者有用，所以和审计同一档权限（2 级）。某一部分取不到时它的 state 为 unknown，不让整页失败
+      x-permission: audit.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AboutResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/audit/logs:
+    get:
+      operationId: listAuditLogs
+      summary: 审计记录（最新的在前）
+      x-permission: audit.read
+      parameters:
+      - name: userId
+        in: query
+        schema:
+          type: integer
+      - name: source
+        in: query
+        schema:
+          type: string
+        description: web / mcp / ai
+      - name: action
+        in: query
+        schema:
+          type: string
+      - name: kind
+        in: query
+        schema:
+          type: string
+          enum:
+          - operation
+          - read
+        description: operation = 改动了东西（新建、修改、删除、执行、吊销）；read = 读取敏感内容
+      - name: success
+        in: query
+        schema:
+          type: boolean
+      - name: since
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: until
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListResponse'
+        '400':
+          description: 参数写错（kind、success、since、until）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/github/repos:
+    get:
+      operationId: listGitHubRepos
+      summary: 已授权的仓库，带对应的服务与最近一次提交
+      x-permission: github.manage
+      responses:
+        '200':
+          description: 成功（没连 GitHub 时 data 为空数组）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubRepoListResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/github/repos/{owner}/{repo}/services:
+    put:
+      operationId: setGitHubRepoServices
+      summary: 把一个仓库对应的服务整组换掉（空数组 = 清掉）
+      x-permission: github.manage
+      parameters:
+      - name: owner
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,100}$
+      - name: repo
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_.-]{1,100}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+              - services
+              properties:
+                services:
+                  type: array
+                  maxItems: 50
+                  items:
+                    $ref: '#/components/schemas/RepoServiceRef'
+      responses:
+        '200':
+          description: 已保存（重复的合并）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                - services
+                properties:
+                  services:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RepoServiceRef'
+        '400':
+          description: 仓库名、命名空间或服务名不合法，或请求体不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/admin/service-accounts:
     get:
       operationId: listServiceAccounts
@@ -426,6 +596,252 @@ components:
       - name
       - type
       type: object
+    AuditLogListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      - data
+      - total
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        total:
+          type: integer
+          description: 符合筛选条件的总条数（与列表同一份条件）
+    AuditLog:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - timestamp
+      - userId
+      - username
+      - role
+      - source
+      - action
+      - resource
+      - method
+      - path
+      - status
+      - success
+      - ip
+      - durationMs
+      properties:
+        id:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+        userId:
+          type: integer
+        username:
+          type: string
+        role:
+          type: integer
+        source:
+          type: string
+        action:
+          type: string
+        resource:
+          type: string
+        method:
+          type: string
+        path:
+          type: string
+        requestSummary:
+          type: string
+          description: 脱敏后的请求体前 100 个字符
+        status:
+          type: integer
+        success:
+          type: boolean
+        errorMessage:
+          type: string
+        ip:
+          type: string
+        durationMs:
+          type: integer
+        commandId:
+          type: string
+          description: 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现
+    GitHubRepoListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/GitHubRepo'
+    GitHubRepo:
+      type: object
+      additionalProperties: false
+      required:
+      - fullName
+      - defaultBranch
+      - private
+      - mappingEnabled
+      - services
+      - lastCommitStatus
+      properties:
+        fullName:
+          type: string
+        defaultBranch:
+          type: string
+        private:
+          type: boolean
+        mappingEnabled:
+          type: boolean
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/RepoServiceRef'
+        lastCommit:
+          $ref: '#/components/schemas/GitHubCommit'
+        lastCommitStatus:
+          type: string
+          enum:
+          - ok
+          - unavailable
+          description: unavailable = 这一次没从 GitHub 取到（比如限流），lastCommit 不出现
+    GitHubCommit:
+      type: object
+      additionalProperties: false
+      required:
+      - sha
+      - message
+      - author
+      - avatarUrl
+      - date
+      properties:
+        sha:
+          type: string
+        message:
+          type: string
+        author:
+          type: string
+        avatarUrl:
+          type: string
+        date:
+          type: string
+          format: date-time
+    RepoServiceRef:
+      type: object
+      additionalProperties: false
+      required:
+      - namespace
+      - name
+      properties:
+        namespace:
+          type: string
+          pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+        name:
+          type: string
+          pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+    AboutResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - master
+      - schemaVersion
+      - agents
+      - components
+      properties:
+        master:
+          type: object
+          additionalProperties: false
+          required:
+          - version
+          - commit
+          - startedAt
+          properties:
+            version:
+              type: string
+              description: 与镜像标签一致；本地构建为 local 或 unknown
+            commit:
+              type: string
+            startedAt:
+              type: string
+              format: date-time
+        schemaVersion:
+          type: integer
+          description: 数据库表结构版本（迁移编号）
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - clusterId
+            - version
+            - status
+            - lastSeen
+            properties:
+              clusterId:
+                type: string
+              version:
+                type: string
+                description: 旧版 Agent 不报时为 unknown
+              status:
+                type: string
+                enum:
+                - online
+                - offline
+              lastSeen:
+                type: string
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/AboutComponent'
+    AboutComponent:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - state
+      - detail
+      properties:
+        key:
+          type: string
+          description: master / agent:<集群> / telemetry:<集群> / llm
+        state:
+          type: string
+          enum:
+          - ok
+          - warn
+          - down
+          - unknown
+        detail:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - params
+          properties:
+            code:
+              type: string
+              enum:
+              - about.master_running
+              - about.agent_online
+              - about.agent_offline
+              - about.telemetry_ok
+              - about.telemetry_stale
+              - about.telemetry_down
+              - about.telemetry_unknown
+              - about.llm_ok
+              - about.llm_degraded
+              - about.llm_not_configured
+              - about.llm_unknown
+              description: 说明的代码，前端按它出中日文
+            params:
+              type: object
+              additionalProperties: true
     ErrorResponse:
       type: object
       additionalProperties: false

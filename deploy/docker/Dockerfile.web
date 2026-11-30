@@ -43,6 +43,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 #    这里兜住：无论有没有静态资源，目录一定存在。
 RUN mkdir -p public
 
+# 版本与镜像标签一致：由流水线传入，构建时写进页面（关于页显示）；本地构建不传时为 local
+ARG VERSION=local
+ENV NEXT_PUBLIC_APP_VERSION=$VERSION
+
 RUN npm run build
 
 # -----------------------------------------------------------------------------

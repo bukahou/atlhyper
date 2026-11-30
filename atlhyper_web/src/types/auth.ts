@@ -2,6 +2,7 @@
  * 认证相关类型定义
  * 基于后端实际响应格式定义
  */
+import type { components } from "./api.gen";
 
 // 登录请求
 export interface LoginRequest {
@@ -35,27 +36,14 @@ export interface UserListItem {
   status: number; // 1=Active, 0=Disabled
   createdAt: string;
   federated?: boolean; // 经外部身份（OIDC）登录建立
+  /** 最近一次登录（UTC）；没登录过没有 */
+  lastLoginAt?: string;
+  /** 最后一个启用中的管理员：删除、禁用、降级都会被拒绝 */
+  lastActiveAdmin: boolean;
 }
 
-// 审计日志项（匹配后端 AuditLogResponse JSON 格式）
-export interface AuditLogItem {
-  id: number;
-  timestamp: string;
-  userId: number;
-  username: string;
-  role: number;
-  source: string;        // web / api / ai
-  action: string;        // login / create / update / delete / execute / read
-  resource: string;      // user / pod / deployment / node / configmap / secret / command / notify
-  method: string;        // GET / POST / PUT / DELETE
-  path?: string;         // 请求路径（不含查询串）：改名、签发令牌这类操作的对象只出现在路径里
-  requestSummary?: string;
-  status: number;        // HTTP 状态码
-  success: boolean;
-  errorMessage?: string;
-  ip: string;
-  durationMs: number;
-}
+/** 审计记录（类型由 api/openapi.yaml 生成）；commandId = 这次操作下发的指令，展开时用它查执行结果 */
+export type AuditLogItem = components["schemas"]["AuditLog"];
 
 // 认证状态
 export interface AuthState {

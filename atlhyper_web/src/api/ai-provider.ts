@@ -102,6 +102,8 @@ export interface RoleBudget {
   scheduleStartTime?: string; // HH:MM
   scheduleEndTime?: string; // HH:MM
   fallbackProviderId: number | null;
+  /** 现在持有这个用途的模型；没分配为 null */
+  provider: { id: number; name: string; model: string } | null;
 }
 
 export interface BudgetUpdateRequest {

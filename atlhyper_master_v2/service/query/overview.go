@@ -4,6 +4,7 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -54,9 +55,36 @@ func (q *OverviewQuery) GetAgentStatus(ctx context.Context, clusterID string) (*
 
 // ==================== 指令状态查询 ====================
 
-// GetCommandStatus 获取指令状态
+// GetCommandStatus 获取指令状态：先看内存队列（进行中的以它为准）；已清出或主控重启过时查指令历史。
+// 都没有返回 nil, nil。历史里的结果只留结论与失败类别（RedactStoredResult 去掉输出）。
 func (q *OverviewQuery) GetCommandStatus(ctx context.Context, commandID string) (*command.Status, error) {
-	return q.bus.GetCommandStatus(commandID)
+	status, err := q.bus.GetCommandStatus(commandID)
+	if err != nil || status != nil || q.commandRepo == nil {
+		return status, err
+	}
+	row, err := q.commandRepo.GetByCommandID(ctx, commandID)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return statusFromHistory(row), nil
+}
+
+func statusFromHistory(row *database.CommandHistory) *command.Status {
+	status := &command.Status{
+		CommandID:  row.CommandID,
+		ClusterID:  row.ClusterID,
+		Status:     row.Status,
+		CreatedAt:  row.CreatedAt,
+		StartedAt:  row.StartedAt,
+		FinishedAt: row.FinishedAt,
+	}
+	if stored := command.RedactStoredResult(row.Result); stored != "" {
+		var result command.Result
+		if json.Unmarshal([]byte(stored), &result) == nil {
+			status.Result = &result
+		}
+	}
+	return status
 }
 
 // ==================== Event 查询 ====================

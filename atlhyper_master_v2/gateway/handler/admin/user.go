@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -81,6 +82,10 @@ type UserDTO struct {
 	Status      int    `json:"status"` // 1=Active, 0=Disabled
 	CreatedAt   string `json:"createdAt"`
 	Federated   bool   `json:"federated"` // 经外部身份（OIDC）登录建立的账号
+	// LastLoginAt 最近一次登录（UTC RFC 3339）；没登录过不返回
+	LastLoginAt string `json:"lastLoginAt,omitempty"`
+	// LastActiveAdmin 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
+	LastActiveAdmin bool `json:"lastActiveAdmin"`
 }
 
 // RegisterRequest 注册请求（仅 Admin 可调用）
@@ -279,6 +284,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 转换为 UserDTO
+	activeAdmins := activeAdminCount(users)
 	result := make([]UserDTO, 0, len(users))
 	for _, u := range users {
 		dto := UserDTO{
@@ -290,6 +296,11 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 			Status:      u.Status,
 			CreatedAt:   u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 			Federated:   federated[u.ID],
+			// 与 keepsAnActiveAdmin 同一判据：它是启用中的管理员且只剩它一个
+			LastActiveAdmin: isActiveAdmin(u) && activeAdmins <= 1,
+		}
+		if u.LastLoginAt != nil {
+			dto.LastLoginAt = u.LastLoginAt.UTC().Format(time.RFC3339)
 		}
 		result = append(result, dto)
 	}
@@ -482,7 +493,7 @@ func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id
 
 // keepsAnActiveAdmin 删除 / 禁用 / 降级 target 之后系统里是否还有启用中的管理员；没有时已写出 409 并返回 false
 func (h *UserHandler) keepsAnActiveAdmin(w http.ResponseWriter, ctx context.Context, target *database.User) bool {
-	if target.Role != middleware.RoleAdmin || target.Status != userStatusActive {
+	if !isActiveAdmin(target) {
 		return true
 	}
 	users, err := h.querySvc.ListUsers(ctx)
@@ -490,17 +501,26 @@ func (h *UserHandler) keepsAnActiveAdmin(w http.ResponseWriter, ctx context.Cont
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败")
 		return false
 	}
-	active := 0
-	for _, u := range users {
-		if u.Role == middleware.RoleAdmin && u.Status == userStatusActive {
-			active++
-		}
-	}
-	if active <= 1 {
+	if activeAdminCount(users) <= 1 {
 		handler.WriteError(w, http.StatusConflict, "这是最后一个启用中的管理员，不能删除、禁用或降级")
 		return false
 	}
 	return true
+}
+
+func isActiveAdmin(u *database.User) bool {
+	return u.Role == middleware.RoleAdmin && u.Status == userStatusActive
+}
+
+// activeAdminCount 启用中的管理员人数
+func activeAdminCount(users []*database.User) int {
+	n := 0
+	for _, u := range users {
+		if isActiveAdmin(u) {
+			n++
+		}
+	}
+	return n
 }
 
 // userStatusActive 用户启用中（database.User.Status：1=Active, 0=Disabled）

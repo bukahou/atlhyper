@@ -183,6 +183,7 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "Pod 重启指令已下发",
 		"command_id": resp.CommandID,
@@ -230,6 +231,7 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "扩缩容指令已下发",
 		"command_id": resp.CommandID,
@@ -270,6 +272,7 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "重启指令已下发",
 		"command_id": resp.CommandID,
@@ -317,6 +320,7 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "镜像更新指令已下发",
 		"command_id": resp.CommandID,
@@ -356,6 +360,7 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "Node 封锁指令已下发",
 		"command_id": resp.CommandID,
@@ -395,6 +400,7 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	middleware.RecordCommandID(r.Context(), resp.CommandID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"message":    "Node 解封指令已下发",
 		"command_id": resp.CommandID,

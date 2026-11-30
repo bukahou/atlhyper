@@ -1,4 +1,5 @@
 import type { Translations } from "@/types/i18n";
+import { uiJa } from "./ui-ja";
 import { jaNotifications } from "./notify-ja";
 import { jaIncidentDetail, jaIncidentGrouping } from "./incident-ja";
 
@@ -2593,4 +2594,5 @@ kubectl -n default set resources deployment/nginx-deployment --limits=memory=256
     groupSettings: "設定",
     groupAiops: "AIOps",
   },
+  ui: uiJa,
 };

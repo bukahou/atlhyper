@@ -4,7 +4,9 @@ package admin
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -43,63 +45,22 @@ type AuditLogResponse struct {
 	ErrorMessage   string `json:"errorMessage,omitempty"`
 	IP             string `json:"ip"`
 	DurationMs     int64  `json:"durationMs"`
+	CommandID      string `json:"commandId,omitempty"` // 这次操作下发的指令；展开时按它取执行结果
 }
 
 // List 获取审计日志列表
 // GET /api/v2/audit/logs
-// 查询参数：user_id, source, action, since, until, limit, offset
+// 查询参数：userId, source, action, kind（operation / read）, success（true / false）, since, until, limit, offset
 func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
-	// 解析查询参数
-	query := r.URL.Query()
-	opts := database.AuditQueryOpts{
-		Limit:  50, // 默认
-		Offset: 0,
-	}
-
-	if userIDStr := query.Get("userId"); userIDStr != "" {
-		if userID, err := strconv.ParseInt(userIDStr, 10, 64); err == nil {
-			opts.UserID = userID
-		}
-	}
-
-	if source := query.Get("source"); source != "" {
-		opts.Source = source
-	}
-
-	if action := query.Get("action"); action != "" {
-		opts.Action = action
-	}
-
-	if since := query.Get("since"); since != "" {
-		if t, err := time.Parse(time.RFC3339, since); err == nil {
-			opts.Since = t
-		}
-	}
-
-	if until := query.Get("until"); until != "" {
-		if t, err := time.Parse(time.RFC3339, until); err == nil {
-			opts.Until = t
-		}
-	}
-
-	if limitStr := query.Get("limit"); limitStr != "" {
-		if limit, err := strconv.Atoi(limitStr); err == nil && limit > 0 {
-			if limit > 200 {
-				limit = 200 // 最大限制
-			}
-			opts.Limit = limit
-		}
-	}
-
-	if offsetStr := query.Get("offset"); offsetStr != "" {
-		if offset, err := strconv.Atoi(offsetStr); err == nil && offset >= 0 {
-			opts.Offset = offset
-		}
+	opts, err := parseAuditQuery(r.URL.Query())
+	if err != nil {
+		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
@@ -119,7 +80,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 转换响应
-	var responses []AuditLogResponse
+	responses := make([]AuditLogResponse, 0, len(logs)) // 没有记录时返回空数组，不是 null
 	for _, log := range logs {
 		responses = append(responses, AuditLogResponse{
 			ID:             log.ID,
@@ -138,6 +99,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			ErrorMessage:   log.ErrorMessage,
 			IP:             log.IP,
 			DurationMs:     log.DurationMs,
+			CommandID:      log.CommandID,
 		})
 	}
 
@@ -154,4 +116,53 @@ func summarizeRequest(body string) string {
 		return body[:100] + "..."
 	}
 	return body
+}
+
+// parseAuditQuery 解析审计列表的查询参数。新加的筛选（kind、success）和时间写错时直接拒绝，
+// 不静默当成「不筛」，免得用户以为看到的是筛选后的结果。
+func parseAuditQuery(query url.Values) (database.AuditQueryOpts, error) {
+	opts := database.AuditQueryOpts{Limit: 50}
+	if v := query.Get("userId"); v != "" {
+		if id, err := strconv.ParseInt(v, 10, 64); err == nil {
+			opts.UserID = id
+		}
+	}
+	opts.Source = query.Get("source")
+	opts.Action = query.Get("action")
+	if v := query.Get("kind"); v != "" {
+		if _, ok := database.AuditActionsByKind[v]; !ok {
+			return opts, fmt.Errorf("kind 只能是 operation 或 read")
+		}
+		opts.Kind = v
+	}
+	if v := query.Get("success"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return opts, fmt.Errorf("success 只能是 true 或 false")
+		}
+		opts.Success = &b
+	}
+	for _, p := range []struct {
+		key string
+		dst *time.Time
+	}{{"since", &opts.Since}, {"until", &opts.Until}} {
+		if v := query.Get(p.key); v != "" {
+			t, err := time.Parse(time.RFC3339, v)
+			if err != nil {
+				return opts, fmt.Errorf("%s 要用 RFC 3339 时间", p.key)
+			}
+			*p.dst = t
+		}
+	}
+	if v := query.Get("limit"); v != "" {
+		if limit, err := strconv.Atoi(v); err == nil && limit > 0 {
+			opts.Limit = min(limit, 200)
+		}
+	}
+	if v := query.Get("offset"); v != "" {
+		if offset, err := strconv.Atoi(v); err == nil && offset >= 0 {
+			opts.Offset = offset
+		}
+	}
+	return opts, nil
 }

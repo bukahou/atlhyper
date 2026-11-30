@@ -1,0 +1,97 @@
+"use client";
+
+/**
+ * 一块数据的各种状态（前端设计文档「四态」）：没接入集群 / 没权限 / 加载中 / 出错 / 没有数据 / 刷新失败。
+ * 判定顺序沿用旧界面的 resolveViewState（同一份规则），只换成新样式，并在前面加上「没权限」。
+ */
+import type { ReactNode } from "react";
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { resolveViewState } from "@/components/common/query-view-state";
+import { observeFailureReason } from "@/lib/observe-failure";
+import type { Permission } from "@/types/auth";
+import { Icon } from "@/ui/primitives/icons";
+import { Btn, Skeleton } from "@/ui/primitives/basic";
+import { Empty } from "@/ui/primitives/layout";
+import { paths } from "@/ui/paths";
+import { Locked } from "./Locked";
+
+interface QueryBlockProps<T> {
+  query: UseQueryResult<T>;
+  /** 这一块要的权限；主体没有时显示锁（查询本身也应以同样的条件 enabled） */
+  need?: Permission;
+  requireCluster?: boolean;
+  isEmpty?: (data: T) => boolean;
+  empty?: ReactNode;
+  /** 加载中时的骨架行数 */
+  skeletonLines?: number;
+  children: (data: T) => ReactNode;
+}
+
+export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, empty, skeletonLines = 3, children }: QueryBlockProps<T>) {
+  const { t } = useI18n();
+  const can = useCan();
+  const { hasCluster, listLoaded } = useCurrentCluster();
+  if (need && !can(need)) return <div className="card-bd"><Locked need={need} /></div>;
+
+  const data = query.data;
+  const hasData = data !== undefined;
+  const state = resolveViewState({
+    requireCluster,
+    clusterListLoaded: listLoaded,
+    hasCluster,
+    hasData,
+    isEmpty: hasData && isEmpty !== undefined && isEmpty(data),
+    isPending: query.isPending,
+    isError: query.isError,
+    isRefetchError: query.isRefetchError,
+  });
+  const s = t.ui.states;
+  const reason = query.error ? observeFailureReason(query.error, t.observeFailure) : null;
+
+  if (state === "no-cluster") {
+    return (
+      <div className="card-bd">
+        <div className="lock">
+          <Icon name="server" />
+          <b>{s.noClusterTitle}</b>
+          <span>{s.noClusterDesc}</span>
+          <Btn small variant="primary" href={paths.settings("clusters")}>{s.goRegister}</Btn>
+        </div>
+      </div>
+    );
+  }
+  if (state === "error") {
+    return (
+      <div className="card-bd">
+        <div className="lock">
+          <Icon name="alert" />
+          <b>{s.loadFailed}</b>
+          {reason && <span>{reason}</span>}
+          <Btn small onClick={() => void query.refetch()}>{t.ui.common.retry}</Btn>
+        </div>
+      </div>
+    );
+  }
+  if (state === "loading" || data === undefined) {
+    return (
+      <div className="card-bd" aria-busy="true" aria-label={s.loading}>
+        {Array.from({ length: skeletonLines }, (_, i) => <Skeleton key={i} width={i === 0 ? "40%" : i % 2 ? "100%" : "80%"} />)}
+      </div>
+    );
+  }
+  if (state === "empty") return <Empty>{empty}</Empty>;
+  return (
+    <>
+      {state === "stale" && (
+        <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
+          <Icon name="alert" />
+          <span>{s.refreshFailed}{reason ? `：${reason}` : ""}</span>
+        </p>
+      )}
+      {children(data)}
+    </>
+  );
+}

@@ -151,12 +151,20 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
+      - name: Short SHA
+        id: sha
+        run: echo "sha7=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
       - name: Build & push by digest
         id: build
         uses: docker/build-push-action@v6
         with:
           context: . # 构建上下文是仓库根（Dockerfile 里 COPY 的路径都相对仓库根）
           file: deploy/docker/Dockerfile.${{ matrix.service }}
+          # 组件自报的版本 = 镜像标签（与 ③ 打的标签同一个算法）
+          build-args: |
+            VERSION=${{ needs.plan.outputs.tag_prefix }}-${{ steps.sha.outputs.sha7 }}
+            COMMIT=${{ github.sha }}
           platforms: linux/${{ matrix.arch }}
           provenance: false # 关掉 attestation，否则 manifest 里会混进非架构条目
           outputs: type=image,name=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/atlhyper-${{ matrix.service }},push-by-digest=true,name-canonical=true,push=true

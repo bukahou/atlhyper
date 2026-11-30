@@ -1,0 +1,62 @@
+/**
+ * 新界面所有页面地址的唯一出处（守卫测试：新界面里的跳转地址只能来自这里）。
+ *
+ * 开发期间新界面在 /next 下，和旧界面并行；全部做完切换时 UI_BASE 改成 ""。
+ * 还没在新界面做出来的页面，暂时指向旧界面的对应页（做完一页删一项）；
+ * 旧界面也没有的（错误、AI 应用），返回 null，导航里显示为「开发中」。
+ */
+
+export const UI_BASE = "/next";
+
+const ui = (path = "") => `${UI_BASE}${path}`;
+
+/** 还没做出来、暂时指向旧界面的页面 */
+const LEGACY = {
+  home: "/overview",
+  incidents: "/aiops/incidents",
+  services: "/observe/apm",
+  infra: "/observe/metrics",
+  logs: "/observe/logs",
+  traces: "/observe/apm",
+  slo: "/observe/slo",
+  ask: "/aiops/chat",
+} as const;
+
+export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
+export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
+
+export type NotifyTab = "recv" | "rule" | "silence" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "silence", "sent", "policy"];
+
+export const paths = {
+  root: () => ui(),
+  home: () => LEGACY.home,
+  incidents: () => LEGACY.incidents,
+  services: () => LEGACY.services,
+  errors: (): string | null => null,
+  aiApps: (): string | null => null,
+  infra: () => LEGACY.infra,
+  logs: () => LEGACY.logs,
+  traces: () => LEGACY.traces,
+  slo: () => LEGACY.slo,
+  ask: () => LEGACY.ask,
+  askConversation: (_id: string) => LEGACY.ask,
+  settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
+  notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
+  /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
+  login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
+  kit: () => ui("/kit"),
+};
+
+/** 地址是不是新界面里的页面（跨两套根布局的跳转要整页加载，见 shell 的链接组件） */
+export function isNewUiPath(href: string): boolean {
+  return href === UI_BASE || href.startsWith(`${UI_BASE}/`) || href.startsWith(`${UI_BASE}?`);
+}
+
+/**
+ * 登录后要回到的地址：只接受新界面里的站内地址（防止开放跳转），其它一律回总览。
+ */
+export function safeReturnPath(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://")) return paths.home();
+  return isNewUiPath(raw) && !raw.startsWith(paths.login()) ? raw : paths.home();
+}

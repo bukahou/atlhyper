@@ -1,3 +1,4 @@
+import type { UiTranslations } from "./i18n-ui";
 /**
  * 国际化类型定义
  */
@@ -2714,6 +2715,8 @@ export interface Translations {
   dataSource: DataSourceTranslations;
   event: EventTranslations;
   githubPage: GitHubPageTranslations;
+  /** 新界面（/next）的文案，见 types/i18n-ui.ts */
+  ui: UiTranslations;
 }
 
 // 国际化上下文

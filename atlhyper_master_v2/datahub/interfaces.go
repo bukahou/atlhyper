@@ -24,7 +24,7 @@ type Store interface {
 	// ==================== Agent 状态 ====================
 
 	// UpdateHeartbeat 更新 Agent 心跳
-	UpdateHeartbeat(clusterID string) error
+	UpdateHeartbeat(clusterID, version string) error
 
 	// GetAgentStatus 获取 Agent 状态
 	GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error)

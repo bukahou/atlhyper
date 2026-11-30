@@ -72,6 +72,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 设置 · 关于：各组件的版本与状态
+         * @description 组件的确切版本对攻击者有用，所以和审计同一档权限（2 级）。某一部分取不到时它的 state 为 unknown，不让整页失败
+         */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/audit/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 审计记录（最新的在前） */
+        get: operations["listAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 已授权的仓库，带对应的服务与最近一次提交 */
+        get: operations["listGitHubRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/repos/{owner}/{repo}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 把一个仓库对应的服务整组换掉（空数组 = 清掉） */
+        put: operations["setGitHubRepoServices"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/service-accounts": {
         parameters: {
             query?: never;
@@ -171,6 +242,98 @@ export interface components {
             maxState: number;
             name: string;
             type: string;
+        };
+        AuditLogListResponse: {
+            message: string;
+            data: components["schemas"]["AuditLog"][];
+            /** @description 符合筛选条件的总条数（与列表同一份条件） */
+            total: number;
+        };
+        AuditLog: {
+            id: number;
+            /** Format: date-time */
+            timestamp: string;
+            userId: number;
+            username: string;
+            role: number;
+            source: string;
+            action: string;
+            resource: string;
+            method: string;
+            path: string;
+            /** @description 脱敏后的请求体前 100 个字符 */
+            requestSummary?: string;
+            status: number;
+            success: boolean;
+            errorMessage?: string;
+            ip: string;
+            durationMs: number;
+            /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
+            commandId?: string;
+        };
+        GitHubRepoListResponse: {
+            data: components["schemas"]["GitHubRepo"][];
+        };
+        GitHubRepo: {
+            fullName: string;
+            defaultBranch: string;
+            private: boolean;
+            mappingEnabled: boolean;
+            services: components["schemas"]["RepoServiceRef"][];
+            lastCommit?: components["schemas"]["GitHubCommit"];
+            /**
+             * @description unavailable = 这一次没从 GitHub 取到（比如限流），lastCommit 不出现
+             * @enum {string}
+             */
+            lastCommitStatus: "ok" | "unavailable";
+        };
+        GitHubCommit: {
+            sha: string;
+            message: string;
+            author: string;
+            avatarUrl: string;
+            /** Format: date-time */
+            date: string;
+        };
+        RepoServiceRef: {
+            namespace: string;
+            name: string;
+        };
+        AboutResponse: {
+            master: {
+                /** @description 与镜像标签一致；本地构建为 local 或 unknown */
+                version: string;
+                commit: string;
+                /** Format: date-time */
+                startedAt: string;
+            };
+            /** @description 数据库表结构版本（迁移编号） */
+            schemaVersion: number;
+            agents: {
+                clusterId: string;
+                /** @description 旧版 Agent 不报时为 unknown */
+                version: string;
+                /** @enum {string} */
+                status: "online" | "offline";
+                lastSeen: string;
+            }[];
+            components: components["schemas"]["AboutComponent"][];
+        };
+        AboutComponent: {
+            /** @description master / agent:<集群> / telemetry:<集群> / llm */
+            key: string;
+            /** @enum {string} */
+            state: "ok" | "warn" | "down" | "unknown";
+            detail: {
+                /**
+                 * @description 说明的代码，前端按它出中日文
+                 * @enum {string}
+                 */
+                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown";
+                params: {
+                    [key: string]: unknown;
+                };
+            };
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1168,6 +1331,163 @@ export interface operations {
             };
             /** @description 数据尚未就绪 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listAuditLogs: {
+        parameters: {
+            query?: {
+                userId?: number;
+                /** @description web / mcp / ai */
+                source?: string;
+                action?: string;
+                /** @description operation = 改动了东西（新建、修改、删除、执行、吊销）；read = 读取敏感内容 */
+                kind?: "operation" | "read";
+                success?: boolean;
+                since?: string;
+                until?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogListResponse"];
+                };
+            };
+            /** @description 参数写错（kind、success、since、until） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listGitHubRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没连 GitHub 时 data 为空数组） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoListResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    setGitHubRepoServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                repo: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    services: components["schemas"]["RepoServiceRef"][];
+                };
+            };
+        };
+        responses: {
+            /** @description 已保存（重复的合并） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        services: components["schemas"]["RepoServiceRef"][];
+                    };
+                };
+            };
+            /** @description 仓库名、命名空间或服务名不合法，或请求体不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

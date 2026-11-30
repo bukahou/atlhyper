@@ -4,16 +4,8 @@
 package agentsdk
 
 import (
-	"time"
-
 	"AtlHyper/model_v3/command"
 )
-
-// HeartbeatRequest 心跳请求
-type HeartbeatRequest struct {
-	ClusterID string    `json:"clusterId"`
-	Timestamp time.Time `json:"timestamp"`
-}
 
 // HeartbeatResponse 心跳响应
 type HeartbeatResponse struct {

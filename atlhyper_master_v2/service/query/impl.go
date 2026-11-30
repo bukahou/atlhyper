@@ -30,7 +30,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 )
 
-// QueryService Query 层的对外入口：11 个功能域小服务的组合
+// QueryService Query 层的对外入口：12 个功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
 	*OTelQuery
@@ -43,6 +43,7 @@ type QueryService struct {
 	*ClusterRegistryQuery
 	*NotifyQuery
 	*ServiceAccountQuery
+	*AboutQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -92,14 +93,15 @@ func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *enric
 
 // OverviewQuery 集群概览、Agent 状态、指令状态与 K8s 事件查询（满足 service.QueryOverview）
 type OverviewQuery struct {
-	store     datahub.Store
-	bus       mq.Producer
-	eventRepo database.ClusterEventRepository
+	store       datahub.Store
+	bus         mq.Producer
+	eventRepo   database.ClusterEventRepository
+	commandRepo database.CommandHistoryRepository // 指令已不在内存队列里时查历史；可为 nil
 }
 
 // NewOverviewQuery 创建 OverviewQuery
-func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository) *OverviewQuery {
-	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo}
+func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository, commandRepo database.CommandHistoryRepository) *OverviewQuery {
+	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo, commandRepo: commandRepo}
 }
 
 // AdminQuery 审计、指令历史、事件历史与 AI 设置查询（满足 service.QueryAdmin）
@@ -123,11 +125,12 @@ func NewAdminQuery(eventRepo database.ClusterEventRepository, auditRepo database
 type GitHubQuery struct {
 	githubInstallRepo database.GitHubInstallationRepository
 	repoConfigRepo    database.RepoConfigRepository
+	repoServiceRepo   database.RepoServiceRepository
 }
 
 // NewGitHubQuery 创建 GitHubQuery
-func NewGitHubQuery(githubInstallRepo database.GitHubInstallationRepository, repoConfigRepo database.RepoConfigRepository) *GitHubQuery {
-	return &GitHubQuery{githubInstallRepo: githubInstallRepo, repoConfigRepo: repoConfigRepo}
+func NewGitHubQuery(repos GitHubRepos) *GitHubQuery {
+	return &GitHubQuery{githubInstallRepo: repos.GitHubInstall, repoConfigRepo: repos.RepoConfig, repoServiceRepo: repos.RepoServices}
 }
 
 // UserQuery 用户与外部身份查询（满足 service.QueryUser）
@@ -198,6 +201,7 @@ type AdminRepos struct {
 type GitHubRepos struct {
 	GitHubInstall database.GitHubInstallationRepository
 	RepoConfig    database.RepoConfigRepository
+	RepoServices  database.RepoServiceRepository
 }
 
 // QueryServiceDeps QueryService 全部依赖
@@ -221,23 +225,27 @@ type QueryServiceDeps struct {
 
 	ServiceAccountRepo ServiceAccountReader // 必需（服务账号管理页）
 	APITokenRepo       APITokenReader       // 必需（服务账号管理页、访问令牌校验）
+
+	About AboutDeps // 关于页：表结构版本、启动时间
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
 func NewQueryService(deps QueryServiceDeps) *QueryService {
-	return &QueryService{
+	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
 		OTelQuery:     NewOTelQuery(deps.Store),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
-		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo),
+		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit, deps.AdminRepos.Command,
 			deps.AdminRepos.AIProvider, deps.AdminRepos.AISettings, deps.AdminRepos.AIModel,
 			deps.AdminRepos.AIBudget, deps.AdminRepos.AIReport),
-		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos.GitHubInstall, deps.GitHubRepos.RepoConfig),
+		GitHubQuery:          NewGitHubQuery(deps.GitHubRepos),
 		UserQuery:            NewUserQuery(deps.UserRepo, deps.IdentityRepo),
 		ClusterRegistryQuery: NewClusterRegistryQuery(deps.Store, deps.ClusterRepo, deps.ClusterAuthStatus),
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
+	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
+	return q
 }

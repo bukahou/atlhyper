@@ -22,7 +22,7 @@ type Processor interface {
 	ProcessSnapshot(clusterID string, snapshot *cluster.ClusterSnapshot) error
 
 	// ProcessHeartbeat 处理心跳
-	ProcessHeartbeat(clusterID string) error
+	ProcessHeartbeat(clusterID, version string) error
 }
 
 // processorImpl Processor 实现
@@ -117,11 +117,11 @@ func (p *processorImpl) ProcessSnapshot(clusterID string, snapshot *cluster.Clus
 }
 
 // ProcessHeartbeat 处理心跳
-func (p *processorImpl) ProcessHeartbeat(clusterID string) error {
+func (p *processorImpl) ProcessHeartbeat(clusterID, version string) error {
 	if clusterID == "" {
 		return fmt.Errorf("cluster_id required")
 	}
-	return p.store.UpdateHeartbeat(clusterID)
+	return p.store.UpdateHeartbeat(clusterID, version)
 }
 
 // validateSnapshot 校验快照

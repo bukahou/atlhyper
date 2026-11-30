@@ -36,6 +36,7 @@ func (d *fakeDirectory) GetByTokenHash(_ context.Context, tokenHash string) (*da
 type fakeProcessor struct {
 	snapshots  []string
 	heartbeats []string
+	versions   []string
 }
 
 func (p *fakeProcessor) ProcessSnapshot(clusterID string, _ *cluster.ClusterSnapshot) error {
@@ -43,8 +44,9 @@ func (p *fakeProcessor) ProcessSnapshot(clusterID string, _ *cluster.ClusterSnap
 	return nil
 }
 
-func (p *fakeProcessor) ProcessHeartbeat(clusterID string) error {
+func (p *fakeProcessor) ProcessHeartbeat(clusterID, version string) error {
 	p.heartbeats = append(p.heartbeats, clusterID)
+	p.versions = append(p.versions, version)
 	return nil
 }
 
@@ -384,5 +386,29 @@ func TestRequireProtocol(t *testing.T) {
 	h(rec, req)
 	if !called {
 		t.Error("当前版本应照常处理")
+	}
+}
+
+// 心跳带了版本就记下；旧版 Agent 不带请求体、或请求体读不懂，照样记心跳，版本为空；超长的截断
+func TestHeartbeat_RecordsAgentVersion(t *testing.T) {
+	long := strings.Repeat("v", 200)
+	for _, c := range []struct {
+		name, body, want string
+	}{
+		{"带版本", `{"version":"dev-1a2b3c4"}`, "dev-1a2b3c4"},
+		{"旧版不带请求体", ``, ""},
+		{"读不懂", `not json`, ""},
+		{"超长", `{"version":"` + long + `"}`, long[:64]},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newAuthFixture(t, AuthModeEnforce)
+			rec := f.do(http.MethodPost, "/agent/heartbeat", f.tokenC1, "", []byte(c.body))
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+			}
+			if len(f.processor.versions) != 1 || f.processor.versions[0] != c.want {
+				t.Errorf("versions = %q, want [%q]", f.processor.versions, c.want)
+			}
+		})
 	}
 }
