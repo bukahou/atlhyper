@@ -112,6 +112,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/resources/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数） */
+        get: operations["getResourceCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/audit/logs": {
         parameters: {
             query?: never;
@@ -432,6 +449,34 @@ export interface components {
             from: number;
             /** Format: int64 */
             to: number;
+        };
+        /**
+         * @description 小写的 K8s 类型（18 类）
+         * @enum {string}
+         */
+        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "pod" | "service" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
+        /**
+         * @description 基础设施的页签
+         * @enum {string}
+         */
+        ResourceGroup: "workloads" | "pods" | "network" | "storage" | "config" | "events";
+        ResourceCounts: {
+            /** @description 页签，按显示顺序 */
+            groups: {
+                key: components["schemas"]["ResourceGroup"];
+                count: number;
+                first: components["schemas"]["ResourceKind"];
+            }[];
+            /** @description K8s 资源左侧的分类，按显示顺序 */
+            sections: {
+                /** @enum {string} */
+                key: "workloads" | "instances" | "network" | "storage" | "config" | "policy" | "records";
+                kinds: {
+                    kind: components["schemas"]["ResourceKind"];
+                    group: components["schemas"]["ResourceGroup"];
+                    count: number;
+                }[];
+            }[];
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1526,6 +1571,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getResourceCounts: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceCounts"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

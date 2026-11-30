@@ -226,6 +226,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/resources/counts:
+    get:
+      operationId: getResourceCounts
+      summary: 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceCounts'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -1068,6 +1094,98 @@ components:
         to:
           type: integer
           format: int64
+    ResourceKind:
+      type: string
+      description: 小写的 K8s 类型（18 类）
+      enum:
+      - deployment
+      - statefulset
+      - daemonset
+      - job
+      - cronjob
+      - pod
+      - service
+      - ingress
+      - networkpolicy
+      - persistentvolume
+      - persistentvolumeclaim
+      - configmap
+      - secret
+      - serviceaccount
+      - resourcequota
+      - limitrange
+      - namespace
+      - event
+    ResourceGroup:
+      type: string
+      description: 基础设施的页签
+      enum:
+      - workloads
+      - pods
+      - network
+      - storage
+      - config
+      - events
+    ResourceCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - groups
+      - sections
+      properties:
+        groups:
+          type: array
+          description: 页签，按显示顺序
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - count
+            - first
+            properties:
+              key:
+                $ref: '#/components/schemas/ResourceGroup'
+              count:
+                type: integer
+              first:
+                $ref: '#/components/schemas/ResourceKind'
+        sections:
+          type: array
+          description: K8s 资源左侧的分类，按显示顺序
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - kinds
+            properties:
+              key:
+                type: string
+                enum:
+                - workloads
+                - instances
+                - network
+                - storage
+                - config
+                - policy
+                - records
+              kinds:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - kind
+                  - group
+                  - count
+                  properties:
+                    kind:
+                      $ref: '#/components/schemas/ResourceKind'
+                    group:
+                      $ref: '#/components/schemas/ResourceGroup'
+                    count:
+                      type: integer
     ErrorResponse:
       type: object
       additionalProperties: false
