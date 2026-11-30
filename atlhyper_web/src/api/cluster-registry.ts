@@ -31,6 +31,8 @@ export interface ClusterRegistryItem {
   lastSeen: string;
   /** 该集群最近一次上报是否带了有效令牌 */
   authenticated: boolean;
+  /** 最近一次心跳里自报的 Agent 版本；从未上报或旧版 Agent 为空串 */
+  agentVersion: string;
 }
 
 /** 登记集群的请求体 */

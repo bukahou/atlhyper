@@ -1,0 +1,119 @@
+"use client";
+
+/**
+ * 设置 · 集群：集群卡片（状态、Agent 版本与最近上报、接入令牌的前缀与签发时间）、怎么接入一个新集群。
+ * 需要 clusters.manage；没有时整页演示数据 + 横幅。令牌不到期（总纲待定 7），卡片显示签发时间。
+ */
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
+import type { ClusterRegistryItem } from "@/api/cluster-registry";
+import { useI18n } from "@/i18n/context";
+import { clusterRegistryQuery, issueClusterTokenMutation, unregisterClusterMutation } from "@/queries/cluster-registry";
+import { clusterWriteFailure } from "@/lib/cluster-registry-input";
+import { MOCK_CLUSTER_REGISTRY } from "@/mock/cluster-registry";
+import { fill } from "@/ui/format/template";
+import { Btn } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { TokenOnceModal } from "@/ui/overlays/TokenOnceModal";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { LockedAction } from "@/ui/states/Locked";
+import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { ClusterCards } from "./_parts/ClusterCards";
+import { ClusterModal } from "./_parts/ClusterModal";
+
+type Dialog =
+  | { kind: "register"; cluster: ClusterRegistryItem | null }
+  | { kind: "edit"; cluster: ClusterRegistryItem }
+  | { kind: "rotate"; cluster: ClusterRegistryItem }
+  | { kind: "remove"; cluster: ClusterRegistryItem }
+  | { kind: "token"; clusterId: string; token: string };
+
+export default function ClustersPage() {
+  const { t } = useI18n();
+  const c = t.ui.clusters;
+  const r = t.clusterRegistry;
+  const mode = useSettingsMode("clusters.manage");
+  const real = mode === "real";
+  const registry = useQuery(clusterRegistryQuery(real));
+  const issue = useMutation(issueClusterTokenMutation());
+  const unregister = useMutation(unregisterClusterMutation());
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const close = () => setDialog(null);
+  const fail = (e: unknown) => toast(`${t.ui.common.failedPrefix}${r.errors[clusterWriteFailure(e)]}`);
+  const showToken = (clusterId: string, token: string) => setDialog({ kind: "token", clusterId, token });
+  const issueFor = (cl: ClusterRegistryItem) => issue.mutate({ clusterId: cl.clusterId, deliverToken: (token) => showToken(cl.clusterId, token) }, { onError: fail });
+
+  const actions = real ? (
+    <Btn variant="primary" small icon="plus" onClick={() => setDialog({ kind: "register", cluster: null })}>{c.register}</Btn>
+  ) : (
+    <LockedAction need="clusters.manage">{c.register}</LockedAction>
+  );
+  const cards = (list: ClusterRegistryItem[]) =>
+    list.length === 0 ? (
+      <section className="card"><div className="empty">{c.empty}</div></section>
+    ) : (
+      <ClusterCards
+        clusters={list}
+        real={real}
+        onRegister={(cl) => setDialog({ kind: "register", cluster: cl })}
+        onToken={(cl) => (cl.tokenIssued ? setDialog({ kind: "rotate", cluster: cl }) : issueFor(cl))}
+        onEdit={(cl) => setDialog({ kind: "edit", cluster: cl })}
+        onRemove={(cl) => setDialog({ kind: "remove", cluster: cl })}
+      />
+    );
+  return (
+    <SettingsFrame section="clusters" mode={mode} actions={actions}>
+      {real ? <QueryBlock query={registry}>{cards}</QueryBlock> : cards(MOCK_CLUSTER_REGISTRY)}
+      <Card title={c.howto}>
+        <div className="card-bd">
+          <ol className="howto">
+            {c.steps.map((s) => (
+              <li key={s.title}>
+                <b>{s.title}</b>
+                <span>{s.body}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </Card>
+
+      {(dialog?.kind === "register" || dialog?.kind === "edit") && (
+        <ClusterModal mode={dialog.kind} cluster={dialog.cluster} onClose={close} onToken={showToken} />
+      )}
+      {dialog?.kind === "rotate" && (
+        <ConfirmModal
+          title={r.rotateConfirmTitle}
+          confirm={c.rotate}
+          pending={issue.isPending}
+          onClose={close}
+          onConfirm={() => issueFor(dialog.cluster)}
+        >
+          <p className="sm mut">{fill(r.rotateConfirmMessage, { name: dialog.cluster.name || dialog.cluster.clusterId })}</p>
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "remove" && (
+        <ConfirmModal
+          danger
+          title={r.unregisterConfirmTitle}
+          confirm={c.remove}
+          pending={unregister.isPending}
+          onClose={close}
+          onConfirm={() => unregister.mutate(dialog.cluster.clusterId, { onSuccess: () => { toast(r.unregisteredToast); close(); }, onError: fail })}
+        >
+          <p className="sm mut">{fill(r.unregisterConfirmMessage, { name: dialog.cluster.name || dialog.cluster.clusterId })}</p>
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "token" && (
+        <TokenOnceModal
+          title={c.tokenTitle}
+          subject={<>{`${r.tokenFor}：`}<span className="mono">{dialog.clusterId}</span></>}
+          token={dialog.token}
+          usage={r.tokenUsageHint}
+          onClose={close}
+        />
+      )}
+    </SettingsFrame>
+  );
+}

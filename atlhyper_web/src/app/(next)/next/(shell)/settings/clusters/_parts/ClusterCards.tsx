@@ -1,0 +1,72 @@
+"use client";
+
+import type { ClusterRegistryItem } from "@/api/cluster-registry";
+import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
+import { ago, shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Btn, Dot, Tag } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { LockedAction } from "@/ui/states/Locked";
+
+export interface ClusterHandlers {
+  onRegister: (c: ClusterRegistryItem) => void;
+  onToken: (c: ClusterRegistryItem) => void;
+  onEdit: (c: ClusterRegistryItem) => void;
+  onRemove: (c: ClusterRegistryItem) => void;
+}
+
+export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegistryItem[]; real: boolean } & ClusterHandlers) {
+  const { t } = useI18n();
+  const c = t.ui.clusters;
+  const now = useNow(30_000);
+  const since = (iso: string) => ago(iso, now, t.ui.time.ago);
+  return (
+    <div className="prov">
+      {clusters.map((cl) => {
+        const state = cl.registered ? cl.status : "unregistered";
+        const tone = state === "online" ? "ok" : state === "offline" ? "warn" : "";
+        const tagText = state === "offline" && cl.lastSeen ? fill(c.offlineFor, { time: since(cl.lastSeen) }) : c.status[state];
+        return (
+          <section className="card pad" key={cl.clusterId}>
+            <div className="row">
+              <span className="nm">
+                <Dot tone={tone} />
+                <b>{cl.name || cl.clusterId}</b>
+              </span>
+              <span className="end">
+                <Tag tone={tone}>{tagText}</Tag>
+              </span>
+            </div>
+            {cl.name && cl.name !== cl.clusterId && <p className="sm mono mut2">{cl.clusterId}</p>}
+            {cl.description && <p className="sm mut">{cl.description}</p>}
+            <p className="sm mut2">
+              {!cl.lastSeen ? c.agentNever : fill(cl.agentVersion ? c.agentReport : c.agentNoVersion, { version: cl.agentVersion, time: since(cl.lastSeen) })}
+            </p>
+            {cl.registered ? (
+              <p className="sm mut2">
+                <Icon name="key" /> {cl.tokenIssued ? fill(c.tokenLine, { prefix: cl.tokenPrefix, date: shortDateTime(cl.tokenIssuedAt, now) }) : c.tokenNone}
+              </p>
+            ) : (
+              <p className="sm mut">{c.unregisteredHint}</p>
+            )}
+            {cl.registered && cl.tokenIssued && cl.status === "online" && !cl.authenticated && <p className="sm t-warn">{c.agentNoToken}</p>}
+            <div className="row wrap">
+              {!real ? (
+                <LockedAction need="clusters.manage">{cl.registered ? c.rotate : c.registerHere}</LockedAction>
+              ) : !cl.registered ? (
+                <Btn small variant="primary" onClick={() => h.onRegister(cl)}>{c.registerHere}</Btn>
+              ) : (
+                <>
+                  <Btn small onClick={() => h.onToken(cl)}>{cl.tokenIssued ? c.rotate : c.issue}</Btn>
+                  <Btn small onClick={() => h.onEdit(cl)}>{c.editProfile}</Btn>
+                  <Btn small variant="ghost" onClick={() => h.onRemove(cl)}>{c.remove}</Btn>
+                </>
+              )}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
