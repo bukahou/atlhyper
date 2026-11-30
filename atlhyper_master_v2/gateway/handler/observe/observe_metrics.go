@@ -23,14 +23,18 @@ func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || otel.MetricsSummary == nil {
+	summary, err := h.querySvc.GetInfraSummary(r.Context(), clusterID)
+	switch {
+	case errors.Is(err, model.ErrSnapshotNotReady):
 		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		return
+	case err != nil:
+		handler.WriteError(w, http.StatusInternalServerError, "读取节点指标概要失败")
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
-		"data":    otel.MetricsSummary,
+		"data":    summary,
 	})
 }
 

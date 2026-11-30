@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/metrics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施页顶上四个数与「按命名空间」（节点指标概要 + 从 K8s 快照算的总量、申请比例、Pod 槽位） */
+        get: operations["getInfraSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/nodes": {
         parameters: {
             query?: never;
@@ -489,6 +506,66 @@ export interface components {
         NodeUsageSeries: {
             cpu: number[];
             memory: number[];
+        };
+        InfraSummaryResponse: {
+            message: string;
+            data: components["schemas"]["InfraSummary"];
+        };
+        InfraSummary: {
+            totalNodes: number;
+            onlineNodes: number;
+            /** Format: double */
+            avgCpuPct: number;
+            /** Format: double */
+            avgMemPct: number;
+            /** Format: double */
+            maxCpuPct: number;
+            /** Format: double */
+            maxMemPct: number;
+            /** Format: double */
+            maxCpuTemp: number;
+            /**
+             * Format: double
+             * @description 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
+             */
+            diskPct: number | null;
+            capacity: {
+                /** Format: double */
+                cpuCores: number;
+                /** Format: int64 */
+                memoryBytes: number;
+                /** Format: int64 */
+                diskBytes: number;
+            };
+            /** @description Pod 申请的量占各节点可分配之和的比例 */
+            requested: {
+                /** Format: double */
+                cpuPct: number;
+                /** Format: double */
+                memoryPct: number;
+            };
+            pods: {
+                running: number;
+                /** @description 各节点可分配的 Pod 数之和 */
+                capacity: number;
+                /** @description 单个节点最多能放几个 */
+                perNodeMax: number;
+            };
+            /** @description 按 CPU、内存占比中较大的一个从高到低 */
+            namespaces: {
+                name: string;
+                pods: number;
+                /**
+                 * Format: double
+                 * @description 当前用量占集群可分配的比例；没有 metrics-server 读数时为 null
+                 */
+                cpuPct: number | null;
+                /**
+                 * Format: double
+                 * @description 同上
+                 */
+                memoryPct: number | null;
+            }[];
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1397,6 +1474,56 @@ export interface operations {
             };
             /** @description 缺少或错误的参数 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getInfraSummary: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InfraSummaryResponse"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

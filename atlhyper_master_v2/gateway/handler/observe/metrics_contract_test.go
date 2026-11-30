@@ -14,8 +14,9 @@ import (
 // 只实现契约测试用到的两个查询，其余方法不会被调用
 type metricsQueryStub struct {
 	ObserveQuery
-	views  []model.NodeMetricsView
-	health *model.HardwareHealthResponse
+	views   []model.NodeMetricsView
+	health  *model.HardwareHealthResponse
+	summary *model.InfraSummary
 }
 
 func (s metricsQueryStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
@@ -61,4 +62,18 @@ func TestMetricsHardware_MatchesSpec(t *testing.T) {
 
 	rec := serveMetrics(t, h.MetricsHardware, "/api/v2/observe/metrics/hardware")
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/hardware", http.StatusOK, rec.Body.Bytes())
+}
+
+func (s metricsQueryStub) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {
+	return s.summary, nil
+}
+
+// 基础设施概要：同上
+func TestMetricsSummary_MatchesSpec(t *testing.T) {
+	var summary model.InfraSummary
+	contract.Fill(&summary, metricsEnumSamples...)
+	h := NewObserveHandler(nil, metricsQueryStub{summary: &summary})
+
+	rec := serveMetrics(t, h.MetricsSummary, "/api/v2/observe/metrics/summary")
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/summary", http.StatusOK, rec.Body.Bytes())
 }
