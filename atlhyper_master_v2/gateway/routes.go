@@ -257,7 +257,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute) // {name}/series
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/compare", observeH.MetricsCompare)
 

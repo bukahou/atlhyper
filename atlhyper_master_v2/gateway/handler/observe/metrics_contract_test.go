@@ -17,6 +17,7 @@ type metricsQueryStub struct {
 	views   []model.NodeMetricsView
 	health  *model.HardwareHealthResponse
 	summary *model.InfraSummary
+	detail  *model.NodeDetailView
 }
 
 func (s metricsQueryStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
@@ -79,4 +80,24 @@ func TestMetricsSummary_MatchesSpec(t *testing.T) {
 
 	rec := serveMetrics(t, h.MetricsSummary, "/api/v2/observe/metrics/summary")
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/summary", http.StatusOK, rec.Body.Bytes())
+}
+
+func (s metricsQueryStub) GetNodeDetail(context.Context, string, string) (*model.NodeDetailView, error) {
+	return s.detail, nil
+}
+
+// 单个节点：同上
+func TestMetricsNodeDetail_MatchesSpec(t *testing.T) {
+	var detail model.NodeDetailView
+	contract.Fill(&detail, metricsEnumSamples...)
+	h := NewObserveHandler(nil, metricsQueryStub{detail: &detail})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/observe/metrics/nodes/node-1?cluster_id=c1", nil)
+	req.SetPathValue("name", "node-1")
+	h.MetricsNodeDetail(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/nodes/{name}", http.StatusOK, rec.Body.Bytes())
 }

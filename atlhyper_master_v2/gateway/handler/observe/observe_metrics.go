@@ -168,18 +168,26 @@ func (h *ObserveHandler) MetricsNodeRoute(w http.ResponseWriter, r *http.Request
 		// 层 3: Command/MQ → ClickHouse（>60min，暂返回未就绪）
 		handler.WriteError(w, http.StatusNotFound, "时序数据未就绪")
 	} else {
-		// GET /api/v2/observe/metrics/nodes/{name} — 从快照过滤
-		if otel.MetricsNodes != nil {
-			for _, node := range otel.MetricsNodes {
-				if node.NodeName == nodeName {
-					handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-						"message": "获取成功",
-						"data":    node,
-					})
-					return
-				}
-			}
-		}
 		handler.WriteError(w, http.StatusNotFound, "节点未找到")
+	}
+}
+
+// MetricsNodeDetail GET /api/v2/observe/metrics/nodes/{name}：节点表那一行 + 硬件与系统
+func (h *ObserveHandler) MetricsNodeDetail(w http.ResponseWriter, r *http.Request) {
+	clusterID, ok := requireClusterID(r)
+	if !ok {
+		writeInvalidQuery(w, "cluster_id is required")
+		return
+	}
+	detail, err := h.querySvc.GetNodeDetail(r.Context(), clusterID, r.PathValue("name"))
+	switch {
+	case errors.Is(err, model.ErrSnapshotNotReady):
+		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+	case err != nil:
+		handler.WriteError(w, http.StatusInternalServerError, "读取节点失败")
+	case detail == nil:
+		handler.WriteError(w, http.StatusNotFound, "节点未找到")
+	default:
+		handler.WriteJSON(w, http.StatusOK, map[string]interface{}{"message": "获取成功", "data": detail})
 	}
 }

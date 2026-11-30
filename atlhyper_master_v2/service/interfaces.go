@@ -54,6 +54,8 @@ type QueryOTel interface {
 	GetHardwareHealth(ctx context.Context, clusterID string) (*model.HardwareHealthResponse, error)
 	// ListNodeMetricsViews 节点指标 + 派生值 + 各读数等级；集群还没有快照时返回 model.ErrSnapshotNotReady
 	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
+	// GetNodeDetail 单个节点 + 硬件与系统；没有快照时 model.ErrSnapshotNotReady，没有这个节点时 (nil, nil)
+	GetNodeDetail(ctx context.Context, clusterID, nodeName string) (*model.NodeDetailView, error)
 	// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 model.ErrSnapshotNotReady
 	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
 	// GetNodeComparison 节点横向对比表（硬件列复用 GetHardwareHealth 的判定）

@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/metrics/nodes/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 单个节点：节点表那一行的全部内容 + 硬件与系统 */
+        get: operations["getNodeDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/hardware": {
         parameters: {
             query?: never;
@@ -609,6 +626,28 @@ export interface components {
                 kind: string;
                 ref: string;
             };
+        };
+        NodeDetailResponse: {
+            message: string;
+            data: {
+                node: components["schemas"]["NodeMetricsView"];
+                system: components["schemas"]["NodeSystemInfo"];
+            };
+        };
+        /** @description 节点的硬件与系统；取不到的为空串 / 0（界面显示「—」） */
+        NodeSystemInfo: {
+            /** Format: double */
+            cpuCores: number;
+            arch: string;
+            /** Format: int64 */
+            memoryBytes: number;
+            os: string;
+            kernel: string;
+            kubelet: string;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            /** @description 能不能接新 Pod（没被封锁） */
+            schedulable: boolean;
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1636,6 +1675,58 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNodeDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeDetailResponse"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪，或没有这个节点 */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -17,6 +17,8 @@ interface PodListParams {
   namespace?: string;
   node?: string;
   phase?: string;
+  /** memory = 按当前内存用量从高到低（后端排） */
+  sort?: "memory";
   limit?: number;
   offset?: number;
 }

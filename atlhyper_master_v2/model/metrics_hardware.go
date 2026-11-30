@@ -263,3 +263,21 @@ const (
 	NodeStatusOK          = "ok"
 	NodeStatusUnknown     = "unknown" // 内存与主磁盘都没有读数：⛔ 不当成正常
 )
+
+// NodeDetailView 单个节点（GET /api/v2/observe/metrics/nodes/{name}）：节点表那一行的全部内容 + 硬件与系统
+type NodeDetailView struct {
+	Node   NodeMetricsView `json:"node"`
+	System NodeSystemInfo  `json:"system"`
+}
+
+// NodeSystemInfo 节点的硬件与系统（来自 K8s 的节点信息与节点指标；取不到的为空串 / 0，前端显示「—」）
+type NodeSystemInfo struct {
+	CPUCores      float64 `json:"cpuCores"`
+	Arch          string  `json:"arch"`
+	MemoryBytes   int64   `json:"memoryBytes"`
+	OS            string  `json:"os"`
+	Kernel        string  `json:"kernel"`
+	Kubelet       string  `json:"kubelet"`
+	UptimeSeconds int64   `json:"uptimeSeconds"`
+	Schedulable   bool    `json:"schedulable"` // 能不能接新 Pod（没被封锁）
+}

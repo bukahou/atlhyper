@@ -18,7 +18,7 @@ import type {
 
 // ==================== Pods (~25) ====================
 
-export const MOCK_PODS: PodItem[] = [
+const MOCK_POD_ROWS: Omit<PodItem, "usage">[] = [
   // --- geass namespace (6 services, on workers) ---
   { name: "geass-gateway-7b8d4f6c9-x2k9p", namespace: "geass", deployment: "geass-gateway", ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "45m", memoryText: "256Mi", startTime: "2026-02-19T08:30:00Z", node: "worker-1", age: "2d" },
   { name: "geass-auth-6d5c8e7f1-m4n7q", namespace: "geass", deployment: "geass-auth", ready: "1/1", phase: "Running", statusLevel: "success", restarts: 0, cpuText: "32m", memoryText: "192Mi", startTime: "2026-02-19T08:31:00Z", node: "worker-2", age: "2d" },
@@ -47,6 +47,9 @@ export const MOCK_PODS: PodItem[] = [
   // --- High restarts pod (visual variety) ---
   { name: "linkerd-viz-tap-8e2f4a6b1-c3d9g", namespace: "linkerd-viz", deployment: "linkerd-viz-tap", ready: "1/2", phase: "Running", statusLevel: "success", restarts: 47, cpuText: "52m", memoryText: "210Mi", startTime: "2026-02-14T12:00:00Z", node: "worker-1", age: "7d" },
 ];
+
+/** 演示数据没有用量占上限的比例（演示 Pod 没设上限） */
+export const MOCK_PODS: PodItem[] = MOCK_POD_ROWS.map((p) => ({ ...p, usage: { cpuLimitPct: null, memoryLimitPct: null } }));
 
 // ==================== Nodes (3) ====================
 
