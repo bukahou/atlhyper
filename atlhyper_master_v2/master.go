@@ -212,13 +212,14 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
-		About:       query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
-		Store:       store,
-		Bus:         bus,
-		EventRepo:   db.Event,
-		SLORepo:     db.SLO,
-		AIOpsEngine: aiopsEngine,
-		AIOpsAI:     aiopsEnricher,
+		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
+		ChangeEventRepo: db.ChangeEvents,
+		Store:           store,
+		Bus:             bus,
+		EventRepo:       db.Event,
+		SLORepo:         db.SLO,
+		AIOpsEngine:     aiopsEngine,
+		AIOpsAI:         aiopsEnricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      db.Audit,
 			Command:    db.Command,
@@ -353,6 +354,7 @@ func NewMaster() (*Master, error) {
 		},
 		Snapshots: store,
 		Events:    db.Event,
+		Changes:   svc,
 	}
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库

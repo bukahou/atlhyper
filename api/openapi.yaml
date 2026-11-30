@@ -180,6 +180,52 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/changes:
+    get:
+      operationId: listChanges
+      summary: 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
+      description: 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: entity
+        in: query
+        schema:
+          type: string
+        description: 只看这个对象，namespace/type/name（集群级对象用 _cluster 占位）
+      - name: kinds
+        in: query
+        schema:
+          type: string
+        description: 只看这些种类，逗号分隔（ChangeKind）
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 50
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChangeListResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -538,6 +584,20 @@ components:
         type: string
         minLength: 1
       description: 集群 ID
+    From:
+      name: from
+      in: query
+      schema:
+        type: string
+        format: date-time
+      description: 起点（RFC 3339）；不给时按接口的默认窗口往前推
+    To:
+      name: to
+      in: query
+      schema:
+        type: string
+        format: date-time
+      description: 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天
     ServiceAccountId:
       name: id
       in: path
@@ -842,6 +902,172 @@ components:
             params:
               type: object
               additionalProperties: true
+    ViewError:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      - code
+      description: 新接口的出错响应；界面按 code 出提示
+      properties:
+        error:
+          type: string
+          description: 给人看的错误说明（程序判断看 code，不看这段文字）
+        code:
+          $ref: '#/components/schemas/ViewErrorCode'
+    ViewErrorCode:
+      type: string
+      enum:
+      - invalid_params
+      - not_found
+      - cluster_offline
+      - upstream_timeout
+      - upstream_unavailable
+      - forbidden_field
+    ChangeKind:
+      type: string
+      enum:
+      - rollout
+      - scale
+      - config_changed
+      - cronjob_started
+      - job_finished
+      - node_cordoned
+      - node_uncordoned
+      - command
+    ChangeListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChangeItem'
+        total:
+          type: integer
+          format: int64
+          description: 时间窗内满足条件的总条数（可能多于 items）
+    ChangeItem:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - at
+      - kind
+      - entity
+      - detail
+      - actor
+      - source
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        kind:
+          $ref: '#/components/schemas/ChangeKind'
+        entity:
+          $ref: '#/components/schemas/ChangeEntity'
+        detail:
+          $ref: '#/components/schemas/ChangeDetail'
+        actor:
+          type: string
+          description: 操作人；K8s 侧发现的、或调用方无权看时为空串
+        source:
+          type: string
+          enum:
+          - k8s
+          - atlhyper
+    ChangeEntity:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - kind
+      - namespace
+      - name
+      properties:
+        key:
+          type: string
+          description: namespace/type/name（集群级对象用 _cluster 占位）
+        kind:
+          type: string
+          description: 小写类型，如 deployment / configmap / node
+        namespace:
+          type: string
+          description: 集群级对象为空串
+        name:
+          type: string
+    ChangeDetail:
+      type: object
+      additionalProperties: false
+      description: 前后差别（按种类出现其中几项）；不含配置内容与环境变量的值
+      properties:
+        images:
+          type: array
+          description: rollout：换了镜像的容器
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - container
+            - from
+            - to
+            properties:
+              container:
+                type: string
+              from:
+                type: string
+              to:
+                type: string
+        resourcesChanged:
+          type: boolean
+          description: rollout：requests / limits 改过
+        envCount:
+          $ref: '#/components/schemas/ChangeIntPair'
+        replicas:
+          $ref: '#/components/schemas/ChangeIntPair'
+        kind:
+          type: string
+          description: config_changed：configmap / secret
+        job:
+          type: string
+          description: cronjob_started：起的那个 Job 的名字
+        result:
+          type: string
+          enum:
+          - succeeded
+          - failed
+          description: job_finished
+        durationSeconds:
+          type: integer
+          format: int64
+          description: job_finished：开始到结束（取得到时才有）
+        action:
+          type: string
+          description: command：动作
+        status:
+          type: string
+          description: command：pending / running / success / failed / timeout
+        commandId:
+          type: string
+          description: command：指令编号（审计展开时用它取执行结果）
+    ChangeIntPair:
+      type: object
+      additionalProperties: false
+      required:
+      - from
+      - to
+      properties:
+        from:
+          type: integer
+          format: int64
+        to:
+          type: integer
+          format: int64
     ErrorResponse:
       type: object
       additionalProperties: false

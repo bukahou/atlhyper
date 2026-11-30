@@ -92,6 +92,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
+         */
+        get: operations["listChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/audit/logs": {
         parameters: {
             query?: never;
@@ -334,6 +354,84 @@ export interface components {
                     [key: string]: unknown;
                 };
             };
+        };
+        /** @description 新接口的出错响应；界面按 code 出提示 */
+        ViewError: {
+            /** @description 给人看的错误说明（程序判断看 code，不看这段文字） */
+            error: string;
+            code: components["schemas"]["ViewErrorCode"];
+        };
+        /** @enum {string} */
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field";
+        /** @enum {string} */
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command";
+        ChangeListResponse: {
+            items: components["schemas"]["ChangeItem"][];
+            /**
+             * Format: int64
+             * @description 时间窗内满足条件的总条数（可能多于 items）
+             */
+            total: number;
+        };
+        ChangeItem: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            kind: components["schemas"]["ChangeKind"];
+            entity: components["schemas"]["ChangeEntity"];
+            detail: components["schemas"]["ChangeDetail"];
+            /** @description 操作人；K8s 侧发现的、或调用方无权看时为空串 */
+            actor: string;
+            /** @enum {string} */
+            source: "k8s" | "atlhyper";
+        };
+        ChangeEntity: {
+            /** @description namespace/type/name（集群级对象用 _cluster 占位） */
+            key: string;
+            /** @description 小写类型，如 deployment / configmap / node */
+            kind: string;
+            /** @description 集群级对象为空串 */
+            namespace: string;
+            name: string;
+        };
+        /** @description 前后差别（按种类出现其中几项）；不含配置内容与环境变量的值 */
+        ChangeDetail: {
+            /** @description rollout：换了镜像的容器 */
+            images?: {
+                container: string;
+                from: string;
+                to: string;
+            }[];
+            /** @description rollout：requests / limits 改过 */
+            resourcesChanged?: boolean;
+            envCount?: components["schemas"]["ChangeIntPair"];
+            replicas?: components["schemas"]["ChangeIntPair"];
+            /** @description config_changed：configmap / secret */
+            kind?: string;
+            /** @description cronjob_started：起的那个 Job 的名字 */
+            job?: string;
+            /**
+             * @description job_finished
+             * @enum {string}
+             */
+            result?: "succeeded" | "failed";
+            /**
+             * Format: int64
+             * @description job_finished：开始到结束（取得到时才有）
+             */
+            durationSeconds?: number;
+            /** @description command：动作 */
+            action?: string;
+            /** @description command：pending / running / success / failed / timeout */
+            status?: string;
+            /** @description command：指令编号（审计展开时用它取执行结果） */
+            commandId?: string;
+        };
+        ChangeIntPair: {
+            /** Format: int64 */
+            from: number;
+            /** Format: int64 */
+            to: number;
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1139,6 +1237,10 @@ export interface components {
     parameters: {
         /** @description 集群 ID */
         ClusterId: string;
+        /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+        From: string;
+        /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+        To: string;
         /** @description 服务账号 id */
         ServiceAccountId: number;
         /** @description 访问令牌 id */
@@ -1365,6 +1467,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AboutResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listChanges: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 只看这个对象，namespace/type/name（集群级对象用 _cluster 占位） */
+                entity?: string;
+                /** @description 只看这些种类，逗号分隔（ChangeKind） */
+                kinds?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeListResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */

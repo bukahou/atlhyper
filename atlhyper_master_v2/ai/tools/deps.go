@@ -55,6 +55,7 @@ type Deps struct {
 	SummarizeIncident func(ctx context.Context, incidentID string) (any, error)
 	Snapshots         SnapshotReader
 	Events            EventLogReader
+	Changes           ChangesReader
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope

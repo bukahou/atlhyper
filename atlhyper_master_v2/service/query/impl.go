@@ -18,6 +18,8 @@
 //	ClusterRegistryQuery  cluster_registry.go
 //	NotifyQuery           notify.go
 //	ServiceAccountQuery   service_account_token.go
+//	AboutQuery            about.go
+//	ChangeQuery           changes.go
 package query
 
 import (
@@ -44,6 +46,7 @@ type QueryService struct {
 	*NotifyQuery
 	*ServiceAccountQuery
 	*AboutQuery
+	*ChangeQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -227,6 +230,8 @@ type QueryServiceDeps struct {
 	APITokenRepo       APITokenReader       // 必需（服务账号管理页、访问令牌校验）
 
 	About AboutDeps // 关于页：表结构版本、启动时间
+
+	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -247,5 +252,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
+	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	return q
 }

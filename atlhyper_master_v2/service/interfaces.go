@@ -277,6 +277,12 @@ type QueryAbout interface {
 	GetAbout(ctx context.Context) (*model.AboutResponse, error)
 }
 
+// QueryChanges 变更时间线
+type QueryChanges interface {
+	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
+	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
+}
+
 // Query 只读查询接口
 type Query interface {
 	QueryK8s
@@ -291,6 +297,7 @@ type Query interface {
 	QueryNotify
 	QueryServiceAccounts
 	QueryAbout
+	QueryChanges
 }
 
 // OpsSLO SLO 写入操作
