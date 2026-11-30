@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 基础设施 · 节点：结论、页签、四个数（CPU / 内存 / 磁盘 / Pod）、节点表、按命名空间。
+ * 基础设施 · 节点：结论、页签、四个数（CPU / 内存 / 磁盘 / Pod）、节点表、硬件健康、按命名空间。
  * 都是 0 级数据（metrics.read），访客也看真实数据。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { InfraTabs } from "@/ui/infra/InfraTabs";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { HardwareCard } from "./_parts/HardwareCard";
 import { InfraStats } from "./_parts/InfraStats";
 import { NamespacesCard } from "./_parts/NamespacesCard";
 import { NodesCard } from "./_parts/NodesCard";
@@ -33,6 +34,7 @@ export default function InfraPage() {
       <InfraTabs on="nodes" />
       <InfraStats query={summary} />
       <NodesCard query={nodes} summary={summary.data} />
+      <HardwareCard />
       <NamespacesCard query={summary} />
     </main>
   );
