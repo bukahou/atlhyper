@@ -29,10 +29,19 @@ export type NodeLevels = Schemas["NodeLevels"];
 /** 节点指标列表的一项：上报的读数 + 后端派生值 + 后端判定的等级 */
 export type NodeMetricsView = Schemas["NodeMetricsView"];
 
-/** 上报的读数部分（不含后端派生值与等级） */
+/** 基础设施页顶上四个数与「按命名空间」（内嵌原有的概要字段） */
+export type InfraSummary = Schemas["InfraSummary"];
+
+/** 集群节点指标快照：汇总 + 每个节点的当前读数（旧指标页一次取两份） */
+export interface ClusterNodeMetricsSnapshot {
+  summary: InfraSummary;
+  nodes: NodeMetricsView[];
+}
+
+/** 上报的读数部分（不含后端派生值、等级，以及从 K8s 快照补的角色、Pod 数、曲线、状态） */
 export type NodeMetrics = Omit<
   NodeMetricsView,
-  "primaryDiskIndex" | "cpuLoadPerCore" | "fileFdUsagePct" | "conntrackUsagePct" | "levels"
+  "primaryDiskIndex" | "cpuLoadPerCore" | "fileFdUsagePct" | "conntrackUsagePct" | "levels" | "role" | "pods" | "series" | "status"
 >;
 
 // ============================================================================
@@ -61,3 +70,6 @@ export interface Summary {
   maxMemPct: number;
   maxCpuTemp: number;
 }
+
+/** 某个节点的历史时序，按指标分组：{ cpu: Point[], memory: Point[], ... } */
+export type NodeMetricsHistory = Record<string, Point[]>;

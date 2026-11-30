@@ -3,7 +3,7 @@
 import { AlertTriangle, Server } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { hardwareStatusChip } from "@/lib/hardware-status";
-import type { ClusterNodeMetricsSnapshot } from "@/datasource/metrics";
+import type { ClusterNodeMetricsSnapshot } from "@/types/node-metrics";
 import type { HardwareHealth } from "@/types/hardware";
 import { ClusterOverviewChart } from "./ClusterOverviewChart";
 import { HardwareMatrix } from "./HardwareMatrix";

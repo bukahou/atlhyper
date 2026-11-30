@@ -18,6 +18,7 @@ export const sessionKeys = {
 // 其余域的键按域分文件，统一从这里导出：使用方只认 keys.ts 这一个入口
 export * from "./keys-aiops";
 export * from "./keys-management";
+export * from "./keys-ui";
 
 export const overviewKeys = {
   cluster: (clusterId: string, mode: DataSourceMode) => ["overview", "cluster", { clusterId, mode }] as const,
@@ -139,11 +140,11 @@ export const observeKeys = {
 
 export const metricsKeys = {
   all: ["metrics"] as const,
-  snapshot: (clusterId: string, mode: DataSourceMode) => ["metrics", "snapshot", { clusterId, mode }] as const,
-  hardware: (clusterId: string, mode: DataSourceMode) => ["metrics", "hardware", { clusterId, mode }] as const,
+  snapshot: (clusterId: string) => ["metrics", "snapshot", { clusterId }] as const,
+  hardware: (clusterId: string) => ["metrics", "hardware", { clusterId }] as const,
   /** 节点与小时数进键：每个「节点 + 时间范围」各自缓存 */
-  nodeHistory: (clusterId: string, mode: DataSourceMode, nodeName: string, hours: number) =>
-    ["metrics", "node-history", { clusterId, mode, nodeName, hours }] as const,
+  nodeHistory: (clusterId: string, nodeName: string, hours: number) =>
+    ["metrics", "node-history", { clusterId, nodeName, hours }] as const,
 };
 
 export const logsKeys = {

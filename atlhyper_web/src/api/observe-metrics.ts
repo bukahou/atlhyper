@@ -4,13 +4,13 @@
 
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { NodeMetricsView, Summary } from "@/types/node-metrics";
+import type { InfraSummary, NodeMetricsView } from "@/types/node-metrics";
 import type { HardwareHealth } from "@/types/hardware";
 import type { FreshnessResponse } from "@/types/observe";
 
 /** 获取指标汇总 */
 export function getMetricsSummary(clusterId: string, signal?: AbortSignal) {
-  return get<ObserveResponse<Summary>>("/api/v2/observe/metrics/summary", { cluster_id: clusterId }, signal);
+  return get<ObserveResponse<InfraSummary>>("/api/v2/observe/metrics/summary", { cluster_id: clusterId }, signal);
 }
 
 /** 获取所有节点指标列表（每项带后端判定的等级） */
