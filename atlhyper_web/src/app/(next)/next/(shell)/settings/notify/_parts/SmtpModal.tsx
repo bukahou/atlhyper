@@ -1,0 +1,83 @@
+"use client";
+
+/** 发件设置：所有邮件接收人共用。密码只写不读，已存过的留空 = 不改 */
+import { useMemo, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useI18n } from "@/i18n/context";
+import { saveNotifySMTPMutation } from "@/queries/notify-smtp";
+import { smtpFormFromSaved, smtpFormProblems, smtpSettingsFromDraft } from "@/lib/notify-smtp-form";
+import { sealCredential } from "@/lib/notify-receiver-input";
+import { getSmtpPresets } from "@/lib/smtp-presets";
+import { notifyFailureText } from "@/lib/notify-failure";
+import type { NotifySMTP } from "@/types/notify";
+import { Seg } from "@/ui/primitives/basic";
+import { Field, Note } from "@/ui/primitives/layout";
+import { Modal, ModalActions } from "@/ui/overlays/Modal";
+
+export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () => void }) {
+  const { t } = useI18n();
+  const n = t.notifications.smtp;
+  const presets = useMemo(() => getSmtpPresets(n.presets), [n.presets]);
+  const [draft, setDraft] = useState(() => smtpFormFromSaved(saved, presets.map((p) => p.value)));
+  const [touched, setTouched] = useState(false);
+  const save = useMutation(saveNotifySMTPMutation());
+  const problems = smtpFormProblems(draft, saved.passwordConfigured);
+  const submit = () => {
+    setTouched(true);
+    if (problems.length > 0) return;
+    save.mutate(
+      { settings: smtpSettingsFromDraft(draft), takePassword: sealCredential(draft.password) },
+      {
+        onSuccess: () => {
+          toast(n.savedToast);
+          onClose();
+        },
+        onError: (e) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, t.notifications.errors)}`),
+      },
+    );
+  };
+  return (
+    <Modal title={n.title} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} />}>
+      <div className="pform">
+        <Field label={n.server}>
+          <select
+            className="input"
+            value={draft.isCustomHost ? "__custom" : draft.host}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === "__custom") return setDraft({ ...draft, isCustomHost: true, host: "" });
+              const p = presets.find((x) => x.value === v);
+              setDraft({ ...draft, isCustomHost: false, host: v, port: p?.port ?? draft.port });
+            }}
+          >
+            <option value="" disabled>{n.serverPlaceholder}</option>
+            {presets.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+            <option value="__custom">{n.custom}</option>
+          </select>
+        </Field>
+        <Field label={n.port} hint={n.portHint}>
+          <input className="input" type="number" value={draft.port} onChange={(e) => setDraft({ ...draft, port: Number(e.target.value) })} />
+        </Field>
+      </div>
+      {draft.isCustomHost && (
+        <Field label={n.server}>
+          <input className="input" value={draft.host} placeholder={n.customPlaceholder} onChange={(e) => setDraft({ ...draft, host: e.target.value })} />
+        </Field>
+      )}
+      <Field label={n.tls}>
+        <Seg label={n.tls} value={draft.tls ? "on" : "off"} onChange={(v) => setDraft({ ...draft, tls: v === "on" })} options={[{ value: "on", label: n.tlsOn }, { value: "off", label: n.tlsOff }]} />
+      </Field>
+      <Field label={n.account} hint={n.accountHint}>
+        <input className="input" value={draft.user} onChange={(e) => setDraft({ ...draft, user: e.target.value })} />
+      </Field>
+      <Field label={n.password} hint={saved.passwordConfigured ? n.passwordKeepHint : undefined}>
+        <input className="input" type="password" autoComplete="off" value={draft.password} placeholder={n.passwordPlaceholder} onChange={(e) => setDraft({ ...draft, password: e.target.value })} />
+      </Field>
+      <Field label={n.fromAddress} hint={n.fromAddressHint}>
+        <input className="input" value={draft.fromAddress} placeholder={n.fromAddressPlaceholder} onChange={(e) => setDraft({ ...draft, fromAddress: e.target.value })} />
+      </Field>
+      {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+    </Modal>
+  );
+}

@@ -1,0 +1,133 @@
+"use client";
+
+/**
+ * 设置 · 通知：接收人、规则、静默、发送记录、策略（告警条件页签在 P4 加）。
+ * 页签写在地址里（?tab=），可分享、可后退。没有 notify.manage 时整页演示数据 + 横幅。
+ */
+import { Suspense, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useI18n } from "@/i18n/context";
+import { deleteNotifyReceiverMutation, deleteNotifyRuleMutation } from "@/queries/notify-routing";
+import { expireNotifySilenceMutation } from "@/queries/notify";
+import { notifyFailureText } from "@/lib/notify-failure";
+import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
+import { fill } from "@/ui/format/template";
+import { Btn } from "@/ui/primitives/basic";
+import { Tabs } from "@/ui/primitives/layout";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { LockedAction } from "@/ui/states/Locked";
+import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { NOTIFY_TABS, paths, type NotifyTab } from "@/ui/paths";
+import { ReceiversTab } from "./_parts/ReceiversTab";
+import { ReceiverModal } from "./_parts/ReceiverModal";
+import { SmtpModal } from "./_parts/SmtpModal";
+import { RulesTab } from "./_parts/RulesTab";
+import { RuleModal } from "./_parts/RuleModal";
+import { RuleTestModal } from "./_parts/RuleTestModal";
+import { SilencesTab } from "./_parts/SilencesTab";
+import { SilenceModal } from "./_parts/SilenceModal";
+import { DeliveriesTab } from "./_parts/DeliveriesTab";
+import { PolicyTab } from "./_parts/PolicyTab";
+
+type Dialog =
+  | { kind: "receiver"; editing: NotifyReceiver | null }
+  | { kind: "deleteReceiver"; target: NotifyReceiver }
+  | { kind: "smtp"; saved: NotifySMTP }
+  | { kind: "rule"; editing: NotifyRule | null }
+  | { kind: "deleteRule"; target: NotifyRule }
+  | { kind: "ruleTest" }
+  | { kind: "silence" }
+  | { kind: "expireSilence"; target: NotifySilence };
+
+function NotifySettings() {
+  const { t } = useI18n();
+  const n = t.notifications;
+  const u = t.ui.notify;
+  const router = useRouter();
+  const params = useSearchParams();
+  const raw = params.get("tab");
+  const tab: NotifyTab = NOTIFY_TABS.includes(raw as NotifyTab) ? (raw as NotifyTab) : "recv";
+  const mode = useSettingsMode("notify.manage");
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const close = () => setDialog(null);
+  const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
+  const delReceiver = useMutation(deleteNotifyReceiverMutation());
+  const delRule = useMutation(deleteNotifyRuleMutation());
+  const expire = useMutation(expireNotifySilenceMutation());
+
+  const primary: Partial<Record<NotifyTab, { label: string; open: Dialog }>> = {
+    recv: { label: n.receivers.add, open: { kind: "receiver", editing: null } },
+    rule: { label: n.rules.add, open: { kind: "rule", editing: null } },
+    silence: { label: n.silences.add, open: { kind: "silence" } },
+  };
+  const action = primary[tab];
+  const actions = action ? (
+    mode === "real" ? <Btn variant="primary" small icon="plus" onClick={() => setDialog(action.open)}>{action.label}</Btn> : <LockedAction need="notify.manage">{action.label}</LockedAction>
+  ) : undefined;
+
+  return (
+    <SettingsFrame section="notify" mode={mode} actions={actions}>
+      <Tabs
+        value={tab}
+        onChange={(next) => router.replace(paths.notify(next), { scroll: false })}
+        tabs={NOTIFY_TABS.map((value) => ({ value, label: u.tabs[value] }))}
+      />
+      {tab === "recv" && <ReceiversTab mode={mode} onEdit={(r) => setDialog({ kind: "receiver", editing: r })} onEditSmtp={(s) => setDialog({ kind: "smtp", saved: s })} onDelete={(r) => setDialog({ kind: "deleteReceiver", target: r })} />}
+      {tab === "rule" && <RulesTab mode={mode} onEdit={(r) => setDialog({ kind: "rule", editing: r })} onDelete={(r) => setDialog({ kind: "deleteRule", target: r })} onTest={() => setDialog({ kind: "ruleTest" })} />}
+      {tab === "silence" && <SilencesTab mode={mode} onExpire={(s) => setDialog({ kind: "expireSilence", target: s })} />}
+      {tab === "sent" && <DeliveriesTab mode={mode} />}
+      {tab === "policy" && <PolicyTab mode={mode} />}
+
+      {dialog?.kind === "receiver" && <ReceiverModal editing={dialog.editing} onClose={close} />}
+      {dialog?.kind === "smtp" && <SmtpModal saved={dialog.saved} onClose={close} />}
+      {dialog?.kind === "rule" && <RuleModal editing={dialog.editing} onClose={close} />}
+      {dialog?.kind === "ruleTest" && <RuleTestModal onClose={close} />}
+      {dialog?.kind === "silence" && <SilenceModal onClose={close} />}
+      {dialog?.kind === "deleteReceiver" && (
+        <ConfirmModal
+          danger
+          title={n.receivers.deleteConfirmTitle}
+          confirm={t.ui.common.delete}
+          pending={delReceiver.isPending}
+          onClose={close}
+          onConfirm={() => delReceiver.mutate(dialog.target.id, { onSuccess: () => { toast(n.receivers.deletedToast); close(); }, onError: failure })}
+        >
+          <p className="sm mut">{fill(n.receivers.deleteConfirmMessage, { name: dialog.target.name })}</p>
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "deleteRule" && (
+        <ConfirmModal
+          danger
+          title={n.rules.deleteConfirmTitle}
+          confirm={t.ui.common.delete}
+          pending={delRule.isPending}
+          onClose={close}
+          onConfirm={() => delRule.mutate(dialog.target.id, { onSuccess: () => { toast(n.rules.deletedToast); close(); }, onError: failure })}
+        >
+          <p className="sm mut">{fill(n.rules.deleteConfirmMessage, { name: dialog.target.name })}</p>
+        </ConfirmModal>
+      )}
+      {dialog?.kind === "expireSilence" && (
+        <ConfirmModal
+          title={n.silences.expireConfirmTitle}
+          confirm={n.silences.expire}
+          pending={expire.isPending}
+          onClose={close}
+          onConfirm={() => expire.mutate(dialog.target.id, { onSuccess: () => { toast(n.silences.expiredToast); close(); }, onError: failure })}
+        >
+          <p className="sm mut">{n.silences.expireConfirmMessage}</p>
+        </ConfirmModal>
+      )}
+    </SettingsFrame>
+  );
+}
+
+export default function NotifySettingsPage() {
+  return (
+    <Suspense>
+      <NotifySettings />
+    </Suspense>
+  );
+}

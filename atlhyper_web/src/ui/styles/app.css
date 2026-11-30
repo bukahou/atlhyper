@@ -328,3 +328,6 @@ button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;t
 .pal-list button .ic.ai{color:var(--accent)}
 .nav-scrim{display:none}
 @media(max-width:1080px){.app.navopen .nav-scrim{display:block;position:fixed;inset:0;z-index:29;background:rgba(0,0,0,.5)}.app.navopen::after{display:none}}
+.field-error{color:var(--crit)!important}
+.field-errors{display:grid;gap:4px}
+.w5{font-weight:500}
