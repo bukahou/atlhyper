@@ -1,0 +1,37 @@
+// Package insight 每页顶上那句结论：按规则生成（不调大模型），后端只给代码和参数。
+//
+// 每个 scope 一个规则文件；规则的入参就是这一页同样权限能看到的数据，不会把高权限的内容带给低权限的人。
+package insight
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// Request 一次求结论
+type Request struct {
+	Scope     string
+	ClusterID string
+	Key       string // 有的 scope 针对一个对象（节点名、ns/name……）
+	From, To  time.Time
+}
+
+// Builder 生成结论（Service 满足；网关只认它）
+type Builder interface {
+	Build(ctx context.Context, req Request) (*model.Insight, error)
+}
+
+var (
+	// ErrUnknownScope 没有这个 scope 的规则
+	ErrUnknownScope = errors.New("没有这个 scope 的结论规则")
+	// ErrNotReady 这一页的数据还没有（集群还没上报）
+	ErrNotReady = errors.New("数据还没有就绪")
+	// ErrNotFound key 指向的对象不存在
+	ErrNotFound = errors.New("对象不存在")
+)
+
+// rule 一个 scope 的规则
+type rule func(ctx context.Context, req Request) (*model.Insight, error)

@@ -22,6 +22,8 @@ func (q *OTelQuery) ListNodeMetricsViews(ctx context.Context, clusterID string) 
 	for i := range otel.MetricsNodes {
 		views = append(views, nodeMetricsView(&otel.MetricsNodes[i]))
 	}
+	snap, _ := q.store.GetSnapshot(clusterID) // 上面已读到 OTel，快照一定在
+	fillNodeRows(views, snap)
 	return views, nil
 }
 

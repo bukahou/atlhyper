@@ -1,0 +1,32 @@
+// atlhyper_master_v2/model/resource_counts.go
+// 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数）
+package model
+
+// ResourceCounts GET /api/v2/resources/counts
+type ResourceCounts struct {
+	// Groups 基础设施的页签：工作负载、Pod、网络、存储、配置、K8s 事件（按页签顺序）
+	Groups []ResourceGroupCount `json:"groups"`
+	// Sections K8s 资源左侧的分类与每类个数（按显示顺序）
+	Sections []ResourceSection `json:"sections"`
+}
+
+// ResourceGroupCount 一个页签里一共多少个对象
+type ResourceGroupCount struct {
+	Key   string `json:"key"` // workloads / pods / network / storage / config / events
+	Count int    `json:"count"`
+	// First 点页签时先打开的那一类
+	First string `json:"first"`
+}
+
+// ResourceSection 左侧的一个分类
+type ResourceSection struct {
+	Key   string              `json:"key"` // workloads / instances / network / storage / config / policy / records
+	Kinds []ResourceKindCount `json:"kinds"`
+}
+
+// ResourceKindCount 一类资源的个数
+type ResourceKindCount struct {
+	Kind  string `json:"kind"` // 小写的 K8s 类型，如 deployment、persistentvolumeclaim
+	Group string `json:"group"`
+	Count int    `json:"count"`
+}

@@ -5,7 +5,7 @@ import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import { TrendingUp, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
-import type { NodeMetricsHistory } from "@/datasource/metrics";
+import type { NodeMetricsHistory } from "@/types/node-metrics";
 import type { NodeMetricsView } from "@/types/node-metrics";
 import { METRICS } from "./chartConstants";
 import { MetricChart } from "./MetricChart";

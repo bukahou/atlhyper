@@ -97,6 +97,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/observe/metrics/summary:
+    get:
+      operationId: getInfraSummary
+      summary: 基础设施页顶上四个数与「按命名空间」（节点指标概要 + 从 K8s 快照算的总量、申请比例、Pod 槽位）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InfraSummaryResponse'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 数据尚未就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/observe/metrics/nodes:
     get:
       operationId: listNodeMetrics
@@ -125,6 +157,43 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
           description: 数据尚未就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/observe/metrics/nodes/{name}:
+    get:
+      operationId: getNodeDetail
+      summary: 单个节点：节点表那一行的全部内容 + 硬件与系统
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeDetailResponse'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 数据尚未就绪，或没有这个节点
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 服务端错误
           content:
             application/json:
               schema:
@@ -226,6 +295,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/resources/counts:
+    get:
+      operationId: getResourceCounts
+      summary: 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceCounts'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/infra:
+    get:
+      operationId: getInfraInsight
+      summary: 基础设施页顶上那句结论（节点在不在线、谁吃紧、硬件要注意的）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/node:
+    get:
+      operationId: getNodeInsight
+      summary: 节点详情顶上那句结论（吃紧的原因来自哪个 Pod、其余 Pod、这个节点的硬件）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 节点名
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪，或没有这个节点
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -1068,6 +1225,403 @@ components:
         to:
           type: integer
           format: int64
+    ResourceKind:
+      type: string
+      description: 小写的 K8s 类型（18 类）
+      enum:
+      - deployment
+      - statefulset
+      - daemonset
+      - job
+      - cronjob
+      - pod
+      - service
+      - ingress
+      - networkpolicy
+      - persistentvolume
+      - persistentvolumeclaim
+      - configmap
+      - secret
+      - serviceaccount
+      - resourcequota
+      - limitrange
+      - namespace
+      - event
+    ResourceGroup:
+      type: string
+      description: 基础设施的页签
+      enum:
+      - workloads
+      - pods
+      - network
+      - storage
+      - config
+      - events
+    ResourceCounts:
+      type: object
+      additionalProperties: false
+      required:
+      - groups
+      - sections
+      properties:
+        groups:
+          type: array
+          description: 页签，按显示顺序
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - count
+            - first
+            properties:
+              key:
+                $ref: '#/components/schemas/ResourceGroup'
+              count:
+                type: integer
+              first:
+                $ref: '#/components/schemas/ResourceKind'
+        sections:
+          type: array
+          description: K8s 资源左侧的分类，按显示顺序
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - key
+            - kinds
+            properties:
+              key:
+                type: string
+                enum:
+                - workloads
+                - instances
+                - network
+                - storage
+                - config
+                - policy
+                - records
+              kinds:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - kind
+                  - group
+                  - count
+                  properties:
+                    kind:
+                      $ref: '#/components/schemas/ResourceKind'
+                    group:
+                      $ref: '#/components/schemas/ResourceGroup'
+                    count:
+                      type: integer
+    ViewStatus:
+      type: object
+      additionalProperties: false
+      required:
+      - tone
+      - code
+      description: 一行的状态标签：颜色 + 代码（前端按代码出中日文）
+      properties:
+        tone:
+          type: string
+          enum:
+          - ok
+          - warn
+          - crit
+          - unknown
+        code:
+          type: string
+          description: 各列表自己的枚举（节点：memory_tight / disk / ok / unknown）
+    NodeUsageSeries:
+      type: object
+      additionalProperties: false
+      required:
+      - cpu
+      - memory
+      description: 节点 CPU 与内存的使用率时序（百分比，按时间先后）
+      properties:
+        cpu:
+          type: array
+          items:
+            type: number
+            format: double
+        memory:
+          type: array
+          items:
+            type: number
+            format: double
+    InfraSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      - data
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/InfraSummary'
+    InfraSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - totalNodes
+      - onlineNodes
+      - avgCpuPct
+      - avgMemPct
+      - maxCpuPct
+      - maxMemPct
+      - maxCpuTemp
+      - diskPct
+      - capacity
+      - requested
+      - pods
+      - namespaces
+      properties:
+        totalNodes:
+          type: integer
+        onlineNodes:
+          type: integer
+        avgCpuPct:
+          type: number
+          format: double
+        avgMemPct:
+          type: number
+          format: double
+        maxCpuPct:
+          type: number
+          format: double
+        maxMemPct:
+          type: number
+          format: double
+        maxCpuTemp:
+          type: number
+          format: double
+        diskPct:
+          description: 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
+          type: number
+          format: double
+          nullable: true
+        capacity:
+          type: object
+          additionalProperties: false
+          required:
+          - cpuCores
+          - memoryBytes
+          - diskBytes
+          properties:
+            cpuCores:
+              type: number
+              format: double
+            memoryBytes:
+              type: integer
+              format: int64
+            diskBytes:
+              type: integer
+              format: int64
+        requested:
+          type: object
+          additionalProperties: false
+          description: Pod 申请的量占各节点可分配之和的比例
+          required:
+          - cpuPct
+          - memoryPct
+          properties:
+            cpuPct:
+              type: number
+              format: double
+            memoryPct:
+              type: number
+              format: double
+        pods:
+          type: object
+          additionalProperties: false
+          required:
+          - running
+          - capacity
+          - perNodeMax
+          properties:
+            running:
+              type: integer
+            capacity:
+              type: integer
+              description: 各节点可分配的 Pod 数之和
+            perNodeMax:
+              type: integer
+              description: 单个节点最多能放几个
+        namespaces:
+          type: array
+          description: 按 CPU、内存占比中较大的一个从高到低
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - name
+            - pods
+            - cpuPct
+            - memoryPct
+            properties:
+              name:
+                type: string
+              pods:
+                type: integer
+              cpuPct:
+                description: 当前用量占集群可分配的比例；没有 metrics-server 读数时为 null
+                type: number
+                format: double
+                nullable: true
+              memoryPct:
+                description: 同上
+                type: number
+                format: double
+                nullable: true
+    Insight:
+      type: object
+      additionalProperties: false
+      required:
+      - scope
+      - tone
+      - headline
+      - detail
+      - actions
+      description: 每页顶上那句结论；后端只给代码和参数，句子模板在前端
+      properties:
+        scope:
+          type: string
+        tone:
+          type: string
+          enum:
+          - ok
+          - warn
+          - crit
+          - unknown
+        headline:
+          $ref: '#/components/schemas/InsightPhrase'
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightAction'
+    InsightPhrase:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - params
+      properties:
+        code:
+          $ref: '#/components/schemas/InsightCode'
+        params:
+          type: object
+          additionalProperties: true
+          description: 字符串或数字；单位由代码的模板定
+    InsightCode:
+      type: string
+      enum:
+      - infra.offline
+      - infra.memory_tight
+      - infra.disk
+      - infra.ok
+      - infra.node_memory
+      - infra.node_disk
+      - infra.pod_restarting
+      - infra.usage
+      - infra.hardware
+      - infra.hardware_more
+      - infra.nodes_no_reading
+      - node.memory_tight
+      - node.pressure_from
+      - node.disk
+      - node.ok
+      - node.no_reading
+      - node.usage
+      - node.pod_restarting
+      - node.others_ok
+      - node.hardware
+      - node.hardware_ok
+    InsightAction:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - target
+      properties:
+        code:
+          type: string
+          enum:
+          - view_node
+          - view_capacity
+        target:
+          type: object
+          additionalProperties: false
+          required:
+          - kind
+          - ref
+          properties:
+            kind:
+              type: string
+            ref:
+              type: string
+    NodeDetailResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      - data
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required:
+          - node
+          - system
+          properties:
+            node:
+              $ref: '#/components/schemas/NodeMetricsView'
+            system:
+              $ref: '#/components/schemas/NodeSystemInfo'
+    NodeSystemInfo:
+      type: object
+      additionalProperties: false
+      description: 节点的硬件与系统；取不到的为空串 / 0（界面显示「—」）
+      required:
+      - cpuCores
+      - arch
+      - memoryBytes
+      - os
+      - kernel
+      - kubelet
+      - uptimeSeconds
+      - schedulable
+      properties:
+        cpuCores:
+          type: number
+          format: double
+        arch:
+          type: string
+        memoryBytes:
+          type: integer
+          format: int64
+        os:
+          type: string
+        kernel:
+          type: string
+        kubelet:
+          type: string
+        uptimeSeconds:
+          type: integer
+          format: int64
+        schedulable:
+          type: boolean
+          description: 能不能接新 Pod（没被封锁）
     ErrorResponse:
       type: object
       additionalProperties: false
@@ -1324,10 +1878,52 @@ components:
           type: array
         summary:
           $ref: '#/components/schemas/HardwareSummary'
+        issues:
+          description: 要注意的硬件项（crit 在前，其余按节点顺序）
+          items:
+            $ref: '#/components/schemas/HardwareIssue'
+          type: array
+        checks:
+          description: 一共判定了多少项硬件（各节点有读数的硬件格之和）
+          type: integer
       required:
       - rows
       - summary
+      - issues
+      - checks
       type: object
+    HardwareIssue:
+      type: object
+      additionalProperties: false
+      required:
+      - nodeName
+      - part
+      - status
+      - value
+      - unit
+      - device
+      properties:
+        nodeName:
+          type: string
+        part:
+          type: string
+          description: disk_await / cpu_temp / disk_temp / other_temp / undervolt / fan / cpu_freq
+        status:
+          type: string
+          enum:
+          - warn
+          - crit
+        value:
+          type: number
+          format: double
+          nullable: true
+          description: 没有数值的项（如欠压）为 null
+        unit:
+          type: string
+          description: ms / celsius / rpm / percent；没有数值时为空串
+        device:
+          type: string
+          description: 磁盘设备名或传感器名；没有时为空串
     HardwareMaxAwait:
       additionalProperties: false
       description: 速览：集群最差磁盘延迟
@@ -2012,6 +2608,19 @@ components:
           type: integer
         vmstat:
           $ref: '#/components/schemas/NodeVMStat'
+        role:
+          type: string
+          description: control-plane / worker；K8s 里没有这个节点时为空串
+        pods:
+          type: integer
+          description: 这个节点上还没结束的 Pod
+        series:
+          allOf:
+          - $ref: '#/components/schemas/NodeUsageSeries'
+          nullable: true
+          description: 最近 1 小时每分钟一点；没有时序时为 null
+        status:
+          $ref: '#/components/schemas/ViewStatus'
       required:
       - conntrackUsagePct
       - cpu
@@ -2031,6 +2640,10 @@ components:
       - temperature
       - timestamp
       - vmstat
+      - role
+      - pods
+      - series
+      - status
       type: object
     NodeNetwork:
       additionalProperties: false

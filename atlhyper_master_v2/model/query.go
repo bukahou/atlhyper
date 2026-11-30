@@ -9,6 +9,7 @@ type PodQueryOpts struct {
 	Namespace string
 	NodeName  string
 	Phase     string
+	SortBy    string // "" = 快照顺序；PodSortMemory = 内存用量从高到低
 	Limit     int
 	Offset    int
 }
@@ -21,3 +22,6 @@ type EventQueryOpts struct {
 	Limit  int
 	Offset int
 }
+
+// PodSortMemory Pod 列表按当前内存用量从高到低
+const PodSortMemory = "memory"

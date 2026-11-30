@@ -14,8 +14,10 @@ import (
 // 只实现契约测试用到的两个查询，其余方法不会被调用
 type metricsQueryStub struct {
 	ObserveQuery
-	views  []model.NodeMetricsView
-	health *model.HardwareHealthResponse
+	views   []model.NodeMetricsView
+	health  *model.HardwareHealthResponse
+	summary *model.InfraSummary
+	detail  *model.NodeDetailView
 }
 
 func (s metricsQueryStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
@@ -26,7 +28,7 @@ func (s metricsQueryStub) GetHardwareHealth(context.Context, string) (*model.Har
 	return s.health, nil
 }
 
-var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5}
+var metricsEnumSamples = []any{model.HardwareGood, metrics.ProfileRaspi5, model.ToneWarn}
 
 func serveMetrics(t *testing.T, h http.HandlerFunc, path string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -57,8 +59,45 @@ func TestMetricsHardware_MatchesSpec(t *testing.T) {
 			health.Rows[i].Sensors[j].Class = string(metrics.TempClassDisk)
 		}
 	}
+	for i := range health.Issues {
+		health.Issues[i].Status = model.HardwareWarn // 要注意的项只会是 warn / crit
+	}
 	h := NewObserveHandler(nil, metricsQueryStub{health: &health})
 
 	rec := serveMetrics(t, h.MetricsHardware, "/api/v2/observe/metrics/hardware")
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/hardware", http.StatusOK, rec.Body.Bytes())
+}
+
+func (s metricsQueryStub) GetInfraSummary(context.Context, string) (*model.InfraSummary, error) {
+	return s.summary, nil
+}
+
+// 基础设施概要：同上
+func TestMetricsSummary_MatchesSpec(t *testing.T) {
+	var summary model.InfraSummary
+	contract.Fill(&summary, metricsEnumSamples...)
+	h := NewObserveHandler(nil, metricsQueryStub{summary: &summary})
+
+	rec := serveMetrics(t, h.MetricsSummary, "/api/v2/observe/metrics/summary")
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/summary", http.StatusOK, rec.Body.Bytes())
+}
+
+func (s metricsQueryStub) GetNodeDetail(context.Context, string, string) (*model.NodeDetailView, error) {
+	return s.detail, nil
+}
+
+// 单个节点：同上
+func TestMetricsNodeDetail_MatchesSpec(t *testing.T) {
+	var detail model.NodeDetailView
+	contract.Fill(&detail, metricsEnumSamples...)
+	h := NewObserveHandler(nil, metricsQueryStub{detail: &detail})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/observe/metrics/nodes/node-1?cluster_id=c1", nil)
+	req.SetPathValue("name", "node-1")
+	h.MetricsNodeDetail(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/nodes/{name}", http.StatusOK, rec.Body.Bytes())
 }

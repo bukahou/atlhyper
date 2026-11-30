@@ -27,6 +27,7 @@ import (
 	sloHandler "AtlHyper/atlhyper_master_v2/gateway/handler/slo"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -256,7 +257,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute) // {name}/series
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/compare", observeH.MetricsCompare)
 
@@ -333,6 +335,19 @@ func (r *Router) registerRoutes() {
 	// 关于页：组件的确切版本对攻击者有用，和审计同一档（2 级）
 	r.route(mGet, pAuditRead, "/api/v2/about", handler.NewAboutHandler(r.service).Get)
 	r.route(mGet, pClusterRead, "/api/v2/changes", handler.NewChangesHandler(r.service).List)
+	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
+
+	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service}))
+	for _, ir := range []struct {
+		scope string
+		perm  perm
+	}{
+		{insight.ScopeInfra, pMetricsRead},
+		{insight.ScopeNode, pMetricsRead},
+	} {
+		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
+	}
 
 	// 通知设置：策略、当前告警、送达记录、接收人、路由规则、静默（读写同一权限；非 GET 一律审计）
 	r.route(mGet, pNotifyManage, "/api/v2/notify/policy", notifyH.GetPolicy)

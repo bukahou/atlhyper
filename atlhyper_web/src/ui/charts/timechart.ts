@@ -1,0 +1,55 @@
+/**
+ * 时间折线图的几何（纯函数）：点 → 路径、刻度、坐标换算。
+ * 纵轴从 0 开始；上限取给定的 yMax（百分比类给 100），否则取数据最大值往上取整到「好看」的数。
+ */
+export interface TimePoint {
+  t: number; // 毫秒时间戳
+  v: number;
+}
+
+export interface TimeChartGeometry {
+  line: string;
+  area: string;
+  yTicks: { y: number; v: number }[];
+  xTicks: { x: number; t: number }[];
+  /** 每个点的屏幕坐标（悬停找最近的点用） */
+  coords: { x: number; y: number }[];
+  plot: { left: number; right: number; top: number; bottom: number };
+}
+
+export const CHART_PAD = { left: 44, right: 8, top: 8, bottom: 22 };
+
+/** 往上取到 1 / 2 / 2.5 / 5 × 10^n */
+export function niceMax(v: number): number {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (v <= m * p) return m * p;
+  return 10 * p;
+}
+
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number): TimeChartGeometry | null {
+  const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
+  if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
+  const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
+  const t0 = pts[0].t;
+  const t1 = pts[pts.length - 1].t;
+  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v)));
+  const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
+  const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
+  const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));
+  const line = "M" + coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join("L");
+  const area = `${line}L${coords[coords.length - 1].x.toFixed(1)},${plot.bottom}L${coords[0].x.toFixed(1)},${plot.bottom}Z`;
+  const yTicks = [0, top / 2, top].map((v) => ({ v, y: y(v) }));
+  const xTicks = [0, 1 / 3, 2 / 3, 1].map((f) => {
+    const t = t0 + (t1 - t0) * f;
+    return { t, x: x(t) };
+  });
+  return { line, area, yTicks, xTicks, coords, plot };
+}
+
+/** 离 x 最近的点的下标 */
+export function nearestIndex(coords: { x: number }[], x: number): number {
+  let best = 0;
+  for (let i = 1; i < coords.length; i++) if (Math.abs(coords[i].x - x) < Math.abs(coords[best].x - x)) best = i;
+  return best;
+}

@@ -5,7 +5,6 @@
  * 不再直接 import @/mock/* 或 @/api/*
  */
 
-export * as metrics from "./metrics";
 export * as logs from "./logs";
 export * as apm from "./apm";
 export * as cluster from "./cluster";

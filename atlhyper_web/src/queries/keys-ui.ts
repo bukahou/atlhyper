@@ -1,0 +1,24 @@
+/**
+ * 新界面新增接口的查询键（基础设施、结论句、资源个数、变更时间线）
+ */
+import type { ChangeListParams } from "@/api/changes";
+import type { InsightScope } from "@/api/insight";
+
+export const infraKeys = {
+  all: ["infra"] as const,
+  summary: (clusterId: string) => ["infra", "summary", { clusterId }] as const,
+  nodes: (clusterId: string) => ["infra", "nodes", { clusterId }] as const,
+  counts: (clusterId: string) => ["infra", "resource-counts", { clusterId }] as const,
+  node: (clusterId: string, nodeName: string) => ["infra", "node", { clusterId, nodeName }] as const,
+  nodePods: (clusterId: string, nodeName: string) => ["infra", "node-pods", { clusterId, nodeName }] as const,
+};
+
+export const insightKeys = {
+  all: ["insight"] as const,
+  scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,
+};
+
+export const changeKeys = {
+  all: ["changes"] as const,
+  list: (clusterId: string, params: ChangeListParams) => ["changes", "list", { clusterId, ...params }] as const,
+};

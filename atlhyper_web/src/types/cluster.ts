@@ -54,6 +54,8 @@ export interface PodItem {
   startTime: string;
   node: string;
   age?: string;
+  /** 当前用量占上限的百分比；没有用量读数、或有容器没设上限时为 null */
+  usage: { cpuLimitPct: number | null; memoryLimitPct: number | null };
 }
 
 // Pod 详情请求

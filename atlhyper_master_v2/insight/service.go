@@ -1,0 +1,71 @@
+package insight
+
+import (
+	"context"
+	"errors"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+// InfraSource 基础设施页的数据（service.Query 满足）
+type InfraSource interface {
+	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
+	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
+	GetHardwareHealth(ctx context.Context, clusterID string) (*model.HardwareHealthResponse, error)
+	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
+}
+
+// Sources 各 scope 的数据来源；为 nil 的 scope 不登记
+type Sources struct {
+	Infra InfraSource
+}
+
+// Service 按 scope 分派到对应的规则
+type Service struct {
+	rules map[string]rule
+}
+
+// NewInsightService 创建结论服务
+func NewInsightService(src Sources) *Service {
+	s := &Service{rules: map[string]rule{}}
+	if src.Infra != nil {
+		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, req) }
+		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
+	}
+	return s
+}
+
+// Scopes 已登记的 scope（网关按它登记路由）
+func (s *Service) Scopes() []string {
+	out := make([]string, 0, len(s.rules))
+	for k := range s.rules {
+		out = append(out, k)
+	}
+	return out
+}
+
+// Build 生成结论；数据还没就绪时返回 ErrNotReady
+func (s *Service) Build(ctx context.Context, req Request) (*model.Insight, error) {
+	r, ok := s.rules[req.Scope]
+	if !ok {
+		return nil, ErrUnknownScope
+	}
+	out, err := r(ctx, req)
+	if errors.Is(err, model.ErrSnapshotNotReady) {
+		return nil, ErrNotReady
+	}
+	if err != nil {
+		return nil, err
+	}
+	out.Scope = req.Scope
+	if out.Detail == nil {
+		out.Detail = []model.Phrase{}
+	}
+	if out.Actions == nil {
+		out.Actions = []model.InsightAction{}
+	}
+	return out, nil
+}
+
+var _ Builder = (*Service)(nil)

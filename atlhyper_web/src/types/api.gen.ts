@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/metrics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施页顶上四个数与「按命名空间」（节点指标概要 + 从 K8s 快照算的总量、申请比例、Pod 槽位） */
+        get: operations["getInfraSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/nodes": {
         parameters: {
             query?: never;
@@ -47,6 +64,23 @@ export interface paths {
         };
         /** 各节点指标（每项带后端判定的等级） */
         get: operations["listNodeMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/metrics/nodes/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 单个节点：节点表那一行的全部内容 + 硬件与系统 */
+        get: operations["getNodeDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -104,6 +138,57 @@ export interface paths {
          * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
          */
         get: operations["listChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/resources/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施的页签个数与 K8s 资源左侧每类的个数（从快照数） */
+        get: operations["getResourceCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/insights/infra": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 基础设施页顶上那句结论（节点在不在线、谁吃紧、硬件要注意的） */
+        get: operations["getInfraInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/insights/node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点详情顶上那句结论（吃紧的原因来自哪个 Pod、其余 Pod、这个节点的硬件） */
+        get: operations["getNodeInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -433,6 +518,154 @@ export interface components {
             /** Format: int64 */
             to: number;
         };
+        /**
+         * @description 小写的 K8s 类型（18 类）
+         * @enum {string}
+         */
+        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "pod" | "service" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
+        /**
+         * @description 基础设施的页签
+         * @enum {string}
+         */
+        ResourceGroup: "workloads" | "pods" | "network" | "storage" | "config" | "events";
+        ResourceCounts: {
+            /** @description 页签，按显示顺序 */
+            groups: {
+                key: components["schemas"]["ResourceGroup"];
+                count: number;
+                first: components["schemas"]["ResourceKind"];
+            }[];
+            /** @description K8s 资源左侧的分类，按显示顺序 */
+            sections: {
+                /** @enum {string} */
+                key: "workloads" | "instances" | "network" | "storage" | "config" | "policy" | "records";
+                kinds: {
+                    kind: components["schemas"]["ResourceKind"];
+                    group: components["schemas"]["ResourceGroup"];
+                    count: number;
+                }[];
+            }[];
+        };
+        /** @description 一行的状态标签：颜色 + 代码（前端按代码出中日文） */
+        ViewStatus: {
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            /** @description 各列表自己的枚举（节点：memory_tight / disk / ok / unknown） */
+            code: string;
+        };
+        /** @description 节点 CPU 与内存的使用率时序（百分比，按时间先后） */
+        NodeUsageSeries: {
+            cpu: number[];
+            memory: number[];
+        };
+        InfraSummaryResponse: {
+            message: string;
+            data: components["schemas"]["InfraSummary"];
+        };
+        InfraSummary: {
+            totalNodes: number;
+            onlineNodes: number;
+            /** Format: double */
+            avgCpuPct: number;
+            /** Format: double */
+            avgMemPct: number;
+            /** Format: double */
+            maxCpuPct: number;
+            /** Format: double */
+            maxMemPct: number;
+            /** Format: double */
+            maxCpuTemp: number;
+            /**
+             * Format: double
+             * @description 各节点主磁盘合计的已用比例；没有磁盘读数时为 null
+             */
+            diskPct: number | null;
+            capacity: {
+                /** Format: double */
+                cpuCores: number;
+                /** Format: int64 */
+                memoryBytes: number;
+                /** Format: int64 */
+                diskBytes: number;
+            };
+            /** @description Pod 申请的量占各节点可分配之和的比例 */
+            requested: {
+                /** Format: double */
+                cpuPct: number;
+                /** Format: double */
+                memoryPct: number;
+            };
+            pods: {
+                running: number;
+                /** @description 各节点可分配的 Pod 数之和 */
+                capacity: number;
+                /** @description 单个节点最多能放几个 */
+                perNodeMax: number;
+            };
+            /** @description 按 CPU、内存占比中较大的一个从高到低 */
+            namespaces: {
+                name: string;
+                pods: number;
+                /**
+                 * Format: double
+                 * @description 当前用量占集群可分配的比例；没有 metrics-server 读数时为 null
+                 */
+                cpuPct: number | null;
+                /**
+                 * Format: double
+                 * @description 同上
+                 */
+                memoryPct: number | null;
+            }[];
+        };
+        /** @description 每页顶上那句结论；后端只给代码和参数，句子模板在前端 */
+        Insight: {
+            scope: string;
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit" | "unknown";
+            headline: components["schemas"]["InsightPhrase"];
+            detail: components["schemas"]["InsightPhrase"][];
+            actions: components["schemas"]["InsightAction"][];
+        };
+        InsightPhrase: {
+            code: components["schemas"]["InsightCode"];
+            /** @description 字符串或数字；单位由代码的模板定 */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @enum {string} */
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok";
+        InsightAction: {
+            /** @enum {string} */
+            code: "view_node" | "view_capacity";
+            target: {
+                kind: string;
+                ref: string;
+            };
+        };
+        NodeDetailResponse: {
+            message: string;
+            data: {
+                node: components["schemas"]["NodeMetricsView"];
+                system: components["schemas"]["NodeSystemInfo"];
+            };
+        };
+        /** @description 节点的硬件与系统；取不到的为空串 / 0（界面显示「—」） */
+        NodeSystemInfo: {
+            /** Format: double */
+            cpuCores: number;
+            arch: string;
+            /** Format: int64 */
+            memoryBytes: number;
+            os: string;
+            kernel: string;
+            kubelet: string;
+            /** Format: int64 */
+            uptimeSeconds: number;
+            /** @description 能不能接新 Pod（没被封锁） */
+            schedulable: boolean;
+        };
         /** @description 错误响应 */
         ErrorResponse: {
             /** @description 给人看的错误说明（程序判断看状态码，不看这段文字） */
@@ -540,6 +773,26 @@ export interface components {
         HardwareHealthResponse: {
             rows: components["schemas"]["HardwareRow"][];
             summary: components["schemas"]["HardwareSummary"];
+            /** @description 要注意的硬件项（crit 在前，其余按节点顺序） */
+            issues: components["schemas"]["HardwareIssue"][];
+            /** @description 一共判定了多少项硬件（各节点有读数的硬件格之和） */
+            checks: number;
+        };
+        HardwareIssue: {
+            nodeName: string;
+            /** @description disk_await / cpu_temp / disk_temp / other_temp / undervolt / fan / cpu_freq */
+            part: string;
+            /** @enum {string} */
+            status: "warn" | "crit";
+            /**
+             * Format: double
+             * @description 没有数值的项（如欠压）为 null
+             */
+            value: number | null;
+            /** @description ms / celsius / rpm / percent；没有数值时为空串 */
+            unit: string;
+            /** @description 磁盘设备名或传感器名；没有时为空串 */
+            device: string;
         };
         /** @description 速览：集群最差磁盘延迟 */
         HardwareMaxAwait: {
@@ -837,6 +1090,13 @@ export interface components {
             /** Format: int64 */
             uptime?: number;
             vmstat: components["schemas"]["NodeVMStat"];
+            /** @description control-plane / worker；K8s 里没有这个节点时为空串 */
+            role: string;
+            /** @description 这个节点上还没结束的 Pod */
+            pods: number;
+            /** @description 最近 1 小时每分钟一点；没有时序时为 null */
+            series: components["schemas"]["NodeUsageSeries"] | null;
+            status: components["schemas"]["ViewStatus"];
         };
         NodeNetwork: {
             interface: string;
@@ -1351,6 +1611,56 @@ export interface operations {
             };
         };
     };
+    getInfraSummary: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InfraSummaryResponse"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listNodeMetrics: {
         parameters: {
             query: {
@@ -1382,6 +1692,58 @@ export interface operations {
                 };
             };
             /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNodeDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeDetailResponse"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪，或没有这个节点 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1526,6 +1888,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getResourceCounts: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceCounts"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getInfraInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 数据还没有就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNodeInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 节点名 */
+                key: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 数据还没有就绪，或没有这个节点 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

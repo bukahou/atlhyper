@@ -15,7 +15,6 @@ const LEGACY = {
   home: "/overview",
   incidents: "/aiops/incidents",
   services: "/observe/apm",
-  infra: "/observe/metrics",
   logs: "/observe/logs",
   traces: "/observe/apm",
   slo: "/observe/slo",
@@ -35,7 +34,12 @@ export const paths = {
   services: () => LEGACY.services,
   errors: (): string | null => null,
   aiApps: (): string | null => null,
-  infra: () => LEGACY.infra,
+  infra: () => ui("/infra"),
+  node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
+  /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */
+  resources: (kind: string) => ui(`/infra/resources/${encodeURIComponent(kind)}`),
+  /** 容量页在 P5 做 */
+  capacity: (): string | null => null,
   logs: () => LEGACY.logs,
   traces: () => LEGACY.traces,
   slo: () => LEGACY.slo,

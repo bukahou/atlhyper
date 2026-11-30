@@ -42,6 +42,11 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		Namespace: r.URL.Query().Get("namespace"),
 		NodeName:  r.URL.Query().Get("node"),
 		Phase:     r.URL.Query().Get("phase"),
+		SortBy:    r.URL.Query().Get("sort"),
+	}
+	if opts.SortBy != "" && opts.SortBy != model.PodSortMemory {
+		handler.WriteError(w, http.StatusBadRequest, "sort 只支持 memory")
+		return
 	}
 
 	if limit := r.URL.Query().Get("limit"); limit != "" {

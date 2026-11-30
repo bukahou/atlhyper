@@ -18,6 +18,13 @@ type PodItem struct {
 	StartTime    string      `json:"startTime"`
 	Node         string      `json:"node"`
 	Age          string      `json:"age,omitempty"`
+	Usage        PodUsage    `json:"usage"`
+}
+
+// PodUsage 当前用量占上限的百分比；没有用量读数、或有容器没设上限时为 null（⛔ 不当成 0）
+type PodUsage struct {
+	CPULimitPct    *float64 `json:"cpuLimitPct"`
+	MemoryLimitPct *float64 `json:"memoryLimitPct"`
 }
 
 // PodOverviewCards Pod 概览统计

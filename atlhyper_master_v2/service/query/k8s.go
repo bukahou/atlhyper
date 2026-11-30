@@ -4,8 +4,10 @@ package query
 
 import (
 	"context"
+	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -36,11 +38,18 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			continue
 		}
 
-		// 格式化 metrics 单位
-		pod.Status.CPUUsage = FormatCPU(pod.Status.CPUUsage)
-		pod.Status.MemoryUsage = FormatMemory(pod.Status.MemoryUsage)
-
 		result = append(result, pod)
+	}
+
+	if opts.SortBy == model.PodSortMemory {
+		sort.SliceStable(result, func(i, j int) bool {
+			return model_v3.ParseMemory(result[i].Status.MemoryUsage) > model_v3.ParseMemory(result[j].Status.MemoryUsage)
+		})
+	}
+	// 格式化 metrics 单位（排序要用原始值，所以放在排序之后）
+	for i := range result {
+		result[i].Status.CPUUsage = FormatCPU(result[i].Status.CPUUsage)
+		result[i].Status.MemoryUsage = FormatMemory(result[i].Status.MemoryUsage)
 	}
 
 	// 分页
