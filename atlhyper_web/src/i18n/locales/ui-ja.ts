@@ -351,6 +351,7 @@ export const uiJa: UiTranslations = {
     installedOn: "インストール先",
     access: "権限",
     accessValue: "コードとコミット履歴の読み取り。AtlHyper は書き込み系の API を呼びません",
+    notConfiguredHint: "この AtlHyper はデプロイ時に GitHub App の認証情報が設定されていないため、GitHub に接続できません。設定してマスターを再起動すると、ここから接続できます。",
     notConnectedHint: "まだ接続されていません。右上の「GitHub に接続」から、GitHub で許可するリポジトリを選んでください。",
     repos: "見られるリポジトリ",
     reposAside: "{n} 件 · 追加・削除は GitHub 側で行います",

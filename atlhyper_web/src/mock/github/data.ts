@@ -4,6 +4,8 @@
 import type { GitHubRepo } from "@/api/github";
 
 export interface MockGitHubConnection {
+  /** 部署时给了 GitHub App 凭据；没给时连不上 */
+  configured: boolean;
   connected: boolean;
   accountLogin: string;
   avatarUrl: string;
@@ -11,6 +13,7 @@ export interface MockGitHubConnection {
 }
 
 export const MOCK_GITHUB_CONNECTION: MockGitHubConnection = {
+  configured: true,
   connected: true,
   accountLogin: "example-org",
   avatarUrl: "",
@@ -18,6 +21,7 @@ export const MOCK_GITHUB_CONNECTION: MockGitHubConnection = {
 };
 
 export const MOCK_GITHUB_NOT_CONNECTED: MockGitHubConnection = {
+  configured: true,
   connected: false,
   accountLogin: "",
   avatarUrl: "",

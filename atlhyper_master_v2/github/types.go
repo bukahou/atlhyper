@@ -6,6 +6,8 @@ import "time"
 
 // ConnectionStatus GitHub 连接状态
 type ConnectionStatus struct {
+	// Configured 部署时给了 GitHub App 的凭据；没给时连不上，也没有其余 GitHub 接口
+	Configured     bool   `json:"configured"`
 	Connected      bool   `json:"connected"`
 	AccountLogin   string `json:"accountLogin"`
 	AvatarURL      string `json:"avatarUrl"`
