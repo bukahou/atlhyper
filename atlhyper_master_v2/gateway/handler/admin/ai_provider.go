@@ -753,21 +753,33 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	}
 
 	var req struct {
-		DailyInputTokenLimit    *int    `json:"dailyInputTokenLimit,omitempty"`
-		DailyOutputTokenLimit   *int    `json:"dailyOutputTokenLimit,omitempty"`
-		DailyCallLimit          *int    `json:"dailyCallLimit,omitempty"`
-		MonthlyInputTokenLimit  *int    `json:"monthlyInputTokenLimit,omitempty"`
-		MonthlyOutputTokenLimit *int    `json:"monthlyOutputTokenLimit,omitempty"`
-		MonthlyCallLimit        *int    `json:"monthlyCallLimit,omitempty"`
-		AutoTriggerMinSeverity  *string `json:"autoTriggerMinSeverity,omitempty"`
-		AutoTriggerMode         *string `json:"autoTriggerMode,omitempty"`
-		ScheduleStartTime       *string `json:"scheduleStartTime,omitempty"`
-		ScheduleEndTime         *string `json:"scheduleEndTime,omitempty"`
-		FallbackProviderID      *int64  `json:"fallbackProviderId,omitempty"`
+		DailyInputTokenLimit    *int       `json:"dailyInputTokenLimit,omitempty"`
+		DailyOutputTokenLimit   *int       `json:"dailyOutputTokenLimit,omitempty"`
+		DailyCallLimit          *int       `json:"dailyCallLimit,omitempty"`
+		MonthlyInputTokenLimit  *int       `json:"monthlyInputTokenLimit,omitempty"`
+		MonthlyOutputTokenLimit *int       `json:"monthlyOutputTokenLimit,omitempty"`
+		MonthlyCallLimit        *int       `json:"monthlyCallLimit,omitempty"`
+		AutoTriggerMinSeverity  *string    `json:"autoTriggerMinSeverity,omitempty"`
+		AutoTriggerMode         *string    `json:"autoTriggerMode,omitempty"`
+		ScheduleStartTime       *string    `json:"scheduleStartTime,omitempty"`
+		ScheduleEndTime         *string    `json:"scheduleEndTime,omitempty"`
+		FallbackProviderID      nullableID `json:"fallbackProviderId"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	for _, limit := range []*int{req.DailyInputTokenLimit, req.DailyOutputTokenLimit, req.DailyCallLimit, req.MonthlyInputTokenLimit, req.MonthlyOutputTokenLimit, req.MonthlyCallLimit} {
+		if limit != nil && *limit < 0 {
+			handler.WriteError(w, http.StatusBadRequest, "limits must be >= 0 (0 = unlimited)")
+			return
+		}
+	}
+	for _, hhmm := range []*string{req.ScheduleStartTime, req.ScheduleEndTime} {
+		if hhmm != nil && *hhmm != "" && !isClockTime(*hhmm) {
+			handler.WriteError(w, http.StatusBadRequest, "schedule time must be HH:MM")
+			return
+		}
 	}
 
 	// 校验 severity 值
@@ -836,8 +848,8 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	if req.ScheduleEndTime != nil {
 		budget.ScheduleEndTime = *req.ScheduleEndTime
 	}
-	if req.FallbackProviderID != nil {
-		budget.FallbackProviderID = req.FallbackProviderID
+	if req.FallbackProviderID.Set {
+		budget.FallbackProviderID = req.FallbackProviderID.Value
 	}
 	budget.UpdatedAt = time.Now()
 
