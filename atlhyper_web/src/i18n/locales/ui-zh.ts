@@ -459,6 +459,25 @@ export const uiZh = {
     openSourceBody: "AtlHyper 是开源项目。文档、源码和问题反馈都在 GitHub 上。",
     repo: "GitHub 上的 AtlHyper",
   },
+  login: {
+    title: "登录",
+    desc: "登录后能看到日志内容和单条链路，也能向 AtlHyper 提问。能做什么由管理员给你的等级决定。",
+    continueWith: "用 {name} 登录",
+    or: "或者",
+    username: "账号",
+    password: "密码",
+    submit: "登录",
+    failures: {
+      wrong: "账号或密码不对。",
+      disabled: "这个账号已停用，请联系管理员。",
+      tooMany: "试得太频繁了，请过一分钟再试。",
+      incomplete: "请填写账号和密码。",
+      unknown: "没登录上，请稍后再试。",
+    },
+    asGuest: "先不登录，以访客身份看看 →",
+    signedIn: "你已登录为 {name}",
+    goHome: "回到总览 →",
+  },
   settings: {
     title: "设置",
     sections: {

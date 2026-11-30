@@ -461,6 +461,25 @@ export const uiJa: UiTranslations = {
     openSourceBody: "AtlHyper はオープンソースです。ドキュメント、ソースコード、Issue はすべて GitHub にあります。",
     repo: "GitHub の AtlHyper",
   },
+  login: {
+    title: "ログイン",
+    desc: "ログインするとログの内容や個々のトレースが見られ、AtlHyper に質問もできます。できることは管理者が付与したレベルで決まります。",
+    continueWith: "{name} でログイン",
+    or: "または",
+    username: "アカウント",
+    password: "パスワード",
+    submit: "ログイン",
+    failures: {
+      wrong: "アカウントまたはパスワードが正しくありません。",
+      disabled: "このアカウントは無効になっています。管理者に連絡してください。",
+      tooMany: "試行回数が多すぎます。1 分ほど待ってからやり直してください。",
+      incomplete: "アカウントとパスワードを入力してください。",
+      unknown: "ログインできませんでした。しばらくしてからやり直してください。",
+    },
+    asGuest: "ログインせずにゲストとして見る →",
+    signedIn: "{name} としてログインしています",
+    goHome: "概要に戻る →",
+  },
   settings: {
     title: "設定",
     sections: {

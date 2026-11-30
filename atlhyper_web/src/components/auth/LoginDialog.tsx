@@ -5,14 +5,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { X, LogIn, Loader2, KeyRound } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { useAuthStore } from "@/store/authStore";
-import { useClusterStore } from "@/store/clusterStore";
+import { useApplyLogin } from "@/hooks/useApplyLogin";
 import { authProvidersQuery, loginMutation, oidcStartURL } from "@/queries/session";
 
 export function LoginDialog() {
   const { t } = useI18n();
-  const { isLoginDialogOpen, closeLoginDialog, setLoginData, executePendingAction } =
-    useAuthStore();
-  const { setClusterIds } = useClusterStore();
+  const { isLoginDialogOpen, closeLoginDialog, executePendingAction } = useAuthStore();
+  const applyLogin = useApplyLogin();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   // 外部登录方式：未启用时为空列表，按钮不显示。取不到也按没有处理
@@ -38,12 +37,7 @@ export function LoginDialog() {
       {
         // 响应包含 token, user, cluster_ids
         onSuccess: (loginData) => {
-          setLoginData(loginData);
-
-          // Sync cluster_ids to clusterStore
-          if (loginData.cluster_ids?.length > 0) {
-            setClusterIds(loginData.cluster_ids);
-          }
+          applyLogin(loginData);
 
           // Close dialog and execute pending action
           closeLoginDialog();

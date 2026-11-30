@@ -43,11 +43,20 @@ export const paths = {
   askConversation: (_id: string) => LEGACY.ask,
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
   notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
-  login: () => ui("/login"),
+  /** 登录页；next = 登录后回到哪（只认新界面里的地址） */
+  login: (next?: string) => (next ? `${ui("/login")}?next=${encodeURIComponent(next)}` : ui("/login")),
   kit: () => ui("/kit"),
 };
 
 /** 地址是不是新界面里的页面（跨两套根布局的跳转要整页加载，见 shell 的链接组件） */
 export function isNewUiPath(href: string): boolean {
   return href === UI_BASE || href.startsWith(`${UI_BASE}/`) || href.startsWith(`${UI_BASE}?`);
+}
+
+/**
+ * 登录后要回到的地址：只接受新界面里的站内地址（防止开放跳转），其它一律回总览。
+ */
+export function safeReturnPath(raw: string | null | undefined): string {
+  if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://")) return paths.home();
+  return isNewUiPath(raw) && !raw.startsWith(paths.login()) ? raw : paths.home();
 }
