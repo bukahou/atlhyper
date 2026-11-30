@@ -93,14 +93,15 @@ func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *enric
 
 // OverviewQuery 集群概览、Agent 状态、指令状态与 K8s 事件查询（满足 service.QueryOverview）
 type OverviewQuery struct {
-	store     datahub.Store
-	bus       mq.Producer
-	eventRepo database.ClusterEventRepository
+	store       datahub.Store
+	bus         mq.Producer
+	eventRepo   database.ClusterEventRepository
+	commandRepo database.CommandHistoryRepository // 指令已不在内存队列里时查历史；可为 nil
 }
 
 // NewOverviewQuery 创建 OverviewQuery
-func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository) *OverviewQuery {
-	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo}
+func NewOverviewQuery(store datahub.Store, bus mq.Producer, eventRepo database.ClusterEventRepository, commandRepo database.CommandHistoryRepository) *OverviewQuery {
+	return &OverviewQuery{store: store, bus: bus, eventRepo: eventRepo, commandRepo: commandRepo}
 }
 
 // AdminQuery 审计、指令历史、事件历史与 AI 设置查询（满足 service.QueryAdmin）
@@ -235,7 +236,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		OTelQuery:     NewOTelQuery(deps.Store),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
 		AIOpsQuery:    NewAIOpsQuery(deps.Store, deps.AIOpsEngine, deps.AIOpsAI, deps.AdminRepos.AIReport),
-		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo),
+		OverviewQuery: NewOverviewQuery(deps.Store, deps.Bus, deps.EventRepo, deps.AdminRepos.Command),
 		AdminQuery: NewAdminQuery(deps.EventRepo, deps.AdminRepos.Audit, deps.AdminRepos.Command,
 			deps.AdminRepos.AIProvider, deps.AdminRepos.AISettings, deps.AdminRepos.AIModel,
 			deps.AdminRepos.AIBudget, deps.AdminRepos.AIReport),
