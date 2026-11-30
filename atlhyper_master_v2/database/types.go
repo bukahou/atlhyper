@@ -28,17 +28,32 @@ type AuditLog struct {
 	IP           string
 	UserAgent    string
 	DurationMs   int64
+	CommandID    string // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
 }
 
 // AuditQueryOpts 审计查询选项
 type AuditQueryOpts struct {
-	UserID int64
-	Source string
-	Action string
-	Since  time.Time
-	Until  time.Time
-	Limit  int
-	Offset int
+	UserID  int64
+	Source  string
+	Action  string
+	Kind    string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
+	Success *bool  // nil = 不筛
+	Since   time.Time
+	Until   time.Time
+	Limit   int
+	Offset  int
+}
+
+// 审计动作的种类（审计页的「只看操作」等筛选）
+const (
+	AuditKindOperation = "operation" // 改动了东西：新建、修改、删除、执行、吊销
+	AuditKindRead      = "read"      // 读取敏感内容：Secret、ConfigMap、容器日志、AI 报告
+)
+
+// AuditActionsByKind 每个种类包含哪些动作；动作名与路由表登记的一致
+var AuditActionsByKind = map[string][]string{
+	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
+	AuditKindRead:      {"read"},
 }
 
 // 账号种类（users.kind）
