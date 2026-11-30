@@ -5,7 +5,6 @@
  * 所以大多数键里不带 mode；只有带数据源开关的 GitHub 带 mode。
  */
 import type { NotifyAlertListParams, NotifyDeliveryListParams } from "@/api/notify";
-import type { DataSourceMode } from "@/config/data-source";
 import type { NotifySilenceState } from "@/types/notify";
 
 /** 指令历史的筛选条件 + 分页 */
@@ -73,6 +72,6 @@ export const notifyKeys = {
 
 export const githubKeys = {
   all: ["github"] as const,
-  connection: (mode: DataSourceMode) => ["github", "connection", { mode }] as const,
-  repos: (mode: DataSourceMode) => ["github", "repos", { mode }] as const,
+  connection: () => ["github", "connection"] as const,
+  repos: () => ["github", "repos"] as const,
 };

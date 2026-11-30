@@ -98,13 +98,7 @@ function oldOnlyEdgesReachableFromNew(): string[] {
  * 新增一条（新界面又间接用到了旧界面专用的东西）测试就失败；已经还掉的没划掉，测试也失败。
  */
 const KNOWN_DEBT = new Set<string>([
-  "queries/availability.ts → config/data-source.ts",
-  "queries/github.ts → config/data-source.ts",
-  "queries/github.ts → datasource/github.ts",
-  "queries/keys-management.ts → config/data-source.ts",
   "queries/keys.ts → config/data-source.ts",
-  "queries/observe-freshness.ts → config/data-source.ts",
-  "queries/observe-freshness.ts → datasource/metrics.ts",
 ]);
 
 describe("新旧界面的引用边界", () => {

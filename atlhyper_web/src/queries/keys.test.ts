@@ -102,10 +102,6 @@ describe("观测信号的键", () => {
   });
 
   it("信号新鲜度不属于某一个信号：四个观测页共用一份", () => {
-    expect(observeKeys.signalFreshness("c1", "api")).toEqual([
-      "observe",
-      "signal-freshness",
-      { clusterId: "c1", mode: "api" },
-    ]);
+    expect(observeKeys.signalFreshness("c1")).toEqual(["observe", "signal-freshness", { clusterId: "c1" }]);
   });
 });

@@ -6,13 +6,11 @@ const datasource = vi.hoisted(() => ({
   getClusterNodeMetrics: vi.fn(),
   getHardwareHealth: vi.fn(),
   getNodeMetricsHistory: vi.fn(),
-  getSignalFreshness: vi.fn(),
 }));
 const dataSourceMode = vi.hoisted(() => ({ current: "api" }));
 vi.mock("@/datasource/metrics", () => datasource);
 vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => dataSourceMode.current }));
 
-import { signalFreshnessQuery } from "./observe-freshness";
 import { hardwareHealthQuery, metricsSnapshotQuery, nodeMetricsHistoryQuery } from "./observe-metrics";
 import { REFRESH } from "./refresh";
 
@@ -90,37 +88,6 @@ describe("nodeMetricsHistoryQuery", () => {
 
   it("不跟着快照的 10 秒轮询走：趋势点是分钟级的，一分钟刷新一次", () => {
     const options = nodeMetricsHistoryQuery("c1", "node-1", 1);
-    expect(options.refetchInterval).toBe(REFRESH.minute);
-    expect(options.staleTime).toBe(REFRESH.minute);
-  });
-});
-
-describe("signalFreshnessQuery", () => {
-  it("没有选定集群时不启用", () => {
-    expect(signalFreshnessQuery("").enabled).toBe(false);
-    expect(signalFreshnessQuery("c1").enabled).toBe(true);
-  });
-
-  it("键里只有集群与数据源：四个观测页共用同一份", () => {
-    expect(signalFreshnessQuery("c1").queryKey).toEqual([
-      "observe",
-      "signal-freshness",
-      { clusterId: "c1", mode: "api" },
-    ]);
-  });
-
-  it("把取消信号交给数据源", async () => {
-    datasource.getSignalFreshness.mockResolvedValue({ signals: [], collectorHealthy: true });
-
-    await new QueryClient().fetchQuery(signalFreshnessQuery("c1"));
-
-    const [clusterId, signal] = datasource.getSignalFreshness.mock.calls[0];
-    expect(clusterId).toBe("c1");
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("一分钟轮询一次，保鲜时间等长：一分钟内切换观测页不重复请求", () => {
-    const options = signalFreshnessQuery("c1");
     expect(options.refetchInterval).toBe(REFRESH.minute);
     expect(options.staleTime).toBe(REFRESH.minute);
   });

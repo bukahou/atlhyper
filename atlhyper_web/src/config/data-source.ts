@@ -16,7 +16,8 @@ export interface ModuleDataSource {
 
 export const MODULE_REGISTRY: ModuleDataSource[] = [
   // Observe
-  { key: "metrics", category: "observe", labelKey: "metrics", hasMock: true, defaultMode: "api" },
+  // 指标与信号新鲜度的查询已直接调接口（新界面不读本开关），这里不再能切到演示
+  { key: "metrics", category: "observe", labelKey: "metrics", hasMock: false, defaultMode: "api" },
   { key: "logs", category: "observe", labelKey: "logs", hasMock: true, defaultMode: "api" },
   // APM 没有演示数据（datasource/apm.ts 只有真实接口），不能切换
   { key: "apm", category: "observe", labelKey: "apm", hasMock: false, defaultMode: "api" },
@@ -48,7 +49,8 @@ export const MODULE_REGISTRY: ModuleDataSource[] = [
   // Settings
   { key: "aiSettings", category: "settings", labelKey: "aiSettings", hasMock: false, defaultMode: "api" },
   { key: "notifications", category: "settings", labelKey: "notifications", hasMock: false, defaultMode: "api" },
-  { key: "github", category: "settings", labelKey: "github", hasMock: true, defaultMode: "api" },
+  // GitHub 的查询已直接调接口（新界面不读本开关），这里不再能切到演示；没有权限时页面自己显示演示数据
+  { key: "github", category: "settings", labelKey: "github", hasMock: false, defaultMode: "api" },
   // AIOps
   { key: "risk", category: "aiops", labelKey: "riskDashboard", hasMock: false, defaultMode: "api" },
   { key: "incidents", category: "aiops", labelKey: "incidentsNav", hasMock: false, defaultMode: "api" },
