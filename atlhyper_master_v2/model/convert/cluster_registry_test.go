@@ -108,7 +108,7 @@ func TestClusterRegistryItem_JSONShape(t *testing.T) {
 	}
 	wantKeys := []string{
 		"clusterId", "name", "description", "registered", "tokenIssued", "tokenPrefix",
-		"tokenIssuedAt", "status", "lastSeen", "authenticated",
+		"tokenIssuedAt", "status", "lastSeen", "agentVersion", "authenticated",
 	}
 	if len(fields) != len(wantKeys) {
 		t.Errorf("字段数 = %d, want %d：%s", len(fields), len(wantKeys), raw)

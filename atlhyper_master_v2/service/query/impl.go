@@ -30,7 +30,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 )
 
-// QueryService Query 层的对外入口：11 个功能域小服务的组合
+// QueryService Query 层的对外入口：12 个功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
 	*OTelQuery
@@ -43,6 +43,7 @@ type QueryService struct {
 	*ClusterRegistryQuery
 	*NotifyQuery
 	*ServiceAccountQuery
+	*AboutQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -223,11 +224,13 @@ type QueryServiceDeps struct {
 
 	ServiceAccountRepo ServiceAccountReader // 必需（服务账号管理页）
 	APITokenRepo       APITokenReader       // 必需（服务账号管理页、访问令牌校验）
+
+	About AboutDeps // 关于页：表结构版本、启动时间
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
 func NewQueryService(deps QueryServiceDeps) *QueryService {
-	return &QueryService{
+	q := &QueryService{
 		K8sQuery:      NewK8sQuery(deps.Store),
 		OTelQuery:     NewOTelQuery(deps.Store),
 		SLOQuery:      NewSLOQuery(deps.SLORepo),
@@ -242,4 +245,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 		NotifyQuery:          NewNotifyQuery(deps.NotifyRepos, nil),
 		ServiceAccountQuery:  NewServiceAccountQuery(deps.ServiceAccountRepo, deps.APITokenRepo, nil),
 	}
+	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
+	return q
 }

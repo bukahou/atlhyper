@@ -177,7 +177,7 @@ func TestUpdateHeartbeat_NewAgent(t *testing.T) {
 	store := newTestStore()
 	before := time.Now()
 
-	if err := store.UpdateHeartbeat("cluster-x"); err != nil {
+	if err := store.UpdateHeartbeat("cluster-x", ""); err != nil {
 		t.Fatalf("UpdateHeartbeat error: %v", err)
 	}
 
@@ -202,14 +202,14 @@ func TestUpdateHeartbeat_NewAgent(t *testing.T) {
 func TestUpdateHeartbeat_ExistingAgent(t *testing.T) {
 	store := newTestStore()
 
-	store.UpdateHeartbeat("cluster-x")
+	store.UpdateHeartbeat("cluster-x", "")
 	first, _ := store.GetAgentStatus("cluster-x")
 	firstHB := first.LastHeartbeat
 
 	// 短暂等待确保时间推进
 	time.Sleep(time.Millisecond)
 
-	store.UpdateHeartbeat("cluster-x")
+	store.UpdateHeartbeat("cluster-x", "")
 	second, _ := store.GetAgentStatus("cluster-x")
 
 	if !second.LastHeartbeat.After(firstHB) {
@@ -236,7 +236,7 @@ func TestGetAgentStatus_ReturnsCorrectFields(t *testing.T) {
 	// 通过 SetSnapshot 创建 Agent（会设置 LastSnapshot）
 	store.SetSnapshot("cluster-a", makeSnapshot("cluster-a", now))
 	// 再发心跳更新 LastHeartbeat
-	store.UpdateHeartbeat("cluster-a")
+	store.UpdateHeartbeat("cluster-a", "")
 
 	status, _ := store.GetAgentStatus("cluster-a")
 	if status == nil {
@@ -273,9 +273,9 @@ func TestListAgents_Empty(t *testing.T) {
 func TestListAgents_MultipleAgents(t *testing.T) {
 	store := newTestStore()
 
-	store.UpdateHeartbeat("cluster-a")
-	store.UpdateHeartbeat("cluster-b")
-	store.UpdateHeartbeat("cluster-c")
+	store.UpdateHeartbeat("cluster-a", "")
+	store.UpdateHeartbeat("cluster-b", "")
+	store.UpdateHeartbeat("cluster-c", "")
 
 	agents, err := store.ListAgents()
 	if err != nil {

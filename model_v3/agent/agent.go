@@ -11,6 +11,7 @@ type AgentStatus struct {
 	Status        string    `json:"status"`
 	LastHeartbeat time.Time `json:"lastHeartbeat"`
 	LastSnapshot  time.Time `json:"lastSnapshot"`
+	Version       string    `json:"version"` // Agent 心跳里自报的版本；旧版 Agent 不报时为空
 }
 
 const (
@@ -26,6 +27,13 @@ type AgentInfo struct {
 	Status        string    `json:"status"`
 	LastHeartbeat time.Time `json:"lastHeartbeat"`
 	LastSnapshot  time.Time `json:"lastSnapshot"`
+	Version       string    `json:"version"` // Agent 心跳里自报的版本；旧版 Agent 不报时为空
+}
+
+// HeartbeatRequest Agent 心跳的请求体（Agent 与 Master 共用这一份定义）。
+// 旧版 Agent 不带请求体，Master 按空值处理。
+type HeartbeatRequest struct {
+	Version string `json:"version"`
 }
 
 // ClusterInfo 集群基础信息（列表展示）

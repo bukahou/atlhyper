@@ -271,6 +271,12 @@ type OpsUser interface {
 // 组合接口（向后兼容，现有代码无需修改）
 // ================================================================
 
+// QueryAbout 设置 · 关于：各组件的版本与状态
+type QueryAbout interface {
+	// GetAbout 某一部分取不到时它显示为 unknown，不让整页失败
+	GetAbout(ctx context.Context) (*model.AboutResponse, error)
+}
+
 // Query 只读查询接口
 type Query interface {
 	QueryK8s
@@ -284,6 +290,7 @@ type Query interface {
 	QueryClusterRegistry
 	QueryNotify
 	QueryServiceAccounts
+	QueryAbout
 }
 
 // OpsSLO SLO 写入操作

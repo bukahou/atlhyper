@@ -26,7 +26,7 @@ func (m *mockStoreForK8s) GetSnapshot(clusterID string) (*cluster.ClusterSnapsho
 	}
 	return nil, nil
 }
-func (m *mockStoreForK8s) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForK8s) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForK8s) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }

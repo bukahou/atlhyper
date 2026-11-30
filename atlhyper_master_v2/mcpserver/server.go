@@ -1,13 +1,13 @@
 package mcpserver
 
 import (
+	"AtlHyper/common/buildinfo"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"net/http"
-	"runtime/debug"
 	"strconv"
 	"time"
 
@@ -331,19 +331,7 @@ func (s *Server) Stop() error {
 	return s.httpServer.Shutdown(ctx)
 }
 
-// buildVersion 告诉客户端的服务端版本：构建信息里的模块版本，没有时取代码提交的前 12 位，都取不到为 unknown
+// buildVersion 告诉客户端的服务端版本（与镜像标签一致，见 common/buildinfo）
 func buildVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return "unknown"
-	}
-	if version := info.Main.Version; version != "" && version != "(devel)" {
-		return version
-	}
-	for _, setting := range info.Settings {
-		if setting.Key == "vcs.revision" && len(setting.Value) >= 12 {
-			return setting.Value[:12]
-		}
-	}
-	return "unknown"
+	return buildinfo.Version()
 }

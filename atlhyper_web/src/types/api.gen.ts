@@ -72,6 +72,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/about": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 设置 · 关于：各组件的版本与状态
+         * @description 组件的确切版本对攻击者有用，所以和审计同一档权限（2 级）。某一部分取不到时它的 state 为 unknown，不让整页失败
+         */
+        get: operations["getAbout"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/audit/logs": {
         parameters: {
             query?: never;
@@ -278,6 +298,42 @@ export interface components {
         RepoServiceRef: {
             namespace: string;
             name: string;
+        };
+        AboutResponse: {
+            master: {
+                /** @description 与镜像标签一致；本地构建为 local 或 unknown */
+                version: string;
+                commit: string;
+                /** Format: date-time */
+                startedAt: string;
+            };
+            /** @description 数据库表结构版本（迁移编号） */
+            schemaVersion: number;
+            agents: {
+                clusterId: string;
+                /** @description 旧版 Agent 不报时为 unknown */
+                version: string;
+                /** @enum {string} */
+                status: "online" | "offline";
+                lastSeen: string;
+            }[];
+            components: components["schemas"]["AboutComponent"][];
+        };
+        AboutComponent: {
+            /** @description master / agent:<集群> / telemetry:<集群> / llm */
+            key: string;
+            /** @enum {string} */
+            state: "ok" | "warn" | "down" | "unknown";
+            detail: {
+                /**
+                 * @description 说明的代码，前端按它出中日文
+                 * @enum {string}
+                 */
+                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown";
+                params: {
+                    [key: string]: unknown;
+                };
+            };
         };
         /** @description 错误响应 */
         ErrorResponse: {
@@ -1280,6 +1336,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAbout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AboutResponse"];
                 };
             };
             /** @description 服务端错误 */

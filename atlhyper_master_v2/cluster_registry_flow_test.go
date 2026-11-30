@@ -99,7 +99,7 @@ func TestClusterRegistryFlow(t *testing.T) {
 
 	// 4. 上报：已登记的变为在线；没登记的也出现在列表里，标为未登记
 	for _, reporting := range []string{"prod", "stray"} {
-		if err := store.UpdateHeartbeat(reporting); err != nil {
+		if err := store.UpdateHeartbeat(reporting, ""); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -161,6 +161,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/about:
+    get:
+      operationId: getAbout
+      summary: 设置 · 关于：各组件的版本与状态
+      description: 组件的确切版本对攻击者有用，所以和审计同一档权限（2 级）。某一部分取不到时它的 state 为 unknown，不让整页失败
+      x-permission: audit.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AboutResponse'
+        '500':
+          description: 服务端错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -725,6 +744,104 @@ components:
         name:
           type: string
           pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+    AboutResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - master
+      - schemaVersion
+      - agents
+      - components
+      properties:
+        master:
+          type: object
+          additionalProperties: false
+          required:
+          - version
+          - commit
+          - startedAt
+          properties:
+            version:
+              type: string
+              description: 与镜像标签一致；本地构建为 local 或 unknown
+            commit:
+              type: string
+            startedAt:
+              type: string
+              format: date-time
+        schemaVersion:
+          type: integer
+          description: 数据库表结构版本（迁移编号）
+        agents:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - clusterId
+            - version
+            - status
+            - lastSeen
+            properties:
+              clusterId:
+                type: string
+              version:
+                type: string
+                description: 旧版 Agent 不报时为 unknown
+              status:
+                type: string
+                enum:
+                - online
+                - offline
+              lastSeen:
+                type: string
+        components:
+          type: array
+          items:
+            $ref: '#/components/schemas/AboutComponent'
+    AboutComponent:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - state
+      - detail
+      properties:
+        key:
+          type: string
+          description: master / agent:<集群> / telemetry:<集群> / llm
+        state:
+          type: string
+          enum:
+          - ok
+          - warn
+          - down
+          - unknown
+        detail:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - params
+          properties:
+            code:
+              type: string
+              enum:
+              - about.master_running
+              - about.agent_online
+              - about.agent_offline
+              - about.telemetry_ok
+              - about.telemetry_stale
+              - about.telemetry_down
+              - about.telemetry_unknown
+              - about.llm_ok
+              - about.llm_degraded
+              - about.llm_not_configured
+              - about.llm_unknown
+              description: 说明的代码，前端按它出中日文
+            params:
+              type: object
+              additionalProperties: true
     ErrorResponse:
       type: object
       additionalProperties: false

@@ -35,6 +35,7 @@ func ClusterRegistryItem(registered *database.Cluster, presence *agent.AgentInfo
 		item.ClusterID = presence.ClusterID
 		item.Status = clusterPresenceStatus(presence.Status)
 		item.LastSeen = formatUTC(laterOf(presence.LastHeartbeat, presence.LastSnapshot))
+		item.AgentVersion = presence.Version
 	}
 	return item
 }

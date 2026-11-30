@@ -23,7 +23,7 @@ func (m *mockStore) SetSnapshot(clusterID string, snapshot *cluster.ClusterSnaps
 	return nil
 }
 func (m *mockStore) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) { return nil, nil }
-func (m *mockStore) UpdateHeartbeat(clusterID string) error                         { return nil }
+func (m *mockStore) UpdateHeartbeat(clusterID, version string) error                { return nil }
 func (m *mockStore) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }

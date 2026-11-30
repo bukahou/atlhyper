@@ -1,6 +1,8 @@
 package gateway
 
 import (
+	"AtlHyper/common/buildinfo"
+	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/agentproto"
 	"bytes"
 	"context"
@@ -198,10 +200,15 @@ func (g *masterGateway) ReportResult(ctx context.Context, result *command.Result
 
 // Heartbeat 心跳
 func (g *masterGateway) Heartbeat(ctx context.Context) error {
-	req, err := g.newRequest(ctx, http.MethodPost, "/agent/heartbeat", nil, nil)
+	body, err := json.Marshal(agent.HeartbeatRequest{Version: buildinfo.Version()})
+	if err != nil {
+		return fmt.Errorf("编码心跳: %w", err)
+	}
+	req, err := g.newRequest(ctx, http.MethodPost, "/agent/heartbeat", nil, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
+	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := g.httpClient.Do(req)
 	if err != nil {

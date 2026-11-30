@@ -299,7 +299,7 @@ func (m *mockStoreForSLO) SetSnapshot(clusterID string, snapshot *cluster.Cluste
 func (m *mockStoreForSLO) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
 	return m.snapshot, nil
 }
-func (m *mockStoreForSLO) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForSLO) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForSLO) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	return nil, nil
 }

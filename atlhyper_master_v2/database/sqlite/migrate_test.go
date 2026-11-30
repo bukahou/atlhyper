@@ -317,3 +317,18 @@ func TestMigrate_ServiceAccounts_Down(t *testing.T) {
 		t.Errorf("回退后的账号 = %q, want 只剩 ops", got)
 	}
 }
+
+// 迁移完成后能读出版本（建库时记下、关于页显示），等于编号最大的迁移文件
+func TestReadSchemaVersion_IsLatestMigration(t *testing.T) {
+	db := openTestDB(t)
+	if err := migrate(db); err != nil {
+		t.Fatal(err)
+	}
+	got, err := readSchemaVersion(context.Background(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := latestVersion(t); got != want {
+		t.Errorf("readSchemaVersion = %d, want %d", got, want)
+	}
+}

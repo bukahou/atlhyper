@@ -37,7 +37,10 @@ ENV GOOS=linux
 ENV GOARCH=$TARGETARCH
 
 # 编译优化: 去除调试信息减小体积
-RUN go build -ldflags="-s -w" -o atlhyper-controller ./cmd/atlhyper_master_v2/main.go
+# 版本与镜像标签一致：由流水线传入；本地构建不传时为 local
+ARG VERSION=local
+ARG COMMIT=
+RUN go build -ldflags="-s -w -X AtlHyper/common/buildinfo.version=${VERSION} -X AtlHyper/common/buildinfo.commit=${COMMIT}" -o atlhyper-controller ./cmd/atlhyper_master_v2/main.go
 
 # -----------------------------------------------------------------------------
 # Stage 2: Runtime

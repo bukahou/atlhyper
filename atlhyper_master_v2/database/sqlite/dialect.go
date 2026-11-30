@@ -3,6 +3,7 @@
 package sqlite
 
 import (
+	"context"
 	"database/sql"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -95,6 +96,10 @@ func (d *Dialect) RepoConfig() database.RepoConfigDialect       { return d.repoC
 func (d *Dialect) RepoService() database.RepoServiceDialect     { return d.repoService }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
+}
+
+func (d *Dialect) SchemaVersion(db *sql.DB) (int64, error) {
+	return readSchemaVersion(context.Background(), db)
 }
 
 // 确保实现了接口

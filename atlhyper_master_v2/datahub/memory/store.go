@@ -243,18 +243,20 @@ func (s *MemoryStore) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, e
 // ==================== Agent 状态 ====================
 
 // UpdateHeartbeat 更新 Agent 心跳
-func (s *MemoryStore) UpdateHeartbeat(clusterID string) error {
+func (s *MemoryStore) UpdateHeartbeat(clusterID, version string) error {
 	s.agentsMu.Lock()
 	defer s.agentsMu.Unlock()
 
 	if agent, ok := s.agents[clusterID]; ok {
 		agent.LastHeartbeat = time.Now()
 		agent.Status = agentmodel.StatusOnline
+		agent.Version = version
 	} else {
 		s.agents[clusterID] = &agentmodel.AgentInfo{
 			ClusterID:     clusterID,
 			Status:        agentmodel.StatusOnline,
 			LastHeartbeat: time.Now(),
+			Version:       version,
 		}
 	}
 	return nil
@@ -274,6 +276,7 @@ func (s *MemoryStore) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus,
 		Status:        agent.Status,
 		LastHeartbeat: agent.LastHeartbeat,
 		LastSnapshot:  agent.LastSnapshot,
+		Version:       agent.Version,
 	}, nil
 }
 

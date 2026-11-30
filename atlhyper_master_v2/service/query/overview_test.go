@@ -34,7 +34,7 @@ func (m *mockStoreForOverview) GetSnapshot(clusterID string) (*cluster.ClusterSn
 	}
 	return nil, nil
 }
-func (m *mockStoreForOverview) UpdateHeartbeat(clusterID string) error { return nil }
+func (m *mockStoreForOverview) UpdateHeartbeat(clusterID, version string) error { return nil }
 func (m *mockStoreForOverview) GetAgentStatus(clusterID string) (*agentmodel.AgentStatus, error) {
 	if m.agentStatuses != nil {
 		return m.agentStatuses[clusterID], nil

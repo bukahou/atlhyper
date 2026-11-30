@@ -49,6 +49,9 @@ type DB struct {
 	RepoServices  RepoServiceRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
+
+	// SchemaVersion 启动时迁移完成后的表结构版本（关于页显示）
+	SchemaVersion int64
 }
 
 // Close 关闭数据库连接
@@ -386,6 +389,8 @@ type Dialect interface {
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect
 	Migrate(db *sql.DB) error
+	// SchemaVersion 已执行到的表结构迁移编号
+	SchemaVersion(db *sql.DB) (int64, error)
 }
 
 // RepoServiceDialect 仓库与服务对应的 SQL 方言

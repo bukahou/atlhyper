@@ -77,6 +77,7 @@ type Master struct {
 
 // NewMaster 创建并初始化 Master 实例
 func NewMaster() (*Master, error) {
+	startedAt := time.Now()
 	cfg := &config.GlobalConfig
 
 	// 0. 校验 Agent 入口配置：认证模式写错时在打开任何资源之前就失败
@@ -205,6 +206,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
+		About:       query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		Store:       store,
 		Bus:         bus,
 		EventRepo:   db.Event,
