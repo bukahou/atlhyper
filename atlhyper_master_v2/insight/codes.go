@@ -23,7 +23,8 @@ const (
 	CodeInfraNodesNoData   = "infra.nodes_no_reading" // {count}：几个节点没有读数
 
 	// 节点详情
-	CodeNodeMemoryTight   = "node.memory_tight"   // {pct, pod}：内存用到多少、压力来自哪个 Pod（内存用得最多的，可能为空）
+	CodeNodeMemoryTight   = "node.memory_tight"   // {pct}：内存用到多少
+	CodeNodePressureFrom  = "node.pressure_from"  // {pod}：压力来自哪个 Pod（内存用得最多的；没有用量读数时不出这句）
 	CodeNodeDisk          = "node.disk"           // {pct}
 	CodeNodeOK            = "node.ok"             // {}
 	CodeNodeNoReading     = "node.no_reading"     // {}
@@ -46,7 +47,7 @@ func AllCodes() []string {
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
-		CodeNodeMemoryTight, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
+		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
 	}
 }

@@ -1536,6 +1536,7 @@ components:
       - infra.hardware_more
       - infra.nodes_no_reading
       - node.memory_tight
+      - node.pressure_from
       - node.disk
       - node.ok
       - node.no_reading

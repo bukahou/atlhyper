@@ -18,10 +18,10 @@ func TestNodeInsight_MemoryTight(t *testing.T) {
 	if got.Tone != model.ToneCrit {
 		t.Errorf("tone %s", got.Tone)
 	}
-	if h := asJSON(t, got.Headline); h != `{"code":"node.memory_tight","params":{"pct":93,"pod":"inventory-db-0"}}` {
+	if h := asJSON(t, got.Headline); h != `{"code":"node.memory_tight","params":{"pct":93}}` {
 		t.Errorf("headline %s", h)
 	}
-	if d := asJSON(t, got.Detail); d != `[{"code":"node.pod_restarting","params":{"pod":"inventory-db-0","restarts":6}},{"code":"node.others_ok","params":{"count":2}},{"code":"node.hardware_ok","params":{}}]` {
+	if d := asJSON(t, got.Detail); d != `[{"code":"node.pressure_from","params":{"pod":"inventory-db-0"}},{"code":"node.pod_restarting","params":{"pod":"inventory-db-0","restarts":6}},{"code":"node.others_ok","params":{"count":2}},{"code":"node.hardware_ok","params":{}}]` {
 		t.Errorf("detail %s", d)
 	}
 }

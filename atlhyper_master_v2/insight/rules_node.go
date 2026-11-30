@@ -44,7 +44,10 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 	switch node.Status.Code {
 	case model.NodeStatusMemoryTight:
 		out.Tone = node.Status.Tone
-		out.Headline = model.NewPhrase(CodeNodeMemoryTight, map[string]any{"pct": round1(node.Memory.UsagePct), "pod": top})
+		out.Headline = model.NewPhrase(CodeNodeMemoryTight, map[string]any{"pct": round1(node.Memory.UsagePct)})
+		if top != "" {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeNodePressureFrom, map[string]any{"pod": top}))
+		}
 	case model.NodeStatusDisk:
 		out.Tone = node.Status.Tone
 		pct := 0.0
