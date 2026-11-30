@@ -12,7 +12,9 @@ import {
   disconnectGitHub,
   getAuthorizedRepos,
   getGitHubConnection,
+  setRepoServices,
 } from "@/datasource/github";
+import type { RepoServiceRef } from "@/api/github";
 import { githubKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -70,5 +72,13 @@ export function completeGitHubInstallationMutation() {
     onSuccess: (_connection, _installation, _onMutateResult, context) => {
       void context.client.invalidateQueries({ queryKey: githubKeys.all });
     },
+  });
+}
+
+/** 把一个仓库对应的服务整组换掉；成功后重取仓库列表 */
+export function setRepoServicesMutation() {
+  return mutationOptions({
+    mutationFn: ({ fullName, services }: { fullName: string; services: RepoServiceRef[] }) => setRepoServices(fullName, services),
+    onSuccess: (_result, _change, _onMutateResult, context) => context.client.invalidateQueries({ queryKey: githubKeys.all }),
   });
 }

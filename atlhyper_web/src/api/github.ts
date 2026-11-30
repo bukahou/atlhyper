@@ -5,7 +5,15 @@
  * 功能二：仓库查看
  */
 
-import { get, post, del } from "./request";
+import type { components } from "@/types/api.gen";
+import { get, post, put, del } from "./request";
+
+type Schemas = components["schemas"];
+
+/** 已授权的仓库：对应的服务与默认分支最近一次提交（取不到时 lastCommitStatus=unavailable） */
+export type GitHubRepo = Schemas["GitHubRepo"];
+export type GitHubCommit = Schemas["GitHubCommit"];
+export type RepoServiceRef = Schemas["RepoServiceRef"];
 
 // ============================================================
 // 响应类型
@@ -40,13 +48,7 @@ interface CallbackResponse {
   };
 }
 
-interface ReposResponse {
-  data: {
-    fullName: string;
-    defaultBranch: string;
-    private: boolean;
-  }[];
-}
+type ReposResponse = Schemas["GitHubRepoListResponse"];
 
 // ============================================================
 // API 方法
@@ -93,4 +95,13 @@ export function disconnect() {
  */
 export function getRepos(signal?: AbortSignal) {
   return get<ReposResponse>("/api/github/repos", undefined, signal);
+}
+
+/**
+ * 把一个仓库对应的服务整组换掉（空数组 = 清掉）
+ * PUT /api/github/repos/{owner}/{repo}/services
+ */
+export function setRepoServices(fullName: string, services: RepoServiceRef[]) {
+  const [owner, repo] = fullName.split("/");
+  return put<{ message: string }>(`/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/services`, { services });
 }
