@@ -1,0 +1,51 @@
+"use client";
+
+/** 展开一行：请求、用时、来源地址；下发过指令的，取执行结果（按失败类别说原因，不显示原始错误） */
+import { useQuery } from "@tanstack/react-query";
+import type { CommandStatus } from "@/api/commands";
+import type { AuditLogItem } from "@/types/auth";
+import { useI18n } from "@/i18n/context";
+import { commandStatusQuery } from "@/queries/admin";
+import { MOCK_COMMAND_STATUS } from "@/mock/audit";
+import { fill } from "@/ui/format/template";
+import { Kv } from "@/ui/primitives/layout";
+
+export function AuditDetail({ log, real }: { log: AuditLogItem; real: boolean }) {
+  const { t } = useI18n();
+  const d = t.ui.audit.detail;
+  const a = t.ui.audit;
+  const commandId = log.commandId ?? "";
+  const command = useQuery(commandStatusQuery(commandId, real));
+  const duration = (ms: number) => (ms >= 1000 ? fill(a.seconds, { n: (ms / 1000).toFixed(1) }) : fill(a.ms, { n: ms }));
+
+  const commandRows = (): [string, React.ReactNode][] => {
+    if (!commandId) return [];
+    const status: CommandStatus | null | undefined = real ? command.data : MOCK_COMMAND_STATUS;
+    if (!status) {
+      const text = status === null ? d.missing : command.isError ? d.failed : d.loading;
+      return [[d.command, <span className="mut2" key="c">{text}</span>]];
+    }
+    const label = a.commandStatus[status.status];
+    const took = status.startedAt && status.finishedAt ? fill(d.took, { status: label, time: duration(Date.parse(status.finishedAt) - Date.parse(status.startedAt)) }) : label;
+    const reason = status.result && !status.result.success ? (a.failCodes as Record<string, string>)[status.result.code ?? "failed"] ?? a.failCodes.failed : "";
+    const rows: [string, React.ReactNode][] = [[d.command, reason ? `${took}。${reason}` : took]];
+    if (status.clusterId) rows.push([d.target, fill(d.clusterAgent, { cluster: status.clusterId })]);
+    return rows;
+  };
+
+  return (
+    <div className="logdetail auditd">
+      <Kv
+        rows={[
+          ...commandRows(),
+          [d.request, <span className="mono" key="r">{`${log.method} ${log.path}`}</span>],
+          ...(log.requestSummary ? [[d.body, <span className="mono" key="b">{log.requestSummary}</span>] as [string, React.ReactNode]] : []),
+          [d.httpStatus, <span className="num" key="s">{log.status}</span>],
+          ...(log.errorMessage ? [[d.error, log.errorMessage] as [string, React.ReactNode]] : []),
+          [d.duration, duration(log.durationMs)],
+          [d.ip, <span className="mono" key="i">{log.ip}</span>],
+        ]}
+      />
+    </div>
+  );
+}

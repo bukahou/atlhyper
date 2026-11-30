@@ -15,6 +15,7 @@ function log(id: number, username: string, success: boolean, minutesAgo: number)
     action: "login",
     resource: "user",
     method: "POST",
+    path: "/api/v2/user/login",
     status: success ? 200 : 403,
     success,
     ip: "203.0.113.10",

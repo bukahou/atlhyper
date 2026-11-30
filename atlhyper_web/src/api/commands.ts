@@ -16,8 +16,14 @@ export interface CommandResponse {
 /** 指令状态（GET /api/v2/commands/{id}；结果只带成败与原因，不带输出） */
 export interface CommandStatus {
   commandId: string;
+  /** 指令所属的集群 */
+  clusterId?: string;
   status: "pending" | "running" | "success" | "failed" | "timeout";
-  result?: { success: boolean; error?: string };
+  /** code = 失败类别（not_configured / invalid_params / timeout / unavailable / rejected / failed）；页面按它说原因，不显示 error 原文 */
+  result?: { success: boolean; error?: string; code?: string; execTime?: number };
+  createdAt?: string;
+  startedAt?: string;
+  finishedAt?: string;
 }
 
 /** 查询一条指令的当前状态 */

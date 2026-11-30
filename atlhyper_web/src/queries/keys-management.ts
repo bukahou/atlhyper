@@ -18,10 +18,23 @@ export interface CommandHistoryFilter {
   offset: number;
 }
 
+/** 审计列表的筛选与分页（undefined = 不筛） */
+export interface AuditPageFilter {
+  kind?: "operation" | "read";
+  success?: boolean;
+  since?: string;
+  limit: number;
+  offset: number;
+}
+
 export const adminKeys = {
   permissionTable: () => ["admin", "permission-table"] as const,
   users: () => ["admin", "users"] as const,
   auditLogs: () => ["admin", "audit-logs"] as const,
+  /** 审计的一页（新界面：筛选与分页在后端） */
+  auditPage: (filter: AuditPageFilter) => ["admin", "audit-logs", "page", filter] as const,
+  /** 一条指令的执行结果（审计展开时取） */
+  commandStatus: (commandId: string) => ["admin", "command-status", commandId] as const,
   commandHistory: (clusterId: string, filter: CommandHistoryFilter) =>
     ["admin", "command-history", { clusterId, ...filter }] as const,
   /** 集群注册表：已登记的集群 + 正在上报但未登记的集群 */

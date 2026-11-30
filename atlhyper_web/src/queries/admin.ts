@@ -8,6 +8,7 @@
  * 集群注册表在 cluster-registry.ts。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import {
   deleteUser,
   getAuditLogs,
@@ -17,8 +18,8 @@ import {
   updateUserRole,
   updateUserStatus,
 } from "@/api/auth";
-import { getCommandHistory } from "@/api/commands";
-import { adminKeys, type CommandHistoryFilter } from "./keys";
+import { getCommandHistory, getCommandStatus } from "@/api/commands";
+import { adminKeys, type AuditPageFilter, type CommandHistoryFilter } from "./keys";
 import { isQueryOfCluster } from "./previous-data";
 import { REFRESH } from "./refresh";
 
@@ -99,6 +100,41 @@ export function auditLogsQuery(canReadAudit: boolean) {
     queryKey: adminKeys.auditLogs(),
     queryFn: async ({ signal }) => (await getAuditLogs(undefined, signal)).data.data ?? [],
     enabled: canReadAudit,
+  });
+}
+
+/**
+ * 审计的一页：筛选与分页在后端（列表与总数同一份条件）。翻页时先留着上一页。
+ * 需要 audit.read。
+ */
+export function auditPageQuery(filter: AuditPageFilter, canReadAudit: boolean) {
+  return queryOptions({
+    queryKey: adminKeys.auditPage(filter),
+    queryFn: async ({ signal }) => {
+      const page = (await getAuditLogs(filter, signal)).data;
+      return { items: page.data ?? [], total: page.total };
+    },
+    placeholderData: (previous) => previous,
+    enabled: canReadAudit,
+  });
+}
+
+/**
+ * 一条指令的执行结果（审计展开时取）。没有这条指令（404）返回 null，与「没取到」（抛错）分开。
+ */
+export function commandStatusQuery(commandId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: adminKeys.commandStatus(commandId),
+    queryFn: async ({ signal }) => {
+      try {
+        return (await getCommandStatus(commandId, signal)).data;
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 404) return null;
+        throw error;
+      }
+    },
+    staleTime: REFRESH.standard,
+    enabled: enabled && commandId !== "",
   });
 }
 

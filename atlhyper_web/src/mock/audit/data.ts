@@ -1,3 +1,4 @@
+import type { CommandStatus } from "@/api/commands";
 import type { AuditLogItem } from "@/types/auth";
 import { UserRole } from "@/types/auth";
 
@@ -30,6 +31,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     resource: "deployment",
     method: "POST",
     path: "/api/v2/ops/deployments/restart",
+    commandId: "cmd-demo-0001",
     success: true,
     ip: "192.168.1.101",
     status: 200,
@@ -100,3 +102,14 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     durationMs: 45,
   },
 ];
+
+/** 演示数据里那条重启操作的执行结果（展开时显示） */
+export const MOCK_COMMAND_STATUS: CommandStatus = {
+  commandId: "cmd-demo-0001",
+  clusterId: "demo-prod",
+  status: "success",
+  result: { success: true },
+  createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+  startedAt: new Date(Date.now() - 1000 * 60 * 15 + 800).toISOString(),
+  finishedAt: new Date(Date.now() - 1000 * 60 * 15 + 2600).toISOString(),
+};
