@@ -6,7 +6,7 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
-import type { LoginRequest, LoginResponse, UserListItem, AuditLogItem, AuthMe, AuthProvider, PermissionTable } from "@/types/auth";
+import type { LoginRequest, LoginResponse, UserListItem, AuthMe, AuthProvider, PermissionTable } from "@/types/auth";
 
 // ============================================================
 // Master V2 响应类型
