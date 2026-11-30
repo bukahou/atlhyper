@@ -11,26 +11,8 @@
 import { getDataSourceMode } from "@/config/data-source";
 import { mockQueryLogs } from "@/mock/logs";
 import * as observeApi from "@/api/observe-logs";
-import type { TimeRangeParams } from "@/lib/time-range";
 import type { LogQueryResult, LogHistogramResult } from "@/types/model/log";
-
-/** 日志的筛选条件 + 时间范围（直方图与列表共用的部分） */
-export interface LogHistogramParams extends TimeRangeParams {
-  search?: string;
-  services?: string[];
-  severities?: string[];
-  scopes?: string[];
-}
-
-/** 日志列表的查询条件：在筛选条件之上再加分页与跨信号关联 */
-export interface LogQueryParams extends LogHistogramParams {
-  limit?: number;
-  offset?: number;
-  /** 跨信号关联：按 TraceId 过滤 */
-  traceId?: string;
-  /** 跨信号关联：按 SpanId 过滤 */
-  spanId?: string;
-}
+import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 
 /** 后端的多选筛选目前只支持单值：恰好选了一个才下推，否则不过滤 */
 function singleSelected(values?: string[]): string | undefined {

@@ -6,8 +6,7 @@
  * - mode 进键：真实数据与演示数据永不共用缓存
  */
 import type { DataSourceMode } from "@/config/data-source";
-import type { CorrelationSubject, TraceFilter } from "@/datasource/apm";
-import type { LogHistogramParams, LogQueryParams } from "@/datasource/logs";
+import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
 
 export const sessionKeys = {

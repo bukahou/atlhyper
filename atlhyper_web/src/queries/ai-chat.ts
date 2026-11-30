@@ -9,7 +9,7 @@
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import { createConversation, deleteConversation, getConversations, getMessages } from "@/api/ai";
 import { getAISettings } from "@/api/ai-provider";
-import type { Conversation } from "@/components/ai/types";
+import type { Conversation } from "@/types/ai-chat";
 import { aiChatKeys, aiSettingsKeys } from "./keys";
 
 /** AI 对话是否可用（有没有给 chat 角色分配 Provider）。取不到 = AI 没有配置 */

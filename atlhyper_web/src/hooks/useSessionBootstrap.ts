@@ -10,10 +10,11 @@ import { resetQueriesWhenIdentityChanges } from "@/queries/session-reset";
 /**
  * 加载会话级数据：当前主体的权限、已接入的集群。
  *
- * 挂在根部，全站只有一份 —— 页面切换不会重新请求。
+ * 只在根部的 Provider 里调用一次，全站只有一份 —— 页面切换不会重新请求。
+ * 必须在 QueryClientProvider 之内调用。
  * 权限是前端唯一的权限来源；访客同样会拿到 0 级权限。
  */
-export function SessionLoader() {
+export function useSessionBootstrap() {
   const refreshMe = useAuthStore((state) => state.refreshMe);
   useEffect(() => {
     void refreshMe();
@@ -39,6 +40,4 @@ export function SessionLoader() {
   useEffect(() => {
     if (isFetched) markListLoaded();
   }, [isFetched, markListLoaded]);
-
-  return null;
 }

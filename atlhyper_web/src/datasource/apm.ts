@@ -11,29 +11,11 @@
  */
 
 import { mockGetLatencyDistribution } from "@/mock/apm";
-import type { APMService, TraceSummary, TraceDetail, Topology, OperationStats, Dependency, APMTimePoint, HTTPStats, DBOperationStats, CorrelationResult, CorrelationMode } from "@/types/model/apm";
+import type { APMService, TraceSummary, TraceDetail, Topology, OperationStats, Dependency, APMTimePoint, HTTPStats, DBOperationStats, CorrelationResult } from "@/types/model/apm";
 import * as observeApi from "@/api/observe-apm";
 import type { TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
-
-/** 链路列表的筛选条件 */
-export interface TraceFilter {
-  service?: string;
-  operation?: string;
-  minDurationMs?: number;
-  limit?: number;
-  /** HTTP 状态码（按状态码钻取时用） */
-  statusCode?: string;
-  /** HTTP 方法（按状态码钻取时用） */
-  method?: string;
-}
-
-/** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */
-export interface CorrelationSubject {
-  serviceName: string;
-  correlationMode: CorrelationMode;
-  operation?: string;
-}
+import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
 
 /** 「最近 15 分钟」：快照覆盖的默认窗口，也是没有相对范围时趋势图退回的窗口 */
 const DEFAULT_RECENT_WINDOW = "15m";

@@ -5,7 +5,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import { LoadingSpinner } from "./LoadingSpinner";
-import { resolveViewState } from "./query-view-state";
+import { resolveViewState } from "@/lib/query-view-state";
 
 interface DetailQueryViewProps<T> {
   /** 详情查询；数据为 null 表示这个资源不存在（演示数据里找不到时就是这样） */

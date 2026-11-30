@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Message } from "@/components/ai/types";
+import type { Message } from "@/types/ai-chat";
 import {
   type ChatStreamEvent,
   type ChatStreamState,

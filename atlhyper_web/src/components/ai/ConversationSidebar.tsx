@@ -2,7 +2,7 @@
 
 import { SquarePen, MessageSquare, Trash2, EllipsisVertical } from "lucide-react";
 import { useState } from "react";
-import { Conversation } from "./types";
+import { Conversation } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 

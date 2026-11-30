@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { getCommandStatus } from "@/api/commands";
-import { toast } from "@/components/common/Toast";
+import { toast } from "@/lib/toast";
 import { useI18n } from "@/i18n/context";
 import { commandOutcomeMessage, waitForCommand, type CommandOutcome } from "@/lib/command-settle";
 

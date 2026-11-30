@@ -58,7 +58,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
             {smtp.configured ? (
               <Kv
                 rows={[
-                  [u.smtpServer, <span className="mono" key="s">{`${smtp.host}:${smtp.port} · ${smtp.tls ? "TLS" : n.smtp.tlsOff}`}</span>],
+                  [u.smtpServer, <span className="mono" key="s">{smtp.host}<wbr />{`:${smtp.port} · ${smtp.tls ? "TLS" : n.smtp.tlsOff}`}</span>],
                   [n.smtp.fromAddress, <span className="mono" key="f">{smtp.fromAddress || fill(n.smtp.fromAddressUsesAccount, { user: smtp.user })}</span>],
                   [n.smtp.password, <span className="mut2" key="p">{smtp.passwordConfigured ? u.secretKept : n.smtp.passwordNotConfigured}</span>],
                 ]}

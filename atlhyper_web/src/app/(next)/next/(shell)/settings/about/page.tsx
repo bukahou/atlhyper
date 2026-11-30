@@ -9,7 +9,7 @@ import type { AboutComponent, AboutResponse } from "@/api/about";
 import { env } from "@/config/env";
 import { useI18n } from "@/i18n/context";
 import { aboutQuery } from "@/queries/about";
-import { MOCK_ABOUT } from "@/mock/about";
+import { MOCK_ABOUT, MOCK_WEB_VERSION } from "@/mock/about";
 import { fill } from "@/ui/format/template";
 import { ago, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -29,7 +29,11 @@ export default function AboutPage() {
   const about = useQuery(aboutQuery(real));
   return (
     <SettingsFrame section="about" mode={mode}>
-      {real ? <QueryBlock query={about}>{(d) => <AboutView about={d} />}</QueryBlock> : <AboutView about={MOCK_ABOUT} />}
+      {real ? (
+        <QueryBlock query={about}>{(d) => <AboutView about={d} webVersion={env.appVersion} />}</QueryBlock>
+      ) : (
+        <AboutView about={MOCK_ABOUT} webVersion={MOCK_WEB_VERSION} />
+      )}
       <Card title={a.openSource}>
         <div className="card-bd">
           <p className="sm mut">{a.openSourceBody}</p>
@@ -42,7 +46,7 @@ export default function AboutPage() {
   );
 }
 
-function AboutView({ about }: { about: AboutResponse }) {
+function AboutView({ about, webVersion }: { about: AboutResponse; webVersion: string }) {
   const { t } = useI18n();
   const a = t.ui.about;
   const now = useNow(30_000);
@@ -72,7 +76,7 @@ function AboutView({ about }: { about: AboutResponse }) {
             rows={[
               [a.atlhyper, <span className="mono" key="v">{version(about.master.version)}</span>],
               [a.master, <span className="mono" key="m">{fill(a.masterLine, { version: version(about.master.version), uptime: uptime(masterUptime) })}</span>],
-              [a.web, <span className="mono" key="w">{env.appVersion}</span>],
+              [a.web, <span className="mono" key="w">{webVersion}</span>],
               ...about.agents.map((ag): [string, React.ReactNode] => [
                 fill(a.agent, { cluster: ag.clusterId }),
                 <span className="mono" key={ag.clusterId}>{fill(a.agentLine, { version: version(ag.version), status: ag.status === "online" ? a.online : a.offline })}</span>,

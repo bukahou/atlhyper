@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupConversation, parseRoundsFromSegments } from "./command-utils";
-import type { Message, StreamSegment } from "./types";
+import type { Message, StreamSegment } from "@/types/ai-chat";
 
 describe("parseRoundsFromSegments", () => {
   it("按 round 分轮、按 callId 配对：同一轮并行调用同名工具也不会配错，失败看 isError", () => {

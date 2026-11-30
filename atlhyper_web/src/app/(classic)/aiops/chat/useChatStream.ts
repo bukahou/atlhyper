@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 // 流式对话（SSE）是一条持续输出的连接，不是「取一份数据」，所以不走 useQuery，这里直接调接口。
 // 这个文件在守卫测试 no-direct-fetch.test.ts 的流式豁免名单里
 import { streamChat, type ChatAlert } from "@/api/ai";
-import type { Message } from "@/components/ai/types";
+import type { Message } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { aiKnownCodeMessage } from "@/lib/ai-error";
 import { chatStreamFailureMessage } from "@/lib/chat-sse";

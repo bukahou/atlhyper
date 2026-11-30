@@ -1,4 +1,4 @@
-import type { Conversation, Message } from "@/components/ai/types";
+import type { Conversation, Message } from "@/types/ai-chat";
 import type { AIChatPageTranslations } from "@/types/i18n";
 
 // Mock 数据工厂（根据当前语言生成演示数据）

@@ -57,7 +57,8 @@ export function Sidebar() {
       <PopoverButton className="cluster" content={(close, anchor) => <ClusterPop anchor={anchor} onClose={close} />}>
         <Dot tone={current ? (current.status === "online" ? (active > 0 ? "crit" : "ok") : "") : ""} />
         <span>
-          {current?.clusterId ?? s.noCluster}
+          {/* 列表还没回来时不能断定「没有集群」：先显示上次选中的集群 */}
+          {current?.clusterId ?? (clusters.isPending ? clusterId || "…" : s.noCluster)}
           {current && <small>{fill(s.clusterCounts, { nodes: current.nodeCount, pods: current.podCount })}</small>}
         </span>
         <Icon name="updown" />

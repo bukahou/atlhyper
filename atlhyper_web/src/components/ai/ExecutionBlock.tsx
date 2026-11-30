@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/i18n/context";
 import { ChevronDown, CheckCircle2, Loader2, Terminal, Brain, XCircle } from "lucide-react";
-import { ChatStats } from "./types";
+import { ChatStats } from "@/types/ai-chat";
 import { Round, formatCommandTitle, formatCommandParams } from "./command-utils";
 
 // ==================== RoundBlock ====================

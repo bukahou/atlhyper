@@ -1,4 +1,4 @@
-import type { ChatStats, Message, StreamSegment } from "@/components/ai/types";
+import type { ChatStats, Message, StreamSegment } from "@/types/ai-chat";
 
 /** 一次流式回答的状态。它属于某一个对话：看别的对话时不显示 */
 export interface ChatStreamState {

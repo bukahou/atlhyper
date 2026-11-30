@@ -23,10 +23,9 @@ import {
   getTopology,
   getTraceDetail,
   queryTraces,
-  type CorrelationSubject,
-  type TraceFilter,
 } from "@/datasource/apm";
 import type { TimeRangeParams } from "@/lib/time-range";
+import type { CorrelationSubject, TraceFilter } from "@/types/observe-query";
 import { clusterDataAvailable } from "./availability";
 import { apmKeys } from "./keys";
 import { REFRESH } from "./refresh";
