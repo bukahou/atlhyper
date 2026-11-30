@@ -349,6 +349,7 @@ export const uiZh = {
     installedOn: "装在",
     access: "权限",
     accessValue: "读代码、读提交记录。AtlHyper 不调用任何写接口",
+    notConfiguredHint: "这台 AtlHyper 部署时没有配置 GitHub App 的凭据，所以连不上 GitHub。配置后重启主控，这里就能连接。",
     notConnectedHint: "还没连接。点右上角「连接 GitHub」，到 GitHub 上选要授权的仓库。",
     repos: "能看到的仓库",
     reposAside: "{n} 个 · 在 GitHub 那边增减",
@@ -572,6 +573,12 @@ export const uiZh = {
     toastSamples: ["已下发：副本数 3 → 4", "已静默 30 分钟"],
     toastFailure: "失败时留在原来的弹窗里，写明原因，不用提示条。",
     toastTry: "点一下看效果",
+  },
+  notFound: {
+    title: "没有这个页面",
+    desc: "地址可能打错了，或者这个页面已经搬走。",
+    home: "回到总览",
+    newUi: "打开新界面",
   },
   settings: {
     title: "设置",

@@ -351,6 +351,7 @@ export const uiJa: UiTranslations = {
     installedOn: "インストール先",
     access: "権限",
     accessValue: "コードとコミット履歴の読み取り。AtlHyper は書き込み系の API を呼びません",
+    notConfiguredHint: "この AtlHyper はデプロイ時に GitHub App の認証情報が設定されていないため、GitHub に接続できません。設定してマスターを再起動すると、ここから接続できます。",
     notConnectedHint: "まだ接続されていません。右上の「GitHub に接続」から、GitHub で許可するリポジトリを選んでください。",
     repos: "見られるリポジトリ",
     reposAside: "{n} 件 · 追加・削除は GitHub 側で行います",
@@ -574,6 +575,12 @@ export const uiJa: UiTranslations = {
     toastSamples: ["送信しました：レプリカ数 3 → 4", "30 分間サイレンスにしました"],
     toastFailure: "失敗したときは元のダイアログに留まり、理由を書く。トーストは使わない。",
     toastTry: "押して確認",
+  },
+  notFound: {
+    title: "このページはありません",
+    desc: "アドレスが間違っているか、ページが移動した可能性があります。",
+    home: "概要に戻る",
+    newUi: "新しい画面を開く",
   },
   settings: {
     title: "設定",

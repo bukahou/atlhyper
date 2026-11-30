@@ -422,6 +422,8 @@ func (r *Router) registerRoutes() {
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
 		r.route(mGet, pGitHubManage, "/api/github/repos/{owner}/{repo}/dirs", githubH.RepoDirs)
 		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
+	} else {
+		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)
 	}
 }
 

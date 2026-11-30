@@ -96,7 +96,7 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status := github.ConnectionStatus{Connected: false}
+	status := github.ConnectionStatus{Configured: true, Connected: false}
 	if inst != nil {
 		status.Connected = true
 		status.AccountLogin = inst.AccountLogin
@@ -107,6 +107,18 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    status,
+	})
+}
+
+// GitHubNotConfigured GET /api/github/connection —— 部署时没给 GitHub App 凭据时用：明说没配置（页面据此提示，而不是当成取失败）
+func GitHubNotConfigured(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
+		"message": "获取成功",
+		"data":    github.ConnectionStatus{Configured: false, Connected: false},
 	})
 }
 

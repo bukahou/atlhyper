@@ -28,6 +28,7 @@ export default function GitHubSettingsPage() {
   const mode = useSettingsMode("github.manage");
   const real = mode === "real";
   const connection = useQuery(githubConnectionQuery(real));
+  const configured = connection.data?.configured ?? false;
   const connected = connection.data?.connected ?? false;
   const repos = useQuery(githubReposQuery(real, connected));
   const connect = useMutation(connectGitHubMutation());
@@ -45,7 +46,7 @@ export default function GitHubSettingsPage() {
     });
   const actions = !real ? (
     <LockedAction need="github.manage">{g.disconnect}</LockedAction>
-  ) : connection.data === undefined ? undefined : connected ? (
+  ) : connection.data === undefined || !configured ? undefined : connected ? (
     <Btn small onClick={() => setConfirmDisconnect(true)}>{g.disconnect}</Btn>
   ) : (
     <Btn small variant="primary" onClick={startConnect} disabled={connect.isPending}>{g.connect}</Btn>
@@ -59,7 +60,9 @@ export default function GitHubSettingsPage() {
       </AiLine>
       <Card title={g.connection} aside={<span>{g.connectionAside}</span>}>
         <div className="card-bd">
-          {c.connected ? (
+          {!c.configured ? (
+            <p className="sm mut">{g.notConfiguredHint}</p>
+          ) : c.connected ? (
             <Kv
               rows={[
                 [g.status, <Tag tone="ok" key="s">{g.connected}</Tag>],

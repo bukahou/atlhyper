@@ -6,7 +6,7 @@ import { useSessionReady } from "@/hooks/useSessionReady";
 import { connectGitHubMutation, disconnectGitHubMutation, githubConnectionQuery, githubReposQuery } from "@/queries/github";
 
 /** 连接状态取不到时按「未连接」显示（没有配置 GitHub App 的部署里，这些接口根本不存在） */
-const NOT_CONNECTED: MockGitHubConnection = { connected: false, accountLogin: "", avatarUrl: "", installationId: 0 };
+const NOT_CONNECTED: MockGitHubConnection = { configured: true, connected: false, accountLogin: "", avatarUrl: "", installationId: 0 };
 const NO_REPOS: MockAuthorizedRepo[] = [];
 
 export function useGitHubPage() {
