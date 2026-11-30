@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { notifySilencesQuery } from "@/queries/notify";
 import type { NotifySilence } from "@/types/notify";
-import { demoSilences } from "@/mock/ui/notify";
+import { MOCK_NOTIFY_SILENCES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -21,7 +21,7 @@ export function SilencesTab({ mode, onExpire }: { mode: Mode; onExpire: (s: Noti
   const pending = useQuery(notifySilencesQuery("pending", real));
   const expired = useQuery(notifySilencesQuery("expired", real));
   if (!real) {
-    return <SilencesView live={demoSilences.filter((s) => s.state !== "expired")} ended={demoSilences.filter((s) => s.state === "expired")} real={false} onExpire={onExpire} />;
+    return <SilencesView live={MOCK_NOTIFY_SILENCES.filter((s) => s.state !== "expired")} ended={MOCK_NOTIFY_SILENCES.filter((s) => s.state === "expired")} real={false} onExpire={onExpire} />;
   }
   return (
     <QueryBlock query={active}>

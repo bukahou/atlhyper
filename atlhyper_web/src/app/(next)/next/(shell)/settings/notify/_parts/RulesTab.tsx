@@ -7,7 +7,7 @@ import { notifyReceiversQuery, notifyRulesQuery, reorderNotifyRulesMutation, sav
 import { movedRuleIds, ruleBodyFromDraft, ruleDraftFrom } from "@/lib/notify-rule-input";
 import { notifyFailureText } from "@/lib/notify-failure";
 import type { NotifyReceiver, NotifyRule } from "@/types/notify";
-import { demoReceivers, demoRules } from "@/mock/ui/notify";
+import { MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_RULES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { Btn, Switch } from "@/ui/primitives/basic";
 import { AiLine, Card } from "@/ui/primitives/layout";
@@ -27,7 +27,7 @@ export function RulesTab({ mode, ...h }: { mode: Mode } & Handlers) {
   const real = mode === "real";
   const rules = useQuery(notifyRulesQuery(real));
   const receivers = useQuery(notifyReceiversQuery(real));
-  if (!real) return <RulesView rules={demoRules} receivers={demoReceivers} real={false} {...h} />;
+  if (!real) return <RulesView rules={MOCK_NOTIFY_RULES} receivers={MOCK_NOTIFY_RECEIVERS} real={false} {...h} />;
   return (
     <QueryBlock query={rules}>
       {(list) => <RulesView rules={list} receivers={receivers.data ?? []} real {...h} />}

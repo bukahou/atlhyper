@@ -14,7 +14,7 @@ import { Plus } from "lucide-react";
 import type { UserListItem } from "@/types/auth";
 
 import { AddUserModal, DeleteUserModal, EditRoleModal, UserRow } from "./components";
-import { MOCK_USERS } from "./components/mock-data";
+import { MOCK_USERS } from "@/mock/users";
 
 export default function UsersPage() {
   const { t } = useI18n();

@@ -8,7 +8,7 @@ import { notifySMTPQuery } from "@/queries/notify-smtp";
 import { receiverSettingsOf, sealCredential } from "@/lib/notify-receiver-input";
 import { notifyFailureText } from "@/lib/notify-failure";
 import type { NotifyReceiver, NotifySMTP } from "@/types/notify";
-import { demoReceivers, demoSMTP } from "@/mock/ui/notify";
+import { MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_SMTP } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -23,7 +23,7 @@ export function ReceiversTab({ mode, onEdit, onEditSmtp, onDelete }: { mode: Mod
   const real = mode === "real";
   const smtp = useQuery(notifySMTPQuery(real));
   const receivers = useQuery(notifyReceiversQuery(real));
-  if (!real) return <ReceiversView smtp={demoSMTP} receivers={demoReceivers} real={false} onEdit={onEdit} onEditSmtp={onEditSmtp} onDelete={onDelete} />;
+  if (!real) return <ReceiversView smtp={MOCK_NOTIFY_SMTP} receivers={MOCK_NOTIFY_RECEIVERS} real={false} onEdit={onEdit} onEditSmtp={onEditSmtp} onDelete={onDelete} />;
   return (
     <QueryBlock query={smtp}>
       {(s) => (

@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { notifyDeliveriesQuery } from "@/queries/notify";
 import { NOTIFY_DELIVERY_STATUSES, type NotifyDelivery, type NotifyDeliveryStatus } from "@/types/notify";
-import { demoDeliveries } from "@/mock/ui/notify";
+import { MOCK_NOTIFY_DELIVERIES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -32,7 +32,7 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
       ))}
     </div>
   );
-  if (!real) return <Card title={u.sent} aside={<span>{u.sentAside}</span>}><List items={demoDeliveries} /></Card>;
+  if (!real) return <Card title={u.sent} aside={<span>{u.sentAside}</span>}><List items={MOCK_NOTIFY_DELIVERIES} /></Card>;
   return (
     <Card title={u.sent} aside={<span>{u.sentAside}</span>}>
       {filters}

@@ -9,7 +9,7 @@ import { useCan } from "@/hooks/useCan";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { auditLogsQuery } from "@/queries/admin";
 import type { AuditLogItem } from "@/types/auth";
-import { MOCK_AUDIT_LOGS } from "./components/mock-data";
+import { MOCK_AUDIT_LOGS } from "@/mock/audit";
 import { AuditItem } from "./components/AuditItem";
 import { AuditFilterBar } from "./components/AuditFilterBar";
 import { filterAuditLogs, type AuditResultFilter } from "./components/audit-filter";

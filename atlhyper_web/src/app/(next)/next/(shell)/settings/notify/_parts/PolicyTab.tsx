@@ -9,7 +9,7 @@ import { notifyReceiversQuery } from "@/queries/notify-routing";
 import { NOTIFY_POLICY_RANGES, policyNumberDraft, policyNumberProblems, policyWithNumbers, type NotifyPolicyNumberField } from "@/lib/notify-policy-input";
 import { notifyFailureText } from "@/lib/notify-failure";
 import { NOTIFY_SEVERITIES, type NotifyPolicy, type NotifyReceiver } from "@/types/notify";
-import { demoPolicy, demoReceivers } from "@/mock/ui/notify";
+import { MOCK_NOTIFY_POLICY, MOCK_NOTIFY_RECEIVERS } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { Btn, Chip, Seg, Switch } from "@/ui/primitives/basic";
 import { Card, Note } from "@/ui/primitives/layout";
@@ -21,7 +21,7 @@ export function PolicyTab({ mode }: { mode: Mode }) {
   const real = mode === "real";
   const policy = useQuery(notifyPolicyQuery(real));
   const receivers = useQuery(notifyReceiversQuery(real));
-  if (!real) return <PolicyForm saved={demoPolicy} receivers={demoReceivers} real={false} />;
+  if (!real) return <PolicyForm saved={MOCK_NOTIFY_POLICY} receivers={MOCK_NOTIFY_RECEIVERS} real={false} />;
   return <QueryBlock query={policy}>{(p) => <PolicyForm key={JSON.stringify(p)} saved={p} receivers={receivers.data ?? []} real />}</QueryBlock>;
 }
 

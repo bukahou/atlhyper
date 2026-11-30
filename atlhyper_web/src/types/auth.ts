@@ -35,6 +35,10 @@ export interface UserListItem {
   status: number; // 1=Active, 0=Disabled
   createdAt: string;
   federated?: boolean; // 经外部身份（OIDC）登录建立
+  /** 最近一次登录（UTC）；没登录过没有 */
+  lastLoginAt?: string;
+  /** 最后一个启用中的管理员：删除、禁用、降级都会被拒绝 */
+  lastActiveAdmin: boolean;
 }
 
 // 审计日志项（匹配后端 AuditLogResponse JSON 格式）
