@@ -1,0 +1,60 @@
+"use client";
+
+/**
+ * 六张图：CPU、内存、内存压力、磁盘读写、网络、温度。时间范围跟着顶栏（节点历史接口按小时取）。
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { NodeSystemInfo } from "@/types/node-metrics";
+import { useI18n } from "@/i18n/context";
+import { formatBytes } from "@/lib/format";
+import { nodeMetricsHistoryQuery } from "@/queries/observe-metrics";
+import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
+import type { TimePoint } from "@/ui/charts/timechart";
+import { fill } from "@/ui/format/template";
+import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+
+const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
+
+/** 顶栏的时间范围 → 节点历史接口的小时数（自定义范围按跨度取整，最多 7 天） */
+function rangeHours(range: UiRange): number {
+  if (range.kind === "preset") return PRESET_HOURS[range.preset];
+  const hours = Math.ceil((Date.parse(range.to) - Date.parse(range.from)) / 3_600_000);
+  return Math.min(Math.max(hours, 1), 168);
+}
+
+const pct = (v: number) => `${Math.round(v)}%`;
+const mbps = (v: number) => `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}`;
+const mbits = (v: number) => `${((v * 8) / 1e6).toFixed(v * 8 >= 1e7 ? 0 : 1)}`;
+const celsius = (v: number) => `${Math.round(v)}°`;
+
+export function NodeCharts({ clusterId, name, system }: { clusterId: string; name: string; system?: NodeSystemInfo }) {
+  const { t } = useI18n();
+  const s = t.ui.infra.node.charts;
+  const [range] = useUiRange();
+  const history = useQuery(nodeMetricsHistoryQuery(clusterId, name, rangeHours(range)));
+  const series = (key: string): TimePoint[] => (history.data?.[key] ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.value }));
+  const last = (key: string) => {
+    const pts = history.data?.[key] ?? [];
+    return pts.length > 0 ? pts[pts.length - 1].value : undefined;
+  };
+  const empty = s.empty;
+  const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number) => {
+    const v = last(key);
+    return (
+      <ChartCard key={key} title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
+        <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
+      </ChartCard>
+    );
+  };
+  const cores = system?.cpuCores ?? 0;
+  return (
+    <>
+      {card("cpu", s.cpu, cores > 0 ? fill(s.cpuSub, { cores }) : "", pct, "", 100)}
+      {card("memory", s.memory, system && system.memoryBytes > 0 ? fill(s.memorySub, { memory: formatBytes(system.memoryBytes, 0) }) : "", pct, "", 100)}
+      {card("memPressure", s.pressure, s.pressureSub, pct, "", 100)}
+      {card("diskIO", s.diskIO, s.diskIOSub, mbps, " MB/s")}
+      {card("network", s.network, s.networkSub, mbits, " Mb/s")}
+      {card("temp", s.temp, s.tempSub, celsius, " C")}
+    </>
+  );
+}

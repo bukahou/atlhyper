@@ -3,7 +3,8 @@
  * 都是 0 级数据（metrics.read / cluster.read），访客也看真实数据。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getMetricsNodes, getMetricsSummary } from "@/api/observe-metrics";
+import { getMetricsNodes, getMetricsSummary, getNodeDetail } from "@/api/observe-metrics";
+import { getPodList } from "@/api/pod";
 import { getResourceCounts } from "@/api/resources";
 import { infraKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -35,5 +36,27 @@ export function resourceCountsQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
+  });
+}
+
+/** 单个节点：节点表那一行 + 硬件与系统 */
+export function nodeDetailQuery(clusterId: string, nodeName: string) {
+  return queryOptions({
+    queryKey: infraKeys.node(clusterId, nodeName),
+    queryFn: async ({ signal }) => (await getNodeDetail(clusterId, nodeName, signal)).data.data,
+    refetchInterval: REFRESH.fast,
+    staleTime: REFRESH.fast,
+    enabled: clusterId !== "" && nodeName !== "",
+  });
+}
+
+/** 节点上的 Pod，按内存用量从高到低（后端排） */
+export function nodePodsQuery(clusterId: string, nodeName: string) {
+  return queryOptions({
+    queryKey: infraKeys.nodePods(clusterId, nodeName),
+    queryFn: async ({ signal }) => (await getPodList({ cluster_id: clusterId, node: nodeName, sort: "memory" }, signal)).data.data ?? [],
+    refetchInterval: REFRESH.fast,
+    staleTime: REFRESH.fast,
+    enabled: clusterId !== "" && nodeName !== "",
   });
 }

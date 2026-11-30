@@ -1,0 +1,97 @@
+"use client";
+
+/**
+ * 时间折线图（一条线 + 面积）：量出容器宽度后按像素画，文字不变形；悬停显示竖线、圆点和时间与数值。
+ */
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { nearestIndex, timeChartGeometry, type TimePoint } from "./timechart";
+
+const HEIGHT = 170;
+
+const clock = (t: number) => {
+  const d = new Date(t);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+export function TimeChart({ points, yMax, format, label, empty }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [hover, setHover] = useState<number | null>(null);
+  const gid = useId();
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax);
+
+  return (
+    <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
+      {!g ? (
+        width > 0 && <div className="empty">{empty}</div>
+      ) : (
+        <>
+          <svg width={width} height={HEIGHT} onMouseMove={(e) => setHover(nearestIndex(g.coords, e.nativeEvent.offsetX))} onMouseLeave={() => setHover(null)}>
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" style={{ stopColor: "var(--series)", stopOpacity: 0.25 }} />
+                <stop offset="1" style={{ stopColor: "var(--series)", stopOpacity: 0 }} />
+              </linearGradient>
+            </defs>
+            {g.yTicks.map((t, i) => (
+              <g key={i}>
+                <line className={`gl${i === 0 ? " z" : ""}`} x1={g.plot.left} x2={g.plot.right} y1={t.y} y2={t.y} />
+                <text className="yl" x={g.plot.left - 6} y={t.y + 4} textAnchor="end">{format(t.v)}</text>
+              </g>
+            ))}
+            {g.xTicks.map((t, i) => (
+              <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === g.xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
+            ))}
+            <path d={g.area} fill={`url(#${gid})`} />
+            <path className="ln" d={g.line} />
+            {hover !== null && (
+              <>
+                <line className="ch" x1={g.coords[hover].x} x2={g.coords[hover].x} y1={g.plot.top} y2={g.plot.bottom} />
+                <circle className="hd" cx={g.coords[hover].x} cy={g.coords[hover].y} r={4} />
+              </>
+            )}
+            <rect className="hit" x={g.plot.left} y={g.plot.top} width={g.plot.right - g.plot.left} height={g.plot.bottom - g.plot.top} />
+          </svg>
+          {hover !== null && (
+            <div className="tt" style={{ left: Math.min(g.coords[hover].x + 14, width - 150), top: 0 }}>
+              <b>{clock(points[hover].t)}</b>
+              <span>
+                <i />
+                {label}
+                <em>{format(points[hover].v)}</em>
+              </span>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 图表卡片：标题、说明、当前值 + 图 */
+export function ChartCard({ title, sub, value, unit, className = "c4", children }: { title: ReactNode; sub?: ReactNode; value?: ReactNode; unit?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={`card cc ${className}`}>
+      <div className="cc-hd">
+        <div>
+          <b>{title}</b>
+          <span>{sub}</span>
+        </div>
+        {value !== undefined && (
+          <strong>
+            {value}
+            {unit && <small>{unit}</small>}
+          </strong>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}

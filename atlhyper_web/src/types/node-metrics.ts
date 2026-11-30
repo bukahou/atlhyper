@@ -29,6 +29,10 @@ export type NodeLevels = Schemas["NodeLevels"];
 /** 节点指标列表的一项：上报的读数 + 后端派生值 + 后端判定的等级 */
 export type NodeMetricsView = Schemas["NodeMetricsView"];
 
+/** 单个节点：节点表那一行 + 硬件与系统 */
+export type NodeDetail = Schemas["NodeDetailResponse"]["data"];
+export type NodeSystemInfo = Schemas["NodeSystemInfo"];
+
 /** 基础设施页顶上四个数与「按命名空间」（内嵌原有的概要字段） */
 export type InfraSummary = Schemas["InfraSummary"];
 

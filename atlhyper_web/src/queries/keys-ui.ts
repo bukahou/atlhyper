@@ -9,6 +9,8 @@ export const infraKeys = {
   summary: (clusterId: string) => ["infra", "summary", { clusterId }] as const,
   nodes: (clusterId: string) => ["infra", "nodes", { clusterId }] as const,
   counts: (clusterId: string) => ["infra", "resource-counts", { clusterId }] as const,
+  node: (clusterId: string, nodeName: string) => ["infra", "node", { clusterId, nodeName }] as const,
+  nodePods: (clusterId: string, nodeName: string) => ["infra", "node-pods", { clusterId, nodeName }] as const,
 };
 
 export const insightKeys = {
