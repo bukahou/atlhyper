@@ -574,6 +574,12 @@ export const uiZh = {
     toastFailure: "失败时留在原来的弹窗里，写明原因，不用提示条。",
     toastTry: "点一下看效果",
   },
+  notFound: {
+    title: "没有这个页面",
+    desc: "地址可能打错了，或者这个页面已经搬走。",
+    home: "回到总览",
+    newUi: "打开新界面",
+  },
   settings: {
     title: "设置",
     sections: {

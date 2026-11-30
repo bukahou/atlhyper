@@ -576,6 +576,12 @@ export const uiJa: UiTranslations = {
     toastFailure: "失敗したときは元のダイアログに留まり、理由を書く。トーストは使わない。",
     toastTry: "押して確認",
   },
+  notFound: {
+    title: "このページはありません",
+    desc: "アドレスが間違っているか、ページが移動した可能性があります。",
+    home: "概要に戻る",
+    newUi: "新しい画面を開く",
+  },
   settings: {
     title: "設定",
     sections: {
