@@ -1,4 +1,4 @@
-import type { Message, StreamNotice, StreamSegment } from "./types";
+import type { Message, StreamNotice, StreamSegment } from "@/types/ai-chat";
 
 // ==================== 类型定义 ====================
 

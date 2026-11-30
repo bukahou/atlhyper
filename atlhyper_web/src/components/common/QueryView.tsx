@@ -7,7 +7,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { NoClusterState } from "./NoClusterState";
-import { resolveViewState } from "./query-view-state";
+import { resolveViewState } from "@/lib/query-view-state";
 import { observeFailureReason } from "@/lib/observe-failure";
 
 interface QueryViewProps<T> {

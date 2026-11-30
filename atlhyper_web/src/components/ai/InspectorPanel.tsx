@@ -9,7 +9,7 @@ import {
   Loader2,
   Brain,
 } from "lucide-react";
-import { Message, StreamSegment, ChatStats, Conversation } from "./types";
+import { Message, StreamSegment, ChatStats, Conversation } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 
 export interface InspectorPanelProps {

@@ -6,7 +6,8 @@
  */
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { getDataSourceMode } from "@/config/data-source";
-import { queryLogHistogram, queryLogs, type LogHistogramParams, type LogQueryParams } from "@/datasource/logs";
+import { queryLogHistogram, queryLogs } from "@/datasource/logs";
+import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { clusterDataAvailable } from "./availability";
 import { logsKeys } from "./keys";

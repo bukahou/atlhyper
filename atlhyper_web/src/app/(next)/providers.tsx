@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { I18nProvider, useI18n } from "@/i18n/context";
-import { SessionLoader } from "@/components/session/SessionLoader";
+import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { createQueryClient } from "@/queries/client";
 import { UiThemeProvider, useUiTheme } from "@/ui/theme";
+
+/** 会话级数据（权限、集群列表）；要在 QueryClientProvider 之内 */
+function SessionBootstrap() {
+  useSessionBootstrap();
+  return null;
+}
 
 /** <html lang> 跟着界面语言走（新根布局里不写死） */
 function HtmlLang() {
@@ -26,7 +32,7 @@ export function NextProviders({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
-      <SessionLoader />
+      <SessionBootstrap />
       <UiThemeProvider>
         <I18nProvider>
           <HtmlLang />

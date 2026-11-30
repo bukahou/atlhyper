@@ -1,7 +1,7 @@
 "use client";
 
 import { Bot, User } from "lucide-react";
-import type { Message, StreamSegment, ChatStats } from "./types";
+import type { Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { type ParsedAnswer, parseRoundsFromSegments } from "./command-utils";
 import { ExecutionBlock } from "./ExecutionBlock";
 import { MarkdownContent } from "./MarkdownContent";

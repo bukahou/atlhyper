@@ -10,7 +10,7 @@
 import { useCallback } from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useCan } from "@/hooks/useCan";
-import { toast } from "@/components/common/Toast";
+import { toast } from "@/lib/toast";
 import { useI18n } from "@/i18n/context";
 import type { Permission } from "@/types/auth";
 

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import type { Message } from "@/components/ai/types";
+import type { Message } from "@/types/ai-chat";
 import { useAuthStore } from "@/store/authStore";
 import { useI18n } from "@/i18n/context";
 import type { RecentAlert } from "@/types/overview";

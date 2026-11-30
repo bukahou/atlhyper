@@ -3,7 +3,7 @@
  * 这里只负责把每条事件的 JSON 交给调用方，并判定流是怎么结束的。不依赖 React，便于测试。
  */
 import { createParser } from "eventsource-parser";
-import type { ChatStats, StreamSegment } from "@/components/ai/types";
+import type { ChatStats, StreamSegment } from "@/types/ai-chat";
 
 /** 流没有正常完成的原因；给人看的文案由调用方按界面语言出 */
 export type ChatStreamFailure =

@@ -7,7 +7,7 @@
 
 import { get, post, del, authErrorManager } from "./request";
 import { env } from "@/config/env";
-import { Conversation, Message, StreamSegment, ChatStats } from "@/components/ai/types";
+import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
 
 // ============================================================

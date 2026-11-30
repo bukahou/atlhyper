@@ -1,0 +1,41 @@
+// 观测查询的条件（链路、日志）：查询工厂、缓存键与取数函数共用
+
+import type { TimeRangeParams } from "@/lib/time-range";
+import type { CorrelationMode } from "@/types/model/apm";
+
+/** 链路列表的筛选条件 */
+export interface TraceFilter {
+  service?: string;
+  operation?: string;
+  minDurationMs?: number;
+  limit?: number;
+  /** HTTP 状态码（按状态码钻取时用） */
+  statusCode?: string;
+  /** HTTP 方法（按状态码钻取时用） */
+  method?: string;
+}
+
+/** 相关性分析的对象：哪个服务（可选到某个操作）、分析失败还是延迟 */
+export interface CorrelationSubject {
+  serviceName: string;
+  correlationMode: CorrelationMode;
+  operation?: string;
+}
+
+/** 日志的筛选条件 + 时间范围（直方图与列表共用的部分） */
+export interface LogHistogramParams extends TimeRangeParams {
+  search?: string;
+  services?: string[];
+  severities?: string[];
+  scopes?: string[];
+}
+
+/** 日志列表的查询条件：在筛选条件之上再加分页与跨信号关联 */
+export interface LogQueryParams extends LogHistogramParams {
+  limit?: number;
+  offset?: number;
+  /** 跨信号关联：按 TraceId 过滤 */
+  traceId?: string;
+  /** 跨信号关联：按 SpanId 过滤 */
+  spanId?: string;
+}

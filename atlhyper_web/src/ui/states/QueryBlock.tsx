@@ -9,7 +9,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { resolveViewState } from "@/components/common/query-view-state";
+import { resolveViewState } from "@/lib/query-view-state";
 import { observeFailureReason } from "@/lib/observe-failure";
 import type { Permission } from "@/types/auth";
 import { Icon } from "@/ui/primitives/icons";

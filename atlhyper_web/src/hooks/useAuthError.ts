@@ -12,7 +12,7 @@
 import { useEffect, useCallback, useState } from "react";
 import { authErrorManager, type AuthError } from "@/api/request";
 import { useAuthStore } from "@/store/authStore";
-import { toast } from "@/components/common/Toast";
+import { toast } from "@/lib/toast";
 import { useI18n } from "@/i18n/context";
 
 export function useAuthError() {
