@@ -253,6 +253,8 @@ a.tr:hover{background:var(--raised)}
 }
 @media(max-width:640px){
   .c3{grid-column:1/-1}
+  /* 改动：窄屏不显示面包屑里的集群名（侧栏抽屉里有），把位置留给当前页 */
+  .crumb-cluster,.crumb-cluster + span > .crumb-sep{display:none}
   .top .seg{display:none}.kbtn span{display:none}.kbtn{margin-left:auto}
   .tbl{min-width:620px}
   .demo{left:16px}
