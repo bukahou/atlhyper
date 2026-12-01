@@ -1955,6 +1955,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/capacity:
+    get:
+      operationId: getCapacityInsight
+      summary: 容量页顶上那句结论（最先用完的是谁、约几天后满；申请多了的内存合计、申请不够的有几个）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 容量没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/slo:
     get:
       operationId: getSLOInsight
@@ -5397,6 +5423,16 @@ components:
       - slo.domain_budget_left
       - slo.domain_exhaust
       - slo.domain_low_traffic
+      - capacity.none
+      - capacity.nothing_soon
+      - capacity.first_volume
+      - capacity.first_node
+      - capacity.first_pods
+      - capacity.full_volume
+      - capacity.full_node
+      - capacity.full_pods
+      - capacity.over_requested
+      - capacity.under_requested
     InsightAction:
       type: object
       additionalProperties: false

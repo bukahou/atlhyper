@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 基础设施 · 容量：顶上四个数、选中那一项的预测图、多久会用完、申请的和实际用的、从这里生成的方案、这些数怎么算的。
+ * 基础设施 · 容量：结论、顶上四个数、选中那一项的预测图、多久会用完、申请的和实际用的、从这里生成的方案、这些数怎么算的。
  * 结果由后端几小时算一次（页面只读）；要 metrics.read，没有时整页演示数据 + 横幅。
  */
 import { useState } from "react";
@@ -10,11 +10,13 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { MOCK_CAPACITY_DETAIL, MOCK_CAPACITY_FORECASTS, MOCK_CAPACITY_RIGHTSIZING } from "@/mock/capacity";
 import { capacityForecastQuery, capacityForecastsQuery, capacityRightsizingQuery } from "@/queries/capacity";
+import { insightQuery } from "@/queries/insight";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { InfraTabs } from "@/ui/infra/InfraTabs";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { Icon } from "@/ui/primitives/icons";
 import { UiLink } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
@@ -40,6 +42,7 @@ export default function CapacityPage() {
   const { clusterId } = useCurrentCluster();
   const forecasts = useQuery(capacityForecastsQuery(clusterId, real));
   const rightsizing = useQuery(capacityRightsizingQuery(clusterId, real));
+  const insight = useQuery(insightQuery("capacity", clusterId, "", real));
   const [pickedKey, setPickedKey] = useState("");
 
   const list = real ? forecasts.data : mode === "demo" ? MOCK_CAPACITY_FORECASTS : undefined;
@@ -60,6 +63,7 @@ export default function CapacityPage() {
       )}
       <main className="content">
         <PageHeader className="c12" title={infra.title} desc={infra.desc} />
+        {real && <InsightLine query={insight} />}
         <InfraTabs on="capacity" />
         <CapacityStats list={list} />
         <ForecastChartCard item={item} detail={real ? detail.data : MOCK_CAPACITY_DETAIL} loading={mode === "loading" || (real && forecasts.isPending)} pending={real && picked !== "" && detail.isPending} />
