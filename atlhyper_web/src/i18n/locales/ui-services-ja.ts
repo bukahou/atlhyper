@@ -32,7 +32,7 @@ export const servicesJa: typeof servicesZh = {
     traces: "トレースを見る",
     logs: "ログを見る",
     ask: "AtlHyper に聞く",
-    tabs: { overview: "概要", operations: "エンドポイント", events: "K8s イベント", config: "設定", pods: "Pod" },
+    tabs: { overview: "概要", operations: "エンドポイント", profiles: "プロファイル", events: "K8s イベント", config: "設定", pods: "Pod" },
     charts: {
       rps: "リクエスト数",
       rpsSub: "毎秒のリクエスト数",

@@ -27,6 +27,12 @@ export const serviceKeys = {
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
 };
 
+export const profileKeys = {
+  targets: (clusterId: string, namespace: string, service: string) => ["profiles", "targets", { clusterId, namespace, service }] as const,
+  list: (clusterId: string, namespace: string, service: string) => ["profiles", "list", { clusterId, namespace, service }] as const,
+  detail: (id: string) => ["profiles", "detail", id] as const,
+};
+
 export const opsKeys = {
   preview: (clusterId: string, target: OpsPreviewTarget) => ["ops", "preview", { clusterId, ...target }] as const,
 };
