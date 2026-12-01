@@ -685,6 +685,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/postmortem:
+    get:
+      operationId: getPostmortem
+      summary: 复盘（没有记录时按严重度给默认状态；四个时间现算，确认后固定）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postmortem'
+        '400':
+          description: 参数或内容不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    put:
+      operationId: updatePostmortem
+      summary: 改正文与后续事项（已确认的不能改；没有稿时写了就成为待确认的稿）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PostmortemUpdate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postmortem'
+        '400':
+          description: 参数或内容不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/postmortem/draft:
+    post:
+      operationId: draftPostmortem
+      summary: 用大模型（重新）起草，后台进行，立即返回（drafting = true）
+      x-permission: ai.analyze
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postmortem'
+        '400':
+          description: 参数或内容不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/postmortem/confirm:
+    post:
+      operationId: confirmPostmortem
+      summary: 确认复盘（四个时间存下来）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postmortem'
+        '400':
+          description: 参数或内容不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/postmortem/skip:
+    post:
+      operationId: skipPostmortem
+      summary: 标为这次不需要复盘
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Postmortem'
+        '400':
+          description: 参数或内容不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/claim:
     post:
       operationId: claimIncident
@@ -2281,6 +2470,8 @@ components:
       - forbidden_field
       - plan_state
       - target_busy
+      - postmortem_state
+      - drafting
     ChangeKind:
       type: string
       enum:
@@ -2940,6 +3131,128 @@ components:
               code:
                 type: string
                 enum: ['', criteria_met, criteria_not_met, command_failed, resumed]
+    PostmortemSections:
+      type: object
+      additionalProperties: false
+      required: [summary, impact, rootCause, recovery, improvements]
+      properties:
+        summary:
+          type: string
+          maxLength: 2000
+        impact:
+          type: string
+          maxLength: 2000
+        rootCause:
+          type: string
+          maxLength: 2000
+        recovery:
+          type: string
+          maxLength: 2000
+        improvements:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 300
+    PostmortemActionItem:
+      type: object
+      additionalProperties: false
+      required: [text, ownerUserId, ownerName, link]
+      properties:
+        text:
+          type: string
+          maxLength: 300
+        ownerUserId:
+          type: integer
+          nullable: true
+        ownerName:
+          type: string
+          description: 后端按 ownerUserId 补；提交时忽略
+        link:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [kind, ref]
+          properties:
+            kind:
+              type: string
+              enum: [alert_condition]
+            ref:
+              type: string
+    PostmortemUpdate:
+      type: object
+      additionalProperties: false
+      required: [sections, actionItems]
+      properties:
+        sections:
+          $ref: '#/components/schemas/PostmortemSections'
+        actionItems:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/PostmortemActionItem'
+    Postmortem:
+      type: object
+      additionalProperties: false
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, drafting, draftError, confirmedBy, confirmedAt, updatedAt]
+      properties:
+        incidentId:
+          type: string
+        clusterId:
+          type: string
+        status:
+          type: string
+          enum: [none, draft, confirmed, skipped]
+        required:
+          type: boolean
+          description: 按严重度默认要不要复盘
+        ready:
+          type: boolean
+          description: 事件已经恢复（之后才能起草、确认、标不需要）
+        times:
+          type: object
+          additionalProperties: false
+          required: [detectSeconds, notifySeconds, ackSeconds, recoverSeconds]
+          properties:
+            detectSeconds:
+              type: integer
+              nullable: true
+            notifySeconds:
+              type: integer
+              nullable: true
+            ackSeconds:
+              type: integer
+              nullable: true
+            recoverSeconds:
+              type: integer
+              nullable: true
+        sections:
+          $ref: '#/components/schemas/PostmortemSections'
+        actionItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/PostmortemActionItem'
+        draftedBy:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [model, at]
+          properties:
+            model:
+              type: string
+            at:
+              type: string
+        drafting:
+          type: boolean
+        draftError:
+          type: string
+          description: 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串
+        confirmedBy:
+          type: string
+        confirmedAt:
+          type: string
+        updatedAt:
+          type: string
     ConditionTarget:
       type: object
       additionalProperties: false

@@ -23,6 +23,7 @@ import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
 import { InvestigationCard } from "./_parts/InvestigationCard";
 import { NextStepsCard } from "./_parts/NextStepsCard";
 import { OwnerBar } from "./_parts/OwnerBar";
+import { PostmortemCard } from "./_parts/PostmortemCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -92,6 +93,7 @@ export default function IncidentDetailPage() {
       <IncidentChainCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} />
       <NextStepsCard incidentId={id} />
+      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
       <IncidentEvidenceCard detail={x} />
       <IncidentMembersCard detail={x} />
       <IncidentLinksCard detail={x} />

@@ -1,0 +1,52 @@
+package postmortem
+
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// computeTimes 四个时间：发现 = 第一条异常 → 开立；通知 = 开立 → 第一次发出通知；
+// 接手 = 第一次发出通知 → 第一次认领；恢复 = 开立 → 进入恢复观察。算不出的为 nil
+func computeTimes(d *aiops.IncidentDetail, firstNotified time.Time) model.PostmortemTimes {
+	var t model.PostmortemTimes
+	t.DetectSeconds = span(d.StartedAt, d.CreatedAt)
+	if !firstNotified.IsZero() {
+		t.NotifySeconds = span(d.CreatedAt, firstNotified)
+		if claimed := firstClaim(d.Timeline); !claimed.IsZero() {
+			t.AckSeconds = span(firstNotified, claimed)
+		}
+	}
+	if recovered(d.State) && d.DurationS > 0 {
+		t.RecoverSeconds = span(d.CreatedAt, d.StartedAt.Add(time.Duration(d.DurationS)*time.Second))
+	}
+	return t
+}
+
+// recovered 事件已经恢复（恢复观察或已关闭）
+func recovered(state aiops.EntityState) bool {
+	return state == aiops.StateRecovery || state == aiops.StateStable
+}
+
+func firstClaim(items []*aiops.IncidentTimeline) time.Time {
+	var at time.Time
+	for _, it := range items {
+		if it.EventType == aiops.TimelineClaimed && (at.IsZero() || it.Timestamp.Before(at)) {
+			at = it.Timestamp
+		}
+	}
+	return at
+}
+
+// span from → to 的秒数；先后颠倒（如开立前就认领）记 0
+func span(from, to time.Time) *int64 {
+	if from.IsZero() || to.IsZero() {
+		return nil
+	}
+	s := int64(to.Sub(from).Seconds())
+	if s < 0 {
+		s = 0
+	}
+	return &s
+}

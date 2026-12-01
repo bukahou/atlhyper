@@ -1,0 +1,48 @@
+package enricher
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+)
+
+func TestPostmortemTool_ValidatesAndKeeps(t *testing.T) {
+	box := &postmortemBox{}
+	tool := newPostmortemTool(box)
+	long := strings.Repeat("长", 2001)
+	for name, raw := range map[string]string{
+		"缺 sections": `{"actionItems":[]}`,
+		"正文太长":       `{"sections":{"summary":"` + long + `","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[]}`,
+		"后续事项是空的":    `{"sections":{"summary":"a","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[{"text":""}]}`,
+		"多了字段":       `{"sections":{"summary":"a","impact":"","rootCause":"","recovery":"","improvements":[]},"actionItems":[],"x":1}`,
+	} {
+		if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
+			t.Errorf("%s：应退回，实际 %v", name, err)
+		}
+	}
+	if box.take() != nil {
+		t.Fatal("不合格的不收")
+	}
+	good := `{"sections":{"summary":"库内存超限","impact":"下单失败 13 分钟","rootCause":"上限太小","recovery":"调大上限","improvements":["早点告警"]},"actionItems":[{"text":"加告警条件"}]}`
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(good)); err != nil {
+		t.Fatal(err)
+	}
+	got := box.take()
+	if got == nil || got.Sections.RootCause != "上限太小" || len(got.items()) != 1 || got.items()[0].Text != "加告警条件" {
+		t.Errorf("收下：%+v", got)
+	}
+}
+
+func TestPostmortemUserPrompt_Times(t *testing.T) {
+	n := int64(185)
+	p := prompts.BuildPostmortemUserPrompt(&prompts.IncidentPromptContext{}, prompts.PostmortemTimes{Notify: &n}, "")
+	for _, want := range []string{"通知（开立 → 第一次发出通知）：3 分 5 秒", "接手（第一次通知 → 有人认领）：没有人认领", "这起事件没有调查结论"} {
+		if !strings.Contains(p, want) {
+			t.Errorf("用户消息里应有 %q", want)
+		}
+	}
+}

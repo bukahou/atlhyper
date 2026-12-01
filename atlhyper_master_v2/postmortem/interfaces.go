@@ -1,0 +1,49 @@
+// Package postmortem 复盘（A4）：事件恢复后起草（大模型，第 1 档以上自动起草），处理人改、确认或标「这次不需要」。
+//
+// 四个时间（发现、通知、接手、恢复）平时按时间线、送达记录现算，确认时存一份。
+// 没有复盘记录的事件按严重度推出默认状态，⛔ 不为读而写。
+package postmortem
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// Postmortems 复盘的对外入口（网关只认它）
+type Postmortems interface {
+	Get(ctx context.Context, incidentID string) (*model.Postmortem, error)
+	// Update 改正文与后续事项；已确认的不能改
+	Update(ctx context.Context, incidentID string, upd model.PostmortemUpdate) (*model.Postmortem, error)
+	// Draft 在后台（重新）起草，立即返回（drafting = true）；同一起事件同时只起草一份
+	Draft(ctx context.Context, incidentID string) (*model.Postmortem, error)
+	Confirm(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
+	Skip(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
+}
+
+// IncidentReader 事件详情（aiops.Engine 满足）
+type IncidentReader interface {
+	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
+}
+
+// DeliveryReader 送达记录（算「通知」那个时间）
+type DeliveryReader interface {
+	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
+}
+
+// UserReader 后续事项的负责人
+type UserReader interface {
+	GetByID(ctx context.Context, id int64) (*database.User, error)
+}
+
+// Drafter 用大模型起草（事件分析模块满足）
+type Drafter interface {
+	DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes) (*model.DraftedPostmortem, error)
+}
+
+// LevelSource 现在的档位（0 档不自动起草）
+type LevelSource interface {
+	GetAutonomy(ctx context.Context) (*model.AIAutonomy, error)
+}

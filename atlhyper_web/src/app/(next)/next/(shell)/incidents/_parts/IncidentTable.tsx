@@ -29,6 +29,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
         { key: "duration", header: s.table.duration, width: "120px" },
         { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
         { key: "owner", header: s.owner.column, width: "minmax(80px,0.8fr)" },
+        { key: "postmortem", header: s.postmortem.column, width: "72px" },
         { key: "state", header: "", width: "96px", align: "right" },
       ]}
       rows={incidents.map((x) => {
@@ -56,6 +57,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               </MeterValue>
             ),
             owner: <span className={x.owner ? undefined : "mut2"}>{x.owner?.name ?? "—"}</span>,
+            postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },
         };

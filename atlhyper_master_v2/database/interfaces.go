@@ -50,6 +50,8 @@ type DB struct {
 	AIAutonomy AIAutonomyRepository
 	// AlertConditions 告警条件（接口定义见 interfaces_alert_condition.go）
 	AlertConditions AlertConditionRepository
+	// Postmortems 复盘（接口定义见 interfaces_postmortem.go）
+	Postmortems IncidentPostmortemRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -401,6 +403,7 @@ type Dialect interface {
 	IncidentOwner() IncidentOwnerDialect
 	AIAutonomy() AIAutonomyDialect
 	AlertCondition() AlertConditionDialect
+	Postmortem() IncidentPostmortemDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect

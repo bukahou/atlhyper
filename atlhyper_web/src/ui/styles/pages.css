@@ -505,3 +505,20 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .rules{display:grid;gap:8px}
 .rule{display:grid;grid-template-columns:minmax(120px,180px) 1fr auto;gap:10px;align-items:start}
 @media (max-width:640px){.rule{grid-template-columns:1fr}}
+
+/* ---------- 事件详情：复盘 ---------- */
+.pm{display:grid;gap:12px;padding:4px 16px 16px}
+.pm-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.pm-time{display:grid;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:12.5px}
+.pm-time b{font-size:18px;font-weight:600}
+.pm-note{font-size:13px;color:var(--fg2)} .pm-note.crit{color:var(--crit)}
+.pm-body{display:grid;gap:10px}
+.pm-body h3{font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:2px}
+.pm-body p,.pm-body li{font-size:13.5px;line-height:1.6}
+.pm-body ul{padding-left:18px;list-style:disc}
+.pm-items{display:grid;gap:6px;padding-left:18px;list-style:decimal}
+.pm-items li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.pm-items em{font-style:normal;font-size:12.5px;color:var(--fg2)}
+.pm-edit{display:grid;gap:12px}
+.pm-rows{display:grid;gap:6px}
+.pm-owner{max-width:160px}
