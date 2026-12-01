@@ -4,8 +4,8 @@
 import type { opsZh } from "./ui-ops-zh";
 
 export const opsJa: typeof opsZh = {
-  actions: { scale: "レプリカ数を変更", restart: "再起動", image: "イメージを変更", restartPod: "Pod を再起動", logs: "コンテナのログ", cordon: "ノードを cordon", uncordon: "cordon を解除" },
-  confirm: { scale: "変更", restart: "再起動", image: "変更", restartPod: "再起動", cordon: "cordon", uncordon: "解除" },
+  actions: { scale: "レプリカ数を変更", restart: "再起動", image: "イメージを変更", restartPod: "Pod を再起動", logs: "コンテナのログを見る", cordon: "スケジュールを停止", uncordon: "スケジュールを再開" },
+  confirm: { scale: "変更", restart: "再起動", image: "変更", restartPod: "再起動", cordon: "停止", uncordon: "再開" },
   what: {
     scale: "何が起きるか：増やすと新しい Pod が起動し、減らすと余分な Pod が停止します。動いている Pod には影響しません。",
     restart: "何が起きるか：ローリングアップデートの設定に従って Pod が 1 つずつ新しいものに入れ替わります。サービスは止まりません。",
@@ -23,12 +23,12 @@ export const opsJa: typeof opsZh = {
     "preview.only_instance": "{kindName} {name} の唯一のインスタンスです。再起動中はこのサービスが使えません。",
     "preview.no_owner": "コントローラーがないため、削除すると作り直されません。",
     "preview.not_ready": "現在 {value} 個のうち {ready} 個しか準備完了していません。今操作すると状況が悪化するかもしれません。",
-    "preview.already_cordoned": "このノードはすでに cordon されています。",
-    "preview.not_cordoned": "このノードは cordon されていません。",
+    "preview.already_cordoned": "このノードはすでにスケジュール停止中です。",
+    "preview.not_cordoned": "このノードはスケジュール停止中ではありません。",
   },
   failed: {
     invalid: "この操作は受け付けられませんでした（パラメーターが正しくないか、このオブジェクトでは使えません）。",
-    offline: "クラスターが今は指示を受け取れません（オフラインか送信できませんでした）。しばらくしてから再試行してください。",
+    offline: "クラスターが現在コマンドを受け取れません（オフライン、またはコマンドを送信できませんでした）。しばらくしてから再試行してください。",
     timeout: "タイムアウトしました。しばらくしてから再試行してください。",
     forbidden: "この操作をする権限がありません。",
     unknown: "送信できませんでした。",
