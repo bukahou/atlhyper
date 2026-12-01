@@ -691,6 +691,67 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/logs:
+    get:
+      operationId: getLogsInsight
+      summary: 日志页顶上那句结论（最近 5 分钟有没有错误、哪个服务最多）
+      x-permission: logs.stats.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/traces:
+    get:
+      operationId: getTracesInsight
+      summary: 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；快照的 15 分钟窗口）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        schema:
+          type: string
+        description: 服务名；不给时取请求最多的
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪，或这个服务不在里面
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -2242,6 +2303,13 @@ components:
       - map.busiest
       - services.none
       - map.none
+      - logs.none
+      - logs.ok
+      - logs.errors
+      - logs.top_service
+      - traces.none
+      - traces.ok
+      - traces.errors
     InsightAction:
       type: object
       additionalProperties: false

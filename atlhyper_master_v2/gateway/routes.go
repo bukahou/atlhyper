@@ -355,6 +355,8 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeServices, pAPMSummaryRead},
 		{insight.ScopeService, pAPMSummaryRead},
 		{insight.ScopeMap, pAPMSummaryRead},
+		{insight.ScopeLogs, pLogsStatsRead},
+		{insight.ScopeTraces, pAPMSummaryRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}

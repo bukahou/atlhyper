@@ -10,6 +10,9 @@ const (
 	ScopeServices = "services"
 	ScopeService  = "service"
 	ScopeMap      = "map"
+	// ScopeLogs 日志页；ScopeTraces 链路页（key = 服务名，空 = 请求最多的）
+	ScopeLogs   = "logs"
+	ScopeTraces = "traces"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -82,6 +85,15 @@ const (
 	CodeMapOK      = "map.ok"      // {calls}
 	CodeMapBusiest = "map.busiest" // {source, target, rps}
 	CodeMapNone    = "map.none"    // {}：最近 15 分钟没有拓扑数据
+	// 日志
+	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
+	CodeLogsOK         = "logs.ok"          // {total}
+	CodeLogsErrors     = "logs.errors"      // {count, total}
+	CodeLogsTopService = "logs.top_service" // {service, count}
+	// 链路
+	CodeTracesNone   = "traces.none"   // {}
+	CodeTracesOK     = "traces.ok"     // {service, total, p95Ms}
+	CodeTracesErrors = "traces.errors" // {service, total, errorPct}
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -119,5 +131,6 @@ func AllCodes() []string {
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
+		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 	}
 }
