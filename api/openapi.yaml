@@ -713,6 +713,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/probes:
+    get:
+      operationId: listProbes
+      summary: 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判）
+      x-permission: slo.read
+      parameters:
+      - name: cluster_id
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeList'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查不到探测结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/probes/config:
+    get:
+      operationId: listProbeConfig
+      summary: 每个对外域名的探测配置（没配置的给默认值）与可选范围
+      x-permission: slo.read
+      parameters:
+      - name: cluster_id
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeConfigList'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/probes/config/{host}:
+    put:
+      operationId: updateProbeConfig
+      summary: 改一个对外域名的探测配置（只能改这个集群路由里有的域名）
+      x-permission: slo.manage
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProbeConfigInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeTargetView'
+        '400':
+          description: 配置不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群没有这个对外域名
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/probes/{host}/series:
+    get:
+      operationId: getProbeSeries
+      summary: 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时
+      x-permission: slo.read
+      parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      - name: cluster_id
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: window
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [1h, 6h, 24h, 7d]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProbeSeries'
+        '400':
+          description: 参数不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查不到探测结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/detectors:
     get:
       operationId: listDetectors
@@ -3514,8 +3647,8 @@ components:
       enum: [percent, ms, rps, celsius]
     DetectorKey:
       type: string
-      enum: [baseline, container, agent_offline]
-      description: baseline 和平时比；container 容器出问题；agent_offline Agent 失联
+      enum: [baseline, container, agent_offline, probe_unreachable, cert_expiring]
+      description: baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
     DetectorParams:
       type: object
       additionalProperties: false
@@ -3542,6 +3675,18 @@ components:
         offlineSeconds:
           type: integer
           description: Agent 失联：心跳超过这么久没更新
+        failAfter:
+          type: integer
+          description: 从外面打不开：默认连续失败几次（每个入口可以单独改）
+        probeIntervalSeconds:
+          type: integer
+          description: 从外面打不开：默认多久打一次
+        certWarnDays:
+          type: integer
+          description: 证书快到期：剩余不到几天
+        certRenewLookbackDays:
+          type: integer
+          description: 证书快到期：回看几天有没有续期
     Detector:
       type: object
       additionalProperties: false
@@ -3569,6 +3714,208 @@ components:
       properties:
         enabled:
           type: boolean
+    ProbePhases:
+      type: object
+      additionalProperties: false
+      required: [dns, connect, tls, ttfb]
+      description: 四段各用了多久（毫秒）；没走到的段为 0
+      properties:
+        dns:
+          type: number
+        connect:
+          type: number
+        tls:
+          type: number
+        ttfb:
+          type: number
+    ProbeLast:
+      type: object
+      additionalProperties: false
+      required: [at, statusCode, errorType, phasesMs, totalMs]
+      properties:
+        at:
+          type: string
+        statusCode:
+          type: integer
+          description: 没收到回应为 0
+        errorType:
+          type: string
+          enum: ['', dns, connect, tls, timeout, other]
+        phasesMs:
+          $ref: '#/components/schemas/ProbePhases'
+        totalMs:
+          type: number
+    ProbeCert:
+      type: object
+      additionalProperties: false
+      required: [notAfter, daysLeft, renewing, expiring]
+      properties:
+        notAfter:
+          type: string
+        daysLeft:
+          type: integer
+        renewing:
+          type: boolean
+          description: 回看期内到期时间往后推过（续过期）
+        expiring:
+          type: boolean
+          description: 剩余不到 certWarnDays 天且没有续期迹象
+    ProbeBar:
+      type: object
+      additionalProperties: false
+      required: [from, state]
+      properties:
+        from:
+          type: string
+        state:
+          type: string
+          enum: [ok, partial, down, none]
+    ProbeItem:
+      type: object
+      additionalProperties: false
+      required: [host, path, expect, state, consecutiveFailures, failAfter, bars, last, cert, tag]
+      properties:
+        host:
+          type: string
+        path:
+          type: string
+        expect:
+          type: string
+          enum: [2xx, 2xx_3xx]
+        state:
+          type: string
+          enum: [ok, failing, down, unknown]
+        consecutiveFailures:
+          type: integer
+        failAfter:
+          type: integer
+        bars:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProbeBar'
+        last:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ProbeLast'
+        cert:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ProbeCert'
+        tag:
+          type: string
+          enum: [reachable, unreachable, cert_expiring, no_data]
+    ProbeList:
+      type: object
+      additionalProperties: false
+      required: [items, barSeconds, certWarnDays]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProbeItem'
+        barSeconds:
+          type: integer
+        certWarnDays:
+          type: integer
+    ProbeSeriesPoint:
+      type: object
+      additionalProperties: false
+      required: [at, count, failed, phasesMs, totalMs]
+      properties:
+        at:
+          type: string
+        count:
+          type: integer
+        failed:
+          type: integer
+        phasesMs:
+          $ref: '#/components/schemas/ProbePhases'
+        totalMs:
+          type: number
+    ProbeSeries:
+      type: object
+      additionalProperties: false
+      required: [host, window, bucketSeconds, points]
+      properties:
+        host:
+          type: string
+        window:
+          type: string
+        bucketSeconds:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProbeSeriesPoint'
+    ProbeTargetView:
+      type: object
+      additionalProperties: false
+      required: [host, path, expect, intervalSeconds, failAfter, configured, updatedBy, updatedAt]
+      properties:
+        host:
+          type: string
+        path:
+          type: string
+        expect:
+          type: string
+          enum: [2xx, 2xx_3xx]
+        intervalSeconds:
+          type: integer
+        failAfter:
+          type: integer
+        configured:
+          type: boolean
+          description: false = 用的默认值
+        updatedBy:
+          type: string
+        updatedAt:
+          type: string
+    ProbeConfigOptions:
+      type: object
+      additionalProperties: false
+      required: [expects, intervalMin, intervalMax, failAfterMin, failAfterMax]
+      properties:
+        expects:
+          type: array
+          items:
+            type: string
+            enum: [2xx, 2xx_3xx]
+        intervalMin:
+          type: integer
+        intervalMax:
+          type: integer
+        failAfterMin:
+          type: integer
+        failAfterMax:
+          type: integer
+    ProbeConfigList:
+      type: object
+      additionalProperties: false
+      required: [items, options]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProbeTargetView'
+        options:
+          $ref: '#/components/schemas/ProbeConfigOptions'
+    ProbeConfigInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, path, expect, intervalSeconds, failAfter]
+      properties:
+        clusterId:
+          type: string
+        path:
+          type: string
+          maxLength: 256
+        expect:
+          type: string
+          enum: [2xx, 2xx_3xx]
+        intervalSeconds:
+          type: integer
+        failAfter:
+          type: integer
     ConditionInput:
       type: object
       additionalProperties: false

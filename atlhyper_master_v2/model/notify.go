@@ -20,7 +20,7 @@ type NotifyPolicy struct {
 // NotifyAlert 一条告警
 type NotifyAlert struct {
 	Fingerprint    string `json:"fingerprint"`
-	Source         string `json:"source"` // incident / heartbeat / k8s_event
+	Source         string `json:"source"` // incident / heartbeat / k8s_event / probe
 	ClusterID      string `json:"clusterId"`
 	Severity       string `json:"severity"` // low / medium / high / critical
 	Status         string `json:"status"`   // firing / resolved

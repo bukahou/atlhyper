@@ -111,10 +111,10 @@ func validateNotifySeverity(field, value string) error {
 
 func validateNotifySource(field, value string) error {
 	switch alert.Source(value) {
-	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceK8sEvent:
+	case alert.SourceIncident, alert.SourceHeartbeat, alert.SourceK8sEvent, alert.SourceProbe:
 		return nil
 	}
-	return invalidNotify("%s 须为 incident / heartbeat / k8s_event 之一", field)
+	return invalidNotify("%s 须为 incident / heartbeat / k8s_event / probe 之一", field)
 }
 
 // validateNotifyReceiverIDs id 须为正数且不重复

@@ -29,6 +29,7 @@ type DB struct {
 	NotifySMTP     NotifySMTPRepository
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
+	ProbeTarget    ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
 	Cluster        ClusterRepository
 	Command        CommandHistoryRepository
 	Settings       SettingsRepository
@@ -386,6 +387,7 @@ type Dialect interface {
 	NotifySilence() NotifySilenceDialect
 	NotifySMTP() NotifySMTPDialect
 	NotifyNotice() NotifyNoticeDialect
+	ProbeTarget() ProbeTargetDialect
 	NotifyDetector() NotifyDetectorDialect
 	Cluster() ClusterDialect
 	Command() CommandDialect

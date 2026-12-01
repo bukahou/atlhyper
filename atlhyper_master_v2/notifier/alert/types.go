@@ -11,6 +11,7 @@ const (
 	SourceIncident  Source = "incident"  // AIOps 事件
 	SourceHeartbeat Source = "heartbeat" // Agent 心跳
 	SourceK8sEvent  Source = "k8s_event" // K8s Warning 事件（旧，默认关）
+	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期
 )
 
 // Status 告警状态
@@ -62,12 +63,24 @@ const (
 	DetailEventName      = "eventName"      // K8s 事件涉及的资源名
 	DetailEventReason    = "eventReason"    // K8s 事件的 Reason
 	DetailEventCount     = "eventCount"     // K8s 事件累计次数
+	DetailProbeCheck     = "probeCheck"     // 外部探测的哪一项：unreachable / cert_expiring
+	DetailProbeHost      = "probeHost"      // 外部探测的域名
+	DetailProbeFailures  = "probeFailures"  // 连续失败次数
+	DetailProbeError     = "probeError"     // 最近一次失败的类别（dns / connect / tls / timeout / other）或状态码
+	DetailCertDaysLeft   = "certDaysLeft"   // 证书还剩几天
+	DetailCertNotAfter   = "certNotAfter"   // 证书到期时间（RFC 3339）
+)
+
+// 外部探测告警的两项
+const (
+	ProbeCheckUnreachable  = "unreachable"
+	ProbeCheckCertExpiring = "cert_expiring"
 )
 
 // Alert 统一告警对象
 type Alert struct {
 	Fingerprint string // 稳定标识：同一个问题始终是同一个值
-	Source      Source // incident / heartbeat / k8s_event
+	Source      Source // incident / heartbeat / k8s_event / probe
 	ClusterID   string
 	Severity    Severity // low / medium / high / critical（与 AIOps 的四档一致）
 	Status      Status   // firing / resolved

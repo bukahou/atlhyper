@@ -38,6 +38,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.NotifySilence = newNotifySilenceRepo(db.Conn, dialect.NotifySilence())
 	db.NotifySMTP = newNotifySMTPRepo(db.Conn, dialect.NotifySMTP())
 	db.NotifyNotice = newNotifyNoticeRepo(db.Conn, dialect.NotifyNotice())
+	db.ProbeTarget = newProbeTargetRepo(db.Conn, dialect.ProbeTarget())
 	db.NotifyDetector = newNotifyDetectorRepo(db.Conn, dialect.NotifyDetector())
 	db.Cluster = newClusterRepo(db.Conn, dialect.Cluster())
 	db.Command = newCommandRepo(db.Conn, dialect.Command())
