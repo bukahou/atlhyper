@@ -16,6 +16,7 @@ import {
   getGraphTrace,
   getIncidentDetail,
   getIncidentChain,
+  getIncidentPage,
   getIncidentPatterns,
   getIncidents,
   getIncidentStats,
@@ -176,5 +177,17 @@ export function incidentChainQuery(incidentId: string) {
     enabled: incidentId !== "",
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
+  });
+}
+
+/** 事件页的列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份 */
+export function incidentPageQuery(clusterId: string, limit: number) {
+  return queryOptions({
+    queryKey: aiopsKeys.incidentPage(clusterId, limit),
+    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true }, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    placeholderData: (previous, previousQuery) => (isQueryOfCluster(previousQuery, clusterId) ? previous : undefined),
+    enabled: clusterId !== "",
   });
 }

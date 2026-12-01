@@ -354,6 +354,12 @@ export async function getGraph(cluster: string, signal?: AbortSignal): Promise<D
 }
 
 // 事件
+/** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
+export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number }> {
+  const resp = (await get<{ data: Incident[]; total: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0 };
+}
+
 export async function getIncidents({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<Incident[]> {
   const resp = (await get<{ data: Incident[]; total: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
   return resp?.data ?? [];

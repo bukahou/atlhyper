@@ -24,7 +24,7 @@ export const incidentsJa: typeof incidentsZh = {
   },
   daily: { title: "直近 7 日", sub: "日ごとのインシデント数", warning: "警告", critical: "重大", empty: "直近 7 日にインシデントはありません。" },
   recurring: { title: "繰り返し起きているもの", sub: "30 日で最も多い主体", times: "30 日で {n} 回", empty: "30 日で繰り返し起きている主体はありません。" },
-  table: { title: "すべてのインシデント", hint: "開始時刻順", incident: "インシデント", severity: "深刻度", started: "開始", duration: "継続", risk: "ピークリスク", empty: "インシデントはありません。" },
+  table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "開始時刻順", incident: "インシデント", severity: "深刻度", started: "開始", duration: "継続", risk: "ピークリスク", empty: "インシデントはありません。" },
   severity: { critical: "重大", high: "高", medium: "中", low: "低" },
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口" },

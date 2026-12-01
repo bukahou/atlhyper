@@ -22,7 +22,7 @@ export const incidentsZh = {
   },
   daily: { title: "最近 7 天", sub: "每天的事件数", warning: "警告", critical: "严重", empty: "最近 7 天没有事件。" },
   recurring: { title: "反复出现的", sub: "30 天内出事最多的主体", times: "30 天内 {n} 次", empty: "30 天内没有反复出事的主体。" },
-  table: { title: "全部事件", hint: "按开始时间排序", incident: "事件", severity: "严重度", started: "开始", duration: "持续", risk: "峰值风险", empty: "没有事件。" },
+  table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "按开始时间排序", incident: "事件", severity: "严重度", started: "开始", duration: "持续", risk: "峰值风险", empty: "没有事件。" },
   severity: { critical: "严重", high: "高", medium: "中", low: "低" } as Record<string, string>,
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口" } as Record<string, string>,

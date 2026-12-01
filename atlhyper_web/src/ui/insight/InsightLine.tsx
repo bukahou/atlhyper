@@ -5,15 +5,13 @@
  * 取不到（集群还没数据、出错）时照样占位，说「还说不出结论」，不让这一行消失。
  */
 import type { UseQueryResult } from "@tanstack/react-query";
-import type { Insight, InsightAction, InsightPhrase } from "@/api/insight";
+import type { Insight, InsightAction } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
-import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
 import { parseResourceRef, paths } from "@/ui/paths";
-
-type Params = Record<string, string | number>;
+import { usePhraseText } from "./usePhraseText";
 
 /** 按钮去哪儿；目标页还没做出来的返回 null（不显示这个按钮） */
 export function insightActionHref(action: InsightAction): string | null {
@@ -40,6 +38,7 @@ export function insightActionHref(action: InsightAction): string | null {
 export function InsightLine({ query, className = "c12" }: { query: UseQueryResult<Insight>; className?: string }) {
   const { t } = useI18n();
   const ti = t.ui.insight;
+  const text = usePhraseText();
   if (query.isPending) {
     return (
       <AiLine className={className}>
@@ -49,21 +48,6 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
   }
   if (!query.data) return <AiLine className={className}>{ti.unavailable}</AiLine>;
 
-  const text = (p: InsightPhrase) => {
-    const params = { ...(p.params as Params) };
-    // 部件代码换成文字（只做展示映射）
-    if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
-    if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
-    if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
-    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比
-    for (const [k, v] of Object.entries(params)) {
-      if (typeof v !== "number") continue;
-      if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
-      else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
-      else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));
-    }
-    return fill(ti.codes[p.code], params);
-  };
   const actions = query.data.actions
     .map((a) => ({ a, href: insightActionHref(a) }))
     .filter((x): x is { a: InsightAction; href: string } => x.href !== null);
