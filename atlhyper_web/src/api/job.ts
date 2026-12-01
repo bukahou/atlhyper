@@ -21,6 +21,10 @@ export interface JobItem {
   finishTime: string;
   createdAt: string;
   age: string;
+  /** 开始到结束的秒数；还没结束为 null */
+  durationSeconds: number | null;
+  /** running / succeeded / failed / pending */
+  result: { code: string };
 }
 
 // 容器详情（Job/CronJob 的 PodTemplate 使用）

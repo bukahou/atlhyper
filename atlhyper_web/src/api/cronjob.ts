@@ -21,6 +21,8 @@ export interface CronJobItem {
   lastSuccessfulTime: string;
   createdAt: string;
   age: string;
+  /** 最近一次跑的情况（它创建的 Job 里开始得最晚的一个）；还没有 Job 时为 null */
+  lastRun: { at: string; result: { code: string }; durationSeconds: number | null } | null;
 }
 
 export interface CronJobDetail {
