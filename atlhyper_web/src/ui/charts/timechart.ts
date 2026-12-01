@@ -17,7 +17,7 @@ export interface TimeChartGeometry {
   plot: { left: number; right: number; top: number; bottom: number };
 }
 
-export const CHART_PAD = { left: 44, right: 8, top: 8, bottom: 22 };
+export const CHART_PAD = { left: 64, right: 8, top: 8, bottom: 22 };
 
 /** 往上取到 1 / 2 / 2.5 / 5 × 10^n */
 export function niceMax(v: number): number {

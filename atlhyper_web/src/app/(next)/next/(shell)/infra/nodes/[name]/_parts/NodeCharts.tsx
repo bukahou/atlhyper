@@ -23,9 +23,16 @@ function rangeHours(range: UiRange): number {
 }
 
 const pct = (v: number) => `${Math.round(v)}%`;
-const mbps = (v: number) => `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}`;
-const mbits = (v: number) => `${((v * 8) / 1e6).toFixed(v * 8 >= 1e7 ? 0 : 1)}`;
-const celsius = (v: number) => `${Math.round(v)}°`;
+const bytesRate = (v: number) => `${formatBytes(Math.round(v), v >= 1024 * 1024 ? 1 : 0)}/s`;
+/** 网络按位：b / Kb / Mb / Gb 每秒 */
+function bitsRate(bytesPerSec: number): string {
+  const bits = bytesPerSec * 8;
+  for (const [unit, size] of [["Gb", 1e9], ["Mb", 1e6], ["Kb", 1e3]] as const) {
+    if (bits >= size) return `${(bits / size).toFixed(bits >= size * 10 ? 0 : 1)} ${unit}/s`;
+  }
+  return `${Math.round(bits)} b/s`;
+}
+const celsius = (v: number) => `${Math.round(v)} °C`;
 
 export function NodeCharts({ clusterId, name, system }: { clusterId: string; name: string; system?: NodeSystemInfo }) {
   const { t } = useI18n();
@@ -52,9 +59,9 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
       {card("cpu", s.cpu, cores > 0 ? fill(s.cpuSub, { cores }) : "", pct, "", 100)}
       {card("memory", s.memory, system && system.memoryBytes > 0 ? fill(s.memorySub, { memory: formatBytes(system.memoryBytes, 0) }) : "", pct, "", 100)}
       {card("memPressure", s.pressure, s.pressureSub, pct, "", 100)}
-      {card("diskIO", s.diskIO, s.diskIOSub, mbps, " MB/s")}
-      {card("network", s.network, s.networkSub, mbits, " Mb/s")}
-      {card("temp", s.temp, s.tempSub, celsius, " C")}
+      {card("diskIO", s.diskIO, s.diskIOSub, bytesRate, "")}
+      {card("network", s.network, s.networkSub, bitsRate, "")}
+      {card("temp", s.temp, s.tempSub, celsius, "")}
     </>
   );
 }
