@@ -6,6 +6,10 @@ const (
 	ScopeNode  = "node" // key = 节点名
 	// ScopeResource 资源抽屉；key = kind:namespace/name（集群级对象 kind:name）
 	ScopeResource = "resource"
+	// ScopeServices 服务列表；ScopeService 服务详情（key = namespace/name）；ScopeMap 依赖图
+	ScopeServices = "services"
+	ScopeService  = "service"
+	ScopeMap      = "map"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -57,6 +61,25 @@ const (
 	CodeResourceMemoryLimit = "resource.memory_limit" // {limit}：K8s 的写法，如 512Mi
 	CodeResourceLastExit    = "resource.last_exit"    // {reason}：K8s 给的上次退出原因（Error / OOMKilled …）
 	CodeResourceBadPod      = "resource.bad_pod"      // {pod, issue}：issue 取 IssueXxx
+
+	// 服务列表
+	CodeServicesUnhealthy = "services.unhealthy" // {total, bad, worst, status}：status 是最要紧那个的状态代码
+	CodeServicesOthersOK  = "services.others_ok" // {count}
+	CodeServicesOK        = "services.ok"        // {total}
+	CodeServicesBusiest   = "services.busiest"   // {name}
+	CodeServicesSlowest   = "services.slowest"   // {name, p95Ms}
+	// 服务详情
+	CodeServiceSlow         = "service.slow"           // {p95Ms, errorPct}
+	CodeServiceAffected     = "service.affected"       // {}
+	CodeServiceOK           = "service.ok"             // {p95Ms}
+	CodeServiceUnknown      = "service.unknown"        // {p95Ms}
+	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}
+	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
+	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
+	// 依赖图
+	CodeMapTrouble = "map.trouble" // {count, first}
+	CodeMapOK      = "map.ok"      // {calls}
+	CodeMapBusiest = "map.busiest" // {source, target, rps}
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -73,7 +96,9 @@ const (
 const (
 	ActionViewNode     = "view_node"
 	ActionViewCapacity = "view_capacity"
-	ActionViewPod      = "view_pod" // target.ref = namespace/name
+	ActionViewPod      = "view_pod"     // target.ref = namespace/name
+	ActionViewMap      = "view_map"     // 依赖图
+	ActionViewService  = "view_service" // target.ref = namespace/name
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -89,5 +114,8 @@ func AllCodes() []string {
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
 		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
+		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeMapTrouble, CodeMapOK, CodeMapBusiest,
 	}
 }

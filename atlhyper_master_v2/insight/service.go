@@ -20,6 +20,7 @@ type InfraSource interface {
 type Sources struct {
 	Infra    InfraSource
 	Resource ResourceSource
+	Services ServicesSource
 }
 
 // Service 按 scope 分派到对应的规则
@@ -33,6 +34,17 @@ func NewInsightService(src Sources) *Service {
 	if src.Infra != nil {
 		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, req) }
 		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
+	}
+	if src.Services != nil {
+		s.rules[ScopeServices] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildServices(ctx, src.Services, req)
+		}
+		s.rules[ScopeService] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildService(ctx, src.Services, req)
+		}
+		s.rules[ScopeMap] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildMap(ctx, src.Services, req)
+		}
 	}
 	if src.Resource != nil {
 		s.rules[ScopeResource] = func(ctx context.Context, req Request) (*model.Insight, error) {

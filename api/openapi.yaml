@@ -555,6 +555,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/services:
+    get:
+      operationId: getServicesInsight
+      summary: 服务列表顶上那句结论（几个不正常、最要紧的是谁；都正常时说最忙与最慢的）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/service:
+    get:
+      operationId: getServiceInsight
+      summary: 服务详情顶上那句结论（自己慢还是被下游拖累、时间花在哪、Pod 有没有没就绪的）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: namespace/name（链路数据里的服务名）
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪，或链路里没有这个服务
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/map:
+    get:
+      operationId: getMapInsight
+      summary: 依赖图顶上那句结论（哪些服务自己出了问题；都正常时说最忙的一条调用）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -2054,6 +2144,21 @@ components:
       - resource.memory_limit
       - resource.last_exit
       - resource.bad_pod
+      - services.unhealthy
+      - services.others_ok
+      - services.ok
+      - services.busiest
+      - services.slowest
+      - service.slow
+      - service.affected
+      - service.ok
+      - service.unknown
+      - service.time_in
+      - service.pods_not_ready
+      - service.slowest_op
+      - map.trouble
+      - map.ok
+      - map.busiest
     InsightAction:
       type: object
       additionalProperties: false
@@ -2067,6 +2172,8 @@ components:
           - view_node
           - view_capacity
           - view_pod
+          - view_map
+          - view_service
         target:
           type: object
           additionalProperties: false

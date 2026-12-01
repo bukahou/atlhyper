@@ -1,0 +1,163 @@
+package insight
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// ServicesSource 服务三页的数据：就是这三页自己显示的视图（结论与页面同一份数，不会说岔）
+type ServicesSource interface {
+	ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceDetailView, error)
+	GetServiceMap(ctx context.Context, clusterID string) (*model.ServiceMapView, error)
+}
+
+func bad(st model.ViewStatus) bool { return st.Tone == model.ToneCrit || st.Tone == model.ToneWarn }
+
+// buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的
+func buildServices(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
+	v, err := src.ListServiceRows(ctx, req.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	if v == nil {
+		return nil, model.ErrSnapshotNotReady
+	}
+	return servicesInsight(v), nil
+}
+
+func servicesInsight(v *model.ServiceListView) *model.Insight {
+	out := &model.Insight{Tone: model.ToneOK, Actions: []model.InsightAction{{Code: ActionViewMap, Target: model.InsightTarget{Kind: "map"}}}}
+	total := len(v.Items)
+	var badRows []model.ServiceRow
+	for _, r := range v.Items {
+		if bad(r.Status) {
+			badRows = append(badRows, r)
+		}
+	}
+	if len(badRows) > 0 {
+		worst := badRows[0] // 列表已按影响排序
+		out.Tone = worst.Status.Tone
+		out.Headline = model.NewPhrase(CodeServicesUnhealthy, map[string]any{"total": total, "bad": len(badRows), "worst": worst.Name, "status": worst.Status.Code})
+		if n := total - len(badRows); n > 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesOthersOK, map[string]any{"count": n}))
+		}
+		return out
+	}
+	out.Headline = model.NewPhrase(CodeServicesOK, map[string]any{"total": total})
+	var busiest, slowest *model.ServiceRow
+	for i := range v.Items {
+		r := &v.Items[i]
+		if busiest == nil || r.RPS > busiest.RPS {
+			busiest = r
+		}
+		if slowest == nil || r.P95Ms > slowest.P95Ms {
+			slowest = r
+		}
+	}
+	if busiest != nil && busiest.RPS > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeServicesBusiest, map[string]any{"name": busiest.Name}))
+	}
+	if slowest != nil && slowest.P95Ms > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeServicesSlowest, map[string]any{"name": slowest.Name, "p95Ms": slowest.P95Ms}))
+	}
+	return out
+}
+
+// buildService 服务详情：是它自己慢还是被下游拖累，时间花在哪个下游上，Pod 有没有没就绪的；key = namespace/name
+func buildService(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
+	k, ok := parseResourceKey("service:" + req.Key)
+	if !ok || k.namespace == "" {
+		return nil, ErrNotFound
+	}
+	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name)
+	if err != nil {
+		return nil, err
+	}
+	if d == nil {
+		return nil, ErrNotFound
+	}
+	return serviceInsight(d), nil
+}
+
+func serviceInsight(d *model.ServiceDetailView) *model.Insight {
+	st := d.Service.Status
+	out := &model.Insight{Tone: st.Tone}
+	switch st.Code {
+	case model.ServiceSlow:
+		out.Headline = model.NewPhrase(CodeServiceSlow, map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
+	case model.ServiceAffected:
+		out.Headline = model.NewPhrase(CodeServiceAffected, nil)
+	case model.ServiceOK:
+		out.Headline = model.NewPhrase(CodeServiceOK, map[string]any{"p95Ms": d.Service.P95Ms})
+	default:
+		out.Headline = model.NewPhrase(CodeServiceUnknown, map[string]any{"p95Ms": d.Service.P95Ms})
+	}
+	if len(d.Callees) > 0 && d.Callees[0].TimeSharePct >= 1 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceTimeIn, map[string]any{"callee": d.Callees[0].Name, "pct": d.Callees[0].TimeSharePct}))
+	}
+	if p := d.Service.Pods; p != nil && p.Ready < p.Total {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeServicePodsNotReady, map[string]any{"ready": p.Ready, "total": p.Total}))
+		if out.Tone == model.ToneOK {
+			out.Tone = model.ToneWarn
+		}
+	}
+	if len(d.Operations) > 0 && st.Code == model.ServiceOK {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeServiceSlowestOp, map[string]any{"operation": d.Operations[0].Name, "p95Ms": d.Operations[0].P95Ms}))
+	}
+	return out
+}
+
+// buildMap 依赖图：哪些服务自己出了问题；都正常时说有几条调用、最忙的一条
+func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
+	g, err := src.GetServiceMap(ctx, req.ClusterID)
+	if err != nil {
+		return nil, err
+	}
+	if g == nil {
+		return nil, model.ErrSnapshotNotReady
+	}
+	return mapInsight(g), nil
+}
+
+func mapInsight(g *model.ServiceMapView) *model.Insight {
+	out := &model.Insight{Tone: model.ToneOK}
+	names := map[string]string{}
+	var trouble []model.ServiceMapNode
+	for _, n := range g.Nodes {
+		names[n.ID] = n.Name
+		if n.Kind != "entry" && n.Status.Code == model.ServiceSlow {
+			trouble = append(trouble, n)
+		}
+	}
+	calls := 0
+	var busiest *model.ServiceMapEdge
+	for i := range g.Edges {
+		e := &g.Edges[i]
+		if e.RPS > 0 {
+			calls++
+		}
+		if busiest == nil || e.RPS > busiest.RPS {
+			busiest = e
+		}
+	}
+	if len(trouble) > 0 {
+		out.Tone = model.ToneWarn
+		for _, n := range trouble {
+			if n.Status.Tone == model.ToneCrit {
+				out.Tone = model.ToneCrit
+			}
+		}
+		out.Headline = model.NewPhrase(CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
+		if trouble[0].Kind == "service" && trouble[0].Namespace != "" {
+			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: trouble[0].Namespace + "/" + trouble[0].Name}})
+		}
+		return out
+	}
+	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": calls})
+	if busiest != nil && busiest.RPS > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeMapBusiest, map[string]any{"source": names[busiest.Source], "target": names[busiest.Target], "rps": busiest.RPS}))
+	}
+	return out
+}
