@@ -19,6 +19,7 @@ import { paths } from "@/ui/paths";
 import { IncidentChainCard } from "./_parts/IncidentChainCard";
 import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
 import { InvestigationCard } from "./_parts/InvestigationCard";
+import { NextStepsCard } from "./_parts/NextStepsCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -79,6 +80,7 @@ export default function IncidentDetailPage() {
       </AiLine>
       <IncidentChainCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} />
+      <NextStepsCard incidentId={id} />
       <IncidentEvidenceCard detail={x} />
       <IncidentMembersCard detail={x} />
       <IncidentLinksCard detail={x} />
