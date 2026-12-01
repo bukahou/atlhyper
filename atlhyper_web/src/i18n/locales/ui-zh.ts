@@ -2,6 +2,7 @@
  * 新界面（/next）的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
 import { resourcesZh } from "./ui-resources-zh";
@@ -17,6 +18,7 @@ import { askZh } from "./ui-ask-zh";
 export const uiZh = {
   insight: insightZh,
   infra: infraZh,
+  capacity: capacityZh,
   resources: resourcesZh,
   ops: opsZh,
   services: servicesZh,

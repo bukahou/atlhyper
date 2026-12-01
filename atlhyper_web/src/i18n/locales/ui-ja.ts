@@ -3,6 +3,7 @@
  * 書き方は設計規範ページ「怎么说话」に従う：内部の書き方や英語の状態語を出さない。
  */
 import type { UiTranslations } from "@/types/i18n-ui";
+import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
 import { resourcesJa } from "./ui-resources-ja";
@@ -18,6 +19,7 @@ import { askJa } from "./ui-ask-ja";
 export const uiJa: UiTranslations = {
   insight: insightJa,
   infra: infraJa,
+  capacity: capacityJa,
   resources: resourcesJa,
   ops: opsJa,
   services: servicesJa,

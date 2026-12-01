@@ -37,8 +37,8 @@ export const paths = {
   /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空）；地址里写成 namespace/name，读回用 parseResourceRef */
   resources: (kind: string, open?: { namespace: string; name: string }) =>
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
-  /** 容量页在 P5 做 */
-  capacity: (): string | null => null,
+  /** 基础设施 · 容量 */
+  capacity: (): string | null => ui("/infra/capacity"),
   logs: () => ui("/logs"),
   traces: () => ui("/traces"),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
