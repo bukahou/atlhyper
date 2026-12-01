@@ -162,7 +162,7 @@ export const insightJa: typeof insightZh = {
     view_capacity: "容量を見る",
     view_pod: "この Pod を見る",
     view_map: "依存関係図を見る",
-    view_service: "このサービスを見る",
+    view_service: "{ref} を見る",
     view_incident: "見る",
     view_slo: "この入口を見る",
   },

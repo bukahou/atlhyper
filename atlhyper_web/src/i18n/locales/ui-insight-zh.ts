@@ -163,7 +163,7 @@ export const insightZh = {
     view_capacity: "看容量",
     view_pod: "看这个 Pod",
     view_map: "看依赖图",
-    view_service: "看这个服务",
+    view_service: "看 {ref}",
     view_incident: "查看",
     view_slo: "看这个入口",
   },
