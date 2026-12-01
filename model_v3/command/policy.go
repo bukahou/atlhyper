@@ -32,7 +32,7 @@ var actionSources = map[string][]string{
 	ActionDynamic:      {SourceAI}, // 动作本身只读：Agent 另按动词与资源类型的允许名单核对
 
 	ActionQueryTraces:      {SourceWeb, SourceAI},
-	ActionQueryTraceDetail: {SourceWeb},
+	ActionQueryTraceDetail: {SourceWeb, SourceAI}, // AI 在回答里画一条链路的瀑布图（show_figure）
 	ActionQueryLogs:        {SourceWeb, SourceAI},
 	ActionQueryMetrics:     {SourceWeb},
 }
