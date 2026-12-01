@@ -99,6 +99,9 @@ func TestQueryMetricsParams_Validate(t *testing.T) {
 		{"get_series 缺指标", QueryMetricsParams{SubAction: MetricsGetSeries, NodeName: "n1"}, false},
 		{"get_history", QueryMetricsParams{SubAction: MetricsGetHistory, NodeName: "n1", Since: "24h"}, true},
 		{"未知子动作", QueryMetricsParams{SubAction: "delete"}, false},
+		{"get_runtime 缺 service", QueryMetricsParams{SubAction: MetricsGetRuntime}, false},
+		{"get_runtime 齐全", QueryMetricsParams{SubAction: MetricsGetRuntime, Service: "checkout", Namespace: "shop", StartTime: "2026-12-01T00:00:00Z", EndTime: "2026-12-01T01:00:00Z"}, true},
+		{"get_runtime 只给 start_time", QueryMetricsParams{SubAction: MetricsGetRuntime, Service: "checkout", StartTime: "2026-12-01T00:00:00Z"}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

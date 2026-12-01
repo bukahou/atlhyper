@@ -108,7 +108,9 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
-			commandOpts = append(commandOpts, commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)))
+			commandOpts = append(commandOpts,
+				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
+				commandsvc.WithRuntimeQuery(chquery.NewRuntimeQueryRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))

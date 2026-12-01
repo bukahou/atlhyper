@@ -13,8 +13,8 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
-export type ServiceTab = "overview" | "operations" | "events" | "config";
-export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "events", "config"];
+export type ServiceTab = "overview" | "operations" | "runtime" | "events" | "config";
+export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "events", "config"];
 
 export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
 export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];

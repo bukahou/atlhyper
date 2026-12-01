@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { aiBudgetsQuery } from "@/queries/ai-settings";
 import { genaiCallsQuery, genaiUsesQuery } from "@/queries/genai";
-import { genaiRange } from "@/ui/ai-apps/range";
+import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { UsesOverview } from "@/ui/ai-apps/UsesOverview";
 import { BudgetCard, CallsCard, UsesTable } from "@/ui/ai-apps/UsesTables";
 import { useUiRange } from "@/ui/hooks/useUiRange";
@@ -27,7 +27,7 @@ export default function AIAppsPage() {
   const can = useCan();
   const ready = useSessionReady();
   const [range] = useUiRange();
-  const win = genaiRange(range);
+  const win = windowRangeOf(range);
   const uses = useQuery(genaiUsesQuery(clusterId, win));
   const calls = useQuery(genaiCallsQuery(clusterId, win, "", "", ready && can("traces.read")));
   const budgets = useQuery(aiBudgetsQuery(ready && can("ai.settings.read")));

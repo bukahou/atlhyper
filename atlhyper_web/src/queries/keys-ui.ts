@@ -53,3 +53,8 @@ export const genaiKeys = {
   call: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "call", { clusterId, traceId, spanId, service }] as const,
   content: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "content", { clusterId, traceId, spanId, service }] as const,
 };
+
+/** 服务的运行时页签（window 同 genaiKeys） */
+export const runtimeKeys = {
+  service: (clusterId: string, namespace: string, service: string, window: string) => ["runtime", { clusterId, namespace, service, window }] as const,
+};

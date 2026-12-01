@@ -315,6 +315,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.route(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
+	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/runtime/{namespace}/{service}", observeH.ServiceRuntime)
 
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/summary", observeH.LogsSummary)
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))

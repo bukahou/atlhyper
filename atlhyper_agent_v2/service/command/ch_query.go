@@ -167,6 +167,11 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.metricsQueryRepo.GetNodeMetricsHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:
 		return s.metricsQueryRepo.GetMetricsSummary(ctx)
+	case command.MetricsGetRuntime:
+		if s.runtimeQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

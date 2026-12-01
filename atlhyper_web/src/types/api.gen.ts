@@ -592,6 +592,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/runtime/{namespace}/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 服务详情「运行时」页签：服务自己上报的运行时指标（协程或线程、内存、回收停顿、连接池），各 Pod 合计；没上报时 instrumented 为 false（不给 from / to 时看最近 1 小时） */
+        get: operations["getServiceRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/genai/uses": {
         parameters: {
             query?: never;
@@ -1707,6 +1724,76 @@ export interface components {
         };
         DetectorUpdate: {
             enabled: boolean;
+        };
+        RuntimePoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            value: number;
+        };
+        /**
+         * @description ok 有余量；busy 在用接近上限；saturated 在用到了上限、后面有人排队；unknown 没报上限
+         * @enum {string}
+         */
+        RuntimePoolState: "ok" | "busy" | "saturated" | "unknown";
+        ServiceRuntimePool: {
+            /** @description 连接池名（db.client.connection.pool.name）；没报时为空串 */
+            name: string;
+            /** Format: double */
+            used: number | null;
+            /** Format: double */
+            max: number | null;
+            /** Format: double */
+            pending: number | null;
+            /**
+             * Format: double
+             * @description 等一个连接要多久（整个时间范围的 P95）；没报时为 null
+             */
+            waitP95Ms: number | null;
+            state: components["schemas"]["RuntimePoolState"];
+            usedSeries: components["schemas"]["RuntimePoint"][];
+            pendingSeries: components["schemas"]["RuntimePoint"][];
+        };
+        RuntimeAnomaly: {
+            /** @enum {string} */
+            code: "runtime.pool_saturated";
+            pool: string;
+            /** @description 从这个时间点起连续出问题（RFC 3339） */
+            since: string;
+        };
+        RuntimePods: {
+            reporting: number;
+            /** @description 这个服务的 Pod（快照里同名工作负载的）；读不到快照时为 0 */
+            total: number;
+        };
+        ServiceRuntime: {
+            instrumented: boolean;
+            /**
+             * @description 没接入的原因；接入时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_metrics";
+            /** @enum {string} */
+            language: "" | "go" | "jvm";
+            pods: components["schemas"]["RuntimePods"];
+            stepSeconds: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description Go 协程数 / JVM 线程数（各 Pod 合计） */
+            goroutines: components["schemas"]["RuntimePoint"][];
+            /** @description Go 运行时占用的内存（不含栈）/ JVM 堆（字节） */
+            heapBytes: components["schemas"]["RuntimePoint"][];
+            /**
+             * Format: double
+             * @description 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
+             */
+            gcPauseP99Ms: number | null;
+            pools: components["schemas"]["ServiceRuntimePool"][];
+            anomalies: components["schemas"]["RuntimeAnomaly"][];
+            /** @description 报了哪些统一名 */
+            metrics: string[];
         };
         /** @description 用量：输入含缓存读写的部分，推理是输出的一部分（只当用量，不折成钱） */
         GenAITokenSum: {
@@ -4989,6 +5076,72 @@ export interface operations {
             };
             /** @description 指定的服务不在这个时间窗里（没指定服务且一个服务都没有时是 200、service 为空串） */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceRuntime: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceRuntime"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

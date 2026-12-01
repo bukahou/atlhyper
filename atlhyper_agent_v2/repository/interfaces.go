@@ -224,6 +224,12 @@ type GenAIQueryRepository interface {
 	GetCall(ctx context.Context, traceID, service string, withContent bool) (*apm.GenAICallSpans, error)
 }
 
+// RuntimeQueryRepository 服务自己上报的运行时指标（协程、内存、回收停顿、连接池）
+type RuntimeQueryRepository interface {
+	// GetRuntime namespace 为空时不按命名空间筛；start / end 成对时优先于 since
+	GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error)
+}
+
 // FreshnessQueryRepository 信号新鲜度查询仓库
 //
 // 供页面区分「没有流量」和「采集挂了」—— 两者都表现为空白，

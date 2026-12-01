@@ -48,6 +48,8 @@ const (
 	MetricsGetNode    = "get_node"
 	MetricsGetSeries  = "get_series"
 	MetricsGetHistory = "get_history"
+	// MetricsGetRuntime 一个服务自己上报的运行时指标（协程、内存、回收、连接池）
+	MetricsGetRuntime = "get_runtime"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -64,7 +66,7 @@ var (
 	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
-	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory)
+	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsGetRuntime)
 	correlationModes  = setOf("", "failure", "latency")
 	traceSorts        = setOf("", TraceSortDurationDesc)
 )
@@ -239,6 +241,11 @@ type QueryMetricsParams struct {
 	NodeName  string `json:"node_name,omitempty"`
 	Metric    string `json:"metric,omitempty"`
 	Since     string `json:"since,omitempty"`
+	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
+	Service   string `json:"service,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -272,6 +279,13 @@ func (p QueryMetricsParams) Validate() error {
 		if p.NodeName == "" || p.Metric == "" {
 			return fmt.Errorf("%s 须给出 node_name 与 metric", action)
 		}
+	case MetricsGetRuntime:
+		if p.Service == "" {
+			return fmt.Errorf("%s 须给出 service", action)
+		}
 	}
-	return TimeWindow{Since: p.Since}.validate()
+	if len(p.Namespace) > maxNamespaceLength {
+		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
+	}
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
 }

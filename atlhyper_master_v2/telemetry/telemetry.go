@@ -1,5 +1,5 @@
-// Package telemetry AtlHyper 自己的 OpenTelemetry：链路（调大模型的每一段）经 OTLP 发给采集器，
-// 与集群里别的服务走同一条路进 ClickHouse，「AI 应用」等页面就能像看别的服务一样看 AtlHyper 自己。
+// Package telemetry AtlHyper 自己的 OpenTelemetry：链路（调大模型的每一段）与 Go 运行时指标经 OTLP 发给采集器，
+// 与集群里别的服务走同一条路进 ClickHouse，「AI 应用」、服务详情的「运行时」就能像看别的服务一样看 AtlHyper 自己。
 //
 // 没配导出地址时什么都不装：全局保持 OpenTelemetry 的空实现，埋点处照常调用、不产生任何数据。
 package telemetry
@@ -8,10 +8,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
+	runtimemetrics "go.opentelemetry.io/contrib/instrumentation/runtime"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
+	sdkmetric "go.opentelemetry.io/otel/sdk/metric"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
@@ -21,6 +25,9 @@ import (
 )
 
 var log = logger.Module("Telemetry")
+
+// metricInterval 指标多久发一次（与大多数应用的默认一致）
+const metricInterval = 15 * time.Second
 
 // Provider 装上的导出（随 Master 停止时关闭，关闭时把还没发出去的发完）
 type Provider struct {
@@ -45,7 +52,7 @@ func (p *Provider) Shutdown(ctx context.Context) error {
 func Setup(ctx context.Context, cfg config.TelemetryConfig) (*Provider, error) {
 	p := &Provider{}
 	if cfg.OTLPEndpoint == "" {
-		log.Info("没有配置 OTEL_EXPORTER_OTLP_ENDPOINT，AtlHyper 自己的链路不导出（「AI 应用」页里不会有 AtlHyper）")
+		log.Info("没有配置 OTEL_EXPORTER_OTLP_ENDPOINT，AtlHyper 自己的链路与运行时指标不导出（「AI 应用」与服务的「运行时」里不会有 AtlHyper）")
 		return p, nil
 	}
 	res, err := newResource(ctx, cfg)
@@ -60,11 +67,26 @@ func Setup(ctx context.Context, cfg config.TelemetryConfig) (*Provider, error) {
 	otel.SetTracerProvider(tp)
 	p.shutdowns = append(p.shutdowns, tp.Shutdown)
 
+	// 运行时指标：协程、内存等（contrib/instrumentation/runtime），调度等待的直方图经 Producer 一起发
+	metricExp, err := otlpmetricgrpc.New(ctx, otlpmetricgrpc.WithEndpointURL(cfg.OTLPEndpoint))
+	if err != nil {
+		_ = p.Shutdown(ctx)
+		return nil, fmt.Errorf("指标导出: %w", err)
+	}
+	reader := sdkmetric.NewPeriodicReader(metricExp, sdkmetric.WithInterval(metricInterval), sdkmetric.WithProducer(runtimemetrics.NewProducer()))
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithReader(reader), sdkmetric.WithResource(res))
+	otel.SetMeterProvider(mp)
+	p.shutdowns = append(p.shutdowns, mp.Shutdown)
+	if err := runtimemetrics.Start(runtimemetrics.WithMeterProvider(mp)); err != nil {
+		_ = p.Shutdown(ctx)
+		return nil, fmt.Errorf("运行时指标: %w", err)
+	}
+
 	// 导出失败（采集器暂时连不上）只记日志，不影响业务
 	otel.SetErrorHandler(otel.ErrorHandlerFunc(func(err error) {
 		log.Warn("OpenTelemetry 导出出错", "err", err)
 	}))
-	log.Info("AtlHyper 自己的链路开始导出", "service", cfg.ServiceName, "namespace", cfg.PodNamespace)
+	log.Info("AtlHyper 自己的链路与运行时指标开始导出", "service", cfg.ServiceName, "namespace", cfg.PodNamespace, "metricInterval", metricInterval.String())
 	return p, nil
 }
 

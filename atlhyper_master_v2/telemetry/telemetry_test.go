@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"testing"
+	"time"
 
 	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
 
@@ -38,4 +39,15 @@ func TestNewResource(t *testing.T) {
 			t.Error("没有命名空间时不写")
 		}
 	}
+}
+
+// 配了地址：链路与指标都装上（gRPC 连接是用到时才建，不连也能装上）；关闭时不因采集器不在而卡住
+func TestSetup_WithEndpoint(t *testing.T) {
+	p, err := Setup(context.Background(), config.TelemetryConfig{OTLPEndpoint: "http://127.0.0.1:1", ServiceName: "atlhyper-controller"})
+	if err != nil || !p.Enabled() || len(p.shutdowns) != 2 {
+		t.Fatalf("链路与指标两个导出：%v %v", p, err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	_ = p.Shutdown(ctx) // 采集器不在时导出失败是预期的，只要按时返回
 }

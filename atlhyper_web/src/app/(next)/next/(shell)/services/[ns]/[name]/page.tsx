@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 服务详情（/next/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、K8s 事件、配置），
+ * 服务详情（/next/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、运行时、K8s 事件、配置），
  * 整页数据来自一个详情接口；最近的变更按同名工作负载取。
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -27,6 +27,7 @@ import { ServiceCharts } from "./_parts/ServiceCharts";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
+import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -82,6 +83,7 @@ export default function ServiceDetailPage() {
         tabs={[
           { value: "overview", label: d.tabs.overview },
           { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
+          { value: "runtime", label: d.tabs.runtime },
           { value: "events", label: d.tabs.events, count: detail?.events.length },
           { value: "config", label: d.tabs.config },
         ]}
@@ -112,6 +114,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   const d = t.ui.services.detail;
   const ns = v.service.namespace;
   if (tab === "operations") return <ServiceOperations operations={v.operations} />;
+  if (tab === "runtime") return <ServiceRuntimeTab namespace={ns} name={v.service.name} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
   if (tab === "config") return <ServiceConfig detail={v} />;
   return (
