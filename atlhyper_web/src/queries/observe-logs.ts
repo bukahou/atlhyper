@@ -5,11 +5,9 @@
  * 两者互不依赖 —— 列表的键里只有它自己的查询条件，直方图返回什么都不会让列表重新请求。
  */
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
-import { queryLogHistogram, queryLogs } from "@/datasource/logs";
+import { queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
-import { clusterDataAvailable } from "./availability";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -45,28 +43,26 @@ export function resolveLogListRange(range: TimeRangeParams, brush: BrushedBucket
  * 翻页、换筛选条件时先沿用上一份结果，表格不闪空。
  */
 export function logListQuery(clusterId: string, params: LogQueryParams, canReadLogs: boolean) {
-  const mode = getDataSourceMode("logs");
   return queryOptions({
-    queryKey: logsKeys.list(clusterId, mode, params),
+    queryKey: logsKeys.list(clusterId, params),
     queryFn: ({ signal }) => queryLogs(clusterId, params, signal),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
     placeholderData: keepPreviousData,
-    enabled: clusterDataAvailable(clusterId, mode) && canReadLogs,
+    enabled: clusterId !== "" && canReadLogs,
   });
 }
 
 /** 日志直方图（按级别分桶的计数）。只有计数，不需要权限 */
 export function logHistogramQuery(clusterId: string, params: LogHistogramParams) {
-  const mode = getDataSourceMode("logs");
   return queryOptions({
-    queryKey: logsKeys.histogram(clusterId, mode, params),
+    queryKey: logsKeys.histogram(clusterId, params),
     queryFn: ({ signal }) => queryLogHistogram(clusterId, params, signal),
     refetchInterval: REFRESH.moderate,
     staleTime: REFRESH.moderate,
     // 换筛选条件时先留着上一份图，不闪成「暂无数据」
     placeholderData: keepPreviousData,
-    enabled: clusterDataAvailable(clusterId, mode),
+    enabled: clusterId !== "",
   });
 }
 
@@ -76,10 +72,9 @@ export function logHistogramQuery(clusterId: string, params: LogHistogramParams)
  * 链路是历史数据，日志只在打开时取一次，不轮询。
  */
 export function traceLogsQuery(clusterId: string, traceId: string, limit: number, canReadLogs: boolean) {
-  const mode = getDataSourceMode("logs");
   return queryOptions({
-    queryKey: logsKeys.traceLogs(clusterId, mode, traceId, limit),
+    queryKey: logsKeys.traceLogs(clusterId, traceId, limit),
     queryFn: async ({ signal }) => (await queryLogs(clusterId, { traceId, limit }, signal)).logs,
-    enabled: clusterDataAvailable(clusterId, mode) && traceId !== "" && canReadLogs,
+    enabled: clusterId !== "" && traceId !== "" && canReadLogs,
   });
 }

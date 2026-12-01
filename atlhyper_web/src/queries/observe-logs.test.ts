@@ -6,9 +6,7 @@ const datasource = vi.hoisted(() => ({
   queryLogs: vi.fn(),
   queryLogHistogram: vi.fn(),
 }));
-const dataSourceMode = vi.hoisted(() => ({ current: "api" }));
-vi.mock("@/datasource/logs", () => datasource);
-vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => dataSourceMode.current }));
+vi.mock("./logs-fetch", () => datasource);
 
 import { toTimeRangeParams } from "@/lib/time-range";
 import { logHistogramQuery, logListQuery, resolveLogListRange, traceLogsQuery } from "./observe-logs";
@@ -20,7 +18,6 @@ const firstPage = { ...filter, ...lastHour, limit: 50, offset: 0 };
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
-  dataSourceMode.current = "api";
 });
 
 describe("logListQuery", () => {
@@ -31,17 +28,15 @@ describe("logListQuery", () => {
 
   it("日志正文需要 logs.read：没有权限（或权限还没加载完）时不启用", () => {
     expect(logListQuery("c1", firstPage, false).enabled).toBe(false);
-    dataSourceMode.current = "mock";
     expect(logListQuery("", firstPage, false).enabled).toBe(false);
   });
 
-  it("键里带集群、数据源与全部查询条件", () => {
+  it("键里带集群与全部查询条件", () => {
     expect(logListQuery("c1", firstPage, true).queryKey).toEqual([
       "logs",
       "list",
       {
         clusterId: "c1",
-        mode: "api",
         search: "timeout",
         services: ["gateway"],
         severities: ["ERROR"],
@@ -113,7 +108,7 @@ describe("logHistogramQuery", () => {
     expect(logHistogramQuery("c1", scope).queryKey).toEqual([
       "logs",
       "histogram",
-      { clusterId: "c1", mode: "api", ...scope },
+      { clusterId: "c1", ...scope },
     ]);
     expect(logHistogramQuery("c1", scope).queryKey).toEqual(logHistogramQuery("c1", { ...scope }).queryKey);
   });

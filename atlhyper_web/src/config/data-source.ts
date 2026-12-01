@@ -18,7 +18,8 @@ export const MODULE_REGISTRY: ModuleDataSource[] = [
   // Observe
   // 指标与信号新鲜度的查询已直接调接口（新界面不读本开关），这里不再能切到演示
   { key: "metrics", category: "observe", labelKey: "metrics", hasMock: false, defaultMode: "api" },
-  { key: "logs", category: "observe", labelKey: "logs", hasMock: true, defaultMode: "api" },
+  // 日志没有演示数据（读函数在 queries/logs-fetch.ts，直接调真实接口），不能切换
+  { key: "logs", category: "observe", labelKey: "logs", hasMock: false, defaultMode: "api" },
   // APM 没有演示数据（读函数在 queries/apm-fetch.ts，直接调真实接口），不能切换
   { key: "apm", category: "observe", labelKey: "apm", hasMock: false, defaultMode: "api" },
   { key: "slo", category: "observe", labelKey: "slo", hasMock: true, defaultMode: "api" },

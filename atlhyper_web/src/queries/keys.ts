@@ -150,13 +150,13 @@ export const metricsKeys = {
 
 export const logsKeys = {
   all: ["logs"] as const,
-  list: (clusterId: string, mode: DataSourceMode, params: LogQueryParams) =>
-    ["logs", "list", { clusterId, mode, ...params }] as const,
-  histogram: (clusterId: string, mode: DataSourceMode, params: LogHistogramParams) =>
-    ["logs", "histogram", { clusterId, mode, ...params }] as const,
+  list: (clusterId: string, params: LogQueryParams) =>
+    ["logs", "list", { clusterId, ...params }] as const,
+  histogram: (clusterId: string, params: LogHistogramParams) =>
+    ["logs", "histogram", { clusterId, ...params }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
-  traceLogs: (clusterId: string, mode: DataSourceMode, traceId: string, limit: number) =>
-    ["logs", "trace-logs", { clusterId, mode, traceId, limit }] as const,
+  traceLogs: (clusterId: string, traceId: string, limit: number) =>
+    ["logs", "trace-logs", { clusterId, traceId, limit }] as const,
 };
 
 export const apmKeys = {
