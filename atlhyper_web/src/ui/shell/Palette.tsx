@@ -1,15 +1,21 @@
 "use client";
 
 /**
- * ⌘K 面板：问 AtlHyper、跳转到页面。实体搜索（C7）在 P7 接入。
+ * ⌘K 面板：问 AtlHyper（带上输入的话）、对象（后端搜索，C7）、跳转到页面。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { searchQuery } from "@/queries/search";
+import { setAskDraft } from "@/ui/ask/pending";
 import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isNewUiPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
+import { hitHref, hitIcon, hitSubtitle } from "./search-hits";
 
 interface Item {
   key: string;
@@ -18,6 +24,7 @@ interface Item {
   icon: IconName;
   href: string;
   ai?: boolean;
+  tone?: string;
 }
 
 export function Palette({ onClose }: { onClose: () => void }) {
@@ -28,6 +35,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
+  const { clusterId } = useCurrentCluster();
+  const needleForSearch = useDebouncedValue(q.trim(), 200);
+  const found = useQuery(searchQuery(clusterId, needleForSearch));
 
   useEffect(() => {
     input.current?.focus();
@@ -38,6 +48,11 @@ export function Palette({ onClose }: { onClose: () => void }) {
 
   const groups = useMemo(() => {
     const ask: Item[] = can("ai.chat") ? [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }] : [];
+    const label = { state: (st: string) => t.ui.incidents.state[st] ?? st, kind: (k: string) => t.ui.incidents.subjectType[k] ?? k };
+    const entities: Item[] =
+      q.trim() && found.data
+        ? found.data.hits.map((h) => ({ key: `hit-${h.kind}-${h.entity.resourceKind}-${h.entity.namespace}-${h.entity.name}-${h.entity.id}`, label: h.label, hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
+        : [];
     const pages: Item[] = [
       ...NAV.filter((n) => n.href).map((n) => ({ key: n.key, label: t.ui.shell.nav[n.key], hint: s.page, icon: n.icon, href: n.href as string })),
       ...SETTINGS_SECTIONS.map((sec) => ({ key: `settings-${sec}`, label: `${t.ui.shell.settings} · ${t.ui.settings.sections[sec].title}`, hint: s.page, icon: "set" as IconName, href: paths.settings(sec) })),
@@ -46,13 +61,15 @@ export function Palette({ onClose }: { onClose: () => void }) {
     const match = (i: Item) => !needle || i.label.toLowerCase().includes(needle);
     return [
       { title: s.groupAsk, items: ask },
+      { title: s.groupEntities, items: entities },
       { title: s.groupPages, items: pages.filter(match) },
     ].filter((g) => g.items.length > 0);
-  }, [can, q, s, t]);
+  }, [can, q, s, t, found.data]);
 
   const flat = groups.flatMap((g) => g.items);
   const go = (item: Item) => {
     onClose();
+    if (item.ai && q.trim()) setAskDraft(q.trim()); // 带上输入的那句，调查页接着用
     if (isNewUiPath(item.href)) router.push(item.href);
     else window.location.href = item.href;
   };
@@ -94,13 +111,15 @@ export function Palette({ onClose }: { onClose: () => void }) {
               <div className="pal-grp">{g.title}</div>
               {g.items.map((item) => (
                 <button key={item.key} type="button" className={flat[cursor] === item ? "on" : undefined} onClick={() => go(item)}>
-                  <Icon name={item.icon} className={item.ai ? "ai" : undefined} />
+                  <Icon name={item.icon} className={item.ai ? "ai" : item.tone || undefined} />
                   {item.label}
                   <small>{item.hint}</small>
                 </button>
               ))}
             </div>
           ))}
+          {q.trim() && found.isFetching && !found.data && <div className="pal-grp">{s.searching}</div>}
+          {q.trim() && found.data?.truncated && <div className="pal-grp">{s.more}</div>}
         </div>
       </div>
     </>

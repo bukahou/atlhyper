@@ -282,6 +282,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ⌘K 搜索：服务、Pod、节点、工作负载、入口域名、最近的事件（完全相同 > 前缀 > 包含；同分时出问题的在前） */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/conditions": {
         parameters: {
             query?: never;
@@ -1486,6 +1503,31 @@ export interface components {
             confirmedBy: string;
             confirmedAt: string;
             updatedAt: string;
+        };
+        SearchResult: {
+            truncated: boolean;
+            hits: {
+                /** @enum {string} */
+                kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                entity: {
+                    /** @description 工作负载与 Pod 的 K8s 类型（小写）；其它为空串 */
+                    resourceKind: string;
+                    namespace: string;
+                    name: string;
+                    /** @description 事件编号；其它为空串 */
+                    id: string;
+                };
+                label: string;
+                subtitle: {
+                    /** @enum {string} */
+                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                    params: {
+                        [key: string]: string;
+                    };
+                };
+                /** @enum {string} */
+                tone: "" | "warn" | "crit";
+            }[];
         };
         ConditionTarget: {
             /** @enum {string} */
@@ -3671,6 +3713,40 @@ export interface operations {
             };
             /** @description 状态不对（plan_state） */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
