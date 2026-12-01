@@ -25,6 +25,8 @@ func resultCode(err error) string {
 		return command.CodeNotConfigured
 	case errors.Is(err, errInvalidParams):
 		return command.CodeInvalidParams
+	case errors.Is(err, errNoProfilePort):
+		return command.CodeNotConfigured
 	case errors.Is(err, context.DeadlineExceeded):
 		return command.CodeTimeout
 	case errors.As(err, &dnsErr):

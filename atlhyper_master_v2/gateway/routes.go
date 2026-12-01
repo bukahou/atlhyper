@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/profiles"
 	"context"
 	"net/http"
 	"time"
@@ -53,6 +54,7 @@ const (
 	pCommandsRead         = middleware.PermCommandsRead
 	pGitHubStatusRead     = middleware.PermGitHubStatusRead
 	pAIChat               = middleware.PermAIChat
+	pProfilesRead         = middleware.PermProfilesRead
 	pAIConversationDelete = middleware.PermAIConversationDelete
 
 	pSecretRead     = middleware.PermSecretRead
@@ -104,6 +106,7 @@ type Router struct {
 	autonomy       actions.AutonomySettings
 	conditions     alertcond.Conditions
 	detectors      detector.Switches
+	profiles       profiles.Profiles
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
@@ -125,6 +128,9 @@ func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
 
 // SetDetectors 注入自带检测的开关；nil = 接口 404
 func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
+
+// SetProfiles 注入按需剖析（S3）；nil = 接口 404
+func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -433,6 +439,11 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", "alert_condition", conditionsH.Preview)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", "alert_condition", conditionsH.Update)
 	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", "alert_condition", conditionsH.Delete)
+	profilesH := handler.NewProfilesHandler(r.profiles)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/profiles/targets", profilesH.Targets)
+	r.route(mGet, pProfilesRead, "/api/v2/profiles", profilesH.List)
+	r.route(mGet, pProfilesRead, "/api/v2/profiles/{id}", profilesH.Get)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/profiles", "create", "profile", profilesH.Capture)
 	detectorsH := handler.NewDetectorsHandler(r.detectors)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", "notify_detector", detectorsH.Update)

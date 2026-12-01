@@ -352,6 +352,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/profiles/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务哪些 Pod 能抓剖析（容器上有名为 pprof 的端口）；不能抓时 instrumented=false 与原因 */
+        get: operations["listProfileTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务的剖析，新的在前（不带树） */
+        get: operations["listProfiles"];
+        put?: never;
+        /** 抓一次剖析（同步：经 Agent 连这个 Pod 的 pprof 端口，解析后存 30 天） */
+        post: operations["captureProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一次剖析的全部内容（树、占得最多的、结论） */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/detectors": {
         parameters: {
             query?: never;
@@ -1609,6 +1661,97 @@ export interface components {
         ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature";
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius";
+        /** @enum {string} */
+        ProfileKind: "cpu" | "heap" | "goroutine";
+        /**
+         * @description own 自己的代码；lib 库和运行时；blocked 协程停住的地方；other 占比太小合并的「其它」
+         * @enum {string}
+         */
+        ProfileClass: "own" | "lib" | "blocked" | "other";
+        ProfileNode: {
+            /** @description 函数名；「其它」为空串 */
+            name: string;
+            /**
+             * Format: int64
+             * @description 累计值（含所有子节点）
+             */
+            value: number;
+            class: components["schemas"]["ProfileClass"];
+            children: components["schemas"]["ProfileNode"][];
+        };
+        ProfileTopItem: {
+            label: {
+                /**
+                 * @description 常见的等待给代码；其余为空串，显示 raw
+                 * @enum {string}
+                 */
+                code: "" | "profile.idle_conns" | "profile.runtime_bg" | "profile.telemetry";
+                raw: string;
+            };
+            /** Format: int64 */
+            value: number;
+            class: components["schemas"]["ProfileClass"];
+        };
+        ProfileNote: {
+            /** @enum {string} */
+            code: "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib";
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 不写 additionalProperties false：Profile 用 allOf 在它基础上加字段 */
+        ProfileSummary: {
+            id: string;
+            kind: components["schemas"]["ProfileKind"];
+            pod: string;
+            seconds: number;
+            /** Format: date-time */
+            capturedAt: string;
+            requestedBy: {
+                /** @enum {string} */
+                kind: "user" | "plan";
+                name: string;
+                planId: string;
+            };
+            total: {
+                /** Format: int64 */
+                value: number;
+                /** @enum {string} */
+                unit: "nanoseconds" | "bytes" | "goroutines";
+            };
+            note: components["schemas"]["ProfileNote"] | null;
+            sizeBytes: number;
+        };
+        Profile: components["schemas"]["ProfileSummary"] & {
+            namespace: string;
+            service: string;
+            tree: components["schemas"]["ProfileNode"];
+            top: components["schemas"]["ProfileTopItem"][];
+        };
+        ProfileList: {
+            items: components["schemas"]["ProfileSummary"][];
+        };
+        ProfileTargets: {
+            instrumented: boolean;
+            /** @enum {string} */
+            reason: "" | "no_pods" | "no_pprof_port";
+            pods: {
+                name: string;
+                ready: boolean;
+            }[];
+            kinds: components["schemas"]["ProfileKind"][];
+            cpuSeconds: number[];
+            portName: string;
+        };
+        ProfileCaptureRequest: {
+            clusterId: string;
+            namespace: string;
+            service: string;
+            pod: string;
+            kind: components["schemas"]["ProfileKind"];
+            /** @description 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0 */
+            seconds: number;
+        };
         /**
          * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联
          * @enum {string}
@@ -4025,6 +4168,145 @@ export interface operations {
                 content?: never;
             };
             /** @description 没有这条 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProfileTargets: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                namespace: string;
+                service: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileTargets"];
+                };
+            };
+            /** @description 缺参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProfiles: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                namespace: string;
+                service: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileList"];
+                };
+            };
+            /** @description 缺参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    captureProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileCaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description 抓到了 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description 参数不合格，或这个 Pod 不能抓 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没抓到（连不上剖析端口或超时） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description 没有这次剖析 */
             404: {
                 headers: {
                     [name: string]: unknown;

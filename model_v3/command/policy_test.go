@@ -56,6 +56,7 @@ func TestActionSources_CoversEveryAction(t *testing.T) {
 		ActionUpdateImage, ActionSetResources, ActionGetLogs, ActionGetConfigMap, ActionGetSecret,
 		ActionDynamic,
 		ActionQueryTraces, ActionQueryTraceDetail, ActionQueryLogs, ActionQueryMetrics,
+		ActionCaptureProfile,
 	}
 	for _, action := range all {
 		if len(actionSources[action]) == 0 {

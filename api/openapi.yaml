@@ -713,6 +713,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/profiles/targets:
+    get:
+      operationId: listProfileTargets
+      summary: 一个服务哪些 Pod 能抓剖析（容器上有名为 pprof 的端口）；不能抓时 instrumented=false 与原因
+      x-permission: apm.summary.read
+      parameters:
+      - {name: cluster_id, in: query, required: true, schema: {type: string}}
+      - {name: namespace, in: query, required: true, schema: {type: string}}
+      - {name: service, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileTargets'
+        '400':
+          description: 缺参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/profiles:
+    get:
+      operationId: listProfiles
+      summary: 一个服务的剖析，新的在前（不带树）
+      x-permission: profiles.read
+      parameters:
+      - {name: cluster_id, in: query, required: true, schema: {type: string}}
+      - {name: namespace, in: query, required: true, schema: {type: string}}
+      - {name: service, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileList'
+        '400':
+          description: 缺参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: captureProfile
+      summary: 抓一次剖析（同步：经 Agent 连这个 Pod 的 pprof 端口，解析后存 30 天）
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileCaptureRequest'
+      responses:
+        '201':
+          description: 抓到了
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: 参数不合格，或这个 Pod 不能抓
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 没抓到（连不上剖析端口或超时）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/profiles/{id}:
+    get:
+      operationId: getProfile
+      summary: 一次剖析的全部内容（树、占得最多的、结论）
+      x-permission: profiles.read
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, maxLength: 64}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '404':
+          description: 没有这次剖析
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/detectors:
     get:
       operationId: listDetectors
@@ -3512,6 +3605,182 @@ components:
     ConditionUnit:
       type: string
       enum: [percent, ms, rps, celsius]
+    ProfileKind:
+      type: string
+      enum: [cpu, heap, goroutine]
+    ProfileClass:
+      type: string
+      enum: [own, lib, blocked, other]
+      description: own 自己的代码；lib 库和运行时；blocked 协程停住的地方；other 占比太小合并的「其它」
+    ProfileNode:
+      type: object
+      additionalProperties: false
+      required: [name, value, class, children]
+      properties:
+        name:
+          type: string
+          description: 函数名；「其它」为空串
+        value:
+          type: integer
+          format: int64
+          description: 累计值（含所有子节点）
+        class:
+          $ref: '#/components/schemas/ProfileClass'
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileNode'
+    ProfileTopItem:
+      type: object
+      additionalProperties: false
+      required: [label, value, class]
+      properties:
+        label:
+          type: object
+          additionalProperties: false
+          required: [code, raw]
+          properties:
+            code:
+              type: string
+              enum: ['', profile.idle_conns, profile.runtime_bg, profile.telemetry]
+              description: 常见的等待给代码；其余为空串，显示 raw
+            raw:
+              type: string
+        value:
+          type: integer
+          format: int64
+        class:
+          $ref: '#/components/schemas/ProfileClass'
+    ProfileNote:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          type: string
+          enum: [profile.blocked_on_db, profile.blocked_most, profile.top_own, profile.top_lib]
+        params:
+          type: object
+          additionalProperties: true
+    ProfileSummary:
+      type: object
+      description: 不写 additionalProperties false：Profile 用 allOf 在它基础上加字段
+      required: [id, kind, pod, seconds, capturedAt, requestedBy, total, note, sizeBytes]
+      properties:
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProfileKind'
+        pod:
+          type: string
+        seconds:
+          type: integer
+        capturedAt:
+          type: string
+          format: date-time
+        requestedBy:
+          type: object
+          additionalProperties: false
+          required: [kind, name, planId]
+          properties:
+            kind:
+              type: string
+              enum: [user, plan]
+            name:
+              type: string
+            planId:
+              type: string
+        total:
+          type: object
+          additionalProperties: false
+          required: [value, unit]
+          properties:
+            value:
+              type: integer
+              format: int64
+            unit:
+              type: string
+              enum: [nanoseconds, bytes, goroutines]
+        note:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ProfileNote'
+        sizeBytes:
+          type: integer
+    Profile:
+      allOf:
+      - $ref: '#/components/schemas/ProfileSummary'
+      - type: object
+        required: [namespace, service, tree, top]
+        properties:
+          namespace:
+            type: string
+          service:
+            type: string
+          tree:
+            $ref: '#/components/schemas/ProfileNode'
+          top:
+            type: array
+            items:
+              $ref: '#/components/schemas/ProfileTopItem'
+    ProfileList:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileSummary'
+    ProfileTargets:
+      type: object
+      additionalProperties: false
+      required: [instrumented, reason, pods, kinds, cpuSeconds, portName]
+      properties:
+        instrumented:
+          type: boolean
+        reason:
+          type: string
+          enum: ['', no_pods, no_pprof_port]
+        pods:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, ready]
+            properties:
+              name:
+                type: string
+              ready:
+                type: boolean
+        kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileKind'
+        cpuSeconds:
+          type: array
+          items:
+            type: integer
+        portName:
+          type: string
+    ProfileCaptureRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, service, pod, kind, seconds]
+      properties:
+        clusterId:
+          type: string
+        namespace:
+          type: string
+        service:
+          type: string
+        pod:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ProfileKind'
+        seconds:
+          type: integer
+          description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
       enum: [baseline, container, agent_offline]

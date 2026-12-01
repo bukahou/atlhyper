@@ -52,6 +52,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/processor"
+	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/selfprofile"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"
@@ -74,7 +76,8 @@ type Master struct {
 	service      service.Service
 	agentSDK     *agentsdk.Server
 	gateway      *gateway.Server
-	mcpEntry     *mcpserver.Server // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
+	mcpEntry     *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
+	selfProfile  *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist *sync.EventPersistService
 	alertManager notifier.AlertManager
 	// AIOps 引擎
@@ -490,6 +493,7 @@ func NewMaster() (*Master, error) {
 		agentSDK:     agentServer,
 		gateway:      gw,
 		mcpEntry:     mcpEntry,
+		selfProfile:  selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist: eventPersist,
 		alertManager: alertMgr,
 		aiopsEngine:  aiopsEngine,
@@ -503,6 +507,7 @@ func NewMaster() (*Master, error) {
 			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: db.AIOpsIncident.DeleteResolvedBefore},
 			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: db.AIReport.DeleteBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
+			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 		},
 	}, nil
 }
@@ -561,6 +566,11 @@ func (m *Master) Run(ctx context.Context) error {
 		}
 	}
 
+	// 自己的剖析端口（未配置时只记一句）
+	if err := m.selfProfile.Start(); err != nil {
+		return err
+	}
+
 	log.Info("Master 启动成功",
 		"gateway_port", config.GlobalConfig.Server.GatewayPort,
 		"agentsdk_port", config.GlobalConfig.Server.AgentSDKPort,
@@ -579,6 +589,10 @@ func (m *Master) Run(ctx context.Context) error {
 
 // Stop 停止 Master
 func (m *Master) Stop() error {
+	if err := m.selfProfile.Stop(); err != nil {
+		log.Error("停止剖析端口失败", "err", err)
+	}
+
 	// 停止 MCP 入口
 	if m.mcpEntry != nil {
 		if err := m.mcpEntry.Stop(); err != nil {

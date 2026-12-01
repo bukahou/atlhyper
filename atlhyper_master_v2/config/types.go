@@ -8,6 +8,8 @@ import "time"
 type ServerConfig struct {
 	GatewayPort  int `env:"MASTER_GATEWAY_PORT" envDefault:"8080"`  // Gateway 端口（Web/API）
 	AgentSDKPort int `env:"MASTER_AGENTSDK_PORT" envDefault:"8081"` // AgentSDK 端口（Agent 数据上报）
+	// PprofPort 只开 /debug/pprof/ 的剖析端口（给 Agent 按需抓 Master 自己的剖析）；0 = 不开
+	PprofPort int `env:"MASTER_PPROF_PORT" envDefault:"0"`
 	// PublicURL 用户从浏览器访问本系统的地址（如 https://atlhyper.example.com），用来在通知里生成页面链接。
 	// 可空：不配时通知里不带链接
 	PublicURL string `env:"MASTER_PUBLIC_URL"`

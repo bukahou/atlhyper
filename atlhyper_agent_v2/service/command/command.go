@@ -51,6 +51,9 @@ type commandService struct {
 	traceQueryRepo   repository.TraceQueryRepository
 	logQueryRepo     repository.LogQueryRepository
 	metricsQueryRepo repository.MetricsQueryRepository
+
+	// fetchProfile 抓剖析时取 Pod 剖析端口的内容；nil = 直连 HTTP（测试替换）
+	fetchProfile profileFetcher
 }
 
 // NewCommandService 创建指令服务
@@ -152,6 +155,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		data, err = s.handleQueryLogs(ctx, cmd)
 	case command.ActionQueryMetrics:
 		data, err = s.handleQueryMetrics(ctx, cmd)
+	case command.ActionCaptureProfile:
+		data, err = s.handleCaptureProfile(ctx, cmd)
 	default:
 		err = fmt.Errorf("unknown action: %s", cmd.Action)
 	}

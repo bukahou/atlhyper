@@ -75,6 +75,9 @@ const (
 	ActionQueryTraceDetail = "query_trace_detail"
 	ActionQueryLogs        = "query_logs"
 	ActionQueryMetrics     = "query_metrics"
+
+	// ActionCaptureProfile 连目标 Pod 名为 pprof 的端口抓一次剖析，原样交回（只读）
+	ActionCaptureProfile = "capture_profile"
 )
 
 // writeActions 会改动集群的动作；其余动作只读
