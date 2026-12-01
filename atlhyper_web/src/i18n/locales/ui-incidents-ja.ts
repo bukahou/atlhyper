@@ -103,6 +103,9 @@ export const incidentsJa: typeof incidentsZh = {
     errors: { plan_state: "案の状態が変わりました。更新して確認してください", target_busy: "この対象では別の案が実行中か見守り中です。終わってから承認してください" },
     failed: "操作に失敗しました。しばらくしてから再試行してください",
   },
+  fromCondition: "このインシデントは設定したアラート条件「{name}」から起票されました。普段との比較ではなく、ラインを越えたことで起票しています。",
+  fromDeletedCondition: "このインシデントは削除済みのアラート条件から起票されました。",
+  viewConditions: "アラート条件を見る",
   owner: {
     label: "担当",
     none: "担当なし",

@@ -1,0 +1,275 @@
+// atlhyper_master_v2/model/alert_condition.go
+// 告警条件（A5）：用户定的线，过了线（并持续一段时间）就开立一起事件，之后和系统发现的事件走同一套流程
+package model
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"unicode/utf8"
+
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/model_v3/command"
+)
+
+// 条件看什么（第一版只有指标；错误与从外面探测随对应的信号一起加）
+const ConditionSourceMetric = "metric"
+
+// 看谁
+const (
+	ConditionTargetService = "service"
+	ConditionTargetPod     = "pod"
+	ConditionTargetNode    = "node"
+)
+
+// 过线的方向
+const (
+	ConditionOpAbove = "gt"
+	ConditionOpBelow = "lt"
+)
+
+// 单位
+const (
+	UnitPercent = "percent"
+	UnitMs      = "ms"
+	UnitRPS     = "rps"
+	UnitCelsius = "celsius"
+)
+
+// ConditionMetricSpec 一项能看的指标：属于哪类对象、什么单位
+type ConditionMetricSpec struct {
+	Key        string `json:"key"`
+	TargetKind string `json:"targetKind"`
+	Unit       string `json:"unit"`
+}
+
+// ConditionMetrics 条件能看的指标（允许名单，只在这里有一份；规格的枚举与它一致，判断与「现在」一列按它取值）
+var ConditionMetrics = []ConditionMetricSpec{
+	{Key: "service.error_rate", TargetKind: ConditionTargetService, Unit: UnitPercent},
+	{Key: "service.p95", TargetKind: ConditionTargetService, Unit: UnitMs},
+	{Key: "service.rps", TargetKind: ConditionTargetService, Unit: UnitRPS},
+	{Key: "pod.memory_limit_pct", TargetKind: ConditionTargetPod, Unit: UnitPercent},
+	{Key: "pod.cpu_limit_pct", TargetKind: ConditionTargetPod, Unit: UnitPercent},
+	{Key: "node.cpu", TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.memory", TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.disk", TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.temperature", TargetKind: ConditionTargetNode, Unit: UnitCelsius},
+}
+
+// ConditionMetricOf 指标的说明；不在允许名单里返回 false
+func ConditionMetricOf(key string) (ConditionMetricSpec, bool) {
+	for _, m := range ConditionMetrics {
+		if m.Key == key {
+			return m, true
+		}
+	}
+	return ConditionMetricSpec{}, false
+}
+
+// ConditionForOptions 「持续多久才算」的可选值（秒）：0 = 马上
+var ConditionForOptions = []int{0, 60, 300, 600, 1800}
+
+// ConditionSeverities 条件能设的严重度
+var ConditionSeverities = []string{severity.Medium, severity.High, severity.Critical}
+
+// 一个集群最多几条条件、名字最长几个字
+const (
+	MaxConditionsPerCluster = 100
+	maxConditionName        = 60
+)
+
+var (
+	ErrConditionInvalid  = errors.New("条件不合格")
+	ErrConditionNotFound = errors.New("没有这条条件")
+	ErrConditionTooMany  = errors.New("条件太多")
+)
+
+// ConditionTarget 看谁
+type ConditionTarget struct {
+	Kind string `json:"kind"` // service / pod / node
+	// Namespace service、pod 必填；node 为空
+	Namespace string `json:"namespace"`
+	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）
+	Name string `json:"name"`
+}
+
+// ConditionThreshold 线在哪（单位由指标决定）
+type ConditionThreshold struct {
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit"`
+}
+
+// ConditionCurrent 「现在」一列：最过线（或离线最近）的那个对象的值，离线还有多远
+type ConditionCurrent struct {
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit"`
+	// Ratio 值 / 线（低于线判断时为 线 / 值）：≥ 1 = 过线
+	Ratio    float64 `json:"ratio"`
+	Breached bool    `json:"breached"`
+	// Entity 这个值是哪个对象的（实体键）；Matched 这条条件现在看到几个对象
+	Entity  string `json:"entity"`
+	Matched int    `json:"matched"`
+}
+
+// AlertCondition 一条告警条件（列表一行）
+type AlertCondition struct {
+	ID         string             `json:"id"`
+	ClusterID  string             `json:"clusterId"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	Target     ConditionTarget    `json:"target"`
+	Metric     string             `json:"metric"`
+	Op         string             `json:"op"`
+	Threshold  ConditionThreshold `json:"threshold"`
+	ForSeconds int                `json:"forSeconds"`
+	Severity   string             `json:"severity"`
+	Enabled    bool               `json:"enabled"`
+	// Current 没有数据（对象不在、指标没采到）或没启用时为 null
+	Current *ConditionCurrent `json:"current"`
+	// IncidentID 这条条件开立、还没关闭的事件；没有为空串
+	IncidentID string `json:"incidentId"`
+	CreatedBy  string `json:"createdBy"`
+	CreatedAt  string `json:"createdAt"`
+	UpdatedAt  string `json:"updatedAt"`
+}
+
+// ConditionOptions 新建 / 修改时的可选项（业务参数由后端给）
+type ConditionOptions struct {
+	Metrics    []ConditionMetricSpec `json:"metrics"`
+	ForSeconds []int                 `json:"forSeconds"`
+	Severities []string              `json:"severities"`
+}
+
+// ConditionList 列表与可选项
+type ConditionList struct {
+	Conditions []*AlertCondition `json:"conditions"`
+	Options    ConditionOptions  `json:"options"`
+}
+
+// ConditionOptionsNow 可选项（列表接口带上）
+func ConditionOptionsNow() ConditionOptions {
+	return ConditionOptions{Metrics: ConditionMetrics, ForSeconds: ConditionForOptions, Severities: ConditionSeverities}
+}
+
+// ConditionInput 新建 / 修改的请求体（线的单位由指标决定，不由请求给）
+type ConditionInput struct {
+	ClusterID  string          `json:"clusterId"`
+	Name       string          `json:"name"`
+	Source     string          `json:"source"`
+	Target     ConditionTarget `json:"target"`
+	Metric     string          `json:"metric"`
+	Op         string          `json:"op"`
+	Threshold  *float64        `json:"threshold"`
+	ForSeconds *int            `json:"forSeconds"`
+	Severity   string          `json:"severity"`
+	Enabled    *bool           `json:"enabled"`
+}
+
+// Validate 每一项都按允许名单判；缺字段不落成零值
+func (in ConditionInput) Validate() error {
+	bad := func(format string, a ...any) error {
+		return fmt.Errorf("%w：%s", ErrConditionInvalid, fmt.Sprintf(format, a...))
+	}
+	if in.ClusterID == "" {
+		return bad("缺少 clusterId")
+	}
+	if n := utf8.RuneCountInString(in.Name); n == 0 || n > maxConditionName {
+		return bad("名称要 1–%d 个字", maxConditionName)
+	}
+	if in.Source != ConditionSourceMetric {
+		return bad("source 只能是 metric")
+	}
+	spec, ok := ConditionMetricOf(in.Metric)
+	if !ok {
+		return bad("不认识的指标 %q", in.Metric)
+	}
+	if in.Target.Kind != spec.TargetKind {
+		return bad("指标 %s 只能看 %s", in.Metric, spec.TargetKind)
+	}
+	switch in.Target.Kind {
+	case ConditionTargetService:
+		if in.Target.Namespace == "" || in.Target.Name == "" {
+			return bad("服务要给命名空间和名字")
+		}
+	case ConditionTargetPod:
+		if in.Target.Namespace == "" {
+			return bad("Pod 要给命名空间")
+		}
+	case ConditionTargetNode:
+		if in.Target.Namespace != "" {
+			return bad("节点没有命名空间")
+		}
+	}
+	if err := command.ValidateTarget(in.Target.Namespace, in.Target.Name); err != nil {
+		return bad("%v", err)
+	}
+	if in.Op != ConditionOpAbove && in.Op != ConditionOpBelow {
+		return bad("op 只能是 gt 或 lt")
+	}
+	if in.Threshold == nil || math.IsNaN(*in.Threshold) || math.IsInf(*in.Threshold, 0) || *in.Threshold < 0 {
+		return bad("线要是不小于 0 的数")
+	}
+	if spec.Unit == UnitPercent && *in.Threshold > 100 {
+		return bad("百分比不能超过 100")
+	}
+	if in.ForSeconds == nil || !containsInt(ConditionForOptions, *in.ForSeconds) {
+		return bad("持续多久只能是 %v 秒之一", ConditionForOptions)
+	}
+	if !contains(ConditionSeverities, in.Severity) {
+		return bad("严重度只能是 %v 之一", ConditionSeverities)
+	}
+	if in.Enabled == nil {
+		return bad("缺少 enabled")
+	}
+	return nil
+}
+
+func containsInt(list []int, v int) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// ConditionBreached 一个值过没过线（判断、回放与「现在」一列共用）
+func ConditionBreached(op string, value, threshold float64) bool {
+	if op == ConditionOpBelow {
+		return value < threshold
+	}
+	return value > threshold
+}
+
+// ConditionValueText 值带单位（时间线与通知里的中文写法；页面上的写法由前端按单位出）
+func ConditionValueText(v float64, unit string) string {
+	switch unit {
+	case UnitPercent:
+		return fmt.Sprintf("%.1f%%", v)
+	case UnitMs:
+		return fmt.Sprintf("%.0f ms", v)
+	case UnitRPS:
+		return fmt.Sprintf("%.2f 次/秒", v)
+	case UnitCelsius:
+		return fmt.Sprintf("%.1f ℃", v)
+	}
+	return fmt.Sprintf("%g", v)
+}
+
+// maxConditionRatio 离线距离的上限（分母为 0 时也给有限值：JSON 写不出无穷大）
+const maxConditionRatio = 10
+
+// ConditionRatio 离线还有多远：值 / 线（低于线判断时为 线 / 值）；≥ 1 = 到线或过线，最大 10
+func ConditionRatio(op string, value, threshold float64) float64 {
+	num, den := value, threshold
+	if op == ConditionOpBelow {
+		num, den = threshold, value
+	}
+	switch {
+	case den <= 0 && num > 0:
+		return maxConditionRatio
+	case den <= 0:
+		return 0
+	}
+	return math.Min(num/den, maxConditionRatio)
+}

@@ -20,6 +20,7 @@ package atlhyper_master_v2
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -77,6 +78,7 @@ type Master struct {
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	planner       *actions.PlanService
+	conditions    *alertcond.Service
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -221,6 +223,8 @@ func NewMaster() (*Master, error) {
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, autonomy, db.Audit)
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
+	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
+	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
@@ -228,13 +232,14 @@ func NewMaster() (*Master, error) {
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
 
-		IncidentOwnerRepo: db.IncidentOwners,
-		Store:             store,
-		Bus:               bus,
-		EventRepo:         db.Event,
-		SLORepo:           db.SLO,
-		AIOpsEngine:       aiopsEngine,
-		AIOpsAI:           aiopsEnricher,
+		IncidentOwnerRepo:  db.IncidentOwners,
+		AlertConditionRepo: db.AlertConditions,
+		Store:              store,
+		Bus:                bus,
+		EventRepo:          db.Event,
+		SLORepo:            db.SLO,
+		AIOpsEngine:        aiopsEngine,
+		AIOpsAI:            aiopsEnricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      db.Audit,
 			Command:    db.Command,
@@ -439,6 +444,7 @@ func NewMaster() (*Master, error) {
 		NotifyTester:   alertMgr, // 接收人测试发送走网关（同一套权限与审计）
 		Planner:        planner,
 		Autonomy:       autonomy,
+		Conditions:     conditions,
 		// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）
 		IncidentFlow: incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
 			return middleware.Allowed(role, middleware.PermIncidentManage)
@@ -459,6 +465,7 @@ func NewMaster() (*Master, error) {
 		alertManager: alertMgr,
 		aiopsEngine:  aiopsEngine,
 		planner:      planner,
+		conditions:   conditions,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -501,6 +508,8 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 方案：接着处理重启前没做完的，开始观察循环
 	m.planner.Start()
+	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
+	m.conditions.Start()
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -557,7 +566,8 @@ func (m *Master) Stop() error {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
 
-	// 停止方案的观察循环（等进行中的执行结束）
+	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
+	m.conditions.Stop()
 	m.planner.Stop()
 
 	// 停止 AIOps 引擎

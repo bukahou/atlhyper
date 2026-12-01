@@ -1,0 +1,148 @@
+package alertcond
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+const (
+	tickEvery   = 30 * time.Second
+	tickTimeout = 20 * time.Second
+)
+
+// Start 从没关闭的条件事件恢复进度，然后每 30 秒判一次
+func (s *Service) Start() {
+	s.restore()
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		t := time.NewTicker(tickEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-s.ctx.Done():
+				return
+			case <-t.C:
+				s.tick()
+			}
+		}
+	}()
+}
+
+// Stop 停止判断，等这一轮结束
+func (s *Service) Stop() {
+	s.cancel()
+	s.wg.Wait()
+}
+
+// restore 库里没关闭、由条件开立的事件：按状态接着管。
+// 恢复观察的起点只在内存里，重启后从现在起计（观察期最多多出重启前已过的那一段）
+func (s *Service) restore() {
+	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
+	defer cancel()
+	incidents, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{})
+	if err != nil {
+		log.Warn("读没关闭的事件失败，条件事件没有恢复", "err", err)
+		return
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, inc := range incidents {
+		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" || inc.ResolvedAt != nil || inc.State == aiops.StateStable {
+			continue
+		}
+		if _, ok := s.states[inc.ConditionID]; ok {
+			continue // 列表按开始时间倒序：同一条件只接最新的那起
+		}
+		st := &condState{clusterID: inc.ClusterID, phase: phaseFiring, incidentID: inc.ID, recurrence: inc.Recurrence,
+			occurrences: []time.Time{inc.StartedAt}, subject: inc.Subject, rootCause: inc.RootCause, clearSince: now, severity: inc.Severity}
+		if inc.State == aiops.StateRecovery {
+			st.phase, st.recovering = phaseRecovering, now
+		}
+		s.states[inc.ConditionID] = st
+	}
+	log.Info("告警条件的事件已恢复", "count", len(s.states))
+}
+
+// tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理）
+func (s *Service) tick() {
+	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
+	defer cancel()
+	rows, err := s.repo.List(ctx, "")
+	if err != nil {
+		log.Warn("读告警条件失败，这一轮不判", "err", err)
+		return
+	}
+	conds := make(map[string]*model.AlertCondition, len(rows))
+	for _, r := range rows {
+		c, err := toModel(r)
+		if err != nil {
+			log.Warn("告警条件读不出来，跳过", "id", r.ID, "err", err)
+			continue
+		}
+		conds[c.ID] = c
+	}
+	views := newSnapshotViews(s.snaps)
+	now := s.now()
+
+	var out []emit
+	s.mu.Lock()
+	ids := make(map[string]bool, len(conds)+len(s.states))
+	for id, c := range conds {
+		if c.Enabled {
+			ids[id] = true
+		}
+	}
+	for id := range s.states {
+		ids[id] = true
+	}
+	for id := range ids {
+		c := conds[id]
+		st := s.states[id]
+		if st == nil {
+			st = &condState{clusterID: c.ClusterID}
+			s.states[id] = st
+		}
+		var v verdict
+		if c != nil && c.Enabled {
+			v = views.verdict(c)
+		}
+		st.remember(id, c, v)
+		emits, drop := st.step(now, c, v, st.trigger)
+		out = append(out, emits...)
+		if drop {
+			delete(s.states, id)
+		}
+	}
+	s.mu.Unlock()
+
+	// 落库与通知在锁外做：订阅者可能较慢
+	for _, e := range out {
+		s.sink.RecordExternalTransition(ctx, e.transition, e.risk)
+	}
+}
+
+// remember 记下这条条件最近一次的样子（删掉之后恢复与关闭的通知仍能写出是哪条条件）
+func (st *condState) remember(id string, c *model.AlertCondition, v verdict) {
+	if c == nil {
+		if st.trigger == nil {
+			st.trigger = &aiops.ConditionTrigger{ID: id}
+		}
+		return
+	}
+	t := &aiops.ConditionTrigger{ID: id, Name: c.Name, Metric: c.Metric, Op: c.Op, Threshold: c.Threshold.Value,
+		Unit: c.Threshold.Unit, ForSeconds: c.ForSeconds}
+	if st.trigger != nil {
+		t.Value = st.trigger.Value
+	}
+	if v.has {
+		t.Value = v.worst.value
+	}
+	st.trigger = t
+	st.severity = c.Severity
+}

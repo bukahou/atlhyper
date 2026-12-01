@@ -73,6 +73,10 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		PeakRisk:  t.PeakRisk,
 		StartedAt: t.At,
 		CreatedAt: t.At,
+		Source:    database.IncidentSourceDetected,
+	}
+	if t.Condition != nil {
+		inc.Source, inc.ConditionID = database.IncidentSourceCondition, t.Condition.ID
 	}
 	// 事件的开始时间 = 异常的起点（条件开始满足的时刻），开事件的时刻记在 CreatedAt
 	if !t.EpisodeStartedAt.IsZero() {

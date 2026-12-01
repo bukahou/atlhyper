@@ -70,6 +70,8 @@ export const notifyKeys = {
   /** 全部静默列表查询的前缀（不分状态）。只用来按前缀失效 */
   silenceLists: ["notify", "silences"] as const,
   silences: (state: NotifySilenceState) => ["notify", "silences", { state }] as const,
+  /** 某个集群的告警条件（带「现在」一列） */
+  conditions: (clusterId: string) => ["notify", "conditions", { clusterId }] as const,
 };
 
 export const githubKeys = {

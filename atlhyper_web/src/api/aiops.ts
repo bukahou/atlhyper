@@ -148,6 +148,10 @@ export interface Incident extends IncidentListGrouping {
   id: string;
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
+  /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）。旧版主控不给 */
+  source?: "detected" | "condition";
+  conditionId?: string;
+  conditionName?: string;
   clusterId: string;
   state: string;
   /** 峰值严重度（low / medium / high / critical）：只升不降，关闭后保留 */

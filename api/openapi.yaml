@@ -550,6 +550,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/conditions:
+    get:
+      operationId: listAlertConditions
+      summary: 告警条件（带「现在」一列与还没关闭的事件）和新建时的可选项
+      x-permission: notify.manage
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功（没有接上时为空列表）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConditionList'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: createAlertCondition
+      summary: 新建告警条件
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConditionInput'
+      responses:
+        '201':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertCondition'
+        '400':
+          description: 条件不合格或太多
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/conditions/{id}:
+    put:
+      operationId: updateAlertCondition
+      summary: 修改告警条件（集群不能改）
+      x-permission: notify.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConditionInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlertCondition'
+        '400':
+          description: 条件不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    delete:
+      operationId: deleteAlertCondition
+      summary: 删除告警条件（它开立、还没关闭的事件按回到线内处理）
+      x-permission: notify.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '204':
+          description: 已删除
+        '404':
+          description: 没有这条
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -2840,6 +2940,163 @@ components:
               code:
                 type: string
                 enum: ['', criteria_met, criteria_not_met, command_failed, resumed]
+    ConditionTarget:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name]
+      properties:
+        kind:
+          type: string
+          enum: [service, pod, node]
+        namespace:
+          type: string
+          description: service、pod 必填；node 为空
+        name:
+          type: string
+          description: service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）
+    ConditionMetric:
+      type: string
+      enum: [service.error_rate, service.p95, service.rps, pod.memory_limit_pct, pod.cpu_limit_pct, node.cpu, node.memory, node.disk, node.temperature]
+    ConditionUnit:
+      type: string
+      enum: [percent, ms, rps, celsius]
+    ConditionInput:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled]
+      properties:
+        clusterId:
+          type: string
+        name:
+          type: string
+          maxLength: 60
+        source:
+          type: string
+          enum: [metric]
+        target:
+          $ref: '#/components/schemas/ConditionTarget'
+        metric:
+          $ref: '#/components/schemas/ConditionMetric'
+        op:
+          type: string
+          enum: [gt, lt]
+        threshold:
+          type: number
+          minimum: 0
+          description: 单位由指标决定
+        forSeconds:
+          type: integer
+          description: 持续多久才算（只能取列表接口 options.forSeconds 里的值）
+        severity:
+          type: string
+          enum: [medium, high, critical]
+        enabled:
+          type: boolean
+    AlertCondition:
+      type: object
+      additionalProperties: false
+      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, createdBy, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        clusterId:
+          type: string
+        name:
+          type: string
+        source:
+          type: string
+          enum: [metric]
+        target:
+          $ref: '#/components/schemas/ConditionTarget'
+        metric:
+          $ref: '#/components/schemas/ConditionMetric'
+        op:
+          type: string
+          enum: [gt, lt]
+        threshold:
+          type: object
+          additionalProperties: false
+          required: [value, unit]
+          properties:
+            value:
+              type: number
+            unit:
+              $ref: '#/components/schemas/ConditionUnit'
+        forSeconds:
+          type: integer
+        severity:
+          type: string
+          enum: [medium, high, critical]
+        enabled:
+          type: boolean
+        current:
+          description: 没启用或没有数据时为 null
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [value, unit, ratio, breached, entity, matched]
+          properties:
+            value:
+              type: number
+            unit:
+              $ref: '#/components/schemas/ConditionUnit'
+            ratio:
+              type: number
+              description: 值 / 线（低于线判断时为 线 / 值）；≥ 1 = 过线，最大 10
+            breached:
+              type: boolean
+            entity:
+              type: string
+              description: 这个值是哪个对象的（实体键）
+            matched:
+              type: integer
+              description: 现在看到几个对象
+        incidentId:
+          type: string
+          description: 这条条件开立、还没关闭的事件；没有为空串
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    ConditionList:
+      type: object
+      additionalProperties: false
+      required: [conditions, options]
+      properties:
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlertCondition'
+        options:
+          type: object
+          additionalProperties: false
+          required: [metrics, forSeconds, severities]
+          properties:
+            metrics:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [key, targetKind, unit]
+                properties:
+                  key:
+                    $ref: '#/components/schemas/ConditionMetric'
+                  targetKind:
+                    type: string
+                    enum: [service, pod, node]
+                  unit:
+                    $ref: '#/components/schemas/ConditionUnit'
+            forSeconds:
+              type: array
+              items:
+                type: integer
+            severities:
+              type: array
+              items:
+                type: string
+                enum: [medium, high, critical]
     AutonomyRule:
       type: object
       additionalProperties: false

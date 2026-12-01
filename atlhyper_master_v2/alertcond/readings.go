@@ -1,0 +1,202 @@
+package alertcond
+
+import (
+	"slices"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
+	"AtlHyper/atlhyper_master_v2/model"
+	modelv3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+)
+
+// reading 一个对象这一刻的值
+type reading struct {
+	entityKey string
+	kind      string // service / pod / node
+	namespace string
+	name      string
+	value     float64
+}
+
+// readings 快照里条件对象的当前值；没采到的对象不出现（⛔ 不当成 0）
+func readings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
+	if snap == nil {
+		return nil
+	}
+	switch t.Kind {
+	case model.ConditionTargetService:
+		return serviceReadings(snap, t, metric)
+	case model.ConditionTargetPod:
+		return podReadings(snap, t, metric)
+	case model.ConditionTargetNode:
+		return nodeReadings(snap, t, metric)
+	}
+	return nil
+}
+
+func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
+	if snap.OTel == nil {
+		return nil
+	}
+	var out []reading
+	for _, s := range snap.OTel.APMServices {
+		if s.Namespace != t.Namespace || s.Name != t.Name {
+			continue
+		}
+		var v float64
+		switch metric {
+		case "service.error_rate":
+			if s.SpanCount == 0 {
+				continue // 没有请求：错误率无从说起
+			}
+			v = (1 - s.SuccessRate) * 100
+		case "service.p95":
+			if s.SpanCount == 0 {
+				continue
+			}
+			v = s.P95Ms
+		case "service.rps":
+			v = s.RPS
+		default:
+			continue
+		}
+		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v})
+	}
+	return out
+}
+
+// podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限，总上限就不是真的上限）
+func podReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
+	var subjects map[string]string
+	if t.Name != "" {
+		subjects = subject.ResolveSubjects(snap)
+	}
+	resource, parse := "memory", modelv3.ParseMemory
+	usageOf := func(p *cluster.Pod) string { return p.Status.MemoryUsage }
+	if metric == "pod.cpu_limit_pct" {
+		resource, parse = "cpu", modelv3.ParseCPU
+		usageOf = func(p *cluster.Pod) string { return p.Status.CPUUsage }
+	} else if metric != "pod.memory_limit_pct" {
+		return nil
+	}
+	var out []reading
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		if p.Summary.Namespace != t.Namespace {
+			continue
+		}
+		key := aiops.EntityKey(p.Summary.Namespace, "pod", p.Summary.Name)
+		if t.Name != "" {
+			_, typ, name := aiops.SplitEntityKey(subjects[key])
+			if typ == "pod" || name != t.Name {
+				continue
+			}
+		}
+		usage := usageOf(p)
+		if usage == "" || len(p.Containers) == 0 {
+			continue
+		}
+		var limit int64
+		complete := true
+		for _, c := range p.Containers {
+			l := parse(c.Limits[resource])
+			if l <= 0 {
+				complete = false
+				break
+			}
+			limit += l
+		}
+		if !complete {
+			continue
+		}
+		out = append(out, reading{entityKey: key, kind: "pod", namespace: p.Summary.Namespace, name: p.Summary.Name,
+			value: float64(parse(usage)) / float64(limit) * 100})
+	}
+	return out
+}
+
+func nodeReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, metric string) []reading {
+	if snap.OTel == nil {
+		return nil
+	}
+	var out []reading
+	for i := range snap.OTel.MetricsNodes {
+		n := &snap.OTel.MetricsNodes[i]
+		if t.Name != "" && n.NodeName != t.Name {
+			continue
+		}
+		v, ok := nodeValue(n, metric)
+		if !ok {
+			continue
+		}
+		out = append(out, reading{entityKey: aiops.EntityKey(aiops.ClusterScope, "node", n.NodeName), kind: "node", name: n.NodeName, value: v})
+	}
+	return out
+}
+
+func nodeValue(n *metrics.NodeMetrics, metric string) (float64, bool) {
+	missing := func(section string) bool { return slices.Contains(n.Unavailable, section) }
+	switch metric {
+	case "node.cpu":
+		return n.CPU.UsagePct, !missing(metrics.SectionCPU)
+	case "node.memory":
+		return n.Memory.UsagePct, !missing(metrics.SectionMemory)
+	case "node.disk":
+		if missing(metrics.SectionDisks) || len(n.Disks) == 0 {
+			return 0, false
+		}
+		top := n.Disks[0].UsagePct
+		for _, d := range n.Disks[1:] {
+			top = max(top, d.UsagePct)
+		}
+		return top, true
+	case "node.temperature":
+		// 没有任何温度传感器时，0 是「没采到」而不是 0 ℃
+		if missing(metrics.SectionTemperature) || (n.Temperature.CPUTempC == 0 && len(n.Temperature.Sensors) == 0) {
+			return 0, false
+		}
+		return n.Temperature.CPUTempC, true
+	}
+	return 0, false
+}
+
+// verdict 一组读数对线的判断
+type verdict struct {
+	worst      reading   // 最过线（或离线最近）的那个
+	has        bool      // 有没有读数
+	breached   []reading // 过线的对象（最过线的在前）
+	subjectKey string    // 事件的主体：最过线的对象所属的工作负载（Pod），或对象自身
+	matched    int       // 看到几个对象
+}
+
+func judge(op string, threshold float64, rs []reading) verdict {
+	var v verdict
+	for _, r := range rs {
+		if !v.has || worse(op, r.value, v.worst.value) {
+			v.worst, v.has = r, true
+		}
+		if model.ConditionBreached(op, r.value, threshold) {
+			v.breached = append(v.breached, r)
+		}
+	}
+	slices.SortFunc(v.breached, func(a, b reading) int {
+		if worse(op, a.value, b.value) {
+			return -1
+		}
+		if worse(op, b.value, a.value) {
+			return 1
+		}
+		return 0
+	})
+	return v
+}
+
+// worse a 比 b 更靠近 / 更过线
+func worse(op string, a, b float64) bool {
+	if op == model.ConditionOpBelow {
+		return a < b
+	}
+	return a > b
+}

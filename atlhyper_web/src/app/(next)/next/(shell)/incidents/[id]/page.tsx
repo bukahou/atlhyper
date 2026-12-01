@@ -12,6 +12,8 @@ import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/
 import { incidentDetailQuery } from "@/queries/aiops";
 import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { fill } from "@/ui/format/template";
 import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -76,6 +78,13 @@ export default function IncidentDetailPage() {
         desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
       />
       <OwnerBar incidentId={id} owner={x.owner} active={live} />
+      {x.source === "condition" && (
+        <div className="owner-bar c12">
+          <Icon name="bell" />
+          <span className="grow">{x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}</span>
+          <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>
+        </div>
+      )}
       <AiLine className="c12">
         <b>{sentence}</b>
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>

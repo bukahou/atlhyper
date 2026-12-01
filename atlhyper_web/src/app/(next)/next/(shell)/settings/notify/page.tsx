@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 通知：接收人、规则、静默、发送记录、策略（告警条件页签在 P4 加）。
+ * 设置 · 通知：接收人、规则、告警条件、静默、发送记录、策略。
  * 页签写在地址里（?tab=），可分享、可后退。没有 notify.manage 时整页演示数据 + 横幅。
  */
 import { Suspense, useState } from "react";
@@ -11,6 +11,8 @@ import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { deleteNotifyReceiverMutation, deleteNotifyRuleMutation } from "@/queries/notify-routing";
 import { expireNotifySilenceMutation } from "@/queries/notify";
+import { deleteConditionMutation } from "@/queries/conditions";
+import type { AlertCondition } from "@/api/conditions";
 import { notifyFailureText } from "@/lib/notify-failure";
 import type { NotifyReceiver, NotifyRule, NotifySilence, NotifySMTP } from "@/types/notify";
 import { fill } from "@/ui/format/template";
@@ -30,6 +32,8 @@ import { SilencesTab } from "./_parts/SilencesTab";
 import { SilenceModal } from "./_parts/SilenceModal";
 import { DeliveriesTab } from "./_parts/DeliveriesTab";
 import { PolicyTab } from "./_parts/PolicyTab";
+import { ConditionsTab } from "./_parts/ConditionsTab";
+import { ConditionModal } from "./_parts/ConditionModal";
 
 type Dialog =
   | { kind: "receiver"; editing: NotifyReceiver | null }
@@ -39,7 +43,9 @@ type Dialog =
   | { kind: "deleteRule"; target: NotifyRule }
   | { kind: "ruleTest" }
   | { kind: "silence" }
-  | { kind: "expireSilence"; target: NotifySilence };
+  | { kind: "expireSilence"; target: NotifySilence }
+  | { kind: "condition"; editing: AlertCondition | null }
+  | { kind: "deleteCondition"; target: AlertCondition };
 
 function NotifySettings() {
   const { t } = useI18n();
@@ -56,10 +62,12 @@ function NotifySettings() {
   const delReceiver = useMutation(deleteNotifyReceiverMutation());
   const delRule = useMutation(deleteNotifyRuleMutation());
   const expire = useMutation(expireNotifySilenceMutation());
+  const delCondition = useMutation(deleteConditionMutation());
 
   const primary: Partial<Record<NotifyTab, { label: string; open: Dialog }>> = {
     recv: { label: n.receivers.add, open: { kind: "receiver", editing: null } },
     rule: { label: n.rules.add, open: { kind: "rule", editing: null } },
+    cond: { label: u.cond.add, open: { kind: "condition", editing: null } },
     silence: { label: n.silences.add, open: { kind: "silence" } },
   };
   const action = primary[tab];
@@ -76,6 +84,7 @@ function NotifySettings() {
       />
       {tab === "recv" && <ReceiversTab mode={mode} onEdit={(r) => setDialog({ kind: "receiver", editing: r })} onEditSmtp={(s) => setDialog({ kind: "smtp", saved: s })} onDelete={(r) => setDialog({ kind: "deleteReceiver", target: r })} />}
       {tab === "rule" && <RulesTab mode={mode} onEdit={(r) => setDialog({ kind: "rule", editing: r })} onDelete={(r) => setDialog({ kind: "deleteRule", target: r })} onTest={() => setDialog({ kind: "ruleTest" })} />}
+      {tab === "cond" && <ConditionsTab mode={mode} onEdit={(c) => setDialog({ kind: "condition", editing: c })} onDelete={(c) => setDialog({ kind: "deleteCondition", target: c })} />}
       {tab === "silence" && <SilencesTab mode={mode} onExpire={(s) => setDialog({ kind: "expireSilence", target: s })} />}
       {tab === "sent" && <DeliveriesTab mode={mode} />}
       {tab === "policy" && <PolicyTab mode={mode} />}
@@ -85,6 +94,24 @@ function NotifySettings() {
       {dialog?.kind === "rule" && <RuleModal editing={dialog.editing} onClose={close} />}
       {dialog?.kind === "ruleTest" && <RuleTestModal onClose={close} />}
       {dialog?.kind === "silence" && <SilenceModal onClose={close} />}
+      {dialog?.kind === "condition" && <ConditionModal editing={dialog.editing} onClose={close} />}
+      {dialog?.kind === "deleteCondition" && (
+        <ConfirmModal
+          danger
+          title={u.cond.deleteTitle}
+          confirm={t.ui.common.delete}
+          pending={delCondition.isPending}
+          onClose={close}
+          onConfirm={() =>
+            delCondition.mutate(
+              { id: dialog.target.id, clusterId: dialog.target.clusterId },
+              { onSuccess: () => { toast(u.cond.deletedToast); close(); }, onError: () => toast.error(u.cond.modal.failed) },
+            )
+          }
+        >
+          <p className="sm mut">{fill(u.cond.deleteBody, { name: dialog.target.name })}</p>
+        </ConfirmModal>
+      )}
       {dialog?.kind === "deleteReceiver" && (
         <ConfirmModal
           danger

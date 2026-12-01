@@ -1,0 +1,37 @@
+/**
+ * 告警条件的展示写法（纯函数，只做文案映射与数字格式；判断都在后端）
+ */
+import type { AlertCondition, ConditionTarget, ConditionUnit } from "@/api/conditions";
+import { fill } from "@/ui/format/template";
+
+export interface ConditionCopy {
+  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string };
+  metrics: Record<string, string>;
+  units: Record<ConditionUnit, string>;
+  ops: { gt: string; lt: string };
+  what: string;
+  forText: string;
+}
+
+const DIGITS: Record<ConditionUnit, number> = { percent: 1, ms: 0, rps: 2, celsius: 1 };
+
+export function valueText(value: number, unit: ConditionUnit, copy: Pick<ConditionCopy, "units">): string {
+  return `${value.toFixed(DIGITS[unit])}${copy.units[unit]}`;
+}
+
+export function targetText(t: ConditionTarget, copy: Pick<ConditionCopy, "target">): string {
+  switch (t.kind) {
+    case "service":
+      return fill(copy.target.service, { ns: t.namespace, name: t.name });
+    case "pod":
+      return t.name ? fill(copy.target.podWorkload, { ns: t.namespace, name: t.name }) : fill(copy.target.podAll, { ns: t.namespace });
+    case "node":
+      return t.name ? fill(copy.target.node, { name: t.name }) : copy.target.nodeAll;
+  }
+}
+
+/** 「错误率高于 5.0%，并持续 5 分钟」；duration 把秒数写成「5 分钟」（由调用方按语言给） */
+export function whatText(c: Pick<AlertCondition, "metric" | "op" | "threshold" | "forSeconds">, copy: ConditionCopy, duration: (seconds: number) => string): string {
+  const head = fill(copy.what, { metric: copy.metrics[c.metric] ?? c.metric, op: copy.ops[c.op], value: valueText(c.threshold.value, c.threshold.unit, copy) });
+  return c.forSeconds > 0 ? head + fill(copy.forText, { d: duration(c.forSeconds) }) : head;
+}

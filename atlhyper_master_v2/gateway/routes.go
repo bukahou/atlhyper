@@ -11,6 +11,7 @@ package gateway
 
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"net/http"
@@ -99,6 +100,7 @@ type Router struct {
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
+	conditions     alertcond.Conditions
 	incidentFlow   incidentflow.Owners
 }
 
@@ -113,6 +115,9 @@ func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 
 // SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
 func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
+
+// SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
+func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
@@ -401,6 +406,11 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pNotifyManage, "/api/v2/notify/policy", notifyH.GetPolicy)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/policy", "update", "notify_policy", notifyH.UpdatePolicy)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/alerts", notifyH.ListAlerts)
+	conditionsH := handler.NewConditionsHandler(r.conditions)
+	r.route(mGet, pNotifyManage, "/api/v2/notify/conditions", conditionsH.List)
+	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", "alert_condition", conditionsH.Create)
+	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", "alert_condition", conditionsH.Update)
+	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", "alert_condition", conditionsH.Delete)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
