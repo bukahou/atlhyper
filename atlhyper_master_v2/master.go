@@ -54,6 +54,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"AtlHyper/atlhyper_master_v2/selfprofile"
@@ -216,6 +217,9 @@ func NewMaster() (*Master, error) {
 	adminOps := operations.NewAdminService(db.AIProvider, db.AISettings, db.AIRoleBudget)
 	log.Info("操作服务初始化完成")
 
+	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
+	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps)
+
 	// 7. 初始化 AI Service（Enricher 依赖 AIService）
 	aiService := ai.NewService(
 		ai.ServiceConfig{BedrockRegion: cfg.AI.BedrockRegion},
@@ -344,6 +348,7 @@ func NewMaster() (*Master, error) {
 		Clusters:         db.Cluster,
 		AuthStatus:       agentAuthStatus,
 		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
+		ProbeTargets:     probeSvc,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
@@ -364,6 +369,8 @@ func NewMaster() (*Master, error) {
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
+		ProbeStatuses:          probeSvc,
+		ProbeEnabled:           detectors.Enabled,
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})
 	if err != nil {
@@ -497,6 +504,7 @@ func NewMaster() (*Master, error) {
 		ErrorGroups:    errorGroups,
 		Profiles:       profileSvc,
 		Detectors:      detectors,
+		Probes:         probeSvc,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
 	})

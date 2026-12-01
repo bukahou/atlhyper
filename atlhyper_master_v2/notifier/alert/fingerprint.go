@@ -12,6 +12,11 @@ func HeartbeatFingerprint(clusterID string) string {
 	return string(SourceHeartbeat) + ":" + clusterID
 }
 
+// ProbeFingerprint 外部探测告警的指纹：一个集群的一个域名的一项（打不开 / 证书快到期）一条
+func ProbeFingerprint(clusterID, host, check string) string {
+	return string(SourceProbe) + ":" + clusterID + ":" + host + ":" + check
+}
+
 // K8sEventFingerprint K8s Warning 事件告警的指纹：同一资源的同一 Reason 一条
 func K8sEventFingerprint(clusterID, kind, namespace, name, reason string) string {
 	return string(SourceK8sEvent) + ":" + clusterID + ":" + kind + "/" + namespace + "/" + name + ":" + reason

@@ -10,10 +10,14 @@ const (
 	DetectorContainer DetectorKey = "container"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
+	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（通知模块的探测告警）
+	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
+	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（通知模块的探测告警）
+	DetectorCertExpiring DetectorKey = "cert_expiring"
 )
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorAgentOffline}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -33,6 +37,12 @@ type DetectorParams struct {
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算
 	// Agent 失联
 	OfflineSeconds int `json:"offlineSeconds,omitempty"` // 心跳超过这么久没更新算失联
+	// 从外面打不开
+	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
+	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次
+	// 证书快到期
+	CertWarnDays          int `json:"certWarnDays,omitempty"`          // 剩余不到几天
+	CertRenewLookbackDays int `json:"certRenewLookbackDays,omitempty"` // 回看几天有没有续期
 }
 
 // DetectorList 自带检测的列表

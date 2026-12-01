@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/probe"
 )
 
 // detectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）
@@ -25,7 +26,9 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			Reasons:            baseline.ContainerAnomalyReasons,
 			RecentCrashSeconds: int(baseline.RecentCrashWindow.Seconds()),
 		},
-		model.DetectorAgentOffline: {OfflineSeconds: int(heartbeatExpire.Seconds())},
+		model.DetectorAgentOffline:     {OfflineSeconds: int(heartbeatExpire.Seconds())},
+		model.DetectorProbeUnreachable: {FailAfter: probe.DefaultFail, ProbeIntervalSeconds: probe.DefaultInterval},
+		model.DetectorCertExpiring:     {CertWarnDays: model.ProbeCertWarnDays, CertRenewLookbackDays: model.ProbeCertRenewLookbackDays},
 	}
 }
 

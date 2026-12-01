@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
 	"context"
 	"net/http"
@@ -111,6 +112,7 @@ type Router struct {
 	profiles       profiles.Profiles
 	capacity       capacity.Capacity
 	errorGroups    errorgroups.ErrorGroups
+	probes         probes.Probes
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
@@ -141,6 +143,9 @@ func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
+
+// SetProbes 注入外部探测（S1）；nil = 接口 404
+func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -322,6 +327,12 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/observe/slo/summary", observeH.SLOSummary)
 	r.route(mGet, pSLORead, "/api/v2/observe/slo/ingress", observeH.SLOIngress)
 	r.route(mGet, pSLORead, "/api/v2/observe/slo/timeseries", observeH.SLOTimeSeries)
+
+	probesH := handler.NewProbesHandler(r.probes)
+	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
+	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
+	r.route(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", "probe_target", probesH.SetConfig)
 
 	servicesH := handler.NewServicesHandler(r.service)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", servicesH.List)

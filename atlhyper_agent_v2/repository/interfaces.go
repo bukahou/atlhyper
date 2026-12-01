@@ -16,6 +16,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/probe"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -301,6 +302,34 @@ type RouteRepository interface {
 	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
 	// 集群未装 Gateway API 时自动退回原生 Ingress。
 	GetServiceHostMap(ctx context.Context) (map[string]string, error)
+
+	// GetHostBackends 返回对外域名 → 它转给的后端 "namespace/service"（去重；没有后端的域名对应空切片）。
+	// 外部探测的目标就是这些域名；SLO 扣除探测请求时按它对上入口
+	GetHostBackends(ctx context.Context) (map[string][]string, error)
+}
+
+// ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分
+type ProbeResponses struct {
+	Class2, Class3, Class4, Class5 int64
+}
+
+// Total 收到回应的总次数
+func (p ProbeResponses) Total() int64 { return p.Class2 + p.Class3 + p.Class4 + p.Class5 }
+
+// ProbeCounter 探测在各域名上收到回应的次数（SLO 扣掉自己的探测用）。
+// 不分集群：经过同一个入口的探测都会被入口计数，哪个 Agent 发的都要扣
+type ProbeCounter interface {
+	// CountResponses previous = false 查 [now-since, now)，true 查上一段 [now-2·since, now-since)
+	CountResponses(ctx context.Context, since time.Duration, previous bool) (map[string]ProbeResponses, error)
+}
+
+// ProbeQueryRepository 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
+type ProbeQueryRepository interface {
+	// Latest 每个域名最近 attempts 次的结果、最近一次的耗时、证书到期时间（回看 since）
+	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
+	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
+	Buckets(ctx context.Context, clusterID, host string, since, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
+	ProbeCounter
 }
 
 // SLOQueryRepository SLO 查询仓库（按需查询）

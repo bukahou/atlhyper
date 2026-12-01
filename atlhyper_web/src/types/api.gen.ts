@@ -404,6 +404,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/probes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判） */
+        get: operations["listProbes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 每个对外域名的探测配置（没配置的给默认值）与可选范围 */
+        get: operations["listProbeConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/config/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改一个对外域名的探测配置（只能改这个集群路由里有的域名） */
+        put: operations["updateProbeConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/{host}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时 */
+        get: operations["getProbeSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/detectors": {
         parameters: {
             query?: never;
@@ -2091,10 +2159,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联
+         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "agent_offline";
+        DetectorKey: "baseline" | "container" | "agent_offline" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -2109,6 +2177,14 @@ export interface components {
             recentCrashSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
+            /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
+            failAfter?: number;
+            /** @description 从外面打不开：默认多久打一次 */
+            probeIntervalSeconds?: number;
+            /** @description 证书快到期：剩余不到几天 */
+            certWarnDays?: number;
+            /** @description 证书快到期：回看几天有没有续期 */
+            certRenewLookbackDays?: number;
         };
         Detector: {
             key: components["schemas"]["DetectorKey"];
@@ -2120,6 +2196,99 @@ export interface components {
         };
         DetectorUpdate: {
             enabled: boolean;
+        };
+        /** @description 四段各用了多久（毫秒）；没走到的段为 0 */
+        ProbePhases: {
+            dns: number;
+            connect: number;
+            tls: number;
+            ttfb: number;
+        };
+        ProbeLast: {
+            at: string;
+            /** @description 没收到回应为 0 */
+            statusCode: number;
+            /** @enum {string} */
+            errorType: "" | "dns" | "connect" | "tls" | "timeout" | "other";
+            phasesMs: components["schemas"]["ProbePhases"];
+            totalMs: number;
+        };
+        ProbeCert: {
+            notAfter: string;
+            daysLeft: number;
+            /** @description 回看期内到期时间往后推过（续过期） */
+            renewing: boolean;
+            /** @description 剩余不到 certWarnDays 天且没有续期迹象 */
+            expiring: boolean;
+        };
+        ProbeBar: {
+            from: string;
+            /** @enum {string} */
+            state: "ok" | "partial" | "down" | "none";
+        };
+        ProbeItem: {
+            host: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            /** @enum {string} */
+            state: "ok" | "failing" | "down" | "unknown";
+            consecutiveFailures: number;
+            failAfter: number;
+            bars: components["schemas"]["ProbeBar"][];
+            last: components["schemas"]["ProbeLast"] | null;
+            cert: components["schemas"]["ProbeCert"] | null;
+            /** @enum {string} */
+            tag: "reachable" | "unreachable" | "cert_expiring" | "no_data";
+        };
+        ProbeList: {
+            items: components["schemas"]["ProbeItem"][];
+            barSeconds: number;
+            certWarnDays: number;
+        };
+        ProbeSeriesPoint: {
+            at: string;
+            count: number;
+            failed: number;
+            phasesMs: components["schemas"]["ProbePhases"];
+            totalMs: number;
+        };
+        ProbeSeries: {
+            host: string;
+            window: string;
+            bucketSeconds: number;
+            points: components["schemas"]["ProbeSeriesPoint"][];
+        };
+        ProbeTargetView: {
+            host: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            intervalSeconds: number;
+            failAfter: number;
+            /** @description false = 用的默认值 */
+            configured: boolean;
+            updatedBy: string;
+            updatedAt: string;
+        };
+        ProbeConfigOptions: {
+            expects: ("2xx" | "2xx_3xx")[];
+            intervalMin: number;
+            intervalMax: number;
+            failAfterMin: number;
+            failAfterMax: number;
+        };
+        ProbeConfigList: {
+            items: components["schemas"]["ProbeTargetView"][];
+            options: components["schemas"]["ProbeConfigOptions"];
+        };
+        ProbeConfigInput: {
+            clusterId: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            intervalSeconds: number;
+            failAfter: number;
         };
         /** @description 容量的参数（后端定，页面上的说明按它写） */
         CapacityParams: {
@@ -4804,6 +4973,164 @@ export interface operations {
             };
             /** @description 没有这次剖析 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProbes: {
+        parameters: {
+            query: {
+                cluster_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查不到探测结果 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProbeConfig: {
+        parameters: {
+            query: {
+                cluster_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeConfigList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateProbeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeConfigInput"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeTargetView"];
+                };
+            };
+            /** @description 配置不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群没有这个对外域名 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getProbeSeries: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                window?: "1h" | "6h" | "24h" | "7d";
+            };
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeSeries"];
+                };
+            };
+            /** @description 参数不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查不到探测结果 */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

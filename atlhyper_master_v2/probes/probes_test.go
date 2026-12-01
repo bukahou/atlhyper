@@ -1,0 +1,232 @@
+package probes
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
+)
+
+var now = time.Date(2026, 12, 1, 12, 10, 0, 0, time.UTC)
+
+func attempts(codes ...int) []probe.Attempt {
+	out := []probe.Attempt{}
+	for _, c := range codes {
+		a := probe.Attempt{At: now.Format(time.RFC3339), Path: "/", StatusCode: c}
+		if c == 0 {
+			a.ErrorType = probe.ErrorConnect
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func TestBuildItem(t *testing.T) {
+	def := probe.DefaultTarget("shop.example.com")
+	cases := []struct {
+		name  string
+		t     probe.Target
+		l     *probe.HostLatest
+		state string
+		tag   string
+		fails int
+	}{
+		{"没有结果", def, nil, model.ProbeStateUnknown, model.ProbeTagNoData, 0},
+		{"打得开", def, &probe.HostLatest{Attempts: attempts(200, 0, 0)}, model.ProbeStateOK, model.ProbeTagReachable, 0},
+		{"刚失败两次", def, &probe.HostLatest{Attempts: attempts(0, 503, 200)}, model.ProbeStateFailing, model.ProbeTagReachable, 2},
+		{"连续三次", def, &probe.HostLatest{Attempts: attempts(0, 503, 0, 200)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
+		{"3xx 按期望算失败", def, &probe.HostLatest{Attempts: attempts(302, 302, 302)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
+		{"3xx 也算打得开", probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx3xx, IntervalSeconds: 30, FailAfter: 3},
+			&probe.HostLatest{Attempts: attempts(302)}, model.ProbeStateOK, model.ProbeTagReachable, 0},
+	}
+	for _, c := range cases {
+		it := buildItem(c.t, c.l, nil, now)
+		if it.State != c.state || it.Tag != c.tag || it.ConsecutiveFailures != c.fails || len(it.Bars) != model.ProbeBarCount {
+			t.Errorf("%s：%s %s %d %d 格", c.name, it.State, it.Tag, it.ConsecutiveFailures, len(it.Bars))
+		}
+	}
+}
+
+func TestBuildCert(t *testing.T) {
+	at := func(d time.Duration) string { return now.Add(d).Format(time.RFC3339) }
+	day := 24 * time.Hour
+	expiring := buildCert(&probe.HostLatest{CertNotAfter: at(5 * day), CertNotAfterMin: at(5*day - time.Minute)}, now)
+	if expiring.DaysLeft != 5 || expiring.Renewing || !expiring.Expiring {
+		t.Errorf("5 天、没续：%+v", expiring)
+	}
+	renewed := buildCert(&probe.HostLatest{CertNotAfter: at(90 * day), CertNotAfterMin: at(2 * day)}, now)
+	if !renewed.Renewing || renewed.Expiring {
+		t.Errorf("续过了：%+v", renewed)
+	}
+	if buildCert(&probe.HostLatest{}, now) != nil {
+		t.Error("没拿到证书为 nil")
+	}
+	it := buildItem(probe.DefaultTarget("a.example.com"), &probe.HostLatest{Attempts: attempts(200), CertNotAfter: at(3 * day), CertNotAfterMin: at(3 * day)}, nil, now)
+	if it.Tag != model.ProbeTagCertExpiring {
+		t.Errorf("打得开但证书快到期：%s", it.Tag)
+	}
+}
+
+func TestBuildBars(t *testing.T) {
+	step := 30 * time.Minute
+	last := now.Truncate(step)
+	b := func(d time.Duration, n, c2, c3 int64) probe.Bucket {
+		return probe.Bucket{At: last.Add(-d).Format(time.RFC3339), Count: n, Class2: c2, Class3: c3}
+	}
+	bars := buildBars([]probe.Bucket{b(0, 60, 60, 0), b(step, 60, 30, 0), b(2*step, 60, 0, 60)}, probe.Expect2xx, now)
+	if len(bars) != model.ProbeBarCount || bars[47].From != last.Format(time.RFC3339) {
+		t.Fatalf("48 格、最后一格是现在这半小时：%v", bars[47])
+	}
+	if bars[47].State != model.ProbeBarOK || bars[46].State != model.ProbeBarPartial || bars[45].State != model.ProbeBarDown || bars[0].State != model.ProbeBarNone {
+		t.Errorf("状态：%v %v %v %v", bars[47], bars[46], bars[45], bars[0])
+	}
+	if s := buildBars([]probe.Bucket{b(0, 60, 0, 60)}, probe.Expect2xx3xx, now); s[47].State != model.ProbeBarOK {
+		t.Errorf("期望 2xx_3xx 时 3xx 算打得开：%v", s[47])
+	}
+}
+
+type fakeRepo struct {
+	rows map[string]*database.ProbeTarget
+	err  error
+}
+
+func (f *fakeRepo) List(context.Context, string) ([]*database.ProbeTarget, error) {
+	out := []*database.ProbeTarget{}
+	for _, r := range f.rows {
+		out = append(out, r)
+	}
+	return out, f.err
+}
+func (f *fakeRepo) Upsert(_ context.Context, t *database.ProbeTarget) error {
+	f.rows[t.Host] = t
+	return nil
+}
+
+type fakeRoutes []string
+
+func (f fakeRoutes) GetAllRouteMappings(context.Context, string) ([]*database.SLORouteMapping, error) {
+	out := []*database.SLORouteMapping{}
+	for _, d := range f {
+		out = append(out, &database.SLORouteMapping{Domain: d})
+	}
+	return out, nil
+}
+
+type fakeCmds struct {
+	calls   int
+	actions []string
+	fail    string
+}
+
+func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+	f.calls++
+	sub, _ := req.Params["sub_action"].(string)
+	f.actions = append(f.actions, sub)
+	if f.fail != "" {
+		return &command.Result{Success: false, Code: f.fail, Error: "clickhouse down"}, nil
+	}
+	if req.Action != command.ActionQueryProbes || req.Source != command.SourceWeb {
+		return nil, errors.New("wrong command")
+	}
+	var out any
+	switch sub {
+	case command.ProbesLatest:
+		out = []probe.HostLatest{{Host: "shop.example.com", Attempts: attempts(200), TotalMs: 180, Phases: probe.Phases{DNS: 12}}}
+	case command.ProbesBars:
+		out = []probe.HostBuckets{{Host: "shop.example.com", Buckets: []probe.Bucket{{At: now.Truncate(30 * time.Minute).Format(time.RFC3339), Count: 60, Class2: 60}}}}
+	}
+	b, _ := json.Marshal(out)
+	return &command.Result{Success: true, Output: string(b)}, nil
+}
+
+func newTestService(cmds CommandRunner) (*Service, *fakeRepo) {
+	repo := &fakeRepo{rows: map[string]*database.ProbeTarget{}}
+	s := NewProbeService(repo, fakeRoutes{"shop.example.com", "*.example.com", "api.example.com"}, cmds)
+	s.now = func() time.Time { return now }
+	return s, repo
+}
+
+func TestList(t *testing.T) {
+	cmds := &fakeCmds{}
+	s, _ := newTestService(cmds)
+	l, err := s.List(context.Background(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 2 || l.Items[0].Host != "api.example.com" || l.Items[1].Host != "shop.example.com" {
+		t.Fatalf("路由里的域名都列（去掉通配），没有结果的也列：%+v", l.Items)
+	}
+	if l.Items[0].State != model.ProbeStateUnknown || l.Items[1].State != model.ProbeStateOK || l.Items[1].Last.TotalMs != 180 || l.Items[1].Bars[47].State != model.ProbeBarOK {
+		t.Errorf("状态：%+v", l.Items)
+	}
+	calls := cmds.calls
+	if _, err := s.List(context.Background(), "c1"); err != nil || cmds.calls != calls {
+		t.Errorf("缓存期内不再发指令：%d → %d", calls, cmds.calls)
+	}
+	st, err := s.ProbeStatuses(context.Background(), "c1")
+	if err != nil || len(st) != 1 || !st[0].Known || st[0].Down {
+		t.Errorf("检测用的状态只列有结果的：%+v %v", st, err)
+	}
+
+	failing, _ := newTestService(&fakeCmds{fail: command.CodeNotConfigured})
+	var qe *AgentQueryError
+	if _, err := failing.List(context.Background(), "c1"); !errors.As(err, &qe) || qe.Code != command.CodeNotConfigured {
+		t.Errorf("Agent 查询失败带类别：%v", err)
+	}
+	noCmds, _ := newTestService(nil)
+	if l, err := noCmds.List(context.Background(), "c1"); err != nil || len(l.Items) != 2 {
+		t.Errorf("没接指令通道时只有配置：%+v %v", l, err)
+	}
+}
+
+func TestSetConfig(t *testing.T) {
+	s, repo := newTestService(nil)
+	str := func(v string) *string { return &v }
+	num := func(v int) *int { return &v }
+	ok := model.ProbeConfigInput{ClusterID: "c1", Path: str("/healthz"), Expect: str(probe.Expect2xx3xx), IntervalSeconds: num(60), FailAfter: num(5)}
+	v, err := s.SetConfig(context.Background(), "API.example.com", ok, "alice")
+	if err != nil || !v.Configured || v.Host != "api.example.com" || repo.rows["api.example.com"].UpdatedBy != "alice" {
+		t.Fatalf("保存：%+v %v", v, err)
+	}
+	cfg, err := s.Config(context.Background(), "c1")
+	if err != nil || len(cfg.Items) != 2 || !cfg.Items[0].Configured || cfg.Items[1].Configured || cfg.Items[0].Path != "/healthz" {
+		t.Errorf("配置列表：%+v %v", cfg, err)
+	}
+	if ts, _ := s.Targets(context.Background(), "c1"); len(ts) != 1 || ts[0].FailAfter != 5 {
+		t.Errorf("Agent 只拉配置过的：%+v", ts)
+	}
+
+	if _, err := s.SetConfig(context.Background(), "evil.example.net", ok, "alice"); !errors.Is(err, model.ErrProbeHostUnknown) {
+		t.Errorf("路由里没有的域名：%v", err)
+	}
+	missing := ok
+	missing.FailAfter = nil
+	if _, err := s.SetConfig(context.Background(), "api.example.com", missing, "alice"); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("缺字段不落成零值：%v", err)
+	}
+	bad := ok
+	bad.Path = str("//evil.example.net/")
+	if _, err := s.SetConfig(context.Background(), "api.example.com", bad, "alice"); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("路径不能换主机：%v", err)
+	}
+}
+
+func TestSeries(t *testing.T) {
+	s, _ := newTestService(&fakeCmds{})
+	if _, err := s.Series(context.Background(), "c1", "shop.example.com", "2d"); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("不认识的窗口：%v", err)
+	}
+	if _, err := s.Series(context.Background(), "c1", "shop.example.com:443", ""); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("域名带端口：%v", err)
+	}
+	got, err := s.Series(context.Background(), "c1", "shop.example.com", "")
+	if err != nil || got.Window != DefaultSeriesWindow || got.BucketSeconds != 1800 {
+		t.Errorf("默认窗口：%+v %v", got, err)
+	}
+}

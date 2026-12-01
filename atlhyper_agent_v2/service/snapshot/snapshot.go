@@ -93,6 +93,9 @@ type snapshotService struct {
 
 	// Concentrator 预聚合时序（可选）
 	conc concentrator.TimeSeriesAggregator
+
+	// probeCounter 外部探测收到回应的次数（可选；有它时 SLO 扣掉自己的探测）
+	probeCounter repository.ProbeCounter
 }
 
 // sloWindowCache SLO 窗口数据缓存
@@ -133,6 +136,7 @@ func NewSnapshotService(
 	otelSummaryRepo repository.OTelSummaryRepository,
 	dashboardRepo repository.OTelDashboardRepository,
 	conc concentrator.TimeSeriesAggregator,
+	probeCounter repository.ProbeCounter,
 ) service.SnapshotService {
 	return &snapshotService{
 		clusterID:          clusterID,
@@ -160,6 +164,7 @@ func NewSnapshotService(
 		otelSummaryRepo:    otelSummaryRepo,
 		dashboardRepo:      dashboardRepo,
 		conc:               conc,
+		probeCounter:       probeCounter,
 	}
 }
 

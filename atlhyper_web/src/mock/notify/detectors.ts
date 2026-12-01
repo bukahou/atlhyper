@@ -12,5 +12,7 @@ export const MOCK_DETECTORS: DetectorList = {
       params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600 },
     },
     { key: "agent_offline", enabled: true, params: { offlineSeconds: 45 } },
+    { key: "probe_unreachable", enabled: true, params: { failAfter: 3, probeIntervalSeconds: 30 } },
+    { key: "cert_expiring", enabled: true, params: { certWarnDays: 7, certRenewLookbackDays: 3 } },
   ],
 };
