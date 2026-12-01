@@ -142,6 +142,7 @@ type GenericRepository interface {
 	ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error
 	RestartDeployment(ctx context.Context, namespace, name string) error
 	UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error
+	SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
 	CordonNode(ctx context.Context, name string) error
 	UncordonNode(ctx context.Context, name string) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)

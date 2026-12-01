@@ -109,6 +109,51 @@ func imagePatch(container, image string) ([]byte, error) {
 	})
 }
 
+// SetDeploymentResources 改 Deployment 一个容器的 requests / limits，触发滚动更新。
+// 容器必须存在；只写给出的项（strategic merge 按容器名合并，其它项保留）
+func (c *Client) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
+	deploy, err := c.clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return err
+	}
+	found := false
+	for _, cont := range deploy.Spec.Template.Spec.Containers {
+		if cont.Name == container {
+			found = true
+			break
+		}
+	}
+	if !found {
+		return fmt.Errorf("container %s not found in deployment %s", container, name)
+	}
+	patchData, err := resourcesPatch(container, requests, limits)
+	if err != nil {
+		return err
+	}
+	_, err = c.clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
+	return err
+}
+
+// resourcesPatch 生成只改一个容器 resources 的 strategic merge patch（json.Marshal 生成，⛔ 不拼接）
+func resourcesPatch(container string, requests, limits map[string]string) ([]byte, error) {
+	res := map[string]map[string]string{}
+	if len(requests) > 0 {
+		res["requests"] = requests
+	}
+	if len(limits) > 0 {
+		res["limits"] = limits
+	}
+	return json.Marshal(map[string]any{
+		"spec": map[string]any{
+			"template": map[string]any{
+				"spec": map[string]any{
+					"containers": []map[string]any{{"name": container, "resources": res}},
+				},
+			},
+		},
+	})
+}
+
 // restartPatch 生成滚动重启用的 patch：改 Pod 模板的注解（与 kubectl rollout restart 相同的键）
 func restartPatch(at time.Time) ([]byte, error) {
 	return json.Marshal(map[string]any{

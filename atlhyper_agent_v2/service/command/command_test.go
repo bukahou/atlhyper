@@ -885,3 +885,37 @@ func TestExecute_UpdateImage_InvalidReferenceNotExecuted(t *testing.T) {
 		t.Fatalf("不合法的镜像引用不应执行（called=%v success=%v）", called, result.Success)
 	}
 }
+
+// set_resources：参数校验通过才改；不合格的（未知资源项、写错的数量）不执行
+func TestExecute_SetResources(t *testing.T) {
+	var got struct {
+		container       string
+		requests, limit map[string]string
+	}
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		SetDeploymentResourcesFn: func(_ context.Context, _, _, container string, requests, limits map[string]string) error {
+			got.container, got.requests, got.limit = container, requests, limits
+			return nil
+		},
+	}}
+	run := func(params map[string]any) *command.Result {
+		return svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionSetResources, Source: command.SourceWeb, Namespace: "data", Name: "db", Params: params})
+	}
+	if r := run(map[string]any{"container": "postgres", "limits": map[string]any{"memory": "1Gi"}}); !r.Success {
+		t.Fatalf("应成功：%s", r.Error)
+	}
+	if got.container != "postgres" || got.limit["memory"] != "1Gi" || got.requests != nil {
+		t.Errorf("下到仓库的参数：%+v", got)
+	}
+	for name, params := range map[string]map[string]any{
+		"未知资源项":  {"container": "postgres", "limits": map[string]any{"ephemeral-storage": "1Gi"}},
+		"数量写错":   {"container": "postgres", "limits": map[string]any{"memory": "lots"}},
+		"什么都不改":  {"container": "postgres"},
+		"缺容器":    {"limits": map[string]any{"memory": "1Gi"}},
+		"非正的数量": {"container": "postgres", "requests": map[string]any{"cpu": "0"}},
+	} {
+		if r := run(params); r.Success {
+			t.Errorf("%s：不该执行", name)
+		}
+	}
+}

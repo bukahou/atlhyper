@@ -57,12 +57,14 @@ const (
 
 // 指令动作常量
 const (
-	ActionScale        = "scale"
-	ActionRestart      = "restart"
-	ActionDelete       = "delete"
-	ActionCordon       = "cordon"
-	ActionUncordon     = "uncordon"
-	ActionUpdateImage  = "update_image"
+	ActionScale       = "scale"
+	ActionRestart     = "restart"
+	ActionDelete      = "delete"
+	ActionCordon      = "cordon"
+	ActionUncordon    = "uncordon"
+	ActionUpdateImage = "update_image"
+	// ActionSetResources 改一个容器的 requests / limits（方案批准后下发）
+	ActionSetResources = "set_resources"
 	ActionGetLogs      = "get_logs"
 	ActionGetConfigMap = "get_configmap"
 	ActionGetSecret    = "get_secret"

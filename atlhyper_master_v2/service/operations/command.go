@@ -158,13 +158,14 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 
 	// 某些操作需要目标信息
 	needsTarget := map[string]bool{
-		command.ActionScale:       true,
-		command.ActionRestart:     true,
-		command.ActionDelete:      true,
-		command.ActionCordon:      true,
-		command.ActionUncordon:    true,
-		command.ActionUpdateImage: true,
-		command.ActionGetLogs:     true,
+		command.ActionScale:        true,
+		command.ActionRestart:      true,
+		command.ActionDelete:       true,
+		command.ActionCordon:       true,
+		command.ActionUncordon:     true,
+		command.ActionUpdateImage:  true,
+		command.ActionSetResources: true,
+		command.ActionGetLogs:      true,
 	}
 	if needsTarget[req.Action] {
 		if req.TargetKind == "" || req.TargetName == "" {

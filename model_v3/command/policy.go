@@ -23,8 +23,10 @@ var actionSources = map[string][]string{
 	ActionRestart:     {SourceWeb},
 	ActionDelete:      {SourceWeb},
 	ActionUpdateImage: {SourceWeb},
-	ActionCordon:      {SourceWeb},
-	ActionUncordon:    {SourceWeb},
+	// 方案经人批准后由 Master 代为下发，来源记为 web（批准的人在方案与审计里）
+	ActionSetResources: {SourceWeb},
+	ActionCordon:       {SourceWeb},
+	ActionUncordon:     {SourceWeb},
 
 	ActionGetLogs:      {SourceWeb, SourceAI},
 	ActionGetConfigMap: {SourceWeb, SourceAI},

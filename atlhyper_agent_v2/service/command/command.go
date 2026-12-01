@@ -128,6 +128,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		err = s.handleRestart(ctx, cmd)
 	case command.ActionUpdateImage:
 		err = s.handleUpdateImage(ctx, cmd)
+	case command.ActionSetResources:
+		err = s.handleSetResources(ctx, cmd)
 	case command.ActionGetLogs:
 		data, err = s.handleGetLogs(ctx, cmd)
 	case command.ActionGetConfigMap:
@@ -208,6 +210,18 @@ func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Com
 	}
 
 	return s.genericRepo.UpdateDeploymentImage(ctx, cmd.Namespace, cmd.Name, params.Container, params.Image)
+}
+
+// handleSetResources 改容器的 requests / limits（目前只支持 Deployment）
+func (s *commandService) handleSetResources(ctx context.Context, cmd *command.Command) error {
+	var params command.SetResourcesParams
+	if err := command.ParseParams(cmd.Params, &params); err != nil {
+		return fmt.Errorf("invalid set_resources params: %w", err)
+	}
+	if err := params.Validate(); err != nil {
+		return fmt.Errorf("invalid set_resources params: %w", err)
+	}
+	return s.genericRepo.SetDeploymentResources(ctx, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits)
 }
 
 // handleCordon 处理封锁节点指令
