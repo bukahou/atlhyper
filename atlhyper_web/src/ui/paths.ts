@@ -3,7 +3,7 @@
  *
  * 开发期间新界面在 /next 下，和旧界面并行；全部做完切换时 UI_BASE 改成 ""。
  * 还没在新界面做出来的页面，暂时指向旧界面的对应页（做完一页删一项）；
- * 旧界面也没有的（错误、AI 应用），返回 null，导航里显示为「开发中」。
+ * 旧界面也没有的（AI 应用），返回 null，导航里显示为「开发中」。
  */
 
 export const UI_BASE = "/next";
@@ -13,8 +13,8 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
-export type ServiceTab = "overview" | "operations" | "events" | "config";
-export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "events", "config"];
+export type ServiceTab = "overview" | "operations" | "profiles" | "events" | "config";
+export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "profiles", "events", "config"];
 
 export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
 export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];
@@ -29,7 +29,9 @@ export const paths = {
   /** 服务详情；tab 不给时是概览 */
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
-  errors: (): string | null => null,
+  errors: () => ui("/errors"),
+  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
+  error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
   aiApps: (): string | null => null,
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
@@ -37,8 +39,8 @@ export const paths = {
   /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空）；地址里写成 namespace/name，读回用 parseResourceRef */
   resources: (kind: string, open?: { namespace: string; name: string }) =>
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
-  /** 容量页在 P5 做 */
-  capacity: (): string | null => null,
+  /** 基础设施 · 容量 */
+  capacity: (): string | null => ui("/infra/capacity"),
   logs: () => ui("/logs"),
   traces: () => ui("/traces"),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),

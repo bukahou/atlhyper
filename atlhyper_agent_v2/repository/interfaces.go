@@ -16,6 +16,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
 	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/probe"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -180,6 +181,20 @@ type TraceQueryRepository interface {
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
 	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
+	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
+}
+
+// ErrorGroupsQuery 错误合并的查询条件（时间是绝对的起止，[From, To)）
+type ErrorGroupsQuery struct {
+	From, To time.Time
+	// Service / Operation 不为空时只看这个服务 / 操作；Group 为 true 时再按 ErrorType 精确到一种错误（ErrorType 可以是空串）
+	Service, Operation, ErrorType string
+	Group                         bool
+	Series                        bool // 要每个分组的分桶次数
+	BaselineDays                  int  // 再查过去几天同一时段的次数（0 = 不查）
+	Samples                       int  // 每个分组带几条样例（至少 1）
+	Limit                         int  // 最多几种（按次数从多到少）
 }
 
 // LogQueryOptions 日志查询选项
@@ -222,6 +237,14 @@ type MetricsQueryRepository interface {
 	// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp）
 	// 返回格式与 NodeMetricsHistoryResponse.Data 一致
 	GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+}
+
+// CapacityQueryRepository 容量（S6）的两份原料：每天的最大用量、各容器的实际用量
+type CapacityQueryRepository interface {
+	// CapacityDaily 节点内存与 PVC 每天的最大用量（回看 since）
+	CapacityDaily(ctx context.Context, since time.Duration) (*metrics.CapacityDaily, error)
+	// CapacityUsage 各容器在窗口 since 内 CPU 与内存的 P95 和最大值
+	CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error)
 }
 
 // =============================================================================
@@ -279,6 +302,34 @@ type RouteRepository interface {
 	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
 	// 集群未装 Gateway API 时自动退回原生 Ingress。
 	GetServiceHostMap(ctx context.Context) (map[string]string, error)
+
+	// GetHostBackends 返回对外域名 → 它转给的后端 "namespace/service"（去重；没有后端的域名对应空切片）。
+	// 外部探测的目标就是这些域名；SLO 扣除探测请求时按它对上入口
+	GetHostBackends(ctx context.Context) (map[string][]string, error)
+}
+
+// ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分
+type ProbeResponses struct {
+	Class2, Class3, Class4, Class5 int64
+}
+
+// Total 收到回应的总次数
+func (p ProbeResponses) Total() int64 { return p.Class2 + p.Class3 + p.Class4 + p.Class5 }
+
+// ProbeCounter 探测在各域名上收到回应的次数（SLO 扣掉自己的探测用）。
+// 不分集群：经过同一个入口的探测都会被入口计数，哪个 Agent 发的都要扣
+type ProbeCounter interface {
+	// CountResponses previous = false 查 [now-since, now)，true 查上一段 [now-2·since, now-since)
+	CountResponses(ctx context.Context, since time.Duration, previous bool) (map[string]ProbeResponses, error)
+}
+
+// ProbeQueryRepository 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
+type ProbeQueryRepository interface {
+	// Latest 每个域名最近 attempts 次的结果、最近一次的耗时、证书到期时间（回看 since）
+	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
+	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
+	Buckets(ctx context.Context, clusterID, host string, since, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
+	ProbeCounter
 }
 
 // SLOQueryRepository SLO 查询仓库（按需查询）

@@ -10,6 +10,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -26,4 +27,14 @@ type SnapshotService interface {
 // CommandService 指令执行服务接口
 type CommandService interface {
 	Execute(ctx context.Context, cmd *command.Command) *command.Result
+}
+
+// ProbeService 外部探测：从外面打开集群的对外域名，结果以 OpenTelemetry 指标发给采集器
+type ProbeService interface {
+	// RefreshTargets 重新合成探测目标（路由资源里的域名 + Master 上的配置）；拉不到配置时沿用上一次的
+	RefreshTargets(ctx context.Context)
+	// ProbeDue 探测到时间的目标并发出结果；ctx 取消即返回
+	ProbeDue(ctx context.Context, now time.Time)
+	// Close 发出最后一批并关掉导出连接
+	Close(ctx context.Context) error
 }

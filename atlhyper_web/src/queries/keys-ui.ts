@@ -4,6 +4,8 @@
 import type { ChangeListParams } from "@/api/changes";
 import type { OpsPreviewTarget } from "@/api/ops-preview";
 import type { InsightScope } from "@/api/insight";
+import type { ErrorListFilter } from "@/api/errors";
+import type { TimeRangeParams } from "@/lib/time-range";
 
 export const infraKeys = {
   all: ["infra"] as const,
@@ -27,6 +29,12 @@ export const serviceKeys = {
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
 };
 
+export const profileKeys = {
+  targets: (clusterId: string, namespace: string, service: string) => ["profiles", "targets", { clusterId, namespace, service }] as const,
+  list: (clusterId: string, namespace: string, service: string) => ["profiles", "list", { clusterId, namespace, service }] as const,
+  detail: (id: string) => ["profiles", "detail", id] as const,
+};
+
 export const opsKeys = {
   preview: (clusterId: string, target: OpsPreviewTarget) => ["ops", "preview", { clusterId, ...target }] as const,
 };
@@ -40,7 +48,21 @@ export const searchKeys = {
   query: (clusterId: string, q: string) => ["search", { clusterId, q }] as const,
 };
 
+export const capacityKeys = {
+  all: ["capacity"] as const,
+  forecasts: (clusterId: string) => ["capacity", "forecasts", { clusterId }] as const,
+  forecast: (clusterId: string, key: string) => ["capacity", "forecast", { clusterId, key }] as const,
+  rightsizing: (clusterId: string) => ["capacity", "rightsizing", { clusterId }] as const,
+};
+
 export const planKeys = {
   all: ["plans"] as const,
   incident: (clusterId: string, incidentId: string) => ["plans", "incident", { clusterId, incidentId }] as const,
+};
+
+export const errorKeys = {
+  all: ["errors"] as const,
+  cluster: (clusterId: string) => ["errors", { clusterId }] as const,
+  list: (clusterId: string, range: TimeRangeParams, filter: ErrorListFilter) => ["errors", { clusterId }, "list", { ...range, ...filter }] as const,
+  detail: (clusterId: string, fingerprint: string, range: TimeRangeParams) => ["errors", { clusterId }, "detail", { fingerprint, ...range }] as const,
 };

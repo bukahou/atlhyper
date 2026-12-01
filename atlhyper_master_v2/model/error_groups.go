@@ -1,0 +1,200 @@
+package model
+
+import (
+	"errors"
+	"time"
+)
+
+// 错误合并（S4）：同一种错误 = 服务 + 错误类型 + 出错的操作。页面上的次数与曲线按需经 Agent 查，种类与每一回存在库里。
+
+// 一种错误在这段时间里的状态
+const (
+	ErrorStateNew     = "new"     // 第一次出现在这段时间里
+	ErrorStateBack    = "back"    // 以前出现过，之后连续 ErrorQuietHours 小时没有，这一回又有
+	ErrorStateRising  = "rising"  // 这段时间的次数 ≥ 过去几天同一时段平均的 ErrorRisingFactor 倍
+	ErrorStateOngoing = "ongoing" // 其余
+	ErrorStateKnown   = "known"   // 有人标了已知（再变多时照样是 rising）
+)
+
+// ErrorStates 状态的全部取值（与规格的 ErrorGroupState 一致，测试核对）
+var ErrorStates = []string{ErrorStateNew, ErrorStateBack, ErrorStateRising, ErrorStateOngoing, ErrorStateKnown}
+
+// 判断用的参数（随接口下发，页面按它写说明）
+const (
+	ErrorQuietHours    = 24  // 又出现：之前连续多少小时没有
+	ErrorRisingFactor  = 3.0 // 变多：是过去同一时段平均的几倍
+	ErrorBaselineDays  = 7   // 过去几天的同一时段
+	ErrorRetentionDays = 90  // 种类与回合在库里留多久（最近一次 / 结束早于这些天的删掉）
+)
+
+// ErrorBaselineMaxWindow 超过一天的时间范围不比「同一时段」（几天前的同一段已经重叠），这时不判「变多」
+const ErrorBaselineMaxWindow = 24 * time.Hour
+
+// 出错的请求的分布维度（与 Agent 给的一致）
+const (
+	ErrorDimPod     = "pod"
+	ErrorDimVersion = "version"
+	ErrorDimNode    = "node"
+)
+
+// ErrErrorGroupNotFound 没有这一种错误
+var ErrErrorGroupNotFound = errors.New("没有这一种错误")
+
+// ErrorGroupRules 状态怎么判（页面写说明用）
+type ErrorGroupRules struct {
+	QuietHours   int     `json:"quietHours"`
+	RisingFactor float64 `json:"risingFactor"`
+	BaselineDays int     `json:"baselineDays"`
+	// RisingApplies 这段时间能不能比「同一时段」（超过一天时不能，也就不判变多）
+	RisingApplies bool `json:"risingApplies"`
+}
+
+// ErrorAffected 影响的请求
+type ErrorAffected struct {
+	Count int64   `json:"count"` // 涉及的请求（不同的 TraceId）
+	Pct   float64 `json:"pct"`   // 占这个服务这段时间入口请求的百分比；不知道请求数时为 0
+}
+
+// ErrorGroupItem 一种错误
+type ErrorGroupItem struct {
+	Fingerprint string `json:"fingerprint"`
+	Service     string `json:"service"`
+	Namespace   string `json:"namespace"`
+	Type        string `json:"type"` // 错误类型（exception.type）；空串 = 没有异常事件
+	Operation   string `json:"operation"`
+	// SampleMessage 一条样例的信息原文，只用于显示；没有 traces.read 时为空串
+	SampleMessage string        `json:"sampleMessage"`
+	Count         int64         `json:"count"`
+	Series        []int64       `json:"series"` // 按 stepSeconds 分桶的次数
+	Affected      ErrorAffected `json:"affectedRequests"`
+	FirstSeen     string        `json:"firstSeen"` // 第一次出现（库里记的，可能早于这段时间）
+	LastSeen      string        `json:"lastSeen"`
+	State         string        `json:"state"`
+	Known         bool          `json:"known"`
+	// IncidentID 这一回开始时同一时间段的事件；没有为空串
+	IncidentID string `json:"incidentId"`
+}
+
+// ErrorStateCounts 各状态的种数（筛选标签上的数）
+type ErrorStateCounts struct {
+	New     int `json:"new"`
+	Back    int `json:"back"`
+	Rising  int `json:"rising"`
+	Ongoing int `json:"ongoing"`
+	Known   int `json:"known"`
+}
+
+// ErrorGroupSummary 这段时间的概况
+type ErrorGroupSummary struct {
+	Kinds           int              `json:"kinds"`
+	Occurrences     int64            `json:"occurrences"`
+	ErrorRequestPct float64          `json:"errorRequestPct"` // 出错的请求占出过错的那些服务入口请求的百分比
+	TopService      string           `json:"topService"`      // 出现最多的服务；没有为空串
+	TopServiceCount int64            `json:"topServiceCount"`
+	TopServicePct   float64          `json:"topServicePct"` // 占这段时间全部次数的百分比
+	ByState         ErrorStateCounts `json:"byState"`
+}
+
+// ErrorStepCounts 每个桶的次数：新出现或又出现的那几种 / 其余
+type ErrorStepCounts struct {
+	Fresh []int64 `json:"fresh"`
+	Old   []int64 `json:"old"`
+}
+
+// ErrorGroupList GET /api/v2/errors
+type ErrorGroupList struct {
+	From        string            `json:"from"`
+	To          string            `json:"to"`
+	StepSeconds int               `json:"stepSeconds"`
+	Rules       ErrorGroupRules   `json:"rules"`
+	Summary     ErrorGroupSummary `json:"summary"`
+	PerStep     ErrorStepCounts   `json:"perStep"`
+	// Items 按次数从多到少（筛选后）
+	Items []ErrorGroupItem `json:"items"`
+	// Truncated 种类太多，只算了次数最多的那些
+	Truncated bool `json:"truncated"`
+	// ContentHidden 没有 traces.read：样例信息置空
+	ContentHidden bool `json:"contentHidden"`
+}
+
+// ErrorStackFrame 堆栈的一帧
+type ErrorStackFrame struct {
+	Function string `json:"function"`
+	File     string `json:"file"`
+	Line     int    `json:"line"`  // 不知道为 0
+	Class    string `json:"class"` // own / lib（codeframe）
+}
+
+// ErrorStack 出错的位置：从出错的那一帧往外
+type ErrorStack struct {
+	Frames []ErrorStackFrame `json:"frames"`
+	// LibFrames 其中库和运行时的帧数（页面默认折起来）
+	LibFrames int `json:"libFrames"`
+	// Truncated 帧太多，只给了前面的
+	Truncated bool `json:"truncated"`
+}
+
+// ErrorKill 同一段时间里同一个命名空间被终止的容器
+type ErrorKill struct {
+	At        string `json:"at"`
+	Pod       string `json:"pod"`
+	Container string `json:"container"`
+	Reason    string `json:"reason"` // K8s 原样（OOMKilled、Error 等）
+}
+
+// ErrorDimension 出错的请求在某个维度上的分布
+type ErrorDimension struct {
+	Field string  `json:"field"` // pod / version / node
+	Value string  `json:"value"`
+	Count int64   `json:"count"`
+	Pct   float64 `json:"pct"`
+}
+
+// ErrorSampleView 一条出错的请求
+type ErrorSampleView struct {
+	TraceID    string  `json:"traceId"`
+	SpanID     string  `json:"spanId"`
+	At         string  `json:"at"`
+	DurationMs float64 `json:"durationMs"`
+	Pod        string  `json:"pod"`
+	Message    string  `json:"message"`
+}
+
+// ErrorLogLine 样例请求的日志
+type ErrorLogLine struct {
+	At       string `json:"at"`
+	Service  string `json:"service"`
+	Severity string `json:"severity"`
+	Body     string `json:"body"`
+	TraceID  string `json:"traceId"`
+}
+
+// ErrorEpisodeView 一种错误出现的一回
+type ErrorEpisodeView struct {
+	StartedAt  string `json:"startedAt"`
+	EndedAt    string `json:"endedAt"` // 还没结束为空串
+	Count      int64  `json:"count"`
+	IncidentID string `json:"incidentId"`
+}
+
+// ErrorDetailLocks 因为权限没给的部分
+type ErrorDetailLocks struct {
+	Content bool `json:"content"` // 没有 traces.read：堆栈、样例、信息
+	Logs    bool `json:"logs"`    // 没有 logs.read：日志
+}
+
+// ErrorGroupDetail GET /api/v2/errors/{fingerprint}
+type ErrorGroupDetail struct {
+	Group       ErrorGroupItem     `json:"group"`
+	From        string             `json:"from"`
+	To          string             `json:"to"`
+	StepSeconds int                `json:"stepSeconds"`
+	Rules       ErrorGroupRules    `json:"rules"`
+	Kills       []ErrorKill        `json:"kills"`
+	Dimensions  []ErrorDimension   `json:"dimensions"`
+	Stack       *ErrorStack        `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
+	Samples     []ErrorSampleView  `json:"samples"`
+	Logs        []ErrorLogLine     `json:"logs"`
+	Episodes    []ErrorEpisodeView `json:"episodes"`
+	Locks       ErrorDetailLocks   `json:"locks"`
+}

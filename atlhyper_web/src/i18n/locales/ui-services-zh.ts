@@ -30,7 +30,7 @@ export const servicesZh = {
     traces: "看链路",
     logs: "看日志",
     ask: "问 AtlHyper",
-    tabs: { overview: "概览", operations: "接口", events: "K8s 事件", config: "配置", pods: "Pod" },
+    tabs: { overview: "概览", operations: "接口", profiles: "剖析", events: "K8s 事件", config: "配置", pods: "Pod" },
     charts: {
       rps: "请求量",
       rpsSub: "每秒请求数",

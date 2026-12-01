@@ -27,6 +27,7 @@ import { ServiceCharts } from "./_parts/ServiceCharts";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
+import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -82,6 +83,7 @@ export default function ServiceDetailPage() {
         tabs={[
           { value: "overview", label: d.tabs.overview },
           { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
+          { value: "profiles", label: d.tabs.profiles },
           { value: "events", label: d.tabs.events, count: detail?.events.length },
           { value: "config", label: d.tabs.config },
         ]}
@@ -114,6 +116,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   if (tab === "operations") return <ServiceOperations operations={v.operations} />;
   if (tab === "events") return <ServiceEvents detail={v} />;
   if (tab === "config") return <ServiceConfig detail={v} />;
+  if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
   return (
     <>
       <ServiceCharts series={v.series} />

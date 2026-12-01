@@ -67,6 +67,14 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 	case command.TraceDBStats:
 		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
 
+	case command.TraceErrorGroups:
+		from, _ := time.Parse(time.RFC3339Nano, start) // Validate 已核对：error_groups 必有起止
+		to, _ := time.Parse(time.RFC3339Nano, end)
+		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
+			From: from, To: to, Service: p.Service, Operation: p.Operation, ErrorType: p.ErrorType, Group: p.Group,
+			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit,
+		})
+
 	case command.TraceServiceSeries:
 		points, err := s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.SinceOr(60*time.Minute))
 		if err != nil {
@@ -125,6 +133,26 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	return s.logQueryRepo.QueryLogs(ctx, opts)
 }
 
+// handleQueryProbes 处理外部探测查询指令：只按本 Agent 的集群取（页面按集群看）
+func (s *commandService) handleQueryProbes(ctx context.Context, cmd *command.Command) (any, error) {
+	if s.probeQueryRepo == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	var p command.QueryProbesParams
+	if err := parseQuery(cmd, &p); err != nil {
+		return nil, err
+	}
+	switch p.Action() {
+	case command.ProbesLatest:
+		return s.probeQueryRepo.Latest(ctx, s.clusterID, p.SinceOr(15*time.Minute), p.Attempts)
+	case command.ProbesBars:
+		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, p.SinceOr(24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
+	case command.ProbesSeries:
+		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, p.SinceOr(6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
+	}
+	return nil, fmt.Errorf("unknown probes sub_action: %s", p.SubAction) // Validate 已拦下，走不到
+}
+
 // handleQueryMetrics 处理指标查询指令
 func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Command) (any, error) {
 	if s.metricsQueryRepo == nil {
@@ -146,6 +174,15 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.metricsQueryRepo.GetNodeMetricsHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:
 		return s.metricsQueryRepo.GetMetricsSummary(ctx)
+	case command.MetricsCapacityDaily, command.MetricsCapacityUsage:
+		if s.capacityQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		since := p.SinceOr(command.MaxCapacitySince)
+		if p.Action() == command.MetricsCapacityDaily {
+			return s.capacityQueryRepo.CapacityDaily(ctx, since)
+		}
+		return s.capacityQueryRepo.CapacityUsage(ctx, since)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

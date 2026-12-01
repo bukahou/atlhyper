@@ -6,6 +6,7 @@
  */
 import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
+import { formatBytes } from "@/lib/format";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -26,10 +27,11 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
     }
-    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长
+    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长、…Bytes 是字节数
     for (const [k, v] of Object.entries(params)) {
       if (typeof v !== "number") continue;
       if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
+      else if (k.endsWith("Bytes")) params[k] = formatBytes(v, 1);
       else if (k.endsWith("Seconds")) params[k] = delayLabel(v, t.ui.incidents.chain.delay);
       else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
       else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));

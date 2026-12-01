@@ -21,6 +21,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -37,6 +39,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -51,7 +54,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
 	"AtlHyper/atlhyper_master_v2/postmortem"
+	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
+	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/selfprofile"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"
@@ -74,7 +80,8 @@ type Master struct {
 	service      service.Service
 	agentSDK     *agentsdk.Server
 	gateway      *gateway.Server
-	mcpEntry     *mcpserver.Server // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
+	mcpEntry     *mcpserver.Server   // MCP 入口；MASTER_MCP_PORT 为 0 时不启用，为 nil
+	selfProfile  *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist *sync.EventPersistService
 	alertManager notifier.AlertManager
 	// AIOps 引擎
@@ -84,6 +91,8 @@ type Master struct {
 	planner       *actions.PlanService
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
+	capacity      *capacity.Service
+	errorGroups   *errorgroups.Service
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -208,6 +217,9 @@ func NewMaster() (*Master, error) {
 	adminOps := operations.NewAdminService(db.AIProvider, db.AISettings, db.AIRoleBudget)
 	log.Info("操作服务初始化完成")
 
+	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
+	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps)
+
 	// 7. 初始化 AI Service（Enricher 依赖 AIService）
 	aiService := ai.NewService(
 		ai.ServiceConfig{BedrockRegion: cfg.AI.BedrockRegion},
@@ -238,6 +250,16 @@ func NewMaster() (*Master, error) {
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
+	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
+	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
+	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
+	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
+
+	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
+	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
+		ClassOf: func(function, file string) string { return string(codeframe.ClassOf(function, file)) },
+		IsWait:  codeframe.IsWaitFunction,
+	})
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
@@ -326,6 +348,7 @@ func NewMaster() (*Master, error) {
 		Clusters:         db.Cluster,
 		AuthStatus:       agentAuthStatus,
 		MaxSnapshotBytes: agentEntry.maxSnapshotBytes,
+		ProbeTargets:     probeSvc,
 	})
 	log.Info("AgentSDK 初始化完成",
 		"port", cfg.Server.AgentSDKPort,
@@ -346,6 +369,8 @@ func NewMaster() (*Master, error) {
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
+		ProbeStatuses:          probeSvc,
+		ProbeEnabled:           detectors.Enabled,
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})
 	if err != nil {
@@ -475,7 +500,11 @@ func NewMaster() (*Master, error) {
 		Planner:        planner,
 		Autonomy:       autonomy,
 		Conditions:     conditions,
+		Capacity:       capacitySvc,
+		ErrorGroups:    errorGroups,
+		Profiles:       profileSvc,
 		Detectors:      detectors,
+		Probes:         probeSvc,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
 	})
@@ -490,12 +519,15 @@ func NewMaster() (*Master, error) {
 		agentSDK:     agentServer,
 		gateway:      gw,
 		mcpEntry:     mcpEntry,
+		selfProfile:  selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
 		eventPersist: eventPersist,
 		alertManager: alertMgr,
 		aiopsEngine:  aiopsEngine,
 		planner:      planner,
 		conditions:   conditions,
 		postmortems:  postmortems,
+		capacity:     capacitySvc,
+		errorGroups:  errorGroups,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -503,6 +535,7 @@ func NewMaster() (*Master, error) {
 			{name: "已恢复的 AIOps 事件", keep: cfg.Database.AIOpsIncidentRetention, purge: db.AIOpsIncident.DeleteResolvedBefore},
 			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: db.AIReport.DeleteBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
+			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 		},
 	}, nil
 }
@@ -540,6 +573,10 @@ func (m *Master) Run(ctx context.Context) error {
 	m.planner.Start()
 	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
 	m.conditions.Start()
+	// 容量：启动后等一会儿算第一次
+	m.capacity.Start()
+	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的
+	m.errorGroups.Start()
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -561,6 +598,11 @@ func (m *Master) Run(ctx context.Context) error {
 		}
 	}
 
+	// 自己的剖析端口（未配置时只记一句）
+	if err := m.selfProfile.Start(); err != nil {
+		return err
+	}
+
 	log.Info("Master 启动成功",
 		"gateway_port", config.GlobalConfig.Server.GatewayPort,
 		"agentsdk_port", config.GlobalConfig.Server.AgentSDKPort,
@@ -579,6 +621,10 @@ func (m *Master) Run(ctx context.Context) error {
 
 // Stop 停止 Master
 func (m *Master) Stop() error {
+	if err := m.selfProfile.Stop(); err != nil {
+		log.Error("停止剖析端口失败", "err", err)
+	}
+
 	// 停止 MCP 入口
 	if m.mcpEntry != nil {
 		if err := m.mcpEntry.Stop(); err != nil {
@@ -598,6 +644,8 @@ func (m *Master) Stop() error {
 
 	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
 	m.conditions.Stop()
+	m.capacity.Stop()
+	m.errorGroups.Stop()
 	m.postmortems.Stop()
 	m.planner.Stop()
 

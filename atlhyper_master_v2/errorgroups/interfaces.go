@@ -1,0 +1,64 @@
+// Package errorgroups 错误合并（S4）：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，
+// 标明新出现、又出现、变多还是持续，并给出错的位置、出错的请求有什么共同点、样例与以前出现过的几回。
+//
+// 每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种的第一次 / 最近一次与每一回（库里）；
+// 页面上的次数、曲线、样例按需经 Agent 查（带短缓存，同时到达的相同查询只发一条指令）。
+package errorgroups
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
+)
+
+// ErrorGroups 对外入口（网关与每页结论只认它）
+type ErrorGroups interface {
+	List(ctx context.Context, q ListQuery) (*model.ErrorGroupList, error)
+	Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupDetail, error)
+	// MarkKnown 标为已知；没有这一种时返回 model.ErrErrorGroupNotFound
+	MarkKnown(ctx context.Context, clusterID, fingerprint, actor string) error
+}
+
+// ListQuery 列表的条件；[From, To) 最多 7 天
+type ListQuery struct {
+	ClusterID string
+	From, To  time.Time
+	Service   string // 空 = 全部服务
+	State     string // 空 = 全部状态；否则只留这一种状态的
+	// CanReadContent 调用者有 traces.read：给样例信息原文
+	CanReadContent bool
+}
+
+// DetailQuery 详情的条件
+type DetailQuery struct {
+	ClusterID   string
+	Fingerprint string
+	From, To    time.Time
+	// CanReadContent 有 traces.read：堆栈、样例；CanReadLogs 有 logs.read：样例请求的日志
+	CanReadContent, CanReadLogs bool
+}
+
+// CommandRunner 下发查询指令并等结果（operations.CommandService 满足）
+type CommandRunner interface {
+	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)
+}
+
+// AgentLister 各集群的 Agent（datahub.Store 满足）：每分钟只查在线的集群
+type AgentLister interface {
+	ListAgents() ([]agentmodel.AgentInfo, error)
+}
+
+// IncidentReader 进行中的事件（aiops.Engine 满足）：一回开始时记下同一时间段的事件
+type IncidentReader interface {
+	GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+}
+
+// SnapshotReader 集群快照（datahub.Store 满足）：同一段时间被终止的容器
+type SnapshotReader interface {
+	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
+}

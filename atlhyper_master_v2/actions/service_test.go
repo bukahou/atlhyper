@@ -167,6 +167,29 @@ func TestPlan_ProposeOnlyValidChanges(t *testing.T) {
 	}
 }
 
+// 容量页按给定改动建方案：记在点的人名下；同一对象已有同一来源、没结束的方案时返回它
+func TestPlan_ProposeChange(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	p, err := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, *memChange("768Mi"), "alice")
+	if err != nil || p.Status != model.PlanProposed || p.Source != model.PlanSourceCapacity || p.IncidentID != "" || p.Steps[0].Actor != "alice" {
+		t.Fatalf("建方案：%+v %v", p, err)
+	}
+	again, err := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, *memChange("640Mi"), "bob")
+	if err != nil || again.ID != p.ID {
+		t.Errorf("同一对象没结束的方案不重复建：%+v %v", again, err)
+	}
+	if _, err := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, model.PlanChange{Kind: "scale", Target: model.PlanTarget{Kind: "StatefulSet", Namespace: "data", Name: "db"}}, "alice"); err == nil {
+		t.Error("不合格的改动要拒绝")
+	}
+	if _, err := h.svc.Keep(ctx, p.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if fresh, _ := h.svc.ProposeChange(ctx, "c1", model.PlanSourceCapacity, *memChange("640Mi"), "alice"); fresh.ID == p.ID {
+		t.Error("原来那个已结束（只要方案）：可以再建")
+	}
+}
+
 func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	h := newHarness(t)
 	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)

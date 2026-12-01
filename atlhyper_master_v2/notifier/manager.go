@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
@@ -36,7 +37,12 @@ type Config struct {
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
 	// HeartbeatEnabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着
-	HeartbeatEnabled      func() bool
+	HeartbeatEnabled func() bool
+	// ProbeStatuses 每个域名的外部探测状态；nil = 不起探测告警来源
+	ProbeStatuses source.ProbeStatusReader
+	// ProbeEnabled 「从外面打不开」「证书快到期」两项自带检测此刻开没开；nil = 都开
+	ProbeEnabled          func(model.DetectorKey) bool
+	ProbeCheckInterval    time.Duration // 探测告警的检测间隔；0 = 60 秒
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置
@@ -50,6 +56,7 @@ type Manager struct {
 	incidents *source.IncidentSource
 	heartbeat *source.HeartbeatSource
 	k8sEvents *source.K8sEventSource
+	probes    *source.ProbeSource // nil = 没接外部探测
 
 	receivers receiverReader
 	renderer  *template.AlertRenderer
@@ -86,7 +93,15 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		Renderer:     renderer,
 		TickInterval: cfg.PipelineTickInterval,
 	})
+	var probes *source.ProbeSource
+	if cfg.ProbeStatuses != nil {
+		probes = source.NewProbeSource(cfg.Agents, cfg.ProbeStatuses, cfg.Repos.Alerts, alertPipeline, source.ProbeConfig{
+			CheckInterval: cfg.ProbeCheckInterval,
+			Enabled:       cfg.ProbeEnabled,
+		})
+	}
 	return &Manager{
+		probes:    probes,
 		pipeline:  alertPipeline,
 		incidents: source.NewIncidentSource(alertPipeline),
 		heartbeat: source.NewHeartbeatSource(cfg.Agents, cfg.Repos.Alerts, alertPipeline, source.HeartbeatConfig{
@@ -114,12 +129,22 @@ func (m *Manager) Start() error {
 	if err := m.k8sEvents.Start(); err != nil {
 		return err
 	}
+	if m.probes != nil {
+		if err := m.probes.Start(); err != nil {
+			return err
+		}
+	}
 	log.Info("通知模块已启动")
 	return nil
 }
 
 // Stop 先停来源，再停管道。重复调用无效果
 func (m *Manager) Stop() {
+	if m.probes != nil {
+		if err := m.probes.Stop(); err != nil {
+			log.Error("停止探测告警来源失败", "err", err)
+		}
+	}
 	if err := m.k8sEvents.Stop(); err != nil {
 		log.Error("停止 K8s 事件告警来源失败", "err", err)
 	}

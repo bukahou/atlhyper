@@ -37,6 +37,38 @@ func newTestService(
 // TestExecute_QueryTraces
 // =============================================================================
 
+// error_groups：起止时间与各个开关原样交给仓库；缺起止时间的拒绝（不按零值去查）
+func TestExecute_QueryTraces_ErrorGroups(t *testing.T) {
+	var got repository.ErrorGroupsQuery
+	traceRepo := &mock.TraceQueryRepository{
+		GetErrorGroupsFn: func(_ context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error) {
+			got = q
+			return &apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{{ErrorGroupKey: apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"}, Count: 3}}}, nil
+		},
+	}
+	svc := newTestService(traceRepo, nil, nil)
+	result := svc.Execute(context.Background(), &command.Command{
+		ID: "cmd-eg", Action: command.ActionQueryTraces, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": "error_groups", "start_time": "2026-12-01T03:00:00Z", "end_time": "2026-12-01T04:00:00Z",
+			"service": "checkout", "operation": "POST /checkout", "group": true, "series": true, "baseline_days": 7, "samples": 5},
+	})
+	if !result.Success || !strings.Contains(result.Output, "TimeoutError") {
+		t.Fatalf("应成功：%+v", result)
+	}
+	want := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	if !got.From.Equal(want) || !got.To.Equal(want.Add(time.Hour)) || !got.Group || got.ErrorType != "" || !got.Series || got.BaselineDays != 7 || got.Samples != 5 || got.Service != "checkout" {
+		t.Errorf("交给仓库的条件：%+v", got)
+	}
+
+	bad := svc.Execute(context.Background(), &command.Command{
+		ID: "cmd-eg2", Action: command.ActionQueryTraces, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": "error_groups", "since": "1h"},
+	})
+	if bad.Success {
+		t.Error("只给 since 的 error_groups 应拒绝")
+	}
+}
+
 func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
 		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {

@@ -352,6 +352,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/profiles/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务哪些 Pod 能抓剖析（容器上有名为 pprof 的端口）；不能抓时 instrumented=false 与原因 */
+        get: operations["listProfileTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务的剖析，新的在前（不带树） */
+        get: operations["listProfiles"];
+        put?: never;
+        /** 抓一次剖析（同步：经 Agent 连这个 Pod 的 pprof 端口，解析后存 30 天） */
+        post: operations["captureProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一次剖析的全部内容（树、占得最多的、结论） */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 从外面看：每个对外域名现在打不打得开、最近 24 小时每半小时的状态、最近一次的耗时与证书（状态与标签由后端判） */
+        get: operations["listProbes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 每个对外域名的探测配置（没配置的给默认值）与可选范围 */
+        get: operations["listProbeConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/config/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改一个对外域名的探测配置（只能改这个集群路由里有的域名） */
+        put: operations["updateProbeConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/probes/{host}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个对外域名按时间分格的探测次数、失败次数与各段平均耗时 */
+        get: operations["getProbeSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/detectors": {
         parameters: {
             query?: never;
@@ -380,6 +500,125 @@ export interface paths {
         /** 开关一项自带检测（关掉 = 不再因此开事件 / 发告警，已经开着的照常走完） */
         put: operations["updateDetector"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 容量：什么东西多久会用完（存储卷、节点内存、集群按内存申请量），最快的排前面；顶上几个数 */
+        get: operations["listCapacityForecasts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/forecasts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一项的预测：最近 30 天每天的最大值与往后推的曲线（80% 可能的范围） */
+        get: operations["getCapacityForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/rightsizing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 容量：申请的和实际用的（只列要处理的工作负载），以及从这里生成的方案 */
+        get: operations["getCapacityRightsizing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它） */
+        post: operations["proposeCapacityPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；样例信息要 traces.read（没有时为空串） */
+        get: operations["listErrorGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/errors/{fingerprint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一种错误：次数曲线、出错的请求有什么共同点、出错的位置、样例、日志、以前出现过的几回（堆栈与样例要 traces.read，日志要 logs.read） */
+        get: operations["getErrorGroup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/errors/{fingerprint}/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 标为已知（之后再变多时照样标「变多」） */
+        post: operations["markErrorGroupKnown"];
         delete?: never;
         options?: never;
         head?: never;
@@ -915,6 +1154,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/insights/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 容量页顶上那句结论（最先用完的是谁、约几天后满；申请多了的内存合计、申请不够的有几个） */
+        get: operations["getCapacityInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/insights/slo": {
         parameters: {
             query?: never;
@@ -941,6 +1197,40 @@ export interface paths {
         };
         /** SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真） */
         get: operations["getSLODomainInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/insights/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 错误页顶上那句结论（几种、新出现 / 又出现 / 变多各几种、出现最多的服务） */
+        get: operations["getErrorsInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/insights/error": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 错误详情顶上那句结论（这一回何时开始、和哪个事件同时、同一段时间有没有容器被终止、以前出现过几回） */
+        get: operations["getErrorInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1610,10 +1900,269 @@ export interface components {
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius";
         /**
-         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联
+         * @description new 新出现；back 又出现（之前安静了 quietHours 小时）；rising 变多（≥ 过去同一时段平均的 risingFactor 倍）；ongoing 持续；known 已知
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "agent_offline";
+        ErrorGroupState: "new" | "back" | "rising" | "ongoing" | "known";
+        ErrorGroupRules: {
+            quietHours: number;
+            risingFactor: number;
+            baselineDays: number;
+            /** @description 这段时间能不能比同一时段（超过一天时不能，也就不判变多） */
+            risingApplies: boolean;
+        };
+        ErrorAffected: {
+            /**
+             * Format: int64
+             * @description 涉及的请求（不同的 TraceId）
+             */
+            count: number;
+            /** @description 占这个服务这段时间入口请求的百分比；不知道请求数时为 0 */
+            pct: number;
+        };
+        ErrorGroupItem: {
+            fingerprint: string;
+            service: string;
+            namespace: string;
+            /** @description 错误类型（exception.type）；空串 = 出错的 span 没有异常事件 */
+            type: string;
+            /** @description 出错的操作（span 名） */
+            operation: string;
+            /** @description 一条样例的信息原文（只用于显示）；没有 traces.read 时为空串 */
+            sampleMessage: string;
+            /** Format: int64 */
+            count: number;
+            /** @description 按 stepSeconds 分桶的次数（从 from 起） */
+            series: number[];
+            affectedRequests: components["schemas"]["ErrorAffected"];
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+            state: components["schemas"]["ErrorGroupState"];
+            known: boolean;
+            /** @description 这一回开始时同一时间段的事件；没有为空串 */
+            incidentId: string;
+        };
+        ErrorStateCounts: {
+            new: number;
+            back: number;
+            rising: number;
+            ongoing: number;
+            known: number;
+        };
+        ErrorGroupSummary: {
+            kinds: number;
+            /** Format: int64 */
+            occurrences: number;
+            /** @description 出错的请求占出过错的那些服务入口请求的百分比 */
+            errorRequestPct: number;
+            topService: string;
+            /** Format: int64 */
+            topServiceCount: number;
+            /** @description 出现最多的服务占这段时间全部次数的百分比 */
+            topServicePct: number;
+            byState: components["schemas"]["ErrorStateCounts"];
+        };
+        ErrorStepCounts: {
+            /** @description 新出现或又出现的那几种 */
+            fresh: number[];
+            old: number[];
+        };
+        ErrorGroupList: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+            rules: components["schemas"]["ErrorGroupRules"];
+            summary: components["schemas"]["ErrorGroupSummary"];
+            perStep: components["schemas"]["ErrorStepCounts"];
+            items: components["schemas"]["ErrorGroupItem"][];
+            /** @description 种类太多，只算了次数最多的那些 */
+            truncated: boolean;
+            /** @description 没有 traces.read，样例信息置空 */
+            contentHidden: boolean;
+        };
+        ErrorStackFrame: {
+            function: string;
+            file: string;
+            /** @description 不知道为 0 */
+            line: number;
+            /**
+             * @description own 自己的代码；lib 标准库、运行时与第三方库
+             * @enum {string}
+             */
+            class: "own" | "lib";
+        };
+        ErrorStack: {
+            /** @description 从出错的那一帧往外 */
+            frames: components["schemas"]["ErrorStackFrame"][];
+            libFrames: number;
+            truncated: boolean;
+        };
+        ErrorKill: {
+            /** Format: date-time */
+            at: string;
+            pod: string;
+            container: string;
+            /** @description K8s 原样（OOMKilled、Error 等） */
+            reason: string;
+        };
+        ErrorDimension: {
+            /** @enum {string} */
+            field: "pod" | "version" | "node";
+            value: string;
+            /** Format: int64 */
+            count: number;
+            pct: number;
+        };
+        ErrorSampleView: {
+            traceId: string;
+            spanId: string;
+            /** Format: date-time */
+            at: string;
+            durationMs: number;
+            pod: string;
+            message: string;
+        };
+        ErrorLogLine: {
+            /** Format: date-time */
+            at: string;
+            service: string;
+            severity: string;
+            body: string;
+            traceId: string;
+        };
+        ErrorEpisodeView: {
+            /** Format: date-time */
+            startedAt: string;
+            /** @description 还没结束为空串 */
+            endedAt: string;
+            /** Format: int64 */
+            count: number;
+            incidentId: string;
+        };
+        ErrorDetailLocks: {
+            /** @description 没有 traces.read：堆栈、样例、信息 */
+            content: boolean;
+            /** @description 没有 logs.read：日志 */
+            logs: boolean;
+        };
+        ErrorGroupDetail: {
+            group: components["schemas"]["ErrorGroupItem"];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+            rules: components["schemas"]["ErrorGroupRules"];
+            /** @description 同一个命名空间里，最近一次终止落在这段时间的容器 */
+            kills: components["schemas"]["ErrorKill"][];
+            dimensions: components["schemas"]["ErrorDimension"][];
+            /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
+            stack: components["schemas"]["ErrorStack"] | null;
+            samples: components["schemas"]["ErrorSampleView"][];
+            logs: components["schemas"]["ErrorLogLine"][];
+            episodes: components["schemas"]["ErrorEpisodeView"][];
+            locks: components["schemas"]["ErrorDetailLocks"];
+        };
+        /** @enum {string} */
+        ProfileKind: "cpu" | "heap" | "goroutine";
+        /**
+         * @description own 自己的代码；lib 库和运行时；blocked 协程停住的地方；other 占比太小合并的「其它」
+         * @enum {string}
+         */
+        ProfileClass: "own" | "lib" | "blocked" | "other";
+        ProfileNode: {
+            /** @description 函数名；「其它」为空串 */
+            name: string;
+            /**
+             * Format: int64
+             * @description 累计值（含所有子节点）
+             */
+            value: number;
+            class: components["schemas"]["ProfileClass"];
+            children: components["schemas"]["ProfileNode"][];
+        };
+        ProfileTopItem: {
+            label: {
+                /**
+                 * @description 常见的等待给代码；其余为空串，显示 raw
+                 * @enum {string}
+                 */
+                code: "" | "profile.idle_conns" | "profile.runtime_bg" | "profile.telemetry";
+                raw: string;
+            };
+            /** Format: int64 */
+            value: number;
+            class: components["schemas"]["ProfileClass"];
+        };
+        ProfileNote: {
+            /** @enum {string} */
+            code: "profile.blocked_on_db" | "profile.blocked_most" | "profile.top_own" | "profile.top_lib";
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 不写 additionalProperties false：Profile 用 allOf 在它基础上加字段 */
+        ProfileSummary: {
+            id: string;
+            kind: components["schemas"]["ProfileKind"];
+            pod: string;
+            seconds: number;
+            /** Format: date-time */
+            capturedAt: string;
+            requestedBy: {
+                /** @enum {string} */
+                kind: "user" | "plan";
+                name: string;
+                planId: string;
+            };
+            total: {
+                /** Format: int64 */
+                value: number;
+                /** @enum {string} */
+                unit: "nanoseconds" | "bytes" | "goroutines";
+            };
+            note: components["schemas"]["ProfileNote"] | null;
+            sizeBytes: number;
+        };
+        Profile: components["schemas"]["ProfileSummary"] & {
+            namespace: string;
+            service: string;
+            tree: components["schemas"]["ProfileNode"];
+            top: components["schemas"]["ProfileTopItem"][];
+        };
+        ProfileList: {
+            items: components["schemas"]["ProfileSummary"][];
+        };
+        ProfileTargets: {
+            instrumented: boolean;
+            /** @enum {string} */
+            reason: "" | "no_pods" | "no_pprof_port";
+            pods: {
+                name: string;
+                ready: boolean;
+            }[];
+            kinds: components["schemas"]["ProfileKind"][];
+            cpuSeconds: number[];
+            portName: string;
+        };
+        ProfileCaptureRequest: {
+            clusterId: string;
+            namespace: string;
+            service: string;
+            pod: string;
+            kind: components["schemas"]["ProfileKind"];
+            /** @description 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0 */
+            seconds: number;
+        };
+        /**
+         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @enum {string}
+         */
+        DetectorKey: "baseline" | "container" | "agent_offline" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -1628,6 +2177,14 @@ export interface components {
             recentCrashSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
+            /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
+            failAfter?: number;
+            /** @description 从外面打不开：默认多久打一次 */
+            probeIntervalSeconds?: number;
+            /** @description 证书快到期：剩余不到几天 */
+            certWarnDays?: number;
+            /** @description 证书快到期：回看几天有没有续期 */
+            certRenewLookbackDays?: number;
         };
         Detector: {
             key: components["schemas"]["DetectorKey"];
@@ -1639,6 +2196,255 @@ export interface components {
         };
         DetectorUpdate: {
             enabled: boolean;
+        };
+        /** @description 四段各用了多久（毫秒）；没走到的段为 0 */
+        ProbePhases: {
+            dns: number;
+            connect: number;
+            tls: number;
+            ttfb: number;
+        };
+        ProbeLast: {
+            at: string;
+            /** @description 没收到回应为 0 */
+            statusCode: number;
+            /** @enum {string} */
+            errorType: "" | "dns" | "connect" | "tls" | "timeout" | "other";
+            phasesMs: components["schemas"]["ProbePhases"];
+            totalMs: number;
+        };
+        ProbeCert: {
+            notAfter: string;
+            daysLeft: number;
+            /** @description 回看期内到期时间往后推过（续过期） */
+            renewing: boolean;
+            /** @description 剩余不到 certWarnDays 天且没有续期迹象 */
+            expiring: boolean;
+        };
+        ProbeBar: {
+            from: string;
+            /** @enum {string} */
+            state: "ok" | "partial" | "down" | "none";
+        };
+        ProbeItem: {
+            host: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            /** @enum {string} */
+            state: "ok" | "failing" | "down" | "unknown";
+            consecutiveFailures: number;
+            failAfter: number;
+            bars: components["schemas"]["ProbeBar"][];
+            last: components["schemas"]["ProbeLast"] | null;
+            cert: components["schemas"]["ProbeCert"] | null;
+            /** @enum {string} */
+            tag: "reachable" | "unreachable" | "cert_expiring" | "no_data";
+        };
+        ProbeList: {
+            items: components["schemas"]["ProbeItem"][];
+            barSeconds: number;
+            certWarnDays: number;
+        };
+        ProbeSeriesPoint: {
+            at: string;
+            count: number;
+            failed: number;
+            phasesMs: components["schemas"]["ProbePhases"];
+            totalMs: number;
+        };
+        ProbeSeries: {
+            host: string;
+            window: string;
+            bucketSeconds: number;
+            points: components["schemas"]["ProbeSeriesPoint"][];
+        };
+        ProbeTargetView: {
+            host: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            intervalSeconds: number;
+            failAfter: number;
+            /** @description false = 用的默认值 */
+            configured: boolean;
+            updatedBy: string;
+            updatedAt: string;
+        };
+        ProbeConfigOptions: {
+            expects: ("2xx" | "2xx_3xx")[];
+            intervalMin: number;
+            intervalMax: number;
+            failAfterMin: number;
+            failAfterMax: number;
+        };
+        ProbeConfigList: {
+            items: components["schemas"]["ProbeTargetView"][];
+            options: components["schemas"]["ProbeConfigOptions"];
+        };
+        ProbeConfigInput: {
+            clusterId: string;
+            path: string;
+            /** @enum {string} */
+            expect: "2xx" | "2xx_3xx";
+            intervalSeconds: number;
+            failAfter: number;
+        };
+        /** @description 容量的参数（后端定，页面上的说明按它写） */
+        CapacityParams: {
+            historyDays: number;
+            minDays: number;
+            horizonDays: number;
+            warnDays: number;
+            critDays: number;
+            alertPct: number;
+            usageWindowDays: number;
+            minUsageHours: number;
+            overRatio: number;
+            tightRatio: number;
+            suggestFactor: number;
+            limitFactor: number;
+            /** Format: int64 */
+            memStepBytes: number;
+            cpuStepCores: number;
+        };
+        CapacitySubject: {
+            namespace: string;
+            name: string;
+        };
+        /** @description 多久用完 */
+        CapacityEta: {
+            /** @enum {string} */
+            state: "days" | "never" | "insufficient_data" | "already";
+            /** @description state = days 时的中间估计 */
+            days: number | null;
+            /** @description 80% 可能的范围里最早满的日期（UTC 日历日）；没有为空串 */
+            earliest: string;
+            /** @description 80% 可能的范围里最晚满的日期；范围下沿不涨时为空串 */
+            latest: string;
+        };
+        CapacityForecast: {
+            key: string;
+            /** @enum {string} */
+            kind: "volume" | "node_memory" | "pod_slots";
+            subject: components["schemas"]["CapacitySubject"];
+            /** Format: int64 */
+            capacityBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+            nowPct: number;
+            /** @description 每周涨几个百分点；数据不够时为 null */
+            weeklyGrowthPct: number | null;
+            /** @description 有几天的数据 */
+            days: number;
+            eta: components["schemas"]["CapacityEta"];
+            /** @enum {string} */
+            tone: "" | "warn" | "crit";
+        };
+        CapacityPoint: {
+            day: string;
+            value: number;
+        };
+        CapacityProjectionPoint: {
+            day: string;
+            value: number;
+            low: number;
+            high: number;
+        };
+        CapacityForecastDetail: {
+            item: components["schemas"]["CapacityForecast"];
+            history: components["schemas"]["CapacityPoint"][];
+            projection: components["schemas"]["CapacityProjectionPoint"][];
+            /** @description 中间估计满的日期；不会满或数据不够为空串 */
+            fullAt: string;
+            alertLine: number;
+            computedAt: string;
+        };
+        CapacityWorkload: {
+            /** @enum {string} */
+            kind: "Deployment" | "StatefulSet" | "DaemonSet";
+            namespace: string;
+            name: string;
+        };
+        CapacityFirst: {
+            key: string;
+            days: number;
+        };
+        CapacityOverRequested: {
+            /** Format: int64 */
+            bytes: number;
+            services: number;
+        };
+        CapacityUnderRequested: {
+            count: number;
+            items: components["schemas"]["CapacityWorkload"][];
+        };
+        CapacitySummary: {
+            /** @description 最先用完的那一项；没有会满的为 null */
+            first: components["schemas"]["CapacityFirst"] | null;
+            /** @description 内存的申请量占集群可分配内存的比例；没有快照时为 null */
+            requestedPct: number | null;
+            /** Format: int64 */
+            requestedBytes: number;
+            /** Format: int64 */
+            allocatableBytes: number;
+            overRequested: components["schemas"]["CapacityOverRequested"];
+            underRequested: components["schemas"]["CapacityUnderRequested"];
+        };
+        CapacityForecastList: {
+            items: components["schemas"]["CapacityForecast"][];
+            summary: components["schemas"]["CapacitySummary"];
+            /** @description 最近一次算的时刻；还没算过为空串 */
+            computedAt: string;
+            params: components["schemas"]["CapacityParams"];
+        };
+        /** @description 一项资源（CPU 单位是核，内存是字节；没有为 null） */
+        ResourceUse: {
+            request: number | null;
+            limit: number | null;
+            p95: number | null;
+            max: number | null;
+            /** @enum {string} */
+            verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
+        };
+        RightsizingContainer: {
+            name: string;
+            cpu: components["schemas"]["ResourceUse"];
+            memory: components["schemas"]["ResourceUse"];
+        };
+        RightsizingSuggestion: {
+            /** @enum {string} */
+            code: "raise_limit" | "raise_request" | "lower_request";
+            container: string;
+            /** @enum {string} */
+            resource: "cpu" | "memory";
+            from: number | null;
+            to: number;
+            /** @description 申请调低时所有 Pod 合计省下多少；其余为 0 */
+            savings: number;
+        };
+        RightsizingItem: {
+            workload: components["schemas"]["CapacityWorkload"];
+            pods: number;
+            containers: components["schemas"]["RightsizingContainer"][];
+            suggestion: components["schemas"]["RightsizingSuggestion"] | null;
+            /** @enum {string} */
+            verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
+            /** @description 能不能直接生成方案（方案目前只能改 Deployment） */
+            planable: boolean;
+            dataHours: number;
+        };
+        RightsizingRest: {
+            fine: number;
+            noData: number;
+        };
+        CapacityRightsizing: {
+            items: components["schemas"]["RightsizingItem"][];
+            rest: components["schemas"]["RightsizingRest"];
+            computedAt: string;
+            params: components["schemas"]["CapacityParams"];
+            /** @description 从容量页生成的方案（最近的在前） */
+            plans: components["schemas"]["ActionPlan"][];
         };
         ConditionInput: {
             clusterId: string;
@@ -2229,10 +3035,10 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "error.active" | "error.quiet" | "error.with_incident" | "error.kills" | "error.episodes" | "error.known";
         InsightAction: {
             /** @enum {string} */
-            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo";
+            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error";
             target: {
                 kind: string;
                 ref: string;
@@ -3095,6 +3901,8 @@ export interface components {
         From: string;
         /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
         To: string;
+        /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+        ErrorFingerprint: string;
         /** @description 服务账号 id */
         ServiceAccountId: number;
         /** @description 访问令牌 id */
@@ -4035,6 +4843,303 @@ export interface operations {
             };
         };
     };
+    listProfileTargets: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                namespace: string;
+                service: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileTargets"];
+                };
+            };
+            /** @description 缺参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProfiles: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                namespace: string;
+                service: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileList"];
+                };
+            };
+            /** @description 缺参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    captureProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileCaptureRequest"];
+            };
+        };
+        responses: {
+            /** @description 抓到了 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description 参数不合格，或这个 Pod 不能抓 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没抓到（连不上剖析端口或超时） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description 没有这次剖析 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProbes: {
+        parameters: {
+            query: {
+                cluster_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查不到探测结果 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listProbeConfig: {
+        parameters: {
+            query: {
+                cluster_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeConfigList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateProbeConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProbeConfigInput"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeTargetView"];
+                };
+            };
+            /** @description 配置不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群没有这个对外域名 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getProbeSeries: {
+        parameters: {
+            query: {
+                cluster_id: string;
+                window?: "1h" | "6h" | "24h" | "7d";
+            };
+            header?: never;
+            path: {
+                host: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProbeSeries"];
+                };
+            };
+            /** @description 参数不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查不到探测结果 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     listDetectors: {
         parameters: {
             query?: never;
@@ -4098,6 +5203,374 @@ export interface operations {
                 };
             };
             /** @description 没有这一项 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listCapacityForecasts: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没算过时 items 为空、computedAt 为空串） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityForecastList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 容量没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCapacityForecast: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots） */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityForecastDetail"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一项 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCapacityRightsizing: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没算过时 items 为空、computedAt 为空串） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityRightsizing"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 容量没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    proposeCapacityPlan: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                kind: "deployment" | "statefulset" | "daemonset";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 方案（待批准） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 参数不对，或这个对象现在不能生成方案（方案目前只能改 Deployment） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个工作负载没有建议 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listErrorGroups: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 只看这个服务 */
+                service?: string;
+                /** @description 只留这一种状态的（概况仍是全部） */
+                state?: components["schemas"]["ErrorGroupState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorGroupList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 错误合并没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等待 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getErrorGroup: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+                fingerprint: components["parameters"]["ErrorFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorGroupDetail"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等待 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    markErrorGroupKnown: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+                fingerprint: components["parameters"]["ErrorFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已标 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误（或还没记进库：刚出现的要等一两分钟） */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -5460,6 +6933,47 @@ export interface operations {
             };
         };
     };
+    getCapacityInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 容量没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     getSLOInsight: {
         parameters: {
             query: {
@@ -5540,6 +7054,98 @@ export interface operations {
                 };
             };
             /** @description 没有这个入口，或数据还没有就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getErrorsInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 错误合并没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getErrorInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 错误的指纹 */
+                key: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对（缺指纹） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误 */
             404: {
                 headers: {
                     [name: string]: unknown;

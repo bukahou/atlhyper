@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { forecastGeometry, nearestForecastPoint } from "./forecast";
+
+const hist = [
+  { day: "2026-11-29", value: 70 },
+  { day: "2026-11-30", value: 74 },
+  { day: "2026-12-01", value: 78 },
+];
+const proj = [
+  { day: "2026-12-02", value: 90, low: 85, high: 95 },
+  { day: "2026-12-03", value: 100, low: 92, high: 100 },
+];
+
+describe("forecastGeometry", () => {
+  it("实际的线从第一天到今天，往后推的虚线从今天接着画，满线与告警线换成坐标", () => {
+    const g = forecastGeometry(hist, proj, 85, 600, 230)!;
+    expect(g.points).toHaveLength(5);
+    expect(g.points.filter((p) => p.past)).toHaveLength(3);
+    expect(g.now.x).toBeCloseTo(g.points[2].x);
+    expect(g.projLine.startsWith(`M${g.now.x.toFixed(1)},`)).toBe(true);
+    expect(g.cone.endsWith("Z")).toBe(true);
+    expect(g.fullX).toBeCloseTo(g.points[4].x);
+    expect(g.alertY).toBeGreaterThan(g.fullY); // 告警线在满线下面
+    expect(g.xTicks[0].day).toBe("2026-11-29");
+    expect(g.xTicks[g.xTicks.length - 1].day).toBe("2026-12-03");
+  });
+  it("没有往后推（数据不够、不会满）时只画实际的线", () => {
+    const g = forecastGeometry(hist, [], null, 600, 230)!;
+    expect(g.projLine).toBe("");
+    expect(g.cone).toBe("");
+    expect(g.fullX).toBeNull();
+    expect(g.alertY).toBeNull();
+  });
+  it("点太少或太窄画不了", () => {
+    expect(forecastGeometry([hist[0]], [], 85, 600, 230)).toBeNull();
+    expect(forecastGeometry([], proj, 85, 600, 230)).toBeNull();
+    expect(forecastGeometry(hist, proj, 85, 40, 230)).toBeNull();
+  });
+  it("悬停找最近的点", () => {
+    const g = forecastGeometry(hist, proj, 85, 600, 230)!;
+    expect(nearestForecastPoint(g.points, g.points[3].x + 1)).toBe(3);
+  });
+});

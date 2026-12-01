@@ -1,0 +1,149 @@
+package probes
+
+import (
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/probe"
+)
+
+// renewTolerance 到期时间往后推超过这么多才算续过期（到期时间由「记录时刻 + 剩余秒数」算出，有几秒的抖动）
+const renewTolerance = time.Hour
+
+// effectiveTarget 一个域名生效的配置：配置过的取库里的，否则默认值
+func effectiveTarget(host string, stored map[string]*database.ProbeTarget) probe.Target {
+	if t, ok := stored[host]; ok {
+		return probe.Target{Host: host, Path: t.Path, Expect: t.Expect, IntervalSeconds: t.IntervalSeconds, FailAfter: t.FailAfter}
+	}
+	return probe.DefaultTarget(host)
+}
+
+// succeeded 按期望判一次结果算不算打得开：没收到回应一律不算
+func succeeded(statusCode int, errType, expect string) bool {
+	if errType != "" || statusCode == 0 {
+		return false
+	}
+	if expect == probe.Expect2xx3xx {
+		return statusCode >= 200 && statusCode < 400
+	}
+	return statusCode >= 200 && statusCode < 300
+}
+
+// consecutiveFailures 从最近一次往回数，连续几次没打开
+func consecutiveFailures(attempts []probe.Attempt, expect string) int {
+	n := 0
+	for _, a := range attempts {
+		if succeeded(a.StatusCode, a.ErrorType, expect) {
+			break
+		}
+		n++
+	}
+	return n
+}
+
+// buildBars 最近 24 小时每半小时一格（不论有没有数据，格数固定）
+func buildBars(buckets []probe.Bucket, expect string, now time.Time) []model.ProbeBar {
+	step := time.Duration(model.ProbeBarSeconds) * time.Second
+	byStart := make(map[int64]probe.Bucket, len(buckets))
+	for _, b := range buckets {
+		if at, err := time.Parse(time.RFC3339, b.At); err == nil {
+			byStart[at.Unix()] = b
+		}
+	}
+	first := now.UTC().Truncate(step).Add(-time.Duration(model.ProbeBarCount-1) * step)
+	out := make([]model.ProbeBar, 0, model.ProbeBarCount)
+	for i := 0; i < model.ProbeBarCount; i++ {
+		from := first.Add(time.Duration(i) * step)
+		b, ok := byStart[from.Unix()]
+		out = append(out, model.ProbeBar{From: from.Format(time.RFC3339), State: barState(b, ok, expect)})
+	}
+	return out
+}
+
+func barState(b probe.Bucket, ok bool, expect string) string {
+	if !ok || b.Count == 0 {
+		return model.ProbeBarNone
+	}
+	good := b.Class2
+	if expect == probe.Expect2xx3xx {
+		good += b.Class3
+	}
+	switch {
+	case good >= b.Count:
+		return model.ProbeBarOK
+	case good == 0:
+		return model.ProbeBarDown
+	}
+	return model.ProbeBarPartial
+}
+
+// buildCert 证书：还剩几天、回看期内有没有续过、算不算快到期
+func buildCert(l *probe.HostLatest, now time.Time) *model.ProbeCert {
+	if l == nil || l.CertNotAfter == "" {
+		return nil
+	}
+	notAfter, err := time.Parse(time.RFC3339, l.CertNotAfter)
+	if err != nil {
+		return nil
+	}
+	c := &model.ProbeCert{NotAfter: l.CertNotAfter, DaysLeft: int(notAfter.Sub(now).Hours() / 24)}
+	if minAt, err := time.Parse(time.RFC3339, l.CertNotAfterMin); err == nil {
+		c.Renewing = notAfter.Sub(minAt) > renewTolerance
+	}
+	c.Expiring = c.DaysLeft < model.ProbeCertWarnDays && !c.Renewing
+	return c
+}
+
+// buildItem 一个域名：现在的状态、状态条、最近一次、证书、标签
+func buildItem(t probe.Target, latest *probe.HostLatest, buckets []probe.Bucket, now time.Time) model.ProbeItem {
+	it := model.ProbeItem{
+		Host: t.Host, Path: t.Path, Expect: t.Expect, FailAfter: t.FailAfter,
+		State: model.ProbeStateUnknown, Bars: buildBars(buckets, t.Expect, now), Tag: model.ProbeTagNoData,
+	}
+	it.Cert = buildCert(latest, now)
+	if latest != nil && len(latest.Attempts) > 0 {
+		last := latest.Attempts[0]
+		it.Last = &model.ProbeLast{At: last.At, StatusCode: last.StatusCode, ErrorType: last.ErrorType, PhasesMs: latest.Phases, TotalMs: latest.TotalMs}
+		it.ConsecutiveFailures = consecutiveFailures(latest.Attempts, t.Expect)
+		switch {
+		case it.ConsecutiveFailures == 0:
+			it.State = model.ProbeStateOK
+		case it.ConsecutiveFailures >= t.FailAfter:
+			it.State = model.ProbeStateDown
+		default:
+			it.State = model.ProbeStateFailing
+		}
+	}
+	switch {
+	case it.State == model.ProbeStateDown:
+		it.Tag = model.ProbeTagUnreachable
+	case it.Cert != nil && it.Cert.Expiring:
+		it.Tag = model.ProbeTagCertExpiring
+	case it.State != model.ProbeStateUnknown:
+		it.Tag = model.ProbeTagReachable
+	}
+	return it
+}
+
+// statusOf 通知模块用的一行
+func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.ProbeHostStatus {
+	it := buildItem(t, latest, nil, now)
+	st := model.ProbeHostStatus{
+		Host: t.Host, Known: it.State != model.ProbeStateUnknown, Down: it.State == model.ProbeStateDown,
+		ConsecutiveFailures: it.ConsecutiveFailures, FailAfter: t.FailAfter,
+	}
+	if it.Last != nil {
+		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
+	}
+	if it.Cert != nil {
+		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
+	}
+	return st
+}
+
+// probeableHost 路由映射里的域名有通配的，不探测也不列
+func probeableHost(host string) bool {
+	return host != "" && !strings.Contains(host, "*")
+}

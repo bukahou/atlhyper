@@ -29,7 +29,8 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
   const { t } = useI18n();
   const b = t.ui.notify.cond.builtin;
   const save = useMutation(setDetectorMutation());
-  const span = (s: number) => spanText(s, t.ui.notify.duration);
+  // 心跳的门槛常在一分钟以内（如 45 秒）：不足一分钟时写秒，⛔ 不四舍五入成「1 分钟」
+  const span = (s: number) => (s < 60 ? fill(t.ui.notify.duration.seconds, { n: s }) : spanText(s, t.ui.notify.duration));
 
   const how = (d: Detector): string => {
     const p = d.params;
@@ -43,6 +44,10 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
       }
       case "agent_offline":
         return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+      case "probe_unreachable":
+        return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0) });
+      case "cert_expiring":
+        return fill(b.how.cert_expiring, { days: p.certWarnDays ?? 0, lookback: p.certRenewLookbackDays ?? 0 });
     }
   };
 

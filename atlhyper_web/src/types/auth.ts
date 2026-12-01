@@ -68,7 +68,7 @@ export type Permission =
   | "cluster.read" | "events.read" | "metrics.read" | "slo.read"
   | "apm.summary.read" | "logs.stats.read" | "aiops.read"
   | "workload.env.read" | "logs.read" | "traces.read" | "commands.read"
-  | "github.status.read" | "ai.chat"
+  | "github.status.read" | "ai.chat" | "profiles.read"
   | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read"
   | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage"
   | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";

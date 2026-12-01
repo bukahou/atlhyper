@@ -12,7 +12,9 @@ import (
 
 type fakeTrace struct{ d *apm.TraceDetail }
 
-func (f fakeTrace) TraceDetail(context.Context, string, string) (*apm.TraceDetail, error) { return f.d, nil }
+func (f fakeTrace) TraceDetail(context.Context, string, string) (*apm.TraceDetail, error) {
+	return f.d, nil
+}
 
 func TestTraceInsight(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)

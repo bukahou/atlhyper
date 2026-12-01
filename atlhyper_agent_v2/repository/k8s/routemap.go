@@ -85,6 +85,37 @@ func BuildRouteMap(routes []RouteEntry) map[string]string {
 	return result
 }
 
+// BuildHostBackends 汇总多条路由，产出 域名 → 后端 serviceKey（去重、排序）。
+// 没有后端的域名也列出（对应空切片）：它仍是对外地址，外部探测要打它
+func BuildHostBackends(routes []RouteEntry) map[string][]string {
+	acc := make(map[string]map[string]struct{})
+	for _, r := range routes {
+		for _, host := range r.Hostnames {
+			if host == "" {
+				continue
+			}
+			if acc[host] == nil {
+				acc[host] = make(map[string]struct{})
+			}
+			for _, backend := range r.Backends {
+				if backend != "" {
+					acc[host][backend] = struct{}{}
+				}
+			}
+		}
+	}
+	result := make(map[string][]string, len(acc))
+	for host, set := range acc {
+		backends := make([]string, 0, len(set))
+		for b := range set {
+			backends = append(backends, b)
+		}
+		sort.Strings(backends)
+		result[host] = backends
+	}
+	return result
+}
+
 // ──────────────────────────────────────────────────────────────
 // 从集群实际路由资源抽取 RouteEntry
 // ──────────────────────────────────────────────────────────────

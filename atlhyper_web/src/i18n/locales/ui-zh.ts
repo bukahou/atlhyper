@@ -2,12 +2,15 @@
  * 新界面（/next）的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
+import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
+import { errorsZh } from "./ui-errors-zh";
 import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
@@ -17,10 +20,13 @@ import { askZh } from "./ui-ask-zh";
 export const uiZh = {
   insight: insightZh,
   infra: infraZh,
+  capacity: capacityZh,
   resources: resourcesZh,
   ops: opsZh,
   services: servicesZh,
+  profiles: profilesZh,
   logs: logsZh,
+  errors: errorsZh,
   traces: tracesZh,
   slo: sloZh,
   incidents: incidentsZh,
@@ -176,11 +182,13 @@ export const uiZh = {
         aside: "不用配，可以关",
         colWhat: "发现什么",
         colHow: "怎么判断",
-        names: { baseline: "和平时比", container: "容器出问题", agent_offline: "Agent 失联" },
+        names: { baseline: "和平时比", container: "容器出问题", agent_offline: "Agent 失联", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期" },
         how: {
           baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；新出现的对象先学 {warmup} 次采样再判",
           container: "容器出现以下任一情况：{reasons}",
           agent_offline: "Agent 超过 {d}没有上报心跳。这一项只发告警，不开事件",
+          probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）。这一项只发告警，不开事件",
+          cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象。这一项只发告警，不开事件",
         },
         reasons: {
           CrashLoopBackOff: "反复崩溃",
@@ -192,7 +200,7 @@ export const uiZh = {
           NotReady: "就绪检查没过",
         },
         reasonSep: "、",
-        note: "关掉后不再因此开事件（Agent 失联是不再发告警），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
+        note: "关掉后不再因此开事件（Agent 失联与两项外部探测是不再发告警），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
         enabledToast: "已开启「{name}」",
         disabledToast: "已关闭「{name}」",
         failed: "没保存成功，请重试",
@@ -274,7 +282,7 @@ export const uiZh = {
     ruleRepeat: "没恢复时再提醒",
     ruleNamePlaceholder: "比如：严重的发给所有人",
     minSeverityHint: "低于这个的不走这条规则",
-    sources: { incident: "事件", heartbeat: "Agent 失联", k8s_event: "K8s 事件" },
+    sources: { incident: "事件", heartbeat: "Agent 失联", k8s_event: "K8s 事件", probe: "外部探测" },
     tryIt: "试一下",
     tryLead: "不确定一条告警会发给谁？",
     tryBody: "填上集群、来源和严重度，马上告诉你会匹配哪条规则、发给哪些人。",

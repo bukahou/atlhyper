@@ -13,7 +13,7 @@ export const zhNotifications: NotificationsTranslations = {
     policy: "通知策略",
   },
   severity: { low: "低", medium: "中", high: "高", critical: "严重" },
-  source: { incident: "AIOps 事件", heartbeat: "Agent 心跳", k8s_event: "K8s 事件" },
+  source: { incident: "AIOps 事件", heartbeat: "Agent 心跳", k8s_event: "K8s 事件", probe: "外部探测" },
   kind: {
     firing: "触发",
     escalated: "升级",

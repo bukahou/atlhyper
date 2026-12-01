@@ -1,0 +1,132 @@
+package insight
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// ErrorsSource 错误页与错误详情的数据：就是这两页自己显示的列表与详情（errorgroups.Service 满足）
+type ErrorsSource interface {
+	List(ctx context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error)
+	Detail(ctx context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error)
+}
+
+// 与错误页同一个对齐：终点对齐到 30 秒、最多 7 天，页面随后来要结论时落到同一个查询上（缓存）
+const (
+	errorsAlignTo     = 30 * time.Second
+	errorsMaxWindow   = 7 * 24 * time.Hour
+	errorsTopActionsN = 1
+)
+
+func errorsWindow(req Request) (time.Time, time.Time) {
+	span := req.To.Sub(req.From)
+	if span > errorsMaxWindow {
+		span = errorsMaxWindow
+	}
+	to := req.To.UTC().Truncate(errorsAlignTo)
+	return to.Add(-span), to
+}
+
+// buildErrors 错误页：几种、共几次；新出现 / 又出现 / 变多各几种；出现最多的服务；按钮去最多的那一种或它同时的事件
+func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Insight, error) {
+	from, to := errorsWindow(req)
+	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	return errorsInsight(l), nil
+}
+
+func errorsInsight(l *model.ErrorGroupList) *model.Insight {
+	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
+	if l.Summary.Kinds == 0 {
+		out.Headline = model.NewPhrase(CodeErrorsNone, nil)
+		return out
+	}
+	out.Headline = model.NewPhrase(CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
+	c := l.Summary.ByState
+	if c.New > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFresh, map[string]any{"n": c.New}))
+	}
+	if c.Back > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsBack, map[string]any{"n": c.Back, "quietHours": l.Rules.QuietHours}))
+	}
+	if c.Rising > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsRising, map[string]any{"n": c.Rising, "factor": l.Rules.RisingFactor, "days": l.Rules.BaselineDays}))
+	}
+	if c.New+c.Back+c.Rising > 0 {
+		out.Tone = model.ToneWarn
+	} else {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsCalm, nil))
+	}
+	if l.Summary.TopService != "" && l.Summary.Occurrences > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsTop, map[string]any{
+			"service": l.Summary.TopService, "pct": l.Summary.TopServicePct,
+		}))
+	}
+	// 按钮：新出现 / 又出现里最多的那一种同时有事件就去事件，否则去次数最多的那一种
+	for _, it := range l.Items {
+		if (it.State == model.ErrorStateNew || it.State == model.ErrorStateBack) && it.IncidentID != "" {
+			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: it.IncidentID}})
+			return out
+		}
+	}
+	if len(l.Items) >= errorsTopActionsN {
+		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewError, Target: model.InsightTarget{Kind: "error", Ref: l.Items[0].Fingerprint}})
+	}
+	return out
+}
+
+// buildError 错误详情（key = 指纹）：这一回从什么时候开始、这段时间几次；没出现时说最近一次；
+// 和哪个事件同时、同一段时间有没有容器被终止、以前出现过几回、是不是标了已知
+func buildError(ctx context.Context, src ErrorsSource, req Request) (*model.Insight, error) {
+	if req.Key == "" {
+		return nil, fmt.Errorf("%w: 缺少 key（错误的指纹）", ErrInvalidParams)
+	}
+	from, to := errorsWindow(req)
+	d, err := src.Detail(ctx, errorgroups.DetailQuery{ClusterID: req.ClusterID, Fingerprint: req.Key, From: from, To: to})
+	if errors.Is(err, model.ErrErrorGroupNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return errorInsight(d), nil
+}
+
+func errorInsight(d *model.ErrorGroupDetail) *model.Insight {
+	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
+	g := d.Group
+	if g.Count == 0 {
+		out.Headline = model.NewPhrase(CodeErrorQuiet, map[string]any{"lastAt": g.LastSeen})
+	} else {
+		startedAt := g.FirstSeen
+		if len(d.Episodes) > 0 && d.Episodes[0].EndedAt == "" {
+			startedAt = d.Episodes[0].StartedAt
+		}
+		out.Headline = model.NewPhrase(CodeErrorActive, map[string]any{"startedAt": startedAt, "count": g.Count})
+		out.Tone = model.ToneWarn
+		if g.State == model.ErrorStateNew || g.State == model.ErrorStateBack || g.State == model.ErrorStateRising {
+			out.Tone = model.ToneCrit
+		}
+	}
+	if g.IncidentID != "" {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorWithIncident, map[string]any{"incidentId": g.IncidentID}))
+		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: g.IncidentID}})
+	}
+	if len(d.Kills) > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorKills, map[string]any{"n": len(d.Kills), "firstAt": d.Kills[0].At}))
+	}
+	if n := len(d.Episodes); n > 1 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorEpisodes, map[string]any{"n": n}))
+	}
+	if g.Known {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorKnown, nil))
+	}
+	return out
+}

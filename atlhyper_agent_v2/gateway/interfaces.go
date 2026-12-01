@@ -24,6 +24,7 @@ import (
 
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
 )
 
 // MasterGateway Master 通信接口
@@ -68,4 +69,9 @@ type MasterGateway interface {
 	//
 	// HTTP: POST /agent/heartbeat
 	Heartbeat(ctx context.Context) error
+
+	// GetProbeTargets 拉外部探测的配置（只含配置过的域名，其余用默认值）
+	//
+	// HTTP: GET /agent/probe-targets
+	GetProbeTargets(ctx context.Context) ([]probe.Target, error)
 }

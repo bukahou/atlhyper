@@ -1,0 +1,61 @@
+/**
+ * 容量页的显示格式（纯函数）：后端给的种类、天数、核数、字节 → 句子与量条的位置。
+ * 只管怎么写出来；什么算紧急、建议改成多少都由后端判好了。
+ */
+import type { CapacityForecast, ResourceUse } from "@/api/capacity";
+import type { UiTranslations } from "@/types/i18n-ui";
+import { formatBytes } from "@/lib/format";
+import { fill } from "@/ui/format/template";
+import type { Tone } from "@/ui/primitives/basic";
+
+type CapacityCopy = UiTranslations["capacity"];
+
+export function forecastLabel(f: CapacityForecast, s: CapacityCopy): string {
+  return fill(s.forecasts.kinds[f.kind], { name: f.subject.name });
+}
+
+export function forecastSub(f: CapacityForecast, s: CapacityCopy): string {
+  return fill(s.forecasts.subs[f.kind], { namespace: f.subject.namespace, capacity: formatBytes(f.capacityBytes, 0) });
+}
+
+/** 多久用完：两个月以内按天说，再往后按月说 */
+export function etaText(f: CapacityForecast, s: CapacityCopy): string {
+  const e = s.forecasts.eta;
+  switch (f.eta.state) {
+    case "already":
+      return e.already;
+    case "never":
+      return e.never;
+    case "insufficient_data":
+      return e.insufficient;
+  }
+  const days = f.eta.days ?? 0;
+  return days < 60 ? fill(e.days, { n: Math.max(1, Math.round(days)) }) : fill(e.months, { n: Math.round(days / 30) });
+}
+
+/** 标签：紧急 / 要处理 / 有余量 / 待观察（数据不够） */
+export function forecastTag(f: CapacityForecast): { tone: Tone; key: "crit" | "warn" | "ok" | "insufficient" } {
+  if (f.tone === "crit") return { tone: "crit", key: "crit" };
+  if (f.tone === "warn") return { tone: "warn", key: "warn" };
+  if (f.eta.state === "insufficient_data") return { tone: "", key: "insufficient" };
+  return { tone: "", key: "ok" };
+}
+
+export function weeklyText(f: CapacityForecast, s: CapacityCopy): string {
+  if (f.weeklyGrowthPct === null) return "—";
+  return f.weeklyGrowthPct <= 0 ? s.forecasts.flat : fill(s.forecasts.weekly, { pct: f.weeklyGrowthPct.toFixed(1) });
+}
+
+/** 一项资源的量：CPU 写核数（去掉多余的 0），内存写字节 */
+export function amountText(resource: "cpu" | "memory", v: number, s: CapacityCopy): string {
+  if (resource === "cpu") return fill(s.rightsizing.cores, { n: String(Math.round(v * 100) / 100) });
+  return formatBytes(v, v >= 1024 ** 3 ? 1 : 0);
+}
+
+/** 量条：底是上限（没写上限时取申请与实际里大的再留两成），蓝条是实际 P95，竖线是申请 */
+export function resourceBar(u: ResourceUse): { usePct: number; reqPct: number | null; tone: Tone } {
+  const base = u.limit ?? Math.max(u.request ?? 0, u.p95 ?? 0) * 1.25;
+  const pct = (v: number | null) => (v === null || !(base > 0) ? null : Math.min(100, (v / base) * 100));
+  const tone: Tone = u.verdict === "tight" ? "crit" : u.verdict === "under" ? "warn" : "";
+  return { usePct: pct(u.p95) ?? 0, reqPct: pct(u.request), tone };
+}

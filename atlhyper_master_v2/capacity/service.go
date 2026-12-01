@@ -1,0 +1,448 @@
+package capacity
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
+	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
+)
+
+var log = logger.Module("Capacity")
+
+// 结果的种类（capacity_results.kind）与整个集群那一行的键
+const (
+	kindForecast    = "forecast"
+	kindRightsizing = "rightsizing"
+	rightsizingKey  = "all"
+)
+
+const (
+	// staleDays 对象这么多天没有新数据（PVC 删了、节点下了）就删掉它的预测
+	staleDays = 7
+	// dailySince 每次取最近 8 天每天的最大值（ClickHouse 只留 7 天，多一天把跨零点的那天取全）
+	dailySince = 8 * 24 * time.Hour
+)
+
+// Config 运行参数
+type Config struct {
+	Params       model.CapacityParams
+	RefreshEvery time.Duration // 多久算一次；0 = 6 小时
+	StartDelay   time.Duration // 启动后多久算第一次（等 Agent 连上、快照到齐）；0 = 1 分钟
+	CmdTimeout   time.Duration // 经 Agent 的一次查询的上限；0 = 60 秒
+}
+
+// Service Capacity 的实现，也负责定时计算
+type Service struct {
+	repo     database.CapacityResultRepository
+	cmds     CommandRunner
+	snaps    SnapshotReader
+	clusters ClusterLister
+	plans    PlanProposer
+	cfg      Config
+	now      func() time.Time
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	wg     sync.WaitGroup
+}
+
+// NewCapacityService 创建容量服务；plans 为 nil 时不能生成方案
+func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunner, snaps SnapshotReader, clusters ClusterLister, plans PlanProposer, cfg Config) *Service {
+	if cfg.RefreshEvery <= 0 {
+		cfg.RefreshEvery = 6 * time.Hour
+	}
+	if cfg.StartDelay <= 0 {
+		cfg.StartDelay = time.Minute
+	}
+	if cfg.CmdTimeout <= 0 {
+		cfg.CmdTimeout = 60 * time.Second
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel}
+}
+
+// Start 启动后等一会儿算第一次，之后每 RefreshEvery 算一次
+func (s *Service) Start() {
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		wait := time.NewTimer(s.cfg.StartDelay)
+		defer wait.Stop()
+		select {
+		case <-s.ctx.Done():
+			return
+		case <-wait.C:
+		}
+		s.refreshAll()
+		t := time.NewTicker(s.cfg.RefreshEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-s.ctx.Done():
+				return
+			case <-t.C:
+				s.refreshAll()
+			}
+		}
+	}()
+	log.Info("容量计算已启动", "every", s.cfg.RefreshEvery.String())
+}
+
+// Stop 停止计算并等这一轮结束
+func (s *Service) Stop() {
+	s.cancel()
+	s.wg.Wait()
+}
+
+func (s *Service) refreshAll() {
+	agents, err := s.clusters.ListAgents()
+	if err != nil {
+		log.Warn("读集群列表失败，这一轮容量不算", "err", err)
+		return
+	}
+	seen := map[string]bool{}
+	for _, a := range agents {
+		if a.ClusterID == "" || seen[a.ClusterID] {
+			continue
+		}
+		seen[a.ClusterID] = true
+		ctx, cancel := context.WithTimeout(s.ctx, 3*s.cfg.CmdTimeout)
+		if err := s.Refresh(ctx, a.ClusterID); err != nil {
+			log.Warn("容量计算失败", "cluster", a.ClusterID, "err", err)
+		}
+		cancel()
+	}
+}
+
+// freshEntry 这一轮新取到的一个对象
+type freshEntry struct {
+	item   model.CapacityForecast
+	points []model.CapacityPoint
+}
+
+// Refresh 算一个集群：每天的最大值并进历史 → 预测；实际用量 + 快照 → 申请的和实际用的。
+// 取不到 Agent 的数据时已有的历史照旧，不删任何预测（宁可旧，不丢）
+func (s *Service) Refresh(ctx context.Context, clusterID string) error {
+	now := s.now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	snap, _ := s.snaps.GetSnapshot(clusterID)
+
+	fresh := map[string]freshEntry{}
+	var daily metrics.CapacityDaily
+	dailyErr := s.query(ctx, clusterID, command.MetricsCapacityDaily, dailySince, &daily)
+	if dailyErr != nil {
+		log.Warn("取每天的最大用量失败，沿用已有的历史", "cluster", clusterID, "err", dailyErr)
+	} else {
+		collectDaily(fresh, &daily)
+	}
+	if e, ok := podSlotsToday(snap, today); ok {
+		fresh[e.item.Key] = e
+	}
+
+	existing, err := s.repo.List(ctx, clusterID, kindForecast)
+	if err != nil {
+		return fmt.Errorf("读已有的预测: %w", err)
+	}
+	old := map[string]model.CapacityForecastDetail{}
+	for _, r := range existing {
+		var d model.CapacityForecastDetail
+		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
+			log.Warn("库里的预测解析失败，重新累积", "cluster", clusterID, "key", r.Key, "err", err)
+			continue
+		}
+		old[r.Key] = d
+	}
+
+	keys := map[string]bool{}
+	for k := range fresh {
+		keys[k] = true
+	}
+	for k := range old {
+		keys[k] = true
+	}
+	stale := today.AddDate(0, 0, -staleDays).Format(dayLayout)
+	for key := range keys {
+		f, hasFresh := fresh[key]
+		prev, hasOld := old[key]
+		item := f.item
+		if !hasFresh {
+			item = prev.Item
+		}
+		history := mergeHistory(prev.History, f.points, today, s.cfg.Params.HistoryDays)
+		if !hasFresh && dailyErr == nil && (len(history) == 0 || history[len(history)-1].Day < stale) {
+			if err := s.repo.Delete(ctx, clusterID, kindForecast, key); err != nil {
+				return fmt.Errorf("删过期的预测 %s: %w", key, err)
+			}
+			continue
+		}
+		if !hasOld && len(history) == 0 {
+			continue
+		}
+		detail := forecastOf(item, history, today, s.cfg.Params)
+		detail.ComputedAt = now.Format(time.RFC3339)
+		if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
+			return err
+		}
+	}
+
+	var usage []metrics.ContainerUsage
+	if err := s.query(ctx, clusterID, command.MetricsCapacityUsage, time.Duration(s.cfg.Params.UsageWindowDays)*24*time.Hour, &usage); err != nil {
+		log.Warn("取实际用量失败，「申请的和实际用的」沿用上一次的结果", "cluster", clusterID, "err", err)
+		return nil
+	}
+	if snap == nil {
+		return nil
+	}
+	rs := rightsize(indexWorkloads(snap), usage, s.cfg.Params, planable)
+	rs.ComputedAt = now.Format(time.RFC3339)
+	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rs)
+}
+
+// collectDaily 节点内存与 PVC 的每天最大值 → 各自一项
+func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
+	for _, n := range daily.Nodes {
+		key := model.CapacityKindNodeMemory + ":" + n.Node
+		e := fresh[key]
+		e.item = model.CapacityForecast{Key: key, Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: n.Node},
+			CapacityBytes: n.TotalBytes, UsedBytes: int64(n.MaxPct / 100 * float64(n.TotalBytes))}
+		e.points = append(e.points, model.CapacityPoint{Day: n.Day, Value: round1(n.MaxPct)})
+		fresh[key] = e
+	}
+	for _, v := range daily.Volumes {
+		if v.CapacityBytes <= 0 {
+			continue
+		}
+		key := model.CapacityKindVolume + ":" + v.Namespace + ":" + v.PVC
+		e := fresh[key]
+		e.item = model.CapacityForecast{Key: key, Kind: model.CapacityKindVolume, Subject: model.CapacitySubject{Namespace: v.Namespace, Name: v.PVC},
+			CapacityBytes: v.CapacityBytes, UsedBytes: v.MaxUsedBytes}
+		e.points = append(e.points, model.CapacityPoint{Day: v.Day, Value: round1(float64(v.MaxUsedBytes) / float64(v.CapacityBytes) * 100)})
+		fresh[key] = e
+	}
+}
+
+// podSlotsToday 集群按内存的申请量还能放多少：没结束的 Pod 申请的内存合计 ÷ 所有节点可分配的内存
+func podSlotsToday(snap *cluster.ClusterSnapshot, today time.Time) (freshEntry, bool) {
+	requested, allocatable := memoryRequested(snap)
+	if allocatable <= 0 {
+		return freshEntry{}, false
+	}
+	key := model.CapacityKindPodSlots
+	pct := round1(float64(requested) / float64(allocatable) * 100)
+	return freshEntry{
+		item:   model.CapacityForecast{Key: key, Kind: model.CapacityKindPodSlots, CapacityBytes: allocatable, UsedBytes: requested},
+		points: []model.CapacityPoint{{Day: today.Format(dayLayout), Value: pct}},
+	}, true
+}
+
+func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int64) {
+	if snap == nil {
+		return 0, 0
+	}
+	for i := range snap.Nodes {
+		allocatable += model_v3.ParseMemory(snap.Nodes[i].Allocatable.Memory)
+	}
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		if p.Status.Phase == "Succeeded" || p.Status.Phase == "Failed" {
+			continue
+		}
+		for _, c := range p.Containers {
+			requested += model_v3.ParseMemory(c.Requests["memory"])
+		}
+	}
+	return requested, allocatable
+}
+
+// planable 方案目前能改的对象
+func planable(kind string) bool { return slices.Contains(model.PlanTargetKinds, kind) }
+
+func (s *Service) query(ctx context.Context, clusterID, sub string, since time.Duration, out any) error {
+	params := command.QueryMetricsParams{SubAction: sub, Since: since.String()}
+	if err := params.Validate(); err != nil {
+		return err
+	}
+	res, err := s.cmds.ExecuteCommandSync(ctx, &model.CreateCommandRequest{ClusterID: clusterID, Action: command.ActionQueryMetrics,
+		Source: command.SourceWeb, Params: params.ToParams()}, s.cfg.CmdTimeout)
+	if err != nil {
+		return err
+	}
+	if !res.Success {
+		return fmt.Errorf("Agent 查询失败: %s", res.Error)
+	}
+	return json.Unmarshal([]byte(res.Output), out)
+}
+
+func (s *Service) save(ctx context.Context, clusterID, kind, key string, at time.Time, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Errorf("序列化 %s/%s: %w", kind, key, err)
+	}
+	if err := s.repo.Upsert(ctx, &database.CapacityResult{ClusterID: clusterID, Kind: kind, Key: key, ComputedAt: at, ResultJSON: string(b)}); err != nil {
+		return fmt.Errorf("保存 %s/%s: %w", kind, key, err)
+	}
+	return nil
+}
+
+// ==================== 读 ====================
+
+// Forecasts 见 Capacity
+func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.CapacityForecastList, error) {
+	rows, err := s.repo.List(ctx, clusterID, kindForecast)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.CapacityForecastList{Items: []model.CapacityForecast{}, Params: s.cfg.Params,
+		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityWorkload{}}}}
+	var latest time.Time
+	for _, r := range rows {
+		var d model.CapacityForecastDetail
+		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
+			return nil, fmt.Errorf("解析预测 %s: %w", r.Key, err)
+		}
+		out.Items = append(out.Items, d.Item)
+		if r.ComputedAt.After(latest) {
+			latest = r.ComputedAt
+		}
+		if d.Item.Kind == model.CapacityKindPodSlots {
+			pct := d.Item.NowPct
+			out.Summary.RequestedPct = &pct
+			out.Summary.RequestedBytes, out.Summary.AllocatableBytes = d.Item.UsedBytes, d.Item.CapacityBytes
+		}
+	}
+	sortForecasts(out.Items)
+	for _, it := range out.Items {
+		if it.Eta.State == model.CapacityEtaAlready {
+			out.Summary.First = &model.CapacityFirst{Key: it.Key}
+			break
+		}
+		if it.Eta.State == model.CapacityEtaDays {
+			out.Summary.First = &model.CapacityFirst{Key: it.Key, Days: *it.Eta.Days}
+			break
+		}
+	}
+	if !latest.IsZero() {
+		out.ComputedAt = latest.UTC().Format(time.RFC3339)
+	}
+
+	rs, err := s.loadRightsizing(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range rs.Items {
+		if sg := it.Suggestion; sg != nil && sg.Code == model.SuggestLowerRequest && sg.Resource == resourceMemory {
+			out.Summary.OverRequested.Bytes += int64(sg.Savings)
+			out.Summary.OverRequested.Services++
+		}
+		if it.Verdict == model.RightsizeTight || it.Verdict == model.RightsizeUnder {
+			out.Summary.UnderRequested.Count++
+			out.Summary.UnderRequested.Items = append(out.Summary.UnderRequested.Items, it.Workload)
+		}
+	}
+	return out, nil
+}
+
+// ForecastDetail 见 Capacity
+func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error) {
+	r, err := s.repo.Get(ctx, clusterID, kindForecast, key)
+	if err != nil {
+		return nil, err
+	}
+	if r == nil {
+		return nil, model.ErrCapacityNotFound
+	}
+	var d model.CapacityForecastDetail
+	if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
+		return nil, fmt.Errorf("解析预测 %s: %w", key, err)
+	}
+	return &d, nil
+}
+
+// Rightsizing 见 Capacity（从容量页生成的方案现取，状态随时在变）
+func (s *Service) Rightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
+	rs, err := s.loadRightsizing(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if s.plans != nil {
+		plans, err := s.plans.List(ctx, clusterID, "")
+		if err != nil {
+			return nil, fmt.Errorf("读方案: %w", err)
+		}
+		for _, p := range plans {
+			if p.Source == model.PlanSourceCapacity && len(rs.Plans) < model.CapacityPlansShown {
+				rs.Plans = append(rs.Plans, *p)
+			}
+		}
+	}
+	return rs, nil
+}
+
+// loadRightsizing 还没算过时是空的结果（参数照给）
+func (s *Service) loadRightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error) {
+	r, err := s.repo.Get(ctx, clusterID, kindRightsizing, rightsizingKey)
+	if err != nil {
+		return nil, err
+	}
+	out := &model.CapacityRightsizing{Items: []model.RightsizingItem{}, Plans: []model.ActionPlan{}}
+	if r != nil {
+		if err := json.Unmarshal([]byte(r.ResultJSON), out); err != nil {
+			return nil, fmt.Errorf("解析申请与实际: %w", err)
+		}
+		out.Plans = []model.ActionPlan{}
+	}
+	out.Params = s.cfg.Params
+	return out, nil
+}
+
+// ProposePlan 见 Capacity
+func (s *Service) ProposePlan(ctx context.Context, clusterID string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error) {
+	if s.plans == nil {
+		return nil, errors.New("方案服务没有接上")
+	}
+	rs, err := s.loadRightsizing(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range rs.Items {
+		if !strings.EqualFold(it.Workload.Kind, w.Kind) || it.Workload.Namespace != w.Namespace || it.Workload.Name != w.Name {
+			continue
+		}
+		if it.Suggestion == nil {
+			return nil, model.ErrCapacityNotFound
+		}
+		if !planable(it.Workload.Kind) {
+			return nil, model.ErrCapacityNotPlanable
+		}
+		return s.plans.ProposeChange(ctx, clusterID, model.PlanSourceCapacity, changeOf(it), actor)
+	}
+	return nil, model.ErrCapacityNotFound
+}
+
+// changeOf 建议 → 方案的改动：调上限写 limits，其余写 requests（只写要改的那一项）
+func changeOf(it model.RightsizingItem) model.PlanChange {
+	sg := it.Suggestion
+	c := model.PlanChange{Kind: model.ChangeSetResources, Container: sg.Container,
+		Target: model.PlanTarget{Kind: it.Workload.Kind, Namespace: it.Workload.Namespace, Name: it.Workload.Name}}
+	q := map[string]string{sg.Resource: kubeQuantity(sg.Resource, sg.To)}
+	if sg.Code == model.SuggestRaiseLimit {
+		c.Limits = q
+	} else {
+		c.Requests = q
+	}
+	return c
+}
+
+var _ Capacity = (*Service)(nil)

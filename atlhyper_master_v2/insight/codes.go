@@ -20,6 +20,10 @@ const (
 	ScopeSLODomain = "slo.domain"
 	// ScopeTrace 链路详情（key = traceId）
 	ScopeTrace = "trace"
+
+	ScopeCapacity = "capacity"
+	ScopeErrors   = "errors" // 错误页
+	ScopeError    = "error"  // 错误详情：key = 指纹
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -186,6 +190,38 @@ const (
 	CodeSLODomainLowTraffic = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
 )
 
+// 容量页（scope capacity）
+const (
+	CodeCapacityNone           = "capacity.none"            // {}：还没算过或没有可预测的对象
+	CodeCapacityNothingSoon    = "capacity.nothing_soon"    // {}：照现在的涨法没有会用完的
+	CodeCapacityFirstVolume    = "capacity.first_volume"    // {namespace, name, pct, days}：最先用完的是这个存储卷
+	CodeCapacityFirstNode      = "capacity.first_node"      // {name, pct, days}：最先用完的是这个节点的内存
+	CodeCapacityFirstPods      = "capacity.first_pods"      // {pct, days}：最先用完的是集群可分配的内存（按申请量）
+	CodeCapacityFullVolume     = "capacity.full_volume"     // {namespace, name}：这个存储卷已经满了
+	CodeCapacityFullNode       = "capacity.full_node"       // {name}：这个节点的内存已经满了
+	CodeCapacityFullPods       = "capacity.full_pods"       // {}：集群可分配的内存已经被申请满了
+	CodeCapacityOverRequested  = "capacity.over_requested"  // {services, memBytes}：几个服务申请的内存比实际用的多出一倍以上、合计多占多少
+	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
+)
+
+// 错误页与错误详情（S4）
+const (
+	CodeErrorsNone   = "errors.none"   // {}：这段时间没有出错
+	CodeErrorsSome   = "errors.some"   // {kinds, occurrences}：几种、共几次
+	CodeErrorsFresh  = "errors.fresh"  // {n}：几种是新出现的
+	CodeErrorsBack   = "errors.back"   // {n, quietHours}：几种是停了一阵又出现的
+	CodeErrorsRising = "errors.rising" // {n, factor, days}：几种比过去几天同一时段多了几倍以上
+	CodeErrorsCalm   = "errors.calm"   // {}：都是老问题，次数和平时差不多
+	CodeErrorsTop    = "errors.top"    // {service, pct}：出现最多的服务占多少
+
+	CodeErrorActive       = "error.active"        // {startedAt, count}：这一回从什么时候开始、这段时间几次
+	CodeErrorQuiet        = "error.quiet"         // {lastAt}：这段时间没有出现，最近一次是什么时候
+	CodeErrorWithIncident = "error.with_incident" // {incidentId}：和这起事件同时
+	CodeErrorKills        = "error.kills"         // {n, firstAt}：同一段时间同一个命名空间有几个容器被终止
+	CodeErrorEpisodes     = "error.episodes"      // {n}：以前一共出现过几回（含这一回）
+	CodeErrorKnown        = "error.known"         // {}：有人标了已知
+)
+
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
 const (
 	IssueImagePull = "image_pull"
@@ -205,6 +241,7 @@ const (
 	ActionViewService  = "view_service"  // target.ref = namespace/name
 	ActionViewIncident = "view_incident" // target.ref = 事件编号
 	ActionViewSLO      = "view_slo"      // target.ref = 入口域名
+	ActionViewError    = "view_error"    // target.ref = 错误的指纹
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -238,5 +275,9 @@ func AllCodes() []string {
 		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,
+		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
+		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
+		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop,
+		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 	}
 }

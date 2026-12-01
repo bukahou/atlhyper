@@ -17,6 +17,7 @@ import (
 	"AtlHyper/common"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
 )
 
 // masterGateway Master 通信实现
@@ -196,6 +197,30 @@ func (g *masterGateway) ReportResult(ctx context.Context, result *command.Result
 	}
 
 	return nil
+}
+
+// maxProbeTargetsBody 探测配置响应的上限（几百个域名也远小于它）
+const maxProbeTargetsBody = 1 << 20
+
+// GetProbeTargets 拉外部探测的配置
+func (g *masterGateway) GetProbeTargets(ctx context.Context) ([]probe.Target, error) {
+	req, err := g.newRequest(ctx, http.MethodGet, "/agent/probe-targets", nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("failed to send request: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, unexpectedStatusError(resp)
+	}
+	var body probe.TargetsResponse
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxProbeTargetsBody)).Decode(&body); err != nil {
+		return nil, fmt.Errorf("failed to decode probe targets: %w", err)
+	}
+	return body.Targets, nil
 }
 
 // Heartbeat 心跳

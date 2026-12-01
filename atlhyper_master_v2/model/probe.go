@@ -1,0 +1,156 @@
+package model
+
+import (
+	"errors"
+
+	"AtlHyper/model_v3/probe"
+)
+
+// 一个域名现在的状态（后端判，前端只上色）
+const (
+	ProbeStateOK      = "ok"      // 最近一次打得开
+	ProbeStateFailing = "failing" // 最近失败了，但还没到连续失败的次数
+	ProbeStateDown    = "down"    // 连续失败够次数：打不开
+	ProbeStateUnknown = "unknown" // 这段时间没有探测结果
+)
+
+// 状态条一格的状态
+const (
+	ProbeBarOK      = "ok"      // 这半小时都打得开
+	ProbeBarPartial = "partial" // 有失败
+	ProbeBarDown    = "down"    // 全部失败
+	ProbeBarNone    = "none"    // 没有探测
+)
+
+// 右侧的标签
+const (
+	ProbeTagReachable    = "reachable"
+	ProbeTagUnreachable  = "unreachable"
+	ProbeTagCertExpiring = "cert_expiring"
+	ProbeTagNoData       = "no_data"
+)
+
+// 判断用的参数（后端一处定义，随响应下发）
+const (
+	ProbeBarSeconds            = 1800 // 状态条一格半小时
+	ProbeBarCount              = 48   // 最近 24 小时
+	ProbeCertWarnDays          = 7    // 证书剩余不到几天算快到期
+	ProbeCertRenewLookbackDays = 3    // 回看几天判断有没有续期
+)
+
+// ProbeLast 最近一次探测
+type ProbeLast struct {
+	At         string       `json:"at"`
+	StatusCode int          `json:"statusCode"` // 没收到回应为 0
+	ErrorType  string       `json:"errorType"`  // 收到回应为空串；否则 dns / connect / tls / timeout / other
+	PhasesMs   probe.Phases `json:"phasesMs"`
+	TotalMs    float64      `json:"totalMs"`
+}
+
+// ProbeCert 证书
+type ProbeCert struct {
+	NotAfter string `json:"notAfter"`
+	DaysLeft int    `json:"daysLeft"`
+	// Renewing 回看期内到期时间往后推过（续过期）
+	Renewing bool `json:"renewing"`
+	Expiring bool `json:"expiring"` // 剩余不到 ProbeCertWarnDays 天且没有续期迹象
+}
+
+// ProbeBar 状态条的一格
+type ProbeBar struct {
+	From  string `json:"from"`
+	State string `json:"state"`
+}
+
+// ProbeItem 一个对外域名
+type ProbeItem struct {
+	Host                string     `json:"host"`
+	Path                string     `json:"path"`
+	Expect              string     `json:"expect"`
+	State               string     `json:"state"`
+	ConsecutiveFailures int        `json:"consecutiveFailures"`
+	FailAfter           int        `json:"failAfter"`
+	Bars                []ProbeBar `json:"bars"`
+	Last                *ProbeLast `json:"last"` // 没有探测过为 null
+	Cert                *ProbeCert `json:"cert"` // 没拿到证书为 null
+	Tag                 string     `json:"tag"`
+}
+
+// ProbeList GET /api/v2/probes
+type ProbeList struct {
+	Items        []ProbeItem `json:"items"`
+	BarSeconds   int         `json:"barSeconds"`
+	CertWarnDays int         `json:"certWarnDays"`
+}
+
+// ProbeSeriesPoint 一个域名按时间分格的次数与各段平均耗时
+type ProbeSeriesPoint struct {
+	At       string       `json:"at"`
+	Count    int64        `json:"count"`
+	Failed   int64        `json:"failed"` // 不算打得开的次数（按这个域名的期望）
+	PhasesMs probe.Phases `json:"phasesMs"`
+	TotalMs  float64      `json:"totalMs"`
+}
+
+// ProbeSeries GET /api/v2/probes/{host}/series
+type ProbeSeries struct {
+	Host          string             `json:"host"`
+	Window        string             `json:"window"`
+	BucketSeconds int                `json:"bucketSeconds"`
+	Points        []ProbeSeriesPoint `json:"points"`
+}
+
+// ProbeTargetView 一个域名的探测配置
+type ProbeTargetView struct {
+	Host            string `json:"host"`
+	Path            string `json:"path"`
+	Expect          string `json:"expect"`
+	IntervalSeconds int    `json:"intervalSeconds"`
+	FailAfter       int    `json:"failAfter"`
+	Configured      bool   `json:"configured"` // false = 用的默认值
+	UpdatedBy       string `json:"updatedBy"`
+	UpdatedAt       string `json:"updatedAt"`
+}
+
+// ProbeConfigOptions 编辑时可选的范围（后端给，前端不另写一份）
+type ProbeConfigOptions struct {
+	Expects      []string `json:"expects"`
+	IntervalMin  int      `json:"intervalMin"`
+	IntervalMax  int      `json:"intervalMax"`
+	FailAfterMin int      `json:"failAfterMin"`
+	FailAfterMax int      `json:"failAfterMax"`
+}
+
+// ProbeConfigList GET /api/v2/probes/config
+type ProbeConfigList struct {
+	Items   []ProbeTargetView  `json:"items"`
+	Options ProbeConfigOptions `json:"options"`
+}
+
+// ProbeConfigInput PUT /api/v2/probes/config/{host} 的请求体（都必填：缺字段不落成零值）
+type ProbeConfigInput struct {
+	ClusterID       string  `json:"clusterId"`
+	Path            *string `json:"path"`
+	Expect          *string `json:"expect"`
+	IntervalSeconds *int    `json:"intervalSeconds"`
+	FailAfter       *int    `json:"failAfter"`
+}
+
+// ErrProbeHostUnknown 这个集群的路由里没有这个域名
+var ErrProbeHostUnknown = errors.New("这个集群没有这个对外域名")
+
+// ProbeHostStatus 通知模块的两项检测用：一个域名打不打得开、证书快不快到期
+type ProbeHostStatus struct {
+	Host string
+	// Known 这段时间有探测结果；没有时两项都不判（不当成恢复）
+	Known               bool
+	Down                bool
+	ConsecutiveFailures int
+	FailAfter           int
+	LastErrorType       string
+	LastStatusCode      int
+	CertKnown           bool
+	CertExpiring        bool
+	CertDaysLeft        int
+	CertNotAfter        string
+}

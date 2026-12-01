@@ -37,6 +37,8 @@ func TestParseParams_WrongTypeFails(t *testing.T) {
 	}
 }
 
+var hourWindow = TimeWindow{StartTime: "2026-01-02T03:00:00Z", EndTime: "2026-01-02T04:00:00Z"}
+
 func TestQueryTracesParams_Validate(t *testing.T) {
 	cases := []struct {
 		name string
@@ -56,6 +58,13 @@ func TestQueryTracesParams_Validate(t *testing.T) {
 		{"只给 start_time", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "2026-01-02T03:04:05Z"}}, false},
 		{"start 晚于 end", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "2026-01-02T05:00:00Z", EndTime: "2026-01-02T04:00:00Z"}}, false},
 		{"时间格式错", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "yesterday", EndTime: "today"}}, false},
+		{"error_groups 只给 since", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: TimeWindow{Since: "1h"}}, false},
+		{"error_groups 一小时", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow}, true},
+		{"error_groups 超过 7 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: TimeWindow{StartTime: "2026-01-01T00:00:00Z", EndTime: "2026-01-08T00:00:01Z"}}, false},
+		{"error_groups 指定一种缺 operation", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a"}, false},
+		{"error_groups 指定一种（类型为空）", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a", Operation: "GET /"}, true},
+		{"error_groups 过去 8 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, BaselineDays: 8}, false},
+		{"error_groups 样例 11 条", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Samples: 11}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {
@@ -93,6 +102,9 @@ func TestQueryMetricsParams_Validate(t *testing.T) {
 		{"get_node 缺节点", QueryMetricsParams{SubAction: MetricsGetNode}, false},
 		{"get_series 缺指标", QueryMetricsParams{SubAction: MetricsGetSeries, NodeName: "n1"}, false},
 		{"get_history", QueryMetricsParams{SubAction: MetricsGetHistory, NodeName: "n1", Since: "24h"}, true},
+		{"capacity_daily", QueryMetricsParams{SubAction: MetricsCapacityDaily, Since: "192h"}, true},
+		{"capacity_usage 超过 8 天", QueryMetricsParams{SubAction: MetricsCapacityUsage, Since: "240h"}, false},
+		{"capacity_usage 不给窗口", QueryMetricsParams{SubAction: MetricsCapacityUsage}, true},
 		{"未知子动作", QueryMetricsParams{SubAction: "delete"}, false},
 	}
 	for _, c := range cases {

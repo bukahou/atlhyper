@@ -28,6 +28,7 @@ const (
 	PermCommandsRead     Permission = "commands.read"      // 指令历史与状态
 	PermGitHubStatusRead Permission = "github.status.read" // GitHub 连接状态
 	PermAIChat           Permission = "ai.chat"            // AI 对话（有 LLM 成本）
+	PermProfilesRead     Permission = "profiles.read"      // 剖析结果（调用栈里的函数名与代码结构）
 
 	// ---------- 2 级：凭据与写操作 ----------
 	PermSecretRead     Permission = "secret.read"      // Secret 列表 / 内容、ConfigMap 详情 / 内容
@@ -57,7 +58,7 @@ var levelGrants = map[int][]Permission{
 	},
 	RoleViewer: {
 		PermWorkloadEnvRead, PermLogsRead, PermTracesRead, PermCommandsRead,
-		PermGitHubStatusRead, PermAIChat,
+		PermGitHubStatusRead, PermAIChat, PermProfilesRead,
 	},
 	RoleOperator: {
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
