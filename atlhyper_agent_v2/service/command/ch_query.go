@@ -67,6 +67,14 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 	case command.TraceDBStats:
 		return s.traceQueryRepo.GetDBStats(ctx, p.Service, p.SinceOr(15*time.Minute), start, end)
 
+	case command.TraceErrorGroups:
+		from, _ := time.Parse(time.RFC3339Nano, start) // Validate 已核对：error_groups 必有起止
+		to, _ := time.Parse(time.RFC3339Nano, end)
+		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
+			From: from, To: to, Service: p.Service, Operation: p.Operation, ErrorType: p.ErrorType, Group: p.Group,
+			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit,
+		})
+
 	case command.TraceServiceSeries:
 		points, err := s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.SinceOr(60*time.Minute))
 		if err != nil {

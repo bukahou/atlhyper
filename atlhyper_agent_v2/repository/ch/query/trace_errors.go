@@ -25,7 +25,7 @@ type traceErrorLog struct {
 }
 
 func (l *traceErrorLog) hasException() bool {
-	return l.Attributes["exception.message"] != "" || l.Attributes["exception.type"] != ""
+	return l.Attributes[apm.AttrExceptionMessage] != "" || l.Attributes[apm.AttrExceptionType] != ""
 }
 
 // attachLogErrors 按证据优先级为每个 Error span 填充 SpanError：
@@ -83,8 +83,8 @@ func attachLogErrors(spans []apm.Span, logs []traceErrorLog) {
 		}
 		if best != nil {
 			s.Error = &apm.SpanError{
-				Type:          best.Attributes["exception.type"],
-				Message:       best.Attributes["exception.message"],
+				Type:          best.Attributes[apm.AttrExceptionType],
+				Message:       best.Attributes[apm.AttrExceptionMessage],
 				Source:        apm.ErrorSourceTraceLog,
 				SourceService: best.ServiceName,
 			}
