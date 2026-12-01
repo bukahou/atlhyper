@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一个 K8s 对象的详情抽屉：名字与状态、操作按钮（有的类型才有）、基本信息（就是清单里这一行的各列）、最近的变更（C5）、这个对象的 K8s 事件。
+ * 一个 K8s 对象的详情抽屉：名字与状态、顶上那句结论、操作按钮（有的类型才有）、基本信息（就是清单里这一行的各列）、最近的变更（C5）、这个对象的 K8s 事件。
  * 清单里已经没有这个对象时照样打开，说它已经不在了（地址可能是别处链过来的）。
  */
 import type { ReactNode } from "react";
@@ -10,6 +10,8 @@ import type { EventLog } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { changesQuery } from "@/queries/changes";
+import { insightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { resourceEventsQuery } from "@/queries/cluster";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -43,6 +45,7 @@ export function ResourceDrawer({ target, status, basics, onCommand, onClose }: {
           {target.namespace && ` · ${target.namespace}`}
         </p>
       </div>
+      {basics && <ResourceInsight target={target} />}
       {basics && <ResourceActions kind={target.kind} target={target} onSubmitted={onCommand} />}
       <div>
         <h2>{s.drawer.basics}</h2>
@@ -124,4 +127,12 @@ function ObjectEvents({ target }: { target: DrawerTarget }) {
       </QueryBlock>
     </div>
   );
+}
+
+/** 顶上那句（规则生成，key = kind:namespace/name） */
+function ResourceInsight({ target }: { target: DrawerTarget }) {
+  const { clusterId } = useCurrentCluster();
+  const key = `${target.kind}:${target.namespace ? `${target.namespace}/` : ""}${target.name}`;
+  const query = useQuery(insightQuery("resource", clusterId, key));
+  return <InsightLine query={query} className="" />;
 }

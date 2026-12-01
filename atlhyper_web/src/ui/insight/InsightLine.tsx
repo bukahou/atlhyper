@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
-import { paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/ui/paths";
 
 type Params = Record<string, string | number>;
 
@@ -21,6 +21,10 @@ export function insightActionHref(action: InsightAction): string | null {
       return paths.node(action.target.ref);
     case "view_capacity":
       return paths.capacity();
+    case "view_pod": {
+      const open = parseResourceRef(action.target.ref);
+      return open ? paths.resources("pod", open) : null;
+    }
   }
 }
 
@@ -40,6 +44,7 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
     const params = { ...(p.params as Params) };
     // 部件代码换成文字（只做展示映射）
     if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
+    if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
     return fill(ti.codes[p.code], params);
   };
   const actions = query.data.actions

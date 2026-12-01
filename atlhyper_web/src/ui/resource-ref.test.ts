@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { paths } from "@/ui/paths";
-import { parseOpenParam } from "./KindTable";
+import { parseResourceRef, paths } from "@/ui/paths";
 
 describe("详情抽屉的地址参数", () => {
   it("带命名空间的对象写成 namespace/name，集群级对象只有 name", () => {
@@ -10,9 +9,9 @@ describe("详情抽屉的地址参数", () => {
   });
 
   it("读回来与写进去的一致；没有参数时不打开", () => {
-    expect(parseOpenParam("shop/checkout")).toEqual({ namespace: "shop", name: "checkout" });
-    expect(parseOpenParam("pv-a")).toEqual({ namespace: "", name: "pv-a" });
-    expect(parseOpenParam(null)).toBeNull();
-    expect(parseOpenParam("")).toBeNull();
+    expect(parseResourceRef("shop/checkout")).toEqual({ namespace: "shop", name: "checkout" });
+    expect(parseResourceRef("pv-a")).toEqual({ namespace: "", name: "pv-a" });
+    expect(parseResourceRef(null)).toBeNull();
+    expect(parseResourceRef("")).toBeNull();
   });
 });

@@ -17,7 +17,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCommandSettle } from "@/hooks/useCommandSettle";
 import { changeKeys } from "@/queries/keys-ui";
 import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
-import { paths } from "@/ui/paths";
+import { parseResourceRef, paths } from "@/ui/paths";
 import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
 
 export interface KindRow {
@@ -30,12 +30,6 @@ export interface KindRow {
   ref?: { namespace: string; name: string };
 }
 
-/** 地址里的 open=namespace/name（集群级对象只有 name） */
-export function parseOpenParam(raw: string | null): { namespace: string; name: string } | null {
-  if (!raw) return null;
-  const at = raw.indexOf("/");
-  return at < 0 ? { namespace: "", name: raw } : { namespace: raw.slice(0, at), name: raw.slice(at + 1) };
-}
 
 export interface KindFilter {
   text: string;
@@ -51,7 +45,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { k
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
-  const open = parseOpenParam(useSearchParams().get("open"));
+  const open = parseResourceRef(useSearchParams().get("open"));
   const go = useCallback((ref?: { namespace: string; name: string }) => router.replace(paths.resources(kind, ref), { scroll: false }), [router, kind]);
   // 等指令到终态再刷新：放在清单这一层，关掉弹窗和抽屉也照样等
   const settle = useCommandSettle();
