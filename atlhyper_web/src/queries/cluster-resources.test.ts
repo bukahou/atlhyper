@@ -26,9 +26,7 @@ const datasource = vi.hoisted(() => {
   for (const name of readerNames) readers[name] = vi.fn();
   return readers;
 });
-vi.mock("@/datasource/cluster", () => datasource);
-// mode 按模块 key 返回不同的值，借此确认每个工厂读的是自己那个模块的数据源配置
-vi.mock("@/config/data-source", () => ({ getDataSourceMode: (moduleKey: string) => `mode-of-${moduleKey}` }));
+vi.mock("./cluster-fetch", () => datasource);
 
 import {
   deploymentDetailQuery, deploymentOverviewQuery, ingressDetailQuery, ingressOverviewQuery,
@@ -93,11 +91,11 @@ describe.each(LIST_CASES)("$kind 列表", ({ kind, factory, reader, params }) =>
     expect(asFactoryResult(factory("c1")).enabled).toBe(true);
   });
 
-  it("键里带 clusterId 与本模块的 mode", () => {
+  it("键里带 clusterId（不带旧的模块演示开关）", () => {
     expect(asFactoryResult(factory("c1")).queryKey).toEqual([
       "cluster",
       `${kind}-list`,
-      { clusterId: "c1", mode: `mode-of-${kind}` },
+      { clusterId: "c1" },
     ]);
   });
 
@@ -156,11 +154,11 @@ describe.each(NAMESPACED_DETAIL_CASES)("$kind 详情", ({ kind, factory, reader,
     expect(asFactoryResult(factory("c1", target)).enabled).toBe(true);
   });
 
-  it("键里带 clusterId、mode、namespace 与 name", () => {
+  it("键里带 clusterId、namespace 与 name", () => {
     expect(asFactoryResult(factory("c1", target)).queryKey).toEqual([
       "cluster",
       `${kind}-detail`,
-      { clusterId: "c1", mode: `mode-of-${kind}`, namespace: "ns1", name: "web-1" },
+      { clusterId: "c1", namespace: "ns1", name: "web-1" },
     ]);
   });
 
@@ -203,11 +201,11 @@ describe.each(CLUSTER_SCOPED_DETAIL_CASES)("$kind 详情", ({ kind, factory, rea
     expect(asFactoryResult(factory("c1", "node-1")).enabled).toBe(true);
   });
 
-  it("键里带 clusterId、mode 与 name", () => {
+  it("键里带 clusterId 与 name", () => {
     expect(asFactoryResult(factory("c1", "node-1")).queryKey).toEqual([
       "cluster",
       `${kind}-detail`,
-      { clusterId: "c1", mode: `mode-of-${kind}`, namespace: "", name: "node-1" },
+      { clusterId: "c1", namespace: "", name: "node-1" },
     ]);
   });
 

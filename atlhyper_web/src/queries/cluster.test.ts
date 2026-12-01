@@ -8,7 +8,7 @@ const datasource = vi.hoisted(() => ({
   getConfigMapList: vi.fn(),
   getSecretList: vi.fn(),
 }));
-vi.mock("@/datasource/cluster", () => datasource);
+vi.mock("./cluster-fetch", () => datasource);
 vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => "api" }));
 
 import {

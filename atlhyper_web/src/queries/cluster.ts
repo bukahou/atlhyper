@@ -9,7 +9,6 @@
  * 经指令通道读取的内容（日志、ConfigMap / Secret 的值）在 cluster-content.ts。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
 import {
   getConfigMapList,
   getDeploymentDetail,
@@ -27,9 +26,8 @@ import {
   getSecretList,
   getServiceDetail,
   getServiceOverview,
-} from "@/datasource/cluster";
+} from "./cluster-fetch";
 import { clusterKeys, type EventSubject, type NamespacedTarget } from "./keys";
-import { clusterDataAvailable } from "./availability";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -39,24 +37,24 @@ import { REFRESH } from "./refresh";
 /** 集群事件概览（实时） */
 export function eventOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.events(clusterId, getDataSourceMode("event")),
+    queryKey: clusterKeys.events(clusterId),
     queryFn: ({ signal }) => getEventOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("event")),
+    enabled: clusterId !== "",
   });
 }
 
 /** 某个资源自己的事件时间线（详情弹窗的「事件」标签页）。只在标签页打开时取一次 */
 export function resourceEventsQuery(clusterId: string, subject: EventSubject) {
   return queryOptions({
-    queryKey: clusterKeys.resourceEvents(clusterId, getDataSourceMode("event"), subject),
+    queryKey: clusterKeys.resourceEvents(clusterId, subject),
     queryFn: ({ signal }) =>
       getEventsByResource(
         { cluster_id: clusterId, kind: subject.kind, namespace: subject.namespace, name: subject.name },
         signal,
       ),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("event")) && subject.name !== "",
+    enabled: clusterId !== "" && subject.name !== "",
   });
 }
 
@@ -66,20 +64,20 @@ export function resourceEventsQuery(clusterId: string, subject: EventSubject) {
 
 export function podOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("pod", clusterId, getDataSourceMode("pod")),
+    queryKey: clusterKeys.resourceList("pod", clusterId),
     queryFn: ({ signal }) => getPodOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("pod")),
+    enabled: clusterId !== "",
   });
 }
 
 export function podDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("pod", clusterId, getDataSourceMode("pod"), target),
+    queryKey: clusterKeys.resourceDetail("pod", clusterId, target),
     queryFn: ({ signal }) =>
       getPodDetail({ ClusterID: clusterId, Namespace: target.namespace, PodName: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("pod")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -89,19 +87,19 @@ export function podDetailQuery(clusterId: string, target: NamespacedTarget) {
 
 export function nodeOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("node", clusterId, getDataSourceMode("node")),
+    queryKey: clusterKeys.resourceList("node", clusterId),
     queryFn: ({ signal }) => getNodeOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("node")),
+    enabled: clusterId !== "",
   });
 }
 
 export function nodeDetailQuery(clusterId: string, nodeName: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("node", clusterId, getDataSourceMode("node"), { name: nodeName }),
+    queryKey: clusterKeys.resourceDetail("node", clusterId, { name: nodeName }),
     queryFn: ({ signal }) => getNodeDetail({ ClusterID: clusterId, NodeName: nodeName }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("node")) && nodeName !== "",
+    enabled: clusterId !== "" && nodeName !== "",
   });
 }
 
@@ -111,20 +109,20 @@ export function nodeDetailQuery(clusterId: string, nodeName: string) {
 
 export function deploymentOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("deployment", clusterId, getDataSourceMode("deployment")),
+    queryKey: clusterKeys.resourceList("deployment", clusterId),
     queryFn: ({ signal }) => getDeploymentOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("deployment")),
+    enabled: clusterId !== "",
   });
 }
 
 export function deploymentDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("deployment", clusterId, getDataSourceMode("deployment"), target),
+    queryKey: clusterKeys.resourceDetail("deployment", clusterId, target),
     queryFn: ({ signal }) =>
       getDeploymentDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("deployment")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -134,20 +132,20 @@ export function deploymentDetailQuery(clusterId: string, target: NamespacedTarge
 
 export function serviceOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("service", clusterId, getDataSourceMode("service")),
+    queryKey: clusterKeys.resourceList("service", clusterId),
     queryFn: ({ signal }) => getServiceOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("service")),
+    enabled: clusterId !== "",
   });
 }
 
 export function serviceDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("service", clusterId, getDataSourceMode("service"), target),
+    queryKey: clusterKeys.resourceDetail("service", clusterId, target),
     queryFn: ({ signal }) =>
       getServiceDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("service")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -157,20 +155,20 @@ export function serviceDetailQuery(clusterId: string, target: NamespacedTarget) 
 
 export function ingressOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("ingress", clusterId, getDataSourceMode("ingress")),
+    queryKey: clusterKeys.resourceList("ingress", clusterId),
     queryFn: ({ signal }) => getIngressOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("ingress")),
+    enabled: clusterId !== "",
   });
 }
 
 export function ingressDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("ingress", clusterId, getDataSourceMode("ingress"), target),
+    queryKey: clusterKeys.resourceDetail("ingress", clusterId, target),
     queryFn: ({ signal }) =>
       getIngressDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("ingress")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -180,30 +178,30 @@ export function ingressDetailQuery(clusterId: string, target: NamespacedTarget) 
 
 export function namespaceOverviewQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("namespace", clusterId, getDataSourceMode("namespace")),
+    queryKey: clusterKeys.resourceList("namespace", clusterId),
     queryFn: ({ signal }) => getNamespaceOverview({ ClusterID: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")),
+    enabled: clusterId !== "",
   });
 }
 
 export function namespaceDetailQuery(clusterId: string, namespaceName: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("namespace", clusterId, getDataSourceMode("namespace"), {
+    queryKey: clusterKeys.resourceDetail("namespace", clusterId, {
       name: namespaceName,
     }),
     queryFn: ({ signal }) => getNamespaceDetail({ ClusterID: clusterId, Namespace: namespaceName }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")) && namespaceName !== "",
+    enabled: clusterId !== "" && namespaceName !== "",
   });
 }
 
 /** 某个 namespace 下的 ConfigMap 列表（只有名字与大小，不含内容） */
 export function configMapListQuery(clusterId: string, namespace: string) {
   return queryOptions({
-    queryKey: clusterKeys.configMapList(clusterId, getDataSourceMode("namespace"), namespace),
+    queryKey: clusterKeys.configMapList(clusterId, namespace),
     queryFn: ({ signal }) => getConfigMapList({ cluster_id: clusterId, namespace }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")) && namespace !== "",
+    enabled: clusterId !== "" && namespace !== "",
   });
 }
 
@@ -215,8 +213,8 @@ export function configMapListQuery(clusterId: string, namespace: string) {
  */
 export function secretListQuery(clusterId: string, namespace: string, canReadSecrets: boolean) {
   return queryOptions({
-    queryKey: clusterKeys.secretList(clusterId, getDataSourceMode("namespace"), namespace),
+    queryKey: clusterKeys.secretList(clusterId, namespace),
     queryFn: ({ signal }) => getSecretList({ cluster_id: clusterId, namespace }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")) && namespace !== "" && canReadSecrets,
+    enabled: clusterId !== "" && namespace !== "" && canReadSecrets,
   });
 }

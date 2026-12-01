@@ -5,10 +5,8 @@
  * 所以只在用户明确要看时才发 —— 失败不自动重试，切回标签页也不重取。
  */
 import { queryOptions, skipToken } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
-import { getConfigMapData, getPodLogs, getSecretData } from "@/datasource/cluster";
+import { getConfigMapData, getPodLogs, getSecretData } from "./cluster-fetch";
 import { clusterKeys, type NamespacedTarget, type PodLogStream } from "./keys";
-import { clusterDataAvailable } from "./availability";
 
 const COMMAND_BACKED_READ = { retry: false, refetchOnWindowFocus: false } as const;
 
@@ -19,7 +17,7 @@ const COMMAND_BACKED_READ = { retry: false, refetchOnWindowFocus: false } as con
  * 否则会把别的容器的日志当成这一个的显示出来。
  */
 export function podLogsQuery(clusterId: string, stream: PodLogStream | null) {
-  const queryKey = clusterKeys.podLogs(clusterId, getDataSourceMode("pod"), stream);
+  const queryKey = clusterKeys.podLogs(clusterId, stream);
   return queryOptions({
     queryKey,
     queryFn:
@@ -36,7 +34,7 @@ export function podLogsQuery(clusterId: string, stream: PodLogStream | null) {
               },
               signal,
             ),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("pod")) && stream !== null && stream.namespace !== "" && stream.podName !== "",
+    enabled: clusterId !== "" && stream !== null && stream.namespace !== "" && stream.podName !== "",
     placeholderData: (previousLogs, previousQuery) => {
       const previous = previousQuery?.queryKey[2];
       const current = queryKey[2];
@@ -60,10 +58,10 @@ export function podLogsQuery(clusterId: string, stream: PodLogStream | null) {
  */
 export function configMapDataQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.configMapData(clusterId, getDataSourceMode("namespace"), target),
+    queryKey: clusterKeys.configMapData(clusterId, target),
     queryFn: ({ signal }) =>
       getConfigMapData({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
     staleTime: Infinity,
     gcTime: 0,
     ...COMMAND_BACKED_READ,
@@ -73,10 +71,10 @@ export function configMapDataQuery(clusterId: string, target: NamespacedTarget) 
 /** Secret 的键值内容（用户展开某一项时才取）。缓存策略同 configMapDataQuery */
 export function secretDataQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.secretData(clusterId, getDataSourceMode("namespace"), target),
+    queryKey: clusterKeys.secretData(clusterId, target),
     queryFn: ({ signal }) =>
       getSecretData({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("namespace")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
     staleTime: Infinity,
     gcTime: 0,
     ...COMMAND_BACKED_READ,

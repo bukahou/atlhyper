@@ -5,10 +5,12 @@
 import type { UiTranslations } from "@/types/i18n-ui";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
+import { resourcesJa } from "./ui-resources-ja";
 
 export const uiJa: UiTranslations = {
   insight: insightJa,
   infra: infraJa,
+  resources: resourcesJa,
   common: {
     save: "保存",
     cancel: "キャンセル",

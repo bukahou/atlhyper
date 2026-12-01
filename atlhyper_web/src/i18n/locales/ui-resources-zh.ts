@@ -1,0 +1,45 @@
+/**
+ * K8s 资源清单（基础设施 · 18 类）的中文文案。日文在 ui-resources-ja.ts。
+ */
+export const resourcesZh = {
+  title: "K8s 资源",
+  kinds: {
+    deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob",
+    pod: "Pod", service: "Service", ingress: "Ingress", networkpolicy: "NetworkPolicy",
+    persistentvolume: "PersistentVolume", persistentvolumeclaim: "PersistentVolumeClaim",
+    configmap: "ConfigMap", secret: "Secret", serviceaccount: "ServiceAccount",
+    resourcequota: "ResourceQuota", limitrange: "LimitRange", namespace: "Namespace", event: "K8s 事件",
+  } as Record<string, string>,
+  hints: {
+    deployment: "无状态的服务。点一行可以调副本数、重启、换镜像。",
+    statefulset: "有状态的服务，比如数据库。每个实例有固定的名字和自己的存储。",
+    daemonset: "每个节点上都跑一份的程序。",
+    job: "跑一次就结束的任务。",
+    cronjob: "定时任务。",
+    pod: "集群里正在跑的每一个实例。",
+    service: "集群里访问一组 Pod 的固定地址。",
+  } as Record<string, string>,
+  sections: { workloads: "工作负载", instances: "实例", network: "网络", storage: "存储", config: "配置", policy: "策略与空间", records: "记录" } as Record<string, string>,
+  filter: "按名字找",
+  all: "全部",
+  abnormal: "不正常的",
+  total: "共 {count} 个",
+  shown: "共 {count} 个，筛出 {shown} 个",
+  empty: "这一类还没有对象。",
+  noMatch: "没有符合条件的。",
+  notYet: "这一类的清单还在做。",
+  cols: {
+    name: "名称", namespace: "命名空间", ready: "就绪", image: "镜像", updated: "上次更新", storage: "存储", desired: "应有",
+    status: "状态", completed: "完成", started: "开始", duration: "用时", schedule: "什么时候跑", lastRun: "上一次",
+    lastResult: "上一次的结果", suspended: "暂停", restarts: "重启", cpu: "CPU", memory: "内存", node: "节点", age: "已运行",
+    type: "类型", clusterIP: "集群内地址", ports: "端口", backends: "后面的 Pod",
+  },
+  workload: { ready: "都就绪", updating: "正在发布", degraded: "有的没就绪", down: "都没就绪", stopped: "副本为 0" } as Record<string, string>,
+  job: { running: "进行中", succeeded: "成功", failed: "失败", pending: "还没开始" } as Record<string, string>,
+  suspended: "已暂停",
+  notSuspended: "—",
+  none: "—",
+  durationS: "{n} 秒",
+  durationM: "{n} 分钟",
+  durationH: "{n} 小时",
+};
