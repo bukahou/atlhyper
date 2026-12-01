@@ -37,7 +37,7 @@ export const paths = {
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */
-  /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空） */
+  /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空）；地址里写成 namespace/name，读回用 parseResourceRef */
   resources: (kind: string, open?: { namespace: string; name: string }) =>
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 容量页在 P5 做 */
@@ -65,4 +65,11 @@ export function isNewUiPath(href: string): boolean {
 export function safeReturnPath(raw: string | null | undefined): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//") || raw.includes("\\") || raw.includes("://")) return paths.home();
   return isNewUiPath(raw) && !raw.startsWith(paths.login()) ? raw : paths.home();
+}
+
+/** 「namespace/name」（集群级对象只有 name）→ 对象；空的返回 null。资源抽屉的地址参数与结论按钮的 ref 都是这个写法 */
+export function parseResourceRef(raw: string | null | undefined): { namespace: string; name: string } | null {
+  if (!raw) return null;
+  const at = raw.indexOf("/");
+  return at < 0 ? { namespace: "", name: raw } : { namespace: raw.slice(0, at), name: raw.slice(at + 1) };
 }

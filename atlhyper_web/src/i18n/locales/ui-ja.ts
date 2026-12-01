@@ -6,11 +6,13 @@ import type { UiTranslations } from "@/types/i18n-ui";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
 import { resourcesJa } from "./ui-resources-ja";
+import { opsJa } from "./ui-ops-ja";
 
 export const uiJa: UiTranslations = {
   insight: insightJa,
   infra: infraJa,
   resources: resourcesJa,
+  ops: opsJa,
   common: {
     save: "保存",
     cancel: "キャンセル",

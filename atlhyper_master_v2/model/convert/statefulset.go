@@ -17,7 +17,7 @@ func StatefulSetItem(src *cluster.StatefulSet) model.StatefulSetItem {
 
 // StatefulSetItemAt 同上，带变更记录里每个对象最近一次发布的时间
 func StatefulSetItemAt(src *cluster.StatefulSet, latest map[string]time.Time) model.StatefulSetItem {
-	want := desired(src.Spec.Replicas, src.Summary.Replicas)
+	counts := StatefulSetCounts(src)
 	return model.StatefulSetItem{
 		Name:        src.Summary.Name,
 		Namespace:   src.Summary.Namespace,
@@ -29,9 +29,9 @@ func StatefulSetItemAt(src *cluster.StatefulSet, latest map[string]time.Time) mo
 		CreatedAt:   src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Age:         src.Summary.Age,
 		ServiceName: src.Summary.ServiceName,
-		ReadyText:   readyText(src.Summary.Ready, want),
+		ReadyText:   readyText(counts.Ready, counts.Desired),
 		UpdatedAt:   updatedAt(latest, aiops.EntityKey(src.Summary.Namespace, "statefulset", src.Summary.Name), src.Summary.CreatedAt),
-		Status:      workloadStatus(want, src.Summary.Ready, src.Summary.Updated),
+		Status:      counts.Status,
 		Image:       firstImage(src.Template),
 		Storage:     claimStorage(src.Spec.VolumeClaimTemplates),
 	}

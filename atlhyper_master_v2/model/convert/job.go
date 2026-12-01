@@ -23,11 +23,12 @@ func JobItem(src *cluster.Job) model.JobItem {
 		CreatedAt:       src.CreatedAt.Format(timeFormat),
 		Age:             formatAge(src.CreatedAt),
 		DurationSeconds: jobDuration(src),
-		Result:          model.JobResult{Code: jobResult(src)},
+		Result:          model.JobResult{Code: JobResult(src)},
 	}
 }
 
-func jobResult(j *cluster.Job) string {
+// JobResult Job 的结果代码（清单与抽屉顶上那句共用）
+func JobResult(j *cluster.Job) string {
 	switch {
 	case j.IsComplete():
 		return model.JobSucceeded

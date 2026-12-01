@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -90,11 +91,11 @@ func statusFromHistory(row *database.CommandHistory) *command.Status {
 
 // ==================== Event 查询 ====================
 
-// GetEvents 获取实时 Events
-func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) ([]cluster.Event, error) {
+// GetEvents 获取实时 Events：按条件过滤后最新的在前，再分页；total 是分页前符合条件的条数
+func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts model.EventQueryOpts) ([]cluster.Event, int, error) {
 	events, err := q.store.GetEvents(clusterID)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 
 	result := make([]cluster.Event, 0, len(events))
@@ -112,6 +113,9 @@ func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts mo
 		result = append(result, e)
 	}
 
+	sort.SliceStable(result, func(i, j int) bool { return result[i].LastTimestamp.After(result[j].LastTimestamp) })
+	total := len(result)
+
 	// 分页
 	if opts.Offset > 0 && opts.Offset < len(result) {
 		result = result[opts.Offset:]
@@ -120,7 +124,7 @@ func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts mo
 		result = result[:opts.Limit]
 	}
 
-	return result, nil
+	return result, total, nil
 }
 
 // GetEventsByResource 按资源查询 Events。kind 不分大小写：旧界面传 K8s 的写法（Deployment），新界面传小写（deployment）

@@ -2,6 +2,7 @@
  * 新界面新增接口的查询键（基础设施、结论句、资源个数、变更时间线）
  */
 import type { ChangeListParams } from "@/api/changes";
+import type { OpsPreviewTarget } from "@/api/ops-preview";
 import type { InsightScope } from "@/api/insight";
 
 export const infraKeys = {
@@ -16,6 +17,10 @@ export const infraKeys = {
 export const insightKeys = {
   all: ["insight"] as const,
   scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,
+};
+
+export const opsKeys = {
+  preview: (clusterId: string, target: OpsPreviewTarget) => ["ops", "preview", { clusterId, ...target }] as const,
 };
 
 export const changeKeys = {

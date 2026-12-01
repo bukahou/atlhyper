@@ -29,9 +29,9 @@ func DeploymentItemAt(src *cluster.Deployment, latest map[string]time.Time) mode
 		LabelCount: len(src.Labels),
 		AnnoCount:  len(src.Annotations),
 		CreatedAt:  src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		ReadyText:  readyText(src.Summary.Ready, desired(src.Spec.Replicas, src.Summary.Replicas)),
+		ReadyText:  readyText(src.Summary.Ready, DeploymentCounts(src).Desired),
 		UpdatedAt:  updatedAt(latest, aiops.EntityKey(src.Summary.Namespace, "deployment", src.Summary.Name), newestReplicaSetOr(src)),
-		Status:     workloadStatus(desired(src.Spec.Replicas, src.Summary.Replicas), src.Summary.Ready, src.Summary.Updated),
+		Status:     DeploymentCounts(src).Status,
 	}
 }
 

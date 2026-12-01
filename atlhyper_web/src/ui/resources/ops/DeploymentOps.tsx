@@ -1,0 +1,107 @@
+"use client";
+
+/**
+ * Deployment 的三个写操作弹窗：调副本数、滚动重启、换镜像。
+ */
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { restartDeploymentMutation, scaleDeploymentMutation, updateDeploymentImageMutation } from "@/queries/cluster-mutations";
+import type { NamespacedTarget } from "@/queries/keys";
+import { fill } from "@/ui/format/template";
+import { Field } from "@/ui/primitives/layout";
+import { OpsModal, useOpsPreview } from "./OpsModal";
+
+type Props = { target: NamespacedTarget; onSubmitted: (commandId: string) => void; onClose: () => void };
+
+/** 0 或正整数（只做输入格式校验，上限由后端校验） */
+const parseReplicas = (raw: string): number | null => (/^\d+$/.test(raw.trim()) ? Number(raw.trim()) : null);
+
+export function ScaleModal({ target, onSubmitted, onClose }: Props) {
+  const { t } = useI18n();
+  const o = t.ui.ops;
+  const { clusterId } = useCurrentCluster();
+  const preview = useOpsPreview({ kind: "deployment", action: "scale", ...target });
+  const m = useMutation(scaleDeploymentMutation(clusterId));
+  const [raw, setRaw] = useState("");
+  const replicas = parseReplicas(raw);
+  return (
+    <OpsModal
+      title={`${o.actions.scale} · ${target.name}`}
+      preview={preview}
+      what={o.what.scale}
+      confirm={o.confirm.scale}
+      disabled={replicas === null}
+      submit={() => m.mutateAsync({ ...target, replicas: replicas ?? 0 })}
+      done={() => fill(o.done.scale, { name: target.name, n: replicas ?? 0 })}
+      onSubmitted={onSubmitted}
+      onClose={onClose}
+    >
+      <Field label={o.fields.replicas} hint={o.fields.replicasHint}>
+        <input className="input" type="number" min={0} step={1} inputMode="numeric" value={raw} onChange={(e) => setRaw(e.target.value)} aria-label={o.fields.replicas} />
+      </Field>
+    </OpsModal>
+  );
+}
+
+export function RestartDeploymentModal({ target, onSubmitted, onClose }: Props) {
+  const { t } = useI18n();
+  const o = t.ui.ops;
+  const { clusterId } = useCurrentCluster();
+  const preview = useOpsPreview({ kind: "deployment", action: "restart", ...target });
+  const m = useMutation(restartDeploymentMutation(clusterId));
+  return (
+    <OpsModal
+      title={`${o.actions.restart} · ${target.name}`}
+      preview={preview}
+      what={o.what.restart}
+      confirm={o.confirm.restart}
+      submit={() => m.mutateAsync(target)}
+      done={() => fill(o.done.restart, { name: target.name })}
+      onSubmitted={onSubmitted}
+      onClose={onClose}
+    />
+  );
+}
+
+export function ImageModal({ target, onSubmitted, onClose }: Props) {
+  const { t } = useI18n();
+  const o = t.ui.ops;
+  const { clusterId } = useCurrentCluster();
+  const preview = useOpsPreview({ kind: "deployment", action: "image", ...target });
+  const m = useMutation(updateDeploymentImageMutation(clusterId));
+  const containers = preview.data?.containers ?? [];
+  const [picked, setPicked] = useState("");
+  const [image, setImage] = useState("");
+  const container = containers.find((c) => c.name === picked) ?? containers[0];
+  const next = image.trim();
+  return (
+    <OpsModal
+      title={`${o.actions.image} · ${target.name}`}
+      preview={preview}
+      what={o.what.image}
+      confirm={o.confirm.image}
+      disabled={!container || next === "" || next === container.image}
+      submit={() => m.mutateAsync({ ...target, containerName: container?.name ?? "", oldImage: container?.image ?? "", newImage: next })}
+      done={() => fill(o.done.image, { container: container?.name ?? "", image: next })}
+      onSubmitted={onSubmitted}
+      onClose={onClose}
+    >
+      {containers.length > 1 && (
+        <Field label={o.fields.container}>
+          <select className="input" value={container?.name ?? ""} onChange={(e) => setPicked(e.target.value)} aria-label={o.fields.container}>
+            {containers.map((c) => (
+              <option key={c.name} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label={o.fields.image} hint={container ? fill(o.fields.imageNow, { image: container.image }) : undefined}>
+        <input className="input mono" type="text" value={image} onChange={(e) => setImage(e.target.value)} placeholder={container?.image ?? ""} aria-label={o.fields.image} autoComplete="off" spellCheck={false} />
+      </Field>
+    </OpsModal>
+  );
+}

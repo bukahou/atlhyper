@@ -24,8 +24,8 @@ type contractQueryStub struct {
 func (s contractQueryStub) GetOverview(context.Context, string) (*cluster.ClusterOverview, error) {
 	return s.overview, nil
 }
-func (s contractQueryStub) GetEvents(context.Context, string, model.EventQueryOpts) ([]cluster.Event, error) {
-	return s.events, nil
+func (s contractQueryStub) GetEvents(context.Context, string, model.EventQueryOpts) ([]cluster.Event, int, error) {
+	return s.events, len(s.events), nil
 }
 func (s contractQueryStub) ListEventHistory(context.Context, string, database.EventQueryOpts) ([]*database.ClusterEvent, error) {
 	return s.history, nil

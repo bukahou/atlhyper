@@ -20,7 +20,7 @@ func TestWorkloadStatus(t *testing.T) {
 		{3, 2, 3, model.WorkloadDegraded, model.ToneWarn},
 		{3, 3, 3, model.WorkloadReady, model.ToneOK},
 	} {
-		if got := workloadStatus(c.desired, c.ready, c.updated); got.Code != c.code || got.Tone != c.tone {
+		if got := WorkloadStatus(c.desired, c.ready, c.updated); got.Code != c.code || got.Tone != c.tone {
 			t.Errorf("%+v → %+v", c, got)
 		}
 	}

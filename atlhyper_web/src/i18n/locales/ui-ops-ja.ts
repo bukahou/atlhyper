@@ -1,0 +1,55 @@
+/**
+ * 書き込み操作のダイアログの日本語文言。形は ui-ops-zh.ts と同じ。
+ */
+import type { opsZh } from "./ui-ops-zh";
+
+export const opsJa: typeof opsZh = {
+  actions: { scale: "レプリカ数を変更", restart: "再起動", image: "イメージを変更", restartPod: "Pod を再起動", logs: "コンテナのログ", cordon: "ノードを cordon", uncordon: "cordon を解除" },
+  confirm: { scale: "変更", restart: "再起動", image: "変更", restartPod: "再起動", cordon: "cordon", uncordon: "解除" },
+  what: {
+    scale: "何が起きるか：増やすと新しい Pod が起動し、減らすと余分な Pod が停止します。動いている Pod には影響しません。",
+    restart: "何が起きるか：ローリングアップデートの設定に従って Pod が 1 つずつ新しいものに入れ替わります。サービスは止まりません。",
+    image: "何が起きるか：ローリングアップデートの設定に従って Pod を順に入れ替えます。新しいバージョンが起動しない場合、古いものは削除されません。",
+    restartPod: "何が起きるか：この Pod が削除され、コントローラーがあればすぐに新しい Pod が作られます。",
+    cordon: "何が起きるか：新しい Pod はこのノードにスケジュールされなくなります。既存の Pod には影響せず、移動は手動です。いつでも解除できます。",
+    uncordon: "何が起きるか：このノードが再び新しい Pod を受け付けます。",
+  },
+  facts: {
+    "preview.replicas_now": "現在 {value} 個のうち {ready} 個が準備完了",
+    "preview.pods_on_node": "ノード上で {count} 個の Pod が動いています",
+    "preview.owner": "{kindName} {name} に属しています",
+  },
+  warnings: {
+    "preview.only_instance": "{kindName} {name} の唯一のインスタンスです。再起動中はこのサービスが使えません。",
+    "preview.no_owner": "コントローラーがないため、削除すると作り直されません。",
+    "preview.not_ready": "現在 {value} 個のうち {ready} 個しか準備完了していません。今操作すると状況が悪化するかもしれません。",
+    "preview.already_cordoned": "このノードはすでに cordon されています。",
+    "preview.not_cordoned": "このノードは cordon されていません。",
+  },
+  failed: {
+    invalid: "この操作は受け付けられませんでした（パラメーターが正しくないか、このオブジェクトでは使えません）。",
+    offline: "クラスターが今は指示を受け取れません（オフラインか送信できませんでした）。しばらくしてから再試行してください。",
+    timeout: "タイムアウトしました。しばらくしてから再試行してください。",
+    forbidden: "この操作をする権限がありません。",
+    unknown: "送信できませんでした。",
+  },
+  previewLoading: "現在の状態を取得しています……",
+  previewFailed: "現在の状態を取得できませんでした。実行はできます。",
+  fields: { replicas: "レプリカ数", container: "コンテナ", image: "新しいイメージ", imageNow: "現在は {image}", replicasHint: "0 以上の整数" },
+  done: {
+    scale: "送信しました：{name} のレプリカ数を {n} に",
+    restart: "送信しました：{name} をローリング再起動",
+    image: "送信しました：{container} のイメージを {image} に",
+    restartPod: "送信しました：{name} を再起動",
+    cordon: "送信しました：{name} は新しい Pod を受け付けません",
+    uncordon: "送信しました：{name} は再び新しい Pod を受け付けます",
+  },
+  logs: {
+    title: "コンテナのログ · {pod}",
+    tail: "最新 {n} 行",
+    note: "コンテナのログの閲覧は監査に記録されます。ログはここに表示するだけで保存しません。",
+    empty: "ログの出力はありません。",
+    loading: "ノードから読み込んでいます……",
+    failed: "ログを読めませんでした：{reason}",
+  },
+};

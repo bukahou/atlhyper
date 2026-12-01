@@ -71,7 +71,7 @@ export async function getEventOverview(
   return {
     ...response,
     data: {
-      data: { cards: response.data.cards, rows: response.data.events || [] } satisfies EventOverview,
+      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total } satisfies EventOverview,
     },
   };
 }
@@ -87,7 +87,7 @@ export async function getAlertOverview(data: { ClusterID: string }) {
   return {
     ...response,
     data: {
-      data: { cards: response.data.cards, rows: response.data.events || [] } satisfies EventOverview,
+      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total } satisfies EventOverview,
     },
   };
 }

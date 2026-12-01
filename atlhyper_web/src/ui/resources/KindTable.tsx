@@ -14,7 +14,10 @@ import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { paths } from "@/ui/paths";
+import { useCommandSettle } from "@/hooks/useCommandSettle";
+import { changeKeys } from "@/queries/keys-ui";
+import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
+import { parseResourceRef, paths } from "@/ui/paths";
 import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
 
 export interface KindRow {
@@ -27,30 +30,39 @@ export interface KindRow {
   ref?: { namespace: string; name: string };
 }
 
-/** 地址里的 open=namespace/name（集群级对象只有 name） */
-export function parseOpenParam(raw: string | null): { namespace: string; name: string } | null {
-  if (!raw) return null;
-  const at = raw.indexOf("/");
-  return at < 0 ? { namespace: "", name: raw } : { namespace: raw.slice(0, at), name: raw.slice(at + 1) };
-}
 
 export interface KindFilter {
   text: string;
   abnormal: boolean;
 }
 
+/** 有写操作的类型 → 它的列表与详情的键前缀（类型名与旧查询键的写法不同的，在这里对上） */
+const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment: "deployment", pod: "pod" };
+
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
-  const open = parseOpenParam(useSearchParams().get("open"));
+  const open = parseResourceRef(useSearchParams().get("open"));
   const go = useCallback((ref?: { namespace: string; name: string }) => router.replace(paths.resources(kind, ref), { scroll: false }), [router, kind]);
+  // 等指令到终态再刷新：放在清单这一层，关掉弹窗和抽屉也照样等
+  const settle = useCommandSettle();
+  const onCommand = (commandId: string) => {
+    const scope = SETTLE_SCOPE[kind];
+    void settle(commandId, [...(scope ? clusterKeys.resourceScope(scope) : []), changeKeys.all]);
+  };
   const all = (query.data ?? []).map(toRow);
   const text = filter.text.trim().toLowerCase();
   const shown = all.filter((r) => (!text || r.name.toLowerCase().includes(text)) && (!filter.abnormal || r.tone === "warn" || r.tone === "crit"));
-  const aside = query.data ? (shown.length === all.length ? fill(s.total, { count: all.length }) : fill(s.shown, { count: all.length, shown: shown.length })) : "";
+  const aside = !query.data
+    ? ""
+    : shown.length !== all.length
+      ? fill(s.shown, { count: all.length, shown: shown.length })
+      : total !== undefined && total > all.length
+        ? fill(s.latest, { total, count: all.length })
+        : fill(s.total, { count: all.length });
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
@@ -78,17 +90,17 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { k
           )
         }
       </QueryBlock>
-      {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onClose={() => go()} />}
+      {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onCommand={onCommand} onClose={() => go()} />}
     </Card>
   );
 }
 
 /** 基本信息就是清单里这一行的各列（表头 → 单元格）；表头为空的那列（状态）放到名字旁边 */
-function OpenDrawer({ target, rows, columns, loaded, onClose }: { target: DrawerTarget; rows: KindRow[]; columns: Column[]; loaded: boolean; onClose: () => void }) {
+function OpenDrawer({ target, rows, columns, loaded, onCommand, onClose }: { target: DrawerTarget; rows: KindRow[]; columns: Column[]; loaded: boolean; onCommand: (commandId: string) => void; onClose: () => void }) {
   const row = rows.find((r) => r.ref && r.ref.namespace === target.namespace && r.ref.name === target.name);
   const basics: [string, ReactNode][] | null = row
     ? columns.filter((c) => c.key !== "name" && c.header && row.cells[c.key] !== undefined).map((c) => [String(c.header), row.cells[c.key]])
     : null;
   const statusCol = columns.find((c) => !c.header && c.key !== "name");
-  return <ResourceDrawer target={target} status={row && statusCol ? row.cells[statusCol.key] : undefined} basics={loaded ? basics : []} onClose={onClose} />;
+  return <ResourceDrawer target={target} status={row && statusCol ? row.cells[statusCol.key] : undefined} basics={loaded ? basics : []} onCommand={onCommand} onClose={onClose} />;
 }
