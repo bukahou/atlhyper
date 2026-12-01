@@ -131,6 +131,10 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		conditions = append(conditions, "ServiceName = ?")
 		args = append(args, opts.Service)
 	}
+	if opts.Namespace != "" {
+		conditions = append(conditions, serviceNamespaceExpr("")+" = ?")
+		args = append(args, opts.Namespace)
+	}
 	if opts.Level != "" {
 		conditions = append(conditions, "SeverityText = ?")
 		args = append(args, opts.Level)

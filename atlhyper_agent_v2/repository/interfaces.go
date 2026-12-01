@@ -185,6 +185,7 @@ type TraceQueryRepository interface {
 type LogQueryOptions struct {
 	Query     string        // Body 全文搜索
 	Service   string        // ServiceName 过滤
+	Namespace string        // 服务所在命名空间过滤（与概要里按命名空间的计数同一取法）
 	Level     string        // SeverityText 过滤
 	Scope     string        // ScopeName 过滤
 	TraceId   string        // TraceId 精确匹配（跨信号关联）

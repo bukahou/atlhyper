@@ -183,12 +183,14 @@ type QueryLogsParams struct {
 	TimeWindow
 	Query   string `json:"query,omitempty"`
 	Service string `json:"service,omitempty"`
-	Level   string `json:"level,omitempty"`
-	Scope   string `json:"scope,omitempty"`
-	TraceID string `json:"trace_id,omitempty"`
-	SpanID  string `json:"span_id,omitempty"`
-	Limit   int    `json:"limit,omitempty"`
-	Offset  int    `json:"offset,omitempty"`
+	// Namespace 服务所在的命名空间（service.namespace，其次 k8s.namespace.name）
+	Namespace string `json:"namespace,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	TraceID   string `json:"trace_id,omitempty"`
+	SpanID    string `json:"span_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
 }
 
 // ToParams 转成 Command.Params
@@ -208,8 +210,14 @@ func (p QueryLogsParams) Validate() error {
 	if len(p.TraceID) > maxIDLength || len(p.SpanID) > maxIDLength {
 		return errors.New("trace_id / span_id 不超过 128 个字符")
 	}
+	if len(p.Namespace) > maxNamespaceLength {
+		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
+	}
 	return p.TimeWindow.validate()
 }
+
+// maxNamespaceLength K8s 命名空间名字的上限（DNS label）
+const maxNamespaceLength = 63
 
 // QueryMetricsParams query_metrics 指令的参数
 type QueryMetricsParams struct {
