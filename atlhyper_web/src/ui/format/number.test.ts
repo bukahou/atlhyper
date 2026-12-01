@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactNumber, grouped } from "./number";
+import { compactNumber, grouped, msText, rpsText } from "./number";
 
 describe("数字写法", () => {
   it("大数用 K / M / B，保留一位小数，去掉多余的 0", () => {
@@ -13,5 +13,19 @@ describe("数字写法", () => {
   it("千分位", () => {
     expect(grouped(2000)).toBe("2,000");
     expect(grouped(0)).toBe("0");
+  });
+});
+
+describe("msText / rpsText", () => {
+  const u = { ms: "{n} 毫秒", s: "{n} 秒" };
+  it("毫秒与秒", () => {
+    expect(msText(286.4, u)).toBe("286 毫秒");
+    expect(msText(1820, u)).toBe("1.82 秒");
+    expect(msText(12500, u)).toBe("12.5 秒");
+  });
+  it("每秒请求数", () => {
+    expect(rpsText(0.25, "{n}/秒")).toBe("0.3/秒");
+    expect(rpsText(91.4, "{n}/秒")).toBe("91/秒");
+    expect(rpsText(1240, "{n}/秒")).toBe("1.2K/秒");
   });
 });

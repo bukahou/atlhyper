@@ -119,7 +119,7 @@ func (c *Concentrator) Ingest(
 		})
 	}
 
-	// APM Services（6 字段）
+	// APM Services（7 字段）
 	for i := range apmServices {
 		svc := &apmServices[i]
 		ring, ok := c.apmRings[svc.Name]
@@ -132,6 +132,7 @@ func (c *Concentrator) Ingest(
 			RPS:         svc.RPS,
 			SuccessRate: svc.SuccessRate,
 			AvgMs:       svc.AvgDurationMs,
+			P95Ms:       svc.P95Ms,
 			P99Ms:       svc.P99Ms,
 			ErrorCount:  svc.ErrorCount,
 		})

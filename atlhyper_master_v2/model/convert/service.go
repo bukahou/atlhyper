@@ -21,11 +21,12 @@ func ServiceItem(src *cluster.Service) model.ServiceItem {
 		Protocol:  firstProtocol(src.Ports),
 		Selector:  formatSelector(src.Selector),
 		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Pods:      servicePods(src.Backends),
+		Pods:      ServicePods(src.Backends),
 	}
 }
 
-func servicePods(b *cluster.ServiceBackends) *model.ServicePods {
+// ServicePods Service 后面有几个 Pod、几个就绪（取自 EndpointSlice；没有后端信息时为 nil）。资源清单与服务列表共用
+func ServicePods(b *cluster.ServiceBackends) *model.ServicePods {
 	if b == nil {
 		return nil
 	}

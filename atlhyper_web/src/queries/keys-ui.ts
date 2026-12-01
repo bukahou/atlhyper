@@ -19,6 +19,11 @@ export const insightKeys = {
   scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,
 };
 
+export const serviceKeys = {
+  all: ["services"] as const,
+  list: (clusterId: string) => ["services", "list", { clusterId }] as const,
+};
+
 export const opsKeys = {
   preview: (clusterId: string, target: OpsPreviewTarget) => ["ops", "preview", { clusterId, ...target }] as const,
 };

@@ -31,12 +31,12 @@ func TestOpsPreview_Responses(t *testing.T) {
 		f     *fakePreview
 		code  int
 	}{
-		"成功":             {"cluster_id=c1&kind=pod&action=restart&namespace=shop&name=p", &fakePreview{out: ok}, http.StatusOK},
-		"节点不带命名空间":       {"cluster_id=c1&kind=node&action=cordon&name=n1", &fakePreview{out: ok}, http.StatusOK},
-		"缺命名空间":          {"cluster_id=c1&kind=pod&action=restart&name=p", &fakePreview{out: ok}, http.StatusBadRequest},
-		"不在允许名单":         {"cluster_id=c1&kind=pod&action=scale&namespace=a&name=p", &fakePreview{err: model.ErrPreviewNotAllowed}, http.StatusBadRequest},
-		"找不到对象":          {"cluster_id=c1&kind=pod&action=restart&namespace=a&name=p", &fakePreview{err: model.ErrPreviewTargetNotFound}, http.StatusNotFound},
-		"还没有快照":          {"cluster_id=c1&kind=pod&action=restart&namespace=a&name=p", &fakePreview{}, http.StatusNotFound},
+		"成功":       {"cluster_id=c1&kind=pod&action=restart&namespace=shop&name=p", &fakePreview{out: ok}, http.StatusOK},
+		"节点不带命名空间": {"cluster_id=c1&kind=node&action=cordon&name=n1", &fakePreview{out: ok}, http.StatusOK},
+		"缺命名空间":    {"cluster_id=c1&kind=pod&action=restart&name=p", &fakePreview{out: ok}, http.StatusBadRequest},
+		"不在允许名单":   {"cluster_id=c1&kind=pod&action=scale&namespace=a&name=p", &fakePreview{err: model.ErrPreviewNotAllowed}, http.StatusBadRequest},
+		"找不到对象":    {"cluster_id=c1&kind=pod&action=restart&namespace=a&name=p", &fakePreview{err: model.ErrPreviewTargetNotFound}, http.StatusNotFound},
+		"还没有快照":    {"cluster_id=c1&kind=pod&action=restart&namespace=a&name=p", &fakePreview{}, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
 		NewOpsPreviewHandler(c.f).Get(rec, httptest.NewRequest(http.MethodGet, "/api/v2/ops/preview?"+c.query, nil))

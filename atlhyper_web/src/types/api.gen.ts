@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 新界面的服务列表（链路数据里的服务，最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序） */
+        get: operations["listServiceRows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ops/preview": {
         parameters: {
             query?: never;
@@ -660,6 +677,39 @@ export interface components {
             headline: components["schemas"]["InsightPhrase"];
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
+        };
+        ServiceListView: {
+            items: components["schemas"]["ServiceRow"][];
+            facets: {
+                /** @description 按服务个数从多到少 */
+                namespaces: {
+                    name: string;
+                    count: number;
+                }[];
+            };
+        };
+        ServiceRow: {
+            /** @description 链路数据里的服务名 */
+            name: string;
+            namespace: string;
+            rps: number;
+            /** @description 0–100 */
+            errorPct: number;
+            p50Ms: number;
+            p95Ms: number;
+            p99Ms: number;
+            /** @description 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null */
+            pods: {
+                ready: number;
+                total: number;
+            } | null;
+            /** @description 最近 1 小时、每分钟一点；没有时为空数组 */
+            series: {
+                rps: number[];
+                p95Ms: number[];
+            };
+            /** @description code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据） */
+            status: components["schemas"]["ViewStatus"];
         };
         OpsPreview: {
             kind: string;
@@ -1977,6 +2027,47 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listServiceRows: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceListView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有链路数据 */
             404: {
                 headers: {
                     [name: string]: unknown;

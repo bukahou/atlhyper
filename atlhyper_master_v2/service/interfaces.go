@@ -286,6 +286,12 @@ type QueryAbout interface {
 	GetAbout(ctx context.Context) (*model.AboutResponse, error)
 }
 
+// QueryServices 新界面的服务列表
+type QueryServices interface {
+	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有链路数据时返回 (nil, nil)
+	ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error)
+}
+
 // QueryChanges 变更时间线
 type QueryChanges interface {
 	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
@@ -309,6 +315,7 @@ type Query interface {
 	QueryServiceAccounts
 	QueryAbout
 	QueryChanges
+	QueryServices
 }
 
 // OpsSLO SLO 写入操作

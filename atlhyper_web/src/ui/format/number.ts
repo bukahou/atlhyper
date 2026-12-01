@@ -22,3 +22,15 @@ export function compactNumber(n: number): string {
 export function grouped(n: number): string {
   return n.toLocaleString("en-US");
 }
+
+/** 毫秒：不到 1 秒写「286 毫秒」，否则「1.82 秒」（单位文字由调用方按语言给） */
+export function msText(ms: number, u: { ms: string; s: string }): string {
+  if (ms < 1000) return u.ms.replace("{n}", String(Math.round(ms)));
+  return u.s.replace("{n}", String(Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1))));
+}
+
+/** 每秒请求数：小于 10 保留一位小数，大数写成 1.2K */
+export function rpsText(rps: number, perSec: string): string {
+  const n = rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
+  return perSec.replace("{n}", n);
+}

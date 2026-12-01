@@ -4,6 +4,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -328,8 +329,10 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.50)(Duration) / 1e6 AS p50Ms,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
+		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
 		       count() / %d AS rps
 		FROM otel_traces
 		WHERE %s
@@ -342,18 +345,23 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("listServices")
+	defer skips.report()
 	var result []apm.APMService
 	for rows.Next() {
 		var s apm.APMService
+		var qs []float64
 		if err := rows.Scan(
 			&s.Name, &s.Namespace, &s.Environment, &s.SpanCount, &s.ErrorCount,
-			&s.SuccessRate, &s.AvgDurationMs, &s.P50Ms, &s.P99Ms, &s.RPS,
+			&s.SuccessRate, &s.AvgDurationMs, &qs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS,
 		); err != nil {
+			skips.add(err)
 			continue
 		}
 		s.SuccessRate = roundTo(s.SuccessRate, 4)
 		s.AvgDurationMs = roundTo(s.AvgDurationMs, 2)
 		s.P50Ms = roundTo(s.P50Ms, 2)
+		s.P95Ms = roundTo(s.P95Ms, 2)
 		s.P99Ms = roundTo(s.P99Ms, 2)
 		s.RPS = roundRPS(s.RPS)
 		result = append(result, s)
@@ -381,8 +389,10 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.50)(Duration) / 1e6 AS p50Ms,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
+		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
 		       count() / %d AS rps
 		FROM otel_traces
 		WHERE %s
@@ -396,18 +406,23 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("listOperations")
+	defer skips.report()
 	var result []apm.OperationStats
 	for rows.Next() {
 		var o apm.OperationStats
+		var qs []float64
 		if err := rows.Scan(
 			&o.ServiceName, &o.OperationName, &o.SpanCount, &o.ErrorCount,
-			&o.SuccessRate, &o.AvgDurationMs, &o.P50Ms, &o.P99Ms, &o.RPS,
+			&o.SuccessRate, &o.AvgDurationMs, &qs, &o.P50Ms, &o.P95Ms, &o.P99Ms, &o.RPS,
 		); err != nil {
+			skips.add(err)
 			continue
 		}
 		o.SuccessRate = roundTo(o.SuccessRate, 4)
 		o.AvgDurationMs = roundTo(o.AvgDurationMs, 2)
 		o.P50Ms = roundTo(o.P50Ms, 2)
+		o.P95Ms = roundTo(o.P95Ms, 2)
 		o.P99Ms = roundTo(o.P99Ms, 2)
 		o.RPS = roundRPS(o.RPS)
 		result = append(result, o)
@@ -434,7 +449,10 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		       `+serviceNamespaceExpr("")+` AS ns,
 		       count() / %d AS rps,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
+		       sum(Duration) AS totalNs
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns
@@ -445,13 +463,19 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	}
 	defer svcRows.Close()
 
+	skips := newScanSkips("GetTopology")
+	defer skips.report()
 	var nodes []apm.TopologyNode
 	nodeSet := make(map[string]bool)
+	// 各服务服务端 span 的时长之和（纳秒），算下游时间占比用
+	ownNs := map[string]float64{}
 
 	for svcRows.Next() {
 		var name, ns string
-		var rps, successRate, p99Ms float64
-		if err := svcRows.Scan(&name, &ns, &rps, &successRate, &p99Ms); err != nil {
+		var rps, successRate, p95Ms, p99Ms, totalNs float64
+		var qs []float64
+		if err := svcRows.Scan(&name, &ns, &rps, &successRate, &qs, &p95Ms, &p99Ms, &totalNs); err != nil {
+			skips.add(err)
 			continue
 		}
 		if ns == "" {
@@ -459,6 +483,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		}
 		id := ns + "/" + name
 		nodeSet[id] = true
+		ownNs[id] = totalNs
 		node := apm.TopologyNode{
 			Id:          id,
 			Name:        name,
@@ -466,6 +491,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			Type:        "service",
 			RPS:         roundRPS(rps),
 			SuccessRate: roundTo(successRate, 4),
+			P95Ms:       roundTo(p95Ms, 2),
 			P99Ms:       roundTo(p99Ms, 2),
 			Status:      nodeStatus(successRate),
 		}
@@ -493,7 +519,8 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
-		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate
+		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
+		       sum(t2.Duration) AS childNs
 		FROM otel_traces t1
 		JOIN otel_traces t2 ON t1.SpanId = t2.ParentSpanId AND t1.TraceId = t2.TraceId
 		WHERE %s
@@ -510,7 +537,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	for edgeRows.Next() {
 		var e apm.TopologyEdge
 		var source, target string
-		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.ErrorRate); err != nil {
+		var childNs float64
+		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.ErrorRate, &childNs); err != nil {
+			skips.add(err)
 			continue
 		}
 		if !nodeSet[source] || !nodeSet[target] {
@@ -518,8 +547,10 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		}
 		e.Source = source
 		e.Target = target
+		e.RPS = roundRPS(float64(e.CallCount) / float64(sec))
 		e.AvgMs = roundTo(e.AvgMs, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
+		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
 	}
 	if edges == nil {
@@ -539,21 +570,26 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		       SpanAttributes['db.name'] AS dbName,
 		       count() AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate
+		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
+		       sum(Duration) AS childNs
 		FROM otel_traces
 		WHERE %s
 		GROUP BY ServiceName, ns, dbSystem, dbName
 	`, dbWhere)
 
 	dbRows, err := r.client.Query(ctx, dbQuery, timeArgs...)
-	if err == nil {
+	if err != nil {
+		// 数据库节点取不到时服务之间的图照样返回，但要留痕
+		skips.add(fmt.Errorf("拓扑数据库节点查询: %w", err))
+	} else {
 		defer dbRows.Close()
 		dbNodeSet := make(map[string]bool)
 		for dbRows.Next() {
 			var svcName, svcNs, dbSystem, dbName string
 			var callCount int64
-			var avgMs, errorRate float64
-			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &errorRate); err != nil {
+			var avgMs, errorRate, childNs float64
+			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &errorRate, &childNs); err != nil {
+				skips.add(err)
 				continue
 			}
 			// 创建 DB 节点
@@ -575,11 +611,13 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 			svcID := svcNs + "/" + svcName
 			if nodeSet[svcID] {
 				edges = append(edges, apm.TopologyEdge{
-					Source:    svcID,
-					Target:    dbID,
-					CallCount: callCount,
-					AvgMs:     roundTo(avgMs, 2),
-					ErrorRate: roundTo(errorRate, 4),
+					Source:       svcID,
+					Target:       dbID,
+					CallCount:    callCount,
+					RPS:          roundRPS(float64(callCount) / float64(sec)),
+					AvgMs:        roundTo(avgMs, 2),
+					ErrorRate:    roundTo(errorRate, 4),
+					TimeSharePct: timeSharePct(childNs, ownNs[svcID]),
 				})
 			}
 		}
@@ -591,6 +629,14 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 	})
 
 	return &apm.Topology{Nodes: nodes, Edges: edges}, nil
+}
+
+// timeSharePct 下游时长之和占调用方服务端时长之和的百分比（0–100，保留一位小数）；调用方没有服务端时长时为 0
+func timeSharePct(childNs, ownNs float64) float64 {
+	if ownNs <= 0 {
+		return 0
+	}
+	return roundTo(math.Min(100, childNs/ownNs*100), 1)
 }
 
 // GetHTTPStats 获取 HTTP 状态码分布
@@ -716,7 +762,9 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		       count() / %d AS rps,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantile(0.99)(Duration) / 1e6 AS p99Ms,
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
@@ -735,13 +783,15 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 	var result []apm.TimePoint
 	for rows.Next() {
 		var pt apm.TimePoint
-		if err := rows.Scan(&pt.Timestamp, &pt.RPS, &pt.SuccessRate, &pt.AvgMs, &pt.P99Ms, &pt.ErrorCount); err != nil {
+		var qs []float64
+		if err := rows.Scan(&pt.Timestamp, &pt.RPS, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P95Ms, &pt.P99Ms, &pt.ErrorCount); err != nil {
 			skips.add(err)
 			continue
 		}
 		pt.RPS = roundRPS(pt.RPS)
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.AvgMs = roundTo(pt.AvgMs, 2)
+		pt.P95Ms = roundTo(pt.P95Ms, 2)
 		pt.P99Ms = roundTo(pt.P99Ms, 2)
 		result = append(result, pt)
 	}

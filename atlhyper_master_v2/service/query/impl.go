@@ -20,6 +20,7 @@
 //	ServiceAccountQuery   service_account_token.go
 //	AboutQuery            about.go
 //	ChangeQuery           changes.go
+//	ServicesQuery         services.go
 package query
 
 import (
@@ -32,7 +33,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 )
 
-// QueryService Query 层的对外入口：12 个功能域小服务的组合
+// QueryService Query 层的对外入口：各功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
 	*OTelQuery
@@ -47,6 +48,7 @@ type QueryService struct {
 	*ServiceAccountQuery
 	*AboutQuery
 	*ChangeQuery
+	*ServicesQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -253,5 +255,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	}
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
+	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	return q
 }

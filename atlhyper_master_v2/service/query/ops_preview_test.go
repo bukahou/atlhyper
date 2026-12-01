@@ -71,8 +71,8 @@ func TestOpsPreview_PodOwner(t *testing.T) {
 		warnCodes []string
 	}{
 		"经 ReplicaSet 找到只有 1 个副本的 Deployment": {"shop", "single-7d9f-a", "deployment/single", []string{model.PreviewOnlyInstance}},
-		"3 个副本的 StatefulSet 不提醒":               {"data", "db-0", "statefulset/db", []string{}},
-		"没有控制器":                                {"tmp", "bare", "", []string{model.PreviewNoOwner}},
+		"3 个副本的 StatefulSet 不提醒":              {"data", "db-0", "statefulset/db", []string{}},
+		"没有控制器":                               {"tmp", "bare", "", []string{model.PreviewNoOwner}},
 	} {
 		out, err := opsPreview(snap, "pod", "restart", c.ns, c.pod)
 		if err != nil {
