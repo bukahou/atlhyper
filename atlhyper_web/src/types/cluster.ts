@@ -880,6 +880,8 @@ export type EventCards = ApiSchemas["EventCards"];
 export interface EventOverview {
   cards: EventCards;
   rows: EventLog[];
+  /** 分页前符合条件的条数（rows 只是最新的一页） */
+  total: number;
 }
 
 // ==================== 主机指标 ====================

@@ -41,7 +41,7 @@ const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment:
 
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
@@ -56,7 +56,13 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { k
   const all = (query.data ?? []).map(toRow);
   const text = filter.text.trim().toLowerCase();
   const shown = all.filter((r) => (!text || r.name.toLowerCase().includes(text)) && (!filter.abnormal || r.tone === "warn" || r.tone === "crit"));
-  const aside = query.data ? (shown.length === all.length ? fill(s.total, { count: all.length }) : fill(s.shown, { count: all.length, shown: shown.length })) : "";
+  const aside = !query.data
+    ? ""
+    : shown.length !== all.length
+      ? fill(s.shown, { count: all.length, shown: shown.length })
+      : total !== undefined && total > all.length
+        ? fill(s.latest, { total, count: all.length })
+        : fill(s.total, { count: all.length });
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>

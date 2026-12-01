@@ -132,6 +132,12 @@ export function getSecretList(params: { cluster_id: string; namespace: string },
 // ConfigMap/Secret 数据获取 (需要 Operator 权限)
 // ============================================================
 
+/** 后端把键值内容编成 JSON 字符串返回；解析失败要报错，不能装成「没有内容」 */
+function parseContent(raw: string): Record<string, string> {
+  if (!raw) return {};
+  return JSON.parse(raw) as Record<string, string>;
+}
+
 interface ConfigMapDataResponse {
   message: string;
   data: string; // JSON 字符串，需要 parse
@@ -156,11 +162,7 @@ export async function getConfigMapData(
     { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
     signal,
   );
-  try {
-    return JSON.parse(res.data.data || "{}");
-  } catch {
-    return {};
-  }
+  return parseContent(res.data.data);
 }
 
 /**
@@ -177,9 +179,5 @@ export async function getSecretData(
     { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
     signal,
   );
-  try {
-    return JSON.parse(res.data.data || "{}");
-  } catch {
-    return {};
-  }
+  return parseContent(res.data.data);
 }

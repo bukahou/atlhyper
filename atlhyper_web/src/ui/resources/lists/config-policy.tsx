@@ -161,6 +161,7 @@ export function EventList({ clusterId, filter }: Props) {
   const s = t.ui.resources;
   const now = useNow(30_000);
   // 只用事件行；统计卡片属于旧界面
+  const overview = useQuery(eventOverviewQuery(clusterId));
   const query = useQuery({ ...eventOverviewQuery(clusterId), select: (d) => d.rows });
   return (
     <KindTable<EventLog>
@@ -168,6 +169,7 @@ export function EventList({ clusterId, filter }: Props) {
       title={s.kinds.event}
       query={query}
       filter={filter}
+      total={overview.data?.total}
       columns={[
         { key: "time", header: s.cols.time, width: "80px" },
         { key: "severity", header: s.cols.severity, width: "64px" },

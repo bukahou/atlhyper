@@ -19,6 +19,7 @@ import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Drawer } from "@/ui/overlays/Drawer";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { changeText } from "./change-text";
+import { ConfigContent } from "./ConfigContent";
 import { ResourceActions } from "./ops/ResourceActions";
 
 export interface DrawerTarget {
@@ -62,6 +63,7 @@ export function ResourceDrawer({ target, status, basics, onCommand, onClose }: {
           <p className="sm mut2">{s.drawer.gone}</p>
         )}
       </div>
+      {basics && (target.kind === "configmap" || target.kind === "secret") && <ConfigContent kind={target.kind} target={target} />}
       <RecentChanges target={target} />
       <ObjectEvents target={target} />
     </Drawer>
