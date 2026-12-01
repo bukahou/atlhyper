@@ -95,7 +95,9 @@ func TestIncidentDetail_ExposesSubjectFields(t *testing.T) {
 	}
 	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail})
 
-	body := serveJSON(t, h.Detail, "/api/v2/aiops/incidents/inc-1")
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)
+	body := serveJSON(t, mux.ServeHTTP, "/api/v2/aiops/incidents/inc-1")
 
 	assertSubjectFields(t, body)
 	// 风险值的刻度约定不变：详情里是 [0, 100]

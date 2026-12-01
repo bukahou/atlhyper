@@ -550,6 +550,147 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/claim:
+    post:
+      operationId: claimIncident
+      summary: 我来处理（只有进行中的事件能认领；记进时间线）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerReply'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件已经不在进行中（plan_state）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/handoff:
+    post:
+      operationId: handoffIncident
+      summary: 转交给别人（对方要在用且有处理事件的权限；可留言）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [toUserId]
+              properties:
+                toUserId:
+                  type: integer
+                  format: int64
+                note:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerReply'
+        '400':
+          description: 参数不对，或转交对象不能接手
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 事件已经不在进行中（plan_state）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/release:
+    post:
+      operationId: releaseIncident
+      summary: 放手（没人处理了；记进时间线）
+      x-permission: incident.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OwnerReply'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 没人认领（plan_state）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/users/assignable:
+    get:
+      operationId: listAssignableUsers
+      summary: 能接手事件的人（只给 id 与显示名）
+      x-permission: incident.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssigneeList'
   /api/v2/overview/brief:
     get:
       operationId: getOverviewBrief
@@ -2536,6 +2677,43 @@ components:
           type: string
         change:
           $ref: '#/components/schemas/PlanChange'
+    OwnerReply:
+      type: object
+      additionalProperties: false
+      required: [owner]
+      properties:
+        owner:
+          type: object
+          nullable: true
+          description: 现在的处理人；放手后为 null
+          additionalProperties: false
+          required: [userId, name, claimedAt]
+          properties:
+            userId:
+              type: integer
+              format: int64
+            name:
+              type: string
+            claimedAt:
+              type: string
+              format: date-time
+    AssigneeList:
+      type: object
+      additionalProperties: false
+      required: [users]
+      properties:
+        users:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, name]
+            properties:
+              id:
+                type: integer
+                format: int64
+              name:
+                type: string
     PlanList:
       type: object
       additionalProperties: false
