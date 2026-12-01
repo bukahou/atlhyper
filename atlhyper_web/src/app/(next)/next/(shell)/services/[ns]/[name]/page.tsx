@@ -11,7 +11,9 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { ServiceDetailView } from "@/api/observe-services";
+import { insightQuery } from "@/queries/insight";
 import { serviceDetailQuery } from "@/queries/services";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
@@ -43,6 +45,7 @@ export default function ServiceDetailPage() {
   const can = useCan();
   const loginHref = useLoginHref();
   const query = useQuery(serviceDetailQuery(clusterId, ns, name));
+  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`));
   const detail = query.data;
   const status = detail?.service.status;
   const w = detail?.workload;
@@ -70,6 +73,7 @@ export default function ServiceDetailPage() {
           </span>
         }
       />
+      {!notFound && <InsightLine query={insight} />}
       <Tabs
         className="c12"
         value={tab}

@@ -7,7 +7,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { insightQuery } from "@/queries/insight";
 import { serviceRowsQuery } from "@/queries/services";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { Chip, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -23,6 +25,7 @@ export default function ServicesPage() {
   useCrumbs([{ label: s.crumb }]);
   const { clusterId } = useCurrentCluster();
   const query = useQuery(serviceRowsQuery(clusterId));
+  const insight = useQuery(insightQuery("services", clusterId));
   const [ns, setNs] = useState("");
   const total = query.data?.items.length ?? 0;
   return (
@@ -54,6 +57,7 @@ export default function ServicesPage() {
           </span>
         }
       />
+      <InsightLine query={insight} />
       <Card title={s.tableTitle} aside={<span>{s.sortHint}</span>} className="c12">
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {

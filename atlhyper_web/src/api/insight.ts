@@ -10,7 +10,7 @@ export type InsightCode = components["schemas"]["InsightCode"];
 export type InsightAction = components["schemas"]["InsightAction"];
 
 /** 已经有规则的 scope */
-export type InsightScope = "infra" | "node" | "resource";
+export type InsightScope = "infra" | "node" | "resource" | "services" | "service" | "map";
 
 export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal) {
   return get<Insight>(`/api/v2/insights/${scope}`, { cluster_id: clusterId, ...(key ? { key } : {}) }, signal);
