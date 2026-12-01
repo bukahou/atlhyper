@@ -231,6 +231,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Deployment 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listDeployments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/statefulsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** StatefulSet 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listStatefulSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/daemonsets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** DaemonSet 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listDaemonSets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/cronjobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** CronJob 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listCronJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pod 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listPods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** K8s Service 列表（资源清单用；状态与派生字段由后端给） */
+        get: operations["listK8sServices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ops/preview": {
         parameters: {
             query?: never;
@@ -949,6 +1068,124 @@ export interface components {
             errorPct: number;
             /** @description 只对 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100） */
             timeSharePct: number;
+        };
+        K8sDeploymentItem: {
+            name: string;
+            namespace: string;
+            image: string;
+            replicas: string;
+            labelCount: number;
+            annoCount: number;
+            createdAt: string;
+            readyText: string;
+            updatedAt: string;
+            status: components["schemas"]["ViewStatus"];
+        };
+        K8sStatefulSetItem: {
+            name: string;
+            namespace: string;
+            replicas: number;
+            ready: number;
+            current: number;
+            updated: number;
+            available: number;
+            createdAt: string;
+            age: string;
+            serviceName: string;
+            readyText: string;
+            updatedAt: string;
+            status: components["schemas"]["ViewStatus"];
+            image: string;
+            storage: string;
+        };
+        K8sDaemonSetItem: {
+            name: string;
+            namespace: string;
+            desired: number;
+            current: number;
+            ready: number;
+            available: number;
+            misscheduled: number;
+            createdAt: string;
+            age: string;
+            readyText: string;
+            updatedAt: string;
+            status: components["schemas"]["ViewStatus"];
+            image: string;
+        };
+        K8sJobItem: {
+            name: string;
+            namespace: string;
+            active: number;
+            succeeded: number;
+            failed: number;
+            complete: boolean;
+            startTime: string;
+            finishTime: string;
+            createdAt: string;
+            age: string;
+            durationSeconds: number | null;
+            result: components["schemas"]["K8sJobResult"];
+        };
+        K8sCronJobItem: {
+            name: string;
+            namespace: string;
+            schedule: string;
+            suspend: boolean;
+            activeJobs: number;
+            lastScheduleTime: string;
+            lastSuccessfulTime: string;
+            createdAt: string;
+            age: string;
+            lastRun: components["schemas"]["K8sCronJobLastRun"] | null;
+        };
+        K8sPodItem: {
+            name: string;
+            namespace: string;
+            deployment: string;
+            ready: string;
+            phase: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            statusReason?: string;
+            restarts: number;
+            cpuText: string;
+            memoryText: string;
+            startTime: string;
+            node: string;
+            age?: string;
+            usage: components["schemas"]["K8sPodUsage"];
+        };
+        K8sServiceItem: {
+            name: string;
+            namespace: string;
+            type: string;
+            clusterIP: string;
+            ports: string;
+            protocol: string;
+            selector: string;
+            createdAt: string;
+            pods: components["schemas"]["K8sServicePods"] | null;
+        };
+        /** @description 用量占上限的百分比；没有上限或没有用量读数时为 null */
+        K8sPodUsage: {
+            cpuLimitPct: number | null;
+            memoryLimitPct: number | null;
+        };
+        K8sJobResult: {
+            /** @enum {string} */
+            code: "running" | "succeeded" | "failed" | "pending";
+        };
+        /** @description 它创建的 Job 里开始得最晚的一个 */
+        K8sCronJobLastRun: {
+            at: string;
+            result: components["schemas"]["K8sJobResult"];
+            durationSeconds: number | null;
+        };
+        /** @description 取自 EndpointSlice 的就绪数 / 总数 */
+        K8sServicePods: {
+            ready: number;
+            total: number;
         };
         OpsPreview: {
             kind: string;
@@ -2450,6 +2687,209 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listDeployments: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sDeploymentItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listStatefulSets: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sStatefulSetItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listDaemonSets: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sDaemonSetItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listJobs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sJobItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listCronJobs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sCronJobItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listPods: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sPodItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listK8sServices: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sServiceItem"][];
+                        total: number;
+                    };
                 };
             };
         };
