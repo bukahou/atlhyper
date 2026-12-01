@@ -36,6 +36,8 @@ type ChangeEventRepository interface {
 	List(ctx context.Context, q ChangeEventQuery) ([]ChangeEvent, error)
 	// Count 满足条件的总条数（不受 Limit 约束）
 	Count(ctx context.Context, q ChangeEventQuery) (int64, error)
+	// LatestByKind 每个对象最近一次某种变更的时间（实体键 → 时间）
+	LatestByKind(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 	// DeleteBefore 删除早于 before 的记录，返回删除的行数
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 }
@@ -45,6 +47,7 @@ type ChangeEventDialect interface {
 	Insert(e ChangeEvent) (query string, args []any)
 	List(q ChangeEventQuery) (query string, args []any)
 	Count(q ChangeEventQuery) (query string, args []any)
+	LatestByKind(clusterID, kind string) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (ChangeEvent, error)
 }

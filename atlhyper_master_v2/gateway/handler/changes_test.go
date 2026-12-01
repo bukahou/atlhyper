@@ -19,6 +19,10 @@ func (f *fakeChangesSvc) ListChanges(_ context.Context, q model.ChangeListQuery)
 	return &model.ChangeListResponse{Items: []model.ChangeItem{}}, nil
 }
 
+func (f *fakeChangesSvc) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {
+	return nil, nil
+}
+
 var hNow = time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
 
 func callChanges(t *testing.T, query string, level int, loggedIn bool) (*httptest.ResponseRecorder, *fakeChangesSvc) {

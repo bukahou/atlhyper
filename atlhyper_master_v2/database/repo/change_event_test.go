@@ -105,3 +105,26 @@ func TestChangeEvents_InsertBatchIsAtomic(t *testing.T) {
 		t.Errorf("整批应当都没写：%+v", left)
 	}
 }
+
+// 每个对象最近一次某种变更
+func TestChangeEvents_LatestByKind(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	base := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	if err := db.ChangeEvents.InsertBatch(ctx, []database.ChangeEvent{
+		changeAt("a", "c1", "rollout", "shop/deployment/checkout", base),
+		changeAt("b", "c1", "rollout", "shop/deployment/checkout", base.Add(time.Hour)),
+		changeAt("c", "c1", "scale", "shop/deployment/checkout", base.Add(2*time.Hour)),
+		changeAt("d", "c1", "rollout", "shop/deployment/catalog", base),
+		changeAt("e", "c2", "rollout", "shop/deployment/checkout", base.Add(3*time.Hour)),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.ChangeEvents.LatestByKind(ctx, "c1", "rollout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || !got["shop/deployment/checkout"].Equal(base.Add(time.Hour)) || !got["shop/deployment/catalog"].Equal(base) {
+		t.Errorf("%v", got)
+	}
+}

@@ -14,6 +14,12 @@ type StatefulSetItem struct {
 	CreatedAt   string `json:"createdAt"`
 	Age         string `json:"age"`
 	ServiceName string `json:"serviceName"`
+	// 以下是新界面资源清单要的：就绪「3 / 3」、上次更新（最近一次发布，RFC 3339）、状态标签
+	ReadyText string     `json:"readyText"`
+	UpdatedAt string     `json:"updatedAt"`
+	Status    ViewStatus `json:"status"`  // code：ready / updating / degraded / down / stopped
+	Image     string     `json:"image"`   // 第一个容器的镜像
+	Storage   string     `json:"storage"` // 每个实例申请的存储，如「data 20Gi」；没有时为空串
 }
 
 // StatefulSetDetail StatefulSet 详情（扁平顶层 + 嵌套子结构）

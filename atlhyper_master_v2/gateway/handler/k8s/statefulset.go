@@ -43,7 +43,8 @@ func (h *StatefulSetHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.StatefulSetItems(statefulsets)
+	latest := latestRollouts(r.Context(), h.svc, clusterID)
+	items := convert.StatefulSetItemsAt(statefulsets, latest)
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    items,
