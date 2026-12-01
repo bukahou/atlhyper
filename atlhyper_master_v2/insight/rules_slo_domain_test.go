@@ -1,0 +1,96 @@
+package insight
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeSLO struct {
+	resp   *model.SLODomainsResponseV2
+	window string // 最近一次查的窗口
+}
+
+func (f *fakeSLO) GetSLODomains(_ context.Context, _, window string) (*model.SLODomainsResponseV2, error) {
+	f.window = window
+	return f.resp, nil
+}
+
+func domainWith(status string, availability float64, p95 int, total int64, budget *model.SLOBudget) model.DomainSLOResponseV2 {
+	return model.DomainSLOResponseV2{
+		Domain: "shop.example.com", Status: status, Budget: budget,
+		Summary: &model.SLOMetrics{Availability: availability, P95Latency: p95, TotalRequests: total, BadRequests: total / 100},
+		Target:  &model.SLOTargetSpec{Availability: 99.9, P95Latency: 300, WindowDays: 7},
+	}
+}
+
+func TestSLODomainInsight(t *testing.T) {
+	cases := []struct {
+		name     string
+		domain   model.DomainSLOResponseV2
+		tone     model.Tone
+		headline string
+		detail   []string
+	}{
+		{"平静：两项与目标并列、预算还剩多少", domainWith("healthy", 99.987, 120, 5000, &model.SLOBudget{RemainingPct: 87.04}),
+			model.ToneOK, CodeSLODomainOK, []string{CodeSLODomainBudgetLeft}},
+		{"可用性没达标，P95 也超了；预算按现在的速度会用完", domainWith("critical", 99.895, 450, 5000, &model.SLOBudget{RemainingPct: 12.3, ExhaustHours: 5.5}),
+			model.ToneCrit, CodeSLODomainBelow, []string{CodeSLODomainSlow, CodeSLODomainExhaust}},
+		{"只是慢", domainWith("warning", 99.99, 450, 5000, nil),
+			model.ToneWarn, CodeSLODomainSlow, nil},
+		{"两项都在目标内但预算烧得快", domainWith("warning", 99.95, 200, 5000, &model.SLOBudget{RemainingPct: 40, ExhaustHours: 20}),
+			model.ToneWarn, CodeSLODomainBurning, []string{CodeSLODomainExhaust}},
+		{"请求太少时提醒", domainWith("healthy", 100, 80, 35, nil),
+			model.ToneOK, CodeSLODomainOK, []string{CodeSLODomainLowTraffic}},
+		{"没有请求", domainWith("healthy", 0, 0, 0, nil),
+			model.ToneUnknown, CodeSLODomainNone, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			x := sloDomainInsight(&c.domain)
+			got := []string{}
+			for _, d := range x.Detail {
+				got = append(got, d.Code)
+			}
+			if x.Tone != c.tone || x.Headline.Code != c.headline || len(got) != len(c.detail) {
+				t.Fatalf("得到 %s %s %v，期望 %s %s %v", x.Tone, x.Headline.Code, got, c.tone, c.headline, c.detail)
+			}
+			for i := range got {
+				if got[i] != c.detail[i] {
+					t.Errorf("补充第 %d 句 %s，期望 %s", i, got[i], c.detail[i])
+				}
+			}
+		})
+	}
+
+	// 可用性向下取两位：99.895 写成 99.89，不会写成和目标一样的 99.9
+	x := sloDomainInsight(&cases[1].domain)
+	if x.Headline.Params["availability"] != 99.89 || x.Headline.Params["target"] != 99.9 {
+		t.Errorf("可用性的写法：%+v", x.Headline.Params)
+	}
+	if p := x.Detail[1].Params; p["exhaustSeconds"] != 19800.0 || p["pct"] != 12.3 {
+		t.Errorf("预算多久用完：%+v", p)
+	}
+}
+
+func TestBuildSLODomain(t *testing.T) {
+	src := &fakeSLO{resp: &model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{domainWith("healthy", 99.99, 100, 5000, nil)}}}
+	ctx := context.Background()
+	if _, err := buildSLODomain(ctx, src, Request{Key: "shop.example.com", Window: "7d"}); err != nil || src.window != "7d" {
+		t.Errorf("用页面的窗口：%v %s", err, src.window)
+	}
+	if _, err := buildSLODomain(ctx, src, Request{Key: "shop.example.com"}); err != nil || src.window != "24h" {
+		t.Errorf("没给窗口用默认：%v %s", err, src.window)
+	}
+	if _, err := buildSLODomain(ctx, src, Request{Key: "shop.example.com", Window: "2d"}); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("不认识的窗口：%v", err)
+	}
+	if _, err := buildSLODomain(ctx, src, Request{}); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("缺 key：%v", err)
+	}
+	if _, err := buildSLODomain(ctx, src, Request{Key: "other.example.com"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("没有这个入口：%v", err)
+	}
+}

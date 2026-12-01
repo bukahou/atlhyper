@@ -17,6 +17,7 @@ type Request struct {
 	ClusterID string
 	Key       string // 有的 scope 针对一个对象（节点名、ns/name……）
 	From, To  time.Time
+	Window    string // SLO 的统计窗口（slo.domain 用，与页面相同；空 = 默认窗口）
 }
 
 // Builder 生成结论（Service 满足；网关只认它）
@@ -31,6 +32,8 @@ var (
 	ErrNotReady = errors.New("数据还没有就绪")
 	// ErrNotFound key 指向的对象不存在
 	ErrNotFound = errors.New("对象不存在")
+	// ErrInvalidParams 参数不对（如不认识的窗口）
+	ErrInvalidParams = errors.New("参数不对")
 )
 
 // rule 一个 scope 的规则

@@ -15,8 +15,9 @@ const (
 	ScopeTraces = "traces"
 	// ScopeIncidents 事件页
 	ScopeIncidents = "incidents"
-	// ScopeSLO SLO 页（默认窗口）
-	ScopeSLO = "slo"
+	// ScopeSLO SLO 页（默认窗口）；ScopeSLODomain SLO 页选中的一个入口（key = 域名，window 与页面相同）
+	ScopeSLO       = "slo"
+	ScopeSLODomain = "slo.domain"
 	// ScopeTrace 链路详情（key = traceId）
 	ScopeTrace = "trace"
 )
@@ -173,6 +174,16 @@ const (
 	CodeSLOAtRisk    = "slo.at_risk"   // {count, total, host}：告警几个、最差的入口
 	CodeSLOTightest  = "slo.tightest"  // {host, pct}：错误预算剩得最少的入口
 	CodeSLOSlowest   = "slo.slowest"   // {host, p95Ms}：P95 最慢的入口
+
+	// SLO 的一个入口
+	CodeSLODomainNone       = "slo.domain_none"        // {}：这段时间没有请求
+	CodeSLODomainOK         = "slo.domain_ok"          // {availability, target, p95Ms, targetMs}：两项都在目标内
+	CodeSLODomainBelow      = "slo.domain_below"       // {availability, target}：可用性低于目标
+	CodeSLODomainSlow       = "slo.domain_slow"        // {p95Ms, targetMs}：P95 超过目标
+	CodeSLODomainBurning    = "slo.domain_burning"     // {}：两项都在目标内，但错误预算烧得快
+	CodeSLODomainBudgetLeft = "slo.domain_budget_left" // {pct}：错误预算还剩多少
+	CodeSLODomainExhaust    = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
+	CodeSLODomainLowTraffic = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -225,5 +236,7 @@ func AllCodes() []string {
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
+		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
+		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,
 	}
 }
