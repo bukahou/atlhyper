@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import type { ChangeItem } from "@/api/changes";
+import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
+import { changeText, durationText } from "./change-text";
+
+const base = { id: "1", at: "2026-11-28T07:02:00Z", entity: { key: "shop/deployment/checkout", kind: "deployment", namespace: "shop", name: "checkout" }, actor: "", source: "k8s" } as const;
+const item = (kind: ChangeItem["kind"], detail: ChangeItem["detail"], extra: Partial<ChangeItem> = {}): ChangeItem => ({ ...base, kind, detail, ...extra });
+
+describe("changeText", () => {
+  it("发布：逐个列出换了镜像的容器，再列资源与环境变量的变化", () => {
+    const r = changeText(item("rollout", { images: [{ container: "app", from: "app:v1", to: "app:v2" }], resourcesChanged: true, envCount: { from: 3, to: 4 } }), resourcesZh);
+    expect(r.title).toBe("发布");
+    expect(r.sub).toEqual(["app 的镜像从 app:v1 换成 app:v2", "改了资源申请或上限", "环境变量从 3 个变成 4 个"]);
+  });
+
+  it("调副本：前后的数写进标题", () => {
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 } }), resourcesZh).title).toBe("副本数从 2 调到 3");
+  });
+
+  it("Job 结束：结果与用时", () => {
+    expect(changeText(item("job_finished", { result: "failed", durationSeconds: 300 }), resourcesZh).sub).toEqual(["失败 · 5 分钟"]);
+  });
+
+  it("AtlHyper 的指令：动作、状态与操作人", () => {
+    const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
+    expect(r.title).toBe("AtlHyper 下发的操作：restart");
+    expect(r.sub).toEqual(["成功", "ops-a 操作"]);
+  });
+
+  it("没有补充信息的种类只有标题", () => {
+    expect(changeText(item("config_changed", { kind: "configmap" }), resourcesZh)).toEqual({ title: "内容改了", sub: [] });
+  });
+});
+
+describe("durationText", () => {
+  it("按大小换单位，没有值显示占位", () => {
+    expect(durationText(45, resourcesZh)).toBe("45 秒");
+    expect(durationText(600, resourcesZh)).toBe("10 分钟");
+    expect(durationText(7200, resourcesZh)).toBe("2 小时");
+    expect(durationText(null, resourcesZh)).toBe("—");
+  });
+});

@@ -1,0 +1,140 @@
+// atlhyper_master_v2/service/query/ops_preview.go
+// 写操作弹窗里的事实与提醒：从最新快照里数
+package query
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+// GetOpsPreview 某个对象做某个动作之前要知道的事。还没有快照时返回 (nil, nil)
+func (q *K8sQuery) GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error) {
+	if !model.OpsPreviewAllowed(kind, action) {
+		return nil, fmt.Errorf("%w：%s %s", model.ErrPreviewNotAllowed, kind, action)
+	}
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return nil, err
+	}
+	return opsPreview(snap, kind, action, namespace, name)
+}
+
+func opsPreview(snap *cluster.ClusterSnapshot, kind, action, namespace, name string) (*model.OpsPreview, error) {
+	out := &model.OpsPreview{Kind: kind, Action: action, Facts: []model.Phrase{}, Warnings: []model.Phrase{}, Containers: []model.PreviewContainer{}}
+	switch kind {
+	case "deployment":
+		d := findDeployment(snap, namespace, name)
+		if d == nil {
+			return nil, model.ErrPreviewTargetNotFound
+		}
+		counts := map[string]any{"value": d.Summary.Replicas, "ready": d.Summary.Ready}
+		out.Facts = append(out.Facts, model.NewPhrase(model.PreviewReplicasNow, counts))
+		if action != "scale" && d.Summary.Ready < d.Summary.Replicas {
+			out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewNotReady, counts))
+		}
+		if action == "image" {
+			for _, c := range d.Template.Containers {
+				out.Containers = append(out.Containers, model.PreviewContainer{Name: c.Name, Image: c.Image})
+			}
+		}
+	case "pod":
+		p := findPod(snap, namespace, name)
+		if p == nil {
+			return nil, model.ErrPreviewTargetNotFound
+		}
+		podOwnerPreview(snap, p, out)
+	case "node":
+		n := findNode(snap, name)
+		if n == nil {
+			return nil, model.ErrPreviewTargetNotFound
+		}
+		out.Facts = append(out.Facts, model.NewPhrase(model.PreviewPodsOnNode, map[string]any{"count": activePodsOn(snap, name)}))
+		cordoned := n.Spec.Unschedulable
+		if action == "cordon" && cordoned {
+			out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewAlreadyCordoned, nil))
+		}
+		if action == "uncordon" && !cordoned {
+			out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewNotCordoned, nil))
+		}
+	}
+	return out, nil
+}
+
+// podOwnerPreview Pod 属于谁；属于只有 1 个副本的 Deployment / StatefulSet 时提醒它是唯一的实例，没有控制器时提醒删掉不会再建
+func podOwnerPreview(snap *cluster.ClusterSnapshot, p *cluster.Pod, out *model.OpsPreview) {
+	ownerKind, ownerName := p.Summary.OwnerKind, p.Summary.OwnerName
+	if ownerKind == "" {
+		out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewNoOwner, nil))
+		return
+	}
+	replicas := int32(-1)
+	if ownerKind == "ReplicaSet" {
+		for i := range snap.ReplicaSets {
+			rs := &snap.ReplicaSets[i]
+			if rs.Namespace == p.Summary.Namespace && rs.Name == ownerName && rs.OwnerKind == "Deployment" {
+				ownerKind, ownerName = rs.OwnerKind, rs.OwnerName
+			}
+		}
+	}
+	switch ownerKind {
+	case "Deployment":
+		if d := findDeployment(snap, p.Summary.Namespace, ownerName); d != nil {
+			replicas = d.Summary.Replicas
+		}
+	case "StatefulSet":
+		for i := range snap.StatefulSets {
+			s := &snap.StatefulSets[i]
+			if s.Summary.Namespace == p.Summary.Namespace && s.Summary.Name == ownerName {
+				replicas = s.Summary.Replicas
+			}
+		}
+	}
+	owner := map[string]any{"kind": strings.ToLower(ownerKind), "name": ownerName}
+	out.Facts = append(out.Facts, model.NewPhrase(model.PreviewOwner, owner))
+	if replicas == 1 {
+		out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewOnlyInstance, owner))
+	}
+}
+
+func findDeployment(snap *cluster.ClusterSnapshot, namespace, name string) *cluster.Deployment {
+	for i := range snap.Deployments {
+		if snap.Deployments[i].Summary.Namespace == namespace && snap.Deployments[i].Summary.Name == name {
+			return &snap.Deployments[i]
+		}
+	}
+	return nil
+}
+
+func findPod(snap *cluster.ClusterSnapshot, namespace, name string) *cluster.Pod {
+	for i := range snap.Pods {
+		if snap.Pods[i].Summary.Namespace == namespace && snap.Pods[i].Summary.Name == name {
+			return &snap.Pods[i]
+		}
+	}
+	return nil
+}
+
+func findNode(snap *cluster.ClusterSnapshot, name string) *cluster.Node {
+	for i := range snap.Nodes {
+		if snap.Nodes[i].Summary.Name == name {
+			return &snap.Nodes[i]
+		}
+	}
+	return nil
+}
+
+// activePodsOn 节点上还在跑或等着跑的 Pod（已结束的不算）
+func activePodsOn(snap *cluster.ClusterSnapshot, node string) int {
+	n := 0
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		if p.Summary.NodeName == node && !p.IsSucceeded() && !p.IsFailed() {
+			n++
+		}
+	}
+	return n
+}

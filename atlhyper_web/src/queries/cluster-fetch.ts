@@ -108,10 +108,12 @@ export async function getNamespaceDetail(params: { ClusterID: string; Namespace:
   return (await namespaceApi.getNamespaceDetail(params, signal)).data.data;
 }
 
+/** namespace 为空字符串时取全部命名空间 */
 export async function getConfigMapList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
   return (await namespaceApi.getConfigMapList(params, signal)).data.data ?? [];
 }
 
+/** namespace 为空字符串时取全部命名空间 */
 export async function getSecretList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
   return (await namespaceApi.getSecretList(params, signal)).data.data ?? [];
 }

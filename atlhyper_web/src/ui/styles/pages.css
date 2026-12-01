@@ -197,6 +197,11 @@ a:hover > .mn{fill:var(--hover)}
 .drawer h1{font:600 20px/1.3 var(--f-ui)}
 .drawer .card{background:var(--bg)}
 .drawer .kv dd .sp{max-width:260px}
+.drawer .tl{padding:2px 0 0}
+.drawer .tl li{grid-template-columns:minmax(44px,auto) 7px 1fr}
+.drawer .tl li + li::before{display:none}
+.drawer .inc{padding:9px 0;border-top:1px solid var(--line)}
+.drawer .inc:hover{background:none}
 
 /* ---------- 日志 / 链路 ---------- */
 .qbar{display:flex;flex-direction:column;gap:10px}

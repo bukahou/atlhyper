@@ -21,6 +21,7 @@ export function PodList({ clusterId, filter }: Props) {
   const query = useQuery(podListQuery(clusterId));
   return (
     <KindTable<PodItem>
+      kind="pod"
       title={s.kinds.pod}
       query={query}
       filter={filter}
@@ -39,6 +40,7 @@ export function PodList({ clusterId, filter }: Props) {
         const text = (pod.statusReason && p.reasons[pod.statusReason]) || p.phases[pod.phase] || pod.phase;
         return {
           key: `${pod.namespace}/${pod.name}`,
+          ref: { namespace: pod.namespace, name: pod.name },
           name: pod.name,
           tone,
           cells: {
@@ -62,6 +64,7 @@ export function ServiceList({ clusterId, filter }: Props) {
   const query = useQuery(serviceListQuery(clusterId));
   return (
     <KindTable<ServiceItem>
+      kind="service"
       title={s.kinds.service}
       query={query}
       filter={filter}
@@ -77,6 +80,7 @@ export function ServiceList({ clusterId, filter }: Props) {
         const pods = svc.pods;
         return {
           key: `${svc.namespace}/${svc.name}`,
+          ref: { namespace: svc.namespace, name: svc.name },
           name: svc.name,
           tone: "",
           cells: {
