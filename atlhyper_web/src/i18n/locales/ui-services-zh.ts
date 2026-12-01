@@ -50,6 +50,7 @@ export const servicesZh = {
     operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "最近 15 分钟没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "找不到同名的工作负载，没法取它的事件。" },
     changes: "最近的变更",
+    slow: { title: "最近的慢请求", all: "全部链路", empty: "最近 15 分钟没有这个服务的请求。" },
     config: {
       title: "配置",
       kind: "类型",

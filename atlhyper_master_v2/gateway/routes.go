@@ -276,15 +276,15 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", servicesH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", servicesH.Map)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", servicesH.Detail)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services", observeH.TracesServices)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services", handler.WithFromTo(observeH.TracesServices))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/", observeH.APMServiceSeries)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/stats", observeH.TracesStats)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/topology", observeH.TracesTopology)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", observeH.TracesOverview)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", observeH.TracesOperations)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/stats", handler.WithFromTo(observeH.TracesStats))
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/topology", handler.WithFromTo(observeH.TracesTopology))
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
 
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/summary", observeH.LogsSummary)
-	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", observeH.LogsHistogram)
+	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))
 
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/graph", aiopsGraphH.Graph)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/graph/trace", aiopsGraphH.Trace)
@@ -302,9 +302,9 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	r.route(mPost, pLogsRead, "/api/v2/observe/logs/query", observeH.LogsQuery) // 查询条件放请求体
 
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces", observeH.TracesList)
+	r.route(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
 	r.route(mGet, pTracesRead, "/api/v2/observe/traces/", observeH.TracesDetail)
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces/correlations", observeH.TracesCorrelations) // 返回属性值
+	r.route(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
 
 	r.route(mGet, pCommandsRead, "/api/v2/commands/history", commandH.ListHistory)
 	r.route(mGet, pCommandsRead, "/api/v2/commands/", commandH.GetStatus)
@@ -355,6 +355,8 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeServices, pAPMSummaryRead},
 		{insight.ScopeService, pAPMSummaryRead},
 		{insight.ScopeMap, pAPMSummaryRead},
+		{insight.ScopeLogs, pLogsStatsRead},
+		{insight.ScopeTraces, pAPMSummaryRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}

@@ -27,6 +27,7 @@ import { ServiceCharts } from "./_parts/ServiceCharts";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
+import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -118,8 +119,9 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServiceCharts series={v.series} />
       <ServiceCalls callers={v.callers} callees={v.callees} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
+      <ServiceSlowTraces service={v.service.name} />
       {v.workload && (
-        <Card title={d.changes} className="c12" pad>
+        <Card title={d.changes} className="c5" pad>
           <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />
         </Card>
       )}

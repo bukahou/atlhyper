@@ -52,6 +52,7 @@ export const servicesJa: typeof servicesZh = {
     operations: { title: "エンドポイント", count: "{count} 個 · P95 の遅い順", top: "遅い順に {count} 個", all: "すべてのエンドポイント", empty: "直近 15 分のエンドポイントのデータはありません。" },
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "同名のワークロードが見つからないため、イベントを取得できません。" },
     changes: "最近の変更",
+    slow: { title: "最近の遅いリクエスト", all: "すべてのトレース", empty: "直近 15 分間にこのサービスのリクエストはありません。" },
     config: {
       title: "設定",
       kind: "種類",

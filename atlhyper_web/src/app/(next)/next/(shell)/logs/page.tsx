@@ -10,7 +10,9 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
+import { insightQuery } from "@/queries/insight";
 import { logHistogramQuery, logListQuery, logsSummaryQuery } from "@/queries/observe-logs";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Btn, Chip } from "@/ui/primitives/basic";
@@ -47,6 +49,7 @@ export default function LogsPage() {
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
   const summary = useQuery(logsSummaryQuery(clusterId));
+  const insight = useQuery(insightQuery("logs", clusterId));
   const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
   const reset = (fn: () => void) => {
     fn();
@@ -56,6 +59,7 @@ export default function LogsPage() {
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
+      <InsightLine query={insight} />
       <section className="card pad c12 qbar">
         <label className="ask-box">
           <Icon name="search" />

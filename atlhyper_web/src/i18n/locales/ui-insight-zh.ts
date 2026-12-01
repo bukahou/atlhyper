@@ -63,6 +63,13 @@ export const insightZh = {
     "map.busiest": "最忙的一条是 {source} → {target}（{rps}）。",
     "services.none": "最近 15 分钟没有服务端的链路数据，说不出各服务的情况。",
     "map.none": "最近 15 分钟没有拓扑数据，画不出谁调用谁。",
+    "logs.none": "最近 5 分钟没有日志。",
+    "logs.ok": "最近 5 分钟 {total} 条日志，没有错误。",
+    "logs.errors": "最近 5 分钟 {total} 条日志里有 {count} 条错误。",
+    "logs.top_service": "错误最多的是 {service}（{count} 条）。",
+    "traces.none": "最近 15 分钟没有服务端的链路。",
+    "traces.ok": "{service} 最近 15 分钟 {total} 条请求都成功了，P95 是 {p95Ms}。",
+    "traces.errors": "{service} 最近 15 分钟 {total} 条请求里有 {errorPct}% 出错。",
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
   parts: {
     disk_await: "有一块磁盘响应变慢",
