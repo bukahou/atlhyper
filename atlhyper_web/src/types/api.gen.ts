@@ -214,6 +214,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 方案列表（可按事件筛；事件详情的「下一步」） */
+        get: operations["listPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个方案（含每一步） */
+        get: operations["getPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/plans/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 批准并执行（记下原值、下发、观察，没达标且能改回去时自动改回去） */
+        post: operations["approvePlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/plans/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 只要方案，不执行 */
+        post: operations["keepPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/overview/brief": {
         parameters: {
             query?: never;
@@ -872,7 +940,7 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command";
         ChangeListResponse: {
@@ -1097,6 +1165,71 @@ export interface components {
             title: string;
             rationale: string;
             command?: string;
+            change?: components["schemas"]["PlanChange"];
+        };
+        PlanList: {
+            plans: components["schemas"]["ActionPlan"][];
+        };
+        ActionPlan: {
+            id: string;
+            clusterId: string;
+            incidentId: string;
+            /** @enum {string} */
+            source: "investigation" | "manual";
+            /** Format: int64 */
+            reportId: number;
+            title: string;
+            rationale: string;
+            change: components["schemas"]["PlanChange"];
+            /** @description 批准时记下的原值（改回去用）；没批准或不能改回去时为 null */
+            before: components["schemas"]["PlanChange"] | null;
+            criteria: {
+                /** @enum {string} */
+                metric: "workload.available" | "workload.restarts";
+                entityKey: string;
+                /** @enum {string} */
+                op: "eq" | "lte" | "gte";
+                value: number;
+            }[];
+            watchSeconds: number;
+            reversible: boolean;
+            /** @enum {string} */
+            status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            approvedBy: string;
+            /** @description 没批准时为空串 */
+            approvedAt: string;
+            steps: {
+                /** Format: date-time */
+                at: string;
+                status: string;
+                actor: string;
+                commandId: string;
+                /** @enum {string} */
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
+            }[];
+        };
+        PlanChange: {
+            /** @enum {string} */
+            kind: "scale" | "update_image" | "restart" | "set_resources";
+            target: {
+                /** @enum {string} */
+                kind: "Deployment";
+                namespace: string;
+                name: string;
+            };
+            container?: string;
+            replicas?: number;
+            image?: string;
+            requests?: {
+                [key: string]: string;
+            };
+            limits?: {
+                [key: string]: string;
+            };
         };
         LaneEvidence: {
             laneKey: string;
@@ -2957,6 +3090,181 @@ export interface operations {
             };
             /** @description 编号不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这起事件的方案 */
+                incident_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（方案功能没有接上时为空列表） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    approvePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已批准（指令在后台下发，状态随后变成观察中或失败） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 状态不对（plan_state），或同一对象上已有方案在执行或观察（target_busy） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    keepPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 方案编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这个方案 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 状态不对（plan_state） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

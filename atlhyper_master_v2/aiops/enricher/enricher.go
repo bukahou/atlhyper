@@ -4,6 +4,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/model"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -105,6 +106,7 @@ type Enricher struct {
 
 	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）
 	analysisAllow ai.PermissionCheck
+	plans         PlanSink // 可选：分析建议 → 方案
 }
 
 // NewEnricher 创建 AIOps 事件 AI 增强编排服务
@@ -131,6 +133,14 @@ func NewEnricher(
 func (e *Enricher) SetStore(store datahub.Store) {
 	e.store = store
 }
+
+// PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
+type PlanSink interface {
+	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+}
+
+// SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
+func (e *Enricher) SetPlanSink(sink PlanSink) { e.plans = sink }
 
 // SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）
 func (e *Enricher) SetAnalysisToolPolicy(allow ai.PermissionCheck) {
@@ -394,6 +404,12 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, in
 
 	if err := e.reportRepo.Create(ctx, report); err != nil {
 		return fmt.Errorf("保存分析报告: %w", err)
+	}
+	if rep != nil && e.plans != nil {
+		// 方案建不成不影响报告本身（报告已存下），记日志
+		if err := e.plans.ProposeFromReport(ctx, incident.ClusterID, incidentID, report.ID, rep.Proposals); err != nil {
+			log.Warn("从分析建议建方案失败", "incident", incidentID, "err", err)
+		}
 	}
 	return nil
 }

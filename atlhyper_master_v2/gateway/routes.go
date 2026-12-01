@@ -10,6 +10,7 @@
 package gateway
 
 import (
+	"AtlHyper/atlhyper_master_v2/actions"
 	"context"
 	"net/http"
 	"time"
@@ -94,6 +95,7 @@ type Router struct {
 	ghClient       github.Client
 	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
+	planner        actions.Planner
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -101,6 +103,9 @@ func (r *Router) SetOIDC(m *oidc.Module) { r.oidc = m }
 
 // SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
 func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }
+
+// SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
+func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client) *Router {
@@ -299,6 +304,13 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, pAIAnalyze, "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
+
+	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
+	plansH := handler.NewPlansHandler(r.planner)
+	r.route(mGet, pAIOpsRead, "/api/v2/plans", plansH.List)
+	r.route(mGet, pAIOpsRead, "/api/v2/plans/{id}", plansH.Get)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/approve", "execute", "action_plan", plansH.Approve)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/keep", "update", "action_plan", plansH.Keep)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/", aiopsIncidentH.Detail)
 
 	// ================================================================

@@ -28,9 +28,9 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 		t.Fatalf("schema：%s", tool.InputSchema())
 	}
 	for name, raw := range map[string]string{
-		"缺根因":      `{"summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[],"confidence":0.5}`,
-		"把握超出范围":   strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
-		"未知字段":     strings.Replace(goodReport, `"summary"`, `"extra": 1, "summary"`, 1),
+		"缺根因":     `{"summary":"x","confirmed":[],"ruledOut":[],"open":[],"proposals":[],"confidence":0.5}`,
+		"把握超出范围":  strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1),
+		"未知字段":    strings.Replace(goodReport, `"summary"`, `"extra": 1, "summary"`, 1),
 		"根因一句话太长": strings.Replace(goodReport, "内存上限 512Mi 不够用", strings.Repeat("长", maxStatement+1), 1),
 	} {
 		if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) {
@@ -53,5 +53,25 @@ func TestReportTool_ValidatesAndKeeps(t *testing.T) {
 	}
 	if s := reportAsSummary(r, "inc-1"); s.RootCauseAnalysis != "内存上限 512Mi 不够用" || s.Recommendations[0].Action != "内存上限调到 1Gi" {
 		t.Errorf("旧三列：%+v", s)
+	}
+}
+
+// 建议里的改动按执行前同一套规则校验：不合格的退回
+func TestReportTool_ValidatesChange(t *testing.T) {
+	box := &reportBox{}
+	tool := newReportTool(box)
+	bad := strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "lots"}}`, 1)
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(bad)); !errors.Is(err, toolkit.ErrInvalidParams) {
+		t.Errorf("数量写错的改动要退回：%v", err)
+	}
+	good := strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {"memory": "1Gi"}}`, 1)
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(good)); err != nil {
+		t.Fatal(err)
+	}
+	if r := box.take(); r == nil || r.Proposals[0].Change == nil || r.Proposals[0].Change.Limits["memory"] != "1Gi" {
+		t.Errorf("收下的改动：%+v", r)
+	}
+	if !strings.Contains(string(tool.InputSchema()), `"set_resources"`) {
+		t.Error("schema 里要有改动类型的枚举")
 	}
 }

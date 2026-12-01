@@ -7,6 +7,7 @@
 package gateway
 
 import (
+	"AtlHyper/atlhyper_master_v2/actions"
 	"context"
 	"fmt"
 	"net/http"
@@ -35,6 +36,7 @@ type Server struct {
 	ghClient       github.Client
 	oidc           *oidc.Module
 	notifyTester   adminHandler.NotifyTester
+	planner        actions.Planner
 	httpServer     *http.Server
 }
 
@@ -48,6 +50,7 @@ type Config struct {
 	GitHubClient   github.Client               // 可选，nil 表示 GitHub 集成未配置
 	OIDC           *oidc.Module                // 可选，nil 表示外部身份登录未启用
 	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
+	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
 }
 
 // NewServer 创建 Server
@@ -61,6 +64,7 @@ func NewServer(cfg Config) *Server {
 		ghClient:       cfg.GitHubClient,
 		oidc:           cfg.OIDC,
 		notifyTester:   cfg.NotifyTester,
+		planner:        cfg.Planner,
 	}
 }
 
@@ -70,6 +74,7 @@ func (s *Server) Start() error {
 	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient)
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
+	router.SetPlanner(s.planner)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

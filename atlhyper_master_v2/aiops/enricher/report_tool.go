@@ -48,7 +48,8 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[report]{
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
-			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。",
+			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。" +
+			"能直接执行的建议在 proposals[].change 里写成具体改动（会生成待批准的方案，人批准后执行并观察，没达标自动改回去）；拿不准的不要写 change。",
 		Permission: toolkit.PermNone,
 		Refine: func(s *jsonschema.Schema) {
 			limitText := func(obj *jsonschema.Schema, field string, n int) {
@@ -75,8 +76,24 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 			zero, one := 0.0, 1.0
 			s.Properties["confidence"].Minimum = &zero
 			s.Properties["confidence"].Maximum = &one
+			if change := props.Items.Properties["change"]; change != nil {
+				change.Properties["kind"].Enum = []any{model.ChangeScale, model.ChangeUpdateImage, model.ChangeRestart, model.ChangeSetResources}
+				kinds := make([]any, len(model.PlanTargetKinds))
+				for i, k := range model.PlanTargetKinds {
+					kinds[i] = k
+				}
+				change.Properties["target"].Properties["kind"].Enum = kinds
+			}
 		},
 		Handler: func(_ context.Context, _ string, r report) (string, error) {
+			// 能执行的改动按执行前同一套规则校验；不合格就退回，让模型改了再交（⛔ 不悄悄丢掉）
+			for i, p := range r.Proposals {
+				if p.Change != nil {
+					if err := p.Change.Validate(); err != nil {
+						return "", fmt.Errorf("%w：proposals[%d].change：%v", toolkit.ErrInvalidParams, i, err)
+					}
+				}
+			}
 			box.mu.Lock()
 			defer box.mu.Unlock()
 			box.got = &r
