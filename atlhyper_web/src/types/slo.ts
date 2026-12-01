@@ -74,6 +74,22 @@ export interface SLOSummary {
   avgAvailability: number;
   avgErrorBudget: number;
   totalRps: number;
+  /** 新界面的四个数（后端给）：达标几个、一共几个、预算剩得最少的入口、P95 最慢的入口；没有入口时后两项为 null */
+  passing?: number;
+  total?: number;
+  tightestBudget?: SLOHostValue | null;
+  slowest?: SLOHostValue | null;
+}
+
+export interface SLOHostValue {
+  host: string;
+  value: number;
+}
+
+/** 状态条的一格：开始时间与状态（后端按目标判） */
+export interface SLOBar {
+  from: string;
+  state: "ok" | "warn" | "crit" | "none";
 }
 
 // 域名 SLO 详情（复用 DomainSLO）
@@ -153,6 +169,9 @@ export interface DomainSLOV2 {
   budget?: SLOBudget;              // 错误预算与燃烧率
   status: SLOStatus;               // 域名状态
   errorBudgetRemaining: number;    // 域名剩余错误预算
+  /** 最近 24 小时每小时一格、最近 7 天每 6 小时一格 */
+  bars24h?: SLOBar[];
+  bars7d?: SLOBar[];
 }
 
 // 数据提供者信息（Ingress 和 Mesh 解耦）

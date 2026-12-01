@@ -105,21 +105,21 @@ describe("新旧界面的引用边界", () => {
   it("守卫本身认得出各种写法的引用", () => {
     const text = [
       `import { A } from "@/components/common/Modal";`,
-      `import type { B } from "../../datasource/slo";`,
+      `import type { B } from "../../datasource/overview";`,
       `export { C } from "@/lib/format";`,
       `const D = () => import("@/theme/context");`,
       `import React from "react";`,
     ].join("\n");
     expect(importSpecifiers("x.tsx", text)).toEqual([
       "@/components/common/Modal",
-      "../../datasource/slo",
+      "../../datasource/overview",
       "@/lib/format",
       "@/theme/context",
       "react",
     ]);
     const from = at("ui", "states", "x.tsx");
     expect(isOldOnly(resolveImport(from, "@/components/common/Modal")!)).toBe(true);
-    expect(isOldOnly(resolveImport(from, "../../datasource/slo")!)).toBe(true);
+    expect(isOldOnly(resolveImport(from, "../../datasource/overview")!)).toBe(true);
     expect(isOldOnly(resolveImport(from, "@/lib/chart-theme")!)).toBe(true);
     expect(isOldOnly(resolveImport(from, "@/lib/format")!)).toBe(false);
     expect(resolveImport(from, "react")).toBeNull();

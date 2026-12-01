@@ -1,0 +1,81 @@
+"use client";
+
+/**
+ * 选中的入口：错误预算的走势（历史接口）、延迟分布（每个耗时区间的请求数）、响应结果（按状态码段的请求数）。
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { DomainSLOV2 } from "@/types/slo";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { sloDomainHistoryQuery, sloLatencyDistributionQuery } from "@/queries/observe-slo";
+import { barsGeometry } from "@/ui/charts/bars";
+import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
+import { grouped, msText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { Meter, type Tone } from "@/ui/primitives/basic";
+import { Card, PageHeader } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+const CODE_TONE: Record<string, Tone> = { "5xx": "crit", "4xx": "warn" };
+
+function Histogram({ buckets, format }: { buckets: { le: number; count: number }[]; format: (v: number) => string }) {
+  const W = 300;
+  const H = 120;
+  const g = barsGeometry(buckets.map((b) => ({ n: b.count })), ["n"], W, H);
+  if (!g) return null;
+  return (
+    <svg viewBox={`0 0 ${W} ${H + 16}`} preserveAspectRatio="none" style={{ width: "100%", height: 150, display: "block" }} role="img">
+      {g.bars.map((b, i) => (
+        <g key={i}>
+          <title>{`${format(buckets[i].le)} · ${grouped(buckets[i].count)}`}</title>
+          {b.segs.map((s) => (
+            <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: "var(--series)" }} />
+          ))}
+        </g>
+      ))}
+      {[0, buckets.length - 1].map((i) => (
+        <text key={i} x={i === 0 ? 0 : W} y={H + 13} textAnchor={i === 0 ? "start" : "end"} style={{ fontSize: 10, fill: "var(--fg3)" }}>
+          {format(buckets[i].le)}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+export function DomainDetail({ domain, window }: { domain: DomainSLOV2; window: string }) {
+  const { t } = useI18n();
+  const s = t.ui.slo.detail;
+  const units = t.ui.services.units;
+  const { clusterId } = useCurrentCluster();
+  const history = useQuery(sloDomainHistoryQuery(clusterId, domain.domain, window));
+  const latency = useQuery(sloLatencyDistributionQuery(clusterId, domain.domain, window));
+  const points = (history.data ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
+  const last = points.length > 0 ? points[points.length - 1].v : undefined;
+  const services = domain.services.map((x) => x.serviceName).filter(Boolean);
+  return (
+    <>
+      <PageHeader className="c12 subh" title={<span className="mono">{domain.domain}</span>} desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""} />
+      <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={last === undefined ? undefined : `${Math.round(last)}`} unit="%">
+        <TimeChart points={points} yMax={100} format={(v) => `${Math.round(v)}%`} label={s.budget} empty={s.empty} />
+      </ChartCard>
+      <Card title={s.latency} aside={<span>{s.latencySub}</span>} className="c4" pad>
+        <QueryBlock query={latency} requireCluster isEmpty={(d) => d.buckets.length === 0} empty={s.empty}>
+          {(d) => <Histogram buckets={d.buckets} format={(v) => fill(s.le, { ms: msText(v, units) })} />}
+        </QueryBlock>
+      </Card>
+      <Card title={s.codes} aside={<span>{s.codesSub}</span>} className="c3" pad>
+        <QueryBlock query={latency} requireCluster isEmpty={(d) => d.statusCodes.length === 0} empty={s.empty}>
+          {(d) =>
+            d.statusCodes.map((c) => (
+              <div key={c.code} className="dep">
+                <span className="mono">{s.code[c.code] ?? c.code}</span>
+                <Meter value={d.totalRequests > 0 ? (c.count / d.totalRequests) * 100 : 0} tone={CODE_TONE[c.code] ?? ""} />
+                <em>{grouped(c.count)}</em>
+              </div>
+            ))
+          }
+        </QueryBlock>
+      </Card>
+    </>
+  );
+}

@@ -75,16 +75,12 @@ describe("观测信号的键", () => {
     expect(metricsKeys.nodeHistory("c1", "node-1", 1).slice(0, 1)).toEqual(metricsKeys.all);
     expect(logsKeys.histogram("c1", { since: "1h" }).slice(0, 1)).toEqual(logsKeys.all);
     expect(apmKeys.traceDetail("c1", "t1").slice(0, 1)).toEqual(apmKeys.all);
-    expect(sloKeys.domains("c1", "api", "1h").slice(0, 1)).toEqual(sloKeys.all);
+    expect(sloKeys.domains("c1", "1h").slice(0, 1)).toEqual(sloKeys.all);
   });
 
-  it("键的形状与集群资源一致：[域, 资源, { clusterId, mode, ...参数 }]", () => {
+  it("键的形状与集群资源一致：[域, 资源, { clusterId, ...参数 }]", () => {
     expect(apmKeys.services("c1", { since: "1h" })).toEqual(["apm", "services", { clusterId: "c1", since: "1h" }]);
-    expect(sloKeys.domainHistory("c1", "mock", "a.example.com", "6h")).toEqual([
-      "slo",
-      "domain-history",
-      { clusterId: "c1", mode: "mock", host: "a.example.com", window: "6h" },
-    ]);
+    expect(sloKeys.domainHistory("c1", "a.example.com", "6h")).toEqual(["slo", "domain-history", { clusterId: "c1", host: "a.example.com", window: "6h" }]);
   });
 
   it("信号新鲜度不属于某一个信号：四个观测页共用一份", () => {

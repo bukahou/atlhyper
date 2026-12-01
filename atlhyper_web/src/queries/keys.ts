@@ -201,10 +201,10 @@ export const apmKeys = {
 export const sloKeys = {
   all: ["slo"] as const,
   /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */
-  domains: (clusterId: string, mode: DataSourceMode, window: string) =>
-    ["slo", "domains", { clusterId, mode, window }] as const,
-  domainHistory: (clusterId: string, mode: DataSourceMode, host: string, window: string) =>
-    ["slo", "domain-history", { clusterId, mode, host, window }] as const,
-  latency: (clusterId: string, mode: DataSourceMode, domain: string, window: string) =>
-    ["slo", "latency", { clusterId, mode, domain, window }] as const,
+  domains: (clusterId: string, window: string) =>
+    ["slo", "domains", { clusterId, window }] as const,
+  domainHistory: (clusterId: string, host: string, window: string) =>
+    ["slo", "domain-history", { clusterId, host, window }] as const,
+  latency: (clusterId: string, domain: string, window: string) =>
+    ["slo", "latency", { clusterId, domain, window }] as const,
 };

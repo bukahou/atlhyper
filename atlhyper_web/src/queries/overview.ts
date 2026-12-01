@@ -7,7 +7,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getDataSourceMode } from "@/config/data-source";
 import { getClusterOverview } from "@/datasource/overview";
-import { getSLODomains } from "@/datasource/slo";
+import { getSLODomains } from "./slo-fetch";
 import { clusterDataAvailable } from "./availability";
 import { overviewKeys, sloKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -33,12 +33,11 @@ export function clusterOverviewQuery(clusterId: string) {
  * 键挂在 SLO 域下：在 SLO 页改了目标，这张卡片也跟着重新取数。
  */
 export function overviewSLODomainsQuery(clusterId: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.domains(clusterId, mode, BACKEND_DEFAULT_SLO_WINDOW),
+    queryKey: sloKeys.domains(clusterId, BACKEND_DEFAULT_SLO_WINDOW),
     queryFn: ({ signal }) => getSLODomains({ clusterId }, signal),
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
-    enabled: clusterDataAvailable(clusterId, mode),
+    enabled: clusterId !== "",
   });
 }

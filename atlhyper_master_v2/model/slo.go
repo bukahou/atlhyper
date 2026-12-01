@@ -65,6 +65,11 @@ type SLOSummary struct {
 	AvgAvailability float64 `json:"avgAvailability"`
 	AvgErrorBudget  float64 `json:"avgErrorBudget"`
 	TotalRPS        float64 `json:"totalRps"`
+	// 新界面的四个数：达标几个（状态 healthy）、一共几个、错误预算剩得最少的入口（剩余百分比）、P95 最慢的入口（毫秒）；没有入口时后两项为 null
+	Passing        int           `json:"passing"`
+	Total          int           `json:"total"`
+	TightestBudget *SLOHostValue `json:"tightestBudget"`
+	Slowest        *SLOHostValue `json:"slowest"`
 }
 
 // ==================== V2 API 响应类型（按真实域名分组）====================
@@ -81,6 +86,15 @@ type DomainSLOResponseV2 struct {
 	Budget               *SLOBudget     `json:"budget,omitempty"`     // 错误预算与燃烧率
 	Status               string         `json:"status"`               // healthy / warning / critical
 	ErrorBudgetRemaining float64        `json:"errorBudgetRemaining"` // 剩余错误预算
+	// 状态条（按目标判）：最近 24 小时每小时一格、最近 7 天每 6 小时一格（ClickHouse 只留 7 天）
+	Bars24h []slo.Bar `json:"bars24h"`
+	Bars7d  []slo.Bar `json:"bars7d"`
+}
+
+// SLOHostValue 某个入口的一个数（预算最紧、最慢的入口）
+type SLOHostValue struct {
+	Host  string  `json:"host"`
+	Value float64 `json:"value"`
 }
 
 // ServiceSLO 后端服务级别的 SLO 数据（Metrics 的实际数据来源）

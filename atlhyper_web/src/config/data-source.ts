@@ -22,7 +22,8 @@ export const MODULE_REGISTRY: ModuleDataSource[] = [
   { key: "logs", category: "observe", labelKey: "logs", hasMock: false, defaultMode: "api" },
   // APM 没有演示数据（读函数在 queries/apm-fetch.ts，直接调真实接口），不能切换
   { key: "apm", category: "observe", labelKey: "apm", hasMock: false, defaultMode: "api" },
-  { key: "slo", category: "observe", labelKey: "slo", hasMock: true, defaultMode: "api" },
+  // SLO 没有演示数据（读函数在 queries/slo-fetch.ts，直接调真实接口），不能切换
+  { key: "slo", category: "observe", labelKey: "slo", hasMock: false, defaultMode: "api" },
   { key: "overview", category: "observe", labelKey: "overview", hasMock: true, defaultMode: "api" },
   // Cluster：查询已直接调接口（集群资源是 0 级数据，访客也看真实数据），这里不再能切到演示
   { key: "pod", category: "cluster", labelKey: "pod", hasMock: false, defaultMode: "api" },

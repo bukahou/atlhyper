@@ -4,5 +4,4 @@
 
 export * from "./apm";
 export * from "./aiops";
-export * from "./slo";
 export * from "./overview";

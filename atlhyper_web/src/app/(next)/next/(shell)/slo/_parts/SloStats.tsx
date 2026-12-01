@@ -1,0 +1,27 @@
+"use client";
+
+/**
+ * SLO 顶上的四个数：达标几个 / 一共几个、平均可用性、预算最紧的入口、最慢的入口（都由后端给）。
+ */
+import type { SLOSummary } from "@/types/slo";
+import { useI18n } from "@/i18n/context";
+import { msText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { Stat } from "@/ui/primitives/layout";
+
+export function SloStats({ summary }: { summary?: SLOSummary }) {
+  const { t } = useI18n();
+  const s = t.ui.slo.stats;
+  const units = t.ui.services.units;
+  const total = summary?.total ?? summary?.totalDomains ?? 0;
+  const passing = summary?.passing;
+  const slowest = summary?.slowest ? msText(summary.slowest.value, units).split(" ") : null;
+  return (
+    <>
+      <Stat label={s.passing} value={passing === undefined ? s.none : String(passing)} unit={`/ ${total}`} note={fill(s.passingNote, { total })} tone={passing !== undefined && passing < total ? "warn" : undefined} />
+      <Stat label={s.avg} value={summary ? String(Number(summary.avgAvailability.toFixed(2))) : s.none} unit="%" />
+      <Stat label={s.tightest} value={summary?.tightestBudget ? String(Math.round(summary.tightestBudget.value)) : s.none} unit={summary?.tightestBudget ? "%" : ""} note={summary?.tightestBudget?.host ?? ""} />
+      <Stat label={s.slowest} value={slowest ? slowest[0] : s.none} unit={slowest ? slowest.slice(1).join(" ") : ""} note={summary?.slowest ? fill(s.p95Of, { host: summary.slowest.host }) : ""} />
+    </>
+  );
+}
