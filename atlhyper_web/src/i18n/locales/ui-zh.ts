@@ -12,6 +12,7 @@ import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
 import { homeZh } from "./ui-home-zh";
+import { askZh } from "./ui-ask-zh";
 
 export const uiZh = {
   insight: insightZh,
@@ -24,6 +25,7 @@ export const uiZh = {
   slo: sloZh,
   incidents: incidentsZh,
   home: homeZh,
+  ask: askZh,
   common: {
     save: "保存",
     cancel: "取消",

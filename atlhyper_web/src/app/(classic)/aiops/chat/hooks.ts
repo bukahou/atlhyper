@@ -20,7 +20,7 @@ import {
   createConversationMutation,
   deleteConversationMutation,
 } from "@/queries/ai-chat";
-import { useChatStream } from "./useChatStream";
+import { useChatStream } from "@/hooks/useChatStream";
 
 /** 演示对话里默认选中的那一个（mock-data.ts 的第一条） */
 const DEMO_CONVERSATION_ID = 1;

@@ -1,0 +1,148 @@
+"use client";
+
+/**
+ * 一次调查（/next/ask/{id}）：一问一答排下来——问题、查了哪些数据（每个工具与结果开头）、结论（Markdown）；
+ * 正在输出时显示进行中的步骤与回答；底部可以接着问。从新建调查页跳过来时，把交过来的问题发出去（只发一次）。
+ */
+import { useEffect, useRef } from "react";
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useChatStream } from "@/hooks/useChatStream";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useSessionReady } from "@/hooks/useSessionReady";
+import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery } from "@/queries/ai-chat";
+import { AskBox } from "@/ui/ask/AskBox";
+import { Markdown } from "@/ui/ask/Markdown";
+import { takePendingQuestion } from "@/ui/ask/pending";
+import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Skeleton } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { Locked } from "@/ui/states/Locked";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+
+function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.ask.thread;
+  const now = useNow(60_000);
+  return (
+    <section className="turn">
+      <div className="th-q">
+        {first && (
+          <span className="aitag">
+            <Icon name="spark" />
+            {t.ui.ask.crumb}
+          </span>
+        )}
+        {first ? <h1>{turn.question}</h1> : <h2 className="th-follow">{turn.question}</h2>}
+        <p className="th-meta">{turn.steps.length > 0 ? fill(s.meta, { time: shortDateTime(turn.at, now), n: turn.steps.length }) : fill(s.metaNoTools, { time: shortDateTime(turn.at, now) })}</p>
+      </div>
+      {turn.steps.length > 0 && (
+        <ol className="steps">
+          {turn.steps.map((st) => (
+            <li key={st.callId}>
+              <Icon name={st.result === null ? "clock" : st.failed ? "x" : "check"} />
+              <div>
+                <b>{st.tool}</b>
+                <span>{st.result === null ? s.running : st.failed ? s.failed : st.result}</span>
+              </div>
+              <em>{st.tool.split("_")[0]}</em>
+            </li>
+          ))}
+        </ol>
+      )}
+      {(turn.answer || live) && (
+        <article className="ans">
+          <h2>{s.answer}</h2>
+          {turn.answer ? <Markdown text={turn.answer} /> : <Skeleton width="70%" />}
+        </article>
+      )}
+    </section>
+  );
+}
+
+export default function AskThreadPage() {
+  const { t } = useI18n();
+  const s = t.ui.ask;
+  const id = useParams<{ id: string }>().id ?? "";
+  const convId = /^\d+$/.test(id) ? Number(id) : null;
+  const can = useCan();
+  const ready = useSessionReady();
+  const canChat = can("ai.chat");
+  const readiness = useQuery(aiChatReadinessQuery(canChat));
+  const chatReady = canChat && readiness.data?.chatReady === true;
+  const history = useQuery(conversationMessagesQuery(convId, chatReady));
+  const list = useQuery(conversationListQuery(chatReady));
+  const { clusterId } = useCurrentCluster();
+  const { stream, sendAndStream, stopStreaming } = useChatStream(clusterId);
+  const title = list.data?.find((c) => c.id === convId)?.title ?? s.crumb;
+  useCrumbs([{ label: s.crumb, href: paths.ask() }, { label: title }]);
+
+  const mine = stream && stream.conversationId === convId ? stream : null;
+  const messages = mine?.messagesWhileStreaming ?? history.data ?? [];
+  const turns = turnsOf(messages);
+  if (mine && mine.messagesWhileStreaming && turns.length > 0) {
+    const last = turns[turns.length - 1];
+    turns[turns.length - 1] = { ...liveTurn(last.question, last.at, mine.segments), key: last.key };
+  }
+  const error = mine?.segments.find((x) => x.type === "error")?.content;
+
+  // 从新建调查页带过来的问题：消息历史取到后发一次
+  const sent = useRef(false);
+  useEffect(() => {
+    if (sent.current || convId === null || !chatReady || !history.isSuccess) return;
+    sent.current = true;
+    const q = takePendingQuestion(String(convId));
+    if (q) sendAndStream(convId, q, history.data ?? []);
+  }, [convId, chatReady, history.isSuccess, history.data, sendAndStream]);
+
+  if (!ready) {
+    return (
+      <main className="content thread">
+        <div className="th-main">
+          <Skeleton width="60%" />
+        </div>
+      </main>
+    );
+  }
+  if (!canChat) {
+    return (
+      <main className="content">
+        <div className="c12 askn">
+          <Locked need="ai.chat" />
+        </div>
+      </main>
+    );
+  }
+  return (
+    <main className="content thread">
+      <div className="th-main">
+        {convId === null || (history.isSuccess && turns.length === 0 && !mine) ? (
+          history.isPending ? <Skeleton width="60%" /> : <div className="empty">{s.thread.notFound}</div>
+        ) : (
+          turns.map((turn, i) => <Turn key={turn.key} turn={turn} first={i === 0} live={!!mine?.streaming && i === turns.length - 1} />)
+        )}
+        {mine?.stopped && <p className="mut2">{s.thread.stopped}</p>}
+        {error && <p className="err-line">{error}</p>}
+        {mine?.stats && !mine.streaming && (
+          <p className="th-meta">{fill(s.thread.usage, { rounds: mine.stats.rounds, tools: mine.stats.totalToolCalls, tokens: mine.stats.inputTokens + mine.stats.outputTokens })}</p>
+        )}
+        {convId !== null && (
+          <AskBox
+            className="float"
+            placeholder={s.followUp}
+            busy={!!mine?.streaming}
+            disabled={!chatReady}
+            onSend={(q) => sendAndStream(convId, q, history.data ?? [])}
+            onStop={stopStreaming}
+          />
+        )}
+      </div>
+    </main>
+  );
+}

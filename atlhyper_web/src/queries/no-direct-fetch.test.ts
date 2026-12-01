@@ -19,7 +19,7 @@ import { describe, expect, it } from "vitest";
  * 同一个文件里的其他取数仍然必须走 queries/。
  */
 export const STREAMING_API_IMPORTS: Record<string, { module: string; names: string[] }> = {
-  "app/(classic)/aiops/chat/useChatStream.ts": { module: "@/api/ai", names: ["streamChat"] },
+  "hooks/useChatStream.ts": { module: "@/api/ai", names: ["streamChat"] },
 };
 
 const SRC_ROOT = path.resolve(__dirname, "..");

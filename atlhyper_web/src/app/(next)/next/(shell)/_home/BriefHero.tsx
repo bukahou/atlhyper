@@ -16,6 +16,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel, durationLabel } from "@/ui/incidents/format";
+import { setAskDraft } from "@/ui/ask/pending";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
@@ -129,7 +130,7 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
       <div className="hero-ask">
         <div className="chips">
           {b.suggestions.map((s) => (
-            <UiLink key={s.code} className="chip" href={paths.ask()}>
+            <UiLink key={s.code} className="chip" href={paths.ask()} onClick={() => setAskDraft(text(s))}>
               {text(s)}
             </UiLink>
           ))}
