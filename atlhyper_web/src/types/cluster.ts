@@ -289,7 +289,6 @@ export interface DeploymentOverview {
   rows: DeploymentItem[];
 }
 
-// Deployment 列表项 - 匹配后端 API 返回格式
 /** DeploymentItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
 export type DeploymentItem = import("@/types/api.gen").components["schemas"]["K8sDeploymentItem"];
 
