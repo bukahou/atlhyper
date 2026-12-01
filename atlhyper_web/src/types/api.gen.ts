@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/traces/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）；默认 15 分钟读快照，其余经指令通道 */
+        get: operations["getTracesOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/services": {
         parameters: {
             query?: never;
@@ -762,6 +779,23 @@ export interface components {
             headline: components["schemas"]["InsightPhrase"];
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
+        };
+        TraceOverview: {
+            service: string;
+            namespace: string;
+            requests: number;
+            /** @description 0–100 */
+            errorPct: number;
+            p95Ms: number;
+            /** @description 时间占比最大的下游；没有下游时为 null */
+            slowest: {
+                name: string;
+                /** @enum {string} */
+                type: "service" | "database";
+                sharePct: number;
+            } | null;
+            /** @description 这个时间窗里有链路的服务（筛选用），按请求数从多到少 */
+            services: string[];
         };
         ServiceListView: {
             items: components["schemas"]["ServiceRow"][];
@@ -2198,6 +2232,53 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getTracesOverview: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取请求最多的服务 */
+                service?: string;
+                /** @description 相对时间窗（如 1h、24h），不给或 15m 读快照 */
+                time_range?: string;
+                start_time?: string;
+                end_time?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TraceOverview"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个时间窗里没有这个服务的链路 */
             404: {
                 headers: {
                     [name: string]: unknown;

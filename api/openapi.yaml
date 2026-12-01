@@ -321,6 +321,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/traces/overview:
+    get:
+      operationId: getTracesOverview
+      summary: 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）；默认 15 分钟读快照，其余经指令通道
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: service
+        in: query
+        description: 不给时取请求最多的服务
+        schema:
+          type: string
+      - name: time_range
+        in: query
+        description: 相对时间窗（如 1h、24h），不给或 15m 读快照
+        schema:
+          type: string
+      - name: start_time
+        in: query
+        schema:
+          type: string
+      - name: end_time
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TraceOverview'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个时间窗里没有这个服务的链路
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/services:
     get:
       operationId: listServiceRows
@@ -1770,6 +1814,41 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    TraceOverview:
+      type: object
+      additionalProperties: false
+      required: [service, namespace, requests, errorPct, p95Ms, slowest, services]
+      properties:
+        service:
+          type: string
+        namespace:
+          type: string
+        requests:
+          type: integer
+        errorPct:
+          type: number
+          description: 0–100
+        p95Ms:
+          type: number
+        slowest:
+          type: object
+          nullable: true
+          description: 时间占比最大的下游；没有下游时为 null
+          additionalProperties: false
+          required: [name, type, sharePct]
+          properties:
+            name:
+              type: string
+            type:
+              type: string
+              enum: [service, database]
+            sharePct:
+              type: number
+        services:
+          type: array
+          description: 这个时间窗里有链路的服务（筛选用），按请求数从多到少
+          items:
+            type: string
     ServiceListView:
       type: object
       additionalProperties: false
