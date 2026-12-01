@@ -89,11 +89,11 @@ func TestEnrichIncidentDetail_NotApplicable(t *testing.T) {
 
 func TestPodDisplayStatus(t *testing.T) {
 	pod := crashPod("x", 0)
-	if got := podDisplayStatus(&pod); got != "CrashLoopBackOff" {
+	if got := pod.DisplayStatus(); got != "CrashLoopBackOff" {
 		t.Errorf("等待中的容器原因优先，得到 %s", got)
 	}
 	pod.Containers = []cluster.PodContainerDetail{{State: "running"}}
-	if got := podDisplayStatus(&pod); got != "Running" {
+	if got := pod.DisplayStatus(); got != "Running" {
 		t.Errorf("没有原因时用阶段，得到 %s", got)
 	}
 }

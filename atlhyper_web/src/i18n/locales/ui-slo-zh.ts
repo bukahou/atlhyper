@@ -21,6 +21,7 @@ export const sloZh = {
     hint: "{count} 个 · 点一行看下面的详情",
     entry: "入口",
     bars: "最近 7 天",
+    bars24h: "最近 24 小时",
     availability: "可用性",
     p95: "P95",
     budget: "错误预算还剩",

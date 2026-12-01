@@ -140,3 +140,44 @@ func TestRunToolLoop_CarriesProviderTurnIntoNextRound(t *testing.T) {
 		t.Errorf("第 2 轮请求里的 assistant 消息应带上第 1 轮的 ProviderTurn: %+v", assistant)
 	}
 }
+
+// 交报告的工具：参数不合法时把错误交回、模型改了再交；交成功即收尾，同一轮排在它之后的调用不执行；最后一轮只给它
+func TestRunToolLoop_FinishTool(t *testing.T) {
+	finish := llm.ToolDefinition{Name: "submit_report"}
+	llmc := &scriptedLLM{rounds: [][]*llm.Chunk{
+		{call("c1", "get_events"), done(10, 5)},
+		{call("c2", "submit_report"), done(20, 5)},                            // 参数不合法
+		{call("c3", "submit_report"), call("c4", "get_events"), done(30, 5)}, // 交成功
+	}}
+	submits, executed := 0, []string{}
+	exec := func(_ context.Context, tc *llm.ToolCall) (string, error) {
+		executed = append(executed, tc.ID)
+		if tc.Name == "submit_report" {
+			submits++
+			if submits == 1 {
+				return "", errors.New("参数不合法：缺 rootCause")
+			}
+			return "已收到", nil
+		}
+		return "ok", nil
+	}
+	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{
+		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
+		Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000,
+	})
+	if err != nil || !out.Finished || out.Rounds != 3 || strings.Join(executed, ",") != "c1,c2,c3" {
+		t.Fatalf("finished=%v rounds=%d executed=%v err=%v", out.Finished, out.Rounds, executed, err)
+	}
+	if last := llmc.requests[2].Messages; last[len(last)-1].ToolResult == nil || !last[len(last)-1].ToolResult.IsError {
+		t.Errorf("不合法的报告要把错误交回模型")
+	}
+
+	// 最后一轮只给交报告的工具
+	llmc = &scriptedLLM{rounds: [][]*llm.Chunk{{call("c1", "get_events"), done(1, 1)}, {call("c2", "submit_report"), done(1, 1)}}}
+	out, _ = runToolLoop(context.Background(), llmc, func(context.Context, *llm.ToolCall) (string, error) { return "ok", nil }, loopParams{
+		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000,
+	})
+	if tools := llmc.requests[1].Tools; len(tools) != 1 || tools[0].Name != "submit_report" || !out.Finished {
+		t.Errorf("最后一轮的工具：%+v finished=%v", tools, out.Finished)
+	}
+}

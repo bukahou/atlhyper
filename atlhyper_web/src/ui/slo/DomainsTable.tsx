@@ -12,21 +12,40 @@ import { Table } from "@/ui/primitives/table";
 
 const TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
 
-export function DomainsTable({ domains, selected, onSelect }: { domains: DomainSLOV2[]; selected: string; onSelect: (host: string) => void }) {
+export function DomainsTable({
+  domains,
+  selected,
+  onSelect,
+  compact = false,
+}: {
+  domains: DomainSLOV2[];
+  selected: string;
+  onSelect: (host: string) => void;
+  /** 总览里的窄版：只有入口、最近 24 小时的状态格、可用性、P95 */
+  compact?: boolean;
+}) {
   const { t } = useI18n();
   const s = t.ui.slo;
   const units = t.ui.services.units;
+  const columns = compact
+    ? [
+        { key: "name", header: s.table.entry, width: "minmax(120px,1.1fr)" },
+        { key: "bars", header: s.table.bars24h, width: "minmax(100px,1.5fr)" },
+        { key: "availability", header: s.table.availability, width: "64px", align: "right" as const },
+        { key: "p95", header: s.table.p95, width: "72px", align: "right" as const },
+      ]
+    : [
+        { key: "name", header: s.table.entry, width: "minmax(170px,1.2fr)" },
+        { key: "bars", header: s.table.bars, width: "minmax(160px,1.8fr)" },
+        { key: "availability", header: s.table.availability, width: "80px", align: "right" as const },
+        { key: "p95", header: s.table.p95, width: "90px", align: "right" as const },
+        { key: "budget", header: s.table.budget, width: "minmax(130px,1.2fr)" },
+        { key: "status", header: "", width: "84px", align: "right" as const },
+      ];
   return (
     <Table
       label={s.table.title}
-      columns={[
-        { key: "name", header: s.table.entry, width: "minmax(170px,1.2fr)" },
-        { key: "bars", header: s.table.bars, width: "minmax(160px,1.8fr)" },
-        { key: "availability", header: s.table.availability, width: "80px", align: "right" },
-        { key: "p95", header: s.table.p95, width: "90px", align: "right" },
-        { key: "budget", header: s.table.budget, width: "minmax(130px,1.2fr)" },
-        { key: "status", header: "", width: "84px", align: "right" },
-      ]}
+      columns={columns}
       rows={domains.map((d) => {
         const tone = TONE[d.status] ?? "";
         const budgetTone: Tone = d.status === "healthy" ? "" : tone;
@@ -42,7 +61,7 @@ export function DomainsTable({ domains, selected, onSelect }: { domains: DomainS
             ),
             bars: (
               <span className="bars" role="img" aria-label={fill(s.barsAria, { host: d.domain })}>
-                {(d.bars7d ?? []).map((b) => (
+                {((compact ? d.bars24h : d.bars7d) ?? []).map((b) => (
                   <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />
                 ))}
               </span>

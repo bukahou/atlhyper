@@ -31,6 +31,7 @@ export const aiopsKeys = {
   incidentStats: (clusterId: string) => ["aiops", "incident-stats", { clusterId }] as const,
   incidentDetail: (incidentId: string) => ["aiops", "incident-detail", { incidentId }] as const,
   incidentChain: (incidentId: string) => ["aiops", "incident-chain", { incidentId }] as const,
+  laneEvidence: (incidentId: string, lane: string) => ["aiops", "lane-evidence", { incidentId, lane }] as const,
   incidentPage: (clusterId: string, limit: number) => ["aiops", "incident-page", { clusterId, limit }] as const,
   incidentPatterns: (clusterId: string, entityKey: string) =>
     ["aiops", "incident-patterns", { clusterId, entityKey }] as const,

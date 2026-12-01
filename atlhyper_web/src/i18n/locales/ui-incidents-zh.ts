@@ -40,7 +40,9 @@ export const incidentsZh = {
     legend: { onset: "开始出问题之后", prop: "按时间连起各环的起点", mark: "K8s 事件" },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
     empty: "这起事件没有可以排进链里的成员（服务、Pod、节点）。",
+    pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟" },
   },
+  evidence: { title: "这一环的证据", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" },
 };

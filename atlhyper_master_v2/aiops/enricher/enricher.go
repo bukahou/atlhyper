@@ -314,24 +314,29 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 	incident := ev.incident
 	incidentCtx := ev.promptContext(0)
 
-	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling）
+	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
+	box := &reportBox{}
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:    incident.ClusterID,
 		Role:         ai.RoleAnalysis,
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
 		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
 		Allow:        e.analysisAllow,
+		Finish:       newReportTool(box),
 	})
 	if err != nil {
 		return fmt.Errorf("深度分析失败: %w", err)
 	}
 
-	// 4. 保存分析报告（仅当有实际内容时）
-	if result.Response == "" {
-		log.Warn("深度分析 LLM 返回空响应，跳过保存", "incident", incidentID, "toolCalls", result.ToolCalls)
-		return fmt.Errorf("LLM 返回空响应（已使用 %d tokens，%d 轮 tool calls）", result.InputTokens+result.OutputTokens, result.ToolCalls)
+	// 4. 保存分析报告：交了结构化报告就存它；否则退回到最后那段文字（仅当有内容时）
+	rep := box.take()
+	if rep == nil && result.Response == "" {
+		log.Warn("深度分析没有交报告也没有输出文字，跳过保存", "incident", incidentID, "toolCalls", result.ToolCalls)
+		return fmt.Errorf("LLM 没有交报告（已使用 %d tokens，%d 轮 tool calls）", result.InputTokens+result.OutputTokens, result.ToolCalls)
 	}
-	e.saveAnalysisReport(ctx, incidentID, incident, result, trigger)
+	if err := e.saveAnalysisReport(ctx, incidentID, incident, result, rep, trigger); err != nil {
+		return err
+	}
 
 	log.Info("深度分析完成",
 		"incident", incidentID,
@@ -341,17 +346,32 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 	return nil
 }
 
-// saveAnalysisReport 保存深度分析报告
-func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, incident *database.AIOpsIncident, result *ai.AnalyzeResult, trigger string) {
+// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）
+func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, incident *database.AIOpsIncident, result *ai.AnalyzeResult, rep *report, trigger string) error {
 	if e.reportRepo == nil {
-		return
+		return nil
 	}
 
-	// 解析 LLM 输出为结构化报告
-	parsed := parseAnalysisResult(result.Response, incidentID)
+	var parsed *SummarizeResponse
+	var findings, proposals string
+	if rep != nil {
+		var err error
+		if findings, proposals, err = storedReport(rep); err != nil {
+			return err
+		}
+		parsed = reportAsSummary(rep, incidentID)
+	} else {
+		parsed = parseAnalysisResult(result.Response, incidentID)
+	}
 
-	recsJSON, _ := json.Marshal(parsed.Recommendations)
-	stepsJSON, _ := json.Marshal(result.Steps)
+	recsJSON, err := json.Marshal(parsed.Recommendations)
+	if err != nil {
+		return fmt.Errorf("序列化建议: %w", err)
+	}
+	stepsJSON, err := json.Marshal(result.Steps)
+	if err != nil {
+		return fmt.Errorf("序列化调查步骤: %w", err)
+	}
 
 	report := &database.AIReport{
 		IncidentID:         incidentID,
@@ -362,6 +382,8 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, in
 		RootCauseAnalysis:  parsed.RootCauseAnalysis,
 		Recommendations:    string(recsJSON),
 		InvestigationSteps: string(stepsJSON),
+		Findings:           findings,
+		Proposals:          proposals,
 		ProviderName:       result.ProviderName,
 		Model:              result.Model,
 		InputTokens:        result.InputTokens,
@@ -371,7 +393,23 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, in
 	}
 
 	if err := e.reportRepo.Create(ctx, report); err != nil {
-		log.Warn("保存分析报告失败", "incident", incidentID, "err", err)
+		return fmt.Errorf("保存分析报告: %w", err)
+	}
+	return nil
+}
+
+// reportAsSummary 结构化报告也写进旧的三列（总结、根因分析、建议），旧界面与报告列表照常能看
+func reportAsSummary(r *report, incidentID string) *SummarizeResponse {
+	recs := make([]Recommendation, len(r.Proposals))
+	for i, p := range r.Proposals {
+		recs[i] = Recommendation{Priority: i + 1, Action: p.Title, Reason: p.Rationale}
+	}
+	return &SummarizeResponse{
+		IncidentID:        incidentID,
+		Summary:           r.Summary,
+		RootCauseAnalysis: r.RootCause.Statement,
+		Recommendations:   recs,
+		GeneratedAt:       time.Now().UnixMilli(),
 	}
 }
 

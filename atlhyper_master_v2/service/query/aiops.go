@@ -99,16 +99,36 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
+	c, _, err := q.incidentChain(ctx, incidentID, now)
+	return c, err
+}
+
+// GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound
+func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time) (*model.LaneEvidence, error) {
+	c, snap, err := q.incidentChain(ctx, incidentID, now)
+	if err != nil {
+		return nil, err
+	}
+	for i := range c.Lanes {
+		if c.Lanes[i].Entity.Key == entityKey {
+			return chain.Evidence(&c.Lanes[i], snap), nil
+		}
+	}
+	return nil, model.ErrLaneNotFound
+}
+
+// incidentChain 组装故障链，连同用到的快照（读不到为 nil）
+func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
 	if q.aiopsEngine == nil {
-		return nil, model.ErrIncidentNotFound
+		return nil, nil, model.ErrIncidentNotFound
 	}
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
 	if detail == nil {
-		return nil, model.ErrIncidentNotFound
+		return nil, nil, model.ErrIncidentNotFound
 	}
 	signals, err := q.aiopsEngine.GetIncidentSignals(ctx, incidentID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
@@ -116,7 +136,7 @@ func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, no
 			snap = s
 		}
 	}
-	return chain.Build(detail, signals, snap, now), nil
+	return chain.Build(detail, signals, snap, now), snap, nil
 }
 
 // GetAIOpsIncidentStats 获取事件统计

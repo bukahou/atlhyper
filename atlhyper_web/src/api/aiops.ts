@@ -431,3 +431,11 @@ export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLa
 export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
   return (await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal)).data;
 }
+
+/** 故障链一环的证据（几节原始证据 + 一句判断） */
+export type LaneEvidence = import("@/types/api.gen").components["schemas"]["LaneEvidence"];
+export type EvidenceRow = import("@/types/api.gen").components["schemas"]["EvidenceRow"];
+
+export async function getLaneEvidence(id: string, lane: string, signal?: AbortSignal): Promise<LaneEvidence> {
+  return (await get<LaneEvidence>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/evidence`, { lane }, signal)).data;
+}
