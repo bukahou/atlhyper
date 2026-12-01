@@ -43,7 +43,8 @@ func (h *DeploymentHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.DeploymentItems(deployments)
+	latest := latestRollouts(r.Context(), h.svc, clusterID)
+	items := convert.DeploymentItemsAt(deployments, latest)
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    items,

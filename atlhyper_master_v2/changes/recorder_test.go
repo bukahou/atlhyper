@@ -33,7 +33,10 @@ func (f *fakeRepo) List(context.Context, database.ChangeEventQuery) ([]database.
 	return nil, nil
 }
 func (f *fakeRepo) Count(context.Context, database.ChangeEventQuery) (int64, error) { return 0, nil }
-func (f *fakeRepo) DeleteBefore(context.Context, time.Time) (int64, error)          { return 0, nil }
+func (f *fakeRepo) LatestByKind(context.Context, string, string) (map[string]time.Time, error) {
+	return nil, nil
+}
+func (f *fakeRepo) DeleteBefore(context.Context, time.Time) (int64, error) { return 0, nil }
 
 var t0 = time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
 

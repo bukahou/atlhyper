@@ -306,6 +306,12 @@ export interface DeploymentOverview {
 }
 
 // Deployment 列表项 - 匹配后端 API 返回格式
+/** 列表一行的状态标签：颜色 + 代码（前端按代码出文字） */
+export interface RowStatus {
+  tone: "ok" | "warn" | "crit" | "unknown";
+  code: string;
+}
+
 export interface DeploymentItem {
   name: string;
   namespace: string;
@@ -314,6 +320,10 @@ export interface DeploymentItem {
   labelCount: number;
   annoCount: number;
   createdAt: string;
+  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态（ready / updating / degraded / down / stopped） */
+  readyText: string;
+  updatedAt: string;
+  status: RowStatus;
 }
 
 // Deployment 详情请求
@@ -534,6 +544,8 @@ export interface ServiceItem {
   protocol: string;
   selector: string;
   createdAt: string;
+  /** 后面的 Pod（EndpointSlice 的就绪数 / 总数）；没有后端信息时为 null */
+  pods: { ready: number; total: number } | null;
 }
 
 // Service 详情请求

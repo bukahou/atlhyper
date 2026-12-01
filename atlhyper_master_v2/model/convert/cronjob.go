@@ -3,6 +3,8 @@
 package convert
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -23,15 +25,43 @@ func CronJobItem(src *cluster.CronJob) model.CronJobItem {
 }
 
 // CronJobItems 转换多个 CronJob 为列表项
-func CronJobItems(src []cluster.CronJob) []model.CronJobItem {
+func CronJobItems(src []cluster.CronJob) []model.CronJobItem { return CronJobItemsWithJobs(src, nil) }
+
+// CronJobItemsWithJobs 同上，并从集群里的 Job 找出每个定时任务最近一次跑的情况
+func CronJobItemsWithJobs(src []cluster.CronJob, jobs []cluster.Job) []model.CronJobItem {
 	if src == nil {
 		return []model.CronJobItem{}
+	}
+	latest := map[string]*cluster.Job{} // namespace/cronjob → 开始得最晚的 Job
+	for i := range jobs {
+		j := &jobs[i]
+		if j.OwnerKind != "CronJob" || j.OwnerName == "" {
+			continue
+		}
+		key := j.Namespace + "/" + j.OwnerName
+		if cur, ok := latest[key]; !ok || jobStart(j).After(jobStart(cur)) {
+			latest[key] = j
+		}
 	}
 	result := make([]model.CronJobItem, len(src))
 	for i := range src {
 		result[i] = CronJobItem(&src[i])
+		if j, ok := latest[src[i].Namespace+"/"+src[i].Name]; ok {
+			result[i].LastRun = &model.CronJobLastRun{
+				At:              jobStart(j).UTC().Format(timeFormat),
+				Result:          model.JobResult{Code: jobResult(j)},
+				DurationSeconds: jobDuration(j),
+			}
+		}
 	}
 	return result
+}
+
+func jobStart(j *cluster.Job) time.Time {
+	if j.StartTime != nil {
+		return *j.StartTime
+	}
+	return j.CreatedAt
 }
 
 // CronJobDetail 转换为详情

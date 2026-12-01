@@ -13,6 +13,11 @@ type DaemonSetItem struct {
 	Misscheduled int32  `json:"misscheduled"`
 	CreatedAt    string `json:"createdAt"`
 	Age          string `json:"age"`
+	// 以下是新界面资源清单要的：就绪「3 / 3」、上次更新（最近一次发布，RFC 3339）、状态标签
+	ReadyText string     `json:"readyText"`
+	UpdatedAt string     `json:"updatedAt"`
+	Status    ViewStatus `json:"status"` // code：ready / updating / degraded / down / stopped
+	Image     string     `json:"image"`  // 第一个容器的镜像
 }
 
 // DaemonSetDetail DaemonSet 详情（扁平顶层 + 嵌套子结构）

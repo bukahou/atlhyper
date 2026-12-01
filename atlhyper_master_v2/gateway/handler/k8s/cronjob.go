@@ -43,7 +43,12 @@ func (h *CronJobHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.CronJobItems(cronjobs)
+	// 最近一次跑的情况要看它创建的 Job；读不到 Job 时照常返回，只是没有这一列
+	jobs, err := h.svc.GetJobs(r.Context(), clusterID, namespace)
+	if err != nil {
+		log.Warn("读不到 Job，定时任务的「上一次」留空", "cluster", clusterID, "err", err)
+	}
+	items := convert.CronJobItemsWithJobs(cronjobs, jobs)
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    items,

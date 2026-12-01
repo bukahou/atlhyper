@@ -47,6 +47,10 @@ func (d *changeEventDialect) where(q database.ChangeEventQuery) (string, []any) 
 	return " WHERE " + strings.Join(conditions, " AND "), args
 }
 
+func (d *changeEventDialect) LatestByKind(clusterID, kind string) (string, []any) {
+	return "SELECT entity_key, MAX(at) FROM change_events WHERE cluster_id = ? AND kind = ? GROUP BY entity_key", []any{clusterID, kind}
+}
+
 func (d *changeEventDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM change_events WHERE at < ?", []any{utcStamp(before)}
 }

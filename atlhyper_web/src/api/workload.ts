@@ -1,3 +1,4 @@
+import type { RowStatus } from "@/types/cluster";
 /**
  * Workload API (StatefulSet & DaemonSet)
  *
@@ -183,6 +184,11 @@ export interface DaemonSetListItem {
   misscheduled: number;
   createdAt: string;
   age: string;
+  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态、第一个容器的镜像 */
+  readyText: string;
+  updatedAt: string;
+  status: RowStatus;
+  image: string;
 }
 
 export interface StatefulSetListItem {
@@ -196,6 +202,13 @@ export interface StatefulSetListItem {
   createdAt: string;
   age: string;
   serviceName: string;
+  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态、第一个容器的镜像 */
+  readyText: string;
+  updatedAt: string;
+  status: RowStatus;
+  image: string;
+  /** 每个实例申请的存储，如「data 20Gi」；没有时为空串 */
+  storage: string;
 }
 
 // ============================================================

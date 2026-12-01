@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
@@ -76,6 +77,11 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.Items = out.Items[:in.Limit]
 	}
 	return out, nil
+}
+
+// LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间）
+func (q *ChangeQuery) LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error) {
+	return q.events.LatestByKind(ctx, clusterID, kind)
 }
 
 // k8sKinds 种类筛选里属于快照比对的那部分；nil = 不限

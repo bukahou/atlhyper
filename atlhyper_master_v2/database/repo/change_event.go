@@ -61,6 +61,26 @@ func (r *changeEventRepo) Count(ctx context.Context, q database.ChangeEventQuery
 	return n, err
 }
 
+func (r *changeEventRepo) LatestByKind(ctx context.Context, clusterID, kind string) (map[string]time.Time, error) {
+	query, args := r.dialect.LatestByKind(clusterID, kind)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var key, at string
+		if err := rows.Scan(&key, &at); err != nil {
+			return nil, err
+		}
+		if t, err := time.Parse(time.RFC3339, at); err == nil {
+			out[key] = t.UTC()
+		}
+	}
+	return out, rows.Err()
+}
+
 func (r *changeEventRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	query, args := r.dialect.DeleteBefore(before)
 	res, err := r.db.ExecContext(ctx, query, args...)

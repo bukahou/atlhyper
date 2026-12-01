@@ -17,3 +17,12 @@ const (
 	ToneCrit    Tone = "crit"
 	ToneUnknown Tone = "unknown"
 )
+
+// 工作负载的状态代码
+const (
+	WorkloadReady    = "ready"    // 都就绪
+	WorkloadUpdating = "updating" // 正在发布
+	WorkloadDegraded = "degraded" // 有一部分没就绪
+	WorkloadDown     = "down"     // 一个都没就绪
+	WorkloadStopped  = "stopped"  // 副本数为 0
+)

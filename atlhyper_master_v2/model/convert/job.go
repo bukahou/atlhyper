@@ -3,6 +3,8 @@
 package convert
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -10,17 +12,39 @@ import (
 // JobItem 转换为列表项
 func JobItem(src *cluster.Job) model.JobItem {
 	return model.JobItem{
-		Name:       src.Name,
-		Namespace:  src.Namespace,
-		Active:     src.Active,
-		Succeeded:  src.Succeeded,
-		Failed:     src.Failed,
-		Complete:   src.Complete,
-		StartTime:  formatTimePtr(src.StartTime),
-		FinishTime: formatTimePtr(src.FinishTime),
-		CreatedAt:  src.CreatedAt.Format(timeFormat),
-		Age:        formatAge(src.CreatedAt),
+		Name:            src.Name,
+		Namespace:       src.Namespace,
+		Active:          src.Active,
+		Succeeded:       src.Succeeded,
+		Failed:          src.Failed,
+		Complete:        src.Complete,
+		StartTime:       formatTimePtr(src.StartTime),
+		FinishTime:      formatTimePtr(src.FinishTime),
+		CreatedAt:       src.CreatedAt.Format(timeFormat),
+		Age:             formatAge(src.CreatedAt),
+		DurationSeconds: jobDuration(src),
+		Result:          model.JobResult{Code: jobResult(src)},
 	}
+}
+
+func jobResult(j *cluster.Job) string {
+	switch {
+	case j.IsComplete():
+		return model.JobSucceeded
+	case j.IsFailed():
+		return model.JobFailed
+	case j.IsRunning():
+		return model.JobRunning
+	}
+	return model.JobPending
+}
+
+func jobDuration(j *cluster.Job) *int64 {
+	if j.StartTime == nil || j.FinishTime == nil || j.FinishTime.Before(*j.StartTime) {
+		return nil
+	}
+	d := int64(j.FinishTime.Sub(*j.StartTime) / time.Second)
+	return &d
 }
 
 // JobItems 转换多个 Job 为列表项

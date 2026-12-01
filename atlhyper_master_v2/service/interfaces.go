@@ -287,6 +287,8 @@ type QueryAbout interface {
 type QueryChanges interface {
 	// ListChanges 快照比对发现的变更 + AtlHyper 下发的写指令，合并后按时间倒序
 	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
+	// LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间；工作负载列表的「上次更新」用）
+	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 }
 
 // Query 只读查询接口

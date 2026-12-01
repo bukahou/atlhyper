@@ -72,7 +72,7 @@ export const MOCK_NAMESPACES: NamespaceItem[] = [
 
 // ==================== Deployments (~12) ====================
 
-export const MOCK_DEPLOYMENTS: DeploymentItem[] = [
+const MOCK_DEPLOYMENTS_ROWS: Omit<DeploymentItem, "readyText" | "updatedAt" | "status">[] = [
   // geass services
   { name: "geass-gateway", namespace: "geass", image: "geass/gateway:1.4.2", replicas: "1/1", labelCount: 4, annoCount: 2, createdAt: "2026-02-19T08:30:00Z" },
   { name: "geass-auth", namespace: "geass", image: "geass/auth:1.4.2", replicas: "1/1", labelCount: 4, annoCount: 2, createdAt: "2026-02-19T08:30:00Z" },
@@ -92,9 +92,12 @@ export const MOCK_DEPLOYMENTS: DeploymentItem[] = [
   { name: "traefik", namespace: "traefik", image: "traefik:v3.2.3", replicas: "1/1", labelCount: 3, annoCount: 1, createdAt: "2026-02-11T06:00:00Z" },
 ];
 
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_DEPLOYMENTS: DeploymentItem[] = MOCK_DEPLOYMENTS_ROWS.map((r) => ({ ...r, readyText: r.replicas.replace("/", " / "), updatedAt: r.createdAt, status: { tone: "ok" as const, code: "ready" } }));
+
 // ==================== Services (~12) ====================
 
-export const MOCK_SERVICES: ServiceItem[] = [
+const MOCK_SERVICES_ROWS: Omit<ServiceItem, "pods">[] = [
   // default
   { name: "kubernetes", namespace: "default", type: "ClusterIP", clusterIP: "10.96.0.1", ports: "443", protocol: "TCP", selector: "", createdAt: "2026-01-15T00:00:00Z" },
   // kube-system
@@ -113,6 +116,9 @@ export const MOCK_SERVICES: ServiceItem[] = [
   { name: "linkerd-identity", namespace: "linkerd", type: "ClusterIP", clusterIP: "10.96.30.2", ports: "8080", protocol: "TCP", selector: "linkerd.io/control-plane-component=identity", createdAt: "2026-02-12T10:00:00Z" },
   { name: "linkerd-proxy-injector", namespace: "linkerd", type: "ClusterIP", clusterIP: "10.96.30.3", ports: "443", protocol: "TCP", selector: "linkerd.io/control-plane-component=proxy-injector", createdAt: "2026-02-12T10:00:00Z" },
 ];
+
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_SERVICES: ServiceItem[] = MOCK_SERVICES_ROWS.map((r) => ({ ...r, pods: null }));
 
 // ==================== Ingresses (8 rows, host x path expanded) ====================
 

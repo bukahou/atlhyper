@@ -14,15 +14,18 @@ import type { ConfigMapDTO, SecretDTO } from "@/types/cluster";
 
 // --- StatefulSets ---
 
-export const MOCK_STATEFULSETS: StatefulSetListItem[] = [{
+const MOCK_STATEFULSETS_ROWS: Omit<StatefulSetListItem, "readyText" | "updatedAt" | "status" | "image" | "storage">[] = [{
   name: "redis", namespace: "geass", replicas: 1, ready: 1,
   current: 1, updated: 1, available: 1,
   createdAt: "2026-01-10T08:00:00Z", age: "42d", serviceName: "redis-headless",
 }];
 
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_STATEFULSETS: StatefulSetListItem[] = MOCK_STATEFULSETS_ROWS.map((r) => ({ ...r, readyText: `${r.ready} / ${r.replicas}`, updatedAt: r.createdAt, status: { tone: "ok" as const, code: "ready" }, image: "", storage: "" }));
+
 // --- DaemonSets ---
 
-export const MOCK_DAEMONSETS: DaemonSetListItem[] = [
+const MOCK_DAEMONSETS_ROWS: Omit<DaemonSetListItem, "readyText" | "updatedAt" | "status" | "image">[] = [
   {
     name: "kube-proxy", namespace: "kube-system",
     desired: 3, current: 3, ready: 3, available: 3, misscheduled: 0,
@@ -35,9 +38,12 @@ export const MOCK_DAEMONSETS: DaemonSetListItem[] = [
   },
 ];
 
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_DAEMONSETS: DaemonSetListItem[] = MOCK_DAEMONSETS_ROWS.map((r) => ({ ...r, readyText: `${r.ready} / ${r.desired}`, updatedAt: r.createdAt, status: { tone: "ok" as const, code: "ready" }, image: "" }));
+
 // --- Jobs ---
 
-export const MOCK_JOBS: JobItem[] = [
+const MOCK_JOBS_ROWS: Omit<JobItem, "durationSeconds" | "result">[] = [
   {
     name: "db-migration-001", namespace: "geass",
     active: 0, succeeded: 1, failed: 0, complete: true,
@@ -52,9 +58,12 @@ export const MOCK_JOBS: JobItem[] = [
   },
 ];
 
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_JOBS: JobItem[] = MOCK_JOBS_ROWS.map((r) => ({ ...r, durationSeconds: null, result: { code: r.complete ? "succeeded" : "running" } }));
+
 // --- CronJobs ---
 
-export const MOCK_CRONJOBS: CronJobItem[] = [
+const MOCK_CRONJOBS_ROWS: Omit<CronJobItem, "lastRun">[] = [
   {
     name: "log-cleanup", namespace: "kube-system",
     schedule: "0 2 * * *", suspend: false, activeJobs: 0,
@@ -68,6 +77,9 @@ export const MOCK_CRONJOBS: CronJobItem[] = [
     createdAt: "2026-01-05T12:00:00Z", age: "47d",
   },
 ];
+
+/** 演示数据：新界面资源清单要的字段给中性的默认值（旧界面不显示它们） */
+export const MOCK_CRONJOBS: CronJobItem[] = MOCK_CRONJOBS_ROWS.map((r) => ({ ...r, lastRun: null }));
 
 // --- PersistentVolumes ---
 

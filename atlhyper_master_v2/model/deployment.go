@@ -11,6 +11,10 @@ type DeploymentItem struct {
 	LabelCount int    `json:"labelCount"`
 	AnnoCount  int    `json:"annoCount"`
 	CreatedAt  string `json:"createdAt"`
+	// 以下是新界面资源清单要的：就绪「3 / 3」、上次更新（最近一次发布，RFC 3339）、状态标签
+	ReadyText string     `json:"readyText"`
+	UpdatedAt string     `json:"updatedAt"`
+	Status    ViewStatus `json:"status"` // code：ready / updating / degraded / down / stopped
 }
 
 // DeploymentOverviewCards Deployment 概览统计

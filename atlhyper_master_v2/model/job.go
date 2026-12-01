@@ -14,7 +14,30 @@ type JobItem struct {
 	FinishTime string `json:"finishTime"`
 	CreatedAt  string `json:"createdAt"`
 	Age        string `json:"age"`
+	// 以下是新界面资源清单要的：用时（开始到结束，还没结束时为 null）、结果
+	DurationSeconds *int64    `json:"durationSeconds"`
+	Result          JobResult `json:"result"`
 }
+
+// JobResult 一次任务的结果
+type JobResult struct {
+	Code string `json:"code"` // running / succeeded / failed / pending
+}
+
+// CronJobLastRun 定时任务最近一次跑的情况（取它创建的 Job 里开始得最晚的一个）
+type CronJobLastRun struct {
+	At              string    `json:"at"` // 开始时间（RFC 3339）
+	Result          JobResult `json:"result"`
+	DurationSeconds *int64    `json:"durationSeconds"`
+}
+
+// 任务结果代码
+const (
+	JobRunning   = "running"
+	JobSucceeded = "succeeded"
+	JobFailed    = "failed"
+	JobPending   = "pending" // 还没开始
+)
 
 // JobDetail Job 详情
 type JobDetail struct {
