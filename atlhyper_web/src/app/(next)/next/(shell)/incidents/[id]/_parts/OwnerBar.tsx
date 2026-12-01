@@ -1,0 +1,92 @@
+"use client";
+
+/**
+ * 处理人：谁在处理（没人认领时写「没人认领」）；进行中的事件可以「我来处理」「转交」「放手」（要 incident.manage）。
+ * 转交时从后端给的「能接手的人」里选，可留言。
+ */
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import type { IncidentOwner } from "@/api/aiops";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { assignableQuery, incidentOwnerMutation } from "@/queries/aiops";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { Btn } from "@/ui/primitives/basic";
+import { Field } from "@/ui/primitives/layout";
+import { Icon } from "@/ui/primitives/icons";
+
+export function OwnerBar({ incidentId, owner, active }: { incidentId: string; owner?: IncidentOwner | null; active: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.owner;
+  const can = useCan();
+  const now = useNow(60_000);
+  const manage = can("incident.manage");
+  const m = useMutation(incidentOwnerMutation(incidentId));
+  const [handing, setHanding] = useState(false);
+  const [to, setTo] = useState("");
+  const [note, setNote] = useState("");
+  const people = useQuery(assignableQuery(manage && handing));
+  const fail = (e: unknown) => {
+    const code = isAxiosError(e) ? e.response?.data?.code : undefined;
+    toast.error((typeof code === "string" && s.errors[code]) || s.failed);
+  };
+  return (
+    <div className="owner-bar c12">
+      <Icon name="user" />
+      <span className="mut2">{s.label}</span>
+      <b>{owner ? fill(s.current, { name: owner.name, time: shortDateTime(owner.claimedAt, now) }) : s.none}</b>
+      {manage && (
+        <span className="row wrap owner-acts">
+          {active && <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>}
+          {active && <Btn small disabled={m.isPending} onClick={() => setHanding(true)}>{s.handoff}</Btn>}
+          {owner && <Btn small disabled={m.isPending} onClick={() => m.mutate({ kind: "release" }, { onSuccess: () => toast(s.released), onError: fail })}>{s.release}</Btn>}
+        </span>
+      )}
+      {handing && (
+        <Modal
+          title={s.handoffTitle}
+          onClose={() => setHanding(false)}
+          footer={
+            <ModalActions
+              onCancel={() => setHanding(false)}
+              confirm={s.handoff}
+              pending={m.isPending}
+              disabled={to === ""}
+              onConfirm={() =>
+                m.mutate(
+                  { kind: "handoff", toUserId: Number(to), note: note.trim() },
+                  {
+                    onSuccess: () => {
+                      toast(s.handedOff);
+                      setHanding(false);
+                    },
+                    onError: fail,
+                  },
+                )
+              }
+            />
+          }
+        >
+          <Field label={s.handoffTo}>
+            <select className="input" value={to} onChange={(e) => setTo(e.target.value)} aria-label={s.handoffTo}>
+              <option value="">{s.handoffPick}</option>
+              {(people.data ?? []).map((p) => (
+                <option key={p.id} value={String(p.id)}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={s.handoffNote}>
+            <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label={s.handoffNote} />
+          </Field>
+        </Modal>
+      )}
+    </div>
+  );
+}

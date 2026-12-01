@@ -6,6 +6,7 @@
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
+import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
@@ -15,6 +16,7 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const d = t.aiops.detail;
   const sev = t.aiops.severityLevel as Record<string, string>;
   const now = useNow(60_000);
+  const owner = t.ui.incidents.owner.timeline;
   const items = detail.timelineView;
   return (
     <Card title={d.timelineTitle} className="c12">
@@ -32,7 +34,8 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                 <time>{shortDateTime(x.at, now)}</time>
                 <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : ""}`} />
                 <span>
-                  {d.timelineKind[x.kind] ?? d.timelineUnknownKind}
+                  {owner[x.kind] ? fill(owner[x.kind], { actor: x.actor ?? "", target: x.target ?? "" }) : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
+                  {x.note && <span className="mut2"> · “{x.note}”</span>}
                   {extra.length > 0 && <span className="mut2"> · {extra.join(" · ")}</span>}
                 </span>
               </li>

@@ -85,7 +85,10 @@ export type IncidentTimelineKind =
   | "recurred"
   | "closed"
   | "closed_stale"
-  | "anomaly";
+  | "anomaly"
+  | "claimed"
+  | "handed_off"
+  | "released";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 export interface IncidentTimelineItem {
@@ -103,6 +106,12 @@ export interface IncidentTimelineItem {
   lastAt?: string | null;
   /** recovery_started：subject_deleted = 对象已删除（不是风险回落） */
   reason?: string | null;
+  /** claimed / handed_off / released：谁做的 */
+  actor?: string | null;
+  /** handed_off：转给谁 */
+  target?: string | null;
+  /** handed_off：留言 */
+  note?: string | null;
 }
 
 /**

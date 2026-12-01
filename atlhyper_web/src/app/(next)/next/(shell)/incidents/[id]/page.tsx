@@ -20,6 +20,7 @@ import { IncidentChainCard } from "./_parts/IncidentChainCard";
 import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
 import { InvestigationCard } from "./_parts/InvestigationCard";
 import { NextStepsCard } from "./_parts/NextStepsCard";
+import { OwnerBar } from "./_parts/OwnerBar";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
@@ -74,6 +75,7 @@ export default function IncidentDetailPage() {
         }
         desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
       />
+      <OwnerBar incidentId={id} owner={x.owner} active={live} />
       <AiLine className="c12">
         <b>{sentence}</b>
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>

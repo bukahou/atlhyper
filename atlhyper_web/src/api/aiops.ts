@@ -146,6 +146,8 @@ export type IncidentCloseReason = "" | "recovered" | "stale";
 /** 列表里的事件；拓扑归并新增的 rootIncidentId / linkedCount / impacted 见 types/incident-grouping.ts */
 export interface Incident extends IncidentListGrouping {
   id: string;
+  /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
+  owner?: IncidentOwner | null;
   clusterId: string;
   state: string;
   /** 峰值严重度（low / medium / high / critical）：只升不降，关闭后保留 */
@@ -446,4 +448,24 @@ export type InvestigationPoint = import("@/types/api.gen").components["schemas"]
 
 export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
   return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;
+}
+
+/** 事件的处理人（A3） */
+export type IncidentOwner = import("@/types/api.gen").components["schemas"]["OwnerReply"]["owner"] & {};
+export type Assignee = import("@/types/api.gen").components["schemas"]["AssigneeList"]["users"][number];
+
+export async function claimIncident(id: string): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/claim`, {})).data.owner;
+}
+
+export async function handoffIncident(id: string, toUserId: number, note: string): Promise<IncidentOwner | null> {
+  return (await post<{ owner: IncidentOwner | null }>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/handoff`, { toUserId, note })).data.owner;
+}
+
+export async function releaseIncident(id: string): Promise<void> {
+  await post(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/release`, {});
+}
+
+export async function listAssignable(signal?: AbortSignal): Promise<Assignee[]> {
+  return (await get<{ users: Assignee[] }>("/api/v2/users/assignable", undefined, signal)).data.users;
 }
