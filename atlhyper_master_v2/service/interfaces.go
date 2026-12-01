@@ -91,6 +91,8 @@ type QueryAIOps interface {
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	// GetIncidentChain 一起事件的故障链（没有这起事件返回 model.ErrIncidentNotFound）
 	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
+	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）
+	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
 	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
 	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time) (*model.LaneEvidence, error)
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)

@@ -17,9 +17,15 @@ type chainStub struct {
 	service.Query
 	out  *model.IncidentChain
 	ev   *model.LaneEvidence
+	inv  *model.IncidentInvestigation
 	err  error
 	id   string
 	lane string
+}
+
+func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*model.IncidentInvestigation, error) {
+	s.id = id
+	return s.inv, s.err
 }
 
 func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time) (*model.LaneEvidence, error) {
@@ -95,6 +101,32 @@ func TestLaneEvidence_Responses(t *testing.T) {
 				t.Errorf("lane 要原样交下去：%q", c.stub.lane)
 			}
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestInvestigation_Responses(t *testing.T) {
+	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
+		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
+			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y"}}, Confidence: 0.8},
+		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ..."}},
+		Steps:     []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1}
+	for name, c := range map[string]struct {
+		stub *chainStub
+		code int
+	}{
+		"成功":   {&chainStub{inv: full}, http.StatusOK},
+		"读取失败": {&chainStub{err: errors.New("db")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/investigation", NewAIOpsIncidentHandler(c.stub).Investigation)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/investigation", nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if name == "成功" {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }

@@ -197,6 +197,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/{id}/investigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 事件最近一次调查（正在查 / 结论：根因、证实了、排除了、还不确定、下一步的改动、调查步骤 / 失败 / 还没查过） */
+        get: operations["getIncidentInvestigation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/overview/brief": {
         parameters: {
             query?: never;
@@ -1017,6 +1034,52 @@ export interface components {
             headline: components["schemas"]["InsightPhrase"];
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
+        };
+        IncidentInvestigation: {
+            /** @enum {string} */
+            status: "running" | "done" | "failed" | "none";
+            /** @description status = failed 时的错误分类，其余为空串 */
+            errorCode: string;
+            /** Format: int64 */
+            reportId: number;
+            /** @description 正在查时是开始时刻，查完是报告时刻（RFC 3339）；status = none 时为空串 */
+            startedAt: string;
+            trigger: string;
+            /** Format: int64 */
+            durationMs: number;
+            /** @description 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字） */
+            structured: boolean;
+            findings: components["schemas"]["InvestigationFindings"];
+            proposals: components["schemas"]["InvestigationProposal"][];
+            steps: {
+                round: number;
+                tool: string;
+                summary: string;
+            }[];
+            model: string;
+            tokensIn: number;
+            tokensOut: number;
+        };
+        InvestigationFindings: {
+            summary: string;
+            rootCause: {
+                statement: string;
+                entityKey?: string;
+            };
+            confirmed: components["schemas"]["InvestigationPoint"][];
+            ruledOut: components["schemas"]["InvestigationPoint"][];
+            open: components["schemas"]["InvestigationPoint"][];
+            confidence: number;
+        };
+        InvestigationPoint: {
+            statement: string;
+            basis: string;
+            entityKey?: string;
+        };
+        InvestigationProposal: {
+            title: string;
+            rationale: string;
+            command?: string;
         };
         LaneEvidence: {
             laneKey: string;
@@ -2845,6 +2908,38 @@ export interface operations {
             };
             /** @description 没有这起事件，或链里没有这一环 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIncidentInvestigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没查过也是 200，status = none） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentInvestigation"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

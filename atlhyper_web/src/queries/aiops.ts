@@ -17,6 +17,7 @@ import {
   getIncidentDetail,
   getIncidentChain,
   getLaneEvidence,
+  getIncidentInvestigation,
   getIncidentPage,
   getIncidentPatterns,
   getIncidents,
@@ -201,5 +202,16 @@ export function laneEvidenceQuery(incidentId: string, lane: string) {
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: incidentId !== "" && lane !== "",
+  });
+}
+
+/** 事件最近一次调查：正在查时 3 秒一刷，否则慢档；没有 ai.analyze 时不取 */
+export function investigationQuery(incidentId: string, enabled: boolean) {
+  return queryOptions({
+    queryKey: aiopsKeys.investigation(incidentId),
+    queryFn: ({ signal }) => getIncidentInvestigation(incidentId, signal),
+    refetchInterval: (q) => (q.state.data?.status === "running" ? 3_000 : REFRESH.slow),
+    staleTime: REFRESH.fast,
+    enabled: enabled && incidentId !== "",
   });
 }

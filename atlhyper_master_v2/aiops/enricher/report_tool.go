@@ -11,6 +11,7 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // ReportName 交报告工具的名字
@@ -24,40 +25,10 @@ const (
 	maxProposals = 5
 )
 
-// Findings 事件分析的结构化结论（存进 ai_reports.findings）
-type Findings struct {
-	Summary    string    `json:"summary" jsonschema:"一两句话的事件总结"`
-	RootCause  RootCause `json:"rootCause" jsonschema:"根因：一句话，能对到实体时给实体键"`
-	Confirmed  []Finding `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
-	RuledOut   []Finding `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
-	Open       []Finding `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
-	Confidence float64   `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
-}
-
-// RootCause 根因
-type RootCause struct {
-	Statement string `json:"statement" jsonschema:"根因的一句话，区分直接原因与根本原因"`
-	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给）"`
-}
-
-// Finding 一条判断
-type Finding struct {
-	Statement string `json:"statement" jsonschema:"判断本身"`
-	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据"`
-	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给）"`
-}
-
-// Proposal 下一步的具体改动（还不执行，由人决定）
-type Proposal struct {
-	Title     string `json:"title" jsonschema:"改什么，一句话"`
-	Rationale string `json:"rationale" jsonschema:"为什么这么改、预期效果"`
-	Command   string `json:"command,omitempty" jsonschema:"具体的命令或配置改动（如 kubectl 命令）"`
-}
-
 // report 交上来的报告：结论 + 建议
 type report struct {
-	Findings
-	Proposals []Proposal `json:"proposals" jsonschema:"下一步的具体改动，按优先级排"`
+	model.InvestigationFindings
+	Proposals []model.InvestigationProposal `json:"proposals" jsonschema:"下一步的具体改动，按优先级排"`
 }
 
 // reportBox 收下一次分析交的报告（同一次分析里交成功一次就收尾）
@@ -117,9 +88,9 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 // storedReport 交上来的报告存库的形态：结论与建议各一段 JSON
 func storedReport(r *report) (findings, proposals string, err error) {
 	if r.Proposals == nil {
-		r.Proposals = []Proposal{}
+		r.Proposals = []model.InvestigationProposal{}
 	}
-	f, err := json.Marshal(r.Findings)
+	f, err := json.Marshal(r.InvestigationFindings)
 	if err != nil {
 		return "", "", fmt.Errorf("序列化结论: %w", err)
 	}

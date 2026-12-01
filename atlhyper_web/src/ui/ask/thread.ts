@@ -1,0 +1,77 @@
+/**
+ * 把对话的消息排成「一问一答」：每个用户问题后面跟着这一轮调过的工具（配上结果）与最后的回答。
+ * 历史消息与正在输出的分段用同一个结构，界面只管画。纯函数，不做判断。
+ */
+import type { Message, StreamSegment } from "@/types/ai-chat";
+
+export interface ThreadStep {
+  callId: string;
+  tool: string;
+  /** 结果的开头一段；还没回来为 null */
+  result: string | null;
+  failed: boolean;
+}
+
+export interface ThreadTurn {
+  key: string;
+  question: string;
+  at: string;
+  steps: ThreadStep[];
+  /** 最后的回答（不调工具的那一段文字）；还没有为空串 */
+  answer: string;
+}
+
+const RESULT_HEAD = 160;
+const head = (s: string) => (s.length > RESULT_HEAD ? `${s.slice(0, RESULT_HEAD)}…` : s);
+
+/** 历史消息 → 一问一答 */
+export function turnsOf(messages: Message[]): ThreadTurn[] {
+  const turns: ThreadTurn[] = [];
+  let cur: ThreadTurn | null = null;
+  for (const m of messages) {
+    if (m.role === "user") {
+      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "" };
+      turns.push(cur);
+      continue;
+    }
+    if (!cur) continue;
+    if (m.role === "assistant") {
+      if (m.toolCalls && m.toolCalls.length > 0) {
+        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, result: null, failed: false });
+      } else if (m.content) {
+        cur.answer = m.content;
+      }
+    } else if (m.role === "tool" && m.toolResult) {
+      const step = cur.steps.find((s) => s.callId === m.toolResult!.callId);
+      if (step) {
+        step.result = head(m.toolResult.content);
+        step.failed = m.toolResult.isError === true;
+      }
+    }
+  }
+  return turns;
+}
+
+/** 正在输出的分段 → 这一轮的工具与回答（调了工具的那几轮的文字是过程，不算回答） */
+export function liveTurn(question: string, at: string, segments: StreamSegment[]): ThreadTurn {
+  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "" };
+  const textByRound = new Map<number, string>();
+  const roundsWithTools = new Set<number>();
+  for (const seg of segments) {
+    const round = seg.round ?? 0;
+    if (seg.type === "text") textByRound.set(round, (textByRound.get(round) ?? "") + (seg.content ?? ""));
+    else if (seg.type === "tool_call") {
+      roundsWithTools.add(round);
+      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", result: null, failed: false });
+    } else if (seg.type === "tool_result") {
+      const step = turn.steps.find((s) => s.callId === seg.callId);
+      if (step) {
+        step.result = head(seg.content ?? "");
+        step.failed = seg.isError === true;
+      }
+    }
+  }
+  const last = Math.max(-1, ...textByRound.keys());
+  if (last >= 0 && !roundsWithTools.has(last)) turn.answer = textByRound.get(last) ?? "";
+  return turn;
+}

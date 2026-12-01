@@ -10,11 +10,6 @@ export const UI_BASE = "/next";
 
 const ui = (path = "") => `${UI_BASE}${path}`;
 
-/** 还没做出来、暂时指向旧界面的页面 */
-const LEGACY = {
-  ask: "/aiops/chat",
-} as const;
-
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
@@ -49,8 +44,8 @@ export const paths = {
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),
-  ask: () => LEGACY.ask,
-  askConversation: (_id: string) => LEGACY.ask,
+  ask: () => ui("/ask"),
+  askConversation: (id: string | number) => ui(`/ask/${encodeURIComponent(String(id))}`),
   settings: (section: SettingsSection = "notify") => ui(`/settings/${section}`),
   notify: (tab: NotifyTab = "recv") => ui(`/settings/notify?tab=${tab}`),
   /** 登录页；next = 登录后回到哪（只认新界面里的地址） */

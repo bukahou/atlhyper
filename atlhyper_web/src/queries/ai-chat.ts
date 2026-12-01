@@ -2,7 +2,7 @@
  * AI 对话页的取数描述（对话列表、消息历史、AI 是否可用）
  *
  * 流式对话本身（SSE）不走查询：它是一条持续输出的连接，不是「取一份数据」，
- * 保留在 app/aiops/chat/useChatStream.ts 里直接调接口。
+ * 保留在 hooks/useChatStream.ts 里直接调接口。
  *
  * 这些接口需要 ai.chat 权限：有没有权限由调用方用 useCan 得到后传进来。
  */

@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import type { Message, StreamSegment } from "@/types/ai-chat";
+import { liveTurn, turnsOf } from "./thread";
+
+const msg = (m: Partial<Message> & Pick<Message, "id" | "role">): Message => ({ conversationId: 1, content: "", createdAt: "2026-12-01T03:00:00Z", ...m });
+
+describe("turnsOf", () => {
+  it("每个问题后面跟着工具（配上结果）与最后的回答", () => {
+    const turns = turnsOf([
+      msg({ id: 1, role: "user", content: "为什么慢？" }),
+      msg({ id: 2, role: "assistant", content: "我先看看", toolCalls: [{ id: "c1", name: "get_cluster_risk", params: "{}" }] }),
+      msg({ id: 3, role: "tool", toolResult: { callId: "c1", name: "get_cluster_risk", content: "x".repeat(300) } }),
+      msg({ id: 4, role: "assistant", content: "内存不够" }),
+      msg({ id: 5, role: "user", content: "怎么办？" }),
+      msg({ id: 6, role: "assistant", content: "调大上限" }),
+    ]);
+    expect(turns).toHaveLength(2);
+    expect(turns[0].steps).toHaveLength(1);
+    expect(turns[0].steps[0].result?.endsWith("…")).toBe(true);
+    expect(turns[0].answer).toBe("内存不够");
+    expect(turns[1].answer).toBe("调大上限");
+  });
+});
+
+describe("liveTurn", () => {
+  it("调了工具的那几轮的文字不算回答；最后一轮的文字才是", () => {
+    const segs: StreamSegment[] = [
+      { type: "text", round: 1, content: "先查" },
+      { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster" },
+      { type: "tool_result", round: 1, callId: "c1", content: "ok", isError: true },
+      { type: "text", round: 2, content: "结论：" },
+      { type: "text", round: 2, content: "内存不够" },
+    ];
+    const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
+    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", result: "ok", failed: true }]);
+    expect(t.answer).toBe("结论：内存不够");
+    expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
+  });
+});

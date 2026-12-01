@@ -10,9 +10,9 @@ import { useI18n } from "@/i18n/context";
 import { aiKnownCodeMessage } from "@/lib/ai-error";
 import { chatStreamFailureMessage } from "@/lib/chat-sse";
 import { aiChatKeys } from "@/queries/keys";
-import { type ChatStreamEvent, type ChatStreamState, reduceChatStream, startChatStream } from "./chat-stream-state";
+import { type ChatStreamEvent, type ChatStreamState, reduceChatStream, startChatStream } from "@/lib/chat-stream-state";
 
-export type { ChatStreamState } from "./chat-stream-state";
+export type { ChatStreamState } from "@/lib/chat-stream-state";
 
 /**
  * 发送消息并接收流式回答。
