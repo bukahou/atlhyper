@@ -43,6 +43,10 @@ const (
 	MetricsGetNode    = "get_node"
 	MetricsGetSeries  = "get_series"
 	MetricsGetHistory = "get_history"
+	// MetricsCapacityDaily 容量：节点内存与 PVC 每天的最大用量（since 为回看多久）
+	MetricsCapacityDaily = "capacity_daily"
+	// MetricsCapacityUsage 容量：各容器在窗口内 CPU 与内存的 P95 和最大值（since 为窗口）
+	MetricsCapacityUsage = "capacity_usage"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -50,6 +54,8 @@ const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
 	maxIDLength   = 128
+	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
+	MaxCapacitySince = 8 * 24 * time.Hour
 )
 
 // TraceSortDurationDesc 链路列表按耗时倒序；不填按时间倒序
@@ -58,7 +64,7 @@ const TraceSortDurationDesc = "duration_desc"
 var (
 	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries)
-	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory)
+	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage)
 	correlationModes  = setOf("", "failure", "latency")
 	traceSorts        = setOf("", TraceSortDurationDesc)
 )
@@ -257,6 +263,10 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetSeries:
 		if p.NodeName == "" || p.Metric == "" {
 			return fmt.Errorf("%s 须给出 node_name 与 metric", action)
+		}
+	case MetricsCapacityDaily, MetricsCapacityUsage:
+		if d, err := time.ParseDuration(p.Since); err == nil && d > MaxCapacitySince {
+			return fmt.Errorf("%s 的 since 最多 %s，收到 %q", action, MaxCapacitySince, p.Since)
 		}
 	}
 	return TimeWindow{Since: p.Since}.validate()
