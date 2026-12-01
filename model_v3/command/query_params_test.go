@@ -56,6 +56,11 @@ func TestQueryTracesParams_Validate(t *testing.T) {
 		{"只给 start_time", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "2026-01-02T03:04:05Z"}}, false},
 		{"start 晚于 end", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "2026-01-02T05:00:00Z", EndTime: "2026-01-02T04:00:00Z"}}, false},
 		{"时间格式错", QueryTracesParams{TimeWindow: TimeWindow{StartTime: "yesterday", EndTime: "today"}}, false},
+		{"genai_calls 不必给 service", QueryTracesParams{SubAction: TraceGenAICalls}, true},
+		{"genai_call 缺 trace_id", QueryTracesParams{SubAction: TraceGenAICall, Service: "a"}, false},
+		{"genai_content 缺 service", QueryTracesParams{SubAction: TraceGenAIContent, TraceID: "t1"}, false},
+		{"genai_call 齐全", QueryTracesParams{SubAction: TraceGenAICall, Service: "a", TraceID: "t1"}, true},
+		{"trace_id 过长", QueryTracesParams{SubAction: TraceGenAICall, Service: "a", TraceID: string(make([]byte, 129))}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

@@ -205,6 +205,25 @@ type LogQueryRepository interface {
 	GetSummary(ctx context.Context) (*log.Summary, error)
 }
 
+// GenAIQueryOptions 调用大模型的链路查询条件
+type GenAIQueryOptions struct {
+	Service   string        // 只看这个服务（空 = 全部）
+	Since     time.Duration // 时间范围（相对）
+	StartTime string        // 绝对开始时间（RFC3339，与 EndTime 成对，优先于 Since）
+	EndTime   string
+	Limit     int // 最多几次调用（0 = 默认上限）
+}
+
+// GenAIQueryRepository 调用大模型的链路（按 OpenTelemetry 大模型约定的 span）
+type GenAIQueryRepository interface {
+	// ListCalls 时间范围里的每次调用（新的在前）
+	ListCalls(ctx context.Context, opts GenAIQueryOptions) (*apm.GenAICallList, error)
+	// DailyUsage 每天每个用途的用量
+	DailyUsage(ctx context.Context, opts GenAIQueryOptions) ([]apm.GenAIDailyUsage, error)
+	// GetCall 一次调用（某条链路里某个服务）的每一段；withContent 时带上提示词和回答
+	GetCall(ctx context.Context, traceID, service string, withContent bool) (*apm.GenAICallSpans, error)
+}
+
 // FreshnessQueryRepository 信号新鲜度查询仓库
 //
 // 供页面区分「没有流量」和「采集挂了」—— 两者都表现为空白，

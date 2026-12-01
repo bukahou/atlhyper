@@ -66,3 +66,34 @@ func TestReadStream_ContextCancelled(t *testing.T) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
+
+// 出错时适配层带回的用量照样交出去：失败的调用也要记账
+func TestReadStream_ErrorKeepsUsage(t *testing.T) {
+	got, err := ReadStream(context.Background(), feed(
+		&Chunk{Type: ChunkError, Error: ErrStreamIncomplete, Usage: &Usage{InputTokens: 900, OutputTokens: 40}},
+	), nil)
+	if !errors.Is(err, ErrStreamIncomplete) || got.Usage == nil || got.Usage.InputTokens != 900 {
+		t.Fatalf("err = %v, usage = %+v", err, got.Usage)
+	}
+}
+
+// 取消与通道关闭同时发生（适配层收到取消就关通道）：按取消算，不误判成提供商没收尾。
+// select 在两边都就绪时随机选，所以多跑几次
+func TestReadStream_CancelRacingClose(t *testing.T) {
+	for i := 0; i < 200; i++ {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		ch := make(chan *Chunk)
+		close(ch)
+		if _, err := ReadStream(ctx, ch, nil); !errors.Is(err, context.Canceled) {
+			t.Fatalf("第 %d 次：err = %v, want context.Canceled", i, err)
+		}
+	}
+}
+
+func TestReadStream_FinishReason(t *testing.T) {
+	got, err := ReadStream(context.Background(), feed(&Chunk{Type: ChunkDone, FinishReason: FinishLength}), nil)
+	if err != nil || got.FinishReason != FinishLength {
+		t.Fatalf("停止原因：%+v %v", got, err)
+	}
+}

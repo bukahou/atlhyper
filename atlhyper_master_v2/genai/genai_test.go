@@ -1,0 +1,216 @@
+package genai
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+)
+
+var t0 = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+
+func row(trace, service, agent, entry string, at time.Time, rounds int, in, cache, out int64, ms float64) apm.GenAICallRow {
+	return apm.GenAICallRow{TraceID: trace, SpanID: "s-" + trace, Service: service, Namespace: "ns", Agent: agent, EntrySpan: entry,
+		StartedAt: at, DurationMs: ms, Rounds: rounds, Tokens: apm.GenAITokens{Input: in, CacheRead: cache, Output: out}, Models: []string{"m1"}}
+}
+
+func TestBuildUses(t *testing.T) {
+	failed := row("t3", "haro", "", "POST /ask", t0.Add(3*time.Hour), 1, 100, 0, 10, 400)
+	failed.Failed, failed.ErrorTypes = true, []string{"429"}
+	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{
+		row("t1", "atlhyper-controller", apm.GenAIAgentInvestigate, "invoke_agent atlhyper.investigate", t0.Add(time.Hour), 3, 5000, 4000, 300, 18000),
+		row("t2", "atlhyper-controller", apm.GenAIAgentInvestigate, "", t0.Add(2*time.Hour), 2, 3000, 2000, 200, 10000),
+		failed,
+	}}
+	u := BuildUses(list, nil, t0, t0.Add(6*time.Hour))
+
+	if u.BucketSeconds != 3600 || len(u.Buckets) != 6 {
+		t.Fatalf("6 小时按小时分桶：%d %d", u.BucketSeconds, len(u.Buckets))
+	}
+	if b := u.Buckets[1]; b.CacheRead != 4000 || b.InputNew != 1000 || b.Output != 300 || b.Calls != 1 {
+		t.Errorf("输入分来自缓存与新的：%+v", b)
+	}
+	s := u.Summary
+	if s.Calls != 3 || s.Services != 2 || s.Uses != 2 || s.Errors != 1 || s.Tokens.Input != 8100 {
+		t.Errorf("汇总：%+v", s)
+	}
+	if s.Heaviest == nil || s.Heaviest.TraceID != "t1" || s.Heaviest.Tokens != 5300 {
+		t.Errorf("最重的一次：%+v", s.Heaviest)
+	}
+	if len(u.Items) != 2 || u.Items[0].Use.Key != apm.GenAIAgentInvestigate || u.Items[0].Calls != 2 {
+		t.Fatalf("按用途，次数多的在前：%+v", u.Items)
+	}
+	inv := u.Items[0]
+	if inv.RoundsAvg != 2.5 || inv.TokensPerCall != 4250 || inv.P95Ms != 18000 || inv.Last.TraceID != "t2" {
+		t.Errorf("调查这一行：%+v", inv)
+	}
+	haro := u.Items[1]
+	if haro.Use.Key != "POST /ask" || haro.Use.Entry != "POST /ask" || haro.ErrorPct != 100 || haro.Reasons[0].Code != model.GenAIReasonRateLimited {
+		t.Errorf("没有 agent 名时用最外层那一段当用途；状态码 429 归为限流：%+v", haro)
+	}
+	if len(u.ErrorReasons) != 1 || u.ErrorReasons[0].Count != 1 {
+		t.Errorf("出错原因：%+v", u.ErrorReasons)
+	}
+
+	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour))
+	if long.BucketSeconds != 86400 || len(long.Buckets) != 7 {
+		t.Errorf("超过 48 小时按天：%d %d", long.BucketSeconds, len(long.Buckets))
+	}
+}
+
+func TestBuildDaily(t *testing.T) {
+	var rows []apm.GenAIDailyUsage
+	for i := 0; i < 10; i++ {
+		rows = append(rows, apm.GenAIDailyUsage{Day: t0, Service: "svc", Namespace: "ns", Agent: string(rune('a' + i)), Tokens: int64(100 - i)})
+	}
+	rows = append(rows, apm.GenAIDailyUsage{Day: t0.AddDate(0, 0, -30), Service: "svc", Agent: "old", Tokens: 9999})
+	d := buildDaily(rows, t0.Add(5*time.Hour))
+	if len(d.Days) != 7 || d.Days[6] != "2026-12-01" || d.Days[0] != "2026-11-25" {
+		t.Fatalf("到当天为止 7 天：%v", d.Days)
+	}
+	if len(d.Series) != maxDailySeries+1 || d.Series[0].Use.Key != "a" || d.Series[maxDailySeries].Use.Key != otherUseKey {
+		t.Fatalf("前 8 种按量排，其余合成一种：%d", len(d.Series))
+	}
+	if d.Series[maxDailySeries].Tokens[6] != 92+91 {
+		t.Errorf("合起来的那一种：%v", d.Series[maxDailySeries].Tokens)
+	}
+}
+
+func TestCallReasons(t *testing.T) {
+	cases := []struct {
+		failed   bool
+		types    []string
+		finishes []string
+		want     []string
+	}{
+		{true, []string{"rate_limited"}, nil, []string{model.GenAIReasonRateLimited}},
+		{true, []string{"503"}, nil, []string{model.GenAIReasonProviderError}},
+		{true, nil, nil, []string{model.GenAIReasonOther}},
+		{false, nil, []string{"length"}, []string{model.GenAIReasonTruncated}},
+		{false, []string{"rate_limited"}, []string{"stop"}, []string{}},
+		{true, []string{"invalid_params", "incomplete"}, []string{"content_filter"}, []string{model.GenAIReasonNetwork, model.GenAIReasonRefused, model.GenAIReasonTool}},
+	}
+	for _, c := range cases {
+		if got := callReasons(c.failed, c.types, c.finishes); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v %v %v → %v，期望 %v", c.failed, c.types, c.finishes, got, c.want)
+		}
+	}
+}
+
+func span(id, parent, op, name string, startMs, durMs float64) apm.GenAISpan {
+	return apm.GenAISpan{SpanID: id, ParentSpanID: parent, Operation: op, Name: name,
+		StartedAt: t0.Add(time.Duration(startMs * float64(time.Millisecond))), DurationMs: durMs}
+}
+
+func callSpans() *apm.GenAICallSpans {
+	agent := span("a", "http", apm.GenAIOpInvokeAgent, "invoke_agent x", 0, 10000)
+	agent.Agent = apm.GenAIAgentIncidentAnalysis
+	c1 := span("c1", "a", apm.GenAIOpChat, "chat m", 100, 2000)
+	c1.Model, c1.Tokens, c1.FinishReasons = "m", apm.GenAITokens{Input: 1000, CacheRead: 800, Output: 50}, []string{"tool_calls"}
+	tool := span("t1", "a", apm.GenAIOpExecuteTool, "execute_tool look", 2200, 500)
+	tool.ToolName = "look"
+	inner := span("h1", "t1", "", "GET /api", 2300, 300)
+	c2 := span("c2", "a", apm.GenAIOpChat, "chat m", 2800, 7000)
+	c2.Model, c2.Tokens, c2.FinishReasons = "m", apm.GenAITokens{Input: 2000, CacheRead: 1500, Output: 400}, []string{"stop"}
+	return &apm.GenAICallSpans{TraceID: "tr", Service: "atlhyper-controller", Namespace: "atlhyper", Spans: []apm.GenAISpan{c2, agent, c1, tool, inner}}
+}
+
+func TestBuildCall(t *testing.T) {
+	history := []apm.GenAICallRow{
+		row("h1", "atlhyper-controller", apm.GenAIAgentIncidentAnalysis, "", t0.Add(-time.Hour), 4, 3000, 0, 100, 8000),
+		row("h2", "atlhyper-controller", apm.GenAIAgentIncidentAnalysis, "", t0.Add(-2*time.Hour), 2, 1000, 0, 100, 4000),
+		row("h3", "atlhyper-controller", apm.GenAIAgentInvestigate, "", t0.Add(-time.Hour), 9, 9000, 0, 0, 1),
+		row("tr", "atlhyper-controller", apm.GenAIAgentIncidentAnalysis, "", t0, 2, 3000, 0, 450, 10000),
+	}
+	history[0].Namespace, history[1].Namespace, history[2].Namespace, history[3].Namespace = "atlhyper", "atlhyper", "atlhyper", "atlhyper"
+	c, err := BuildCall(callSpans(), "a", history)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Use.Key != apm.GenAIAgentIncidentAnalysis || c.Rounds != 2 || c.Tools != 1 || c.Tokens.Input != 3000 || c.Tokens.CacheRead != 2300 {
+		t.Errorf("用途与合计（只加问模型的段）：%+v", c)
+	}
+	if c.DurationMs != 10000 || c.WaitingModelMs != 9000 {
+		t.Errorf("耗时：%v 等模型 %v", c.DurationMs, c.WaitingModelMs)
+	}
+	if len(c.Steps) != 5 || c.Steps[0].Kind != model.GenAIStepAgent || c.Steps[0].Depth != 0 {
+		t.Fatalf("步骤按开始时间：%+v", c.Steps)
+	}
+	if s := c.Steps[1]; s.Kind != model.GenAIStepChat || s.Round != 1 || s.Depth != 1 || s.StartPct != 1 || s.WidthPct != 20 || s.FinishReason != "tool_calls" {
+		t.Errorf("第一轮：%+v", s)
+	}
+	if s := c.Steps[2]; s.Kind != model.GenAIStepTool || s.Name != "look" {
+		t.Errorf("工具用工具名：%+v", s)
+	}
+	if s := c.Steps[3]; s.Kind != model.GenAIStepCall || s.Depth != 2 {
+		t.Errorf("工具里发出的请求：%+v", s)
+	}
+	if c.LongestRound == nil || c.LongestRound.Round != 2 || len(c.PerRound) != 2 || c.PerRound[1].Tokens != 2400 {
+		t.Errorf("最长的一轮与每轮 token：%+v %+v", c.LongestRound, c.PerRound)
+	}
+	if c.Usual == nil || c.Usual.Basis != 2 || c.Usual.Rounds != 3 || c.Usual.DurationMs != 6000 || c.Usual.RoundsDiff != -1 {
+		t.Errorf("平时只看同一用途、不含这一次：%+v", c.Usual)
+	}
+
+	if _, err := BuildCall(&apm.GenAICallSpans{Spans: []apm.GenAISpan{span("x", "", "", "GET /", 0, 1)}}, "x", nil); !errors.Is(err, ErrCallNotFound) {
+		t.Errorf("没问过模型：%v", err)
+	}
+}
+
+func TestBuildContent(t *testing.T) {
+	cs := callSpans()
+	c, _ := BuildContent(cs)
+	if c.Captured || len(c.Steps) != 0 {
+		t.Errorf("没采集时不给步骤：%+v", c)
+	}
+	cs.ContentCaptured = true
+	cs.Spans[0].OutputMessages = "最后的回答"
+	c, _ = BuildContent(cs)
+	if !c.Captured || len(c.Steps) != 2 || c.Steps[1].Round != 2 || c.Steps[1].OutputMessages != "最后的回答" {
+		t.Errorf("每一轮的内容，轮次与步骤一致：%+v", c.Steps)
+	}
+}
+
+type fakeSource struct {
+	got []command.QueryTracesParams
+	ttl []time.Duration
+	out map[string]any
+}
+
+func (f *fakeSource) Run(_ context.Context, _, action string, q command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
+	p := q.(command.QueryTracesParams)
+	if action != command.ActionQueryTraces || p.Validate() != nil {
+		return nil, errors.New("bad query")
+	}
+	f.got, f.ttl = append(f.got, p), append(f.ttl, ttl)
+	return json.Marshal(f.out[p.SubAction])
+}
+
+func TestService(t *testing.T) {
+	src := &fakeSource{out: map[string]any{
+		command.TraceGenAICalls: apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "svc", "", "POST /a", t0, 1, 10, 0, 1, 5), row("t2", "svc", "", "POST /b", t0, 1, 10, 0, 1, 5)}},
+		command.TraceGenAIUses:  []apm.GenAIDailyUsage{},
+		command.TraceGenAICall:  callSpans(),
+	}}
+	s := NewGenAIService(src)
+	ctx := context.Background()
+	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour)); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
+		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
+	}
+	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), "svc", "POST /b", 0)
+	if err != nil || len(list.Items) != 1 || list.Items[0].TraceID != "t2" {
+		t.Fatalf("按用途键筛：%+v %v", list, err)
+	}
+	if _, err := s.Call(ctx, "c1", "tr", "a", "atlhyper-controller"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Content(ctx, "c1", "tr", "atlhyper-controller"); err == nil && src.ttl[len(src.ttl)-1] != 0 {
+		t.Error("内容不缓存")
+	}
+}

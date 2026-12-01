@@ -94,6 +94,7 @@ func New() (*Agent, error) {
 	var traceQueryRepo repository.TraceQueryRepository
 	var logQueryRepo repository.LogQueryRepository
 	var metricsQueryRepo repository.MetricsQueryRepository
+	var commandOpts []commandsvc.Option // 可选的查询仓库
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var chClient sdkpkg.ClickHouseClient
@@ -107,6 +108,7 @@ func New() (*Agent, error) {
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
+			commandOpts = append(commandOpts, commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			log.Info("ClickHouse 客户端初始化完成", "endpoint", config.RedactedEndpoint(cfg.ClickHouse.Endpoint))
@@ -140,6 +142,7 @@ func New() (*Agent, error) {
 		cfg.Agent.ClusterID,
 		repos.pod, repos.generic,
 		traceQueryRepo, logQueryRepo, metricsQueryRepo,
+		commandOpts...,
 	)
 
 	// 5. 初始化 Scheduler (调度层)

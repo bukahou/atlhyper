@@ -9,6 +9,7 @@ import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
 import { logsJa } from "./ui-logs-ja";
+import { aiAppsJa } from "./ui-aiapps-ja";
 import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
@@ -22,6 +23,7 @@ export const uiJa: UiTranslations = {
   ops: opsJa,
   services: servicesJa,
   logs: logsJa,
+  aiApps: aiAppsJa,
   traces: tracesJa,
   slo: sloJa,
   incidents: incidentsJa,

@@ -28,6 +28,11 @@ const (
 	TraceHTTPStats      = "http_stats"
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
+	// 调用大模型的链路（大模型约定的 span）
+	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
+	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
+	TraceGenAICall    = "genai_call"    // 一次调用的每一段（不含内容）
+	TraceGenAIContent = "genai_content" // 一次调用的每一段带提示词和回答（服务采集了才有）
 )
 
 // 日志查询的子动作
@@ -56,8 +61,9 @@ const (
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries)
-	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
+	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory)
 	correlationModes  = setOf("", "failure", "latency")
 	traceSorts        = setOf("", TraceSortDurationDesc)
@@ -124,6 +130,8 @@ type QueryTracesParams struct {
 	StatusCode    string  `json:"status_code,omitempty"`
 	Method        string  `json:"method,omitempty"`
 	Mode          string  `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
+	// TraceID genai_call / genai_content：哪一条链路
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -145,6 +153,12 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if tracesNeedService[action] && p.Service == "" {
 		return fmt.Errorf("%s 须给出 service", action)
+	}
+	if tracesNeedTraceID[action] && p.TraceID == "" {
+		return fmt.Errorf("%s 须给出 trace_id", action)
+	}
+	if len(p.TraceID) > maxIDLength {
+		return errors.New("trace_id 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)

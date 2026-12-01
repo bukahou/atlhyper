@@ -1,0 +1,71 @@
+package query
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/apm"
+)
+
+// 用量只加问模型的段：外层 invoke_agent 也带用量，加进来会重复计数
+func TestBuildGenAICallsQuery_TokensOnlyFromInference(t *testing.T) {
+	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Since: time.Hour})
+	for _, key := range []string{apm.GenAIAttrInputTokens, apm.GenAIAttrOutputTokens, apm.GenAIAttrCacheReadInputTokens,
+		apm.GenAIAttrCacheCreationInputTokens, apm.GenAIAttrReasoningOutputTokens} {
+		want := "sumIf(toInt64OrZero(" + spanAttr(key) + "), op IN ('chat', 'text_completion', 'generate_content'))"
+		if !strings.Contains(q, want) {
+			t.Errorf("%s 要只在问模型的段上加：%s", key, want)
+		}
+	}
+	// 两段式：服务与时间窗只用来找链路，外层对整条链路聚合（用途取这个服务最早的那一段）
+	inner := q[strings.Index(q, "SELECT DISTINCT TraceId"):]
+	if !strings.Contains(inner, "ServiceName = ?") || !strings.Contains(inner, spanAttr(apm.GenAIAttrOperationName)+" != ''") {
+		t.Errorf("内层按服务与大模型段找链路：%s", inner)
+	}
+	if len(args) != 1 || args[0] != "haro" {
+		t.Errorf("相对时间不带参数，只有服务名：%v", args)
+	}
+	if !strings.Contains(q, "HAVING rounds > 0") {
+		t.Error("同一条链路里没问过模型的服务不算一次调用")
+	}
+}
+
+func TestGenAIWindows_OuterWider(t *testing.T) {
+	_, innerArgs, _, outerArgs := genaiWindows(0, "2026-12-01T03:00:00Z", "2026-12-01T04:00:00Z")
+	is, ie := innerArgs[0].(time.Time), innerArgs[1].(time.Time)
+	os, oe := outerArgs[0].(time.Time), outerArgs[1].(time.Time)
+	if !os.Before(is) || !oe.After(ie) || is.Sub(os) != genaiOuterSlack {
+		t.Errorf("外层比内层各宽 %s：内 %s–%s 外 %s–%s", genaiOuterSlack, is, ie, os, oe)
+	}
+	_, _, outer, _ := genaiWindows(30*time.Minute, "", "")
+	if outer[0] != "Timestamp >= now() - INTERVAL 5400 SECOND" {
+		t.Errorf("相对时间：%v", outer)
+	}
+}
+
+func TestBuildGenAICallSpansQuery_Content(t *testing.T) {
+	without := buildGenAICallSpansQuery(false)
+	if strings.Contains(without, "substring("+spanAttr(apm.GenAIAttrInputMessages)) {
+		t.Error("不查内容时不取提示词和回答")
+	}
+	with := buildGenAICallSpansQuery(true)
+	if !strings.Contains(with, "substring("+spanAttr(apm.GenAIAttrOutputMessages)+", 1, 32768)") {
+		t.Error("查内容时每项截到上限")
+	}
+	if !strings.Contains(without, "LIMIT 500") || !strings.Contains(without, "WHERE TraceId = ? AND ServiceName = ?") {
+		t.Error("只看这条链路里这个服务的段，有上限")
+	}
+}
+
+func TestParseFinishReasons(t *testing.T) {
+	got := parseFinishReasons([]string{`["stop"]`, `["tool_calls","stop"]`, "length", "", `[""]`})
+	if want := []string{"length", "stop", "tool_calls"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("JSON 数组与单个值都认、去重排序：%v", got)
+	}
+	if got := parseFinishReasons(nil); len(got) != 0 || got == nil {
+		t.Errorf("没有时为空数组：%v", got)
+	}
+}

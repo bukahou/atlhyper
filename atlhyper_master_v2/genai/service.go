@@ -1,0 +1,143 @@
+// Package genai 「AI 应用」页：集群里调用大模型的服务（含 AtlHyper 自己）。
+// 数来自链路里按 OpenTelemetry 大模型约定记的段，经 Agent 查 ClickHouse；这里只组装，不另存。
+package genai
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+)
+
+// Source 经 Agent 的只读查询（带缓存与合并；网关的观测查询满足）
+type Source interface {
+	Run(ctx context.Context, clusterID, action string, query command.QueryParams, ttl time.Duration) (json.RawMessage, error)
+}
+
+// 缓存多久：汇总看的是一段时间，晚一分钟无妨；一次调用的段写完就不变
+const (
+	usesTTL    = time.Minute
+	dailyTTL   = 5 * time.Minute
+	callTTL    = 5 * time.Minute
+	historyTTL = 10 * time.Minute
+	// historyWindow 「平时」往回看多久
+	historyWindow = 30 * 24 * time.Hour
+	// historyLimit 「平时」最多取这个服务最近几次调用（再按用途挑）
+	historyLimit = 200
+	// defaultCallLimit / maxCallLimit 「最近的调用」默认与最多几条
+	defaultCallLimit = 50
+	maxCallLimit     = 500
+	// summaryLimit 汇总最多统计几次调用（超出时 Truncated）：指令的条数上限
+	summaryLimit = command.MaxTraceLimit
+)
+
+// Service 组装「AI 应用」页的数
+type Service struct {
+	src Source
+}
+
+// NewGenAIService 创建 AI 应用的组装服务
+func NewGenAIService(src Source) *Service { return &Service{src: src} }
+
+func window(from, to time.Time) command.TimeWindow {
+	return command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339), EndTime: to.UTC().Format(time.RFC3339)}
+}
+
+func (s *Service) query(ctx context.Context, clusterID string, p command.QueryTracesParams, ttl time.Duration, out any) error {
+	raw, err := s.src.Run(ctx, clusterID, command.ActionQueryTraces, p, ttl)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("解析 %s 的结果: %w", p.SubAction, err)
+	}
+	return nil
+}
+
+// Uses 时间范围里的汇总、每个时间桶、按用途、出错原因，加上到 to 为止最近 7 天每天的 token
+func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time) (*model.GenAIUses, error) {
+	var calls apm.GenAICallList
+	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Limit: summaryLimit}, usesTTL, &calls); err != nil {
+		return nil, err
+	}
+	dayStart := to.UTC().Truncate(24*time.Hour).AddDate(0, 0, -(dailyDays - 1))
+	var daily []apm.GenAIDailyUsage
+	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAIUses, TimeWindow: window(dayStart, to)}, dailyTTL, &daily); err != nil {
+		return nil, err
+	}
+	out := BuildUses(&calls, daily, from, to)
+	return &out, nil
+}
+
+// Calls 「最近的调用」：可按服务与用途键筛，新的在前
+func (s *Service) Calls(ctx context.Context, clusterID string, from, to time.Time, service, use string, limit int) (*model.GenAICallList, error) {
+	if limit <= 0 {
+		limit = defaultCallLimit
+	}
+	if limit > maxCallLimit {
+		limit = maxCallLimit
+	}
+	var rows apm.GenAICallList
+	p := command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Service: service, Limit: summaryLimit}
+	if err := s.query(ctx, clusterID, p, usesTTL, &rows); err != nil {
+		return nil, err
+	}
+	return BuildCallList(&rows, use, limit), nil
+}
+
+// BuildCallList 按用途键筛、取前 limit 条
+func BuildCallList(rows *apm.GenAICallList, use string, limit int) *model.GenAICallList {
+	out := &model.GenAICallList{Items: []model.GenAICallItem{}, Truncated: rows.Truncated}
+	for _, r := range rows.Calls {
+		u := rowUse(r)
+		if use != "" && u.Key != use {
+			continue
+		}
+		if len(out.Items) == limit {
+			out.Truncated = true
+			break
+		}
+		item := model.GenAICallItem{
+			TraceID: r.TraceID, SpanID: r.SpanID, Use: u, StartedAt: r.StartedAt.UTC().Format(time.RFC3339Nano),
+			DurationMs: r.DurationMs, Rounds: r.Rounds, Tools: r.Tools, Tokens: tokenSum(r.Tokens), Models: r.Models, Failed: r.Failed,
+		}
+		if item.Models == nil {
+			item.Models = []string{}
+		}
+		if reasons := callReasons(r.Failed, r.ErrorTypes, r.FinishReasons); len(reasons) > 0 {
+			item.Reason = reasons[0]
+		}
+		out.Items = append(out.Items, item)
+	}
+	return out
+}
+
+// Call 一次调用的每一步与平时（平时取这个服务最近 30 天的调用里同一用途的）
+func (s *Service) Call(ctx context.Context, clusterID, traceID, spanID, service string) (*model.GenAICall, error) {
+	var spans apm.GenAICallSpans
+	p := command.QueryTracesParams{SubAction: command.TraceGenAICall, Service: service, TraceID: traceID}
+	if err := s.query(ctx, clusterID, p, callTTL, &spans); err != nil {
+		return nil, err
+	}
+	var history apm.GenAICallList
+	now := time.Now()
+	hp := command.QueryTracesParams{SubAction: command.TraceGenAICalls, Service: service, TimeWindow: window(now.Add(-historyWindow), now.Truncate(time.Hour)), Limit: historyLimit}
+	if err := s.query(ctx, clusterID, hp, historyTTL, &history); err != nil {
+		return nil, err
+	}
+	return BuildCall(&spans, spanID, history.Calls)
+}
+
+// Content 一次调用每一轮的提示词和回答（服务采集了才有；不缓存：要权限、记审计，每次都现查）
+func (s *Service) Content(ctx context.Context, clusterID, traceID, service string) (*model.GenAIContent, error) {
+	var spans apm.GenAICallSpans
+	p := command.QueryTracesParams{SubAction: command.TraceGenAIContent, Service: service, TraceID: traceID}
+	if err := s.query(ctx, clusterID, p, 0, &spans); err != nil {
+		return nil, err
+	}
+	return BuildContent(&spans)
+}

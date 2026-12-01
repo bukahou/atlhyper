@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/apm"
 )
 
 var log = logger.Module("AIOps-Enricher")
@@ -329,6 +330,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:    incident.ClusterID,
 		Role:         ai.RoleAnalysis,
+		Agent:        apm.GenAIAgentIncidentAnalysis,
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
 		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
 		Allow:        e.analysisAllow,

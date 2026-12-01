@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/model_v3/apm"
 )
 
 const (
@@ -50,6 +51,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	}
 	defer llmClient.Close()
 
+	agentName := req.Agent
+	if agentName == "" {
+		agentName = apm.GenAIAgentIncidentAnalysis
+	}
+	ctx, agent := startAgentSpan(ctx, agentName, roleCfg.Config, 0)
+
 	log.Info("分析开始",
 		"cluster", req.ClusterID,
 		"role", role,
@@ -66,10 +73,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		tools = append(tools, def)
 	}
 	exec := func(ctx context.Context, tc *llm.ToolCall) (string, error) {
-		if req.Finish != nil && tc.Name == req.Finish.Name() {
-			return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
-		}
-		return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
+		return runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+			if req.Finish != nil && tc.Name == req.Finish.Name() {
+				return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+			}
+			return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
+		})
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt:  req.SystemPrompt,
@@ -80,6 +89,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Finish:        finish,
 	})
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.InputTokens, out.OutputTokens) // 失败与中止也记
+	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err

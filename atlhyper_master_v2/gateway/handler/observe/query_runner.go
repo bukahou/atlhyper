@@ -87,6 +87,11 @@ func (q *commandQuery) run(ctx context.Context, clusterID, action string, query 
 	return v.(json.RawMessage), nil
 }
 
+// Run 同 run：给组装模块（如 genai）当数据源用，共用同一份缓存与合并
+func (q *commandQuery) Run(ctx context.Context, clusterID, action string, query command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
+	return q.run(ctx, clusterID, action, query, ttl)
+}
+
 // writeQueryError 查询错误 → 状态码：Agent 查询失败 502，其余按指令错误类别（超时 504 等）
 func writeQueryError(w http.ResponseWriter, err error) {
 	var invalid *invalidQueryError

@@ -30,7 +30,10 @@ export const paths = {
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
   errors: (): string | null => null,
-  aiApps: (): string | null => null,
+  aiApps: (): string | null => ui("/ai-apps"),
+  /** 一次大模型调用的每一步（service：调模型的服务，查询要它） */
+  aiCall: (traceId: string, spanId: string, service: string) =>
+    ui(`/ai-apps/calls/${encodeURIComponent(traceId)}/${encodeURIComponent(spanId)}?service=${encodeURIComponent(service)}`),
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */

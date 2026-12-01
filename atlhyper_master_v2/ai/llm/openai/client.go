@@ -117,10 +117,43 @@ type streamChunk struct {
 	Usage   *usageInfo     `json:"usage,omitempty"`
 }
 
-// usageInfo Token 使用量
+// usageInfo Token 使用量（prompt_tokens 已含缓存命中的部分；completion_tokens 已含推理）
 type usageInfo struct {
-	PromptTokens     int `json:"prompt_tokens"`
-	CompletionTokens int `json:"completion_tokens"`
+	PromptTokens        int `json:"prompt_tokens"`
+	CompletionTokens    int `json:"completion_tokens"`
+	PromptTokensDetails *struct {
+		CachedTokens int `json:"cached_tokens"`
+	} `json:"prompt_tokens_details,omitempty"`
+	CompletionTokensDetails *struct {
+		ReasoningTokens int `json:"reasoning_tokens"`
+	} `json:"completion_tokens_details,omitempty"`
+}
+
+// toUsage 换成通用口径
+func (u *usageInfo) toUsage() *llm.Usage {
+	out := &llm.Usage{InputTokens: u.PromptTokens, OutputTokens: u.CompletionTokens}
+	if u.PromptTokensDetails != nil {
+		out.CacheReadInputTokens = u.PromptTokensDetails.CachedTokens
+	}
+	if u.CompletionTokensDetails != nil {
+		out.ReasoningOutputTokens = u.CompletionTokensDetails.ReasoningTokens
+	}
+	return out
+}
+
+// finishReasonOf OpenAI 的 finish_reason 本来就是通用口径的那组值；没见过的为空
+func finishReasonOf(r string) llm.FinishReason {
+	switch r {
+	case "stop":
+		return llm.FinishStop
+	case "tool_calls", "function_call":
+		return llm.FinishToolCalls
+	case "length":
+		return llm.FinishLength
+	case "content_filter":
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // streamChoice ストリームチョイス
@@ -215,6 +248,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 	// 現在処理中のツール呼び出し（インデックスでマップ）
 	toolCalls := make(map[int]*llm.ToolCall)
 	var lastUsage *llm.Usage
+	var finish llm.FinishReason
 
 	for scanner.Scan() {
 		line := scanner.Text()
@@ -232,7 +266,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 					return
 				}
 			}
-			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage})
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage, FinishReason: finish})
 			return
 		}
 
@@ -244,10 +278,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 		// 记录 usage（stream_options.include_usage=true 时最后一个 chunk 会包含）
 		if chunk.Usage != nil {
-			lastUsage = &llm.Usage{
-				InputTokens:  chunk.Usage.PromptTokens,
-				OutputTokens: chunk.Usage.CompletionTokens,
-			}
+			lastUsage = chunk.Usage.toUsage()
 		}
 
 		for _, choice := range chunk.Choices {
@@ -278,6 +309,9 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 			}
 
 			// 終了理由
+			if r := finishReasonOf(choice.FinishReason); r != "" {
+				finish = r
+			}
 			if choice.FinishReason == "tool_calls" {
 				// ツール呼び出し完了時に送信
 				for _, tc := range toolCalls {
@@ -292,11 +326,11 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 
 	if err := scanner.Err(); err != nil {
 		log.Error("Scanner error", "err", err)
-		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: err})
+		llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: err})
 		return
 	}
 	// 响应体结束了却没等到 [DONE]：上游没按约定收尾
-	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: llm.ErrStreamIncomplete})
+	llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: llm.ErrStreamIncomplete})
 }
 
 // Close 关闭客户端

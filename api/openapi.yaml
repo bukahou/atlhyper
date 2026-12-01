@@ -1236,6 +1236,227 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/genai/uses:
+    get:
+      operationId: getGenAIUses
+      summary: AI 应用页：集群里调用大模型的服务（含 AtlHyper 自己）—— 汇总、每个时间桶的 token、最近 7 天、按用途、出错原因（不给 from / to 时看最近 24 小时）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenAIUses'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/genai/calls:
+    get:
+      operationId: listGenAICalls
+      summary: 最近的大模型调用（可按服务与用途筛，新的在前）
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: service
+        in: query
+        schema:
+          type: string
+      - name: use
+        in: query
+        description: 用途键（GenAIUse.key）
+        schema:
+          type: string
+      - name: limit
+        in: query
+        description: 默认 50，最多 500
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenAICallList'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/genai/calls/{traceId}/{spanId}:
+    get:
+      operationId: getGenAICall
+      summary: 一次大模型调用的每一步、每一轮的 token、与同一用途的平时比
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: traceId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      - name: spanId
+        in: path
+        required: true
+        description: 代表这次调用的那一段（列表里给的 spanId）
+        schema:
+          type: string
+          maxLength: 128
+      - name: service
+        in: query
+        required: true
+        description: 调用模型的服务（service.name）
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenAICall'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这条链路里这个服务没有问过模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/genai/calls/{traceId}/{spanId}/content:
+    get:
+      operationId: getGenAICallContent
+      summary: 一次大模型调用每一轮的提示词和回答（服务采集了才有；每次查看都记审计）
+      x-permission: genai.content.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: traceId
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 128
+      - name: spanId
+        in: path
+        required: true
+        description: 代表这次调用的那一段（列表里给的 spanId）
+        schema:
+          type: string
+          maxLength: 128
+      - name: service
+        in: query
+        required: true
+        description: 调用模型的服务（service.name）
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenAIContent'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这条链路里这个服务没有问过模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/services:
     get:
       operationId: listServiceRows
@@ -3569,6 +3790,550 @@ components:
       properties:
         enabled:
           type: boolean
+    GenAITokenSum:
+      type: object
+      additionalProperties: false
+      description: 用量：输入含缓存读写的部分，推理是输出的一部分（只当用量，不折成钱）
+      required:
+      - input
+      - cacheRead
+      - cacheCreation
+      - output
+      - reasoning
+      - total
+      properties:
+        total:
+          type: integer
+          format: int64
+          description: 输入 + 输出
+        input:
+          type: integer
+          format: int64
+        cacheRead:
+          type: integer
+          format: int64
+        cacheCreation:
+          type: integer
+          format: int64
+        output:
+          type: integer
+          format: int64
+        reasoning:
+          type: integer
+          format: int64
+    GenAIUse:
+      type: object
+      additionalProperties: false
+      description: 一种用途：服务 + 用途。agent 是 gen_ai.agent.name（AtlHyper 自己的是 atlhyper.*）；没有时用 entry（这个服务最外层那一段的名字）
+      required:
+      - service
+      - namespace
+      - agent
+      - entry
+      - key
+      properties:
+        service:
+          type: string
+        namespace:
+          type: string
+        agent:
+          type: string
+        entry:
+          type: string
+        key:
+          type: string
+          description: 筛选用的用途键（agent，没有时 entry）
+    GenAIReasonCode:
+      type: string
+      description: 出错原因（按 error.type 与停止原因的枚举值归类）
+      enum:
+      - rate_limited
+      - auth
+      - timeout
+      - provider_error
+      - bad_request
+      - network
+      - refused
+      - truncated
+      - canceled
+      - tool_error
+      - other
+    GenAIReasonCount:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - count
+      properties:
+        code:
+          $ref: '#/components/schemas/GenAIReasonCode'
+        count:
+          type: integer
+    GenAIHeaviest:
+      type: object
+      additionalProperties: false
+      required:
+      - use
+      - tokens
+      - traceId
+      - spanId
+      properties:
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        tokens:
+          type: integer
+          format: int64
+        traceId:
+          type: string
+        spanId:
+          type: string
+    GenAIUsesSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - calls
+      - services
+      - uses
+      - tokens
+      - errors
+      - heaviest
+      properties:
+        calls:
+          type: integer
+        services:
+          type: integer
+        uses:
+          type: integer
+        tokens:
+          $ref: '#/components/schemas/GenAITokenSum'
+        errors:
+          type: integer
+        heaviest:
+          allOf:
+          - $ref: '#/components/schemas/GenAIHeaviest'
+          nullable: true
+          description: 时间范围里用 token 最多的一次；没有调用时为 null
+    GenAIBucket:
+      type: object
+      additionalProperties: false
+      required:
+      - at
+      - cacheRead
+      - inputNew
+      - output
+      - calls
+      properties:
+        at:
+          type: string
+          format: date-time
+        cacheRead:
+          type: integer
+          format: int64
+        inputNew:
+          type: integer
+          format: int64
+        output:
+          type: integer
+          format: int64
+        calls:
+          type: integer
+    GenAIDailySeries:
+      type: object
+      additionalProperties: false
+      required:
+      - use
+      - tokens
+      properties:
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        tokens:
+          type: array
+          items:
+            type: integer
+            format: int64
+    GenAIDaily:
+      type: object
+      additionalProperties: false
+      description: 最近 7 天（UTC）每天的 token；用途超过 8 种时其余合成 key 为 _other 的一种
+      required:
+      - days
+      - series
+      properties:
+        days:
+          type: array
+          items:
+            type: string
+        series:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIDailySeries'
+    GenAICallRef:
+      type: object
+      additionalProperties: false
+      required:
+      - traceId
+      - spanId
+      - service
+      properties:
+        traceId:
+          type: string
+        spanId:
+          type: string
+        service:
+          type: string
+    GenAIUseItem:
+      type: object
+      additionalProperties: false
+      required:
+      - use
+      - models
+      - calls
+      - callsSeries
+      - roundsAvg
+      - tokensPerCall
+      - p95Ms
+      - errorPct
+      - reasons
+      - last
+      properties:
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        models:
+          type: array
+          items:
+            type: string
+        calls:
+          type: integer
+        callsSeries:
+          type: array
+          items:
+            type: integer
+          description: 每个时间桶的次数（与 buckets 对齐）
+        roundsAvg:
+          type: number
+          format: double
+        tokensPerCall:
+          type: integer
+          format: int64
+        p95Ms:
+          type: number
+          format: double
+        errorPct:
+          type: number
+          format: double
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIReasonCount'
+        last:
+          $ref: '#/components/schemas/GenAICallRef'
+    GenAIUses:
+      type: object
+      additionalProperties: false
+      required:
+      - from
+      - to
+      - bucketSeconds
+      - summary
+      - buckets
+      - daily
+      - items
+      - errorReasons
+      - truncated
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        bucketSeconds:
+          type: integer
+        summary:
+          $ref: '#/components/schemas/GenAIUsesSummary'
+        buckets:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIBucket'
+        daily:
+          $ref: '#/components/schemas/GenAIDaily'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIUseItem'
+        errorReasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIReasonCount'
+        truncated:
+          type: boolean
+          description: 调用太多，只统计了最新的一批
+    GenAICallItem:
+      type: object
+      additionalProperties: false
+      required:
+      - traceId
+      - spanId
+      - use
+      - startedAt
+      - durationMs
+      - rounds
+      - tools
+      - tokens
+      - models
+      - failed
+      - reason
+      properties:
+        traceId:
+          type: string
+        spanId:
+          type: string
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        startedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type: number
+          format: double
+        rounds:
+          type: integer
+        tools:
+          type: integer
+        tokens:
+          $ref: '#/components/schemas/GenAITokenSum'
+        models:
+          type: array
+          items:
+            type: string
+        failed:
+          type: boolean
+        reason:
+          type: string
+          description: 出错原因代码（GenAIReasonCode）；成功时为空串
+    GenAICallList:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - truncated
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAICallItem'
+        truncated:
+          type: boolean
+    GenAIStepKind:
+      type: string
+      description: agent 这次调用本身；chat 问模型；tool 工具调用；call 其它段
+      enum:
+      - agent
+      - chat
+      - tool
+      - call
+    GenAIStep:
+      type: object
+      additionalProperties: false
+      description: 瀑布图的一行
+      required:
+      - spanId
+      - depth
+      - kind
+      - name
+      - round
+      - startPct
+      - widthPct
+      - durationMs
+      - model
+      - tokens
+      - finishReason
+      - failed
+      - reason
+      properties:
+        spanId:
+          type: string
+        depth:
+          type: integer
+        kind:
+          $ref: '#/components/schemas/GenAIStepKind'
+        name:
+          type: string
+        round:
+          type: integer
+          description: chat 是第几轮（从 1 起），其余为 0
+        startPct:
+          type: number
+          format: double
+        widthPct:
+          type: number
+          format: double
+        durationMs:
+          type: number
+          format: double
+        model:
+          type: string
+        tokens:
+          allOf:
+          - $ref: '#/components/schemas/GenAITokenSum'
+          nullable: true
+          description: chat 那一轮的用量；其余为 null
+        finishReason:
+          type: string
+        failed:
+          type: boolean
+        reason:
+          type: string
+    GenAIRoundTokens:
+      type: object
+      additionalProperties: false
+      required:
+      - round
+      - tokens
+      - cacheRead
+      properties:
+        round:
+          type: integer
+        tokens:
+          type: integer
+          format: int64
+        cacheRead:
+          type: integer
+          format: int64
+    GenAIUsual:
+      type: object
+      additionalProperties: false
+      description: 平时：同一用途最近 basis 次调用的中间值（不含这一次）
+      required:
+      - rounds
+      - tokens
+      - durationMs
+      - basis
+      - roundsDiff
+      properties:
+        roundsDiff:
+          type: number
+          format: double
+          description: 这一次比平时多问了几轮（少时为负）
+        rounds:
+          type: number
+          format: double
+        tokens:
+          type: integer
+          format: int64
+        durationMs:
+          type: number
+          format: double
+        basis:
+          type: integer
+    GenAICall:
+      type: object
+      additionalProperties: false
+      required:
+      - traceId
+      - spanId
+      - use
+      - startedAt
+      - durationMs
+      - waitingModelMs
+      - rounds
+      - tools
+      - tokens
+      - models
+      - failed
+      - reason
+      - steps
+      - perRound
+      - longestRound
+      - usual
+      - contentCaptured
+      - stepsTruncated
+      properties:
+        traceId:
+          type: string
+        spanId:
+          type: string
+        use:
+          $ref: '#/components/schemas/GenAIUse'
+        startedAt:
+          type: string
+          format: date-time
+        durationMs:
+          type: number
+          format: double
+        waitingModelMs:
+          type: number
+          format: double
+        rounds:
+          type: integer
+        tools:
+          type: integer
+        tokens:
+          $ref: '#/components/schemas/GenAITokenSum'
+        models:
+          type: array
+          items:
+            type: string
+        failed:
+          type: boolean
+        reason:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIStep'
+        perRound:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIRoundTokens'
+        longestRound:
+          allOf:
+          - $ref: '#/components/schemas/GenAIStep'
+          nullable: true
+          description: 耗时最长的那一轮
+        usual:
+          allOf:
+          - $ref: '#/components/schemas/GenAIUsual'
+          nullable: true
+          description: 之前没有同一用途的调用时为 null
+        contentCaptured:
+          type: boolean
+          description: 服务采集了提示词和回答（false 时界面不出「显示提示词和回答」）
+        stepsTruncated:
+          type: boolean
+    GenAIContentStep:
+      type: object
+      additionalProperties: false
+      required:
+      - spanId
+      - round
+      - systemInstructions
+      - inputMessages
+      - outputMessages
+      properties:
+        spanId:
+          type: string
+        round:
+          type: integer
+        systemInstructions:
+          type: string
+        inputMessages:
+          type: string
+        outputMessages:
+          type: string
+    GenAIContent:
+      type: object
+      additionalProperties: false
+      required:
+      - captured
+      - steps
+      properties:
+        captured:
+          type: boolean
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/GenAIContentStep'
     ConditionInput:
       type: object
       additionalProperties: false

@@ -87,28 +87,31 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResponseIterator, ch chan<- *llm.Chunk) {
 	var lastUsage *llm.Usage
 	finished := false
+	var finish genai.FinishReason
+	calledTools := false
 	for {
 		resp, err := iter.Next()
 		if err == iterator.Done {
 			if !finished {
-				llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: llm.ErrStreamIncomplete})
+				llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: llm.ErrStreamIncomplete})
 				return
 			}
-			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage})
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: lastUsage, FinishReason: finishReasonOf(finish, calledTools)})
 			return
 		}
 		if err != nil {
 			err = redactAPIKey(err, c.apiKey) // 写日志、往上交之前先抹掉网址里的密钥
 			log.Error("流式读取错误", "err", err)
-			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: apiError(err)})
+			llm.SendChunk(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: lastUsage, Error: apiError(err)})
 			return
 		}
 
-		// 记录 usage（每次响应可能包含 usage，取最后一个）
+		// 记录 usage（每次响应可能包含 usage，取最后一个）。提示数已含缓存的部分；这个 SDK 不单列思考
 		if resp.UsageMetadata != nil {
 			lastUsage = &llm.Usage{
-				InputTokens:  int(resp.UsageMetadata.PromptTokenCount),
-				OutputTokens: int(resp.UsageMetadata.CandidatesTokenCount),
+				InputTokens:          int(resp.UsageMetadata.PromptTokenCount),
+				OutputTokens:         int(resp.UsageMetadata.CandidatesTokenCount),
+				CacheReadInputTokens: int(resp.UsageMetadata.CachedContentTokenCount),
 			}
 		}
 
@@ -116,18 +119,38 @@ func (c *Client) readStream(ctx context.Context, iter *genai.GenerateContentResp
 		for _, cand := range resp.Candidates {
 			if cand.FinishReason != genai.FinishReasonUnspecified {
 				finished = true
+				finish = cand.FinishReason
 			}
 			if cand.Content == nil {
 				continue
 			}
 			for _, part := range cand.Content.Parts {
 				chunk := convertPart(part)
+				if chunk != nil && chunk.Type == llm.ChunkToolCall {
+					calledTools = true
+				}
 				if chunk != nil && !llm.SendChunk(ctx, ch, chunk) {
 					return
 				}
 			}
 		}
 	}
+}
+
+// finishReasonOf Gemini 的停止原因 → 通用的停止原因。调了工具时也是 STOP，按有没有工具调用分开
+func finishReasonOf(r genai.FinishReason, calledTools bool) llm.FinishReason {
+	switch r {
+	case genai.FinishReasonStop:
+		if calledTools {
+			return llm.FinishToolCalls
+		}
+		return llm.FinishStop
+	case genai.FinishReasonMaxTokens:
+		return llm.FinishLength
+	case genai.FinishReasonSafety, genai.FinishReasonRecitation:
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // convertPart 将 genai.Part 转换为 Chunk

@@ -51,6 +51,15 @@ type commandService struct {
 	traceQueryRepo   repository.TraceQueryRepository
 	logQueryRepo     repository.LogQueryRepository
 	metricsQueryRepo repository.MetricsQueryRepository
+	genaiQueryRepo   repository.GenAIQueryRepository // 调用大模型的链路（可选）
+}
+
+// Option 可选的查询仓库（没接 ClickHouse 时都不给）
+type Option func(*commandService)
+
+// WithGenAIQuery 调用大模型的链路查询（query_traces 的 genai_* 子动作）
+func WithGenAIQuery(repo repository.GenAIQueryRepository) Option {
+	return func(s *commandService) { s.genaiQueryRepo = repo }
 }
 
 // NewCommandService 创建指令服务
@@ -63,8 +72,9 @@ func NewCommandService(
 	traceQueryRepo repository.TraceQueryRepository,
 	logQueryRepo repository.LogQueryRepository,
 	metricsQueryRepo repository.MetricsQueryRepository,
+	opts ...Option,
 ) service.CommandService {
-	return &commandService{
+	s := &commandService{
 		clusterID:        clusterID,
 		podRepo:          podRepo,
 		genericRepo:      genericRepo,
@@ -72,6 +82,10 @@ func NewCommandService(
 		logQueryRepo:     logQueryRepo,
 		metricsQueryRepo: metricsQueryRepo,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Execute 执行指令

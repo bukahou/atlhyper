@@ -76,6 +76,17 @@ type MCPConfig struct {
 	MaxResultChars     int `env:"MASTER_MCP_MAX_RESULT_CHARS" envDefault:"20000"`    // 单次工具结果的字符上限（超出截断并标记）
 }
 
+// TelemetryConfig AtlHyper 自己的链路与运行时指标（OpenTelemetry 的标准变量；导出地址没配时不导出）
+type TelemetryConfig struct {
+	// OTLPEndpoint OTLP gRPC 导出地址（如 http://otel-collector:4317）；空 = 不导出
+	OTLPEndpoint string `env:"OTEL_EXPORTER_OTLP_ENDPOINT"`
+	// ServiceName 链路与指标里的 service.name：与集群里 Master 的 K8s Service 同名，服务页才能对上
+	ServiceName string `env:"OTEL_SERVICE_NAME" envDefault:"atlhyper-controller"`
+	// PodNamespace / PodName 所在的命名空间与 Pod（Downward API 注入；没有时留空）
+	PodNamespace string `env:"POD_NAMESPACE"`
+	PodName      string `env:"POD_NAME"`
+}
+
 // AdminConfig 默认管理员配置
 type AdminConfig struct {
 	Username    string `env:"MASTER_ADMIN_USERNAME,required,notEmpty"` // 管理员用户名
@@ -154,6 +165,7 @@ type AppConfig struct {
 	Timeout    TimeoutConfig
 	JWT        JWTConfig
 	MCP        MCPConfig
+	Telemetry  TelemetryConfig
 	Admin      AdminConfig
 	AI         AIConfig
 	GitHub     GitHubConfig
