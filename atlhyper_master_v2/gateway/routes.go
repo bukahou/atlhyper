@@ -324,6 +324,7 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pPodLogsRead, "/api/v2/ops/pods/logs", "read", "pod", opsH.PodLogs)
 
+	r.route(mGet, pClusterOperate, "/api/v2/ops/preview", handler.NewOpsPreviewHandler(r.service).Get) // 只读：弹窗里的事实与提醒
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/pods/restart", "execute", "pod", opsH.PodRestart)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/scale", "execute", "deployment", opsH.DeploymentScale)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/restart", "execute", "deployment", opsH.DeploymentRestart)

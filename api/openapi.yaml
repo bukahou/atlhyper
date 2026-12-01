@@ -321,6 +321,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/preview:
+    get:
+      operationId: getOpsPreview
+      summary: 写操作弹窗里的事实与提醒（只读，不下发指令；类型与动作用允许名单）
+      x-permission: cluster.operate
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [deployment, pod, node]
+      - name: action
+        in: query
+        required: true
+        description: deployment 能 scale / restart / image；pod 能 restart；node 能 cordon / uncordon
+        schema:
+          type: string
+          enum: [scale, restart, image, cordon, uncordon]
+      - name: namespace
+        in: query
+        description: node 不带，其余必带
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsPreview'
+        '400':
+          description: 参数不对，或这个类型不支持这个动作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 找不到这个对象，或这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/infra:
     get:
       operationId: getInfraInsight
@@ -1508,6 +1557,57 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    OpsPreview:
+      type: object
+      additionalProperties: false
+      required: [kind, action, facts, warnings, containers]
+      properties:
+        kind:
+          type: string
+        action:
+          type: string
+        facts:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsPreviewPhrase'
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpsPreviewPhrase'
+        containers:
+          type: array
+          description: 换镜像时可选的容器与现在的镜像；其余动作为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, image]
+            properties:
+              name:
+                type: string
+              image:
+                type: string
+    OpsPreviewPhrase:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          $ref: '#/components/schemas/OpsPreviewCode'
+        params:
+          type: object
+          additionalProperties: true
+          description: 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name）
+    OpsPreviewCode:
+      type: string
+      enum:
+      - preview.replicas_now
+      - preview.pods_on_node
+      - preview.owner
+      - preview.only_instance
+      - preview.no_owner
+      - preview.not_ready
+      - preview.already_cordoned
+      - preview.not_cordoned
     InsightPhrase:
       type: object
       additionalProperties: false

@@ -26,6 +26,9 @@ type QueryK8s interface {
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
 	// GetResourceCounts 基础设施页签与 K8s 资源左侧每类的个数；还没有快照时返回 (nil, nil)
 	GetResourceCounts(ctx context.Context, clusterID string) (*model.ResourceCounts, error)
+	// GetOpsPreview 写操作弹窗里的事实与提醒；类型与动作不在允许名单里返回 model.ErrPreviewNotAllowed，
+	// 找不到对象返回 model.ErrPreviewTargetNotFound，还没有快照时返回 (nil, nil)
+	GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error)
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
 	GetNodes(ctx context.Context, clusterID string) ([]cluster.Node, error)
 	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)

@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ops/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 写操作弹窗里的事实与提醒（只读，不下发指令；类型与动作用允许名单） */
+        get: operations["getOpsPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/insights/infra": {
         parameters: {
             query?: never;
@@ -627,6 +644,26 @@ export interface components {
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
         };
+        OpsPreview: {
+            kind: string;
+            action: string;
+            facts: components["schemas"]["OpsPreviewPhrase"][];
+            warnings: components["schemas"]["OpsPreviewPhrase"][];
+            /** @description 换镜像时可选的容器与现在的镜像；其余动作为空数组 */
+            containers: {
+                name: string;
+                image: string;
+            }[];
+        };
+        OpsPreviewPhrase: {
+            code: components["schemas"]["OpsPreviewCode"];
+            /** @description 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name） */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** @enum {string} */
+        OpsPreviewCode: "preview.replicas_now" | "preview.pods_on_node" | "preview.owner" | "preview.only_instance" | "preview.no_owner" | "preview.not_ready" | "preview.already_cordoned" | "preview.not_cordoned";
         InsightPhrase: {
             code: components["schemas"]["InsightCode"];
             /** @description 字符串或数字；单位由代码的模板定 */
@@ -1923,6 +1960,53 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getOpsPreview: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                kind: "deployment" | "pod" | "node";
+                /** @description deployment 能 scale / restart / image；pod 能 restart；node 能 cordon / uncordon */
+                action: "scale" | "restart" | "image" | "cordon" | "uncordon";
+                /** @description node 不带，其余必带 */
+                namespace?: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsPreview"];
+                };
+            };
+            /** @description 参数不对，或这个类型不支持这个动作 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 找不到这个对象，或这个集群还没有数据 */
             404: {
                 headers: {
                     [name: string]: unknown;
