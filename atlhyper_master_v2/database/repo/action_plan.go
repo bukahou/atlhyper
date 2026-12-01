@@ -1,0 +1,120 @@
+package repo
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+type actionPlanRepo struct {
+	db      *sql.DB
+	dialect database.ActionPlanDialect
+}
+
+func newActionPlanRepo(db *sql.DB, dialect database.ActionPlanDialect) *actionPlanRepo {
+	return &actionPlanRepo{db: db, dialect: dialect}
+}
+
+func (r *actionPlanRepo) Create(ctx context.Context, p *database.ActionPlan, first database.ActionPlanStep) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.Insert(p)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return fmt.Errorf("写方案 %s: %w", p.ID, err)
+	}
+	first.PlanID = p.ID
+	q, args = r.dialect.InsertStep(first)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return fmt.Errorf("写方案 %s 的第一步: %w", p.ID, err)
+	}
+	return tx.Commit()
+}
+
+func (r *actionPlanRepo) Get(ctx context.Context, id string) (*database.ActionPlan, error) {
+	q, args := r.dialect.SelectByID(id)
+	p, err := r.dialect.ScanPlan(r.db.QueryRowContext(ctx, q, args...))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return p, err
+}
+
+func (r *actionPlanRepo) List(ctx context.Context, query database.ActionPlanQuery) ([]*database.ActionPlan, error) {
+	q, args := r.dialect.List(query)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []*database.ActionPlan{}
+	for rows.Next() {
+		p, err := r.dialect.ScanPlan(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *actionPlanRepo) Steps(ctx context.Context, planID string) ([]database.ActionPlanStep, error) {
+	q, args := r.dialect.SelectSteps(planID)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []database.ActionPlanStep{}
+	for rows.Next() {
+		s, err := r.dialect.ScanStep(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan, from string, step database.ActionPlanStep) (bool, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	q, args := r.dialect.UpdateFrom(p, from)
+	res, err := tx.ExecContext(ctx, q, args...)
+	if err != nil {
+		return false, fmt.Errorf("改方案 %s 的状态: %w", p.ID, err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil // 状态已经不是 from（别人先改了）
+	}
+	step.PlanID = p.ID
+	q, args = r.dialect.InsertStep(step)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return false, fmt.Errorf("写方案 %s 的一步: %w", p.ID, err)
+	}
+	return true, tx.Commit()
+}
+
+func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error) {
+	if len(statuses) == 0 {
+		return 0, nil
+	}
+	q, args := r.dialect.CountActive(clusterID, targetKey, statuses)
+	var n int
+	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
+	return n, err
+}
+
+var _ database.ActionPlanRepository = (*actionPlanRepo)(nil)

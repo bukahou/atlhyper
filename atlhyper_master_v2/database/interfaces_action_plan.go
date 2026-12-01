@@ -1,0 +1,74 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"time"
+)
+
+// ActionPlan 方案的一行（改动、原值、条件以 JSON 存）
+type ActionPlan struct {
+	ID           string
+	ClusterID    string
+	IncidentID   string
+	Source       string
+	ReportID     int64
+	Title        string
+	Rationale    string
+	ChangeJSON   string
+	BeforeJSON   string // 空串 = 还没记原值
+	CriteriaJSON string
+	WatchSeconds int
+	Reversible   bool
+	Status       string
+	TargetKey    string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ApprovedBy   string
+	ApprovedAt   time.Time // 零值 = 没批准
+}
+
+// ActionPlanStep 方案的一步
+type ActionPlanStep struct {
+	PlanID    string
+	Seq       int
+	At        time.Time
+	Status    string
+	Actor     string
+	CommandID string
+	Code      string
+}
+
+// ActionPlanQuery 方案列表的条件；空字段 = 不限
+type ActionPlanQuery struct {
+	ClusterID  string
+	IncidentID string
+	Statuses   []string
+	Limit      int
+}
+
+// ActionPlanRepository 方案
+type ActionPlanRepository interface {
+	// Create 新建方案并记下第一步，全部成功或全部不写
+	Create(ctx context.Context, p *ActionPlan, first ActionPlanStep) error
+	Get(ctx context.Context, id string) (*ActionPlan, error) // 没有时 (nil, nil)
+	List(ctx context.Context, q ActionPlanQuery) ([]*ActionPlan, error)
+	Steps(ctx context.Context, planID string) ([]ActionPlanStep, error)
+	// Transition 状态从 from 改成 p.Status（顺带写 p 的其它可变字段）并追加一步；当前状态不是 from 时返回 false（已被别人改过）
+	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
+	// CountActive 同一集群同一对象处在 statuses 里的方案数
+	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
+}
+
+// ActionPlanDialect 方案的 SQL 方言
+type ActionPlanDialect interface {
+	Insert(p *ActionPlan) (query string, args []any)
+	InsertStep(s ActionPlanStep) (query string, args []any)
+	SelectByID(id string) (query string, args []any)
+	List(q ActionPlanQuery) (query string, args []any)
+	SelectSteps(planID string) (query string, args []any)
+	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
+	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
+	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
+	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
+}

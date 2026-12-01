@@ -38,6 +38,7 @@ type Dialect struct {
 	repoService   *repoServiceDialect
 	changeEvent   *changeEventDialect
 	riskHistory   *aiopsRiskHistoryDialect
+	actionPlan    *actionPlanDialect
 }
 
 // NewDialect 创建 SQLite 方言
@@ -70,6 +71,7 @@ func NewDialect() *Dialect {
 		repoService:   &repoServiceDialect{},
 		changeEvent:   &changeEventDialect{},
 		riskHistory:   &aiopsRiskHistoryDialect{},
+		actionPlan:    &actionPlanDialect{},
 	}
 }
 
@@ -100,6 +102,7 @@ func (d *Dialect) RepoConfig() database.RepoConfigDialect             { return d
 func (d *Dialect) RepoService() database.RepoServiceDialect           { return d.repoService }
 func (d *Dialect) ChangeEvent() database.ChangeEventDialect           { return d.changeEvent }
 func (d *Dialect) AIOpsRiskHistory() database.AIOpsRiskHistoryDialect { return d.riskHistory }
+func (d *Dialect) ActionPlan() database.ActionPlanDialect             { return d.actionPlan }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
 }
