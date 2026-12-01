@@ -4,6 +4,8 @@
 import type { ChangeListParams } from "@/api/changes";
 import type { OpsPreviewTarget } from "@/api/ops-preview";
 import type { InsightScope } from "@/api/insight";
+import type { ErrorListFilter } from "@/api/errors";
+import type { TimeRangeParams } from "@/lib/time-range";
 
 export const infraKeys = {
   all: ["infra"] as const,
@@ -43,4 +45,11 @@ export const searchKeys = {
 export const planKeys = {
   all: ["plans"] as const,
   incident: (clusterId: string, incidentId: string) => ["plans", "incident", { clusterId, incidentId }] as const,
+};
+
+export const errorKeys = {
+  all: ["errors"] as const,
+  cluster: (clusterId: string) => ["errors", { clusterId }] as const,
+  list: (clusterId: string, range: TimeRangeParams, filter: ErrorListFilter) => ["errors", { clusterId }, "list", { ...range, ...filter }] as const,
+  detail: (clusterId: string, fingerprint: string, range: TimeRangeParams) => ["errors", { clusterId }, "detail", { fingerprint, ...range }] as const,
 };

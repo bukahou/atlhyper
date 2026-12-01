@@ -1,0 +1,73 @@
+"use client";
+
+/**
+ * 全部错误：类型与样例信息、服务、这段时间的次数（迷你曲线）、影响的请求、第一次 / 最近一次、状态。点一行去这一种的详情。
+ */
+import type { ErrorGroupList } from "@/api/errors";
+import { useI18n } from "@/i18n/context";
+import { Sparkline } from "@/ui/charts/Sparkline";
+import { ERROR_STATE_TONE } from "@/ui/errors/format";
+import { grouped } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Tag } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { Table } from "@/ui/primitives/table";
+import { paths } from "@/ui/paths";
+
+export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.errors;
+  const c = s.table;
+  const now = useNow(60_000);
+  return (
+    <Card title={c.title} aside={<span>{c.aside}</span>} className="c12">
+      {list.items.length === 0 ? (
+        <div className="empty">{filtered ? c.emptyState : c.empty}</div>
+      ) : (
+        <Table
+          label={c.title}
+          columns={[
+            { key: "error", header: c.colError, width: "minmax(240px,2.4fr)", wrap: true },
+            { key: "service", header: c.colService, width: "minmax(90px,0.8fr)" },
+            { key: "count", header: c.colCount, width: "minmax(130px,1.2fr)" },
+            { key: "affected", header: c.colAffected, width: "110px", align: "right" },
+            { key: "first", header: c.colFirst, width: "100px", align: "right" },
+            { key: "last", header: c.colLast, width: "100px", align: "right" },
+            { key: "state", header: "", width: "64px", align: "right" },
+          ]}
+          rows={list.items.map((it) => ({
+            key: it.fingerprint,
+            href: paths.error(it.fingerprint),
+            cells: {
+              error: (
+                <span className="two">
+                  <b className="mono">{it.type || c.noType}</b>
+                  <small>{it.sampleMessage ? `${it.operation} · ${it.sampleMessage}` : it.operation}</small>
+                </span>
+              ),
+              service: <span className="mono mut">{it.service}</span>,
+              count: (
+                <span className="sp">
+                  <Sparkline values={it.series} tone={ERROR_STATE_TONE[it.state]} />
+                  <em>{fill(c.count, { n: grouped(it.count) })}</em>
+                </span>
+              ),
+              affected: <span className="num">{fill(c.affected, { n: grouped(it.affectedRequests.count), pct: it.affectedRequests.pct })}</span>,
+              first: <span className="num">{shortDateTime(it.firstSeen, now)}</span>,
+              last: <span className="num">{shortDateTime(it.lastSeen, now)}</span>,
+              state: <Tag tone={ERROR_STATE_TONE[it.state]}>{s.states[it.state]}</Tag>,
+            },
+          }))}
+        />
+      )}
+      {(list.contentHidden || list.truncated) && (
+        <div className="card-ft">
+          {list.contentHidden && <span>{c.contentHidden}</span>}
+          {list.truncated && <span>{c.truncated}</span>}
+        </div>
+      )}
+    </Card>
+  );
+}

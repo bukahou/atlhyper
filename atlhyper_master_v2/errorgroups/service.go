@@ -203,6 +203,7 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 			out.Summary.TopService, out.Summary.TopServiceCount = svc, n
 		}
 	}
+	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
 	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].Count > out.Items[j].Count })
 	return out, nil
 }

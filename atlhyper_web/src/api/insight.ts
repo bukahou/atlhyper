@@ -22,7 +22,9 @@ export type InsightScope =
   | "trace"
   | "incidents"
   | "slo"
-  | "slo.domain";
+  | "slo.domain"
+  | "errors"
+  | "error";
 
 /** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
 export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal, window?: string) {

@@ -1,0 +1,37 @@
+/**
+ * 错误合并（S4）：同一种错误（服务 + 错误类型 + 出错的操作）合成一条。类型由 api/openapi.yaml 生成。
+ */
+import type { components } from "@/types/api.gen";
+import type { TimeRangeParams } from "@/lib/time-range";
+import { get, post } from "./request";
+
+export type ErrorGroupList = components["schemas"]["ErrorGroupList"];
+export type ErrorGroupItem = components["schemas"]["ErrorGroupItem"];
+export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
+export type ErrorGroupDetail = components["schemas"]["ErrorGroupDetail"];
+export type ErrorStackFrame = components["schemas"]["ErrorStackFrame"];
+export type ErrorDimension = components["schemas"]["ErrorDimension"];
+
+export interface ErrorListFilter {
+  service?: string;
+  state?: ErrorGroupState;
+}
+
+/** 顶栏的时间范围 → 接口参数：预设传 since，自定义传 from / to */
+function windowParams(range: TimeRangeParams): Record<string, string> {
+  if (range.startTime && range.endTime) return { from: range.startTime, to: range.endTime };
+  return range.since ? { since: range.since } : {};
+}
+
+export async function listErrorGroups(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, signal?: AbortSignal): Promise<ErrorGroupList> {
+  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}) };
+  return (await get<ErrorGroupList>("/api/v2/errors", params, signal)).data;
+}
+
+export async function getErrorGroup(clusterId: string, fingerprint: string, range: TimeRangeParams, signal?: AbortSignal): Promise<ErrorGroupDetail> {
+  return (await get<ErrorGroupDetail>(`/api/v2/errors/${encodeURIComponent(fingerprint)}`, { cluster_id: clusterId, ...windowParams(range) }, signal)).data;
+}
+
+export async function markErrorGroupKnown(clusterId: string, fingerprint: string): Promise<void> {
+  await post(`/api/v2/errors/${encodeURIComponent(fingerprint)}/known?cluster_id=${encodeURIComponent(clusterId)}`);
+}

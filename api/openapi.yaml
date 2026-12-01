@@ -2029,6 +2029,68 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/errors:
+    get:
+      operationId: getErrorsInsight
+      summary: 错误页顶上那句结论（几种、新出现 / 又出现 / 变多各几种、出现最多的服务）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 错误合并没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/error:
+    get:
+      operationId: getErrorInsight
+      summary: 错误详情顶上那句结论（这一回何时开始、和哪个事件同时、同一段时间有没有容器被终止、以前出现过几回）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 错误的指纹
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对（缺指纹）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一种错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/trace:
     get:
       operationId: getTraceInsight
@@ -3748,7 +3810,7 @@ components:
     ErrorGroupSummary:
       type: object
       additionalProperties: false
-      required: [kinds, occurrences, errorRequestPct, topService, topServiceCount, byState]
+      required: [kinds, occurrences, errorRequestPct, topService, topServiceCount, topServicePct, byState]
       properties:
         kinds:
           type: integer
@@ -3763,6 +3825,9 @@ components:
         topServiceCount:
           type: integer
           format: int64
+        topServicePct:
+          type: number
+          description: 出现最多的服务占这段时间全部次数的百分比
         byState:
           $ref: '#/components/schemas/ErrorStateCounts'
     ErrorStepCounts:
@@ -5404,6 +5469,19 @@ components:
       - slo.domain_budget_left
       - slo.domain_exhaust
       - slo.domain_low_traffic
+      - errors.none
+      - errors.some
+      - errors.fresh
+      - errors.back
+      - errors.rising
+      - errors.calm
+      - errors.top
+      - error.active
+      - error.quiet
+      - error.with_incident
+      - error.kills
+      - error.episodes
+      - error.known
     InsightAction:
       type: object
       additionalProperties: false
@@ -5421,6 +5499,7 @@ components:
           - view_service
           - view_incident
           - view_slo
+          - view_error
         target:
           type: object
           additionalProperties: false

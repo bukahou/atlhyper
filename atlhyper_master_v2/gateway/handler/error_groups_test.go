@@ -33,7 +33,7 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 	return &model.ErrorGroupList{
 		From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		Rules:   model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
-		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, ByState: model.ErrorStateCounts{Back: 1}},
+		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},
 		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
 		Items:   []model.ErrorGroupItem{fullErrorItem()}, Truncated: false, ContentHidden: false,
 	}, nil

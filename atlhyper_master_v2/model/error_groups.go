@@ -91,6 +91,7 @@ type ErrorGroupSummary struct {
 	ErrorRequestPct float64          `json:"errorRequestPct"` // 出错的请求占出过错的那些服务入口请求的百分比
 	TopService      string           `json:"topService"`      // 出现最多的服务；没有为空串
 	TopServiceCount int64            `json:"topServiceCount"`
+	TopServicePct   float64          `json:"topServicePct"` // 占这段时间全部次数的百分比
 	ByState         ErrorStateCounts `json:"byState"`
 }
 

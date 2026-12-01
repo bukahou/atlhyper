@@ -191,7 +191,7 @@ func TestList_States(t *testing.T) {
 			t.Errorf("%s：%s，期望 %s", k, states[k], v)
 		}
 	}
-	if l.Items[0].Count != 40 || l.Summary.Kinds != 4 || l.Summary.Occurrences != 77 || l.Summary.TopService != "checkout" || l.Summary.TopServiceCount != 70 {
+	if l.Items[0].Count != 40 || l.Summary.Kinds != 4 || l.Summary.Occurrences != 77 || l.Summary.TopService != "checkout" || l.Summary.TopServiceCount != 70 || l.Summary.TopServicePct != 90.9 {
 		t.Errorf("按次数排、概况：%+v", l.Summary)
 	}
 	if l.Summary.ByState != (model.ErrorStateCounts{New: 1, Rising: 1, Ongoing: 1, Known: 1}) {

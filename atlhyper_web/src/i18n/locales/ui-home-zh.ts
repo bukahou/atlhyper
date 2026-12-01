@@ -17,6 +17,6 @@ export const homeZh = {
   services: { title: "服务", aside: "{n} 个 · 全部 →", empty: "最近 15 分钟没有服务的链路数据。" },
   ingress: { title: "对外入口", aside: "{n} 个 · SLO →", empty: "还没有入口的 SLO 数据。" },
   nodes: { title: "节点", aside: "{n} 个 · 基础设施 →", cpu: "CPU", mem: "内存", disk: "磁盘", pods: "{n} 个 Pod", empty: "还没有节点指标。" },
-  logs: { title: "日志", aside: "日志 →", total: "{n} 条", errors: "最近 5 分钟，其中错误 {n} 条", top: "条数最多的服务 · {service} · {n} 条", empty: "最近没有日志。" },
+  logs: { title: "日志", aside: "日志 →", total: "{n} 条", errors: "最近 5 分钟，其中错误 {n} 条", topError: "出现最多的错误 · {service} · {n} 次", noErrors: "最近 1 小时没有错误。", empty: "最近没有日志。" },
   incidents: { title: "事件", aside: "全部 →", empty: "最近没有事件。", ongoing: "已持续 {d}", recovered: "持续 {d} 后恢复" },
 };

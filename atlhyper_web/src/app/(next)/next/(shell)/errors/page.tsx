@@ -1,0 +1,105 @@
+"use client";
+
+/**
+ * 错误（/next/errors）：同一种错误合成一条。状态标签筛选（后端筛）、结论、四个数、每个时段的次数（新出现 / 又出现单独一种颜色）、全部错误。
+ * 访客也能看（apm.summary.read）；错误信息原文要 traces.read，没有时后端置空。地址里的 ?service= 只看一个服务。
+ */
+import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import type { ErrorGroupList, ErrorGroupState } from "@/api/errors";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { errorListQuery } from "@/queries/errors";
+import { insightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
+import { ERROR_STATES } from "@/ui/errors/format";
+import { fill } from "@/ui/format/template";
+import { grouped } from "@/ui/format/number";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { Chip } from "@/ui/primitives/basic";
+import { PageHeader, Stat } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+import { ErrorsChart } from "./_parts/ErrorsChart";
+import { ErrorsTable } from "./_parts/ErrorsTable";
+
+export default function ErrorsPage() {
+  const { t } = useI18n();
+  const s = t.ui.errors;
+  useCrumbs([{ label: s.crumb }]);
+  const router = useRouter();
+  const { clusterId } = useCurrentCluster();
+  const [range] = useUiRange();
+  const service = useSearchParams().get("service") ?? "";
+  const [state, setState] = useState<ErrorGroupState | "">("");
+  const list = useQuery(errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}) }));
+  const insight = useQuery(insightQuery("errors", clusterId));
+  const byState = list.data?.summary.byState;
+
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={s.title}
+        desc={s.desc}
+        actions={
+          <div className="row wrap">
+            <Chip on={state === ""} onClick={() => setState("")}>
+              {s.all} <b>{list.data?.summary.kinds ?? "—"}</b>
+            </Chip>
+            {ERROR_STATES.map((st) => (
+              <Chip key={st} on={state === st} onClick={() => setState(state === st ? "" : st)}>
+                {s.states[st]} <b>{byState ? byState[st] : "—"}</b>
+              </Chip>
+            ))}
+            {service && (
+              <Chip on onClick={() => router.push(paths.errors())}>
+                {s.service}：{service} ✕
+              </Chip>
+            )}
+          </div>
+        }
+      />
+      <InsightLine query={insight} />
+      <QueryBlock query={list} requireCluster>
+        {(l) => <ErrorsBody list={l} filtered={state !== ""} />}
+      </QueryBlock>
+    </main>
+  );
+}
+
+function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.errors;
+  const sm = list.summary;
+  const changed = sm.byState.new + sm.byState.back + sm.byState.rising > 0;
+  return (
+    <>
+      <Stat
+        label={s.stats.kinds}
+        value={grouped(sm.kinds)}
+        unit={s.stats.kindsUnit}
+        note={sm.kinds === 0 ? "" : changed ? fill(s.stats.kindsChanged, { fresh: sm.byState.new, back: sm.byState.back, rising: sm.byState.rising }) : s.stats.kindsCalm}
+        tone={changed ? "crit" : ""}
+      />
+      <Stat label={s.stats.occurrences} value={grouped(sm.occurrences)} unit={s.stats.occurrencesUnit} note={s.stats.occurrencesNote} />
+      <Stat label={s.stats.requests} value={sm.errorRequestPct} unit="%" note={s.stats.requestsNote} />
+      <Stat
+        label={s.stats.top}
+        value={sm.topService || s.stats.none}
+        note={sm.topService ? fill(s.stats.topNote, { n: grouped(sm.topServiceCount), pct: sm.topServicePct }) : ""}
+      />
+      <ErrorsChart list={list} />
+      <ErrorsTable list={list} filtered={filtered} />
+      <div className="c12 xs mut2 stack">
+        <p>{s.howSame}</p>
+        <p>
+          {fill(s.rules.back, { hours: list.rules.quietHours })}
+          {list.rules.risingApplies ? fill(s.rules.rising, { days: list.rules.baselineDays, factor: list.rules.risingFactor }) : s.rules.noRising}
+        </p>
+      </div>
+    </>
+  );
+}
