@@ -352,6 +352,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/evidence:
+    get:
+      operationId: getLaneEvidence
+      summary: 故障链一环的证据（按这一环的类型取几节原始证据）与一句「为什么说是它 / 为什么排除它」
+      x-permission: aiops.read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      - name: lane
+        in: query
+        required: true
+        description: 这一环的实体键（namespace/type/name，里面有斜杠所以不放路径）
+        schema:
+          type: string
+          maxLength: 512
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LaneEvidence'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件，或链里没有这一环
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/overview/brief:
     get:
       operationId: getOverviewBrief
@@ -2204,6 +2243,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    LaneEvidence:
+      type: object
+      additionalProperties: false
+      required: [laneKey, sections, why]
+      properties:
+        laneKey:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidenceSection'
+        why:
+          allOf:
+          - $ref: '#/components/schemas/EvidenceWhy'
+          nullable: true
+          description: 没有可说的为 null
+    EvidenceSection:
+      type: object
+      additionalProperties: false
+      required: [kind, title, items, rows]
+      properties:
+        kind:
+          type: string
+          enum: [list, kv]
+        title:
+          $ref: '#/components/schemas/InsightPhrase'
+        items:
+          type: array
+          description: kind = list 时的条目，否则为空
+          items:
+            $ref: '#/components/schemas/EvidenceItem'
+        rows:
+          type: array
+          description: kind = kv 时的行，否则为空
+          items:
+            $ref: '#/components/schemas/EvidenceRow'
+    EvidenceItem:
+      type: object
+      additionalProperties: false
+      required: [tone, text, sub]
+      properties:
+        tone:
+          type: string
+          enum: [ok, warn, crit]
+        text:
+          $ref: '#/components/schemas/InsightPhrase'
+        sub:
+          allOf:
+          - $ref: '#/components/schemas/InsightPhrase'
+          nullable: true
+    EvidenceRow:
+      type: object
+      additionalProperties: false
+      required: [label, value, unit, text, tone]
+      properties:
+        label:
+          $ref: '#/components/schemas/InsightPhrase'
+        value:
+          type: number
+          nullable: true
+          description: 数值（带单位）；是文字时为 null
+        unit:
+          type: string
+          enum: ['', ms, percent, rps]
+        text:
+          type: string
+          description: K8s 原样的文字（512Mi、OOMKilled、True）；是数值时为空串
+        tone:
+          type: string
+          enum: [ok, warn, crit]
+    EvidenceWhy:
+      type: object
+      additionalProperties: false
+      required: [tone, phrase, source]
+      properties:
+        tone:
+          type: string
+          enum: [ok, warn, crit]
+        phrase:
+          $ref: '#/components/schemas/InsightPhrase'
+        source:
+          type: string
+          enum: [rules, investigation]
     OverviewBrief:
       type: object
       additionalProperties: false
@@ -3171,6 +3293,29 @@ components:
       - kpi.risk_top
       - kpi.steady
       - kpi.up
+      - evidence.k8s_events
+      - evidence.containers
+      - evidence.node_conditions
+      - evidence.node_pods
+      - evidence.service_now
+      - evidence.event
+      - evidence.last_at
+      - evidence.no_events
+      - evidence.pod_status
+      - evidence.others_ok
+      - kv.memory_limit
+      - kv.memory_request
+      - kv.restarts
+      - kv.last_termination
+      - kv.condition
+      - kv.rps
+      - kv.error_rate
+      - kv.p95
+      - why.root_killed
+      - why.root_first
+      - why.propagated
+      - why.node_ruled_out
+      - why.no_signal
     InsightAction:
       type: object
       additionalProperties: false

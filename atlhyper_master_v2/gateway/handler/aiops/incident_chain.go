@@ -26,3 +26,22 @@ func (h *AIOpsIncidentHandler) Chain(w http.ResponseWriter, r *http.Request) {
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }
+
+// Evidence GET /api/v2/aiops/incidents/{id}/evidence?lane=<实体键>：故障链一环的证据。
+// 实体键里有斜杠，放在查询参数里而不是路径里
+func (h *AIOpsIncidentHandler) Evidence(w http.ResponseWriter, r *http.Request) {
+	id, lane := r.PathValue("id"), r.URL.Query().Get("lane")
+	if id == "" || len(id) > 128 || lane == "" || len(lane) > 512 {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要给事件编号与 lane（这一环的实体键）")
+		return
+	}
+	out, err := h.svc.GetLaneEvidence(r.Context(), id, lane, time.Now())
+	switch {
+	case errors.Is(err, model.ErrIncidentNotFound), errors.Is(err, model.ErrLaneNotFound):
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
+	case err != nil:
+		handler.WriteError(w, http.StatusInternalServerError, "读取证据失败")
+	default:
+		handler.WriteJSON(w, http.StatusOK, out)
+	}
+}

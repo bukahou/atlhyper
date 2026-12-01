@@ -130,6 +130,33 @@ const (
 	CodeAskLast24h         = "ask.last_24h"
 	CodeAskTightestNode    = "ask.tightest_node"
 	CodeAskErrorBudget     = "ask.error_budget"
+	// 故障链一环的证据：节的标题
+	CodeEvidenceK8sEvents      = "evidence.k8s_events"
+	CodeEvidenceContainers     = "evidence.containers"
+	CodeEvidenceNodeConditions = "evidence.node_conditions"
+	CodeEvidenceNodePods       = "evidence.node_pods"
+	CodeEvidenceServiceNow     = "evidence.service_now"
+	// 证据：list 的条目
+	CodeEvidenceEvent     = "evidence.event"      // {reason, count}：K8s 事件原因原样
+	CodeEvidenceLastAt    = "evidence.last_at"    // {at}
+	CodeEvidenceNoEvents  = "evidence.no_events"  // {}
+	CodeEvidencePodStatus = "evidence.pod_status" // {name, status}：status 是 K8s 原样的状态
+	CodeEvidenceOthersOK  = "evidence.others_ok"  // {ok, total}
+	// 证据：kv 的名称
+	CodeKVMemoryLimit     = "kv.memory_limit"     // {container}
+	CodeKVMemoryRequest   = "kv.memory_request"   // {container}
+	CodeKVRestarts        = "kv.restarts"         // {container}
+	CodeKVLastTermination = "kv.last_termination" // {container}
+	CodeKVCondition       = "kv.condition"        // {type}：节点状况的类型原样（MemoryPressure 等）
+	CodeKVRPS             = "kv.rps"
+	CodeKVErrorRate       = "kv.error_rate"
+	CodeKVP95             = "kv.p95"
+	// 为什么说是它 / 为什么排除它
+	CodeWhyRootKilled   = "why.root_killed"    // {count}：源头被终止 / 退避了几次
+	CodeWhyRootFirst    = "why.root_first"     // {}：链上最早出问题的一环
+	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
+	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
+	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -175,5 +202,9 @@ func AllCodes() []string {
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
+		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
+		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
+		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
+		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 	}
 }

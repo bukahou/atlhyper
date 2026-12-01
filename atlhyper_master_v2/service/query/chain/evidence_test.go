@@ -1,0 +1,96 @@
+package chain
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/insight"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+func evidenceSnap() *cluster.ClusterSnapshot {
+	pod := func(name, node, phase string) cluster.Pod {
+		return cluster.Pod{Summary: cluster.PodSummary{Name: name, Namespace: "data", NodeName: node}, Status: cluster.PodStatus{Phase: phase}}
+	}
+	db := pod("inventory-db-0", "worker-1", "Running")
+	db.Containers = []cluster.PodContainerDetail{{Name: "postgres", Limits: map[string]string{"memory": "512Mi"}, RestartCount: 6, LastTerminationReason: "OOMKilled"}}
+	ref := func(name string) model_v3.ResourceRef {
+		return model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: name}
+	}
+	return &cluster.ClusterSnapshot{
+		Pods: []cluster.Pod{db, pod("web-1", "worker-1", "Running"), pod("cron-1", "worker-2", "Failed")},
+		Nodes: []cluster.Node{
+			{Summary: cluster.NodeSummary{Name: "worker-1"}, Conditions: []cluster.NodeCondition{{Type: "Ready", Status: "True"}, {Type: "MemoryPressure", Status: "False"}, {Type: "NetworkUnavailable", Status: "False"}}},
+			{Summary: cluster.NodeSummary{Name: "worker-2"}, Conditions: []cluster.NodeCondition{{Type: "Ready", Status: "True"}, {Type: "DiskPressure", Status: "True"}}},
+		},
+		Events: []cluster.Event{
+			{Type: "Warning", Reason: "OOMKilling", Count: 6, InvolvedObject: ref("inventory-db-0"), LastTimestamp: t0.Add(5 * time.Minute)},
+			{Type: "Normal", Reason: "Pulled", Count: 1, InvolvedObject: ref("inventory-db-0"), LastTimestamp: t0},
+			{Type: "Warning", Reason: "BackOff", Count: 3, InvolvedObject: ref("web-1"), LastTimestamp: t0},
+		},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 0, SuccessRate: 0, P95Ms: 120}}},
+	}
+}
+
+func laneOf(typ, ns, name, role string) *model.ChainLane {
+	return &model.ChainLane{Key: "lane-x", Type: typ, Entity: model.ChainEntity{Key: ns + "/" + typ + "/" + name, Kind: typ, Namespace: ns, Name: name}, Role: role}
+}
+
+func TestEvidence_Pod(t *testing.T) {
+	l := laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot)
+	l.Marks = []model.ChainMark{{Index: 3, Kind: "oom_killed"}, {Index: 5, Kind: "oom_killed"}}
+	e := Evidence(l, evidenceSnap())
+	if len(e.Sections) != 2 || e.Sections[0].Kind != model.EvidenceKindList || e.Sections[1].Kind != model.EvidenceKindKV {
+		t.Fatalf("节：%+v", e.Sections)
+	}
+	ev := e.Sections[0].Items
+	if len(ev) != 2 || ev[0].Text.Params["reason"] != "OOMKilling" || ev[0].Tone != model.ToneCrit || ev[1].Tone != model.ToneOK || ev[0].Sub == nil {
+		t.Errorf("只取这个 Pod 的事件、最近的在前、Warning 标红：%+v", ev)
+	}
+	rows := e.Sections[1].Rows
+	if len(rows) != 4 || rows[0].Text != "512Mi" || rows[1].Text != "—" || *rows[2].Value != 6 || rows[2].Tone != model.ToneWarn || rows[3].Text != "OOMKilled" || rows[3].Tone != model.ToneCrit {
+		t.Errorf("容器：%+v", rows)
+	}
+	if e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootKilled || e.Why.Phrase.Params["count"] != 2 || e.Why.Source != "rules" {
+		t.Errorf("源头被终止：%+v", e.Why)
+	}
+}
+
+func TestEvidence_Node(t *testing.T) {
+	ok := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), evidenceSnap())
+	if len(ok.Sections) != 2 || len(ok.Sections[0].Rows) != 2 {
+		t.Fatalf("只列 Ready 与压力类的状况：%+v", ok.Sections)
+	}
+	if items := ok.Sections[1].Items; len(items) != 1 || items[0].Text.Params["ok"] != 2 || items[0].Text.Params["total"] != 2 {
+		t.Errorf("节点上的 Pod：%+v", items)
+	}
+	if ok.Why == nil || ok.Why.Phrase.Code != insight.CodeWhyNodeRuledOut || ok.Why.Tone != model.ToneOK {
+		t.Errorf("没有压力、Pod 都正常 → 排除：%+v", ok.Why)
+	}
+	bad := Evidence(laneOf("node", "", "worker-2", model.ChainRoleContext), evidenceSnap())
+	if bad.Sections[0].Rows[1].Tone != model.ToneCrit || len(bad.Sections[1].Items) != 2 || bad.Sections[1].Items[0].Text.Params["status"] != "Failed" {
+		t.Errorf("有压力、有 Pod 失败：%+v", bad.Sections)
+	}
+	if bad.Why == nil || bad.Why.Phrase.Code != insight.CodeWhyNoSignal {
+		t.Errorf("不能排除，也没有信号：%+v", bad.Why)
+	}
+}
+
+func TestEvidence_ServiceAndPropagated(t *testing.T) {
+	l := laneOf("service", "shop", "checkout", model.ChainRolePropagated)
+	d, i := 90, 9
+	l.DelayFromRootSeconds, l.OnsetIndex = &d, &i
+	e := Evidence(l, evidenceSnap())
+	if len(e.Sections) != 1 || len(e.Sections[0].Rows) != 3 || e.Sections[0].Rows[1].Value != nil || e.Sections[0].Rows[1].Text != "—" || *e.Sections[0].Rows[2].Value != 120 {
+		t.Errorf("服务现在的数（没请求时不算错误率）：%+v", e.Sections)
+	}
+	if e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyPropagated || e.Why.Phrase.Params["delaySeconds"] != 90 {
+		t.Errorf("比源头晚：%+v", e.Why)
+	}
+	if e := Evidence(laneOf("pod", "data", "gone", model.ChainRoleRoot), nil); len(e.Sections) != 0 || e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootFirst {
+		t.Errorf("没有快照只有判断：%+v", e)
+	}
+}

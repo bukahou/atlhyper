@@ -34,7 +34,7 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 				continue
 			}
 			restarts := int(pod.Status.Restarts)
-			member.Present, member.Status, member.Restarts, member.Ready = true, podDisplayStatus(pod), &restarts, pod.Status.Ready
+			member.Present, member.Status, member.Restarts, member.Ready = true, pod.DisplayStatus(), &restarts, pod.Status.Ready
 			restartsTotal += restarts
 			anyPod = true
 		case "node":
@@ -98,24 +98,6 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 		return nil
 	}
 	return &found
-}
-
-// podDisplayStatus 与 kubectl 的 STATUS 一列相近：容器在等待且有原因时用原因（CrashLoopBackOff 等），否则用 Pod 的原因或阶段
-func podDisplayStatus(pod *cluster.Pod) string {
-	for _, c := range pod.Containers {
-		if c.State == "waiting" && c.StateReason != "" {
-			return c.StateReason
-		}
-	}
-	for _, c := range pod.Containers {
-		if c.State == "terminated" && c.StateReason != "" {
-			return c.StateReason
-		}
-	}
-	if pod.Status.Reason != "" {
-		return pod.Status.Reason
-	}
-	return pod.Status.Phase
 }
 
 // workloadReplicas 主体是 Deployment / StatefulSet / DaemonSet 时的期望与可用副本数；其余为 nil

@@ -15,9 +15,16 @@ import (
 
 type chainStub struct {
 	service.Query
-	out *model.IncidentChain
-	err error
-	id  string
+	out  *model.IncidentChain
+	ev   *model.LaneEvidence
+	err  error
+	id   string
+	lane string
+}
+
+func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time) (*model.LaneEvidence, error) {
+	s.id, s.lane = id, lane
+	return s.ev, s.err
 }
 
 func (s *chainStub) GetIncidentChain(_ context.Context, id string, _ time.Time) (*model.IncidentChain, error) {
@@ -55,6 +62,39 @@ func TestIncidentChain_Responses(t *testing.T) {
 		}
 		if name == "成功" {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/chain", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestLaneEvidence_Responses(t *testing.T) {
+	v := 6.0
+	sub := model.NewPhrase("evidence.last_at", map[string]any{"at": "2026-11-30T05:20:00Z"})
+	full := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindKV, Title: model.NewPhrase("evidence.containers", nil),
+		Items: []model.EvidenceItem{{Tone: model.ToneCrit, Text: model.NewPhrase("evidence.event", map[string]any{"reason": "OOMKilling", "count": 6}), Sub: &sub}},
+		Rows:  []model.EvidenceRow{{Label: model.NewPhrase("kv.restarts", map[string]any{"container": "db"}), Value: &v, Unit: "", Text: "", Tone: model.ToneWarn}}}},
+		Why: &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"}}
+	for name, c := range map[string]struct {
+		query string
+		stub  *chainStub
+		code  int
+	}{
+		"成功":      {"lane=data%2Fpod%2Fdb-0", &chainStub{ev: full}, http.StatusOK},
+		"缺 lane":  {"", &chainStub{ev: full}, http.StatusBadRequest},
+		"链里没有这一环": {"lane=x", &chainStub{err: model.ErrLaneNotFound}, http.StatusNotFound},
+		"读取失败":    {"lane=x", &chainStub{err: errors.New("db")}, http.StatusInternalServerError},
+	} {
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/evidence", NewAIOpsIncidentHandler(c.stub).Evidence)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/evidence?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if name == "成功" {
+			if c.stub.lane != "data/pod/db-0" {
+				t.Errorf("lane 要原样交下去：%q", c.stub.lane)
+			}
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }

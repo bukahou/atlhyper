@@ -297,6 +297,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/overview", aiopsIncidentH.Overview)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/patterns", aiopsIncidentH.Patterns)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
+	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/", aiopsIncidentH.Detail)
 
 	// ================================================================
