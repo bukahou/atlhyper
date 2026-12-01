@@ -1,6 +1,7 @@
 // Package actions 方案（A1）：AtlHyper 给出的一个具体改动，经人批准后执行、观察，没达标就改回去。
 //
-// 方案来自事件分析交的建议（带类型化改动的那几条）；批准后由 Master 代为下发指令（来源记为 web，批准的人在方案与审计里）。
+// 方案来自事件分析交的建议（带类型化改动的那几条），2 档以上才建；批准后由 Master 代为下发指令（来源记为 web，批准的人在方案与审计里）。
+// 3 档时白名单里的方案不等批准直接执行（批准人记为 atlhyper，另写一条来源为 ai 的审计），其余照 2 档。
 // 观察在后台循环里做（每 30 秒；受同一个 ctx 取消）；Master 重启后，处在执行、观察、改回去中的方案接着处理。
 package actions
 
@@ -8,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
@@ -33,4 +35,34 @@ type CommandRunner interface {
 // SnapshotReader 集群快照（记原值、判成功条件用）
 type SnapshotReader interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
+}
+
+// PlanPolicy 档位决定的两件事：要不要把分析的改动建议建成方案、哪些方案不等批准直接执行
+type PlanPolicy struct {
+	Propose     bool                 // 2 档以上
+	AutoExecute bool                 // 3 档
+	Allowlist   []model.AutonomyRule // 3 档时生效
+}
+
+// AutoApproves 这个改动能不能不等批准直接执行（3 档且在白名单里）
+func (p PlanPolicy) AutoApproves(c model.PlanChange) bool {
+	if !p.AutoExecute {
+		return false
+	}
+	for _, r := range p.Allowlist {
+		if r.Matches(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// PolicySource 读档位（AutonomyService 满足）
+type PolicySource interface {
+	PlanPolicy(ctx context.Context) (PlanPolicy, error)
+}
+
+// AuditWriter 自己执行时记审计（database.AuditRepository 满足）
+type AuditWriter interface {
+	Create(ctx context.Context, log *database.AuditLog) error
 }

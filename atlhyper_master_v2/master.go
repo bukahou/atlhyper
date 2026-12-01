@@ -212,8 +212,13 @@ func NewMaster() (*Master, error) {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
-	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去
-	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store)
+	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
+	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
+	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, db.AISettings, model.AutonomyLimits{
+		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound,
+		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat),
+	})
+	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, autonomy, db.Audit)
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
@@ -433,6 +438,7 @@ func NewMaster() (*Master, error) {
 		OIDC:           oidcModule,
 		NotifyTester:   alertMgr, // 接收人测试发送走网关（同一套权限与审计）
 		Planner:        planner,
+		Autonomy:       autonomy,
 		// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）
 		IncidentFlow: incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
 			return middleware.Allowed(role, middleware.PermIncidentManage)

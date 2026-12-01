@@ -1,0 +1,109 @@
+// atlhyper_master_v2/model/ai_autonomy.go
+// AtlHyper 能做到哪一步（A2）：0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手
+package model
+
+import (
+	"errors"
+	"fmt"
+
+	"AtlHyper/model_v3/command"
+)
+
+// 档位
+const (
+	AutonomyWatch       = 0 // 只看：不自动调查（深度分析的触发方式为手动）
+	AutonomyInvestigate = 1 // 调查：按触发方式自动调查，不生成方案
+	AutonomyPropose     = 2 // 批准后动手：调查给出的改动建成待批准方案
+	AutonomyAct         = 3 // 自己动手：白名单里的方案不等批准直接执行，其余照 2 档
+)
+
+// 白名单的上限
+const maxAutonomyRules = 20
+
+// ErrAutonomyInvalid 设置不合格（档位越界、白名单写错、3 档却没有白名单）
+var ErrAutonomyInvalid = errors.New("设置不合格")
+
+// AutonomyRule 白名单的一条：这种改动、对这些类型的对象、在这些命名空间里（空 = 所有命名空间）可以不等批准
+type AutonomyRule struct {
+	Change      string   `json:"change"`      // scale / update_image / restart / set_resources
+	TargetKinds []string `json:"targetKinds"` // 目前只有 Deployment
+	Namespaces  []string `json:"namespaces"`  // 空 = 所有命名空间
+}
+
+// Matches 这个改动在不在这条规则里
+func (r AutonomyRule) Matches(c PlanChange) bool {
+	if r.Change != c.Kind || !contains(r.TargetKinds, c.Target.Kind) {
+		return false
+	}
+	return len(r.Namespaces) == 0 || contains(r.Namespaces, c.Target.Namespace)
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// AutonomyLimits 「限制」卡片上的几项（后端给，前端只显示）
+type AutonomyLimits struct {
+	MaxRounds          int `json:"maxRounds"`          // 一次调查最多几轮
+	MaxToolsPerRound   int `json:"maxToolsPerRound"`   // 每轮最多查几处
+	ToolTimeoutSeconds int `json:"toolTimeoutSeconds"` // 查一处最多等多久
+	ChatMinLevel       int `json:"chatMinLevel"`       // 谁能提问：最低角色等级
+	MaxTargetsPerRun   int `json:"maxTargetsPerRun"`   // 一次最多动几个对象（同一对象等观察期过了才能动下一个）
+	WatchMinutes       int `json:"watchMinutes"`       // 改动后观察多久
+}
+
+// AIAutonomy 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
+type AIAutonomy struct {
+	Level int `json:"level"`
+	// TriggerMode 深度分析现在的触发方式（manual / auto / schedule）；0 档就是手动
+	TriggerMode string         `json:"triggerMode"`
+	Allowlist   []AutonomyRule `json:"allowlist"`
+	Limits      AutonomyLimits `json:"limits"`
+	UpdatedAt   string         `json:"updatedAt"` // 没改过为空串
+	UpdatedBy   string         `json:"updatedBy"`
+}
+
+// AutonomyUpdate 改档位与白名单
+type AutonomyUpdate struct {
+	Level     *int           `json:"level"`
+	Allowlist []AutonomyRule `json:"allowlist"`
+}
+
+// Validate 档位 0–3；白名单每条的改动类型、对象类型、命名空间都要合法；3 档至少一条
+func (u AutonomyUpdate) Validate() error {
+	if u.Level == nil || *u.Level < AutonomyWatch || *u.Level > AutonomyAct {
+		return fmt.Errorf("%w：level 要在 0–3 之间", ErrAutonomyInvalid)
+	}
+	if len(u.Allowlist) > maxAutonomyRules {
+		return fmt.Errorf("%w：白名单最多 %d 条", ErrAutonomyInvalid, maxAutonomyRules)
+	}
+	for i, r := range u.Allowlist {
+		switch r.Change {
+		case ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources:
+		default:
+			return fmt.Errorf("%w：allowlist[%d].change %q 不认识", ErrAutonomyInvalid, i, r.Change)
+		}
+		if len(r.TargetKinds) == 0 {
+			return fmt.Errorf("%w：allowlist[%d].targetKinds 至少一个", ErrAutonomyInvalid, i)
+		}
+		for _, k := range r.TargetKinds {
+			if !contains(PlanTargetKinds, k) {
+				return fmt.Errorf("%w：allowlist[%d] 的对象类型 %q 目前不支持", ErrAutonomyInvalid, i, k)
+			}
+		}
+		for _, ns := range r.Namespaces {
+			if ns == "" || command.ValidateTarget(ns, "") != nil {
+				return fmt.Errorf("%w：allowlist[%d] 的命名空间 %q 不合法", ErrAutonomyInvalid, i, ns)
+			}
+		}
+	}
+	if *u.Level == AutonomyAct && len(u.Allowlist) == 0 {
+		return fmt.Errorf("%w：3 档要至少一条白名单", ErrAutonomyInvalid)
+	}
+	return nil
+}

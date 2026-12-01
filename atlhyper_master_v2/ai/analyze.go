@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultAnalyzeMaxRounds = 8               // 默认最大调查轮次
+	DefaultAnalyzeMaxRounds = 8               // 默认最大调查轮次（设置 · AI「限制」卡片显示它）
 	defaultAnalyzeTimeout   = 5 * time.Minute // 默认分析超时
 )
 
@@ -22,7 +22,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	// 默认值
 	maxRounds := req.MaxRounds
 	if maxRounds <= 0 {
-		maxRounds = defaultAnalyzeMaxRounds
+		maxRounds = DefaultAnalyzeMaxRounds
 	}
 	timeout := req.Timeout
 	if timeout <= 0 {

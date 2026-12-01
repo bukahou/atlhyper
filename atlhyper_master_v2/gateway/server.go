@@ -38,6 +38,7 @@ type Server struct {
 	oidc           *oidc.Module
 	notifyTester   adminHandler.NotifyTester
 	planner        actions.Planner
+	autonomy       actions.AutonomySettings
 	incidentFlow   incidentflow.Owners
 	httpServer     *http.Server
 }
@@ -53,6 +54,7 @@ type Config struct {
 	OIDC           *oidc.Module                // 可选，nil 表示外部身份登录未启用
 	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
 	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
+	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
 }
 
@@ -68,6 +70,7 @@ func NewServer(cfg Config) *Server {
 		oidc:           cfg.OIDC,
 		notifyTester:   cfg.NotifyTester,
 		planner:        cfg.Planner,
+		autonomy:       cfg.Autonomy,
 		incidentFlow:   cfg.IncidentFlow,
 	}
 }
@@ -79,6 +82,7 @@ func (s *Server) Start() error {
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
+	router.SetAutonomy(s.autonomy)
 	router.SetIncidentFlow(s.incidentFlow)
 
 	s.httpServer = &http.Server{

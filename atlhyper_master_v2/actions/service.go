@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -34,20 +35,22 @@ const (
 
 // PlanService Planner 的实现
 type PlanService struct {
-	repo  database.ActionPlanRepository
-	cmds  CommandRunner
-	snaps SnapshotReader
-	now   func() time.Time
+	repo   database.ActionPlanRepository
+	cmds   CommandRunner
+	snaps  SnapshotReader
+	policy PolicySource
+	audit  AuditWriter
+	now    func() time.Time
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 }
 
-// NewPlanService 创建方案服务；Start 之后才执行与观察
-func NewPlanService(repo database.ActionPlanRepository, cmds CommandRunner, snaps SnapshotReader) *PlanService {
+// NewPlanService 创建方案服务；Start 之后才执行与观察。policy 决定建不建方案、哪些不等批准，audit 记自己执行的那几次
+func NewPlanService(repo database.ActionPlanRepository, cmds CommandRunner, snaps SnapshotReader, policy PolicySource, audit AuditWriter) *PlanService {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &PlanService{repo: repo, cmds: cmds, snaps: snaps, now: time.Now, ctx: ctx, cancel: cancel}
+	return &PlanService{repo: repo, cmds: cmds, snaps: snaps, policy: policy, audit: audit, now: time.Now, ctx: ctx, cancel: cancel}
 }
 
 // Start 接着处理重启前没做完的方案，并开始观察循环
@@ -77,6 +80,13 @@ func (s *PlanService) Stop() {
 
 // ProposeFromReport 见 Planner
 func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error {
+	policy, err := s.policy.PlanPolicy(ctx)
+	if err != nil {
+		return fmt.Errorf("读档位: %w", err)
+	}
+	if !policy.Propose {
+		return nil // 1 档：只调查，建议留在报告里
+	}
 	for _, p := range proposals {
 		if p.Change == nil {
 			continue
@@ -87,11 +97,36 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		}
 		plan := &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: sourceReport, ReportID: reportID,
 			Title: p.Title, Rationale: p.Rationale, Change: *p.Change}
-		if _, err := s.create(ctx, plan); err != nil {
+		created, err := s.create(ctx, plan)
+		if err != nil {
 			return err
+		}
+		if policy.AutoApproves(created.Change) {
+			s.autoApprove(ctx, created)
 		}
 	}
 	return nil
+}
+
+// autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
+// 同一对象正忙等批准失败时方案留在待批准，审计照写失败
+func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
+	start := s.now().UTC()
+	_, err := s.Approve(ctx, plan.ID, actorSystem)
+	entry := &database.AuditLog{
+		Timestamp: start, Username: actorSystem, Source: command.SourceAI, Action: "execute", Resource: "action_plan",
+		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
+	}
+	if err != nil {
+		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
+		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
+		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) {
+			entry.StatusCode = 500
+		}
+	}
+	if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
+		log.Error("写自己执行的审计失败", "plan", plan.ID, "err", aerr)
+	}
 }
 
 func (s *PlanService) create(ctx context.Context, p *model.ActionPlan) (*model.ActionPlan, error) {

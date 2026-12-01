@@ -46,6 +46,8 @@ type DB struct {
 	ActionPlans ActionPlanRepository
 	// IncidentOwners 事件的处理人（接口定义见 interfaces_incident_owner.go）
 	IncidentOwners IncidentOwnerRepository
+	// AIAutonomy AtlHyper 能做到哪一步（接口定义见 interfaces_ai_autonomy.go）
+	AIAutonomy AIAutonomyRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -395,6 +397,7 @@ type Dialect interface {
 	AIOpsRiskHistory() AIOpsRiskHistoryDialect
 	ActionPlan() ActionPlanDialect
 	IncidentOwner() IncidentOwnerDialect
+	AIAutonomy() AIAutonomyDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect

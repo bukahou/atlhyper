@@ -67,17 +67,36 @@ func memChange(limit string) *model.PlanChange {
 	return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres", Limits: map[string]string{"memory": limit}}
 }
 
+type fakePolicy struct{ p PlanPolicy }
+
+func (f *fakePolicy) PlanPolicy(context.Context) (PlanPolicy, error) { return f.p, nil }
+
+type fakeAudit struct {
+	mu   sync.Mutex
+	logs []*database.AuditLog
+}
+
+func (f *fakeAudit) Create(_ context.Context, l *database.AuditLog) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logs = append(f.logs, l)
+	return nil
+}
+
 type harness struct {
-	svc   *PlanService
-	cmds  *fakeCmds
-	snaps *fakeSnaps
-	clock time.Time
+	svc    *PlanService
+	cmds   *fakeCmds
+	snaps  *fakeSnaps
+	policy *fakePolicy
+	audit  *fakeAudit
+	clock  time.Time
 }
 
 func newHarness(t *testing.T) *harness {
 	db := dbForTest(t)
-	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
-	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps)
+	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
+		audit: &fakeAudit{}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
+	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps, h.policy, h.audit)
 	h.svc.now = func() time.Time { return h.clock }
 	t.Cleanup(h.svc.Stop)
 	return h
@@ -227,5 +246,58 @@ func TestBeforeOf(t *testing.T) {
 	}
 	if b := beforeOf(snap, *memChange("1Gi")); b == nil || b.Limits["memory"] != "512Mi" {
 		t.Errorf("内存上限的原值：%+v", b)
+	}
+}
+
+func TestPlan_Level1DoesNotPropose(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{}
+	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{{Title: "调大内存", Change: memChange("1Gi")}}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := h.svc.List(context.Background(), "c1", "inc-1"); len(list) != 0 {
+		t.Errorf("1 档不建方案，实际 %d 条", len(list))
+	}
+}
+
+func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
+	}}
+	p := h.propose(t, memChange("1Gi"))
+	h.svc.wg.Wait()
+	got, _ := h.svc.Get(context.Background(), p.ID)
+	if got.Status != model.PlanWatching || got.ApprovedBy != actorSystem {
+		t.Fatalf("白名单里的方案应不等批准直接执行：%+v", got)
+	}
+	if len(h.audit.logs) != 1 || h.audit.logs[0].Source != command.SourceAI || !h.audit.logs[0].Success || h.audit.logs[0].Path != "/api/v2/plans/"+p.ID {
+		t.Errorf("自己执行要记一条来源为 ai 的审计：%+v", h.audit.logs)
+	}
+}
+
+func TestPlan_Level3OutsideAllowlistWaits(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}, Namespaces: []string{"web"}},
+	}}
+	p := h.propose(t, memChange("1Gi"))
+	if p.Status != model.PlanProposed || len(h.cmds.reqs) != 0 || len(h.audit.logs) != 0 {
+		t.Errorf("白名单外的照 2 档等批准：%+v，指令 %d，审计 %d", p, len(h.cmds.reqs), len(h.audit.logs))
+	}
+}
+
+func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
+	h := newHarness(t)
+	first := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID) // 同一对象已在观察
+	if first.Status != model.PlanWatching {
+		t.Fatalf("前一个方案应在观察：%s", first.Status)
+	}
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
+	}}
+	p := h.propose(t, memChange("2Gi"))
+	if p.Status != model.PlanProposed || len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].StatusCode != 409 {
+		t.Errorf("对象正忙：方案留在待批准、审计记失败：%+v %+v", p, h.audit.logs)
 	}
 }

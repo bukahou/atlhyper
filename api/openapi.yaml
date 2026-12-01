@@ -550,6 +550,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/autonomy:
+    get:
+      operationId: getAIAutonomy
+      summary: AtlHyper 能做到哪一步（0–3 档）、白名单与限制（设置 · AI）
+      x-permission: ai.settings.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAutonomy'
+    put:
+      operationId: setAIAutonomy
+      summary: 改档位与白名单（0 档把深度分析的触发方式写成手动；1 档以上而原来是手动时改成自动，定时保留）
+      x-permission: ai.settings.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AutonomyUpdate'
+      responses:
+        '200':
+          description: 成功（改后的样子）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAutonomy'
+        '400':
+          description: 档位越界、白名单写错、3 档却没有白名单
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/claim:
     post:
       operationId: claimIncident
@@ -2805,6 +2840,86 @@ components:
               code:
                 type: string
                 enum: ['', criteria_met, criteria_not_met, command_failed, resumed]
+    AutonomyRule:
+      type: object
+      additionalProperties: false
+      required: [change, targetKinds, namespaces]
+      properties:
+        change:
+          type: string
+          enum: [scale, update_image, restart, set_resources]
+        targetKinds:
+          type: array
+          items:
+            type: string
+            enum: [Deployment]
+        namespaces:
+          type: array
+          description: 空 = 所有命名空间
+          items:
+            type: string
+    AutonomyLimits:
+      type: object
+      additionalProperties: false
+      required: [maxRounds, maxToolsPerRound, toolTimeoutSeconds, chatMinLevel, maxTargetsPerRun, watchMinutes]
+      properties:
+        maxRounds:
+          type: integer
+          description: 一次调查最多几轮
+        maxToolsPerRound:
+          type: integer
+          description: 每轮最多查几处
+        toolTimeoutSeconds:
+          type: integer
+          description: 查一处最多等多久
+        chatMinLevel:
+          type: integer
+          description: 能提问的最低角色等级
+        maxTargetsPerRun:
+          type: integer
+          description: 一次最多动几个对象
+        watchMinutes:
+          type: integer
+          description: 改动后观察多久
+    AIAutonomy:
+      type: object
+      additionalProperties: false
+      required: [level, triggerMode, allowlist, limits, updatedAt, updatedBy]
+      properties:
+        level:
+          type: integer
+          minimum: 0
+          maximum: 3
+          description: 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手
+        triggerMode:
+          type: string
+          enum: [manual, auto, schedule]
+          description: 深度分析现在的触发方式（0 档就是手动）
+        allowlist:
+          type: array
+          items:
+            $ref: '#/components/schemas/AutonomyRule'
+        limits:
+          $ref: '#/components/schemas/AutonomyLimits'
+        updatedAt:
+          type: string
+          description: UTC 的 RFC 3339；没改过为空串
+        updatedBy:
+          type: string
+    AutonomyUpdate:
+      type: object
+      additionalProperties: false
+      required: [level]
+      properties:
+        level:
+          type: integer
+          minimum: 0
+          maximum: 3
+        allowlist:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/AutonomyRule'
     PlanChange:
       type: object
       additionalProperties: false
