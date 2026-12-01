@@ -3,7 +3,7 @@
 import { AlertTriangle, Activity, Clock, RotateCcw } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import type { IncidentStats as IncidentStatsType } from "@/api/aiops";
-import { formatDuration } from "./incident-format";
+import { formatDuration } from "@/lib/incident/format";
 
 interface IncidentStatsProps {
   stats: IncidentStatsType;

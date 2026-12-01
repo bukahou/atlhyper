@@ -3,7 +3,7 @@
 import { EntityLink } from "@/components/aiops/EntityLink";
 import { useI18n } from "@/i18n/context";
 import type { IncidentMember } from "@/types/incident-view";
-import { fillTemplate, memberStatusTone, type MemberStatusTone } from "./incident-view-format";
+import { fillTemplate, memberStatusTone, type MemberStatusTone } from "@/lib/incident/view-format";
 
 const STATUS_TONES: Record<MemberStatusTone, string> = {
   ok: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",

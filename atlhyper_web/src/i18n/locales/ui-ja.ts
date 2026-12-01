@@ -11,6 +11,7 @@ import { servicesJa } from "./ui-services-ja";
 import { logsJa } from "./ui-logs-ja";
 import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
+import { incidentsJa } from "./ui-incidents-ja";
 
 export const uiJa: UiTranslations = {
   insight: insightJa,
@@ -21,6 +22,7 @@ export const uiJa: UiTranslations = {
   logs: logsJa,
   traces: tracesJa,
   slo: sloJa,
+  incidents: incidentsJa,
   common: {
     save: "保存",
     cancel: "キャンセル",

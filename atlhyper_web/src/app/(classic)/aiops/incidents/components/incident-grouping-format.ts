@@ -15,7 +15,7 @@ import type {
   IncidentListGrouping,
   IncidentPathStep,
 } from "@/types/incident-grouping";
-import { fillTemplate } from "./incident-view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 
 /**
  * 补齐列表新增的三项：老版本后端没有这些字段时，按「不是受影响事件、没有关联」显示。

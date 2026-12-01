@@ -1,0 +1,113 @@
+// atlhyper_master_v2/service/query/incidents_overview.go
+// 事件页的汇总：都从引擎现有的读法取（事件列表与统计），不另开查询
+package query
+
+import (
+	"context"
+	"math"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+const incidentPage = 500
+
+// GetIncidentsOverview 事件页的汇总；loc 是看的人的时区（只在切天时用）。AIOps 没开时返回 (nil, nil)
+func (q *AIOpsQuery) GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error) {
+	if q.aiopsEngine == nil {
+		return nil, nil
+	}
+	// 最近 7 天按看的人的日历切：今天和往前 6 天
+	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
+	weekStart := today.AddDate(0, 0, -6)
+	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart})
+	if err != nil {
+		return nil, err
+	}
+	prevWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), To: weekStart})
+	if err != nil {
+		return nil, err
+	}
+	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
+	return incidentsOverview(thisWeek, prevWeek, stats, weekStart, loc), nil
+}
+
+// allIncidents 按页取完（事件页的汇总要全量计数，不能只数第一页）
+func (q *AIOpsQuery) allIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, error) {
+	var out []*aiops.Incident
+	opts.Limit = incidentPage
+	for {
+		page, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page...)
+		if len(page) == 0 || len(out) >= total {
+			return out, nil
+		}
+		opts.Offset += len(page)
+	}
+}
+
+func severe(s string) bool { return severity.Rank(s) >= severity.Rank(severity.High) }
+
+func incidentsOverview(thisWeek, prevWeek []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
+	out := &model.IncidentsOverview{TZ: loc.String(), Recurring: []model.SubjectCount{}, Daily: make([]model.IncidentDay, 7)}
+	for i := range out.Daily {
+		out.Daily[i].Day = weekStart.AddDate(0, 0, i).Format("2006-01-02")
+	}
+	var firstAt time.Time
+	for _, inc := range thisWeek {
+		out.Last7d++
+		if severe(inc.Severity) {
+			out.Last7dSevere++
+		}
+		day := inc.StartedAt.In(loc)
+		i := int(time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, loc).Sub(weekStart).Hours()/24 + 0.5)
+		if i >= 0 && i < 7 {
+			if severe(inc.Severity) {
+				out.Daily[i].Critical++
+			} else {
+				out.Daily[i].Warning++
+			}
+		}
+		if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident {
+			out.Active++
+			if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
+				out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
+				firstAt = inc.StartedAt
+			}
+		}
+	}
+	out.MTTRSeconds = meanRecovery(thisWeek)
+	out.MTTRPrevWeekSeconds = meanRecovery(prevWeek)
+	if stats != nil {
+		for i, rc := range stats.TopRootCauses {
+			if i == 3 {
+				break
+			}
+			_, _, name := aiops.SplitEntityKey(rc.EntityKey)
+			out.Recurring = append(out.Recurring, model.SubjectCount{EntityKey: rc.EntityKey, Name: name, Count: rc.Count})
+		}
+	}
+	return out
+}
+
+// meanRecovery 已恢复（有恢复时间、持续 > 0）的事件的平均持续秒数；没有时为 nil
+func meanRecovery(list []*aiops.Incident) *float64 {
+	var sum float64
+	n := 0
+	for _, inc := range list {
+		if inc.ResolvedAt != nil && inc.DurationS > 0 {
+			sum += float64(inc.DurationS)
+			n++
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	v := math.Round(sum / float64(n))
+	return &v
+}

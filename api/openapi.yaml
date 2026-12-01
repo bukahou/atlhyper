@@ -321,6 +321,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/overview:
+    get:
+      operationId: getIncidentsOverview
+      summary: 新界面事件页的汇总（进行中几起、最近 7 天几起与严重几起、平均恢复时间与上一周、反复出现的主体、最近 7 天每天几起）
+      x-permission: aiops.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: tz
+        in: query
+        description: 看的人的时区（IANA 名，如 Asia/Tokyo），只用来按日历切天；缺省 UTC
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentsOverview'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: AIOps 没有开启
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/traces/overview:
     get:
       operationId: getTracesOverview
@@ -2087,6 +2118,71 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    IncidentsOverview:
+      type: object
+      additionalProperties: false
+      required: [tz, active, activeFirst, last7d, last7dSevere, mttrSeconds, mttrPrevWeekSeconds, recurring, daily]
+      properties:
+        tz:
+          type: string
+        active:
+          type: integer
+          description: 仍在异常中的（warning / incident）
+        activeFirst:
+          type: object
+          nullable: true
+          description: 进行中的事件里开始得最早的一起
+          additionalProperties: false
+          required: [id, subjectName, severity]
+          properties:
+            id:
+              type: string
+            subjectName:
+              type: string
+            severity:
+              type: string
+              enum: [critical, high, medium, low]
+        last7d:
+          type: integer
+        last7dSevere:
+          type: integer
+          description: 其中 critical / high 的
+        mttrSeconds:
+          type: number
+          nullable: true
+          description: 最近 7 天已恢复事件的平均持续；没有已恢复的为 null
+        mttrPrevWeekSeconds:
+          type: number
+          nullable: true
+        recurring:
+          type: array
+          description: 30 天内出事最多的主体，最多 3 个
+          items:
+            type: object
+            additionalProperties: false
+            required: [entityKey, name, count]
+            properties:
+              entityKey:
+                type: string
+              name:
+                type: string
+              count:
+                type: integer
+        daily:
+          type: array
+          description: 最近 7 天每天的事件数，从早到晚；critical / high 记作严重
+          items:
+            type: object
+            additionalProperties: false
+            required: [day, warning, critical]
+            properties:
+              day:
+                type: string
+                format: date
+              warning:
+                type: integer
+              critical:
+                type: integer
     TraceOverview:
       type: object
       additionalProperties: false

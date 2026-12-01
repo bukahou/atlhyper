@@ -6,8 +6,8 @@
  */
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { IncidentTimelineItem } from "@/types/incident-view";
-import { formatShortTime } from "./incident-format";
-import { fillTemplate } from "./incident-view-format";
+import { formatShortTime } from "@/lib/incident/format";
+import { fillTemplate } from "@/lib/incident/view-format";
 
 /** 折叠时的摘要：几个变化（非检测条目）、合并了几条检测 */
 export function timelineSummary(items: IncidentTimelineItem[]): { changes: number; merged: number } {

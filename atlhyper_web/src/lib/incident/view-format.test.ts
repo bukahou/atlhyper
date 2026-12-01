@@ -11,7 +11,7 @@ import {
   signalReasonText,
   verdictMetaParts,
   withDetailViewDefaults,
-} from "./incident-view-format";
+} from "./view-format";
 
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
 const ALL_SIGNALS: IncidentSignal[] = [

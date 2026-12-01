@@ -17,7 +17,7 @@ import { IncidentVerdict } from "./IncidentVerdict";
 import { SubjectTitle } from "./SubjectTitle";
 import { TimelineView } from "./TimelineView";
 import { withDetailGroupingDefaults } from "./incident-grouping-format";
-import { fillTemplate, withDetailViewDefaults } from "./incident-view-format";
+import { fillTemplate, withDetailViewDefaults } from "@/lib/incident/view-format";
 
 interface IncidentDetailModalProps {
   incidentId: string | null;

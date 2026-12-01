@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 新界面事件页的汇总（进行中几起、最近 7 天几起与严重几起、平均恢复时间与上一周、反复出现的主体、最近 7 天每天几起） */
+        get: operations["getIncidentsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/traces/overview": {
         parameters: {
             query?: never;
@@ -932,6 +949,37 @@ export interface components {
             headline: components["schemas"]["InsightPhrase"];
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
+        };
+        IncidentsOverview: {
+            tz: string;
+            /** @description 仍在异常中的（warning / incident） */
+            active: number;
+            /** @description 进行中的事件里开始得最早的一起 */
+            activeFirst: {
+                id: string;
+                subjectName: string;
+                /** @enum {string} */
+                severity: "critical" | "high" | "medium" | "low";
+            } | null;
+            last7d: number;
+            /** @description 其中 critical / high 的 */
+            last7dSevere: number;
+            /** @description 最近 7 天已恢复事件的平均持续；没有已恢复的为 null */
+            mttrSeconds: number | null;
+            mttrPrevWeekSeconds: number | null;
+            /** @description 30 天内出事最多的主体，最多 3 个 */
+            recurring: {
+                entityKey: string;
+                name: string;
+                count: number;
+            }[];
+            /** @description 最近 7 天每天的事件数，从早到晚；critical / high 记作严重 */
+            daily: {
+                /** Format: date */
+                day: string;
+                warning: number;
+                critical: number;
+            }[];
         };
         TraceOverview: {
             service: string;
@@ -2503,6 +2551,49 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIncidentsOverview: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来按日历切天；缺省 UTC */
+                tz?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentsOverview"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description AIOps 没有开启 */
             404: {
                 headers: {
                     [name: string]: unknown;

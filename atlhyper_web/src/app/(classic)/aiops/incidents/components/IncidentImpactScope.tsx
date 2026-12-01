@@ -7,7 +7,7 @@ import type { IncidentLinkDetail } from "@/types/incident-grouping";
 import { IncidentSeverityBadge, IncidentStateBadge } from "./IncidentBadges";
 import { DependencyPath, LinkedSubject } from "./IncidentLinkParts";
 import { linkSubjectSource } from "./incident-grouping-format";
-import { fillTemplate } from "./incident-view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 
 interface IncidentImpactScopeProps {
   impacted: IncidentLinkDetail[];

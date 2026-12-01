@@ -198,6 +198,7 @@ a:hover > .mn{fill:var(--hover)}
 .drawer .card{background:var(--bg)}
 .drawer .kv dd .sp{max-width:260px}
 .drawer .tl{padding:2px 0 0}
+.tl.wide li{grid-template-columns:minmax(44px,auto) 7px 1fr} .tl.wide li + li::before{display:none}
 .drawer .tl li{grid-template-columns:minmax(44px,auto) 7px 1fr}
 .drawer .tl li + li::before{display:none}
 .drawer .inc{padding:9px 0;border-top:1px solid var(--line)}

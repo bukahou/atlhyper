@@ -4,9 +4,9 @@ import { useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useI18n } from "@/i18n/context";
 import type { IncidentTimelineItem } from "@/types/incident-view";
-import { formatShortTime } from "./incident-format";
+import { formatShortTime } from "@/lib/incident/format";
 import { timelineLine, timelineSummary } from "./incident-timeline-format";
-import { fillTemplate } from "./incident-view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 
 interface TimelineViewProps {
   items: IncidentTimelineItem[];

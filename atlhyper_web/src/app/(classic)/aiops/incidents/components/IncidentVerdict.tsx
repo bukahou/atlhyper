@@ -4,8 +4,8 @@ import { RiskBadge } from "@/components/aiops/RiskBadge";
 import { useI18n } from "@/i18n/context";
 import type { IncidentDetail } from "@/api/aiops";
 import { incidentSubject } from "@/lib/entity-key";
-import { INCIDENT_STATE_COLORS } from "./incident-format";
-import { headlineSentence, impactItems, verdictMetaParts } from "./incident-view-format";
+import { INCIDENT_STATE_COLORS } from "@/lib/incident/format";
+import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/view-format";
 
 /** 结论块的边框与底色：跟着事件状态走 */
 const VERDICT_TONES: Record<string, string> = {
