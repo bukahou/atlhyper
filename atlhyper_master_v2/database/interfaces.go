@@ -40,6 +40,8 @@ type DB struct {
 	AIOpsBaseline AIOpsBaselineRepository
 	AIOpsGraph    AIOpsGraphRepository
 	AIOpsIncident AIOpsIncidentRepository
+	// AIOpsRiskHistory 集群风险分的历史（接口定义见 interfaces_risk_history.go）
+	AIOpsRiskHistory AIOpsRiskHistoryRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -386,6 +388,7 @@ type Dialect interface {
 	AIOpsBaseline() AIOpsBaselineDialect
 	AIOpsGraph() AIOpsGraphDialect
 	AIOpsIncident() AIOpsIncidentDialect
+	AIOpsRiskHistory() AIOpsRiskHistoryDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect

@@ -158,6 +158,8 @@ func NewMaster() (*Master, error) {
 		BaselineRepo: db.AIOpsBaseline,
 		IncidentRepo: db.AIOpsIncident,
 		SLORepo:      db.SLO,
+		// 总览「风险分」的曲线
+		RiskHistoryRepo: db.AIOpsRiskHistory,
 	})
 	log.Info("AIOps 引擎初始化完成")
 

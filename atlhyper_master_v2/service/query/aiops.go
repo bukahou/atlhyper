@@ -39,12 +39,22 @@ func (q *AIOpsQuery) GetAIOpsBaseline(ctx context.Context, clusterID, entityKey 
 	return q.aiopsEngine.GetBaseline(clusterID, entityKey), nil
 }
 
-// GetAIOpsClusterRisk 获取集群风险评分
+// GetAIOpsClusterRisk 获取集群风险评分，附最近 1 小时每分钟的风险分
 func (q *AIOpsQuery) GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error) {
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
-	return q.aiopsEngine.GetClusterRisk(clusterID), nil
+	current := q.aiopsEngine.GetClusterRisk(clusterID)
+	if current == nil {
+		return nil, nil
+	}
+	series, err := q.aiopsEngine.GetClusterRiskSeries(ctx, clusterID, time.Now().Add(-time.Hour))
+	if err != nil {
+		return nil, err
+	}
+	out := *current // 引擎返回的是它内部的那份，不改它
+	out.Series = series
+	return &out, nil
 }
 
 // GetAIOpsEntityRisks 获取实体风险列表

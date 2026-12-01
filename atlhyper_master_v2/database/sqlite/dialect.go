@@ -37,6 +37,7 @@ type Dialect struct {
 	repoConfig    *repoConfigDialect
 	repoService   *repoServiceDialect
 	changeEvent   *changeEventDialect
+	riskHistory   *aiopsRiskHistoryDialect
 }
 
 // NewDialect 创建 SQLite 方言
@@ -68,6 +69,7 @@ func NewDialect() *Dialect {
 		repoConfig:    &repoConfigDialect{},
 		repoService:   &repoServiceDialect{},
 		changeEvent:   &changeEventDialect{},
+		riskHistory:   &aiopsRiskHistoryDialect{},
 	}
 }
 
@@ -93,10 +95,11 @@ func (d *Dialect) AIOpsBaseline() database.AIOpsBaselineDialect { return d.aiops
 func (d *Dialect) AIOpsGraph() database.AIOpsGraphDialect       { return d.aiopsGraph }
 func (d *Dialect) AIOpsIncident() database.AIOpsIncidentDialect { return d.aiopsIncident }
 
-func (d *Dialect) GitHubInstall() database.GitHubInstallDialect { return d.gitHubInstall }
-func (d *Dialect) RepoConfig() database.RepoConfigDialect       { return d.repoConfig }
-func (d *Dialect) RepoService() database.RepoServiceDialect     { return d.repoService }
-func (d *Dialect) ChangeEvent() database.ChangeEventDialect     { return d.changeEvent }
+func (d *Dialect) GitHubInstall() database.GitHubInstallDialect       { return d.gitHubInstall }
+func (d *Dialect) RepoConfig() database.RepoConfigDialect             { return d.repoConfig }
+func (d *Dialect) RepoService() database.RepoServiceDialect           { return d.repoService }
+func (d *Dialect) ChangeEvent() database.ChangeEventDialect           { return d.changeEvent }
+func (d *Dialect) AIOpsRiskHistory() database.AIOpsRiskHistoryDialect { return d.riskHistory }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
 }

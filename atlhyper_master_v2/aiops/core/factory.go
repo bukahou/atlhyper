@@ -17,12 +17,14 @@ import (
 
 // EngineConfig AIOps 引擎配置
 type EngineConfig struct {
-	Store         datahub.Store
-	GraphRepo     database.AIOpsGraphRepository
-	BaselineRepo  database.AIOpsBaselineRepository
-	IncidentRepo  database.AIOpsIncidentRepository
-	SLORepo       database.SLORepository
-	FlushInterval time.Duration
+	Store        datahub.Store
+	GraphRepo    database.AIOpsGraphRepository
+	BaselineRepo database.AIOpsBaselineRepository
+	IncidentRepo database.AIOpsIncidentRepository
+	SLORepo      database.SLORepository
+	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
+	RiskHistoryRepo database.AIOpsRiskHistoryRepository
+	FlushInterval   time.Duration
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -41,6 +43,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		incidentStore: incStore,
 		graphRepo:     cfg.GraphRepo,
 		sloRepo:       cfg.SLORepo,
+		riskRepo:      cfg.RiskHistoryRepo,
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		flushInterval: cfg.FlushInterval,
 	}
