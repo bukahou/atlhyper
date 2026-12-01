@@ -167,30 +167,6 @@ func podInsight(p *cluster.Pod) *model.Insight {
 	return out
 }
 
-// ownedPods 属于这个工作负载的 Pod（Deployment 经 ReplicaSet 找）
-func ownedPods(snap *cluster.ClusterSnapshot, ns, ownerKind, owner string) []*cluster.Pod {
-	rs := map[string]bool{}
-	if ownerKind == "Deployment" {
-		for i := range snap.ReplicaSets {
-			r := &snap.ReplicaSets[i]
-			if r.Namespace == ns && r.OwnerKind == "Deployment" && r.OwnerName == owner {
-				rs[r.Name] = true
-			}
-		}
-	}
-	out := []*cluster.Pod{}
-	for i := range snap.Pods {
-		p := &snap.Pods[i]
-		if p.Summary.Namespace != ns {
-			continue
-		}
-		if (p.Summary.OwnerKind == ownerKind && p.Summary.OwnerName == owner) || (p.Summary.OwnerKind == "ReplicaSet" && rs[p.Summary.OwnerName]) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod) *model.Insight {
 	out := &model.Insight{Tone: c.Status.Tone}
 	switch c.Status.Code {
@@ -232,4 +208,9 @@ func jobInsight(result string) *model.Insight {
 		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeResourceJobSucceeded, nil)}
 	}
 	return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeResourceJobPending, nil)}
+}
+
+func ownedPods(snap *cluster.ClusterSnapshot, ns, kind, name string) []*cluster.Pod {
+	pods, _ := snap.PodsOwnedBy(ns, kind, name)
+	return pods
 }

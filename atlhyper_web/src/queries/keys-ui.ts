@@ -22,6 +22,8 @@ export const insightKeys = {
 export const serviceKeys = {
   all: ["services"] as const,
   list: (clusterId: string) => ["services", "list", { clusterId }] as const,
+  detail: (clusterId: string, namespace: string, name: string) => ["services", "detail", { clusterId, namespace, name }] as const,
+  map: (clusterId: string) => ["services", "map", { clusterId }] as const,
 };
 
 export const opsKeys = {

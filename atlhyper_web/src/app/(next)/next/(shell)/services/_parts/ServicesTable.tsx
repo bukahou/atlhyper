@@ -10,6 +10,7 @@ import { SparkValue } from "@/ui/charts/Sparkline";
 import { msText, rpsText } from "@/ui/format/number";
 import { Dot, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
+import { paths } from "@/ui/paths";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -35,6 +36,7 @@ export function ServicesTable({ rows }: { rows: ServiceRow[] }) {
         const tone = toneOf(r.status.tone);
         return {
           key: `${r.namespace}/${r.name}`,
+          href: paths.service(r.namespace, r.name),
           cells: {
             name: (
               <span className="nm">

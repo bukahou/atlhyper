@@ -272,7 +272,10 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/observe/slo/ingress", observeH.SLOIngress)
 	r.route(mGet, pSLORead, "/api/v2/observe/slo/timeseries", observeH.SLOTimeSeries)
 
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.NewServicesHandler(r.service).List)
+	servicesH := handler.NewServicesHandler(r.service)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", servicesH.List)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", servicesH.Map)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", servicesH.Detail)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services", observeH.TracesServices)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/stats", observeH.TracesStats)

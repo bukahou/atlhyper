@@ -37,12 +37,12 @@ func TestPodInsight(t *testing.T) {
 	}{
 		"都正常":     {running("a", cluster.PodContainerDetail{Name: "app", Ready: true}), CodeResourceOK, model.ToneOK, nil},
 		"拉不到镜像优先": {running("a", cluster.PodContainerDetail{Name: "app", StateReason: "CrashLoopBackOff", LastTerminationReason: "OOMKilled", RestartCount: 3}, cluster.PodContainerDetail{Name: "side", StateReason: "ImagePullBackOff"}), CodeResourcePodImagePull, model.ToneCrit, nil},
-		"内存超限带上限":  {running("a", cluster.PodContainerDetail{Name: "db", StateReason: "CrashLoopBackOff", LastTerminationReason: "OOMKilled", RestartCount: 6, Limits: map[string]string{"memory": "512Mi"}}), CodeResourcePodOOM, model.ToneCrit, []string{CodeResourceMemoryLimit}},
-		"反复退出带原因":  {running("a", cluster.PodContainerDetail{Name: "app", StateReason: "CrashLoopBackOff", LastTerminationReason: "Error", RestartCount: 2}), CodeResourcePodCrashLoop, model.ToneCrit, []string{CodeResourceLastExit}},
-		"还没起来":     {cluster.Pod{Status: cluster.PodStatus{Phase: "Pending"}}, CodeResourcePodPending, model.ToneWarn, nil},
-		"没就绪":      {running("a", cluster.PodContainerDetail{Name: "app"}), CodeResourcePodNotReady, model.ToneWarn, nil},
-		"重启过现在正常":  {running("a", cluster.PodContainerDetail{Name: "app", Ready: true, RestartCount: 1, LastTerminationReason: "Error"}), CodeResourcePodRestarted, model.ToneWarn, []string{CodeResourceLastExit}},
-		"已经跑完":     {cluster.Pod{Status: cluster.PodStatus{Phase: "Succeeded"}, Containers: []cluster.PodContainerDetail{{Name: "job"}}}, CodeResourceOK, model.ToneOK, nil},
+		"内存超限带上限": {running("a", cluster.PodContainerDetail{Name: "db", StateReason: "CrashLoopBackOff", LastTerminationReason: "OOMKilled", RestartCount: 6, Limits: map[string]string{"memory": "512Mi"}}), CodeResourcePodOOM, model.ToneCrit, []string{CodeResourceMemoryLimit}},
+		"反复退出带原因": {running("a", cluster.PodContainerDetail{Name: "app", StateReason: "CrashLoopBackOff", LastTerminationReason: "Error", RestartCount: 2}), CodeResourcePodCrashLoop, model.ToneCrit, []string{CodeResourceLastExit}},
+		"还没起来":    {cluster.Pod{Status: cluster.PodStatus{Phase: "Pending"}}, CodeResourcePodPending, model.ToneWarn, nil},
+		"没就绪":     {running("a", cluster.PodContainerDetail{Name: "app"}), CodeResourcePodNotReady, model.ToneWarn, nil},
+		"重启过现在正常": {running("a", cluster.PodContainerDetail{Name: "app", Ready: true, RestartCount: 1, LastTerminationReason: "Error"}), CodeResourcePodRestarted, model.ToneWarn, []string{CodeResourceLastExit}},
+		"已经跑完":    {cluster.Pod{Status: cluster.PodStatus{Phase: "Succeeded"}, Containers: []cluster.PodContainerDetail{{Name: "job"}}}, CodeResourceOK, model.ToneOK, nil},
 	} {
 		got := podInsight(&c.pod)
 		if got.Headline.Code != c.code || got.Tone != c.tone {

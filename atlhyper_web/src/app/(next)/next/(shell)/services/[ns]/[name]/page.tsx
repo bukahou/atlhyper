@@ -1,0 +1,124 @@
+"use client";
+
+/**
+ * 服务详情（/next/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、K8s 事件、配置），
+ * 整页数据来自一个详情接口；最近的变更按同名工作负载取。
+ */
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import type { ServiceDetailView } from "@/api/observe-services";
+import { serviceDetailQuery } from "@/queries/services";
+import { fill } from "@/ui/format/template";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
+import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
+import { RecentChanges } from "@/ui/resources/RecentChanges";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
+import { ServiceCalls } from "./_parts/ServiceCalls";
+import { ServiceCharts } from "./_parts/ServiceCharts";
+import { ServiceConfig } from "./_parts/ServiceConfig";
+import { ServiceEvents } from "./_parts/ServiceEvents";
+import { ServiceOperations } from "./_parts/ServiceOperations";
+
+const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
+
+export default function ServiceDetailPage() {
+  const { t } = useI18n();
+  const s = t.ui.services;
+  const d = s.detail;
+  const params = useParams<{ ns: string; name: string }>();
+  const ns = decodeURIComponent(params.ns ?? "");
+  const name = decodeURIComponent(params.name ?? "");
+  const router = useRouter();
+  const raw = useSearchParams().get("tab");
+  const tab: ServiceTab = SERVICE_TABS.includes(raw as ServiceTab) ? (raw as ServiceTab) : "overview";
+  useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
+  const { clusterId } = useCurrentCluster();
+  const can = useCan();
+  const loginHref = useLoginHref();
+  const query = useQuery(serviceDetailQuery(clusterId, ns, name));
+  const detail = query.data;
+  const status = detail?.service.status;
+  const w = detail?.workload;
+  // 只有 404 算「没有这个服务」；其余错误照常显示取数失败与重试
+  const notFound = !detail && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+
+  const title = (
+    <span className="row wrap">
+      <span className="mono">{name}</span>
+      {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
+      <Tag line>{ns}</Tag>
+      {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
+    </span>
+  );
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={title}
+        actions={
+          <span className="row wrap">
+            <Btn small icon="trace" href={paths.traces()}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs()}>{d.logs}</Btn>
+            <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>
+          </span>
+        }
+      />
+      <Tabs
+        className="c12"
+        value={tab}
+        onChange={(next) => router.replace(paths.service(ns, name, next), { scroll: false })}
+        tabs={[
+          { value: "overview", label: d.tabs.overview },
+          { value: "operations", label: d.tabs.operations, count: detail?.operations.length },
+          { value: "events", label: d.tabs.events, count: detail?.events.length },
+          { value: "config", label: d.tabs.config },
+        ]}
+      />
+      {notFound ? (
+        <Card className="c12">
+          <Empty>{d.notFound}</Empty>
+          <div className="card-bd">
+            <Btn small href={paths.services()}>{s.title}</Btn>
+          </div>
+        </Card>
+      ) : !detail ? (
+        <Card className="c12">
+          <QueryBlock query={query} requireCluster>
+            {() => null}
+          </QueryBlock>
+        </Card>
+      ) : (
+        <ServiceBody detail={detail} tab={tab} />
+      )}
+    </main>
+  );
+}
+
+/** 页签下面的内容（数据都在详情接口里；最近的变更按同名工作负载另取） */
+function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
+  const { t } = useI18n();
+  const d = t.ui.services.detail;
+  const ns = v.service.namespace;
+  if (tab === "operations") return <ServiceOperations operations={v.operations} />;
+  if (tab === "events") return <ServiceEvents detail={v} />;
+  if (tab === "config") return <ServiceConfig detail={v} />;
+  return (
+    <>
+      <ServiceCharts series={v.series} />
+      <ServiceCalls callers={v.callers} callees={v.callees} />
+      <ServiceOperations operations={v.operations} limit={5} className="c7" />
+      {v.workload && (
+        <Card title={d.changes} className="c12" pad>
+          <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />
+        </Card>
+      )}
+    </>
+  );
+}

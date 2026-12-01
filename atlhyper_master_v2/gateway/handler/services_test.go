@@ -10,10 +10,25 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-type fakeServiceList struct{ out *model.ServiceListView }
+type fakeServiceList struct {
+	out    *model.ServiceListView
+	detail *model.ServiceDetailView
+	graph  *model.ServiceMapView
+}
+
+func (f fakeServiceList) GetServiceMap(context.Context, string) (*model.ServiceMapView, error) {
+	return f.graph, nil
+}
 
 func (f fakeServiceList) ListServiceRows(context.Context, string) (*model.ServiceListView, error) {
 	return f.out, nil
+}
+
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string) (*model.ServiceDetailView, error) {
+	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
+		return nil, nil
+	}
+	return f.detail, nil
 }
 
 func TestServices_Responses(t *testing.T) {
@@ -35,12 +50,73 @@ func TestServices_Responses(t *testing.T) {
 		"还没有链路数据":      {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		NewServicesHandler(fakeServiceList{c.out}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
+		NewServicesHandler(fakeServiceList{out: c.out}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestServiceDetail_Responses(t *testing.T) {
+	d := &model.ServiceDetailView{
+		Service: model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
+			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi"}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
+		Series:     model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30}},
+		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
+		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
+		Callees:    []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38}},
+		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
+			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}).Detail)
+	for name, c := range map[string]struct {
+		path string
+		code int
+	}{
+		"成功":           {"/api/v2/observe/services/shop/checkout?cluster_id=c1", http.StatusOK},
+		"缺 cluster_id": {"/api/v2/observe/services/shop/checkout", http.StatusBadRequest},
+		"没有这个服务":       {"/api/v2/observe/services/shop/nope?cluster_id=c1", http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, c.path, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestServiceMap_Responses(t *testing.T) {
+	g := &model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}},
+			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		},
+		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
+	}
+	for name, c := range map[string]struct {
+		query string
+		g     *model.ServiceMapView
+		code  int
+	}{
+		"成功":           {"cluster_id=c1", g, http.StatusOK},
+		"缺 cluster_id": {"", g, http.StatusBadRequest},
+		"还没有拓扑":        {"cluster_id=c1", nil, http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		NewServicesHandler(fakeServiceList{graph: c.g}).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/map", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }

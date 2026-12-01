@@ -9,7 +9,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { EventLog } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { changesQuery } from "@/queries/changes";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { resourceEventsQuery } from "@/queries/cluster";
@@ -18,8 +17,8 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Drawer } from "@/ui/overlays/Drawer";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { changeText } from "./change-text";
 import { ConfigContent } from "./ConfigContent";
+import { RecentChanges } from "./RecentChanges";
 import { ResourceActions } from "./ops/ResourceActions";
 
 export interface DrawerTarget {
@@ -67,38 +66,6 @@ export function ResourceDrawer({ target, status, basics, onCommand, onClose }: {
       <RecentChanges target={target} />
       <ObjectEvents target={target} />
     </Drawer>
-  );
-}
-
-function RecentChanges({ target }: { target: DrawerTarget }) {
-  const { t } = useI18n();
-  const s = t.ui.resources;
-  const now = useNow(60_000);
-  const { clusterId } = useCurrentCluster();
-  const entity = `${target.namespace || "_cluster"}/${target.kind}/${target.name}`;
-  const query = useQuery(changesQuery(clusterId, { entity, limit: 20 }));
-  return (
-    <div>
-      <h2>{s.drawer.changes}</h2>
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.drawer.noChanges}>
-        {(d) => (
-          <div>
-            {d.items.map((c) => {
-              const text = changeText(c, s);
-              return (
-                <div key={c.id} className="inc done">
-                  <Dot tone="" />
-                  <b>
-                    {shortDateTime(c.at, now)} · {text.title}
-                  </b>
-                  {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </QueryBlock>
-    </div>
   );
 }
 

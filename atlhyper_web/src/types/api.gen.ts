@@ -180,6 +180,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 依赖图（入口 / 网关与前端 / 业务 / 数据 四层；入口是 Ingress 的域名） */
+        get: operations["getServiceMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/services/{namespace}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、同名工作负载的配置与它的 K8s 事件） */
+        get: operations["getServiceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ops/preview": {
         parameters: {
             query?: never;
@@ -710,6 +744,92 @@ export interface components {
             };
             /** @description code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据） */
             status: components["schemas"]["ViewStatus"];
+        };
+        ServiceDetailView: {
+            service: components["schemas"]["ServiceRow"];
+            /** @description 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null。环境变量只给个数 */
+            workload: {
+                /** @enum {string} */
+                kind: "deployment" | "statefulset" | "daemonset";
+                name: string;
+                ready: number;
+                desired: number;
+                containers: {
+                    name: string;
+                    image: string;
+                    cpuRequest: string;
+                    cpuLimit: string;
+                    memoryRequest: string;
+                    memoryLimit: string;
+                }[];
+                configMaps: string[];
+                envCount: number;
+            } | null;
+            /** @description 最近 1 小时、每分钟一点；at 是 UTC 的 RFC 3339 */
+            series: {
+                at: string[];
+                rps: number[];
+                errorPct: number[];
+                p50Ms: number[];
+                p95Ms: number[];
+                p99Ms: number[];
+            };
+            /** @description 接口，按 P95 从慢到快 */
+            operations: {
+                name: string;
+                rps: number;
+                errorPct: number;
+                p50Ms: number;
+                p95Ms: number;
+                p99Ms: number;
+            }[];
+            /** @description 谁调用它，按每秒调用数 */
+            callers: components["schemas"]["ServiceCall"][];
+            /** @description 它调用谁，按时间占比 */
+            callees: components["schemas"]["ServiceCall"][];
+            /** @description 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前 */
+            events: components["schemas"]["EventLog"][];
+        };
+        ServiceMapView: {
+            /** @description 按层（entry → edge → app → data）再按名字排 */
+            nodes: {
+                id: string;
+                /** @enum {string} */
+                kind: "entry" | "service" | "database";
+                /** @enum {string} */
+                tier: "entry" | "edge" | "app" | "data";
+                name: string;
+                /** @description 入口与数据库为空串 */
+                namespace: string;
+                rps: number;
+                errorPct: number;
+                /** @description 入口没有链路统计，三个数为 0 */
+                p95Ms: number;
+                status: components["schemas"]["ViewStatus"];
+            }[];
+            edges: {
+                source: string;
+                target: string;
+                rps: number;
+                timeSharePct: number;
+                /**
+                 * @description 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
+                 * @enum {string}
+                 */
+                tone: "ok" | "warn" | "crit" | "unknown";
+            }[];
+        };
+        ServiceCall: {
+            name: string;
+            /** @description 数据库等非服务节点为空串 */
+            namespace: string;
+            /** @enum {string} */
+            type: "service" | "database";
+            rps: number;
+            avgMs: number;
+            errorPct: number;
+            /** @description 只对 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100） */
+            timeSharePct: number;
         };
         OpsPreview: {
             kind: string;
@@ -2068,6 +2188,92 @@ export interface operations {
                 };
             };
             /** @description 这个集群还没有链路数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceMap: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceMapView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有拓扑数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                /** @description 链路数据里的服务名 */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceDetailView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 链路数据里没有这个服务，或这个集群还没有链路数据 */
             404: {
                 headers: {
                     [name: string]: unknown;
