@@ -1,0 +1,45 @@
+"use client";
+
+/**
+ * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测。
+ */
+import type { IncidentDetail } from "@/api/aiops";
+import { useI18n } from "@/i18n/context";
+import { fillTemplate } from "@/lib/incident/view-format";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Card, Empty } from "@/ui/primitives/layout";
+
+export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
+  const { t } = useI18n();
+  const d = t.aiops.detail;
+  const sev = t.aiops.severityLevel as Record<string, string>;
+  const now = useNow(60_000);
+  const items = detail.timelineView;
+  return (
+    <Card title={d.timelineTitle} className="c12">
+      {items.length === 0 ? (
+        <Empty>{d.timelineEmpty}</Empty>
+      ) : (
+        <ol className="tl wide">
+          {items.map((x, i) => {
+            const extra: string[] = [];
+            if (x.kind === "severity_raised" && x.severity) extra.push(fillTemplate(d.timelineSeverityRaisedTo, { severity: sev[x.severity] ?? x.severity }));
+            if (x.risk !== null && x.risk !== undefined) extra.push(fillTemplate(d.timelineRisk, { risk: Math.round(x.risk) }));
+            if (x.kind === "anomaly" && x.count) extra.push(fillTemplate(d.timelineAnomalyMerged, { count: x.count, first: shortDateTime(x.firstAt, now), last: shortDateTime(x.lastAt, now) }));
+            return (
+              <li key={`${x.at}-${x.kind}-${i}`}>
+                <time>{shortDateTime(x.at, now)}</time>
+                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : ""}`} />
+                <span>
+                  {d.timelineKind[x.kind] ?? d.timelineUnknownKind}
+                  {extra.length > 0 && <span className="mut2"> · {extra.join(" · ")}</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </Card>
+  );
+}

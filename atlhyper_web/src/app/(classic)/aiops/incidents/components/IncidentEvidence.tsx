@@ -2,8 +2,8 @@
 
 import { useI18n } from "@/i18n/context";
 import type { IncidentEvidence as IncidentEvidenceItem } from "@/types/incident-view";
-import { formatShortTime } from "./incident-format";
-import { evidenceTone, fillTemplate, signalReasonText, type EvidenceTone } from "./incident-view-format";
+import { formatShortTime } from "@/lib/incident/format";
+import { evidenceTone, fillTemplate, signalReasonText, type EvidenceTone } from "@/lib/incident/view-format";
 
 const TONE_BARS: Record<EvidenceTone, string> = {
   red: "bg-red-500",

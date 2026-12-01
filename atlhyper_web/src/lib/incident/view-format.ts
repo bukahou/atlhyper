@@ -6,7 +6,7 @@
  */
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { IncidentDetailView, IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
-import { formatDuration, formatShortTime } from "./incident-format";
+import { formatDuration, formatShortTime } from "./format";
 
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
 

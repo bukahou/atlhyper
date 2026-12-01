@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/i18n/context";
 import { levelBadgeClass } from "@/lib/risk";
-import { INCIDENT_STATE_COLORS } from "./incident-format";
+import { INCIDENT_STATE_COLORS } from "@/lib/incident/format";
 
 export const BADGE_CLASS = "inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-full font-medium whitespace-nowrap";
 

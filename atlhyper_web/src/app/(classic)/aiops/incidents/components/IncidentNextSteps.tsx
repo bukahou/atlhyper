@@ -12,7 +12,7 @@ import type { IncidentSubject } from "@/lib/entity-key";
 import type { Permission } from "@/types/auth";
 import type { IncidentMember } from "@/types/incident-view";
 import { buildNextSteps, type IncidentNextStep } from "./incident-next-steps";
-import { fillTemplate } from "./incident-view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 
 const BUTTON = "inline-flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors";
 const NORMAL = `${BUTTON} border-[var(--border-color)] text-default hover:bg-[var(--hover-bg)]`;

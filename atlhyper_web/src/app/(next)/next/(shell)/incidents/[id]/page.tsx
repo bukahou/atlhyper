@@ -1,0 +1,84 @@
+"use client";
+
+/**
+ * 一起事件（/next/incidents/{id}）：主体与严重度、状态说明、顶上那句（按后端的主证据与影响数字拼）、影响数字、
+ * 关键证据、成员、归并关系、时间线。故障链（C1）与调查结果（C4）后续加在上面。
+ */
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { useI18n } from "@/i18n/context";
+import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/view-format";
+import { incidentDetailQuery } from "@/queries/aiops";
+import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { Btn, Pill, Tag } from "@/ui/primitives/basic";
+import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
+import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
+import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
+import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
+
+export default function IncidentDetailPage() {
+  const { t } = useI18n();
+  const s = t.ui.incidents;
+  const d = t.aiops.detail;
+  const id = decodeURIComponent(useParams<{ id: string }>().id ?? "");
+  const query = useQuery(incidentDetailQuery(id));
+  const x = query.data;
+  useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x?.subjectName ?? id }]);
+  const notFound = !x && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+
+  if (notFound) {
+    return (
+      <main className="content">
+        <Card className="c12">
+          <Empty>{s.detail.notFound}</Empty>
+          <div className="card-bd">
+            <Btn small href={paths.incidents()}>{s.title}</Btn>
+          </div>
+        </Card>
+      </main>
+    );
+  }
+  if (!x) {
+    return (
+      <main className="content">
+        <Card className="c12">
+          <QueryBlock query={query}>{() => null}</QueryBlock>
+        </Card>
+      </main>
+    );
+  }
+  const live = isActive(x.state);
+  const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
+  const sentence = headlineSentence(
+    { headline: x.headline, impact: x.impact, subjectType: x.subjectType, subjectTypeLabel: typeLabel, hasDetections: x.timelineView.some((i) => i.kind === "anomaly") },
+    d,
+  );
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={
+          <span className="row wrap">
+            <span className="mono">{x.subjectName}</span>
+            <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
+            <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
+          </span>
+        }
+        desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
+      />
+      <AiLine className="c12">
+        <b>{sentence}</b>
+        <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
+      </AiLine>
+      <IncidentEvidenceCard detail={x} />
+      <IncidentMembersCard detail={x} />
+      <IncidentLinksCard detail={x} />
+      <IncidentTimelineCard detail={x} />
+    </main>
+  );
+}

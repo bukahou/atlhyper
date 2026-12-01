@@ -7,6 +7,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import {
+  getIncidentsOverview,
   getClusterRisk,
   getEntityBaseline,
   getEntityRiskDetail,
@@ -152,5 +153,16 @@ export function incidentPatternsQuery(clusterId: string, entityKey: string) {
     queryKey: aiopsKeys.incidentPatterns(clusterId, entityKey),
     queryFn: ({ signal }) => getIncidentPatterns(clusterId, entityKey, undefined, signal),
     enabled: clusterId !== "" && entityKey !== "",
+  });
+}
+
+/** 新界面事件页的汇总；tz 是看的人的设备时区（后端只用它切天） */
+export function incidentsOverviewQuery(clusterId: string, tz: string) {
+  return queryOptions({
+    queryKey: aiopsKeys.incidentsOverview(clusterId, tz),
+    queryFn: ({ signal }) => getIncidentsOverview(clusterId, tz, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "",
   });
 }

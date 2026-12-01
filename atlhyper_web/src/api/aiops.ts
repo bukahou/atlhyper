@@ -410,3 +410,10 @@ export async function triggerAnalysis(incidentId: string): Promise<{ message: st
 export async function getAnalysisStatus(incidentId: string, signal?: AbortSignal): Promise<AnalysisStatus> {
   return (await get<{ message: string; data: AnalysisStatus }>("/api/v2/aiops/ai/analyze/status", { incidentId }, signal)).data.data;
 }
+
+/** 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）。类型由 api/openapi.yaml 生成 */
+export type IncidentsOverview = import("@/types/api.gen").components["schemas"]["IncidentsOverview"];
+
+export async function getIncidentsOverview(clusterId: string, tz: string, signal?: AbortSignal): Promise<IncidentsOverview> {
+  return (await get<IncidentsOverview>("/api/v2/aiops/incidents/overview", { cluster_id: clusterId, tz }, signal)).data;
+}

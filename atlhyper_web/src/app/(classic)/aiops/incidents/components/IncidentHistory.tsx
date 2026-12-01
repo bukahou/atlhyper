@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/context";
 import type { IncidentDetail, IncidentPattern } from "@/api/aiops";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { incidentPatternsQuery } from "@/queries/aiops";
-import { formatDuration } from "./incident-format";
+import { formatDuration } from "@/lib/incident/format";
 
 /**
  * 这个主体的历史模式：undefined = 还在查；null = 没有同类事件史（没有主体键、或查询失败也按没有算）。

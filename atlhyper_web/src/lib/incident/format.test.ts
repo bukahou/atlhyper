@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatShortTime } from "./incident-format";
+import { formatDuration, formatShortTime } from "./format";
 
 describe("formatDuration", () => {
   it("不到一小时显示分钟数（四舍五入）", () => {

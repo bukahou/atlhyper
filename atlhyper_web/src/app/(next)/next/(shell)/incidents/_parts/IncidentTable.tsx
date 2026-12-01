@@ -1,0 +1,63 @@
+"use client";
+
+/**
+ * 全部事件：主体名与类型、严重度、开始、持续（后端给）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
+ */
+import type { Incident } from "@/api/aiops";
+import { useI18n } from "@/i18n/context";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
+import { Table } from "@/ui/primitives/table";
+import { paths } from "@/ui/paths";
+
+/** 峰值风险的颜色按后端给的等级（⛔ 不在前端按分数分档） */
+const RISK_TONE: Record<string, Tone> = { critical: "crit", high: "crit", medium: "warn" };
+
+export function IncidentTable({ incidents }: { incidents: Incident[] }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents;
+  const now = useNow(60_000);
+  return (
+    <Table
+      label={s.table.title}
+      columns={[
+        { key: "incident", header: s.table.incident, width: "minmax(220px,2.2fr)" },
+        { key: "severity", header: s.table.severity, width: "72px" },
+        { key: "started", header: s.table.started, width: "110px" },
+        { key: "duration", header: s.table.duration, width: "120px" },
+        { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
+        { key: "state", header: "", width: "96px", align: "right" },
+      ]}
+      rows={incidents.map((x) => {
+        const tone = SEVERITY_TONE[x.severity] ?? "";
+        const live = isActive(x.state);
+        return {
+          key: x.id,
+          href: paths.incident(x.id),
+          cells: {
+            incident: (
+              <span className="two">
+                <b>{x.subjectName}</b>
+                <small>
+                  {s.subjectType[x.subjectType] ?? x.subjectType}
+                  {x.subjectNamespace && ` · ${x.subjectNamespace}`}
+                </small>
+              </span>
+            ),
+            severity: <Tag tone={tone}>{s.severity[x.severity] ?? x.severity}</Tag>,
+            started: <span className="num">{shortDateTime(x.startedAt, now)}</span>,
+            duration: <span className={`num${live ? " hot" : ""}`}>{durationLabel(x.durationS, s.duration)}</span>,
+            risk: (
+              <MeterValue value={x.peakRisk} tone={RISK_TONE[x.peakRiskLevel] ?? ""}>
+                {Math.round(x.peakRisk)}
+              </MeterValue>
+            ),
+            state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
+          },
+        };
+      })}
+    />
+  );
+}

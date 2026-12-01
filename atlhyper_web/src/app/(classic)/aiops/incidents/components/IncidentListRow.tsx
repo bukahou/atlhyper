@@ -6,9 +6,9 @@ import { useI18n } from "@/i18n/context";
 import { RiskBadge } from "@/components/aiops/RiskBadge";
 import { EntityLink } from "@/components/aiops/EntityLink";
 import { BADGE_CLASS, IncidentSeverityBadge, IncidentStateBadge } from "./IncidentBadges";
-import { formatDuration, formatShortTime } from "./incident-format";
+import { formatDuration, formatShortTime } from "@/lib/incident/format";
 import { rootTagLabel, type IncidentListRowView } from "./incident-grouping-format";
-import { fillTemplate } from "./incident-view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 import { SubjectTitle } from "./SubjectTitle";
 
 /** ID | 状态 | 严重度 | 主体（+ 风险最高的成员） | 峰值 | 开始 | 持续 | 复发 | 升级时间 */
