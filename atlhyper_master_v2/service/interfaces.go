@@ -330,6 +330,15 @@ type Query interface {
 	QueryAbout
 	QueryChanges
 	QueryServices
+	QuerySLOView
+}
+
+// QuerySLOView SLO 入口页的组装（门面上组合 OTel 与 SLO 两个小服务）
+type QuerySLOView interface {
+	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
+	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLODomainDetail(ctx context.Context, clusterID, host, timeRange string) (*model.DomainSLO, error)
+	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
 }
 
 // OpsSLO SLO 写入操作

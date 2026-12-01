@@ -1,4 +1,4 @@
-package slo
+package sloview
 
 import (
 	"testing"
@@ -56,7 +56,7 @@ func TestServiceKeysForDomain(t *testing.T) {
 	}
 
 	t.Run("按真实域名反查到 serviceKey", func(t *testing.T) {
-		got := serviceKeysForDomain("geass-api.bukahou.com", ingress, nil)
+		got := ServiceKeysForDomain("geass-api.bukahou.com", ingress, nil)
 		if len(got) != 1 || !got["geass-v3/geass-gateway"] {
 			t.Errorf("= %v，期望 {geass-v3/geass-gateway}", got)
 		}
@@ -66,7 +66,7 @@ func TestServiceKeysForDomain(t *testing.T) {
 		mappings := []*model.SLORouteMapping{
 			{ServiceKey: "ns-a/svc-a"}, {ServiceKey: "ns-b/svc-b"},
 		}
-		got := serviceKeysForDomain("geass-api.bukahou.com", ingress, mappings)
+		got := ServiceKeysForDomain("geass-api.bukahou.com", ingress, mappings)
 		if len(got) != 2 || !got["ns-a/svc-a"] || !got["ns-b/svc-b"] {
 			t.Errorf("= %v，期望映射表里的两个", got)
 		}
@@ -74,14 +74,14 @@ func TestServiceKeysForDomain(t *testing.T) {
 
 	t.Run("传的本来就是 serviceKey 时原样返回", func(t *testing.T) {
 		// V1 端点与旧链接仍可能直接传 serviceKey
-		got := serviceKeysForDomain("geass-v3/geass-gateway", ingress, nil)
+		got := ServiceKeysForDomain("geass-v3/geass-gateway", ingress, nil)
 		if len(got) != 1 || !got["geass-v3/geass-gateway"] {
 			t.Errorf("= %v", got)
 		}
 	})
 
 	t.Run("完全查不到时退回原值 —— 宁可查空也不要 panic", func(t *testing.T) {
-		got := serviceKeysForDomain("unknown.example.com", ingress, nil)
+		got := ServiceKeysForDomain("unknown.example.com", ingress, nil)
 		if len(got) != 1 || !got["unknown.example.com"] {
 			t.Errorf("= %v", got)
 		}
@@ -92,7 +92,7 @@ func TestServiceKeysForDomain(t *testing.T) {
 			{ServiceKey: "ns/svc-1", DisplayName: "shared.example.com"},
 			{ServiceKey: "ns/svc-2", DisplayName: "shared.example.com"},
 		}
-		got := serviceKeysForDomain("shared.example.com", multi, nil)
+		got := ServiceKeysForDomain("shared.example.com", multi, nil)
 		if len(got) != 2 {
 			t.Errorf("= %v，期望两个后端都在", got)
 		}
@@ -115,25 +115,25 @@ func TestIngressForLookup_PrefersWindow(t *testing.T) {
 	}
 
 	t.Run("窗口有数据时用窗口的", func(t *testing.T) {
-		got := ingressForLookup(windowed, recent)
+		got := IngressForLookup(windowed, recent)
 		if len(got) != 2 {
 			t.Fatalf("= %d 条，期望用窗口里的 2 条", len(got))
 		}
-		keys := serviceKeysForDomain("geass-api.bukahou.com", got, nil)
+		keys := ServiceKeysForDomain("geass-api.bukahou.com", got, nil)
 		if !keys["geass-v3/geass-gateway"] {
 			t.Errorf("低流量服务应能反查到: %v", keys)
 		}
 	})
 
 	t.Run("窗口为空时退回 5 分钟列表", func(t *testing.T) {
-		got := ingressForLookup(nil, recent)
+		got := IngressForLookup(nil, recent)
 		if len(got) != 1 || got[0].ServiceKey != "atlhyper/atlhyper-web" {
 			t.Errorf("= %v", got)
 		}
 	})
 
 	t.Run("都为空时返回空而非 panic", func(t *testing.T) {
-		if got := ingressForLookup(nil, nil); len(got) != 0 {
+		if got := IngressForLookup(nil, nil); len(got) != 0 {
 			t.Errorf("= %v", got)
 		}
 	})
