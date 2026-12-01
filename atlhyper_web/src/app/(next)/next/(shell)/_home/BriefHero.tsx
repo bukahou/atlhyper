@@ -121,7 +121,7 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
               {h.actions.incidents}
             </Btn>
           )}
-          <Btn href={paths.ask()} icon="spark">
+          <Btn href={paths.ask()} icon="spark" onClick={incident && b.incidentId ? () => setAskDraft(fill(t.ui.incidents.investigation.followUpQ, { id: b.incidentId ?? "", subject: text(b.title) })) : undefined}>
             {incident ? h.actions.ask : h.actions.askCalm}
           </Btn>
         </div>

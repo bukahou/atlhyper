@@ -59,6 +59,8 @@ export const incidentsZh = {
     steps: "调查过程（{n} 步）",
     meta: "{time} · 用时 {d} · {model}",
     legacy: "这是改版前的报告，只有文字结论。",
+    followUp: "让它接着查",
+    followUpQ: "接着调查事件 {id}（{subject}）：现在情况怎么样？根因能确定吗？",
   },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" },
 };

@@ -78,7 +78,7 @@ export default function IncidentDetailPage() {
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
       </AiLine>
       <IncidentChainCard id={id} />
-      <InvestigationCard id={id} />
+      <InvestigationCard id={id} subject={x.subjectName} />
       <IncidentEvidenceCard detail={x} />
       <IncidentMembersCard detail={x} />
       <IncidentLinksCard detail={x} />

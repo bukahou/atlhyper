@@ -18,6 +18,8 @@ import { delayLabel } from "@/ui/incidents/format";
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
+import { setAskDraft } from "@/ui/ask/pending";
+import { paths } from "@/ui/paths";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 function Points({ points, empty }: { points: InvestigationPoint[]; empty: string }) {
@@ -95,7 +97,7 @@ function Findings({ x }: { x: IncidentInvestigation }) {
   );
 }
 
-export function InvestigationCard({ id }: { id: string }) {
+export function InvestigationCard({ id, subject }: { id: string; subject: string }) {
   const { t } = useI18n();
   const s = t.ui.incidents.investigation;
   const can = useCan();
@@ -105,7 +107,17 @@ export function InvestigationCard({ id }: { id: string }) {
   const start = useMutation(triggerAnalysisMutation(id));
   const now = useNow(60_000);
   return (
-    <Card title={s.title} className="c12">
+    <Card
+      title={s.title}
+      aside={
+        can("ai.chat") && (
+          <Btn small icon="spark" href={paths.ask()} onClick={() => setAskDraft(fill(s.followUpQ, { id, subject }))}>
+            {s.followUp}
+          </Btn>
+        )
+      }
+      className="c12"
+    >
       {!allowed ? (
         <div className="card-bd">
           <Locked need="ai.analyze" />

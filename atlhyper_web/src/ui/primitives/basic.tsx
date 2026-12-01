@@ -57,7 +57,7 @@ export function Btn({ children, variant = "", small, icon, href, onClick, disabl
       {children}
     </>
   );
-  if (href) return <UiLink href={href} className={cls} title={title}>{inner}</UiLink>;
+  if (href) return <UiLink href={href} className={cls} title={title} onClick={onClick}>{inner}</UiLink>;
   return (
     <button type={type} className={cls} onClick={onClick} disabled={disabled} title={title}>
       {inner}
