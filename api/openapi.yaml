@@ -456,6 +456,216 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/deployments:
+    get:
+      operationId: listDeployments
+      summary: Deployment 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sDeploymentItem'
+                  total:
+                    type: integer
+  /api/v2/statefulsets:
+    get:
+      operationId: listStatefulSets
+      summary: StatefulSet 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sStatefulSetItem'
+                  total:
+                    type: integer
+  /api/v2/daemonsets:
+    get:
+      operationId: listDaemonSets
+      summary: DaemonSet 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sDaemonSetItem'
+                  total:
+                    type: integer
+  /api/v2/jobs:
+    get:
+      operationId: listJobs
+      summary: Job 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sJobItem'
+                  total:
+                    type: integer
+  /api/v2/cronjobs:
+    get:
+      operationId: listCronJobs
+      summary: CronJob 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sCronJobItem'
+                  total:
+                    type: integer
+  /api/v2/pods:
+    get:
+      operationId: listPods
+      summary: Pod 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sPodItem'
+                  total:
+                    type: integer
+  /api/v2/services:
+    get:
+      operationId: listK8sServices
+      summary: K8s Service 列表（资源清单用；状态与派生字段由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sServiceItem'
+                  total:
+                    type: integer
   /api/v2/ops/preview:
     get:
       operationId: getOpsPreview
@@ -2179,6 +2389,256 @@ components:
         timeSharePct:
           type: number
           description: 只对 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
+    K8sDeploymentItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, image, replicas, labelCount, annoCount, createdAt, readyText, updatedAt, status]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        image:
+          type: string
+        replicas:
+          type: string
+        labelCount:
+          type: integer
+        annoCount:
+          type: integer
+        createdAt:
+          type: string
+        readyText:
+          type: string
+        updatedAt:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+    K8sStatefulSetItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, replicas, ready, current, updated, available, createdAt, age, serviceName, readyText, updatedAt, status, image, storage]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        replicas:
+          type: integer
+        ready:
+          type: integer
+        current:
+          type: integer
+        updated:
+          type: integer
+        available:
+          type: integer
+        createdAt:
+          type: string
+        age:
+          type: string
+        serviceName:
+          type: string
+        readyText:
+          type: string
+        updatedAt:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        image:
+          type: string
+        storage:
+          type: string
+    K8sDaemonSetItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, desired, current, ready, available, misscheduled, createdAt, age, readyText, updatedAt, status, image]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        desired:
+          type: integer
+        current:
+          type: integer
+        ready:
+          type: integer
+        available:
+          type: integer
+        misscheduled:
+          type: integer
+        createdAt:
+          type: string
+        age:
+          type: string
+        readyText:
+          type: string
+        updatedAt:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        image:
+          type: string
+    K8sJobItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, active, succeeded, failed, complete, startTime, finishTime, createdAt, age, durationSeconds, result]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        active:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        complete:
+          type: boolean
+        startTime:
+          type: string
+        finishTime:
+          type: string
+        createdAt:
+          type: string
+        age:
+          type: string
+        durationSeconds:
+          type: integer
+          nullable: true
+        result:
+          $ref: '#/components/schemas/K8sJobResult'
+    K8sCronJobItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, schedule, suspend, activeJobs, lastScheduleTime, lastSuccessfulTime, createdAt, age, lastRun]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        schedule:
+          type: string
+        suspend:
+          type: boolean
+        activeJobs:
+          type: integer
+        lastScheduleTime:
+          type: string
+        lastSuccessfulTime:
+          type: string
+        createdAt:
+          type: string
+        age:
+          type: string
+        lastRun:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/K8sCronJobLastRun'
+    K8sPodItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, deployment, ready, phase, statusLevel, restarts, cpuText, memoryText, startTime, node, usage]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        deployment:
+          type: string
+        ready:
+          type: string
+        phase:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        statusReason:
+          type: string
+        restarts:
+          type: integer
+        cpuText:
+          type: string
+        memoryText:
+          type: string
+        startTime:
+          type: string
+        node:
+          type: string
+        age:
+          type: string
+        usage:
+          $ref: '#/components/schemas/K8sPodUsage'
+    K8sServiceItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, type, clusterIP, ports, protocol, selector, createdAt, pods]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        type:
+          type: string
+        clusterIP:
+          type: string
+        ports:
+          type: string
+        protocol:
+          type: string
+        selector:
+          type: string
+        createdAt:
+          type: string
+        pods:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/K8sServicePods'
+    K8sPodUsage:
+      type: object
+      additionalProperties: false
+      description: 用量占上限的百分比；没有上限或没有用量读数时为 null
+      required: [cpuLimitPct, memoryLimitPct]
+      properties:
+        cpuLimitPct:
+          type: number
+          nullable: true
+        memoryLimitPct:
+          type: number
+          nullable: true
+    K8sJobResult:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          type: string
+          enum: [running, succeeded, failed, pending]
+    K8sCronJobLastRun:
+      type: object
+      additionalProperties: false
+      description: 它创建的 Job 里开始得最晚的一个
+      required: [at, result, durationSeconds]
+      properties:
+        at:
+          type: string
+        result:
+          $ref: '#/components/schemas/K8sJobResult'
+        durationSeconds:
+          type: integer
+          nullable: true
+    K8sServicePods:
+      type: object
+      additionalProperties: false
+      description: 取自 EndpointSlice 的就绪数 / 总数
+      required: [ready, total]
+      properties:
+        ready:
+          type: integer
+        total:
+          type: integer
     OpsPreview:
       type: object
       additionalProperties: false

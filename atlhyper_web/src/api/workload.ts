@@ -1,4 +1,3 @@
-import type { RowStatus } from "@/types/cluster";
 /**
  * Workload API (StatefulSet & DaemonSet)
  *
@@ -174,42 +173,11 @@ export interface DaemonSetDetail {
 // 列表项类型（从 API 嵌套结构中提取 summary 字段）
 // ============================================================
 
-export interface DaemonSetListItem {
-  name: string;
-  namespace: string;
-  desired: number;
-  current: number;
-  ready: number;
-  available: number;
-  misscheduled: number;
-  createdAt: string;
-  age: string;
-  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态、第一个容器的镜像 */
-  readyText: string;
-  updatedAt: string;
-  status: RowStatus;
-  image: string;
-}
+/** DaemonSetListItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type DaemonSetListItem = import("@/types/api.gen").components["schemas"]["K8sDaemonSetItem"];
 
-export interface StatefulSetListItem {
-  name: string;
-  namespace: string;
-  replicas: number;
-  ready: number;
-  current: number;
-  updated: number;
-  available: number;
-  createdAt: string;
-  age: string;
-  serviceName: string;
-  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态、第一个容器的镜像 */
-  readyText: string;
-  updatedAt: string;
-  status: RowStatus;
-  image: string;
-  /** 每个实例申请的存储，如「data 20Gi」；没有时为空串 */
-  storage: string;
-}
+/** StatefulSetListItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type StatefulSetListItem = import("@/types/api.gen").components["schemas"]["K8sStatefulSetItem"];
 
 // ============================================================
 // 响应类型

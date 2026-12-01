@@ -11,19 +11,8 @@ import type { JobPodTemplate } from "./job";
 // 类型定义（匹配后端 model 响应）
 // ============================================================
 
-export interface CronJobItem {
-  name: string;
-  namespace: string;
-  schedule: string;
-  suspend: boolean;
-  activeJobs: number;
-  lastScheduleTime: string;
-  lastSuccessfulTime: string;
-  createdAt: string;
-  age: string;
-  /** 最近一次跑的情况（它创建的 Job 里开始得最晚的一个）；还没有 Job 时为 null */
-  lastRun: { at: string; result: { code: string }; durationSeconds: number | null } | null;
-}
+/** CronJobItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type CronJobItem = import("@/types/api.gen").components["schemas"]["K8sCronJobItem"];
 
 export interface CronJobDetail {
   name: string;

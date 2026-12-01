@@ -39,24 +39,8 @@ export interface PodOverview {
 /** K8s 资源状态的显示等级（后端判定，状态徽章只按它上色） */
 export type StatusLevel = "success" | "warning" | "error" | "info" | "default";
 
-export interface PodItem {
-  name: string;
-  namespace: string;
-  deployment: string;
-  ready: string;
-  phase: string; // Running, Pending, Failed, Unknown
-  statusLevel: StatusLevel;
-  /** 有容器故障时为其原因代码（如 CrashLoopBackOff） */
-  statusReason?: string;
-  restarts: number;
-  cpuText: string;
-  memoryText: string;
-  startTime: string;
-  node: string;
-  age?: string;
-  /** 当前用量占上限的百分比；没有用量读数、或有容器没设上限时为 null */
-  usage: { cpuLimitPct: number | null; memoryLimitPct: number | null };
-}
+/** PodItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type PodItem = import("@/types/api.gen").components["schemas"]["K8sPodItem"];
 
 // Pod 详情请求
 export interface PodDetailRequest extends NamespaceRequest {
@@ -305,26 +289,8 @@ export interface DeploymentOverview {
   rows: DeploymentItem[];
 }
 
-// Deployment 列表项 - 匹配后端 API 返回格式
-/** 列表一行的状态标签：颜色 + 代码（前端按代码出文字） */
-export interface RowStatus {
-  tone: "ok" | "warn" | "crit" | "unknown";
-  code: string;
-}
-
-export interface DeploymentItem {
-  name: string;
-  namespace: string;
-  image: string;
-  replicas: string; // "1/1" 格式
-  labelCount: number;
-  annoCount: number;
-  createdAt: string;
-  /** 新界面资源清单：就绪「3 / 3」、上次更新（RFC 3339）、状态（ready / updating / degraded / down / stopped） */
-  readyText: string;
-  updatedAt: string;
-  status: RowStatus;
-}
+/** DeploymentItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type DeploymentItem = import("@/types/api.gen").components["schemas"]["K8sDeploymentItem"];
 
 // Deployment 详情请求
 export interface DeploymentDetailRequest extends NamespaceRequest {
@@ -535,18 +501,8 @@ export interface ServiceOverview {
 }
 
 // Service 列表项 - 匹配后端 API 返回格式
-export interface ServiceItem {
-  name: string;
-  namespace: string;
-  type: string;
-  clusterIP: string;
-  ports: string;
-  protocol: string;
-  selector: string;
-  createdAt: string;
-  /** 后面的 Pod（EndpointSlice 的就绪数 / 总数）；没有后端信息时为 null */
-  pods: { ready: number; total: number } | null;
-}
+/** ServiceItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type ServiceItem = import("@/types/api.gen").components["schemas"]["K8sServiceItem"];
 
 // Service 详情请求
 export interface ServiceDetailRequest {

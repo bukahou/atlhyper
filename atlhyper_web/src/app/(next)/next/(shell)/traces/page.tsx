@@ -12,7 +12,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { insightQuery } from "@/queries/insight";
-import { apmTracesQuery, tracesOverviewQuery } from "@/queries/observe-apm";
+import { apmCorrelationsQuery, apmTracesQuery, tracesOverviewQuery } from "@/queries/observe-apm";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Scatter } from "@/ui/charts/Scatter";
 import { msText } from "@/ui/format/number";
@@ -23,6 +23,7 @@ import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import { TraceCompare } from "./_parts/TraceCompare";
 import { TraceStats } from "./_parts/TraceStats";
 import { TraceTable } from "@/ui/traces/TraceTable";
 
@@ -44,6 +45,7 @@ export default function TracesPage() {
   const service = picked || overview.data?.service || "";
   const insight = useQuery(insightQuery("traces", clusterId, picked));
   const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read")));
   const units = t.ui.services.units;
   return (
     <main className="content">
@@ -87,7 +89,7 @@ export default function TracesPage() {
         </div>
       ) : (
         <>
-          <section className="card cc c12">
+          <section className="card cc c7">
             <div className="cc-hd">
               <div>
                 <b>{s.scatter.title}</b>
@@ -110,6 +112,7 @@ export default function TracesPage() {
               )}
             </QueryBlock>
           </section>
+          <TraceCompare query={compare} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
             <QueryBlock query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
               {(d) => <TraceTable traces={d.traces} />}
