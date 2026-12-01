@@ -15,6 +15,15 @@ export const servicesZh = {
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知" } as Record<string, string>,
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
+  graph: {
+    title: "依赖图",
+    desc: "谁调用谁。左边是对外的入口，往右是越来越靠后的服务。线越亮，问题越大。",
+    cols: { entry: "入口", edge: "网关与前端", app: "业务", data: "数据" } as Record<string, string>,
+    legend: { ok: "正常", warn: "受波及", crit: "出问题", hint: "点一个方块看它的详情" },
+    empty: "这个集群还没有拓扑数据。",
+    aria: "服务依赖图",
+    side: { open: "打开服务详情", none: "没有。" },
+  },
   detail: {
     notFound: "链路数据里没有这个服务。",
     workloadTag: "{kind} · {ready} / {desired} 个就绪",

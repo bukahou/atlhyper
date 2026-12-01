@@ -1,0 +1,64 @@
+"use client";
+
+/**
+ * 依赖图本体：四列方块与曲线。方块的颜色、线亮不亮都按后端给的状态；位置由 map-layout 排。点方块选中它（右侧看详情）。
+ */
+import type { ServiceMapView } from "@/api/observe-services";
+import { useI18n } from "@/i18n/context";
+import { msText, rpsText } from "@/ui/format/number";
+import { MAP_NODE, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
+
+const toneClass = (t: string) => (t === "warn" || t === "crit" ? t : "");
+
+export function MapCanvas({ graph, selected, onSelect }: { graph: ServiceMapView; selected: string; onSelect: (id: string) => void }) {
+  const { t } = useI18n();
+  const s = t.ui.services;
+  const g = s.graph;
+  const layout = mapLayout(graph.nodes);
+  const sub = (n: ServiceMapView["nodes"][number]) => {
+    if (n.kind === "entry") return "";
+    const rps = rpsText(n.rps, s.units.perSec);
+    return n.kind === "service" ? `${rps} · ${msText(n.p95Ms, s.units)}` : rps;
+  };
+  return (
+    <div className="mapwrap">
+      <svg viewBox={`0 0 ${layout.width} ${layout.height}`} role="img" aria-label={g.aria}>
+        {layout.cols.map((c) => (
+          <text key={c.tier} className="mcol" x={c.x} y={28}>
+            {g.cols[c.tier]}
+          </text>
+        ))}
+        {graph.edges.map((e) => {
+          const d = mapEdgePath(layout, e.source, e.target);
+          if (!d) return null;
+          const hot = e.tone === "crit" || e.tone === "warn";
+          return (
+            <g key={`${e.source}>${e.target}`}>
+              <path className={`me${hot ? " c" : ""}`} d={d} />
+              {hot && <path className="me f flow" d={d} />}
+            </g>
+          );
+        })}
+        {graph.nodes.map((n) => {
+          const p = layout.pos[n.id];
+          if (!p) return null;
+          const tone = toneClass(n.status.tone);
+          return (
+            <g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={() => onSelect(n.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onSelect(n.id)} style={{ cursor: "pointer" }}>
+              <rect className={`mn ${tone}${n.id === selected ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
+              <circle className={`md ${tone}`} cx={p.x + 16} cy={p.y + 17} r={3.5} />
+              <text className="mt1" x={p.x + 28} y={p.y + (sub(n) ? 21 : 27)}>
+                {n.name}
+              </text>
+              {sub(n) && (
+                <text className="mt2" x={p.x + 28} y={p.y + 36}>
+                  {sub(n)}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    </div>
+  );
+}

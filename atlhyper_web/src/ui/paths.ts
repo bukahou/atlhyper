@@ -14,7 +14,6 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 const LEGACY = {
   home: "/overview",
   incidents: "/aiops/incidents",
-  serviceMap: "/aiops/topology",
   logs: "/observe/logs",
   traces: "/observe/apm",
   slo: "/observe/slo",
@@ -35,7 +34,7 @@ export const paths = {
   home: () => LEGACY.home,
   incidents: () => LEGACY.incidents,
   services: () => ui("/services"),
-  serviceMap: () => LEGACY.serviceMap,
+  serviceMap: () => ui("/services/map"),
   /** 服务详情；tab 不给时是概览 */
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),

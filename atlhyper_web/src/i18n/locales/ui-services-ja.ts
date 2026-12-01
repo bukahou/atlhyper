@@ -17,6 +17,15 @@ export const servicesJa: typeof servicesZh = {
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明" },
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
+  graph: {
+    title: "依存関係図",
+    desc: "誰が誰を呼んでいるか。左が外部からの入口で、右に行くほど奥のサービスです。線が明るいほど問題が大きいことを示します。",
+    cols: { entry: "入口", edge: "ゲートウェイとフロント", app: "業務", data: "データ" },
+    legend: { ok: "正常", warn: "影響あり", crit: "問題あり", hint: "ブロックをクリックすると詳細を表示します" },
+    empty: "このクラスターにはまだトポロジーのデータがありません。",
+    aria: "サービスの依存関係図",
+    side: { open: "サービスの詳細を開く", none: "ありません。" },
+  },
   detail: {
     notFound: "トレースデータにこのサービスはありません。",
     workloadTag: "{kind} · {ready} / {desired} 個が準備完了",
