@@ -10,22 +10,8 @@ import { get } from "./request";
 // 类型定义（匹配后端 model 响应）
 // ============================================================
 
-export interface JobItem {
-  name: string;
-  namespace: string;
-  active: number;
-  succeeded: number;
-  failed: number;
-  complete: boolean;
-  startTime: string;
-  finishTime: string;
-  createdAt: string;
-  age: string;
-  /** 开始到结束的秒数；还没结束为 null */
-  durationSeconds: number | null;
-  /** running / succeeded / failed / pending */
-  result: { code: string };
-}
+/** JobItem：列表接口返回的一行，类型由 api/openapi.yaml 生成（字段改动只改后端与规格） */
+export type JobItem = import("@/types/api.gen").components["schemas"]["K8sJobItem"];
 
 // 容器详情（Job/CronJob 的 PodTemplate 使用）
 export interface ContainerSpec {
