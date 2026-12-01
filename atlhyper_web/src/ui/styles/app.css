@@ -10,9 +10,12 @@
   --series:#4F8FF7; --s2:#D95926; --s3:#199E70;
   --crit:#E5484D; --warn:#F5A524; --ok:#30A46C;
   --crit-bg:rgba(229,72,77,.14); --warn-bg:rgba(245,165,36,.13); --ok-bg:rgba(48,164,108,.14); --acc-bg:rgba(127,162,255,.12);
-  --f-ui:var(--font-geist),var(--font-noto-sc),"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
-  --f-mono:var(--font-geist-mono),var(--font-noto-sc),ui-monospace,monospace;
+  --f-cjk:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC";
+  --f-ui:var(--font-geist-sans),var(--f-cjk),system-ui,sans-serif;
+  --f-mono:var(--font-geist-mono),var(--f-cjk),ui-monospace,monospace;
 }
+/* 改动：中文字体里的日文汉字是中文字形，日文界面换成日文的系统字体（同一元素上改 --f-cjk，--f-ui / --f-mono 随之变） */
+:root:lang(ja){--f-cjk:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Yu Gothic",Meiryo,"Noto Sans CJK JP","Source Han Sans JP"}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{height:100%}

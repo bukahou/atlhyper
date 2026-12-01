@@ -686,7 +686,7 @@ export const uiJa: UiTranslations = {
       ["紫やグラデーションで AI を表す", "AtlHyper の発言は同じ強調色に星のアイコンを添える"],
     ],
     type: "文字",
-    typeAside: "UI は Geist、名前と数値は Geist Mono、中国語・日本語は Noto Sans",
+    typeAside: "UI は Geist、名前と数値は Geist Mono、日本語は OS 標準のゴシック体（ヒラギノ角ゴ、游ゴシックなど）",
     typeSamples: [
       ["checkout が遅くなっています", "各ページ最上部の結論"],
       ["インシデント", "ページタイトル"],

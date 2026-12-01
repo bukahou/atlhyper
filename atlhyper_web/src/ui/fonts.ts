@@ -1,11 +1,10 @@
 /**
- * 新界面的字体（构建时下载、随站点提供，运行时浏览器不连 Google）。新界面根布局与全站 404 共用。
+ * 新界面的字体：Geist / Geist Mono 来自字体包（构建不连外网，随站点提供）。
+ * 中文、日文不打包字体，按 <html lang> 回落到系统字体（见 styles/app.css 的 --f-cjk）：
+ * 中文字体里的日文汉字是中文字形，所以两种语言各排各的顺序。新界面根布局与全站 404 共用。
  */
-import { Geist, Geist_Mono, Noto_Sans_SC } from "next/font/google";
+import { GeistMono } from "geist/font/mono";
+import { GeistSans } from "geist/font/sans";
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
-const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
-const notoSansSC = Noto_Sans_SC({ weight: ["400", "500", "700"], variable: "--font-noto-sc", display: "swap", preload: false });
-
-/** 放在 <html> 上的类名：三个字体变量 */
-export const uiFontVariables = `${geist.variable} ${geistMono.variable} ${notoSansSC.variable}`;
+/** 放在 <html> 上的类名：两个字体变量（--font-geist-sans、--font-geist-mono） */
+export const uiFontVariables = `${GeistSans.variable} ${GeistMono.variable}`;
