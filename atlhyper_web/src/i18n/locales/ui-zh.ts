@@ -4,10 +4,12 @@
  */
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
+import { resourcesZh } from "./ui-resources-zh";
 
 export const uiZh = {
   insight: insightZh,
   infra: infraZh,
+  resources: resourcesZh,
   common: {
     save: "保存",
     cancel: "取消",

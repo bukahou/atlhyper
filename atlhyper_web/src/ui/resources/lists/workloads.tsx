@@ -1,0 +1,180 @@
+"use client";
+
+/**
+ * 工作负载五类的清单：Deployment、StatefulSet、DaemonSet、Job、CronJob。状态与结果都由后端给代码。
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { DeploymentItem } from "@/types/cluster";
+import type { DaemonSetListItem, StatefulSetListItem } from "@/api/workload";
+import type { JobItem } from "@/api/job";
+import type { CronJobItem } from "@/api/cronjob";
+import { useI18n } from "@/i18n/context";
+import { cronJobListQuery, daemonSetListQuery, jobListQuery, statefulSetListQuery } from "@/queries/cluster-workload";
+import { deploymentListQuery } from "@/queries/cluster-lists";
+import { fill } from "@/ui/format/template";
+import { ago } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { Tag } from "@/ui/primitives/basic";
+import { KindTable, toneOf, type KindFilter } from "../KindTable";
+
+type Props = { clusterId: string; filter: KindFilter };
+
+const NAME = { key: "name", width: "minmax(150px,1.3fr)" } as const;
+const NS = { key: "namespace", width: "120px" } as const;
+const mono = (v: string) => <span className="mono">{v || "—"}</span>;
+const mut = (v: string) => <span className="mut2">{v}</span>;
+
+function useText() {
+  const { t } = useI18n();
+  const s = t.ui.resources;
+  const now = useNow(30_000);
+  const since = (iso: string) => ago(iso, now, t.ui.time.ago) || s.none;
+  const duration = (sec: number | null) => {
+    if (sec === null) return s.none;
+    if (sec < 120) return fill(s.durationS, { n: sec });
+    if (sec < 7200) return fill(s.durationM, { n: Math.round(sec / 60) });
+    return fill(s.durationH, { n: Math.round(sec / 3600) });
+  };
+  return { s, since, duration };
+}
+
+export function DeploymentList({ clusterId, filter }: Props) {
+  const { s, since } = useText();
+  const query = useQuery(deploymentListQuery(clusterId));
+  return (
+    <KindTable<DeploymentItem>
+      title={s.kinds.deployment}
+      query={query}
+      filter={filter}
+      columns={[
+        { ...NAME, header: s.cols.name },
+        { ...NS, header: s.cols.namespace },
+        { key: "ready", header: s.cols.ready, width: "64px", align: "right" },
+        { key: "image", header: s.cols.image, width: "minmax(170px,1.6fr)" },
+        { key: "updated", header: s.cols.updated, width: "88px", align: "right" },
+        { key: "status", header: "", width: "minmax(80px,auto)", align: "right" },
+      ]}
+      toRow={(d) => ({
+        key: `${d.namespace}/${d.name}`,
+        name: d.name,
+        tone: toneOf(d.status.tone),
+        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: mono(d.image), updated: since(d.updatedAt), status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+      })}
+    />
+  );
+}
+
+export function StatefulSetList({ clusterId, filter }: Props) {
+  const { s } = useText();
+  const query = useQuery(statefulSetListQuery(clusterId));
+  return (
+    <KindTable<StatefulSetListItem>
+      title={s.kinds.statefulset}
+      query={query}
+      filter={filter}
+      columns={[
+        { ...NAME, header: s.cols.name },
+        { ...NS, header: s.cols.namespace },
+        { key: "ready", header: s.cols.ready, width: "64px", align: "right" },
+        { key: "image", header: s.cols.image, width: "minmax(170px,1.6fr)" },
+        { key: "storage", header: s.cols.storage, width: "minmax(100px,1fr)" },
+        { key: "status", header: "", width: "minmax(80px,auto)", align: "right" },
+      ]}
+      toRow={(d) => ({
+        key: `${d.namespace}/${d.name}`,
+        name: d.name,
+        tone: toneOf(d.status.tone),
+        cells: { namespace: mut(d.namespace), ready: <span className="num">{d.readyText}</span>, image: mono(d.image), storage: d.storage || s.none, status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+      })}
+    />
+  );
+}
+
+export function DaemonSetList({ clusterId, filter }: Props) {
+  const { s } = useText();
+  const query = useQuery(daemonSetListQuery(clusterId));
+  return (
+    <KindTable<DaemonSetListItem>
+      title={s.kinds.daemonset}
+      query={query}
+      filter={filter}
+      columns={[
+        { ...NAME, header: s.cols.name },
+        { ...NS, header: s.cols.namespace },
+        { key: "desired", header: s.cols.desired, width: "56px", align: "right" },
+        { key: "ready", header: s.cols.ready, width: "64px", align: "right" },
+        { key: "image", header: s.cols.image, width: "minmax(170px,1.6fr)" },
+        { key: "status", header: "", width: "minmax(80px,auto)", align: "right" },
+      ]}
+      toRow={(d) => ({
+        key: `${d.namespace}/${d.name}`,
+        name: d.name,
+        tone: toneOf(d.status.tone),
+        cells: { namespace: mut(d.namespace), desired: <span className="num">{d.desired}</span>, ready: <span className="num">{d.readyText}</span>, image: mono(d.image), status: <Tag tone={d.status.code === "ready" ? "" : toneOf(d.status.tone)}>{s.workload[d.status.code] ?? d.status.code}</Tag> },
+      })}
+    />
+  );
+}
+
+const JOB_TONE: Record<string, "" | "warn" | "crit" | "ok"> = { failed: "crit", running: "", succeeded: "ok", pending: "" };
+
+export function JobList({ clusterId, filter }: Props) {
+  const { s, since, duration } = useText();
+  const query = useQuery(jobListQuery(clusterId));
+  return (
+    <KindTable<JobItem>
+      title={s.kinds.job}
+      query={query}
+      filter={filter}
+      columns={[
+        { ...NAME, header: s.cols.name },
+        { ...NS, header: s.cols.namespace },
+        { key: "status", header: s.cols.status, width: "80px" },
+        { key: "completed", header: s.cols.completed, width: "56px", align: "right" },
+        { key: "started", header: s.cols.started, width: "88px", align: "right" },
+        { key: "duration", header: s.cols.duration, width: "72px", align: "right" },
+      ]}
+      toRow={(j) => ({
+        key: `${j.namespace}/${j.name}`,
+        name: j.name,
+        tone: JOB_TONE[j.result.code] === "crit" ? "crit" : "",
+        cells: { namespace: mut(j.namespace), status: <Tag tone={JOB_TONE[j.result.code] === "crit" ? "crit" : ""}>{s.job[j.result.code] ?? j.result.code}</Tag>, completed: <span className="num">{j.succeeded}</span>, started: since(j.startTime), duration: duration(j.durationSeconds) },
+      })}
+    />
+  );
+}
+
+export function CronJobList({ clusterId, filter }: Props) {
+  const { s, since, duration } = useText();
+  const query = useQuery(cronJobListQuery(clusterId));
+  return (
+    <KindTable<CronJobItem>
+      title={s.kinds.cronjob}
+      query={query}
+      filter={filter}
+      columns={[
+        { ...NAME, header: s.cols.name },
+        { ...NS, header: s.cols.namespace },
+        { key: "schedule", header: s.cols.schedule, width: "minmax(110px,1fr)" },
+        { key: "lastRun", header: s.cols.lastRun, width: "88px", align: "right" },
+        { key: "lastResult", header: s.cols.lastResult, width: "minmax(110px,auto)" },
+        { key: "suspended", header: s.cols.suspended, width: "72px", align: "right" },
+      ]}
+      toRow={(c) => {
+        const failed = c.lastRun?.result.code === "failed";
+        return {
+          key: `${c.namespace}/${c.name}`,
+          name: c.name,
+          tone: failed ? "crit" : "",
+          cells: {
+            namespace: mut(c.namespace),
+            schedule: mono(c.schedule),
+            lastRun: c.lastRun ? since(c.lastRun.at) : s.none,
+            lastResult: c.lastRun ? <span>{s.job[c.lastRun.result.code] ?? c.lastRun.result.code} · {duration(c.lastRun.durationSeconds)}</span> : s.none,
+            suspended: c.suspend ? <Tag tone="warn">{s.suspended}</Tag> : s.notSuspended,
+          },
+        };
+      }}
+    />
+  );
+}

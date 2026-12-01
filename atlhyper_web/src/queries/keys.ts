@@ -81,6 +81,9 @@ export const clusterKeys = {
   resourceLists,
   resourceList: (kind: ClusterResourceKind, clusterId: string) =>
     ["cluster", `${kind}-list`, { clusterId }] as const,
+  /** 平铺列表（新界面资源清单）：与带卡片统计的概览数据形状不同，键要分开；前缀相同，写操作后一起失效 */
+  resourceFlatList: (kind: ClusterResourceKind, clusterId: string) =>
+    ["cluster", `${kind}-list`, { clusterId, shape: "flat" }] as const,
 
   resourceDetails,
   /** 详情的键带 namespace 与 name：连续点不同行时，显示的一定是最后点的那一行 */

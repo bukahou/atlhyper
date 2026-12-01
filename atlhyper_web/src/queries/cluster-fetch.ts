@@ -260,3 +260,16 @@ export async function getServiceAccountList(params: NamespacedListParams, signal
 export async function getServiceAccountDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
   return (await serviceAccountApi.getServiceAccountDetail(params, signal)).data.data;
 }
+
+// 新界面资源清单用的平铺列表（旧界面用的是带卡片统计的概览接口）
+export async function getDeploymentList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await deploymentApi.getDeploymentList(params, signal)).data.data ?? [];
+}
+
+export async function getServiceList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await serviceApi.getServiceList(params, signal)).data.data ?? [];
+}
+
+export async function getPodList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await podApi.getPodList(params, signal)).data.data ?? [];
+}
