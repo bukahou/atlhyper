@@ -21,6 +21,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -84,6 +85,7 @@ type Master struct {
 	planner       *actions.PlanService
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
+	errorGroups   *errorgroups.Service
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -238,6 +240,8 @@ func NewMaster() (*Master, error) {
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
+	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
+	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
@@ -475,6 +479,7 @@ func NewMaster() (*Master, error) {
 		Planner:        planner,
 		Autonomy:       autonomy,
 		Conditions:     conditions,
+		ErrorGroups:    errorGroups,
 		Detectors:      detectors,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
@@ -496,6 +501,7 @@ func NewMaster() (*Master, error) {
 		planner:      planner,
 		conditions:   conditions,
 		postmortems:  postmortems,
+		errorGroups:  errorGroups,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -540,6 +546,8 @@ func (m *Master) Run(ctx context.Context) error {
 	m.planner.Start()
 	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
 	m.conditions.Start()
+	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的
+	m.errorGroups.Start()
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -598,6 +606,7 @@ func (m *Master) Stop() error {
 
 	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
 	m.conditions.Stop()
+	m.errorGroups.Stop()
 	m.postmortems.Stop()
 	m.planner.Stop()
 

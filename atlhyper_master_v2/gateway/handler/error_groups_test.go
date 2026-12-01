@@ -1,0 +1,136 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeErrorGroups struct {
+	list   errorgroups.ListQuery
+	detail errorgroups.DetailQuery
+	known  []string
+	err    error
+}
+
+func fullErrorItem() model.ErrorGroupItem {
+	return model.ErrorGroupItem{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /checkout",
+		SampleMessage: "context deadline exceeded", Count: 40, Series: []int64{0, 40}, Affected: model.ErrorAffected{Count: 38, Pct: 9.5},
+		FirstSeen: "2026-12-01T02:10:00Z", LastSeen: "2026-12-01T02:59:00Z", State: model.ErrorStateBack, Known: true, IncidentID: "inc-1"}
+}
+
+func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error) {
+	f.list = q
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &model.ErrorGroupList{
+		From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		Rules:   model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
+		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, ByState: model.ErrorStateCounts{Back: 1}},
+		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
+		Items:   []model.ErrorGroupItem{fullErrorItem()}, Truncated: false, ContentHidden: false,
+	}, nil
+}
+
+func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error) {
+	f.detail = q
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &model.ErrorGroupDetail{
+		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
+		Rules:      model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
+		Kills:      []model.ErrorKill{{At: "2026-12-01T02:20:00Z", Pod: "inventory-db-0", Container: "db", Reason: "OOMKilled"}},
+		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}},
+		Stack: &model.ErrorStack{Frames: []model.ErrorStackFrame{{Function: "inventory.(*Client).Reserve", File: "/app/inventory/client.go", Line: 88, Class: "own"}},
+			LibFrames: 0, Truncated: false},
+		Samples:  []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout"}},
+		Logs:     []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Body: "upstream timeout", TraceID: "t1"}},
+		Episodes: []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
+		Locks:    model.ErrorDetailLocks{Content: false, Logs: false},
+	}, nil
+}
+
+func (f *fakeErrorGroups) MarkKnown(_ context.Context, clusterID, fp, actor string) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.known = []string{clusterID, fp, actor}
+	return nil
+}
+
+func TestErrorGroups_Responses(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 17, 0, time.UTC)
+	serve := func(svc errorgroups.ErrorGroups, method, path string) *httptest.ResponseRecorder {
+		h := NewErrorGroupsHandler(svc)
+		h.now = func() time.Time { return now }
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/errors", h.List)
+		mux.HandleFunc("GET /api/v2/errors/{fingerprint}", h.Detail)
+		mux.HandleFunc("POST /api/v2/errors/{fingerprint}/known", h.MarkKnown)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, nil))
+		return rec
+	}
+	f := &fakeErrorGroups{}
+	rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&state=back&service=checkout")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/errors", http.StatusOK, rec.Body.Bytes())
+	if !f.list.To.Equal(time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)) || f.list.To.Sub(f.list.From) != time.Hour || f.list.State != "back" || f.list.Service != "checkout" || f.list.CanReadContent {
+		t.Errorf("since 的终点对齐到 30 秒；访客不给内容：%+v", f.list)
+	}
+
+	rec = serve(f, http.MethodGet, "/api/v2/errors/0123456789abcdef?cluster_id=c1&from=2026-11-30T00:00:00Z&to=2026-11-30T06:00:00Z")
+	if rec.Code != http.StatusOK || f.detail.Fingerprint != "0123456789abcdef" || f.detail.To.Sub(f.detail.From) != 6*time.Hour {
+		t.Fatalf("详情：%d %s %+v", rec.Code, rec.Body, f.detail)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/errors/{fingerprint}", http.StatusOK, rec.Body.Bytes())
+
+	rec = serve(f, http.MethodPost, "/api/v2/errors/0123456789abcdef/known?cluster_id=c1")
+	if rec.Code != http.StatusNoContent || f.known[1] != "0123456789abcdef" || f.known[2] != "unknown" {
+		t.Fatalf("标为已知：%d %+v", rec.Code, f.known)
+	}
+
+	for name, path := range map[string]string{
+		"缺 cluster_id": "/api/v2/errors?since=1h",
+		"since 不是时长":   "/api/v2/errors?cluster_id=c1&since=1",
+		"超过 7 天":       "/api/v2/errors?cluster_id=c1&since=200h",
+		"from 超过 7 天":  "/api/v2/errors?cluster_id=c1&from=2026-11-01T00:00:00Z&to=2026-11-30T00:00:00Z",
+		"不认识的 state":   "/api/v2/errors?cluster_id=c1&state=hot",
+	} {
+		rec := serve(&fakeErrorGroups{}, http.MethodGet, path)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s：期望 400，实际 %d", name, rec.Code)
+		}
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/errors", http.StatusBadRequest, rec.Body.Bytes())
+	}
+
+	cases := map[error]int{
+		model.ErrErrorGroupNotFound: http.StatusNotFound,
+		errorgroups.ErrAgentQuery:   http.StatusBadGateway,
+		model.ErrClusterOffline:     http.StatusServiceUnavailable,
+		context.DeadlineExceeded:    http.StatusGatewayTimeout,
+	}
+	for err, code := range cases {
+		rec := serve(&fakeErrorGroups{err: err}, http.MethodGet, "/api/v2/errors/0123456789abcdef?cluster_id=c1")
+		if rec.Code != code {
+			t.Errorf("%v：期望 %d，实际 %d", err, code, rec.Code)
+		}
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/errors/{fingerprint}", code, rec.Body.Bytes())
+	}
+	if rec := serve(&fakeErrorGroups{err: model.ErrErrorGroupNotFound}, http.MethodPost, "/api/v2/errors/0123456789abcdef/known?cluster_id=c1"); rec.Code != http.StatusNotFound {
+		t.Errorf("标不存在的：%d", rec.Code)
+	}
+	if rec := serve(nil, http.MethodGet, "/api/v2/errors?cluster_id=c1"); rec.Code != http.StatusNotFound {
+		t.Errorf("没接上：%d", rec.Code)
+	}
+}

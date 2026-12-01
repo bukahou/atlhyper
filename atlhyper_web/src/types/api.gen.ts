@@ -386,6 +386,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；样例信息要 traces.read（没有时为空串） */
+        get: operations["listErrorGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/errors/{fingerprint}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一种错误：次数曲线、出错的请求有什么共同点、出错的位置、样例、日志、以前出现过的几回（堆栈与样例要 traces.read，日志要 logs.read） */
+        get: operations["getErrorGroup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/errors/{fingerprint}/known": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 标为已知（之后再变多时照样标「变多」） */
+        post: operations["markErrorGroupKnown"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -1609,6 +1660,172 @@ export interface components {
         ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature";
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius";
+        /**
+         * @description new 新出现；back 又出现（之前安静了 quietHours 小时）；rising 变多（≥ 过去同一时段平均的 risingFactor 倍）；ongoing 持续；known 已知
+         * @enum {string}
+         */
+        ErrorGroupState: "new" | "back" | "rising" | "ongoing" | "known";
+        ErrorGroupRules: {
+            quietHours: number;
+            risingFactor: number;
+            baselineDays: number;
+            /** @description 这段时间能不能比同一时段（超过一天时不能，也就不判变多） */
+            risingApplies: boolean;
+        };
+        ErrorAffected: {
+            /**
+             * Format: int64
+             * @description 涉及的请求（不同的 TraceId）
+             */
+            count: number;
+            /** @description 占这个服务这段时间入口请求的百分比；不知道请求数时为 0 */
+            pct: number;
+        };
+        ErrorGroupItem: {
+            fingerprint: string;
+            service: string;
+            namespace: string;
+            /** @description 错误类型（exception.type）；空串 = 出错的 span 没有异常事件 */
+            type: string;
+            /** @description 出错的操作（span 名） */
+            operation: string;
+            /** @description 一条样例的信息原文（只用于显示）；没有 traces.read 时为空串 */
+            sampleMessage: string;
+            /** Format: int64 */
+            count: number;
+            /** @description 按 stepSeconds 分桶的次数（从 from 起） */
+            series: number[];
+            affectedRequests: components["schemas"]["ErrorAffected"];
+            /** Format: date-time */
+            firstSeen: string;
+            /** Format: date-time */
+            lastSeen: string;
+            state: components["schemas"]["ErrorGroupState"];
+            known: boolean;
+            /** @description 这一回开始时同一时间段的事件；没有为空串 */
+            incidentId: string;
+        };
+        ErrorStateCounts: {
+            new: number;
+            back: number;
+            rising: number;
+            ongoing: number;
+            known: number;
+        };
+        ErrorGroupSummary: {
+            kinds: number;
+            /** Format: int64 */
+            occurrences: number;
+            /** @description 出错的请求占出过错的那些服务入口请求的百分比 */
+            errorRequestPct: number;
+            topService: string;
+            /** Format: int64 */
+            topServiceCount: number;
+            byState: components["schemas"]["ErrorStateCounts"];
+        };
+        ErrorStepCounts: {
+            /** @description 新出现或又出现的那几种 */
+            fresh: number[];
+            old: number[];
+        };
+        ErrorGroupList: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+            rules: components["schemas"]["ErrorGroupRules"];
+            summary: components["schemas"]["ErrorGroupSummary"];
+            perStep: components["schemas"]["ErrorStepCounts"];
+            items: components["schemas"]["ErrorGroupItem"][];
+            /** @description 种类太多，只算了次数最多的那些 */
+            truncated: boolean;
+            /** @description 没有 traces.read，样例信息置空 */
+            contentHidden: boolean;
+        };
+        ErrorStackFrame: {
+            function: string;
+            file: string;
+            /** @description 不知道为 0 */
+            line: number;
+            /**
+             * @description own 自己的代码；lib 标准库、运行时与第三方库
+             * @enum {string}
+             */
+            class: "own" | "lib";
+        };
+        ErrorStack: {
+            /** @description 从出错的那一帧往外 */
+            frames: components["schemas"]["ErrorStackFrame"][];
+            libFrames: number;
+            truncated: boolean;
+        };
+        ErrorKill: {
+            /** Format: date-time */
+            at: string;
+            pod: string;
+            container: string;
+            /** @description K8s 原样（OOMKilled、Error 等） */
+            reason: string;
+        };
+        ErrorDimension: {
+            /** @enum {string} */
+            field: "pod" | "version" | "node";
+            value: string;
+            /** Format: int64 */
+            count: number;
+            pct: number;
+        };
+        ErrorSampleView: {
+            traceId: string;
+            spanId: string;
+            /** Format: date-time */
+            at: string;
+            durationMs: number;
+            pod: string;
+            message: string;
+        };
+        ErrorLogLine: {
+            /** Format: date-time */
+            at: string;
+            service: string;
+            severity: string;
+            body: string;
+            traceId: string;
+        };
+        ErrorEpisodeView: {
+            /** Format: date-time */
+            startedAt: string;
+            /** @description 还没结束为空串 */
+            endedAt: string;
+            /** Format: int64 */
+            count: number;
+            incidentId: string;
+        };
+        ErrorDetailLocks: {
+            /** @description 没有 traces.read：堆栈、样例、信息 */
+            content: boolean;
+            /** @description 没有 logs.read：日志 */
+            logs: boolean;
+        };
+        ErrorGroupDetail: {
+            group: components["schemas"]["ErrorGroupItem"];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+            rules: components["schemas"]["ErrorGroupRules"];
+            /** @description 同一个命名空间里，最近一次终止落在这段时间的容器 */
+            kills: components["schemas"]["ErrorKill"][];
+            dimensions: components["schemas"]["ErrorDimension"][];
+            /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
+            stack: components["schemas"]["ErrorStack"] | null;
+            samples: components["schemas"]["ErrorSampleView"][];
+            logs: components["schemas"]["ErrorLogLine"][];
+            episodes: components["schemas"]["ErrorEpisodeView"][];
+            locks: components["schemas"]["ErrorDetailLocks"];
+        };
         /**
          * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联
          * @enum {string}
@@ -3095,6 +3312,8 @@ export interface components {
         From: string;
         /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
         To: string;
+        /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+        ErrorFingerprint: string;
         /** @description 服务账号 id */
         ServiceAccountId: number;
         /** @description 访问令牌 id */
@@ -4098,6 +4317,203 @@ export interface operations {
                 };
             };
             /** @description 没有这一项 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listErrorGroups: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 只看这个服务 */
+                service?: string;
+                /** @description 只留这一种状态的（概况仍是全部） */
+                state?: components["schemas"]["ErrorGroupState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorGroupList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 错误合并没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等待 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getErrorGroup: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+                fingerprint: components["parameters"]["ErrorFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorGroupDetail"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等待 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    markErrorGroupKnown: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
+                fingerprint: components["parameters"]["ErrorFingerprint"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已标 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一种错误（或还没记进库：刚出现的要等一两分钟） */
             404: {
                 headers: {
                     [name: string]: unknown;

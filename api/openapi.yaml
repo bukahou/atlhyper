@@ -767,6 +767,142 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/errors:
+    get:
+      operationId: listErrorGroups
+      summary: 错误合并：同一种错误（服务 + 错误类型 + 出错的操作）合成一条，带状态、分桶次数与影响的请求；样例信息要 traces.read（没有时为空串）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: since
+        in: query
+        schema:
+          type: string
+        description: 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: service
+        in: query
+        schema:
+          type: string
+        description: 只看这个服务
+      - name: state
+        in: query
+        schema:
+          $ref: '#/components/schemas/ErrorGroupState'
+        description: 只留这一种状态的（概况仍是全部）
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorGroupList'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 错误合并没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等待 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/errors/{fingerprint}:
+    get:
+      operationId: getErrorGroup
+      summary: 一种错误：次数曲线、出错的请求有什么共同点、出错的位置、样例、日志、以前出现过的几回（堆栈与样例要 traces.read，日志要 logs.read）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ErrorFingerprint'
+      - $ref: '#/components/parameters/ClusterId'
+      - name: since
+        in: query
+        schema:
+          type: string
+        description: 最近多久（Go 时长，如 1h，最多 168h）；给了就不看 from / to
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorGroupDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一种错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等待 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/errors/{fingerprint}/known:
+    post:
+      operationId: markErrorGroupKnown
+      summary: 标为已知（之后再变多时照样标「变多」）
+      x-permission: incident.manage
+      parameters:
+      - $ref: '#/components/parameters/ErrorFingerprint'
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '204':
+          description: 已标
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一种错误（或还没记进库：刚出现的要等一两分钟）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -2332,6 +2468,14 @@ components:
         type: string
         format: date-time
       description: 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天
+    ErrorFingerprint:
+      name: fingerprint
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[0-9a-f]{16}$'
+      description: 一种错误的指纹（服务 + 错误类型 + 出错的操作）
     ServiceAccountId:
       name: id
       in: path
@@ -3512,6 +3656,326 @@ components:
     ConditionUnit:
       type: string
       enum: [percent, ms, rps, celsius]
+    ErrorGroupState:
+      type: string
+      enum: [new, back, rising, ongoing, known]
+      description: new 新出现；back 又出现（之前安静了 quietHours 小时）；rising 变多（≥ 过去同一时段平均的 risingFactor 倍）；ongoing 持续；known 已知
+    ErrorGroupRules:
+      type: object
+      additionalProperties: false
+      required: [quietHours, risingFactor, baselineDays, risingApplies]
+      properties:
+        quietHours:
+          type: integer
+        risingFactor:
+          type: number
+        baselineDays:
+          type: integer
+        risingApplies:
+          type: boolean
+          description: 这段时间能不能比同一时段（超过一天时不能，也就不判变多）
+    ErrorAffected:
+      type: object
+      additionalProperties: false
+      required: [count, pct]
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: 涉及的请求（不同的 TraceId）
+        pct:
+          type: number
+          description: 占这个服务这段时间入口请求的百分比；不知道请求数时为 0
+    ErrorGroupItem:
+      type: object
+      additionalProperties: false
+      required: [fingerprint, service, namespace, type, operation, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
+      properties:
+        fingerprint:
+          type: string
+        service:
+          type: string
+        namespace:
+          type: string
+        type:
+          type: string
+          description: 错误类型（exception.type）；空串 = 出错的 span 没有异常事件
+        operation:
+          type: string
+          description: 出错的操作（span 名）
+        sampleMessage:
+          type: string
+          description: 一条样例的信息原文（只用于显示）；没有 traces.read 时为空串
+        count:
+          type: integer
+          format: int64
+        series:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: 按 stepSeconds 分桶的次数（从 from 起）
+        affectedRequests:
+          $ref: '#/components/schemas/ErrorAffected'
+        firstSeen:
+          type: string
+          format: date-time
+        lastSeen:
+          type: string
+          format: date-time
+        state:
+          $ref: '#/components/schemas/ErrorGroupState'
+        known:
+          type: boolean
+        incidentId:
+          type: string
+          description: 这一回开始时同一时间段的事件；没有为空串
+    ErrorStateCounts:
+      type: object
+      additionalProperties: false
+      required: [new, back, rising, ongoing, known]
+      properties:
+        new:
+          type: integer
+        back:
+          type: integer
+        rising:
+          type: integer
+        ongoing:
+          type: integer
+        known:
+          type: integer
+    ErrorGroupSummary:
+      type: object
+      additionalProperties: false
+      required: [kinds, occurrences, errorRequestPct, topService, topServiceCount, byState]
+      properties:
+        kinds:
+          type: integer
+        occurrences:
+          type: integer
+          format: int64
+        errorRequestPct:
+          type: number
+          description: 出错的请求占出过错的那些服务入口请求的百分比
+        topService:
+          type: string
+        topServiceCount:
+          type: integer
+          format: int64
+        byState:
+          $ref: '#/components/schemas/ErrorStateCounts'
+    ErrorStepCounts:
+      type: object
+      additionalProperties: false
+      required: [fresh, old]
+      properties:
+        fresh:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: 新出现或又出现的那几种
+        old:
+          type: array
+          items:
+            type: integer
+            format: int64
+    ErrorGroupList:
+      type: object
+      additionalProperties: false
+      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        stepSeconds:
+          type: integer
+        rules:
+          $ref: '#/components/schemas/ErrorGroupRules'
+        summary:
+          $ref: '#/components/schemas/ErrorGroupSummary'
+        perStep:
+          $ref: '#/components/schemas/ErrorStepCounts'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorGroupItem'
+        truncated:
+          type: boolean
+          description: 种类太多，只算了次数最多的那些
+        contentHidden:
+          type: boolean
+          description: 没有 traces.read，样例信息置空
+    ErrorStackFrame:
+      type: object
+      additionalProperties: false
+      required: [function, file, line, class]
+      properties:
+        function:
+          type: string
+        file:
+          type: string
+        line:
+          type: integer
+          description: 不知道为 0
+        class:
+          type: string
+          enum: [own, lib]
+          description: own 自己的代码；lib 标准库、运行时与第三方库
+    ErrorStack:
+      type: object
+      additionalProperties: false
+      required: [frames, libFrames, truncated]
+      properties:
+        frames:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorStackFrame'
+          description: 从出错的那一帧往外
+        libFrames:
+          type: integer
+        truncated:
+          type: boolean
+    ErrorKill:
+      type: object
+      additionalProperties: false
+      required: [at, pod, container, reason]
+      properties:
+        at:
+          type: string
+          format: date-time
+        pod:
+          type: string
+        container:
+          type: string
+        reason:
+          type: string
+          description: K8s 原样（OOMKilled、Error 等）
+    ErrorDimension:
+      type: object
+      additionalProperties: false
+      required: [field, value, count, pct]
+      properties:
+        field:
+          type: string
+          enum: [pod, version, node]
+        value:
+          type: string
+        count:
+          type: integer
+          format: int64
+        pct:
+          type: number
+    ErrorSampleView:
+      type: object
+      additionalProperties: false
+      required: [traceId, spanId, at, durationMs, pod, message]
+      properties:
+        traceId:
+          type: string
+        spanId:
+          type: string
+        at:
+          type: string
+          format: date-time
+        durationMs:
+          type: number
+        pod:
+          type: string
+        message:
+          type: string
+    ErrorLogLine:
+      type: object
+      additionalProperties: false
+      required: [at, service, severity, body, traceId]
+      properties:
+        at:
+          type: string
+          format: date-time
+        service:
+          type: string
+        severity:
+          type: string
+        body:
+          type: string
+        traceId:
+          type: string
+    ErrorEpisodeView:
+      type: object
+      additionalProperties: false
+      required: [startedAt, endedAt, count, incidentId]
+      properties:
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          description: 还没结束为空串
+        count:
+          type: integer
+          format: int64
+        incidentId:
+          type: string
+    ErrorDetailLocks:
+      type: object
+      additionalProperties: false
+      required: [content, logs]
+      properties:
+        content:
+          type: boolean
+          description: 没有 traces.read：堆栈、样例、信息
+        logs:
+          type: boolean
+          description: 没有 logs.read：日志
+    ErrorGroupDetail:
+      type: object
+      additionalProperties: false
+      required: [group, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
+      properties:
+        group:
+          $ref: '#/components/schemas/ErrorGroupItem'
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        stepSeconds:
+          type: integer
+        rules:
+          $ref: '#/components/schemas/ErrorGroupRules'
+        kills:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorKill'
+          description: 同一个命名空间里，最近一次终止落在这段时间的容器
+        dimensions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDimension'
+        stack:
+          allOf:
+          - $ref: '#/components/schemas/ErrorStack'
+          nullable: true
+          description: 样例里没有堆栈、认不出格式或没有 traces.read 时为 null
+        samples:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorSampleView'
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorLogLine'
+        episodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorEpisodeView'
+        locks:
+          $ref: '#/components/schemas/ErrorDetailLocks'
     DetectorKey:
       type: string
       enum: [baseline, container, agent_offline]
