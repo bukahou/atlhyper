@@ -115,3 +115,41 @@ type ServiceCall struct {
 	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
 	TimeSharePct float64 `json:"timeSharePct"`
 }
+
+// 依赖图的层（从左到右）
+const (
+	MapTierEntry = "entry" // 对外的入口（Ingress 的域名）
+	MapTierEdge  = "edge"  // 入口直接转给的服务（网关与前端）
+	MapTierApp   = "app"   // 其余服务
+	MapTierData  = "data"  // 数据库
+)
+
+// ServiceMapView 依赖图（GET /api/v2/observe/services/map）
+type ServiceMapView struct {
+	Nodes []ServiceMapNode `json:"nodes"`
+	Edges []ServiceMapEdge `json:"edges"`
+}
+
+// ServiceMapNode 一个方块
+type ServiceMapNode struct {
+	ID        string `json:"id"`
+	Kind      string `json:"kind"` // entry / service / database
+	Tier      string `json:"tier"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"` // 入口与数据库为空串
+	// 入口没有链路统计，三个数为 0
+	RPS      float64    `json:"rps"`
+	ErrorPct float64    `json:"errorPct"`
+	P95Ms    float64    `json:"p95Ms"`
+	Status   ViewStatus `json:"status"`
+}
+
+// ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）
+type ServiceMapEdge struct {
+	Source       string  `json:"source"`
+	Target       string  `json:"target"`
+	RPS          float64 `json:"rps"`
+	TimeSharePct float64 `json:"timeSharePct"`
+	// Tone 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
+	Tone Tone `json:"tone"`
+}

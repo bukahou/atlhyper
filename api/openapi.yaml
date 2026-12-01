@@ -347,6 +347,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/services/map:
+    get:
+      operationId: getServiceMap
+      summary: 依赖图（入口 / 网关与前端 / 业务 / 数据 四层；入口是 Ingress 的域名）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceMapView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有拓扑数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/services/{namespace}/{name}:
     get:
       operationId: getServiceDetail
@@ -1845,6 +1871,60 @@ components:
           description: 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
           items:
             $ref: '#/components/schemas/EventLog'
+    ServiceMapView:
+      type: object
+      additionalProperties: false
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          description: 按层（entry → edge → app → data）再按名字排
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status]
+            properties:
+              id:
+                type: string
+              kind:
+                type: string
+                enum: [entry, service, database]
+              tier:
+                type: string
+                enum: [entry, edge, app, data]
+              name:
+                type: string
+              namespace:
+                type: string
+                description: 入口与数据库为空串
+              rps:
+                type: number
+              errorPct:
+                type: number
+              p95Ms:
+                type: number
+                description: 入口没有链路统计，三个数为 0
+              status:
+                $ref: '#/components/schemas/ViewStatus'
+        edges:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [source, target, rps, timeSharePct, tone]
+            properties:
+              source:
+                type: string
+              target:
+                type: string
+              rps:
+                type: number
+              timeSharePct:
+                type: number
+              tone:
+                type: string
+                enum: [ok, warn, crit, unknown]
+                description: 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
     ServiceCall:
       type: object
       additionalProperties: false

@@ -1,0 +1,64 @@
+package query
+
+import (
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
+)
+
+func TestServiceMap(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Namespace: "shop", Name: "web"}, Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "gateway"}}}, {Path: "/x", Backend: &cluster.IngressBackend{}}}},
+			{Host: "ghost.example.com", Paths: []cluster.IngressPath{{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "not-traced"}}}}},
+		}}}},
+		OTel: &cluster.OTelSnapshot{
+			APMServices: []apm.APMService{{Name: "gateway", Namespace: "shop", P95Ms: 120}},
+			APMTopology: &apm.Topology{
+				Nodes: []apm.TopologyNode{
+					{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1, P95Ms: 999},
+					{Id: "shop/checkout", Name: "checkout", Namespace: "shop", Type: "service", SuccessRate: 0.9},
+					{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 0.97, Status: model_v3.HealthStatusWarning},
+				},
+				Edges: []apm.TopologyEdge{
+					{Source: "shop/gateway", Target: "shop/checkout", RPS: 5, TimeSharePct: 70},
+					{Source: "shop/checkout", Target: "postgresql:inv", RPS: 9, TimeSharePct: 40},
+				},
+			},
+		},
+	}
+	risks := map[string]*aiops.EntityRisk{aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", Signals: []aiops.RiskSignal{{}}}}
+	m := serviceMap(snap, risks)
+	tiers := map[string]string{}
+	for _, n := range m.Nodes {
+		tiers[n.ID] = n.Tier
+	}
+	if tiers["entry:shop.example.com"] != model.MapTierEntry || tiers["shop/gateway"] != model.MapTierEdge || tiers["shop/checkout"] != model.MapTierApp || tiers["postgresql:inv"] != model.MapTierData {
+		t.Errorf("分层：%v", tiers)
+	}
+	if _, ok := tiers["entry:ghost.example.com"]; ok {
+		t.Error("后端服务不在拓扑里的域名不画")
+	}
+	if m.Nodes[0].ID != "entry:shop.example.com" || m.Nodes[len(m.Nodes)-1].Tier != model.MapTierData {
+		t.Errorf("按层排：%+v", m.Nodes)
+	}
+	for _, n := range m.Nodes {
+		if n.ID == "shop/gateway" && n.P95Ms != 120 {
+			t.Errorf("服务的 P95 取服务列表的口径：%v", n.P95Ms)
+		}
+		if n.ID == "postgresql:inv" && (n.Status.Tone != model.ToneWarn || n.Namespace != "") {
+			t.Errorf("数据库按拓扑的健康：%+v", n)
+		}
+	}
+	tones := map[string]model.Tone{}
+	for _, e := range m.Edges {
+		tones[e.Source+">"+e.Target] = e.Tone
+	}
+	if tones["shop/gateway>shop/checkout"] != model.ToneCrit || tones["entry:shop.example.com>shop/gateway"] != model.ToneOK || len(m.Edges) != 3 {
+		t.Errorf("指向自己有异常的服务的线要亮：%v", tones)
+	}
+}

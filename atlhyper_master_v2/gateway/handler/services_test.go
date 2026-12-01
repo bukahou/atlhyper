@@ -13,6 +13,11 @@ import (
 type fakeServiceList struct {
 	out    *model.ServiceListView
 	detail *model.ServiceDetailView
+	graph  *model.ServiceMapView
+}
+
+func (f fakeServiceList) GetServiceMap(context.Context, string) (*model.ServiceMapView, error) {
+	return f.graph, nil
 }
 
 func (f fakeServiceList) ListServiceRows(context.Context, string) (*model.ServiceListView, error) {
@@ -84,6 +89,34 @@ func TestServiceDetail_Responses(t *testing.T) {
 		}
 		if c.code == http.StatusOK {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+func TestServiceMap_Responses(t *testing.T) {
+	g := &model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}},
+			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		},
+		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
+	}
+	for name, c := range map[string]struct {
+		query string
+		g     *model.ServiceMapView
+		code  int
+	}{
+		"成功":           {"cluster_id=c1", g, http.StatusOK},
+		"缺 cluster_id": {"", g, http.StatusBadRequest},
+		"还没有拓扑":        {"cluster_id=c1", nil, http.StatusNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		NewServicesHandler(fakeServiceList{graph: c.g}).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
+		if rec.Code != c.code {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
+		if c.code == http.StatusOK {
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/map", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }
