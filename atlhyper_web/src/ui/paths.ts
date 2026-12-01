@@ -13,8 +13,8 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
-export type ServiceTab = "overview" | "operations" | "profiles" | "events" | "config";
-export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "profiles", "events", "config"];
+export type ServiceTab = "overview" | "operations" | "runtime" | "profiles" | "events" | "config";
+export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "runtime", "profiles", "events", "config"];
 
 export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
 export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];
@@ -32,7 +32,10 @@ export const paths = {
   errors: () => ui("/errors"),
   /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
   error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
-  aiApps: (): string | null => null,
+  aiApps: (): string | null => ui("/ai-apps"),
+  /** 一次大模型调用的每一步（service：调模型的服务，查询要它） */
+  aiCall: (traceId: string, spanId: string, service: string) =>
+    ui(`/ai-apps/calls/${encodeURIComponent(traceId)}/${encodeURIComponent(spanId)}?service=${encodeURIComponent(service)}`),
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */

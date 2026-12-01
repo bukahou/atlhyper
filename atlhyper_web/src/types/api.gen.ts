@@ -831,6 +831,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/runtime/{namespace}/{service}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 服务详情「运行时」页签：服务自己上报的运行时指标（协程或线程、内存、回收停顿、连接池），各 Pod 合计；没上报时 instrumented 为 false（不给 from / to 时看最近 1 小时） */
+        get: operations["getServiceRuntime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/genai/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI 应用页：集群里调用大模型的服务（含 AtlHyper 自己）—— 汇总、每个时间桶的 token、最近 7 天、按用途、出错原因（不给 from / to 时看最近 24 小时） */
+        get: operations["getGenAIUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/genai/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 最近的大模型调用（可按服务与用途筛，新的在前） */
+        get: operations["listGenAICalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/genai/calls/{traceId}/{spanId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一次大模型调用的每一步、每一轮的 token、与同一用途的平时比 */
+        get: operations["getGenAICall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/genai/calls/{traceId}/{spanId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一次大模型调用每一轮的提示词和回答（服务采集了才有；每次查看都记审计） */
+        get: operations["getGenAICallContent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/services": {
         parameters: {
             query?: never;
@@ -2445,6 +2530,289 @@ export interface components {
             params: components["schemas"]["CapacityParams"];
             /** @description 从容量页生成的方案（最近的在前） */
             plans: components["schemas"]["ActionPlan"][];
+        };
+        RuntimePoint: {
+            /** Format: date-time */
+            at: string;
+            /** Format: double */
+            value: number;
+        };
+        /**
+         * @description ok 有余量；busy 在用接近上限；saturated 在用到了上限、后面有人排队；unknown 没报上限
+         * @enum {string}
+         */
+        RuntimePoolState: "ok" | "busy" | "saturated" | "unknown";
+        ServiceRuntimePool: {
+            /** @description 连接池名（db.client.connection.pool.name）；没报时为空串 */
+            name: string;
+            /** Format: double */
+            used: number | null;
+            /** Format: double */
+            max: number | null;
+            /** Format: double */
+            pending: number | null;
+            /**
+             * Format: double
+             * @description 等一个连接要多久（整个时间范围的 P95）；没报时为 null
+             */
+            waitP95Ms: number | null;
+            state: components["schemas"]["RuntimePoolState"];
+            usedSeries: components["schemas"]["RuntimePoint"][];
+            pendingSeries: components["schemas"]["RuntimePoint"][];
+        };
+        RuntimeAnomaly: {
+            /** @enum {string} */
+            code: "runtime.pool_saturated";
+            pool: string;
+            /** @description 从这个时间点起连续出问题（RFC 3339） */
+            since: string;
+        };
+        RuntimePods: {
+            reporting: number;
+            /** @description 这个服务的 Pod（快照里同名工作负载的）；读不到快照时为 0 */
+            total: number;
+        };
+        ServiceRuntime: {
+            instrumented: boolean;
+            /**
+             * @description 没接入的原因；接入时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_metrics";
+            /** @enum {string} */
+            language: "" | "go" | "jvm";
+            pods: components["schemas"]["RuntimePods"];
+            stepSeconds: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description Go 协程数 / JVM 线程数（各 Pod 合计） */
+            goroutines: components["schemas"]["RuntimePoint"][];
+            /** @description Go 运行时占用的内存（不含栈）/ JVM 堆（字节） */
+            heapBytes: components["schemas"]["RuntimePoint"][];
+            /**
+             * Format: double
+             * @description 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
+             */
+            gcPauseP99Ms: number | null;
+            pools: components["schemas"]["ServiceRuntimePool"][];
+            anomalies: components["schemas"]["RuntimeAnomaly"][];
+            /** @description 报了哪些统一名 */
+            metrics: string[];
+        };
+        /** @description 用量：输入含缓存读写的部分，推理是输出的一部分（只当用量，不折成钱） */
+        GenAITokenSum: {
+            /**
+             * Format: int64
+             * @description 输入 + 输出
+             */
+            total: number;
+            /** Format: int64 */
+            input: number;
+            /** Format: int64 */
+            cacheRead: number;
+            /** Format: int64 */
+            cacheCreation: number;
+            /** Format: int64 */
+            output: number;
+            /** Format: int64 */
+            reasoning: number;
+        };
+        /** @description 一种用途：服务 + 用途。agent 是 gen_ai.agent.name（AtlHyper 自己的是 atlhyper.*）；没有时用 entry（这个服务最外层那一段的名字） */
+        GenAIUse: {
+            service: string;
+            namespace: string;
+            agent: string;
+            entry: string;
+            /** @description 筛选用的用途键（agent，没有时 entry） */
+            key: string;
+        };
+        /**
+         * @description 出错原因（按 error.type 与停止原因的枚举值归类）
+         * @enum {string}
+         */
+        GenAIReasonCode: "rate_limited" | "auth" | "timeout" | "provider_error" | "bad_request" | "network" | "refused" | "truncated" | "canceled" | "tool_error" | "other";
+        GenAIReasonCount: {
+            code: components["schemas"]["GenAIReasonCode"];
+            count: number;
+        };
+        GenAIHeaviest: {
+            use: components["schemas"]["GenAIUse"];
+            /** Format: int64 */
+            tokens: number;
+            traceId: string;
+            spanId: string;
+        };
+        GenAIUsesSummary: {
+            calls: number;
+            services: number;
+            uses: number;
+            tokens: components["schemas"]["GenAITokenSum"];
+            errors: number;
+            /** @description 时间范围里用 token 最多的一次；没有调用时为 null */
+            heaviest: components["schemas"]["GenAIHeaviest"] | null;
+        };
+        GenAIBucket: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int64 */
+            cacheRead: number;
+            /** Format: int64 */
+            inputNew: number;
+            /** Format: int64 */
+            output: number;
+            calls: number;
+        };
+        GenAIDailySeries: {
+            use: components["schemas"]["GenAIUse"];
+            tokens: number[];
+        };
+        /** @description 最近 7 天（UTC）每天的 token；用途超过 8 种时其余合成 key 为 _other 的一种 */
+        GenAIDaily: {
+            days: string[];
+            series: components["schemas"]["GenAIDailySeries"][];
+        };
+        GenAICallRef: {
+            traceId: string;
+            spanId: string;
+            service: string;
+        };
+        GenAIUseItem: {
+            use: components["schemas"]["GenAIUse"];
+            models: string[];
+            calls: number;
+            /** @description 每个时间桶的次数（与 buckets 对齐） */
+            callsSeries: number[];
+            /** Format: double */
+            roundsAvg: number;
+            /** Format: int64 */
+            tokensPerCall: number;
+            /** Format: double */
+            p95Ms: number;
+            /** Format: double */
+            errorPct: number;
+            reasons: components["schemas"]["GenAIReasonCount"][];
+            last: components["schemas"]["GenAICallRef"];
+        };
+        GenAIUses: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            bucketSeconds: number;
+            summary: components["schemas"]["GenAIUsesSummary"];
+            buckets: components["schemas"]["GenAIBucket"][];
+            daily: components["schemas"]["GenAIDaily"];
+            items: components["schemas"]["GenAIUseItem"][];
+            errorReasons: components["schemas"]["GenAIReasonCount"][];
+            /** @description 调用太多，只统计了最新的一批 */
+            truncated: boolean;
+        };
+        GenAICallItem: {
+            traceId: string;
+            spanId: string;
+            use: components["schemas"]["GenAIUse"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: double */
+            durationMs: number;
+            rounds: number;
+            tools: number;
+            tokens: components["schemas"]["GenAITokenSum"];
+            models: string[];
+            failed: boolean;
+            /** @description 出错原因代码（GenAIReasonCode）；成功时为空串 */
+            reason: string;
+        };
+        GenAICallList: {
+            items: components["schemas"]["GenAICallItem"][];
+            truncated: boolean;
+        };
+        /**
+         * @description agent 这次调用本身；chat 问模型；tool 工具调用；call 其它段
+         * @enum {string}
+         */
+        GenAIStepKind: "agent" | "chat" | "tool" | "call";
+        /** @description 瀑布图的一行 */
+        GenAIStep: {
+            spanId: string;
+            depth: number;
+            kind: components["schemas"]["GenAIStepKind"];
+            name: string;
+            /** @description chat 是第几轮（从 1 起），其余为 0 */
+            round: number;
+            /** Format: double */
+            startPct: number;
+            /** Format: double */
+            widthPct: number;
+            /** Format: double */
+            durationMs: number;
+            model: string;
+            /** @description chat 那一轮的用量；其余为 null */
+            tokens: components["schemas"]["GenAITokenSum"] | null;
+            finishReason: string;
+            failed: boolean;
+            reason: string;
+        };
+        GenAIRoundTokens: {
+            round: number;
+            /** Format: int64 */
+            tokens: number;
+            /** Format: int64 */
+            cacheRead: number;
+        };
+        /** @description 平时：同一用途最近 basis 次调用的中间值（不含这一次） */
+        GenAIUsual: {
+            /**
+             * Format: double
+             * @description 这一次比平时多问了几轮（少时为负）
+             */
+            roundsDiff: number;
+            /** Format: double */
+            rounds: number;
+            /** Format: int64 */
+            tokens: number;
+            /** Format: double */
+            durationMs: number;
+            basis: number;
+        };
+        GenAICall: {
+            traceId: string;
+            spanId: string;
+            use: components["schemas"]["GenAIUse"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: double */
+            durationMs: number;
+            /** Format: double */
+            waitingModelMs: number;
+            rounds: number;
+            tools: number;
+            tokens: components["schemas"]["GenAITokenSum"];
+            models: string[];
+            failed: boolean;
+            reason: string;
+            steps: components["schemas"]["GenAIStep"][];
+            perRound: components["schemas"]["GenAIRoundTokens"][];
+            /** @description 耗时最长的那一轮 */
+            longestRound: components["schemas"]["GenAIStep"] | null;
+            /** @description 之前没有同一用途的调用时为 null */
+            usual: components["schemas"]["GenAIUsual"] | null;
+            /** @description 服务采集了提示词和回答（false 时界面不出「显示提示词和回答」） */
+            contentCaptured: boolean;
+            stepsTruncated: boolean;
+        };
+        GenAIContentStep: {
+            spanId: string;
+            round: number;
+            systemInstructions: string;
+            inputMessages: string;
+            outputMessages: string;
+        };
+        GenAIContent: {
+            captured: boolean;
+            steps: components["schemas"]["GenAIContentStep"][];
         };
         ConditionInput: {
             clusterId: string;
@@ -6181,6 +6549,351 @@ export interface operations {
             };
             /** @description 指定的服务不在这个时间窗里（没指定服务且一个服务都没有时是 200、service 为空串） */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceRuntime: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceRuntime"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getGenAIUses: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenAIUses"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listGenAICalls: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                service?: string;
+                /** @description 用途键（GenAIUse.key） */
+                use?: string;
+                /** @description 默认 50，最多 500 */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenAICallList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getGenAICall: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 调用模型的服务（service.name） */
+                service: string;
+            };
+            header?: never;
+            path: {
+                traceId: string;
+                /** @description 代表这次调用的那一段（列表里给的 spanId） */
+                spanId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenAICall"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这条链路里这个服务没有问过模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getGenAICallContent: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 调用模型的服务（service.name） */
+                service: string;
+            };
+            header?: never;
+            path: {
+                traceId: string;
+                /** @description 代表这次调用的那一段（列表里给的 spanId） */
+                spanId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GenAIContent"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这条链路里这个服务没有问过模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

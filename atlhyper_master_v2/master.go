@@ -63,6 +63,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/query"
 	"AtlHyper/atlhyper_master_v2/service/sync"
 	"AtlHyper/atlhyper_master_v2/slo"
+	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/common/logger"
 )
 
@@ -93,6 +94,7 @@ type Master struct {
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
 	errorGroups   *errorgroups.Service
+	telemetry     *telemetry.Provider
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -110,6 +112,12 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, err
 	}
+	// AtlHyper 自己的链路（OTLP，经采集器进 ClickHouse）；没配导出地址时不导出
+	tel, err := telemetry.Setup(context.Background(), cfg.Telemetry)
+	if err != nil {
+		return nil, fmt.Errorf("初始化 OpenTelemetry: %w", err)
+	}
+
 	// 各集群最近一次上报是否带了有效令牌：Agent 入口写，集群管理页读
 	agentAuthStatus := agentsdk.NewAuthStatusTracker()
 
@@ -528,6 +536,7 @@ func NewMaster() (*Master, error) {
 		postmortems:  postmortems,
 		capacity:     capacitySvc,
 		errorGroups:  errorGroups,
+		telemetry:    tel,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -679,9 +688,19 @@ func (m *Master) Stop() error {
 		log.Error("关闭数据库失败", "err", err)
 	}
 
+	// 最后关 OpenTelemetry：把停止前产生的链路发完（采集器连不上时最多等 telemetryShutdownTimeout）
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), telemetryShutdownTimeout)
+	defer cancel()
+	if err := m.telemetry.Shutdown(shutdownCtx); err != nil {
+		log.Warn("关闭 OpenTelemetry 导出失败", "err", err)
+	}
+
 	log.Info("Master 已停止")
 	return nil
 }
+
+// telemetryShutdownTimeout 停止时等链路发完的上限
+const telemetryShutdownTimeout = 5 * time.Second
 
 // Store 获取 Store 实例（供测试使用）
 func (m *Master) Store() datahub.Store {

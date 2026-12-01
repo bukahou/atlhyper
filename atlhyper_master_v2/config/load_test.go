@@ -77,6 +77,9 @@ func TestLoad_Defaults(t *testing.T) {
 		{"MCP.Port", c.MCP.Port, 0},
 		{"MCP.RateLimitPerMinute", c.MCP.RateLimitPerMinute, 120},
 		{"MCP.MaxResultChars", c.MCP.MaxResultChars, 20000},
+		{"Telemetry.OTLPEndpoint", c.Telemetry.OTLPEndpoint, ""},
+		{"Telemetry.ServiceName", c.Telemetry.ServiceName, "atlhyper-controller"},
+		{"Telemetry.PodNamespace", c.Telemetry.PodNamespace, ""},
 		{"Admin.Username", c.Admin.Username, "admin-placeholder"},
 		{"Admin.Password", c.Admin.Password, "password-placeholder"},
 		{"Admin.DisplayName", c.Admin.DisplayName, ""},
@@ -128,6 +131,8 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_OIDC_COOKIE_SECRET": "cookie-secret-placeholder-32-bytes-long", "MASTER_OIDC_COOKIE_SECURE": "false",
 		"MASTER_OIDC_DISPLAY_NAME": "Akasha",
 		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
+		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
+		"POD_NAMESPACE": "atlhyper-dev", "POD_NAME": "atlhyper-controller-0",
 	}
 	for k, v := range env {
 		t.Setenv(k, v)
@@ -135,6 +140,10 @@ func TestLoad_EnvOverrides(t *testing.T) {
 	c := mustLoad(t)
 	want := map[string][2]any{
 		"MASTER_LOG_LEVEL":                           {c.Log.Level, "debug"},
+		"OTEL_EXPORTER_OTLP_ENDPOINT":                {c.Telemetry.OTLPEndpoint, "http://collector.example.com:4317"},
+		"OTEL_SERVICE_NAME":                          {c.Telemetry.ServiceName, "atlhyper-test"},
+		"POD_NAMESPACE":                              {c.Telemetry.PodNamespace, "atlhyper-dev"},
+		"POD_NAME":                                   {c.Telemetry.PodName, "atlhyper-controller-0"},
 		"MASTER_LOG_FORMAT":                          {c.Log.Format, "json"},
 		"MASTER_GATEWAY_PORT":                        {c.Server.GatewayPort, 9090},
 		"MASTER_AGENTSDK_PORT":                       {c.Server.AgentSDKPort, 9091},

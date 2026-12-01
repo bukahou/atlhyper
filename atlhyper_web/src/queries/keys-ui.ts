@@ -66,3 +66,17 @@ export const errorKeys = {
   list: (clusterId: string, range: TimeRangeParams, filter: ErrorListFilter) => ["errors", { clusterId }, "list", { ...range, ...filter }] as const,
   detail: (clusterId: string, fingerprint: string, range: TimeRangeParams) => ["errors", { clusterId }, "detail", { fingerprint, ...range }] as const,
 };
+
+/** AI 应用页：window 是顶栏的时间范围（预设或自定义），取数时才换成 from / to */
+export const genaiKeys = {
+  all: ["genai"] as const,
+  uses: (clusterId: string, window: string) => ["genai", "uses", { clusterId, window }] as const,
+  calls: (clusterId: string, window: string, service: string, use: string) => ["genai", "calls", { clusterId, window, service, use }] as const,
+  call: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "call", { clusterId, traceId, spanId, service }] as const,
+  content: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "content", { clusterId, traceId, spanId, service }] as const,
+};
+
+/** 服务的运行时页签（window 同 genaiKeys） */
+export const runtimeKeys = {
+  service: (clusterId: string, namespace: string, service: string, window: string) => ["runtime", { clusterId, namespace, service, window }] as const,
+};

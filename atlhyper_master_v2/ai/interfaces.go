@@ -139,8 +139,10 @@ type Message struct {
 
 // AnalyzeRequest 非交互式分析请求
 type AnalyzeRequest struct {
-	ClusterID    string        // 目标集群
-	Role         string        // 角色名（用于预算扣减，如 "analysis"）
+	ClusterID string // 目标集群
+	Role      string // 角色名（用于预算扣减，如 "analysis"）
+	// Agent 链路里的用途（gen_ai.agent.name，见 model_v3/apm 的 GenAIAgent*）；空 = 事件分析
+	Agent        string
 	SystemPrompt string        // 调用方提供的系统提示词
 	UserPrompt   string        // 调用方构建的用户提示词
 	MaxRounds    int           // 最大 Tool 调用轮次（默认 8）

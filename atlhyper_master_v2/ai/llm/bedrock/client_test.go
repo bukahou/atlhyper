@@ -135,7 +135,7 @@ func TestRegisteredAsBedrock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := c.(*Client); !ok {
+	if _, ok := llm.Unwrap(c).(*Client); !ok {
 		t.Errorf("got %T", c)
 	}
 }

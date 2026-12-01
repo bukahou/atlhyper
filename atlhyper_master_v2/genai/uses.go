@@ -1,0 +1,263 @@
+package genai
+
+import (
+	"math"
+	"sort"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+)
+
+const (
+	// hourlyUpTo 时间范围不超过它时按小时分桶，否则按天
+	hourlyUpTo = 48 * time.Hour
+	// dailyDays 「最近几天每天的 token」看几天
+	dailyDays = 7
+	// maxDailySeries 每天的图最多分几种用途，其余合成一种（Key 为 otherUseKey）
+	maxDailySeries = 8
+	otherUseKey    = "_other"
+	// maxUseItems 「按用途」表最多几行
+	maxUseItems = 50
+)
+
+// useOf 一次调用属于哪种用途
+func useOf(service, namespace, agent, entry string) model.GenAIUse {
+	u := model.GenAIUse{Service: service, Namespace: namespace, Agent: agent, Key: agent}
+	if agent == "" {
+		u.Entry, u.Key = entry, entry
+	}
+	return u
+}
+
+func rowUse(r apm.GenAICallRow) model.GenAIUse {
+	return useOf(r.Service, r.Namespace, r.Agent, r.EntrySpan)
+}
+
+func tokenSum(t apm.GenAITokens) model.GenAITokenSum {
+	return model.GenAITokenSum{Input: t.Input, CacheRead: t.CacheRead, CacheCreation: t.CacheCreation, Output: t.Output, Reasoning: t.Reasoning, Total: t.Total()}
+}
+
+func addTokens(a *model.GenAITokenSum, t apm.GenAITokens) {
+	a.Input += t.Input
+	a.CacheRead += t.CacheRead
+	a.CacheCreation += t.CacheCreation
+	a.Output += t.Output
+	a.Reasoning += t.Reasoning
+	a.Total += t.Total()
+}
+
+// bucketSize 时间范围不超过 48 小时按小时，否则按天
+func bucketSize(from, to time.Time) time.Duration {
+	if to.Sub(from) <= hourlyUpTo {
+		return time.Hour
+	}
+	return 24 * time.Hour
+}
+
+// BuildUses 组装「AI 应用」页：汇总、每个时间桶的 token、最近 7 天每天的 token、按用途、出错原因
+func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time) model.GenAIUses {
+	from, to = from.UTC(), to.UTC()
+	size := bucketSize(from, to)
+	start := from.Truncate(size)
+	n := int(math.Ceil(float64(to.Sub(start)) / float64(size)))
+	if n < 1 {
+		n = 1
+	}
+	out := model.GenAIUses{
+		From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(size.Seconds()),
+		Buckets: make([]model.GenAIBucket, n), Items: []model.GenAIUseItem{}, ErrorReasons: []model.GenAIReasonCount{},
+		Daily: buildDaily(daily, to),
+	}
+	for i := range out.Buckets {
+		out.Buckets[i].At = start.Add(time.Duration(i) * size).Format(time.RFC3339)
+	}
+	if list == nil {
+		return out
+	}
+	out.Truncated = list.Truncated
+
+	type useAgg struct {
+		item      model.GenAIUseItem
+		models    map[string]bool
+		durations []float64
+		rounds    int
+		tokens    int64
+		failed    int
+		reasons   map[string]int
+		lastAt    time.Time
+	}
+	uses := map[string]*useAgg{}
+	services := map[string]bool{}
+	reasons := map[string]int{}
+	for _, c := range list.Calls {
+		out.Summary.Calls++
+		addTokens(&out.Summary.Tokens, c.Tokens)
+		services[c.Namespace+"/"+c.Service] = true
+		if i := int(c.StartedAt.UTC().Sub(start) / size); i >= 0 && i < n {
+			b := &out.Buckets[i]
+			b.CacheRead += c.Tokens.CacheRead
+			b.InputNew += c.Tokens.Input - c.Tokens.CacheRead
+			b.Output += c.Tokens.Output
+			b.Calls++
+		}
+		if c.Failed {
+			out.Summary.Errors++
+		}
+		if h := out.Summary.Heaviest; h == nil || c.Tokens.Total() > h.Tokens {
+			out.Summary.Heaviest = &model.GenAIHeaviest{Use: rowUse(c), Tokens: c.Tokens.Total(), TraceID: c.TraceID, SpanID: c.SpanID}
+		}
+
+		u := rowUse(c)
+		key := u.Namespace + "/" + u.Service + "|" + u.Key
+		agg := uses[key]
+		if agg == nil {
+			agg = &useAgg{item: model.GenAIUseItem{Use: u, CallsSeries: make([]int, n)}, models: map[string]bool{}, reasons: map[string]int{}}
+			uses[key] = agg
+		}
+		agg.item.Calls++
+		agg.rounds += c.Rounds
+		agg.tokens += c.Tokens.Total()
+		agg.durations = append(agg.durations, c.DurationMs)
+		for _, m := range c.Models {
+			agg.models[m] = true
+		}
+		if i := int(c.StartedAt.UTC().Sub(start) / size); i >= 0 && i < n {
+			agg.item.CallsSeries[i]++
+		}
+		if c.Failed {
+			agg.failed++
+		}
+		for _, r := range callReasons(c.Failed, c.ErrorTypes, c.FinishReasons) {
+			agg.reasons[r]++
+			reasons[r]++
+		}
+		if c.StartedAt.After(agg.lastAt) {
+			agg.lastAt = c.StartedAt
+			agg.item.Last = model.GenAICallRef{TraceID: c.TraceID, SpanID: c.SpanID, Service: c.Service}
+		}
+	}
+	out.Summary.Services, out.Summary.Uses = len(services), len(uses)
+	out.ErrorReasons = countReasons(reasons)
+
+	for _, agg := range uses {
+		it := agg.item
+		it.Models = sortedKeys(agg.models)
+		it.RoundsAvg = round1(float64(agg.rounds) / float64(it.Calls))
+		it.TokensPerCall = agg.tokens / int64(it.Calls)
+		it.P95Ms = math.Round(percentile(agg.durations, 0.95))
+		it.ErrorPct = round1(float64(agg.failed) / float64(it.Calls) * 100)
+		it.Reasons = countReasons(agg.reasons)
+		out.Items = append(out.Items, it)
+	}
+	sort.Slice(out.Items, func(i, j int) bool {
+		a, b := out.Items[i], out.Items[j]
+		if a.Calls != b.Calls {
+			return a.Calls > b.Calls
+		}
+		return a.Use.Service+a.Use.Key < b.Use.Service+b.Use.Key
+	})
+	if len(out.Items) > maxUseItems {
+		out.Items = out.Items[:maxUseItems]
+	}
+	return out
+}
+
+// buildDaily 到 to 那天为止最近 dailyDays 天（UTC），每种用途一串；用途按总量排，超过 maxDailySeries 的合成一种
+func buildDaily(rows []apm.GenAIDailyUsage, to time.Time) model.GenAIDaily {
+	last := to.UTC().Truncate(24 * time.Hour)
+	out := model.GenAIDaily{Days: make([]string, dailyDays), Series: []model.GenAIDailySeries{}}
+	index := map[string]int{}
+	for i := 0; i < dailyDays; i++ {
+		day := last.AddDate(0, 0, i-dailyDays+1).Format("2006-01-02")
+		out.Days[i] = day
+		index[day] = i
+	}
+	type series struct {
+		use    model.GenAIUse
+		tokens []int64
+		total  int64
+	}
+	byUse := map[string]*series{}
+	for _, r := range rows {
+		i, ok := index[r.Day.UTC().Format("2006-01-02")]
+		if !ok {
+			continue
+		}
+		u := useOf(r.Service, r.Namespace, r.Agent, r.EntrySpan)
+		key := u.Namespace + "/" + u.Service + "|" + u.Key
+		s := byUse[key]
+		if s == nil {
+			s = &series{use: u, tokens: make([]int64, dailyDays)}
+			byUse[key] = s
+		}
+		s.tokens[i] += r.Tokens
+		s.total += r.Tokens
+	}
+	all := make([]*series, 0, len(byUse))
+	for _, s := range byUse {
+		all = append(all, s)
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if all[i].total != all[j].total {
+			return all[i].total > all[j].total
+		}
+		return all[i].use.Service+all[i].use.Key < all[j].use.Service+all[j].use.Key
+	})
+	var other *model.GenAIDailySeries
+	for i, s := range all {
+		if i < maxDailySeries {
+			out.Series = append(out.Series, model.GenAIDailySeries{Use: s.use, Tokens: s.tokens})
+			continue
+		}
+		if other == nil {
+			other = &model.GenAIDailySeries{Use: model.GenAIUse{Key: otherUseKey}, Tokens: make([]int64, dailyDays)}
+		}
+		for d, v := range s.tokens {
+			other.Tokens[d] += v
+		}
+	}
+	if other != nil {
+		out.Series = append(out.Series, *other)
+	}
+	return out
+}
+
+func sortedKeys(m map[string]bool) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// percentile 最近秩法（p 取 0–1）；空切片为 0
+func percentile(values []float64, p float64) float64 {
+	if len(values) == 0 {
+		return 0
+	}
+	s := append([]float64(nil), values...)
+	sort.Float64s(s)
+	i := int(math.Ceil(p*float64(len(s)))) - 1
+	if i < 0 {
+		i = 0
+	}
+	return s[i]
+}
+
+// median 中间值（偶数个取两中之均）
+func median(values []float64) float64 {
+	if len(values) == 0 {
+		return 0
+	}
+	s := append([]float64(nil), values...)
+	sort.Float64s(s)
+	m := len(s) / 2
+	if len(s)%2 == 1 {
+		return s[m]
+	}
+	return (s[m-1] + s[m]) / 2
+}
+
+func round1(v float64) float64 { return math.Round(v*10) / 10 }

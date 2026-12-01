@@ -1,0 +1,47 @@
+/**
+ * AI 应用（S5）：集群里调用大模型的服务（含 AtlHyper 自己）。数来自链路里按大模型约定记的段。类型由 api/openapi.yaml 生成。
+ */
+import type { components } from "@/types/api.gen";
+import { get } from "./request";
+
+export type GenAIUses = components["schemas"]["GenAIUses"];
+export type GenAIUse = components["schemas"]["GenAIUse"];
+export type GenAIUseItem = components["schemas"]["GenAIUseItem"];
+export type GenAITokenSum = components["schemas"]["GenAITokenSum"];
+export type GenAIReasonCode = components["schemas"]["GenAIReasonCode"];
+export type GenAICallList = components["schemas"]["GenAICallList"];
+export type GenAICallItem = components["schemas"]["GenAICallItem"];
+export type GenAICall = components["schemas"]["GenAICall"];
+export type GenAIStep = components["schemas"]["GenAIStep"];
+export type GenAIContent = components["schemas"]["GenAIContent"];
+
+/** 时间范围：不给时后端看最近 24 小时 */
+export interface GenAIWindow {
+  from?: string;
+  to?: string;
+}
+
+export async function getGenAIUses(clusterId: string, window: GenAIWindow, signal?: AbortSignal): Promise<GenAIUses> {
+  return (await get<GenAIUses>("/api/v2/genai/uses", { cluster_id: clusterId, ...window }, signal)).data;
+}
+
+export interface GenAICallsParams extends GenAIWindow {
+  service?: string;
+  use?: string;
+  limit?: number;
+}
+
+export async function listGenAICalls(clusterId: string, params: GenAICallsParams, signal?: AbortSignal): Promise<GenAICallList> {
+  return (await get<GenAICallList>("/api/v2/genai/calls", { cluster_id: clusterId, ...params }, signal)).data;
+}
+
+const callPath = (traceId: string, spanId: string) => `/api/v2/genai/calls/${encodeURIComponent(traceId)}/${encodeURIComponent(spanId)}`;
+
+export async function getGenAICall(clusterId: string, traceId: string, spanId: string, service: string, signal?: AbortSignal): Promise<GenAICall> {
+  return (await get<GenAICall>(callPath(traceId, spanId), { cluster_id: clusterId, service }, signal)).data;
+}
+
+/** 提示词和回答（要 genai.content.read；每次查看都记审计） */
+export async function getGenAICallContent(clusterId: string, traceId: string, spanId: string, service: string, signal?: AbortSignal): Promise<GenAIContent> {
+  return (await get<GenAIContent>(`${callPath(traceId, spanId)}/content`, { cluster_id: clusterId, service }, signal)).data;
+}

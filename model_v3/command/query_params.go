@@ -29,6 +29,11 @@ const (
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
 	TraceErrorGroups    = "error_groups" // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	// 调用大模型的链路（大模型约定的 span）
+	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
+	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
+	TraceGenAICall    = "genai_call"    // 一次调用的每一段（不含内容）
+	TraceGenAIContent = "genai_content" // 一次调用的每一段带提示词和回答（服务采集了才有）
 )
 
 // 日志查询的子动作
@@ -48,6 +53,8 @@ const (
 	MetricsCapacityDaily = "capacity_daily"
 	// MetricsCapacityUsage 容量：各容器在窗口内 CPU 与内存的 P95 和最大值（since 为窗口）
 	MetricsCapacityUsage = "capacity_usage"
+	// MetricsGetRuntime 一个服务自己上报的运行时指标（协程、内存、回收、连接池）
+	MetricsGetRuntime = "get_runtime"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -68,9 +75,10 @@ const (
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups)
-	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries)
-	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
+	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
+	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime)
 	correlationModes  = setOf("", "failure", "latency")
 	traceSorts        = setOf("", TraceSortDurationDesc)
 )
@@ -144,6 +152,8 @@ type QueryTracesParams struct {
 	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
 	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
+	// TraceID genai_call / genai_content：哪一条链路
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -165,6 +175,12 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if tracesNeedService[action] && p.Service == "" {
 		return fmt.Errorf("%s 须给出 service", action)
+	}
+	if tracesNeedTraceID[action] && p.TraceID == "" {
+		return fmt.Errorf("%s 须给出 trace_id", action)
+	}
+	if len(p.TraceID) > maxIDLength {
+		return errors.New("trace_id 不超过 128 个字符")
 	}
 	if p.Limit < 0 || p.Limit > MaxTraceLimit {
 		return fmt.Errorf("limit 须在 0–%d 之间，收到 %d", MaxTraceLimit, p.Limit)
@@ -273,6 +289,11 @@ type QueryMetricsParams struct {
 	NodeName  string `json:"node_name,omitempty"`
 	Metric    string `json:"metric,omitempty"`
 	Since     string `json:"since,omitempty"`
+	// get_runtime：哪个服务（service.name）、在哪个命名空间（空 = 不筛）、绝对时间（成对，优先于 since）
+	Service   string `json:"service,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -310,6 +331,13 @@ func (p QueryMetricsParams) Validate() error {
 		if d, err := time.ParseDuration(p.Since); err == nil && d > MaxCapacitySince {
 			return fmt.Errorf("%s 的 since 最多 %s，收到 %q", action, MaxCapacitySince, p.Since)
 		}
+	case MetricsGetRuntime:
+		if p.Service == "" {
+			return fmt.Errorf("%s 须给出 service", action)
+		}
 	}
-	return TimeWindow{Since: p.Since}.validate()
+	if len(p.Namespace) > maxNamespaceLength {
+		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
+	}
+	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
 }

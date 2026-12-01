@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
 
 // PostmortemToolName 交复盘稿的工具
@@ -95,6 +96,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	result, err := e.aiService.Analyze(ctx, &ai.AnalyzeRequest{
 		ClusterID:    ev.incident.ClusterID,
 		Role:         ai.RoleAnalysis,
+		Agent:        apm.GenAIAgentPostmortem,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound),
 		UserPrompt: prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
 			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings),

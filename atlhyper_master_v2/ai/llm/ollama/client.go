@@ -97,6 +97,8 @@ type streamChunk struct {
 	CreatedAt string       `json:"created_at"`
 	Message   chunkMessage `json:"message"`
 	Done      bool         `json:"done"`
+	// DoneReason 为什么停（done=true 时：stop / length 等）
+	DoneReason string `json:"done_reason,omitempty"`
 	// 最终 chunk (done=true) 包含统计
 	PromptEvalCount int `json:"prompt_eval_count"`
 	EvalCount       int `json:"eval_count"`
@@ -216,6 +218,7 @@ func (c *Client) readStream(ctx context.Context, body io.Reader, ch chan<- *llm.
 					InputTokens:  chunk.PromptEvalCount,
 					OutputTokens: chunk.EvalCount,
 				},
+				FinishReason: finishReasonOf(chunk.DoneReason, toolCallCounter > 0),
 			})
 			return
 		}
@@ -296,4 +299,18 @@ func convertTools(tools []llm.ToolDefinition) []toolParam {
 		})
 	}
 	return result
+}
+
+// finishReasonOf Ollama 的 done_reason → 通用的停止原因（调了工具时也是 stop，按有没有工具调用分开）
+func finishReasonOf(r string, calledTools bool) llm.FinishReason {
+	switch r {
+	case "stop":
+		if calledTools {
+			return llm.FinishToolCalls
+		}
+		return llm.FinishStop
+	case "length":
+		return llm.FinishLength
+	}
+	return ""
 }

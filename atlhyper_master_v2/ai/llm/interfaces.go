@@ -66,17 +66,36 @@ type Chunk struct {
 	Content  string    // 文本片段（Type=ChunkText 时使用）
 	ToolCall *ToolCall // Tool Call 信息（Type=ChunkToolCall 时使用）
 	Error    error     // 错误信息（Type=ChunkError 时使用）
-	Usage    *Usage    // Token 使用量（Type=ChunkDone 时可能返回）
+	Usage    *Usage    // Token 使用量（Type=ChunkDone 时可能返回；ChunkError 时带上出错前已知的用量）
+	// FinishReason 模型为什么停（Type=ChunkDone 时；提供商没给时为空）
+	FinishReason FinishReason
 
 	// ProviderTurn 本轮完整回答的提供商原始形式（Type=ChunkDone 时可能返回），调用方存进 Message.ProviderTurn
 	ProviderTurn any
 }
 
-// Usage Token 使用量
+// Usage Token 使用量。各家换算成同一口径：
+//   - InputTokens 含缓存读与缓存写的部分（三者单价不同，这里合计）
+//   - ReasoningOutputTokens 是 OutputTokens 里的一部分；提供商不单列推理时为 0
+//
+// 预算只用 InputTokens 与 OutputTokens 两个数
 type Usage struct {
-	InputTokens  int `json:"inputTokens"`
-	OutputTokens int `json:"outputTokens"`
+	InputTokens              int `json:"inputTokens"`
+	OutputTokens             int `json:"outputTokens"`
+	CacheReadInputTokens     int `json:"cacheReadInputTokens,omitempty"`
+	CacheCreationInputTokens int `json:"cacheCreationInputTokens,omitempty"`
+	ReasoningOutputTokens    int `json:"reasoningOutputTokens,omitempty"`
 }
+
+// FinishReason 模型为什么停（各家的停止原因换成同一组取值，与大模型约定的 finish_reasons 一致）
+type FinishReason string
+
+const (
+	FinishStop          FinishReason = "stop"           // 说完了
+	FinishToolCalls     FinishReason = "tool_calls"     // 要调工具
+	FinishLength        FinishReason = "length"         // 到了输出上限
+	FinishContentFilter FinishReason = "content_filter" // 被安全审核拦下
+)
 
 // ChunkType 响应块类型
 type ChunkType string

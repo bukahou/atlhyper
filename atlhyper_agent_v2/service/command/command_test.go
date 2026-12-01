@@ -908,10 +908,10 @@ func TestExecute_SetResources(t *testing.T) {
 		t.Errorf("下到仓库的参数：%+v", got)
 	}
 	for name, params := range map[string]map[string]any{
-		"未知资源项":  {"container": "postgres", "limits": map[string]any{"ephemeral-storage": "1Gi"}},
-		"数量写错":   {"container": "postgres", "limits": map[string]any{"memory": "lots"}},
-		"什么都不改":  {"container": "postgres"},
-		"缺容器":    {"limits": map[string]any{"memory": "1Gi"}},
+		"未知资源项": {"container": "postgres", "limits": map[string]any{"ephemeral-storage": "1Gi"}},
+		"数量写错":  {"container": "postgres", "limits": map[string]any{"memory": "lots"}},
+		"什么都不改": {"container": "postgres"},
+		"缺容器":   {"limits": map[string]any{"memory": "1Gi"}},
 		"非正的数量": {"container": "postgres", "requests": map[string]any{"cpu": "0"}},
 	} {
 		if r := run(params); r.Success {
