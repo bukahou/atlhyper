@@ -41,6 +41,9 @@ const (
 	observationEscalated      = 48 * time.Hour
 	observationNeverEscalated = 6 * time.Hour
 
+	// ObservationEscalated 升级过的事件的恢复观察期（告警条件开立的事件用同一个）
+	ObservationEscalated = observationEscalated
+
 	// goneHold 主体连续不在评估里多久才认定对象已删除
 	goneHold = 2 * time.Minute
 

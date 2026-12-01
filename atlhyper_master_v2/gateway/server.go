@@ -8,6 +8,7 @@ package gateway
 
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -39,6 +40,7 @@ type Server struct {
 	notifyTester   adminHandler.NotifyTester
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
+	conditions     alertcond.Conditions
 	incidentFlow   incidentflow.Owners
 	httpServer     *http.Server
 }
@@ -55,6 +57,7 @@ type Config struct {
 	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
 	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
+	Conditions     alertcond.Conditions        // 可选，nil 表示告警条件没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
 }
 
@@ -71,6 +74,7 @@ func NewServer(cfg Config) *Server {
 		notifyTester:   cfg.NotifyTester,
 		planner:        cfg.Planner,
 		autonomy:       cfg.Autonomy,
+		conditions:     cfg.Conditions,
 		incidentFlow:   cfg.IncidentFlow,
 	}
 }
@@ -83,6 +87,7 @@ func (s *Server) Start() error {
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
 	router.SetAutonomy(s.autonomy)
+	router.SetConditions(s.conditions)
 	router.SetIncidentFlow(s.incidentFlow)
 
 	s.httpServer = &http.Server{

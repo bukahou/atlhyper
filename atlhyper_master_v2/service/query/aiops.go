@@ -82,10 +82,41 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if err != nil {
 		return nil, 0, err
 	}
+	if err := q.withConditionNames(ctx, list); err != nil {
+		return nil, 0, err
+	}
 	if err := q.withOwners(ctx, list); err != nil {
 		return nil, 0, err
 	}
 	return list, total, nil
+}
+
+// withConditionNames 告警条件开立的事件补上条件的名字（条件表很小，一次读全）；没有接上条件表时不补
+func (q *AIOpsQuery) withConditionNames(ctx context.Context, list []*aiops.Incident) error {
+	if q.conditions == nil {
+		return nil
+	}
+	need := false
+	for _, inc := range list {
+		need = need || inc.Source == database.IncidentSourceCondition
+	}
+	if !need {
+		return nil
+	}
+	rows, err := q.conditions.List(ctx, "")
+	if err != nil {
+		return fmt.Errorf("读告警条件: %w", err)
+	}
+	names := make(map[string]string, len(rows))
+	for _, r := range rows {
+		names[r.ID] = r.Name
+	}
+	for _, inc := range list {
+		if inc.Source == database.IncidentSourceCondition {
+			inc.ConditionName = names[inc.ConditionID]
+		}
+	}
+	return nil
 }
 
 // withOwners 补上处理人（处理流程的表）；没有接上处理流程时不补
@@ -117,6 +148,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
 	if detail != nil {
 		if err := q.withOwners(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
+			return nil, err
+		}
+		if err := q.withConditionNames(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
 			return nil, err
 		}
 	}

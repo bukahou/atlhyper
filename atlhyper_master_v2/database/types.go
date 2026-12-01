@@ -443,7 +443,15 @@ type AIOpsIncident struct {
 	Recurrence  int
 	Summary     string
 	CreatedAt   time.Time
+	Source      string // IncidentSourceDetected / IncidentSourceCondition
+	ConditionID string // Source = condition 时：开立它的告警条件
 }
+
+// 事件的来源
+const (
+	IncidentSourceDetected  = "detected"  // 系统自己发现（风险状态机）
+	IncidentSourceCondition = "condition" // 用户定的告警条件过线
+)
 
 // AIOpsIncidentEntity 受影响实体数据库模型
 type AIOpsIncidentEntity struct {

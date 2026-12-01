@@ -270,3 +270,27 @@ func TestIncidentAlert_RecoveryBecauseSubjectDeleted(t *testing.T) {
 		t.Errorf("对象删除应发恢复通知并写明原因: ok=%v %+v", ok, got)
 	}
 }
+
+func TestIncidentAlert_ConditionIncident(t *testing.T) {
+	policy := database.DefaultNotifyPolicy()
+	cond := &aiops.ConditionTrigger{ID: "cond-1", Name: "下单错误率", Op: "gt", Threshold: 5, Unit: "percent", Value: 8.25, ForSeconds: 300}
+	base := aiops.IncidentTransition{IncidentID: "inc-1", ClusterID: "c1", SubjectKey: "shop/service/checkout", RootCause: "shop/service/checkout",
+		Severity: "critical", ReachedIncident: true, Condition: cond, At: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)}
+
+	esc := base
+	esc.Kind = aiops.TransitionEscalated
+	a, ok := IncidentAlert(esc, policy)
+	if !ok || a.Summary != "告警条件「下单错误率」过线：现在 8.2%，高于 5.0%，已持续 5 分钟" {
+		t.Errorf("过线：%v %q", ok, a.Summary)
+	}
+	rec := base
+	rec.Kind = aiops.TransitionRecurred
+	if _, ok := IncidentAlert(rec, policy); ok {
+		t.Error("条件事件的复发由紧接着的升级通知，不发两条")
+	}
+	back := base
+	back.Kind = aiops.TransitionRecoveryStarted
+	if a, ok := IncidentAlert(back, policy); !ok || a.Summary != "告警条件「下单错误率」回到线内，进入恢复观察" {
+		t.Errorf("回到线内：%v %q", ok, a.Summary)
+	}
+}

@@ -1,0 +1,102 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+const maxConditionBody = 8 << 10
+
+// ConditionsHandler 告警条件（A5）：列表（带「现在」一列）、新建、修改、删除
+type ConditionsHandler struct {
+	svc alertcond.Conditions // nil = 没有接上（列表为空，写操作 404）
+}
+
+// NewConditionsHandler 创建告警条件 Handler
+func NewConditionsHandler(svc alertcond.Conditions) *ConditionsHandler {
+	return &ConditionsHandler{svc: svc}
+}
+
+// List GET /api/v2/notify/conditions?cluster_id=
+func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
+	clusterID := r.URL.Query().Get("cluster_id")
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	if h.svc == nil {
+		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow()})
+		return
+	}
+	list, err := h.svc.List(r.Context(), clusterID)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, "读取告警条件失败")
+		return
+	}
+	WriteJSON(w, http.StatusOK, list)
+}
+
+// Create POST /api/v2/notify/conditions（建立人取自登录主体）
+func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
+	in, ok := h.decode(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.svc.Create(r.Context(), in, actorOf(r))
+	h.reply(w, http.StatusCreated, c, err)
+}
+
+// Update PUT /api/v2/notify/conditions/{id}
+func (h *ConditionsHandler) Update(w http.ResponseWriter, r *http.Request) {
+	in, ok := h.decode(w, r)
+	if !ok {
+		return
+	}
+	c, err := h.svc.Update(r.Context(), r.PathValue("id"), in)
+	h.reply(w, http.StatusOK, c, err)
+}
+
+// Delete DELETE /api/v2/notify/conditions/{id}
+func (h *ConditionsHandler) Delete(w http.ResponseWriter, r *http.Request) {
+	if h.svc == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "告警条件没有接上")
+		return
+	}
+	if err := h.svc.Delete(r.Context(), r.PathValue("id")); err != nil {
+		h.reply(w, 0, nil, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *ConditionsHandler) decode(w http.ResponseWriter, r *http.Request) (model.ConditionInput, bool) {
+	var in model.ConditionInput
+	if h.svc == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "告警条件没有接上")
+		return in, false
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxConditionBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
+		return in, false
+	}
+	return in, true
+}
+
+func (h *ConditionsHandler) reply(w http.ResponseWriter, status int, c *model.AlertCondition, err error) {
+	switch {
+	case errors.Is(err, model.ErrConditionInvalid), errors.Is(err, model.ErrConditionTooMany):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, model.ErrConditionNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "没有这条告警条件")
+	case err != nil:
+		WriteError(w, http.StatusInternalServerError, "保存告警条件失败")
+	default:
+		WriteJSON(w, status, c)
+	}
+}

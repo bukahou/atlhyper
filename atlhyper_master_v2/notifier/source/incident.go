@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/template"
 )
@@ -64,6 +65,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 	peakRisk := riskPercent(transition.PeakRisk)
 	switch transition.Kind {
 	case aiops.TransitionEscalated:
+		if c := transition.Condition; c != nil {
+			return openingAlert(transition, policy, alert.KindFiring, conditionCrossed(c))
+		}
 		return openingAlert(transition, policy, alert.KindFiring,
 			fmt.Sprintf("风险持续偏高，已升级为事件（峰值风险 %d）", peakRisk))
 
@@ -76,6 +80,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			fmt.Sprintf("严重度升高为%s（峰值风险 %d）", severity, peakRisk))
 
 	case aiops.TransitionRecurred:
+		if transition.Condition != nil {
+			return alert.Alert{}, false // 条件事件复发后紧接着升级，由升级那条通知（不重复发两条）
+		}
 		if transition.ReachedIncident {
 			return openingAlert(transition, policy, alert.KindRecurred,
 				fmt.Sprintf("恢复后再次出现，第 %d 次复发", transition.Recurrence))
@@ -93,6 +100,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		}
 		if transition.SubjectGone {
 			return closingAlert(transition, "对象已删除，进入恢复观察（同名对象再出问题会按复发通知）", false), true
+		}
+		if c := transition.Condition; c != nil {
+			return closingAlert(transition, fmt.Sprintf("告警条件「%s」回到线内，进入恢复观察", c.Name), false), true
 		}
 		return closingAlert(transition, "风险已回落，进入恢复观察", false), true
 
@@ -183,4 +193,17 @@ func listMembers(members []string) string {
 // riskPercent 风险值（0–1）→ 百分数（0–100，四舍五入）
 func riskPercent(risk float64) int {
 	return int(math.Round(risk * 100))
+}
+
+// conditionCrossed 告警条件过线的一句（从条件的结构化字段写，⛔ 不从别的文字里取）
+func conditionCrossed(c *aiops.ConditionTrigger) string {
+	op := "高于"
+	if c.Op == model.ConditionOpBelow {
+		op = "低于"
+	}
+	text := fmt.Sprintf("告警条件「%s」过线：现在 %s，%s %s", c.Name, model.ConditionValueText(c.Value, c.Unit), op, model.ConditionValueText(c.Threshold, c.Unit))
+	if c.ForSeconds > 0 {
+		text += fmt.Sprintf("，已持续 %d 分钟", c.ForSeconds/60)
+	}
+	return text
 }

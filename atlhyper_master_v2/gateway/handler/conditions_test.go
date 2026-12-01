@@ -1,0 +1,103 @@
+package handler
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeConditions struct {
+	err   error
+	actor string
+	id    string
+}
+
+func fullCondition(current bool) *model.AlertCondition {
+	c := &model.AlertCondition{ID: "cond-1", ClusterID: "c1", Name: "下单错误率", Source: "metric",
+		Target: model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}, Metric: "service.error_rate", Op: "gt",
+		Threshold: model.ConditionThreshold{Value: 5, Unit: "percent"}, ForSeconds: 300, Severity: "critical", Enabled: true,
+		IncidentID: "inc-1", CreatedBy: "alice", CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:00:00Z"}
+	if current {
+		c.Current = &model.ConditionCurrent{Value: 3.4, Unit: "percent", Ratio: 0.68, Breached: false, Entity: "shop/service/checkout", Matched: 1}
+	}
+	return c
+}
+
+func (f *fakeConditions) List(context.Context, string) (*model.ConditionList, error) {
+	return &model.ConditionList{Conditions: []*model.AlertCondition{fullCondition(true), fullCondition(false)}, Options: model.ConditionOptionsNow()}, f.err
+}
+func (f *fakeConditions) Create(_ context.Context, _ model.ConditionInput, actor string) (*model.AlertCondition, error) {
+	f.actor = actor
+	return fullCondition(true), f.err
+}
+func (f *fakeConditions) Update(_ context.Context, id string, _ model.ConditionInput) (*model.AlertCondition, error) {
+	f.id = id
+	return fullCondition(true), f.err
+}
+func (f *fakeConditions) Delete(_ context.Context, id string) error   { f.id = id; return f.err }
+func (f *fakeConditions) Name(context.Context, string) (string, bool) { return "", false }
+
+const conditionBody = `{"clusterId":"c1","name":"下单错误率","source":"metric","target":{"kind":"service","namespace":"shop","name":"checkout"},` +
+	`"metric":"service.error_rate","op":"gt","threshold":5,"forSeconds":300,"severity":"critical","enabled":true}`
+
+func TestConditions_Responses(t *testing.T) {
+	serve := func(f *fakeConditions, method, path, body string) *httptest.ResponseRecorder {
+		h := NewConditionsHandler(f)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/notify/conditions", h.List)
+		mux.HandleFunc("POST /api/v2/notify/conditions", h.Create)
+		mux.HandleFunc("PUT /api/v2/notify/conditions/{id}", h.Update)
+		mux.HandleFunc("DELETE /api/v2/notify/conditions/{id}", h.Delete)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+		return rec
+	}
+	ok := &fakeConditions{}
+	rec := serve(ok, http.MethodGet, "/api/v2/notify/conditions?cluster_id=c1", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/conditions", http.StatusOK, rec.Body.Bytes())
+	rec = serve(ok, http.MethodPost, "/api/v2/notify/conditions", conditionBody)
+	if rec.Code != http.StatusCreated || ok.actor != "unknown" {
+		t.Fatalf("新建：%d %s %q", rec.Code, rec.Body, ok.actor)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/notify/conditions", http.StatusCreated, rec.Body.Bytes())
+	rec = serve(ok, http.MethodPut, "/api/v2/notify/conditions/cond-1", conditionBody)
+	if rec.Code != http.StatusOK || ok.id != "cond-1" {
+		t.Fatalf("修改：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/conditions/{id}", http.StatusOK, rec.Body.Bytes())
+	if rec := serve(ok, http.MethodDelete, "/api/v2/notify/conditions/cond-1", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("删除：%d", rec.Code)
+	}
+
+	for name, c := range map[string]struct {
+		f      *fakeConditions
+		method string
+		path   string
+		body   string
+		code   int
+		spec   string
+	}{
+		"缺 cluster_id": {ok, http.MethodGet, "/api/v2/notify/conditions", "", 400, "/api/v2/notify/conditions"},
+		"多了字段":         {ok, http.MethodPost, "/api/v2/notify/conditions", `{"x":1}`, 400, "/api/v2/notify/conditions"},
+		"不合格":          {&fakeConditions{err: fmt.Errorf("%w：x", model.ErrConditionInvalid)}, http.MethodPost, "/api/v2/notify/conditions", conditionBody, 400, "/api/v2/notify/conditions"},
+		"太多":           {&fakeConditions{err: fmt.Errorf("%w：x", model.ErrConditionTooMany)}, http.MethodPost, "/api/v2/notify/conditions", conditionBody, 400, "/api/v2/notify/conditions"},
+		"改的没有":         {&fakeConditions{err: model.ErrConditionNotFound}, http.MethodPut, "/api/v2/notify/conditions/cond-x", conditionBody, 404, "/api/v2/notify/conditions/{id}"},
+		"删的没有":         {&fakeConditions{err: model.ErrConditionNotFound}, http.MethodDelete, "/api/v2/notify/conditions/cond-x", "", 404, "/api/v2/notify/conditions/{id}"},
+	} {
+		rec := serve(c.f, c.method, c.path, c.body)
+		if rec.Code != c.code {
+			t.Errorf("%s：期望 %d，实际 %d %s", name, c.code, rec.Code, rec.Body)
+			continue
+		}
+		contract.AssertResponse(t, c.method, c.spec, c.code, rec.Body.Bytes())
+	}
+}

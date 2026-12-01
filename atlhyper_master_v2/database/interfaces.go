@@ -48,6 +48,8 @@ type DB struct {
 	IncidentOwners IncidentOwnerRepository
 	// AIAutonomy AtlHyper 能做到哪一步（接口定义见 interfaces_ai_autonomy.go）
 	AIAutonomy AIAutonomyRepository
+	// AlertConditions 告警条件（接口定义见 interfaces_alert_condition.go）
+	AlertConditions AlertConditionRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -398,6 +400,7 @@ type Dialect interface {
 	ActionPlan() ActionPlanDialect
 	IncidentOwner() IncidentOwnerDialect
 	AIAutonomy() AIAutonomyDialect
+	AlertCondition() AlertConditionDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect

@@ -131,6 +131,8 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		Recurrence:       inc.Recurrence,
 		Summary:          inc.Summary,
 		CreatedAt:        inc.CreatedAt,
+		Source:           inc.Source,
+		ConditionID:      inc.ConditionID,
 	}
 }
 

@@ -432,7 +432,21 @@ type IncidentTransition struct {
 	EpisodeStartedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
-	At          time.Time
+	// Condition 告警条件开立 / 推进的事件：哪条条件、现在的值（通知按它写，⛔ 不从文字里取）；状态机的变化为 nil
+	Condition *ConditionTrigger
+	At        time.Time
+}
+
+// ConditionTrigger 一条告警条件这一次的判断（通知与时间线用）
+type ConditionTrigger struct {
+	ID         string
+	Name       string
+	Metric     string
+	Op         string // gt / lt
+	Threshold  float64
+	Unit       string
+	Value      float64 // 这一次判断时的值（过线时是最过线的那个对象的值）
+	ForSeconds int
 }
 
 // ==================== 拓扑归并 ====================
@@ -478,6 +492,11 @@ type Incident struct {
 	Recurrence    int        `json:"recurrence"`
 	Summary       string     `json:"summary"`
 	CreatedAt     time.Time  `json:"createdAt"`
+	// Source detected（系统自己发现）/ condition（告警条件过线）；ConditionID 是开立它的条件
+	Source      string `json:"source"`
+	ConditionID string `json:"conditionId"`
+	// ConditionName 条件的名字（查询层补；条件已删除为空串）
+	ConditionName string `json:"conditionName"`
 
 	// 拓扑归并（当前有效的关联）
 	RootIncidentID string            `json:"rootIncidentId"` // 受影响事件：归到的源头；否则空串
