@@ -120,7 +120,8 @@ func (m *mockAIService) GetMessages(ctx context.Context, userID, conversationID 
 func (m *mockAIService) DeleteConversation(ctx context.Context, userID, conversationID int64) error {
 	return nil
 }
-func (m *mockAIService) Tools() *toolkit.Registry { return toolkit.NewRegistry() }
+func (m *mockAIService) Tools() *toolkit.Registry      { return toolkit.NewRegistry() }
+func (m *mockAIService) SetRefResolver(ai.RefResolver) {}
 func (m *mockAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	return nil, nil
 }

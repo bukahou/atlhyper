@@ -246,7 +246,9 @@ type AIMessage struct {
 	Role           string // user / assistant / tool
 	Content        string
 	ToolCalls      string // JSON: [{id, name, params, result}]
-	CreatedAt      time.Time
+	// Refs 最终回答引用的对象与按钮（model.ChatRefs 的 JSON）；其余消息为空串
+	Refs      string
+	CreatedAt time.Time
 }
 
 // AIProvider AI 提供商配置

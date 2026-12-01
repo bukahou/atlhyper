@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 一次调查（/next/ask/{id}）：一问一答排下来——问题、查了哪些数据（每个工具与结果开头）、结论（Markdown）；
+ * 一次调查（/next/ask/{id}）：一问一答排下来——问题、查了哪些数据（每个工具与结果开头）、结论（Markdown）与「你还可以」；
+ * 右侧是最近一个回答引用的数据；
  * 正在输出时显示进行中的步骤与回答；底部可以接着问。从新建调查页跳过来时，把交过来的问题发出去（只发一次）。
  */
 import { useEffect, useRef } from "react";
@@ -14,6 +15,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery } from "@/queries/ai-chat";
 import { AnswerFigure } from "@/ui/ask/AnswerFigure";
+import { AnswerActions, RefsAside } from "@/ui/ask/AnswerRefs";
 import { AskBox } from "@/ui/ask/AskBox";
 import { Markdown } from "@/ui/ask/Markdown";
 import { takePendingQuestion } from "@/ui/ask/pending";
@@ -64,6 +66,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           {turn.figures.map((f) => (
             <AnswerFigure key={f.key} figure={f.figure} />
           ))}
+          {turn.refs && <AnswerActions actions={turn.refs.actions} />}
         </article>
       )}
     </section>
@@ -95,6 +98,8 @@ export default function AskThreadPage() {
     turns[turns.length - 1] = { ...liveTurn(last.question, last.at, mine.segments), key: last.key };
   }
   const error = mine?.segments.find((x) => x.type === "error")?.content;
+  // 右侧「引用的数据」跟着最近一个有引用的回答
+  const sideRefs = [...turns].reverse().find((x) => x.refs)?.refs ?? null;
 
   // 从新建调查页带过来的问题：消息历史取到后发一次
   const sent = useRef(false);
@@ -147,6 +152,7 @@ export default function AskThreadPage() {
           />
         )}
       </div>
+      <RefsAside refs={sideRefs} />
     </main>
   );
 }

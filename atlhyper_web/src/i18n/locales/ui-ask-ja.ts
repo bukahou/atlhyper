@@ -43,5 +43,12 @@ export const askJa: typeof askZh = {
     stopped: "生成を停止しました。",
     notFound: "この調査は見つかりません。",
     usage: "{rounds} ラウンド · 照会 {tools} 回 · {tokens} tokens",
+    refs: "参照したデータ",
+    refsNote: "回答が終わった時点の値",
+    refMetrics: { "service.p95": "P95 レイテンシ", "node.memory": "メモリ", "pod.status": "状態", "deployment.ready": "利用可能なレプリカ", "incident.state": "インシデント" },
+    refPod: "{status} · 再起動 {n} 回",
+    refReady: "{n} / {of}",
+    youCan: "次にできること",
+    actions: { review_plan: "プランを確認して承認", view_chain: "障害チェーンを見る", scale: "レプリカ数を変更 · {ref}" },
   },
 };

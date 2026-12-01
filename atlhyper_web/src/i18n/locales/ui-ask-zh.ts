@@ -41,5 +41,12 @@ export const askZh = {
     stopped: "已停止生成。",
     notFound: "找不到这个调查。",
     usage: "{rounds} 轮 · {tools} 次查询 · {tokens} tokens",
+    refs: "引用的数据",
+    refsNote: "回答结束时的值",
+    refMetrics: { "service.p95": "P95 延迟", "node.memory": "内存", "pod.status": "状态", "deployment.ready": "可用副本", "incident.state": "事件" } as Record<string, string>,
+    refPod: "{status} · 重启 {n} 次",
+    refReady: "{n} / {of}",
+    youCan: "你还可以",
+    actions: { review_plan: "看方案并批准", view_chain: "看故障链", scale: "调副本数 · {ref}" } as Record<string, string>,
   },
 };

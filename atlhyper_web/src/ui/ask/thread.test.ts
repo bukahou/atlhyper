@@ -42,3 +42,15 @@ describe("liveTurn", () => {
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
   });
 });
+
+describe("引用的数据", () => {
+  const refs = { refs: [{ kind: "pod" as const, namespace: "data", name: "db-0", metric: "pod.status" as const, value: 6, of: null, unit: "count" as const, status: "CrashLoopBackOff", severity: "", points: [] }], actions: [] };
+  it("历史：跟着最终回答", () => {
+    const turns = turnsOf([msg({ id: 1, role: "user", content: "q" }), msg({ id: 2, role: "assistant", content: "a", refs })]);
+    expect(turns[0].refs).toEqual(refs);
+    expect(turnsOf([msg({ id: 1, role: "user", content: "q" }), msg({ id: 2, role: "assistant", content: "a" })])[0].refs).toBeNull();
+  });
+  it("正在输出：refs 分段", () => {
+    expect(liveTurn("q", "t", [{ type: "text", round: 1, content: "a" }, { type: "refs", refs }]).refs).toEqual(refs);
+  });
+});

@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"AtlHyper/atlhyper_master_v2/model"
 	"context"
 	"sync"
 	"testing"
@@ -126,5 +127,68 @@ func TestChatLoop_CompleteAnswer(t *testing.T) {
 	}
 	if len(msgs.saved) != 1 || msgs.saved[0].Content != "一切正常" {
 		t.Errorf("最终回答应存一条，实际 %+v", msgs.saved)
+	}
+}
+
+type fakeRefResolver struct{ got []toolkit.Ref }
+
+func (f *fakeRefResolver) ResolveRefs(_ context.Context, _ string, _ PermissionCheck, refs []toolkit.Ref) model.ChatRefs {
+	f.got = refs
+	v := 1.0
+	return model.ChatRefs{Refs: []model.ChatRef{{Kind: "pod", Namespace: "data", Name: "db-0", Metric: model.ChatRefPodStatus, Value: &v, Points: []float64{}}}, Actions: []model.InsightAction{}}
+}
+
+// 成功的工具调用查过的对象：回答结束时取成引用，在 done 之前发 refs，并随最终回答存下；失败的调用不算
+func TestChatLoop_Refs(t *testing.T) {
+	providers := &usageProviderRepo{}
+	msgs := &memMsgRepo{}
+	reg := toolkit.NewRegistry()
+	type podParams struct {
+		Name string `json:"name"`
+	}
+	reg.Register(toolkit.MustDefine(toolkit.Spec[podParams]{
+		Name: "look_pod", Description: "看 Pod",
+		Refs: func(p podParams) []toolkit.Ref {
+			return []toolkit.Ref{{Kind: toolkit.RefPod, Namespace: "data", Name: p.Name}}
+		},
+		Handler: func(context.Context, string, podParams) (string, error) { return "ok", nil },
+	}))
+	resolver := &fakeRefResolver{}
+	s := &aiServiceImpl{
+		providerRepo: providers, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, refs: resolver,
+		newClient: func(llm.Config) (llm.LLMClient, error) {
+			return &scriptedLLM{rounds: [][]*llm.Chunk{
+				{{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "a", Name: "look_pod", Params: `{"name":"db-0"}`}},
+					{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "b", Name: "look_pod", Params: `{"bad":1}`}}, done(1, 1)},
+				{text("db-0 在反复重启"), done(1, 1)},
+			}}, nil
+		},
+	}
+	out := make(chan *ChatChunk, 64)
+	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, nil, out)
+	close(out)
+	var order []string
+	var refs *model.ChatRefs
+	for c := range out {
+		order = append(order, c.Type)
+		if c.Type == "refs" {
+			refs = c.Refs
+		}
+	}
+	if len(resolver.got) != 1 || resolver.got[0].Name != "db-0" {
+		t.Fatalf("只有成功的调用算引用：%+v", resolver.got)
+	}
+	if refs == nil || len(refs.Refs) != 1 {
+		t.Fatalf("发了 refs：%v", order)
+	}
+	if n := len(order); n < 2 || order[n-2] != "refs" || order[n-1] != "done" {
+		t.Errorf("refs 紧挨在 done 之前：%v", order)
+	}
+	last := msgs.saved[len(msgs.saved)-1]
+	if last.Role != "assistant" || last.Content != "db-0 在反复重启" || storedRefs(last) == nil || storedRefs(last).Refs[0].Name != "db-0" {
+		t.Errorf("引用随最终回答存下：%+v", last)
+	}
+	if m := toMessage(last); m.Refs == nil {
+		t.Error("读回消息时带上引用")
 	}
 }

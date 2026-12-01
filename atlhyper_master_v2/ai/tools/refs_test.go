@@ -1,0 +1,152 @@
+package tools
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+type fakeIncidentDetails map[string]*aiops.IncidentDetail
+
+func (f fakeIncidentDetails) GetIncidentDetail(_ context.Context, id string) *aiops.IncidentDetail {
+	return f[id]
+}
+
+type fakePlans struct {
+	plans map[string][]*model.ActionPlan
+	err   error
+}
+
+func (f fakePlans) List(_ context.Context, _, incidentID string) ([]*model.ActionPlan, error) {
+	return f.plans[incidentID], f.err
+}
+
+func refsSnapshot() *cluster.ClusterSnapshot {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	apm := make([]cluster.APMTimePoint, 40)
+	for i := range apm {
+		apm[i] = cluster.APMTimePoint{Timestamp: at.Add(time.Duration(i) * time.Minute), P95Ms: float64(100 + i)}
+	}
+	snap := &cluster.ClusterSnapshot{
+		OTel: &cluster.OTelSnapshot{
+			APMTimeSeries:     []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", Points: apm}},
+			NodeMetricsSeries: []cluster.NodeMetricsTimeSeries{{NodeName: "worker-1", Points: []cluster.NodeMetricsPoint{{Timestamp: at, MemPct: 71}}}},
+		},
+	}
+	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "db-0", Namespace: "data"}, Status: cluster.PodStatus{Phase: "Running", Reason: "CrashLoopBackOff", Restarts: 6}}}
+	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "checkout", Namespace: "shop", Replicas: 3, Ready: 2}}}
+	return snap
+}
+
+func TestResolveRefs(t *testing.T) {
+	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{
+		"inc-1": {Incident: aiops.Incident{ID: "inc-1", State: "incident", Severity: "critical"}},
+		"inc-2": {Incident: aiops.Incident{ID: "inc-2", State: "recovery", Severity: "high"}},
+	}, fakePlans{plans: map[string][]*model.ActionPlan{"inc-1": {{ID: "p1", Status: model.PlanProposed}}, "inc-2": {{ID: "p2", Status: "succeeded"}}}})
+	all := func(string) bool { return true }
+	refs := []toolkit.Ref{
+		{Kind: toolkit.RefService, Name: "checkout"},
+		{Kind: toolkit.RefService, Name: "checkout"}, // 重复只列一次
+		{Kind: toolkit.RefPod, Namespace: "data", Name: "db-0"},
+		{Kind: toolkit.RefDeployment, Namespace: "shop", Name: "checkout"},
+		{Kind: toolkit.RefNode, Name: "worker-1"},
+		{Kind: toolkit.RefIncident, Name: "inc-1"},
+		{Kind: toolkit.RefIncident, Name: "inc-2"},
+		{Kind: toolkit.RefPod, Namespace: "data", Name: "gone"}, // 快照里没有：不列
+	}
+	got := r.ResolveRefs(context.Background(), "c1", all, refs)
+	if len(got.Refs) != 6 {
+		t.Fatalf("去重后 6 个（最多 6 个）：%+v", got.Refs)
+	}
+	svc := got.Refs[0]
+	if svc.Metric != model.ChatRefServiceP95 || svc.Namespace != "shop" || len(svc.Points) != model.ChatRefPoints || *svc.Value != 139 || svc.Points[0] != 110 {
+		t.Errorf("服务：命名空间从快照认、最后 30 个点、现在的值是最后一个点：%+v", svc)
+	}
+	pod := got.Refs[1]
+	if pod.Status != "CrashLoopBackOff" || *pod.Value != 6 || len(pod.Points) != 0 {
+		t.Errorf("Pod：原因优先、重启次数：%+v", pod)
+	}
+	dep := got.Refs[2]
+	if *dep.Value != 2 || *dep.Of != 3 {
+		t.Errorf("Deployment：就绪 / 期望：%+v", dep)
+	}
+	if got.Refs[3].Metric != model.ChatRefNodeMemory || *got.Refs[3].Value != 71 {
+		t.Errorf("节点内存：%+v", got.Refs[3])
+	}
+	if inc := got.Refs[4]; inc.Status != "incident" || inc.Severity != "critical" {
+		t.Errorf("事件：%+v", inc)
+	}
+
+	codes := []string{}
+	for _, a := range got.Actions {
+		codes = append(codes, a.Code+":"+a.Target.Ref)
+	}
+	want := []string{"scale:shop/checkout", "review_plan:inc-1", "view_chain:inc-2"}
+	if len(codes) != len(want) {
+		t.Fatalf("按钮：%v", codes)
+	}
+	for i := range want {
+		if codes[i] != want[i] {
+			t.Errorf("按钮 %d：%s，期望 %s", i, codes[i], want[i])
+		}
+	}
+}
+
+func TestResolveRefs_Permissions(t *testing.T) {
+	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{"inc-1": {Incident: aiops.Incident{ID: "inc-1"}}}, fakePlans{err: errors.New("库坏了")})
+	level0 := func(p string) bool { return p == toolkit.PermClusterRead || p == toolkit.PermAIOpsRead }
+	got := r.ResolveRefs(context.Background(), "c1", level0, []toolkit.Ref{
+		{Kind: toolkit.RefService, Name: "checkout"}, {Kind: toolkit.RefNode, Name: "worker-1"}, {Kind: toolkit.RefIncident, Name: "inc-1"},
+	})
+	if len(got.Refs) != 1 || got.Refs[0].Kind != toolkit.RefIncident {
+		t.Errorf("没有 apm.summary.read / metrics.read 时不列服务曲线与节点曲线：%+v", got.Refs)
+	}
+	if len(got.Actions) != 1 || got.Actions[0].Code != model.ChatActionViewChain {
+		t.Errorf("方案读不出来时退回看故障链：%+v", got.Actions)
+	}
+	if none := r.ResolveRefs(context.Background(), "c1", nil, []toolkit.Ref{{Kind: toolkit.RefIncident, Name: "inc-1"}}); len(none.Refs) != 0 || none.Actions == nil {
+		t.Error("没有权限检查时一个也不列（数组不是 nil）")
+	}
+}
+
+// 工具从参数里声明引用：不解析结果文字
+func TestToolRefs(t *testing.T) {
+	reg := toolkit.NewRegistry()
+	reg.Register(catalog()...)
+	cases := []struct {
+		tool, params string
+		want         []toolkit.Ref
+	}{
+		{"query_cluster", `{"action":"get","kind":"Deployment","namespace":"shop","name":"checkout"}`, []toolkit.Ref{{Kind: "deployment", Namespace: "shop", Name: "checkout"}}},
+		{"query_cluster", `{"action":"list","kind":"Pod","namespace":"shop"}`, nil},
+		{"query_cluster", `{"action":"get_events","kind":"Event","namespace":"data","involved_name":"db-0"}`, []toolkit.Ref{{Kind: "pod", Namespace: "data", Name: "db-0"}}},
+		{"query_cluster", `{"action":"get","kind":"Node","name":"worker-1"}`, []toolkit.Ref{{Kind: "node", Name: "worker-1"}}},
+		{"get_entity_detail", `{"entity_type":"service","entity_name":"checkout","namespace":"shop"}`, []toolkit.Ref{{Kind: "service", Namespace: "shop", Name: "checkout"}}},
+		{"analyze_incident", `{"incident_id":"inc-1"}`, []toolkit.Ref{{Kind: "incident", Name: "inc-1"}}},
+		{"query_traces", `{"service":"checkout"}`, []toolkit.Ref{{Kind: "service", Name: "checkout"}}},
+		{"list_changes", `{"entity":"_cluster/node/worker-1"}`, []toolkit.Ref{{Kind: "node", Name: "worker-1"}}},
+		{"show_figure", `{"kind":"chain","incident_id":"inc-9"}`, []toolkit.Ref{{Kind: "incident", Name: "inc-9"}}},
+		{"show_figure", `{"kind":"series","metric":"service.p95","entity_key":"shop/service/checkout"}`, []toolkit.Ref{{Kind: "service", Namespace: "shop", Name: "checkout"}}},
+		{"get_cluster_risk", `{}`, nil},
+		{"query_cluster", `{"action":"get","kind":"Deployment","bogus":1}`, nil}, // 参数不合格：不算引用
+	}
+	for _, c := range cases {
+		got := reg.RefsOf(&llm.ToolCall{Name: c.tool, Params: c.params})
+		if len(got) != len(c.want) {
+			t.Errorf("%s %s：%+v，期望 %+v", c.tool, c.params, got, c.want)
+			continue
+		}
+		for i := range got {
+			if got[i] != c.want[i] {
+				t.Errorf("%s %s：%+v，期望 %+v", c.tool, c.params, got[i], c.want[i])
+			}
+		}
+	}
+}
