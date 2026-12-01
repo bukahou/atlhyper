@@ -5,7 +5,7 @@ export const incidentsZh = {
   crumb: "事件",
   title: "事件",
   desc: "系统发现的异常，同一个主体的合并成一起。每起事件一页讲清楚。",
-  filters: { all: "全部", active: "进行中", recovered: "已恢复" },
+  filters: { all: "全部", active: "进行中", recovered: "已恢复", unowned: "没人认领", postmortem: "等复盘" },
   stats: {
     active: "进行中",
     activeNone: "没有",

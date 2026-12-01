@@ -85,6 +85,12 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		Offset:    opts.Offset,
 
 		ExcludeLinked: opts.Grouped,
+		Phase:         opts.Phase,
+		Unowned:       opts.Unowned,
+
+		PostmortemPending:            opts.PostmortemPending,
+		PostmortemPendingStatuses:    opts.PostmortemPendingStatuses,
+		PostmortemRequiredSeverities: opts.PostmortemRequiredSeverities,
 	}
 
 	incidents, err := s.repo.List(ctx, dbOpts)

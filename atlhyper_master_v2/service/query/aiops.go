@@ -73,11 +73,48 @@ func (q *AIOpsQuery) GetAIOpsEntityRisk(ctx context.Context, clusterID, entityKe
 	return q.aiopsEngine.GetEntityRisk(clusterID, entityKey), nil
 }
 
+// withPostmortemRules 「等复盘」筛选的规则出自复盘模型：没完成的状态、默认要复盘的严重度
+func withPostmortemRules(opts aiops.IncidentQueryOpts) aiops.IncidentQueryOpts {
+	if opts.PostmortemPending {
+		opts.PostmortemPendingStatuses, opts.PostmortemRequiredSeverities = model.PostmortemPendingStatuses, model.PostmortemRequiredFor
+	}
+	return opts
+}
+
+// GetAIOpsIncidentCounts 见 service.QueryAIOps：每种筛选取一行，只用总数
+func (q *AIOpsQuery) GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error) {
+	out := &aiops.IncidentCounts{}
+	if q.aiopsEngine == nil {
+		return out, nil
+	}
+	base := aiops.IncidentQueryOpts{ClusterID: clusterID, Grouped: grouped, Limit: 1}
+	for _, c := range []struct {
+		dst *int
+		set func(*aiops.IncidentQueryOpts)
+	}{
+		{&out.All, func(*aiops.IncidentQueryOpts) {}},
+		{&out.Active, func(o *aiops.IncidentQueryOpts) { o.Phase = aiops.PhaseActive }},
+		{&out.Resolved, func(o *aiops.IncidentQueryOpts) { o.Phase = aiops.PhaseResolved }},
+		{&out.Unowned, func(o *aiops.IncidentQueryOpts) { o.Unowned = true }},
+		{&out.PostmortemPending, func(o *aiops.IncidentQueryOpts) { o.PostmortemPending = true }},
+	} {
+		opts := base
+		c.set(&opts)
+		_, total, err := q.aiopsEngine.GetIncidents(ctx, withPostmortemRules(opts))
+		if err != nil {
+			return nil, fmt.Errorf("统计事件个数: %w", err)
+		}
+		*c.dst = total
+	}
+	return out, nil
+}
+
 // GetAIOpsIncidents 查询事件列表
 func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
 	if q.aiopsEngine == nil {
 		return nil, 0, nil
 	}
+	opts = withPostmortemRules(opts)
 	list, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
 	if err != nil {
 		return nil, 0, err

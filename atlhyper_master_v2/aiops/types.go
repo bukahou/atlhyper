@@ -737,6 +737,30 @@ type IncidentQueryOpts struct {
 	Offset    int
 	// Grouped 受影响事件不单独列出（折叠到源头的 Impacted 里）
 	Grouped bool
+	// Phase PhaseActive = 进行中（warning / incident）；PhaseResolved = 已恢复（recovery / stable）；空 = 不限
+	Phase string
+	// Unowned 只要进行中且没人认领的
+	Unowned bool
+	// PostmortemPending 只要已恢复、复盘还没完成的：复盘记录在 PostmortemPendingStatuses 里，
+	// 或还没有记录且严重度在 PostmortemRequiredSeverities 里（状态与严重度由调用方按复盘的规则给）
+	PostmortemPending            bool
+	PostmortemPendingStatuses    []string
+	PostmortemRequiredSeverities []string
+}
+
+// 事件列表的阶段筛选
+const (
+	PhaseActive   = "active"
+	PhaseResolved = "resolved"
+)
+
+// IncidentCounts 事件列表各筛选的个数（与列表同一个集群、同一种归并视图）
+type IncidentCounts struct {
+	All               int `json:"all"`
+	Active            int `json:"active"`
+	Resolved          int `json:"resolved"`
+	Unowned           int `json:"unowned"`
+	PostmortemPending int `json:"postmortemPending"`
 }
 
 // SeverityFromRisk 从 R_final 映射严重度

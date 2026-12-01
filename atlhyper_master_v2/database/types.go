@@ -507,6 +507,14 @@ type AIOpsIncidentQueryOpts struct {
 	Offset    int
 	// ExcludeLinked 不列出当前归到源头下的受影响事件（拓扑归并的折叠视图）
 	ExcludeLinked bool
+	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
+	Phase string
+	// Unowned 进行中且 incident_owners 里没有
+	Unowned bool
+	// PostmortemPending 已恢复，且复盘记录的状态在 PostmortemPendingStatuses 里，或没有记录且严重度在 PostmortemRequiredSeverities 里
+	PostmortemPending            bool
+	PostmortemPendingStatuses    []string
+	PostmortemRequiredSeverities []string
 }
 
 // AIOpsIncidentStatsRaw Repository 层返回的统计原始数据

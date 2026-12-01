@@ -25,6 +25,9 @@ var PostmortemRequiredFor = []string{severity.Critical, severity.High}
 // PostmortemRequired 这个严重度默认要不要复盘
 func PostmortemRequired(sev string) bool { return slices.Contains(PostmortemRequiredFor, sev) }
 
+// PostmortemPendingStatuses 复盘「还没完成」的状态（事件列表「等复盘」筛选用）
+var PostmortemPendingStatuses = []string{PostmortemNone, PostmortemDraft}
+
 // PostmortemDefaultStatus 还没有复盘记录时的状态：要复盘的是「还没有稿」，其余是「不需要」
 func PostmortemDefaultStatus(sev string) string {
 	if PostmortemRequired(sev) {
