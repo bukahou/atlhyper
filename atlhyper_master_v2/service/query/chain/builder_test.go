@@ -17,8 +17,8 @@ func member(ns, typ, name string) aiops.IncidentMember {
 }
 
 func detailOf(root string, members ...aiops.IncidentMember) *aiops.IncidentDetail {
-	resolved := t0.Add(20 * time.Minute)
-	d := &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", StartedAt: t0, ResolvedAt: &resolved, RootCause: root}}
+	resolved := t0.Add(6 * time.Hour) // 观察期满才关闭，比异常结束晚得多
+	d := &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateStable, StartedAt: t0, ResolvedAt: &resolved, DurationS: 20 * 60, RootCause: root}}
 	d.Members = members
 	return d
 }
@@ -100,8 +100,6 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	old := detailOf(svc.EntityKey, svc)
 	old.StartedAt = t0.Add(-3 * time.Hour)
-	resolved := t0.Add(-2 * time.Hour)
-	old.ResolvedAt = &resolved
 	c := Build(old, nil, snapWithSeries(), t0)
 	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || l.Metric != nil {
 		t.Errorf("早于快照保留窗口的事件：%+v", l)
@@ -119,7 +117,7 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 func TestBuild_ActiveIncidentRunsToNow(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	d := detailOf(svc.EntityKey, svc)
-	d.ResolvedAt = nil
+	d.ResolvedAt, d.State, d.DurationS = nil, aiops.StateIncident, 600
 	c := Build(d, nil, snapWithSeries(), t0.Add(10*time.Minute+30*time.Second))
 	if c.Window.To != "2026-11-30T05:10:00Z" {
 		t.Errorf("进行中的事件画到现在：%s", c.Window.To)

@@ -15,7 +15,8 @@ import (
 
 const step = time.Minute
 
-// 时间轴：事件开始前 8 分钟起；已恢复的到恢复后 5 分钟，进行中的到现在
+// 时间轴：事件开始前 8 分钟起；进行中的到现在，其余到异常结束（开始 + 持续）后 5 分钟。
+// 不用 ResolvedAt：它是观察期满关闭的时刻，比异常结束晚得多
 const (
 	lead  = 8 * time.Minute
 	trail = 5 * time.Minute
@@ -30,8 +31,10 @@ var markKinds = map[string]string{"OOMKilling": "oom_killed", "Killing": "killed
 func Build(detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, now time.Time) *model.IncidentChain {
 	from := detail.StartedAt.Add(-lead).Truncate(step)
 	to := now
-	if detail.ResolvedAt != nil && detail.ResolvedAt.Add(trail).Before(now) {
-		to = detail.ResolvedAt.Add(trail)
+	if detail.State != aiops.StateWarning && detail.State != aiops.StateIncident {
+		if end := detail.StartedAt.Add(time.Duration(detail.DurationS)*time.Second + trail); end.Before(now) {
+			to = end
+		}
 	}
 	to = to.Truncate(step)
 	if !to.After(from) {
