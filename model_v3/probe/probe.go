@@ -16,8 +16,9 @@ const (
 
 // 配置的默认值与取值范围（Master 校验、Agent 兜底，同一份）
 const (
-	DefaultPath     = "/"
-	DefaultExpect   = Expect2xx
+	DefaultPath = "/"
+	// DefaultExpect 首页跳到登录页、跳到带语言的路径都是正常的回应，默认算打得开；4xx 不算（路由丢了多半是 404）
+	DefaultExpect   = Expect2xx3xx
 	DefaultInterval = 30 // 秒
 	DefaultFail     = 3  // 连续失败几次算打不开
 	MinInterval     = 30

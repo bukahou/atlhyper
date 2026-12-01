@@ -116,11 +116,12 @@ function ConfigForm({ list, clusterId, onClose }: { list: ProbeConfigList; clust
   );
 }
 
-function fromView(v: ProbeTargetView | undefined) {
+/** 表单初值取后端给的生效配置（没配置过的入口后端已填好默认值，这里不另写一份） */
+function fromView(v: ProbeTargetView) {
   return {
-    path: v?.path ?? "/",
-    expect: (v?.expect ?? "2xx") as ProbeTargetView["expect"],
-    interval: String(v?.intervalSeconds ?? ""),
-    failAfter: String(v?.failAfter ?? ""),
+    path: v.path,
+    expect: v.expect,
+    interval: String(v.intervalSeconds),
+    failAfter: String(v.failAfter),
   };
 }
