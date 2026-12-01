@@ -497,6 +497,8 @@ type Incident struct {
 	ConditionID string `json:"conditionId"`
 	// ConditionName 条件的名字（查询层补；条件已删除为空串）
 	ConditionName string `json:"conditionName"`
+	// PostmortemStatus 复盘状态（查询层补）：none / draft / confirmed / skipped；事件还在进行为空串
+	PostmortemStatus string `json:"postmortemStatus"`
 
 	// 拓扑归并（当前有效的关联）
 	RootIncidentID string            `json:"rootIncidentId"` // 受影响事件：归到的源头；否则空串

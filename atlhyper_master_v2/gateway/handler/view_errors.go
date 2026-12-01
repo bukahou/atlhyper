@@ -16,6 +16,10 @@ const (
 	CodePlanState ViewErrorCode = "plan_state"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
+	// CodePostmortemState 事件还没恢复，或复盘已确认
+	CodePostmortemState ViewErrorCode = "postmortem_state"
+	// CodeDrafting 这起事件的复盘正在起草
+	CodeDrafting ViewErrorCode = "drafting"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

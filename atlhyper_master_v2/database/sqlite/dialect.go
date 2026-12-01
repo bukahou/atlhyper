@@ -42,6 +42,7 @@ type Dialect struct {
 	incidentOwner  *incidentOwnerDialect
 	aiAutonomy     *aiAutonomyDialect
 	alertCondition *alertConditionDialect
+	postmortem     *postmortemDialect
 }
 
 // NewDialect 创建 SQLite 方言
@@ -78,6 +79,7 @@ func NewDialect() *Dialect {
 		incidentOwner:  &incidentOwnerDialect{},
 		aiAutonomy:     &aiAutonomyDialect{},
 		alertCondition: &alertConditionDialect{},
+		postmortem:     &postmortemDialect{},
 	}
 }
 
@@ -112,6 +114,7 @@ func (d *Dialect) ActionPlan() database.ActionPlanDialect             { return d
 func (d *Dialect) IncidentOwner() database.IncidentOwnerDialect       { return d.incidentOwner }
 func (d *Dialect) AIAutonomy() database.AIAutonomyDialect             { return d.aiAutonomy }
 func (d *Dialect) AlertCondition() database.AlertConditionDialect     { return d.alertCondition }
+func (d *Dialect) Postmortem() database.IncidentPostmortemDialect     { return d.postmortem }
 func (d *Dialect) Migrate(db *sql.DB) error {
 	return migrate(db)
 }

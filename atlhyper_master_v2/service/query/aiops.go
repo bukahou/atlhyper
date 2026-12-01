@@ -85,6 +85,9 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if err := q.withConditionNames(ctx, list); err != nil {
 		return nil, 0, err
 	}
+	if err := q.withPostmortems(ctx, list); err != nil {
+		return nil, 0, err
+	}
 	if err := q.withOwners(ctx, list); err != nil {
 		return nil, 0, err
 	}
@@ -114,6 +117,32 @@ func (q *AIOpsQuery) withConditionNames(ctx context.Context, list []*aiops.Incid
 	for _, inc := range list {
 		if inc.Source == database.IncidentSourceCondition {
 			inc.ConditionName = names[inc.ConditionID]
+		}
+	}
+	return nil
+}
+
+// withPostmortems 补上复盘状态：有记录用记录的，没有按严重度推默认值；还在进行的事件为空串
+func (q *AIOpsQuery) withPostmortems(ctx context.Context, list []*aiops.Incident) error {
+	if q.postmortems == nil || len(list) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(list))
+	for _, inc := range list {
+		ids = append(ids, inc.ID)
+	}
+	statuses, err := q.postmortems.Statuses(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("读复盘状态: %w", err)
+	}
+	for _, inc := range list {
+		if inc.State != aiops.StateRecovery && inc.State != aiops.StateStable {
+			continue
+		}
+		if st, ok := statuses[inc.ID]; ok {
+			inc.PostmortemStatus = st
+		} else {
+			inc.PostmortemStatus = model.PostmortemDefaultStatus(inc.Severity)
 		}
 	}
 	return nil
@@ -151,6 +180,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 			return nil, err
 		}
 		if err := q.withConditionNames(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
+			return nil, err
+		}
+		if err := q.withPostmortems(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
 			return nil, err
 		}
 	}

@@ -50,6 +50,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
+	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
@@ -79,6 +80,7 @@ type Master struct {
 	retentionJobs []retentionJob
 	planner       *actions.PlanService
 	conditions    *alertcond.Service
+	postmortems   *postmortem.Service
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -225,6 +227,10 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
+	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
+	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
+		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
+	aiopsEngine.SubscribeTransitions(postmortems.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
@@ -234,6 +240,7 @@ func NewMaster() (*Master, error) {
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
+		PostmortemRepo:     db.Postmortems,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,
@@ -445,6 +452,7 @@ func NewMaster() (*Master, error) {
 		Planner:        planner,
 		Autonomy:       autonomy,
 		Conditions:     conditions,
+		Postmortems:    postmortems,
 		// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）
 		IncidentFlow: incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
 			return middleware.Allowed(role, middleware.PermIncidentManage)
@@ -466,6 +474,7 @@ func NewMaster() (*Master, error) {
 		aiopsEngine:  aiopsEngine,
 		planner:      planner,
 		conditions:   conditions,
+		postmortems:  postmortems,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -568,6 +577,7 @@ func (m *Master) Stop() error {
 
 	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
 	m.conditions.Stop()
+	m.postmortems.Stop()
 	m.planner.Stop()
 
 	// 停止 AIOps 引擎

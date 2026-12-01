@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/postmortem"
 	"context"
 	"fmt"
 	"net/http"
@@ -41,6 +42,7 @@ type Server struct {
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
 	conditions     alertcond.Conditions
+	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	httpServer     *http.Server
 }
@@ -58,6 +60,7 @@ type Config struct {
 	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
 	Conditions     alertcond.Conditions        // 可选，nil 表示告警条件没有接上
+	Postmortems    postmortem.Postmortems      // 可选，nil 表示复盘没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
 }
 
@@ -75,6 +78,7 @@ func NewServer(cfg Config) *Server {
 		planner:        cfg.Planner,
 		autonomy:       cfg.Autonomy,
 		conditions:     cfg.Conditions,
+		postmortems:    cfg.Postmortems,
 		incidentFlow:   cfg.IncidentFlow,
 	}
 }
@@ -88,6 +92,7 @@ func (s *Server) Start() error {
 	router.SetPlanner(s.planner)
 	router.SetAutonomy(s.autonomy)
 	router.SetConditions(s.conditions)
+	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 
 	s.httpServer = &http.Server{

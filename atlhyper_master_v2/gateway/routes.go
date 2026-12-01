@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/postmortem"
 	"context"
 	"net/http"
 	"time"
@@ -101,6 +102,7 @@ type Router struct {
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
 	conditions     alertcond.Conditions
+	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
 
@@ -118,6 +120,9 @@ func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
+
+// SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
+func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
@@ -333,6 +338,14 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/handoff", "update", "incident_owner", ownerH.Handoff)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/release", "update", "incident_owner", ownerH.Release)
 	r.route(mGet, pIncidentManage, "/api/v2/users/assignable", ownerH.Assignable)
+
+	// 复盘（A4）：读写要 incident.manage；起草要用大模型，要 ai.analyze（同为运维档）
+	pmH := handler.NewPostmortemHandler(r.postmortems)
+	r.route(mGet, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem", pmH.Get)
+	r.routeAudited(mPut, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem", "update", "incident_postmortem", pmH.Update)
+	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/incidents/{id}/postmortem/draft", "create", "incident_postmortem", pmH.Draft)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem/confirm", "update", "incident_postmortem", pmH.Confirm)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/postmortem/skip", "update", "incident_postmortem", pmH.Skip)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}", aiopsIncidentH.Detail)
 
 	// ================================================================
