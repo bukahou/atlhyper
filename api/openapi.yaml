@@ -593,6 +593,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/conditions/preview:
+    post:
+      operationId: previewAlertCondition
+      summary: 照这条条件（不保存）回放过去 7 天会触发几次（历史按桶的平均值判，比实时粗；Pod 的历史还没有采集）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConditionInput'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConditionPreview'
+        '400':
+          description: 条件不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 查历史失败（upstream_unavailable）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/conditions/{id}:
     put:
       operationId: updateAlertCondition
@@ -3373,6 +3403,35 @@ components:
           type: string
         updatedAt:
           type: string
+    ConditionPreview:
+      type: object
+      additionalProperties: false
+      required: [supported, fires, fireCount, evaluatedPoints, stepSeconds, daysBack]
+      properties:
+        supported:
+          type: boolean
+          description: 这类指标有没有历史可回放
+        fires:
+          type: array
+          description: 最近的触发（最多 20 条）
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, durationSeconds]
+            properties:
+              at:
+                type: string
+              durationSeconds:
+                type: integer
+        fireCount:
+          type: integer
+        evaluatedPoints:
+          type: integer
+        stepSeconds:
+          type: integer
+          description: 每个点代表多长（历史按这个粒度取平均）
+        daysBack:
+          type: integer
     ConditionList:
       type: object
       additionalProperties: false

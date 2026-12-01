@@ -422,6 +422,7 @@ func (r *Router) registerRoutes() {
 	conditionsH := handler.NewConditionsHandler(r.conditions)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/conditions", conditionsH.List)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", "alert_condition", conditionsH.Create)
+	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", "alert_condition", conditionsH.Preview)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", "alert_condition", conditionsH.Update)
 	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", "alert_condition", conditionsH.Delete)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)

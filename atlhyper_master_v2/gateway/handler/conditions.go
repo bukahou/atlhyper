@@ -60,6 +60,23 @@ func (h *ConditionsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, http.StatusOK, c, err)
 }
 
+// Preview POST /api/v2/notify/conditions/preview（请求体 = 条件，不保存）：照它回放过去 7 天会触发几次
+func (h *ConditionsHandler) Preview(w http.ResponseWriter, r *http.Request) {
+	in, ok := h.decode(w, r)
+	if !ok {
+		return
+	}
+	p, err := h.svc.Preview(r.Context(), in)
+	switch {
+	case errors.Is(err, model.ErrConditionInvalid):
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case err != nil:
+		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "查历史失败")
+	default:
+		WriteJSON(w, http.StatusOK, p)
+	}
+}
+
 // Delete DELETE /api/v2/notify/conditions/{id}
 func (h *ConditionsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {

@@ -151,6 +151,32 @@ func ConditionOptionsNow() ConditionOptions {
 	return ConditionOptions{Metrics: ConditionMetrics, ForSeconds: ConditionForOptions, Severities: ConditionSeverities}
 }
 
+// ConditionFire 回放里的一次触发
+type ConditionFire struct {
+	At              string `json:"at"`              // 开始过线的时刻（UTC 的 RFC 3339）
+	DurationSeconds int    `json:"durationSeconds"` // 连续过线多久
+}
+
+// ConditionPreview 照这条条件回放过去 7 天会触发几次
+type ConditionPreview struct {
+	// Supported 这类指标有没有历史可回放（Pod 的历史要等采集器加上 kubelet 统计）
+	Supported bool            `json:"supported"`
+	Fires     []ConditionFire `json:"fires"`
+	// FireCount 一共触发几次（Fires 最多列 MaxPreviewFires 条）
+	FireCount int `json:"fireCount"`
+	// EvaluatedPoints 判了多少个时间点；StepSeconds 每个点代表多长（历史按这个粒度取平均，比实时的判断粗）
+	EvaluatedPoints int `json:"evaluatedPoints"`
+	StepSeconds     int `json:"stepSeconds"`
+	// DaysBack 回放多少天
+	DaysBack int `json:"daysBack"`
+}
+
+// 回放的天数与列出的触发条数上限
+const (
+	PreviewDays     = 7
+	MaxPreviewFires = 20
+)
+
 // ConditionInput 新建 / 修改的请求体（线的单位由指标决定，不由请求给）
 type ConditionInput struct {
 	ClusterID  string          `json:"clusterId"`
