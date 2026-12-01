@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	"AtlHyper/model_v3/log"
@@ -240,5 +241,26 @@ func mustExec(t *testing.T, db *sql.DB, stmt string) {
 	t.Helper()
 	if _, err := db.Exec(stmt); err != nil {
 		t.Fatalf("%s: %v", stmt, err)
+	}
+}
+
+func TestHistogramPoints(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	t1 := t0.Add(time.Minute)
+	points, total, levels := histogramPoints([]log.HistogramBucket{
+		{Timestamp: t1, Severity: "INFO", Count: 5},
+		{Timestamp: t0, Severity: "ERROR", Count: 2},
+		{Timestamp: t0, Severity: "WARNING", Count: 3},
+		{Timestamp: t1, Severity: "DEBUG", Count: 1},
+		{Timestamp: t1, Severity: "SEVERE", Count: 1},
+	})
+	if len(points) != 2 || !points[0].Timestamp.Equal(t0) || points[0].Error != 2 || points[0].Warn != 3 || points[1].Info != 5 || points[1].Other != 1 || points[1].Error != 1 {
+		t.Errorf("按时间合成一点、级别归组、从早到晚：%+v", points)
+	}
+	if total != 12 || levels != (log.LevelCounts{Error: 3, Warn: 3, Info: 5, Other: 1}) {
+		t.Errorf("总数与各级别：%d %+v", total, levels)
+	}
+	if p, n, _ := histogramPoints(nil); p == nil || len(p) != 0 || n != 0 {
+		t.Errorf("没有桶时是空数组：%v %d", p, n)
 	}
 }

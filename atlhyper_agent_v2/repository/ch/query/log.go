@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -315,10 +316,31 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 		buckets = []log.HistogramBucket{}
 	}
 
-	return &log.HistogramResult{
-		Buckets:    buckets,
-		IntervalMs: interval * 1000,
-	}, rows.Err()
+	out := &log.HistogramResult{Buckets: buckets, IntervalMs: interval * 1000}
+	out.Points, out.Total, out.Levels = histogramPoints(buckets)
+	return out, rows.Err()
+}
+
+// histogramPoints 把（时间, 级别, 条数）的桶按时间合成一点一行，并算出总数与各级别条数
+func histogramPoints(buckets []log.HistogramBucket) ([]log.HistogramPoint, int64, log.LevelCounts) {
+	points := []log.HistogramPoint{}
+	index := map[int64]int{}
+	var total int64
+	var levels log.LevelCounts
+	for _, b := range buckets {
+		key := b.Timestamp.UnixMilli()
+		i, ok := index[key]
+		if !ok {
+			i = len(points)
+			index[key] = i
+			points = append(points, log.HistogramPoint{Timestamp: b.Timestamp})
+		}
+		points[i].Add(b.Severity, b.Count)
+		levels.Add(b.Severity, b.Count)
+		total += b.Count
+	}
+	sort.Slice(points, func(i, j int) bool { return points[i].Timestamp.Before(points[j].Timestamp) })
+	return points, total, levels
 }
 
 // histogramBucketSeconds 自适应桶间隔：目标 ~30 桶，最小 10 秒
