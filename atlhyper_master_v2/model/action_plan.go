@@ -60,7 +60,7 @@ type PlanChange struct {
 	Container string            `json:"container,omitempty" jsonschema:"update_image / set_resources 必填：容器名"`
 	Replicas  *int32            `json:"replicas,omitempty" jsonschema:"scale 必填：改成几个副本"`
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
-	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，cpu / memory，如 {\\"memory\\": \\"512Mi\\"}）"`
+	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
 }
 
