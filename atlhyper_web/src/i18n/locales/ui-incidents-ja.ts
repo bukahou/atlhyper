@@ -42,7 +42,9 @@ export const incidentsJa: typeof incidentsZh = {
     legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ超過で終了", killed: "終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
     empty: "このインシデントにはチェーンに並べられるメンバー（サービス・Pod・ノード）がありません。",
+    pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分" },
   },
+  evidence: { title: "この段の証拠", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", d: "{d} 日 {h} 時間" },
 };

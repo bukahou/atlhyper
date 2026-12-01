@@ -8,6 +8,8 @@ import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { delayLabel } from "@/ui/incidents/format";
 
 type Params = Record<string, string | number>;
 
@@ -20,10 +22,15 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
     if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
     if (typeof params.signal === "string") params.signal = (t.aiops.detail.signalPhrase as Record<string, string>)[params.signal] ?? params.signal;
-    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比
+    // 时刻：at / …At 是 RFC 3339，按设备时区写短格式
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
+    }
+    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长
     for (const [k, v] of Object.entries(params)) {
       if (typeof v !== "number") continue;
       if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
+      else if (k.endsWith("Seconds")) params[k] = delayLabel(v, t.ui.incidents.chain.delay);
       else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
       else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));
     }

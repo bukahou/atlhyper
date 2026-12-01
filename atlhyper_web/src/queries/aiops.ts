@@ -16,6 +16,7 @@ import {
   getGraphTrace,
   getIncidentDetail,
   getIncidentChain,
+  getLaneEvidence,
   getIncidentPage,
   getIncidentPatterns,
   getIncidents,
@@ -189,5 +190,16 @@ export function incidentPageQuery(clusterId: string, limit: number) {
     staleTime: REFRESH.slow,
     placeholderData: (previous, previousQuery) => (isQueryOfCluster(previousQuery, clusterId) ? previous : undefined),
     enabled: clusterId !== "",
+  });
+}
+
+/** 故障链一环的证据：选中那一环时才取 */
+export function laneEvidenceQuery(incidentId: string, lane: string) {
+  return queryOptions({
+    queryKey: aiopsKeys.laneEvidence(incidentId, lane),
+    queryFn: ({ signal }) => getLaneEvidence(incidentId, lane, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: incidentId !== "" && lane !== "",
   });
 }

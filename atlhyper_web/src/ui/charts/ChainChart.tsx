@@ -29,7 +29,25 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export function ChainChart({ lanes, times, label, rowH = 64, compact = false }: { lanes: ChainChartLane[]; times: string[]; label: string; rowH?: number; /** 总览里用的窄版：左右两列收窄 */ compact?: boolean }) {
+export function ChainChart({
+  lanes,
+  times,
+  label,
+  rowH = 64,
+  compact = false,
+  selected = -1,
+  onSelect,
+}: {
+  lanes: ChainChartLane[];
+  times: string[];
+  label: string;
+  rowH?: number;
+  /** 总览里用的窄版：左右两列收窄 */
+  compact?: boolean;
+  /** 选中的那一环（高亮整行）；给了 onSelect 时点一行就选它 */
+  selected?: number;
+  onSelect?: (k: number) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -54,13 +72,24 @@ export function ChainChart({ lanes, times, label, rowH = 64, compact = false }: 
   return (
     <div className={`chain${compact ? " compact" : ""}`} style={{ "--rh": `${rowH}px`, "--n": lanes.length } as React.CSSProperties}>
       {lanes.map((l, k) => (
-        <div key={l.key} className="cl" style={{ gridRow: k + 1, cursor: "default" }}>
+        <div key={l.key} className={`cl${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} onClick={onSelect ? () => onSelect(k) : undefined}>
           {l.left}
         </div>
       ))}
       <div className={`cplot chart${hover !== null ? " hov" : ""}`} ref={box} style={{ gridRow: `1 / span ${lanes.length + 1}`, position: "relative" }}>
         {g && (
-          <svg width={width} height={H} role="img" aria-label={label} onMouseMove={(e) => setHover(g.indexAt(e.nativeEvent.offsetX))} onMouseLeave={() => setHover(null)}>
+          <svg
+            width={width}
+            height={H}
+            role="img"
+            aria-label={label}
+            onMouseMove={(e) => setHover(g.indexAt(e.nativeEvent.offsetX))}
+            onMouseLeave={() => setHover(null)}
+            onClick={onSelect ? (e) => {
+              const k = Math.floor(e.nativeEvent.offsetY / rowH);
+              if (k >= 0 && k < lanes.length) onSelect(k);
+            } : undefined}
+          >
             <defs>
               <linearGradient id={`${uid}s`} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" style={{ stopColor: "var(--series)", stopOpacity: 0.22 }} />
@@ -85,6 +114,7 @@ export function ChainChart({ lanes, times, label, rowH = 64, compact = false }: 
             </defs>
             {g.lanes.map((lg, k) => (
               <g key={lanes[k].key}>
+                <rect className={`cband${k === selected ? " on" : ""}`} x={0} y={lg.top} width={width} height={rowH} />
                 {k > 0 && <line className="gl" x1={0} x2={width} y1={lg.top} y2={lg.top} />}
                 {lg.onset ? (
                   <>
@@ -146,7 +176,7 @@ export function ChainChart({ lanes, times, label, rowH = 64, compact = false }: 
         )}
       </div>
       {lanes.map((l, k) => (
-        <div key={l.key} className="cv" style={{ gridRow: k + 1, cursor: "default" }}>
+        <div key={l.key} className={`cv${k === selected ? " on" : ""}`} style={{ gridRow: k + 1, cursor: onSelect ? "pointer" : "default" }} onClick={onSelect ? () => onSelect(k) : undefined}>
           {l.right}
         </div>
       ))}
