@@ -51,7 +51,7 @@ func buildProbeAttemptsQuery(where string, attempts int) string {
 
 func buildProbePhasesQuery(where string) string {
 	return fmt.Sprintf(`
-		SELECT Attributes['%s'] AS host, Attributes['%s'] AS phase, max(TimeUnix) AS at, argMax(Value, TimeUnix) AS v
+		SELECT Attributes['%s'] AS host, Attributes['%s'] AS phase, max(TimeUnix) AS last_ts, argMax(Value, TimeUnix) AS v
 		FROM otel_metrics_gauge
 		WHERE %s
 		GROUP BY host, phase
