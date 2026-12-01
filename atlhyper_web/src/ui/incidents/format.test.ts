@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { durationLabel, isActive } from "./format";
+import { delayLabel, durationLabel, isActive } from "./format";
 
 const u = { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" };
 
@@ -18,5 +18,16 @@ describe("isActive", () => {
     expect(isActive("incident")).toBe(true);
     expect(isActive("recovery")).toBe(false);
     expect(isActive("stable")).toBe(false);
+  });
+});
+
+describe("delayLabel", () => {
+  const d = { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟" };
+  it("一小时内精确到秒", () => {
+    expect(delayLabel(0, d)).toBe("0 秒");
+    expect(delayLabel(20, d)).toBe("20 秒");
+    expect(delayLabel(90, d)).toBe("1 分 30 秒");
+    expect(delayLabel(120, d)).toBe("2 分钟");
+    expect(delayLabel(3900, d)).toBe("1 小时 5 分钟");
   });
 });

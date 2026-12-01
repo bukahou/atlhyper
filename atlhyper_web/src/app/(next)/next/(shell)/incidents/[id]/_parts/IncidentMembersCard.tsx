@@ -9,21 +9,9 @@ import { fillTemplate, memberStatusTone } from "@/lib/incident/view-format";
 import { MeterValue, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
-import { paths } from "@/ui/paths";
+import { memberHref } from "@/ui/incidents/links";
 
 const STATUS_TONE: Record<string, Tone> = { ok: "", pending: "warn", bad: "crit" };
-
-function memberHref(type: string, namespace: string, name: string): string | null {
-  switch (type) {
-    case "pod":
-    case "service":
-    case "ingress":
-      return namespace ? paths.resources(type, { namespace, name }) : null;
-    case "node":
-      return paths.node(name);
-  }
-  return null;
-}
 
 export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();

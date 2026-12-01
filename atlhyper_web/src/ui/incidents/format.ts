@@ -16,3 +16,11 @@ export const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", high: "cr
 
 /** 还在异常中（warning / incident）——与后端「进行中」同一口径 */
 export const isActive = (state: string) => state === "warning" || state === "incident";
+
+/** 链上的延迟要精确到秒（20 秒、1 分 30 秒），与「持续多久」的粗粒度写法分开 */
+export function delayLabel(seconds: number, u: { s: string; ms: string; m: string; h: string }): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return fill(u.s, { n: s });
+  if (s < 3600) return s % 60 ? fill(u.ms, { m: Math.floor(s / 60), s: s % 60 }) : fill(u.m, { m: s / 60 });
+  return fill(u.h, { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60) });
+}
