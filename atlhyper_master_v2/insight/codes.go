@@ -13,6 +13,8 @@ const (
 	// ScopeLogs 日志页；ScopeTraces 链路页（key = 服务名，空 = 请求最多的）
 	ScopeLogs   = "logs"
 	ScopeTraces = "traces"
+	// ScopeIncidents 事件页
+	ScopeIncidents = "incidents"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -94,6 +96,12 @@ const (
 	CodeTracesNone   = "traces.none"   // {}
 	CodeTracesOK     = "traces.ok"     // {service, total, p95Ms}
 	CodeTracesErrors = "traces.errors" // {service, total, errorPct}
+	// 事件页
+	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
+	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起
+	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
+	CodeIncidentsMTTR      = "incidents.mttr"       // {minutes}
+	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -110,9 +118,10 @@ const (
 const (
 	ActionViewNode     = "view_node"
 	ActionViewCapacity = "view_capacity"
-	ActionViewPod      = "view_pod"     // target.ref = namespace/name
-	ActionViewMap      = "view_map"     // 依赖图
-	ActionViewService  = "view_service" // target.ref = namespace/name
+	ActionViewPod      = "view_pod"      // target.ref = namespace/name
+	ActionViewMap      = "view_map"      // 依赖图
+	ActionViewService  = "view_service"  // target.ref = namespace/name
+	ActionViewIncident = "view_incident" // target.ref = 事件编号
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -132,5 +141,6 @@ func AllCodes() []string {
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
+		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
 	}
 }

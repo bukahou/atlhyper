@@ -18,9 +18,10 @@ type InfraSource interface {
 
 // Sources 各 scope 的数据来源；为 nil 的 scope 不登记
 type Sources struct {
-	Infra    InfraSource
-	Resource ResourceSource
-	Services ServicesSource
+	Infra     InfraSource
+	Resource  ResourceSource
+	Services  ServicesSource
+	Incidents IncidentsSource
 }
 
 // Service 按 scope 分派到对应的规则
@@ -34,6 +35,11 @@ func NewInsightService(src Sources) *Service {
 	if src.Infra != nil {
 		s.rules[ScopeInfra] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildInfra(ctx, src.Infra, req) }
 		s.rules[ScopeNode] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildNode(ctx, src.Infra, req) }
+	}
+	if src.Incidents != nil {
+		s.rules[ScopeIncidents] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildIncidents(ctx, src.Incidents, req)
+		}
 	}
 	if src.Services != nil {
 		s.rules[ScopeServices] = func(ctx context.Context, req Request) (*model.Insight, error) {

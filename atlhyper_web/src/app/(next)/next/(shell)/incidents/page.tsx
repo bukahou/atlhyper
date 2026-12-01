@@ -9,6 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { incidentsOverviewQuery, incidentsQuery } from "@/queries/aiops";
+import { insightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -37,6 +39,7 @@ export default function IncidentsPage() {
   const [tz] = useState(deviceTz);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));
   const list = useQuery(incidentsQuery(clusterId, "", true));
+  const insight = useQuery(insightQuery("incidents", clusterId));
   const [filter, setFilter] = useState<Filter>("all");
   const all = list.data ?? [];
   const active = all.filter((x) => isActive(x.state)).length;
@@ -56,6 +59,7 @@ export default function IncidentsPage() {
           </span>
         }
       />
+      <InsightLine query={insight} />
       <IncidentStats data={d} />
       <section className="card cc c8">
         <div className="cc-hd">

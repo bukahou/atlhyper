@@ -180,6 +180,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/{id}/chain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一起事件的故障链（成员一环一行、共用时间轴，各自的序列、开始出问题的时刻、比源头晚多久） */
+        get: operations["getIncidentChain"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/traces/overview": {
         parameters: {
             query?: never;
@@ -495,6 +512,23 @@ export interface paths {
         };
         /** 日志页顶上那句结论（最近 5 分钟有没有错误、哪个服务最多） */
         get: operations["getLogsInsight"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/insights/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 事件页顶上那句结论（进行中几起、最近 7 天几起与平均恢复时间、反复出事的主体） */
+        get: operations["getIncidentsInsight"];
         put?: never;
         post?: never;
         delete?: never;
@@ -950,6 +984,63 @@ export interface components {
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
         };
+        IncidentChain: {
+            incidentId: string;
+            window: components["schemas"]["ChainWindow"];
+            /** @description 所有环共用的时间点（UTC 的 RFC 3339） */
+            timestamps: string[];
+            /** @description 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null */
+            propagationSeconds: number | null;
+            lanes: components["schemas"]["ChainLane"][];
+        };
+        ChainWindow: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+        };
+        ChainLane: {
+            key: string;
+            /** @enum {string} */
+            type: "ingress" | "service" | "pod" | "node";
+            entity: components["schemas"]["ChainEntity"];
+            /** @description 这一行画的是什么；取不到曲线时为 null */
+            metric: components["schemas"]["ChainMetric"] | null;
+            /** @description 与 timestamps 一一对应，缺的点为 null */
+            values: (number | null)[];
+            /** @description 这一环开始出问题的时间点下标；没有异常信号或在时间轴外时为 null */
+            onsetIndex: number | null;
+            /** @description 比源头晚多久开始出问题；源头自己为 0，没有起点为 null */
+            delayFromRootSeconds: number | null;
+            /** @enum {string} */
+            role: "root" | "propagated" | "context";
+            marks: components["schemas"]["ChainMark"][];
+            /** @enum {string} */
+            status: "ok" | "unavailable";
+            /**
+             * @description status = unavailable 时的原因
+             * @enum {string}
+             */
+            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window";
+        };
+        ChainEntity: {
+            key: string;
+            kind: string;
+            namespace: string;
+            name: string;
+        };
+        ChainMetric: {
+            /** @enum {string} */
+            key: "service.p95" | "node.memory";
+            /** @enum {string} */
+            unit: "ms" | "percent";
+        };
+        ChainMark: {
+            index: number;
+            /** @enum {string} */
+            kind: "oom_killed" | "killed" | "backoff" | "unhealthy";
+        };
         IncidentsOverview: {
             tz: string;
             /** @description 仍在异常中的（warning / incident） */
@@ -1263,10 +1354,10 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring";
         InsightAction: {
             /** @enum {string} */
-            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service";
+            code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident";
             target: {
                 kind: string;
                 ref: string;
@@ -2604,6 +2695,47 @@ export interface operations {
             };
         };
     };
+    getIncidentChain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentChain"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     getTracesOverview: {
         parameters: {
             query: {
@@ -3309,6 +3441,51 @@ export interface operations {
         };
     };
     getLogsInsight: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insight"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 数据还没有就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIncidentsInsight: {
         parameters: {
             query: {
                 /** @description 集群 ID */

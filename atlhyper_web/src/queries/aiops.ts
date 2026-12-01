@@ -15,6 +15,7 @@ import {
   getGraph,
   getGraphTrace,
   getIncidentDetail,
+  getIncidentChain,
   getIncidentPatterns,
   getIncidents,
   getIncidentStats,
@@ -164,5 +165,16 @@ export function incidentsOverviewQuery(clusterId: string, tz: string) {
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",
+  });
+}
+
+/** 一起事件的故障链；进行中的事件时间轴一直在长，按慢档刷新 */
+export function incidentChainQuery(incidentId: string) {
+  return queryOptions({
+    queryKey: aiopsKeys.incidentChain(incidentId),
+    queryFn: ({ signal }) => getIncidentChain(incidentId, signal),
+    enabled: incidentId !== "",
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
   });
 }

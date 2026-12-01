@@ -2,7 +2,7 @@
 
 /**
  * 一起事件（/next/incidents/{id}）：主体与严重度、状态说明、顶上那句（按后端的主证据与影响数字拼）、影响数字、
- * 关键证据、成员、归并关系、时间线。故障链（C1）与调查结果（C4）后续加在上面。
+ * 故障链、关键证据、成员、归并关系、时间线。调查结果（C4）后续加在故障链下面。
  */
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+import { IncidentChainCard } from "./_parts/IncidentChainCard";
 import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
@@ -75,6 +76,7 @@ export default function IncidentDetailPage() {
         <b>{sentence}</b>
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
       </AiLine>
+      <IncidentChainCard id={id} />
       <IncidentEvidenceCard detail={x} />
       <IncidentMembersCard detail={x} />
       <IncidentLinksCard detail={x} />

@@ -702,3 +702,13 @@ func SeverityFromRisk(rFinal float64) string {
 		return severity.Low
 	}
 }
+
+// MemberSignal 事件里一个成员的一个异常指标（按成员 × 指标，不合并）：故障链按它定每一环开始出问题的时刻
+type MemberSignal struct {
+	EntityKey string    `json:"entityKey"`
+	Metric    string    `json:"metric"`
+	FirstSeen time.Time `json:"firstSeen"`
+	LastSeen  time.Time `json:"lastSeen"`
+	Hits      int       `json:"hits"`
+	MaxScore  float64   `json:"maxScore"`
+}

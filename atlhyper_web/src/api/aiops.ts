@@ -417,3 +417,11 @@ export type IncidentsOverview = import("@/types/api.gen").components["schemas"][
 export async function getIncidentsOverview(clusterId: string, tz: string, signal?: AbortSignal): Promise<IncidentsOverview> {
   return (await get<IncidentsOverview>("/api/v2/aiops/incidents/overview", { cluster_id: clusterId, tz }, signal)).data;
 }
+
+/** 一起事件的故障链（成员一环一行，共用时间轴） */
+export type IncidentChain = import("@/types/api.gen").components["schemas"]["IncidentChain"];
+export type ChainLane = import("@/types/api.gen").components["schemas"]["ChainLane"];
+
+export async function getIncidentChain(id: string, signal?: AbortSignal): Promise<IncidentChain> {
+  return (await get<IncidentChain>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/chain`, undefined, signal)).data;
+}
