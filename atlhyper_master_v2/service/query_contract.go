@@ -19,5 +19,6 @@ var (
 	_ QueryServiceAccounts = (*query.ServiceAccountQuery)(nil)
 	_ QueryAbout           = (*query.AboutQuery)(nil)
 	_ QueryChanges         = (*query.ChangeQuery)(nil)
+	_ QueryServices        = (*query.ServicesQuery)(nil)
 	_ Query                = (*query.QueryService)(nil)
 )

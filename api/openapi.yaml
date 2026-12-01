@@ -321,6 +321,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/services:
+    get:
+      operationId: listServiceRows
+      summary: 新界面的服务列表（链路数据里的服务，最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序）
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceListView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有链路数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ops/preview:
     get:
       operationId: getOpsPreview
@@ -1591,6 +1617,82 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    ServiceListView:
+      type: object
+      additionalProperties: false
+      required: [items, facets]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceRow'
+        facets:
+          type: object
+          additionalProperties: false
+          required: [namespaces]
+          properties:
+            namespaces:
+              type: array
+              description: 按服务个数从多到少
+              items:
+                type: object
+                additionalProperties: false
+                required: [name, count]
+                properties:
+                  name:
+                    type: string
+                  count:
+                    type: integer
+    ServiceRow:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status]
+      properties:
+        name:
+          type: string
+          description: 链路数据里的服务名
+        namespace:
+          type: string
+        rps:
+          type: number
+        errorPct:
+          type: number
+          description: 0–100
+        p50Ms:
+          type: number
+        p95Ms:
+          type: number
+        p99Ms:
+          type: number
+        pods:
+          type: object
+          nullable: true
+          description: 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null
+          additionalProperties: false
+          required: [ready, total]
+          properties:
+            ready:
+              type: integer
+            total:
+              type: integer
+        series:
+          type: object
+          additionalProperties: false
+          required: [rps, p95Ms]
+          description: 最近 1 小时、每分钟一点；没有时为空数组
+          properties:
+            rps:
+              type: array
+              items:
+                type: number
+            p95Ms:
+              type: array
+              items:
+                type: number
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ViewStatus'
+          description: code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据）
     OpsPreview:
       type: object
       additionalProperties: false
