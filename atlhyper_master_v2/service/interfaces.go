@@ -290,6 +290,8 @@ type QueryAbout interface {
 type QueryServices interface {
 	// ListServiceRows 服务列表（按影响排序，带曲线、Pod 与状态）；还没有链路数据时返回 (nil, nil)
 	ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error)
+	// GetServiceDetail 一个服务的详情；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceDetailView, error)
 }
 
 // QueryChanges 变更时间线

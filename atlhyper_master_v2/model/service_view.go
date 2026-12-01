@@ -47,3 +47,71 @@ type NamespaceFacet struct {
 	Name  string `json:"name"`
 	Count int    `json:"count"`
 }
+
+// ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
+type ServiceDetailView struct {
+	Service ServiceRow `json:"service"`
+	// Workload 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null
+	Workload *ServiceWorkload    `json:"workload"`
+	Series   ServiceDetailSeries `json:"series"`
+	// Operations 接口，按 P95 从慢到快
+	Operations []ServiceOperation `json:"operations"`
+	// Callers 谁调用它（按每秒调用数）；Callees 它调用谁（按时间占比）
+	Callers []ServiceCall `json:"callers"`
+	Callees []ServiceCall `json:"callees"`
+	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
+	Events []EventLog `json:"events"`
+}
+
+// ServiceDetailSeries 最近 1 小时、每分钟一点（At 是 UTC 的 RFC 3339）
+type ServiceDetailSeries struct {
+	At       []string  `json:"at"`
+	RPS      []float64 `json:"rps"`
+	ErrorPct []float64 `json:"errorPct"`
+	P50Ms    []float64 `json:"p50Ms"`
+	P95Ms    []float64 `json:"p95Ms"`
+	P99Ms    []float64 `json:"p99Ms"`
+}
+
+// ServiceWorkload 服务背后的工作负载（配置页签用；环境变量只给个数，值不在这里）
+type ServiceWorkload struct {
+	Kind       string                 `json:"kind"` // deployment / statefulset / daemonset
+	Name       string                 `json:"name"`
+	Ready      int32                  `json:"ready"`
+	Desired    int32                  `json:"desired"`
+	Containers []ServiceContainerSpec `json:"containers"`
+	ConfigMaps []string               `json:"configMaps"` // 挂载或引用的 ConfigMap 名字
+	EnvCount   int                    `json:"envCount"`
+}
+
+// ServiceContainerSpec 一个容器的镜像与资源申请 / 上限（K8s 的写法，如 200m、512Mi；没写为空串）
+type ServiceContainerSpec struct {
+	Name          string `json:"name"`
+	Image         string `json:"image"`
+	CPURequest    string `json:"cpuRequest"`
+	CPULimit      string `json:"cpuLimit"`
+	MemoryRequest string `json:"memoryRequest"`
+	MemoryLimit   string `json:"memoryLimit"`
+}
+
+// ServiceOperation 一个接口（最近 15 分钟）
+type ServiceOperation struct {
+	Name     string  `json:"name"`
+	RPS      float64 `json:"rps"`
+	ErrorPct float64 `json:"errorPct"`
+	P50Ms    float64 `json:"p50Ms"`
+	P95Ms    float64 `json:"p95Ms"`
+	P99Ms    float64 `json:"p99Ms"`
+}
+
+// ServiceCall 一条调用关系的另一端
+type ServiceCall struct {
+	Name      string  `json:"name"`
+	Namespace string  `json:"namespace"` // 数据库等非服务节点为空串
+	Type      string  `json:"type"`      // service / database
+	RPS       float64 `json:"rps"`
+	AvgMs     float64 `json:"avgMs"`
+	ErrorPct  float64 `json:"errorPct"`
+	// TimeSharePct 只有 callees 有意义：它处理请求的时间里花在这个下游上的占比（0–100）
+	TimeSharePct float64 `json:"timeSharePct"`
+}
