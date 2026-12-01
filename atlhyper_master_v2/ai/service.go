@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/model_v3/apm"
 )
 
 // ServiceConfig AI 服务配置（仅用于 Tool 超时等非敏感配置）
@@ -137,11 +138,13 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	}
 	defer llmClient.Close()
 
+	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0)
 	stream, err := llmClient.ChatStream(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
 		Messages:     []llm.Message{{Role: "user", Content: req.UserPrompt}},
 	})
 	if err != nil {
+		agent.end(err)
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, fmt.Errorf("LLM 调用失败: %w", err)
 	}
@@ -155,6 +158,7 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	}
 	// 调过模型就记账（失败也记）；用不随请求取消的 ctx
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, inputTokens, outputTokens)
+	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, fmt.Errorf("LLM 流错误: %w", err)

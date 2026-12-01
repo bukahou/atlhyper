@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/model_v3/cluster"
@@ -50,14 +51,17 @@ type ObserveHandler struct {
 	svc      ObserveOps
 	querySvc ObserveQuery
 	queries  *commandQuery
+	genai    *genai.Service // 「AI 应用」页的组装（数据经同一个查询通道）
 }
 
 // NewObserveHandler 创建 ObserveHandler
 func NewObserveHandler(svc ObserveOps, querySvc ObserveQuery) *ObserveHandler {
+	queries := newCommandQuery(svc)
 	return &ObserveHandler{
 		svc:      svc,
 		querySvc: querySvc,
-		queries:  newCommandQuery(svc),
+		queries:  queries,
+		genai:    genai.NewGenAIService(queries),
 	}
 }
 

@@ -52,7 +52,7 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 	for stream.Next() {
 		event := stream.Current()
 		if err := message.Accumulate(event); err != nil {
-			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
+			emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("解析 Claude 的流式响应: %w", err)})
 			return
 		}
 		if _, ok := event.AsAny().(anthropicsdk.MessageStopEvent); ok {
@@ -70,7 +70,8 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 		}
 	}
 	if err := stream.Err(); err != nil {
-		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
+		// 流中途断开时，message_start 已给出的输入用量照样带回（被打断的调用也计费）
+		emit(ctx, ch, &llm.Chunk{Type: llm.ChunkError, Usage: usageOf(message.Usage), Error: fmt.Errorf("请求 Claude: %w", apiError(err))})
 		return
 	}
 
@@ -105,7 +106,22 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 			return
 		}
 	}
-	emit(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, ProviderTurn: message.ToParam()})
+	emit(ctx, ch, &llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finishReasonOf(message.StopReason), ProviderTurn: message.ToParam()})
+}
+
+// finishReasonOf Claude 的 stop_reason → 通用的停止原因；没见过的值为空（不猜）
+func finishReasonOf(r anthropicsdk.StopReason) llm.FinishReason {
+	switch r {
+	case anthropicsdk.StopReasonEndTurn, anthropicsdk.StopReasonStopSequence, anthropicsdk.StopReasonPauseTurn:
+		return llm.FinishStop
+	case anthropicsdk.StopReasonToolUse:
+		return llm.FinishToolCalls
+	case anthropicsdk.StopReasonMaxTokens:
+		return llm.FinishLength
+	case anthropicsdk.StopReasonRefusal:
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // emit 发出一块；调用方取消时放弃，并在缓冲区有空位时留下取消原因
@@ -151,10 +167,13 @@ func hasToolUse(content []anthropicsdk.ContentBlockUnion) bool {
 	return false
 }
 
-// usageOf 输入 = 未命中缓存 + 缓存读 + 缓存写（三者单价不同，这里合计；记多不记少）
+// usageOf 输入 = 未命中缓存 + 缓存读 + 缓存写（三者单价不同，这里合计；记多不记少）。
+// Claude 的输出含思考，但不单列思考用了多少，推理数为 0
 func usageOf(usage anthropicsdk.Usage) *llm.Usage {
 	return &llm.Usage{
-		InputTokens:  int(usage.InputTokens + usage.CacheReadInputTokens + usage.CacheCreationInputTokens),
-		OutputTokens: int(usage.OutputTokens),
+		InputTokens:              int(usage.InputTokens + usage.CacheReadInputTokens + usage.CacheCreationInputTokens),
+		OutputTokens:             int(usage.OutputTokens),
+		CacheReadInputTokens:     int(usage.CacheReadInputTokens),
+		CacheCreationInputTokens: int(usage.CacheCreationInputTokens),
 	}
 }

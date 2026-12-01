@@ -57,6 +57,21 @@ type commandService struct {
 	// capacityQueryRepo 容量的两个子动作（query_metrics/capacity_*），与 metricsQueryRepo 同时有无
 	capacityQueryRepo repository.CapacityQueryRepository
 	probeQueryRepo    repository.ProbeQueryRepository
+	genaiQueryRepo    repository.GenAIQueryRepository   // 调用大模型的链路（可选）
+	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
+}
+
+// Option 可选的查询仓库（没接 ClickHouse 时都不给）
+type Option func(*commandService)
+
+// WithRuntimeQuery 服务的运行时指标查询（query_metrics 的 get_runtime 子动作）
+func WithRuntimeQuery(repo repository.RuntimeQueryRepository) Option {
+	return func(s *commandService) { s.runtimeQueryRepo = repo }
+}
+
+// WithGenAIQuery 调用大模型的链路查询（query_traces 的 genai_* 子动作）
+func WithGenAIQuery(repo repository.GenAIQueryRepository) Option {
+	return func(s *commandService) { s.genaiQueryRepo = repo }
 }
 
 // NewCommandService 创建指令服务
@@ -71,8 +86,9 @@ func NewCommandService(
 	metricsQueryRepo repository.MetricsQueryRepository,
 	capacityQueryRepo repository.CapacityQueryRepository,
 	probeQueryRepo repository.ProbeQueryRepository,
+	opts ...Option,
 ) service.CommandService {
-	return &commandService{
+	s := &commandService{
 		clusterID:         clusterID,
 		podRepo:           podRepo,
 		genericRepo:       genericRepo,
@@ -82,6 +98,10 @@ func NewCommandService(
 		capacityQueryRepo: capacityQueryRepo,
 		probeQueryRepo:    probeQueryRepo,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Execute 执行指令

@@ -37,6 +37,8 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 	start, end := p.StartTime, p.EndTime
 
 	switch p.Action() {
+	case command.TraceGenAIUses, command.TraceGenAICalls, command.TraceGenAICall, command.TraceGenAIContent:
+		return s.handleGenAIQuery(ctx, p)
 	case command.TraceListTraces:
 		limit := p.Limit
 		if limit == 0 {
@@ -87,6 +89,25 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		}, nil
 	}
 	return nil, fmt.Errorf("unknown trace sub_action: %s", p.SubAction) // Validate 已拦下，走不到
+}
+
+// handleGenAIQuery 调用大模型的链路（genai_* 子动作）。默认看最近 24 小时
+func (s *commandService) handleGenAIQuery(ctx context.Context, p command.QueryTracesParams) (any, error) {
+	if s.genaiQueryRepo == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	opts := repository.GenAIQueryOptions{
+		Service: p.Service, Since: p.SinceOr(24 * time.Hour), StartTime: p.StartTime, EndTime: p.EndTime, Limit: p.Limit,
+	}
+	switch p.Action() {
+	case command.TraceGenAIUses:
+		return s.genaiQueryRepo.DailyUsage(ctx, opts)
+	case command.TraceGenAICalls:
+		return s.genaiQueryRepo.ListCalls(ctx, opts)
+	case command.TraceGenAICall:
+		return s.genaiQueryRepo.GetCall(ctx, p.TraceID, p.Service, false)
+	}
+	return s.genaiQueryRepo.GetCall(ctx, p.TraceID, p.Service, true)
 }
 
 // handleQueryTraceDetail 处理 Trace 详情查询指令
@@ -183,6 +204,11 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 			return s.capacityQueryRepo.CapacityDaily(ctx, since)
 		}
 		return s.capacityQueryRepo.CapacityUsage(ctx, since)
+	case command.MetricsGetRuntime:
+		if s.runtimeQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

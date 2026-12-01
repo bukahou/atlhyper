@@ -65,6 +65,11 @@ func TestQueryTracesParams_Validate(t *testing.T) {
 		{"error_groups 指定一种（类型为空）", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a", Operation: "GET /"}, true},
 		{"error_groups 过去 8 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, BaselineDays: 8}, false},
 		{"error_groups 样例 11 条", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Samples: 11}, false},
+		{"genai_calls 不必给 service", QueryTracesParams{SubAction: TraceGenAICalls}, true},
+		{"genai_call 缺 trace_id", QueryTracesParams{SubAction: TraceGenAICall, Service: "a"}, false},
+		{"genai_content 缺 service", QueryTracesParams{SubAction: TraceGenAIContent, TraceID: "t1"}, false},
+		{"genai_call 齐全", QueryTracesParams{SubAction: TraceGenAICall, Service: "a", TraceID: "t1"}, true},
+		{"trace_id 过长", QueryTracesParams{SubAction: TraceGenAICall, Service: "a", TraceID: string(make([]byte, 129))}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {
@@ -106,6 +111,9 @@ func TestQueryMetricsParams_Validate(t *testing.T) {
 		{"capacity_usage 超过 8 天", QueryMetricsParams{SubAction: MetricsCapacityUsage, Since: "240h"}, false},
 		{"capacity_usage 不给窗口", QueryMetricsParams{SubAction: MetricsCapacityUsage}, true},
 		{"未知子动作", QueryMetricsParams{SubAction: "delete"}, false},
+		{"get_runtime 缺 service", QueryMetricsParams{SubAction: MetricsGetRuntime}, false},
+		{"get_runtime 齐全", QueryMetricsParams{SubAction: MetricsGetRuntime, Service: "checkout", Namespace: "shop", StartTime: "2026-12-01T00:00:00Z", EndTime: "2026-12-01T01:00:00Z"}, true},
+		{"get_runtime 只给 start_time", QueryMetricsParams{SubAction: MetricsGetRuntime, Service: "checkout", StartTime: "2026-12-01T00:00:00Z"}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/apm"
 )
 
 var log = logger.Module("AI-Chat")
@@ -103,6 +104,20 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	}
 	defer llmClient.Close()
 
+	// 这次提问记一段 invoke_agent（每一轮问模型、每次工具调用都是它下面的段）
+	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentInvestigate, roleCfg.Config, convID)
+	var agentErr error // 问模型失败的原因
+	finished := false
+	defer func() {
+		if !finished && agentErr == nil {
+			agentErr = ctx.Err() // 用户停止或对话整体超时
+		}
+		if !finished && agentErr == nil {
+			agentErr = llm.ErrStreamIncomplete // 没有正常收尾的其它出口
+		}
+		agent.end(agentErr)
+	}()
+
 	// 根据 Provider 上下文窗口创建 ContextManager
 	ctxMgr := NewContextManager(roleCfg.ContextWindow)
 	maxToolResult := toolResultMaxLen(roleCfg.ContextWindow)
@@ -147,6 +162,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		round := callRound
 		stream, err := llmClient.ChatStream(ctx, req)
 		if err != nil {
+			agentErr = err
 			if ctx.Err() != nil { // 用户停止或对话整体超时：不是提供商的问题
 				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
 				return llm.StreamResult{}, false
@@ -165,6 +181,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			totalOutputTokens += res.Usage.OutputTokens
 		}
 		if err != nil {
+			agentErr = err
 			switch {
 			case ctx.Err() != nil:
 				log.Info("对话被中止", "conv", convID, "err", ctx.Err())
@@ -192,6 +209,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	}
 
 	finish := func() {
+		finished = true
 		refs := s.resolveRefs(ctx, clusterID, allow, cited)
 		if refs != nil {
 			ch <- &ChatChunk{Type: "refs", Refs: refs}
@@ -252,7 +270,9 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			tc := toolCalls[i]
 			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params}
 
-			result, err := s.tools.Execute(ctx, clusterID, allow, &tc)
+			result, err := runTracedTool(ctx, &tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+				return s.tools.Execute(ctx, clusterID, allow, tc)
+			})
 			isError := err != nil
 			if isError {
 				result = fmt.Sprintf("Tool 执行失败: %v", err)

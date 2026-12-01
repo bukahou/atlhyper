@@ -97,6 +97,7 @@ func New() (*Agent, error) {
 	var logQueryRepo repository.LogQueryRepository
 	var metricsQueryRepo repository.MetricsQueryRepository
 	var capacityQueryRepo repository.CapacityQueryRepository
+	var commandOpts []commandsvc.Option // 可选的查询仓库
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var probeQueryRepo repository.ProbeQueryRepository
@@ -112,6 +113,9 @@ func New() (*Agent, error) {
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
+			commandOpts = append(commandOpts,
+				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
+				commandsvc.WithRuntimeQuery(chquery.NewRuntimeQueryRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)
@@ -148,6 +152,7 @@ func New() (*Agent, error) {
 		cfg.Agent.ClusterID,
 		repos.pod, repos.generic,
 		traceQueryRepo, logQueryRepo, metricsQueryRepo, capacityQueryRepo, probeQueryRepo,
+		commandOpts...,
 	)
 
 	// 4.1 外部探测：结果以 OTLP 指标发给采集器；没配出口时照跑但不发（页面上没有数据）

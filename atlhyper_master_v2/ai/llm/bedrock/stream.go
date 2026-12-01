@@ -37,11 +37,13 @@ func pump(ctx context.Context, events <-chan types.ConverseStreamOutput, streamE
 			return false
 		}
 	}
-	fail := func(err error) { send(&llm.Chunk{Type: llm.ChunkError, Error: err}) }
+	var usage *llm.Usage
+	// fail 出错时把已知的用量一起带回（失败的调用也要记账）
+	fail := func(err error) { send(&llm.Chunk{Type: llm.ChunkError, Usage: usage, Error: err}) }
 
 	tools := map[int32]*pendingTool{}
-	var usage *llm.Usage
 	stopped := false
+	var finish llm.FinishReason
 
 	for ev := range events {
 		switch e := ev.(type) {
@@ -86,10 +88,11 @@ func pump(ctx context.Context, events <-chan types.ConverseStreamOutput, streamE
 
 		case *types.ConverseStreamOutputMemberMessageStop:
 			stopped = true
+			finish = finishReasonOf(e.Value.StopReason)
 
 		case *types.ConverseStreamOutputMemberMetadata:
 			if u := e.Value.Usage; u != nil {
-				usage = &llm.Usage{InputTokens: int(aws.ToInt32(u.InputTokens)), OutputTokens: int(aws.ToInt32(u.OutputTokens))}
+				usage = usageOf(u)
 			}
 		}
 	}
@@ -106,7 +109,33 @@ func pump(ctx context.Context, events <-chan types.ConverseStreamOutput, streamE
 		fail(llm.ErrStreamIncomplete)
 		return
 	}
-	send(&llm.Chunk{Type: llm.ChunkDone, Usage: usage})
+	send(&llm.Chunk{Type: llm.ChunkDone, Usage: usage, FinishReason: finish})
+}
+
+// usageOf Converse 的输入不含缓存读写（与 Claude 原生接口一致），合计成通用口径
+func usageOf(u *types.TokenUsage) *llm.Usage {
+	read, write := int(aws.ToInt32(u.CacheReadInputTokens)), int(aws.ToInt32(u.CacheWriteInputTokens))
+	return &llm.Usage{
+		InputTokens:              int(aws.ToInt32(u.InputTokens)) + read + write,
+		OutputTokens:             int(aws.ToInt32(u.OutputTokens)),
+		CacheReadInputTokens:     read,
+		CacheCreationInputTokens: write,
+	}
+}
+
+// finishReasonOf Converse 的 stopReason → 通用的停止原因；没见过的值为空
+func finishReasonOf(r types.StopReason) llm.FinishReason {
+	switch r {
+	case types.StopReasonEndTurn, types.StopReasonStopSequence:
+		return llm.FinishStop
+	case types.StopReasonToolUse:
+		return llm.FinishToolCalls
+	case types.StopReasonMaxTokens, types.StopReasonModelContextWindowExceeded:
+		return llm.FinishLength
+	case types.StopReasonGuardrailIntervened, types.StopReasonContentFiltered:
+		return llm.FinishContentFilter
+	}
+	return ""
 }
 
 // streamError 流中途的异常是具名类型（HTTP 状态码只在建立流时有），换成通用类别
