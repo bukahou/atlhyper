@@ -9,6 +9,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsQuery } from "@/queries/observe-slo";
+import { insightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
 import { Card, PageHeader } from "@/ui/primitives/layout";
@@ -35,11 +37,13 @@ export default function SloPage() {
   const [range] = useUiRange();
   const window = sloWindow(range);
   const query = useQuery(sloDomainsQuery(clusterId, window));
+  const insight = useQuery(insightQuery("slo", clusterId));
   const domains = query.data?.domains ?? [];
   const selected = domains.find((d) => d.domain === host) ?? domains[0];
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={`${s.desc} ${fill(s.window, { window: s.windows[window] ?? window })}`} />
+      <InsightLine query={insight} />
       <SloStats summary={query.data?.summary} />
       <Card title={s.table.title} aside={<span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={s.table.empty}>

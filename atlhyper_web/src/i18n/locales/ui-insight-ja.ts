@@ -121,6 +121,12 @@ export const insightJa: typeof insightZh = {
     "why.propagated": "発生源より {delaySeconds} 遅れて問題が出ており、巻き込まれた側と見られます。",
     "why.node_ruled_out": "ノードは除外：リソース圧迫はなく、上の Pod {ok} 個はすべて正常に稼働中です。",
     "why.no_signal": "自身の異常シグナルはなく、このインシデントのメンバーというだけです。",
+    "slo.none": "外部入口の SLO データはまだありません。",
+    "slo.ok": "{total} 個の入口がすべて目標を満たしています。",
+    "slo.breaching": "{total} 個の入口のうち {count} 個が目標を下回っています。最も悪いのは {host} です。",
+    "slo.at_risk": "{total} 個の入口のうち {count} 個が警告中です。最も注意が必要なのは {host} です。",
+    "slo.tightest": "エラーバジェットが最も少ないのは {host} で、残り {pct}% です。",
+    "slo.slowest": "P95 が最も遅いのは {host} で、{p95Ms} です。",
   },
   parts: {
     disk_await: "ディスクの応答が遅くなっています",
@@ -146,6 +152,7 @@ export const insightJa: typeof insightZh = {
     view_map: "依存関係図を見る",
     view_service: "このサービスを見る",
     view_incident: "見る",
+    view_slo: "この入口を見る",
   },
   unavailable: "このページのまとめはまだ出せません。",
 };

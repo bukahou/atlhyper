@@ -122,6 +122,12 @@ export const insightZh = {
     "why.propagated": "比源头晚 {delaySeconds} 开始出问题，更像是被牵连的。",
     "why.node_ruled_out": "排除节点：没有资源压力，上面 {ok} 个 Pod 都在正常运行。",
     "why.no_signal": "它没有自己的异常信号，只是这起事件的成员。",
+    "slo.none": "还没有对外入口的 SLO 数据。",
+    "slo.ok": "{total} 个入口都达标。",
+    "slo.breaching": "{total} 个入口里有 {count} 个没达标，最差的是 {host}。",
+    "slo.at_risk": "{total} 个入口里有 {count} 个在告警，最需要留意的是 {host}。",
+    "slo.tightest": "错误预算剩得最少的是 {host}，还剩 {pct}%。",
+    "slo.slowest": "P95 最慢的是 {host}，{p95Ms}。",
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
   parts: {
     disk_await: "有一块磁盘响应变慢",
@@ -147,6 +153,7 @@ export const insightZh = {
     view_map: "看依赖图",
     view_service: "看这个服务",
     view_incident: "查看",
+    view_slo: "看这个入口",
   },
   unavailable: "AtlHyper 现在还说不出这一页的结论。",
 };
