@@ -10,10 +10,27 @@ export type InsightCode = components["schemas"]["InsightCode"];
 export type InsightAction = components["schemas"]["InsightAction"];
 
 /** 已经有规则的 scope */
-export type InsightScope = "infra" | "node" | "resource" | "services" | "service" | "map" | "logs" | "traces" | "trace" | "incidents" | "slo";
+export type InsightScope =
+  | "infra"
+  | "node"
+  | "resource"
+  | "services"
+  | "service"
+  | "map"
+  | "logs"
+  | "traces"
+  | "trace"
+  | "incidents"
+  | "slo"
+  | "slo.domain";
 
-export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal) {
-  return get<Insight>(`/api/v2/insights/${scope}`, { cluster_id: clusterId, ...(key ? { key } : {}) }, signal);
+/** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
+export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal, window?: string) {
+  return get<Insight>(
+    `/api/v2/insights/${scope}`,
+    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}) },
+    signal,
+  );
 }
 
 /** 总览简报（GET /api/v2/overview/brief）：状态、标题与正文、建议的问题、四个数与共用时间轴，都是代码 + 参数 */

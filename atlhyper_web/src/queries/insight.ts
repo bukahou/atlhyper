@@ -16,6 +16,17 @@ export function insightQuery(scope: InsightScope, clusterId: string, key = "", e
   });
 }
 
+/** SLO 页选中的一个入口下方那句说明：窗口与页面相同（进缓存键） */
+export function sloDomainInsightQuery(clusterId: string, host: string, window: string) {
+  return queryOptions({
+    queryKey: insightKeys.scope("slo.domain", clusterId, `${host}@${window}`),
+    queryFn: async ({ signal }) => (await getInsight("slo.domain", clusterId, host, signal, window)).data,
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "" && host !== "",
+  });
+}
+
 /** 总览简报：和结论同一刷新档 */
 export function overviewBriefQuery(clusterId: string) {
   return queryOptions({
