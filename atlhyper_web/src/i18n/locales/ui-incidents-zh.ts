@@ -101,6 +101,9 @@ export const incidentsZh = {
     errors: { plan_state: "方案的状态已经变了，刷新看看", target_busy: "这个对象上已经有方案在执行或观察，等它结束再批准" } as Record<string, string>,
     failed: "操作失败，请稍后重试",
   },
+  fromCondition: "这起事件来自你定的告警条件「{name}」：过了线就开立，不看和平时比。",
+  fromDeletedCondition: "这起事件来自一条已经删除的告警条件。",
+  viewConditions: "看告警条件",
   owner: {
     label: "处理人",
     none: "没人认领",

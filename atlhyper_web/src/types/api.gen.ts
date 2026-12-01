@@ -282,6 +282,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 告警条件（带「现在」一列与还没关闭的事件）和新建时的可选项 */
+        get: operations["listAlertConditions"];
+        put?: never;
+        /** 新建告警条件 */
+        post: operations["createAlertCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/conditions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 修改告警条件（集群不能改） */
+        put: operations["updateAlertCondition"];
+        post?: never;
+        /** 删除告警条件（它开立、还没关闭的事件按回到线内处理） */
+        delete: operations["deleteAlertCondition"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -1314,6 +1350,84 @@ export interface components {
                 /** @enum {string} */
                 code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
             }[];
+        };
+        ConditionTarget: {
+            /** @enum {string} */
+            kind: "service" | "pod" | "node";
+            /** @description service、pod 必填；node 为空 */
+            namespace: string;
+            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点） */
+            name: string;
+        };
+        /** @enum {string} */
+        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature";
+        /** @enum {string} */
+        ConditionUnit: "percent" | "ms" | "rps" | "celsius";
+        ConditionInput: {
+            clusterId: string;
+            name: string;
+            /** @enum {string} */
+            source: "metric";
+            target: components["schemas"]["ConditionTarget"];
+            metric: components["schemas"]["ConditionMetric"];
+            /** @enum {string} */
+            op: "gt" | "lt";
+            /** @description 单位由指标决定 */
+            threshold: number;
+            /** @description 持续多久才算（只能取列表接口 options.forSeconds 里的值） */
+            forSeconds: number;
+            /** @enum {string} */
+            severity: "medium" | "high" | "critical";
+            enabled: boolean;
+        };
+        AlertCondition: {
+            id: string;
+            clusterId: string;
+            name: string;
+            /** @enum {string} */
+            source: "metric";
+            target: components["schemas"]["ConditionTarget"];
+            metric: components["schemas"]["ConditionMetric"];
+            /** @enum {string} */
+            op: "gt" | "lt";
+            threshold: {
+                value: number;
+                unit: components["schemas"]["ConditionUnit"];
+            };
+            forSeconds: number;
+            /** @enum {string} */
+            severity: "medium" | "high" | "critical";
+            enabled: boolean;
+            /** @description 没启用或没有数据时为 null */
+            current: {
+                value: number;
+                unit: components["schemas"]["ConditionUnit"];
+                /** @description 值 / 线（低于线判断时为 线 / 值）；≥ 1 = 过线，最大 10 */
+                ratio: number;
+                breached: boolean;
+                /** @description 这个值是哪个对象的（实体键） */
+                entity: string;
+                /** @description 现在看到几个对象 */
+                matched: number;
+            } | null;
+            /** @description 这条条件开立、还没关闭的事件；没有为空串 */
+            incidentId: string;
+            createdBy: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        ConditionList: {
+            conditions: components["schemas"]["AlertCondition"][];
+            options: {
+                metrics: {
+                    key: components["schemas"]["ConditionMetric"];
+                    /** @enum {string} */
+                    targetKind: "service" | "pod" | "node";
+                    unit: components["schemas"]["ConditionUnit"];
+                }[];
+                forSeconds: number[];
+                severities: ("medium" | "high" | "critical")[];
+            };
         };
         AutonomyRule: {
             /** @enum {string} */
@@ -3407,6 +3521,144 @@ export interface operations {
             };
             /** @description 状态不对（plan_state） */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listAlertConditions: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有接上时为空列表） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionList"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    createAlertCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description 已建立 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertCondition"];
+                };
+            };
+            /** @description 条件不合格或太多 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateAlertCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertCondition"];
+                };
+            };
+            /** @description 条件不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这条 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    deleteAlertCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 没有这条 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

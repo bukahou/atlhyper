@@ -16,8 +16,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", 
 export type ServiceTab = "overview" | "operations" | "events" | "config";
 export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "events", "config"];
 
-export type NotifyTab = "recv" | "rule" | "silence" | "sent" | "policy";
-export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "silence", "sent", "policy"];
+export type NotifyTab = "recv" | "rule" | "cond" | "silence" | "sent" | "policy";
+export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "cond", "silence", "sent", "policy"];
 
 export const paths = {
   root: () => ui(),
