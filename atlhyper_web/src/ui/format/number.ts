@@ -29,8 +29,8 @@ export function msText(ms: number, u: { ms: string; s: string }): string {
   return u.s.replace("{n}", String(Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1))));
 }
 
-/** 每秒请求数：小于 10 保留一位小数，大数写成 1.2K */
+/** 每秒请求数：小于 10 保留一位小数，有请求但不到 0.1 写「<0.1」（不写成 0，免得看成没有流量），大数写成 1.2K */
 export function rpsText(rps: number, perSec: string): string {
-  const n = rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
+  const n = rps > 0 && rps < 0.05 ? "<0.1" : rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
   return perSec.replace("{n}", n);
 }
