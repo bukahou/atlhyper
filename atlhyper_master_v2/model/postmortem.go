@@ -115,7 +115,7 @@ type Postmortem struct {
 	ActionItems []PostmortemActionItem `json:"actionItems"`
 	// DraftedBy 大模型起草的来源；人从空白写起为 null
 	DraftedBy *PostmortemDraftSource `json:"draftedBy"`
-	// Drafting 正在起草（前端据此轮询）；DraftError 上一次起草失败的原因代码（llm.ErrorKind 等），没有为空串
+	// Drafting 正在起草（前端据此轮询）；DraftError 上一次起草失败的原因代码（ai.ErrorCode，与 AI 接口同一套），没有为空串
 	Drafting    bool   `json:"drafting"`
 	DraftError  string `json:"draftError"`
 	ConfirmedBy string `json:"confirmedBy"`

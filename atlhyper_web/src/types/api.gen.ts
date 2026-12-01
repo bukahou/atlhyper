@@ -336,6 +336,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents/{id}/postmortem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 复盘（没有记录时按严重度给默认状态；四个时间现算，确认后固定） */
+        get: operations["getPostmortem"];
+        /** 改正文与后续事项（已确认的不能改；没有稿时写了就成为待确认的稿） */
+        put: operations["updatePostmortem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/{id}/postmortem/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 用大模型（重新）起草，后台进行，立即返回（drafting = true） */
+        post: operations["draftPostmortem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/{id}/postmortem/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 确认复盘（四个时间存下来） */
+        post: operations["confirmPostmortem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/{id}/postmortem/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 标为这次不需要复盘 */
+        post: operations["skipPostmortem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/claim": {
         parameters: {
             query?: never;
@@ -1062,7 +1131,7 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command";
         ChangeListResponse: {
@@ -1350,6 +1419,56 @@ export interface components {
                 /** @enum {string} */
                 code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
             }[];
+        };
+        PostmortemSections: {
+            summary: string;
+            impact: string;
+            rootCause: string;
+            recovery: string;
+            improvements: string[];
+        };
+        PostmortemActionItem: {
+            text: string;
+            ownerUserId: number | null;
+            /** @description 后端按 ownerUserId 补；提交时忽略 */
+            ownerName: string;
+            link: {
+                /** @enum {string} */
+                kind: "alert_condition";
+                ref: string;
+            } | null;
+        };
+        PostmortemUpdate: {
+            sections: components["schemas"]["PostmortemSections"];
+            actionItems: components["schemas"]["PostmortemActionItem"][];
+        };
+        Postmortem: {
+            incidentId: string;
+            clusterId: string;
+            /** @enum {string} */
+            status: "none" | "draft" | "confirmed" | "skipped";
+            /** @description 按严重度默认要不要复盘 */
+            required: boolean;
+            /** @description 事件已经恢复（之后才能起草、确认、标不需要） */
+            ready: boolean;
+            times: {
+                detectSeconds: number | null;
+                notifySeconds: number | null;
+                ackSeconds: number | null;
+                recoverSeconds: number | null;
+            };
+            sections: components["schemas"]["PostmortemSections"];
+            actionItems: components["schemas"]["PostmortemActionItem"][];
+            draftedBy: {
+                model: string;
+                at: string;
+            } | null;
+            drafting: boolean;
+            /** @description 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串 */
+            draftError: string;
+            confirmedBy: string;
+            confirmedAt: string;
+            updatedAt: string;
         };
         ConditionTarget: {
             /** @enum {string} */
@@ -3712,6 +3831,251 @@ export interface operations {
             };
             /** @description 档位越界、白名单写错、3 档却没有白名单 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            /** @description 参数或内容不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updatePostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostmortemUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            /** @description 参数或内容不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    draftPostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            /** @description 参数或内容不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    confirmPostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            /** @description 参数或内容不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    skipPostmortem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 事件编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postmortem"];
+                };
+            };
+            /** @description 参数或内容不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这起事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 事件还没恢复、复盘已确认（postmortem_state），或正在起草（drafting） */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -152,6 +152,8 @@ export interface Incident extends IncidentListGrouping {
   source?: "detected" | "condition";
   conditionId?: string;
   conditionName?: string;
+  /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
+  postmortemStatus?: string;
   clusterId: string;
   state: string;
   /** 峰值严重度（low / medium / high / critical）：只升不降，关闭后保留 */

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -262,9 +262,9 @@ func setContent(row *database.IncidentPostmortem, sections model.PostmortemSecti
 	return nil
 }
 
-// draftErrorCode 起草失败的原因代码（前端按它出文案）
+// draftErrorCode 起草失败的原因代码（与 AI 接口、深度分析状态同一套，前端按它出文案）
 func draftErrorCode(err error) string {
-	return string(llm.Classify(err))
+	return ai.ErrorCode(err)
 }
 
 var _ Postmortems = (*Service)(nil)

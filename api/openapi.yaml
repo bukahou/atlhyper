@@ -3246,7 +3246,7 @@ components:
           type: boolean
         draftError:
           type: string
-          description: 上一次起草失败的原因代码（大模型错误类别），没有为空串
+          description: 上一次起草失败的原因代码（与 AI 接口同一套 ai_*），没有为空串
         confirmedBy:
           type: string
         confirmedAt:

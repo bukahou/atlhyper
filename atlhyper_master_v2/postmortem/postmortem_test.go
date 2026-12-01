@@ -191,7 +191,7 @@ func TestPostmortem_DraftFailureAndBusy(t *testing.T) {
 	}
 	close(dr.block)
 	s.wg.Wait()
-	if p, _ = s.Get(ctx, "inc-1"); p.Drafting || p.DraftError != string(llm.ErrKindRateLimited) || p.Status != model.PostmortemNone {
+	if p, _ = s.Get(ctx, "inc-1"); p.Drafting || p.DraftError != "ai_rate_limited" || p.Status != model.PostmortemNone {
 		t.Errorf("失败记下原因，状态不变：%+v", p)
 	}
 }
