@@ -35,7 +35,9 @@ type Config struct {
 
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
-	K8sEventCheckInterval  time.Duration // K8s 事件轮询间隔；0 = 30 秒
+	// HeartbeatEnabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着
+	HeartbeatEnabled      func() bool
+	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置
 	Sender               pipeline.Sender // nil = 按接收人的配置真实发送
@@ -90,6 +92,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 		heartbeat: source.NewHeartbeatSource(cfg.Agents, cfg.Repos.Alerts, alertPipeline, source.HeartbeatConfig{
 			CheckInterval: cfg.HeartbeatCheckInterval,
 			OfflineAfter:  cfg.HeartbeatOfflineAfter,
+			Enabled:       cfg.HeartbeatEnabled,
 		}),
 		k8sEvents: source.NewK8sEventSource(cfg.Events, cfg.Repos.Policy, cfg.Repos.Alerts, alertPipeline, source.K8sEventConfig{
 			CheckInterval: cfg.K8sEventCheckInterval,

@@ -713,6 +713,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/detectors:
+    get:
+      operationId: listDetectors
+      summary: 系统自带的检测（和平时比、容器出问题、Agent 失联）：开没开与怎么判（参数只读）
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetectorList'
+        '404':
+          description: 自带检测没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/detectors/{key}:
+    put:
+      operationId: updateDetector
+      summary: 开关一项自带检测（关掉 = 不再因此开事件 / 发告警，已经开着的照常走完）
+      x-permission: notify.manage
+      parameters:
+      - name: key
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/DetectorKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetectorUpdate'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Detector'
+        '400':
+          description: 请求体不合格（缺 enabled）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -3458,6 +3512,63 @@ components:
     ConditionUnit:
       type: string
       enum: [percent, ms, rps, celsius]
+    DetectorKey:
+      type: string
+      enum: [baseline, container, agent_offline]
+      description: baseline 和平时比；container 容器出问题；agent_offline Agent 失联
+    DetectorParams:
+      type: object
+      additionalProperties: false
+      description: 怎么判断（只读），每项只填自己用到的
+      properties:
+        sigma:
+          type: number
+          description: 和平时比：偏离超过几倍标准差
+        windowSamples:
+          type: integer
+          description: 和平时比：指数平均大约看最近多少次采样
+        warmupSamples:
+          type: integer
+          description: 和平时比：新对象先学多少次采样才判
+        reasons:
+          type: array
+          description: 容器出问题：算作出问题的容器状态
+          items:
+            type: string
+            enum: [CrashLoopBackOff, OOMKilled, ImagePullBackOff, ErrImagePull, CreateContainerConfigError, RecentCrash, NotReady]
+        recentCrashSeconds:
+          type: integer
+          description: 容器出问题：运行中但这么久内崩溃过也算
+        offlineSeconds:
+          type: integer
+          description: Agent 失联：心跳超过这么久没更新
+    Detector:
+      type: object
+      additionalProperties: false
+      required: [key, enabled, params]
+      properties:
+        key:
+          $ref: '#/components/schemas/DetectorKey'
+        enabled:
+          type: boolean
+        params:
+          $ref: '#/components/schemas/DetectorParams'
+    DetectorList:
+      type: object
+      additionalProperties: false
+      required: [detectors]
+      properties:
+        detectors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Detector'
+    DetectorUpdate:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled:
+          type: boolean
     ConditionInput:
       type: object
       additionalProperties: false

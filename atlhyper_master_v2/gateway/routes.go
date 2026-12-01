@@ -12,6 +12,7 @@ package gateway
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"context"
@@ -102,6 +103,7 @@ type Router struct {
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
 	conditions     alertcond.Conditions
+	detectors      detector.Switches
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
@@ -120,6 +122,9 @@ func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
+
+// SetDetectors 注入自带检测的开关；nil = 接口 404
+func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -428,6 +433,9 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", "alert_condition", conditionsH.Preview)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", "alert_condition", conditionsH.Update)
 	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", "alert_condition", conditionsH.Delete)
+	detectorsH := handler.NewDetectorsHandler(r.detectors)
+	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
+	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", "notify_detector", detectorsH.Update)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)

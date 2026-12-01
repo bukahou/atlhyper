@@ -160,9 +160,16 @@ func NewMaster() (*Master, error) {
 	sloRouteUpdater := slo.NewRouteUpdater(db.SLO)
 	log.Info("SLO 路由映射更新器初始化完成")
 
+	// 4.3 自带检测的开关（和平时比、容器出问题、Agent 失联）
+	detectors, err := newDetectorSwitches(context.Background(), db.NotifyDetector, cfg.DataHub.HeartbeatExpire)
+	if err != nil {
+		return nil, err
+	}
+
 	// 4.4 初始化 AIOps 引擎
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
+		Detectors:    detectors,
 		Store:        store,
 		GraphRepo:    db.AIOpsGraph,
 		BaselineRepo: db.AIOpsBaseline,
@@ -338,6 +345,7 @@ func NewMaster() (*Master, error) {
 		Location:               opsLocation,
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
+		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})
 	if err != nil {
@@ -465,6 +473,7 @@ func NewMaster() (*Master, error) {
 		Planner:        planner,
 		Autonomy:       autonomy,
 		Conditions:     conditions,
+		Detectors:      detectors,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
 	})

@@ -72,6 +72,7 @@ export const notifyKeys = {
   silences: (state: NotifySilenceState) => ["notify", "silences", { state }] as const,
   /** 某个集群的告警条件（带「现在」一列） */
   conditions: (clusterId: string) => ["notify", "conditions", { clusterId }] as const,
+  detectors: () => ["notify", "detectors"] as const,
 };
 
 export const githubKeys = {

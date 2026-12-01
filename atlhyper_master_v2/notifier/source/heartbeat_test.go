@@ -74,6 +74,29 @@ func TestHeartbeatSource_Check(t *testing.T) {
 	}
 }
 
+// 「Agent 失联」关着：不再触发新的离线告警，已在持续的照常在恢复时结束
+func TestHeartbeatSource_Disabled(t *testing.T) {
+	stale := agentmodel.AgentInfo{ClusterID: "prod", Status: agentmodel.StatusOnline, LastHeartbeat: sourceNow.Add(-2 * time.Minute)}
+	online := agentmodel.AgentInfo{ClusterID: "prod", Status: agentmodel.StatusOnline, LastHeartbeat: sourceNow.Add(-10 * time.Second)}
+	off := func() bool { return false }
+	newOff := func(a agentmodel.AgentInfo, firing *fakeFiringAlerts, sub *fakeSubmitter) *HeartbeatSource {
+		return NewHeartbeatSource(&fakeAgents{agents: []agentmodel.AgentInfo{a}}, firing, sub, HeartbeatConfig{
+			CheckInterval: 30 * time.Second, OfflineAfter: time.Minute, Now: func() time.Time { return sourceNow }, Enabled: off,
+		})
+	}
+
+	sub := &fakeSubmitter{}
+	newOff(stale, &fakeFiringAlerts{}, sub).check()
+	if len(sub.alerts) != 0 {
+		t.Fatalf("关着时不触发：%+v", sub.alerts)
+	}
+	sub = &fakeSubmitter{}
+	newOff(online, &fakeFiringAlerts{rows: []*database.NotifyAlert{heartbeatRow("prod")}}, sub).check()
+	if len(sub.alerts) != 1 || sub.alerts[0].Status != alert.StatusResolved {
+		t.Fatalf("已在持续的照常结束：%+v", sub.alerts)
+	}
+}
+
 func TestHeartbeatSource_FiringAlertContent(t *testing.T) {
 	stale := agentmodel.AgentInfo{ClusterID: "prod", Status: agentmodel.StatusOnline, LastHeartbeat: sourceNow.Add(-2 * time.Minute)}
 	submitter := &fakeSubmitter{}
