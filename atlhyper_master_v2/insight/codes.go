@@ -15,6 +15,8 @@ const (
 	ScopeTraces = "traces"
 	// ScopeIncidents 事件页
 	ScopeIncidents = "incidents"
+	// ScopeSLO SLO 页（默认窗口）
+	ScopeSLO = "slo"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -157,6 +159,13 @@ const (
 	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+	// SLO 页
+	CodeSLONone      = "slo.none"      // {}：还没有入口
+	CodeSLOOK        = "slo.ok"        // {total}
+	CodeSLOBreaching = "slo.breaching" // {count, total, host}：没达标几个、最差的入口
+	CodeSLOAtRisk    = "slo.at_risk"   // {count, total, host}：告警几个、最差的入口
+	CodeSLOTightest  = "slo.tightest"  // {host, pct}：错误预算剩得最少的入口
+	CodeSLOSlowest   = "slo.slowest"   // {host, p95Ms}：P95 最慢的入口
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -177,6 +186,7 @@ const (
 	ActionViewMap      = "view_map"      // 依赖图
 	ActionViewService  = "view_service"  // target.ref = namespace/name
 	ActionViewIncident = "view_incident" // target.ref = 事件编号
+	ActionViewSLO      = "view_slo"      // target.ref = 入口域名
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -206,5 +216,6 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
+		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 	}
 }
