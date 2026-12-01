@@ -2,7 +2,7 @@
 // 链路页顶上的四个数（GET /api/v2/observe/traces/overview）：某个服务在这个时间窗里的请求数、出错占比、P95、最慢的一段
 package model
 
-// TraceOverview 链路页的汇总；没指定服务时由后端选请求最多的那个
+// TraceOverview 链路页的汇总；没指定服务时由后端选请求最多的那个，这个时间窗里没有服务时 service 为空串、各数为 0
 type TraceOverview struct {
 	Service   string  `json:"service"`
 	Namespace string  `json:"namespace"`

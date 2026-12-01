@@ -32,8 +32,11 @@ func TestTraceOverview(t *testing.T) {
 	if def := TraceOverview(services, topo, ""); def.Service != "gateway" {
 		t.Errorf("没指定服务时取请求最多的：%s", def.Service)
 	}
-	if TraceOverview(services, topo, "nope") != nil || TraceOverview(nil, nil, "") != nil {
-		t.Error("找不到服务或没有服务时返回 nil")
+	if TraceOverview(services, topo, "nope") != nil || TraceOverview(nil, nil, "nope") != nil {
+		t.Error("指定的服务不在这个时间窗里时返回 nil")
+	}
+	if empty := TraceOverview(nil, nil, ""); empty == nil || empty.Service != "" || empty.Services == nil || len(empty.Services) != 0 {
+		t.Errorf("一个服务都没有、也没指定时：空的汇总（不是取不到）：%+v", empty)
 	}
 	if noTopo := TraceOverview(services, nil, "checkout"); noTopo.Slowest != nil {
 		t.Error("没有拓扑时最慢的一段为 null")

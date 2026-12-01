@@ -2278,7 +2278,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 这个时间窗里没有这个服务的链路 */
+            /** @description 指定的服务不在这个时间窗里（没指定服务且一个服务都没有时是 200、service 为空串） */
             404: {
                 headers: {
                     [name: string]: unknown;

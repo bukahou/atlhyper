@@ -8,10 +8,14 @@ import (
 	"AtlHyper/model_v3/apm"
 )
 
-// TraceOverview 链路页的四个数：service 为空时取请求最多的服务；这个时间窗里没有任何服务时返回 nil
+// TraceOverview 链路页的四个数：service 为空时取请求最多的服务（这个时间窗里一个服务都没有时，service 为空串、各数为 0）；
+// 指定的服务不在这个时间窗里时返回 nil
 func TraceOverview(services []apm.APMService, topo *apm.Topology, service string) *model.TraceOverview {
 	if len(services) == 0 {
-		return nil
+		if service != "" {
+			return nil
+		}
+		return &model.TraceOverview{Services: []string{}}
 	}
 	ordered := append([]apm.APMService(nil), services...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].SpanCount > ordered[j].SpanCount })
