@@ -24,6 +24,9 @@ const LEGACY = {
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
+export type ServiceTab = "overview" | "operations" | "events" | "config";
+export const SERVICE_TABS: ServiceTab[] = ["overview", "operations", "events", "config"];
+
 export type NotifyTab = "recv" | "rule" | "silence" | "sent" | "policy";
 export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "silence", "sent", "policy"];
 
@@ -33,6 +36,9 @@ export const paths = {
   incidents: () => LEGACY.incidents,
   services: () => ui("/services"),
   serviceMap: () => LEGACY.serviceMap,
+  /** 服务详情；tab 不给时是概览 */
+  service: (namespace: string, name: string, tab?: ServiceTab) =>
+    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
   errors: (): string | null => null,
   aiApps: (): string | null => null,
   infra: () => ui("/infra"),

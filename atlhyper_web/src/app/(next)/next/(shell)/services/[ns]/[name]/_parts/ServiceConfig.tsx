@@ -1,0 +1,68 @@
+"use client";
+
+/**
+ * 配置页签：同名工作负载的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量个数；
+ * 操作按钮（Deployment 的调副本 / 重启 / 换镜像）复用资源抽屉的弹窗。
+ */
+import type { ServiceDetailView } from "@/api/observe-services";
+import { useI18n } from "@/i18n/context";
+import { useCommandSettle } from "@/hooks/useCommandSettle";
+import { serviceKeys, changeKeys } from "@/queries/keys-ui";
+import { clusterKeys } from "@/queries/keys";
+import { fill } from "@/ui/format/template";
+import { UiLink } from "@/ui/primitives/basic";
+import { Card, Empty, Kv } from "@/ui/primitives/layout";
+import { ResourceActions } from "@/ui/resources/ops/ResourceActions";
+import { paths } from "@/ui/paths";
+
+export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
+  const { t } = useI18n();
+  const c = t.ui.services.detail.config;
+  const kinds = t.ui.resources.kinds;
+  const settle = useCommandSettle();
+  const w = detail.workload;
+  if (!w) {
+    return (
+      <Card title={c.title} className="c12">
+        <Empty>{c.noWorkload}</Empty>
+      </Card>
+    );
+  }
+  const ns = detail.service.namespace;
+  const res = (request: string, limit: string) => fill(c.resources, { request: request || c.unset, limit: limit || c.unset });
+  const rows: [string, React.ReactNode][] = [
+    [c.kind, `${kinds[w.kind] ?? w.kind} · ${ns}`],
+    [c.replicas, fill(c.replicasText, { desired: w.desired, ready: w.ready })],
+  ];
+  for (const ct of w.containers) {
+    const suffix = w.containers.length > 1 ? ` · ${ct.name}` : "";
+    rows.push([c.image + suffix, <span key="i" className="mono">{ct.image}</span>]);
+    rows.push([c.cpu + suffix, res(ct.cpuRequest, ct.cpuLimit)]);
+    rows.push([c.memory + suffix, res(ct.memoryRequest, ct.memoryLimit)]);
+  }
+  rows.push([
+    c.configMaps,
+    w.configMaps.length === 0 ? "—" : (
+      <span className="row wrap">
+        {w.configMaps.map((cm) => (
+          <UiLink key={cm} className="mono" href={paths.resources("configmap", { namespace: ns, name: cm })}>
+            {cm}
+          </UiLink>
+        ))}
+      </span>
+    ),
+  ]);
+  rows.push([c.env, fill(c.envCount, { count: w.envCount })]);
+  return (
+    <Card title={c.title} aside={<UiLink href={paths.resources(w.kind, { namespace: ns, name: w.name })}>{c.openResource} →</UiLink>} className="c12" pad>
+      <Kv rows={rows} />
+      <div style={{ marginTop: 14 }}>
+        <ResourceActions
+          kind={w.kind}
+          target={{ namespace: ns, name: w.name }}
+          onSubmitted={(id) => void settle(id, [serviceKeys.all, changeKeys.all, ...(w.kind === "deployment" ? clusterKeys.resourceScope("deployment") : [])])}
+        />
+      </div>
+    </Card>
+  );
+}

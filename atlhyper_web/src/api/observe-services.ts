@@ -6,7 +6,13 @@ import { get } from "./request";
 
 export type ServiceListView = components["schemas"]["ServiceListView"];
 export type ServiceRow = components["schemas"]["ServiceRow"];
+export type ServiceDetailView = components["schemas"]["ServiceDetailView"];
+export type ServiceCall = components["schemas"]["ServiceCall"];
 
 export function getServiceRows(clusterId: string, signal?: AbortSignal) {
   return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId }, signal);
+}
+
+export function getServiceDetail(clusterId: string, namespace: string, name: string, signal?: AbortSignal) {
+  return get<ServiceDetailView>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { cluster_id: clusterId }, signal);
 }
