@@ -35,6 +35,7 @@ export function ConfigMapList({ clusterId, filter }: Props) {
   const query = useQuery(configMapAllQuery(clusterId));
   return (
     <KindTable<ConfigMapDTO>
+      kind="configmap"
       title={s.kinds.configmap}
       query={query}
       filter={filter}
@@ -47,6 +48,7 @@ export function ConfigMapList({ clusterId, filter }: Props) {
       ]}
       toRow={(c) => ({
         key: `${c.namespace}/${c.name}`,
+        ref: { namespace: c.namespace, name: c.name },
         name: c.name,
         tone: "",
         cells: { namespace: mut(c.namespace), count: num(c.dataKeys?.length ?? 0), keys: keyList(c.dataKeys, s.none), immutable: c.immutable ? s.yes : s.no },
@@ -70,6 +72,7 @@ export function SecretList({ clusterId, filter }: Props) {
   }
   return (
     <KindTable<SecretDTO>
+      kind="secret"
       title={s.kinds.secret}
       query={query}
       filter={filter}
@@ -82,6 +85,7 @@ export function SecretList({ clusterId, filter }: Props) {
       ]}
       toRow={(x) => ({
         key: `${x.namespace}/${x.name}`,
+        ref: { namespace: x.namespace, name: x.name },
         name: x.name,
         tone: "",
         cells: { namespace: mut(x.namespace), type: mono(x.type), count: num(x.dataKeys?.length ?? 0), keys: keyList(x.dataKeys, s.none) },
@@ -103,6 +107,7 @@ export function ResourceQuotaList({ clusterId, filter }: Props) {
   const query = useQuery(resourceQuotaListQuery(clusterId));
   return (
     <KindTable<ResourceQuotaItem>
+      kind="resourcequota"
       title={s.kinds.resourcequota}
       query={query}
       filter={filter}
@@ -113,6 +118,7 @@ export function ResourceQuotaList({ clusterId, filter }: Props) {
       ]}
       toRow={(q) => ({
         key: `${q.namespace}/${q.name}`,
+        ref: { namespace: q.namespace, name: q.name },
         name: q.name,
         tone: "",
         cells: { namespace: mut(q.namespace), limits: mono(quotaText(q) || s.none) },
@@ -127,6 +133,7 @@ export function LimitRangeList({ clusterId, filter }: Props) {
   const query = useQuery(limitRangeListQuery(clusterId));
   return (
     <KindTable<LimitRangeItem>
+      kind="limitrange"
       title={s.kinds.limitrange}
       query={query}
       filter={filter}
@@ -138,6 +145,7 @@ export function LimitRangeList({ clusterId, filter }: Props) {
       ]}
       toRow={(l) => ({
         key: `${l.namespace}/${l.name}`,
+        ref: { namespace: l.namespace, name: l.name },
         name: l.name,
         tone: "",
         cells: { namespace: mut(l.namespace), appliesTo: mono(l.items.map((i) => i.type).join(", ") || s.none), entries: num(l.items.length) },
@@ -156,6 +164,7 @@ export function EventList({ clusterId, filter }: Props) {
   const query = useQuery({ ...eventOverviewQuery(clusterId), select: (d) => d.rows });
   return (
     <KindTable<EventLog>
+      kind="event"
       title={s.kinds.event}
       query={query}
       filter={filter}

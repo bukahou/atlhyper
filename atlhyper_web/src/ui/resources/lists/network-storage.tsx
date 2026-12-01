@@ -35,6 +35,7 @@ export function IngressList({ clusterId, filter }: Props) {
   const query = useQuery(ingressListQuery(clusterId));
   return (
     <KindTable<IngressItem>
+      kind="ingress"
       title={s.kinds.ingress}
       query={query}
       filter={filter}
@@ -47,6 +48,7 @@ export function IngressList({ clusterId, filter }: Props) {
       ]}
       toRow={(i) => ({
         key: `${i.namespace}/${i.name}/${i.host}/${i.path}`,
+        ref: { namespace: i.namespace, name: i.name },
         name: i.host || i.name,
         tone: "",
         cells: { namespace: mut(i.namespace), path: mono(i.path || "/"), backend: mono(`${i.serviceName}:${i.servicePort}`), https: i.tls ? s.yes : s.no },
@@ -60,6 +62,7 @@ export function NetworkPolicyList({ clusterId, filter }: Props) {
   const query = useQuery(networkPolicyListQuery(clusterId));
   return (
     <KindTable<NetworkPolicyItem>
+      kind="networkpolicy"
       title={s.kinds.networkpolicy}
       query={query}
       filter={filter}
@@ -72,6 +75,7 @@ export function NetworkPolicyList({ clusterId, filter }: Props) {
       ]}
       toRow={(n) => ({
         key: `${n.namespace}/${n.name}`,
+        ref: { namespace: n.namespace, name: n.name },
         name: n.name,
         tone: "",
         cells: { namespace: mut(n.namespace), selector: mono(n.podSelector || s.allPods), ingressRules: num(n.ingressRuleCount), egressRules: num(n.egressRuleCount) },
@@ -85,6 +89,7 @@ export function PVList({ clusterId, filter }: Props) {
   const query = useQuery(pvListQuery(clusterId));
   return (
     <KindTable<PVItem>
+      kind="persistentvolume"
       title={s.kinds.persistentvolume}
       query={query}
       filter={filter}
@@ -98,6 +103,7 @@ export function PVList({ clusterId, filter }: Props) {
       ]}
       toRow={(p) => ({
         key: p.name,
+        ref: { namespace: "", name: p.name },
         name: p.name,
         tone: "",
         cells: { capacity: mono(p.capacity), accessModes: mono(p.accessModes.join(", ")), reclaim: mut(p.reclaimPolicy), storageClass: mono(p.storageClass || s.none), phase: mut(p.phase) },
@@ -111,6 +117,7 @@ export function PVCList({ clusterId, filter }: Props) {
   const query = useQuery(pvcListQuery(clusterId));
   return (
     <KindTable<PVCItem>
+      kind="persistentvolumeclaim"
       title={s.kinds.persistentvolumeclaim}
       query={query}
       filter={filter}
@@ -124,6 +131,7 @@ export function PVCList({ clusterId, filter }: Props) {
       ]}
       toRow={(p) => ({
         key: `${p.namespace}/${p.name}`,
+        ref: { namespace: p.namespace, name: p.name },
         name: p.name,
         tone: "",
         cells: { namespace: mut(p.namespace), requested: mono(p.requestedCapacity || s.none), actual: mono(p.actualCapacity || s.none), storageClass: mono(p.storageClass || s.none), phase: mut(p.phase) },
@@ -139,6 +147,7 @@ export function ServiceAccountList({ clusterId, filter }: Props) {
   const query = useQuery(serviceAccountListQuery(clusterId));
   return (
     <KindTable<ServiceAccountItem>
+      kind="serviceaccount"
       title={s.kinds.serviceaccount}
       query={query}
       filter={filter}
@@ -151,6 +160,7 @@ export function ServiceAccountList({ clusterId, filter }: Props) {
       ]}
       toRow={(a) => ({
         key: `${a.namespace}/${a.name}`,
+        ref: { namespace: a.namespace, name: a.name },
         name: a.name,
         tone: "",
         cells: {
@@ -170,6 +180,7 @@ export function NamespaceList({ clusterId, filter }: Props) {
   const query = useQuery(namespaceListQuery(clusterId));
   return (
     <KindTable<NamespaceItem>
+      kind="namespace"
       title={s.kinds.namespace}
       query={query}
       filter={filter}
@@ -182,6 +193,7 @@ export function NamespaceList({ clusterId, filter }: Props) {
       ]}
       toRow={(n) => ({
         key: n.name,
+        ref: { namespace: "", name: n.name },
         name: n.name,
         tone: "",
         cells: { phase: mut(n.status), pods: num(n.podCount), labels: num(n.labelCount), created: <span className="num">{shortDateTime(n.createdAt, now) || s.none}</span> },

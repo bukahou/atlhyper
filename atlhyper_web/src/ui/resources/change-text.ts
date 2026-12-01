@@ -1,0 +1,49 @@
+/**
+ * 一条变更 → 抽屉里的两行字（粗体那行 + 补充）。只做文案映射与拼接，判断都在后端。
+ */
+import type { ChangeItem } from "@/api/changes";
+import type { resourcesZh } from "@/i18n/locales/ui-resources-zh";
+import { fill } from "@/ui/format/template";
+
+type Text = typeof resourcesZh;
+
+/** 秒数 → 「45 秒 / 3 分钟 / 2 小时」 */
+export function durationText(sec: number | null | undefined, s: Pick<Text, "durationS" | "durationM" | "durationH" | "none">): string {
+  if (sec === null || sec === undefined) return s.none;
+  if (sec < 120) return fill(s.durationS, { n: sec });
+  if (sec < 7200) return fill(s.durationM, { n: Math.round(sec / 60) });
+  return fill(s.durationH, { n: Math.round(sec / 3600) });
+}
+
+export function changeText(item: ChangeItem, s: Text): { title: string; sub: string[] } {
+  const c = s.change;
+  const d = item.detail;
+  const sub: string[] = [];
+  let title: string;
+  switch (item.kind) {
+    case "rollout":
+      title = c.rollout;
+      for (const img of d.images ?? []) sub.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
+      if (d.resourcesChanged) sub.push(c.resources);
+      if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
+      break;
+    case "scale":
+      title = d.replicas ? fill(c.scale, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;
+      break;
+    case "job_finished":
+      title = c.job_finished;
+      if (d.result) sub.push(`${c.jobResult[d.result] ?? d.result} · ${durationText(d.durationSeconds, s)}`);
+      break;
+    case "cronjob_started":
+      title = fill(c.cronjob_started, { job: d.job ?? "" });
+      break;
+    case "command":
+      title = fill(c.command, { action: d.action ?? "" });
+      if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);
+      break;
+    default:
+      title = c[item.kind];
+  }
+  if (item.actor) sub.push(fill(s.drawer.by, { actor: item.actor }));
+  return { title, sub };
+}

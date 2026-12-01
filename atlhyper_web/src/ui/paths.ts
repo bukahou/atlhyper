@@ -37,7 +37,9 @@ export const paths = {
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),
   /** K8s 资源清单（18 类，kind 为小写的 K8s 类型） */
-  resources: (kind: string) => ui(`/infra/resources/${encodeURIComponent(kind)}`),
+  /** open：打开这一个对象的详情抽屉（集群级对象 namespace 为空） */
+  resources: (kind: string, open?: { namespace: string; name: string }) =>
+    ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 容量页在 P5 做 */
   capacity: (): string | null => null,
   logs: () => LEGACY.logs,

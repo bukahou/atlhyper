@@ -2,9 +2,11 @@
 
 /**
  * 一类 K8s 资源的清单：名字前带状态点，按名字筛、只看不正常的（对已加载的数据即时筛）。
+ * 点一行打开详情抽屉：打开的是谁记在地址的 open 参数里（namespace/name），别处可以直接链过来。
  * 每一类的列与取值在 lists/ 里定义。
  */
-import type { ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
@@ -12,12 +14,24 @@ import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { paths } from "@/ui/paths";
+import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
 
 export interface KindRow {
   key: string;
+  /** 显示与按名字筛用的名字 */
   name: string;
   tone: Tone;
   cells: Record<string, ReactNode>;
+  /** 这一行对应的 K8s 对象（集群级的 namespace 为空）；没有的行点不开 */
+  ref?: { namespace: string; name: string };
+}
+
+/** 地址里的 open=namespace/name（集群级对象只有 name） */
+export function parseOpenParam(raw: string | null): { namespace: string; name: string } | null {
+  if (!raw) return null;
+  const at = raw.indexOf("/");
+  return at < 0 ? { namespace: "", name: raw } : { namespace: raw.slice(0, at), name: raw.slice(at + 1) };
 }
 
 export interface KindFilter {
@@ -27,9 +41,12 @@ export interface KindFilter {
 
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ title, query, columns, toRow, filter }: { title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter }) {
   const { t } = useI18n();
   const s = t.ui.resources;
+  const router = useRouter();
+  const open = parseOpenParam(useSearchParams().get("open"));
+  const go = useCallback((ref?: { namespace: string; name: string }) => router.replace(paths.resources(kind, ref), { scroll: false }), [router, kind]);
   const all = (query.data ?? []).map(toRow);
   const text = filter.text.trim().toLowerCase();
   const shown = all.filter((r) => (!text || r.name.toLowerCase().includes(text)) && (!filter.abnormal || r.tone === "warn" || r.tone === "crit"));
@@ -46,6 +63,7 @@ export function KindTable<T>({ title, query, columns, toRow, filter }: { title: 
               columns={columns}
               rows={shown.map((r) => ({
                 key: r.key,
+                onClick: r.ref ? () => go(r.ref) : undefined,
                 cells: {
                   ...r.cells,
                   name: (
@@ -60,6 +78,17 @@ export function KindTable<T>({ title, query, columns, toRow, filter }: { title: 
           )
         }
       </QueryBlock>
+      {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onClose={() => go()} />}
     </Card>
   );
+}
+
+/** 基本信息就是清单里这一行的各列（表头 → 单元格）；表头为空的那列（状态）放到名字旁边 */
+function OpenDrawer({ target, rows, columns, loaded, onClose }: { target: DrawerTarget; rows: KindRow[]; columns: Column[]; loaded: boolean; onClose: () => void }) {
+  const row = rows.find((r) => r.ref && r.ref.namespace === target.namespace && r.ref.name === target.name);
+  const basics: [string, ReactNode][] | null = row
+    ? columns.filter((c) => c.key !== "name" && c.header && row.cells[c.key] !== undefined).map((c) => [String(c.header), row.cells[c.key]])
+    : null;
+  const statusCol = columns.find((c) => !c.header && c.key !== "name");
+  return <ResourceDrawer target={target} status={row && statusCol ? row.cells[statusCol.key] : undefined} basics={loaded ? basics : []} onClose={onClose} />;
 }
