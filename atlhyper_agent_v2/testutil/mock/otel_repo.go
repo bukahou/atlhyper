@@ -50,6 +50,14 @@ type TraceQueryRepository struct {
 	GetDBStatsFn           func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
 	GetServiceTimeSeriesFn func(ctx context.Context, service string, since time.Duration) ([]apm.TimePoint, error)
 	GetTraceCorrelationsFn func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	GetErrorGroupsFn       func(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
+}
+
+func (m *TraceQueryRepository) GetErrorGroups(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error) {
+	if m.GetErrorGroupsFn != nil {
+		return m.GetErrorGroupsFn(ctx, q)
+	}
+	return &apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{}, Baseline: []apm.ErrorGroupBaseline{}, ServiceRequests: map[string]int64{}, Dimensions: []apm.ErrorDimension{}}, nil
 }
 
 func (m *TraceQueryRepository) ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {

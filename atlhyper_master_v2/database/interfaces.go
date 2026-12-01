@@ -31,6 +31,7 @@ type DB struct {
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
 	Profile        ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
 	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
+	ErrorGroups    ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
 	Cluster        ClusterRepository
 	Command        CommandHistoryRepository
 	Settings       SettingsRepository
@@ -391,6 +392,7 @@ type Dialect interface {
 	NotifyDetector() NotifyDetectorDialect
 	Profile() ProfileDialect
 	CapacityResult() CapacityResultDialect
+	ErrorGroup() ErrorGroupDialect
 	Cluster() ClusterDialect
 	Command() CommandDialect
 	Settings() SettingsDialect

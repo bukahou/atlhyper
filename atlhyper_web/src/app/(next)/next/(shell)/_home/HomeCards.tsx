@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentPageQuery } from "@/queries/aiops";
 import { infraNodesQuery } from "@/queries/infra";
+import { errorListQuery } from "@/queries/errors";
 import { logHistogramQuery, logsSummaryQuery } from "@/queries/observe-logs";
 import { sloDomainsQuery } from "@/queries/observe-slo";
 import { serviceRowsQuery } from "@/queries/services";
@@ -105,8 +106,9 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   const h = t.ui.home.logs;
   const summary = useQuery(logsSummaryQuery(clusterId));
   const histogram = useQuery(logHistogramQuery(clusterId, LAST_HOUR));
+  const errors = useQuery(errorListQuery(clusterId, LAST_HOUR, {}));
   const s = summary.data;
-  const top = s?.topServices[0];
+  const topError = errors.data?.items[0];
   return (
     <LogHistogram
       query={histogram}
@@ -114,10 +116,13 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
       title={<UiLink href={paths.logs()}>{h.title}</UiLink>}
       sub={s ? `${fill(h.total, { n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : ""}
       after={
-        top && (
-          <UiLink className="logs-top" href={paths.logs()}>
-            {fill(h.top, { service: top.service, n: grouped(top.count) })}
+        topError ? (
+          <UiLink className="logs-top" href={paths.error(topError.fingerprint)}>
+            {fill(h.topError, { service: topError.service, n: grouped(topError.count) })}
+            <code>{topError.sampleMessage ? `${topError.type || topError.operation}: ${topError.sampleMessage}` : topError.type || topError.operation}</code>
           </UiLink>
+        ) : (
+          errors.data && <div className="logs-top">{h.noErrors}</div>
         )
       }
     />

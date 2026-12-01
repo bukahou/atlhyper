@@ -180,6 +180,20 @@ type TraceQueryRepository interface {
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
 	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
+	// GetErrorGroups 错误合并：出错的 span 按「服务 + 错误类型 + 操作」分组计数（S4）
+	GetErrorGroups(ctx context.Context, q ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
+}
+
+// ErrorGroupsQuery 错误合并的查询条件（时间是绝对的起止，[From, To)）
+type ErrorGroupsQuery struct {
+	From, To time.Time
+	// Service / Operation 不为空时只看这个服务 / 操作；Group 为 true 时再按 ErrorType 精确到一种错误（ErrorType 可以是空串）
+	Service, Operation, ErrorType string
+	Group                         bool
+	Series                        bool // 要每个分组的分桶次数
+	BaselineDays                  int  // 再查过去几天同一时段的次数（0 = 不查）
+	Samples                       int  // 每个分组带几条样例（至少 1）
+	Limit                         int  // 最多几种（按次数从多到少）
 }
 
 // LogQueryOptions 日志查询选项

@@ -1,0 +1,125 @@
+package sqlite
+
+import (
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+type errorGroupDialect struct{}
+
+func (d *Dialect) ErrorGroup() database.ErrorGroupDialect { return &errorGroupDialect{} }
+
+const errorGroupCols = `cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen, known_by, known_at`
+
+// UpsertGroup 时间都是 RFC 3339 的 UTC 秒精度，按字符串比大小即按时间
+func (d *errorGroupDialect) UpsertGroup(g *database.ErrorGroup) (string, []any) {
+	return `INSERT INTO error_groups (` + errorGroupCols + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '')
+		ON CONFLICT(cluster_id, fingerprint) DO UPDATE SET
+			namespace = excluded.namespace,
+			first_seen = MIN(error_groups.first_seen, excluded.first_seen),
+			last_seen = MAX(error_groups.last_seen, excluded.last_seen)`,
+		[]any{g.ClusterID, g.Fingerprint, g.Service, g.Namespace, g.ErrorType, g.Operation, utcStamp(g.FirstSeen), utcStamp(g.LastSeen)}
+}
+
+func (d *errorGroupDialect) SelectGroups(clusterID string, limit int) (string, []any) {
+	return `SELECT ` + errorGroupCols + ` FROM error_groups WHERE cluster_id = ? ORDER BY last_seen DESC LIMIT ?`, []any{clusterID, limit}
+}
+
+func (d *errorGroupDialect) SelectGroup(clusterID, fingerprint string) (string, []any) {
+	return `SELECT ` + errorGroupCols + ` FROM error_groups WHERE cluster_id = ? AND fingerprint = ?`, []any{clusterID, fingerprint}
+}
+
+func (d *errorGroupDialect) SetKnown(clusterID, fingerprint, by string, at time.Time) (string, []any) {
+	return `UPDATE error_groups SET known_by = ?, known_at = ? WHERE cluster_id = ? AND fingerprint = ?`,
+		[]any{by, utcStamp(at), clusterID, fingerprint}
+}
+
+func (d *errorGroupDialect) ScanGroup(row interface{ Scan(...any) error }) (*database.ErrorGroup, error) {
+	g := &database.ErrorGroup{}
+	var first, last, knownAt string
+	if err := row.Scan(&g.ClusterID, &g.Fingerprint, &g.Service, &g.Namespace, &g.ErrorType, &g.Operation, &first, &last, &g.KnownBy, &knownAt); err != nil {
+		return nil, err
+	}
+	g.FirstSeen, g.LastSeen = parseStamp(first), parseStamp(last)
+	if knownAt != "" {
+		g.KnownAt = parseStamp(knownAt)
+	}
+	return g, nil
+}
+
+const errorEpisodeCols = `cluster_id, fingerprint, started_at, ended_at, count, incident_id`
+
+func (d *errorGroupDialect) SelectOpenEpisode(clusterID, fingerprint string) (string, []any) {
+	return `SELECT ` + errorEpisodeCols + ` FROM error_group_episodes WHERE cluster_id = ? AND fingerprint = ? AND ended_at = '' ORDER BY started_at DESC LIMIT 1`,
+		[]any{clusterID, fingerprint}
+}
+
+func (d *errorGroupDialect) InsertEpisode(e *database.ErrorGroupEpisode) (string, []any) {
+	ended := ""
+	if !e.EndedAt.IsZero() {
+		ended = utcStamp(e.EndedAt)
+	}
+	return `INSERT INTO error_group_episodes (` + errorEpisodeCols + `) VALUES (?, ?, ?, ?, ?, ?)`,
+		[]any{e.ClusterID, e.Fingerprint, utcStamp(e.StartedAt), ended, e.Count, e.IncidentID}
+}
+
+func (d *errorGroupDialect) AddToEpisode(clusterID, fingerprint string, startedAt time.Time, n int64) (string, []any) {
+	return `UPDATE error_group_episodes SET count = count + ? WHERE cluster_id = ? AND fingerprint = ? AND started_at = ?`,
+		[]any{n, clusterID, fingerprint, utcStamp(startedAt)}
+}
+
+func (d *errorGroupDialect) CloseQuietEpisodes(clusterID string, quietSince time.Time) (string, []any) {
+	return `UPDATE error_group_episodes SET ended_at = (
+			SELECT g.last_seen FROM error_groups g WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint)
+		WHERE cluster_id = ? AND ended_at = '' AND EXISTS (
+			SELECT 1 FROM error_groups g WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint AND g.last_seen < ?)`,
+		[]any{clusterID, utcStamp(quietSince)}
+}
+
+func (d *errorGroupDialect) SelectEpisodes(clusterID, fingerprint string, limit int) (string, []any) {
+	return `SELECT ` + errorEpisodeCols + ` FROM error_group_episodes WHERE cluster_id = ? AND fingerprint = ? ORDER BY started_at DESC LIMIT ?`,
+		[]any{clusterID, fingerprint, limit}
+}
+
+func (d *errorGroupDialect) ScanEpisode(row interface{ Scan(...any) error }) (*database.ErrorGroupEpisode, error) {
+	e := &database.ErrorGroupEpisode{}
+	var started, ended string
+	if err := row.Scan(&e.ClusterID, &e.Fingerprint, &started, &ended, &e.Count, &e.IncidentID); err != nil {
+		return nil, err
+	}
+	e.StartedAt = parseStamp(started)
+	if ended != "" {
+		e.EndedAt = parseStamp(ended)
+	}
+	return e, nil
+}
+
+func (d *errorGroupDialect) SelectEpisodeSummaries(clusterID string) (string, []any) {
+	return `SELECT e.fingerprint, COUNT(*), MAX(e.started_at),
+			(SELECT x.incident_id FROM error_group_episodes x WHERE x.cluster_id = e.cluster_id AND x.fingerprint = e.fingerprint ORDER BY x.started_at DESC LIMIT 1),
+			(SELECT x.ended_at = '' FROM error_group_episodes x WHERE x.cluster_id = e.cluster_id AND x.fingerprint = e.fingerprint ORDER BY x.started_at DESC LIMIT 1)
+		FROM error_group_episodes e WHERE e.cluster_id = ? GROUP BY e.fingerprint`, []any{clusterID}
+}
+
+func (d *errorGroupDialect) ScanEpisodeSummary(row interface{ Scan(...any) error }) (*database.ErrorEpisodeSummary, error) {
+	s := &database.ErrorEpisodeSummary{}
+	var latest string
+	var open int
+	if err := row.Scan(&s.Fingerprint, &s.Episodes, &latest, &s.LatestIncidentID, &open); err != nil {
+		return nil, err
+	}
+	s.LatestStartedAt, s.LatestOpen = parseStamp(latest), open != 0
+	return s, nil
+}
+
+func (d *errorGroupDialect) DeleteBefore() []string {
+	return []string{
+		`DELETE FROM error_group_episodes WHERE ended_at != '' AND ended_at < ?`,
+		`DELETE FROM error_group_episodes WHERE EXISTS (SELECT 1 FROM error_groups g
+			WHERE g.cluster_id = error_group_episodes.cluster_id AND g.fingerprint = error_group_episodes.fingerprint AND g.last_seen < ?)`,
+		`DELETE FROM error_groups WHERE last_seen < ?`,
+	}
+}
+
+var _ database.ErrorGroupDialect = (*errorGroupDialect)(nil)

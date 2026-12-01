@@ -255,7 +255,7 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 			PodName:        resAttrs["k8s.pod.name"],
 			NodeName:       resAttrs["k8s.node.name"],
 			DeploymentName: resAttrs["k8s.deployment.name"],
-			NamespaceName:  resAttrs["k8s.namespace.name"],
+			NamespaceName:  resAttrs[apm.ResAttrK8sNamespace],
 			ClusterName:    resAttrs["k8s.cluster.name"],
 		}
 
@@ -273,11 +273,11 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 
 		// 从 Events 提取结构化错误信息
 		for _, evt := range s.Events {
-			if evt.Name == "exception" {
+			if evt.Name == apm.EventNameException {
 				s.Error = &apm.SpanError{
-					Type:       evt.Attributes["exception.type"],
-					Message:    evt.Attributes["exception.message"],
-					Stacktrace: evt.Attributes["exception.stacktrace"],
+					Type:       evt.Attributes[apm.AttrExceptionType],
+					Message:    evt.Attributes[apm.AttrExceptionMessage],
+					Stacktrace: evt.Attributes[apm.AttrExceptionStacktrace],
 				}
 				break
 			}

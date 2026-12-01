@@ -3,7 +3,7 @@
  *
  * 开发期间新界面在 /next 下，和旧界面并行；全部做完切换时 UI_BASE 改成 ""。
  * 还没在新界面做出来的页面，暂时指向旧界面的对应页（做完一页删一项）；
- * 旧界面也没有的（错误、AI 应用），返回 null，导航里显示为「开发中」。
+ * 旧界面也没有的（AI 应用），返回 null，导航里显示为「开发中」。
  */
 
 export const UI_BASE = "/next";
@@ -29,7 +29,9 @@ export const paths = {
   /** 服务详情；tab 不给时是概览 */
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
-  errors: (): string | null => null,
+  errors: () => ui("/errors"),
+  /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
+  error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
   aiApps: (): string | null => null,
   infra: () => ui("/infra"),
   node: (name: string) => ui(`/infra/nodes/${encodeURIComponent(name)}`),

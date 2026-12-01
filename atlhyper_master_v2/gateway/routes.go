@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/profiles"
@@ -109,6 +110,7 @@ type Router struct {
 	detectors      detector.Switches
 	profiles       profiles.Profiles
 	capacity       capacity.Capacity
+	errorGroups    errorgroups.ErrorGroups
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
@@ -136,6 +138,9 @@ func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
 
 // SetCapacity 注入容量（S6）；nil = 接口 404
 func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
+
+// SetErrorGroups 注入错误合并（S4）；nil = 接口 404
+func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -416,7 +421,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity}))
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity, Errors: r.errorGroups}))
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
@@ -436,6 +441,8 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeIncidents, pAIOpsRead},
 		{insight.ScopeTrace, pTracesRead},
 		{insight.ScopeCapacity, pMetricsRead},
+		{insight.ScopeErrors, pAPMSummaryRead},
+		{insight.ScopeError, pAPMSummaryRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}
@@ -458,6 +465,10 @@ func (r *Router) registerRoutes() {
 	detectorsH := handler.NewDetectorsHandler(r.detectors)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", "notify_detector", detectorsH.Update)
+	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)

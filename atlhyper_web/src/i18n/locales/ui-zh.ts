@@ -10,6 +10,7 @@ import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
 import { profilesZh } from "./ui-profiles-zh";
 import { logsZh } from "./ui-logs-zh";
+import { errorsZh } from "./ui-errors-zh";
 import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
@@ -25,6 +26,7 @@ export const uiZh = {
   services: servicesZh,
   profiles: profilesZh,
   logs: logsZh,
+  errors: errorsZh,
   traces: tracesZh,
   slo: sloZh,
   incidents: incidentsZh,

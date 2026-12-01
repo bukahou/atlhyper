@@ -28,6 +28,7 @@ const (
 	TraceHTTPStats      = "http_stats"
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
+	TraceErrorGroups    = "error_groups" // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
 )
 
 // 日志查询的子动作
@@ -56,13 +57,18 @@ const (
 	maxIDLength   = 128
 	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
 	MaxCapacitySince = 8 * 24 * time.Hour
+
+	// error_groups：时间范围上限（ClickHouse 只留 7 天）、过去几天的「同一时段」、每组样例条数
+	MaxErrorGroupsWindow = 7 * 24 * time.Hour
+	MaxErrorBaselineDays = 7
+	MaxErrorSamples      = 10
 )
 
 // TraceSortDurationDesc 链路列表按耗时倒序；不填按时间倒序
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage)
 	correlationModes  = setOf("", "failure", "latency")
@@ -130,6 +136,14 @@ type QueryTracesParams struct {
 	StatusCode    string  `json:"status_code,omitempty"`
 	Method        string  `json:"method,omitempty"`
 	Mode          string  `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
+
+	// 以下只给 error_groups 用
+	// Group 为 true 时 Service + Operation + ErrorType 恰好指定一种错误（ErrorType 可以是空串 = 没有异常事件的那一种）
+	Group        bool   `json:"group,omitempty"`
+	ErrorType    string `json:"error_type,omitempty"`
+	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
+	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
+	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
 }
 
 // Action 子动作（空按默认）
@@ -164,7 +178,35 @@ func (p QueryTracesParams) Validate() error {
 	if !traceSorts[p.Sort] {
 		return fmt.Errorf("未知的 sort: %q", p.Sort)
 	}
-	return p.TimeWindow.validate()
+	if err := p.TimeWindow.validate(); err != nil {
+		return err
+	}
+	if action == TraceErrorGroups {
+		return p.validateErrorGroups()
+	}
+	return nil
+}
+
+// validateErrorGroups error_groups 只认起止时间（分桶与「同一时段」要对齐到确定的时刻），最多 7 天
+func (p QueryTracesParams) validateErrorGroups() error {
+	if p.StartTime == "" {
+		return errors.New("error_groups 须给出 start_time 与 end_time")
+	}
+	start, _ := time.Parse(time.RFC3339Nano, p.StartTime) // 格式已由 TimeWindow.validate 核对
+	end, _ := time.Parse(time.RFC3339Nano, p.EndTime)
+	if end.Sub(start) > MaxErrorGroupsWindow {
+		return fmt.Errorf("error_groups 的时间范围最多 %s", MaxErrorGroupsWindow)
+	}
+	if p.Group && (p.Service == "" || p.Operation == "") {
+		return errors.New("group 须同时给出 service 与 operation")
+	}
+	if p.BaselineDays < 0 || p.BaselineDays > MaxErrorBaselineDays {
+		return fmt.Errorf("baseline_days 须在 0–%d 之间，收到 %d", MaxErrorBaselineDays, p.BaselineDays)
+	}
+	if p.Samples < 0 || p.Samples > MaxErrorSamples {
+		return fmt.Errorf("samples 须在 0–%d 之间，收到 %d", MaxErrorSamples, p.Samples)
+	}
+	return nil
 }
 
 // QueryTraceDetailParams query_trace_detail 指令的参数

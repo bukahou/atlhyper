@@ -22,6 +22,7 @@ import (
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
@@ -38,6 +39,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/config"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
@@ -89,6 +91,7 @@ type Master struct {
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
+	errorGroups   *errorgroups.Service
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -245,6 +248,14 @@ func NewMaster() (*Master, error) {
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
+	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
+	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
+
+	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
+	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
+		ClassOf: func(function, file string) string { return string(codeframe.ClassOf(function, file)) },
+		IsWait:  codeframe.IsWaitFunction,
+	})
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
@@ -483,6 +494,8 @@ func NewMaster() (*Master, error) {
 		Autonomy:       autonomy,
 		Conditions:     conditions,
 		Capacity:       capacitySvc,
+		ErrorGroups:    errorGroups,
+		Profiles:       profileSvc,
 		Detectors:      detectors,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
@@ -506,6 +519,7 @@ func NewMaster() (*Master, error) {
 		conditions:   conditions,
 		postmortems:  postmortems,
 		capacity:     capacitySvc,
+		errorGroups:  errorGroups,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -553,6 +567,8 @@ func (m *Master) Run(ctx context.Context) error {
 	m.conditions.Start()
 	// 容量：启动后等一会儿算第一次
 	m.capacity.Start()
+	// 错误合并：每分钟刷新在线集群，每小时清理过了保留期的
+	m.errorGroups.Start()
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -621,6 +637,7 @@ func (m *Master) Stop() error {
 	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
 	m.conditions.Stop()
 	m.capacity.Stop()
+	m.errorGroups.Stop()
 	m.postmortems.Stop()
 	m.planner.Stop()
 
