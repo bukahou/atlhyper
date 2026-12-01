@@ -11,7 +11,9 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
+import { insightQuery } from "@/queries/insight";
 import { apmTracesQuery, tracesOverviewQuery } from "@/queries/observe-apm";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { Scatter } from "@/ui/charts/Scatter";
 import { msText } from "@/ui/format/number";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
@@ -22,7 +24,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { TraceStats } from "./_parts/TraceStats";
-import { TraceTable } from "./_parts/TraceTable";
+import { TraceTable } from "@/ui/traces/TraceTable";
 
 const DURATIONS = ["", "100", "500", "1000"] as const;
 
@@ -40,6 +42,7 @@ export default function TracesPage() {
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
   const service = picked || overview.data?.service || "";
+  const insight = useQuery(insightQuery("traces", clusterId, picked));
   const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
   const units = t.ui.services.units;
   return (
@@ -66,6 +69,7 @@ export default function TracesPage() {
           </span>
         }
       />
+      <InsightLine query={insight} />
       {overview.isError && !overview.data ? (
         <Card className="c12">
           <QueryBlock query={overview} requireCluster>{() => null}</QueryBlock>

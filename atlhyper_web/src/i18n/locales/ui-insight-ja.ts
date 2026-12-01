@@ -62,6 +62,13 @@ export const insightJa: typeof insightZh = {
     "map.busiest": "最も忙しいのは {source} → {target}（{rps}）です。",
     "services.none": "直近 15 分間にサーバー側のトレースデータがないため、各サービスの状況はまだ言えません。",
     "map.none": "直近 15 分間にトポロジーのデータがないため、呼び出し関係を描けません。",
+    "logs.none": "直近 5 分間のログはありません。",
+    "logs.ok": "直近 5 分間のログは {total} 件で、エラーはありません。",
+    "logs.errors": "直近 5 分間のログ {total} 件のうち {count} 件がエラーです。",
+    "logs.top_service": "エラーが最も多いのは {service}（{count} 件）です。",
+    "traces.none": "直近 15 分間にサーバー側のトレースはありません。",
+    "traces.ok": "{service} の直近 15 分間のリクエスト {total} 件はすべて成功しました。P95 は {p95Ms} です。",
+    "traces.errors": "{service} の直近 15 分間のリクエスト {total} 件のうち {errorPct}% がエラーです。",
   },
   parts: {
     disk_await: "ディスクの応答が遅くなっています",

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 请求清单（顺序是后端给的：按耗时倒序）。耗时条的长短相对这一页最慢的一条（只是显示比例）。
+ * 请求清单（链路页与服务详情的慢请求共用；顺序是后端给的：按耗时倒序）。耗时条的长短相对这一页最慢的一条（只是显示比例）。
  */
 import type { TraceSummary } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
