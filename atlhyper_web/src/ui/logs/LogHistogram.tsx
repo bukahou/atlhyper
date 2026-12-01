@@ -3,6 +3,7 @@
 /**
  * 每个时段的日志条数（按级别叠起来）与总数。数都来自后端：points 按时间一点一行，total 是这个时间窗的总数。
  */
+import type { ReactNode } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { LogHistogramResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
@@ -10,7 +11,21 @@ import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
-export function LogHistogram({ query }: { query: UseQueryResult<LogHistogramResult> }) {
+export function LogHistogram({
+  query,
+  className = "c12",
+  title,
+  sub,
+  after,
+}: {
+  query: UseQueryResult<LogHistogramResult>;
+  className?: string;
+  /** 换掉默认的标题与说明（总览里叫「日志」，说明处放链接） */
+  title?: ReactNode;
+  sub?: ReactNode;
+  /** 图下面再放的东西（总览里的「条数最多的服务」） */
+  after?: ReactNode;
+}) {
   const { t } = useI18n();
   const s = t.ui.logs;
   const total = query.data?.total;
@@ -21,11 +36,11 @@ export function LogHistogram({ query }: { query: UseQueryResult<LogHistogramResu
     { key: "other", label: s.levels.other, color: "var(--fg4)" },
   ];
   return (
-    <section className="card cc c12">
+    <section className={`card cc ${className}`}>
       <div className="cc-hd">
         <div>
-          <b>{s.chart.title}</b>
-          <span>{s.chart.sub}</span>
+          <b>{title ?? s.chart.title}</b>
+          <span>{sub ?? s.chart.sub}</span>
         </div>
         <div className="row">
           <div className="legend">
@@ -57,6 +72,7 @@ export function LogHistogram({ query }: { query: UseQueryResult<LogHistogramResu
           )
         }
       </QueryBlock>
+      {after}
     </section>
   );
 }

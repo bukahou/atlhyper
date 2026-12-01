@@ -23,6 +23,7 @@ export const sloJa: typeof sloZh = {
     hint: "{count} 個 · 行をクリックすると下に詳細を表示",
     entry: "入口",
     bars: "直近 7 日",
+    bars24h: "直近 24 時間",
     availability: "可用性",
     p95: "P95",
     budget: "エラーバジェット残り",

@@ -49,7 +49,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   return (
     <Card title={h.title} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
-        {(d) => <DomainsTable domains={d.domains} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
+        {(d) => <DomainsTable compact domains={d.domains} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
       </QueryBlock>
     </Card>
   );
@@ -108,20 +108,19 @@ export function HomeLogs({ clusterId }: { clusterId: string }) {
   const s = summary.data;
   const top = s?.topServices[0];
   return (
-    <Card title={h.title} aside={<UiLink href={paths.logs()}>{h.aside}</UiLink>} className="c4">
-      {s && (
-        <div className="logs-sum">
-          <strong>{fill(h.total, { n: grouped(s.totalEntries) })}</strong>
-          <span>{fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}</span>
-        </div>
-      )}
-      <LogHistogram query={histogram} />
-      {top && (
-        <UiLink className="logs-top" href={paths.logs()}>
-          {fill(h.top, { service: top.service, n: grouped(top.count) })}
-        </UiLink>
-      )}
-    </Card>
+    <LogHistogram
+      query={histogram}
+      className="c4"
+      title={<UiLink href={paths.logs()}>{h.title}</UiLink>}
+      sub={s ? `${fill(h.total, { n: grouped(s.totalEntries) })} · ${fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}` : ""}
+      after={
+        top && (
+          <UiLink className="logs-top" href={paths.logs()}>
+            {fill(h.top, { service: top.service, n: grouped(top.count) })}
+          </UiLink>
+        )
+      }
+    />
   );
 }
 
