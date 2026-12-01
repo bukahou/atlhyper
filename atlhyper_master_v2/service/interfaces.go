@@ -87,6 +87,8 @@ type QueryAIOps interface {
 	GetAIOpsEntityRisk(ctx context.Context, clusterID, entityKey string) (*aiops.EntityRiskDetail, error)
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
+	// GetIncidentChain 一起事件的故障链（没有这起事件返回 model.ErrIncidentNotFound）
+	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
 	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)

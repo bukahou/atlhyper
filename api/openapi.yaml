@@ -352,6 +352,38 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/chain:
+    get:
+      operationId: getIncidentChain
+      summary: 一起事件的故障链（成员一环一行、共用时间轴，各自的序列、开始出问题的时刻、比源头晚多久）
+      x-permission: aiops.read
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentChain'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这起事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/traces/overview:
     get:
       operationId: getTracesOverview
@@ -2146,6 +2178,115 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    IncidentChain:
+      type: object
+      required: [incidentId, window, timestamps, propagationSeconds, lanes]
+      properties:
+        incidentId:
+          type: string
+        window:
+          $ref: '#/components/schemas/ChainWindow'
+        timestamps:
+          type: array
+          description: 所有环共用的时间点（UTC 的 RFC 3339）
+          items:
+            type: string
+            format: date-time
+        propagationSeconds:
+          type: integer
+          nullable: true
+          description: 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
+        lanes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainLane'
+    ChainWindow:
+      type: object
+      required: [from, to, stepSeconds]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        stepSeconds:
+          type: integer
+    ChainLane:
+      type: object
+      required: [key, type, entity, metric, values, onsetIndex, delayFromRootSeconds, role, marks, status, reason]
+      properties:
+        key:
+          type: string
+        type:
+          type: string
+          enum: [ingress, service, pod, node]
+        entity:
+          $ref: '#/components/schemas/ChainEntity'
+        metric:
+          allOf:
+          - $ref: '#/components/schemas/ChainMetric'
+          nullable: true
+          description: 这一行画的是什么；取不到曲线时为 null
+        values:
+          type: array
+          description: 与 timestamps 一一对应，缺的点为 null
+          items:
+            type: number
+            nullable: true
+        onsetIndex:
+          type: integer
+          nullable: true
+          description: 这一环开始出问题的时间点下标；没有异常信号或在时间轴外时为 null
+        delayFromRootSeconds:
+          type: integer
+          nullable: true
+          description: 比源头晚多久开始出问题；源头自己为 0，没有起点为 null
+        role:
+          type: string
+          enum: [root, propagated, context]
+        marks:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChainMark'
+        status:
+          type: string
+          enum: [ok, unavailable]
+        reason:
+          type: string
+          enum: ['', no_pod_metrics, no_series, out_of_window]
+          description: status = unavailable 时的原因
+    ChainEntity:
+      type: object
+      required: [key, kind, namespace, name]
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+        namespace:
+          type: string
+        name:
+          type: string
+    ChainMetric:
+      type: object
+      required: [key, unit]
+      properties:
+        key:
+          type: string
+          enum: [service.p95, node.memory]
+        unit:
+          type: string
+          enum: [ms, percent]
+    ChainMark:
+      type: object
+      required: [index, kind]
+      properties:
+        index:
+          type: integer
+        kind:
+          type: string
+          enum: [oom_killed, killed, backoff, unhealthy]
     IncidentsOverview:
       type: object
       additionalProperties: false

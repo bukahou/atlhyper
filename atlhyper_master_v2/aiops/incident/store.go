@@ -171,3 +171,16 @@ func toAIOpsTimeline(timeline []*database.AIOpsIncidentTimeline) []*aiops.Incide
 func displayRisk(v float64) string {
 	return fmt.Sprintf("%.0f", math.Round(v*100))
 }
+
+// MemberSignals 事件里每个成员各自的异常指标（直接读信号表，不按信号类型合并）
+func (s *Store) MemberSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
+	rows, err := s.repo.GetSignals(ctx, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s 的成员信号: %w", incidentID, err)
+	}
+	out := make([]aiops.MemberSignal, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, aiops.MemberSignal{EntityKey: r.EntityKey, Metric: r.Metric, FirstSeen: r.FirstSeen, LastSeen: r.LastSeen, Hits: r.Hits, MaxScore: r.MaxScore})
+	}
+	return out, nil
+}

@@ -35,6 +35,8 @@ type Engine interface {
 
 	// GetIncidentDetail 获取事件详情
 	GetIncidentDetail(ctx context.Context, incidentID string) *IncidentDetail
+	// GetIncidentSignals 事件里每个成员各自的异常指标（不按信号类型合并；取不到时返回 error）
+	GetIncidentSignals(ctx context.Context, incidentID string) ([]MemberSignal, error)
 
 	// GetIncidentStats 获取事件统计
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *IncidentStats
