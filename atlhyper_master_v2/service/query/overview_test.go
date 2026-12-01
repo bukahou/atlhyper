@@ -122,7 +122,7 @@ func TestGetEvents_NoFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestGetEvents_TypeFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Type: "Warning"})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Type: "Warning"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestGetEvents_ReasonFilter(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Reason: "OOMKilled"})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Reason: "OOMKilled"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestGetEvents_SinceFilter(t *testing.T) {
 
 	// Since = 1.5h ago → should get evt-1 (now) and evt-2 (1h ago), exclude evt-3 (2h ago) and evt-4 (3h ago)
 	since := time.Date(2025, 6, 1, 10, 30, 0, 0, time.UTC) // 1.5h before now
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Since: since})
+	result, _, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Since: since})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -196,13 +196,16 @@ func TestGetEvents_Pagination(t *testing.T) {
 	}
 	svc := &OverviewQuery{store: store}
 
-	// Offset=1, Limit=2 → skip first, take next 2
-	result, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Offset: 1, Limit: 2})
+	// Offset=1, Limit=2 → skip first, take next 2；total 是分页前的条数
+	result, total, err := svc.GetEvents(context.Background(), "cluster-1", model.EventQueryOpts{Offset: 1, Limit: 2})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(result) != 2 {
 		t.Fatalf("expected 2 events with pagination, got %d", len(result))
+	}
+	if total != len(events) {
+		t.Errorf("total 应是分页前的条数：%d", total)
 	}
 	// After offset=1, the first element should be evt-2
 	if result[0].CommonMeta.Name != "evt-2" {
@@ -214,7 +217,7 @@ func TestGetEvents_NoSnapshot(t *testing.T) {
 	store := &mockStoreForOverview{events: map[string][]cluster.Event{}}
 	svc := &OverviewQuery{store: store}
 
-	result, err := svc.GetEvents(context.Background(), "unknown-cluster", model.EventQueryOpts{})
+	result, _, err := svc.GetEvents(context.Background(), "unknown-cluster", model.EventQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1034,5 +1037,18 @@ func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
 		if err != nil || len(got) != 1 || got[0].Reason != "Bound" {
 			t.Fatalf("kind=%s: got %+v err=%v", kind, got, err)
 		}
+	}
+}
+
+func TestGetEvents_NewestFirst(t *testing.T) {
+	now := time.Now()
+	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+		{CommonMeta: model_v3.CommonMeta{Name: "old"}, LastTimestamp: now.Add(-time.Hour)},
+		{CommonMeta: model_v3.CommonMeta{Name: "new"}, LastTimestamp: now},
+	}}}
+	svc := &OverviewQuery{store: store}
+	got, total, err := svc.GetEvents(context.Background(), "c1", model.EventQueryOpts{Limit: 1})
+	if err != nil || total != 2 || len(got) != 1 || got[0].CommonMeta.Name != "new" {
+		t.Fatalf("got %+v total=%d err=%v", got, total, err)
 	}
 }

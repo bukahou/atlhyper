@@ -88,7 +88,7 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 		}
 	}
 
-	events, err := h.svc.GetEvents(r.Context(), clusterID, opts)
+	events, total, err := h.svc.GetEvents(r.Context(), clusterID, opts)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to query events")
 		return
@@ -98,7 +98,7 @@ func (h *EventHandler) listFromQuery(w http.ResponseWriter, r *http.Request, clu
 	writeJSON(w, http.StatusOK, model.EventListResponse{
 		Events: rows,
 		Cards:  convert.EventCardsOf(rows),
-		Total:  len(events),
+		Total:  total,
 		Source: "realtime",
 	})
 }
