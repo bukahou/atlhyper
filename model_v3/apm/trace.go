@@ -138,6 +138,7 @@ type APMService struct {
 	SuccessRate   float64 `json:"successRate"`
 	AvgDurationMs float64 `json:"avgDurationMs"`
 	P50Ms         float64 `json:"p50Ms"`
+	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
 }
@@ -155,6 +156,7 @@ type OperationStats struct {
 	SuccessRate   float64 `json:"successRate"` // 0-1
 	AvgDurationMs float64 `json:"avgDurationMs"`
 	P50Ms         float64 `json:"p50Ms"`
+	P95Ms         float64 `json:"p95Ms"`
 	P99Ms         float64 `json:"p99Ms"`
 	RPS           float64 `json:"rps"`
 }
@@ -222,6 +224,7 @@ type TimePoint struct {
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"` // 0-1
 	AvgMs       float64   `json:"avgMs"`
+	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
 	ErrorCount  int64     `json:"errorCount"`
 }

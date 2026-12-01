@@ -294,6 +294,7 @@ type APMTimePoint struct {
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"`
 	AvgMs       float64   `json:"avgMs"`
+	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
 	ErrorCount  int64     `json:"errorCount"`
 }
