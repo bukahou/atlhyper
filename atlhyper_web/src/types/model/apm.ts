@@ -72,6 +72,9 @@ export interface Span {
   resource: SpanResource;
   events: SpanEvent[];
   error?: SpanError;
+  /** 瀑布图用（新版 Agent 才有，spans 已按瀑布图顺序排）：第几层、从整条链路开始过了多少毫秒 */
+  depth?: number;
+  offsetMs?: number;
 }
 
 // ============================================================

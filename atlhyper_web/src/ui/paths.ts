@@ -14,7 +14,6 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 const LEGACY = {
   home: "/overview",
   incidents: "/aiops/incidents",
-  traces: "/observe/apm",
   slo: "/observe/slo",
   ask: "/aiops/chat",
 } as const;
@@ -48,7 +47,8 @@ export const paths = {
   /** 容量页在 P5 做 */
   capacity: (): string | null => null,
   logs: () => ui("/logs"),
-  traces: () => LEGACY.traces,
+  traces: () => ui("/traces"),
+  trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   slo: () => LEGACY.slo,
   ask: () => LEGACY.ask,
   askConversation: (_id: string) => LEGACY.ask,

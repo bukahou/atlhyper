@@ -8,6 +8,7 @@ import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
 import { logsZh } from "./ui-logs-zh";
+import { tracesZh } from "./ui-traces-zh";
 
 export const uiZh = {
   insight: insightZh,
@@ -16,6 +17,7 @@ export const uiZh = {
   ops: opsZh,
   services: servicesZh,
   logs: logsZh,
+  traces: tracesZh,
   common: {
     save: "保存",
     cancel: "取消",

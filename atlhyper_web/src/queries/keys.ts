@@ -168,6 +168,8 @@ export const apmKeys = {
     ["apm", "topology", { clusterId, ...range }] as const,
   operations: (clusterId: string, range: TimeRangeParams) =>
     ["apm", "operations", { clusterId, ...range }] as const,
+  overview: (clusterId: string, service: string, range: TimeRangeParams) =>
+    ["apm", "overview", { clusterId, service, ...range }] as const,
   traces: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
     ["apm", "traces", { clusterId, ...filter, ...range }] as const,
   /** 某个操作的链路样本序列（链路详情里前后翻样本用） */

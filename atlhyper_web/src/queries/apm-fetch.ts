@@ -68,6 +68,7 @@ export async function queryTraces(
       limit: filter.limit,
       status_code: filter.statusCode,
       method: filter.method,
+      sort: filter.sort,
       ...toTimeRangeQuery(range),
     },
     signal,
@@ -146,3 +147,8 @@ export async function getCorrelations(
 // ============================================================
 // 客户端计算函数 — 从已加载的真实数据派生
 // ============================================================
+
+/** 链路页顶上的四个数；service 为空时后端取请求最多的服务 */
+export async function getTracesOverview(clusterId: string, service: string, range: TimeRangeParams, signal?: AbortSignal) {
+  return (await observeApi.getTracesOverview(clusterId, service, toTimeRangeQuery(range), signal)).data;
+}

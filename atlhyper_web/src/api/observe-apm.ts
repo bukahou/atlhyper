@@ -30,6 +30,7 @@ export function getTracesList(
     offset?: number;
     status_code?: string;
     method?: string;
+    sort?: string;
   },
   signal?: AbortSignal,
 ) {
@@ -110,4 +111,11 @@ export function getTraceDetail(clusterId: string, traceId: string, signal?: Abor
     { cluster_id: clusterId },
     signal,
   );
+}
+
+/** 链路页顶上的四个数（某个服务在这个时间窗的请求数、出错占比、P95、最慢的一段）。类型由 api/openapi.yaml 生成 */
+export type TraceOverview = import("@/types/api.gen").components["schemas"]["TraceOverview"];
+
+export function getTracesOverview(clusterId: string, service: string, range: TraceTimeRangeQuery, signal?: AbortSignal) {
+  return get<TraceOverview>("/api/v2/observe/traces/overview", { cluster_id: clusterId, ...(service ? { service } : {}), ...range }, signal);
 }

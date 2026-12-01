@@ -1,0 +1,118 @@
+"use client";
+
+/**
+ * 链路列表（/next/traces）：按服务与耗时筛、顶上四个数（0 级可看）、每条请求的散点与请求清单（要 traces.read，慢的在前）。
+ * 时间范围跟顶栏；不选服务时后端取请求最多的那个。
+ */
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useSessionReady } from "@/hooks/useSessionReady";
+import { apmTracesQuery, tracesOverviewQuery } from "@/queries/observe-apm";
+import { Scatter } from "@/ui/charts/Scatter";
+import { msText } from "@/ui/format/number";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { Chip } from "@/ui/primitives/basic";
+import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
+import { Locked } from "@/ui/states/Locked";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+import { TraceStats } from "./_parts/TraceStats";
+import { TraceTable } from "./_parts/TraceTable";
+
+const DURATIONS = ["", "100", "500", "1000"] as const;
+
+export default function TracesPage() {
+  const { t } = useI18n();
+  const s = t.ui.traces;
+  useCrumbs([{ label: s.crumb }]);
+  const router = useRouter();
+  const { clusterId } = useCurrentCluster();
+  const can = useCan();
+  const ready = useSessionReady();
+  const [range] = useUiRange();
+  const params = uiRangeParams(range);
+  const [picked, setPicked] = useState("");
+  const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
+  const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
+  const service = picked || overview.data?.service || "";
+  const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const units = t.ui.services.units;
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={s.title}
+        desc={s.desc}
+        actions={
+          <span className="row wrap">
+            <label className="sm mut2">
+              {s.filters.service}{" "}
+              <select className="input" style={{ width: "auto", display: "inline-block" }} value={service} onChange={(e) => setPicked(e.target.value)} aria-label={s.filters.service}>
+                {(overview.data?.services ?? (service ? [service] : [])).map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+            {DURATIONS.map((d) => (
+              <Chip key={d} on={minMs === d} onClick={() => setMinMs(d)}>
+                {d ? s.filters.over[d] : `${s.filters.duration}：${s.filters.any}`}
+              </Chip>
+            ))}
+          </span>
+        }
+      />
+      {overview.isError && !overview.data ? (
+        <Card className="c12">
+          <QueryBlock query={overview} requireCluster>{() => null}</QueryBlock>
+        </Card>
+      ) : overview.data && overview.data.service === "" ? (
+        <Card className="c12">
+          <Empty>{s.overviewEmpty}</Empty>
+        </Card>
+      ) : (
+        <TraceStats query={overview} />
+      )}
+      {!can("traces.read") ? (
+        <div className="c12">
+          <Locked need="traces.read" />
+        </div>
+      ) : (
+        <>
+          <section className="card cc c12">
+            <div className="cc-hd">
+              <div>
+                <b>{s.scatter.title}</b>
+                <span>{s.scatter.sub}</span>
+              </div>
+              <div className="legend">
+                <span><i className="s1" />{s.scatter.ok}</span>
+                <span><i className="crit" />{s.scatter.error}</span>
+              </div>
+            </div>
+            <QueryBlock query={traces} requireCluster>
+              {(d) => (
+                <Scatter
+                  points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
+                  label={s.scatter.title}
+                  empty={s.list.empty}
+                  format={(v) => msText(v, units)}
+                  onPick={(id) => router.push(paths.trace(id))}
+                />
+              )}
+            </QueryBlock>
+          </section>
+          <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
+            <QueryBlock query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
+              {(d) => <TraceTable traces={d.traces} />}
+            </QueryBlock>
+          </Card>
+        </>
+      )}
+    </main>
+  );
+}
