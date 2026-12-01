@@ -307,7 +307,7 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		DurationMs:   roundTo(maxDuration, 2),
 		ServiceCount: len(serviceSet),
 		SpanCount:    len(spans),
-		Spans:        spans,
+		Spans:        apm.LayoutSpans(spans),
 	}, rows.Err()
 }
 
