@@ -22,6 +22,7 @@ import {
   type ProviderCreateRequest,
   type ProviderUpdateRequest,
 } from "@/api/ai-provider";
+import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
 import { aiSettingsKeys } from "./keys";
 
 /** 调用记录一页多少条 */
@@ -163,6 +164,26 @@ export function assignAIRoleMutation() {
       }
     },
     onSettled: (_result, _error, _assignment, _onMutateResult, context) => invalidateProviderAssignments(context.client),
+  });
+}
+
+/** AtlHyper 能做到哪一步：档位、白名单与「限制」卡片的几项 */
+export function aiAutonomyQuery(canViewAISettings: boolean) {
+  return queryOptions({
+    queryKey: aiSettingsKeys.autonomy(),
+    queryFn: ({ signal }) => getAutonomy(signal),
+    enabled: canViewAISettings,
+  });
+}
+
+/** 改档位与白名单。档位会改深度分析的触发方式，所以预算（含触发方式）一起重取 */
+export function updateAIAutonomyMutation() {
+  return mutationOptions({
+    mutationFn: (update: AutonomyUpdate) => setAutonomy(update),
+    onSuccess: (saved, _update, _onMutateResult, context) => {
+      context.client.setQueryData(aiSettingsKeys.autonomy(), saved);
+      return context.client.invalidateQueries({ queryKey: aiSettingsKeys.budgets() });
+    },
   });
 }
 

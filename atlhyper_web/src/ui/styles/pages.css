@@ -492,3 +492,16 @@ button.sug{text-align:left;font:inherit;color:inherit;cursor:pointer}
 .owner-bar > .ic{color:var(--fg3)}
 .owner-bar b{font-weight:500}
 .owner-acts{margin-left:auto;gap:8px}
+
+/* ---------- 设置 · AI：AtlHyper 能做到哪一步 ---------- */
+.lvls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;padding:4px 16px 16px}
+.lvl{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:12px;display:grid;gap:4px;align-content:start;font-size:12.5px;color:var(--fg2);text-align:left;font:inherit;font-size:12.5px}
+.lvl b{color:var(--fg);font-weight:600;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lvl.on{border-color:rgba(127,162,255,.55);background:linear-gradient(180deg,rgba(127,162,255,.08),transparent 70%),var(--bg)}
+button.lvl:not(:disabled){cursor:pointer}
+button.lvl:not(:disabled):hover{border-color:var(--line2)}
+button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2px}
+.lvl-note{padding:0 16px 14px;display:grid;gap:4px}
+.rules{display:grid;gap:8px}
+.rule{display:grid;grid-template-columns:minmax(120px,180px) 1fr auto;gap:10px;align-items:start}
+@media (max-width:640px){.rule{grid-template-columns:1fr}}

@@ -2,6 +2,7 @@
  * AI 设置页的演示数据（无 ai.settings.read 权限时整页展示，均为虚构）
  */
 import type { AIReportItem, ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
+import type { AIAutonomy } from "@/api/ai-autonomy";
 
 // Mock: 角色总览
 export const mockRolesOverview: RoleOverview[] = [
@@ -214,4 +215,14 @@ export const mockProviderList: ProviderListResponse = {
       models: ["qwen.qwen3-235b-a22b-2507-v1:0", "openai.gpt-oss-120b-1:0", "minimax.minimax-m2.5"],
     },
   ],
+};
+
+// Mock: AtlHyper 能做到哪一步（演示：批准后动手，白名单里一条）
+export const mockAutonomy: AIAutonomy = {
+  level: 2,
+  triggerMode: "auto",
+  allowlist: [{ change: "restart", targetKinds: ["Deployment"], namespaces: ["web"] }],
+  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10 },
+  updatedAt: "",
+  updatedBy: "",
 };
