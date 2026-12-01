@@ -1,0 +1,185 @@
+package errorgroups
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+)
+
+const (
+	refreshEvery = time.Minute
+	// refreshLag 只刷新到这么久以前：链路从应用到 ClickHouse 有批量写入的延迟，太新的一段还不全
+	refreshLag = 2 * time.Minute
+	// refreshMaxSpan 一次最多补多长（Agent 离线一阵后回来，不一次扫很长的一段）
+	refreshMaxSpan  = 10 * time.Minute
+	refreshTimeout  = 45 * time.Second
+	refreshMaxKinds = 500
+	cleanupEvery    = time.Hour
+)
+
+// Start 每分钟刷新一次在线集群；每小时清一次过了保留期的种类与回合
+func (s *Service) Start() {
+	log.Info("错误合并已启动", "every", refreshEvery.String(), "lag", refreshLag.String(), "retentionDays", model.ErrorRetentionDays)
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		tick := time.NewTicker(refreshEvery)
+		defer tick.Stop()
+		cleanup := time.NewTicker(cleanupEvery)
+		defer cleanup.Stop()
+		s.cleanup()
+		for {
+			select {
+			case <-s.ctx.Done():
+				return
+			case <-tick.C:
+				s.refreshAll()
+			case <-cleanup.C:
+				s.cleanup()
+			}
+		}
+	}()
+}
+
+// Stop 停止刷新，等这一轮结束
+func (s *Service) Stop() {
+	s.cancel()
+	s.wg.Wait()
+}
+
+func (s *Service) refreshAll() {
+	agents, err := s.agents.ListAgents()
+	if err != nil {
+		log.Warn("列 Agent 失败，本轮跳过", "err", err)
+		return
+	}
+	for _, a := range agents {
+		if a.Status != agentmodel.StatusOnline {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(s.ctx, refreshTimeout)
+		if err := s.refreshCluster(ctx, a.ClusterID); err != nil {
+			log.Warn("刷新错误合并失败", "cluster", a.ClusterID, "err", err)
+		}
+		cancel()
+	}
+}
+
+// refreshWindow 这一轮要查的一段 [start, end)；已经刷新到 end 时返回 ok = false。
+// 刚启动（没有记录）时只查最近一分钟：上一个进程刷新到哪里不知道，宁可漏几分钟也不重复计数
+func (s *Service) refreshWindow(clusterID string) (start, end time.Time, ok bool) {
+	end = s.now().UTC().Add(-refreshLag).Truncate(time.Minute)
+	s.mu.Lock()
+	start = s.watermark[clusterID]
+	s.mu.Unlock()
+	switch {
+	case start.IsZero():
+		start = end.Add(-refreshEvery)
+	case end.Sub(start) > refreshMaxSpan:
+		start = end.Add(-refreshMaxSpan)
+	}
+	return start, end, start.Before(end)
+}
+
+// refreshCluster 查这一段的分组计数，合入库里；成功后才推进「已刷新到」
+func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
+	start, end, ok := s.refreshWindow(clusterID)
+	if !ok {
+		return nil
+	}
+	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(start, end), Samples: 1, Limit: refreshMaxKinds,
+	}, 0)
+	if err != nil {
+		return err
+	}
+	if err := s.merge(ctx, clusterID, end, res.Groups); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.watermark[clusterID] = end
+	s.mu.Unlock()
+	return nil
+}
+
+// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次；有没结束的一回就加次数，没有就开新的一回
+func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, groups []apm.ErrorGroupStat) error {
+	if _, err := s.repo.CloseQuietEpisodes(ctx, clusterID, end.Add(-model.ErrorQuietHours*time.Hour)); err != nil {
+		return fmt.Errorf("结束安静的回合: %w", err)
+	}
+	var active []*aiops.Incident
+	if len(groups) > 0 {
+		active = s.activeIncidents(ctx, clusterID)
+	}
+	for i := range groups {
+		g := &groups[i]
+		fp := Fingerprint(g.ErrorGroupKey)
+		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
+			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace,
+			ErrorType: g.ErrorType, Operation: g.Operation, FirstSeen: g.FirstAt, LastSeen: g.LastAt,
+		}); err != nil {
+			return fmt.Errorf("合入错误种类: %w", err)
+		}
+		open, found, err := s.repo.OpenEpisode(ctx, clusterID, fp)
+		if err != nil {
+			return fmt.Errorf("读没结束的一回: %w", err)
+		}
+		if found {
+			if err := s.repo.AddToEpisode(ctx, clusterID, fp, open.StartedAt, g.Count); err != nil {
+				return fmt.Errorf("回合加次数: %w", err)
+			}
+			continue
+		}
+		if err := s.repo.InsertEpisode(ctx, &database.ErrorGroupEpisode{
+			ClusterID: clusterID, Fingerprint: fp, StartedAt: g.FirstAt, Count: g.Count,
+			IncidentID: incidentFor(active, g.Namespace, g.Service),
+		}); err != nil {
+			return fmt.Errorf("开新的一回: %w", err)
+		}
+	}
+	return nil
+}
+
+// activeIncidents 这个集群进行中的事件；读不到时一回照样开，只是不记事件
+func (s *Service) activeIncidents(ctx context.Context, clusterID string) []*aiops.Incident {
+	if s.incidents == nil {
+		return nil
+	}
+	list, _, err := s.incidents.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Limit: 200})
+	if err != nil {
+		log.Warn("读进行中的事件失败", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return list
+}
+
+// incidentFor 主体就是这个服务（同一个命名空间、同名）的进行中事件；没有为空串
+func incidentFor(active []*aiops.Incident, namespace, service string) string {
+	for _, inc := range active {
+		if inc.SubjectName == service && (namespace == "" || inc.SubjectNamespace == namespace) {
+			return inc.ID
+		}
+	}
+	return ""
+}
+
+// cleanup 删掉过了保留期的；有调用方（Start）、有启动日志、有测试（G7）
+func (s *Service) cleanup() {
+	ctx, cancel := context.WithTimeout(s.ctx, refreshTimeout)
+	defer cancel()
+	n, err := s.repo.DeleteBefore(ctx, s.now().Add(-model.ErrorRetentionDays*24*time.Hour))
+	if err != nil {
+		log.Warn("清理过期的错误种类失败", "err", err)
+		return
+	}
+	if n > 0 {
+		log.Info("清理过期的错误种类与回合", "rows", n)
+	}
+}
