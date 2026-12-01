@@ -405,6 +405,8 @@ func NewMaster() (*Master, error) {
 		toolDeps.GitHubScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
+	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
+	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner))
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
 	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，调用开放名单里的只读工具

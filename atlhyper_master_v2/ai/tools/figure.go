@@ -49,6 +49,12 @@ const (
 func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[figureParams]{
 		Name: FigureToolName,
+		Refs: func(p figureParams) []toolkit.Ref {
+			if p.Kind == model.FigureKindChain {
+				return incidentRef(p.IncidentID)
+			}
+			return entityKeyRef(p.EntityKey)
+		},
 		Description: "在回答里放一张图给用户看（故障链、一条曲线或一条链路的瀑布图），数据由系统取好直接显示，你只会收到一句确认。" +
 			"需要让用户看到「怎么传过来的」「什么时候开始变的」「慢在哪一段」时用，每个回答最多放两三张。",
 		Permission:  toolkit.PermAIOpsRead,

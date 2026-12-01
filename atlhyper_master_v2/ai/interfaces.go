@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // MaxToolCallsPerRound 对话与深度分析每轮最多执行的工具调用数（提示词从这里渲染）
@@ -39,6 +40,9 @@ type AIService interface {
 	// Tools 工具注册表：启动时由装配方注册（ai/tools），运行中只读
 	Tools() *toolkit.Registry
 
+	// SetRefResolver 回答旁「引用的数据」与「你还可以」的取法（启动时由装配方注入；不注入 = 不出这两块）
+	SetRefResolver(r RefResolver)
+
 	// Analyze 非交互式多轮 Tool Calling 分析（后台执行，无 SSE）
 	Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error)
 
@@ -60,9 +64,14 @@ type ChatRequest struct {
 	Allow PermissionCheck
 }
 
+// RefResolver 回答结束时把工具调用里查过的对象取成「现在的值 + 最近的曲线」，并按规则给按钮（ai/tools 实现）
+type RefResolver interface {
+	ResolveRefs(ctx context.Context, clusterID string, allow PermissionCheck, refs []toolkit.Ref) model.ChatRefs
+}
+
 // ChatChunk SSE 流式响应块
 type ChatChunk struct {
-	Type string `json:"type"` // text / tool_call / tool_result / figure / notice / done / error
+	Type string `json:"type"` // text / tool_call / tool_result / figure / refs / notice / done / error
 	// Round 第几次调模型（从 1 开始）；text / tool_call / tool_result / notice 都带，前端按它分轮，⛔ 不按文字顺序猜
 	Round   int    `json:"round,omitempty"`
 	Content string `json:"content,omitempty"` // 文本内容 / 工具结果 / 错误说明（给人看的兜底文案）
@@ -76,7 +85,9 @@ type ChatChunk struct {
 	Notice  string `json:"notice,omitempty"`  // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
 	// Figure figure：回答里的一张图（model.Figure 的 JSON），与同 CallID 的 tool_call 对应
 	Figure json.RawMessage `json:"figure,omitempty"`
-	Stats  *ChatStats      `json:"stats,omitempty"` // 统计信息（done 时返回）
+	// Refs refs：回答引用的对象与「你还可以」的按钮（在 done 之前、最终回答之后发）
+	Refs  *model.ChatRefs `json:"refs,omitempty"`
+	Stats *ChatStats      `json:"stats,omitempty"` // 统计信息（done 时返回）
 }
 
 // 流里的提示代码（文案由前端按语言出，⛔ 不以正文文字混进回答）
@@ -118,7 +129,9 @@ type Message struct {
 	ToolCalls  []llm.ToolCall  `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
 	ToolResult *llm.ToolResult `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
-	Figure    json.RawMessage `json:"figure,omitempty"`
+	Figure json.RawMessage `json:"figure,omitempty"`
+	// Refs 最终回答引用的对象与按钮（回答结束时取的值，回看时不重新取）
+	Refs      *model.ChatRefs `json:"refs,omitempty"`
 	CreatedAt time.Time       `json:"createdAt"`
 }
 

@@ -46,6 +46,7 @@ type changeLine struct {
 func changesTool(changes ChangesReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[changesParams]{
 		Name: "list_changes",
+		Refs: func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
 		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点，" +
 			"以及 AtlHyper 下发的写指令。按时间倒序。排查故障时先看出事前后改过什么。",
 		Permission: toolkit.PermClusterRead,

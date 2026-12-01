@@ -43,6 +43,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[analyzeIncidentParams]{
 			Name:        "analyze_incident",
+			Refs:        func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。",
 			Permission:  toolkit.PermAIAnalyze,
 			Effect:      toolkit.EffectWrite, // 会调用大模型（有费用）并写入分析报告
@@ -90,6 +91,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[entityDetailParams]{
 			Name: "get_entity_detail",
+			Refs: func(p entityDetailParams) []toolkit.Ref { return kindRef(p.EntityType, p.Namespace, p.EntityName) },
 			Description: "某个实体（Pod / Service / Node / Ingress）的风险详情：风险分数、异常指标、因果树（上下游的异常实体）、传播路径。" +
 				"深挖某个实体为什么异常时用。",
 			Permission: toolkit.PermAIOpsRead,

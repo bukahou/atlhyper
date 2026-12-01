@@ -52,6 +52,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[queryTracesParams]{
 			Name: "query_traces",
+			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
 				"服务之间的调用、慢请求、报错的请求用它查。", maxTraces),
 			Permission: toolkit.PermTracesRead,
@@ -76,6 +77,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
+			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。",
 				maxLogs, maxLogBodyRunes),
 			Permission: toolkit.PermLogsRead,

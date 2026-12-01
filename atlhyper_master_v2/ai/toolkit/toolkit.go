@@ -71,6 +71,8 @@ type Spec[P any] struct {
 	NoCluster bool
 	Refine    func(*jsonschema.Schema)
 	Handler   func(ctx context.Context, clusterID string, p P) (string, error)
+	// Refs 这次调用查过哪些对象（回答旁「引用的数据」用）；不填 = 不算引用
+	Refs func(P) []Ref
 }
 
 // Tool 一个已定义好的工具
@@ -84,6 +86,7 @@ type Tool struct {
 	effect      Effect
 	noCluster   bool
 	run         func(ctx context.Context, clusterID string, allow PermissionCheck, raw []byte) (string, error)
+	refs        func(raw []byte) []Ref // nil = 这个工具不算引用
 }
 
 // Define 由参数结构体生成 schema 并定义工具；schema 生成失败是编程错误
@@ -136,6 +139,15 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 			return "", fmt.Errorf("%w：调用 %s 需要 %s", ErrPermissionDenied, spec.Name, need)
 		}
 		return spec.Handler(ctx, clusterID, params)
+	}
+	if spec.Refs != nil {
+		t.refs = func(raw []byte) []Ref {
+			params, err := decodeParams[P](resolved, raw)
+			if err != nil {
+				return nil
+			}
+			return spec.Refs(params)
+		}
 	}
 	return t, nil
 }

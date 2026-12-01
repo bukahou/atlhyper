@@ -29,6 +29,7 @@ type aiServiceImpl struct {
 	tools        *toolkit.Registry
 	convRepo     database.AIConversationRepository
 	msgRepo      database.AIMessageRepository
+	refs         RefResolver // nil = 回答旁不出「引用的数据」与按钮
 
 	bedrockRegion string // 来自 Master 配置，不来自数据库
 
@@ -175,6 +176,9 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 }
 
 // Tools 工具注册表
+// SetRefResolver 见 AIService（启动时注入，运行中只读）
+func (s *aiServiceImpl) SetRefResolver(r RefResolver) { s.refs = r }
+
 func (s *aiServiceImpl) Tools() *toolkit.Registry {
 	return s.tools
 }
@@ -206,6 +210,7 @@ func toMessage(m *database.AIMessage) *Message {
 		ToolCalls:      decoded.ToolCalls,
 		ToolResult:     decoded.ToolResult,
 		Figure:         storedFigure(m),
+		Refs:           storedRefs(m),
 		CreatedAt:      m.CreatedAt,
 	}
 }

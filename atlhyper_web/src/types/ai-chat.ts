@@ -40,6 +40,8 @@ export interface Message {
   createdAt: string;
   /** tool 消息带的图（当时取的数据，回看时不重新取） */
   figure?: AnswerFigure;
+  /** 最终回答引用的对象与「你还可以」的按钮（回答结束时取的值，回看时不重新取） */
+  refs?: ChatRefs;
 }
 
 // 流式渲染段
@@ -48,7 +50,7 @@ export type StreamNotice = "historyTrimmed" | "toolCallsCapped";
 
 // 流式渲染段（对齐后端 ai.ChatChunk）
 export interface StreamSegment {
-  type: "text" | "tool_call" | "tool_result" | "figure" | "notice" | "done" | "error";
+  type: "text" | "tool_call" | "tool_result" | "figure" | "refs" | "notice" | "done" | "error";
   /** 第几次调模型（从 1 开始）：按它分轮 */
   round?: number;
   content?: string;
@@ -64,6 +66,8 @@ export interface StreamSegment {
   code?: string;
   /** figure：回答里的一张图（与同 callId 的工具调用对应） */
   figure?: AnswerFigure;
+  /** refs：回答引用的对象与按钮（最终回答之后、done 之前） */
+  refs?: ChatRefs;
 }
 
 // 解析后的工具调用
@@ -116,4 +120,35 @@ export interface AnswerFigure {
     entity: { key: string; kind: string; namespace: string; name: string };
     points: { at: string; value: number }[];
   };
+}
+
+/** 回答引用过的一个对象（对齐后端 model.ChatRef）：回答结束时取的现在的值与最近的曲线 */
+export interface ChatRef {
+  kind: "service" | "pod" | "deployment" | "node" | "incident";
+  /** 集群级对象（节点）与事件为空串 */
+  namespace: string;
+  /** 事件为事件编号 */
+  name: string;
+  metric: "service.p95" | "node.memory" | "pod.status" | "deployment.ready" | "incident.state";
+  value: number | null;
+  /** deployment.ready 的期望副本数 */
+  of: number | null;
+  unit: "ms" | "percent" | "count" | "";
+  /** pod.status：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
+  status: string;
+  /** incident.state：峰值严重度 */
+  severity: string;
+  /** 最近的曲线（旧 → 新）；没有曲线时为空数组 */
+  points: number[];
+}
+
+/** 「你还可以」的按钮（对齐后端 model.ChatAction*） */
+export interface ChatAction {
+  code: "review_plan" | "view_chain" | "scale";
+  target: { kind: string; ref: string };
+}
+
+export interface ChatRefs {
+  refs: ChatRef[];
+  actions: ChatAction[];
 }

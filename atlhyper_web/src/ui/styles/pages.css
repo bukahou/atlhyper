@@ -117,6 +117,9 @@
 .th-side h2{font:600 12.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.06em;margin-bottom:4px}
 .ref{display:block;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px 0;overflow:hidden}
 .ref:hover{border-color:var(--line2)}
+/* 改动：没有曲线的卡片（Pod 状态、副本数、事件）底部留白 */
+.ref.flat{padding-bottom:12px}
+.ans-next{margin-top:6px}
 .ref div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12.5px}
 .ref div span{color:var(--fg2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ref div b{font:500 13px var(--f-mono);white-space:nowrap}

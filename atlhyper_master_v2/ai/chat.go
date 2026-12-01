@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
 
@@ -123,6 +124,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	var totalInputTokens int  // 累计输入 Token
 	var totalOutputTokens int // 累计输出 Token
 	callRound := 0            // 第几次调模型（流里的 round）
+	var cited []toolkit.Ref   // 成功的工具调用查过的对象（按先后），回答结束时取成「引用的数据」
 
 	// 用量记账：只要调过模型，不论成功、出错还是被中途停止都记一次（预算与对话统计）。
 	// 成功时在发 done 之前记，让前端收到 done 后重取的统计是新的；其余出口由 defer 兜底。
@@ -190,7 +192,11 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	}
 
 	finish := func() {
-		s.persistFinalAssistantMessage(ctx, convID, finalText)
+		refs := s.resolveRefs(ctx, clusterID, allow, cited)
+		if refs != nil {
+			ch <- &ChatChunk{Type: "refs", Refs: refs}
+		}
+		s.persistFinalAssistantMessage(ctx, convID, finalText, refs)
 		settleUsage()
 		s.clearProviderError(ctx, roleCfg.ProviderID) // 整轮对话成功：清掉之前留下的错误状态
 		ch <- &ChatChunk{
@@ -250,6 +256,8 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			isError := err != nil
 			if isError {
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
+			} else {
+				cited = append(cited, s.tools.RefsOf(&tc)...)
 			}
 			// 带图的结果：图推给前端并随消息存下，模型只拿到那一句
 			var figure json.RawMessage
@@ -292,9 +300,26 @@ func roundBudgetHint(remaining int) string {
 	return fmt.Sprintf("\n\n[系统提示] 你还有 %d 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。", remaining)
 }
 
-// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答）
+// refsTimeout 回答结束时取引用的上限（数据都在内存与库里，平时毫秒级）
+const refsTimeout = 5 * time.Second
+
+// resolveRefs 没有注入取法、或没有查过任何对象时为 nil（不发 refs 分段、不存）
+func (s *aiServiceImpl) resolveRefs(ctx context.Context, clusterID string, allow PermissionCheck, cited []toolkit.Ref) *model.ChatRefs {
+	if s.refs == nil || len(cited) == 0 {
+		return nil
+	}
+	rctx, cancel := context.WithTimeout(ctx, refsTimeout)
+	defer cancel()
+	refs := s.refs.ResolveRefs(rctx, clusterID, allow, cited)
+	if len(refs.Refs) == 0 && len(refs.Actions) == 0 {
+		return nil
+	}
+	return &refs
+}
+
+// persistFinalAssistantMessage 持久化最终的 assistant 消息（纯文本回答，带引用时一起存）
 // tool_use 相关的 assistant 消息已在 persistAssistantWithToolCalls 中保存
-func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string) {
+func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID int64, content string, refs *model.ChatRefs) {
 	// 只有当有内容时才保存（避免空消息）
 	if content != "" {
 		msg := &database.AIMessage{
@@ -302,6 +327,13 @@ func (s *aiServiceImpl) persistFinalAssistantMessage(ctx context.Context, convID
 			Role:           "assistant",
 			Content:        content,
 			CreatedAt:      time.Now(),
+		}
+		if refs != nil {
+			if b, err := json.Marshal(refs); err == nil {
+				msg.Refs = string(b)
+			} else {
+				log.Warn("引用序列化失败", "conv", convID, "err", err)
+			}
 		}
 
 		if err := s.msgRepo.Create(ctx, msg); err != nil {
@@ -402,6 +434,19 @@ func buildLLMMessages(dbMsgs []*database.AIMessage) []llm.Message {
 type storedToolResult struct {
 	*llm.ToolResult
 	Figure json.RawMessage `json:"figure,omitempty"`
+}
+
+// storedRefs 库里最终回答带的引用；没有或解析不了为 nil
+func storedRefs(m *database.AIMessage) *model.ChatRefs {
+	if m.Role != "assistant" || m.Refs == "" {
+		return nil
+	}
+	var refs model.ChatRefs
+	if err := json.Unmarshal([]byte(m.Refs), &refs); err != nil {
+		log.Warn("库里的引用解析失败", "message", m.ID, "err", err)
+		return nil
+	}
+	return &refs
 }
 
 // storedFigure 库里一条 tool 消息带的图；没有为 nil

@@ -64,6 +64,16 @@ func queryClusterPermission(p queryClusterParams) string {
 func queryClusterTool(d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[queryClusterParams]{
 		Name: "query_cluster",
+		Refs: func(p queryClusterParams) []toolkit.Ref {
+			if p.Action == "get_events" {
+				kind := p.InvolvedKind
+				if kind == "" {
+					kind = "Pod"
+				}
+				return kindRef(kind, p.Namespace, p.InvolvedName)
+			}
+			return kindRef(p.Kind, p.Namespace, p.Name)
+		},
 		Description: "直连 API Server 读取 Kubernetes 集群的实时数据（只读）：资源对象、容器日志、最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。",
 		Permission:    toolkit.PermWorkloadEnvRead,
