@@ -19,8 +19,9 @@ import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
+import { durationLabel } from "@/ui/incidents/format";
 
-export function OwnerBar({ incidentId, owner, active }: { incidentId: string; owner?: IncidentOwner | null; active: boolean }) {
+export function OwnerBar({ incidentId, owner, active, waitingSeconds }: { incidentId: string; owner?: IncidentOwner | null; active: boolean; waitingSeconds?: number | null }) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
   const can = useCan();
@@ -40,6 +41,7 @@ export function OwnerBar({ incidentId, owner, active }: { incidentId: string; ow
       <Icon name="user" />
       <span className="mut2">{s.label}</span>
       <b>{owner ? fill(s.current, { name: owner.name, time: shortDateTime(owner.claimedAt, now) }) : s.none}</b>
+      {!owner && waitingSeconds != null && <span className="hot">{fill(s.waiting, { d: durationLabel(waitingSeconds, t.ui.incidents.duration) })}</span>}
       {manage && (
         <span className="row wrap owner-acts">
           {active && <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>}

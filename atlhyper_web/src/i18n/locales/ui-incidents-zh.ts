@@ -149,6 +149,7 @@ export const incidentsZh = {
   owner: {
     label: "处理人",
     none: "没人认领",
+    waiting: "通知发出去 {d} 了",
     current: "{name} · {time} 认领",
     claim: "我来处理",
     handoff: "转交",

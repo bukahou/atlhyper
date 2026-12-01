@@ -90,6 +90,7 @@ type AIOpsQuery struct {
 	owners       database.IncidentOwnerRepository      // 可选：事件的处理人（处理流程模块写）
 	conditions   database.AlertConditionRepository     // 可选：告警条件（条件开立的事件补名字）
 	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
+	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      *enricher.Enricher
@@ -243,6 +244,7 @@ type QueryServiceDeps struct {
 	IncidentOwnerRepo  database.IncidentOwnerRepository      // 可选（事件列表与详情的处理人），nil = 不补
 	AlertConditionRepo database.AlertConditionRepository     // 可选（条件开立的事件补条件名），nil = 不补
 	PostmortemRepo     database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
+	DeliveryRepo       database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -269,5 +271,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo
+	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	return q
 }

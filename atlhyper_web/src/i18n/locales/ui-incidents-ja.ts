@@ -151,6 +151,7 @@ export const incidentsJa: typeof incidentsZh = {
   owner: {
     label: "担当",
     none: "担当なし",
+    waiting: "通知を送ってから {d} 経過",
     current: "{name} · {time} に担当",
     claim: "自分が対応する",
     handoff: "引き継ぐ",

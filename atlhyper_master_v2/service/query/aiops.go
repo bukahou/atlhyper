@@ -4,6 +4,7 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/service/query/chain"
 	"AtlHyper/model_v3/cluster"
 	"context"
@@ -198,9 +199,22 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	if err != nil {
 		return fmt.Errorf("读事件的处理人: %w", err)
 	}
+	now := time.Now()
 	for _, inc := range list {
 		if o, ok := owners[inc.ID]; ok {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+			continue
+		}
+		if q.deliveries == nil || (inc.State != aiops.StateWarning && inc.State != aiops.StateIncident) {
+			continue
+		}
+		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
+		if err != nil {
+			return fmt.Errorf("读事件的送达记录: %w", err)
+		}
+		if !first.IsZero() {
+			w := int64(now.Sub(first).Seconds())
+			inc.WaitingSeconds = &w
 		}
 	}
 	return nil

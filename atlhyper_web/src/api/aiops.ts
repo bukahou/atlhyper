@@ -148,6 +148,8 @@ export interface Incident extends IncidentListGrouping {
   id: string;
   /** 处理人（认领 / 转交后）；没人认领为 null。旧版主控不给这个字段 */
   owner?: IncidentOwner | null;
+  /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
+  waitingSeconds?: number | null;
   /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）。旧版主控不给 */
   source?: "detected" | "condition";
   conditionId?: string;

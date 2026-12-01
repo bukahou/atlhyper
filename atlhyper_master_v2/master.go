@@ -245,6 +245,7 @@ func NewMaster() (*Master, error) {
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
 		PostmortemRepo:     db.Postmortems,
+		DeliveryRepo:       db.NotifyDelivery,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,

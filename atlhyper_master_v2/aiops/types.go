@@ -508,6 +508,8 @@ type Incident struct {
 
 	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
 	Owner *IncidentOwner `json:"owner"`
+	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
+	WaitingSeconds *int64 `json:"waitingSeconds"`
 }
 
 // IncidentOwner 事件的处理人

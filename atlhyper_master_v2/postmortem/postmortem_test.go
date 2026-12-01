@@ -87,7 +87,7 @@ func newService(t *testing.T, d *aiops.IncidentDetail, drafter Drafter, level in
 	repo.Init(db, sqlite.NewDialect())
 	s := NewPostmortemService(Deps{Repo: db.Postmortems, Incidents: &fakeIncidents{d: d},
 		Deliveries: &fakeDeliveries{list: []*database.NotifyDelivery{{UpdatedAt: t0.Add(7 * time.Minute)}, {UpdatedAt: t0.Add(5 * time.Minute)}}},
-		Users: fakeUsers{}, Drafter: drafter, Level: fakeLevel{level: level}})
+		Users:      fakeUsers{}, Drafter: drafter, Level: fakeLevel{level: level}})
 	s.now = func() time.Time { return t0.Add(time.Hour) }
 	t.Cleanup(s.Stop)
 	return s, db
