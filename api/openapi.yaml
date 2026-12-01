@@ -432,6 +432,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/resource:
+    get:
+      operationId: getResourceInsight
+      summary: 资源详情抽屉顶上那句结论（Pod 的容器状态；工作负载的副本与有问题的 Pod；Job 的结果；其余类型不做判断）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: kind:namespace/name（集群级对象 kind:name），kind 为小写类型
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪，key 不合法，或没有这个对象
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/audit/logs:
     get:
       operationId: listAuditLogs
@@ -1645,6 +1679,25 @@ components:
       - node.others_ok
       - node.hardware
       - node.hardware_ok
+      - resource.ok
+      - resource.no_judgement
+      - resource.pod_image_pull
+      - resource.pod_oom
+      - resource.pod_crashloop
+      - resource.pod_pending
+      - resource.pod_not_ready
+      - resource.pod_restarted
+      - resource.workload_stopped
+      - resource.workload_updating
+      - resource.workload_down
+      - resource.workload_degraded
+      - resource.job_failed
+      - resource.job_running
+      - resource.job_succeeded
+      - resource.job_pending
+      - resource.memory_limit
+      - resource.last_exit
+      - resource.bad_pod
     InsightAction:
       type: object
       additionalProperties: false
@@ -1657,6 +1710,7 @@ components:
           enum:
           - view_node
           - view_capacity
+          - view_pod
         target:
           type: object
           additionalProperties: false

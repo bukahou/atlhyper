@@ -11,8 +11,8 @@ import (
 
 const rfc3339 = "2006-01-02T15:04:05Z07:00"
 
-// workloadStatus 工作负载的状态：副本数为 0 > 正在发布 > 一个都没就绪 > 有一部分没就绪 > 都就绪
-func workloadStatus(desired, ready, updated int32) model.ViewStatus {
+// WorkloadStatus 工作负载的状态（清单与抽屉顶上那句共用）：副本数为 0 > 正在发布 > 一个都没就绪 > 有一部分没就绪 > 都就绪
+func WorkloadStatus(desired, ready, updated int32) model.ViewStatus {
 	switch {
 	case desired == 0:
 		return model.ViewStatus{Tone: model.ToneOK, Code: model.WorkloadStopped}
@@ -72,4 +72,30 @@ func claimStorage(tpls []cluster.VolumeClaimTemplate) string {
 		parts = append(parts, strings.TrimSpace(v.Name+" "+v.Storage))
 	}
 	return strings.Join(parts, " · ")
+}
+
+// WorkloadCounts 期望 / 就绪 / 已更新的副本数与据此得出的状态（清单那一行与抽屉顶上那句共用，同一套取法）
+type WorkloadCounts struct {
+	Desired, Ready, Updated int32
+	Status                  model.ViewStatus
+}
+
+func workloadCounts(want, ready, updated int32) WorkloadCounts {
+	return WorkloadCounts{Desired: want, Ready: ready, Updated: updated, Status: WorkloadStatus(want, ready, updated)}
+}
+
+// DeploymentCounts Deployment 的副本数与状态
+func DeploymentCounts(src *cluster.Deployment) WorkloadCounts {
+	return workloadCounts(desired(src.Spec.Replicas, src.Summary.Replicas), src.Summary.Ready, src.Summary.Updated)
+}
+
+// StatefulSetCounts StatefulSet 的副本数与状态
+func StatefulSetCounts(src *cluster.StatefulSet) WorkloadCounts {
+	return workloadCounts(desired(src.Spec.Replicas, src.Summary.Replicas), src.Summary.Ready, src.Summary.Updated)
+}
+
+// DaemonSetCounts DaemonSet 的副本数与状态（期望 = 应调度到的节点数）
+func DaemonSetCounts(src *cluster.DaemonSet) WorkloadCounts {
+	sm := src.Summary
+	return workloadCounts(sm.DesiredNumberScheduled, sm.NumberReady, sm.UpdatedNumberScheduled)
 }

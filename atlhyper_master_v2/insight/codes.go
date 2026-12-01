@@ -4,6 +4,8 @@ package insight
 const (
 	ScopeInfra = "infra"
 	ScopeNode  = "node" // key = 节点名
+	// ScopeResource 资源抽屉；key = kind:namespace/name（集群级对象 kind:name）
+	ScopeResource = "resource"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -33,12 +35,45 @@ const (
 	CodeNodeOthersOK      = "node.others_ok"      // {count}：其余没重启过的 Pod 个数
 	CodeNodeHardware      = "node.hardware"       // {part}
 	CodeNodeHardwareOK    = "node.hardware_ok"    // {}
+
+	// 资源抽屉：粗体那句
+	CodeResourceOK               = "resource.ok"                // {}
+	CodeResourceNoJudgement      = "resource.no_judgement"      // {}：这一类还没有规则
+	CodeResourcePodImagePull     = "resource.pod_image_pull"    // {container, image}
+	CodeResourcePodOOM           = "resource.pod_oom"           // {container, restarts}
+	CodeResourcePodCrashLoop     = "resource.pod_crashloop"     // {container, restarts}
+	CodeResourcePodPending       = "resource.pod_pending"       // {}
+	CodeResourcePodNotReady      = "resource.pod_not_ready"     // {container}
+	CodeResourcePodRestarted     = "resource.pod_restarted"     // {container, restarts}
+	CodeResourceWorkloadStopped  = "resource.workload_stopped"  // {}
+	CodeResourceWorkloadUpdating = "resource.workload_updating" // {updated, desired}
+	CodeResourceWorkloadDown     = "resource.workload_down"     // {desired}
+	CodeResourceWorkloadDegraded = "resource.workload_degraded" // {ready, desired}
+	CodeResourceJobFailed        = "resource.job_failed"        // {}
+	CodeResourceJobRunning       = "resource.job_running"       // {}
+	CodeResourceJobSucceeded     = "resource.job_succeeded"     // {}
+	CodeResourceJobPending       = "resource.job_pending"       // {}
+	// 资源抽屉：补充句
+	CodeResourceMemoryLimit = "resource.memory_limit" // {limit}：K8s 的写法，如 512Mi
+	CodeResourceLastExit    = "resource.last_exit"    // {reason}：K8s 给的上次退出原因（Error / OOMKilled …）
+	CodeResourceBadPod      = "resource.bad_pod"      // {pod, issue}：issue 取 IssueXxx
+)
+
+// 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
+const (
+	IssueImagePull = "image_pull"
+	IssueOOM       = "oom"
+	IssueCrashLoop = "crashloop"
+	IssuePending   = "pending"
+	IssueNotReady  = "not_ready"
+	IssueRestarted = "restarted"
 )
 
 // 按钮
 const (
 	ActionViewNode     = "view_node"
 	ActionViewCapacity = "view_capacity"
+	ActionViewPod      = "view_pod" // target.ref = namespace/name
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -49,5 +84,10 @@ func AllCodes() []string {
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
+		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodCrashLoop,
+		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
+		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
+		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending, CodeResourceMemoryLimit,
+		CodeResourceLastExit, CodeResourceBadPod,
 	}
 }

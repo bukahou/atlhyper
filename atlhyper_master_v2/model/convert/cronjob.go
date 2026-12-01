@@ -49,7 +49,7 @@ func CronJobItemsWithJobs(src []cluster.CronJob, jobs []cluster.Job) []model.Cro
 		if j, ok := latest[src[i].Namespace+"/"+src[i].Name]; ok {
 			result[i].LastRun = &model.CronJobLastRun{
 				At:              jobStart(j).UTC().Format(timeFormat),
-				Result:          model.JobResult{Code: jobResult(j)},
+				Result:          model.JobResult{Code: JobResult(j)},
 				DurationSeconds: jobDuration(j),
 			}
 		}

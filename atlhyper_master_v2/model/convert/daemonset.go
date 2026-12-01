@@ -26,9 +26,9 @@ func DaemonSetItemAt(src *cluster.DaemonSet, latest map[string]time.Time) model.
 		Misscheduled: src.Summary.NumberMisscheduled,
 		CreatedAt:    src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Age:          src.Summary.Age,
-		ReadyText:    readyText(sm.NumberReady, sm.DesiredNumberScheduled),
+		ReadyText:    readyText(sm.NumberReady, DaemonSetCounts(src).Desired),
 		UpdatedAt:    updatedAt(latest, aiops.EntityKey(sm.Namespace, "daemonset", sm.Name), sm.CreatedAt),
-		Status:       workloadStatus(sm.DesiredNumberScheduled, sm.NumberReady, sm.UpdatedNumberScheduled),
+		Status:       DaemonSetCounts(src).Status,
 		Image:        firstImage(src.Template),
 	}
 }
