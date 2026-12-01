@@ -1,0 +1,207 @@
+package query
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+// 事件只在最近这么多起里找
+const searchIncidentWindow = 300
+
+// SearchQuery ⌘K 搜索（满足 service.QuerySearch）
+type SearchQuery struct {
+	store       datahub.Store
+	aiopsEngine aiops.Engine // 可为 nil：不搜事件
+}
+
+// NewSearchQuery 创建 SearchQuery
+func NewSearchQuery(store datahub.Store, engine aiops.Engine) *SearchQuery {
+	return &SearchQuery{store: store, aiopsEngine: engine}
+}
+
+type scoredHit struct {
+	hit   model.SearchHit
+	score int // 3 完全相同 / 2 前缀 / 1 包含
+}
+
+// Search 见 service.QuerySearch：完全相同 > 前缀 > 包含；同分时出问题的在前，再按种类与名字
+func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit int) (*model.SearchResult, error) {
+	needle := strings.ToLower(strings.TrimSpace(text))
+	if n := utf8.RuneCountInString(needle); n == 0 || n > model.MaxSearchQuery {
+		return nil, model.ErrSearchQuery
+	}
+	if limit <= 0 || limit > model.MaxSearchLimit {
+		limit = model.DefaultSearchMax
+	}
+	var hits []scoredHit
+	add := func(name string, h model.SearchHit) {
+		if s := matchScore(strings.ToLower(name), needle); s > 0 {
+			hits = append(hits, scoredHit{hit: h, score: s})
+		}
+	}
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("读快照: %w", err)
+	}
+	if snap != nil {
+		searchSnapshot(snap, add)
+	}
+	if q.aiopsEngine != nil {
+		incidents, _, err := q.aiopsEngine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Limit: searchIncidentWindow})
+		if err != nil {
+			return nil, fmt.Errorf("读事件: %w", err)
+		}
+		for _, inc := range incidents {
+			h := model.SearchHit{Kind: model.SearchIncident, Entity: model.SearchEntity{ID: inc.ID, Namespace: inc.SubjectNamespace, Name: inc.SubjectName},
+				Label: inc.SubjectName, Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity), Tone: incidentTone(inc)}
+			add(inc.ID, h)
+			add(inc.SubjectName, h)
+		}
+	}
+	return rankHits(hits, limit), nil
+}
+
+func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.SearchHit)) {
+	if snap.OTel != nil {
+		for _, s := range snap.OTel.APMServices {
+			add(s.Name, model.SearchHit{Kind: model.SearchService, Entity: model.SearchEntity{Namespace: s.Namespace, Name: s.Name}, Label: s.Name,
+				Subtitle: subtitle("service", "namespace", s.Namespace)})
+		}
+	}
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		tone := ""
+		if !p.IsRunning() && !p.IsSucceeded() {
+			tone = "crit"
+		}
+		add(p.GetName(), model.SearchHit{Kind: model.SearchPod, Entity: model.SearchEntity{ResourceKind: "pod", Namespace: p.GetNamespace(), Name: p.GetName()},
+			Label: p.GetName(), Subtitle: subtitle("pod", "namespace", p.GetNamespace(), "status", p.DisplayStatus()), Tone: tone})
+	}
+	for i := range snap.Nodes {
+		n := &snap.Nodes[i]
+		tone := ""
+		if !n.IsReady() {
+			tone = "crit"
+		}
+		add(n.GetName(), model.SearchHit{Kind: model.SearchNode, Entity: model.SearchEntity{Name: n.GetName()}, Label: n.GetName(),
+			Subtitle: subtitle("node", "ready", fmt.Sprint(n.IsReady())), Tone: tone})
+	}
+	workload := func(kind, ns, name string, healthy bool) {
+		tone := ""
+		if !healthy {
+			tone = "warn"
+		}
+		add(name, model.SearchHit{Kind: model.SearchWorkload, Entity: model.SearchEntity{ResourceKind: kind, Namespace: ns, Name: name}, Label: name,
+			Subtitle: subtitle("workload", "kind", kind, "namespace", ns), Tone: tone})
+	}
+	for i := range snap.Deployments {
+		d := &snap.Deployments[i]
+		workload("deployment", d.GetNamespace(), d.GetName(), d.IsHealthy())
+	}
+	for i := range snap.StatefulSets {
+		s := &snap.StatefulSets[i]
+		workload("statefulset", s.Summary.Namespace, s.Summary.Name, s.IsHealthy())
+	}
+	for i := range snap.DaemonSets {
+		d := &snap.DaemonSets[i]
+		workload("daemonset", d.Summary.Namespace, d.Summary.Name, d.IsHealthy())
+	}
+	for i := range snap.CronJobs {
+		c := &snap.CronJobs[i]
+		workload("cronjob", c.Namespace, c.Name, true)
+	}
+	seen := map[string]bool{}
+	for i := range snap.Ingresses {
+		for _, r := range snap.Ingresses[i].Spec.Rules {
+			if r.Host == "" || seen[r.Host] {
+				continue
+			}
+			seen[r.Host] = true
+			add(r.Host, model.SearchHit{Kind: model.SearchIngress, Entity: model.SearchEntity{Name: r.Host}, Label: r.Host, Subtitle: subtitle("ingress")})
+		}
+	}
+}
+
+// matchScore 3 完全相同 / 2 前缀 / 1 包含 / 0 不匹配
+func matchScore(name, needle string) int {
+	switch {
+	case name == needle:
+		return 3
+	case strings.HasPrefix(name, needle):
+		return 2
+	case strings.Contains(name, needle):
+		return 1
+	}
+	return 0
+}
+
+var toneRank = map[string]int{"crit": 0, "warn": 1, "": 2}
+var kindRank = map[string]int{model.SearchIncident: 0, model.SearchService: 1, model.SearchWorkload: 2, model.SearchPod: 3, model.SearchNode: 4, model.SearchIngress: 5}
+
+// rankHits 同一对象匹配多次（事件按编号和名字）只留分高的；排序后截到 limit
+func rankHits(hits []scoredHit, limit int) *model.SearchResult {
+	best := map[string]scoredHit{}
+	key := func(h model.SearchHit) string {
+		return h.Kind + "|" + h.Entity.ResourceKind + "|" + h.Entity.Namespace + "|" + h.Entity.Name + "|" + h.Entity.ID
+	}
+	for _, h := range hits {
+		k := key(h.hit)
+		if old, ok := best[k]; !ok || h.score > old.score {
+			best[k] = h
+		}
+	}
+	list := make([]scoredHit, 0, len(best))
+	for _, h := range best {
+		list = append(list, h)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if a.score != b.score {
+			return a.score > b.score
+		}
+		if toneRank[a.hit.Tone] != toneRank[b.hit.Tone] {
+			return toneRank[a.hit.Tone] < toneRank[b.hit.Tone]
+		}
+		if kindRank[a.hit.Kind] != kindRank[b.hit.Kind] {
+			return kindRank[a.hit.Kind] < kindRank[b.hit.Kind]
+		}
+		return key(a.hit) < key(b.hit)
+	})
+	out := &model.SearchResult{Hits: []model.SearchHit{}}
+	for i, h := range list {
+		if i == limit {
+			out.Truncated = true
+			break
+		}
+		out.Hits = append(out.Hits, h.hit)
+	}
+	return out
+}
+
+func subtitle(code string, kv ...string) model.SearchSubtitle {
+	p := map[string]string{}
+	for i := 0; i+1 < len(kv); i += 2 {
+		p[kv[i]] = kv[i+1]
+	}
+	return model.SearchSubtitle{Code: code, Params: p}
+}
+
+// incidentTone 进行中的事件按严重度：严重、高为 crit，其余 warn；已恢复的不标
+func incidentTone(inc *aiops.Incident) string {
+	if inc.State != aiops.StateWarning && inc.State != aiops.StateIncident {
+		return ""
+	}
+	if inc.Severity == severity.Critical || inc.Severity == severity.High {
+		return "crit"
+	}
+	return "warn"
+}
