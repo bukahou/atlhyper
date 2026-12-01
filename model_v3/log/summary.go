@@ -15,6 +15,15 @@ type Summary struct {
 	// 按错误数从多到少，只含错误数最多的若干个服务（条数上限由 Agent 的查询定），没有错误的服务不在其中。
 	// 旧版 Agent 不带此字段，解出来是 nil
 	ServiceErrors []ServiceErrorCount `json:"serviceErrors"`
+
+	// ByNamespace 按命名空间的日志条数（同一时间窗），从多到少，最多若干个；旧版 Agent 不带此字段，解出来是 nil
+	ByNamespace []NamespaceCount `json:"byNamespace"`
+}
+
+// NamespaceCount 一个命名空间的日志条数（命名空间与 APM 服务同一取法）
+type NamespaceCount struct {
+	Namespace string `json:"namespace"`
+	Count     int64  `json:"count"`
 }
 
 // ServiceCount 服务日志计数
