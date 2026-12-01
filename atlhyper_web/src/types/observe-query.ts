@@ -28,6 +28,8 @@ export interface CorrelationSubject {
 export interface LogHistogramParams extends TimeRangeParams {
   search?: string;
   services?: string[];
+  /** 服务所在的命名空间（只接受一个） */
+  namespace?: string;
   severities?: string[];
   scopes?: string[];
 }

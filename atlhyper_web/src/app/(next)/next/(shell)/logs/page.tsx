@@ -40,12 +40,14 @@ export default function LogsPage() {
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [service, setService] = useState("");
+  const [namespace, setNamespace] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const filter = {
     ...uiRangeParams(range),
     ...(search ? { search } : {}),
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
     ...(service ? { services: [service] } : {}),
+    ...(namespace ? { namespace } : {}),
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
   const summary = useQuery(logsSummaryQuery(clusterId));
@@ -55,7 +57,7 @@ export default function LogsPage() {
     fn();
     setLimit(PAGE);
   };
-  const filtered = search !== "" || level !== "" || service !== "";
+  const filtered = search !== "" || level !== "" || service !== "" || namespace !== "";
   return (
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={s.desc} />
@@ -79,11 +81,21 @@ export default function LogsPage() {
             {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>“{search}” ✕</Chip>}
             {level && <Chip on onClick={() => reset(() => setLevel(""))}>{s.filters.level}：{s.levels[level]} ✕</Chip>}
             {service && <Chip on onClick={() => reset(() => setService(""))}>{s.filters.service}：{service} ✕</Chip>}
+            {namespace && <Chip on onClick={() => reset(() => setNamespace(""))}>{s.filters.namespace}：{namespace} ✕</Chip>}
           </div>
         )}
       </section>
       <LogHistogram query={histogram} />
-      <LogFacets levels={histogram.data?.levels} summary={summary} level={level} service={service} onLevel={(v) => reset(() => setLevel(v))} onService={(v) => reset(() => setService(v))} />
+      <LogFacets
+        levels={histogram.data?.levels}
+        summary={summary}
+        level={level}
+        service={service}
+        namespace={namespace}
+        onLevel={(v) => reset(() => setLevel(v))}
+        onService={(v) => reset(() => setService(v))}
+        onNamespace={(v) => reset(() => setNamespace(v))}
+      />
       <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} />
     </main>
   );

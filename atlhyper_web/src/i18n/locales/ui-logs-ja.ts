@@ -9,7 +9,7 @@ export const logsJa: typeof logsZh = {
   desc: "すべてのサービスのログ。キーワードで検索したり、レベルやサービスで絞り込んだりできます。",
   search: "キーワードで検索（Enter で確定）",
   ask: "AtlHyper に探してもらう",
-  filters: { level: "レベル", service: "サービス", all: "すべて", clear: "絞り込みを解除" },
+  filters: { level: "レベル", service: "サービス", all: "すべて", clear: "絞り込みを解除", namespace: "ネームスペース" },
   chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
   levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
   facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", window5m: "直近 5 分", none: "ありません。" },
