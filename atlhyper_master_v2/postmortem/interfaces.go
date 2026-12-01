@@ -28,10 +28,8 @@ type IncidentReader interface {
 	GetIncidentDetail(ctx context.Context, incidentID string) *aiops.IncidentDetail
 }
 
-// DeliveryReader 送达记录（算「通知」那个时间）
-type DeliveryReader interface {
-	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
-}
+// DeliveryReader 送达记录（算「通知」那个时间；database.NotifyDeliveryRepository 满足）
+type DeliveryReader = database.NotifyDeliveryLister
 
 // UserReader 后续事项的负责人
 type UserReader interface {

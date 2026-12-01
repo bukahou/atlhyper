@@ -197,15 +197,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 
 // times 现算四个时间（第一次发出通知 = 这起事件最早一条发送成功的送达记录）
 func (s *Service) times(ctx context.Context, d *aiops.IncidentDetail) (model.PostmortemTimes, error) {
-	list, err := s.deliveries.List(ctx, database.NotifyDeliveryQueryOpts{Fingerprint: alert.IncidentFingerprint(d.ID), Status: database.NotifyDeliverySuccess})
+	first, err := database.FirstDeliveredAt(ctx, s.deliveries, alert.IncidentFingerprint(d.ID))
 	if err != nil {
 		return model.PostmortemTimes{}, fmt.Errorf("读送达记录: %w", err)
-	}
-	var first time.Time
-	for _, dl := range list {
-		if first.IsZero() || dl.UpdatedAt.Before(first) {
-			first = dl.UpdatedAt
-		}
 	}
 	return computeTimes(d, first), nil
 }
