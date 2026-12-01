@@ -439,3 +439,11 @@ export type EvidenceRow = import("@/types/api.gen").components["schemas"]["Evide
 export async function getLaneEvidence(id: string, lane: string, signal?: AbortSignal): Promise<LaneEvidence> {
   return (await get<LaneEvidence>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/evidence`, { lane }, signal)).data;
 }
+
+/** 事件最近一次调查（ai.analyze） */
+export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
+export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
+
+export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
+  return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;
+}
