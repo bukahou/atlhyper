@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 节点详情的标题：名称、状态、角色、大小；右侧看日志、问 AtlHyper（封锁节点随操作弹窗一起加）。
+ * 节点详情的标题：名称、状态、角色、大小；右侧封锁 / 解除封锁、看日志、问 AtlHyper。
  */
 import type { NodeDetail } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
@@ -12,6 +12,7 @@ import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { PageHeader } from "@/ui/primitives/layout";
 import { paths } from "@/ui/paths";
+import { NodeScheduleAction } from "@/ui/resources/ops/NodeOps";
 
 export function NodeHeader({ name, detail }: { name: string; detail?: NodeDetail }) {
   const { t } = useI18n();
@@ -36,6 +37,7 @@ export function NodeHeader({ name, detail }: { name: string; detail?: NodeDetail
       title={title}
       actions={
         <span className="row wrap">
+          {detail && <NodeScheduleAction node={name} schedulable={detail.system.schedulable} />}
           <Btn small icon="logs" href={paths.logs()}>{s.node.logs}</Btn>
           <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{s.node.ask}</Btn>
         </span>
