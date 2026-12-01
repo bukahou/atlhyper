@@ -37,6 +37,7 @@ var actionSources = map[string][]string{
 	ActionQueryTraceDetail: {SourceWeb, SourceAI}, // AI 在回答里画一条链路的瀑布图（show_figure）
 	ActionQueryLogs:        {SourceWeb, SourceAI},
 	ActionQueryMetrics:     {SourceWeb},
+	ActionQueryProbes:      {SourceWeb}, // 页面与通知模块的检测，都由 Master 自己下发
 }
 
 // telemetryQueries 观测查询：只读、结果直接回给发起方
@@ -45,6 +46,7 @@ var telemetryQueries = map[string]bool{
 	ActionQueryTraceDetail: true,
 	ActionQueryLogs:        true,
 	ActionQueryMetrics:     true,
+	ActionQueryProbes:      true,
 }
 
 // RecordsHistory 这条指令是否写进指令历史。

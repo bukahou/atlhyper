@@ -14,6 +14,7 @@ import (
 	"context"
 	"time"
 
+	chquery "AtlHyper/atlhyper_agent_v2/repository/ch/query"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -89,6 +90,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		log.Warn("SLO 窗口 previous 查询失败", "window", wc.key, "err", err)
 		return nil
 	}
+	s.subtractProbes(windowCtx, wc, current, previous)
 	history, err := s.dashboardRepo.GetIngressSLOHistory(windowCtx, wc.since, wc.bucket)
 	if err != nil {
 		log.Warn("SLO 窗口 history 查询失败", "window", wc.key, "err", err)
@@ -101,6 +103,30 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		Current:  current,
 		Previous: previous,
 		History:  history,
+	}
+}
+
+// subtractProbes 当前与上一周期都扣掉 AtlHyper 自己的外部探测（见 query.SubtractProbeResponses）。
+// 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）
+func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO) {
+	if s.probeCounter == nil || s.routeRepo == nil {
+		return
+	}
+	backends, err := s.routeRepo.GetHostBackends(ctx)
+	if err != nil {
+		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
+		return
+	}
+	for _, part := range []struct {
+		items    []slo.IngressSLO
+		previous bool
+	}{{current, false}, {previous, true}} {
+		counts, err := s.probeCounter.CountResponses(ctx, wc.since, part.previous)
+		if err != nil {
+			log.Warn("查探测次数失败，SLO 没扣探测请求", "window", wc.key, "previous", part.previous, "err", err)
+			continue
+		}
+		chquery.SubtractProbeResponses(part.items, counts, backends, wc.since)
 	}
 }
 

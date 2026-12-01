@@ -27,12 +27,21 @@ func NewRouteRepository(client sdk.K8sClient, ingressRepo repository.IngressRepo
 // 优先 Gateway API HTTPRoute（本集群使用），未装则退回原生 Ingress。
 // 两者并存时合并 —— 迁移过渡期可能同时存在。
 func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]string, error) {
+	return BuildRouteMap(r.entries(ctx)), nil
+}
+
+// GetHostBackends 域名 → 后端（两类路由资源合并，与 GetServiceHostMap 同一份来源）
+func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]string, error) {
+	return BuildHostBackends(r.entries(ctx)), nil
+}
+
+// entries 两类路由资源各自查；一类查不到只记日志（另一类照样可用）
+func (r *routeRepository) entries(ctx context.Context) []RouteEntry {
 	var entries []RouteEntry
 
 	httpRoutes, err := FetchHTTPRoutes(ctx, r.client.RestConfig())
 	if err != nil {
-		// 路由映射失败只影响 displayName 的美观，不该让整个 SLO 采集失败
-		routeLog.Warn("HTTPRoute 查询失败，displayName 将退回 serviceKey", "err", err)
+		routeLog.Warn("HTTPRoute 查询失败，只用 Ingress 的路由", "err", err)
 	}
 	entries = append(entries, httpRoutes...)
 
@@ -44,6 +53,5 @@ func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]str
 			entries = append(entries, IngressesToRouteEntries(ingresses)...)
 		}
 	}
-
-	return BuildRouteMap(entries), nil
+	return entries
 }

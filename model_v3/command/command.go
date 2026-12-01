@@ -75,6 +75,7 @@ const (
 	ActionQueryTraceDetail = "query_trace_detail"
 	ActionQueryLogs        = "query_logs"
 	ActionQueryMetrics     = "query_metrics"
+	ActionQueryProbes      = "query_probes" // 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
 )
 
 // writeActions 会改动集群的动作；其余动作只读

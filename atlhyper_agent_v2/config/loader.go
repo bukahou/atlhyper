@@ -30,6 +30,9 @@ func Load() (AppConfig, error) {
 	if cfg.Kubernetes.KubeConfig == "" {
 		cfg.Kubernetes.KubeConfig = os.Getenv("KUBECONFIG")
 	}
+	if cfg.Probe.Interval <= 0 || cfg.Probe.Timeout <= 0 || cfg.Probe.ConfigInterval <= 0 {
+		return AppConfig{}, errors.New("AGENT_PROBE_INTERVAL / AGENT_PROBE_TIMEOUT / AGENT_PROBE_CONFIG_INTERVAL 须为正的时长")
+	}
 	return cfg, nil
 }
 

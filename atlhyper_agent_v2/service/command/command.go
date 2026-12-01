@@ -51,6 +51,7 @@ type commandService struct {
 	traceQueryRepo   repository.TraceQueryRepository
 	logQueryRepo     repository.LogQueryRepository
 	metricsQueryRepo repository.MetricsQueryRepository
+	probeQueryRepo   repository.ProbeQueryRepository
 }
 
 // NewCommandService 创建指令服务
@@ -63,6 +64,7 @@ func NewCommandService(
 	traceQueryRepo repository.TraceQueryRepository,
 	logQueryRepo repository.LogQueryRepository,
 	metricsQueryRepo repository.MetricsQueryRepository,
+	probeQueryRepo repository.ProbeQueryRepository,
 ) service.CommandService {
 	return &commandService{
 		clusterID:        clusterID,
@@ -71,6 +73,7 @@ func NewCommandService(
 		traceQueryRepo:   traceQueryRepo,
 		logQueryRepo:     logQueryRepo,
 		metricsQueryRepo: metricsQueryRepo,
+		probeQueryRepo:   probeQueryRepo,
 	}
 }
 
@@ -152,6 +155,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		data, err = s.handleQueryLogs(ctx, cmd)
 	case command.ActionQueryMetrics:
 		data, err = s.handleQueryMetrics(ctx, cmd)
+	case command.ActionQueryProbes:
+		data, err = s.handleQueryProbes(ctx, cmd)
 	default:
 		err = fmt.Errorf("unknown action: %s", cmd.Action)
 	}
