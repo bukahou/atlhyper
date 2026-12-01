@@ -271,14 +271,16 @@ type SLOServiceTimeSeries struct {
 	Points      []SLOTimePoint `json:"points"`
 }
 
-// SLOTimePoint SLO 时序数据点（1 分钟粒度，6 字段）
+// SLOTimePoint SLO 时序数据点（1 分钟粒度，7 字段）
 type SLOTimePoint struct {
 	Timestamp   time.Time `json:"timestamp"`
 	RPS         float64   `json:"rps"`
 	SuccessRate float64   `json:"successRate"`
 	P50Ms       float64   `json:"p50Ms"`
-	P99Ms       float64   `json:"p99Ms"`
-	ErrorRate   float64   `json:"errorRate"`
+	// P95Ms 旧版 Agent 不上报，为 0
+	P95Ms     float64 `json:"p95Ms,omitempty"`
+	P99Ms     float64 `json:"p99Ms"`
+	ErrorRate float64 `json:"errorRate"`
 }
 
 // APMServiceTimeSeries 单服务 APM 预聚合时序
