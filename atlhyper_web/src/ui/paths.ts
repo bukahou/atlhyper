@@ -14,7 +14,7 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 const LEGACY = {
   home: "/overview",
   incidents: "/aiops/incidents",
-  services: "/observe/apm",
+  serviceMap: "/aiops/topology",
   logs: "/observe/logs",
   traces: "/observe/apm",
   slo: "/observe/slo",
@@ -31,7 +31,8 @@ export const paths = {
   root: () => ui(),
   home: () => LEGACY.home,
   incidents: () => LEGACY.incidents,
-  services: () => LEGACY.services,
+  services: () => ui("/services"),
+  serviceMap: () => LEGACY.serviceMap,
   errors: (): string | null => null,
   aiApps: (): string | null => null,
   infra: () => ui("/infra"),
