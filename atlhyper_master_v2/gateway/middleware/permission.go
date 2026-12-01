@@ -37,6 +37,7 @@ const (
 	PermNotifyManage   Permission = "notify.manage"    // 通知设置：策略、告警、送达记录、接收人、规则、静默（读 + 写）
 	PermSLOManage      Permission = "slo.manage"       // SLO 目标写入（运维配置，与通知渠道同档）
 	PermAIAnalyze      Permission = "ai.analyze"       // AIOps AI 总结 / 建议 / 报告 / 深度分析
+	PermIncidentManage Permission = "incident.manage"  // 事件的认领、转交、放手（与复盘）
 	PermAISettingsRead Permission = "ai.settings.read" // AI 配置查看
 	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属）
 	PermAIConversationDelete Permission = "ai.conversation.delete"
@@ -60,7 +61,7 @@ var levelGrants = map[int][]Permission{
 	},
 	RoleOperator: {
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
-		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermAIConversationDelete,
+		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermAIConversationDelete, PermIncidentManage,
 	},
 	RoleAdmin: {
 		PermUserManage, PermAISettingsWrite, PermGitHubManage, PermClustersManage,

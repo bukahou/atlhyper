@@ -86,10 +86,8 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 从路径提取 ID: /api/v2/aiops/incidents/{id}
-	path := r.URL.Path
-	id := strings.TrimPrefix(path, "/api/v2/aiops/incidents/")
-	if id == "" || id == path {
+	id := r.PathValue("id")
+	if id == "" {
 		handler.WriteError(w, http.StatusBadRequest, "missing incident id")
 		return
 	}

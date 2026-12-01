@@ -5,7 +5,7 @@
  * 集群由调用方用 useCurrentCluster 得到；没有选定集群时不启用。
  * AI 报告与深度分析在 aiops-ai.ts。
  */
-import { queryOptions } from "@tanstack/react-query";
+import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import {
   getIncidentsOverview,
   getClusterRisk,
@@ -18,6 +18,10 @@ import {
   getIncidentChain,
   getLaneEvidence,
   getIncidentInvestigation,
+  claimIncident,
+  handoffIncident,
+  releaseIncident,
+  listAssignable,
   getIncidentPage,
   getIncidentPatterns,
   getIncidents,
@@ -213,5 +217,35 @@ export function investigationQuery(incidentId: string, enabled: boolean) {
     refetchInterval: (q) => (q.state.data?.status === "running" ? 3_000 : REFRESH.slow),
     staleTime: REFRESH.fast,
     enabled: enabled && incidentId !== "",
+  });
+}
+
+/** 能接手事件的人（转交时选）；没有 incident.manage 时不取 */
+export function assignableQuery(enabled: boolean) {
+  return queryOptions({
+    queryKey: aiopsKeys.assignable(),
+    queryFn: ({ signal }) => listAssignable(signal),
+    staleTime: REFRESH.slow,
+    enabled,
+  });
+}
+
+/** 认领 / 转交 / 放手：成功后重取这起事件的详情与事件列表（处理人与时间线都变了） */
+export function incidentOwnerMutation(incidentId: string) {
+  return mutationOptions({
+    mutationFn: (action: { kind: "claim" } | { kind: "release" } | { kind: "handoff"; toUserId: number; note: string }) => {
+      switch (action.kind) {
+        case "claim":
+          return claimIncident(incidentId);
+        case "release":
+          return releaseIncident(incidentId).then(() => null);
+        case "handoff":
+          return handoffIncident(incidentId, action.toUserId, action.note);
+      }
+    },
+    onSuccess: (_owner, _action, _r, context) => {
+      void context.client.invalidateQueries({ queryKey: aiopsKeys.incidentDetail(incidentId) });
+      void context.client.invalidateQueries({ queryKey: ["aiops", "incident-page"] });
+    },
   });
 }

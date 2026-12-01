@@ -484,6 +484,16 @@ type Incident struct {
 	Root           *IncidentLinkRef  `json:"root"`           // 受影响事件：源头的摘要（详情里带路径）；否则 nil
 	LinkedCount    int               `json:"linkedCount"`    // 源头事件：归到它下面的受影响事件数；否则 0
 	Impacted       []IncidentLinkRef `json:"impacted"`       // 源头事件：受影响事件（列表只在 grouped 时给，详情总是给，带路径）
+
+	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
+	Owner *IncidentOwner `json:"owner"`
+}
+
+// IncidentOwner 事件的处理人
+type IncidentOwner struct {
+	UserID    int64     `json:"userId"`
+	Name      string    `json:"name"`
+	ClaimedAt time.Time `json:"claimedAt"`
 }
 
 // IncidentLinkRef 关联另一端的事件摘要
@@ -530,6 +540,10 @@ const (
 	TimelineRecoveryStarted     = "recovery_started"
 	TimelineRecurrence          = "recurrence"
 	TimelineSeverityRaised      = "severity_raised"
+	// 处理流程（A3）：Detail 是 OwnerChangeDetail 的 JSON
+	TimelineClaimed   = "claimed"
+	TimelineHandedOff = "handed_off"
+	TimelineReleased  = "released"
 )
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
@@ -636,7 +650,17 @@ const (
 	TimelineItemClosedStale     = "closed_stale"
 	TimelineItemAnomaly         = "anomaly" // 合并后的检测记录
 	TimelineItemNote            = "note"    // 其余（旧版本写下的类型），原文放在 Detail
+	TimelineItemClaimed         = "claimed"
+	TimelineItemHandedOff       = "handed_off"
+	TimelineItemReleased        = "released"
 )
+
+// OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
+type OwnerChangeDetail struct {
+	Actor string `json:"actor"`          // 谁做的
+	To    string `json:"to,omitempty"`   // 转交给谁
+	Note  string `json:"note,omitempty"` // 转交时的留言
+}
 
 // IncidentTimelineItem 时间线的一条展示记录
 type IncidentTimelineItem struct {
@@ -649,6 +673,9 @@ type IncidentTimelineItem struct {
 	LastAt   *time.Time `json:"lastAt,omitempty"`   // anomaly：最后一条
 	Detail   string     `json:"detail,omitempty"`   // note：原文
 	Reason   string     `json:"reason,omitempty"`   // recovery_started：subject_deleted = 对象已删除（不是风险回落）
+	Actor    string     `json:"actor,omitempty"`    // claimed / handed_off / released：谁做的
+	Target   string     `json:"target,omitempty"`   // handed_off：转给谁
+	Note     string     `json:"note,omitempty"`     // handed_off：留言
 }
 
 // IncidentStats 事件统计

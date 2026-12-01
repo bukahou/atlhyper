@@ -11,6 +11,7 @@ package gateway
 
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"net/http"
 	"time"
@@ -58,6 +59,7 @@ const (
 	pNotifyManage   = middleware.PermNotifyManage
 	pSLOManage      = middleware.PermSLOManage
 	pAIAnalyze      = middleware.PermAIAnalyze
+	pIncidentManage = middleware.PermIncidentManage
 	pAISettingsRead = middleware.PermAISettingsRead
 
 	pUserManage      = middleware.PermUserManage
@@ -96,6 +98,7 @@ type Router struct {
 	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
+	incidentFlow   incidentflow.Owners
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -106,6 +109,9 @@ func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester =
 
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
+
+// SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
+func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client) *Router {
@@ -311,7 +317,14 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAIOpsRead, "/api/v2/plans/{id}", plansH.Get)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/approve", "execute", "action_plan", plansH.Approve)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/keep", "update", "action_plan", plansH.Keep)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/", aiopsIncidentH.Detail)
+
+	// 事件的处理人（A3）：认领、转交、放手要 incident.manage 并审计
+	ownerH := handler.NewIncidentOwnerHandler(r.incidentFlow)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/claim", "update", "incident_owner", ownerH.Claim)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/handoff", "update", "incident_owner", ownerH.Handoff)
+	r.routeAudited(mPost, pIncidentManage, "/api/v2/aiops/incidents/{id}/release", "update", "incident_owner", ownerH.Release)
+	r.route(mGet, pIncidentManage, "/api/v2/users/assignable", ownerH.Assignable)
+	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}", aiopsIncidentH.Detail)
 
 	// ================================================================
 	// 1 级：内容级数据

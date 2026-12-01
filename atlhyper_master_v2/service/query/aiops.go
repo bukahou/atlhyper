@@ -78,7 +78,35 @@ func (q *AIOpsQuery) GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQ
 	if q.aiopsEngine == nil {
 		return nil, 0, nil
 	}
-	return q.aiopsEngine.GetIncidents(ctx, opts)
+	list, total, err := q.aiopsEngine.GetIncidents(ctx, opts)
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := q.withOwners(ctx, list); err != nil {
+		return nil, 0, err
+	}
+	return list, total, nil
+}
+
+// withOwners 补上处理人（处理流程的表）；没有接上处理流程时不补
+func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) error {
+	if q.owners == nil || len(list) == 0 {
+		return nil
+	}
+	ids := make([]string, len(list))
+	for i, inc := range list {
+		ids[i] = inc.ID
+	}
+	owners, err := q.owners.GetMany(ctx, ids)
+	if err != nil {
+		return fmt.Errorf("读事件的处理人: %w", err)
+	}
+	for _, inc := range list {
+		if o, ok := owners[inc.ID]; ok {
+			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+		}
+	}
+	return nil
 }
 
 // GetAIOpsIncidentDetail 获取事件详情：事件存储给出记录与证据，这里再按当前快照补上成员状态与影响数字
@@ -87,6 +115,11 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		return nil, nil
 	}
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if detail != nil {
+		if err := q.withOwners(ctx, []*aiops.Incident{&detail.Incident}); err != nil {
+			return nil, err
+		}
+	}
 	if detail != nil && q.store != nil {
 		// 快照读不到不影响详情本身：成员状态与影响数字留空
 		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {

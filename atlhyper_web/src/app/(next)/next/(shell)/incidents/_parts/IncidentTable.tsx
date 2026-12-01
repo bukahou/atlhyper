@@ -28,6 +28,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
         { key: "started", header: s.table.started, width: "110px" },
         { key: "duration", header: s.table.duration, width: "120px" },
         { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
+        { key: "owner", header: s.owner.column, width: "minmax(80px,0.8fr)" },
         { key: "state", header: "", width: "96px", align: "right" },
       ]}
       rows={incidents.map((x) => {
@@ -54,6 +55,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 {Math.round(x.peakRisk)}
               </MeterValue>
             ),
+            owner: <span className={x.owner ? undefined : "mut2"}>{x.owner?.name ?? "—"}</span>,
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },
         };

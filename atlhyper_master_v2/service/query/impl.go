@@ -85,6 +85,7 @@ func NewSLOQuery(sloRepo database.SLORepository) *SLOQuery {
 
 // AIOpsQuery AIOps 风险、依赖图、基线、事件与 AI 报告查询（满足 service.QueryAIOps）；事件详情按快照补成员状态
 type AIOpsQuery struct {
+	owners       database.IncidentOwnerRepository // 可选：事件的处理人（处理流程模块写）
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      *enricher.Enricher
@@ -234,6 +235,8 @@ type QueryServiceDeps struct {
 	About AboutDeps // 关于页：表结构版本、启动时间
 
 	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
+
+	IncidentOwnerRepo database.IncidentOwnerRepository // 可选（事件列表与详情的处理人），nil = 不补
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -256,5 +259,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
+	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	return q
 }

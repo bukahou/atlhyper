@@ -20,6 +20,7 @@ package atlhyper_master_v2
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
+	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
 	"os"
@@ -221,12 +222,14 @@ func NewMaster() (*Master, error) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
-		Store:           store,
-		Bus:             bus,
-		EventRepo:       db.Event,
-		SLORepo:         db.SLO,
-		AIOpsEngine:     aiopsEngine,
-		AIOpsAI:         aiopsEnricher,
+
+		IncidentOwnerRepo: db.IncidentOwners,
+		Store:             store,
+		Bus:               bus,
+		EventRepo:         db.Event,
+		SLORepo:           db.SLO,
+		AIOpsEngine:       aiopsEngine,
+		AIOpsAI:           aiopsEnricher,
 		AdminRepos: query.AdminRepos{
 			Audit:      db.Audit,
 			Command:    db.Command,
@@ -430,6 +433,10 @@ func NewMaster() (*Master, error) {
 		OIDC:           oidcModule,
 		NotifyTester:   alertMgr, // 接收人测试发送走网关（同一套权限与审计）
 		Planner:        planner,
+		// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）
+		IncidentFlow: incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
+			return middleware.Allowed(role, middleware.PermIncidentManage)
+		}),
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
