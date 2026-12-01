@@ -24,6 +24,8 @@ export const askZh = {
   figure: {
     chain: "故障链",
     openIncident: "打开事件 →",
+    trace: "一条链路 · {n} 段 · 共 {d}",
+    openTrace: "打开这条链路 →",
     series: "{name} · {metric}",
     open: "打开 →",
     empty: "这段时间没有数据。",

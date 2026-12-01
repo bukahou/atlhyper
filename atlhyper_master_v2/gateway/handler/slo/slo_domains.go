@@ -306,7 +306,8 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	withBars(domainResponses, otel, time.Now())
 
 	resp := model.SLODomainsResponseV2{
-		Domains: domainResponses,
+		WindowOptions: model.SLOWindowOptions,
+		Domains:       domainResponses,
 		Summary: model.SLOSummary{
 			TotalServices:   totalServices,
 			TotalDomains:    len(domainResponses),

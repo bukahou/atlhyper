@@ -2,7 +2,7 @@
 
 /**
  * 左侧的分布：级别（这个时间窗，来自直方图的 levels）、服务与命名空间（快照里最近 5 分钟，来自日志摘要）。
- * 点级别或服务就按它筛（后端一次只接受一个值）。
+ * 点级别、服务或命名空间就按它筛（后端一次只接受一个值）。
  */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { LogsSummary } from "@/api/observe-logs";
@@ -31,7 +31,25 @@ function Facet({ label, count, max, tone = "", on, onClick }: { label: string; c
   );
 }
 
-export function LogFacets({ levels, summary, level, service, onLevel, onService }: { levels?: LogLevelCounts; summary: UseQueryResult<LogsSummary>; level: string; service: string; onLevel: (v: string) => void; onService: (v: string) => void }) {
+export function LogFacets({
+  levels,
+  summary,
+  level,
+  service,
+  namespace,
+  onLevel,
+  onService,
+  onNamespace,
+}: {
+  levels?: LogLevelCounts;
+  summary: UseQueryResult<LogsSummary>;
+  level: string;
+  service: string;
+  namespace: string;
+  onLevel: (v: string) => void;
+  onService: (v: string) => void;
+  onNamespace: (v: string) => void;
+}) {
   const { t } = useI18n();
   const s = t.ui.logs;
   const lv: [string, number, Tone][] = levels ? [["error", levels.error, "crit"], ["warn", levels.warn, "warn"], ["info", levels.info, ""]] : [];
@@ -59,7 +77,7 @@ export function LogFacets({ levels, summary, level, service, onLevel, onService 
       </h3>
       {namespaces.length === 0 && <p className="sm mut2">{s.facets.none}</p>}
       {namespaces.map((x) => (
-        <Facet key={x.namespace} label={x.namespace} count={x.count} max={nsMax} />
+        <Facet key={x.namespace} label={x.namespace} count={x.count} max={nsMax} on={namespace === x.namespace} onClick={() => onNamespace(namespace === x.namespace ? "" : x.namespace)} />
       ))}
     </section>
   );

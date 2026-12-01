@@ -59,6 +59,7 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	params := command.QueryLogsParams{
 		SubAction:  command.LogsHistogram,
 		Service:    q.Get("service"),
+		Namespace:  q.Get("namespace"),
 		Level:      q.Get("level"),
 		Scope:      q.Get("scope"),
 		Query:      q.Get("query"),

@@ -117,7 +117,12 @@ type ServiceSLO struct {
 type SLODomainsResponseV2 struct {
 	Domains []DomainSLOResponseV2 `json:"domains"`
 	Summary SLOSummary            `json:"summary"`
+	// WindowOptions 改目标时可选的滚动窗口天数（与保存时的校验同一份）
+	WindowOptions []int `json:"windowOptions"`
 }
+
+// SLOWindowOptions 允许的滚动窗口天数
+var SLOWindowOptions = []int{1, 3, 7}
 
 // SLODomainHistoryItem 域名历史数据项
 type SLODomainHistoryItem struct {

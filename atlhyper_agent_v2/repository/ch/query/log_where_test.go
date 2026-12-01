@@ -30,3 +30,15 @@ func TestSinceSeconds_Capped(t *testing.T) {
 		t.Errorf("没给 → %d，want 默认 300", got)
 	}
 }
+
+// 按命名空间过滤：与概要里按命名空间计数的取法一致（service.namespace，其次 k8s.namespace.name），参数化
+func TestBuildWhere_Namespace(t *testing.T) {
+	r := &logRepository{}
+	where, args, err := r.buildWhere(300, repository.LogQueryOptions{Namespace: "shop"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(where, serviceNamespaceExpr("")+" = ?") || len(args) != 1 || args[0] != "shop" {
+		t.Errorf("where=%s args=%v", where, args)
+	}
+}

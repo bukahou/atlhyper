@@ -105,6 +105,7 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 	opts := repository.LogQueryOptions{
 		Query:     p.Query,
 		Service:   p.Service,
+		Namespace: p.Namespace,
 		Level:     p.Level,
 		Scope:     p.Scope,
 		Since:     p.SinceOr(15 * time.Minute),

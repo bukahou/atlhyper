@@ -23,7 +23,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { SpanCard } from "./_parts/SpanCard";
 import { TraceLogs } from "./_parts/TraceLogs";
-import { Waterfall } from "./_parts/Waterfall";
+import { Waterfall } from "@/ui/traces/Waterfall";
 
 export default function TraceDetailPage() {
   const { t } = useI18n();

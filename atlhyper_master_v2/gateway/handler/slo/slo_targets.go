@@ -89,8 +89,14 @@ const (
 	maxP95LatencyTarget = 600_000 // 10 分钟（毫秒）
 )
 
-// sloWindowOptions 允许的滚动窗口天数；0 = 用默认值
-var sloWindowOptions = map[int]bool{0: true, 1: true, 3: true, 7: true}
+// sloWindowOptions 允许的滚动窗口天数（取自 model.SLOWindowOptions）；0 = 用默认值
+var sloWindowOptions = func() map[int]bool {
+	m := map[int]bool{0: true}
+	for _, d := range model.SLOWindowOptions {
+		m[d] = true
+	}
+	return m
+}()
 
 // sloHostPattern 域名（可带一层通配前缀 "*."），不含端口与路径
 var sloHostPattern = regexp.MustCompile(`^(\*\.)?([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
@@ -105,7 +111,7 @@ func validateTargetRequest(req *model.UpdateSLOTargetRequest) error {
 	case len(req.ClusterID) > maxClusterIDLen:
 		return errors.New("clusterId 过长")
 	case !sloWindowOptions[req.WindowDays]:
-		return errors.New("windowDays 只能是 1、3 或 7")
+		return fmt.Errorf("windowDays 只能是 %v 之一", model.SLOWindowOptions)
 	case req.AvailabilityTarget <= 0 || req.AvailabilityTarget > 100:
 		return errors.New("availabilityTarget 必须在 (0, 100] 之间")
 	case req.P95LatencyTarget <= 0 || req.P95LatencyTarget > maxP95LatencyTarget:
