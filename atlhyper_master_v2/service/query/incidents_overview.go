@@ -81,6 +81,7 @@ func incidentsOverview(thisWeek, prevWeek []*aiops.Incident, stats *aiops.Incide
 			}
 		}
 	}
+	out.LastResolvedAt = lastResolved(thisWeek, prevWeek)
 	out.MTTRSeconds = meanRecovery(thisWeek)
 	out.MTTRPrevWeekSeconds = meanRecovery(prevWeek)
 	if stats != nil {
@@ -110,4 +111,21 @@ func meanRecovery(list []*aiops.Incident) *float64 {
 	}
 	v := math.Round(sum / float64(n))
 	return &v
+}
+
+// lastResolved 这些事件里最后一起恢复的时刻；都没恢复时为 nil
+func lastResolved(lists ...[]*aiops.Incident) *string {
+	var last time.Time
+	for _, list := range lists {
+		for _, inc := range list {
+			if inc.ResolvedAt != nil && inc.ResolvedAt.After(last) {
+				last = *inc.ResolvedAt
+			}
+		}
+	}
+	if last.IsZero() {
+		return nil
+	}
+	s := last.UTC().Format(time.RFC3339)
+	return &s
 }

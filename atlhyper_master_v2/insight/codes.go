@@ -102,6 +102,34 @@ const (
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
 	CodeIncidentsMTTR      = "incidents.mttr"       // {minutes}
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
+	// 总览简报：标题
+	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
+	CodeBriefIncidentSignal = "brief.incident_signal" // {subject, signal}：signal 是事件主证据的信号代码
+	CodeBriefIncidentPlain  = "brief.incident_plain"  // {subject}
+	CodeBriefCalm           = "brief.calm"            // {entities}：AIOps 看着的实体数
+	CodeBriefCalmPlain      = "brief.calm_plain"      // {}
+	// 总览简报：正文
+	CodeBriefIncidentMembers  = "brief.incident_members"  // {affected, total}
+	CodeBriefIncidentRestarts = "brief.incident_restarts" // {count}：成员 Pod 的重启次数之和
+	CodeBriefIncidentMore     = "brief.incident_more"     // {count}：另外还有几起在进行
+	CodeBriefIngressStatus    = "brief.ingress_status"    // {healthy, total}
+	CodeBriefRecentIncidents  = "brief.recent_incidents"  // {count}：最近 7 天几起（都已恢复）
+	CodeBriefQuietWeek        = "brief.quiet_week"        // {}
+	CodeBriefTightestNode     = "brief.tightest_node"     // {node, pct}：内存用得最多的节点
+	// 总览四个数下面那句
+	CodeKPISteady   = "kpi.steady"    // {}
+	CodeKPIUp       = "kpi.up"        // {pct}：最近 5 分钟比 1 小时平均高多少
+	CodeKPIDown     = "kpi.down"      // {pct}
+	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
+	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
+	CodeKPINoData   = "kpi.no_data"   // {}
+	// 建议的问题（点了等于在提问框里问这句）
+	CodeAskHowToFix        = "ask.how_to_fix"
+	CodeAskWhoElseAffected = "ask.who_else_affected"
+	CodeAskHappenedBefore  = "ask.happened_before"
+	CodeAskLast24h         = "ask.last_24h"
+	CodeAskTightestNode    = "ask.tightest_node"
+	CodeAskErrorBudget     = "ask.error_budget"
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -142,5 +170,10 @@ func AllCodes() []string {
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
+		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain,
+		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,
+		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
+		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData,
+		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 	}
 }

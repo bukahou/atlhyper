@@ -1,0 +1,56 @@
+package query
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+	"AtlHyper/model_v3/slo"
+)
+
+func TestOverviewSignals_SiteSeries(t *testing.T) {
+	end := time.Date(2026, 11, 30, 5, 59, 0, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{
+		SLOTimeSeries: []cluster.SLOServiceTimeSeries{
+			{ServiceName: "a", Points: []cluster.SLOTimePoint{
+				{Timestamp: end, RPS: 30, ErrorRate: 2, P95Ms: 100},
+				{Timestamp: end.Add(-2 * time.Minute), RPS: 0},
+			}},
+			{ServiceName: "b", Points: []cluster.SLOTimePoint{
+				{Timestamp: end.Add(20 * time.Second), RPS: 10, ErrorRate: 10, P95Ms: 500},
+			}},
+		},
+		SLOIngress:   []slo.IngressSLO{{ServiceKey: "a", DisplayName: "shop.example.com", RPS: 30, P95Ms: 100}, {ServiceKey: "b", RPS: 10, P95Ms: 500}},
+		SLOSummary:   &slo.SLOSummary{TotalServices: 2, HealthyServices: 1},
+		MetricsNodes: []metrics.NodeMetrics{{NodeName: "n1", Memory: metrics.NodeMemory{UsagePct: 40}}, {NodeName: "n2", Memory: metrics.NodeMemory{UsagePct: 71}}},
+	}}
+	s := overviewSignals(snap)
+	if len(s.Minutes) != 60 || !s.Minutes[59].Equal(end) || len(s.RPS) != 60 {
+		t.Fatalf("时间轴：%d 点，最后 %v", len(s.Minutes), s.Minutes[len(s.Minutes)-1])
+	}
+	// 最后一分钟：请求量相加，错误率与 P95 按请求量加权
+	if *s.RPS[59] != 40 || *s.ErrorPct[59] != 4 || *s.P95Ms[59] != 200 {
+		t.Errorf("最后一分钟：%v %v %v", *s.RPS[59], *s.ErrorPct[59], *s.P95Ms[59])
+	}
+	// 有点但没请求：请求量 0，错误率与 P95 没有；没有点的分钟全是 nil
+	if *s.RPS[57] != 0 || s.ErrorPct[57] != nil || s.P95Ms[57] != nil || s.RPS[58] != nil {
+		t.Errorf("没有请求 / 没有点：%v %v %v %v", s.RPS[57], s.ErrorPct[57], s.P95Ms[57], s.RPS[58])
+	}
+	if s.Ingresses[0].Name != "b" || s.Ingresses[1].Name != "shop.example.com" {
+		t.Errorf("入口按 P95 从高到低、没有显示名用服务键：%+v", s.Ingresses)
+	}
+	if s.IngressTotal != 2 || s.IngressHealthy != 1 || s.Tightest == nil || s.Tightest.Name != "n2" {
+		t.Errorf("入口达标数 / 最吃紧的节点：%+v", s)
+	}
+	if len(s.Basis) != 1 || s.Basis[0] != "metrics" {
+		t.Errorf("依据：%v", s.Basis)
+	}
+}
+
+func TestOverviewSignals_NoOTel(t *testing.T) {
+	s := overviewSignals(&cluster.ClusterSnapshot{Events: []cluster.Event{{Reason: "BackOff"}}})
+	if len(s.Minutes) != 0 || s.Tightest != nil || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
+		t.Errorf("%+v", s)
+	}
+}

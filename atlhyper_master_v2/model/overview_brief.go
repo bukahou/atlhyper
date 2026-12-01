@@ -1,0 +1,71 @@
+// atlhyper_master_v2/model/overview_brief.go
+// 总览简报（GET /api/v2/overview/brief）与生成它用的全站数据
+package model
+
+import "time"
+
+// 简报的状态
+const (
+	BriefStateIncident = "incident" // 有进行中的事件
+	BriefStateCalm     = "calm"
+)
+
+// OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
+type OverviewBrief struct {
+	State string `json:"state"`
+	// Since 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件恢复的时刻（14 天内没有为 null）
+	Since       *string  `json:"since"`
+	GeneratedAt string   `json:"generatedAt"`
+	Basis       []string `json:"basis"` // 这份简报依据了哪些信号：traces / metrics / logs / k8s_events
+	Tone        Tone     `json:"tone"`
+	Title       Phrase   `json:"title"`
+	Body        []Phrase `json:"body"`
+	// IncidentID 有事件时指向最早那起进行中的事件，否则为 null
+	IncidentID  *string    `json:"incidentId"`
+	Suggestions []Phrase   `json:"suggestions"`
+	KPIs        []BriefKPI `json:"kpis"`
+}
+
+// BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分
+type BriefKPI struct {
+	Key string `json:"key"` // rps / error_rate / p95 / risk
+	// Value 最近一分钟的值；没有数据为 null
+	Value *float64 `json:"value"`
+	Unit  string   `json:"unit"` // rps / percent / ms / score
+	Tone  Tone     `json:"tone"`
+	// Note 数下面那句（平稳 / 升高 / 被谁拉高……）
+	Note Phrase `json:"note"`
+	// Series 最近 1 小时每分钟一点，缺的为 null
+	Series []*float64 `json:"series"`
+}
+
+// OverviewSignals 简报用的全站数据（查询层从快照算出，不直接对外）
+type OverviewSignals struct {
+	// Minutes 最近 1 小时每分钟（以快照里最新的一分钟为止），下面三条序列与它一一对应
+	Minutes []time.Time
+	// RPS 全站请求量（各入口相加）；ErrorPct 全站错误率（按请求量加权，百分数，没有请求为 nil）；
+	// P95Ms 全站 P95（按请求量加权；Agent 不报 P95 时为 nil）
+	RPS      []*float64
+	ErrorPct []*float64
+	P95Ms    []*float64
+	// Ingresses 各入口最近的请求量与 P95
+	Ingresses      []IngressNow
+	IngressTotal   int
+	IngressHealthy int
+	// Tightest 内存用得最多的节点；没有节点指标为 nil
+	Tightest *NodeUsage
+	Basis    []string
+}
+
+// IngressNow 一个入口最近的请求量与 P95
+type IngressNow struct {
+	Name  string
+	RPS   float64
+	P95Ms float64
+}
+
+// NodeUsage 一个节点的内存使用率
+type NodeUsage struct {
+	Name   string
+	MemPct float64
+}

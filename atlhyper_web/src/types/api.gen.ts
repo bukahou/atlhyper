@@ -180,6 +180,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/overview/brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 总览简报（状态、标题与正文、建议的问题、请求量 / 错误率 / P95 / 风险分四个数与最近 1 小时的曲线），按规则生成 */
+        get: operations["getOverviewBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/chain": {
         parameters: {
             query?: never;
@@ -984,6 +1001,41 @@ export interface components {
             detail: components["schemas"]["InsightPhrase"][];
             actions: components["schemas"]["InsightAction"][];
         };
+        OverviewBrief: {
+            /** @enum {string} */
+            state: "incident" | "calm";
+            /**
+             * Format: date-time
+             * @description 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件恢复的时刻（14 天内没有为 null）
+             */
+            since: string | null;
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description 依据了哪些信号 */
+            basis: ("traces" | "metrics" | "logs" | "k8s_events")[];
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit";
+            title: components["schemas"]["InsightPhrase"];
+            body: components["schemas"]["InsightPhrase"][];
+            /** @description 有事件时指向最早那起进行中的事件 */
+            incidentId: string | null;
+            /** @description 建议的问题（点了等于在提问框里问这句） */
+            suggestions: components["schemas"]["InsightPhrase"][];
+            kpis: components["schemas"]["BriefKPI"][];
+        };
+        BriefKPI: {
+            /** @enum {string} */
+            key: "rps" | "error_rate" | "p95" | "risk";
+            /** @description 最近一分钟的值；没有数据为 null */
+            value: number | null;
+            /** @enum {string} */
+            unit: "rps" | "percent" | "ms" | "score";
+            /** @enum {string} */
+            tone: "ok" | "warn" | "crit";
+            note: components["schemas"]["InsightPhrase"];
+            /** @description 最近 1 小时每分钟一点，缺的为 null */
+            series: (number | null)[];
+        };
         IncidentChain: {
             incidentId: string;
             window: components["schemas"]["ChainWindow"];
@@ -1058,6 +1110,11 @@ export interface components {
             /** @description 最近 7 天已恢复事件的平均持续；没有已恢复的为 null */
             mttrSeconds: number | null;
             mttrPrevWeekSeconds: number | null;
+            /**
+             * Format: date-time
+             * @description 最近 14 天里最后一起事件恢复的时刻；没有时为 null
+             */
+            lastResolvedAt: string | null;
             /** @description 30 天内出事最多的主体，最多 3 个 */
             recurring: {
                 entityKey: string;
@@ -1354,7 +1411,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident";
@@ -2685,6 +2742,47 @@ export interface operations {
                 };
             };
             /** @description AIOps 没有开启 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getOverviewBrief: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OverviewBrief"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群还没有上报数据 */
             404: {
                 headers: {
                     [name: string]: unknown;

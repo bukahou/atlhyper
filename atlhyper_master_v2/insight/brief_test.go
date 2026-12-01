@@ -1,0 +1,121 @@
+package insight
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+var briefNow = time.Date(2026, 11, 30, 5, 32, 0, 0, time.UTC)
+
+func flat(n int, v float64) []*float64 {
+	out := make([]*float64, n)
+	for i := range out {
+		x := v
+		out[i] = &x
+	}
+	return out
+}
+
+func TestBrief_Incident(t *testing.T) {
+	restarts := 6
+	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
+		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
+		Impact:   &aiops.IncidentImpact{RestartsTotal: &restarts}}
+	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, briefNow)
+	if b.State != model.BriefStateIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
+		t.Fatalf("状态：%+v", b)
+	}
+	if b.Title.Code != CodeBriefIncidentRoot || b.Title.Params["root"] != "inventory-db-0" {
+		t.Errorf("源头与主体不同时点名源头：%+v", b.Title)
+	}
+	codes := []string{}
+	for _, p := range b.Body {
+		codes = append(codes, p.Code)
+	}
+	if len(codes) != 3 || codes[0] != CodeBriefIncidentMembers || codes[1] != CodeBriefIncidentRestarts || codes[2] != CodeBriefIncidentMore || b.Body[2].Params["count"] != 1 {
+		t.Errorf("正文：%v %+v", codes, b.Body)
+	}
+	if len(b.Suggestions) != 3 || b.Suggestions[0].Code != CodeAskHowToFix {
+		t.Errorf("建议：%+v", b.Suggestions)
+	}
+
+	// 源头就是主体自己：用主证据说
+	detail.RootCause = "shop/deployment/checkout"
+	if b := briefOf(ov, detail, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
+		t.Errorf("源头是主体自己：%+v", b.Title)
+	}
+	// 详情取不到：只说主体
+	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
+		t.Errorf("没有详情：%+v", b)
+	}
+}
+
+func TestBrief_Calm(t *testing.T) {
+	resolved := "2026-11-29T21:15:00Z"
+	ov := &model.IncidentsOverview{Last7d: 2, LastResolvedAt: &resolved}
+	sig := &model.OverviewSignals{IngressTotal: 5, IngressHealthy: 5, Tightest: &model.NodeUsage{Name: "node-06", MemPct: 71}}
+	b := briefOf(ov, nil, &aiops.ClusterRisk{TotalEntities: 121}, sig, briefNow)
+	if b.State != model.BriefStateCalm || b.Tone != model.ToneOK || b.IncidentID != nil || b.Since == nil || *b.Since != resolved {
+		t.Fatalf("状态：%+v", b)
+	}
+	if b.Title.Code != CodeBriefCalm || b.Title.Params["entities"] != 121 {
+		t.Errorf("标题：%+v", b.Title)
+	}
+	if len(b.Body) != 3 || b.Body[0].Code != CodeBriefIngressStatus || b.Body[1].Code != CodeBriefRecentIncidents || b.Body[2].Code != CodeBriefTightestNode {
+		t.Errorf("正文：%+v", b.Body)
+	}
+	if b.Suggestions[0].Code != CodeAskLast24h {
+		t.Errorf("建议：%+v", b.Suggestions)
+	}
+
+	sig.IngressHealthy = 4
+	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, briefNow); b.Tone != model.ToneWarn || b.Title.Code != CodeBriefCalmPlain || b.Body[1].Code != CodeBriefQuietWeek || b.Since != nil {
+		t.Errorf("有入口没达标 / 7 天没事件 / 没有风险数据：%+v", b)
+	}
+	// AIOps 没开（汇总为 nil）也照样给
+	if b := briefOf(nil, nil, nil, &model.OverviewSignals{}, briefNow); b.State != model.BriefStateCalm || len(b.Body) != 0 {
+		t.Errorf("AIOps 没开：%+v", b)
+	}
+}
+
+func TestBriefKPIs(t *testing.T) {
+	rps := flat(60, 100)
+	errPct := flat(60, 0.2)
+	for i := 55; i < 60; i++ {
+		v := 3.0
+		errPct[i] = &v
+	}
+	p95 := flat(60, 200)
+	p95[59] = nil
+	sig := &model.OverviewSignals{RPS: rps, ErrorPct: errPct, P95Ms: p95,
+		Ingresses: []model.IngressNow{{Name: "shop.example.com", P95Ms: 900}, {Name: "api.example.com", P95Ms: 150}}}
+	risk := &aiops.ClusterRisk{Risk: 62, Level: "critical", TopEntities: []*aiops.EntityRisk{{Name: "inventory-db-0", RFinal: 0.8}},
+		Series: []aiops.RiskPoint{{At: briefNow.Add(-2 * time.Minute), Score: 40}, {At: briefNow, Score: 62}}}
+	k := briefKPIs(sig, risk)
+	if len(k) != 4 || k[0].Key != "rps" || k[1].Key != "error_rate" || k[2].Key != "p95" || k[3].Key != "risk" {
+		t.Fatalf("顺序：%+v", k)
+	}
+	if *k[0].Value != 100 || k[0].Note.Code != CodeKPISteady || k[0].Tone != model.ToneOK {
+		t.Errorf("请求量：%+v", k[0])
+	}
+	if *k[1].Value != 3 || k[1].Tone != model.ToneWarn || k[1].Note.Code != CodeKPIUp {
+		t.Errorf("错误率：%+v %+v", *k[1].Value, k[1].Note)
+	}
+	if *k[2].Value != 200 || k[2].Note.Code != CodeKPIPulledBy || k[2].Note.Params["service"] != "shop.example.com" || k[2].Tone != model.ToneWarn {
+		t.Errorf("P95 取最后一个有数的点、被拉高：%+v", k[2])
+	}
+	if *k[3].Value != 62 || k[3].Tone != model.ToneCrit || k[3].Note.Code != CodeKPIRiskTop || len(k[3].Series) != 60 || k[3].Series[57] == nil || *k[3].Series[57] != 40 || k[3].Series[58] != nil {
+		t.Errorf("风险分：%+v", k[3])
+	}
+
+	empty := briefKPIs(&model.OverviewSignals{}, nil)
+	for _, x := range empty {
+		if x.Value != nil || x.Note.Code != CodeKPINoData || x.Series == nil {
+			t.Errorf("没有数据：%+v", x)
+		}
+	}
+}
