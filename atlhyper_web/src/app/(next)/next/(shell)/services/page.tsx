@@ -17,7 +17,7 @@ import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
-import { ServicesTable } from "./_parts/ServicesTable";
+import { ServicesTable } from "@/ui/services/ServicesTable";
 
 export default function ServicesPage() {
   const { t } = useI18n();

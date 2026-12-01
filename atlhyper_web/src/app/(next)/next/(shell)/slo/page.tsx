@@ -16,7 +16,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { DomainDetail } from "./_parts/DomainDetail";
-import { DomainsTable } from "./_parts/DomainsTable";
+import { DomainsTable } from "@/ui/slo/DomainsTable";
 import { SloStats } from "./_parts/SloStats";
 
 /** 顶栏范围 → SLO 的预聚合窗口（后端只有这几档） */

@@ -12,6 +12,7 @@ import { logsJa } from "./ui-logs-ja";
 import { tracesJa } from "./ui-traces-ja";
 import { sloJa } from "./ui-slo-ja";
 import { incidentsJa } from "./ui-incidents-ja";
+import { homeJa } from "./ui-home-ja";
 
 export const uiJa: UiTranslations = {
   insight: insightJa,
@@ -23,6 +24,7 @@ export const uiJa: UiTranslations = {
   traces: tracesJa,
   slo: sloJa,
   incidents: incidentsJa,
+  home: homeJa,
   common: {
     save: "保存",
     cancel: "キャンセル",
@@ -134,16 +136,6 @@ export const uiJa: UiTranslations = {
     askNew: "新しい調査",
     askHint: "AtlHyper に質問する",
     page: "ページ",
-  },
-  preview: {
-    crumb: "新しい画面",
-    title: "新しい画面（開発中）",
-    desc: "新旧の画面を並行運用しています。完成したページはここから、未完成のナビ項目は旧画面を開きます。",
-    line: "今回完成したのは外枠、設定の 7 ページ、ログインページです。概要・インシデント・サービスなどは今後順次置き換えます。",
-    ready: "表示できるページ",
-    login: "ログイン",
-    loginDesc: "アカウントとパスワード、または外部 ID でログイン",
-    kitDesc: "色・文字・部品とページの各状態",
   },
   notify: {
     tabs: { recv: "送信先", rule: "ルール", silence: "サイレンス", sent: "送信履歴", policy: "ポリシー" },

@@ -21,7 +21,7 @@ import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
-import { LogHistogram } from "./_parts/LogHistogram";
+import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { LogList } from "./_parts/LogList";
 
 const PAGE = 50;

@@ -29,7 +29,7 @@ const clock = (iso: string) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export function ChainChart({ lanes, times, label, rowH = 64 }: { lanes: ChainChartLane[]; times: string[]; label: string; rowH?: number }) {
+export function ChainChart({ lanes, times, label, rowH = 64, compact = false }: { lanes: ChainChartLane[]; times: string[]; label: string; rowH?: number; /** 总览里用的窄版：左右两列收窄 */ compact?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -52,7 +52,7 @@ export function ChainChart({ lanes, times, label, rowH = 64 }: { lanes: ChainCha
   const ticks = [0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => v >= 0 && a.indexOf(v) === i);
 
   return (
-    <div className="chain" style={{ "--rh": `${rowH}px`, "--n": lanes.length } as React.CSSProperties}>
+    <div className={`chain${compact ? " compact" : ""}`} style={{ "--rh": `${rowH}px`, "--n": lanes.length } as React.CSSProperties}>
       {lanes.map((l, k) => (
         <div key={l.key} className="cl" style={{ gridRow: k + 1, cursor: "default" }}>
           {l.left}

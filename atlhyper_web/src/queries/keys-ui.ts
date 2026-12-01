@@ -17,6 +17,7 @@ export const infraKeys = {
 export const insightKeys = {
   all: ["insight"] as const,
   scope: (scope: InsightScope, clusterId: string, key: string) => ["insight", scope, { clusterId, key }] as const,
+  brief: (clusterId: string) => ["insight", "brief", { clusterId }] as const,
 };
 
 export const serviceKeys = {
