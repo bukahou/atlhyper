@@ -1,0 +1,132 @@
+package capacity
+
+import (
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
+)
+
+const mi = 1 << 20
+
+func container(name, cpuReq, cpuLim, memReq, memLim string) cluster.ContainerDetail {
+	c := cluster.ContainerDetail{Name: name, Requests: map[string]string{}, Limits: map[string]string{}}
+	for k, v := range map[string]string{"cpu": cpuReq, "memory": memReq} {
+		if v != "" {
+			c.Requests[k] = v
+		}
+	}
+	for k, v := range map[string]string{"cpu": cpuLim, "memory": memLim} {
+		if v != "" {
+			c.Limits[k] = v
+		}
+	}
+	return c
+}
+
+func rightsizeSnapshot() *cluster.ClusterSnapshot {
+	snap := &cluster.ClusterSnapshot{}
+	dep := func(ns, name string, c cluster.ContainerDetail) cluster.Deployment {
+		d := cluster.Deployment{}
+		d.Summary.Namespace, d.Summary.Name = ns, name
+		d.Template.Containers = []cluster.ContainerDetail{c}
+		return d
+	}
+	snap.Deployments = []cluster.Deployment{
+		dep("shop", "catalog", container("app", "200m", "1", "1Gi", "1Gi")),      // 内存申请多了
+		dep("shop", "checkout", container("app", "200m", "1", "256Mi", "512Mi")), // CPU 比申请多
+		dep("shop", "fine", container("app", "100m", "", "128Mi", "")),           // 合适
+		dep("shop", "fresh", container("app", "100m", "", "128Mi", "")),          // 刚起来，数据不够
+	}
+	sts := cluster.StatefulSet{}
+	sts.Summary.Namespace, sts.Summary.Name = "data", "db"
+	sts.Template.Containers = []cluster.ContainerDetail{container("db", "500m", "", "512Mi", "512Mi")} // 内存顶着上限
+	snap.StatefulSets = []cluster.StatefulSet{sts}
+	rs := func(ns, name, owner string) cluster.ReplicaSet {
+		return cluster.ReplicaSet{CommonMeta: model_v3.CommonMeta{Namespace: ns, Name: name, OwnerKind: "Deployment", OwnerName: owner}}
+	}
+	snap.ReplicaSets = []cluster.ReplicaSet{rs("shop", "catalog-7d9f", "catalog"), rs("shop", "catalog-5c4b", "catalog"), rs("shop", "checkout-6a1b", "checkout"),
+		rs("shop", "fine-1111", "fine"), rs("shop", "fresh-2222", "fresh")}
+	pod := func(ns, name, ownerKind, owner string) cluster.Pod {
+		p := cluster.Pod{}
+		p.Summary.Namespace, p.Summary.Name, p.Summary.OwnerKind, p.Summary.OwnerName = ns, name, ownerKind, owner
+		return p
+	}
+	snap.Pods = []cluster.Pod{
+		pod("shop", "catalog-7d9f-aaaaa", "ReplicaSet", "catalog-7d9f"), pod("shop", "catalog-7d9f-bbbbb", "ReplicaSet", "catalog-7d9f"),
+		pod("shop", "checkout-6a1b-ccccc", "ReplicaSet", "checkout-6a1b"), pod("shop", "fine-1111-ddddd", "ReplicaSet", "fine-1111"),
+		pod("shop", "fresh-2222-eeeee", "ReplicaSet", "fresh-2222"), pod("data", "db-0", "StatefulSet", "db"),
+	}
+	return snap
+}
+
+func use(ns, pod, ctr string, cpuP95, memP95MiB float64, first string) metrics.ContainerUsage {
+	return metrics.ContainerUsage{Namespace: ns, Pod: pod, Container: ctr, CPUP95: cpuP95, CPUMax: cpuP95 * 1.2,
+		MemP95: int64(memP95MiB * mi), MemMax: int64(memP95MiB * mi * 1.05), FirstAt: first, LastAt: "2026-12-01T00:00:00Z"}
+}
+
+func TestRightsize(t *testing.T) {
+	p := model.DefaultCapacityParams()
+	week := "2026-11-24T00:00:00Z"
+	usage := []metrics.ContainerUsage{
+		use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, week),
+		use("shop", "catalog-5c4b-zzzzz", "app", 0.1, 310, week), // 旧 ReplicaSet 的 Pod，已经不在快照里
+		use("shop", "checkout-6a1b-ccccc", "app", 0.34, 200, week),
+		use("shop", "fine-1111-ddddd", "app", 0.08, 100, week),
+		use("shop", "fresh-2222-eeeee", "app", 0.01, 10, "2026-11-30T20:00:00Z"),
+		use("data", "db-0", "db", 0.12, 498, week),
+		use("gone", "orphan-1", "x", 1, 1, week), // 认不出工作负载：不算
+	}
+	got := rightsize(indexWorkloads(rightsizeSnapshot()), usage, p, func(kind string) bool { return kind == "Deployment" })
+
+	if got.Rest.Fine != 1 || got.Rest.NoData != 1 || len(got.Items) != 3 {
+		t.Fatalf("列表只放要处理的，合适 1 个、数据不够 1 个：%+v", got.Rest)
+	}
+	db := got.Items[0]
+	if db.Workload.Name != "db" || db.Verdict != model.RightsizeTight || db.Suggestion.Code != model.SuggestRaiseLimit || db.Planable {
+		t.Errorf("顶着上限的排最前；StatefulSet 现在不能生成方案：%+v", db)
+	}
+	// 上限 = 最大值 498×1.05×1.2 ≈ 627 MiB，按 64 MiB 取整 = 640 MiB
+	if db.Suggestion.To != 640*mi {
+		t.Errorf("建议的上限：%v MiB", db.Suggestion.To/mi)
+	}
+	checkout := got.Items[1]
+	if checkout.Verdict != model.RightsizeUnder || checkout.Suggestion.Code != model.SuggestRaiseRequest || checkout.Suggestion.Resource != "cpu" || checkout.Suggestion.To != 0.45 || !checkout.Planable {
+		t.Errorf("CPU 比申请多：申请调到 0.34×1.3 取整 0.45 核：%+v %+v", checkout, checkout.Suggestion)
+	}
+	catalog := got.Items[2]
+	if catalog.Verdict != model.RightsizeOver || catalog.Pods != 2 || catalog.Suggestion.Code != model.SuggestLowerRequest {
+		t.Fatalf("内存申请多了：%+v %+v", catalog, catalog.Suggestion)
+	}
+	// P95 取各 Pod 里最大的 310 MiB，×1.3 = 403 → 448 MiB；两个 Pod 共省 (1024-448)×2
+	if catalog.Suggestion.To != 448*mi || catalog.Suggestion.Savings != (1024-448)*2*mi || *catalog.Suggestion.From != 1024*mi {
+		t.Errorf("建议与省下的：%+v", catalog.Suggestion)
+	}
+	if catalog.DataHours != 168 {
+		t.Errorf("覆盖的小时数：%v", catalog.DataHours)
+	}
+}
+
+func TestJudgeAndSuggest(t *testing.T) {
+	p := model.DefaultCapacityParams()
+	if u := judge(nil, nil, 1, 1, p); u.Verdict != model.RightsizeNoRequest {
+		t.Errorf("没写申请：%+v", u)
+	}
+	// 申请调高时不超过上限
+	u := judge(ptr(0.2), ptr(0.4), 0.38, 0.39, p)
+	if u.Verdict != model.RightsizeTight {
+		t.Errorf("0.38 ≥ 0.4×0.95：顶着上限 %+v", u)
+	}
+	u = judge(ptr(0.2), ptr(0.35), 0.3, 0.31, p)
+	if s := suggest("app", "cpu", u, p.CPUStepCores, 1, p); s == nil || s.To != 0.35 {
+		t.Errorf("申请最多调到上限：%+v", s)
+	}
+	if kubeQuantity("cpu", 0.45) != "450m" || kubeQuantity("memory", 448*mi) != "448Mi" {
+		t.Error("写回 K8s 的数量")
+	}
+	if roundUp(1, 64*mi) != 64*mi || roundUp(0.001, 0.05) != 0.05 {
+		t.Error("至少一个 step")
+	}
+}

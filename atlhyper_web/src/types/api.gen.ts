@@ -386,6 +386,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/capacity/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 容量：什么东西多久会用完（存储卷、节点内存、集群按内存申请量），最快的排前面；顶上几个数 */
+        get: operations["listCapacityForecasts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/forecasts/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一项的预测：最近 30 天每天的最大值与往后推的曲线（80% 可能的范围） */
+        get: operations["getCapacityForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/rightsizing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 容量：申请的和实际用的（只列要处理的工作负载），以及从这里生成的方案 */
+        get: operations["getCapacityRightsizing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它） */
+        post: operations["proposeCapacityPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -1639,6 +1707,162 @@ export interface components {
         };
         DetectorUpdate: {
             enabled: boolean;
+        };
+        /** @description 容量的参数（后端定，页面上的说明按它写） */
+        CapacityParams: {
+            historyDays: number;
+            minDays: number;
+            horizonDays: number;
+            warnDays: number;
+            critDays: number;
+            alertPct: number;
+            usageWindowDays: number;
+            minUsageHours: number;
+            overRatio: number;
+            tightRatio: number;
+            suggestFactor: number;
+            limitFactor: number;
+            /** Format: int64 */
+            memStepBytes: number;
+            cpuStepCores: number;
+        };
+        CapacitySubject: {
+            namespace: string;
+            name: string;
+        };
+        /** @description 多久用完 */
+        CapacityEta: {
+            /** @enum {string} */
+            state: "days" | "never" | "insufficient_data" | "already";
+            /** @description state = days 时的中间估计 */
+            days: number | null;
+            /** @description 80% 可能的范围里最早满的日期（UTC 日历日）；没有为空串 */
+            earliest: string;
+            /** @description 80% 可能的范围里最晚满的日期；范围下沿不涨时为空串 */
+            latest: string;
+        };
+        CapacityForecast: {
+            key: string;
+            /** @enum {string} */
+            kind: "volume" | "node_memory" | "pod_slots";
+            subject: components["schemas"]["CapacitySubject"];
+            /** Format: int64 */
+            capacityBytes: number;
+            /** Format: int64 */
+            usedBytes: number;
+            nowPct: number;
+            /** @description 每周涨几个百分点；数据不够时为 null */
+            weeklyGrowthPct: number | null;
+            /** @description 有几天的数据 */
+            days: number;
+            eta: components["schemas"]["CapacityEta"];
+            /** @enum {string} */
+            tone: "" | "warn" | "crit";
+        };
+        CapacityPoint: {
+            day: string;
+            value: number;
+        };
+        CapacityProjectionPoint: {
+            day: string;
+            value: number;
+            low: number;
+            high: number;
+        };
+        CapacityForecastDetail: {
+            item: components["schemas"]["CapacityForecast"];
+            history: components["schemas"]["CapacityPoint"][];
+            projection: components["schemas"]["CapacityProjectionPoint"][];
+            /** @description 中间估计满的日期；不会满或数据不够为空串 */
+            fullAt: string;
+            alertLine: number;
+            computedAt: string;
+        };
+        CapacityWorkload: {
+            /** @enum {string} */
+            kind: "Deployment" | "StatefulSet" | "DaemonSet";
+            namespace: string;
+            name: string;
+        };
+        CapacityFirst: {
+            key: string;
+            days: number;
+        };
+        CapacityOverRequested: {
+            /** Format: int64 */
+            bytes: number;
+            services: number;
+        };
+        CapacityUnderRequested: {
+            count: number;
+            items: components["schemas"]["CapacityWorkload"][];
+        };
+        CapacitySummary: {
+            /** @description 最先用完的那一项；没有会满的为 null */
+            first: components["schemas"]["CapacityFirst"] | null;
+            /** @description 内存的申请量占集群可分配内存的比例；没有快照时为 null */
+            requestedPct: number | null;
+            /** Format: int64 */
+            requestedBytes: number;
+            /** Format: int64 */
+            allocatableBytes: number;
+            overRequested: components["schemas"]["CapacityOverRequested"];
+            underRequested: components["schemas"]["CapacityUnderRequested"];
+        };
+        CapacityForecastList: {
+            items: components["schemas"]["CapacityForecast"][];
+            summary: components["schemas"]["CapacitySummary"];
+            /** @description 最近一次算的时刻；还没算过为空串 */
+            computedAt: string;
+            params: components["schemas"]["CapacityParams"];
+        };
+        /** @description 一项资源（CPU 单位是核，内存是字节；没有为 null） */
+        ResourceUse: {
+            request: number | null;
+            limit: number | null;
+            p95: number | null;
+            max: number | null;
+            /** @enum {string} */
+            verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
+        };
+        RightsizingContainer: {
+            name: string;
+            cpu: components["schemas"]["ResourceUse"];
+            memory: components["schemas"]["ResourceUse"];
+        };
+        RightsizingSuggestion: {
+            /** @enum {string} */
+            code: "raise_limit" | "raise_request" | "lower_request";
+            container: string;
+            /** @enum {string} */
+            resource: "cpu" | "memory";
+            from: number | null;
+            to: number;
+            /** @description 申请调低时所有 Pod 合计省下多少；其余为 0 */
+            savings: number;
+        };
+        RightsizingItem: {
+            workload: components["schemas"]["CapacityWorkload"];
+            pods: number;
+            containers: components["schemas"]["RightsizingContainer"][];
+            suggestion: components["schemas"]["RightsizingSuggestion"] | null;
+            /** @enum {string} */
+            verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
+            /** @description 能不能直接生成方案（方案目前只能改 Deployment） */
+            planable: boolean;
+            dataHours: number;
+        };
+        RightsizingRest: {
+            fine: number;
+            noData: number;
+        };
+        CapacityRightsizing: {
+            items: components["schemas"]["RightsizingItem"][];
+            rest: components["schemas"]["RightsizingRest"];
+            computedAt: string;
+            params: components["schemas"]["CapacityParams"];
+            /** @description 从容量页生成的方案（最近的在前） */
+            plans: components["schemas"]["ActionPlan"][];
         };
         ConditionInput: {
             clusterId: string;
@@ -4098,6 +4322,177 @@ export interface operations {
                 };
             };
             /** @description 没有这一项 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listCapacityForecasts: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没算过时 items 为空、computedAt 为空串） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityForecastList"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 容量没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCapacityForecast: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots） */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityForecastDetail"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一项 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCapacityRightsizing: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（还没算过时 items 为空、computedAt 为空串） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityRightsizing"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 容量没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    proposeCapacityPlan: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                kind: "deployment" | "statefulset" | "daemonset";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 方案（待批准） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 参数不对，或这个对象现在不能生成方案（方案目前只能改 Deployment） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个工作负载没有建议 */
             404: {
                 headers: {
                     [name: string]: unknown;
