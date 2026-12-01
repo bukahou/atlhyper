@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一个 K8s 对象的详情抽屉：名字与状态、基本信息（就是清单里这一行的各列）、最近的变更（C5）、这个对象的 K8s 事件。
+ * 一个 K8s 对象的详情抽屉：名字与状态、操作按钮（有的类型才有）、基本信息（就是清单里这一行的各列）、最近的变更（C5）、这个对象的 K8s 事件。
  * 清单里已经没有这个对象时照样打开，说它已经不在了（地址可能是别处链过来的）。
  */
 import type { ReactNode } from "react";
@@ -17,6 +17,7 @@ import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Drawer } from "@/ui/overlays/Drawer";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { changeText } from "./change-text";
+import { ResourceActions } from "./ops/ResourceActions";
 
 export interface DrawerTarget {
   kind: string;
@@ -26,7 +27,7 @@ export interface DrawerTarget {
 
 const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", error: "crit", warning: "warn", info: "" };
 
-export function ResourceDrawer({ target, status, basics, onClose }: { target: DrawerTarget; status?: ReactNode; basics: [string, ReactNode][] | null; onClose: () => void }) {
+export function ResourceDrawer({ target, status, basics, onCommand, onClose }: { target: DrawerTarget; status?: ReactNode; basics: [string, ReactNode][] | null; onCommand: (commandId: string) => void; onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const kindName = s.kinds[target.kind] ?? target.kind;
@@ -42,6 +43,7 @@ export function ResourceDrawer({ target, status, basics, onClose }: { target: Dr
           {target.namespace && ` · ${target.namespace}`}
         </p>
       </div>
+      {basics && <ResourceActions kind={target.kind} target={target} onSubmitted={onCommand} />}
       <div>
         <h2>{s.drawer.basics}</h2>
         {basics ? (
