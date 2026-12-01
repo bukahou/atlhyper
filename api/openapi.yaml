@@ -1111,6 +1111,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/slo:
+    get:
+      operationId: getSLOInsight
+      summary: SLO 页顶上那句结论（没达标 / 告警几个入口、最差的是谁、预算最紧与 P95 最慢的入口）
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/traces:
     get:
       operationId: getTracesInsight
@@ -3444,6 +3472,12 @@ components:
       - why.propagated
       - why.node_ruled_out
       - why.no_signal
+      - slo.none
+      - slo.ok
+      - slo.breaching
+      - slo.at_risk
+      - slo.tightest
+      - slo.slowest
     InsightAction:
       type: object
       additionalProperties: false
@@ -3460,6 +3494,7 @@ components:
           - view_map
           - view_service
           - view_incident
+          - view_slo
         target:
           type: object
           additionalProperties: false

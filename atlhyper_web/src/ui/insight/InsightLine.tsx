@@ -28,6 +28,8 @@ export function insightActionHref(action: InsightAction): string | null {
       return paths.serviceMap();
     case "view_incident":
       return action.target.ref ? paths.incident(action.target.ref) : null;
+    case "view_slo":
+      return action.target.ref ? paths.slo(action.target.ref) : null;
     case "view_service": {
       const svc = parseResourceRef(action.target.ref);
       return svc && svc.namespace ? paths.service(svc.namespace, svc.name) : null;

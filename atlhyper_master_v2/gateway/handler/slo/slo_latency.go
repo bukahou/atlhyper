@@ -3,6 +3,7 @@
 package slo
 
 import (
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"net/http"
 	"sort"
 
@@ -55,7 +56,7 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 	}
 
 	// 域名 → serviceKey。路由映射表为空时按 DisplayName 从快照反查 ——
-	// 直接拿域名当 serviceKey 会查不到任何数据（见 serviceKeysForDomain 的注释）
+	// 直接拿域名当 serviceKey 会查不到任何数据（见 sloview.ServiceKeysForDomain 的注释）
 	var windowed []slomodel.IngressSLO
 	if otel != nil && otel.SLOWindows != nil {
 		if w, ok := otel.SLOWindows[timeRange]; ok && w != nil {
@@ -66,7 +67,7 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 	if otel != nil {
 		recent = otel.SLOIngress
 	}
-	serviceKeys := serviceKeysForDomain(domain, ingressForLookup(windowed, recent), mappings)
+	serviceKeys := sloview.ServiceKeysForDomain(domain, sloview.IngressForLookup(windowed, recent), mappings)
 
 	// 优先从 SLOWindows[timeRange] 获取 IngressSLO（含 LatencyBuckets + Methods）
 	var ingressList []slomodel.IngressSLO
