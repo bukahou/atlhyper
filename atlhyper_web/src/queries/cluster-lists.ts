@@ -3,7 +3,7 @@
  * 约定同 cluster.ts：按默认档轮询、没有集群时不启用。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getDeploymentList, getPodList, getServiceList } from "./cluster-fetch";
+import { getDeploymentList, getIngressList, getNamespaceList, getPodList, getServiceList } from "./cluster-fetch";
 import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -31,6 +31,26 @@ export function podListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceFlatList("pod", clusterId),
     queryFn: ({ signal }) => getPodList({ cluster_id: clusterId }, signal),
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+export function ingressListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceFlatList("ingress", clusterId),
+    queryFn: ({ signal }) => getIngressList({ cluster_id: clusterId }, signal),
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+export function namespaceListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceFlatList("namespace", clusterId),
+    queryFn: ({ signal }) => getNamespaceList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
