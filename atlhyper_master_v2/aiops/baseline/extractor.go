@@ -212,7 +212,7 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail) string {
 	}
 
 	// running + 近期崩溃：容器刚重启回来，快照恰好抓到 running 瞬间
-	// 检查 LastTerminationTime 在 10 分钟内，避免对历史重启持续告警
+	// 检查 LastTerminationTime 在 RecentCrashWindow 内，避免对历史重启持续告警
 	if c.State == "running" && c.RestartCount > 0 && c.LastTerminationReason != "" {
 		if isRecentTermination(c.LastTerminationTime) {
 			if c.LastTerminationReason == "OOMKilled" {
@@ -230,7 +230,15 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail) string {
 	return ""
 }
 
-// isRecentTermination 判断上次终止时间是否在 10 分钟内
+// RecentCrashWindow 运行中的容器上次终止在这段时间内，算「刚崩溃过」
+const RecentCrashWindow = 10 * time.Minute
+
+// ContainerAnomalyReasons 容器异常的全部原因代码（classifyContainerAnomaly 能返回的值；设置页「怎么判断」用）
+var ContainerAnomalyReasons = []string{
+	"CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady",
+}
+
+// isRecentTermination 判断上次终止时间是否在 RecentCrashWindow 内
 func isRecentTermination(lastTermTime string) bool {
 	if lastTermTime == "" {
 		return false
@@ -239,7 +247,7 @@ func isRecentTermination(lastTermTime string) bool {
 	if err != nil {
 		return false
 	}
-	return time.Since(t) < 10*time.Minute
+	return time.Since(t) < RecentCrashWindow
 }
 
 // deterministicScore 异常原因 → 固定分数

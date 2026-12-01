@@ -18,6 +18,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/model"
 	slocalc "AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
@@ -40,6 +42,7 @@ type engine struct {
 	riskRepo      database.AIOpsRiskHistoryRepository
 	riskHistory   *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
 	sloRepo       database.SLORepository
+	detectors     detector.Gate // 自带检测的开关；nil = 全开
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
 	signalThrottle signalThrottle
@@ -115,9 +118,15 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	results := e.stateManager.Update(clusterID, points)
+	if !e.detectorOn(model.DetectorBaseline) {
+		results = quietBaselineAnomalies(results)
+	}
 
 	// 路径 B: 确定性异常直注（绕过冷启动）
 	deterministicResults := baseline.ExtractDeterministicAnomalies(snap)
+	if !e.detectorOn(model.DetectorContainer) {
+		deterministicResults = withoutContainerAnomalies(deterministicResults)
+	}
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)

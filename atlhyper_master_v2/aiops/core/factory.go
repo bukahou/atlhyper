@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/detector"
 )
 
 // EngineConfig AIOps 引擎配置
@@ -25,6 +26,8 @@ type EngineConfig struct {
 	// RiskHistoryRepo 集群风险分的历史；为 nil 时不记
 	RiskHistoryRepo database.AIOpsRiskHistoryRepository
 	FlushInterval   time.Duration
+	// Detectors 自带检测的开关（和平时比、容器出问题）；nil = 全开
+	Detectors detector.Gate
 }
 
 // NewEngine 创建 AIOps 引擎
@@ -44,6 +47,7 @@ func NewEngine(cfg EngineConfig) aiops.Engine {
 		graphRepo:     cfg.GraphRepo,
 		sloRepo:       cfg.SLORepo,
 		riskRepo:      cfg.RiskHistoryRepo,
+		detectors:     cfg.Detectors,
 		anomalyCache:  make(map[string][]*aiops.AnomalyResult),
 		flushInterval: cfg.FlushInterval,
 	}

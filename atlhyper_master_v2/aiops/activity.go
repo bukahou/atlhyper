@@ -6,9 +6,9 @@ import "time"
 type ActivityKind string
 
 const (
-	ActivityClaimed   ActivityKind = "owner_claimed"     // 认领（已有人时是接过来）
-	ActivityHandedOff ActivityKind = "owner_handed_off"  // 转交
-	ActivityReleased  ActivityKind = "owner_released"    // 放手
+	ActivityClaimed   ActivityKind = "owner_claimed"      // 认领（已有人时是接过来）
+	ActivityHandedOff ActivityKind = "owner_handed_off"   // 转交
+	ActivityReleased  ActivityKind = "owner_released"     // 放手
 	ActivityPlanAuto  ActivityKind = "plan_auto_executed" // 3 档白名单里的方案，AtlHyper 没等批准就执行了
 	// 方案执行后的结果
 	ActivityPlanSucceeded      ActivityKind = "plan_succeeded"       // 观察期满，达标

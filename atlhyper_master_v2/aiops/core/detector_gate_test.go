@@ -1,0 +1,48 @@
+package core
+
+import (
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeGate map[model.DetectorKey]bool
+
+func (g fakeGate) Enabled(k model.DetectorKey) bool { on, ok := g[k]; return !ok || on }
+
+func TestQuietBaselineAnomalies(t *testing.T) {
+	hot := &aiops.AnomalyResult{EntityKey: "a", MetricName: "cpu_usage", IsAnomaly: true, Score: 0.8}
+	calm := &aiops.AnomalyResult{EntityKey: "b", MetricName: "cpu_usage", Score: 0.1}
+	got := quietBaselineAnomalies([]*aiops.AnomalyResult{hot, calm})
+	if len(got) != 2 {
+		t.Fatalf("结果留着，只是不算异常：%d 条", len(got))
+	}
+	if got[0].IsAnomaly || got[0].Score != 0 || got[1] != calm {
+		t.Errorf("异常那条被压平、正常那条原样：%+v %+v", got[0], got[1])
+	}
+	if !hot.IsAnomaly || hot.Score != 0.8 {
+		t.Error("不改原来的结果对象")
+	}
+}
+
+func TestWithoutContainerAnomalies(t *testing.T) {
+	in := []*aiops.AnomalyResult{
+		{MetricName: "container_anomaly"}, {MetricName: "memory_pressure"}, {MetricName: "critical_event"},
+	}
+	got := withoutContainerAnomalies(in)
+	if len(got) != 2 || got[0].MetricName != "memory_pressure" || in[0].MetricName != "container_anomaly" {
+		t.Errorf("只去掉容器异常，不动原切片：%+v", got)
+	}
+}
+
+func TestDetectorOn(t *testing.T) {
+	e := &engine{}
+	if !e.detectorOn(model.DetectorBaseline) {
+		t.Error("没接开关时全开")
+	}
+	e.detectors = fakeGate{model.DetectorContainer: false}
+	if e.detectorOn(model.DetectorContainer) || !e.detectorOn(model.DetectorBaseline) {
+		t.Error("按开关")
+	}
+}

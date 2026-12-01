@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 「告警条件」页签：你定的线（名称、看谁、什么情况、严重度、现在的值、启用）。
+ * 「告警条件」页签：你定的线（名称、看谁、什么情况、严重度、现在的值、启用），下方是系统自带的检测。
  * 「现在」一列由后端算好（值、离线多远、过没过线）；这里只按它画量条和上色。没有 notify.manage 时用演示数据。
  */
 import Link from "next/link";
@@ -24,14 +24,23 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { targetText, valueText, whatText } from "./condition-text";
 import { toConditionInput } from "./condition-input";
+import { DetectorsCard } from "./DetectorsCard";
 import type { Mode } from "./mode";
 
 export function ConditionsTab({ mode, onEdit, onDelete }: { mode: Mode; onEdit: (c: AlertCondition) => void; onDelete: (c: AlertCondition) => void }) {
   const real = mode === "real";
   const { clusterId } = useCurrentCluster();
   const list = useQuery(conditionsQuery(clusterId, real));
-  if (!real) return <ConditionsView list={MOCK_CONDITIONS} real={false} onEdit={onEdit} onDelete={onDelete} />;
-  return <QueryBlock query={list}>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>;
+  return (
+    <>
+      {real ? (
+        <QueryBlock query={list}>{(l) => <ConditionsView list={l} real onEdit={onEdit} onDelete={onDelete} />}</QueryBlock>
+      ) : (
+        <ConditionsView list={MOCK_CONDITIONS} real={false} onEdit={onEdit} onDelete={onDelete} />
+      )}
+      <DetectorsCard mode={mode} />
+    </>
+  );
 }
 
 function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList; real: boolean; onEdit: (c: AlertCondition) => void; onDelete: (c: AlertCondition) => void }) {

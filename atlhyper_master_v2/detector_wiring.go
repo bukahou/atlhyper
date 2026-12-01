@@ -1,0 +1,39 @@
+package atlhyper_master_v2
+
+import (
+	"context"
+	"math"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// detectorParams 设置页「怎么判断」的参数，取自各检测自己的常量（不另写一份）
+func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.DetectorParams {
+	return map[model.DetectorKey]model.DetectorParams{
+		model.DetectorBaseline: {
+			Sigma: aiops.AnomalyThreshold,
+			// 指数平均的 α = 2 / (窗口 + 1)
+			WindowSamples: int(math.Round(2/aiops.DefaultAlpha - 1)),
+			WarmupSamples: aiops.ColdStartMinCount,
+		},
+		model.DetectorContainer: {
+			Reasons:            baseline.ContainerAnomalyReasons,
+			RecentCrashSeconds: int(baseline.RecentCrashWindow.Seconds()),
+		},
+		model.DetectorAgentOffline: {OfflineSeconds: int(heartbeatExpire.Seconds())},
+	}
+}
+
+// newDetectorSwitches 自带检测的开关：启动时读库，读不出来就启动失败
+func newDetectorSwitches(ctx context.Context, repo database.NotifyDetectorRepository, heartbeatExpire time.Duration) (*detector.SwitchService, error) {
+	s := detector.NewSwitchService(repo, detectorParams(heartbeatExpire))
+	if err := s.Load(ctx); err != nil {
+		return nil, err
+	}
+	return s, nil
+}

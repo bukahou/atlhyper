@@ -352,6 +352,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/detectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 系统自带的检测（和平时比、容器出问题、Agent 失联）：开没开与怎么判（参数只读） */
+        get: operations["listDetectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/detectors/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 开关一项自带检测（关掉 = 不再因此开事件 / 发告警，已经开着的照常走完） */
+        put: operations["updateDetector"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -1575,6 +1609,37 @@ export interface components {
         ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature";
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius";
+        /**
+         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联
+         * @enum {string}
+         */
+        DetectorKey: "baseline" | "container" | "agent_offline";
+        /** @description 怎么判断（只读），每项只填自己用到的 */
+        DetectorParams: {
+            /** @description 和平时比：偏离超过几倍标准差 */
+            sigma?: number;
+            /** @description 和平时比：指数平均大约看最近多少次采样 */
+            windowSamples?: number;
+            /** @description 和平时比：新对象先学多少次采样才判 */
+            warmupSamples?: number;
+            /** @description 容器出问题：算作出问题的容器状态 */
+            reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
+            /** @description 容器出问题：运行中但这么久内崩溃过也算 */
+            recentCrashSeconds?: number;
+            /** @description Agent 失联：心跳超过这么久没更新 */
+            offlineSeconds?: number;
+        };
+        Detector: {
+            key: components["schemas"]["DetectorKey"];
+            enabled: boolean;
+            params: components["schemas"]["DetectorParams"];
+        };
+        DetectorList: {
+            detectors: components["schemas"]["Detector"][];
+        };
+        DetectorUpdate: {
+            enabled: boolean;
+        };
         ConditionInput: {
             clusterId: string;
             name: string;
@@ -3960,6 +4025,79 @@ export interface operations {
                 content?: never;
             };
             /** @description 没有这条 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listDetectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectorList"];
+                };
+            };
+            /** @description 自带检测没有接上 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateDetector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: components["schemas"]["DetectorKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DetectorUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Detector"];
+                };
+            };
+            /** @description 请求体不合格（缺 enabled） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一项 */
             404: {
                 headers: {
                     [name: string]: unknown;
