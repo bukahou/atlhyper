@@ -1,0 +1,25 @@
+// kubelet_catalog.go 是 Agent 依赖的 kubeletstats 指标与资源属性 —— 采集与查询两端的对齐点。
+//
+// 采集端：config 仓 collector.yaml 的 receiver_creator/kubeletstats + filter/kubeletstats（只放行这几个指标、存储卷只留 PVC）。
+// 查询端：容量查询（capacity.go）只认这里的常量；采集器那边改名时只改这一处。
+// 自检：VerifyKubeletStatsCollected 核对 ClickHouse 里采到了没有。
+package query
+
+// 容量查询用到的 kubeletstats 指标（都是 gauge，进 otel_metrics_gauge）
+const (
+	KubeletContainerCPU    = "container.cpu.usage"          // 核
+	KubeletContainerMemory = "container.memory.working_set" // 字节
+	KubeletVolumeAvailable = "k8s.volume.available"         // 字节
+	KubeletVolumeCapacity  = "k8s.volume.capacity"          // 字节
+)
+
+// KubeletStatsMetrics 本 Agent 查询的 kubeletstats 指标全集
+var KubeletStatsMetrics = []string{KubeletContainerCPU, KubeletContainerMemory, KubeletVolumeAvailable, KubeletVolumeCapacity}
+
+// kubeletstats 的资源属性
+const (
+	kubeletAttrNamespace = "k8s.namespace.name"
+	kubeletAttrPod       = "k8s.pod.name"
+	kubeletAttrContainer = "k8s.container.name"
+	kubeletAttrPVC       = "k8s.persistentvolumeclaim.name"
+)

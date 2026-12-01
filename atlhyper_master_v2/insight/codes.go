@@ -20,6 +20,8 @@ const (
 	ScopeSLODomain = "slo.domain"
 	// ScopeTrace 链路详情（key = traceId）
 	ScopeTrace = "trace"
+
+	ScopeCapacity = "capacity"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -186,6 +188,20 @@ const (
 	CodeSLODomainLowTraffic = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
 )
 
+// 容量页（scope capacity）
+const (
+	CodeCapacityNone           = "capacity.none"            // {}：还没算过或没有可预测的对象
+	CodeCapacityNothingSoon    = "capacity.nothing_soon"    // {}：照现在的涨法没有会用完的
+	CodeCapacityFirstVolume    = "capacity.first_volume"    // {namespace, name, pct, days}：最先用完的是这个存储卷
+	CodeCapacityFirstNode      = "capacity.first_node"      // {name, pct, days}：最先用完的是这个节点的内存
+	CodeCapacityFirstPods      = "capacity.first_pods"      // {pct, days}：最先用完的是集群可分配的内存（按申请量）
+	CodeCapacityFullVolume     = "capacity.full_volume"     // {namespace, name}：这个存储卷已经满了
+	CodeCapacityFullNode       = "capacity.full_node"       // {name}：这个节点的内存已经满了
+	CodeCapacityFullPods       = "capacity.full_pods"       // {}：集群可分配的内存已经被申请满了
+	CodeCapacityOverRequested  = "capacity.over_requested"  // {services, memBytes}：几个服务申请的内存比实际用的多出一倍以上、合计多占多少
+	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
+)
+
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
 const (
 	IssueImagePull = "image_pull"
@@ -238,5 +254,7 @@ func AllCodes() []string {
 		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,
+		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
+		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 	}
 }

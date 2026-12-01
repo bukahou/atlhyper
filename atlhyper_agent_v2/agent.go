@@ -94,6 +94,7 @@ func New() (*Agent, error) {
 	var traceQueryRepo repository.TraceQueryRepository
 	var logQueryRepo repository.LogQueryRepository
 	var metricsQueryRepo repository.MetricsQueryRepository
+	var capacityQueryRepo repository.CapacityQueryRepository
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var chClient sdkpkg.ClickHouseClient
@@ -106,6 +107,7 @@ func New() (*Agent, error) {
 			traceQueryRepo = chquery.NewTraceQueryRepository(chClient)
 			logQueryRepo = chquery.NewLogQueryRepository(chClient)
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
+			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
@@ -139,7 +141,7 @@ func New() (*Agent, error) {
 	commandSvc := commandsvc.NewCommandService(
 		cfg.Agent.ClusterID,
 		repos.pod, repos.generic,
-		traceQueryRepo, logQueryRepo, metricsQueryRepo,
+		traceQueryRepo, logQueryRepo, metricsQueryRepo, capacityQueryRepo,
 	)
 
 	// 5. 初始化 Scheduler (调度层)

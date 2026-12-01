@@ -1,0 +1,185 @@
+// capacity.go 容量（S6）的两份原料：节点内存与 PVC 每天的最大用量、各容器在窗口内的 P95 与最大值。
+//
+// dev 与 prod 共用 ClickHouse：每条查询都带时间窗与 LIMIT；两条查询都只在 Master 的容量计算
+// （几小时一次）里调用，不在页面请求路径上。
+package query
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/metrics"
+)
+
+// 结果行数的上限：节点 × 天、PVC × 天、Pod × 容器（超过时截断，宁少不卡）
+const (
+	capacityDailyLimit = 5000
+	capacityUsageLimit = 20000
+)
+
+type capacityRepository struct {
+	client sdk.ClickHouseClient
+	// ips 复用指标仓库的 IP → 节点名映射（节点内存按 net.host.name 记，早期写的是节点 IP）
+	ips *metricsRepository
+}
+
+// NewCapacityQueryRepository 创建容量查询仓库；nodeRepo 用于把主机标识对回节点名
+func NewCapacityQueryRepository(client sdk.ClickHouseClient, nodeRepo repository.NodeRepository) repository.CapacityQueryRepository {
+	return &capacityRepository{client: client, ips: &metricsRepository{client: client, nodeRepo: nodeRepo, ipMapTTL: 5 * time.Minute}}
+}
+
+// nodeMemoryDailyQuery 节点内存每天的最大用量：先按 5 分钟平均（同一时刻的总量与可用量配对，也压掉单点毛刺），再取当天最大
+func nodeMemoryDailyQuery() string {
+	return `
+		SELECT host, day, max(used) AS max_used, max(total) AS total
+		FROM (
+			SELECT ResourceAttributes['net.host.name'] AS host,
+			       toString(toDate(TimeUnix, 'UTC')) AS day,
+			       toStartOfFiveMinutes(TimeUnix) AS bucket,
+			       avgIf(Value, MetricName = 'node_memory_MemTotal_bytes') AS total,
+			       avgIf(Value, MetricName = 'node_memory_MemAvailable_bytes') AS avail,
+			       countIf(MetricName = 'node_memory_MemAvailable_bytes') AS n_avail,
+			       (1 - avail / total) * 100 AS used
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('node_memory_MemTotal_bytes', 'node_memory_MemAvailable_bytes')
+			  AND TimeUnix >= now() - INTERVAL ? SECOND
+			GROUP BY host, day, bucket
+			HAVING total > 0 AND n_avail > 0
+		)
+		GROUP BY host, day
+		ORDER BY host, day
+		LIMIT ` + fmt.Sprint(capacityDailyLimit)
+}
+
+// volumeDailyQuery PVC 每天已用的最大值（一个 PVC 挂在几个 Pod 上时每个 Pod 各报一份，平均后是同一个数）
+func volumeDailyQuery() string {
+	return `
+		SELECT ns, pvc, day, max(capacity - avail) AS max_used, max(capacity) AS capacity
+		FROM (
+			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			       toString(toDate(TimeUnix, 'UTC')) AS day,
+			       toStartOfFiveMinutes(TimeUnix) AS bucket,
+			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
+			       avgIf(Value, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			  AND TimeUnix >= now() - INTERVAL ? SECOND
+			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''
+			GROUP BY ns, pvc, day, bucket
+			HAVING capacity > 0 AND n_avail > 0
+		)
+		GROUP BY ns, pvc, day
+		ORDER BY ns, pvc, day
+		LIMIT ` + fmt.Sprint(capacityDailyLimit)
+}
+
+// containerUsageQuery 各容器在窗口内的 P95 与最大值（kubeletstats 每 30 秒一个点）
+func containerUsageQuery() string {
+	return `
+		SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
+		       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
+		       ResourceAttributes['` + kubeletAttrContainer + `'] AS ctr,
+		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_p95,
+		       maxIf(Value, MetricName = '` + KubeletContainerCPU + `') AS cpu_max,
+		       quantileIf(0.95)(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_p95,
+		       maxIf(Value, MetricName = '` + KubeletContainerMemory + `') AS mem_max,
+		       min(TimeUnix) AS first_at,
+		       max(TimeUnix) AS last_at
+		FROM otel_metrics_gauge
+		WHERE MetricName IN ('` + KubeletContainerCPU + `', '` + KubeletContainerMemory + `')
+		  AND TimeUnix >= now() - INTERVAL ? SECOND
+		  AND ResourceAttributes['` + kubeletAttrContainer + `'] != ''
+		GROUP BY ns, pod, ctr
+		ORDER BY ns, pod, ctr
+		LIMIT ` + fmt.Sprint(capacityUsageLimit)
+}
+
+// CapacityDaily 见 repository.CapacityQueryRepository
+func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Duration) (*metrics.CapacityDaily, error) {
+	out := &metrics.CapacityDaily{Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{}}
+	sec := sinceSeconds(since)
+
+	ipMap, err := r.ips.getIPMap(ctx)
+	if err != nil {
+		ipMap = nil // 拿不到节点列表时按主机标识原样当节点名（当前采集器写的就是节点名）
+	}
+	rows, err := r.client.Query(ctx, nodeMemoryDailyQuery(), sec)
+	if err != nil {
+		return nil, fmt.Errorf("查节点内存每天的最大值: %w", err)
+	}
+	for rows.Next() {
+		var host, day string
+		var maxUsed, total float64
+		if err := rows.Scan(&host, &day, &maxUsed, &total); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out.Nodes = append(out.Nodes, metrics.NodeMemoryDay{Node: nodeNameOfHost(host, ipMap), Day: day, MaxPct: maxUsed, TotalBytes: int64(total)})
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err = r.client.Query(ctx, volumeDailyQuery(), sec)
+	if err != nil {
+		return nil, fmt.Errorf("查 PVC 每天的最大用量: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ns, pvc, day string
+		var used, capacity float64
+		if err := rows.Scan(&ns, &pvc, &day, &used, &capacity); err != nil {
+			return nil, err
+		}
+		out.Volumes = append(out.Volumes, metrics.VolumeDay{Namespace: ns, PVC: pvc, Day: day, MaxUsedBytes: int64(used), CapacityBytes: int64(capacity)})
+	}
+	return out, rows.Err()
+}
+
+// CapacityUsage 见 repository.CapacityQueryRepository
+func (r *capacityRepository) CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error) {
+	rows, err := r.client.Query(ctx, containerUsageQuery(), sinceSeconds(since))
+	if err != nil {
+		return nil, fmt.Errorf("查容器的实际用量: %w", err)
+	}
+	defer rows.Close()
+	out := []metrics.ContainerUsage{}
+	for rows.Next() {
+		var u metrics.ContainerUsage
+		var cpuP95, cpuMax, memP95, memMax float64
+		var first, last time.Time
+		if err := rows.Scan(&u.Namespace, &u.Pod, &u.Container, &cpuP95, &cpuMax, &memP95, &memMax, &first, &last); err != nil {
+			return nil, err
+		}
+		u.CPUP95, u.CPUMax, u.MemP95, u.MemMax = cpuP95, cpuMax, int64(memP95), int64(memMax)
+		u.FirstAt, u.LastAt = first.UTC().Format(time.RFC3339), last.UTC().Format(time.RFC3339)
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// nodeNameOfHost 主机标识 → 节点名：标识是节点 IP 时按节点列表换成名字，否则标识就是节点名
+func nodeNameOfHost(host string, ipToName map[string]string) string {
+	if name := ipToName[host]; name != "" {
+		return name
+	}
+	return host
+}
+
+// kubeletStatsCollectedQuery 近 15 分钟采到了哪些 kubeletstats 指标
+func kubeletStatsCollectedQuery() string {
+	quoted := make([]string, len(KubeletStatsMetrics))
+	for i, m := range KubeletStatsMetrics {
+		quoted[i] = "'" + m + "'"
+	}
+	return "SELECT DISTINCT MetricName FROM otel_metrics_gauge WHERE MetricName IN (" + strings.Join(quoted, ", ") +
+		") AND TimeUnix > now() - INTERVAL " + metricsCollectedWindow
+}

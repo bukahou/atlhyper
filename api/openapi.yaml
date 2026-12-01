@@ -860,6 +860,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/capacity/forecasts:
+    get:
+      operationId: listCapacityForecasts
+      summary: 容量：什么东西多久会用完（存储卷、节点内存、集群按内存申请量），最快的排前面；顶上几个数
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功（还没算过时 items 为空、computedAt 为空串）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityForecastList'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 容量没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/capacity/forecasts/{key}:
+    get:
+      operationId: getCapacityForecast
+      summary: 一项的预测：最近 30 天每天的最大值与往后推的曲线（80% 可能的范围）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: path
+        required: true
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        schema:
+          type: string
+          maxLength: 300
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityForecastDetail'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/capacity/rightsizing:
+    get:
+      operationId: getCapacityRightsizing
+      summary: 容量：申请的和实际用的（只列要处理的工作负载），以及从这里生成的方案
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功（还没算过时 items 为空、computedAt 为空串）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityRightsizing'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 容量没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan:
+    post:
+      operationId: proposeCapacityPlan
+      summary: 按这个工作负载的建议生成一个待批准的方案（同一对象已有没结束的容量方案时返回它）
+      x-permission: cluster.operate
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 63
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [deployment, statefulset, daemonset]
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 253
+      responses:
+        '201':
+          description: 方案（待批准）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPlan'
+        '400':
+          description: 参数不对，或这个对象现在不能生成方案（方案目前只能改 Deployment）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个工作负载没有建议
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -1915,6 +2044,32 @@ paths:
                 $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/capacity:
+    get:
+      operationId: getCapacityInsight
+      summary: 容量页顶上那句结论（最先用完的是谁、约几天后满；申请多了的内存合计、申请不够的有几个）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 容量没有接上
           content:
             application/json:
               schema:
@@ -3838,6 +3993,334 @@ components:
       properties:
         enabled:
           type: boolean
+    CapacityParams:
+      type: object
+      additionalProperties: false
+      description: 容量的参数（后端定，页面上的说明按它写）
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
+      properties:
+        historyDays:
+          type: integer
+        minDays:
+          type: integer
+        horizonDays:
+          type: integer
+        warnDays:
+          type: integer
+        critDays:
+          type: integer
+        alertPct:
+          type: number
+        usageWindowDays:
+          type: integer
+        minUsageHours:
+          type: integer
+        overRatio:
+          type: number
+        tightRatio:
+          type: number
+        suggestFactor:
+          type: number
+        limitFactor:
+          type: number
+        memStepBytes:
+          type: integer
+          format: int64
+        cpuStepCores:
+          type: number
+    CapacitySubject:
+      type: object
+      additionalProperties: false
+      required: [namespace, name]
+      properties:
+        namespace:
+          type: string
+        name:
+          type: string
+    CapacityEta:
+      type: object
+      additionalProperties: false
+      description: 多久用完
+      required: [state, days, earliest, latest]
+      properties:
+        state:
+          type: string
+          enum: [days, never, insufficient_data, already]
+        days:
+          type: number
+          nullable: true
+          description: state = days 时的中间估计
+        earliest:
+          type: string
+          description: 80% 可能的范围里最早满的日期（UTC 日历日）；没有为空串
+        latest:
+          type: string
+          description: 80% 可能的范围里最晚满的日期；范围下沿不涨时为空串
+    CapacityForecast:
+      type: object
+      additionalProperties: false
+      required: [key, kind, subject, capacityBytes, usedBytes, nowPct, weeklyGrowthPct, days, eta, tone]
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum: [volume, node_memory, pod_slots]
+        subject:
+          $ref: '#/components/schemas/CapacitySubject'
+        capacityBytes:
+          type: integer
+          format: int64
+        usedBytes:
+          type: integer
+          format: int64
+        nowPct:
+          type: number
+        weeklyGrowthPct:
+          type: number
+          nullable: true
+          description: 每周涨几个百分点；数据不够时为 null
+        days:
+          type: integer
+          description: 有几天的数据
+        eta:
+          $ref: '#/components/schemas/CapacityEta'
+        tone:
+          type: string
+          enum: ['', warn, crit]
+    CapacityPoint:
+      type: object
+      additionalProperties: false
+      required: [day, value]
+      properties:
+        day:
+          type: string
+        value:
+          type: number
+    CapacityProjectionPoint:
+      type: object
+      additionalProperties: false
+      required: [day, value, low, high]
+      properties:
+        day:
+          type: string
+        value:
+          type: number
+        low:
+          type: number
+        high:
+          type: number
+    CapacityForecastDetail:
+      type: object
+      additionalProperties: false
+      required: [item, history, projection, fullAt, alertLine, computedAt]
+      properties:
+        item:
+          $ref: '#/components/schemas/CapacityForecast'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityPoint'
+        projection:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityProjectionPoint'
+        fullAt:
+          type: string
+          description: 中间估计满的日期；不会满或数据不够为空串
+        alertLine:
+          type: number
+        computedAt:
+          type: string
+    CapacityWorkload:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name]
+      properties:
+        kind:
+          type: string
+          enum: [Deployment, StatefulSet, DaemonSet]
+        namespace:
+          type: string
+        name:
+          type: string
+    CapacityFirst:
+      type: object
+      additionalProperties: false
+      required: [key, days]
+      properties:
+        key:
+          type: string
+        days:
+          type: number
+    CapacityOverRequested:
+      type: object
+      additionalProperties: false
+      required: [bytes, services]
+      properties:
+        bytes:
+          type: integer
+          format: int64
+        services:
+          type: integer
+    CapacityUnderRequested:
+      type: object
+      additionalProperties: false
+      required: [count, items]
+      properties:
+        count:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityWorkload'
+    CapacitySummary:
+      type: object
+      additionalProperties: false
+      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested]
+      properties:
+        first:
+          allOf:
+          - $ref: '#/components/schemas/CapacityFirst'
+          nullable: true
+          description: 最先用完的那一项；没有会满的为 null
+        requestedPct:
+          type: number
+          nullable: true
+          description: 内存的申请量占集群可分配内存的比例；没有快照时为 null
+        requestedBytes:
+          type: integer
+          format: int64
+        allocatableBytes:
+          type: integer
+          format: int64
+        overRequested:
+          $ref: '#/components/schemas/CapacityOverRequested'
+        underRequested:
+          $ref: '#/components/schemas/CapacityUnderRequested'
+    CapacityForecastList:
+      type: object
+      additionalProperties: false
+      required: [items, summary, computedAt, params]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapacityForecast'
+        summary:
+          $ref: '#/components/schemas/CapacitySummary'
+        computedAt:
+          type: string
+          description: 最近一次算的时刻；还没算过为空串
+        params:
+          $ref: '#/components/schemas/CapacityParams'
+    ResourceUse:
+      type: object
+      additionalProperties: false
+      description: 一项资源（CPU 单位是核，内存是字节；没有为 null）
+      required: [request, limit, p95, max, verdict]
+      properties:
+        request:
+          type: number
+          nullable: true
+        limit:
+          type: number
+          nullable: true
+        p95:
+          type: number
+          nullable: true
+        max:
+          type: number
+          nullable: true
+        verdict:
+          type: string
+          enum: [tight, under, over, fine, no_request, no_data]
+    RightsizingContainer:
+      type: object
+      additionalProperties: false
+      required: [name, cpu, memory]
+      properties:
+        name:
+          type: string
+        cpu:
+          $ref: '#/components/schemas/ResourceUse'
+        memory:
+          $ref: '#/components/schemas/ResourceUse'
+    RightsizingSuggestion:
+      type: object
+      additionalProperties: false
+      required: [code, container, resource, from, to, savings]
+      properties:
+        code:
+          type: string
+          enum: [raise_limit, raise_request, lower_request]
+        container:
+          type: string
+        resource:
+          type: string
+          enum: [cpu, memory]
+        from:
+          type: number
+          nullable: true
+        to:
+          type: number
+        savings:
+          type: number
+          description: 申请调低时所有 Pod 合计省下多少；其余为 0
+    RightsizingItem:
+      type: object
+      additionalProperties: false
+      required: [workload, pods, containers, suggestion, verdict, planable, dataHours]
+      properties:
+        workload:
+          $ref: '#/components/schemas/CapacityWorkload'
+        pods:
+          type: integer
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/RightsizingContainer'
+        suggestion:
+          allOf:
+          - $ref: '#/components/schemas/RightsizingSuggestion'
+          nullable: true
+        verdict:
+          type: string
+          enum: [tight, under, over, fine, no_request, no_data]
+        planable:
+          type: boolean
+          description: 能不能直接生成方案（方案目前只能改 Deployment）
+        dataHours:
+          type: number
+    RightsizingRest:
+      type: object
+      additionalProperties: false
+      required: [fine, noData]
+      properties:
+        fine:
+          type: integer
+        noData:
+          type: integer
+    CapacityRightsizing:
+      type: object
+      additionalProperties: false
+      required: [items, rest, computedAt, params, plans]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RightsizingItem'
+        rest:
+          $ref: '#/components/schemas/RightsizingRest'
+        computedAt:
+          type: string
+        params:
+          $ref: '#/components/schemas/CapacityParams'
+        plans:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActionPlan'
+          description: 从容量页生成的方案（最近的在前）
     ConditionInput:
       type: object
       additionalProperties: false
@@ -5209,6 +5692,16 @@ components:
       - slo.domain_budget_left
       - slo.domain_exhaust
       - slo.domain_low_traffic
+      - capacity.none
+      - capacity.nothing_soon
+      - capacity.first_volume
+      - capacity.first_node
+      - capacity.first_pods
+      - capacity.full_volume
+      - capacity.full_node
+      - capacity.full_pods
+      - capacity.over_requested
+      - capacity.under_requested
     InsightAction:
       type: object
       additionalProperties: false

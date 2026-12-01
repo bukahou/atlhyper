@@ -146,6 +146,15 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.metricsQueryRepo.GetNodeMetricsHistory(ctx, p.NodeName, p.SinceOr(24*time.Hour))
 	case command.MetricsSummary:
 		return s.metricsQueryRepo.GetMetricsSummary(ctx)
+	case command.MetricsCapacityDaily, command.MetricsCapacityUsage:
+		if s.capacityQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		since := p.SinceOr(command.MaxCapacitySince)
+		if p.Action() == command.MetricsCapacityDaily {
+			return s.capacityQueryRepo.CapacityDaily(ctx, since)
+		}
+		return s.capacityQueryRepo.CapacityUsage(ctx, since)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

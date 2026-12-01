@@ -30,6 +30,7 @@ type DB struct {
 	NotifyNotice   NotifyNoticeRepository   // 说明类消息（认领、方案的结果），接口定义见 interfaces_notify_notice.go
 	NotifyDetector NotifyDetectorRepository // 系统自带检测的开关，接口定义见 interfaces_notify_detector.go
 	Profile        ProfileRepository        // 按需剖析的结果，接口定义见 interfaces_profile.go
+	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
 	Cluster        ClusterRepository
 	Command        CommandHistoryRepository
 	Settings       SettingsRepository
@@ -389,6 +390,7 @@ type Dialect interface {
 	NotifyNotice() NotifyNoticeDialect
 	NotifyDetector() NotifyDetectorDialect
 	Profile() ProfileDialect
+	CapacityResult() CapacityResultDialect
 	Cluster() ClusterDialect
 	Command() CommandDialect
 	Settings() SettingsDialect

@@ -54,6 +54,8 @@ type commandService struct {
 
 	// fetchProfile 抓剖析时取 Pod 剖析端口的内容；nil = 直连 HTTP（测试替换）
 	fetchProfile profileFetcher
+	// capacityQueryRepo 容量的两个子动作（query_metrics/capacity_*），与 metricsQueryRepo 同时有无
+	capacityQueryRepo repository.CapacityQueryRepository
 }
 
 // NewCommandService 创建指令服务
@@ -66,14 +68,16 @@ func NewCommandService(
 	traceQueryRepo repository.TraceQueryRepository,
 	logQueryRepo repository.LogQueryRepository,
 	metricsQueryRepo repository.MetricsQueryRepository,
+	capacityQueryRepo repository.CapacityQueryRepository,
 ) service.CommandService {
 	return &commandService{
-		clusterID:        clusterID,
-		podRepo:          podRepo,
-		genericRepo:      genericRepo,
-		traceQueryRepo:   traceQueryRepo,
-		logQueryRepo:     logQueryRepo,
-		metricsQueryRepo: metricsQueryRepo,
+		clusterID:         clusterID,
+		podRepo:           podRepo,
+		genericRepo:       genericRepo,
+		traceQueryRepo:    traceQueryRepo,
+		logQueryRepo:      logQueryRepo,
+		metricsQueryRepo:  metricsQueryRepo,
+		capacityQueryRepo: capacityQueryRepo,
 	}
 }
 

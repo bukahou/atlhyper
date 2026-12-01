@@ -9,6 +9,7 @@ package gateway
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
@@ -46,6 +47,7 @@ type Server struct {
 	conditions     alertcond.Conditions
 	detectors      detector.Switches
 	profiles       profiles.Profiles
+	capacity       capacity.Capacity
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	httpServer     *http.Server
@@ -66,6 +68,7 @@ type Config struct {
 	Conditions     alertcond.Conditions        // 可选，nil 表示告警条件没有接上
 	Detectors      detector.Switches           // 可选，nil 表示自带检测的开关没有接上
 	Profiles       profiles.Profiles           // 可选，nil 表示按需剖析没有接上
+	Capacity       capacity.Capacity           // 可选，nil 表示容量没有接上
 	Postmortems    postmortem.Postmortems      // 可选，nil 表示复盘没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
 }
@@ -86,6 +89,7 @@ func NewServer(cfg Config) *Server {
 		conditions:     cfg.Conditions,
 		detectors:      cfg.Detectors,
 		profiles:       cfg.Profiles,
+		capacity:       cfg.Capacity,
 		postmortems:    cfg.Postmortems,
 		incidentFlow:   cfg.IncidentFlow,
 	}
@@ -102,6 +106,7 @@ func (s *Server) Start() error {
 	router.SetConditions(s.conditions)
 	router.SetDetectors(s.detectors)
 	router.SetProfiles(s.profiles)
+	router.SetCapacity(s.capacity)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 

@@ -46,6 +46,13 @@ export const searchKeys = {
   query: (clusterId: string, q: string) => ["search", { clusterId, q }] as const,
 };
 
+export const capacityKeys = {
+  all: ["capacity"] as const,
+  forecasts: (clusterId: string) => ["capacity", "forecasts", { clusterId }] as const,
+  forecast: (clusterId: string, key: string) => ["capacity", "forecast", { clusterId, key }] as const,
+  rightsizing: (clusterId: string) => ["capacity", "rightsizing", { clusterId }] as const,
+};
+
 export const planKeys = {
   all: ["plans"] as const,
   incident: (clusterId: string, incidentId: string) => ["plans", "incident", { clusterId, incidentId }] as const,

@@ -12,6 +12,7 @@ package gateway
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/postmortem"
@@ -107,6 +108,7 @@ type Router struct {
 	conditions     alertcond.Conditions
 	detectors      detector.Switches
 	profiles       profiles.Profiles
+	capacity       capacity.Capacity
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 }
@@ -131,6 +133,9 @@ func (r *Router) SetDetectors(d detector.Switches) { r.detectors = d }
 
 // SetProfiles 注入按需剖析（S3）；nil = 接口 404
 func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
+
+// SetCapacity 注入容量（S6）；nil = 接口 404
+func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -289,6 +294,11 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pEventsRead, "/api/v2/events/by-resource", eventH.ListByResource)
 
 	r.route(mGet, pMetricsRead, "/api/v2/node-metrics", nodeMetricsH.Route)
+	capacityH := handler.NewCapacityHandler(r.capacity)
+	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts", capacityH.Forecasts)
+	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
+	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
 	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/", nodeMetricsH.Route)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
@@ -406,7 +416,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH}))
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service, SLO: r.service, Trace: observeH, Capacity: r.capacity}))
 	r.route(mGet, pClusterRead, "/api/v2/overview/brief", handler.NewOverviewBriefHandler(insight.NewBriefer(r.service)).Brief)
 	r.route(mGet, pClusterRead, "/api/v2/search", handler.NewSearchHandler(r.service).Search)
 	for _, ir := range []struct {
@@ -425,6 +435,7 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeSLODomain, pSLORead},
 		{insight.ScopeIncidents, pAIOpsRead},
 		{insight.ScopeTrace, pTracesRead},
+		{insight.ScopeCapacity, pMetricsRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}

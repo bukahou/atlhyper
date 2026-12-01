@@ -1,0 +1,124 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fakeCapacity struct {
+	key   string
+	wl    model.CapacityWorkload
+	actor string
+	err   error
+}
+
+func fptr(v float64) *float64 { return &v }
+
+func capacityItem() model.CapacityForecast {
+	return model.CapacityForecast{Key: "volume:data:db", Kind: model.CapacityKindVolume, Subject: model.CapacitySubject{Namespace: "data", Name: "db"},
+		CapacityBytes: 20 << 30, UsedBytes: 15 << 30, NowPct: 78, WeeklyGrowthPct: fptr(8.9), Days: 30,
+		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(17.3), Earliest: "2026-12-15", Latest: "2026-12-21"}, Tone: "warn"}
+}
+
+func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
+	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem()}, ComputedAt: "2026-12-01T10:00:00Z", Params: model.DefaultCapacityParams(),
+		Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "volume:data:db", Days: 17.3}, RequestedPct: fptr(71), RequestedBytes: 136 << 30, AllocatableBytes: 192 << 30,
+			OverRequested:  model.CapacityOverRequested{Bytes: 5 << 30, Services: 3},
+			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: []model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}}}}}, f.err
+}
+
+func (f *fakeCapacity) ForecastDetail(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {
+	f.key = key
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &model.CapacityForecastDetail{Item: capacityItem(), History: []model.CapacityPoint{{Day: "2026-12-01", Value: 78}},
+		Projection: []model.CapacityProjectionPoint{{Day: "2026-12-02", Value: 79.3, Low: 78.9, High: 79.8}}, FullAt: "2026-12-18", AlertLine: 85, ComputedAt: "2026-12-01T10:00:00Z"}, nil
+}
+
+func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRightsizing, error) {
+	use := model.ResourceUse{Request: fptr(1 << 30), Limit: fptr(1 << 30), P95: fptr(310 << 20), Max: fptr(320 << 20), Verdict: model.RightsizeOver}
+	return &model.CapacityRightsizing{ComputedAt: "2026-12-01T10:00:00Z", Params: model.DefaultCapacityParams(), Rest: model.RightsizingRest{Fine: 29, NoData: 2},
+		Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Pods: 3, Verdict: model.RightsizeOver, Planable: true, DataHours: 168,
+			Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
+			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}}},
+		Plans: []model.ActionPlan{*fullPlan()}}, f.err
+}
+
+func (f *fakeCapacity) ProposePlan(_ context.Context, _ string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error) {
+	f.wl, f.actor = w, actor
+	if f.err != nil {
+		return nil, f.err
+	}
+	return fullPlan(), nil
+}
+
+func TestCapacity_Responses(t *testing.T) {
+	serve := func(svc capacity.Capacity, method, path string) *httptest.ResponseRecorder {
+		h := NewCapacityHandler(svc)
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/capacity/forecasts", h.Forecasts)
+		mux.HandleFunc("GET /api/v2/capacity/forecasts/{key}", h.ForecastDetail)
+		mux.HandleFunc("GET /api/v2/capacity/rightsizing", h.Rightsizing)
+		mux.HandleFunc("POST /api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", h.ProposePlan)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader("")))
+		return rec
+	}
+	f := &fakeCapacity{}
+	for _, c := range []struct{ method, path, spec string }{
+		{http.MethodGet, "/api/v2/capacity/forecasts?cluster_id=c1", "/api/v2/capacity/forecasts"},
+		{http.MethodGet, "/api/v2/capacity/forecasts/volume:data:db?cluster_id=c1", "/api/v2/capacity/forecasts/{key}"},
+		{http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1", "/api/v2/capacity/rightsizing"},
+	} {
+		rec := serve(f, c.method, c.path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
+		}
+		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes())
+	}
+	if f.key != "volume:data:db" {
+		t.Errorf("key 原样交给服务：%q", f.key)
+	}
+
+	rec := serve(f, http.MethodPost, "/api/v2/capacity/rightsizing/shop/deployment/catalog/plan?cluster_id=c1")
+	if rec.Code != http.StatusCreated || f.wl.Kind != "Deployment" || f.wl.Namespace != "shop" || f.wl.Name != "catalog" || f.actor != "unknown" {
+		t.Fatalf("生成方案：%d %s %+v %q", rec.Code, rec.Body, f.wl, f.actor)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", http.StatusCreated, rec.Body.Bytes())
+
+	plan := "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan"
+	for _, c := range []struct {
+		name, path string
+		err        error
+		code       int
+	}{
+		{"不认识的类型", "/api/v2/capacity/rightsizing/shop/job/x/plan?cluster_id=c1", nil, http.StatusBadRequest},
+		{"缺 cluster_id", "/api/v2/capacity/rightsizing/shop/deployment/x/plan", nil, http.StatusBadRequest},
+		{"没有建议", "/api/v2/capacity/rightsizing/shop/deployment/x/plan?cluster_id=c1", model.ErrCapacityNotFound, http.StatusNotFound},
+		{"现在不能改", "/api/v2/capacity/rightsizing/data/statefulset/db/plan?cluster_id=c1", model.ErrCapacityNotPlanable, http.StatusBadRequest},
+	} {
+		rec := serve(&fakeCapacity{err: c.err}, http.MethodPost, c.path)
+		if rec.Code != c.code {
+			t.Errorf("%s：期望 %d，实际 %d", c.name, c.code, rec.Code)
+		}
+		contract.AssertResponse(t, http.MethodPost, plan, c.code, rec.Body.Bytes())
+	}
+	rec = serve(&fakeCapacity{err: model.ErrCapacityNotFound}, http.MethodGet, "/api/v2/capacity/forecasts/volume:x:y?cluster_id=c1")
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("没有这一项：%d", rec.Code)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/capacity/forecasts/{key}", http.StatusNotFound, rec.Body.Bytes())
+	for _, p := range []string{"/api/v2/capacity/forecasts?cluster_id=c1", "/api/v2/capacity/rightsizing?cluster_id=c1"} {
+		if rec := serve(nil, http.MethodGet, p); rec.Code != http.StatusNotFound {
+			t.Errorf("没接上：%s %d", p, rec.Code)
+		}
+	}
+}

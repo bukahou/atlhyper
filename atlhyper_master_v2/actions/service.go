@@ -153,7 +153,30 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	}
 }
 
+// ProposeChange 按给定的改动建一个待批准的方案（容量页等不来自事件分析的入口）。
+// 同一对象上已经有同一来源、还没结束的方案（待批准或执行、观察、改回去中）时返回它，不重复建
+func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error) {
+	if err := change.Validate(); err != nil {
+		return nil, err
+	}
+	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Statuses: append([]string{model.PlanProposed}, model.PlanInFlight...)})
+	if err != nil {
+		return nil, err
+	}
+	for _, r := range open {
+		if r.Source == source && r.TargetKey == change.EntityKey() {
+			return s.Get(ctx, r.ID)
+		}
+	}
+	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
+}
+
 func (s *PlanService) create(ctx context.Context, p *model.ActionPlan) (*model.ActionPlan, error) {
+	return s.createBy(ctx, p, actorSystem)
+}
+
+// createBy 建方案，第一步「已生成」记在 actor 名下
+func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor string) (*model.ActionPlan, error) {
 	id, err := newPlanID()
 	if err != nil {
 		return nil, err
@@ -165,7 +188,7 @@ func (s *PlanService) create(ctx context.Context, p *model.ActionPlan) (*model.A
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.Create(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanProposed, Actor: actorSystem}); err != nil {
+	if err := s.repo.Create(ctx, row, database.ActionPlanStep{At: now, Status: model.PlanProposed, Actor: actor}); err != nil {
 		return nil, err
 	}
 	return s.Get(ctx, id)
