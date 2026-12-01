@@ -6,6 +6,7 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"regexp"
 	"sort"
 	"strconv"
@@ -233,6 +234,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		}
 	case t.EventType == aiops.TimelineRecurrence:
 		item.Kind = aiops.TimelineItemRecurred
+	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
+		var d aiops.OwnerChangeDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Actor, item.Target, item.Note = ownerKinds[t.EventType], nil, d.Actor, d.To, d.Note
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "healthy → warning"):
 		item.Kind = aiops.TimelineItemCreated
 	case t.EventType == aiops.TimelineStateChange && strings.Contains(t.Detail, "→ "+string(aiops.StateIncident)):
@@ -245,6 +253,12 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
 	}
 	return item
+}
+
+var ownerKinds = map[string]string{
+	aiops.TimelineClaimed:   aiops.TimelineItemClaimed,
+	aiops.TimelineHandedOff: aiops.TimelineItemHandedOff,
+	aiops.TimelineReleased:  aiops.TimelineItemReleased,
 }
 
 func parseTimelineRisk(detail string) *int {
