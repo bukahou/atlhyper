@@ -10,6 +10,12 @@ export const logsZh = {
   filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选", namespace: "命名空间" },
   chart: { title: "每个时段的日志条数", sub: "按级别叠起来", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
   levels: { error: "错误", warn: "警告", info: "信息", other: "其他" } as Record<string, string>,
+  compare: {
+    title: "对照 · {service} 的 P95 延迟，和上面的日志是同一段时间",
+    pick: "选一个服务，可以对照它的 P95 延迟",
+    empty: "{service} 这段时间没有请求",
+    custom: "自定义时间段没有对照（只支持最近一段时间）",
+  },
   facets: { levels: "级别", services: "服务", namespaces: "命名空间", window5m: "最近 5 分钟", none: "没有。" },
   list: {
     title: "日志",

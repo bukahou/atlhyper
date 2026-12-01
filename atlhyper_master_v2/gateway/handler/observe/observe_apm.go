@@ -3,6 +3,8 @@
 package observe
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"sort"
@@ -11,6 +13,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 )
 
@@ -294,7 +297,7 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, 30*time.Second)
+	h.executeQuery(w, r, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, traceDetailTTL)
 }
 
 // TracesCorrelations GET /api/v2/observe/traces/correlations
@@ -457,4 +460,21 @@ func traceListParams(r *http.Request) command.QueryTracesParams {
 		p.MinDurationMs = v
 	}
 	return p
+}
+
+// traceDetailTTL 链路详情的缓存期（详情页与它的结论句共用同一份）
+const traceDetailTTL = 30 * time.Second
+
+// TraceDetail 一条链路的详情（insight.TraceSource）：与 GET /api/v2/observe/traces/{id} 同一个查询、同一份缓存，
+// 详情页随后来要结论句时不再给 Agent 多发一条指令
+func (h *ObserveHandler) TraceDetail(ctx context.Context, clusterID, traceID string) (*apm.TraceDetail, error) {
+	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, traceDetailTTL)
+	if err != nil {
+		return nil, err
+	}
+	var d apm.TraceDetail
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return nil, fmt.Errorf("解析链路 %s: %w", traceID, err)
+	}
+	return &d, nil
 }

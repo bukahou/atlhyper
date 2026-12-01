@@ -12,6 +12,12 @@ export const logsJa: typeof logsZh = {
   filters: { level: "レベル", service: "サービス", all: "すべて", clear: "絞り込みを解除", namespace: "ネームスペース" },
   chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
   levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
+  compare: {
+    title: "比較 · {service} の P95 レイテンシ（上のログと同じ時間帯）",
+    pick: "サービスを選ぶと、その P95 レイテンシと比べられます",
+    empty: "{service} はこの時間帯にリクエストがありません",
+    custom: "カスタム期間では比較できません（直近の期間のみ対応）",
+  },
   facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", window5m: "直近 5 分", none: "ありません。" },
   list: {
     title: "ログ",
