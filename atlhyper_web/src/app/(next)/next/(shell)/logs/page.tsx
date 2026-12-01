@@ -22,6 +22,9 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
+import { apmServiceSeriesQuery } from "@/queries/observe-apm";
+import { Sparkline } from "@/ui/charts/Sparkline";
+import { fill } from "@/ui/format/template";
 import { LogList } from "./_parts/LogList";
 
 const PAGE = 50;
@@ -50,6 +53,9 @@ export default function LogsPage() {
     ...(namespace ? { namespace } : {}),
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
+  const rangeParams = uiRangeParams(range);
+  const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
+  const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
   const summary = useQuery(logsSummaryQuery(clusterId));
   const insight = useQuery(insightQuery("logs", clusterId));
   const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
@@ -85,7 +91,7 @@ export default function LogsPage() {
           </div>
         )}
       </section>
-      <LogHistogram query={histogram} />
+      <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
       <LogFacets
         levels={histogram.data?.levels}
         summary={summary}
@@ -98,5 +104,21 @@ export default function LogsPage() {
       />
       <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} />
     </main>
+  );
+}
+
+/** 对照：选了服务时画它的 P95，和上面的直方图同一段时间（只是并排对照，不合并数据） */
+function CompareRow({ service, custom, p95 }: { service: string; custom: boolean; p95: number[] | undefined }) {
+  const { t } = useI18n();
+  const c = t.ui.logs.compare;
+  let body: string | null = null;
+  if (!service) body = c.pick;
+  else if (custom) body = c.custom;
+  else if (p95 && p95.every((v) => v === 0)) body = fill(c.empty, { service });
+  return (
+    <div className="alignrow">
+      <span>{body ?? fill(c.title, { service })}</span>
+      {body === null && p95 && <Sparkline values={p95} />}
+    </div>
   );
 }

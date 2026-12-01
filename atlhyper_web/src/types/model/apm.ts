@@ -231,6 +231,7 @@ export interface APMTimePoint {
   rps: number;
   successRate: number; // 0-1
   avgMs: number;
+  p95Ms: number;
   p99Ms: number;
   errorCount: number;
 }
