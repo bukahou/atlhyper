@@ -1,5 +1,6 @@
 // atlhyper_master_v2/notifier/pipeline/pipeline.go
-// 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录
+// 通知管道：告警入队 → 路由 → 静默 → 抑制 → 分组 → 重复提醒 → 发送与重试 → 送达记录。
+// 说明类消息（认领、方案的结果）走旁边一条短路：跟着事件告警路由，直接成批次发出（见 notice.go）
 //
 // 并发模型：全部状态由一个后台协程独占，不加锁。外部只通过 Submit / SubmitDeferred 往有界队列里放东西，
 // 放不进去就丢弃并计数 —— 调用方（快照处理主路径）永远不会被通知拖住。
@@ -59,6 +60,8 @@ type Sender interface {
 // Renderer 把一批告警渲染成发给某类接收人的一条消息
 type Renderer interface {
 	Render(receiverType string, items []template.Item, now time.Time) (*channel.Message, error)
+	// RenderNotice 把一条说明渲染成发给某类接收人的一条消息
+	RenderNotice(receiverType string, notice *alert.Notice, now time.Time) (*channel.Message, error)
 }
 
 // Repos 管道读写的仓库
@@ -69,6 +72,7 @@ type Repos struct {
 	Receivers  database.NotifyReceiverRepository
 	Rules      database.NotifyRuleRepository
 	Silences   database.NotifySilenceRepository
+	Notices    database.NotifyNoticeRepository
 }
 
 // Config 管道的依赖与参数。时钟与发送器可替换，便于测试
@@ -86,11 +90,12 @@ type Config struct {
 	SendConcurrency int
 }
 
-// submission 队列里的一项：一条告警，或一个「拿到当前策略后再产出告警」的构造函数
+// submission 队列里的一项：一条告警、一个「拿到当前策略后再产出告警」的构造函数、一条拓扑关联变化，或一条说明
 type submission struct {
-	alert *alert.Alert
-	build func(policy *database.NotifyPolicy) (alert.Alert, bool)
-	link  *linkUpdate
+	alert  *alert.Alert
+	build  func(policy *database.NotifyPolicy) (alert.Alert, bool)
+	link   *linkUpdate
+	notice *alert.Notice
 }
 
 // linkUpdate 拓扑归并的关联变化：child 归到 root（root 为空 = 解除）。subject 是受影响事件的主体，用于源头消息的影响范围
@@ -268,6 +273,15 @@ func (p *AlertPipeline) process(item submission) {
 	}
 	now := p.now()
 	current, err := p.loadSettings()
+
+	if item.notice != nil {
+		if err != nil {
+			log.Error("读取通知配置失败，本条说明未发送", "incident", item.notice.IncidentID, "kind", item.notice.Kind, "err", err)
+			return
+		}
+		p.dispatchNotice(*item.notice, current, now)
+		return
+	}
 
 	incoming := item.alert
 	if item.build != nil {

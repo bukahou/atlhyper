@@ -48,11 +48,18 @@ type Service struct {
 	// canManage 这一级角色有没有处理事件的权限（由网关的权限表给，本包不依赖网关）
 	canManage func(role int) bool
 	now       func() time.Time
+	// listeners 每一步成功后通知谁（通知模块）；只在装配时登记
+	listeners []aiops.ActivityListener
 }
 
 // NewIncidentFlow 创建处理流程服务
 func NewIncidentFlow(owners database.IncidentOwnerRepository, incidents database.AIOpsIncidentRepository, users database.UserRepository, canManage func(role int) bool) *Service {
 	return &Service{owners: owners, incidents: incidents, users: users, canManage: canManage, now: time.Now}
+}
+
+// SubscribeActivity 登记一个监听者：认领、转交、放手成功后各回调一次。只在装配时调用（启动前）
+func (s *Service) SubscribeActivity(fn aiops.ActivityListener) {
+	s.listeners = append(s.listeners, fn)
 }
 
 // Claim 我来处理（已经有人认领时由我接过来，同样记一条「认领」）
@@ -64,7 +71,12 @@ func (s *Service) Claim(ctx context.Context, incidentID string, userID int64) (*
 	if err != nil || u == nil {
 		return nil, fmt.Errorf("读用户 %d: %v", userID, err)
 	}
-	return s.setOwner(ctx, incidentID, u, aiops.TimelineClaimed, aiops.OwnerChangeDetail{Actor: displayName(u)})
+	d := aiops.OwnerChangeDetail{Actor: displayName(u)}
+	owner, err := s.setOwner(ctx, incidentID, u, aiops.TimelineClaimed, d)
+	if err == nil {
+		s.publish(aiops.ActivityClaimed, incidentID, d)
+	}
+	return owner, err
 }
 
 // Handoff 转交给别人（对方要有处理事件的权限）
@@ -83,7 +95,12 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 	if err != nil || actor == nil {
 		return nil, fmt.Errorf("读用户 %d: %v", actorID, err)
 	}
-	return s.setOwner(ctx, incidentID, to, aiops.TimelineHandedOff, aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note})
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor), To: displayName(to), Note: note}
+	owner, err := s.setOwner(ctx, incidentID, to, aiops.TimelineHandedOff, d)
+	if err == nil {
+		s.publish(aiops.ActivityHandedOff, incidentID, d)
+	}
+	return owner, err
 }
 
 // Release 放手：没人处理了
@@ -102,7 +119,12 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID int64)
 	if err := s.owners.Delete(ctx, incidentID); err != nil {
 		return err
 	}
-	return s.timeline(ctx, incidentID, aiops.TimelineReleased, aiops.OwnerChangeDetail{Actor: displayName(actor)})
+	d := aiops.OwnerChangeDetail{Actor: displayName(actor)}
+	if err := s.timeline(ctx, incidentID, aiops.TimelineReleased, d); err != nil {
+		return err
+	}
+	s.publish(aiops.ActivityReleased, incidentID, d)
+	return nil
 }
 
 // Assignable 见 Owners
@@ -151,6 +173,14 @@ func (s *Service) timeline(ctx context.Context, incidentID, kind string, d aiops
 		return err
 	}
 	return s.incidents.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: s.now().UTC(), EventType: kind, Detail: string(b)})
+}
+
+// publish 把这一步交给各监听者
+func (s *Service) publish(kind aiops.ActivityKind, incidentID string, d aiops.OwnerChangeDetail) {
+	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: d.Actor, To: d.To, Note: d.Note}
+	for _, fn := range s.listeners {
+		fn(activity)
+	}
 }
 
 func displayName(u *database.User) string {

@@ -1,0 +1,46 @@
+package aiops
+
+import "time"
+
+// ActivityKind 事件处理过程中的一步：人或 AtlHyper 做了什么（不是检测到的变化，那些是 IncidentTransition）
+type ActivityKind string
+
+const (
+	ActivityClaimed   ActivityKind = "owner_claimed"     // 认领（已有人时是接过来）
+	ActivityHandedOff ActivityKind = "owner_handed_off"  // 转交
+	ActivityReleased  ActivityKind = "owner_released"    // 放手
+	ActivityPlanAuto  ActivityKind = "plan_auto_executed" // 3 档白名单里的方案，AtlHyper 没等批准就执行了
+	// 方案执行后的结果
+	ActivityPlanSucceeded      ActivityKind = "plan_succeeded"       // 观察期满，达标
+	ActivityPlanFailed         ActivityKind = "plan_failed"          // 下发失败，或没达标又改不回去
+	ActivityPlanRolledBack     ActivityKind = "plan_rolled_back"     // 没达标，已改回原值
+	ActivityPlanRollbackFailed ActivityKind = "plan_rollback_failed" // 没达标，改回去也失败了
+)
+
+// ActivityKinds 全部种类（通知的送达记录、前端文案按它核对）
+var ActivityKinds = []ActivityKind{
+	ActivityClaimed, ActivityHandedOff, ActivityReleased, ActivityPlanAuto,
+	ActivityPlanSucceeded, ActivityPlanFailed, ActivityPlanRolledBack, ActivityPlanRollbackFailed,
+}
+
+// IncidentActivity 一起事件上发生的一步处理。字段都是结构化的，要写成句子的地方（通知）自己写
+type IncidentActivity struct {
+	Kind       ActivityKind
+	IncidentID string
+	At         time.Time
+	Actor      string // 谁做的（显示名）；AtlHyper 自己做的为 atlhyper
+	To         string // 转交给谁
+	Note       string // 转交时的留言
+	Plan       *PlanActivity
+}
+
+// PlanActivity 方案那几种的内容
+type PlanActivity struct {
+	ID     string
+	Title  string
+	Target string // 对象，如 shop/deployment/api
+	Code   string // 结果的说明代码（如 criteria_not_met、command_failed）；没有为空
+}
+
+// ActivityListener 订阅事件处理的每一步（通知模块）。回调只入队、立即返回
+type ActivityListener func(IncidentActivity)

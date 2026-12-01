@@ -61,6 +61,8 @@ func TestFlow(t *testing.T) {
 	s, db := setup(t)
 	ctx := context.Background()
 	alice, bob, viewer, gone := userID(t, db, "alice"), userID(t, db, "bob"), userID(t, db, "viewer"), userID(t, db, "gone")
+	var published []aiops.IncidentActivity
+	s.SubscribeActivity(func(a aiops.IncidentActivity) { published = append(published, a) })
 
 	if _, err := s.Claim(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
 		t.Errorf("已恢复的不能认领：%v", err)
@@ -97,6 +99,14 @@ func TestFlow(t *testing.T) {
 	if len(items) != 3 || items[0].Kind != aiops.TimelineItemClaimed || items[0].Actor != "Alice" ||
 		items[1].Kind != aiops.TimelineItemHandedOff || items[1].Target != "bob" || items[1].Note != "我去开会" || items[2].Kind != aiops.TimelineItemReleased {
 		t.Errorf("时间线：%+v", items)
+	}
+
+	// 成功的三步各通知一次（失败的不通知），内容是结构化的
+	if len(published) != 3 ||
+		published[0].Kind != aiops.ActivityClaimed || published[0].Actor != "Alice" || published[0].IncidentID != "inc-live" ||
+		published[1].Kind != aiops.ActivityHandedOff || published[1].Actor != "Alice" || published[1].To != "bob" || published[1].Note != "我去开会" ||
+		published[2].Kind != aiops.ActivityReleased || published[2].Actor != "bob" {
+		t.Errorf("通知监听者：%+v", published)
 	}
 
 	list, err := s.Assignable(ctx)

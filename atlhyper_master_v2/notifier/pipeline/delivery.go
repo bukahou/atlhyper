@@ -43,14 +43,9 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已停用", now)
 			continue
 		}
-		items := p.renderItems(batch)
-		if len(items) == 0 {
-			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "告警已不存在", now)
-			continue
-		}
-		message, err := p.renderer.Render(receiver.Type, items, now)
-		if err != nil {
-			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "消息渲染失败: "+err.Error(), now)
+		message, reason := p.renderBatch(batch, receiver.Type, now)
+		if message == nil {
+			p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, now)
 			continue
 		}
 		jobs = append(jobs, sendJob{batch: batch, receiver: receiver, message: message})
@@ -59,6 +54,22 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 	for index, err := range p.runSendJobs(jobs) {
 		p.recordSendResult(jobs[index], err, now)
 	}
+}
+
+// renderBatch 批次的消息；渲染不出来时返回放弃的原因
+func (p *AlertPipeline) renderBatch(batch *batchState, receiverType string, now time.Time) (*channel.Message, string) {
+	if id := batch.noticeID(); id != "" {
+		return p.renderNotice(id, receiverType, now)
+	}
+	items := p.renderItems(batch)
+	if len(items) == 0 {
+		return nil, "告警已不存在"
+	}
+	message, err := p.renderer.Render(receiverType, items, now)
+	if err != nil {
+		return nil, "消息渲染失败: " + err.Error()
+	}
+	return message, ""
 }
 
 // renderItems 批次里各告警的当前内容。持续中的在内存里；已结束的从库里取

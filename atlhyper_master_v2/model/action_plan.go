@@ -23,6 +23,14 @@ const (
 	PlanExpired        = "expired"
 )
 
+// 方案步骤的说明代码（PlanStep.Code；通知按它写结果的句子）
+const (
+	PlanCodeCriteriaMet    = "criteria_met"
+	PlanCodeCriteriaNotMet = "criteria_not_met"
+	PlanCodeCommandFailed  = "command_failed"
+	PlanCodeResumed        = "resumed" // Master 重启后接着观察
+)
+
 // PlanInFlight 处在「批准之后、结束之前」的状态：同一个对象同时只能有一个
 var PlanInFlight = []string{PlanExecuting, PlanWatching, PlanRollingBack}
 

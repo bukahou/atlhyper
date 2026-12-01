@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -83,13 +85,37 @@ func (f *fakeAudit) Create(_ context.Context, l *database.AuditLog) error {
 	return nil
 }
 
+// activityLog 记下发给监听者的每一步（执行在后台协程里，要加锁）
+type activityLog struct {
+	mu   sync.Mutex
+	list []aiops.IncidentActivity
+}
+
+func (l *activityLog) add(a aiops.IncidentActivity) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.list = append(l.list, a)
+}
+
+// kinds 各步的「种类/说明代码」
+func (l *activityLog) kinds() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	out := []string{}
+	for _, a := range l.list {
+		out = append(out, string(a.Kind)+"/"+a.Plan.Code)
+	}
+	return out
+}
+
 type harness struct {
-	svc    *PlanService
-	cmds   *fakeCmds
-	snaps  *fakeSnaps
-	policy *fakePolicy
-	audit  *fakeAudit
-	clock  time.Time
+	activity *activityLog
+	svc      *PlanService
+	cmds     *fakeCmds
+	snaps    *fakeSnaps
+	policy   *fakePolicy
+	audit    *fakeAudit
+	clock    time.Time
 }
 
 func newHarness(t *testing.T) *harness {
@@ -97,6 +123,8 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
 		audit: &fakeAudit{}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
 	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps, h.policy, h.audit)
+	h.activity = &activityLog{}
+	h.svc.SubscribeActivity(h.activity.add)
 	h.svc.now = func() time.Time { return h.clock }
 	t.Cleanup(h.svc.Stop)
 	return h
@@ -162,8 +190,15 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	h.clock = h.clock.Add(6 * time.Minute)
 	h.svc.tick()
 	p, _ = h.svc.Get(context.Background(), p.ID)
-	if p.Status != model.PlanSucceeded || p.Steps[len(p.Steps)-1].Code != CodeCriteriaMet {
+	if p.Status != model.PlanSucceeded || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCriteriaMet {
 		t.Errorf("达标：%+v", p)
+	}
+	// 只在有了结果时通知一次（人批准的那一步不通知）
+	if got := h.activity.kinds(); len(got) != 1 || got[0] != "plan_succeeded/criteria_met" {
+		t.Errorf("通知：%v", got)
+	}
+	if a := h.activity.list[0]; a.IncidentID != "inc-1" || a.Plan.ID != p.ID || a.Plan.Title != "调大内存" || a.Plan.Target == "" || a.Actor != actorSystem {
+		t.Errorf("通知的内容：%+v %+v", a, a.Plan)
 	}
 }
 
@@ -183,13 +218,16 @@ func TestPlan_NotMetRollsBack(t *testing.T) {
 	if limits, _ := last.Params["limits"].(map[string]any); last.Action != command.ActionSetResources || limits["memory"] != "512Mi" {
 		t.Errorf("改回去的指令：%+v", last.Params)
 	}
+	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_rolled_back/" {
+		t.Errorf("通知：%v", got)
+	}
 }
 
 func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	h := newHarness(t)
 	h.cmds.fail = true
 	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
-	if p.Status != model.PlanFailed || p.Steps[len(p.Steps)-1].Code != CodeCommandFailed {
+	if p.Status != model.PlanFailed || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCommandFailed {
 		t.Errorf("指令失败：%+v", p)
 	}
 	if _, err := h.svc.Approve(context.Background(), p.ID, "alice"); !errors.Is(err, model.ErrPlanState) {
@@ -215,6 +253,10 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	if r, _ = h.svc.Get(context.Background(), r.ID); r.Status != model.PlanFailed {
 		t.Errorf("重启没达标：%s", r.Status)
 	}
+	// 只要方案的那个不通知
+	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_failed/command_failed,plan_failed/criteria_not_met" {
+		t.Errorf("通知：%v", got)
+	}
 }
 
 func TestPlan_ResumeAfterRestart(t *testing.T) {
@@ -227,7 +269,7 @@ func TestPlan_ResumeAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.svc.resume()
-	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching || p.Steps[len(p.Steps)-1].Code != CodeResumed {
+	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching || p.Steps[len(p.Steps)-1].Code != model.PlanCodeResumed {
 		t.Errorf("重启后接着观察：%+v", p)
 	}
 }
@@ -274,6 +316,9 @@ func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
 	if len(h.audit.logs) != 1 || h.audit.logs[0].Source != command.SourceAI || !h.audit.logs[0].Success || h.audit.logs[0].Path != "/api/v2/plans/"+p.ID {
 		t.Errorf("自己执行要记一条来源为 ai 的审计：%+v", h.audit.logs)
 	}
+	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_auto_executed/" || h.activity.list[0].Actor != actorSystem {
+		t.Errorf("自己执行要通知：%v", got)
+	}
 }
 
 func TestPlan_Level3OutsideAllowlistWaits(t *testing.T) {
@@ -299,5 +344,8 @@ func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
 	p := h.propose(t, memChange("2Gi"))
 	if p.Status != model.PlanProposed || len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].StatusCode != 409 {
 		t.Errorf("对象正忙：方案留在待批准、审计记失败：%+v %+v", p, h.audit.logs)
+	}
+	if got := h.activity.kinds(); len(got) != 0 {
+		t.Errorf("没执行成不通知：%v", got)
 	}
 }
