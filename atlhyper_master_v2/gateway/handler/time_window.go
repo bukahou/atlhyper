@@ -41,3 +41,29 @@ func ParseTimeWindow(r *http.Request, defaultWindow time.Duration, now time.Time
 	}
 	return from, to, nil
 }
+
+// WithFromTo 让只认旧参数（start_time / end_time / time_range）的观测接口也接受 from / to：
+// 给了 from 或 to 时按 ParseTimeWindow 核对（RFC 3339、早于、最多 30 天，换成 UTC），
+// 再换成 start_time / end_time 交给原处理器（新参数优先，time_range 作废）；格式不对 400 invalid_params
+func WithFromTo(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if q.Get("from") == "" && q.Get("to") == "" {
+			next(w, r)
+			return
+		}
+		from, to, err := ParseTimeWindow(r, time.Hour, time.Now())
+		if err != nil {
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+			return
+		}
+		q.Del("from")
+		q.Del("to")
+		q.Del("time_range")
+		q.Set("start_time", from.Format(time.RFC3339))
+		q.Set("end_time", to.Format(time.RFC3339))
+		r2 := r.Clone(r.Context())
+		r2.URL.RawQuery = q.Encode()
+		next(w, r2)
+	}
+}

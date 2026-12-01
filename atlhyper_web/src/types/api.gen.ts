@@ -2249,7 +2249,11 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给时取请求最多的服务 */
                 service?: string;
-                /** @description 相对时间窗（如 1h、24h），不给或 15m 读快照 */
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 相对时间窗（如 1h、24h），不给或 15m 读快照；给了 from / to 时作废 */
                 time_range?: string;
                 start_time?: string;
                 end_time?: string;

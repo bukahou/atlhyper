@@ -333,9 +333,11 @@ paths:
         description: 不给时取请求最多的服务
         schema:
           type: string
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
       - name: time_range
         in: query
-        description: 相对时间窗（如 1h、24h），不给或 15m 读快照
+        description: 相对时间窗（如 1h、24h），不给或 15m 读快照；给了 from / to 时作废
         schema:
           type: string
       - name: start_time
