@@ -58,22 +58,33 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		"maxRounds", maxRounds,
 	)
 
+	tools := s.tools.Definitions(req.Allow)
+	var finish *llm.ToolDefinition
+	if req.Finish != nil {
+		def := req.Finish.Definition()
+		finish = &def
+		tools = append(tools, def)
+	}
 	exec := func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+		if req.Finish != nil && tc.Name == req.Finish.Name() {
+			return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+		}
 		return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt:  req.SystemPrompt,
 		UserPrompt:    req.UserPrompt,
 		MaxRounds:     maxRounds,
-		Tools:         s.tools.Definitions(req.Allow),
+		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
+		Finish:        finish,
 	})
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.InputTokens, out.OutputTokens) // 失败与中止也记
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
 		return nil, err
 	}
-	if out.Response != "" {
+	if out.Response != "" || out.Finished {
 		s.clearProviderError(ctx, roleCfg.ProviderID)
 	}
 
@@ -85,6 +96,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	)
 	return &AnalyzeResult{
 		Response:     out.Response,
+		Finished:     out.Finished,
 		ToolCalls:    out.ToolCalls,
 		InputTokens:  out.InputTokens,
 		OutputTokens: out.OutputTokens,

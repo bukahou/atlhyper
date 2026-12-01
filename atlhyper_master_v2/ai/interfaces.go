@@ -130,11 +130,16 @@ type AnalyzeRequest struct {
 
 	// Allow 分析报告读者拥有的权限：工具清单与工具执行都按它过滤；nil = 一律拒绝
 	Allow PermissionCheck
+
+	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
+	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response
+	Finish *toolkit.Tool
 }
 
 // AnalyzeResult 分析结果
 type AnalyzeResult struct {
 	Response     string        // LLM 最终文本输出
+	Finished     bool          // 通过交报告的工具收尾（报告在 Finish 的处理函数里）
 	ToolCalls    int           // 总 Tool 调用次数
 	InputTokens  int           // 总输入 Token
 	OutputTokens int           // 总输出 Token

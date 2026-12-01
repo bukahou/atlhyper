@@ -27,11 +27,14 @@ type loopParams struct {
 	MaxRounds     int
 	Tools         []llm.ToolDefinition
 	MaxToolResult int
+	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；最后一轮只给它。为 nil 时按「某轮不调工具」收尾
+	Finish *llm.ToolDefinition
 }
 
 // loopOutcome 循环结果
 type loopOutcome struct {
 	Response     string // 最终报告文本；轮次用尽时为空
+	Finished     bool   // 交报告的工具调用成功了
 	Rounds       int
 	ToolCalls    int
 	InputTokens  int
@@ -42,7 +45,8 @@ type loopOutcome struct {
 // runToolLoop 多轮 Tool Calling：
 //   - 某轮零 tool call → 视为最终报告收尾
 //   - 例外：第 1 轮零 tool call 且仍有余轮 → 追加取证提示重试一次（至多一次）
-//   - 最后一轮不提供 tools，强制输出
+//   - 有交报告的工具时：它调用成功即收尾（同一轮里排在它之后的调用不执行）；参数不合法时把错误交回去，模型改了再交
+//   - 最后一轮不提供别的工具（有交报告的工具时只给它），强制收尾
 //   - LLM 流出错 → 返回错误（⛔ 不把半截文本当报告）
 func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p loopParams) (*loopOutcome, error) {
 	out := &loopOutcome{}
@@ -54,7 +58,10 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 		out.Rounds = round
 		req := &llm.Request{SystemPrompt: p.SystemPrompt, Messages: messages, Tools: p.Tools}
 		if round == p.MaxRounds {
-			req.Tools = nil // 最后一轮不给工具，强制输出报告
+			req.Tools = nil // 最后一轮不给取证工具，强制收尾
+			if p.Finish != nil {
+				req.Tools = []llm.ToolDefinition{*p.Finish}
+			}
 		}
 
 		stream, err := client.ChatStream(ctx, req)
@@ -102,6 +109,12 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			step.ToolCalls = append(step.ToolCalls, ToolCallRecord{
 				Tool: tc.Name, Params: tc.Params, ResultSummary: clipToolResult(result, 500),
 			})
+			if p.Finish != nil && tc.Name == p.Finish.Name && !isError {
+				out.Finished = true
+				out.Response = text
+				out.Steps = append(out.Steps, step)
+				return out, nil
+			}
 			content := clipToolResult(result, p.MaxToolResult)
 			if i == len(toolCalls)-1 {
 				content += analyzeBudgetHint(p.MaxRounds - round)

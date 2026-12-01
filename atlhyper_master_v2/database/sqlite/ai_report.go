@@ -15,14 +15,14 @@ func (d *aiReportDialect) Insert(r *database.AIReport) (string, []any) {
 	query := `INSERT INTO ai_reports
 		(incident_id, cluster_id, role, trigger,
 		 summary, root_cause_analysis, recommendations, similar_incidents,
-		 investigation_steps, evidence_chain,
+		 investigation_steps, evidence_chain, findings, proposals,
 		 provider_name, model, input_tokens, output_tokens, duration_ms,
 		 created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		nullString(r.IncidentID), r.ClusterID, r.Role, r.Trigger,
 		r.Summary, r.RootCauseAnalysis, r.Recommendations, r.SimilarIncidents,
-		r.InvestigationSteps, r.EvidenceChain,
+		r.InvestigationSteps, r.EvidenceChain, r.Findings, r.Proposals,
 		r.ProviderName, r.Model, r.InputTokens, r.OutputTokens, r.DurationMs,
 		utcStamp(r.CreatedAt),
 	}
@@ -98,7 +98,7 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 
 	err := rows.Scan(&r.ID, &incidentID, &r.ClusterID, &r.Role, &r.Trigger,
 		&summary, &rootCause, &recommendations, &similar,
-		&steps, &evidence,
+		&steps, &evidence, &r.Findings, &r.Proposals,
 		&providerName, &model, &r.InputTokens, &r.OutputTokens, &r.DurationMs,
 		&createdAt)
 	if err != nil {
@@ -140,7 +140,7 @@ func (d *aiReportDialect) ScanRow(rows *sql.Rows) (*database.AIReport, error) {
 // selectAIReportColumns 共用的 SELECT 列列表
 const selectAIReportColumns = `SELECT id, incident_id, cluster_id, role, trigger,
 	summary, root_cause_analysis, recommendations, similar_incidents,
-	investigation_steps, evidence_chain,
+	investigation_steps, evidence_chain, findings, proposals,
 	provider_name, model, input_tokens, output_tokens, duration_ms,
 	created_at`
 

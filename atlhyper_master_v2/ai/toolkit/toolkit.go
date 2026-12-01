@@ -173,6 +173,14 @@ func decodeParams[P any](resolved *jsonschema.Resolved, raw []byte) (P, error) {
 // Name 工具名
 func (t *Tool) Name() string { return t.name }
 
+// Call 不经注册表直接调用这个工具（如只给某次分析用的交报告工具）：同样先按 schema 校验参数、按 allow 检查权限
+func (t *Tool) Call(ctx context.Context, clusterID string, allow PermissionCheck, raw []byte) (string, error) {
+	if allow == nil {
+		return "", fmt.Errorf("%w：未提供调用者权限，拒绝调用 %s", ErrPermissionDenied, t.name)
+	}
+	return t.run(ctx, clusterID, allow, raw)
+}
+
 // Description 给模型看的说明
 func (t *Tool) Description() string { return t.description }
 

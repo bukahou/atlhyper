@@ -48,17 +48,12 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 - 0.5-0.7: 有线索但不确定，存在多种可能
 - < 0.5: 数据不足，只能给出排查方向
 
-[最终报告格式]
-` + "```json" + `
-{
-  "summary": "事件总结",
-  "rootCauseAnalysis": "根因分析（证据链）",
-  "recommendations": [
-    {"priority": 1, "action": "建议操作", "reason": "原因", "impact": "影响"}
-  ],
-  "confidence": 0.85
-}
-` + "```"
+[交报告]
+
+- 调查完成后调用工具 submit_report 交最终报告（各字段的含义见工具定义），只交一次，交完不再调用别的工具
+- 不要用文字输出报告；交上去的参数不合格时会退回原因，按原因改了再交
+- 「证实了」「排除了」「还不确定」分开写，每条都写依据（查到的数据），排除的可能也要写（如「不是发布引起的：最近 24 小时没有变更」）
+- 下一步的改动写在 proposals，要具体（改哪个对象、改成什么、为什么）`
 
 // BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值从代码的常量渲染）
 func BuildAnalysisPrompt(maxCallsPerRound int) string {

@@ -358,6 +358,10 @@ type AIReport struct {
 	// analysis 专属
 	InvestigationSteps string // JSON: 调查步骤
 	EvidenceChain      string // JSON: 证据链
+	// Findings 结构化结论（JSON：根因、证实了 / 排除了 / 还不确定）；Proposals 下一步的改动（JSON 数组）。
+	// 模型经 submit_report 交报告时才有，旧报告为空串
+	Findings  string
+	Proposals string
 
 	// 生成元数据
 	ProviderName string
