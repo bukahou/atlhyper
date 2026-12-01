@@ -32,12 +32,41 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
+	// 集群参数叫 cluster_id（与其它接口一致）；旧写法 cluster 仍认
+	clusterID := q.Get("cluster_id")
+	if clusterID == "" {
+		clusterID = q.Get("cluster")
+	}
 	opts := aiops.IncidentQueryOpts{
-		ClusterID: q.Get("cluster"),
+		ClusterID: clusterID,
 		State:     q.Get("state"),
 		Severity:  q.Get("severity"),
 		// 拓扑归并：grouped=true 时受影响事件折叠到源头的 impacted 里，不单独列出
 		Grouped: q.Get("grouped") == "true",
+	}
+	// 筛选：phase=active|resolved、owner=none（进行中且没人认领）、postmortem=pending（已恢复、复盘没完成）；别的值一律拒绝
+	switch phase := q.Get("phase"); phase {
+	case "", aiops.PhaseActive, aiops.PhaseResolved:
+		opts.Phase = phase
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "phase 只能是 active 或 resolved")
+		return
+	}
+	switch q.Get("owner") {
+	case "":
+	case "none":
+		opts.Unowned = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "owner 只能是 none")
+		return
+	}
+	switch q.Get("postmortem") {
+	case "":
+	case "pending":
+		opts.PostmortemPending = true
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "postmortem 只能是 pending")
+		return
 	}
 
 	if from := q.Get("from"); from != "" {
@@ -67,7 +96,12 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	incidents, total, err := h.svc.GetAIOpsIncidents(r.Context(), opts)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteError(w, http.StatusInternalServerError, "读取事件失败")
+		return
+	}
+	counts, err := h.svc.GetAIOpsIncidentCounts(r.Context(), opts.ClusterID, opts.Grouped)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "统计事件个数失败")
 		return
 	}
 
@@ -75,6 +109,7 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 		"message": "获取成功",
 		"data":    ScaleIncidents(incidents),
 		"total":   total,
+		"counts":  counts,
 	})
 }
 

@@ -296,6 +296,21 @@ export interface IncidentListParams {
   offset?: number;
   /** true：受影响事件折叠进源头的 impacted，不单独出现；不传或 false 时平铺 */
   grouped?: boolean;
+  /** active = 进行中；resolved = 已恢复 */
+  phase?: "active" | "resolved";
+  /** none = 进行中且没人认领 */
+  owner?: "none";
+  /** pending = 已恢复、复盘还没完成 */
+  postmortem?: "pending";
+}
+
+/** 事件列表各筛选的个数（后端随列表一起给） */
+export interface IncidentCounts {
+  all: number;
+  active: number;
+  resolved: number;
+  unowned: number;
+  postmortemPending: number;
 }
 
 // ==================== API 方法 ====================
@@ -363,9 +378,9 @@ export async function getGraph(cluster: string, signal?: AbortSignal): Promise<D
 
 // 事件
 /** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
-export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number }> {
-  const resp = (await get<{ data: Incident[]; total: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return { incidents: resp?.data ?? [], total: resp?.total ?? 0 };
+export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number; counts?: IncidentCounts }> {
+  const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
+  return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts };
 }
 
 export async function getIncidents({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<Incident[]> {

@@ -424,6 +424,30 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 	if opts.ExcludeLinked {
 		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links WHERE unlinked_at IS NULL)")
 	}
+	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
+	switch opts.Phase {
+	case "active":
+		conditions = append(conditions, activeStates)
+	case "resolved":
+		conditions = append(conditions, resolvedStates)
+	}
+	if opts.Unowned {
+		conditions = append(conditions, activeStates, "id NOT IN (SELECT incident_id FROM incident_owners)")
+	}
+	if opts.PostmortemPending {
+		recorded := "id IN (SELECT incident_id FROM incident_postmortems WHERE status IN (" + placeholders(len(opts.PostmortemPendingStatuses)) + "))"
+		for _, s := range opts.PostmortemPendingStatuses {
+			args = append(args, s)
+		}
+		pending := recorded
+		if len(opts.PostmortemRequiredSeverities) > 0 {
+			pending = "(" + recorded + " OR (id NOT IN (SELECT incident_id FROM incident_postmortems) AND severity IN (" + placeholders(len(opts.PostmortemRequiredSeverities)) + ")))"
+			for _, s := range opts.PostmortemRequiredSeverities {
+				args = append(args, s)
+			}
+		}
+		conditions = append(conditions, resolvedStates, pending)
+	}
 
 	where := ""
 	if len(conditions) > 0 {
@@ -456,4 +480,12 @@ func (r *aiopsIncidentRepo) DeleteResolvedBefore(ctx context.Context, before tim
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+// placeholders n 个 ?，逗号分隔；n 为 0 时给 NULL（IN (NULL) 什么都不匹配）
+func placeholders(n int) string {
+	if n == 0 {
+		return "NULL"
+	}
+	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
 }

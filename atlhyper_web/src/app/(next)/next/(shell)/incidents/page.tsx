@@ -1,20 +1,20 @@
 "use client";
 
 /**
- * 事件（/next/incidents）：四个数、最近 7 天每天几起、反复出现的主体、全部事件（进行中 / 已恢复对已加载的列表即时筛）。
+ * 事件（/next/incidents）：四个数、最近 7 天每天几起、反复出现的主体、全部事件。
+ * 筛选（进行中 / 已恢复 / 没人认领 / 等复盘）由后端做，各筛选的个数随列表一起返回。
  * 汇总带设备时区，后端按它切天。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { incidentPageQuery, incidentsOverviewQuery } from "@/queries/aiops";
+import { incidentPageQuery, incidentsOverviewQuery, type IncidentFilter } from "@/queries/aiops";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { isActive } from "@/ui/incidents/format";
 import { Btn, Chip, Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -22,7 +22,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
 
-type Filter = "all" | "active" | "recovered";
+const FILTERS: IncidentFilter[] = ["all", "active", "resolved", "unowned", "postmortem"];
 const PAGE = 50;
 const deviceTz = () => {
   try {
@@ -40,14 +40,20 @@ export default function IncidentsPage() {
   const [tz] = useState(deviceTz);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));
   const [limit, setLimit] = useState(PAGE);
-  const list = useQuery(incidentPageQuery(clusterId, limit));
+  const [filter, setFilter] = useState<IncidentFilter>("all");
+  const list = useQuery(incidentPageQuery(clusterId, limit, filter));
   const insight = useQuery(insightQuery("incidents", clusterId));
-  const [filter, setFilter] = useState<Filter>("all");
-  const all = list.data?.incidents ?? [];
+  const shown = list.data?.incidents ?? [];
   const total = list.data?.total ?? 0;
-  // 筹码上的数用后端的：总数来自列表接口，进行中来自汇总；已加载的那几页只用来即时筛
-  const active = overview.data?.active ?? 0;
-  const shown = filter === "all" ? all : all.filter((x) => (filter === "active") === isActive(x.state));
+  const counts = list.data?.counts;
+  const count: Record<IncidentFilter, number | undefined> = {
+    all: counts?.all, active: counts?.active, resolved: counts?.resolved, unowned: counts?.unowned, postmortem: counts?.postmortemPending,
+  };
+  const label: Record<IncidentFilter, string> = { all: s.filters.all, active: s.filters.active, resolved: s.filters.recovered, unowned: s.filters.unowned, postmortem: s.filters.postmortem };
+  const pick = (f: IncidentFilter) => {
+    setFilter(f);
+    setLimit(PAGE);
+  };
   const d = overview.data;
   return (
     <main className="content">
@@ -57,9 +63,11 @@ export default function IncidentsPage() {
         desc={s.desc}
         actions={
           <span className="row wrap">
-            <Chip on={filter === "all"} onClick={() => setFilter("all")}>{s.filters.all} <b>{total}</b></Chip>
-            <Chip on={filter === "active"} onClick={() => setFilter("active")}>{s.filters.active} <b>{active}</b></Chip>
-            <Chip on={filter === "recovered"} onClick={() => setFilter("recovered")}>{s.filters.recovered} <b>{Math.max(0, total - active)}</b></Chip>
+            {FILTERS.map((f) => (
+              <Chip key={f} on={filter === f} onClick={() => pick(f)}>
+                {label[f]} {count[f] !== undefined && <b>{count[f]}</b>}
+              </Chip>
+            ))}
           </span>
         }
       />
@@ -115,10 +123,10 @@ export default function IncidentsPage() {
           {() => <IncidentTable incidents={shown} />}
         </QueryBlock>
         <div className="card-ft">
-          <span>{fill(s.table.loaded, { n: all.length, total })}</span>
-          {all.length < total && (
+          <span>{fill(s.table.loaded, { n: shown.length, total })}</span>
+          {shown.length < total && (
             <Btn small onClick={() => setLimit((n) => n + PAGE)} disabled={list.isFetching}>
-              {fill(s.table.more, { n: Math.min(PAGE, total - all.length) })}
+              {fill(s.table.more, { n: Math.min(PAGE, total - shown.length) })}
             </Btn>
           )}
         </div>

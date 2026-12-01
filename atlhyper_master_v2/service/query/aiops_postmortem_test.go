@@ -10,8 +10,10 @@ import (
 
 type fakePostmortemRepo struct{ statuses map[string]string }
 
-func (f *fakePostmortemRepo) Get(context.Context, string) (*database.IncidentPostmortem, error) { return nil, nil }
-func (f *fakePostmortemRepo) Save(context.Context, *database.IncidentPostmortem) error         { return nil }
+func (f *fakePostmortemRepo) Get(context.Context, string) (*database.IncidentPostmortem, error) {
+	return nil, nil
+}
+func (f *fakePostmortemRepo) Save(context.Context, *database.IncidentPostmortem) error { return nil }
 func (f *fakePostmortemRepo) Statuses(context.Context, []string) (map[string]string, error) {
 	return f.statuses, nil
 }

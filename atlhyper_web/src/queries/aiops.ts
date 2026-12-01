@@ -23,6 +23,7 @@ import {
   releaseIncident,
   listAssignable,
   getIncidentPage,
+  type IncidentListParams,
   getIncidentPatterns,
   getIncidents,
   getIncidentStats,
@@ -187,10 +188,20 @@ export function incidentChainQuery(incidentId: string) {
 }
 
 /** 事件页的列表：前 limit 起（按开始时间倒序，受影响的折叠进源头）与总数；加载更多时 limit 变大，换页期间保留上一份 */
-export function incidentPageQuery(clusterId: string, limit: number) {
+/** 事件列表页的筛选：后端按它筛，各筛选的个数随列表一起返回 */
+export type IncidentFilter = "all" | "active" | "resolved" | "unowned" | "postmortem";
+const FILTER_PARAMS: Record<IncidentFilter, Partial<IncidentListParams>> = {
+  all: {},
+  active: { phase: "active" },
+  resolved: { phase: "resolved" },
+  unowned: { owner: "none" },
+  postmortem: { postmortem: "pending" },
+};
+
+export function incidentPageQuery(clusterId: string, limit: number, filter: IncidentFilter = "all") {
   return queryOptions({
-    queryKey: aiopsKeys.incidentPage(clusterId, limit),
-    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true }, signal),
+    queryKey: aiopsKeys.incidentPage(clusterId, limit, filter),
+    queryFn: ({ signal }) => getIncidentPage({ cluster: clusterId, limit, grouped: true, ...FILTER_PARAMS[filter] }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     placeholderData: (previous, previousQuery) => (isQueryOfCluster(previousQuery, clusterId) ? previous : undefined),
