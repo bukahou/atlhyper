@@ -1,0 +1,23 @@
+/**
+ * 日志页的中文文案。日文在 ui-logs-ja.ts。
+ */
+export const logsZh = {
+  crumb: "日志",
+  title: "日志",
+  desc: "所有服务的日志。可以搜关键词，也可以按级别、服务筛。",
+  search: "搜关键词，回车生效",
+  ask: "让 AtlHyper 帮我找",
+  filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选" },
+  chart: { title: "每个时段的日志条数", sub: "按级别叠起来", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
+  levels: { error: "错误", warn: "警告", info: "信息", other: "其他" } as Record<string, string>,
+  facets: { levels: "级别", services: "服务", namespaces: "命名空间", window5m: "最近 5 分钟", none: "没有。" },
+  list: {
+    title: "日志",
+    hint: "最新的在上面 · 点一行展开",
+    more: "加载更早的",
+    empty: "这个时间范围里没有符合条件的日志。",
+    shown: "共 {total} 条，这里列出 {count} 条",
+  },
+  fields: { service: "服务", time: "时间", scope: "来源", trace: "所在请求", attributes: "字段", resource: "资源" },
+  count: "{n} 条",
+};

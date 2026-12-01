@@ -47,9 +47,26 @@ export interface LogHistogramBucket {
   count: number;              // 该桶内的日志计数
 }
 
+/** 按级别分组的条数（ERROR / SEVERE → error，WARN / WARNING → warn，INFO → info，其余 → other；后端归组） */
+export interface LogLevelCounts {
+  error: number;
+  warn: number;
+  info: number;
+  other: number;
+}
+
+export interface LogHistogramPoint extends LogLevelCounts {
+  timestamp: string;
+}
+
 export interface LogHistogramResult {
   buckets: LogHistogramBucket[];
   intervalMs: number;         // 桶间隔（毫秒）
+  /** 每个桶一点、从早到晚（新版 Agent 才有） */
+  points?: LogHistogramPoint[];
+  /** 这个时间窗的总数与各级别条数（新版 Agent 才有） */
+  total?: number;
+  levels?: LogLevelCounts;
 }
 
 // ============================================================

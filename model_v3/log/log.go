@@ -52,4 +52,37 @@ type HistogramBucket struct {
 type HistogramResult struct {
 	Buckets    []HistogramBucket `json:"buckets"`
 	IntervalMs int64             `json:"intervalMs"`
+	// Points 每个桶一点，按级别分组（error / warn / info / other），时间从早到晚；直接画堆叠柱
+	Points []HistogramPoint `json:"points"`
+	// Total 与 Levels：这个时间窗里的总条数与各级别条数（与 Points 同一批数据）
+	Total  int64       `json:"total"`
+	Levels LevelCounts `json:"levels"`
+}
+
+// HistogramPoint 一个桶里各级别的条数
+type HistogramPoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	LevelCounts
+}
+
+// LevelCounts 按级别分组的条数：ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余（DEBUG 等）算 other
+type LevelCounts struct {
+	Error int64 `json:"error"`
+	Warn  int64 `json:"warn"`
+	Info  int64 `json:"info"`
+	Other int64 `json:"other"`
+}
+
+// Add 把一个级别的条数加进来
+func (c *LevelCounts) Add(severity string, n int64) {
+	switch severity {
+	case "ERROR", "SEVERE":
+		c.Error += n
+	case "WARN", "WARNING":
+		c.Warn += n
+	case "INFO":
+		c.Info += n
+	default:
+		c.Other += n
+	}
 }

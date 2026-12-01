@@ -5,6 +5,7 @@ package observe
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -80,6 +81,17 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 			}
 			traces = filtered
 		}
+	}
+
+	switch r.URL.Query().Get("sort") {
+	case "":
+	case command.TraceSortDurationDesc:
+		sorted := append(traces[:0:0], traces...)
+		sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].DurationMs > sorted[j].DurationMs })
+		traces = sorted
+	default:
+		writeInvalidQuery(w, "invalid sort")
+		return
 	}
 
 	// 分页
@@ -425,14 +437,24 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 }
 
 // traceListParams 链路列表的筛选条件（时间范围由调用方补）
+// traceListParams 指令通道的链路列表参数：sort 取值由指令的 Validate 按允许名单核对（不认识的 400）；
+// limit 不给时取 500（原来的默认），给了按给的（超过指令的上限同样 400）；min_duration 解析不了时不过滤
 func traceListParams(r *http.Request) command.QueryTracesParams {
 	q := r.URL.Query()
-	return command.QueryTracesParams{
+	p := command.QueryTracesParams{
 		SubAction:  command.TraceListTraces,
 		Limit:      500,
 		Service:    q.Get("service"),
 		Operation:  q.Get("operation"),
 		StatusCode: q.Get("status_code"),
 		Method:     q.Get("method"),
+		Sort:       q.Get("sort"),
 	}
+	if v, err := strconv.Atoi(q.Get("limit")); err == nil && v > 0 {
+		p.Limit = v
+	}
+	if v, err := strconv.ParseFloat(q.Get("min_duration"), 64); err == nil && v > 0 {
+		p.MinDurationMs = v
+	}
+	return p
 }

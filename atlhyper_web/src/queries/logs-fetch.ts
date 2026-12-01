@@ -70,5 +70,13 @@ export async function queryLogHistogram(
   return {
     buckets: histogram?.buckets || [],
     intervalMs: histogram?.intervalMs || 0,
+    points: histogram?.points,
+    total: histogram?.total,
+    levels: histogram?.levels,
   };
+}
+
+/** 日志摘要（最近 5 分钟的计数） */
+export async function getLogsSummary(clusterId: string, signal?: AbortSignal) {
+  return (await observeApi.getLogsSummary(clusterId, signal)).data.data;
 }

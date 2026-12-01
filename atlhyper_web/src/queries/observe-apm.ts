@@ -21,6 +21,7 @@ import {
   getServiceTimeSeries,
   getTopology,
   getTraceDetail,
+  getTracesOverview,
   queryTraces,
 } from "./apm-fetch";
 import type { TimeRangeParams } from "@/lib/time-range";
@@ -160,5 +161,16 @@ export function apmTraceDetailQuery(clusterId: string, traceId: string, canReadT
     queryFn: ({ signal }) => getTraceDetail(clusterId, traceId, signal),
     staleTime: Infinity,
     enabled: clusterId !== "" && traceId !== "" && canReadTraces,
+  });
+}
+
+/** 链路页顶上的四个数（只有汇总，0 级可看） */
+export function tracesOverviewQuery(clusterId: string, service: string, range: TimeRangeParams) {
+  return queryOptions({
+    queryKey: apmKeys.overview(clusterId, service, range),
+    queryFn: ({ signal }) => getTracesOverview(clusterId, service, range, signal),
+    refetchInterval: REFRESH.moderate,
+    staleTime: REFRESH.moderate,
+    enabled: clusterId !== "",
   });
 }

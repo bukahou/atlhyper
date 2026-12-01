@@ -280,6 +280,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/stats", observeH.TracesStats)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/topology", observeH.TracesTopology)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", observeH.TracesOverview)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", observeH.TracesOperations)
 
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/summary", observeH.LogsSummary)

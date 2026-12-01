@@ -55,6 +55,10 @@ type Span struct {
 	Resource SpanResource `json:"resource"`
 	Events   []SpanEvent  `json:"events"`
 	Error    *SpanError   `json:"error,omitempty"`
+
+	// 瀑布图用（LayoutSpans 填）：第几层（根为 0）、从整条链路开始到这一段开始过了多少毫秒
+	Depth    int     `json:"depth"`
+	OffsetMs float64 `json:"offsetMs"`
 }
 
 type SpanHTTP struct {

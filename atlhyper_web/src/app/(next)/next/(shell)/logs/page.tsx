@@ -1,0 +1,86 @@
+"use client";
+
+/**
+ * 日志（/next/logs）：搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
+ * 时间范围跟顶栏；筛选只在后端做（后端一次只接受一个级别、一个服务）。
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useSessionReady } from "@/hooks/useSessionReady";
+import { logHistogramQuery, logListQuery, logsSummaryQuery } from "@/queries/observe-logs";
+import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { Btn, Chip } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { PageHeader } from "@/ui/primitives/layout";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
+import { LogHistogram } from "./_parts/LogHistogram";
+import { LogList } from "./_parts/LogList";
+
+const PAGE = 50;
+const MAX = 500;
+
+export default function LogsPage() {
+  const { t } = useI18n();
+  const s = t.ui.logs;
+  useCrumbs([{ label: s.crumb }]);
+  const { clusterId } = useCurrentCluster();
+  const can = useCan();
+  const ready = useSessionReady();
+  const loginHref = useLoginHref();
+  const [range] = useUiRange();
+  const [draft, setDraft] = useState("");
+  const [search, setSearch] = useState("");
+  const [level, setLevel] = useState("");
+  const [service, setService] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const filter = {
+    ...uiRangeParams(range),
+    ...(search ? { search } : {}),
+    ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
+    ...(service ? { services: [service] } : {}),
+  };
+  const histogram = useQuery(logHistogramQuery(clusterId, filter));
+  const summary = useQuery(logsSummaryQuery(clusterId));
+  const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
+  const reset = (fn: () => void) => {
+    fn();
+    setLimit(PAGE);
+  };
+  const filtered = search !== "" || level !== "" || service !== "";
+  return (
+    <main className="content">
+      <PageHeader className="c12" title={s.title} desc={s.desc} />
+      <section className="card pad c12 qbar">
+        <label className="ask-box">
+          <Icon name="search" />
+          <input
+            type="text"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && reset(() => setSearch(draft.trim()))}
+            placeholder={s.search}
+            aria-label={s.search}
+            autoComplete="off"
+          />
+          <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{s.ask}</Btn>
+        </label>
+        {filtered && (
+          <div className="chips">
+            {search && <Chip on onClick={() => reset(() => { setSearch(""); setDraft(""); })}>“{search}” ✕</Chip>}
+            {level && <Chip on onClick={() => reset(() => setLevel(""))}>{s.filters.level}：{s.levels[level]} ✕</Chip>}
+            {service && <Chip on onClick={() => reset(() => setService(""))}>{s.filters.service}：{service} ✕</Chip>}
+          </div>
+        )}
+      </section>
+      <LogHistogram query={histogram} />
+      <LogFacets levels={histogram.data?.levels} summary={summary} level={level} service={service} onLevel={(v) => reset(() => setLevel(v))} onService={(v) => reset(() => setService(v))} />
+      <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} />
+    </main>
+  );
+}

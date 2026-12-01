@@ -154,6 +154,7 @@ export const logsKeys = {
     ["logs", "list", { clusterId, ...params }] as const,
   histogram: (clusterId: string, params: LogHistogramParams) =>
     ["logs", "histogram", { clusterId, ...params }] as const,
+  summary: (clusterId: string) => ["logs", "summary", { clusterId }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
   traceLogs: (clusterId: string, traceId: string, limit: number) =>
     ["logs", "trace-logs", { clusterId, traceId, limit }] as const,
@@ -167,6 +168,8 @@ export const apmKeys = {
     ["apm", "topology", { clusterId, ...range }] as const,
   operations: (clusterId: string, range: TimeRangeParams) =>
     ["apm", "operations", { clusterId, ...range }] as const,
+  overview: (clusterId: string, service: string, range: TimeRangeParams) =>
+    ["apm", "overview", { clusterId, service, ...range }] as const,
   traces: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
     ["apm", "traces", { clusterId, ...filter, ...range }] as const,
   /** 某个操作的链路样本序列（链路详情里前后翻样本用） */

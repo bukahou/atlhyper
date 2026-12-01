@@ -1,0 +1,25 @@
+/**
+ * ログページの日本語文言。形は ui-logs-zh.ts と同じ。
+ */
+import type { logsZh } from "./ui-logs-zh";
+
+export const logsJa: typeof logsZh = {
+  crumb: "ログ",
+  title: "ログ",
+  desc: "すべてのサービスのログ。キーワードで検索したり、レベルやサービスで絞り込んだりできます。",
+  search: "キーワードで検索（Enter で確定）",
+  ask: "AtlHyper に探してもらう",
+  filters: { level: "レベル", service: "サービス", all: "すべて", clear: "絞り込みを解除" },
+  chart: { title: "時間帯ごとのログ件数", sub: "レベル別に積み上げ", empty: "この時間範囲にログはありません。", unit: "件", oldAgent: "このクラスターの Agent は古いバージョンのため、レベル別の集計がありません。" },
+  levels: { error: "エラー", warn: "警告", info: "情報", other: "その他" },
+  facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", window5m: "直近 5 分", none: "ありません。" },
+  list: {
+    title: "ログ",
+    hint: "新しいものが上 · 行をクリックで展開",
+    more: "さらに前を読み込む",
+    empty: "この時間範囲に条件に合うログはありません。",
+    shown: "全 {total} 件中 {count} 件を表示",
+  },
+  fields: { service: "サービス", time: "時刻", scope: "出どころ", trace: "属するリクエスト", attributes: "フィールド", resource: "リソース" },
+  count: "{n} 件",
+};
