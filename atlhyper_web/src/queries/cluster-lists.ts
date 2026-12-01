@@ -3,7 +3,7 @@
  * 约定同 cluster.ts：按默认档轮询、没有集群时不启用。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getDeploymentList, getIngressList, getNamespaceList, getPodList, getServiceList } from "./cluster-fetch";
+import { getConfigMapList, getDeploymentList, getIngressList, getNamespaceList, getPodList, getSecretList, getServiceList } from "./cluster-fetch";
 import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -54,5 +54,27 @@ export function namespaceListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
+  });
+}
+
+/** 全部命名空间的 ConfigMap（只有名字与键名） */
+export function configMapAllQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.configMapList(clusterId, ""),
+    queryFn: ({ signal }) => getConfigMapList({ cluster_id: clusterId, namespace: "" }, signal),
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+/** 全部命名空间的 Secret（只有名字与键名）；没有 secret.read 不发请求 */
+export function secretAllQuery(clusterId: string, canReadSecrets: boolean) {
+  return queryOptions({
+    queryKey: clusterKeys.secretList(clusterId, ""),
+    queryFn: ({ signal }) => getSecretList({ cluster_id: clusterId, namespace: "" }, signal),
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "" && canReadSecrets,
   });
 }
