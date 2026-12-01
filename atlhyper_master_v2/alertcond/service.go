@@ -29,6 +29,9 @@ type Service struct {
 	mu     sync.Mutex
 	states map[string]*condState // 条件 ID → 判断进度
 
+	cmds       CommandRunner // 回放用的历史查询；nil = 回放不了
+	cmdTimeout time.Duration
+
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup

@@ -23,6 +23,10 @@ func (s *stubIncidentQuery) GetAIOpsIncidents(context.Context, aiops.IncidentQue
 	return s.incidents, len(s.incidents), nil
 }
 
+func (s *stubIncidentQuery) GetAIOpsIncidentCounts(context.Context, string, bool) (*aiops.IncidentCounts, error) {
+	return &aiops.IncidentCounts{}, nil
+}
+
 func (s *stubIncidentQuery) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
 	return s.detail, nil
 }

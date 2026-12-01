@@ -62,6 +62,9 @@ import (
 
 var log = logger.Module("Master")
 
+// conditionHistoryTimeout 告警条件回放时，每条历史查询指令最多等多久（7 天的历史在 ClickHouse 里聚合）
+const conditionHistoryTimeout = 30 * time.Second
+
 // Master 是 Master V2 的主结构体
 type Master struct {
 	store        datahub.Store
@@ -227,6 +230,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
+	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})

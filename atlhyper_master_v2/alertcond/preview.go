@@ -1,0 +1,191 @@
+package alertcond
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sort"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
+)
+
+// 节点最多回放几个（「所有节点」时每个节点一条指令）
+const maxPreviewNodes = 20
+
+// CommandRunner 下发查询指令并等结果（operations.CommandService 满足）
+type CommandRunner interface {
+	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)
+}
+
+// SetHistory 接上回放用的历史查询（经 Agent 查 ClickHouse）；没接上时回放返回不支持
+func (s *Service) SetHistory(cmds CommandRunner, timeout time.Duration) {
+	s.cmds, s.cmdTimeout = cmds, timeout
+}
+
+// sample 某个时刻（一个桶）的值
+type sample struct {
+	at    time.Time
+	value float64
+}
+
+// Preview 照这条条件回放过去 7 天：用历史（按桶的平均）逐点判，持续时间按连续过线的桶数算（G3：过线判断与实时同一个函数）
+func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.ConditionPreview, error) {
+	if err := in.Validate(); err != nil {
+		return nil, err
+	}
+	out := &model.ConditionPreview{Fires: []model.ConditionFire{}, DaysBack: model.PreviewDays}
+	if s.cmds == nil || in.Target.Kind == model.ConditionTargetPod {
+		return out, nil // Pod 的历史还没有采集；没接上历史查询时同样回放不了
+	}
+	series, err := s.history(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	out.Supported = true
+	steps, fires := replay(series, in.Op, *in.Threshold, *in.ForSeconds)
+	out.EvaluatedPoints, out.StepSeconds, out.FireCount = steps.points, steps.seconds, len(fires)
+	if len(fires) > model.MaxPreviewFires {
+		fires = fires[len(fires)-model.MaxPreviewFires:] // 留最近的
+	}
+	out.Fires = append(out.Fires, fires...)
+	return out, nil
+}
+
+// history 条件对象过去 7 天的值（每个对象一串，按时间排好）
+func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sample, error) {
+	since := fmt.Sprintf("%dh", model.PreviewDays*24)
+	switch in.Target.Kind {
+	case model.ConditionTargetService:
+		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: in.Target.Name, TimeWindow: command.TimeWindow{Since: since}}
+		var res struct {
+			Points []apm.TimePoint `json:"points"`
+		}
+		if err := s.query(ctx, in.ClusterID, command.ActionQueryTraces, p.ToParams(), p.Validate(), &res); err != nil {
+			return nil, err
+		}
+		var one []sample
+		for _, pt := range res.Points {
+			v, ok := serviceValue(pt, in.Metric)
+			if ok {
+				one = append(one, sample{at: pt.Timestamp, value: v})
+			}
+		}
+		return [][]sample{one}, nil
+	case model.ConditionTargetNode:
+		var out [][]sample
+		for _, node := range s.nodesOf(in) {
+			p := command.QueryMetricsParams{SubAction: command.MetricsGetHistory, NodeName: node, Since: since}
+			var res map[string][]metrics.Point
+			if err := s.query(ctx, in.ClusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
+				return nil, err
+			}
+			var one []sample
+			for _, pt := range res[nodeHistoryKey[in.Metric]] {
+				one = append(one, sample{at: pt.Timestamp, value: pt.Value})
+			}
+			out = append(out, one)
+		}
+		return out, nil
+	}
+	return nil, nil
+}
+
+// nodeHistoryKey 条件指标 → 节点历史里的键
+var nodeHistoryKey = map[string]string{"node.cpu": "cpu", "node.memory": "memory", "node.disk": "disk", "node.temperature": "temp"}
+
+func serviceValue(pt apm.TimePoint, metric string) (float64, bool) {
+	switch metric {
+	case "service.error_rate":
+		return (1 - pt.SuccessRate) * 100, pt.RPS > 0
+	case "service.p95":
+		return pt.P95Ms, pt.RPS > 0
+	case "service.rps":
+		return pt.RPS, true
+	}
+	return 0, false
+}
+
+// nodesOf 要回放的节点：给了名字就是它，否则是快照里的全部节点（最多 20 个）
+func (s *Service) nodesOf(in model.ConditionInput) []string {
+	if in.Target.Name != "" {
+		return []string{in.Target.Name}
+	}
+	snap, err := s.snaps.GetSnapshot(in.ClusterID)
+	if err != nil || snap == nil {
+		return nil
+	}
+	var names []string
+	for i := range snap.Nodes {
+		if len(names) == maxPreviewNodes {
+			break
+		}
+		names = append(names, snap.Nodes[i].GetName())
+	}
+	return names
+}
+
+func (s *Service) query(ctx context.Context, clusterID, action string, params map[string]any, invalid error, out any) error {
+	if invalid != nil {
+		return fmt.Errorf("%w：%v", model.ErrConditionInvalid, invalid)
+	}
+	res, err := s.cmds.ExecuteCommandSync(ctx, &model.CreateCommandRequest{ClusterID: clusterID, Action: action, Source: command.SourceWeb, Params: params}, s.cmdTimeout)
+	if err != nil {
+		return fmt.Errorf("查历史: %w", err)
+	}
+	if !res.Success {
+		return fmt.Errorf("查历史失败: %s", res.Error)
+	}
+	if err := json.Unmarshal([]byte(res.Output), out); err != nil {
+		return fmt.Errorf("解析历史: %w", err)
+	}
+	return nil
+}
+
+type stepInfo struct{ points, seconds int }
+
+// replay 把各对象的历史按时间对齐（同一桶里任一对象过线就算过线），连续过线够 forSeconds 记一次触发
+func replay(series [][]sample, op string, threshold float64, forSeconds int) (stepInfo, []model.ConditionFire) {
+	breachedAt := map[time.Time]bool{}
+	for _, one := range series {
+		for _, sm := range one {
+			if model.ConditionBreached(op, sm.value, threshold) {
+				breachedAt[sm.at] = true
+			} else if _, ok := breachedAt[sm.at]; !ok {
+				breachedAt[sm.at] = false
+			}
+		}
+	}
+	times := make([]time.Time, 0, len(breachedAt))
+	for at := range breachedAt {
+		times = append(times, at)
+	}
+	sort.Slice(times, func(i, j int) bool { return times[i].Before(times[j]) })
+	step := 0
+	if len(times) > 1 {
+		step = int(times[1].Sub(times[0]).Seconds())
+		for i := 2; i < len(times); i++ {
+			step = min(step, int(times[i].Sub(times[i-1]).Seconds()))
+		}
+	}
+	var fires []model.ConditionFire
+	for i := 0; i < len(times); {
+		if !breachedAt[times[i]] {
+			i++
+			continue
+		}
+		j := i
+		for j+1 < len(times) && breachedAt[times[j+1]] && int(times[j+1].Sub(times[j]).Seconds()) <= step {
+			j++
+		}
+		dur := (j - i + 1) * max(step, 1)
+		if dur >= forSeconds {
+			fires = append(fires, model.ConditionFire{At: times[i].UTC().Format(time.RFC3339), DurationSeconds: dur})
+		}
+		i = j + 1
+	}
+	return stepInfo{points: len(times), seconds: step}, fires
+}

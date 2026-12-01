@@ -42,6 +42,10 @@ func (f *fakeConditions) Update(_ context.Context, id string, _ model.ConditionI
 }
 func (f *fakeConditions) Delete(_ context.Context, id string) error   { f.id = id; return f.err }
 func (f *fakeConditions) Name(context.Context, string) (string, bool) { return "", false }
+func (f *fakeConditions) Preview(context.Context, model.ConditionInput) (*model.ConditionPreview, error) {
+	return &model.ConditionPreview{Supported: true, Fires: []model.ConditionFire{{At: "2026-11-26T10:00:00Z", DurationSeconds: 3600}}, FireCount: 1,
+		EvaluatedPoints: 168, StepSeconds: 3600, DaysBack: 7}, f.err
+}
 
 const conditionBody = `{"clusterId":"c1","name":"下单错误率","source":"metric","target":{"kind":"service","namespace":"shop","name":"checkout"},` +
 	`"metric":"service.error_rate","op":"gt","threshold":5,"forSeconds":300,"severity":"critical","enabled":true}`
@@ -54,6 +58,7 @@ func TestConditions_Responses(t *testing.T) {
 		mux.HandleFunc("POST /api/v2/notify/conditions", h.Create)
 		mux.HandleFunc("PUT /api/v2/notify/conditions/{id}", h.Update)
 		mux.HandleFunc("DELETE /api/v2/notify/conditions/{id}", h.Delete)
+		mux.HandleFunc("POST /api/v2/notify/conditions/preview", h.Preview)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 		return rec
@@ -74,6 +79,11 @@ func TestConditions_Responses(t *testing.T) {
 		t.Fatalf("修改：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodPut, "/api/v2/notify/conditions/{id}", http.StatusOK, rec.Body.Bytes())
+	rec = serve(ok, http.MethodPost, "/api/v2/notify/conditions/preview", conditionBody)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("回放：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/notify/conditions/preview", http.StatusOK, rec.Body.Bytes())
 	if rec := serve(ok, http.MethodDelete, "/api/v2/notify/conditions/cond-1", ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("删除：%d", rec.Code)
 	}
