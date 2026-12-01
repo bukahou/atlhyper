@@ -8,14 +8,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { incidentsOverviewQuery, incidentsQuery } from "@/queries/aiops";
+import { incidentPageQuery, incidentsOverviewQuery } from "@/queries/aiops";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { isActive } from "@/ui/incidents/format";
-import { Chip, Dot } from "@/ui/primitives/basic";
+import { Btn, Chip, Dot } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -23,6 +23,7 @@ import { IncidentStats } from "./_parts/IncidentStats";
 import { IncidentTable } from "./_parts/IncidentTable";
 
 type Filter = "all" | "active" | "recovered";
+const PAGE = 50;
 const deviceTz = () => {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -38,11 +39,14 @@ export default function IncidentsPage() {
   const { clusterId } = useCurrentCluster();
   const [tz] = useState(deviceTz);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));
-  const list = useQuery(incidentsQuery(clusterId, "", true));
+  const [limit, setLimit] = useState(PAGE);
+  const list = useQuery(incidentPageQuery(clusterId, limit));
   const insight = useQuery(insightQuery("incidents", clusterId));
   const [filter, setFilter] = useState<Filter>("all");
-  const all = list.data ?? [];
-  const active = all.filter((x) => isActive(x.state)).length;
+  const all = list.data?.incidents ?? [];
+  const total = list.data?.total ?? 0;
+  // 筹码上的数用后端的：总数来自列表接口，进行中来自汇总；已加载的那几页只用来即时筛
+  const active = overview.data?.active ?? 0;
   const shown = filter === "all" ? all : all.filter((x) => (filter === "active") === isActive(x.state));
   const d = overview.data;
   return (
@@ -53,9 +57,9 @@ export default function IncidentsPage() {
         desc={s.desc}
         actions={
           <span className="row wrap">
-            <Chip on={filter === "all"} onClick={() => setFilter("all")}>{s.filters.all} <b>{all.length}</b></Chip>
+            <Chip on={filter === "all"} onClick={() => setFilter("all")}>{s.filters.all} <b>{total}</b></Chip>
             <Chip on={filter === "active"} onClick={() => setFilter("active")}>{s.filters.active} <b>{active}</b></Chip>
-            <Chip on={filter === "recovered"} onClick={() => setFilter("recovered")}>{s.filters.recovered} <b>{all.length - active}</b></Chip>
+            <Chip on={filter === "recovered"} onClick={() => setFilter("recovered")}>{s.filters.recovered} <b>{Math.max(0, total - active)}</b></Chip>
           </span>
         }
       />
@@ -110,6 +114,14 @@ export default function IncidentsPage() {
         <QueryBlock query={list} requireCluster isEmpty={() => shown.length === 0} empty={s.table.empty}>
           {() => <IncidentTable incidents={shown} />}
         </QueryBlock>
+        <div className="card-ft">
+          <span>{fill(s.table.loaded, { n: all.length, total })}</span>
+          {all.length < total && (
+            <Btn small onClick={() => setLimit((n) => n + PAGE)} disabled={list.isFetching}>
+              {fill(s.table.more, { n: Math.min(PAGE, total - all.length) })}
+            </Btn>
+          )}
+        </div>
       </Card>
     </main>
   );

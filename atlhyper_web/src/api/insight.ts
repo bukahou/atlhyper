@@ -15,3 +15,11 @@ export type InsightScope = "infra" | "node" | "resource" | "services" | "service
 export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal) {
   return get<Insight>(`/api/v2/insights/${scope}`, { cluster_id: clusterId, ...(key ? { key } : {}) }, signal);
 }
+
+/** 总览简报（GET /api/v2/overview/brief）：状态、标题与正文、建议的问题、四个数与共用时间轴，都是代码 + 参数 */
+export type OverviewBrief = components["schemas"]["OverviewBrief"];
+export type BriefKPI = components["schemas"]["BriefKPI"];
+
+export async function getOverviewBrief(clusterId: string, signal?: AbortSignal): Promise<OverviewBrief> {
+  return (await get<OverviewBrief>("/api/v2/overview/brief", { cluster_id: clusterId }, signal)).data;
+}

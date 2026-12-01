@@ -352,6 +352,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/overview/brief:
+    get:
+      operationId: getOverviewBrief
+      summary: 总览简报（状态、标题与正文、建议的问题、请求量 / 错误率 / P95 / 风险分四个数与最近 1 小时的曲线），按规则生成
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OverviewBrief'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 集群还没有上报数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/chain:
     get:
       operationId: getIncidentChain
@@ -2178,6 +2204,82 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    OverviewBrief:
+      type: object
+      additionalProperties: false
+      required: [state, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
+      properties:
+        state:
+          type: string
+          enum: [incident, calm]
+        since:
+          type: string
+          format: date-time
+          nullable: true
+          description: 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件恢复的时刻（14 天内没有为 null）
+        generatedAt:
+          type: string
+          format: date-time
+        basis:
+          type: array
+          description: 依据了哪些信号
+          items:
+            type: string
+            enum: [traces, metrics, logs, k8s_events]
+        tone:
+          type: string
+          enum: [ok, warn, crit]
+        title:
+          $ref: '#/components/schemas/InsightPhrase'
+        body:
+          type: array
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        incidentId:
+          type: string
+          nullable: true
+          description: 有事件时指向最早那起进行中的事件
+        suggestions:
+          type: array
+          description: 建议的问题（点了等于在提问框里问这句）
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
+        minutes:
+          type: array
+          description: 四条曲线共用的时间轴（最近 1 小时每分钟），各曲线与它一一对应
+          items:
+            type: string
+            format: date-time
+        kpis:
+          type: array
+          items:
+            $ref: '#/components/schemas/BriefKPI'
+    BriefKPI:
+      type: object
+      additionalProperties: false
+      required: [key, value, unit, tone, note, series]
+      properties:
+        key:
+          type: string
+          enum: [rps, error_rate, p95, risk]
+        value:
+          type: number
+          nullable: true
+          description: 最近一分钟的值；没有数据为 null
+        unit:
+          type: string
+          enum: [rps, percent, ms, score]
+        tone:
+          type: string
+          enum: [ok, warn, crit]
+        note:
+          $ref: '#/components/schemas/InsightPhrase'
+        series:
+          type: array
+          description: 与 minutes 一一对应，缺的为 null
+          items:
+            type: number
+            nullable: true
     IncidentChain:
       type: object
       required: [incidentId, window, timestamps, propagationSeconds, lanes]
@@ -2290,7 +2392,7 @@ components:
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeFirst, last7d, last7dSevere, mttrSeconds, mttrPrevWeekSeconds, recurring, daily]
+      required: [tz, active, activeFirst, last7d, last7dSevere, mttrSeconds, mttrPrevWeekSeconds, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
@@ -2323,6 +2425,11 @@ components:
         mttrPrevWeekSeconds:
           type: number
           nullable: true
+        lastResolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最近 14 天里最后一起事件恢复的时刻；没有时为 null
         recurring:
           type: array
           description: 30 天内出事最多的主体，最多 3 个
@@ -3040,6 +3147,30 @@ components:
       - incidents.quiet_week
       - incidents.mttr
       - incidents.recurring
+      - ask.error_budget
+      - ask.happened_before
+      - ask.how_to_fix
+      - ask.last_24h
+      - ask.tightest_node
+      - ask.who_else_affected
+      - brief.calm
+      - brief.calm_plain
+      - brief.incident_members
+      - brief.incident_more
+      - brief.incident_plain
+      - brief.incident_restarts
+      - brief.incident_root
+      - brief.incident_signal
+      - brief.ingress_status
+      - brief.quiet_week
+      - brief.recent_incidents
+      - brief.tightest_node
+      - kpi.down
+      - kpi.no_data
+      - kpi.pulled_by
+      - kpi.risk_top
+      - kpi.steady
+      - kpi.up
     InsightAction:
       type: object
       additionalProperties: false

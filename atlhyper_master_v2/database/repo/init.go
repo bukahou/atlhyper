@@ -53,6 +53,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.AIOpsBaseline = newAIOpsBaselineRepo(db.Conn, dialect.AIOpsBaseline())
 	db.AIOpsGraph = newAIOpsGraphRepo(db.Conn, dialect.AIOpsGraph())
 	db.AIOpsIncident = newAIOpsIncidentRepo(db.Conn, dialect.AIOpsIncident())
+	db.AIOpsRiskHistory = newAIOpsRiskHistoryRepo(db.Conn, dialect.AIOpsRiskHistory())
 
 	db.GitHubInstall = newGitHubInstallRepo(db.Conn, dialect.GitHubInstall())
 	db.RepoConfig = newRepoConfigRepo(db.Conn, dialect.RepoConfig())

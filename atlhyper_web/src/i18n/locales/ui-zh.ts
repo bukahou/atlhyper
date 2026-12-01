@@ -11,6 +11,7 @@ import { logsZh } from "./ui-logs-zh";
 import { tracesZh } from "./ui-traces-zh";
 import { sloZh } from "./ui-slo-zh";
 import { incidentsZh } from "./ui-incidents-zh";
+import { homeZh } from "./ui-home-zh";
 
 export const uiZh = {
   insight: insightZh,
@@ -22,6 +23,7 @@ export const uiZh = {
   traces: tracesZh,
   slo: sloZh,
   incidents: incidentsZh,
+  home: homeZh,
   common: {
     save: "保存",
     cancel: "取消",
@@ -133,16 +135,6 @@ export const uiZh = {
     askNew: "新建调查",
     askHint: "向 AtlHyper 提问",
     page: "页面",
-  },
-  preview: {
-    crumb: "新界面",
-    title: "新界面（开发中）",
-    desc: "新旧两套界面并行：做好的页面在这里，没做好的导航项暂时打开旧界面。",
-    line: "这一期做好的是外壳、设置的七页和登录页。总览、事件、服务等页面在后面几期陆续换成新的。",
-    ready: "已经可以看的页面",
-    login: "登录",
-    loginDesc: "账号密码或外部身份登录",
-    kitDesc: "颜色、字、组件和页面的各种状态",
   },
   notify: {
     tabs: { recv: "接收人", rule: "规则", silence: "静默", sent: "发送记录", policy: "策略" },

@@ -29,7 +29,7 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 			},
 		}
 		sloIngress := []slo.IngressSLO{
-			{ServiceKey: "api-gw", RPS: float64(100 + i*10), SuccessRate: 99.5, P50Ms: 5.0, P99Ms: 15.0, ErrorRate: 0.5},
+			{ServiceKey: "api-gw", RPS: float64(100 + i*10), SuccessRate: 99.5, P50Ms: 5.0, P95Ms: 11.0, P99Ms: 15.0, ErrorRate: 0.5},
 		}
 		apmServices := []apm.APMService{
 			{Name: "gateway", Namespace: "default", RPS: 200, SuccessRate: 99.0, AvgDurationMs: 10, P99Ms: 50, ErrorCount: 2},
@@ -120,6 +120,9 @@ func TestConcentrator_IngestAndFlush(t *testing.T) {
 	}
 	if sloPt.P50Ms != 5.0 {
 		t.Errorf("expected P50Ms 5.0, got %f", sloPt.P50Ms)
+	}
+	if sloPt.P95Ms != 11.0 {
+		t.Errorf("expected P95Ms 11.0, got %f", sloPt.P95Ms)
 	}
 	if sloPt.ErrorRate != 0.5 {
 		t.Errorf("expected ErrorRate 0.5, got %f", sloPt.ErrorRate)

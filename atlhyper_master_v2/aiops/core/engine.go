@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"sync"
 	"time"
@@ -36,6 +37,8 @@ type engine struct {
 	incidentStore *incident.Store
 	graphRepo     database.AIOpsGraphRepository
 	graphSaver    *graphSnapshotSaver // Start 时创建
+	riskRepo      database.AIOpsRiskHistoryRepository
+	riskHistory   *riskHistoryRecorder // Start 时创建；riskRepo 为 nil 时不记
 	sloRepo       database.SLORepository
 
 	// 事件进行中累计证据的节流（同一事件每分钟最多一次）
@@ -143,6 +146,9 @@ func (e *engine) OnSnapshot(clusterID string) {
 			log.Debug("集群风险评分", "cluster", clusterID,
 				"risk", clusterRisk.Risk, "level", clusterRisk.Level,
 				"anomalies", clusterRisk.AnomalyCount)
+			if e.riskHistory != nil {
+				e.riskHistory.Observe(clusterID, clusterRisk.Risk, time.Now())
+			}
 		}
 
 		// 4. 状态机评估（以主体为单位）
@@ -371,6 +377,22 @@ func (e *engine) GetIncidentDetail(ctx context.Context, incidentID string) *aiop
 	return e.incidentStore.GetIncident(ctx, incidentID)
 }
 
+// GetClusterRiskSeries 集群风险分 since 之后每分钟的点
+func (e *engine) GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]aiops.RiskPoint, error) {
+	if e.riskRepo == nil {
+		return []aiops.RiskPoint{}, nil
+	}
+	rows, err := e.riskRepo.ListSince(ctx, clusterID, since)
+	if err != nil {
+		return nil, fmt.Errorf("读集群 %s 的风险分历史: %w", clusterID, err)
+	}
+	out := make([]aiops.RiskPoint, len(rows))
+	for i, p := range rows {
+		out[i] = aiops.RiskPoint{At: p.At, Score: p.Score}
+	}
+	return out, nil
+}
+
 // GetIncidentSignals 事件里每个成员各自的异常指标
 func (e *engine) GetIncidentSignals(ctx context.Context, incidentID string) ([]aiops.MemberSignal, error) {
 	return e.incidentStore.MemberSignals(ctx, incidentID)
@@ -422,6 +444,9 @@ func (e *engine) Start(ctx context.Context) error {
 	// 4. 启动定期 flush + Recovery→Stable 检查 goroutine
 	e.bgCtx, e.cancel = context.WithCancel(context.Background())
 	e.graphSaver = newGraphSnapshotSaver(e.bgCtx, e.graphRepo)
+	if e.riskRepo != nil {
+		e.riskHistory = newRiskHistoryRecorder(e.bgCtx, e.riskRepo)
+	}
 
 	// 5. 恢复拓扑归并的有效关联（订阅者据此重建抑制）
 	e.reloadLinks()
@@ -446,6 +471,9 @@ func (e *engine) Stop() error {
 	e.wg.Wait()
 	if e.graphSaver != nil {
 		e.graphSaver.wait()
+	}
+	if e.riskHistory != nil {
+		e.riskHistory.wait()
 	}
 
 	// 退出前再试一次积压的事件写入；仍写不进去的只能丢弃（队列只在内存里）

@@ -1,0 +1,121 @@
+package query
+
+import (
+	"context"
+	"sort"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+)
+
+const overviewMinutes = 60
+
+// GetOverviewSignals 总览简报用的全站数据：入口 SLO 每分钟的预聚合加成全站序列，加上入口达标数、最吃紧的节点、有哪些信号
+func (q *OTelQuery) GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if snap == nil {
+		return nil, model.ErrSnapshotNotReady
+	}
+	return overviewSignals(snap), nil
+}
+
+func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
+	out := &model.OverviewSignals{Ingresses: []model.IngressNow{}, Basis: basisOf(snap)}
+	otel := snap.OTel
+	if otel == nil {
+		return out
+	}
+	siteSeries(out, otel.SLOTimeSeries)
+	for _, in := range otel.SLOIngress {
+		name := in.DisplayName
+		if name == "" {
+			name = in.ServiceKey
+		}
+		out.Ingresses = append(out.Ingresses, model.IngressNow{Name: name, RPS: in.RPS, P95Ms: in.P95Ms})
+	}
+	sort.SliceStable(out.Ingresses, func(i, j int) bool { return out.Ingresses[i].P95Ms > out.Ingresses[j].P95Ms })
+	if otel.SLOSummary != nil {
+		out.IngressTotal, out.IngressHealthy = otel.SLOSummary.TotalServices, otel.SLOSummary.HealthyServices
+	}
+	for _, n := range otel.MetricsNodes {
+		if out.Tightest == nil || n.Memory.UsagePct > out.Tightest.MemPct {
+			out.Tightest = &model.NodeUsage{Name: n.NodeName, MemPct: n.Memory.UsagePct}
+		}
+	}
+	return out
+}
+
+// siteSeries 把各入口每分钟的点加成全站：请求量相加，错误率与 P95 按请求量加权
+func siteSeries(out *model.OverviewSignals, series []cluster.SLOServiceTimeSeries) {
+	type acc struct{ rps, errW, p95W, p95RPS float64 }
+	byMinute := map[time.Time]*acc{}
+	var latest time.Time
+	for _, s := range series {
+		for _, p := range s.Points {
+			m := p.Timestamp.UTC().Truncate(time.Minute)
+			a := byMinute[m]
+			if a == nil {
+				a = &acc{}
+				byMinute[m] = a
+			}
+			a.rps += p.RPS
+			a.errW += p.RPS * p.ErrorRate
+			if p.P95Ms > 0 {
+				a.p95W += p.RPS * p.P95Ms
+				a.p95RPS += p.RPS
+			}
+			if m.After(latest) {
+				latest = m
+			}
+		}
+	}
+	if latest.IsZero() {
+		return
+	}
+	for i := overviewMinutes - 1; i >= 0; i-- {
+		m := latest.Add(-time.Duration(i) * time.Minute)
+		out.Minutes = append(out.Minutes, m)
+		a := byMinute[m]
+		if a == nil {
+			out.RPS, out.ErrorPct, out.P95Ms = append(out.RPS, nil), append(out.ErrorPct, nil), append(out.P95Ms, nil)
+			continue
+		}
+		out.RPS = append(out.RPS, ptr(a.rps))
+		if a.rps > 0 {
+			out.ErrorPct = append(out.ErrorPct, ptr(a.errW/a.rps))
+		} else {
+			out.ErrorPct = append(out.ErrorPct, nil)
+		}
+		if a.p95RPS > 0 {
+			out.P95Ms = append(out.P95Ms, ptr(a.p95W/a.p95RPS))
+		} else {
+			out.P95Ms = append(out.P95Ms, nil)
+		}
+	}
+}
+
+// basisOf 快照里有哪些信号（简报写「依据链路、指标……」）
+func basisOf(snap *cluster.ClusterSnapshot) []string {
+	basis := []string{}
+	if o := snap.OTel; o != nil {
+		if len(o.APMServices) > 0 {
+			basis = append(basis, "traces")
+		}
+		if len(o.MetricsNodes) > 0 || len(o.SLOIngress) > 0 {
+			basis = append(basis, "metrics")
+		}
+		if o.LogsSummary != nil && o.LogsSummary.TotalEntries > 0 {
+			basis = append(basis, "logs")
+		}
+	}
+	if len(snap.Events) > 0 {
+		basis = append(basis, "k8s_events")
+	}
+	return basis
+}
+
+func ptr(v float64) *float64 { return &v }

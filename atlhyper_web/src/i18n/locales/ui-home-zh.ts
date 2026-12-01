@@ -1,0 +1,22 @@
+/**
+ * 总览（新界面首页）的中文文案。日文在 ui-home-ja.ts。简报的句子模板在 ui-insight-*（与每页那句共用）。
+ */
+export const homeZh = {
+  crumb: "总览",
+  aitag: "AtlHyper 简报",
+  generated: "{time} 生成",
+  basisLead: "依据",
+  basis: { traces: "链路", metrics: "指标", logs: "日志", k8s_events: "K8s 事件" } as Record<string, string>,
+  pill: { incident: "事件进行中 · 已持续 {d}", incidentNoSince: "事件进行中", calm: "一切正常 · 已连续 {d} 没有事件", calmNoSince: "一切正常" },
+  actions: { viewIncident: "查看事件", incidents: "看事件回顾", ask: "继续调查", askCalm: "问点什么" },
+  chain: { title: "故障是怎么传过来的", sub: "红点是每一环开始出问题的时刻", fromRoot: "从源头传到最后一环" },
+  p95: { title: "全站 · P95 延迟", sub: "最近 1 小时，按入口请求量加权", empty: "最近 1 小时没有入口的延迟数据。" },
+  unavailable: "还生成不了简报：这个集群还没有数据。",
+  kpi: { rps: "请求量", error_rate: "错误率", p95: "P95 延迟", risk: "风险分" } as Record<string, string>,
+  units: { percent: "%", score: "/ 100" } as Record<string, string>,
+  services: { title: "服务", aside: "{n} 个 · 全部 →", empty: "最近 15 分钟没有服务的链路数据。" },
+  ingress: { title: "对外入口", aside: "{n} 个 · SLO →", empty: "还没有入口的 SLO 数据。" },
+  nodes: { title: "节点", aside: "{n} 个 · 基础设施 →", cpu: "CPU", mem: "内存", disk: "磁盘", pods: "{n} 个 Pod", empty: "还没有节点指标。" },
+  logs: { title: "日志", aside: "日志 →", total: "{n} 条", errors: "最近 5 分钟，其中错误 {n} 条", top: "条数最多的服务 · {service} · {n} 条", empty: "最近没有日志。" },
+  incidents: { title: "事件", aside: "全部 →", empty: "最近没有事件。", ongoing: "已持续 {d}", recovered: "持续 {d} 后恢复" },
+};

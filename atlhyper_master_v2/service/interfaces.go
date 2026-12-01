@@ -65,6 +65,8 @@ type QueryOTel interface {
 	GetNodeComparison(ctx context.Context, clusterID string) (*model.NodeComparisonResponse, error)
 	// GetSignalFreshness 各信号的数据新鲜度，用于区分「没有流量」和「采集挂了」
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)
+	// GetOverviewSignals 总览简报用的全站数据（每分钟的全站请求量 / 错误率 / P95 等）；没有快照时 model.ErrSnapshotNotReady
+	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
 }
 
 // QuerySLO SLO 服务网格查询 + SLO 目标/路由映射查询

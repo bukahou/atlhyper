@@ -23,6 +23,8 @@ type Engine interface {
 
 	// GetClusterRisk 获取集群风险评分
 	GetClusterRisk(clusterID string) *ClusterRisk
+	// GetClusterRiskSeries 集群风险分 since 之后每分钟的点（按时间升序；读库失败返回 error）
+	GetClusterRiskSeries(ctx context.Context, clusterID string, since time.Time) ([]RiskPoint, error)
 
 	// GetEntityRisks 获取实体风险列表（支持排序和分页）
 	GetEntityRisks(clusterID, sortBy string, limit int) []*EntityRisk

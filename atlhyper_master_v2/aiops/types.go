@@ -193,6 +193,8 @@ type ClusterRisk struct {
 	TotalEntities int           `json:"totalEntities"` // 图中总实体数
 	AnomalyCount  int           `json:"anomalyCount"`  // 当前异常实体数
 	UpdatedAt     int64         `json:"updatedAt"`
+	// Series 最近 1 小时每分钟的风险分（查询层补上；引擎内部不填）
+	Series []RiskPoint `json:"series"`
 }
 
 // EntityRiskDetail 实体风险详情
@@ -711,4 +713,10 @@ type MemberSignal struct {
 	LastSeen  time.Time `json:"lastSeen"`
 	Hits      int       `json:"hits"`
 	MaxScore  float64   `json:"maxScore"`
+}
+
+// RiskPoint 集群风险分的一点（每分钟一点，0–100）
+type RiskPoint struct {
+	At    time.Time `json:"at"`
+	Score float64   `json:"score"`
 }

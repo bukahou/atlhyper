@@ -1,0 +1,140 @@
+"use client";
+
+/**
+ * 总览顶上的简报：左边状态、标题、正文与按钮（都按后端的代码拼），右边有事件时是那起事件的故障链，平静时是全站 P95；
+ * 下面是建议的问题（点了打开对话）。
+ */
+import type { UseQueryResult } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import type { OverviewBrief } from "@/api/insight";
+import { useI18n } from "@/i18n/context";
+import { incidentChainQuery } from "@/queries/aiops";
+import { ChainChart } from "@/ui/charts/ChainChart";
+import { TimeChart } from "@/ui/charts/TimeChart";
+import { msText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { delayLabel, durationLabel } from "@/ui/incidents/format";
+import { useChainLanes } from "@/ui/incidents/useChainLanes";
+import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { Btn, Pill, Skeleton, UiLink } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { paths } from "@/ui/paths";
+
+const TONE = { ok: "ok", warn: "warn", crit: "crit" } as const;
+
+function HeroChain({ incidentId }: { incidentId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home;
+  const c = t.ui.incidents.chain;
+  const chain = useQuery(incidentChainQuery(incidentId));
+  const lanes = useChainLanes(true);
+  const x = chain.data;
+  return (
+    <>
+      <div className="chart-hd">
+        <div>
+          <b>{h.chain.title}</b>
+          <span>{h.chain.sub}</span>
+        </div>
+        {x?.propagationSeconds != null && (
+          <div className="big">
+            <strong>{delayLabel(x.propagationSeconds, c.delay)}</strong>
+            <em className="crit">
+              <i />
+              {h.chain.fromRoot}
+            </em>
+          </div>
+        )}
+      </div>
+      {x ? x.lanes.length > 0 ? <ChainChart compact rowH={40} lanes={lanes(x)} times={x.timestamps} label={h.chain.title} /> : <div className="empty">{c.empty}</div> : <Skeleton width="100%" />}
+    </>
+  );
+}
+
+function HeroP95({ brief }: { brief: OverviewBrief }) {
+  const { t } = useI18n();
+  const h = t.ui.home;
+  const p95 = brief.kpis.find((k) => k.key === "p95");
+  const points = (p95?.series ?? []).flatMap((v, i) => (v === null || v === undefined || !brief.minutes[i] ? [] : [{ t: Date.parse(brief.minutes[i]), v }]));
+  return (
+    <>
+      <div className="chart-hd">
+        <div>
+          <b>{h.p95.title}</b>
+          <span>{h.p95.sub}</span>
+        </div>
+        {p95?.value != null && (
+          <div className="big">
+            <strong>{msText(p95.value, t.ui.services.units)}</strong>
+          </div>
+        )}
+      </div>
+      <TimeChart points={points} format={(v) => msText(v, t.ui.services.units)} label={h.p95.title} empty={h.p95.empty} />
+    </>
+  );
+}
+
+export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
+  const { t } = useI18n();
+  const h = t.ui.home;
+  const text = usePhraseText();
+  const now = useNow(60_000);
+  const b = query.data;
+  if (!b) {
+    return (
+      <section className="hero c12">
+        <div className="hero-l">{query.isPending ? <Skeleton width="60%" /> : <p className="hero-p">{h.unavailable}</p>}</div>
+      </section>
+    );
+  }
+  const incident = b.state === "incident";
+  const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : null;
+  const pill = incident ? (since ? fill(h.pill.incident, { d: since }) : h.pill.incidentNoSince) : since ? fill(h.pill.calm, { d: since }) : h.pill.calmNoSince;
+  return (
+    <section className="hero c12" data-tone={b.tone}>
+      <div className="hero-l">
+        <div className="hero-meta">
+          <span className="aitag">
+            <Icon name="spark" />
+            {h.aitag}
+          </span>
+          <span>
+            {fill(h.generated, { time: shortDateTime(b.generatedAt, now) })}
+            {b.basis.length > 0 && ` · ${h.basisLead} ${b.basis.map((x) => h.basis[x] ?? x).join("、")}`}
+          </span>
+        </div>
+        <Pill tone={TONE[b.tone]} pulse={incident}>
+          {pill}
+        </Pill>
+        <h1>{text(b.title)}</h1>
+        {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join("")}</p>}
+        <div className="hero-act">
+          {incident && b.incidentId ? (
+            <Btn variant="primary" href={paths.incident(b.incidentId)}>
+              {h.actions.viewIncident}
+            </Btn>
+          ) : (
+            <Btn variant="primary" href={paths.incidents()}>
+              {h.actions.incidents}
+            </Btn>
+          )}
+          <Btn href={paths.ask()} icon="spark">
+            {incident ? h.actions.ask : h.actions.askCalm}
+          </Btn>
+        </div>
+      </div>
+      <div className="hero-r">{incident && b.incidentId ? <HeroChain incidentId={b.incidentId} /> : <HeroP95 brief={b} />}</div>
+      <div className="hero-ask">
+        <div className="chips">
+          {b.suggestions.map((s) => (
+            <UiLink key={s.code} className="chip" href={paths.ask()}>
+              {text(s)}
+            </UiLink>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

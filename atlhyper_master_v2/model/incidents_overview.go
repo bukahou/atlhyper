@@ -14,6 +14,8 @@ type IncidentsOverview struct {
 	// MTTRSeconds 最近 7 天已恢复事件的平均持续；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null
 	MTTRSeconds         *float64 `json:"mttrSeconds"`
 	MTTRPrevWeekSeconds *float64 `json:"mttrPrevWeekSeconds"`
+	// LastResolvedAt 最近 14 天里最后一起事件恢复的时刻（UTC 的 RFC 3339）；没有时为 null
+	LastResolvedAt *string `json:"lastResolvedAt"`
 	// Recurring 30 天内出事最多的主体（根因实体），最多 3 个
 	Recurring []SubjectCount `json:"recurring"`
 	// Daily 最近 7 天每天的事件数（按开始时间），从早到晚

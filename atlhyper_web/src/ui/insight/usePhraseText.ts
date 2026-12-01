@@ -1,0 +1,32 @@
+"use client";
+
+/**
+ * 后端给的一句（代码 + 参数）→ 当前语言的文字：参数里的代码换成显示名、数换成显示写法，再按 t.ui.insight.codes 的模板拼。
+ * 只做展示映射，不做判断。每页那句结论与总览简报共用。
+ */
+import type { InsightPhrase } from "@/api/insight";
+import { useI18n } from "@/i18n/context";
+import { msText, rpsText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+
+type Params = Record<string, string | number>;
+
+export function usePhraseText(): (p: InsightPhrase) => string {
+  const { t } = useI18n();
+  const ti = t.ui.insight;
+  return (p) => {
+    const params = { ...(p.params as Params) };
+    if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
+    if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
+    if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
+    if (typeof params.signal === "string") params.signal = (t.aiops.detail.signalPhrase as Record<string, string>)[params.signal] ?? params.signal;
+    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v !== "number") continue;
+      if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
+      else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
+      else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));
+    }
+    return fill(ti.codes[p.code], params);
+  };
+}

@@ -12,7 +12,6 @@ const ui = (path = "") => `${UI_BASE}${path}`;
 
 /** 还没做出来、暂时指向旧界面的页面 */
 const LEGACY = {
-  home: "/overview",
   ask: "/aiops/chat",
 } as const;
 
@@ -27,7 +26,7 @@ export const NOTIFY_TABS: NotifyTab[] = ["recv", "rule", "silence", "sent", "pol
 
 export const paths = {
   root: () => ui(),
-  home: () => LEGACY.home,
+  home: () => ui(),
   incidents: () => ui("/incidents"),
   incident: (id: string) => ui(`/incidents/${encodeURIComponent(id)}`),
   services: () => ui("/services"),

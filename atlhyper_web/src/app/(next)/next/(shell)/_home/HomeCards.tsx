@@ -1,0 +1,154 @@
+"use client";
+
+/**
+ * 总览下半部分：服务、对外入口、节点、日志、事件。都复用各页已有的接口与表格，只取前几行，标题旁链到那一页。
+ */
+import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { useI18n } from "@/i18n/context";
+import { incidentPageQuery } from "@/queries/aiops";
+import { infraNodesQuery } from "@/queries/infra";
+import { logHistogramQuery, logsSummaryQuery } from "@/queries/observe-logs";
+import { sloDomainsQuery } from "@/queries/observe-slo";
+import { serviceRowsQuery } from "@/queries/services";
+import { grouped } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { uiRangeParams } from "@/ui/hooks/useUiRange";
+import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { LogHistogram } from "@/ui/logs/LogHistogram";
+import { Dot, Meter, UiLink, type Tone } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { ServicesTable } from "@/ui/services/ServicesTable";
+import { DomainsTable } from "@/ui/slo/DomainsTable";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { paths } from "@/ui/paths";
+
+const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" ? tone : "");
+const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
+
+export function HomeServices({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.services;
+  const query = useQuery(serviceRowsQuery(clusterId));
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.services()}>{fill(h.aside, { n: query.data?.items.length ?? 0 })}</UiLink>} className="c7">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>
+        {(d) => <ServicesTable rows={d.items.slice(0, 6)} />}
+      </QueryBlock>
+    </Card>
+  );
+}
+
+export function HomeIngress({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.ingress;
+  const router = useRouter();
+  const query = useQuery(sloDomainsQuery(clusterId, "24h"));
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
+        {(d) => <DomainsTable domains={d.domains} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
+      </QueryBlock>
+    </Card>
+  );
+}
+
+export function HomeNodes({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.nodes;
+  const n = t.ui.infra.nodes;
+  const query = useQuery(infraNodesQuery(clusterId));
+  const meter = (label: string, pct: number | null, tone: Tone) => (
+    <div className={`mt${tone ? ` ${tone}` : ""}`}>
+      <span>{label}</span>
+      {pct === null ? <span>{n.noReading}</span> : <Meter value={pct} tone={tone} />}
+      <em>{pct === null ? "" : `${Math.round(pct)}%`}</em>
+    </div>
+  );
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.infra()}>{fill(h.aside, { n: query.data?.length ?? 0 })}</UiLink>} className="c5">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
+        {(nodes) => (
+          <div className="node-grid">
+            {nodes.map((x) => {
+              const missing = new Set(x.unavailable ?? []);
+              const tone = toneOf(x.status.tone);
+              const disk = x.primaryDiskIndex === null ? null : x.disks[x.primaryDiskIndex];
+              return (
+                <UiLink key={x.nodeName} className={`node ${tone}`} href={paths.node(x.nodeName)}>
+                  <div className="node-h">
+                    <Dot tone={tone} />
+                    <b>{x.nodeName}</b>
+                    <span>{n.roles[x.role] ?? ""}</span>
+                  </div>
+                  {meter(h.cpu, missing.has("cpu") ? null : x.cpu.usagePct, "")}
+                  {meter(h.mem, missing.has("memory") ? null : x.memory.usagePct, x.status.code === "memory_tight" ? tone : "")}
+                  {meter(h.disk, !disk || missing.has("disks") ? null : disk.usagePct, x.status.code === "disk" ? tone : "")}
+                  <div className="node-f">
+                    {missing.has("temperature") ? "" : `${Math.round(x.temperature.cpuTempC)} °C · `}
+                    {fill(h.pods, { n: x.pods })}
+                  </div>
+                </UiLink>
+              );
+            })}
+          </div>
+        )}
+      </QueryBlock>
+    </Card>
+  );
+}
+
+export function HomeLogs({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.logs;
+  const summary = useQuery(logsSummaryQuery(clusterId));
+  const histogram = useQuery(logHistogramQuery(clusterId, LAST_HOUR));
+  const s = summary.data;
+  const top = s?.topServices[0];
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.logs()}>{h.aside}</UiLink>} className="c4">
+      {s && (
+        <div className="logs-sum">
+          <strong>{fill(h.total, { n: grouped(s.totalEntries) })}</strong>
+          <span>{fill(h.errors, { n: grouped(s.severityCounts.ERROR ?? 0) })}</span>
+        </div>
+      )}
+      <LogHistogram query={histogram} />
+      {top && (
+        <UiLink className="logs-top" href={paths.logs()}>
+          {fill(h.top, { service: top.service, n: grouped(top.count) })}
+        </UiLink>
+      )}
+    </Card>
+  );
+}
+
+export function HomeIncidents({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.incidents;
+  const now = useNow(60_000);
+  const query = useQuery(incidentPageQuery(clusterId, 3));
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.incidents()}>{h.aside}</UiLink>} className="c3">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.incidents.length === 0} empty={h.empty}>
+        {(d) =>
+          d.incidents.map((x) => {
+            const live = isActive(x.state);
+            const dur = durationLabel(x.durationS, t.ui.incidents.duration);
+            return (
+              <UiLink key={x.id} className={`inc${live ? "" : " done"}`} href={paths.incident(x.id)}>
+                <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
+                <b>{x.subjectName}</b>
+                <span>
+                  {shortDateTime(x.startedAt, now)} · {fill(live ? h.ongoing : h.recovered, { d: dur })}
+                </span>
+              </UiLink>
+            );
+          })
+        }
+      </QueryBlock>
+    </Card>
+  );
+}
