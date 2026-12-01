@@ -357,6 +357,7 @@ func NewMaster() (*Master, error) {
 		Snapshots: store,
 		Events:    db.Event,
 		Changes:   svc,
+		Chains:    svc,
 	}
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库

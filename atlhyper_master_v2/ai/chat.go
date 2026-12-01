@@ -4,6 +4,7 @@
 package ai
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/common/truncate"
 	"context"
 	"encoding/json"
@@ -250,6 +251,14 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			if isError {
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
 			}
+			// 带图的结果：图推给前端并随消息存下，模型只拿到那一句
+			var figure json.RawMessage
+			if !isError {
+				if forModel, fig, ok := toolkit.SplitFigure(result); ok {
+					result, figure = forModel, fig
+					ch <- &ChatChunk{Type: "figure", Round: callRound, CallID: tc.ID, Tool: tc.Name, Figure: fig}
+				}
+			}
 			ch <- &ChatChunk{
 				Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name,
 				Content: clipToolResult(result, 4000), IsError: isError,
@@ -257,7 +266,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 
 			// 落库的是干净的结果；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
 			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError}
-			s.persistToolResultMessage(ctx, convID, toolResult)
+			s.persistToolResultMessage(ctx, convID, toolResult, figure)
 			inRequest := *toolResult
 			if i == len(toolCalls)-1 {
 				inRequest.Content += roundBudgetHint(remaining)
@@ -341,9 +350,13 @@ func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID 
 
 // persistToolResultMessage 持久化 tool 结果消息
 // Anthropic 要求 tool_use 后必须有 tool_result，所以必须保存以便历史加载
-func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult) {
-	// 用 JSON 存储 tool_result 结构
-	trJSON, _ := json.Marshal(toolResult)
+func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, figure json.RawMessage) {
+	// 用 JSON 存储 tool_result 结构；带图时图存在同一行（回放给模型时按 llm.ToolResult 解，图被忽略）
+	trJSON, err := json.Marshal(storedToolResult{ToolResult: toolResult, Figure: figure})
+	if err != nil {
+		log.Warn("序列化 tool 结果失败", "err", err)
+		return
+	}
 	msg := &database.AIMessage{
 		ConversationID: convID,
 		Role:           "tool",
@@ -383,6 +396,26 @@ func buildLLMMessages(dbMsgs []*database.AIMessage) []llm.Message {
 		messages = append(messages, decodeStoredMessage(m))
 	}
 	return messages
+}
+
+// storedToolResult 库里 tool 消息的形态：工具结果 + 回答里的图（没有图时不写这个键）
+type storedToolResult struct {
+	*llm.ToolResult
+	Figure json.RawMessage `json:"figure,omitempty"`
+}
+
+// storedFigure 库里一条 tool 消息带的图；没有为 nil
+func storedFigure(m *database.AIMessage) json.RawMessage {
+	if m.Role != "tool" || m.Content == "" {
+		return nil
+	}
+	var s struct {
+		Figure json.RawMessage `json:"figure"`
+	}
+	if json.Unmarshal([]byte(m.Content), &s) != nil || len(s.Figure) == 0 {
+		return nil
+	}
+	return s.Figure
 }
 
 // decodeStoredMessage 库里的一条消息 → 结构化形态：assistant 的工具调用、tool 消息的结果在库里以 JSON 存放。
