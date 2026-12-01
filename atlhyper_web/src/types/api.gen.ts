@@ -300,6 +300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/conditions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 照这条条件（不保存）回放过去 7 天会触发几次（历史按桶的平均值判，比实时粗；Pod 的历史还没有采集） */
+        post: operations["previewAlertCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/conditions/{id}": {
         parameters: {
             query?: never;
@@ -1534,6 +1551,20 @@ export interface components {
             createdBy: string;
             createdAt: string;
             updatedAt: string;
+        };
+        ConditionPreview: {
+            /** @description 这类指标有没有历史可回放 */
+            supported: boolean;
+            /** @description 最近的触发（最多 20 条） */
+            fires: {
+                at: string;
+                durationSeconds: number;
+            }[];
+            fireCount: number;
+            evaluatedPoints: number;
+            /** @description 每个点代表多长（历史按这个粒度取平均） */
+            stepSeconds: number;
+            daysBack: number;
         };
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
@@ -3705,6 +3736,48 @@ export interface operations {
             };
             /** @description 条件不合格或太多 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    previewAlertCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPreview"];
+                };
+            };
+            /** @description 条件不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 查历史失败（upstream_unavailable） */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

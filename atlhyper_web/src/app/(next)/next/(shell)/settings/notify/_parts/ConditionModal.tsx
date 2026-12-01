@@ -16,6 +16,7 @@ import { spanText } from "@/ui/format/time";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { toConditionInput } from "./condition-input";
+import { ConditionPreviewLine } from "./ConditionPreviewLine";
 
 type Kind = ConditionTarget["kind"];
 const KINDS: Kind[] = ["service", "pod", "node"];
@@ -109,6 +110,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
           <span>{m.enabled}</span>
         </label>
       </div>
+      <ConditionPreviewLine input={{ ...draft, threshold: Number(thresholdText) }} />
       <Note>{m.note}</Note>
     </Modal>
   );
