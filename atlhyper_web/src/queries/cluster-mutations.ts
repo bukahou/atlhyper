@@ -14,7 +14,7 @@ import {
   scaleDeployment,
   uncordonNode,
   updateDeploymentImage,
-} from "@/datasource/cluster";
+} from "./cluster-fetch";
 import { clusterKeys, type ClusterResourceKind, type NamespacedTarget } from "./keys";
 
 /** 让某类资源的列表与详情重新取数。不等它们取完：指令已经下发，按钮不必为了刷新继续转圈 */

@@ -9,7 +9,7 @@ const datasource = vi.hoisted(() => ({
   scaleDeployment: vi.fn(),
   updateDeploymentImage: vi.fn(),
 }));
-vi.mock("@/datasource/cluster", () => datasource);
+vi.mock("./cluster-fetch", () => datasource);
 
 import {
   nodeSchedulingMutation,
@@ -19,12 +19,12 @@ import {
 } from "./cluster-mutations";
 import { clusterKeys } from "./keys";
 
-const podList = clusterKeys.resourceList("pod", "c1", "api");
-const podDetail = clusterKeys.resourceDetail("pod", "c1", "api", { namespace: "ns1", name: "web-1" });
-const nodeList = clusterKeys.resourceList("node", "c1", "api");
-const nodeDetail = clusterKeys.resourceDetail("node", "c1", "api", { name: "node-1" });
-const deploymentList = clusterKeys.resourceList("deployment", "c1", "api");
-const deploymentDetail = clusterKeys.resourceDetail("deployment", "c1", "api", { namespace: "ns1", name: "web" });
+const podList = clusterKeys.resourceList("pod", "c1");
+const podDetail = clusterKeys.resourceDetail("pod", "c1", { namespace: "ns1", name: "web-1" });
+const nodeList = clusterKeys.resourceList("node", "c1");
+const nodeDetail = clusterKeys.resourceDetail("node", "c1", { name: "node-1" });
+const deploymentList = clusterKeys.resourceList("deployment", "c1");
+const deploymentDetail = clusterKeys.resourceDetail("deployment", "c1", { namespace: "ns1", name: "web" });
 const allKeys = [podList, podDetail, nodeList, nodeDetail, deploymentList, deploymentDetail];
 
 /** 已有缓存的 QueryClient：用来观察写操作成功后哪些查询被标记为失效 */

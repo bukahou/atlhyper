@@ -76,48 +76,46 @@ const resourceLists = (kind: ClusterResourceKind) => ["cluster", `${kind}-list`]
 const resourceDetails = (kind: ClusterResourceKind) => ["cluster", `${kind}-detail`] as const;
 
 export const clusterKeys = {
-  events: (clusterId: string, mode: DataSourceMode) => ["cluster", "events", { clusterId, mode }] as const,
+  events: (clusterId: string) => ["cluster", "events", { clusterId }] as const,
 
   resourceLists,
-  resourceList: (kind: ClusterResourceKind, clusterId: string, mode: DataSourceMode) =>
-    ["cluster", `${kind}-list`, { clusterId, mode }] as const,
+  resourceList: (kind: ClusterResourceKind, clusterId: string) =>
+    ["cluster", `${kind}-list`, { clusterId }] as const,
 
   resourceDetails,
   /** 详情的键带 namespace 与 name：连续点不同行时，显示的一定是最后点的那一行 */
   resourceDetail: (
     kind: ClusterResourceKind,
     clusterId: string,
-    mode: DataSourceMode,
     target: { namespace?: string; name: string },
-  ) => ["cluster", `${kind}-detail`, { clusterId, mode, namespace: target.namespace ?? "", name: target.name }] as const,
+  ) => ["cluster", `${kind}-detail`, { clusterId, namespace: target.namespace ?? "", name: target.name }] as const,
 
   /** 写操作之后要重新取数的范围：该类资源的全部列表与详情 */
   resourceScope: (kind: ClusterResourceKind) => [resourceLists(kind), resourceDetails(kind)] as const,
 
-  configMapList: (clusterId: string, mode: DataSourceMode, namespace: string) =>
-    ["cluster", "configmap-list", { clusterId, mode, namespace }] as const,
-  secretList: (clusterId: string, mode: DataSourceMode, namespace: string) =>
-    ["cluster", "secret-list", { clusterId, mode, namespace }] as const,
-  configMapData: (clusterId: string, mode: DataSourceMode, target: NamespacedTarget) =>
-    ["cluster", "configmap-data", { clusterId, mode, namespace: target.namespace, name: target.name }] as const,
-  secretData: (clusterId: string, mode: DataSourceMode, target: NamespacedTarget) =>
-    ["cluster", "secret-data", { clusterId, mode, namespace: target.namespace, name: target.name }] as const,
+  configMapList: (clusterId: string, namespace: string) =>
+    ["cluster", "configmap-list", { clusterId, namespace }] as const,
+  secretList: (clusterId: string, namespace: string) =>
+    ["cluster", "secret-list", { clusterId, namespace }] as const,
+  configMapData: (clusterId: string, target: NamespacedTarget) =>
+    ["cluster", "configmap-data", { clusterId, namespace: target.namespace, name: target.name }] as const,
+  secretData: (clusterId: string, target: NamespacedTarget) =>
+    ["cluster", "secret-data", { clusterId, namespace: target.namespace, name: target.name }] as const,
 
-  resourceEvents: (clusterId: string, mode: DataSourceMode, subject: EventSubject) =>
+  resourceEvents: (clusterId: string, subject: EventSubject) =>
     [
       "cluster",
       "resource-events",
-      { clusterId, mode, kind: subject.kind, namespace: subject.namespace ?? "", name: subject.name },
+      { clusterId, kind: subject.kind, namespace: subject.namespace ?? "", name: subject.name },
     ] as const,
 
   /** 行数进键：换行数就是另一份数据。stream 为 null 表示查看器关着，没有要取的日志 */
-  podLogs: (clusterId: string, mode: DataSourceMode, stream: PodLogStream | null) =>
+  podLogs: (clusterId: string, stream: PodLogStream | null) =>
     [
       "cluster",
       "pod-logs",
       {
         clusterId,
-        mode,
         namespace: stream?.namespace ?? "",
         name: stream?.podName ?? "",
         container: stream?.containerName ?? "",

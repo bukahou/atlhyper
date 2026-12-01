@@ -1,51 +1,42 @@
 /**
- * Cluster 数据源代理 —— 核心资源（Pod / Node / Deployment / Service / Namespace / Ingress / Event）
- *
- * 根据中心配置自动切换 mock / api。约定：
- * - 读函数返回解包后的数据（查询工厂与页面不碰 axios 响应），mock 分支返回相同形态
- * - 读函数最后一个参数是可选的 AbortSignal，原样交给 api 层，用于取消请求
- *
- * 工作负载 / 存储 / 策略类资源按侧边栏分组放在 cluster-*.ts，从这里统一再导出，
- * 所以 `@/datasource/cluster` 仍然是集群数据的唯一入口。
+ * 集群资源的读函数：调 api/ 并解包（读函数最后一个参数是可选的取消信号，原样交给 api 层）。
+ * 只给 queries/ 里的查询工厂用；集群资源都是 0 级数据，访客也看真实数据，没有演示分支。
  */
-
-import { getDataSourceMode } from "@/config/data-source";
-import {
-  mockGetPodOverview,
-  mockGetPodDetail,
-  mockGetNodeOverview,
-  mockGetNodeDetail,
-  mockGetDeploymentOverview,
-  mockGetDeploymentDetail,
-  mockGetServiceOverview,
-  mockGetServiceDetail,
-  mockGetNamespaceOverview,
-  mockGetNamespaceDetail,
-  mockGetConfigMapList,
-  mockGetSecretList,
-  mockGetIngressOverview,
-  mockGetIngressDetail,
-  mockGetEventOverview,
-} from "@/mock/cluster";
-import * as podApi from "@/api/pod";
-import * as nodeApi from "@/api/node";
+import * as cronJobApi from "@/api/cronjob";
 import * as deploymentApi from "@/api/deployment";
-import * as serviceApi from "@/api/service";
-import * as namespaceApi from "@/api/namespace";
-import * as ingressApi from "@/api/ingress";
 import * as eventApi from "@/api/event";
-import type { NamespacedResourceParams } from "./cluster-params";
+import * as ingressApi from "@/api/ingress";
+import * as jobApi from "@/api/job";
+import * as limitRangeApi from "@/api/limit-range";
+import * as namespaceApi from "@/api/namespace";
+import * as networkPolicyApi from "@/api/network-policy";
+import * as nodeApi from "@/api/node";
+import * as podApi from "@/api/pod";
+import * as pvApi from "@/api/pv";
+import * as pvcApi from "@/api/pvc";
+import * as resourceQuotaApi from "@/api/resource-quota";
+import * as serviceAccountApi from "@/api/service-account";
+import * as serviceApi from "@/api/service";
+import * as workloadApi from "@/api/workload";
 
-export * from "./cluster-workload";
-export * from "./cluster-storage";
-export * from "./cluster-policy";
+/** 列表查询：按集群取，namespace 可选（不传 = 全部 namespace） */
+export interface NamespacedListParams {
+  cluster_id: string;
+  namespace?: string;
+}
+
+/** 详情查询：带 namespace 的资源里的某一个对象 */
+export interface NamespacedResourceParams {
+  ClusterID: string;
+  Namespace: string;
+  Name: string;
+}
 
 // ============================================================
 // Pod
 // ============================================================
 
 export async function getPodOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("pod") === "mock") return mockGetPodOverview().data.data;
   return (await podApi.getPodOverview(params, signal)).data.data;
 }
 
@@ -54,7 +45,6 @@ export async function getPodDetail(
   params: { ClusterID: string; Namespace: string; PodName: string },
   signal?: AbortSignal,
 ) {
-  if (getDataSourceMode("pod") === "mock") return mockGetPodDetail(params.PodName, params.Namespace).data.data;
   return (await podApi.getPodDetail(params, signal)).data.data;
 }
 
@@ -75,12 +65,10 @@ export async function getPodLogs(
 // ============================================================
 
 export async function getNodeOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("node") === "mock") return mockGetNodeOverview().data.data;
   return (await nodeApi.getNodeOverview(params, signal)).data.data;
 }
 
 export async function getNodeDetail(params: { ClusterID: string; NodeName: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("node") === "mock") return mockGetNodeDetail(params.NodeName).data.data;
   return (await nodeApi.getNodeDetail(params, signal)).data.data;
 }
 
@@ -89,14 +77,10 @@ export async function getNodeDetail(params: { ClusterID: string; NodeName: strin
 // ============================================================
 
 export async function getDeploymentOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("deployment") === "mock") return mockGetDeploymentOverview().data.data;
   return (await deploymentApi.getDeploymentOverview(params, signal)).data.data;
 }
 
 export async function getDeploymentDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
-  if (getDataSourceMode("deployment") === "mock") {
-    return mockGetDeploymentDetail(params.Name, params.Namespace).data.data;
-  }
   return (await deploymentApi.getDeploymentDetail(params, signal)).data.data;
 }
 
@@ -105,12 +89,10 @@ export async function getDeploymentDetail(params: NamespacedResourceParams, sign
 // ============================================================
 
 export async function getServiceOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("service") === "mock") return mockGetServiceOverview().data.data;
   return (await serviceApi.getServiceOverview(params, signal)).data.data;
 }
 
 export async function getServiceDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
-  if (getDataSourceMode("service") === "mock") return mockGetServiceDetail(params.Name, params.Namespace).data.data;
   return (await serviceApi.getServiceDetail(params, signal)).data.data;
 }
 
@@ -119,22 +101,18 @@ export async function getServiceDetail(params: NamespacedResourceParams, signal?
 // ============================================================
 
 export async function getNamespaceOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("namespace") === "mock") return mockGetNamespaceOverview().data.data;
   return (await namespaceApi.getNamespaceOverview(params, signal)).data.data;
 }
 
 export async function getNamespaceDetail(params: { ClusterID: string; Namespace: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("namespace") === "mock") return mockGetNamespaceDetail(params.Namespace).data.data;
   return (await namespaceApi.getNamespaceDetail(params, signal)).data.data;
 }
 
 export async function getConfigMapList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("namespace") === "mock") return mockGetConfigMapList(params.namespace).data.data;
   return (await namespaceApi.getConfigMapList(params, signal)).data.data ?? [];
 }
 
 export async function getSecretList(params: { cluster_id: string; namespace: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("namespace") === "mock") return mockGetSecretList(params.namespace).data.data;
   return (await namespaceApi.getSecretList(params, signal)).data.data ?? [];
 }
 
@@ -153,12 +131,10 @@ export function getSecretData(params: NamespacedResourceParams, signal?: AbortSi
 // ============================================================
 
 export async function getIngressOverview(params: { ClusterID: string }, signal?: AbortSignal) {
-  if (getDataSourceMode("ingress") === "mock") return mockGetIngressOverview().data.data;
   return (await ingressApi.getIngressOverview(params, signal)).data.data;
 }
 
 export async function getIngressDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
-  if (getDataSourceMode("ingress") === "mock") return mockGetIngressDetail(params.Name, params.Namespace).data.data;
   return (await ingressApi.getIngressDetail(params, signal)).data.data;
 }
 
@@ -171,7 +147,6 @@ export async function getEventOverview(
   params: { ClusterID: string; Namespace?: string; Type?: string },
   signal?: AbortSignal,
 ) {
-  if (getDataSourceMode("event") === "mock") return mockGetEventOverview().data.data;
   return (await eventApi.getEventOverview(params, signal)).data.data;
 }
 
@@ -194,3 +169,94 @@ export async function getEventsByResource(
 export { restartPod } from "@/api/pod";
 export { cordonNode, uncordonNode } from "@/api/node";
 export { scaleDeployment, restartDeployment, updateDeploymentImage } from "@/api/deployment";
+
+// ============================================================
+// StatefulSet / DaemonSet
+// ============================================================
+
+export async function getStatefulSetList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await workloadApi.getStatefulSetList(params, signal)).data.data ?? [];
+}
+
+export async function getStatefulSetDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await workloadApi.getStatefulSetDetail(params, signal)).data.data;
+}
+
+export async function getDaemonSetList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await workloadApi.getDaemonSetList(params, signal)).data.data ?? [];
+}
+
+export async function getDaemonSetDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await workloadApi.getDaemonSetDetail(params, signal)).data.data;
+}
+
+// ============================================================
+// Job / CronJob
+// ============================================================
+
+export async function getJobList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await jobApi.getJobList(params, signal)).data.data ?? [];
+}
+
+export async function getJobDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await jobApi.getJobDetail(params, signal)).data.data;
+}
+
+export async function getCronJobList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await cronJobApi.getCronJobList(params, signal)).data.data ?? [];
+}
+
+export async function getCronJobDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await cronJobApi.getCronJobDetail(params, signal)).data.data;
+}
+
+export async function getPVList(params: { cluster_id: string }, signal?: AbortSignal) {
+  return (await pvApi.getPVList(params, signal)).data.data ?? [];
+}
+
+export async function getPVDetail(params: { ClusterID: string; Name: string }, signal?: AbortSignal) {
+  return (await pvApi.getPVDetail(params, signal)).data.data;
+}
+
+export async function getPVCList(params: { cluster_id: string; namespace?: string }, signal?: AbortSignal) {
+  return (await pvcApi.getPVCList(params, signal)).data.data ?? [];
+}
+
+export async function getPVCDetail(
+  params: { ClusterID: string; Namespace: string; Name: string },
+  signal?: AbortSignal,
+) {
+  return (await pvcApi.getPVCDetail(params, signal)).data.data;
+}
+
+export async function getNetworkPolicyList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await networkPolicyApi.getNetworkPolicyList(params, signal)).data.data ?? [];
+}
+
+export async function getNetworkPolicyDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await networkPolicyApi.getNetworkPolicyDetail(params, signal)).data.data;
+}
+
+export async function getResourceQuotaList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await resourceQuotaApi.getResourceQuotaList(params, signal)).data.data ?? [];
+}
+
+export async function getResourceQuotaDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await resourceQuotaApi.getResourceQuotaDetail(params, signal)).data.data;
+}
+
+export async function getLimitRangeList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await limitRangeApi.getLimitRangeList(params, signal)).data.data ?? [];
+}
+
+export async function getLimitRangeDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await limitRangeApi.getLimitRangeDetail(params, signal)).data.data;
+}
+
+export async function getServiceAccountList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await serviceAccountApi.getServiceAccountList(params, signal)).data.data ?? [];
+}
+
+export async function getServiceAccountDetail(params: NamespacedResourceParams, signal?: AbortSignal) {
+  return (await serviceAccountApi.getServiceAccountDetail(params, signal)).data.data;
+}

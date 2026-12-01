@@ -5,7 +5,6 @@
  * 详情的键带 namespace 与 name、目标不完整时不启用、不轮询。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
 import {
   getCronJobDetail,
   getCronJobList,
@@ -15,9 +14,8 @@ import {
   getJobList,
   getStatefulSetDetail,
   getStatefulSetList,
-} from "@/datasource/cluster";
+} from "./cluster-fetch";
 import { clusterKeys, type NamespacedTarget } from "./keys";
-import { clusterDataAvailable } from "./availability";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -26,20 +24,20 @@ import { REFRESH } from "./refresh";
 
 export function statefulSetListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("statefulset", clusterId, getDataSourceMode("statefulset")),
+    queryKey: clusterKeys.resourceList("statefulset", clusterId),
     queryFn: ({ signal }) => getStatefulSetList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("statefulset")),
+    enabled: clusterId !== "",
   });
 }
 
 export function statefulSetDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("statefulset", clusterId, getDataSourceMode("statefulset"), target),
+    queryKey: clusterKeys.resourceDetail("statefulset", clusterId, target),
     queryFn: ({ signal }) =>
       getStatefulSetDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("statefulset")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -49,20 +47,20 @@ export function statefulSetDetailQuery(clusterId: string, target: NamespacedTarg
 
 export function daemonSetListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("daemonset", clusterId, getDataSourceMode("daemonset")),
+    queryKey: clusterKeys.resourceList("daemonset", clusterId),
     queryFn: ({ signal }) => getDaemonSetList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("daemonset")),
+    enabled: clusterId !== "",
   });
 }
 
 export function daemonSetDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("daemonset", clusterId, getDataSourceMode("daemonset"), target),
+    queryKey: clusterKeys.resourceDetail("daemonset", clusterId, target),
     queryFn: ({ signal }) =>
       getDaemonSetDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("daemonset")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -72,20 +70,20 @@ export function daemonSetDetailQuery(clusterId: string, target: NamespacedTarget
 
 export function jobListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("job", clusterId, getDataSourceMode("job")),
+    queryKey: clusterKeys.resourceList("job", clusterId),
     queryFn: ({ signal }) => getJobList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("job")),
+    enabled: clusterId !== "",
   });
 }
 
 export function jobDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("job", clusterId, getDataSourceMode("job"), target),
+    queryKey: clusterKeys.resourceDetail("job", clusterId, target),
     queryFn: ({ signal }) =>
       getJobDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("job")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -95,19 +93,19 @@ export function jobDetailQuery(clusterId: string, target: NamespacedTarget) {
 
 export function cronJobListQuery(clusterId: string) {
   return queryOptions({
-    queryKey: clusterKeys.resourceList("cronjob", clusterId, getDataSourceMode("cronjob")),
+    queryKey: clusterKeys.resourceList("cronjob", clusterId),
     queryFn: ({ signal }) => getCronJobList({ cluster_id: clusterId }, signal),
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("cronjob")),
+    enabled: clusterId !== "",
   });
 }
 
 export function cronJobDetailQuery(clusterId: string, target: NamespacedTarget) {
   return queryOptions({
-    queryKey: clusterKeys.resourceDetail("cronjob", clusterId, getDataSourceMode("cronjob"), target),
+    queryKey: clusterKeys.resourceDetail("cronjob", clusterId, target),
     queryFn: ({ signal }) =>
       getCronJobDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterDataAvailable(clusterId, getDataSourceMode("cronjob")) && target.namespace !== "" && target.name !== "",
+    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
