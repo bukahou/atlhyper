@@ -8,9 +8,7 @@ const datasource = vi.hoisted(() => ({
   getSLOLatencyDistribution: vi.fn(),
   upsertSLOTarget: vi.fn(),
 }));
-const dataSourceMode = vi.hoisted(() => ({ current: "api" }));
-vi.mock("@/datasource/slo", () => datasource);
-vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => dataSourceMode.current }));
+vi.mock("./slo-fetch", () => datasource);
 
 import { sloKeys } from "./keys";
 import {
@@ -23,20 +21,16 @@ import { REFRESH } from "./refresh";
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
-  dataSourceMode.current = "api";
 });
 
 describe("sloDomainsQuery", () => {
-  it("用传入的集群取数；没有选定集群时不启用，演示数据不依赖集群", () => {
+  it("用传入的集群取数；没有选定集群时不启用", () => {
     expect(sloDomainsQuery("", "1h").enabled).toBe(false);
     expect(sloDomainsQuery("c1", "1h").enabled).toBe(true);
-
-    dataSourceMode.current = "mock";
-    expect(sloDomainsQuery("", "1h").enabled).toBe(true);
   });
 
-  it("键里带集群、数据源与窗口：换集群、换窗口都是另一份数据", () => {
-    expect(sloDomainsQuery("c1", "1h").queryKey).toEqual(["slo", "domains", { clusterId: "c1", mode: "api", window: "1h" }]);
+  it("键里带集群与窗口：换集群、换窗口都是另一份数据", () => {
+    expect(sloDomainsQuery("c1", "1h").queryKey).toEqual(["slo", "domains", { clusterId: "c1", window: "1h" }]);
     expect(sloDomainsQuery("c1", "1h").queryKey).not.toEqual(sloDomainsQuery("c2", "1h").queryKey);
     expect(sloDomainsQuery("c1", "1h").queryKey).not.toEqual(sloDomainsQuery("c1", "6h").queryKey);
     expect(sloDomainsQuery("c1", "1h").queryKey).toEqual(sloDomainsQuery("c1", "1h").queryKey);
@@ -74,12 +68,12 @@ describe("sloDomainHistoryQuery / sloLatencyDistributionQuery", () => {
     expect(sloDomainHistoryQuery("c1", "a.example.com", "1h").queryKey).toEqual([
       "slo",
       "domain-history",
-      { clusterId: "c1", mode: "api", host: "a.example.com", window: "1h" },
+      { clusterId: "c1", host: "a.example.com", window: "1h" },
     ]);
     expect(sloLatencyDistributionQuery("c1", "a.example.com", "24h").queryKey).toEqual([
       "slo",
       "latency",
-      { clusterId: "c1", mode: "api", domain: "a.example.com", window: "24h" },
+      { clusterId: "c1", domain: "a.example.com", window: "24h" },
     ]);
   });
 

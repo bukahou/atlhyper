@@ -6,7 +6,7 @@ const overviewSource = vi.hoisted(() => ({ getClusterOverview: vi.fn() }));
 const sloSource = vi.hoisted(() => ({ getSLODomains: vi.fn() }));
 const dataSourceMode = vi.hoisted(() => ({ current: "api" }));
 vi.mock("@/datasource/overview", () => overviewSource);
-vi.mock("@/datasource/slo", () => sloSource);
+vi.mock("./slo-fetch", () => sloSource);
 vi.mock("@/config/data-source", () => ({ getDataSourceMode: () => dataSourceMode.current }));
 
 import { clusterOverviewQuery, overviewSLODomainsQuery } from "./overview";

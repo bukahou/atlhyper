@@ -5,47 +5,42 @@
  * （见 hooks/useObserveTimeRange 的 sloWindows）。集群由调用方用 useCurrentCluster 得到。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getDataSourceMode } from "@/config/data-source";
 import {
   getSLODomainHistory,
   getSLODomains,
   getSLOLatencyDistribution,
   upsertSLOTarget,
-} from "@/datasource/slo";
-import { clusterDataAvailable } from "./availability";
+} from "./slo-fetch";
 import { sloKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 /** 域名 SLO 清单 + 汇总 */
 export function sloDomainsQuery(clusterId: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.domains(clusterId, mode, window),
+    queryKey: sloKeys.domains(clusterId, window),
     queryFn: ({ signal }) => getSLODomains({ clusterId, timeRange: window }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    enabled: clusterDataAvailable(clusterId, mode),
+    enabled: clusterId !== "",
   });
 }
 
 /** 某个域名的 SLO 历史点（展开行的「预算」标签页用；只在标签页打开时取） */
 export function sloDomainHistoryQuery(clusterId: string, host: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.domainHistory(clusterId, mode, host, window),
+    queryKey: sloKeys.domainHistory(clusterId, host, window),
     queryFn: async ({ signal }) =>
       (await getSLODomainHistory({ clusterId, host, timeRange: window }, signal)).history ?? [],
-    enabled: clusterDataAvailable(clusterId, mode) && host !== "",
+    enabled: clusterId !== "" && host !== "",
   });
 }
 
 /** 某个域名的延迟分布（展开行的「延迟」标签页用；只在标签页打开时取） */
 export function sloLatencyDistributionQuery(clusterId: string, domain: string, window: string) {
-  const mode = getDataSourceMode("slo");
   return queryOptions({
-    queryKey: sloKeys.latency(clusterId, mode, domain, window),
+    queryKey: sloKeys.latency(clusterId, domain, window),
     queryFn: ({ signal }) => getSLOLatencyDistribution({ clusterId, domain, timeRange: window }, signal),
-    enabled: clusterDataAvailable(clusterId, mode) && domain !== "",
+    enabled: clusterId !== "" && domain !== "",
   });
 }
 
