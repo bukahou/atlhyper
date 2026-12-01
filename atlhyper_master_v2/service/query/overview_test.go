@@ -1021,3 +1021,18 @@ func TestGetOverview_AlertQueryFailureIsAnError(t *testing.T) {
 		t.Fatal("读告警统计失败时应返回错误")
 	}
 }
+
+func TestGetEventsByResource_KindIgnoresCase(t *testing.T) {
+	ref := model_v3.ResourceRef{Kind: "PersistentVolumeClaim", Namespace: "data", Name: "pvc-a"}
+	store := &mockStoreForOverview{events: map[string][]cluster.Event{"c1": {
+		{InvolvedObject: ref, Reason: "Bound"},
+		{InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: "pvc-a"}, Reason: "Other"},
+	}}}
+	svc := &OverviewQuery{store: store}
+	for _, kind := range []string{"PersistentVolumeClaim", "persistentvolumeclaim"} {
+		got, err := svc.GetEventsByResource(context.Background(), "c1", kind, "data", "pvc-a")
+		if err != nil || len(got) != 1 || got[0].Reason != "Bound" {
+			t.Fatalf("kind=%s: got %+v err=%v", kind, got, err)
+		}
+	}
+}

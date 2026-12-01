@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -122,7 +123,7 @@ func (q *OverviewQuery) GetEvents(ctx context.Context, clusterID string, opts mo
 	return result, nil
 }
 
-// GetEventsByResource 按资源查询 Events
+// GetEventsByResource 按资源查询 Events。kind 不分大小写：旧界面传 K8s 的写法（Deployment），新界面传小写（deployment）
 func (q *OverviewQuery) GetEventsByResource(ctx context.Context, clusterID, kind, namespace, name string) ([]cluster.Event, error) {
 	events, err := q.store.GetEvents(clusterID)
 	if err != nil {
@@ -131,7 +132,7 @@ func (q *OverviewQuery) GetEventsByResource(ctx context.Context, clusterID, kind
 
 	result := make([]cluster.Event, 0)
 	for _, e := range events {
-		if e.InvolvedObject.Kind == kind && e.InvolvedObject.Namespace == namespace && e.InvolvedObject.Name == name {
+		if strings.EqualFold(e.InvolvedObject.Kind, kind) && e.InvolvedObject.Namespace == namespace && e.InvolvedObject.Name == name {
 			result = append(result, e)
 		}
 	}
