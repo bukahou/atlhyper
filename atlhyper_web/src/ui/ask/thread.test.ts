@@ -10,12 +10,15 @@ describe("turnsOf", () => {
       msg({ id: 1, role: "user", content: "为什么慢？" }),
       msg({ id: 2, role: "assistant", content: "我先看看", toolCalls: [{ id: "c1", name: "get_cluster_risk", params: "{}" }] }),
       msg({ id: 3, role: "tool", toolResult: { callId: "c1", name: "get_cluster_risk", content: "x".repeat(300) } }),
+      msg({ id: 31, role: "assistant", content: "", toolCalls: [{ id: "f1", name: "show_figure", params: "{}" }] }),
+      msg({ id: 32, role: "tool", toolResult: { callId: "f1", name: "show_figure", content: "已放图" }, figure: { kind: "chain" } }),
       msg({ id: 4, role: "assistant", content: "内存不够" }),
       msg({ id: 5, role: "user", content: "怎么办？" }),
       msg({ id: 6, role: "assistant", content: "调大上限" }),
     ]);
     expect(turns).toHaveLength(2);
-    expect(turns[0].steps).toHaveLength(1);
+    expect(turns[0].steps).toHaveLength(2);
+    expect(turns[0].figures).toEqual([{ key: "f1", figure: { kind: "chain" } }]);
     expect(turns[0].steps[0].result?.endsWith("…")).toBe(true);
     expect(turns[0].answer).toBe("内存不够");
     expect(turns[1].answer).toBe("调大上限");
@@ -28,12 +31,14 @@ describe("liveTurn", () => {
       { type: "text", round: 1, content: "先查" },
       { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster" },
       { type: "tool_result", round: 1, callId: "c1", content: "ok", isError: true },
+      { type: "figure", round: 1, callId: "c1", figure: { kind: "series" } },
       { type: "text", round: 2, content: "结论：" },
       { type: "text", round: 2, content: "内存不够" },
     ];
     const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
     expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", result: "ok", failed: true }]);
     expect(t.answer).toBe("结论：内存不够");
+    expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
   });
 });

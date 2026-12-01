@@ -61,6 +61,8 @@ export const incidentsJa: typeof incidentsZh = {
     steps: "調査の経過（{n} ステップ）",
     meta: "{time} · 所要 {d} · {model}",
     legacy: "改版前のレポートのため、文章の結論のみです。",
+    followUp: "続けて調べさせる",
+    followUpQ: "インシデント {id}（{subject}）の調査を続けて：いまの状況は？根本原因は確定できる？",
   },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", d: "{d} 日 {h} 時間" },
 };

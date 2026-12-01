@@ -56,6 +56,8 @@ type Deps struct {
 	Snapshots         SnapshotReader
 	Events            EventLogReader
 	Changes           ChangesReader
+	// Chains 事件的故障链（回答里放图用）；为 nil 时不注册 show_figure
+	Chains ChainReader
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope

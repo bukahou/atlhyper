@@ -23,6 +23,14 @@ export const askJa: typeof askZh = {
     { icon: "server", q: "一番余裕がないノードは？", sub: "CPU・メモリ・ディスク・温度を見る" },
     { icon: "gauge", q: "今週のエラーバジェットはあとどれくらい？", sub: "入口ごとに可用性と残りを計算する" },
   ],
+  figure: {
+    chain: "障害チェーン",
+    openIncident: "インシデントを開く →",
+    series: "{name} · {metric}",
+    open: "開く →",
+    empty: "この期間のデータはありません。",
+    metrics: { "node.memory": "メモリ使用率", "node.cpu": "CPU 使用率", "service.p95": "P95 レイテンシ" },
+  },
   thread: {
     meta: "{time} · {n} か所のデータを確認",
     metaNoTools: "{time}",

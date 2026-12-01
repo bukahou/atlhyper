@@ -146,7 +146,7 @@ func TestRunToolLoop_FinishTool(t *testing.T) {
 	finish := llm.ToolDefinition{Name: "submit_report"}
 	llmc := &scriptedLLM{rounds: [][]*llm.Chunk{
 		{call("c1", "get_events"), done(10, 5)},
-		{call("c2", "submit_report"), done(20, 5)},                            // 参数不合法
+		{call("c2", "submit_report"), done(20, 5)},                           // 参数不合法
 		{call("c3", "submit_report"), call("c4", "get_events"), done(30, 5)}, // 交成功
 	}}
 	submits, executed := 0, []string{}

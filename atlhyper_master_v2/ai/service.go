@@ -205,6 +205,7 @@ func toMessage(m *database.AIMessage) *Message {
 		Content:        decoded.Content,
 		ToolCalls:      decoded.ToolCalls,
 		ToolResult:     decoded.ToolResult,
+		Figure:         storedFigure(m),
 		CreatedAt:      m.CreatedAt,
 	}
 }

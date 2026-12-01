@@ -90,3 +90,19 @@ func TestConversation_OnlyOwnerCanDelete(t *testing.T) {
 		t.Errorf("创建者删除应删掉会话与消息：convs=%v msgs=%v", convs.deleted, msgs.deleted)
 	}
 }
+
+// 带图的 tool 消息：回放给模型时只按工具结果解（图被忽略），对外的消息带上图
+func TestStoredFigure(t *testing.T) {
+	content := `{"callId":"c1","name":"show_figure","content":"已放图","isError":false,"figure":{"kind":"series"}}`
+	m := &database.AIMessage{ID: 1, Role: "tool", Content: content}
+	decoded := decodeStoredMessage(m)
+	if decoded.ToolResult == nil || decoded.ToolResult.Content != "已放图" {
+		t.Fatalf("回放：%+v", decoded.ToolResult)
+	}
+	if msg := toMessage(m); string(msg.Figure) != `{"kind":"series"}` {
+		t.Errorf("对外消息的图：%s", msg.Figure)
+	}
+	if storedFigure(&database.AIMessage{Role: "tool", Content: `{"callId":"c2","content":"x"}`}) != nil {
+		t.Error("没有图时为 nil")
+	}
+}

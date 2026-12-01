@@ -4,6 +4,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -61,19 +62,21 @@ type ChatRequest struct {
 
 // ChatChunk SSE 流式响应块
 type ChatChunk struct {
-	Type string `json:"type"` // text / tool_call / tool_result / notice / done / error
+	Type string `json:"type"` // text / tool_call / tool_result / figure / notice / done / error
 	// Round 第几次调模型（从 1 开始）；text / tool_call / tool_result / notice 都带，前端按它分轮，⛔ 不按文字顺序猜
 	Round   int    `json:"round,omitempty"`
 	Content string `json:"content,omitempty"` // 文本内容 / 工具结果 / 错误说明（给人看的兜底文案）
 	// Code error：错误码（ErrorCodeConfig 或 llm.ErrorKind 的取值），前端按它出文案
 	Code string `json:"code,omitempty"`
 	// CallID 模型给的调用 ID：tool_call 与 tool_result 按它配对（同一轮可能并行调用同名工具）
-	CallID  string     `json:"callId,omitempty"`
-	Tool    string     `json:"tool,omitempty"`    // tool 名称
-	Params  string     `json:"params,omitempty"`  // tool 参数 JSON
-	IsError bool       `json:"isError,omitempty"` // tool_result：执行失败
-	Notice  string     `json:"notice,omitempty"`  // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
-	Stats   *ChatStats `json:"stats,omitempty"`   // 统计信息（done 时返回）
+	CallID  string `json:"callId,omitempty"`
+	Tool    string `json:"tool,omitempty"`    // tool 名称
+	Params  string `json:"params,omitempty"`  // tool 参数 JSON
+	IsError bool   `json:"isError,omitempty"` // tool_result：执行失败
+	Notice  string `json:"notice,omitempty"`  // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
+	// Figure figure：回答里的一张图（model.Figure 的 JSON），与同 CallID 的 tool_call 对应
+	Figure json.RawMessage `json:"figure,omitempty"`
+	Stats  *ChatStats      `json:"stats,omitempty"` // 统计信息（done 时返回）
 }
 
 // 流里的提示代码（文案由前端按语言出，⛔ 不以正文文字混进回答）
@@ -114,7 +117,9 @@ type Message struct {
 	Content    string          `json:"content"`
 	ToolCalls  []llm.ToolCall  `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
 	ToolResult *llm.ToolResult `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
-	CreatedAt  time.Time       `json:"createdAt"`
+	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
+	Figure    json.RawMessage `json:"figure,omitempty"`
+	CreatedAt time.Time       `json:"createdAt"`
 }
 
 // ==================== Analyze（多轮 Tool Calling）====================
