@@ -13,7 +13,7 @@ export const sloJa: typeof sloZh = {
     passing: "達成",
     passingNote: "入口 {total} 個",
     avg: "平均可用性",
-    tightest: "予算が最も少ない",
+    tightest: "バジェットが最も少ない",
     slowest: "最も遅い入口",
     p95Of: "{host} の P95",
     none: "—",

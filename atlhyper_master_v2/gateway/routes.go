@@ -411,6 +411,7 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeLogs, pLogsStatsRead},
 		{insight.ScopeTraces, pAPMSummaryRead},
 		{insight.ScopeSLO, pSLORead},
+		{insight.ScopeSLODomain, pSLORead},
 		{insight.ScopeIncidents, pAIOpsRead},
 		{insight.ScopeTrace, pTracesRead},
 	} {

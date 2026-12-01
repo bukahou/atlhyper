@@ -13,6 +13,8 @@ import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainHistoryQuery, sloLatencyDistributionQuery } from "@/queries/observe-slo";
+import { sloDomainInsightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { barsGeometry } from "@/ui/charts/bars";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import { grouped, msText } from "@/ui/format/number";
@@ -56,6 +58,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
   const { clusterId } = useCurrentCluster();
   const history = useQuery(sloDomainHistoryQuery(clusterId, domain.domain, window));
   const latency = useQuery(sloLatencyDistributionQuery(clusterId, domain.domain, window));
+  const insight = useQuery(sloDomainInsightQuery(clusterId, domain.domain, window));
   const points = (history.data ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
   const last = points.length > 0 ? points[points.length - 1].v : undefined;
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
@@ -73,6 +76,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
           )
         }
       />
+      <InsightLine query={insight} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
       <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={last === undefined ? undefined : `${Math.round(last)}`} unit="%">
         <TimeChart points={points} yMax={100} format={(v) => `${Math.round(v)}%`} label={s.budget} empty={s.empty} />

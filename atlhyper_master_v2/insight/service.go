@@ -40,6 +40,9 @@ func NewInsightService(src Sources) *Service {
 	}
 	if src.SLO != nil {
 		s.rules[ScopeSLO] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildSLO(ctx, src.SLO, req) }
+		s.rules[ScopeSLODomain] = func(ctx context.Context, req Request) (*model.Insight, error) {
+			return buildSLODomain(ctx, src.SLO, req)
+		}
 	}
 	if src.Trace != nil {
 		s.rules[ScopeTrace] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildTrace(ctx, src.Trace, req) }

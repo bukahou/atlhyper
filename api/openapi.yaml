@@ -1800,6 +1800,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/slo.domain:
+    get:
+      operationId: getSLODomainInsight
+      summary: SLO 页选中的一个入口下方那句说明（哪一项没达标、错误预算还剩多少或多久用完、请求太少时提醒百分比失真）
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: 入口域名
+      - name: window
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: ['1h', '6h', '24h', '3d', '7d']
+        description: 统计窗口，与 SLO 页相同；不给时 24h
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对（缺入口、不认识的窗口）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这个入口，或数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/trace:
     get:
       operationId: getTraceInsight
@@ -4782,6 +4821,14 @@ components:
       - slo.at_risk
       - slo.tightest
       - slo.slowest
+      - slo.domain_none
+      - slo.domain_ok
+      - slo.domain_below
+      - slo.domain_slow
+      - slo.domain_burning
+      - slo.domain_budget_left
+      - slo.domain_exhaust
+      - slo.domain_low_traffic
     InsightAction:
       type: object
       additionalProperties: false

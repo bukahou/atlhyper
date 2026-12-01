@@ -37,8 +37,11 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		}
 		out, err := h.builder.Build(r.Context(), insight.Request{
 			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: from, To: to,
+			Window: r.URL.Query().Get("window"),
 		})
 		switch {
+		case errors.Is(err, insight.ErrInvalidParams):
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		case errors.Is(err, insight.ErrNotReady), errors.Is(err, insight.ErrNotFound), errors.Is(err, insight.ErrUnknownScope):
 			WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
 		case err != nil:
