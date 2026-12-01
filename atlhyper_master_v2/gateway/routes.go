@@ -98,6 +98,7 @@ type Router struct {
 	oidc           *oidc.Module              // 可选，nil = 外部身份登录未启用
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
+	autonomy       actions.AutonomySettings
 	incidentFlow   incidentflow.Owners
 }
 
@@ -109,6 +110,9 @@ func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester =
 
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
+
+// SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
+func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
@@ -430,6 +434,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/roles", aiProviderH.RolesOverviewHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/reports", aiProviderH.AIReportsHandler)
+	autonomyH := handler.NewAutonomyHandler(r.autonomy)
+	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)
 
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
@@ -450,6 +456,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mDelete, pUserManage, "/api/v2/admin/service-accounts/{id}/tokens/{tokenId}", "revoke", "api_token", serviceAccountAdminH.RevokeToken)
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", "ai_autonomy", autonomyH.Put)
 	r.route(mGet, pAISettingsWrite, "/api/v2/ai/providers/", aiProviderH.ProviderHandler) // 单个 Provider 详情
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)

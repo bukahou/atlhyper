@@ -282,6 +282,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ai/autonomy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AtlHyper 能做到哪一步（0–3 档）、白名单与限制（设置 · AI） */
+        get: operations["getAIAutonomy"];
+        /** 改档位与白名单（0 档把深度分析的触发方式写成手动；1 档以上而原来是手动时改成自动，定时保留） */
+        put: operations["setAIAutonomy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/claim": {
         parameters: {
             query?: never;
@@ -1296,6 +1314,45 @@ export interface components {
                 /** @enum {string} */
                 code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
             }[];
+        };
+        AutonomyRule: {
+            /** @enum {string} */
+            change: "scale" | "update_image" | "restart" | "set_resources";
+            targetKinds: "Deployment"[];
+            /** @description 空 = 所有命名空间 */
+            namespaces: string[];
+        };
+        AutonomyLimits: {
+            /** @description 一次调查最多几轮 */
+            maxRounds: number;
+            /** @description 每轮最多查几处 */
+            maxToolsPerRound: number;
+            /** @description 查一处最多等多久 */
+            toolTimeoutSeconds: number;
+            /** @description 能提问的最低角色等级 */
+            chatMinLevel: number;
+            /** @description 一次最多动几个对象 */
+            maxTargetsPerRun: number;
+            /** @description 改动后观察多久 */
+            watchMinutes: number;
+        };
+        AIAutonomy: {
+            /** @description 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手 */
+            level: number;
+            /**
+             * @description 深度分析现在的触发方式（0 档就是手动）
+             * @enum {string}
+             */
+            triggerMode: "manual" | "auto" | "schedule";
+            allowlist: components["schemas"]["AutonomyRule"][];
+            limits: components["schemas"]["AutonomyLimits"];
+            /** @description UTC 的 RFC 3339；没改过为空串 */
+            updatedAt: string;
+            updatedBy: string;
+        };
+        AutonomyUpdate: {
+            level: number;
+            allowlist?: components["schemas"]["AutonomyRule"][];
         };
         PlanChange: {
             /** @enum {string} */
@@ -3350,6 +3407,59 @@ export interface operations {
             };
             /** @description 状态不对（plan_state） */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAIAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAutonomy"];
+                };
+            };
+        };
+    };
+    setAIAutonomy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutonomyUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功（改后的样子） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAutonomy"];
+                };
+            };
+            /** @description 档位越界、白名单写错、3 档却没有白名单 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

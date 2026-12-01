@@ -1,18 +1,18 @@
 "use client";
 
 /**
- * 设置 · AI：模型卡片、「用在哪、用了多少」。
- * 「AtlHyper 能做到哪一步」「限制」两张卡随动手的能力一起做（P4）。
+ * 设置 · AI：模型卡片、「用在哪、用了多少」、「AtlHyper 能做到哪一步」、「限制」。
  * 看：ai.settings.read；改：ai.settings.write。没有看的权限时整页演示数据 + 横幅。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { AIProvider, RoleBudget } from "@/api/ai-provider";
+import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
-import { aiBudgetsQuery, aiProvidersQuery, deleteAIProviderMutation } from "@/queries/ai-settings";
-import { mockBudgets, mockProviderList } from "@/mock/ai-settings";
+import { aiAutonomyQuery, aiBudgetsQuery, aiProvidersQuery, deleteAIProviderMutation, updateAIAutonomyMutation } from "@/queries/ai-settings";
+import { mockAutonomy, mockBudgets, mockProviderList } from "@/mock/ai-settings";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -24,8 +24,16 @@ import { ProviderCards } from "./_parts/ProviderCards";
 import { ProviderModal } from "./_parts/ProviderModal";
 import { UsageTable } from "./_parts/UsageTable";
 import { BudgetModal } from "./_parts/BudgetModal";
+import { AutonomyCard, type Level } from "./_parts/AutonomyCard";
+import { LimitsCard } from "./_parts/LimitsCard";
+import { AllowlistModal } from "./_parts/AllowlistModal";
 
-type Dialog = { kind: "provider"; editing: AIProvider | null } | { kind: "deleteProvider"; target: AIProvider } | { kind: "budget"; budget: RoleBudget };
+type Dialog =
+  | { kind: "provider"; editing: AIProvider | null }
+  | { kind: "deleteProvider"; target: AIProvider }
+  | { kind: "budget"; budget: RoleBudget }
+  | { kind: "level"; level: Level; autonomy: AIAutonomy }
+  | { kind: "allowlist"; level: number; autonomy: AIAutonomy };
 
 export default function AISettingsPage() {
   const { t } = useI18n();
@@ -36,7 +44,9 @@ export default function AISettingsPage() {
   const canWrite = real && can("ai.settings.write");
   const providers = useQuery(aiProvidersQuery(real));
   const budgets = useQuery(aiBudgetsQuery(real));
+  const autonomy = useQuery(aiAutonomyQuery(real));
   const del = useMutation(deleteAIProviderMutation());
+  const setLevel = useMutation(updateAIAutonomyMutation());
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
 
@@ -44,6 +54,16 @@ export default function AISettingsPage() {
     <Btn variant="primary" small icon="plus" onClick={() => setDialog({ kind: "provider", editing: null })}>{a.connect}</Btn>
   ) : (
     <LockedAction need="ai.settings.write">{a.connect}</LockedAction>
+  );
+
+  const pickLevel = (level: Level, current: AIAutonomy) =>
+    setDialog(level === 3 ? { kind: "allowlist", level, autonomy: current } : { kind: "level", level, autonomy: current });
+
+  const autonomyCards = (current: AIAutonomy) => (
+    <>
+      <AutonomyCard autonomy={current} canWrite={canWrite} onPick={(l) => pickLevel(l, current)} />
+      <LimitsCard autonomy={current} canWrite={canWrite} onEditAllowlist={() => setDialog({ kind: "allowlist", level: current.level, autonomy: current })} />
+    </>
   );
 
   const body = (list: typeof mockProviderList, rows: RoleBudget[]) => (
@@ -54,6 +74,7 @@ export default function AISettingsPage() {
         </div>
       </Card>
       <UsageTable budgets={rows} canWrite={canWrite} onEdit={(b) => setDialog({ kind: "budget", budget: b })} />
+      {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
       {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} models={list.models} onClose={close} />}
       {dialog?.kind === "budget" && <BudgetModal budget={dialog.budget} providers={list.providers} onClose={close} />}
     </>
@@ -65,6 +86,29 @@ export default function AISettingsPage() {
         <QueryBlock query={providers}>{(list) => <QueryBlock query={budgets}>{(rows) => body(list, rows)}</QueryBlock>}</QueryBlock>
       ) : (
         body(mockProviderList, mockBudgets)
+      )}
+      {dialog?.kind === "allowlist" && <AllowlistModal autonomy={dialog.autonomy} level={dialog.level} onClose={close} />}
+      {dialog?.kind === "level" && (
+        <ConfirmModal
+          title={fill(a.autonomy.confirmTitle, { name: a.autonomy.names[dialog.level] })}
+          confirm={t.ui.common.save}
+          pending={setLevel.isPending}
+          onClose={close}
+          onConfirm={() =>
+            setLevel.mutate(
+              { level: dialog.level, allowlist: dialog.autonomy.allowlist },
+              {
+                onSuccess: () => {
+                  toast(a.autonomy.savedToast);
+                  close();
+                },
+                onError: () => toast.error(a.autonomy.failed),
+              },
+            )
+          }
+        >
+          <p className="sm">{a.autonomy.confirms[dialog.level]}</p>
+        </ConfirmModal>
       )}
       {dialog?.kind === "deleteProvider" && (
         <ConfirmModal
