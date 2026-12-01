@@ -359,6 +359,19 @@ const logTopServicesQuery = `
 		LIMIT 10
 	`
 
+// maxLogNamespaces 日志概要里按命名空间的条数最多带几个命名空间
+const maxLogNamespaces = 20
+
+// logNamespacesQuery 按命名空间的日志条数（命名空间与 APM 服务同一取法），同数时按名字排
+var logNamespacesQuery = `
+		SELECT ` + serviceNamespaceExpr("") + ` AS ns, count() AS cnt
+		FROM otel_logs
+		WHERE ` + logSummaryWindow + `
+		GROUP BY ns
+		ORDER BY cnt DESC, ns
+		LIMIT ` + strconv.Itoa(maxLogNamespaces) + `
+	`
+
 // maxServiceErrors 日志概要里按服务的错误数最多带几个服务（错误数最多的前几名），控制快照大小
 const maxServiceErrors = 50
 
@@ -416,10 +429,13 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	}
 	defer rows.Close()
 
+	skips := newScanSkips("logTopServices")
+	defer skips.report()
 	for rows.Next() {
 		var sc log.ServiceCount
 		if err := rows.Scan(&sc.Service, &sc.Count); err != nil {
-			break
+			skips.add(err)
+			continue
 		}
 		summary.TopServices = append(summary.TopServices, sc)
 	}
@@ -427,7 +443,34 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 		summary.TopServices = []log.ServiceCount{}
 	}
 
+	byNamespace, err := r.queryLogNamespaces(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("日志按命名空间查询: %w", err)
+	}
+	summary.ByNamespace = byNamespace
+
 	return summary, nil
+}
+
+// queryLogNamespaces 按命名空间的日志条数；查询成功但没有行时返回空切片
+func (r *logRepository) queryLogNamespaces(ctx context.Context) ([]log.NamespaceCount, error) {
+	rows, err := r.client.Query(ctx, logNamespacesQuery)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	skips := newScanSkips("logNamespaces")
+	defer skips.report()
+	result := []log.NamespaceCount{}
+	for rows.Next() {
+		var nc log.NamespaceCount
+		if err := rows.Scan(&nc.Namespace, &nc.Count); err != nil {
+			skips.add(err)
+			continue
+		}
+		result = append(result, nc)
+	}
+	return result, rows.Err()
 }
 
 // queryServiceErrors 按服务的 ERROR 日志数（serviceErrorsQuery）

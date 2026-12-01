@@ -1,15 +1,7 @@
 /**
- * Logs 数据源代理
- *
- * 根据中心配置自动切换 mock / api。约定同 datasource/cluster.ts：
- * - 读函数返回解包后的数据，mock 分支返回相同形态
- * - 读函数最后一个参数是可选的 AbortSignal，原样交给 api 层，用于取消请求
- *
+ * 日志的读函数：调 api 层并解包（没有演示数据）。查询工厂（observe-logs.ts）只从这里取数。
  * 这里不判断权限：日志正文需要 logs.read，由查询工厂的 enabled 把关（没有权限就不发请求）。
  */
-
-import { getDataSourceMode } from "@/config/data-source";
-import { mockQueryLogs } from "@/mock/logs";
 import * as observeApi from "@/api/observe-logs";
 import type { LogQueryResult, LogHistogramResult } from "@/types/model/log";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
@@ -25,11 +17,6 @@ export async function queryLogs(
   params: LogQueryParams,
   signal?: AbortSignal,
 ): Promise<LogQueryResult> {
-  if (getDataSourceMode("logs") === "mock") {
-    const { logs, total, facets } = mockQueryLogs(params);
-    return { logs, total, facets };
-  }
-
   const response = await observeApi.queryLogs(
     {
       cluster_id: clusterId,
@@ -58,17 +45,13 @@ export async function queryLogs(
 
 /**
  * 查询日志直方图（独立 ClickHouse 聚合，~30 桶）
- *
- * mock 模式: 从 mock 日志数据生成客户端桶
- * api  模式: 直接调用 /histogram 端点获取服务端预聚合数据
+ * 直接调用 /histogram 端点获取服务端预聚合数据
  */
 export async function queryLogHistogram(
   clusterId: string,
   params: LogHistogramParams,
   signal?: AbortSignal,
 ): Promise<LogHistogramResult> {
-  if (getDataSourceMode("logs") === "mock") return mockLogHistogram(params);
-
   const response = await observeApi.getLogsHistogram(
     {
       cluster_id: clusterId,
@@ -88,35 +71,4 @@ export async function queryLogHistogram(
     buckets: histogram?.buckets || [],
     intervalMs: histogram?.intervalMs || 0,
   };
-}
-
-/** Mock 直方图：从 mock 日志数据客户端分桶 */
-function mockLogHistogram(params: LogHistogramParams): LogHistogramResult {
-  const logs = mockQueryLogs(params).logs;
-  if (logs.length === 0) {
-    return { buckets: [], intervalMs: 0 };
-  }
-
-  const sorted = [...logs].sort(
-    (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-  );
-  const minTime = new Date(sorted[0].timestamp).getTime();
-  const maxTime = new Date(sorted[sorted.length - 1].timestamp).getTime();
-  const bucketCount = Math.min(30, Math.max(5, sorted.length));
-  const intervalMs = Math.max(Math.ceil((maxTime - minTime) / bucketCount), 1000);
-
-  const countByBucket = new Map<string, number>();
-  for (const entry of sorted) {
-    const ts = new Date(entry.timestamp).getTime();
-    const bucketStart = minTime + Math.min(Math.floor((ts - minTime) / intervalMs), bucketCount - 1) * intervalMs;
-    const key = `${bucketStart}|${entry.severity}`;
-    countByBucket.set(key, (countByBucket.get(key) ?? 0) + 1);
-  }
-
-  const buckets = Array.from(countByBucket.entries()).map(([key, count]) => {
-    const [ts, severity] = key.split("|");
-    return { timestamp: new Date(Number(ts)).toISOString(), severity, count };
-  });
-
-  return { buckets, intervalMs };
 }

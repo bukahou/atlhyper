@@ -27,5 +27,7 @@ describe("msText / rpsText", () => {
     expect(rpsText(0.25, "{n}/秒")).toBe("0.3/秒");
     expect(rpsText(91.4, "{n}/秒")).toBe("91/秒");
     expect(rpsText(1240, "{n}/秒")).toBe("1.2K/秒");
+    expect(rpsText(0.0054, "{n}/秒")).toBe("<0.1/秒");
+    expect(rpsText(0, "{n}/秒")).toBe("0/秒");
   });
 });

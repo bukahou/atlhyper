@@ -26,11 +26,14 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 	return &ServicesQuery{store: store, aiopsEngine: aiopsEngine}
 }
 
-// ListServiceRows 服务列表；还没有链路数据时返回 (nil, nil)
+// ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）
 func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
-	if err != nil || snap == nil || snap.OTel == nil || snap.OTel.APMServices == nil {
+	if err != nil || snap == nil {
 		return nil, err
+	}
+	if snap.OTel == nil {
+		snap = &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {

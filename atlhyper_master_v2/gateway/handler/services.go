@@ -24,7 +24,7 @@ func NewServicesHandler(svc serviceListReader) *ServicesHandler {
 	return &ServicesHandler{svc: svc}
 }
 
-// List 服务列表（最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序）；还没有链路数据时 404 not_found
+// List 服务列表（最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	clusterID := ClusterIDFromQuery(r)
 	if clusterID == "" {
@@ -37,7 +37,7 @@ func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有链路数据")
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -62,7 +62,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-// Map GET /api/v2/observe/services/map：依赖图；还没有拓扑数据时 404 not_found
+// Map GET /api/v2/observe/services/map：依赖图；集群还没有快照时 404 not_found，没有拓扑数据时 200 + 空图
 func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 	clusterID := ClusterIDFromQuery(r)
 	if clusterID == "" {
@@ -75,7 +75,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有拓扑数据")
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)

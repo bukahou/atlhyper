@@ -8,7 +8,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { insightQuery } from "@/queries/insight";
 import { serviceMapQuery } from "@/queries/services";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Card, PageHeader } from "@/ui/primitives/layout";
@@ -25,6 +27,7 @@ export default function ServiceMapPage() {
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: g.title }]);
   const { clusterId } = useCurrentCluster();
   const query = useQuery(serviceMapQuery(clusterId));
+  const insight = useQuery(insightQuery("map", clusterId));
   const [picked, setPicked] = useState("");
   const nodes = query.data?.nodes ?? [];
   const fallback = (nodes.find((n) => n.kind === "service" && (n.status.tone === "crit" || n.status.tone === "warn")) ?? nodes.find((n) => n.kind === "service"))?.id ?? "";
@@ -48,6 +51,7 @@ export default function ServiceMapPage() {
           </span>
         }
       />
+      <InsightLine query={insight} />
       <Card className="c9 mapcard">
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.nodes.length === 0} empty={g.empty}>
           {(d) => (

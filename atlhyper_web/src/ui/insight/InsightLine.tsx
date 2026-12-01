@@ -7,6 +7,7 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { Insight, InsightAction, InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
+import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { AiLine } from "@/ui/primitives/layout";
@@ -24,6 +25,12 @@ export function insightActionHref(action: InsightAction): string | null {
     case "view_pod": {
       const open = parseResourceRef(action.target.ref);
       return open ? paths.resources("pod", open) : null;
+    }
+    case "view_map":
+      return paths.serviceMap();
+    case "view_service": {
+      const svc = parseResourceRef(action.target.ref);
+      return svc && svc.namespace ? paths.service(svc.namespace, svc.name) : null;
     }
   }
 }
@@ -45,6 +52,14 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
     // 部件代码换成文字（只做展示映射）
     if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
     if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
+    if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
+    // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比
+    for (const [k, v] of Object.entries(params)) {
+      if (typeof v !== "number") continue;
+      if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
+      else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
+      else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));
+    }
     return fill(ti.codes[p.code], params);
   };
   const actions = query.data.actions

@@ -13,7 +13,7 @@ const datasource = vi.hoisted(() => ({
   getDBStats: vi.fn(),
   getCorrelations: vi.fn(),
 }));
-vi.mock("@/datasource/apm", () => datasource);
+vi.mock("./apm-fetch", () => datasource);
 
 import { toTimeRangeParams } from "@/lib/time-range";
 import {
@@ -50,11 +50,11 @@ describe("服务列表 / 拓扑 / 操作统计", () => {
   });
 
   it.each(overviewFactories)("$name：键里带集群、数据源与时间范围", ({ name, factory }) => {
-    expect(factory("c1", lastHour).queryKey).toEqual(["apm", name, { clusterId: "c1", mode: "api", since: "1h" }]);
+    expect(factory("c1", lastHour).queryKey).toEqual(["apm", name, { clusterId: "c1", since: "1h" }]);
     expect(factory("c1", absolute).queryKey).toEqual([
       "apm",
       name,
-      { clusterId: "c1", mode: "api", startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-02T00:00:00.000Z" },
+      { clusterId: "c1", startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-02T00:00:00.000Z" },
     ]);
   });
 
@@ -103,7 +103,7 @@ describe("apmTracesQuery", () => {
     expect(apmTracesQuery("c1", filter, lastHour, true).queryKey).toEqual([
       "apm",
       "traces",
-      { clusterId: "c1", mode: "api", service: "gateway", limit: 200, since: "1h" },
+      { clusterId: "c1", service: "gateway", limit: 200, since: "1h" },
     ]);
     expect(apmTracesQuery("c1", filter, lastHour, true).queryKey).not.toEqual(
       apmTracesQuery("c1", { ...filter, statusCode: "500", method: "GET" }, lastHour, true).queryKey,
@@ -163,7 +163,7 @@ describe("apmTraceDetailQuery", () => {
     expect(apmTraceDetailQuery("c1", "t1", true).queryKey).toEqual([
       "apm",
       "trace-detail",
-      { clusterId: "c1", mode: "api", traceId: "t1" },
+      { clusterId: "c1", traceId: "t1" },
     ]);
     expect(apmTraceDetailQuery("c1", "t1", true).queryKey).not.toEqual(apmTraceDetailQuery("c1", "t2", true).queryKey);
   });
@@ -203,7 +203,7 @@ describe("服务详情：趋势 / HTTP 状态码 / 数据库统计", () => {
     expect(factory("c1", "gateway", lastHour).queryKey).toEqual([
       "apm",
       name,
-      { clusterId: "c1", mode: "api", serviceName: "gateway", since: "1h" },
+      { clusterId: "c1", serviceName: "gateway", since: "1h" },
     ]);
   });
 
@@ -231,7 +231,7 @@ describe("apmCorrelationsQuery", () => {
     expect(apmCorrelationsQuery("c1", subject, lastHour, true).queryKey).toEqual([
       "apm",
       "correlations",
-      { clusterId: "c1", mode: "api", serviceName: "gateway", correlationMode: "failure", operation: "", since: "1h" },
+      { clusterId: "c1", serviceName: "gateway", correlationMode: "failure", operation: "", since: "1h" },
     ]);
     expect(apmCorrelationsQuery("c1", subject, lastHour, true).queryKey).not.toEqual(
       apmCorrelationsQuery("c1", { ...subject, correlationMode: "latency" }, lastHour, true).queryKey,
