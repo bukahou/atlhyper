@@ -67,8 +67,19 @@ export interface NotifyAlert {
   silencedBy: number;
 }
 
-/** 一条送达记录对应的变化；repeat = 重复提醒 */
-export type NotifyDeliveryKind = NotifyAlertKind | "repeat";
+/** 说明类消息的种类：事件处理过程中的一步（与后端 aiops.ActivityKinds 一一对应） */
+export type NotifyNoticeKind =
+  | "owner_claimed"
+  | "owner_handed_off"
+  | "owner_released"
+  | "plan_auto_executed"
+  | "plan_succeeded"
+  | "plan_failed"
+  | "plan_rolled_back"
+  | "plan_rollback_failed";
+
+/** 一条送达记录对应的变化；repeat = 重复提醒；说明类消息的指纹是 notice:<编号> */
+export type NotifyDeliveryKind = NotifyAlertKind | "repeat" | NotifyNoticeKind;
 export type NotifyDeliveryStatus = "pending" | "success" | "failed" | "abandoned" | "no-receiver";
 export const NOTIFY_DELIVERY_STATUSES: readonly NotifyDeliveryStatus[] = [
   "pending",

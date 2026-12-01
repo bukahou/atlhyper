@@ -124,6 +124,21 @@ export const MOCK_NOTIFY_ALERTS: NotifyAlert[] = [
 
 export const MOCK_NOTIFY_DELIVERIES: NotifyDelivery[] = [
   {
+    id: 7,
+    batchId: "b-demo-0007",
+    fingerprint: "notice:n-demo-0001",
+    alertTitle: "[prod] high · shop/deployment/api · readiness probe failing on 3 pods",
+    receiverId: 1,
+    receiverName: "On-call channel",
+    receiverType: "slack",
+    kind: "owner_claimed",
+    status: "success",
+    attempts: 1,
+    lastError: "",
+    createdAt: minutesAgo(8),
+    updatedAt: minutesAgo(8),
+  },
+  {
     id: 6,
     batchId: "b-demo-0006",
     fingerprint: "incident:inc-123",
