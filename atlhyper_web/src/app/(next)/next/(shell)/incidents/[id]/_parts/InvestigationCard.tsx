@@ -4,13 +4,13 @@
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
  * 没查过时可以开始调查；正在查时显示进行中（查询 3 秒一刷）。要 ai.analyze，没有时原地上锁。
  */
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { triggerAnalysis, type IncidentInvestigation, type InvestigationPoint } from "@/api/aiops";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import type { IncidentInvestigation, InvestigationPoint } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { aiopsKeys } from "@/queries/keys";
 import { investigationQuery } from "@/queries/aiops";
+import { triggerAnalysisMutation } from "@/queries/aiops-ai";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -101,12 +101,8 @@ export function InvestigationCard({ id }: { id: string }) {
   const can = useCan();
   const ready = useSessionReady();
   const allowed = can("ai.analyze");
-  const client = useQueryClient();
   const query = useQuery(investigationQuery(id, ready && allowed));
-  const start = useMutation({
-    mutationFn: () => triggerAnalysis(id),
-    onSuccess: () => client.invalidateQueries({ queryKey: aiopsKeys.investigation(id) }),
-  });
+  const start = useMutation(triggerAnalysisMutation(id));
   const now = useNow(60_000);
   return (
     <Card title={s.title} className="c12">
