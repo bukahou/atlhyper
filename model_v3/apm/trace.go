@@ -172,6 +172,7 @@ type TopologyNode struct {
 	Type        string                `json:"type"` // "service", "database", "external"
 	RPS         float64               `json:"rps"`
 	SuccessRate float64               `json:"successRate"`
+	P95Ms       float64               `json:"p95Ms"`
 	P99Ms       float64               `json:"p99Ms"`
 	Status      model_v3.HealthStatus `json:"status"`
 }
@@ -180,8 +181,11 @@ type TopologyEdge struct {
 	Source    string  `json:"source"`
 	Target    string  `json:"target"`
 	CallCount int64   `json:"callCount"`
+	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
 	ErrorRate float64 `json:"errorRate"` // 比率（0-1）
+	// TimeSharePct 调用方处理请求的时间里，花在这个下游上的占比（0–100）：下游 span 时长之和 / 调用方服务端 span 时长之和
+	TimeSharePct float64 `json:"timeSharePct"`
 }
 
 type Topology struct {
