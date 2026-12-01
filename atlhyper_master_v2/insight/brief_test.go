@@ -95,7 +95,8 @@ func TestBriefKPIs(t *testing.T) {
 		Ingresses: []model.IngressNow{{Name: "shop.example.com", P95Ms: 900}, {Name: "api.example.com", P95Ms: 150}}}
 	risk := &aiops.ClusterRisk{Risk: 62, Level: "critical", TopEntities: []*aiops.EntityRisk{{Name: "inventory-db-0", RFinal: 0.8}},
 		Series: []aiops.RiskPoint{{At: briefNow.Add(-2 * time.Minute), Score: 40}, {At: briefNow, Score: 62}}}
-	k := briefKPIs(sig, risk)
+	grid := kpiGrid(&model.OverviewSignals{}, briefNow)
+	k := briefKPIs(sig, risk, grid)
 	if len(k) != 4 || k[0].Key != "rps" || k[1].Key != "error_rate" || k[2].Key != "p95" || k[3].Key != "risk" {
 		t.Fatalf("顺序：%+v", k)
 	}
@@ -112,10 +113,22 @@ func TestBriefKPIs(t *testing.T) {
 		t.Errorf("风险分：%+v", k[3])
 	}
 
-	empty := briefKPIs(&model.OverviewSignals{}, nil)
+	empty := briefKPIs(&model.OverviewSignals{}, nil, grid)
 	for _, x := range empty {
-		if x.Value != nil || x.Note.Code != CodeKPINoData || x.Series == nil {
+		if x.Value != nil || x.Note.Code != CodeKPINoData || len(x.Series) != 60 {
 			t.Errorf("没有数据：%+v", x)
+		}
+	}
+}
+
+func TestBrief_SharedAxis(t *testing.T) {
+	b := briefOf(nil, nil, nil, &model.OverviewSignals{}, briefNow)
+	if len(b.Minutes) != 60 || b.Minutes[59] != "2026-11-30T05:32:00Z" || b.Minutes[0] != "2026-11-30T04:33:00Z" {
+		t.Errorf("没有入口数据时轴到现在为止：%v … %v", b.Minutes[0], b.Minutes[59])
+	}
+	for _, k := range b.KPIs {
+		if len(k.Series) != len(b.Minutes) {
+			t.Errorf("%s 的曲线与轴不一样长：%d", k.Key, len(k.Series))
 		}
 	}
 }

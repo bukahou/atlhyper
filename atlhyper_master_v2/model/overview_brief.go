@@ -21,9 +21,11 @@ type OverviewBrief struct {
 	Title       Phrase   `json:"title"`
 	Body        []Phrase `json:"body"`
 	// IncidentID 有事件时指向最早那起进行中的事件，否则为 null
-	IncidentID  *string    `json:"incidentId"`
-	Suggestions []Phrase   `json:"suggestions"`
-	KPIs        []BriefKPI `json:"kpis"`
+	IncidentID  *string  `json:"incidentId"`
+	Suggestions []Phrase `json:"suggestions"`
+	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
+	Minutes []string   `json:"minutes"`
+	KPIs    []BriefKPI `json:"kpis"`
 }
 
 // BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分
@@ -35,7 +37,7 @@ type BriefKPI struct {
 	Tone  Tone     `json:"tone"`
 	// Note 数下面那句（平稳 / 升高 / 被谁拉高……）
 	Note Phrase `json:"note"`
-	// Series 最近 1 小时每分钟一点，缺的为 null
+	// Series 与 OverviewBrief.Minutes 一一对应，缺的为 null
 	Series []*float64 `json:"series"`
 }
 

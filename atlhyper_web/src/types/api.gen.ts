@@ -1021,6 +1021,8 @@ export interface components {
             incidentId: string | null;
             /** @description 建议的问题（点了等于在提问框里问这句） */
             suggestions: components["schemas"]["InsightPhrase"][];
+            /** @description 四条曲线共用的时间轴（最近 1 小时每分钟），各曲线与它一一对应 */
+            minutes: string[];
             kpis: components["schemas"]["BriefKPI"][];
         };
         BriefKPI: {
@@ -1033,7 +1035,7 @@ export interface components {
             /** @enum {string} */
             tone: "ok" | "warn" | "crit";
             note: components["schemas"]["InsightPhrase"];
-            /** @description 最近 1 小时每分钟一点，缺的为 null */
+            /** @description 与 minutes 一一对应，缺的为 null */
             series: (number | null)[];
         };
         IncidentChain: {

@@ -10,6 +10,7 @@ import (
 
 // 四个数下面那句的门槛：最近 5 分钟比 1 小时平均高 / 低多少算变了；P95 被哪个入口拉高
 const (
+	kpiMinutes       = 60
 	kpiRecentMinutes = 5
 	kpiChangePct     = 20.0
 	kpiPulledFactor  = 1.5
@@ -17,10 +18,29 @@ const (
 	errorCritPct     = 5.0
 )
 
-// briefKPIs 请求量、错误率、P95 延迟、风险分
-func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk) []model.BriefKPI {
-	rps := seriesKPI("rps", "rps", sig.RPS)
-	errRate := seriesKPI("error_rate", "percent", sig.ErrorPct)
+// kpiGrid 四条曲线共用的时间轴：有入口数据时用它的分钟，否则是到现在为止的 60 分钟
+func kpiGrid(sig *model.OverviewSignals, now time.Time) []time.Time {
+	if len(sig.Minutes) > 0 {
+		return sig.Minutes
+	}
+	end := now.UTC().Truncate(time.Minute)
+	grid := make([]time.Time, kpiMinutes)
+	for i := range grid {
+		grid[i] = end.Add(-time.Duration(kpiMinutes-1-i) * time.Minute)
+	}
+	return grid
+}
+
+// briefKPIs 请求量、错误率、P95 延迟、风险分；曲线都排在 grid 上
+func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk, grid []time.Time) []model.BriefKPI {
+	pad := func(s []*float64) []*float64 {
+		if len(s) == len(grid) {
+			return s
+		}
+		return make([]*float64, len(grid))
+	}
+	rps := seriesKPI("rps", "rps", pad(sig.RPS))
+	errRate := seriesKPI("error_rate", "percent", pad(sig.ErrorPct))
 	if errRate.Value != nil {
 		switch {
 		case *errRate.Value >= errorCritPct:
@@ -29,12 +49,12 @@ func briefKPIs(sig *model.OverviewSignals, risk *aiops.ClusterRisk) []model.Brie
 			errRate.Tone = model.ToneWarn
 		}
 	}
-	p95 := seriesKPI("p95", "ms", sig.P95Ms)
+	p95 := seriesKPI("p95", "ms", pad(sig.P95Ms))
 	if p95.Value != nil && len(sig.Ingresses) > 1 && sig.Ingresses[0].P95Ms > *p95.Value*kpiPulledFactor {
 		p95.Note = model.NewPhrase(CodeKPIPulledBy, map[string]any{"service": sig.Ingresses[0].Name})
 		p95.Tone = model.ToneWarn
 	}
-	return []model.BriefKPI{rps, errRate, p95, riskKPI(risk)}
+	return []model.BriefKPI{rps, errRate, p95, riskKPI(risk, grid)}
 }
 
 // seriesKPI 值取最后一个有数的点；那句话比较最近 5 分钟与 1 小时平均
@@ -87,11 +107,11 @@ func mean(series []*float64) *float64 {
 }
 
 // riskKPI 风险分：值是当前的集群风险分，曲线是记下来的历史；颜色按引擎给的等级；那句点名风险最高的实体
-func riskKPI(risk *aiops.ClusterRisk) model.BriefKPI {
+func riskKPI(risk *aiops.ClusterRisk, grid []time.Time) model.BriefKPI {
 	if risk == nil {
-		return model.BriefKPI{Key: "risk", Unit: "score", Tone: model.ToneOK, Series: []*float64{}, Note: model.NewPhrase(CodeKPINoData, nil)}
+		return model.BriefKPI{Key: "risk", Unit: "score", Tone: model.ToneOK, Series: make([]*float64, len(grid)), Note: model.NewPhrase(CodeKPINoData, nil)}
 	}
-	series := riskSeries(risk.Series)
+	series := riskSeries(risk.Series, grid)
 	v := risk.Risk
 	k := model.BriefKPI{Key: "risk", Unit: "score", Tone: model.ToneOK, Value: &v, Series: series, Note: trendNote(series)}
 	switch risk.Level {
@@ -106,16 +126,15 @@ func riskKPI(risk *aiops.ClusterRisk) model.BriefKPI {
 	return k
 }
 
-// riskSeries 风险分历史排成最近 60 分钟、每分钟一格（以最后一点为止），缺的为 nil
-func riskSeries(points []aiops.RiskPoint) []*float64 {
-	if len(points) == 0 {
-		return []*float64{}
+// riskSeries 风险分历史排到 grid 上（按分钟对齐），缺的为 nil
+func riskSeries(points []aiops.RiskPoint, grid []time.Time) []*float64 {
+	at := make(map[time.Time]int, len(grid))
+	for i, m := range grid {
+		at[m] = i
 	}
-	last := points[len(points)-1].At.UTC().Truncate(time.Minute)
-	out := make([]*float64, 60)
+	out := make([]*float64, len(grid))
 	for _, p := range points {
-		i := 59 - int(last.Sub(p.At.UTC().Truncate(time.Minute))/time.Minute)
-		if i >= 0 && i < 60 {
+		if i, ok := at[p.At.UTC().Truncate(time.Minute)]; ok {
 			v := p.Score
 			out[i] = &v
 		}

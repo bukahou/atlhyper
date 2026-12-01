@@ -2207,7 +2207,7 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, since, generatedAt, basis, tone, title, body, incidentId, suggestions, kpis]
+      required: [state, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
       properties:
         state:
           type: string
@@ -2244,6 +2244,12 @@ components:
           description: 建议的问题（点了等于在提问框里问这句）
           items:
             $ref: '#/components/schemas/InsightPhrase'
+        minutes:
+          type: array
+          description: 四条曲线共用的时间轴（最近 1 小时每分钟），各曲线与它一一对应
+          items:
+            type: string
+            format: date-time
         kpis:
           type: array
           items:
@@ -2270,7 +2276,7 @@ components:
           $ref: '#/components/schemas/InsightPhrase'
         series:
           type: array
-          description: 最近 1 小时每分钟一点，缺的为 null
+          description: 与 minutes 一一对应，缺的为 null
           items:
             type: number
             nullable: true

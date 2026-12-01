@@ -59,7 +59,11 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time) (*
 
 // briefOf 规则本身（纯函数）
 func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *aiops.ClusterRisk, sig *model.OverviewSignals, now time.Time) *model.OverviewBrief {
-	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, KPIs: briefKPIs(sig, risk)}
+	grid := kpiGrid(sig, now)
+	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid)}
+	for i, m := range grid {
+		out.Minutes[i] = m.Format(time.RFC3339)
+	}
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		incidentBrief(out, ov, detail)
 	} else {
