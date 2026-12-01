@@ -74,16 +74,12 @@ describe("观测信号的键", () => {
     expect(metricsKeys.snapshot("c1").slice(0, 1)).toEqual(metricsKeys.all);
     expect(metricsKeys.nodeHistory("c1", "node-1", 1).slice(0, 1)).toEqual(metricsKeys.all);
     expect(logsKeys.histogram("c1", "api", { since: "1h" }).slice(0, 1)).toEqual(logsKeys.all);
-    expect(apmKeys.traceDetail("c1", "api", "t1").slice(0, 1)).toEqual(apmKeys.all);
+    expect(apmKeys.traceDetail("c1", "t1").slice(0, 1)).toEqual(apmKeys.all);
     expect(sloKeys.domains("c1", "api", "1h").slice(0, 1)).toEqual(sloKeys.all);
   });
 
   it("键的形状与集群资源一致：[域, 资源, { clusterId, mode, ...参数 }]", () => {
-    expect(apmKeys.services("c1", "api", { since: "1h" })).toEqual([
-      "apm",
-      "services",
-      { clusterId: "c1", mode: "api", since: "1h" },
-    ]);
+    expect(apmKeys.services("c1", { since: "1h" })).toEqual(["apm", "services", { clusterId: "c1", since: "1h" }]);
     expect(sloKeys.domainHistory("c1", "mock", "a.example.com", "6h")).toEqual([
       "slo",
       "domain-history",

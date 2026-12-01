@@ -161,33 +161,32 @@ export const logsKeys = {
 
 export const apmKeys = {
   all: ["apm"] as const,
-  services: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "services", { clusterId, mode, ...range }] as const,
-  topology: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "topology", { clusterId, mode, ...range }] as const,
-  operations: (clusterId: string, mode: DataSourceMode, range: TimeRangeParams) =>
-    ["apm", "operations", { clusterId, mode, ...range }] as const,
-  traces: (clusterId: string, mode: DataSourceMode, filter: TraceFilter, range: TimeRangeParams) =>
-    ["apm", "traces", { clusterId, mode, ...filter, ...range }] as const,
+  services: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "services", { clusterId, ...range }] as const,
+  topology: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "topology", { clusterId, ...range }] as const,
+  operations: (clusterId: string, range: TimeRangeParams) =>
+    ["apm", "operations", { clusterId, ...range }] as const,
+  traces: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
+    ["apm", "traces", { clusterId, ...filter, ...range }] as const,
   /** 某个操作的链路样本序列（链路详情里前后翻样本用） */
-  operationSamples: (clusterId: string, mode: DataSourceMode, filter: TraceFilter, range: TimeRangeParams) =>
-    ["apm", "operation-samples", { clusterId, mode, ...filter, ...range }] as const,
+  operationSamples: (clusterId: string, filter: TraceFilter, range: TimeRangeParams) =>
+    ["apm", "operation-samples", { clusterId, ...filter, ...range }] as const,
   /** traceId 进键：快速切换链路时，显示的一定是最后点的那条 */
-  traceDetail: (clusterId: string, mode: DataSourceMode, traceId: string) =>
-    ["apm", "trace-detail", { clusterId, mode, traceId }] as const,
-  serviceSeries: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "service-series", { clusterId, mode, serviceName, ...range }] as const,
-  httpStats: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "http-stats", { clusterId, mode, serviceName, ...range }] as const,
-  dbStats: (clusterId: string, mode: DataSourceMode, serviceName: string, range: TimeRangeParams) =>
-    ["apm", "db-stats", { clusterId, mode, serviceName, ...range }] as const,
-  correlations: (clusterId: string, mode: DataSourceMode, subject: CorrelationSubject, range: TimeRangeParams) =>
+  traceDetail: (clusterId: string, traceId: string) =>
+    ["apm", "trace-detail", { clusterId, traceId }] as const,
+  serviceSeries: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "service-series", { clusterId, serviceName, ...range }] as const,
+  httpStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "http-stats", { clusterId, serviceName, ...range }] as const,
+  dbStats: (clusterId: string, serviceName: string, range: TimeRangeParams) =>
+    ["apm", "db-stats", { clusterId, serviceName, ...range }] as const,
+  correlations: (clusterId: string, subject: CorrelationSubject, range: TimeRangeParams) =>
     [
       "apm",
       "correlations",
       {
         clusterId,
-        mode,
         serviceName: subject.serviceName,
         correlationMode: subject.correlationMode,
         operation: subject.operation ?? "",
