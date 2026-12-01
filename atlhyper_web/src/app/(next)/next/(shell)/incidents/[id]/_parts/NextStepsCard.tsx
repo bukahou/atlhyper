@@ -1,0 +1,127 @@
+"use client";
+
+/**
+ * 下一步：这起事件的方案（AtlHyper 给出的具体改动）。每个方案一行：改动、理由、四步进度（方案已生成 → 等你批准 → 执行 → 盯 N 分钟），
+ * 结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
+ */
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { toast } from "sonner";
+import type { ActionPlan } from "@/api/plans";
+import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { approvePlanMutation, keepPlanMutation, plansQuery } from "@/queries/plans";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { changeText } from "@/ui/incidents/plan-text";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { Card } from "@/ui/primitives/layout";
+import { LockedAction } from "@/ui/states/Locked";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+const STATUS_TONE: Record<string, Tone> = { succeeded: "ok", failed: "crit", rollback_failed: "crit", rolled_back: "warn", rolling_back: "warn", watching: "", executing: "" };
+// 四步进度里走到了第几步（0 起）；结束的状态走完
+const STEP_OF: Record<string, number> = { proposed: 1, executing: 2, watching: 3 };
+
+function failureText(err: unknown, errors: Record<string, string>, fallback: string): string {
+  const code = isAxiosError(err) ? err.response?.data?.code : undefined;
+  return (typeof code === "string" && errors[code]) || fallback;
+}
+
+export function NextStepsCard({ incidentId }: { incidentId: string }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.plans;
+  const can = useCan();
+  const now = useNow(60_000);
+  const { clusterId } = useCurrentCluster();
+  const query = useQuery(plansQuery(clusterId, incidentId));
+  const approve = useMutation(approvePlanMutation());
+  const keep = useMutation(keepPlanMutation());
+  const [confirming, setConfirming] = useState<ActionPlan | null>(null);
+  const operate = can("cluster.operate");
+
+  const row = (p: ActionPlan) => {
+    const minutes = Math.round(p.watchSeconds / 60);
+    const at = STEP_OF[p.status] ?? 4;
+    const steps = [s.steps.proposed, s.steps.approve, s.steps.execute, fill(s.steps.watch, { m: minutes })];
+    return (
+      <div key={p.id} className="plan">
+        <div className="plan-hd">
+          <b>{p.title}</b>
+          <Tag tone={STATUS_TONE[p.status] ?? ""}>{s.status[p.status] ?? p.status}</Tag>
+        </div>
+        <p className="plan-change mono">{changeText(p.change, s.change)}</p>
+        {p.rationale && <p className="mut2">{p.rationale}</p>}
+        {p.status !== "kept" && p.status !== "expired" && (
+          <ol className="flow4">
+            {steps.map((label, i) => (
+              <li key={i} className={i < at ? "done" : i === at ? "now" : undefined}>
+                {label}
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="row wrap plan-ft">
+          {p.approvedBy && <span className="mut2">{fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) })}</span>}
+          {p.status === "proposed" &&
+            (operate ? (
+              <>
+                <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
+                  {s.approve}
+                </Btn>
+                <Btn
+                  small
+                  disabled={keep.isPending}
+                  onClick={() =>
+                    keep.mutate(p.id, {
+                      onSuccess: () => toast(s.kept),
+                      onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+                    })
+                  }
+                >
+                  {s.keep}
+                </Btn>
+              </>
+            ) : (
+              <LockedAction need="cluster.operate">{s.approve}</LockedAction>
+            ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <Card title={s.title} aside={<span>{s.hint}</span>} className="c12">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.none}>
+        {(plans) => <div className="plans">{plans.map(row)}</div>}
+      </QueryBlock>
+      {confirming && (
+        <ConfirmModal
+          title={s.confirmTitle}
+          confirm={s.approve}
+          pending={approve.isPending}
+          onClose={() => setConfirming(null)}
+          onConfirm={() =>
+            approve.mutate(confirming.id, {
+              onSuccess: () => {
+                toast(s.approved);
+                setConfirming(null);
+              },
+              onError: (e) => toast.error(failureText(e, s.errors, s.failed)),
+            })
+          }
+        >
+          <p>
+            <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change)}
+          </p>
+          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60) })}</p>
+          <p className="mut2">{confirming.reversible ? s.confirmRevert : s.confirmNoRevert}</p>
+        </ConfirmModal>
+      )}
+    </Card>
+  );
+}

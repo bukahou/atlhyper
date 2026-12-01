@@ -43,3 +43,30 @@ func TestRestartPatch(t *testing.T) {
 		t.Errorf("patch = %s\nwant    %s", raw, want)
 	}
 }
+
+// resources 补丁只含给出的项，按容器名合并；取值只会是 JSON 字符串
+func TestResourcesPatch(t *testing.T) {
+	raw, err := resourcesPatch("postgres", nil, map[string]string{"memory": `1Gi","x":"y`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p struct {
+		Spec struct {
+			Template struct {
+				Spec struct {
+					Containers []struct {
+						Name      string                       `json:"name"`
+						Resources map[string]map[string]string `json:"resources"`
+					} `json:"containers"`
+				} `json:"spec"`
+			} `json:"template"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal(raw, &p); err != nil {
+		t.Fatal(err)
+	}
+	c := p.Spec.Template.Spec.Containers
+	if len(c) != 1 || c[0].Name != "postgres" || c[0].Resources["limits"]["memory"] != `1Gi","x":"y` || c[0].Resources["requests"] != nil {
+		t.Errorf("补丁：%s", raw)
+	}
+}

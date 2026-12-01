@@ -65,6 +65,8 @@ type K8sClient interface {
 	UpdateDeploymentScale(ctx context.Context, namespace, name string, replicas int32) error
 	RestartDeployment(ctx context.Context, namespace, name string) error
 	UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error
+	// SetDeploymentResources 改 Deployment 一个容器的 requests / limits（只改给出的项）
+	SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
 
 	// =========================================================================
 	// StatefulSet 操作

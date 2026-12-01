@@ -49,6 +49,11 @@ func (r *genericRepository) UpdateDeploymentImage(ctx context.Context, namespace
 	return r.client.UpdateDeploymentImage(ctx, namespace, name, container, image)
 }
 
+// SetDeploymentResources 改容器的 requests / limits
+func (r *genericRepository) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
+	return r.client.SetDeploymentResources(ctx, namespace, name, container, requests, limits)
+}
+
 // =============================================================================
 // Node 操作
 // =============================================================================

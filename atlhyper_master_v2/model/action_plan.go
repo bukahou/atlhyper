@@ -1,0 +1,172 @@
+// atlhyper_master_v2/model/action_plan.go
+// 方案（A1）：一个具体改动 → 批准 → 执行 → 观察 → 达标或改回去
+package model
+
+import (
+	"errors"
+	"fmt"
+
+	"AtlHyper/model_v3/command"
+)
+
+// 方案的状态
+const (
+	PlanProposed       = "proposed"
+	PlanExecuting      = "executing"
+	PlanWatching       = "watching"
+	PlanSucceeded      = "succeeded"
+	PlanFailed         = "failed"
+	PlanRollingBack    = "rolling_back"
+	PlanRolledBack     = "rolled_back"
+	PlanRollbackFailed = "rollback_failed"
+	PlanKept           = "kept"
+	PlanExpired        = "expired"
+)
+
+// PlanInFlight 处在「批准之后、结束之前」的状态：同一个对象同时只能有一个
+var PlanInFlight = []string{PlanExecuting, PlanWatching, PlanRollingBack}
+
+// 改动的类型
+const (
+	ChangeScale        = "scale"
+	ChangeUpdateImage  = "update_image"
+	ChangeRestart      = "restart"
+	ChangeSetResources = "set_resources"
+)
+
+// PlanTargetKinds 目前能改的对象类型（Agent 的写动作只实现了 Deployment）
+var PlanTargetKinds = []string{"Deployment"}
+
+var (
+	// ErrPlanNotFound 没有这个方案
+	ErrPlanNotFound = errors.New("没有这个方案")
+	// ErrPlanState 方案当前的状态不允许这个动作（如已经批准过）
+	ErrPlanState = errors.New("方案当前的状态不允许这样做")
+	// ErrPlanTargetBusy 同一个对象上已经有一个方案在执行或观察
+	ErrPlanTargetBusy = errors.New("这个对象上已经有一个方案在执行或观察，等它结束再动")
+)
+
+// PlanTarget 改哪个对象
+type PlanTarget struct {
+	Kind      string `json:"kind" jsonschema:"对象类型，目前只支持 Deployment"`
+	Namespace string `json:"namespace" jsonschema:"命名空间"`
+	Name      string `json:"name" jsonschema:"名字"`
+}
+
+// PlanChange 一个改动（按 kind 用不同的字段；缺字段即拒绝，⛔ 不按零值去执行）
+type PlanChange struct {
+	Kind      string            `json:"kind" jsonschema:"scale = 改副本数；update_image = 换镜像；restart = 滚动重启；set_resources = 改容器的 requests / limits"`
+	Target    PlanTarget        `json:"target"`
+	Container string            `json:"container,omitempty" jsonschema:"update_image / set_resources 必填：容器名"`
+	Replicas  *int32            `json:"replicas,omitempty" jsonschema:"scale 必填：改成几个副本"`
+	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
+	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，cpu / memory，如 {\\"memory\\": \\"512Mi\\"}）"`
+	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
+}
+
+// Validate 按 kind 校验；参数校验与 Agent 执行前用的是同一套（model_v3/command）
+func (c PlanChange) Validate() error {
+	kindOK := false
+	for _, k := range PlanTargetKinds {
+		kindOK = kindOK || c.Target.Kind == k
+	}
+	if !kindOK {
+		return fmt.Errorf("target.kind 目前只支持 %v，收到 %q", PlanTargetKinds, c.Target.Kind)
+	}
+	if c.Target.Namespace == "" || c.Target.Name == "" {
+		return errors.New("target.namespace 与 target.name 都要给")
+	}
+	if err := command.ValidateTarget(c.Target.Namespace, c.Target.Name); err != nil {
+		return err
+	}
+	_, params, err := c.Command()
+	if err != nil {
+		return err
+	}
+	if v, ok := params.(interface{ Validate() error }); ok {
+		return v.Validate()
+	}
+	return nil
+}
+
+// Command 这个改动对应的指令动作与参数
+func (c PlanChange) Command() (action string, params command.QueryParams, err error) {
+	switch c.Kind {
+	case ChangeScale:
+		return command.ActionScale, command.ScaleParams{Replicas: c.Replicas}, nil
+	case ChangeUpdateImage:
+		return command.ActionUpdateImage, command.UpdateImageParams{Container: c.Container, Image: c.Image}, nil
+	case ChangeRestart:
+		return command.ActionRestart, nil, nil
+	case ChangeSetResources:
+		return command.ActionSetResources, command.SetResourcesParams{Container: c.Container, Requests: c.Requests, Limits: c.Limits}, nil
+	}
+	return "", nil, fmt.Errorf("未知的改动类型 %q", c.Kind)
+}
+
+// Reversible 能不能改回去（重启做了就做了，只能观察）
+func (c PlanChange) Reversible() bool {
+	return c.Kind != ChangeRestart
+}
+
+// EntityKey 改动对象的实体键（与 AIOps 同一写法：namespace/类型小写/名字）
+func (c PlanChange) EntityKey() string {
+	return c.Target.Namespace + "/" + lowerKind(c.Target.Kind) + "/" + c.Target.Name
+}
+
+func lowerKind(k string) string {
+	b := []byte(k)
+	for i, ch := range b {
+		if ch >= 'A' && ch <= 'Z' {
+			b[i] = ch + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
+
+// 成功条件的指标
+const (
+	CriterionAvailable = "workload.available" // 可用副本数 / 期望副本数（1 = 全部可用）
+	CriterionRestarts  = "workload.restarts"  // 观察期内这个工作负载的 Pod 新增的重启次数
+)
+
+// PlanCriterion 一个成功条件：观察期结束时 metric op value 成立
+type PlanCriterion struct {
+	Metric    string  `json:"metric"`
+	EntityKey string  `json:"entityKey"`
+	Op        string  `json:"op"` // eq / lte / gte
+	Value     float64 `json:"value"`
+}
+
+// PlanStep 方案的一步（状态变化）
+type PlanStep struct {
+	At        string `json:"at"`
+	Status    string `json:"status"`
+	Actor     string `json:"actor"` // 用户名 / atlhyper
+	CommandID string `json:"commandId"`
+	// Code 这一步的说明代码（如 criteria_met / criteria_not_met / command_failed），没有为空串
+	Code string `json:"code"`
+}
+
+// ActionPlan 一个方案
+type ActionPlan struct {
+	ID         string     `json:"id"`
+	ClusterID  string     `json:"clusterId"`
+	IncidentID string     `json:"incidentId"`
+	Source     string     `json:"source"` // investigation / manual
+	ReportID   int64      `json:"reportId"`
+	Title      string     `json:"title"`
+	Rationale  string     `json:"rationale"`
+	Change     PlanChange `json:"change"`
+	// Before 批准时记下的原值（同一形状的改动，用来改回去）；还没批准或不能改回去时为 null
+	Before       *PlanChange     `json:"before"`
+	Criteria     []PlanCriterion `json:"criteria"`
+	WatchSeconds int             `json:"watchSeconds"`
+	Reversible   bool            `json:"reversible"`
+	Status       string          `json:"status"`
+	CreatedAt    string          `json:"createdAt"`
+	UpdatedAt    string          `json:"updatedAt"`
+	ApprovedBy   string          `json:"approvedBy"`
+	ApprovedAt   string          `json:"approvedAt"`
+	Steps        []PlanStep      `json:"steps"`
+}

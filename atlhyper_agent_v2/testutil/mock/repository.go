@@ -35,15 +35,16 @@ func (m *PodRepository) GetLogs(ctx context.Context, namespace, name string, opt
 
 // GenericRepository mock
 type GenericRepository struct {
-	DeletePodFn             func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
-	ScaleDeploymentFn       func(ctx context.Context, namespace, name string, replicas int32) error
-	RestartDeploymentFn     func(ctx context.Context, namespace, name string) error
-	UpdateDeploymentImageFn func(ctx context.Context, namespace, name, container, image string) error
-	CordonNodeFn            func(ctx context.Context, name string) error
-	UncordonNodeFn          func(ctx context.Context, name string) error
-	GetConfigMapDataFn      func(ctx context.Context, namespace, name string) (map[string]string, error)
-	GetSecretDataFn         func(ctx context.Context, namespace, name string) (map[string]string, error)
-	ExecuteFn               func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
+	DeletePodFn              func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
+	ScaleDeploymentFn        func(ctx context.Context, namespace, name string, replicas int32) error
+	RestartDeploymentFn      func(ctx context.Context, namespace, name string) error
+	UpdateDeploymentImageFn  func(ctx context.Context, namespace, name, container, image string) error
+	SetDeploymentResourcesFn func(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
+	CordonNodeFn             func(ctx context.Context, name string) error
+	UncordonNodeFn           func(ctx context.Context, name string) error
+	GetConfigMapDataFn       func(ctx context.Context, namespace, name string) (map[string]string, error)
+	GetSecretDataFn          func(ctx context.Context, namespace, name string) (map[string]string, error)
+	ExecuteFn                func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
 func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
@@ -107,4 +108,11 @@ func (m *GenericRepository) Execute(ctx context.Context, req *model.DynamicReque
 		return m.ExecuteFn(ctx, req)
 	}
 	return nil, nil
+}
+
+func (m *GenericRepository) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
+	if m.SetDeploymentResourcesFn != nil {
+		return m.SetDeploymentResourcesFn(ctx, namespace, name, container, requests, limits)
+	}
+	return nil
 }

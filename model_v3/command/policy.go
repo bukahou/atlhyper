@@ -23,8 +23,10 @@ var actionSources = map[string][]string{
 	ActionRestart:     {SourceWeb},
 	ActionDelete:      {SourceWeb},
 	ActionUpdateImage: {SourceWeb},
-	ActionCordon:      {SourceWeb},
-	ActionUncordon:    {SourceWeb},
+	// 方案经人批准后由 Master 代为下发，来源记为 web（批准的人在方案与审计里）
+	ActionSetResources: {SourceWeb},
+	ActionCordon:       {SourceWeb},
+	ActionUncordon:     {SourceWeb},
 
 	ActionGetLogs:      {SourceWeb, SourceAI},
 	ActionGetConfigMap: {SourceWeb, SourceAI},
@@ -32,7 +34,7 @@ var actionSources = map[string][]string{
 	ActionDynamic:      {SourceAI}, // 动作本身只读：Agent 另按动词与资源类型的允许名单核对
 
 	ActionQueryTraces:      {SourceWeb, SourceAI},
-	ActionQueryTraceDetail: {SourceWeb},
+	ActionQueryTraceDetail: {SourceWeb, SourceAI}, // AI 在回答里画一条链路的瀑布图（show_figure）
 	ActionQueryLogs:        {SourceWeb, SourceAI},
 	ActionQueryMetrics:     {SourceWeb},
 }

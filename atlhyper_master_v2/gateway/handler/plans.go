@@ -1,0 +1,92 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// PlansHandler 方案（A1）：列表、详情、批准并执行、只要方案
+type PlansHandler struct {
+	planner actions.Planner // nil = 方案功能没有接上（列表为空，写操作 404）
+}
+
+// NewPlansHandler 创建方案 Handler
+func NewPlansHandler(planner actions.Planner) *PlansHandler {
+	return &PlansHandler{planner: planner}
+}
+
+// PlanList 方案列表的响应
+type PlanList struct {
+	Plans []*model.ActionPlan `json:"plans"`
+}
+
+// List GET /api/v2/plans?cluster_id=&incident_id=
+func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	clusterID := q.Get("cluster_id")
+	if clusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
+		return
+	}
+	out := PlanList{Plans: []*model.ActionPlan{}}
+	if h.planner != nil {
+		plans, err := h.planner.List(r.Context(), clusterID, q.Get("incident_id"))
+		if err != nil {
+			WriteError(w, http.StatusInternalServerError, "读取方案失败")
+			return
+		}
+		out.Plans = plans
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+// Get GET /api/v2/plans/{id}
+func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Get(r.Context(), id) })
+}
+
+// Approve POST /api/v2/plans/{id}/approve：批准并执行（批准的人取自登录主体）
+func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Approve(r.Context(), id, actorOf(r)) })
+}
+
+// Keep POST /api/v2/plans/{id}/keep：只要方案，不执行
+func (h *PlansHandler) Keep(w http.ResponseWriter, r *http.Request) {
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Keep(r.Context(), id, actorOf(r)) })
+}
+
+func actorOf(r *http.Request) string {
+	if name, ok := middleware.GetUsername(r.Context()); ok && name != "" {
+		return name
+	}
+	return "unknown"
+}
+
+func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id string) (*model.ActionPlan, error)) {
+	id := r.PathValue("id")
+	if id == "" || len(id) > 64 {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "方案编号不对")
+		return
+	}
+	if h.planner == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, model.ErrPlanNotFound.Error())
+		return
+	}
+	plan, err := do(id)
+	switch {
+	case errors.Is(err, model.ErrPlanNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+	case errors.Is(err, model.ErrPlanState):
+		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+	case errors.Is(err, model.ErrPlanTargetBusy):
+		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
+	case err != nil:
+		WriteError(w, http.StatusInternalServerError, "处理方案失败")
+	default:
+		WriteJSON(w, http.StatusOK, plan)
+	}
+}

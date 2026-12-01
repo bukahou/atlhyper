@@ -35,3 +35,8 @@ export const changeKeys = {
   all: ["changes"] as const,
   list: (clusterId: string, params: ChangeListParams) => ["changes", "list", { clusterId, ...params }] as const,
 };
+
+export const planKeys = {
+  all: ["plans"] as const,
+  incident: (clusterId: string, incidentId: string) => ["plans", "incident", { clusterId, incidentId }] as const,
+};

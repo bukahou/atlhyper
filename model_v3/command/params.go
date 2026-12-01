@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/distribution/reference"
+	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
@@ -99,6 +100,49 @@ func (p UpdateImageParams) Validate() error {
 	}
 	if _, err := reference.ParseNormalizedNamed(p.Image); err != nil {
 		return fmt.Errorf("invalid image reference %q: %w", p.Image, err)
+	}
+	return nil
+}
+
+// SetResourcesParams set_resources 指令的参数：只改一个容器的 requests / limits（只写要改的项）
+type SetResourcesParams struct {
+	Container string            `json:"container"` // 必填：改哪个容器由调用方明确指定
+	Requests  map[string]string `json:"requests,omitempty"`
+	Limits    map[string]string `json:"limits,omitempty"`
+}
+
+// ToParams 转成 Command.Params
+func (p SetResourcesParams) ToParams() map[string]any {
+	return toParams(p)
+}
+
+// ResourceKeys set_resources 能改的资源项
+var ResourceKeys = map[string]bool{"cpu": true, "memory": true}
+
+// Validate 容器名按 K8s 规则；只许 cpu / memory，取值按 K8s 的数量写法解析；至少改一项
+func (p SetResourcesParams) Validate() error {
+	if p.Container == "" {
+		return fmt.Errorf("container is required")
+	}
+	if errs := validation.IsDNS1123Label(p.Container); len(errs) > 0 {
+		return fmt.Errorf("invalid container name %q: %s", p.Container, strings.Join(errs, "; "))
+	}
+	if len(p.Requests)+len(p.Limits) == 0 {
+		return fmt.Errorf("requests or limits is required")
+	}
+	for part, m := range map[string]map[string]string{"requests": p.Requests, "limits": p.Limits} {
+		for k, v := range m {
+			if !ResourceKeys[k] {
+				return fmt.Errorf("%s.%s: only cpu and memory can be set", part, k)
+			}
+			q, err := resource.ParseQuantity(v)
+			if err != nil {
+				return fmt.Errorf("%s.%s: invalid quantity %q: %w", part, k, v, err)
+			}
+			if q.Sign() <= 0 {
+				return fmt.Errorf("%s.%s must be positive, got %q", part, k, v)
+			}
+		}
 	}
 	return nil
 }

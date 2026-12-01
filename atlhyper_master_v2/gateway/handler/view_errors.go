@@ -12,6 +12,10 @@ const (
 	CodeUpstreamTimeout     ViewErrorCode = "upstream_timeout"
 	CodeUpstreamUnavailable ViewErrorCode = "upstream_unavailable"
 	CodeForbiddenField      ViewErrorCode = "forbidden_field"
+	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
+	CodePlanState ViewErrorCode = "plan_state"
+	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
+	CodeTargetBusy ViewErrorCode = "target_busy"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

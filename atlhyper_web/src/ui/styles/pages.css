@@ -478,3 +478,11 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .err-line{color:var(--crit);font-size:13px;margin-top:12px}
 .sug:disabled{opacity:.55;cursor:default}
 button.sug{text-align:left;font:inherit;color:inherit;cursor:pointer}
+
+/* 下一步（方案） */
+.plans{display:grid;gap:12px;padding:4px 16px 16px}
+.plan{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);display:grid;gap:8px}
+.plan-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.plan-hd b{font-weight:500;font-size:14px}
+.plan-change{font-size:12.5px;color:var(--fg)}
+.plan-ft{gap:8px}

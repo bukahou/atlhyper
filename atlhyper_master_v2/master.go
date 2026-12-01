@@ -18,6 +18,7 @@
 package atlhyper_master_v2
 
 import (
+	"AtlHyper/atlhyper_master_v2/actions"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"context"
 	"fmt"
@@ -74,6 +75,7 @@ type Master struct {
 	aiopsEngine aiops.Engine
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
+	planner       *actions.PlanService
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -209,6 +211,9 @@ func NewMaster() (*Master, error) {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
+	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去
+	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store)
+	aiopsEnricher.SetPlanSink(planner)
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 
@@ -424,6 +429,7 @@ func NewMaster() (*Master, error) {
 		GitHubClient:   ghClient,
 		OIDC:           oidcModule,
 		NotifyTester:   alertMgr, // 接收人测试发送走网关（同一套权限与审计）
+		Planner:        planner,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
@@ -439,6 +445,7 @@ func NewMaster() (*Master, error) {
 		eventPersist: eventPersist,
 		alertManager: alertMgr,
 		aiopsEngine:  aiopsEngine,
+		planner:      planner,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -478,6 +485,9 @@ func (m *Master) Run(ctx context.Context) error {
 			return fmt.Errorf("failed to start aiops engine: %w", err)
 		}
 	}
+
+	// 方案：接着处理重启前没做完的，开始观察循环
+	m.planner.Start()
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
@@ -533,6 +543,9 @@ func (m *Master) Stop() error {
 	if err := m.agentSDK.Stop(); err != nil {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
+
+	// 停止方案的观察循环（等进行中的执行结束）
+	m.planner.Stop()
 
 	// 停止 AIOps 引擎
 	if m.aiopsEngine != nil {

@@ -109,8 +109,12 @@ func TestInvestigation_Responses(t *testing.T) {
 	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
 		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
 			Confirmed: []model.InvestigationPoint{{Statement: "最早", Basis: "早 1 分钟", EntityKey: "data/pod/db-0"}}, RuledOut: []model.InvestigationPoint{{Statement: "不是发布", Basis: "24 小时没变更", EntityKey: "x"}}, Open: []model.InvestigationPoint{{Statement: "为什么涨得快", Basis: "缺数据", EntityKey: "y"}}, Confidence: 0.8},
-		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ..."}},
-		Steps:     []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1}
+		Proposals: []model.InvestigationProposal{{Title: "调到 1Gi", Rationale: "估算", Command: "kubectl ...", Change: func() *model.PlanChange {
+			three := int32(3)
+			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",
+				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
+		}()}},
+		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int
