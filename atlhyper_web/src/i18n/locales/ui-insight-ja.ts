@@ -69,6 +69,11 @@ export const insightJa: typeof insightZh = {
     "traces.none": "直近 15 分間にサーバー側のトレースはありません。",
     "traces.ok": "{service} の直近 15 分間のリクエスト {total} 件はすべて成功しました。P95 は {p95Ms} です。",
     "traces.errors": "{service} の直近 15 分間のリクエスト {total} 件のうち {errorPct}% がエラーです。",
+    "incidents.active": "進行中のインシデントが {count} 件あります。最も早いのは {subject} です。",
+    "incidents.calm": "進行中のインシデントはありません。直近 7 日は {count} 件で、すべて回復しています。",
+    "incidents.quiet_week": "直近 7 日間にインシデントはありません。",
+    "incidents.mttr": "平均 {minutes} 分で回復しています。",
+    "incidents.recurring": "{name} は 30 日で {count} 回インシデントになっています。対処を検討してください。",
   },
   parts: {
     disk_await: "ディスクの応答が遅くなっています",
@@ -93,6 +98,7 @@ export const insightJa: typeof insightZh = {
     view_pod: "この Pod を見る",
     view_map: "依存関係図を見る",
     view_service: "このサービスを見る",
+    view_incident: "見る",
   },
   unavailable: "このページのまとめはまだ出せません。",
 };
