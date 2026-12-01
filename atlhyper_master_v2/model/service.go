@@ -12,6 +12,14 @@ type ServiceItem struct {
 	Protocol  string `json:"protocol"`
 	Selector  string `json:"selector"` // 格式化字符串，如 "app=nginx,tier=frontend"
 	CreatedAt string `json:"createdAt"`
+	// Pods 后面的 Pod（取自 EndpointSlice 的就绪数 / 总数）；没有后端信息时为 null
+	Pods *ServicePods `json:"pods"`
+}
+
+// ServicePods Service 后面有几个 Pod、几个就绪
+type ServicePods struct {
+	Ready int `json:"ready"`
+	Total int `json:"total"`
 }
 
 // ServiceOverviewCards Service 概览统计

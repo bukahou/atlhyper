@@ -21,7 +21,15 @@ func ServiceItem(src *cluster.Service) model.ServiceItem {
 		Protocol:  firstProtocol(src.Ports),
 		Selector:  formatSelector(src.Selector),
 		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		Pods:      servicePods(src.Backends),
 	}
+}
+
+func servicePods(b *cluster.ServiceBackends) *model.ServicePods {
+	if b == nil {
+		return nil
+	}
+	return &model.ServicePods{Ready: b.Summary.Ready, Total: b.Summary.Total}
 }
 
 // ServiceItems 转换多个 Service 为列表项

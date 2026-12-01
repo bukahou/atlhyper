@@ -13,6 +13,8 @@ type CronJobItem struct {
 	LastSuccessfulTime string `json:"lastSuccessfulTime"`
 	CreatedAt          string `json:"createdAt"`
 	Age                string `json:"age"`
+	// LastRun 最近一次跑的情况；集群里还没有它创建的 Job 时为 null
+	LastRun *CronJobLastRun `json:"lastRun"`
 }
 
 // CronJobDetail CronJob 详情
