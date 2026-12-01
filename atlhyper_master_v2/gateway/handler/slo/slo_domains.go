@@ -303,6 +303,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	if domainResponses == nil {
 		domainResponses = []model.DomainSLOResponseV2{}
 	}
+	withBars(domainResponses, otel, time.Now())
 
 	resp := model.SLODomainsResponseV2{
 		Domains: domainResponses,
@@ -317,6 +318,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 			TotalRPS:        totalRPS,
 		},
 	}
+	withSummaryExtras(&resp.Summary, domainResponses)
 
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
