@@ -23,6 +23,7 @@ type Sources struct {
 	Services  ServicesSource
 	Incidents IncidentsSource
 	SLO       SLOSource
+	Trace     TraceSource
 }
 
 // Service 按 scope 分派到对应的规则
@@ -39,6 +40,9 @@ func NewInsightService(src Sources) *Service {
 	}
 	if src.SLO != nil {
 		s.rules[ScopeSLO] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildSLO(ctx, src.SLO, req) }
+	}
+	if src.Trace != nil {
+		s.rules[ScopeTrace] = func(ctx context.Context, req Request) (*model.Insight, error) { return buildTrace(ctx, src.Trace, req) }
 	}
 	if src.Incidents != nil {
 		s.rules[ScopeIncidents] = func(ctx context.Context, req Request) (*model.Insight, error) {

@@ -17,6 +17,8 @@ const (
 	ScopeIncidents = "incidents"
 	// ScopeSLO SLO 页（默认窗口）
 	ScopeSLO = "slo"
+	// ScopeTrace 链路详情（key = traceId）
+	ScopeTrace = "trace"
 )
 
 // InsightCode 句子的代码（与规格里的 InsightCode 枚举一致，测试核对）
@@ -98,6 +100,11 @@ const (
 	CodeTracesNone   = "traces.none"   // {}
 	CodeTracesOK     = "traces.ok"     // {service, total, p95Ms}
 	CodeTracesErrors = "traces.errors" // {service, total, errorPct}
+	// 链路详情
+	CodeTraceFailed  = "trace.failed"  // {service, operation}：最早出错的那一段
+	CodeTraceMessage = "trace.message" // {message}：那一段的错误说明（有才出）
+	CodeTraceSlowest = "trace.slowest" // {service, operation, selfMs, pct}：自身耗时最长的一段、占整条链路的百分比
+	CodeTraceShape   = "trace.shape"   // {durationMs, spans, services}：整条链路多长、几段、经过几个服务
 	// 事件页
 	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
 	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起
@@ -206,6 +213,7 @@ func AllCodes() []string {
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
+		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
 		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,

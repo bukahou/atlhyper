@@ -1800,6 +1800,40 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/trace:
+    get:
+      operationId: getTraceInsight
+      summary: 链路详情顶上那句结论（出错就说最早出错的那一段，否则说自身耗时最长的一段；与详情同一个查询、同一份缓存）
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: query
+        required: true
+        schema:
+          type: string
+        description: traceId
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这条链路
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/traces:
     get:
       operationId: getTracesInsight
@@ -4686,6 +4720,10 @@ components:
       - traces.none
       - traces.ok
       - traces.errors
+      - trace.failed
+      - trace.message
+      - trace.slowest
+      - trace.shape
       - incidents.active
       - incidents.calm
       - incidents.quiet_week

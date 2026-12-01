@@ -9,6 +9,8 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
+import { insightQuery } from "@/queries/insight";
+import { InsightLine } from "@/ui/insight/InsightLine";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { apmTraceDetailQuery } from "@/queries/observe-apm";
@@ -35,6 +37,7 @@ export default function TraceDetailPage() {
   const ready = useSessionReady();
   const loginHref = useLoginHref();
   const query = useQuery(apmTraceDetailQuery(clusterId, traceId, ready && can("traces.read")));
+  const insight = useQuery(insightQuery("trace", clusterId, traceId, ready && can("traces.read")));
   const detail = query.data ?? undefined;
   const root = detail?.spans[0];
   useCrumbs([{ label: s.crumb, href: paths.traces() }, { label: root?.spanName ?? traceId.slice(0, 8) }]);
@@ -74,6 +77,7 @@ export default function TraceDetailPage() {
         }
         actions={<Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>}
       />
+      <InsightLine query={insight} />
       {query.isSuccess && query.data === null ? (
         <Card className="c12">
           <Empty>{d.notFound}</Empty>
