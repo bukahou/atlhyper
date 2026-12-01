@@ -11,6 +11,12 @@ import (
 type fakeSLO struct {
 	resp   *model.SLODomainsResponseV2
 	window string // 最近一次查的窗口
+	routes []*model.SLORouteMapping
+	err    error
+}
+
+func (f *fakeSLO) GetSLORouteMappingsByDomain(context.Context, string, string) ([]*model.SLORouteMapping, error) {
+	return f.routes, f.err
 }
 
 func (f *fakeSLO) GetSLODomains(_ context.Context, _, window string) (*model.SLODomainsResponseV2, error) {
@@ -92,5 +98,37 @@ func TestBuildSLODomain(t *testing.T) {
 	}
 	if _, err := buildSLODomain(ctx, src, Request{Key: "other.example.com"}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("没有这个入口：%v", err)
+	}
+
+	// 按钮：入口按路由转给的后端服务，同一个服务多条路径只列一次，最多 3 个
+	src.routes = []*model.SLORouteMapping{
+		{Domain: "shop.example.com", PathPrefix: "/", Namespace: "shop", ServiceName: "web"},
+		{Domain: "shop.example.com", PathPrefix: "/static", Namespace: "shop", ServiceName: "web"},
+		{Domain: "shop.example.com", PathPrefix: "/api", Namespace: "shop", ServiceName: "api"},
+		{Domain: "shop.example.com", PathPrefix: "/x", Namespace: "", ServiceName: "broken"},
+		{Domain: "shop.example.com", PathPrefix: "/a", Namespace: "shop", ServiceName: "a"},
+		{Domain: "shop.example.com", PathPrefix: "/b", Namespace: "shop", ServiceName: "b"},
+	}
+	x, err := buildSLODomain(ctx, src, Request{Key: "shop.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	refs := []string{}
+	for _, a := range x.Actions {
+		if a.Code != ActionViewService {
+			t.Errorf("按钮代码 %s", a.Code)
+		}
+		refs = append(refs, a.Target.Ref)
+	}
+	if len(refs) != 3 || refs[0] != "shop/web" || refs[1] != "shop/api" || refs[2] != "shop/a" {
+		t.Errorf("后端服务按钮：%v", refs)
+	}
+	src.routes = nil
+	if x, _ := buildSLODomain(ctx, src, Request{Key: "shop.example.com"}); x == nil || len(x.Actions) != 0 {
+		t.Error("没有路由对应时没有按钮（不是 nil）")
+	}
+	src.err = errors.New("库坏了")
+	if _, err := buildSLODomain(ctx, src, Request{Key: "shop.example.com"}); err == nil {
+		t.Error("读路由对应失败要报错")
 	}
 }

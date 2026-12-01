@@ -685,7 +685,7 @@ export const uiZh = {
       ["紫色、渐变表示 AI", "AtlHyper 说的话用同一个强调色，加一个星形图标"],
     ],
     type: "字",
-    typeAside: "界面用 Geist，名字和数字用 Geist Mono，中文用思源黑体",
+    typeAside: "界面用 Geist，名字和数字用 Geist Mono，中文用系统自带的黑体（苹方、微软雅黑等）",
     typeSamples: [
       ["checkout 变慢了", "每页最上面那句结论"],
       ["事件", "页面标题"],

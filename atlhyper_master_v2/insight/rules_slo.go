@@ -7,9 +7,10 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// SLOSource SLO 页的数据：就是 SLO 页自己显示的入口列表（service.Query 满足）
+// SLOSource SLO 页的数据：就是 SLO 页自己显示的入口列表，加上入口转给哪些后端服务的路由对应（service.Query 满足）
 type SLOSource interface {
 	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 }
 
 // buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；
