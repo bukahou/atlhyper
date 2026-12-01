@@ -37,6 +37,14 @@ export const tracesJa: typeof tracesZh = {
     empty: "この時間範囲に条件に合うリクエストはありません。",
   },
   overviewEmpty: "この時間範囲にサーバー側のトレースはありません。",
+  compare: {
+    title: "遅いリクエストと速いリクエストの違い",
+    counts: "遅い {slow} 件、速い {fast} 件（遅い = P95 超え）",
+    slow: "遅いリクエストに占める割合",
+    fast: "速いリクエストに占める割合",
+    lowSample: "遅いリクエストが 5 件未満のため、参考程度です。",
+    empty: "比べられる遅いリクエストは今はありません。",
+  },
   detail: {
     meta: "{time} · 合計 {duration} · {services} サービス、{spans} 区間を経由",
     traceLogs: "このリクエストのログ",

@@ -35,6 +35,14 @@ export const tracesZh = {
     empty: "这个时间范围里没有符合条件的请求。",
   },
   overviewEmpty: "这个时间范围里没有服务端的链路。",
+  compare: {
+    title: "慢的和快的差在哪",
+    counts: "慢的 {slow} 条，快的 {fast} 条（慢 = 超过 P95）",
+    slow: "慢的请求里占多少",
+    fast: "快的请求里占多少",
+    lowSample: "慢请求不到 5 条，只能参考。",
+    empty: "现在没有慢请求可以比。",
+  },
   detail: {
     meta: "{time} · 总耗时 {duration} · 经过 {services} 个服务、{spans} 段",
     traceLogs: "这条请求的日志",
