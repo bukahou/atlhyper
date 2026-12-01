@@ -2,7 +2,7 @@
 
 /**
  * K8s 资源清单（/next/infra/resources/{kind}）：页签、左侧分类与个数（后端给）、按名字筛与只看不正常的、这一类的清单。
- * 先做了工作负载五类、Pod、Service，其余各类显示「还在做」。
+ * 已做 13 类；ConfigMap、Secret、ResourceQuota、LimitRange、K8s 事件显示「还在做」。
  */
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -18,6 +18,7 @@ import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import type { KindFilter } from "@/ui/resources/KindTable";
 import { CronJobList, DaemonSetList, DeploymentList, JobList, StatefulSetList } from "@/ui/resources/lists/workloads";
 import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
+import { IngressList, NamespaceList, NetworkPolicyList, PVCList, PVList, ServiceAccountList } from "@/ui/resources/lists/network-storage";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 
@@ -29,6 +30,12 @@ const LISTS: Record<string, (p: { clusterId: string; filter: KindFilter }) => Re
   cronjob: CronJobList,
   pod: PodList,
   service: ServiceList,
+  ingress: IngressList,
+  networkpolicy: NetworkPolicyList,
+  persistentvolume: PVList,
+  persistentvolumeclaim: PVCList,
+  serviceaccount: ServiceAccountList,
+  namespace: NamespaceList,
 };
 
 export default function ResourcesPage() {

@@ -273,3 +273,11 @@ export async function getServiceList(params: NamespacedListParams, signal?: Abor
 export async function getPodList(params: NamespacedListParams, signal?: AbortSignal) {
   return (await podApi.getPodList(params, signal)).data.data ?? [];
 }
+
+export async function getIngressList(params: NamespacedListParams, signal?: AbortSignal) {
+  return (await ingressApi.getIngressList(params, signal)).data.data ?? [];
+}
+
+export async function getNamespaceList(params: { cluster_id: string }, signal?: AbortSignal) {
+  return (await namespaceApi.getNamespaceList(params, signal)).data.data ?? [];
+}
