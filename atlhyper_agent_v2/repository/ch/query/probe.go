@@ -18,6 +18,17 @@ const probeRowLimit = 20000
 // probeCertLookback 判断证书有没有续期的回看期
 const probeCertLookback = 3 * 24 * time.Hour
 
+// probeRoundSkew 同一轮探测导出的各个指标之间的时间差上限。
+// OTel SDK 收集时每个指标各取一次当前时间，状态与耗时的时间戳差几微秒，不会完全相等；
+// 两轮之间至少隔 30 秒（每个域名的间隔最短 30 秒），1 秒足以区分。
+const probeRoundSkew = time.Second
+
+// sameProbeRound 两个探测指标点是不是同一轮导出的
+func sameProbeRound(a, b time.Time) bool {
+	d := a.Sub(b)
+	return d <= probeRoundSkew && d >= -probeRoundSkew
+}
+
 type probeRepository struct {
 	client sdk.ClickHouseClient
 }
@@ -108,7 +119,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 		return nil, fmt.Errorf("read probe attempts: %w", err)
 	}
 
-	// 最近一次的各段耗时：只取与最近一次结果同一时刻的点（失败的那次没走到的段不拿更早一次的值来凑）
+	// 最近一次的各段耗时：只取与最近一次结果同一轮的点（失败的那次没走到的段不拿更早一次的值来凑）
 	where, args = probeWhere(ProbeMetricDuration, clusterID, since)
 	rows, err = r.client.Query(ctx, buildProbePhasesQuery(where), args...)
 	if err != nil {
@@ -123,7 +134,7 @@ func (r *probeRepository) Latest(ctx context.Context, clusterID string, since ti
 			continue
 		}
 		h := byHost[host]
-		if h == nil || !at.Equal(latestAt[host]) {
+		if h == nil || !sameProbeRound(at, latestAt[host]) {
 			continue
 		}
 		setPhase(&h.Phases, &h.TotalMs, phase, v)
