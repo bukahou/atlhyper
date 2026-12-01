@@ -73,3 +73,18 @@ func TestServiceListView(t *testing.T) {
 		t.Errorf("命名空间按个数从多到少：%+v", ns)
 	}
 }
+
+func TestServicesQuery_NoTraceData(t *testing.T) {
+	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
+	v, err := q.ListServiceRows(t.Context(), "c1")
+	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil {
+		t.Errorf("有快照但没有链路数据：空列表，不是 nil：%+v %v", v, err)
+	}
+	m, err := q.GetServiceMap(t.Context(), "c1")
+	if err != nil || m == nil || len(m.Nodes) != 0 || m.Nodes == nil || m.Edges == nil {
+		t.Errorf("有快照但没有拓扑：空图：%+v %v", m, err)
+	}
+	if v, _ := q.ListServiceRows(t.Context(), "nope"); v != nil {
+		t.Error("没有快照时返回 nil")
+	}
+}

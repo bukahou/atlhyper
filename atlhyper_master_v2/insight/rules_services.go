@@ -30,6 +30,9 @@ func buildServices(ctx context.Context, src ServicesSource, req Request) (*model
 func servicesInsight(v *model.ServiceListView) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Actions: []model.InsightAction{{Code: ActionViewMap, Target: model.InsightTarget{Kind: "map"}}}}
 	total := len(v.Items)
+	if total == 0 {
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeServicesNone, nil)}
+	}
 	var badRows []model.ServiceRow
 	for _, r := range v.Items {
 		if bad(r.Status) {
@@ -122,6 +125,9 @@ func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insi
 }
 
 func mapInsight(g *model.ServiceMapView) *model.Insight {
+	if len(g.Nodes) == 0 {
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeMapNone, nil)}
+	}
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
 	var trouble []model.ServiceMapNode

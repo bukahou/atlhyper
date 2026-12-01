@@ -342,7 +342,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 这个集群还没有链路数据
+          description: 这个集群还没有快照（有快照但没有链路数据时是 200 + 空列表）
           content:
             application/json:
               schema:
@@ -368,7 +368,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '404':
-          description: 这个集群还没有拓扑数据
+          description: 这个集群还没有快照（有快照但没有拓扑数据时是 200 + 空图）
           content:
             application/json:
               schema:
@@ -2159,6 +2159,8 @@ components:
       - map.trouble
       - map.ok
       - map.busiest
+      - services.none
+      - map.none
     InsightAction:
       type: object
       additionalProperties: false

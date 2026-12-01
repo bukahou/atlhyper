@@ -60,6 +60,8 @@ export const insightJa: typeof insightZh = {
     "map.trouble": "{count} 個のサービス自体に問題があります。まず {first} を確認してください。",
     "map.ok": "{calls} 本の呼び出しはすべて正常です。",
     "map.busiest": "最も忙しいのは {source} → {target}（{rps}）です。",
+    "services.none": "直近 15 分間にサーバー側のトレースデータがないため、各サービスの状況はまだ言えません。",
+    "map.none": "直近 15 分間にトポロジーのデータがないため、呼び出し関係を描けません。",
   },
   parts: {
     disk_await: "ディスクの応答が遅くなっています",

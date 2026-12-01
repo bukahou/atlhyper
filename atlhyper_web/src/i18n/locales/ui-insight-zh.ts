@@ -61,6 +61,8 @@ export const insightZh = {
     "map.trouble": "{count} 个服务自己出了问题，先看 {first}。",
     "map.ok": "{calls} 条调用都正常。",
     "map.busiest": "最忙的一条是 {source} → {target}（{rps}）。",
+    "services.none": "最近 15 分钟没有服务端的链路数据，说不出各服务的情况。",
+    "map.none": "最近 15 分钟没有拓扑数据，画不出谁调用谁。",
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
   parts: {
     disk_await: "有一块磁盘响应变慢",

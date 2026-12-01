@@ -74,3 +74,12 @@ func TestMapInsight(t *testing.T) {
 		t.Errorf("都正常时说最忙的一条：%+v %+v", ok.Headline, ok.Detail)
 	}
 }
+
+func TestServicesAndMapInsight_NoData(t *testing.T) {
+	if got := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{}}); got.Headline.Code != CodeServicesNone || got.Tone != model.ToneUnknown {
+		t.Errorf("没有链路数据时不说「都正常」：%+v", got)
+	}
+	if got := mapInsight(&model.ServiceMapView{}); got.Headline.Code != CodeMapNone || got.Tone != model.ToneUnknown {
+		t.Errorf("没有拓扑时不说「都正常」：%+v", got)
+	}
+}

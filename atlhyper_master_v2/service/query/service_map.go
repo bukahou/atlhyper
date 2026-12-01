@@ -12,11 +12,14 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetServiceMap 依赖图；还没有拓扑数据时返回 (nil, nil)
+// GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
 func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string) (*model.ServiceMapView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
-	if err != nil || snap == nil || snap.OTel == nil || snap.OTel.APMTopology == nil {
+	if err != nil || snap == nil {
 		return nil, err
+	}
+	if snap.OTel == nil || snap.OTel.APMTopology == nil {
+		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}}, nil
 	}
 	risks := map[string]*aiops.EntityRisk{}
 	if q.aiopsEngine != nil {

@@ -68,6 +68,7 @@ const (
 	CodeServicesOK        = "services.ok"        // {total}
 	CodeServicesBusiest   = "services.busiest"   // {name}
 	CodeServicesSlowest   = "services.slowest"   // {name, p95Ms}
+	CodeServicesNone      = "services.none"      // {}：最近 15 分钟没有服务端的链路
 	// 服务详情
 	CodeServiceSlow         = "service.slow"           // {p95Ms, errorPct}
 	CodeServiceAffected     = "service.affected"       // {}
@@ -80,6 +81,7 @@ const (
 	CodeMapTrouble = "map.trouble" // {count, first}
 	CodeMapOK      = "map.ok"      // {calls}
 	CodeMapBusiest = "map.busiest" // {source, target, rps}
+	CodeMapNone    = "map.none"    // {}：最近 15 分钟没有拓扑数据
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -116,6 +118,6 @@ func AllCodes() []string {
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
-		CodeMapTrouble, CodeMapOK, CodeMapBusiest,
+		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
 	}
 }
