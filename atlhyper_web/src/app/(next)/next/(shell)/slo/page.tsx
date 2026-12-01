@@ -20,6 +20,7 @@ import { paths } from "@/ui/paths";
 import { DomainDetail } from "./_parts/DomainDetail";
 import { DomainsTable } from "@/ui/slo/DomainsTable";
 import { SloStats } from "./_parts/SloStats";
+import { ProbesCard } from "./_parts/ProbesCard";
 
 /** 顶栏范围 → SLO 的预聚合窗口（后端只有这几档） */
 function sloWindow(range: UiRange): string {
@@ -50,6 +51,7 @@ export default function SloPage() {
           {(d) => <DomainsTable domains={d.domains} selected={selected?.domain ?? ""} onSelect={(h) => router.replace(paths.slo(h), { scroll: false })} />}
         </QueryBlock>
       </Card>
+      <ProbesCard />
       {selected && <DomainDetail domain={selected} window={window} windowOptions={query.data?.windowOptions ?? []} />}
     </main>
   );

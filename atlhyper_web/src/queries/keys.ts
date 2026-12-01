@@ -18,6 +18,7 @@ export const sessionKeys = {
 // 其余域的键按域分文件，统一从这里导出：使用方只认 keys.ts 这一个入口
 export * from "./keys-aiops";
 export * from "./keys-management";
+export * from "./keys-probes";
 export * from "./keys-ui";
 
 export const overviewKeys = {

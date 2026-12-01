@@ -13,7 +13,7 @@ export const jaNotifications: NotificationsTranslations = {
     policy: "通知ポリシー",
   },
   severity: { low: "低", medium: "中", high: "高", critical: "重大" },
-  source: { incident: "AIOps インシデント", heartbeat: "Agent ハートビート", k8s_event: "K8s イベント" },
+  source: { incident: "AIOps インシデント", heartbeat: "Agent ハートビート", k8s_event: "K8s イベント", probe: "外部確認" },
   kind: {
     firing: "発生",
     escalated: "エスカレーション",

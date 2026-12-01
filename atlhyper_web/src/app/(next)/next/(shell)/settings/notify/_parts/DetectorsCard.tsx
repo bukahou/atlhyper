@@ -43,6 +43,10 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
       }
       case "agent_offline":
         return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
+      case "probe_unreachable":
+        return fill(b.how.probe_unreachable, { n: p.failAfter ?? 0, d: span(p.probeIntervalSeconds ?? 0) });
+      case "cert_expiring":
+        return fill(b.how.cert_expiring, { days: p.certWarnDays ?? 0, lookback: p.certRenewLookbackDays ?? 0 });
     }
   };
 
