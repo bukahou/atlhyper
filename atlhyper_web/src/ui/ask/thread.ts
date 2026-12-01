@@ -2,7 +2,7 @@
  * 把对话的消息排成「一问一答」：每个用户问题后面跟着这一轮调过的工具（配上结果）与最后的回答。
  * 历史消息与正在输出的分段用同一个结构，界面只管画。纯函数，不做判断。
  */
-import type { Message, StreamSegment } from "@/types/ai-chat";
+import type { AnswerFigure, Message, StreamSegment } from "@/types/ai-chat";
 
 export interface ThreadStep {
   callId: string;
@@ -19,6 +19,8 @@ export interface ThreadTurn {
   steps: ThreadStep[];
   /** 最后的回答（不调工具的那一段文字）；还没有为空串 */
   answer: string;
+  /** 这一轮里放的图（show_figure 的结果），按出现的先后 */
+  figures: { key: string; figure: AnswerFigure }[];
 }
 
 const RESULT_HEAD = 160;
@@ -30,7 +32,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
   let cur: ThreadTurn | null = null;
   for (const m of messages) {
     if (m.role === "user") {
-      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "" };
+      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [] };
       turns.push(cur);
       continue;
     }
@@ -47,6 +49,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
         step.result = head(m.toolResult.content);
         step.failed = m.toolResult.isError === true;
       }
+      if (m.figure) cur.figures.push({ key: m.toolResult.callId, figure: m.figure });
     }
   }
   return turns;
@@ -54,7 +57,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
 
 /** 正在输出的分段 → 这一轮的工具与回答（调了工具的那几轮的文字是过程，不算回答） */
 export function liveTurn(question: string, at: string, segments: StreamSegment[]): ThreadTurn {
-  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "" };
+  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [] };
   const textByRound = new Map<number, string>();
   const roundsWithTools = new Set<number>();
   for (const seg of segments) {
@@ -63,6 +66,8 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
     else if (seg.type === "tool_call") {
       roundsWithTools.add(round);
       turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", result: null, failed: false });
+    } else if (seg.type === "figure" && seg.figure) {
+      turn.figures.push({ key: seg.callId ?? `f${turn.figures.length}`, figure: seg.figure });
     } else if (seg.type === "tool_result") {
       const step = turn.steps.find((s) => s.callId === seg.callId);
       if (step) {

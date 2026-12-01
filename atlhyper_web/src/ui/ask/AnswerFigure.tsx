@@ -1,0 +1,49 @@
+"use client";
+
+/**
+ * 回答里的一张图：故障链用故障链图（窄版），曲线用时间折线图。数据就是后端随回答给的，这里只画。
+ */
+import type { AnswerFigure as Figure } from "@/types/ai-chat";
+import { useI18n } from "@/i18n/context";
+import { ChainChart } from "@/ui/charts/ChainChart";
+import { TimeChart } from "@/ui/charts/TimeChart";
+import { msText } from "@/ui/format/number";
+import { fill } from "@/ui/format/template";
+import { useChainLanes } from "@/ui/incidents/useChainLanes";
+import { UiLink } from "@/ui/primitives/basic";
+import { memberHref } from "@/ui/incidents/links";
+import { paths } from "@/ui/paths";
+
+export function AnswerFigure({ figure }: { figure: Figure }) {
+  const { t } = useI18n();
+  const s = t.ui.ask.figure;
+  const lanes = useChainLanes(true);
+  if (figure.kind === "chain" && figure.chain) {
+    const c = figure.chain;
+    return (
+      <figure className="fig">
+        <figcaption>
+          <b>{s.chain}</b>
+          <UiLink href={paths.incident(c.incidentId)}>{s.openIncident}</UiLink>
+        </figcaption>
+        {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart compact rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} />}
+      </figure>
+    );
+  }
+  if (figure.kind === "series" && figure.series) {
+    const x = figure.series;
+    const name = s.metrics[x.metric] ?? x.metric;
+    const href = memberHref(x.entity.kind, x.entity.namespace, x.entity.name);
+    const format = (v: number) => (x.unit === "percent" ? `${Math.round(v)}%` : msText(v, t.ui.services.units));
+    return (
+      <figure className="fig">
+        <figcaption>
+          <b>{fill(s.series, { name: x.entity.name, metric: name })}</b>
+          {href && <UiLink href={href}>{s.open}</UiLink>}
+        </figcaption>
+        <TimeChart points={x.points.map((p) => ({ t: Date.parse(p.at), v: p.value }))} yMax={x.unit === "percent" ? 100 : undefined} format={format} label={name} empty={s.empty} />
+      </figure>
+    );
+  }
+  return null;
+}

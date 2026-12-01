@@ -38,6 +38,8 @@ export interface Message {
   toolCalls?: ToolCallRecord[];
   toolResult?: ToolResultRecord;
   createdAt: string;
+  /** tool 消息带的图（当时取的数据，回看时不重新取） */
+  figure?: AnswerFigure;
 }
 
 // 流式渲染段
@@ -46,7 +48,7 @@ export type StreamNotice = "historyTrimmed" | "toolCallsCapped";
 
 // 流式渲染段（对齐后端 ai.ChatChunk）
 export interface StreamSegment {
-  type: "text" | "tool_call" | "tool_result" | "notice" | "done" | "error";
+  type: "text" | "tool_call" | "tool_result" | "figure" | "notice" | "done" | "error";
   /** 第几次调模型（从 1 开始）：按它分轮 */
   round?: number;
   content?: string;
@@ -60,6 +62,8 @@ export interface StreamSegment {
   stats?: ChatStats; // done 时返回的统计信息
   /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai-error），文案前端出 */
   code?: string;
+  /** figure：回答里的一张图（与同 callId 的工具调用对应） */
+  figure?: AnswerFigure;
 }
 
 // 解析后的工具调用
@@ -99,4 +103,16 @@ export interface ConversationTokens {
   totalOutput: number;     // 累计输出 token
   total: number;           // 累计总 token
   calls: CallTokenUsage[]; // 每次调用详情
+}
+
+/** 回答里的一张图：故障链，或一条最近 1 小时的曲线（后端 model.Figure） */
+export interface AnswerFigure {
+  kind: "chain" | "series";
+  chain?: import("@/api/aiops").IncidentChain;
+  series?: {
+    metric: string;
+    unit: "percent" | "ms";
+    entity: { key: string; kind: string; namespace: string; name: string };
+    points: { at: string; value: number }[];
+  };
 }

@@ -13,6 +13,7 @@ import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery } from "@/queries/ai-chat";
+import { AnswerFigure } from "@/ui/ask/AnswerFigure";
 import { AskBox } from "@/ui/ask/AskBox";
 import { Markdown } from "@/ui/ask/Markdown";
 import { takePendingQuestion } from "@/ui/ask/pending";
@@ -56,10 +57,13 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           ))}
         </ol>
       )}
-      {(turn.answer || live) && (
+      {(turn.answer || live || turn.figures.length > 0) && (
         <article className="ans">
           <h2>{s.answer}</h2>
-          {turn.answer ? <Markdown text={turn.answer} /> : <Skeleton width="70%" />}
+          {turn.answer ? <Markdown text={turn.answer} /> : live && <Skeleton width="70%" />}
+          {turn.figures.map((f) => (
+            <AnswerFigure key={f.key} figure={f.figure} />
+          ))}
         </article>
       )}
     </section>
