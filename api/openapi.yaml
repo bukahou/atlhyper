@@ -391,6 +391,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/{id}/investigation:
+    get:
+      operationId: getIncidentInvestigation
+      summary: 事件最近一次调查（正在查 / 结论：根因、证实了、排除了、还不确定、下一步的改动、调查步骤 / 失败 / 还没查过）
+      x-permission: ai.analyze
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: 事件编号
+        schema:
+          type: string
+          maxLength: 128
+      responses:
+        '200':
+          description: 成功（没查过也是 200，status = none）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentInvestigation'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/overview/brief:
     get:
       operationId: getOverviewBrief
@@ -2243,6 +2269,108 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/InsightAction'
+    IncidentInvestigation:
+      type: object
+      additionalProperties: false
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut]
+      properties:
+        status:
+          type: string
+          enum: [running, done, failed, none]
+        errorCode:
+          type: string
+          description: status = failed 时的错误分类，其余为空串
+        reportId:
+          type: integer
+          format: int64
+        startedAt:
+          type: string
+          description: 正在查时是开始时刻，查完是报告时刻（RFC 3339）；status = none 时为空串
+        trigger:
+          type: string
+        durationMs:
+          type: integer
+          format: int64
+        structured:
+          type: boolean
+          description: 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字）
+        findings:
+          $ref: '#/components/schemas/InvestigationFindings'
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationProposal'
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [round, tool, summary]
+            properties:
+              round:
+                type: integer
+              tool:
+                type: string
+              summary:
+                type: string
+        model:
+          type: string
+        tokensIn:
+          type: integer
+        tokensOut:
+          type: integer
+    InvestigationFindings:
+      type: object
+      additionalProperties: false
+      required: [summary, rootCause, confirmed, ruledOut, open, confidence]
+      properties:
+        summary:
+          type: string
+        rootCause:
+          type: object
+          additionalProperties: false
+          required: [statement]
+          properties:
+            statement:
+              type: string
+            entityKey:
+              type: string
+        confirmed:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationPoint'
+        ruledOut:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationPoint'
+        open:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvestigationPoint'
+        confidence:
+          type: number
+    InvestigationPoint:
+      type: object
+      additionalProperties: false
+      required: [statement, basis]
+      properties:
+        statement:
+          type: string
+        basis:
+          type: string
+        entityKey:
+          type: string
+    InvestigationProposal:
+      type: object
+      additionalProperties: false
+      required: [title, rationale]
+      properties:
+        title:
+          type: string
+        rationale:
+          type: string
+        command:
+          type: string
     LaneEvidence:
       type: object
       additionalProperties: false

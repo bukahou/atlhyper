@@ -45,3 +45,18 @@ func (h *AIOpsIncidentHandler) Evidence(w http.ResponseWriter, r *http.Request) 
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
 }
+
+// Investigation GET /api/v2/aiops/incidents/{id}/investigation：事件最近一次调查（要 ai.analyze）
+func (h *AIOpsIncidentHandler) Investigation(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if id == "" || len(id) > 128 {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
+		return
+	}
+	out, err := h.svc.GetIncidentInvestigation(r.Context(), id)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "读取调查结果失败")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, out)
+}

@@ -1,0 +1,68 @@
+// atlhyper_master_v2/model/aiops_investigation.go
+// 事件的调查结果（GET /api/v2/aiops/incidents/{id}/investigation）。
+// 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
+package model
+
+// 调查的状态
+const (
+	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
+	InvestigationDone    = "done"
+	InvestigationFailed  = "failed" // 带 errorCode
+	InvestigationNone    = "none"   // 还没查过（AI 没开或事件没到触发严重度）
+)
+
+// InvestigationFindings 结构化结论
+type InvestigationFindings struct {
+	Summary    string               `json:"summary" jsonschema:"一两句话的事件总结"`
+	RootCause  InvestigationRoot    `json:"rootCause" jsonschema:"根因：一句话，能对到实体时给实体键"`
+	Confirmed  []InvestigationPoint `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
+	RuledOut   []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
+	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
+	Confidence float64              `json:"confidence" jsonschema:"对根因的把握，0 到 1"`
+}
+
+// InvestigationRoot 根因
+type InvestigationRoot struct {
+	Statement string `json:"statement" jsonschema:"根因的一句话，区分直接原因与根本原因"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给）"`
+}
+
+// InvestigationPoint 一条判断
+type InvestigationPoint struct {
+	Statement string `json:"statement" jsonschema:"判断本身"`
+	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给）"`
+}
+
+// InvestigationProposal 下一步的具体改动（还不执行，由人决定）
+type InvestigationProposal struct {
+	Title     string `json:"title" jsonschema:"改什么，一句话"`
+	Rationale string `json:"rationale" jsonschema:"为什么这么改、预期效果"`
+	Command   string `json:"command,omitempty" jsonschema:"具体的命令或配置改动（如 kubectl 命令）"`
+}
+
+// IncidentInvestigation 一起事件最近一次调查
+type IncidentInvestigation struct {
+	Status    string `json:"status"`
+	ErrorCode string `json:"errorCode"` // status = failed 时：ai 的错误分类；其余为空串
+	// ReportID 最近一份分析报告；status = none 或还没写出报告时为 0
+	ReportID   int64  `json:"reportId"`
+	StartedAt  string `json:"startedAt"` // 正在查时是开始时刻，查完是报告时刻；status = none 时为空串
+	Trigger    string `json:"trigger"`
+	DurationMs int64  `json:"durationMs"`
+	// Structured 模型交了结构化报告；false 时只有 summary 与 rootCause.statement（旧报告的文字）
+	Structured bool                    `json:"structured"`
+	Findings   InvestigationFindings   `json:"findings"`
+	Proposals  []InvestigationProposal `json:"proposals"`
+	Steps      []InvestigationStep     `json:"steps"`
+	Model      string                  `json:"model"`
+	TokensIn   int                     `json:"tokensIn"`
+	TokensOut  int                     `json:"tokensOut"`
+}
+
+// InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）
+type InvestigationStep struct {
+	Round   int    `json:"round"`
+	Tool    string `json:"tool"`
+	Summary string `json:"summary"`
+}
