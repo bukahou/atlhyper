@@ -43,4 +43,17 @@ export const sloJa: typeof sloZh = {
     empty: "このウィンドウのデータはありません。",
     le: "{ms} 以内",
   },
+  target: {
+    edit: "目標を変更",
+    title: "{host} の目標",
+    availability: "可用性の目標（%）",
+    availabilityHint: "例：99.9",
+    p95: "P95 レイテンシの目標（ミリ秒）",
+    p95Hint: "例：300",
+    window: "ローリングウィンドウ",
+    days: "{n} 日",
+    save: "保存",
+    saved: "目標を保存しました。バジェットと状態を再計算します",
+    failed: "保存に失敗しました。しばらくしてから再試行してください",
+  },
 };

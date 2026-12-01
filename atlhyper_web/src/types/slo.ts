@@ -185,6 +185,8 @@ export interface SLOProviders {
 export interface DomainSLOListResponseV2 {
   domains: DomainSLOV2[];
   summary: SLOSummary;
+  /** 改目标时可选的滚动窗口天数（后端给，与保存时的校验同一份） */
+  windowOptions?: number[];
   providers: SLOProviders;                // 当前集群的数据提供者
 }
 

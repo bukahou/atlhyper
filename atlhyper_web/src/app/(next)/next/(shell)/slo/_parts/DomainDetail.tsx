@@ -3,7 +3,12 @@
 /**
  * 选中的入口：错误预算的走势（历史接口）、延迟分布（每个耗时区间的请求数）、响应结果（按状态码段的请求数）。
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCan } from "@/hooks/useCan";
+import { Btn } from "@/ui/primitives/basic";
+import { LockedAction } from "@/ui/states/Locked";
+import { TargetModal } from "./TargetModal";
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -42,8 +47,10 @@ function Histogram({ buckets, format }: { buckets: { le: number; count: number }
   );
 }
 
-export function DomainDetail({ domain, window }: { domain: DomainSLOV2; window: string }) {
+export function DomainDetail({ domain, window, windowOptions }: { domain: DomainSLOV2; window: string; windowOptions: number[] }) {
   const { t } = useI18n();
+  const can = useCan();
+  const [editing, setEditing] = useState(false);
   const s = t.ui.slo.detail;
   const units = t.ui.services.units;
   const { clusterId } = useCurrentCluster();
@@ -54,7 +61,19 @@ export function DomainDetail({ domain, window }: { domain: DomainSLOV2; window: 
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
   return (
     <>
-      <PageHeader className="c12 subh" title={<span className="mono">{domain.domain}</span>} desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""} />
+      <PageHeader
+        className="c12 subh"
+        title={<span className="mono">{domain.domain}</span>}
+        desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""}
+        actions={
+          can("slo.manage") ? (
+            <Btn small onClick={() => setEditing(true)}>{t.ui.slo.target.edit}</Btn>
+          ) : (
+            <LockedAction need="slo.manage">{t.ui.slo.target.edit}</LockedAction>
+          )
+        }
+      />
+      {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
       <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={last === undefined ? undefined : `${Math.round(last)}`} unit="%">
         <TimeChart points={points} yMax={100} format={(v) => `${Math.round(v)}%`} label={s.budget} empty={s.empty} />
       </ChartCard>

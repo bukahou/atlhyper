@@ -41,4 +41,17 @@ export const sloZh = {
     empty: "这个窗口里没有数据。",
     le: "{ms} 以内",
   },
+  target: {
+    edit: "改目标",
+    title: "{host} 的目标",
+    availability: "可用性目标（%）",
+    availabilityHint: "例如 99.9",
+    p95: "P95 延迟目标（毫秒）",
+    p95Hint: "例如 300",
+    window: "滚动窗口",
+    days: "{n} 天",
+    save: "保存",
+    saved: "目标已保存，预算与状态随之重算",
+    failed: "保存失败，请稍后重试",
+  },
 };

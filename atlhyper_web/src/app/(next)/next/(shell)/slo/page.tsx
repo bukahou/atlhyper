@@ -46,7 +46,7 @@ export default function SloPage() {
           {(d) => <DomainsTable domains={d.domains} selected={selected?.domain ?? ""} onSelect={(h) => router.replace(paths.slo(h), { scroll: false })} />}
         </QueryBlock>
       </Card>
-      {selected && <DomainDetail domain={selected} window={window} />}
+      {selected && <DomainDetail domain={selected} window={window} windowOptions={query.data?.windowOptions ?? []} />}
     </main>
   );
 }
