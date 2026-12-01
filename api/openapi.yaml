@@ -960,6 +960,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/insights/incidents:
+    get:
+      operationId: getIncidentsInsight
+      summary: 事件页顶上那句结论（进行中几起、最近 7 天几起与平均恢复时间、反复出事的主体）
+      x-permission: aiops.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Insight'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 数据还没有就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/traces:
     get:
       operationId: getTracesInsight
@@ -2866,6 +2894,11 @@ components:
       - traces.none
       - traces.ok
       - traces.errors
+      - incidents.active
+      - incidents.calm
+      - incidents.quiet_week
+      - incidents.mttr
+      - incidents.recurring
     InsightAction:
       type: object
       additionalProperties: false
@@ -2881,6 +2914,7 @@ components:
           - view_pod
           - view_map
           - view_service
+          - view_incident
         target:
           type: object
           additionalProperties: false

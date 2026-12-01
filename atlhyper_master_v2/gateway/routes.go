@@ -345,7 +345,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pClusterRead, "/api/v2/resources/counts", handler.NewResourceCountsHandler(r.service).Get)
 
 	// 每页顶上那句结论：每个 scope 一条路由，权限与那一页的主体数据相同
-	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service}))
+	insightH := handler.NewInsightHandler(insight.NewInsightService(insight.Sources{Infra: r.service, Resource: r.service, Services: r.service, Incidents: r.service}))
 	for _, ir := range []struct {
 		scope string
 		perm  perm
@@ -358,6 +358,7 @@ func (r *Router) registerRoutes() {
 		{insight.ScopeMap, pAPMSummaryRead},
 		{insight.ScopeLogs, pLogsStatsRead},
 		{insight.ScopeTraces, pAPMSummaryRead},
+		{insight.ScopeIncidents, pAIOpsRead},
 	} {
 		r.route(mGet, ir.perm, "/api/v2/insights/"+ir.scope, insightH.ForScope(ir.scope))
 	}
