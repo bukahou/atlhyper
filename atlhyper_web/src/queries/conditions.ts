@@ -3,7 +3,7 @@
  * 没有时页面用演示数据（不经过这里）。「现在」一列随条件判断每 30 秒变，列表按同样的节奏刷新。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { createCondition, deleteCondition, listConditions, updateCondition, type ConditionInput } from "@/api/conditions";
+import { createCondition, deleteCondition, listConditions, previewCondition, updateCondition, type ConditionInput } from "@/api/conditions";
 import { REFRESH } from "./refresh";
 import { notifyKeys } from "./keys";
 
@@ -29,4 +29,9 @@ export function deleteConditionMutation() {
     mutationFn: ({ id }: { id: string; clusterId: string }) => deleteCondition(id),
     onSuccess: (_r, { clusterId }, _onMutateResult, context) => context.client.invalidateQueries({ queryKey: notifyKeys.conditions(clusterId) }),
   });
+}
+
+/** 回放过去 7 天（只读，点了才查：要经 Agent 聚合 7 天的历史） */
+export function previewConditionMutation() {
+  return mutationOptions({ mutationFn: (input: ConditionInput) => previewCondition(input) });
 }

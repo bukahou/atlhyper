@@ -21,6 +21,7 @@
 //	AboutQuery            about.go
 //	ChangeQuery           changes.go
 //	ServicesQuery         services.go
+//	SearchQuery           search.go
 package query
 
 import (
@@ -49,6 +50,7 @@ type QueryService struct {
 	*AboutQuery
 	*ChangeQuery
 	*ServicesQuery
+	*SearchQuery
 }
 
 // ==================== 功能域小服务 ====================
@@ -263,6 +265,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
+	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo

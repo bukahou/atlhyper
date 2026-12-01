@@ -23,6 +23,13 @@ export async function updateCondition(id: string, input: ConditionInput): Promis
   return (await put<AlertCondition>(`/api/v2/notify/conditions/${encodeURIComponent(id)}`, input)).data;
 }
 
+export type ConditionPreview = components["schemas"]["ConditionPreview"];
+
+/** 照这条条件（不保存）回放过去 7 天会触发几次 */
+export async function previewCondition(input: ConditionInput): Promise<ConditionPreview> {
+  return (await post<ConditionPreview>("/api/v2/notify/conditions/preview", input)).data;
+}
+
 export async function deleteCondition(id: string): Promise<void> {
   await del(`/api/v2/notify/conditions/${encodeURIComponent(id)}`);
 }

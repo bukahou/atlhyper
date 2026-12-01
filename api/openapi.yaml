@@ -550,6 +550,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/search:
+    get:
+      operationId: search
+      summary: ⌘K 搜索：服务、Pod、节点、工作负载、入口域名、最近的事件（完全相同 > 前缀 > 包含；同分时出问题的在前）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 64
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/conditions:
     get:
       operationId: listAlertConditions
@@ -3283,6 +3316,55 @@ components:
           type: string
         updatedAt:
           type: string
+    SearchResult:
+      type: object
+      additionalProperties: false
+      required: [hits, truncated]
+      properties:
+        truncated:
+          type: boolean
+        hits:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, entity, label, subtitle, tone]
+            properties:
+              kind:
+                type: string
+                enum: [service, pod, node, workload, ingress, incident]
+              entity:
+                type: object
+                additionalProperties: false
+                required: [resourceKind, namespace, name, id]
+                properties:
+                  resourceKind:
+                    type: string
+                    description: 工作负载与 Pod 的 K8s 类型（小写）；其它为空串
+                  namespace:
+                    type: string
+                  name:
+                    type: string
+                  id:
+                    type: string
+                    description: 事件编号；其它为空串
+              label:
+                type: string
+              subtitle:
+                type: object
+                additionalProperties: false
+                required: [code, params]
+                properties:
+                  code:
+                    type: string
+                    enum: [service, pod, node, workload, ingress, incident]
+                  params:
+                    type: object
+                    additionalProperties:
+                      type: string
+              tone:
+                type: string
+                enum: ["", warn, crit]
     ConditionTarget:
       type: object
       additionalProperties: false

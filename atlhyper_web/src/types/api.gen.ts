@@ -282,6 +282,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ⌘K 搜索：服务、Pod、节点、工作负载、入口域名、最近的事件（完全相同 > 前缀 > 包含；同分时出问题的在前） */
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/conditions": {
         parameters: {
             query?: never;
@@ -294,6 +311,23 @@ export interface paths {
         put?: never;
         /** 新建告警条件 */
         post: operations["createAlertCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/conditions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 照这条条件（不保存）回放过去 7 天会触发几次（历史按桶的平均值判，比实时粗；Pod 的历史还没有采集） */
+        post: operations["previewAlertCondition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1470,6 +1504,31 @@ export interface components {
             confirmedAt: string;
             updatedAt: string;
         };
+        SearchResult: {
+            truncated: boolean;
+            hits: {
+                /** @enum {string} */
+                kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                entity: {
+                    /** @description 工作负载与 Pod 的 K8s 类型（小写）；其它为空串 */
+                    resourceKind: string;
+                    namespace: string;
+                    name: string;
+                    /** @description 事件编号；其它为空串 */
+                    id: string;
+                };
+                label: string;
+                subtitle: {
+                    /** @enum {string} */
+                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                    params: {
+                        [key: string]: string;
+                    };
+                };
+                /** @enum {string} */
+                tone: "" | "warn" | "crit";
+            }[];
+        };
         ConditionTarget: {
             /** @enum {string} */
             kind: "service" | "pod" | "node";
@@ -1534,6 +1593,20 @@ export interface components {
             createdBy: string;
             createdAt: string;
             updatedAt: string;
+        };
+        ConditionPreview: {
+            /** @description 这类指标有没有历史可回放 */
+            supported: boolean;
+            /** @description 最近的触发（最多 20 条） */
+            fires: {
+                at: string;
+                durationSeconds: number;
+            }[];
+            fireCount: number;
+            evaluatedPoints: number;
+            /** @description 每个点代表多长（历史按这个粒度取平均） */
+            stepSeconds: number;
+            daysBack: number;
         };
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
@@ -3649,6 +3722,40 @@ export interface operations {
             };
         };
     };
+    search: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                q: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     listAlertConditions: {
         parameters: {
             query: {
@@ -3705,6 +3812,48 @@ export interface operations {
             };
             /** @description 条件不合格或太多 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    previewAlertCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConditionInput"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConditionPreview"];
+                };
+            };
+            /** @description 条件不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 查历史失败（upstream_unavailable） */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };
