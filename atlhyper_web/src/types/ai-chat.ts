@@ -107,8 +107,9 @@ export interface ConversationTokens {
 
 /** 回答里的一张图：故障链，或一条最近 1 小时的曲线（后端 model.Figure） */
 export interface AnswerFigure {
-  kind: "chain" | "series";
+  kind: "chain" | "series" | "trace";
   chain?: import("@/api/aiops").IncidentChain;
+  trace?: import("@/types/model/apm").TraceDetail;
   series?: {
     metric: string;
     unit: "percent" | "ms";

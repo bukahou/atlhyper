@@ -26,6 +26,8 @@ export const askJa: typeof askZh = {
   figure: {
     chain: "障害チェーン",
     openIncident: "インシデントを開く →",
+    trace: "トレース 1 件 · {n} スパン · 合計 {d}",
+    openTrace: "このトレースを開く →",
     series: "{name} · {metric}",
     open: "開く →",
     empty: "この期間のデータはありません。",
