@@ -47,16 +47,16 @@ func (s *PlanService) judge(ctx context.Context, plan *model.ActionPlan) {
 		return
 	}
 	if evaluate(snap, plan.Change, plan.Criteria, start) {
-		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", CodeCriteriaMet)
+		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
 		return
 	}
 	if plan.Reversible && plan.Before != nil {
-		s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", CodeCriteriaNotMet)
+		s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet)
 		plan.Status = model.PlanRollingBack
 		s.rollback(plan)
 		return
 	}
-	s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", CodeCriteriaNotMet)
+	s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeCriteriaNotMet)
 }
 
 // rollback 用批准时记下的原值改回去
@@ -68,7 +68,7 @@ func (s *PlanService) rollback(plan *model.ActionPlan) {
 	cmdID, err := s.run(s.ctx, plan.ID, *plan.Before)
 	if err != nil {
 		log.Warn("改回去失败", "plan", plan.ID, "err", err)
-		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, CodeCommandFailed)
+		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
 		return
 	}
 	s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, cmdID, "")
@@ -97,7 +97,7 @@ func (s *PlanService) resume() {
 		return
 	}
 	for _, row := range rows {
-		s.transition(row.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", CodeResumed)
+		s.transition(row.ID, model.PlanExecuting, model.PlanWatching, actorSystem, "", model.PlanCodeResumed)
 	}
 	if len(rows) > 0 {
 		log.Info("接着观察重启前在执行的方案", "count", len(rows))

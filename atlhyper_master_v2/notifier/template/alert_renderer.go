@@ -212,7 +212,11 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 
 // incidentLink 事件详情页的链接；没配对外地址、或告警不对应事件时为空
 func (r *AlertRenderer) incidentLink(a *alert.Alert) string {
-	incidentID := a.Detail(alert.DetailIncidentID)
+	return r.incidentLinkByID(a.Detail(alert.DetailIncidentID))
+}
+
+// incidentLinkByID 事件详情页的链接；没配对外地址或没有事件号时为空
+func (r *AlertRenderer) incidentLinkByID(incidentID string) string {
 	if r.publicURL == "" || incidentID == "" {
 		return ""
 	}

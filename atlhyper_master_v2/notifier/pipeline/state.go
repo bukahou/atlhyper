@@ -105,10 +105,11 @@ func (g *groupState) flushAt() time.Time {
 	return at
 }
 
-// batchItem 批次里的一条告警及这次要说的变化
+// batchItem 批次里的一条告警及这次要说的变化；或一条说明（noticeID 非空，批次里只有它一项）
 type batchItem struct {
 	fingerprint string
 	kind        alert.Kind
+	noticeID    string
 }
 
 // batchState 一个批次：一条消息发给一个接收人

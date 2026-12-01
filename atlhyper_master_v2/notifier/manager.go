@@ -141,6 +141,11 @@ func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
 	m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject)
 }
 
+// OnIncidentActivity 事件处理的一步：只入队
+func (m *Manager) OnIncidentActivity(activity aiops.IncidentActivity) {
+	m.pipeline.SubmitNotice(source.ActivityNotice(activity))
+}
+
 // TestReceiver 给指定接收人发一条测试消息。不经过管道：不产生告警，也不留送达记录
 func (m *Manager) TestReceiver(ctx context.Context, receiverID int64) error {
 	receiver, err := m.receivers.GetByID(ctx, receiverID)

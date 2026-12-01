@@ -329,7 +329,7 @@ func NewMaster() (*Master, error) {
 	alertMgr, err := notifier.NewAlertManager(notifier.Config{
 		Repos: pipeline.Repos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
-			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
+			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
 		},
 		SMTP:                   db.NotifySMTP,
 		Events:                 db.Event,
@@ -346,6 +346,8 @@ func NewMaster() (*Master, error) {
 	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
+	// 方案有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
+	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")
 
 	// 11.5 初始化 GitHub Client（可选，未配置则跳过）
@@ -442,6 +444,12 @@ func NewMaster() (*Master, error) {
 		log.Info("OIDC 登录已启用（首次使用时连接 issuer）", "issuer", cfg.OIDC.Issuer)
 	}
 
+	// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）；认领、转交、放手各发一条说明
+	incidentFlow := incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
+		return middleware.Allowed(role, middleware.PermIncidentManage)
+	})
+	incidentFlow.SubscribeActivity(alertMgr.OnIncidentActivity)
+
 	if cfg.Server.ClientIPHeader == "" {
 		log.Warn("未配置 MASTER_GATEWAY_CLIENT_IP_HEADER：审计记录的地址与按地址限流只能看到入口代理，所有客户端共用一个限流额度")
 	}
@@ -458,10 +466,7 @@ func NewMaster() (*Master, error) {
 		Autonomy:       autonomy,
 		Conditions:     conditions,
 		Postmortems:    postmortems,
-		// 事件处理流程（A3）：转交对象要有处理事件的权限（取自网关的权限表）
-		IncidentFlow: incidentflow.NewIncidentFlow(db.IncidentOwners, db.AIOpsIncident, db.User, func(role int) bool {
-			return middleware.Allowed(role, middleware.PermIncidentManage)
-		}),
+		IncidentFlow:   incidentFlow,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

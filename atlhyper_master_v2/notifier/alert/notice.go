@@ -1,0 +1,54 @@
+package alert
+
+import (
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
+
+// Notice 说明类消息：事件处理过程中的一步（认领、转交、放手、方案的结果）。
+//
+// 它不是告警：没有持续与结束，不去重，不重复提醒，发一次就完。
+// 路由与静默跟着它所在事件的告警走；那起事件从没通知过人时不发（收件人没听说过这起事件）
+type Notice struct {
+	ID         string
+	Kind       aiops.ActivityKind
+	IncidentID string
+	Details    map[string]string // 结构化字段，键见下方 NoticeDetail*；消息文字在渲染时由它写成
+	CreatedAt  time.Time
+
+	// 以下由管道在发出时从事件的告警上取下（路由、送达记录与消息显示用）
+	ClusterID string
+	Severity  Severity
+	Subject   string // 事件的主体键
+	Title     string // 事件告警的标题
+}
+
+// 说明的详情键
+const (
+	NoticeDetailActor      = "actor"      // 谁做的
+	NoticeDetailTo         = "to"         // 转交给谁
+	NoticeDetailNote       = "note"       // 转交时的留言
+	NoticeDetailPlanID     = "planId"     // 方案编号
+	NoticeDetailPlanTitle  = "planTitle"  // 方案标题
+	NoticeDetailPlanTarget = "planTarget" // 方案改的对象
+	NoticeDetailPlanCode   = "planCode"   // 方案结果的说明代码
+)
+
+// Detail 取详情值；没有时返回空串
+func (n *Notice) Detail(key string) string { return n.Details[key] }
+
+// noticeFingerprintPrefix 说明在送达记录里的指纹前缀（与告警指纹 incident: / heartbeat: 等区分）
+const noticeFingerprintPrefix = "notice:"
+
+// NoticeFingerprint 说明在送达记录里的指纹
+func NoticeFingerprint(id string) string { return noticeFingerprintPrefix + id }
+
+// NoticeIDOf 送达记录的指纹是不是一条说明；是的话返回它的编号
+func NoticeIDOf(fingerprint string) (string, bool) {
+	if !strings.HasPrefix(fingerprint, noticeFingerprintPrefix) {
+		return "", false
+	}
+	return strings.TrimPrefix(fingerprint, noticeFingerprintPrefix), true
+}

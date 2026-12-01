@@ -1,0 +1,112 @@
+// atlhyper_master_v2/notifier/template/notice_renderer.go
+// 说明类消息的渲染：复用单条告警的模板（标题 + 逐行字段 + 事件链接）
+package template
+
+import (
+	"bytes"
+	"fmt"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+	"AtlHyper/atlhyper_master_v2/notifier/channel"
+)
+
+// RenderNotice 把一条说明渲染成发给某类接收人的一条消息：[集群] 主体 · 一句话，下面是逐行的字段与事件链接
+func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now time.Time) (*channel.Message, error) {
+	tmpl, ok := r.templates["single_"+receiverType]
+	if !ok {
+		return nil, fmt.Errorf("没有适用于接收人类型 %q 的模板", receiverType)
+	}
+	// 人名、留言、方案标题来自用户输入与模型，不可信：发往 Slack 的每一段动态文字都先转义
+	escape := func(text string) string { return text }
+	format := "text"
+	if receiverType == database.NotifyReceiverSlack {
+		escape, format = escapeSlack, "markdown"
+	}
+
+	subject := n.Subject
+	if subject == "" {
+		subject = n.Title
+	}
+	fields := []fieldView{{"变化", NoticeKindText(n.Kind)}}
+	add := func(label, value string) {
+		if value != "" {
+			fields = append(fields, fieldView{label, escape(value)})
+		}
+	}
+	add("主体", subject)
+	add("留言", n.Detail(alert.NoticeDetailNote))
+	add("方案", n.Detail(alert.NoticeDetailPlanTitle))
+	add("对象", n.Detail(alert.NoticeDetailPlanTarget))
+	add("时间", r.formatTime(n.CreatedAt))
+
+	view := messageView{
+		Title: escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, subject, NoticeSentence(n))),
+		Items: []itemView{{Fields: fields, Link: r.incidentLinkByID(n.IncidentID)}},
+	}
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, view); err != nil {
+		return nil, fmt.Errorf("渲染模板失败: %w", err)
+	}
+	body := strings.TrimSpace(buf.String())
+	if receiverType == database.NotifyReceiverSlack {
+		body = truncateRunes(body, slackBodyLimit)
+	}
+	return &channel.Message{Subject: view.Title, Body: body, Format: format}, nil
+}
+
+// NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
+func NoticeSentence(n *alert.Notice) string {
+	actor, plan := n.Detail(alert.NoticeDetailActor), n.Detail(alert.NoticeDetailPlanTitle)
+	switch n.Kind {
+	case aiops.ActivityClaimed:
+		return actor + " 认领了这起事件"
+	case aiops.ActivityHandedOff:
+		return fmt.Sprintf("%s 把这起事件转交给 %s", actor, n.Detail(alert.NoticeDetailTo))
+	case aiops.ActivityReleased:
+		return actor + " 放手了，这起事件现在没人处理"
+	case aiops.ActivityPlanAuto:
+		return fmt.Sprintf("AtlHyper 按白名单自己执行了方案「%s」，观察期满后判断是否达标", plan)
+	case aiops.ActivityPlanSucceeded:
+		return fmt.Sprintf("方案「%s」观察期满，已达标", plan)
+	case aiops.ActivityPlanFailed:
+		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeCommandFailed {
+			return fmt.Sprintf("方案「%s」下发失败", plan)
+		}
+		return fmt.Sprintf("方案「%s」观察期满没达标，这次改动改不回去，需要人看", plan)
+	case aiops.ActivityPlanRolledBack:
+		return fmt.Sprintf("方案「%s」观察期满没达标，已改回原值", plan)
+	case aiops.ActivityPlanRollbackFailed:
+		return fmt.Sprintf("方案「%s」没达标，改回去也失败了，需要人处理", plan)
+	default:
+		return string(n.Kind)
+	}
+}
+
+// NoticeKindText 说明种类的中文说法
+func NoticeKindText(kind aiops.ActivityKind) string {
+	switch kind {
+	case aiops.ActivityClaimed:
+		return "认领"
+	case aiops.ActivityHandedOff:
+		return "转交"
+	case aiops.ActivityReleased:
+		return "放手"
+	case aiops.ActivityPlanAuto:
+		return "自己执行方案"
+	case aiops.ActivityPlanSucceeded:
+		return "方案达标"
+	case aiops.ActivityPlanFailed:
+		return "方案失败"
+	case aiops.ActivityPlanRolledBack:
+		return "方案已改回"
+	case aiops.ActivityPlanRollbackFailed:
+		return "方案改回失败"
+	default:
+		return string(kind)
+	}
+}

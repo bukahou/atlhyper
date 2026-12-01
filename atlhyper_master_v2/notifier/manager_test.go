@@ -58,7 +58,7 @@ func newTestManager(t *testing.T, publicURL string) (*Manager, *database.DB, *re
 	manager, err := NewAlertManager(Config{
 		Repos: pipeline.Repos{
 			Policy: db.NotifyPolicy, Alerts: db.NotifyAlert, Deliveries: db.NotifyDelivery,
-			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence,
+			Receivers: db.NotifyReceiver, Rules: db.NotifyRule, Silences: db.NotifySilence, Notices: db.NotifyNotice,
 		},
 		Events:               db.Event,
 		Agents:               noAgents{},

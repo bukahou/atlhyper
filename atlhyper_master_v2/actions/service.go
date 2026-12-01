@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -25,14 +26,6 @@ const (
 	sourceReport   = "investigation"
 )
 
-// 步骤的说明代码
-const (
-	CodeCriteriaMet    = "criteria_met"
-	CodeCriteriaNotMet = "criteria_not_met"
-	CodeCommandFailed  = "command_failed"
-	CodeResumed        = "resumed" // Master 重启后接着观察
-)
-
 // PlanService Planner 的实现
 type PlanService struct {
 	repo   database.ActionPlanRepository
@@ -45,6 +38,33 @@ type PlanService struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
+	listeners []aiops.ActivityListener
+}
+
+// SubscribeActivity 登记一个监听者。只在装配时调用（Start 之前）
+func (s *PlanService) SubscribeActivity(fn aiops.ActivityListener) {
+	s.listeners = append(s.listeners, fn)
+}
+
+// outcomeActivity 方案的哪几种结果要通知
+var outcomeActivity = map[string]aiops.ActivityKind{
+	model.PlanSucceeded:      aiops.ActivityPlanSucceeded,
+	model.PlanFailed:         aiops.ActivityPlanFailed,
+	model.PlanRolledBack:     aiops.ActivityPlanRolledBack,
+	model.PlanRollbackFailed: aiops.ActivityPlanRollbackFailed,
+}
+
+// publish 把方案的这一步交给各监听者。不挂在事件上的方案没有可通知的对象，不发
+func (s *PlanService) publish(kind aiops.ActivityKind, incidentID, actor string, plan aiops.PlanActivity) {
+	if incidentID == "" {
+		return
+	}
+	activity := aiops.IncidentActivity{Kind: kind, IncidentID: incidentID, At: s.now().UTC(), Actor: actor, Plan: &plan}
+	for _, fn := range s.listeners {
+		fn(activity)
+	}
 }
 
 // NewPlanService 创建方案服务；Start 之后才执行与观察。policy 决定建不建方案、哪些不等批准，audit 记自己执行的那几次
@@ -112,7 +132,11 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 // 同一对象正忙等批准失败时方案留在待批准，审计照写失败
 func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	start := s.now().UTC()
-	_, err := s.Approve(ctx, plan.ID, actorSystem)
+	approved, err := s.Approve(ctx, plan.ID, actorSystem)
+	if err == nil {
+		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
+			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey()})
+	}
 	entry := &database.AuditLog{
 		Timestamp: start, Username: actorSystem, Source: command.SourceAI, Action: "execute", Resource: "action_plan",
 		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
@@ -199,7 +223,7 @@ func (s *PlanService) execute(id string, c model.PlanChange) {
 	next, code := model.PlanWatching, ""
 	if err != nil {
 		log.Warn("方案执行失败", "plan", id, "err", err)
-		next, code = model.PlanFailed, CodeCommandFailed
+		next, code = model.PlanFailed, model.PlanCodeCommandFailed
 	}
 	s.transition(id, model.PlanExecuting, next, actorSystem, cmdID, code)
 }
@@ -240,8 +264,13 @@ func (s *PlanService) transition(id, from, to, actor, cmdID, code string) {
 	}
 	now := s.now().UTC()
 	row.Status, row.UpdatedAt = to, now
-	if _, err := s.repo.Transition(ctx, row, from, database.ActionPlanStep{At: now, Status: to, Actor: actor, CommandID: cmdID, Code: code}); err != nil {
+	ok, err := s.repo.Transition(ctx, row, from, database.ActionPlanStep{At: now, Status: to, Actor: actor, CommandID: cmdID, Code: code})
+	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", to, "err", err)
+		return
+	}
+	if kind, notify := outcomeActivity[to]; ok && notify {
+		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: row.Title, Target: row.TargetKey, Code: code})
 	}
 }
 
