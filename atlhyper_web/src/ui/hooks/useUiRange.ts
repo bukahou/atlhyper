@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";
+import type { TimeRangeParams } from "@/lib/time-range";
 
 export type UiRangePreset = "15m" | "1h" | "24h" | "7d";
 export const UI_RANGE_PRESETS: UiRangePreset[] = ["15m", "1h", "24h", "7d"];
@@ -30,4 +31,9 @@ export function parseUiRange(raw: string): UiRange {
 export function useUiRange(): [UiRange, (raw: string) => void] {
   const raw = useSyncExternalStore(uiRangeStore.subscribe, uiRangeStore.getSnapshot, uiRangeStore.getServerSnapshot);
   return [parseUiRange(raw), uiRangeStore.set];
+}
+
+/** 顶栏的时间范围 → 查询参数（预设传描述，查询键稳定；自定义传起止） */
+export function uiRangeParams(range: UiRange): TimeRangeParams {
+  return range.kind === "preset" ? { since: range.preset } : { startTime: range.from, endTime: range.to };
 }

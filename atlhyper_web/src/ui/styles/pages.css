@@ -212,6 +212,9 @@ a:hover > .mn{fill:var(--hover)}
 .facet{grid-template-columns:minmax(0,1.3fr) minmax(30px,1fr) 44px;height:28px;border-radius:6px}
 .facet span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--fg2)}
 a.facet:hover span{color:var(--fg)}
+button.facet{background:none;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:0 4px}
+button.facet:hover span,.facet.on span{color:var(--fg)} .facet.on{background:var(--raised)}
+button.logrow{background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
 .logrow{display:grid;grid-template-columns:104px 44px 104px minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
 .logrow:hover,.logrow.open{background:var(--raised)}
 .logrow code{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}

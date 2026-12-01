@@ -154,6 +154,7 @@ export const logsKeys = {
     ["logs", "list", { clusterId, ...params }] as const,
   histogram: (clusterId: string, params: LogHistogramParams) =>
     ["logs", "histogram", { clusterId, ...params }] as const,
+  summary: (clusterId: string) => ["logs", "summary", { clusterId }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
   traceLogs: (clusterId: string, traceId: string, limit: number) =>
     ["logs", "trace-logs", { clusterId, traceId, limit }] as const,

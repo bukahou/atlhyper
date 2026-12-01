@@ -55,4 +55,11 @@ export interface LogsSummary {
   severityCounts: Record<string, number>;
   topServices: { service: string; count: number }[];
   latestAt: string;
+  /** 按命名空间的条数（同一 5 分钟窗口；旧版 Agent 没有） */
+  byNamespace?: { namespace: string; count: number }[] | null;
+}
+
+/** 日志摘要（快照里最近 5 分钟；只有计数，0 级可看） */
+export function getLogsSummary(clusterId: string, signal?: AbortSignal) {
+  return get<ObserveResponse<LogsSummary>>("/api/v2/observe/logs/summary", { cluster_id: clusterId }, signal);
 }
