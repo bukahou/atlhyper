@@ -201,6 +201,8 @@ type OTelSnapshot struct {
 	SLOTimeSeries []SLOServiceTimeSeries `json:"sloTimeSeries,omitempty"`
 	// APM 服务时序（每个服务最近 1h）
 	APMTimeSeries []APMServiceTimeSeries `json:"apmTimeSeries,omitempty"`
+	// APM 调用关系时序（每条 调用方 → 下游服务 / 数据库 最近 1h；故障链的「依赖」行）
+	APMEdgeSeries []APMEdgeTimeSeries `json:"apmEdgeSeries,omitempty"`
 
 	// Freshness 各信号最近一条数据的时间。
 	// 用来在页面上区分「没有流量」和「采集挂了」—— 两者在页面上都是空白，
@@ -290,6 +292,22 @@ type APMServiceTimeSeries struct {
 	ServiceName string         `json:"serviceName"`
 	Namespace   string         `json:"namespace"`
 	Points      []APMTimePoint `json:"points"`
+}
+
+// APMEdgeTimeSeries 一条调用关系最近 1h 的每分钟点（与服务拓扑同一个 15 分钟滚动窗口，每分钟采一次）
+type APMEdgeTimeSeries struct {
+	Source string         `json:"source"` // 调用方：命名空间/服务名
+	Target string         `json:"target"` // 下游：服务为 命名空间/服务名，数据库为 系统:库名
+	Points []APMEdgePoint `json:"points"`
+}
+
+// APMEdgePoint 调用关系时序的一点
+type APMEdgePoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RPS       float64   `json:"rps"`
+	AvgMs     float64   `json:"avgMs"`
+	P95Ms     float64   `json:"p95Ms"`
+	ErrorRate float64   `json:"errorRate"` // 0–1
 }
 
 // APMTimePoint APM 时序数据点（1 分钟粒度）

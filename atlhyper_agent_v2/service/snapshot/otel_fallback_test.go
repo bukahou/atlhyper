@@ -94,3 +94,14 @@ func TestRestoreMissingFromPrev_ReportsRestoredSignals(t *testing.T) {
 		t.Error("APMServices 是本轮新取的，不应标记为回退")
 	}
 }
+
+// 拓扑沿用上一份时要标出来：调用关系时序不重复摄入（否则把「查询失败」画成「值没变」）
+func TestRestoreMissingFromPrev_FlagsTopology(t *testing.T) {
+	prev := &cluster.OTelSnapshot{APMTopology: &apm.Topology{}}
+	if r := restoreMissingFromPrev(&cluster.OTelSnapshot{}, prev); !r.APMTopology {
+		t.Error("拓扑取不到、沿用上一份时应标 APMTopology")
+	}
+	if r := restoreMissingFromPrev(&cluster.OTelSnapshot{APMTopology: &apm.Topology{}}, prev); r.APMTopology {
+		t.Error("本轮取到了拓扑不应标")
+	}
+}

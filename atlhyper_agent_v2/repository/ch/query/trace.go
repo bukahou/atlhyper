@@ -519,6 +519,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		       concat(`+serviceNamespaceExpr("t2")+`, '/', t2.ServiceName) AS target,
 		       count() AS callCount,
 		       avg(t2.Duration) / 1e6 AS avgMs,
+		       quantile(0.95)(t2.Duration) / 1e6 AS p95Ms,
 		       countIf(t2.StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
 		       sum(t2.Duration) AS childNs
 		FROM otel_traces t1
@@ -538,7 +539,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		var e apm.TopologyEdge
 		var source, target string
 		var childNs float64
-		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.ErrorRate, &childNs); err != nil {
+		if err := edgeRows.Scan(&source, &target, &e.CallCount, &e.AvgMs, &e.P95Ms, &e.ErrorRate, &childNs); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -549,6 +550,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		e.Target = target
 		e.RPS = roundRPS(float64(e.CallCount) / float64(sec))
 		e.AvgMs = roundTo(e.AvgMs, 2)
+		e.P95Ms = roundTo(e.P95Ms, 2)
 		e.ErrorRate = roundTo(e.ErrorRate, 4)
 		e.TimeSharePct = timeSharePct(childNs, ownNs[source])
 		edges = append(edges, e)
@@ -570,6 +572,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		       SpanAttributes['db.name'] AS dbName,
 		       count() AS callCount,
 		       avg(Duration) / 1e6 AS avgMs,
+		       quantiles(0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p95Ms,
+		       qs[2] / 1e6 AS p99Ms,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS errorRate,
 		       sum(Duration) AS childNs
 		FROM otel_traces
@@ -587,8 +592,9 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		for dbRows.Next() {
 			var svcName, svcNs, dbSystem, dbName string
 			var callCount int64
-			var avgMs, errorRate, childNs float64
-			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &errorRate, &childNs); err != nil {
+			var avgMs, p95Ms, p99Ms, errorRate, childNs float64
+			var qs []float64
+			if err := dbRows.Scan(&svcName, &svcNs, &dbSystem, &dbName, &callCount, &avgMs, &qs, &p95Ms, &p99Ms, &errorRate, &childNs); err != nil {
 				skips.add(err)
 				continue
 			}
@@ -603,7 +609,8 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 					Type:        "database",
 					RPS:         roundRPS(float64(callCount) / float64(sec)),
 					SuccessRate: roundTo(successRate, 4),
-					P99Ms:       roundTo(avgMs, 2),
+					P95Ms:       roundTo(p95Ms, 2),
+					P99Ms:       roundTo(p99Ms, 2),
 					Status:      nodeStatus(successRate),
 				})
 			}
@@ -616,6 +623,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 					CallCount:    callCount,
 					RPS:          roundRPS(float64(callCount) / float64(sec)),
 					AvgMs:        roundTo(avgMs, 2),
+					P95Ms:        roundTo(p95Ms, 2),
 					ErrorRate:    roundTo(errorRate, 4),
 					TimeSharePct: timeSharePct(childNs, ownNs[svcID]),
 				})

@@ -145,6 +145,8 @@ export const insightJa: typeof insightZh = {
     "why.propagated": "発生源より {delaySeconds} 遅れて問題が出ており、巻き込まれた側と見られます。",
     "why.node_ruled_out": "ノードは除外：リソースの逼迫はなく、ノード上の Pod {ok} 個はすべて正常に稼働しています。",
     "why.no_signal": "自身の異常シグナルはなく、このインシデントのメンバーというだけです。",
+    "why.dependency": "{via} が呼び出す下流で、このインシデントのメンバーではなく、起点もありません。曲線は比較用です：呼び出しが同時に遅くなったりエラーになったりしていないかを見てください。",
+    "evidence.dependency_now": "{via} からの呼び出し（直近 15 分）",
     "why.investigation_root": "調査で特定した根本原因：{statement}",
     "why.investigation_confirmed": "調査で確認：{statement}（根拠：{basis}）",
     "why.investigation_ruled_out": "調査で除外：{statement}（根拠：{basis}）",

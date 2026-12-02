@@ -41,6 +41,8 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "rules"}
 	}
 	switch {
+	case lane.Type == "dependency":
+		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.Via})
 	case lane.Role == model.ChainRoleRoot:
 		killed := 0
 		for _, m := range lane.Marks {

@@ -36,6 +36,10 @@ func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot) *model.LaneE
 			if s := serviceNow(snap, lane.Entity.Namespace, lane.Entity.Name); s != nil {
 				out.Sections = append(out.Sections, *s)
 			}
+		case "dependency":
+			if s := dependencyNow(snap, lane); s != nil {
+				out.Sections = append(out.Sections, *s)
+			}
 		}
 	}
 	out.Why = whyOf(lane, nodeOK)

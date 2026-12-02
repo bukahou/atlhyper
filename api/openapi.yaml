@@ -13713,7 +13713,11 @@ components:
           type: string
         type:
           type: string
-          enum: [ingress, service, pod, node]
+          enum: [ingress, service, dependency, pod, node]
+          description: dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
+        via:
+          type: string
+          description: 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给
         entity:
           $ref: '#/components/schemas/ChainEntity'
         metric:
@@ -13785,8 +13789,8 @@ components:
       properties:
         key:
           type: string
-          enum: [service.p95, node.memory, pod.memory_limit, pod.memory]
-          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）
+          enum: [service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
+          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
         unit:
           type: string
           enum: [ms, percent, bytes]
@@ -15790,6 +15794,8 @@ components:
       - why.investigation_confirmed
       - why.investigation_ruled_out
       - why.investigation_open
+      - why.dependency
+      - evidence.dependency_now
       - changes.none_in_window
       - changes.deploy_before_onset
       - changes.no_deploy_24h

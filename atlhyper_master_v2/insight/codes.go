@@ -158,6 +158,7 @@ const (
 	CodeEvidenceNodeConditions = "evidence.node_conditions"
 	CodeEvidenceNodePods       = "evidence.node_pods"
 	CodeEvidenceServiceNow     = "evidence.service_now"
+	CodeEvidenceDependencyNow  = "evidence.dependency_now" // {via}：这条调用现在的请求量、错误率、P95
 	// 证据：list 的条目
 	CodeEvidenceEvent     = "evidence.event"      // {reason, count}：K8s 事件原因原样
 	CodeEvidenceLastAt    = "evidence.last_at"    // {at}
@@ -179,6 +180,7 @@ const (
 	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+	CodeWhyDependency   = "why.dependency"     // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
 	// 调查里对这个实体的结论（statement / basis 是大模型写的话，原样给；只给有 ai.analyze 的人）
 	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement}：调查定的根因就是它
 	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis}：调查证实的判断
@@ -315,7 +317,8 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
-		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen,
+		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
+		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,

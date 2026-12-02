@@ -44,7 +44,9 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
           ? [onsetText, relation].filter(Boolean).join(" · ")
           : l.note === "unavailable"
             ? (c.reason[l.reason] ?? l.reason)
-            : c.noSignal;
+            : l.type === "dependency" && l.via
+              ? fill(c.calledBy, { via: l.via })
+              : c.noSignal;
     return {
       key: l.key,
       name: l.entity.name,

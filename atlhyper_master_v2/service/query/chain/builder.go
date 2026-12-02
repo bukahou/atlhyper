@@ -28,7 +28,8 @@ const (
 	trail = 5 * time.Minute
 )
 
-var typeRank = map[string]int{"ingress": 0, "service": 1, "pod": 2, "node": 3}
+// 行的顺序：入口 → 服务 → 依赖（服务调用的下游）→ Pod → 节点
+var typeRank = map[string]int{"ingress": 0, "service": 1, "dependency": 2, "pod": 3, "node": 4}
 
 // 记成标记的 K8s 事件原因
 var markKinds = map[string]string{"OOMKilling": "oom_killed", "Killing": "killed", "BackOff": "backoff", "Unhealthy": "unhealthy"}
@@ -130,6 +131,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		out.Lanes = append(out.Lanes, lane)
 	}
 
+	out.Lanes = append(out.Lanes, dependencyLanes(detail.Members, snap, n, index, times, oldest, to)...)
 	withDelays(out, onset, detail.RootCause)
 	// 同类按开始出问题的先后排，没有起点的排在后面、再按名字
 	sort.SliceStable(out.Lanes, func(i, j int) bool {

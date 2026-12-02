@@ -146,6 +146,8 @@ export const insightZh = {
     "why.propagated": "比源头晚 {delaySeconds} 开始出问题，更像是被牵连的。",
     "why.node_ruled_out": "排除节点：没有资源压力，上面 {ok} 个 Pod 都在正常运行。",
     "why.no_signal": "它没有自己的异常信号，只是这起事件的成员。",
+    "why.dependency": "它是 {via} 调用的下游，不是这起事件的成员，没有自己的起点；曲线只供对照：看调用它是不是同时变慢或出错。",
+    "evidence.dependency_now": "{via} 调用它的情况（最近 15 分钟）",
     "why.investigation_root": "调查定的根因：{statement}",
     "why.investigation_confirmed": "调查证实：{statement}（依据：{basis}）",
     "why.investigation_ruled_out": "调查排除了它：{statement}（依据：{basis}）",
