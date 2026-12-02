@@ -8,24 +8,14 @@ import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
 import { forecastLabel } from "@/ui/capacity/capacity-text";
-import { Skeleton } from "@/ui/primitives/basic";
 import { Stat } from "@/ui/primitives/layout";
+import { PendingStats } from "@/ui/states/PendingStats";
 
-export function CapacityStats({ list }: { list: CapacityForecastList | undefined }) {
+export function CapacityStats({ list, failed = false }: { list: CapacityForecastList | undefined; failed?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const st = s.stats;
-  if (!list) {
-    const loading = <Skeleton width="40%" />;
-    return (
-      <>
-        <Stat label={st.first} value={loading} />
-        <Stat label={st.requested} value={loading} />
-        <Stat label={st.over} value={loading} />
-        <Stat label={st.under} value={loading} />
-      </>
-    );
-  }
+  if (!list) return <PendingStats labels={[st.first, st.requested, st.over, st.under]} failed={failed} />;
   const sum = list.summary;
   const firstItem = sum.first ? list.items.find((it) => it.key === sum.first!.key) : undefined;
   const firstName = firstItem ? forecastLabel(firstItem, s) : undefined;

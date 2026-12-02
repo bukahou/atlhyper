@@ -10,7 +10,7 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { searchQuery } from "@/queries/search";
+import { MAX_SEARCH_QUERY, searchQuery } from "@/queries/search";
 import { setAskDraft } from "@/ui/ask/pending";
 import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
@@ -119,6 +119,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
             </div>
           ))}
           {q.trim() && found.isFetching && !found.data && <div className="pal-grp">{s.searching}</div>}
+          {q.trim() && found.isError && <div className="pal-grp">{s.searchFailed}</div>}
+          {q.trim() && found.data && found.data.hits.length === 0 && <div className="pal-grp">{s.searchNone}</div>}
+          {needleForSearch.length > MAX_SEARCH_QUERY && <div className="pal-grp">{s.searchTooLong}</div>}
           {q.trim() && found.data?.truncated && <div className="pal-grp">{s.more}</div>}
         </div>
       </div>

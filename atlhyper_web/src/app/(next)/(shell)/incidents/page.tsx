@@ -72,7 +72,7 @@ export default function IncidentsPage() {
         }
       />
       <InsightLine query={insight} />
-      <IncidentStats data={d} />
+      <IncidentStats data={d} failed={overview.isError} />
       <section className="card cc c8">
         <div className="cc-hd">
           <div>

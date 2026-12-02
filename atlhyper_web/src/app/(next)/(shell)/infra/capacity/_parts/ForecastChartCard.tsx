@@ -10,11 +10,32 @@ import { forecastLabel, forecastSub } from "@/ui/capacity/capacity-text";
 import { ForecastChart } from "@/ui/charts/ForecastChart";
 import { Skeleton } from "@/ui/primitives/basic";
 
-/** loading：列表还没取到；pending：这一项的详情还在取 */
-export function ForecastChartCard({ item, detail, loading, pending }: { item: CapacityForecast | undefined; detail: CapacityForecastDetail | undefined; loading: boolean; pending: boolean }) {
+/** loading：列表还没取到；pending：这一项的详情还在取；failed / detailFailed：列表 / 详情没取到 */
+export function ForecastChartCard({
+  item,
+  detail,
+  loading,
+  pending,
+  failed = false,
+  detailFailed = false,
+}: {
+  item: CapacityForecast | undefined;
+  detail: CapacityForecastDetail | undefined;
+  loading: boolean;
+  pending: boolean;
+  failed?: boolean;
+  detailFailed?: boolean;
+}) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const c = s.chart;
+  if (failed) {
+    return (
+      <section className="card cc c7">
+        <div className="empty">{t.ui.states.loadFailed}</div>
+      </section>
+    );
+  }
   if (loading) {
     return (
       <section className="card cc c7">
@@ -48,7 +69,7 @@ export function ForecastChartCard({ item, detail, loading, pending }: { item: Ca
           <Skeleton width="100%" />
         </div>
       ) : !detail ? (
-        <div className="empty">{c.empty}</div>
+        <div className="empty">{detailFailed ? t.ui.states.loadFailed : c.empty}</div>
       ) : (
         <ForecastChart
           history={detail.history}

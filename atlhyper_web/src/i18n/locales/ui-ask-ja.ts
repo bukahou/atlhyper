@@ -7,6 +7,7 @@ export const askJa: typeof askZh = {
   crumb: "調査",
   aitag: "AtlHyper",
   title: "何を調べますか？",
+  createFailed: "質問を始められませんでした。しばらくしてから再試行してください",
   desc: "一文で質問してください。メトリクス、トレース、ログ、K8s イベントを調べ、結論と根拠をまとめて返します。",
   placeholder: "例：「checkout が遅くなったのはなぜ？」",
   followUp: "続けて質問できます。例：「どう対処すればいい？」",

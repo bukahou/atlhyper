@@ -9,12 +9,14 @@ import { useI18n } from "@/i18n/context";
 import { grouped, msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
+import { PendingStats } from "@/ui/states/PendingStats";
 
 export function TraceStats({ query }: { query: UseQueryResult<TraceOverview> }) {
   const { t } = useI18n();
   const s = t.ui.traces.stats;
   const units = t.ui.services.units;
   const o = query.data;
+  if (!o) return <PendingStats labels={[s.requests, s.error, s.p95, s.slowest]} failed={query.isError} />;
   const note = o ? fill(s.window, { service: o.service }) : "";
   const p95 = o ? msText(o.p95Ms, units) : "—";
   const [p95Value, ...p95Unit] = p95.split(" ");

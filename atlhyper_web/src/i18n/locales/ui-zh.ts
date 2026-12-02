@@ -151,6 +151,9 @@ export const uiZh = {
     askHint: "向 AtlHyper 提问",
     page: "页面",
     searching: "正在找……",
+    searchFailed: "搜索没成功，稍后再试",
+    searchNone: "没有找到匹配的对象",
+    searchTooLong: "搜索词太长了，缩短一些再搜",
     more: "还有更多，输入得更具体一些",
     subtitle: {
       service: "服务 · {namespace}",

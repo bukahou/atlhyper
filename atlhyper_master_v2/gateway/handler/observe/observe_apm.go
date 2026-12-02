@@ -55,12 +55,16 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 	}
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err != nil || otel == nil || len(otel.RecentTraces) == 0 {
+	if err != nil || otel == nil {
 		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
 		return
 	}
 
+	// 快照到了、只是最近没有链路：是「没有」，不是「没取到」
 	traces := otel.RecentTraces
+	if traces == nil {
+		traces = []apm.TraceSummary{}
+	}
 
 	// 客户端过滤
 	if svc := r.URL.Query().Get("service"); svc != "" {
@@ -112,7 +116,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if offset >= total {
-		traces = nil
+		traces = traces[:0]
 	} else {
 		end := offset + limit
 		if end > total {

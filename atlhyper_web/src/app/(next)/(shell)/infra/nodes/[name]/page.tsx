@@ -4,6 +4,7 @@
  * 节点详情：标题（状态、角色、大小）、结论、六张图（CPU、内存、内存压力、磁盘读写、网络、温度）、
  * 这个节点上的 Pod（按内存排序）、硬件与系统。都是 0 级数据。
  */
+import { isAxiosError } from "axios";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -30,10 +31,12 @@ export default function NodePage() {
   const insight = useQuery(insightQuery("node", clusterId, name));
 
   if (detail.isError && !detail.data) {
+    // 只有 404 才是「找不到这个节点」；其它错误照实说没取到
+    const notFound = isAxiosError(detail.error) && detail.error.response?.status === 404;
     return (
       <main className="content">
         <Card className="c12">
-          <Empty>{s.node.notFound}</Empty>
+          <Empty>{notFound ? s.node.notFound : t.ui.states.loadFailed}</Empty>
           <div className="card-bd">
             <Btn small href={paths.infra()}>{s.node.back}</Btn>
           </div>

@@ -45,7 +45,7 @@ export default function SloPage() {
     <main className="content">
       <PageHeader className="c12" title={s.title} desc={`${s.desc} ${fill(s.window, { window: s.windows[window] ?? window })}`} />
       <InsightLine query={insight} />
-      <SloStats summary={query.data?.summary} />
+      <SloStats summary={query.data?.summary} failed={query.isError} />
       <Card title={s.table.title} aside={<span>{fill(s.table.hint, { count: domains.length })}</span>} className="c12">
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={s.table.empty}>
           {(d) => <DomainsTable domains={d.domains} selected={selected?.domain ?? ""} onSelect={(h) => router.replace(paths.slo(h), { scroll: false })} />}

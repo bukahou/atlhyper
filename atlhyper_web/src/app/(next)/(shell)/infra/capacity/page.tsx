@@ -68,8 +68,8 @@ export default function CapacityPage() {
         <PageHeader className="c12" title={infra.title} desc={infra.desc} />
         {real && <InsightLine query={insight} />}
         <InfraTabs on="capacity" />
-        <CapacityStats list={list} />
-        <ForecastChartCard item={item} detail={real ? detail.data : MOCK_CAPACITY_DETAIL} loading={mode === "loading" || (real && forecasts.isPending)} pending={real && picked !== "" && detail.isPending} />
+        <CapacityStats list={list} failed={real && forecasts.isError} />
+        <ForecastChartCard item={item} detail={real ? detail.data : MOCK_CAPACITY_DETAIL} loading={mode === "loading" || (real && forecasts.isPending)} pending={real && picked !== "" && detail.isPending} failed={real && forecasts.isError && !forecasts.data} detailFailed={real && detail.isError} />
         <Card title={s.forecasts.title} aside={params && <span>{fill(s.forecasts.aside, { days: params.historyDays })}</span>} className="c5">
           {real ? (
             <QueryBlock query={forecasts} requireCluster>
