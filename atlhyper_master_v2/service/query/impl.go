@@ -32,6 +32,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/mq"
+	"AtlHyper/atlhyper_master_v2/service/query/chain"
 )
 
 // QueryService Query 层的对外入口：各功能域小服务的组合
@@ -91,6 +92,7 @@ type AIOpsQuery struct {
 	conditions   database.AlertConditionRepository     // 可选：告警条件（条件开立的事件补名字）
 	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
 	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
+	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      *enricher.Enricher
@@ -245,6 +247,7 @@ type QueryServiceDeps struct {
 	AlertConditionRepo database.AlertConditionRepository     // 可选（条件开立的事件补条件名），nil = 不补
 	PostmortemRepo     database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
 	DeliveryRepo       database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
+	PodSeries          chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -272,5 +275,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
+	q.AIOpsQuery.podSeries = deps.PodSeries
 	return q
 }

@@ -49,7 +49,7 @@ func TestResolveRefs(t *testing.T) {
 	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{
 		"inc-1": {Incident: aiops.Incident{ID: "inc-1", State: "incident", Severity: "critical"}},
 		"inc-2": {Incident: aiops.Incident{ID: "inc-2", State: "recovery", Severity: "high"}},
-	}, fakePlans{plans: map[string][]*model.ActionPlan{"inc-1": {{ID: "p1", Status: model.PlanProposed}}, "inc-2": {{ID: "p2", Status: "succeeded"}}}})
+	}, fakePlans{plans: map[string][]*model.ActionPlan{"inc-1": {{ID: "p1", Status: model.PlanProposed}}, "inc-2": {{ID: "p2", Status: "succeeded"}}}}, nil)
 	all := func(string) bool { return true }
 	refs := []toolkit.Ref{
 		{Kind: toolkit.RefService, Name: "checkout"},
@@ -100,7 +100,7 @@ func TestResolveRefs(t *testing.T) {
 }
 
 func TestResolveRefs_Permissions(t *testing.T) {
-	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{"inc-1": {Incident: aiops.Incident{ID: "inc-1"}}}, fakePlans{err: errors.New("库坏了")})
+	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{"inc-1": {Incident: aiops.Incident{ID: "inc-1"}}}, fakePlans{err: errors.New("库坏了")}, nil)
 	level0 := func(p string) bool { return p == toolkit.PermClusterRead || p == toolkit.PermAIOpsRead }
 	got := r.ResolveRefs(context.Background(), "c1", level0, []toolkit.Ref{
 		{Kind: toolkit.RefService, Name: "checkout"}, {Kind: toolkit.RefNode, Name: "worker-1"}, {Kind: toolkit.RefIncident, Name: "inc-1"},

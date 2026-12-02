@@ -59,10 +59,17 @@ type commandService struct {
 	probeQueryRepo    repository.ProbeQueryRepository
 	genaiQueryRepo    repository.GenAIQueryRepository   // 调用大模型的链路（可选）
 	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
+	// podSeriesQueryRepo Pod 的资源曲线（可选）
+	podSeriesQueryRepo repository.PodSeriesQueryRepository
 }
 
 // Option 可选的查询仓库（没接 ClickHouse 时都不给）
 type Option func(*commandService)
+
+// WithPodSeriesQuery Pod 的资源曲线查询（query_metrics 的 get_pod_series / get_workload_series 子动作）
+func WithPodSeriesQuery(repo repository.PodSeriesQueryRepository) Option {
+	return func(s *commandService) { s.podSeriesQueryRepo = repo }
+}
 
 // WithRuntimeQuery 服务的运行时指标查询（query_metrics 的 get_runtime 子动作）
 func WithRuntimeQuery(repo repository.RuntimeQueryRepository) Option {

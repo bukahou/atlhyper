@@ -27,6 +27,7 @@ import { ServiceCharts } from "./_parts/ServiceCharts";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
+import { ServicePodResources } from "./_parts/ServicePodResources";
 import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
@@ -124,6 +125,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   return (
     <>
       <ServiceCharts series={v.series} />
+      <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
       <ServiceSlowTraces service={v.service.name} />

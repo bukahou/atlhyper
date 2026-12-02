@@ -10,8 +10,8 @@ type ChatRef struct {
 	Value  *float64 `json:"value"` // 没有数值时为 null
 	// Of deployment.ready 的期望副本数；其余为 null
 	Of   *float64 `json:"of"`
-	Unit string   `json:"unit"` // ms / percent / count / ""
-	// Status pod.status：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码；其余为空串
+	Unit string   `json:"unit"` // ms / percent / bytes / count / ""
+	// Status pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码；其余为空串
 	Status   string `json:"status"`
 	Severity string `json:"severity"` // incident.state：峰值严重度；其余为空串
 	// Points 最近的曲线（旧 → 新，最多 ChatRefPoints 个点）；没有曲线时为空数组
@@ -23,6 +23,7 @@ const (
 	ChatRefServiceP95      = "service.p95"
 	ChatRefNodeMemory      = "node.memory"
 	ChatRefPodStatus       = "pod.status"
+	ChatRefPodMemory       = "pod.memory" // 内存：unit = percent 时是占上限的百分比，bytes 时是字节；Status 照样带 Pod 的原因或 phase
 	ChatRefDeploymentReady = "deployment.ready"
 	ChatRefIncidentState   = "incident.state"
 )

@@ -11,7 +11,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -69,7 +68,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		a := &snap.OTel.APMServices[i]
 		key := a.Namespace + "/" + a.Name
 		risk := risks[aiops.EntityKey(a.Namespace, "service", a.Name)]
-		row := serviceRow(a.Namespace, a.Name, a, series[key], k8sSvc[key], risk)
+		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, k8sSvc[key]), risk)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -102,7 +101,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	for _, s := range untracedServices(snap) {
 		ns, name := s.Summary.Namespace, s.Summary.Name
-		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, s, risks[aiops.EntityKey(ns, "service", name)]))
+		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, s), risks[aiops.EntityKey(ns, "service", name)]))
 	}
 	for ns, n := range nsCount {
 		out.Facets.Namespaces = append(out.Facets.Namespaces, model.NamespaceFacet{Name: ns, Count: n})
@@ -117,9 +116,9 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	return out
 }
 
-func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, svc *cluster.Service, risk *aiops.EntityRisk) model.ServiceRow {
+func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
-		Name: name, Namespace: ns,
+		Name: name, Namespace: ns, Pods: pods,
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}
@@ -139,10 +138,22 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 			row.Series.P95Ms = append(row.Series.P95Ms, p.P95Ms)
 		}
 	}
-	if svc != nil {
-		row.Pods = convert.ServicePods(svc.Backends)
-	}
 	return row
+}
+
+// servicePods 同名 K8s Service 的选择器选中的 Pod 有几个、几个就绪；没有这个 Service 或它没有选择器时为 nil
+func servicePods(snap *cluster.ClusterSnapshot, svc *cluster.Service) *model.ServicePods {
+	if svc == nil || !isK8sService(svc) {
+		return nil
+	}
+	pods := snap.PodsSelectedBy(svc.Summary.Namespace, svc.Selector)
+	out := &model.ServicePods{Total: len(pods)}
+	for _, p := range pods {
+		if p.IsReady() {
+			out.Ready++
+		}
+	}
+	return out
 }
 
 // isK8sService 带选择器的 K8s Service 才算服务：没有选择器的（ExternalName、手配 Endpoints）不指向集群里的 Pod

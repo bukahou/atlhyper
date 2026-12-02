@@ -286,7 +286,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 			snap = s
 		}
 	}
-	return chain.Build(detail, signals, snap, now), snap, nil
+	return chain.Build(ctx, detail, signals, snap, q.podSeries, now), snap, nil
 }
 
 // GetAIOpsIncidentStats 获取事件统计

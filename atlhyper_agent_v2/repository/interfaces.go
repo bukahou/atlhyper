@@ -272,6 +272,14 @@ type CapacityQueryRepository interface {
 	CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error)
 }
 
+// PodSeriesQueryRepository Pod 的资源曲线（kubelet 统计里 Pod 一级的 CPU 与内存）；metric 为统一名（metrics.PodMetric*）
+type PodSeriesQueryRepository interface {
+	// PodSeries 一个 Pod
+	PodSeries(ctx context.Context, namespace, pod, metric string, start, end time.Time, step time.Duration) (*metrics.PodSeries, error)
+	// WorkloadSeries 一个工作负载名下的所有 Pod（按控制器的起名规则认，含时间范围里被替换掉的）：每格的平均与最高
+	WorkloadSeries(ctx context.Context, namespace string, owners []metrics.PodOwner, metric string, start, end time.Time, step time.Duration) (*metrics.PodSeries, error)
+}
+
 // =============================================================================
 // Dashboard 信号域子接口 — 按 Metrics/APM/SLO/Logs 拆分
 // =============================================================================

@@ -97,34 +97,13 @@ func servicePods(snap *cluster.ClusterSnapshot, namespace, service string) []*cl
 	if snap == nil {
 		return nil
 	}
-	var selector map[string]string
 	for i := range snap.Services {
 		svc := &snap.Services[i]
 		if svc.Summary.Namespace == namespace && svc.Summary.Name == service {
-			selector = svc.Selector
-			break
+			return snap.PodsSelectedBy(namespace, svc.Selector)
 		}
 	}
-	if len(selector) == 0 {
-		return nil
-	}
-	var out []*cluster.Pod
-	for i := range snap.Pods {
-		p := &snap.Pods[i]
-		if p.Summary.Namespace == namespace && matches(selector, p.Labels) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-func matches(selector, labels map[string]string) bool {
-	for k, v := range selector {
-		if labels[k] != v {
-			return false
-		}
-	}
-	return true
+	return nil
 }
 
 func hasProfilePort(p *cluster.Pod) bool {

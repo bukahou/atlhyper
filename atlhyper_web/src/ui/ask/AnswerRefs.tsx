@@ -8,6 +8,7 @@ import { useState } from "react";
 import type { ChatAction, ChatRef, ChatRefs } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
+import { formatBytes } from "@/lib/format";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
@@ -43,6 +44,10 @@ function useRefValue() {
         return r.value === null ? "—" : `${Math.round(r.value)}%`;
       case "pod.status":
         return fill(s.refPod, { status: r.status, n: r.value ?? 0 });
+      case "pod.memory": {
+        const v = r.value === null ? "—" : r.unit === "percent" ? `${Math.round(r.value)}%` : formatBytes(r.value, 0);
+        return [v, r.status].filter(Boolean).join(" · ");
+      }
       case "deployment.ready":
         return fill(s.refReady, { n: r.value ?? 0, of: r.of ?? 0 });
       case "incident.state":
