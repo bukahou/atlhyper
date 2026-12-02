@@ -124,7 +124,8 @@ type RegisterRequest struct {
 // UpdateRoleRequest 更新角色请求
 type UpdateRoleRequest struct {
 	UserID int64 `json:"userId"`
-	Role   int   `json:"role"`
+	// Role 必填：0（Member）是有效值，缺了不能当成 0 去降级
+	Role *int `json:"role"`
 }
 
 // DeleteUserRequest 删除用户请求
@@ -135,7 +136,14 @@ type DeleteUserRequest struct {
 // UpdateStatusRequest 更新用户状态请求
 type UpdateStatusRequest struct {
 	UserID int64 `json:"userId"`
-	Status int   `json:"status"` // 1=Active, 0=Disabled
+	// Status 必填：1=Active, 0=Disabled；缺了不能当成 0 去禁用
+	Status *int `json:"status"`
+}
+
+// userListResponse 用户列表
+type userListResponse struct {
+	Message string    `json:"message"`
+	Data    []UserDTO `json:"data"`
 }
 
 // ==================== Handler 方法 ====================
@@ -342,10 +350,7 @@ func (h *UserHandler) List(w http.ResponseWriter, r *http.Request) {
 		result = append(result, dto)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    result,
-	})
+	handler.WriteJSON(w, http.StatusOK, userListResponse{Message: "获取成功", Data: result})
 }
 
 // UpdateRole 更新用户角色
@@ -367,10 +372,11 @@ func (h *UserHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Role < middleware.RoleMember || req.Role > middleware.RoleAdmin {
-		handler.WriteError(w, http.StatusBadRequest, "无效的角色值")
+	if req.Role == nil || *req.Role < middleware.RoleMember || *req.Role > middleware.RoleAdmin {
+		handler.WriteError(w, http.StatusBadRequest, "role 必填，取 0–3")
 		return
 	}
+	role := *req.Role
 
 	// 查找用户
 	user, ok := h.managedUser(w, r.Context(), req.UserID)
@@ -379,12 +385,12 @@ func (h *UserHandler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 降级最后一个启用中的管理员会让系统里没有人能再管理用户
-	if req.Role < middleware.RoleAdmin && !h.keepsAnActiveAdmin(w, r.Context(), user) {
+	if role < middleware.RoleAdmin && !h.keepsAnActiveAdmin(w, r.Context(), user) {
 		return
 	}
 
 	// 更新角色
-	user.Role = req.Role
+	user.Role = role
 	if err := h.opsSvc.UpdateUser(r.Context(), user); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "更新角色失败")
 		return
@@ -468,10 +474,11 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Status != 0 && req.Status != 1 {
-		handler.WriteError(w, http.StatusBadRequest, "无效的状态值，必须为 0 或 1")
+	if req.Status == nil || (*req.Status != 0 && *req.Status != 1) {
+		handler.WriteError(w, http.StatusBadRequest, "status 必填，取 0 或 1")
 		return
 	}
+	status := *req.Status
 
 	// 获取当前操作者 ID
 	operatorID, ok := middleware.GetUserID(r.Context())
@@ -481,7 +488,7 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 不能禁用自己
-	if req.UserID == operatorID && req.Status == 0 {
+	if req.UserID == operatorID && status == 0 {
 		handler.WriteError(w, http.StatusBadRequest, "不能禁用自己")
 		return
 	}
@@ -493,19 +500,19 @@ func (h *UserHandler) UpdateStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// 不能禁用最后一个启用中的管理员
-	if req.Status == 0 && !h.keepsAnActiveAdmin(w, r.Context(), user) {
+	if status == 0 && !h.keepsAnActiveAdmin(w, r.Context(), user) {
 		return
 	}
 
 	// 更新状态
-	user.Status = req.Status
+	user.Status = status
 	if err := h.opsSvc.UpdateUser(r.Context(), user); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "更新状态失败")
 		return
 	}
 
 	statusText := "已启用"
-	if req.Status == 0 {
+	if status == 0 {
 		statusText = "已禁用"
 	}
 

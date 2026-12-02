@@ -187,29 +187,11 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
 		return
 	}
-	toolTimeout := 30
-	if settings != nil {
-		toolTimeout = settings.ToolTimeout
-	}
-
-	models := h.loadModelsGrouped(ctx)
-
-	// 检查 chat 角色是否已分配
-	chatReady := false
-	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
-			break
-		}
-	}
 
 	resp := ProviderListResponse{
 		Providers: make([]ProviderResponse, 0, len(providers)),
-		Settings: AISettingsResponse{
-			ToolTimeout: toolTimeout,
-			ChatReady:   chatReady,
-		},
-		Models: models,
+		Settings:  aiSettingsOf(settings, providers),
+		Models:    h.loadModelsGrouped(ctx),
 	}
 
 	for _, p := range providers {
@@ -246,7 +228,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	req.APIKey = key
 	if req.APIKey == "" && apiKeyRequired(req.Provider) {
-		handler.WriteError(w, http.StatusBadRequest, "api_key is required")
+		handler.WriteError(w, http.StatusBadRequest, "apiKey is required")
 		return
 	}
 	if req.Model == "" {
@@ -255,7 +237,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	}
 	if req.BaseURL != "" {
 		if !isValidBaseURL(req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid base_url format")
+			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
 			return
 		}
 	}
@@ -352,7 +334,7 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	if req.BaseURL != nil {
 		// 空字符串 = 清空（恢复该 provider 的默认地址）；非空与创建同样校验
 		if *req.BaseURL != "" && !isValidBaseURL(*req.BaseURL) {
-			handler.WriteError(w, http.StatusBadRequest, "invalid base_url format")
+			handler.WriteError(w, http.StatusBadRequest, "invalid baseUrl format")
 			return
 		}
 		provider.BaseURL = *req.BaseURL
@@ -395,29 +377,31 @@ func (h *AIProviderHandler) getSettings(w http.ResponseWriter, r *http.Request) 
 		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
 		return
 	}
-	toolTimeout := 30
-	if settings != nil {
-		toolTimeout = settings.ToolTimeout
-	}
-
-	// 检查是否有 Provider 分配了 chat 角色
-	chatReady := false
 	providers, err := h.svc.ListAIProviders(ctx)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
 		return
 	}
+
+	handler.WriteJSON(w, http.StatusOK, aiSettingsOf(settings, providers))
+}
+
+// defaultToolTimeoutSeconds 库里还没有 AI 设置时的工具超时
+const defaultToolTimeoutSeconds = 30
+
+// aiSettingsOf 工具超时与「是否已有模型负责对话」（有模型持有 chat 用途才能开对话）
+func aiSettingsOf(settings *database.AISettings, providers []*database.AIProvider) AISettingsResponse {
+	resp := AISettingsResponse{ToolTimeout: defaultToolTimeoutSeconds}
+	if settings != nil {
+		resp.ToolTimeout = settings.ToolTimeout
+	}
 	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
+		if slices.Contains(p.Roles, ai.RoleChat) {
+			resp.ChatReady = true
 			break
 		}
 	}
-
-	handler.WriteJSON(w, http.StatusOK, AISettingsResponse{
-		ToolTimeout: toolTimeout,
-		ChatReady:   chatReady,
-	})
+	return resp
 }
 
 // updateSettings AI 全局設定更新
@@ -439,7 +423,7 @@ func (h *AIProviderHandler) updateSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if settings == nil {
-		settings = &database.AISettings{ToolTimeout: 30}
+		settings = &database.AISettings{ToolTimeout: defaultToolTimeoutSeconds}
 	}
 
 	if req.ToolTimeout != nil {
@@ -610,39 +594,9 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 	holders := roleHolders(providers)
 	budgets = budgetsInRoleOrder(budgets)
 
-	type budgetResponse struct {
-		Role string `json:"role"`
-		// 日限额
-		DailyInputTokenLimit  int `json:"dailyInputTokenLimit"`
-		DailyOutputTokenLimit int `json:"dailyOutputTokenLimit"`
-		DailyCallLimit        int `json:"dailyCallLimit"`
-		// 日消耗
-		DailyInputTokensUsed  int    `json:"dailyInputTokensUsed"`
-		DailyOutputTokensUsed int    `json:"dailyOutputTokensUsed"`
-		DailyCallsUsed        int    `json:"dailyCallsUsed"`
-		DailyResetAt          string `json:"dailyResetAt,omitempty"`
-		// 月限额
-		MonthlyInputTokenLimit  int `json:"monthlyInputTokenLimit"`
-		MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
-		MonthlyCallLimit        int `json:"monthlyCallLimit"`
-		// 月消耗
-		MonthlyInputTokensUsed  int    `json:"monthlyInputTokensUsed"`
-		MonthlyOutputTokensUsed int    `json:"monthlyOutputTokensUsed"`
-		MonthlyCallsUsed        int    `json:"monthlyCallsUsed"`
-		MonthlyResetAt          string `json:"monthlyResetAt,omitempty"`
-		// 配置
-		AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
-		AutoTriggerMode        string `json:"autoTriggerMode"`
-		ScheduleStartTime      string `json:"scheduleStartTime,omitempty"`
-		ScheduleEndTime        string `json:"scheduleEndTime,omitempty"`
-		FallbackProviderID     *int64 `json:"fallbackProviderId"`
-		// Provider 现在持有这个用途的模型；没分配为 null
-		Provider *assignedProvider `json:"provider"`
-	}
-
-	items := make([]budgetResponse, 0, len(budgets))
+	items := make([]RoleBudgetResponse, 0, len(budgets))
 	for _, b := range budgets {
-		item := budgetResponse{
+		item := RoleBudgetResponse{
 			Role:                    b.Role,
 			DailyInputTokenLimit:    b.DailyInputTokenLimit,
 			DailyOutputTokenLimit:   b.DailyOutputTokenLimit,
@@ -672,10 +626,43 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 		items = append(items, item)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    items,
-	})
+	handler.WriteJSON(w, http.StatusOK, roleBudgetListResponse{Message: "获取成功", Data: items})
+}
+
+// RoleBudgetResponse 一个用途的预算：限额、已用、自动触发设置、现在持有它的模型
+type RoleBudgetResponse struct {
+	Role string `json:"role"`
+	// 日限额
+	DailyInputTokenLimit  int `json:"dailyInputTokenLimit"`
+	DailyOutputTokenLimit int `json:"dailyOutputTokenLimit"`
+	DailyCallLimit        int `json:"dailyCallLimit"`
+	// 日消耗
+	DailyInputTokensUsed  int    `json:"dailyInputTokensUsed"`
+	DailyOutputTokensUsed int    `json:"dailyOutputTokensUsed"`
+	DailyCallsUsed        int    `json:"dailyCallsUsed"`
+	DailyResetAt          string `json:"dailyResetAt,omitempty"`
+	// 月限额
+	MonthlyInputTokenLimit  int `json:"monthlyInputTokenLimit"`
+	MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
+	MonthlyCallLimit        int `json:"monthlyCallLimit"`
+	// 月消耗
+	MonthlyInputTokensUsed  int    `json:"monthlyInputTokensUsed"`
+	MonthlyOutputTokensUsed int    `json:"monthlyOutputTokensUsed"`
+	MonthlyCallsUsed        int    `json:"monthlyCallsUsed"`
+	MonthlyResetAt          string `json:"monthlyResetAt,omitempty"`
+	// 配置
+	AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
+	AutoTriggerMode        string `json:"autoTriggerMode"`
+	ScheduleStartTime      string `json:"scheduleStartTime,omitempty"`
+	ScheduleEndTime        string `json:"scheduleEndTime,omitempty"`
+	FallbackProviderID     *int64 `json:"fallbackProviderId"`
+	// Provider 现在持有这个用途的模型；没分配为 null
+	Provider *assignedProvider `json:"provider"`
+}
+
+type roleBudgetListResponse struct {
+	Message string               `json:"message"`
+	Data    []RoleBudgetResponse `json:"data"`
 }
 
 // BudgetHandler 单个角色预算更新
@@ -741,7 +728,9 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 	// 获取现有预算（可能不存在）
 	existing, err := h.svc.ListAIRoleBudgets(ctx)
 	if err != nil {
-		log.Warn("获取角色预算列表失败", "err", err)
+		// 读不到现有预算时不能当成「没有」：否则会用默认值整条覆盖，把没改的限额也清掉
+		handler.WriteInternalError(w, "读取角色预算失败", err)
+		return
 	}
 	var budget *database.AIRoleBudget
 	for _, b := range existing {
@@ -812,6 +801,7 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderModelInfo {
 	models, err := h.svc.ListAIModels(ctx)
 	if err != nil {
+		log.Warn("读取模型目录失败，可选模型先给空", "err", err)
 		return []ProviderModelInfo{}
 	}
 

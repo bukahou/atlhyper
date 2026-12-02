@@ -131,12 +131,18 @@ func (m *Module) Providers(w http.ResponseWriter, r *http.Request) {
 		ID          string `json:"id"`
 		DisplayName string `json:"displayName"`
 	}
-	providers := []provider{}
+	type providersResponse struct {
+		Message string     `json:"message"`
+		Data    []provider `json:"data"`
+	}
+	resp := providersResponse{Message: "获取成功", Data: []provider{}}
 	if m != nil {
-		providers = append(providers, provider{ID: "oidc", DisplayName: m.cfg.DisplayName})
+		resp.Data = append(resp.Data, provider{ID: "oidc", DisplayName: m.cfg.DisplayName})
 	}
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{"message": "获取成功", "data": providers})
+	if err := json.NewEncoder(w).Encode(resp); err != nil {
+		log.Warn("写登录方式响应失败", "err", err)
+	}
 }
 
 // Start 发起登录

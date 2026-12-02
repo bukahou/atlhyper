@@ -3,6 +3,7 @@
  */
 
 import { get, put } from "./request";
+import type { components } from "@/types/api.gen";
 import type {
   DomainSLOListResponseV2,
   DomainSLOHistoryResponse,
@@ -51,11 +52,11 @@ export const getSLOLatencyDistribution = (params: SLOLatencyParams, signal?: Abo
  * 创建/更新 SLO 目标
  */
 export const upsertSLOTarget = (params: SLOTargetCreateParams) => {
-  return put<{ status: string }>("/api/v2/slo/targets", {
+  return put<{ status: "ok" }>("/api/v2/slo/targets", {
     clusterId: params.clusterId,
     host: params.host,
     windowDays: params.windowDays,
     availabilityTarget: params.availabilityTarget,
     p95LatencyTarget: params.p95LatencyTarget,
-  });
+  } satisfies components["schemas"]["SLOV2UpdateSLOTargetRequest"]);
 };

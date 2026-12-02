@@ -31,6 +31,8 @@ type stubNotifyService struct {
 	receivers  map[int64]*model.NotifyReceiver
 	rules      map[int64]*model.NotifyRule
 	silences   map[int64]*model.NotifySilence
+	// matchResult 试匹配的结果；不给时返回空结果
+	matchResult *model.NotifyRuleMatchResult
 
 	deliveryQuery model.NotifyDeliveryQuery
 	silenceState  string
@@ -105,6 +107,9 @@ func (s *stubNotifyService) GetNotifySilence(_ context.Context, id int64) (*mode
 func (s *stubNotifyService) MatchNotifyRule(_ context.Context, req *model.NotifyRuleMatchRequest) (*model.NotifyRuleMatchResult, error) {
 	if err := model.ValidateNotifyRuleMatch(req); err != nil {
 		return nil, err
+	}
+	if s.matchResult != nil {
+		return s.matchResult, nil
 	}
 	return &model.NotifyRuleMatchResult{Receivers: []model.NotifyReceiverRef{}}, nil
 }

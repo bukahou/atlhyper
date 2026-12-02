@@ -2,59 +2,25 @@
 // AI Provider Management API
 
 import { get, post, put, del } from "./request";
+import type { components } from "@/types/api.gen";
 
 // ============================================================
 // Types
 // ============================================================
 
-export interface AIProvider {
-  id: number;
-  name: string;
-  provider: string;
-  model: string;
-  baseUrl?: string;
-  description: string;
-  apiKeyMasked: string;
-  apiKeySet: boolean;
-  roles: string[];
-  contextWindowOverride: number;
-  status: string;
-  totalRequests: number;
-  totalTokens: number;
-  totalCost: number;
-  lastUsedAt?: string;
-  lastError?: string;
-  /** 上一次出错的时间（RFC 3339）；调用成功后与 lastError 一起清空 */
-  lastErrorAt?: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export type AIProvider = components["schemas"]["AIProvider"];
 
-export interface AISettings {
-  toolTimeout: number;
-  chatReady: boolean;
-}
+export type AISettings = components["schemas"]["AISettings"];
 
-export interface ProviderModelInfo {
-  provider: string;
-  name: string;
-  models: string[];
-}
+export type ProviderModelInfo = components["schemas"]["AIProviderModelInfo"];
 
-export interface ProviderListResponse {
-  providers: AIProvider[];
-  settings: AISettings;
-  models: ProviderModelInfo[];
-}
+export type ProviderListResponse = components["schemas"]["AIProviderListResponse"];
 
-export interface ProviderCreateRequest {
-  name: string;
-  provider: string;
-  apiKey: string;
-  model: string;
-  baseUrl?: string;
-  description?: string;
-}
+/** 支持的厂商（规格里的枚举，与后端清单由测试核对一致） */
+export type AIProviderKind = components["schemas"]["AIProvider"]["provider"];
+
+/** 新建模型的请求体（类型由 api/openapi.yaml 生成） */
+export type ProviderCreateRequest = components["schemas"]["AIProviderCreateRequest"];
 
 export interface ProviderUpdateRequest {
   name?: string;
@@ -76,35 +42,11 @@ export interface RoleOverview {
   } | null;
 }
 
-export interface RoleBudget {
-  role: string;
-  // 日限额
-  dailyInputTokenLimit: number;
-  dailyOutputTokenLimit: number;
-  dailyCallLimit: number;
-  // 日消耗
-  dailyInputTokensUsed: number;
-  dailyOutputTokensUsed: number;
-  dailyCallsUsed: number;
-  dailyResetAt?: string;
-  // 月限额
-  monthlyInputTokenLimit: number;
-  monthlyOutputTokenLimit: number;
-  monthlyCallLimit: number;
-  // 月消耗
-  monthlyInputTokensUsed: number;
-  monthlyOutputTokensUsed: number;
-  monthlyCallsUsed: number;
-  monthlyResetAt?: string;
-  // 配置
-  autoTriggerMinSeverity: string;
-  autoTriggerMode: string; // "auto" | "manual" | "schedule"
-  scheduleStartTime?: string; // HH:MM
-  scheduleEndTime?: string; // HH:MM
-  fallbackProviderId: number | null;
-  /** 现在持有这个用途的模型；没分配为 null */
-  provider: { id: number; name: string; model: string } | null;
-}
+/** 一个用途的预算：限额、已用、自动触发设置、现在持有它的模型（类型由 api/openapi.yaml 生成） */
+export type RoleBudget = components["schemas"]["AIRoleBudget"];
+
+/** 模型的用途（规格里的枚举，与后端清单由测试核对一致） */
+export type AIRole = RoleBudget["role"];
 
 export interface BudgetUpdateRequest {
   dailyInputTokenLimit?: number;
@@ -169,7 +111,7 @@ export function getAISettings(signal?: AbortSignal) {
 }
 
 // 角色分配
-export function updateProviderRoles(id: number, roles: string[]) {
+export function updateProviderRoles(id: number, roles: AIRole[]) {
   return put<{ message: string; roles: string[] }>(
     `/api/v2/ai/providers/${id}/roles`,
     { roles }

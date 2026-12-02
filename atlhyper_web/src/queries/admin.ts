@@ -68,7 +68,7 @@ export function registerUserMutation() {
 /** 修改用户角色（唯一的提权入口） */
 export function updateUserRoleMutation() {
   return mutationOptions({
-    mutationFn: (change: { userId: number; role: number }) => updateUserRole(change),
+    mutationFn: (change: Parameters<typeof updateUserRole>[0]) => updateUserRole(change),
     onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }
@@ -76,7 +76,7 @@ export function updateUserRoleMutation() {
 /** 启用 / 禁用用户 */
 export function updateUserStatusMutation() {
   return mutationOptions({
-    mutationFn: (change: { userId: number; status: number }) => updateUserStatus(change),
+    mutationFn: (change: Parameters<typeof updateUserStatus>[0]) => updateUserStatus(change),
     onSuccess: (_updated, _change, _onMutateResult, context) => invalidateUserList(context.client),
   });
 }

@@ -285,7 +285,7 @@ type AIProvider struct {
 	LastErrorAt   *time.Time
 
 	// 状态
-	Status          string // unknown / healthy / quota_exceeded / auth_error / error
+	Status          string // unknown（建好后还没调用过）/ active / error
 	StatusCheckedAt *time.Time
 
 	// 审计

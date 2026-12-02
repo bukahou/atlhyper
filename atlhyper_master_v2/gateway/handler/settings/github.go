@@ -56,6 +56,37 @@ func NewGitHubHandler(
 	}
 }
 
+// connectionResponse GET /api/github/connection 的响应
+type connectionResponse struct {
+	Message string                  `json:"message"`
+	Data    github.ConnectionStatus `json:"data"`
+}
+
+// ConnectResult 发起连接 / 安装回跳的结果：已连上时带账号；还没装 App 时 connected=false 并给授权地址
+type ConnectResult struct {
+	Connected      bool   `json:"connected"`
+	AuthURL        string `json:"authUrl,omitempty"`
+	AccountLogin   string `json:"accountLogin,omitempty"`
+	AvatarURL      string `json:"avatarUrl,omitempty"`
+	InstallationID int64  `json:"installationId,omitempty"`
+}
+
+// connectResponse POST /api/github/connect 与 /api/github/callback 的响应
+type connectResponse struct {
+	Message string        `json:"message"`
+	Data    ConnectResult `json:"data"`
+}
+
+// connectedTo 已接入某个安装
+func connectedTo(accountLogin string, installationID int64) ConnectResult {
+	return ConnectResult{
+		Connected:      true,
+		AccountLogin:   accountLogin,
+		AvatarURL:      "https://github.com/" + accountLogin + ".png",
+		InstallationID: installationID,
+	}
+}
+
 var (
 	errAppOwnerUnavailable = errors.New("无法从 GitHub 确认 App 所有者")
 	errInstallationUnknown = errors.New("GitHub 上找不到这个安装")
@@ -104,10 +135,7 @@ func (h *GitHubHandler) Connection(w http.ResponseWriter, r *http.Request) {
 		status.AvatarURL = "https://github.com/" + inst.AccountLogin + ".png"
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    status,
-	})
+	handler.WriteJSON(w, http.StatusOK, connectionResponse{Message: "获取成功", Data: status})
 }
 
 // GitHubNotConfigured GET /api/github/connection —— 部署时没给 GitHub App 凭据时用：明说没配置（页面据此提示，而不是当成取失败）
@@ -116,10 +144,7 @@ func GitHubNotConfigured(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    github.ConnectionStatus{Configured: false, Connected: false},
-	})
+	handler.WriteJSON(w, http.StatusOK, connectionResponse{Message: "获取成功", Data: github.ConnectionStatus{Configured: false, Connected: false}})
 }
 
 // Connect POST /api/github/connect — 发起 GitHub App 安装
@@ -147,14 +172,7 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 		// 设置 Installation ID 供后续 API 调用使用
 		h.installs.SetInstallationID(inst.InstallationID)
 
-		handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-			"data": github.ConnectionStatus{
-				Connected:      true,
-				AccountLogin:   inst.AccountLogin,
-				AvatarURL:      "https://github.com/" + inst.AccountLogin + ".png",
-				InstallationID: inst.InstallationID,
-			},
-		})
+		handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "已连接", Data: connectedTo(inst.AccountLogin, inst.InstallationID)})
 		return
 	}
 
@@ -162,11 +180,7 @@ func (h *GitHubHandler) Connect(w http.ResponseWriter, r *http.Request) {
 	stateBytes := make([]byte, 16)
 	rand.Read(stateBytes)
 	installURL := h.installs.AuthURL(hex.EncodeToString(stateBytes))
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": map[string]string{
-			"authUrl": installURL,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "去 GitHub 安装 App", Data: ConnectResult{AuthURL: installURL}})
 }
 
 // Callback POST /api/github/callback — GitHub App 安装回调
@@ -177,11 +191,11 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		InstallationID int64  `json:"installation_id"`
-		SetupAction    string `json:"setup_action"`
+		InstallationID int64  `json:"installationId"`
+		SetupAction    string `json:"setupAction"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.InstallationID == 0 {
-		handler.WriteError(w, http.StatusBadRequest, "缺少 installation_id 参数")
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.InstallationID <= 0 {
+		handler.WriteError(w, http.StatusBadRequest, "缺少 installationId 参数")
 		return
 	}
 	if h.installs == nil {
@@ -213,14 +227,7 @@ func (h *GitHubHandler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	h.installs.SetInstallationID(req.InstallationID)
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": github.ConnectionStatus{
-			Connected:      true,
-			AccountLogin:   accountLogin,
-			AvatarURL:      "https://github.com/" + accountLogin + ".png",
-			InstallationID: req.InstallationID,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, connectResponse{Message: "已连接", Data: connectedTo(accountLogin, req.InstallationID)})
 }
 
 // findOwnerInstallation 在 App 的全部安装里找 App 所有者名下的那个

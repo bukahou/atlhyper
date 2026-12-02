@@ -53,7 +53,10 @@ export function ProviderModal({ editing, models, onClose }: { editing: AIProvide
     <Modal title={editing ? m.editTitle : m.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={create.isPending || update.isPending} />}>
       <div className="pform">
         <Field label={m.vendor}>
-          <select className="input" value={draft.provider} onChange={(e) => setDraft(withProviderVendor(draft, e.target.value, models))}>
+          <select className="input" value={draft.provider} onChange={(e) => {
+              const picked = models.find((v) => v.provider === e.target.value);
+              if (picked) setDraft(withProviderVendor(draft, picked.provider, models));
+            }}>
             {models.map((v) => <option key={v.provider} value={v.provider}>{v.name}</option>)}
           </select>
         </Field>

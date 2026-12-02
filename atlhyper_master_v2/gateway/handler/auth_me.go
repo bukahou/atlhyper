@@ -27,6 +27,12 @@ type AuthMeResponse struct {
 }
 
 // AuthMeUserReader 读取用户资料
+// authMeEnvelope GET /api/v2/auth/me 的响应
+type authMeEnvelope struct {
+	Message string         `json:"message"`
+	Data    AuthMeResponse `json:"data"`
+}
+
 type AuthMeUserReader interface {
 	GetUserByID(ctx context.Context, id int64) (*database.User, error)
 }
@@ -55,7 +61,11 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if !p.IsGuest() {
 		// 主体已由 Authenticate 校验过；这里只补展示用的资料
 		user, err := h.users.GetUserByID(r.Context(), p.UserID)
-		if err == nil && user != nil {
+		if err != nil {
+			WriteInternalError(w, "读取当前用户失败", err)
+			return
+		}
+		if user != nil {
 			resp.User = &AuthMeUser{
 				ID:          user.ID,
 				Username:    user.Username,
@@ -66,10 +76,7 @@ func (h *AuthMeHandler) Get(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    resp,
-	})
+	WriteJSON(w, http.StatusOK, authMeEnvelope{Message: "获取成功", Data: resp})
 }
 
 func permissionNames(level int) []string {

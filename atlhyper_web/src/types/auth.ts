@@ -27,19 +27,16 @@ export interface LoginResponse {
 }
 
 // 用户列表项（匹配后端 UserDTO JSON 格式）
-export interface UserListItem {
-  id: number;
-  username: string;
-  displayName: string;
-  email: string;
-  role: number;
-  status: number; // 1=Active, 0=Disabled
-  createdAt: string;
-  federated?: boolean; // 经外部身份（OIDC）登录建立
-  /** 最近一次登录（UTC）；没登录过没有 */
-  lastLoginAt?: string;
-  /** 最后一个启用中的管理员：删除、禁用、降级都会被拒绝 */
-  lastActiveAdmin: boolean;
+/** 用户列表的一行（类型由 api/openapi.yaml 生成）：status 1=启用 0=禁用；lastLoginAt 没登录过没有；lastActiveAdmin 的不能删除、禁用、降级 */
+export type UserListItem = components["schemas"]["UserListItem"];
+
+/** 角色值 0–3（0=Member 1=Viewer 2=Operator 3=Admin） */
+export type UserRoleValue = UserListItem["role"];
+
+/** 下拉框选中的等级（字符串）→ 角色值；不在 0–3 时为 null */
+export function parseUserRole(raw: string): UserRoleValue | null {
+  const n = Number(raw);
+  return n === 0 || n === 1 || n === 2 || n === 3 ? n : null;
 }
 
 /** 审计记录（类型由 api/openapi.yaml 生成）；commandId = 这次操作下发的指令，展开时用它查执行结果 */
@@ -56,36 +53,14 @@ export const UserRole = {
   ADMIN: 3,
 } as const;
 
-// 权限（与后端 middleware/permission.go 一一对应，由 /api/v2/auth/me 下发）
-export type Permission =
-  | "cluster.read" | "events.read" | "metrics.read" | "slo.read"
-  | "apm.summary.read" | "logs.stats.read" | "aiops.read"
-  | "workload.env.read" | "logs.read" | "traces.read" | "commands.read"
-  | "github.status.read" | "ai.chat" | "profiles.read"
-  | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read"
-  | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read"
-  | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+// 权限（类型由 api/openapi.yaml 生成；规格与后端 middleware/permission.go 由测试核对一致，由 /api/v2/auth/me 下发）
+export type Permission = components["schemas"]["Permission"];
 
 // 当前主体（GET /api/v2/auth/me）：访客与身份无效者 user = null、level = 0
-export interface AuthMe {
-  user: UserInfo | null;
-  level: number;
-  permissions: Permission[];
-}
+export type AuthMe = components["schemas"]["AuthMe"];
 
 // 完整权限表（GET /api/v2/auth/permissions）：某一级拥有 minLevel <= 该级的全部权限
-interface PermissionTableRow {
-  permission: Permission;
-  minLevel: number;
-}
-
-export interface PermissionTable {
-  levels: number[];
-  rows: PermissionTableRow[];
-}
+export type PermissionTable = components["schemas"]["PermissionTable"];
 
 // 外部登录方式（GET /api/v2/auth/providers；未启用时为空列表）
-export interface AuthProvider {
-  id: string;
-  displayName: string;
-}
+export type AuthProvider = components["schemas"]["AuthProvider"];

@@ -38,7 +38,7 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 	if startTime != "" && endTime != "" {
 		params := traceListParams(r)
 		params.TimeWindow = command.TimeWindow{StartTime: startTime, EndTime: endTime}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, 30*time.Second)
+		h.writeTraceList(w, r, clusterID, params, 30*time.Second)
 		return
 	}
 
@@ -50,13 +50,13 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		}
 		params := traceListParams(r)
 		params.TimeWindow = command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+		h.writeTraceList(w, r, clusterID, params, cacheTTLForMinutes(minutes))
 		return
 	}
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil || otel == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
 
@@ -125,13 +125,38 @@ func (h *ObserveHandler) TracesList(w http.ResponseWriter, r *http.Request) {
 		traces = traces[offset:end]
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data": map[string]interface{}{
-			"traces": traces,
-			"total":  total,
-		},
-	})
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: total}})
+}
+
+// traceList 链路列表：快照直读与经指令通道同一种形状
+type traceList struct {
+	Traces []apm.TraceSummary `json:"traces"`
+	Total  int                `json:"total"`
+}
+
+type traceListResponse struct {
+	Message string    `json:"message"`
+	Data    traceList `json:"data"`
+}
+
+// writeTraceList 经指令通道查链路列表（Agent 给数组），包成与快照直读相同的 {traces, total}
+func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, clusterID string, params command.QueryTracesParams, ttl time.Duration) {
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, ttl)
+	if err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	var traces []apm.TraceSummary
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &traces); err != nil {
+			handler.WriteInternalError(w, "Agent 返回的链路列表无法解析", err)
+			return
+		}
+	}
+	if traces == nil {
+		traces = []apm.TraceSummary{}
+	}
+	handler.WriteJSON(w, http.StatusOK, traceListResponse{Message: "获取成功", Data: traceList{Traces: traces, Total: len(traces)}})
 }
 
 // TracesDetail GET /api/v2/observe/traces/{id}

@@ -4,7 +4,7 @@
  * 后端已完成 model_v3 → model 扁平化转换，前端直接使用
  */
 
-import type { CommandResponse } from "./commands";
+import type { CommandResponse, OpsImageRequest, OpsScaleRequest, OpsTargetRequest } from "./commands";
 import { get, post } from "./request";
 import type { DeploymentItem } from "@/types/cluster";
 
@@ -55,7 +55,7 @@ export function scaleDeployment(data: { ClusterID: string; Namespace: string; Na
     namespace: data.Namespace,
     name: data.Name,
     replicas: data.Replicas,
-  });
+  } satisfies OpsScaleRequest);
 }
 
 /**
@@ -67,7 +67,7 @@ export function restartDeployment(data: { ClusterID: string; Namespace: string; 
     clusterId: data.ClusterID,
     namespace: data.Namespace,
     name: data.Name,
-  });
+  } satisfies OpsTargetRequest);
 }
 
 /**
@@ -81,5 +81,5 @@ export function updateDeploymentImage(data: { ClusterID: string; Namespace: stri
     name: data.Name,
     container: data.ContainerName || "",
     image: data.NewImage,
-  });
+  } satisfies OpsImageRequest);
 }

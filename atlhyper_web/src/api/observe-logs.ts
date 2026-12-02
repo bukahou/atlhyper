@@ -3,6 +3,7 @@
  */
 
 import { get, post } from "./request";
+import type { components } from "@/types/api.gen";
 import type { ObserveResponse } from "./observe-common";
 import type { LogEntry, LogFacets, LogHistogramResult } from "@/types/model/log";
 
@@ -29,7 +30,7 @@ export function queryLogs(params: {
   start_time?: string;
   end_time?: string;
 }, signal?: AbortSignal) {
-  return post<ObserveResponse<LogQueryResponse>>("/api/v2/observe/logs/query", params, signal);
+  return post<ObserveResponse<LogQueryResponse>>("/api/v2/observe/logs/query", params satisfies components["schemas"]["LogQueryRequest"], signal);
 }
 
 /** 查询日志直方图 (GET, ClickHouse 聚合) */

@@ -3,6 +3,7 @@
 package k8s
 
 import (
+	"AtlHyper/model_v3/cluster"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -44,6 +45,9 @@ func (h *ConfigMapHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if configmaps == nil {
+		configmaps = []cluster.ConfigMap{} // 空列表给 []，不给 null
+	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    configmaps,

@@ -60,6 +60,21 @@ type PodLogContainer struct {
 	Restarts int32  `json:"restarts"`
 }
 
+// PodLogsView 日志与这次实际读的是哪个容器
+type PodLogsView struct {
+	Logs       string            `json:"logs"`
+	Container  string            `json:"container"`
+	Previous   bool              `json:"previous"`
+	TailLines  int               `json:"tailLines"`
+	Containers []PodLogContainer `json:"containers"`
+}
+
+// opsReadResponse 读类操作的响应
+type opsReadResponse[T any] struct {
+	Message string `json:"message"`
+	Data    T      `json:"data"`
+}
+
 // PodReader 读快照里的 Pod（日志弹窗要容器清单、默认容器）
 type PodReader interface {
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
@@ -102,15 +117,8 @@ type NodeCordonRequest struct {
 	Name      string `json:"name"`
 }
 
-// ConfigMapDataRequest 获取 ConfigMap 数据请求
-type ConfigMapDataRequest struct {
-	ClusterID string `json:"clusterId"`
-	Namespace string `json:"namespace"`
-	Name      string `json:"name"`
-}
-
-// SecretDataRequest 获取 Secret 数据请求
-type SecretDataRequest struct {
+// KeyValuesRequest 读 ConfigMap / Secret 键值的请求
+type KeyValuesRequest struct {
 	ClusterID string `json:"clusterId"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
@@ -187,16 +195,13 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 	if containers == nil {
 		containers = []PodLogContainer{}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"message": "获取成功",
-		"data": map[string]any{
-			"logs":       result.Output,
-			"container":  req.Container,
-			"previous":   req.Previous,
-			"tailLines":  req.TailLines,
-			"containers": containers,
-		},
-	})
+	writeJSON(w, http.StatusOK, opsReadResponse[PodLogsView]{Message: "获取成功", Data: PodLogsView{
+		Logs:       result.Output,
+		Container:  req.Container,
+		Previous:   req.Previous,
+		TailLines:  req.TailLines,
+		Containers: containers,
+	}})
 }
 
 // podLogContainers 快照里这个 Pod 的容器（主容器在前，辅助容器在后）；快照里没有这个 Pod 时为 nil（由 Agent 现场决定）
@@ -236,12 +241,12 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 
 	var req PodRestartRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -274,19 +279,19 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 
 	var req DeploymentScaleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.ScaleParams{Replicas: req.Replicas}
 	if err := params.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 
@@ -319,12 +324,12 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 
 	var req DeploymentRestartRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
@@ -357,19 +362,19 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 
 	var req DeploymentImageRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.UpdateImageParams{Container: req.Container, Image: req.Image}
 	if err := params.Validate(); err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 
@@ -402,12 +407,12 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 
 	var req NodeCordonRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), "", req.Name)
@@ -439,12 +444,12 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 
 	var req NodeCordonRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
 
 	if req.ClusterID == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), "", req.Name)
@@ -469,76 +474,37 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 // ConfigMapData 获取 ConfigMap 数据（同步等待）
 // POST /api/v2/ops/configmaps/data
 func (h *OpsHandler) ConfigMapData(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	var req ConfigMapDataRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
-		return
-	}
-
-	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
-		return
-	}
-	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
-
-	// 同步执行指令（创建 + 等待结果，30秒超时）
-	result, err := h.svc.ExecuteCommandSync(r.Context(), &model.CreateCommandRequest{
-		ClusterID:       req.ClusterID,
-		Action:          command.ActionGetConfigMap,
-		TargetKind:      "ConfigMap",
-		TargetNamespace: req.Namespace,
-		TargetName:      req.Name,
-		Source:          command.SourceWeb,
-		UserID:          operatorID(r),
-	}, 30*time.Second)
-	if err != nil {
-		WriteCommandError(w, err)
-		return
-	}
-
-	// 3. 检查执行结果
-	if !result.Success {
-		WriteAgentFailure(w, result)
-		return
-	}
-
-	// 4. 返回数据
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    result.Output,
-	})
+	h.readKeyValues(w, r, command.ActionGetConfigMap, "ConfigMap")
 }
 
 // SecretData 获取 Secret 数据（同步等待）
 // POST /api/v2/ops/secrets/data
 func (h *OpsHandler) SecretData(w http.ResponseWriter, r *http.Request) {
+	h.readKeyValues(w, r, command.ActionGetSecret, "Secret")
+}
+
+// readKeyValues 经指令通道读 ConfigMap / Secret 的键值（30 秒超时），解开后原样交给页面
+func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, action, kind string) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
-	var req SecretDataRequest
+	var req KeyValuesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
-
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
 	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
-	// 同步执行指令（创建 + 等待结果，30秒超时）
 	result, err := h.svc.ExecuteCommandSync(r.Context(), &model.CreateCommandRequest{
 		ClusterID:       req.ClusterID,
-		Action:          command.ActionGetSecret,
-		TargetKind:      "Secret",
+		Action:          action,
+		TargetKind:      kind,
 		TargetNamespace: req.Namespace,
 		TargetName:      req.Name,
 		Source:          command.SourceWeb,
@@ -548,18 +514,31 @@ func (h *OpsHandler) SecretData(w http.ResponseWriter, r *http.Request) {
 		WriteCommandError(w, err)
 		return
 	}
-
-	// 3. 检查执行结果
 	if !result.Success {
 		WriteAgentFailure(w, result)
 		return
 	}
 
-	// 4. 返回数据
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    result.Output,
-	})
+	values, err := decodeKeyValues(result.Output)
+	if err != nil {
+		WriteInternalError(w, "Agent 返回的内容无法解析", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, opsReadResponse[map[string]string]{Message: "获取成功", Data: values})
+}
+
+// decodeKeyValues Agent 把键值编成 JSON 放在 Output 里；空或 null 为没有键
+func decodeKeyValues(output string) (map[string]string, error) {
+	var values map[string]string
+	if output != "" {
+		if err := json.Unmarshal([]byte(output), &values); err != nil {
+			return nil, fmt.Errorf("decode key values: %w", err)
+		}
+	}
+	if values == nil {
+		values = map[string]string{}
+	}
+	return values, nil
 }
 
 // operatorID 当前操作者（已认证用户）的 ID；访客为 0（这些接口要 2 级权限，正常走不到）

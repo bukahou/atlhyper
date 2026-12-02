@@ -32,8 +32,8 @@ func NewSLOHandler(querySvc service.Query, opsSvc service.Ops) *SLOHandler {
 }
 
 // defaultClusterID 获取默认集群 ID
-func (h *SLOHandler) defaultClusterID(_ context.Context) string {
-	agents, err := h.querySvc.ListClusters(context.Background())
+func (h *SLOHandler) defaultClusterID(ctx context.Context) string {
+	agents, err := h.querySvc.ListClusters(ctx)
 	if err == nil && len(agents) > 0 {
 		return agents[0].ClusterID
 	}

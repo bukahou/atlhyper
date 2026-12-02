@@ -36,6 +36,12 @@ func (h *AIOpsAIHandler) SetAnalyzeTrigger(t AnalyzeTrigger) {
 }
 
 // AnalyzeHandler POST /api/v2/aiops/ai/analyze — 手动触发深度分析
+// analyzeAccepted 深度分析已提交（异步；同一事件已在分析中时 alreadyRunning=true）
+type analyzeAccepted struct {
+	Message        string `json:"message"`
+	AlreadyRunning bool   `json:"alreadyRunning"`
+}
+
 func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
@@ -65,8 +71,5 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 	if !started {
 		msg = "分析已在进行中"
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message":        msg,
-		"alreadyRunning": !started,
-	})
+	handler.WriteJSON(w, http.StatusOK, analyzeAccepted{Message: msg, AlreadyRunning: !started})
 }

@@ -1,12 +1,12 @@
-import type { AIProvider, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
+import type { AIProvider, AIProviderKind, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
 
 /** 新建 Provider 时默认选中的厂商 */
-const DEFAULT_PROVIDER_VENDOR = "gemini";
+const DEFAULT_PROVIDER_VENDOR: AIProviderKind = "gemini";
 
 /** Provider 表单里正在编辑的值 */
 interface ProviderFormDraft {
   name: string;
-  provider: string;
+  provider: AIProviderKind;
   /** 只放用户新输入的 key：已存的 key 不回显，编辑时留空 = 保持不变 */
   apiKey: string;
   /** 从预设列表里选的模型 */
@@ -57,7 +57,7 @@ export function initialProviderForm(editingProvider: AIProvider | null, models: 
  */
 export function withProviderVendor(
   draft: ProviderFormDraft,
-  provider: string,
+  provider: AIProviderKind,
   models: ProviderModelInfo[],
 ): ProviderFormDraft {
   const presets = presetModelsOf(models, provider);

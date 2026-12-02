@@ -6,7 +6,7 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
-import type { LoginRequest, LoginResponse, UserListItem, AuthMe, AuthProvider, PermissionTable } from "@/types/auth";
+import type { LoginRequest, LoginResponse } from "@/types/auth";
 
 // ============================================================
 // Master V2 响应类型
@@ -19,16 +19,10 @@ interface LoginApiResponse {
 }
 
 // 当前主体响应
-interface AuthMeApiResponse {
-  message: string;
-  data: AuthMe;
-}
+type AuthMeApiResponse = components["schemas"]["AuthMeResponse"];
 
 // 用户列表响应
-interface UserListApiResponse {
-  message: string;
-  data: UserListItem[];
-}
+type UserListApiResponse = components["schemas"]["UserListResponse"];
 
 // 审计日志响应
 type AuditLogsApiResponse = components["schemas"]["AuditLogListResponse"];
@@ -63,7 +57,7 @@ export function getMe() {
  * GET /api/v2/auth/permissions
  */
 export function getPermissionTable(signal?: AbortSignal) {
-  return get<{ message: string; data: PermissionTable }>("/api/v2/auth/permissions", undefined, signal);
+  return get<components["schemas"]["PermissionTableResponse"]>("/api/v2/auth/permissions", undefined, signal);
 }
 
 /**
@@ -71,7 +65,7 @@ export function getPermissionTable(signal?: AbortSignal) {
  * GET /api/v2/auth/providers
  */
 export function getAuthProviders(signal?: AbortSignal) {
-  return get<{ message: string; data: AuthProvider[] }>("/api/v2/auth/providers", undefined, signal);
+  return get<components["schemas"]["AuthProvidersResponse"]>("/api/v2/auth/providers", undefined, signal);
 }
 
 /**
@@ -121,22 +115,22 @@ export function registerUser(data: { username: string; password: string; display
  * 更新用户角色（需要 Admin 权限）
  * POST /api/v2/user/update-role
  */
-export function updateUserRole(data: { userId: number; role: number }) {
+export function updateUserRole(data: components["schemas"]["UserRoleUpdate"]) {
   return post<OperationResponse>("/api/v2/user/update-role", {
     userId: data.userId,
     role: data.role,
-  });
+  } satisfies components["schemas"]["UserRoleUpdate"]);
 }
 
 /**
  * 更新用户状态（需要 Admin 权限）
  * POST /api/v2/user/update-status
  */
-export function updateUserStatus(data: { userId: number; status: number }) {
+export function updateUserStatus(data: components["schemas"]["UserStatusUpdate"]) {
   return post<OperationResponse>("/api/v2/user/update-status", {
     userId: data.userId,
     status: data.status,
-  });
+  } satisfies components["schemas"]["UserStatusUpdate"]);
 }
 
 /**
@@ -144,5 +138,5 @@ export function updateUserStatus(data: { userId: number; status: number }) {
  * POST /api/v2/user/delete
  */
 export function deleteUser(id: number) {
-  return post<OperationResponse>("/api/v2/user/delete", { userId: id });
+  return post<OperationResponse>("/api/v2/user/delete", { userId: id } satisfies components["schemas"]["UserDeleteRequest"]);
 }

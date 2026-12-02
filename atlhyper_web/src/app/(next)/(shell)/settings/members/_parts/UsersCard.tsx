@@ -1,6 +1,6 @@
 "use client";
 
-import type { UserListItem } from "@/types/auth";
+import { parseUserRole, type UserListItem, type UserRoleValue } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { ago } from "@/ui/format/time";
@@ -11,7 +11,7 @@ import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 
 export interface UserHandlers {
-  onRole: (u: UserListItem, role: number) => void;
+  onRole: (u: UserListItem, role: UserRoleValue) => void;
   onEnabled: (u: UserListItem, enabled: boolean) => void;
   onDelete: (u: UserListItem) => void;
 }
@@ -46,7 +46,10 @@ export function UsersCard({ users, levels, real, ...h }: { users: UserListItem[]
               ),
               login: u.federated ? m.loginFederated : m.loginPassword,
               level: real ? (
-                <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.username}`} onChange={(e) => h.onRole(u, Number(e.target.value))}>
+                <select className="input sel" value={u.role} disabled={pinned} title={pinned ? m.lastAdminHint : undefined} aria-label={`${m.colLevel}: ${u.username}`} onChange={(e) => {
+                  const role = parseUserRole(e.target.value);
+                  if (role !== null) h.onRole(u, role);
+                }}>
                   {levels.map((l) => <option key={l} value={l}>{`${l} · ${names[l]}`}</option>)}
                 </select>
               ) : (

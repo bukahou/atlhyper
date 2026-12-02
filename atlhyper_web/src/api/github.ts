@@ -19,39 +19,13 @@ export type RepoServiceRef = Schemas["RepoServiceRef"];
 // 响应类型
 // ============================================================
 
-/** GitHub App 的连接状态 */
-export interface GitHubConnection {
-  /** 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */
-  configured: boolean;
-  connected: boolean;
-  accountLogin: string;
-  avatarUrl: string;
-  installationId: number;
-}
+/** GitHub App 的连接状态；configured=false 时部署没给 App 凭据，其余 GitHub 接口都不存在 */
+export type GitHubConnection = Schemas["GitHubConnection"];
 
-interface ConnectionResponse {
-  message: string;
-  data: GitHubConnection;
-}
+type ConnectionResponse = Schemas["GitHubConnectionResponse"];
 
-interface ConnectResponse {
-  data: {
-    authUrl?: string;
-    connected?: boolean;
-    accountLogin?: string;
-    avatarUrl?: string;
-    installationId?: number;
-  };
-}
-
-interface CallbackResponse {
-  data: {
-    connected: boolean;
-    accountLogin: string;
-    avatarUrl: string;
-    installationId: number;
-  };
-}
+/** 发起连接 / 安装回跳的结果：已连上时带账号；还没装 App 时 connected=false 并给 authUrl */
+type ConnectResponse = Schemas["GitHubConnectResponse"];
 
 type ReposResponse = Schemas["GitHubRepoListResponse"];
 
@@ -80,10 +54,10 @@ export function connect() {
  * POST /api/github/callback
  */
 export function callback(installationId: number, setupAction: string) {
-  return post<CallbackResponse>("/api/github/callback", {
-    installation_id: installationId,
-    setup_action: setupAction,
-  });
+  return post<ConnectResponse>("/api/github/callback", {
+    installationId,
+    setupAction,
+  } satisfies Schemas["GitHubInstallCallback"]);
 }
 
 /**
@@ -91,7 +65,7 @@ export function callback(installationId: number, setupAction: string) {
  * DELETE /api/github/disconnect
  */
 export function disconnect() {
-  return del<{ message: string }>("/api/github/disconnect");
+  return del<Schemas["MessageResponse"]>("/api/github/disconnect");
 }
 
 /**

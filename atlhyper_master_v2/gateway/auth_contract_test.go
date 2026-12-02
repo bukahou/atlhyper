@@ -1,0 +1,55 @@
+package gateway
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
+
+// 规格里的权限枚举与权限表一致（前端的权限类型由规格生成）
+func TestAPISpec_PermissionEnumMatchesTable(t *testing.T) {
+	spec, err := contract.Spec()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := spec.Components.Schemas["Permission"]
+	if ref == nil || ref.Value == nil {
+		t.Fatal("规格里没有 Permission")
+	}
+	var inSpec, inTable []string
+	for _, v := range ref.Value.Enum {
+		inSpec = append(inSpec, v.(string))
+	}
+	for _, g := range middleware.PermissionTable() {
+		inTable = append(inTable, string(g.Permission))
+	}
+	slices.Sort(inSpec)
+	slices.Sort(inTable)
+	if !slices.Equal(inSpec, inTable) {
+		t.Errorf("规格 %v\n权限表 %v", inSpec, inTable)
+	}
+}
+
+// 权限表与登录方式（没启用外部登录时为空列表）的响应与规格一致
+func TestAuthPublicEndpoints_MatchSpec(t *testing.T) {
+	rec := httptest.NewRecorder()
+	handler.GetPermissionTable(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/permissions", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d", rec.Code)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/auth/permissions", http.StatusOK, rec.Body.Bytes())
+
+	var none *oidc.Module
+	rec = httptest.NewRecorder()
+	none.Providers(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/providers", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d", rec.Code)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/auth/providers", http.StatusOK, rec.Body.Bytes())
+}

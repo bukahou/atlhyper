@@ -5,13 +5,16 @@
  */
 
 import { get } from "./request";
+import type { components } from "@/types/api.gen";
 
 /** 写操作（重启 / 扩缩容 / 改镜像 / 封锁节点）下发后的响应：指令已入队，由 Agent 稍后执行 */
-export interface CommandResponse {
-  message: string;
-  commandId: string;
-  status: string;
-}
+export type CommandResponse = components["schemas"]["OpsCommandAccepted"];
+
+/** 写操作的请求体（类型由规格生成） */
+export type OpsTargetRequest = components["schemas"]["OpsTargetRequest"];
+export type OpsNodeRequest = components["schemas"]["OpsNodeRequest"];
+export type OpsScaleRequest = components["schemas"]["OpsScaleRequest"];
+export type OpsImageRequest = components["schemas"]["OpsImageRequest"];
 
 /** 指令状态（GET /api/v2/commands/{id}；结果只带成败与原因，不带输出） */
 export interface CommandStatus {

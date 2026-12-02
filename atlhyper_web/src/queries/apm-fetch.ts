@@ -51,11 +51,7 @@ export async function queryTraces(
     },
     signal,
   );
-  // 快照直读返回 { traces, total }，经指令通道读取返回数组
-  const payload = response.data.data;
-  if (Array.isArray(payload)) return { traces: payload, total: payload.length };
-  const traces = payload?.traces || [];
-  return { traces, total: payload?.total ?? traces.length };
+  return response.data.data;
 }
 
 /** 链路详情（内容级数据，需要 traces.read）。后端没有返回内容时为 null */
