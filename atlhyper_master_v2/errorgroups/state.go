@@ -27,12 +27,21 @@ func stateOf(in stateInput) string {
 		return model.ErrorStateNew
 	case in.episodes > 1 && !in.latestEpisodeStart.Before(in.windowFrom):
 		return model.ErrorStateBack
-	case rising(in.count, in.baselineCount, in.baselineDays):
+	case rising(in.count, in.baselineCount, observedBaselineDays(in)):
 		return model.ErrorStateRising
 	case in.known:
 		return model.ErrorStateKnown
 	}
 	return model.ErrorStateOngoing
+}
+
+// observedBaselineDays 过去同一时段里，这种错误已经存在的那几天：第一次出现在 2 天前，就只有 2 天可比（不按 baselineDays 平均，否则刚出现、次数平稳的会被标成变多）
+func observedBaselineDays(in stateInput) int {
+	if in.baselineDays <= 0 || in.firstSeen.IsZero() {
+		return 0
+	}
+	days := int(in.windowFrom.Sub(in.firstSeen) / (24 * time.Hour))
+	return max(0, min(days, in.baselineDays))
 }
 
 // rising 次数 ≥ 过去同一时段平均的 ErrorRisingFactor 倍。过去同一时段一次都没有时不判（没有可比的基数）
