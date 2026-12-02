@@ -1,0 +1,74 @@
+"use client";
+
+/**
+ * 概览的「Pod 资源」：同名工作负载所有 Pod 最近 1 小时的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
+ * 平均值写在标题下。数据经 Agent 取 kubelet 统计；没有同名工作负载、没有数据时照样占位并写明原因。
+ */
+import { useQuery } from "@tanstack/react-query";
+import type { ServiceDetailView } from "@/api/observe-services";
+import type { PodSeriesMetric } from "@/api/pod-series";
+import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { formatBytes } from "@/lib/format";
+import { workloadSeriesQuery } from "@/queries/pod-series";
+import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
+import { fill } from "@/ui/format/template";
+import { Card, Empty } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+
+type Workload = NonNullable<ServiceDetailView["workload"]>;
+
+const clock = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+};
+
+/** 核数：不到 1 核写毫核（K8s 的写法），否则保留两位 */
+const coresText = (v: number, unit: string) => (v < 1 ? `${Math.round(v * 1000)}m` : `${Math.round(v * 100) / 100} ${unit}`);
+
+export function ServicePodResources({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
+  const { t } = useI18n();
+  if (!workload) {
+    return (
+      <Card className="c12">
+        <Empty>{t.ui.podSeries.noWorkload}</Empty>
+      </Card>
+    );
+  }
+  return (
+    <>
+      <PodResourceChart namespace={namespace} workload={workload} metric="cpu" />
+      <PodResourceChart namespace={namespace} workload={workload} metric="memory" />
+    </>
+  );
+}
+
+function PodResourceChart({ namespace, workload, metric }: { namespace: string; workload: Workload; metric: PodSeriesMetric }) {
+  const { t } = useI18n();
+  const p = t.ui.podSeries;
+  const { clusterId } = useCurrentCluster();
+  const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, metric));
+  const title = metric === "cpu" ? p.cpu : p.memory;
+  const format = metric === "cpu" ? (v: number) => coresText(v, p.cores) : (v: number) => formatBytes(v, 0);
+  const d = query.data;
+  const last = d && d.points.length > 0 ? d.points[d.points.length - 1] : undefined;
+  const parts: string[] = [];
+  if (d?.freshness.stale && d.freshness.lastAt) parts.push(fill(p.subStale, { time: clock(d.freshness.lastAt) }));
+  else if (last) parts.push(fill(p.sub, { avg: format(last.value) }));
+  if (d && d.limit === null) parts.push(p.noLimit);
+  return (
+    <ChartCard className="c6" title={title} sub={parts.join(" · ")} value={last ? format(last.max) : undefined}>
+      <QueryBlock query={query} requireCluster>
+        {(v) => (
+          <TimeChart
+            points={v.points.map((pt) => ({ t: Date.parse(pt.at), v: pt.max }))}
+            format={format}
+            label={title}
+            empty={p.empty}
+            refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
+          />
+        )}
+      </QueryBlock>
+    </ChartCard>
+  );
+}

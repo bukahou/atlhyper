@@ -129,12 +129,13 @@ export interface ChatRef {
   namespace: string;
   /** 事件为事件编号 */
   name: string;
-  metric: "service.p95" | "node.memory" | "pod.status" | "deployment.ready" | "incident.state";
+  metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state";
   value: number | null;
   /** deployment.ready 的期望副本数 */
   of: number | null;
-  unit: "ms" | "percent" | "count" | "";
-  /** pod.status：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
+  /** pod.memory：percent 为占上限的百分比，bytes 为字节（没有上限时） */
+  unit: "ms" | "percent" | "bytes" | "count" | "";
+  /** pod.status / pod.memory：Pod 的原因或 phase（K8s 原样）；incident.state：事件状态代码 */
   status: string;
   /** incident.state：峰值严重度 */
   severity: string;

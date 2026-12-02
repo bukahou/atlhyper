@@ -7,6 +7,7 @@
 import type { ChainLane, IncidentChain } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import type { ChainChartLane } from "@/ui/charts/ChainChart";
+import { formatBytes } from "@/lib/format";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Tag, UiLink } from "@/ui/primitives/basic";
@@ -24,7 +25,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
   const c = s.chain;
   const toLane = (l: ChainLane, times: string[]): ChainChartLane => {
     const href = memberHref(l.entity.kind, l.entity.namespace, l.entity.name);
-    const percent = l.metric?.unit === "percent";
+    const unit = l.metric?.unit;
+    const percent = unit === "percent";
     const delay = l.delayFromRootSeconds;
     const type = s.subjectType[l.type] ?? l.type;
     const what = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
@@ -39,7 +41,7 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
       onsetLabel: l.role === "root" ? c.root : delay != null ? fill(c.after, { d: delayLabel(delay, c.delay) }) : "",
       marks: l.marks.map((m) => ({ index: m.index, label: c.mark[m.kind] ?? m.kind })),
       dim: l.role === "context",
-      format: (v) => (percent ? `${Math.round(v)}%` : msText(v, t.ui.services.units)),
+      format: (v) => (percent ? `${Math.round(v)}%` : unit === "bytes" ? formatBytes(v, 0) : msText(v, t.ui.services.units)),
       left: compact ? (
         <>
           <b>
