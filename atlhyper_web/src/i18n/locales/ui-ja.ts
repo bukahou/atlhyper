@@ -249,6 +249,7 @@ export const uiJa: UiTranslations = {
         enabled: "保存後すぐに有効にする",
         note: "条件を満たすとインシデントを起票します。誰に送るかは「ルール」に従います。",
         createdToast: "条件を保存しました。有効になりました",
+        createdDisabledToast: "条件を保存しました（無効のまま）",
         savedToast: "保存しました",
         invalid: "条件が正しくありません。名前・対象・しきい値を確認してください",
         failed: "保存できませんでした",

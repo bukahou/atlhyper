@@ -248,6 +248,7 @@ export const uiZh = {
         enabled: "保存后马上生效",
         note: "条件满足后开立一起事件，发给谁照「规则」来。",
         createdToast: "条件已保存，开始生效",
+        createdDisabledToast: "条件已保存，没有启用",
         savedToast: "已保存",
         invalid: "条件不合格：请检查名称、对象和线",
         failed: "没保存成功",

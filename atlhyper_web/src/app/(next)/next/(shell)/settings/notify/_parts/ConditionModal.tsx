@@ -48,7 +48,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
       { id: editing?.id ?? null, input: { ...draft, threshold: Number(thresholdText) } },
       {
         onSuccess: () => {
-          toast(editing ? m.savedToast : m.createdToast);
+          toast(editing ? m.savedToast : draft.enabled ? m.createdToast : m.createdDisabledToast);
           onClose();
         },
         onError: (e) => toast.error(isAxiosError(e) && e.response?.status === 400 ? m.invalid : m.failed),
