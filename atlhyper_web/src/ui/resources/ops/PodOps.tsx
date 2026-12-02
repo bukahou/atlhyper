@@ -73,7 +73,7 @@ export function PodLogsModal({ target, onClose }: { target: NamespacedTarget; on
         {(view?.containers.length ?? 0) > 1 && (
           <label className="sm">
             {o.logs.container}{" "}
-            <select value={view?.container ?? container} onChange={(e) => pickContainer(e.target.value)} aria-label={o.logs.container}>
+            <select className="input sel" value={view?.container ?? container} onChange={(e) => pickContainer(e.target.value)} aria-label={o.logs.container}>
               {view?.containers.map((c) => (
                 <option key={c.name} value={c.name}>
                   {c.name}

@@ -187,6 +187,7 @@ export function EventList({ clusterId, filter }: Props) {
         const tone = SEVERITY_TONE[e.severity] ?? "";
         return {
           key: `${e.namespace}/${e.kind}/${e.name}/${e.reason}/${e.eventTime}`,
+          namespace: e.namespace,
           name: `${e.kind}/${e.name}`,
           tone,
           cells: {

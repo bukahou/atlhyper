@@ -32,6 +32,8 @@ export const resourcesZh = {
   } as Record<string, string>,
   sections: { workloads: "工作负载", instances: "实例", network: "网络", storage: "存储", config: "配置", policy: "策略与空间", records: "记录" } as Record<string, string>,
   filter: "按名字找",
+  namespaceFilter: "命名空间",
+  allNamespaces: "全部命名空间",
   all: "全部",
   abnormal: "不正常的",
   warningsOnly: "只看警告",

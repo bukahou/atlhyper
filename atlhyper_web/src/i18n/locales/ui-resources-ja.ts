@@ -34,6 +34,8 @@ export const resourcesJa: typeof resourcesZh = {
   },
   sections: { workloads: "ワークロード", instances: "インスタンス", network: "ネットワーク", storage: "ストレージ", config: "設定", policy: "ポリシーと名前空間", records: "記録" },
   filter: "名前で探す",
+  namespaceFilter: "名前空間",
+  allNamespaces: "すべての名前空間",
   all: "すべて",
   abnormal: "正常でないもの",
   warningsOnly: "警告のみ",

@@ -28,12 +28,16 @@ export interface KindRow {
   cells: Record<string, ReactNode>;
   /** 这一行对应的 K8s 对象（集群级的 namespace 为空）；没有的行点不开 */
   ref?: { namespace: string; name: string };
+  /** 点不开的行（如 K8s 事件）按命名空间筛时用它 */
+  namespace?: string;
 }
 
 
 export interface KindFilter {
   text: string;
   abnormal: boolean;
+  /** 空串 = 全部命名空间 */
+  namespace: string;
 }
 
 /** 有写操作的类型 → 它的列表与详情的键前缀（类型名与旧查询键的写法不同的，在这里对上） */
@@ -57,7 +61,12 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
   };
   const all = (query.data ?? []).map(toRow);
   const text = filter.text.trim().toLowerCase();
-  const shown = all.filter((r) => (!text || r.name.toLowerCase().includes(text)) && (!filter.abnormal || r.tone === "warn" || r.tone === "crit"));
+  const shown = all.filter(
+    (r) =>
+      (!text || r.name.toLowerCase().includes(text)) &&
+      (!filter.abnormal || r.tone === "warn" || r.tone === "crit") &&
+      (!filter.namespace || (r.ref?.namespace ?? r.namespace) === filter.namespace),
+  );
   const aside = !query.data
     ? ""
     : shown.length !== all.length
