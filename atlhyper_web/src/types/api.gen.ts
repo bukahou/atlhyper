@@ -3428,6 +3428,7 @@ export interface components {
             finishTime: string;
             createdAt: string;
             age: string;
+            /** @description 用时（秒）：结束了是开始到结束，还在跑是开始到现在；没开始为 null */
             durationSeconds: number | null;
             result: components["schemas"]["K8sJobResult"];
         };

@@ -7490,6 +7490,7 @@ components:
         durationSeconds:
           type: integer
           nullable: true
+          description: 用时（秒）：结束了是开始到结束，还在跑是开始到现在；没开始为 null
         result:
           $ref: '#/components/schemas/K8sJobResult'
     K8sCronJobItem:

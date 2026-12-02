@@ -40,11 +40,21 @@ func JobResult(j *cluster.Job) string {
 	return model.JobPending
 }
 
+// jobDuration 用时：结束了是开始到结束；还在跑是开始到现在；没开始（或时间不合理）为 nil
 func jobDuration(j *cluster.Job) *int64 {
-	if j.StartTime == nil || j.FinishTime == nil || j.FinishTime.Before(*j.StartTime) {
+	if j.StartTime == nil {
 		return nil
 	}
-	d := int64(j.FinishTime.Sub(*j.StartTime) / time.Second)
+	end := time.Now()
+	if j.FinishTime != nil {
+		end = *j.FinishTime
+	} else if !j.IsRunning() {
+		return nil
+	}
+	if end.Before(*j.StartTime) {
+		return nil
+	}
+	d := int64(end.Sub(*j.StartTime) / time.Second)
 	return &d
 }
 
