@@ -81,13 +81,19 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 		ingressList = otel.SLOIngress
 	}
 
+	resp := latencyDistributionOf(domain, ingressList, serviceKeys)
+	handler.WriteJSON(w, http.StatusOK, resp)
+}
+
+// latencyDistributionOf 合并这个域名背后各服务的入口统计；没有请求时各分布是空数组（不是 null）
+func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, serviceKeys map[string]bool) model.LatencyDistributionResponse {
 	// 合并所有 service 的 IngressSLO 数据
 	var totalRequests int64
 	var totalRPS float64
 	var weightedP50, weightedP95, weightedP99, weightedAvg float64
-	var methods []model.MethodBreakdown
-	var statusCodes []model.StatusCodeBreakdown
-	var buckets []model.LatencyBucket
+	methods := []model.MethodBreakdown{}
+	statusCodes := []model.StatusCodeBreakdown{}
+	buckets := []model.LatencyBucket{}
 
 	// 聚合 map
 	statusMap := make(map[string]int64)
@@ -155,7 +161,7 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 	}
 	sort.Slice(methods, func(i, j int) bool { return methods[i].Method < methods[j].Method })
 
-	resp := model.LatencyDistributionResponse{
+	return model.LatencyDistributionResponse{
 		Domain:        domain,
 		TotalRequests: totalRequests,
 		P50LatencyMs:  p50,
@@ -166,6 +172,4 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 		Methods:       methods,
 		StatusCodes:   statusCodes,
 	}
-
-	handler.WriteJSON(w, http.StatusOK, resp)
 }
