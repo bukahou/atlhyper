@@ -4,29 +4,10 @@
  * 没有 datasource：工厂直接调用 api 层。读需要 ai.settings.read —— 有没有权限由调用方用 useCan 得到后
  * 传进来；没有权限时页面整页显示演示数据（由页面自己取，不经过这里）。
  */
-import { infiniteQueryOptions, mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import {
-  createProvider,
-  deleteProvider,
-  getAIReports,
-  getBudgets,
-  getRolesOverview,
-  listProviders,
-  updateAISettings,
-  updateBudget,
-  updateProvider,
-  updateProviderRoles,
-  type AIProvider,
-  type AISettingsUpdateRequest,
-  type BudgetUpdateRequest,
-  type ProviderCreateRequest,
-  type ProviderUpdateRequest,
-} from "@/api/ai-provider";
+import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
+import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
 import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
 import { aiSettingsKeys } from "./keys";
-
-/** 调用记录一页多少条 */
-export const USAGE_REPORT_PAGE_SIZE = 10;
 
 // ============================================================
 // 读
@@ -45,42 +26,11 @@ export function aiProvidersQuery(canViewAISettings: boolean) {
   });
 }
 
-/** 各角色当前分配到的 Provider */
-export function aiRolesOverviewQuery(canViewAISettings: boolean) {
-  return queryOptions({
-    queryKey: aiSettingsKeys.roles(),
-    queryFn: async ({ signal }) => (await getRolesOverview(signal)).data.data ?? [],
-    enabled: canViewAISettings,
-  });
-}
-
 /** 各角色的预算与已用量 */
 export function aiBudgetsQuery(canViewAISettings: boolean) {
   return queryOptions({
     queryKey: aiSettingsKeys.budgets(),
     queryFn: async ({ signal }) => (await getBudgets(signal)).data.data ?? [],
-    enabled: canViewAISettings,
-  });
-}
-
-/**
- * AI 调用记录，按「加载更多」一页一页往后取。role 为空串 = 全部角色。
- *
- * 下一页从已加载的条数开始；已加载的条数达到总数就没有下一页。
- */
-export function aiUsageReportsQuery(role: string, canViewAISettings: boolean) {
-  return infiniteQueryOptions({
-    queryKey: aiSettingsKeys.usageReports(role),
-    queryFn: async ({ pageParam, signal }) => {
-      const page = (await getAIReports({ role: role || undefined, limit: USAGE_REPORT_PAGE_SIZE, offset: pageParam }, signal)).data;
-      return { reports: page.data ?? [], total: page.total ?? 0 };
-    },
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, loadedPages) => {
-      const loadedCount = loadedPages.reduce((count, page) => count + page.reports.length, 0);
-      // 最后一页是空的也停下：避免总数与实际条数对不上时一直「还有更多」
-      return lastPage.reports.length > 0 && loadedCount < lastPage.total ? loadedCount : undefined;
-    },
     enabled: canViewAISettings,
   });
 }
@@ -123,14 +73,6 @@ export function deleteAIProviderMutation() {
   return mutationOptions({
     mutationFn: (providerId: number) => deleteProvider(providerId),
     onSuccess: (_deleted, _providerId, _onMutateResult, context) => invalidateProviderAssignments(context.client),
-  });
-}
-
-/** 保存全局设置（工具调用超时） */
-export function updateAIGlobalSettingsMutation() {
-  return mutationOptions({
-    mutationFn: (settings: AISettingsUpdateRequest) => updateAISettings(settings),
-    onSuccess: (_saved, _settings, _onMutateResult, context) => invalidateProviderAssignments(context.client),
   });
 }
 

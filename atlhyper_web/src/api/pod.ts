@@ -6,7 +6,7 @@
 
 import type { CommandResponse } from "./commands";
 import { get, post } from "./request";
-import type { PodOverview, PodDetail, PodItem } from "@/types/cluster";
+import type { PodItem } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -43,25 +43,6 @@ interface PodListResponse {
  */
 export function getPodList(params: PodListParams, signal?: AbortSignal) {
   return get<PodListResponse>("/api/v2/pods", params, signal);
-}
-
-/**
- * 获取 Pod 详情
- * GET /api/v2/pods/{name}?cluster_id=xxx&namespace=xxx
- */
-export async function getPodDetail(params: {
-  ClusterID: string;
-  Namespace: string;
-  PodName: string;
-}, signal?: AbortSignal) {
-  return get<{ message: string; data: PodDetail }>(
-    `/api/v2/pods/${encodeURIComponent(params.PodName)}`,
-    {
-      cluster_id: params.ClusterID,
-      namespace: params.Namespace,
-    },
-    signal,
-  );
 }
 
 /**
@@ -110,41 +91,4 @@ export function restartPod(data: {
     namespace: data.Namespace,
     name: data.Pod,
   });
-}
-
-// ============================================================
-// 概览聚合（前端从扁平列表计算统计卡片）
-// ============================================================
-
-/**
- * 获取 Pod 概览（包含统计卡片和列表）
- */
-export async function getPodOverview(data: { ClusterID: string }, signal?: AbortSignal) {
-  const response = await getPodList({ cluster_id: data.ClusterID }, signal);
-  const pods = response.data.data || [];
-
-  let running = 0;
-  let pending = 0;
-  let failed = 0;
-  let unknown = 0;
-
-  for (const pod of pods) {
-    switch (pod.phase) {
-      case "Running": running++; break;
-      case "Pending": pending++; break;
-      case "Failed": failed++; break;
-      case "Succeeded": break;
-      default: unknown++;
-    }
-  }
-
-  const overview: PodOverview = {
-    cards: { running, pending, failed, unknown },
-    pods,
-  };
-
-  return {
-    ...response,
-    data: { data: overview },
-  };
 }

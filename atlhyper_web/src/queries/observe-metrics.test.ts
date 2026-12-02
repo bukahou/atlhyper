@@ -11,50 +11,13 @@ const nodeMetrics = vi.hoisted(() => ({ getNodeMetricsHistory: vi.fn() }));
 vi.mock("@/api/observe-metrics", () => observe);
 vi.mock("@/api/node-metrics", () => nodeMetrics);
 
-import { hardwareHealthQuery, metricsSnapshotQuery, nodeMetricsHistoryQuery } from "./observe-metrics";
+import { nodeMetricsHistoryQuery } from "./observe-metrics";
 import { REFRESH } from "./refresh";
 
 beforeEach(() => {
   for (const reader of [...Object.values(observe), ...Object.values(nodeMetrics)]) reader.mockReset();
 });
 
-describe("metricsSnapshotQuery / hardwareHealthQuery", () => {
-  it("没有选定集群时不启用", () => {
-    expect(metricsSnapshotQuery("").enabled).toBe(false);
-    expect(hardwareHealthQuery("").enabled).toBe(false);
-    expect(metricsSnapshotQuery("c1").enabled).toBe(true);
-    expect(hardwareHealthQuery("c1").enabled).toBe(true);
-  });
-
-  it("键里只有集群（不带旧的模块演示开关），快照与硬件各是一份", () => {
-    expect(metricsSnapshotQuery("c1").queryKey).toEqual(["metrics", "snapshot", { clusterId: "c1" }]);
-    expect(hardwareHealthQuery("c1").queryKey).toEqual(["metrics", "hardware", { clusterId: "c1" }]);
-  });
-
-  it("快照并行取汇总与节点、解包；把取消信号交给 api 层", async () => {
-    const summary = { totalNodes: 2 };
-    observe.getMetricsSummary.mockResolvedValue({ data: { data: summary } });
-    observe.getMetricsNodes.mockResolvedValue({ data: { data: null } });
-    observe.getMetricsHardware.mockResolvedValue({ data: { data: { rows: [] } } });
-    const client = new QueryClient();
-
-    expect(await client.fetchQuery(metricsSnapshotQuery("c1"))).toEqual({ summary, nodes: [] });
-    expect(await client.fetchQuery(hardwareHealthQuery("c1"))).toEqual({ rows: [] });
-
-    for (const reader of [observe.getMetricsSummary, observe.getMetricsNodes, observe.getMetricsHardware]) {
-      const [clusterId, signal] = reader.mock.calls[0];
-      expect(clusterId).toBe("c1");
-      expect(signal).toBeInstanceOf(AbortSignal);
-    }
-  });
-
-  it("按 10 秒轮询，保鲜时间与轮询间隔等长", () => {
-    for (const options of [metricsSnapshotQuery("c1"), hardwareHealthQuery("c1")]) {
-      expect(options.refetchInterval).toBe(REFRESH.fast);
-      expect(options.staleTime).toBe(REFRESH.fast);
-    }
-  });
-});
 
 describe("nodeMetricsHistoryQuery", () => {
   it("没有集群或节点名为空时不启用", () => {

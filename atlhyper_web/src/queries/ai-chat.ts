@@ -7,7 +7,7 @@
  * 这些接口需要 ai.chat 权限：有没有权限由调用方用 useCan 得到后传进来。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { createConversation, deleteConversation, getConversations, getMessages } from "@/api/ai";
+import { createConversation, getConversations, getMessages } from "@/api/ai";
 import { getAISettings } from "@/api/ai-provider";
 import type { Conversation } from "@/types/ai-chat";
 import { aiChatKeys, aiSettingsKeys } from "./keys";
@@ -55,19 +55,6 @@ export function createConversationMutation() {
     onSuccess: (created, _newConversation, _onMutateResult, context) => {
       context.client.setQueryData<Conversation[]>(aiChatKeys.conversations(), (list) => [created, ...(list ?? [])]);
       context.client.setQueryData(aiChatKeys.messages(created.id), []);
-    },
-  });
-}
-
-/** 删除对话。成功后从列表里拿掉，并丢弃它的消息缓存 */
-export function deleteConversationMutation() {
-  return mutationOptions({
-    mutationFn: (conversationId: number) => deleteConversation(conversationId),
-    onSuccess: (_deleted, conversationId, _onMutateResult, context) => {
-      context.client.setQueryData<Conversation[]>(aiChatKeys.conversations(), (list) =>
-        (list ?? []).filter((conversation) => conversation.id !== conversationId),
-      );
-      context.client.removeQueries({ queryKey: aiChatKeys.messages(conversationId) });
     },
   });
 }

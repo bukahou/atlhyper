@@ -6,7 +6,7 @@
 
 import type { CommandResponse } from "./commands";
 import { get, post } from "./request";
-import type { DeploymentOverview, DeploymentDetail, DeploymentItem } from "@/types/cluster";
+import type { DeploymentItem } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -33,7 +33,6 @@ interface DeploymentListResponse {
 // 操作请求类型
 // ============================================================
 
-
 // ============================================================
 // API 方法
 // ============================================================
@@ -44,21 +43,6 @@ interface DeploymentListResponse {
  */
 export function getDeploymentList(params: DeploymentListParams, signal?: AbortSignal) {
   return get<DeploymentListResponse>("/api/v2/deployments", params, signal);
-}
-
-/**
- * 获取 Deployment 详情
- * GET /api/v2/deployments/{name}?cluster_id=xxx&namespace=xxx
- */
-export async function getDeploymentDetail(data: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<{ message: string; data: DeploymentDetail }>(
-    `/api/v2/deployments/${encodeURIComponent(data.Name)}`,
-    {
-      cluster_id: data.ClusterID,
-      namespace: data.Namespace,
-    },
-    signal,
-  );
 }
 
 /**
@@ -98,45 +82,4 @@ export function updateDeploymentImage(data: { ClusterID: string; Namespace: stri
     container: data.ContainerName || "",
     image: data.NewImage,
   });
-}
-
-// ============================================================
-// 概览聚合（前端从扁平列表计算统计卡片）
-// ============================================================
-
-/**
- * 获取 Deployment 概览（包含统计卡片和列表）
- */
-export async function getDeploymentOverview(data: { ClusterID: string }, signal?: AbortSignal) {
-  const response = await getDeploymentList({ cluster_id: data.ClusterID }, signal);
-  const items = response.data.data || [];
-
-  const namespaceSet = new Set<string>();
-  let totalReplicas = 0;
-  let readyReplicas = 0;
-
-  for (const item of items) {
-    if (item.namespace) namespaceSet.add(item.namespace);
-    // replicas 格式: "2/3" → 解析 ready 和 total
-    const parts = item.replicas.split("/");
-    if (parts.length === 2) {
-      readyReplicas += parseInt(parts[0], 10) || 0;
-      totalReplicas += parseInt(parts[1], 10) || 0;
-    }
-  }
-
-  const overview: DeploymentOverview = {
-    cards: {
-      totalDeployments: items.length,
-      namespaces: namespaceSet.size,
-      totalReplicas,
-      readyReplicas,
-    },
-    rows: items,
-  };
-
-  return {
-    ...response,
-    data: { data: overview },
-  };
 }

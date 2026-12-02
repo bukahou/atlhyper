@@ -5,7 +5,7 @@
  * SSE 流式对话使用原生 fetch + ReadableStream (Axios 不支持 SSE)
  */
 
-import { get, post, del, authErrorManager } from "./request";
+import { get, post, authErrorManager } from "./request";
 import { env } from "@/config/env";
 import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
@@ -25,11 +25,6 @@ export function createConversation(clusterId: string, title?: string) {
     clusterId: clusterId,
     title: title || "新对话",
   });
-}
-
-/** 删除对话 */
-export function deleteConversation(id: number) {
-  return del<{ status: string }>(`/api/v2/ai/conversations/${id}`);
 }
 
 /** 获取对话消息历史 */

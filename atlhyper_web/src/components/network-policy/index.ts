@@ -1,1 +1,0 @@
-export { NetworkPolicyDetailModal } from "./NetworkPolicyDetailModal";

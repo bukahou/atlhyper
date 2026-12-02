@@ -3,7 +3,7 @@
  * 探测每 30 秒一轮，列表按「慢」的节奏刷新；后端另有短缓存。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getProbeSeries, listProbeConfig, listProbes, setProbeConfig, type ProbeConfigInput } from "@/api/probes";
+import { listProbeConfig, listProbes, setProbeConfig, type ProbeConfigInput } from "@/api/probes";
 import { REFRESH } from "./refresh";
 import { probeKeys } from "./keys";
 
@@ -13,15 +13,6 @@ export function probesQuery(clusterId: string) {
     queryFn: ({ signal }) => listProbes(clusterId, signal),
     refetchInterval: REFRESH.slow,
     enabled: clusterId !== "",
-  });
-}
-
-/** 一个域名的曲线（window：1h / 6h / 24h / 7d） */
-export function probeSeriesQuery(clusterId: string, host: string, window: string) {
-  return queryOptions({
-    queryKey: probeKeys.series(clusterId, host, window),
-    queryFn: ({ signal }) => getProbeSeries(clusterId, host, window, signal),
-    enabled: clusterId !== "" && host !== "",
   });
 }
 

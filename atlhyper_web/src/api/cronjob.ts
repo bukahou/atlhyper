@@ -47,11 +47,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -67,12 +62,4 @@ interface ClusterResourceParams {
 
 export function getCronJobList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<CronJobItem>>("/api/v2/cronjobs", params, signal);
-}
-
-export function getCronJobDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<CronJobDetail>>(
-    `/api/v2/cronjobs/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

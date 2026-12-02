@@ -1,1 +1,0 @@
-export { PVDetailModal } from "./PVDetailModal";

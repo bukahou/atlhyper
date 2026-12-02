@@ -5,17 +5,8 @@
  * 详情的键带 namespace 与 name、目标不完整时不启用、不轮询。
  */
 import { queryOptions } from "@tanstack/react-query";
-import {
-  getCronJobDetail,
-  getCronJobList,
-  getDaemonSetDetail,
-  getDaemonSetList,
-  getJobDetail,
-  getJobList,
-  getStatefulSetDetail,
-  getStatefulSetList,
-} from "./cluster-fetch";
-import { clusterKeys, type NamespacedTarget } from "./keys";
+import { getCronJobList, getDaemonSetList, getJobList, getStatefulSetList } from "./cluster-fetch";
+import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -29,15 +20,6 @@ export function statefulSetListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
-  });
-}
-
-export function statefulSetDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("statefulset", clusterId, target),
-    queryFn: ({ signal }) =>
-      getStatefulSetDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -55,15 +37,6 @@ export function daemonSetListQuery(clusterId: string) {
   });
 }
 
-export function daemonSetDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("daemonset", clusterId, target),
-    queryFn: ({ signal }) =>
-      getDaemonSetDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
-  });
-}
-
 // ============================================================
 // Job
 // ============================================================
@@ -78,15 +51,6 @@ export function jobListQuery(clusterId: string) {
   });
 }
 
-export function jobDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("job", clusterId, target),
-    queryFn: ({ signal }) =>
-      getJobDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
-  });
-}
-
 // ============================================================
 // CronJob
 // ============================================================
@@ -98,14 +62,5 @@ export function cronJobListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
-  });
-}
-
-export function cronJobDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("cronjob", clusterId, target),
-    queryFn: ({ signal }) =>
-      getCronJobDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }

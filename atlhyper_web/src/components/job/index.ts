@@ -1,1 +1,0 @@
-export { JobDetailModal } from "./JobDetailModal";

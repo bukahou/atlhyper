@@ -6,25 +6,10 @@
  *   集群趋势图（top 节点）与节点展开面板用同一个工厂，同一个节点只请求一份
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getMetricsHardware, getMetricsNodes, getMetricsSummary } from "@/api/observe-metrics";
+import { getMetricsHardware } from "@/api/observe-metrics";
 import { getNodeMetricsHistory } from "@/api/node-metrics";
-import type { ClusterNodeMetricsSnapshot } from "@/types/node-metrics";
 import { metricsKeys } from "./keys";
 import { REFRESH } from "./refresh";
-
-/** 集群节点指标快照（实时）：summary 与 nodes 来自同一份快照，并行取 */
-export function metricsSnapshotQuery(clusterId: string) {
-  return queryOptions({
-    queryKey: metricsKeys.snapshot(clusterId),
-    queryFn: async ({ signal }): Promise<ClusterNodeMetricsSnapshot> => {
-      const [summary, nodes] = await Promise.all([getMetricsSummary(clusterId, signal), getMetricsNodes(clusterId, signal)]);
-      return { summary: summary.data.data, nodes: nodes.data.data ?? [] };
-    },
-    refetchInterval: REFRESH.fast,
-    staleTime: REFRESH.fast,
-    enabled: clusterId !== "",
-  });
-}
 
 /** 硬件健康矩阵（实时；阈值判定在后端完成） */
 export function hardwareHealthQuery(clusterId: string) {

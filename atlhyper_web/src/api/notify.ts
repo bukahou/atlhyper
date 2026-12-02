@@ -6,24 +6,7 @@
  */
 
 import { del, get, post, put } from "./request";
-import type {
-  NotifyAlert,
-  NotifyAlertStatus,
-  NotifyDelivery,
-  NotifyDeliveryStatus,
-  NotifyPolicy,
-  NotifyReceiver,
-  NotifyReceiverBody,
-  NotifyRule,
-  NotifyRuleBody,
-  NotifyRuleMatchRequest,
-  NotifyRuleMatchResult,
-  NotifySilence,
-  NotifySilenceBody,
-  NotifySilenceState,
-  NotifySMTP,
-  NotifySMTPBody,
-} from "@/types/notify";
+import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
 
 // ============================================================
 // 查询参数
@@ -80,15 +63,6 @@ export function getNotifyPolicy(signal?: AbortSignal) {
 /** PUT /api/v2/notify/policy（取值超出范围 400）；返回保存后的策略 */
 export function updateNotifyPolicy(policy: NotifyPolicy) {
   return put<ItemResponse<NotifyPolicy>>("/api/v2/notify/policy", policy);
-}
-
-// ============================================================
-// 告警与送达记录
-// ============================================================
-
-/** GET /api/v2/notify/alerts?status=&limit=&offset= */
-export function getNotifyAlerts(params: NotifyAlertListParams, signal?: AbortSignal) {
-  return get<ListResponse<NotifyAlert>>("/api/v2/notify/alerts", params, signal);
 }
 
 /** GET /api/v2/notify/deliveries?status=&limit=&offset= */

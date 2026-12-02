@@ -9,7 +9,7 @@ const datasource = vi.hoisted(() => ({
 vi.mock("./logs-fetch", () => datasource);
 
 import { toTimeRangeParams } from "@/lib/time-range";
-import { logHistogramQuery, logListQuery, resolveLogListRange, traceLogsQuery } from "./observe-logs";
+import { logHistogramQuery, logListQuery, traceLogsQuery } from "./observe-logs";
 import { REFRESH } from "./refresh";
 
 const filter = { search: "timeout", services: ["gateway"], severities: ["ERROR"], scopes: [] };
@@ -150,22 +150,3 @@ describe("traceLogsQuery", () => {
   });
 });
 
-describe("resolveLogListRange", () => {
-  it("没有 brush 选区时就是页面的时间范围", () => {
-    expect(resolveLogListRange({ since: "1h" }, null)).toEqual({ since: "1h" });
-    const absolute = { startTime: "2026-01-01T00:00:00.000Z", endTime: "2026-01-01T01:00:00.000Z" };
-    expect(resolveLogListRange(absolute, null)).toEqual(absolute);
-  });
-
-  it("有选区时用选区的起止时间；结束时间含最后一个桶的整段", () => {
-    const start = Date.UTC(2026, 0, 1, 0, 0, 0);
-    const lastBucket = Date.UTC(2026, 0, 1, 0, 10, 0);
-    expect(
-      resolveLogListRange({ since: "1h" }, { firstBucketStartMs: start, lastBucketStartMs: lastBucket, bucketIntervalMs: 120_000 }),
-    ).toEqual({
-      since: "1h",
-      startTime: "2026-01-01T00:00:00.000Z",
-      endTime: "2026-01-01T00:12:00.000Z",
-    });
-  });
-});

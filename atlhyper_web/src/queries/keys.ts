@@ -5,7 +5,6 @@
  * - clusterId 进键：切换集群即切换缓存，旧集群的数据不会显示在新集群下
  * - mode 进键：真实数据与演示数据永不共用缓存
  */
-import type { DataSourceMode } from "@/config/data-source";
 import type { CorrelationSubject, LogHistogramParams, LogQueryParams, TraceFilter } from "@/types/observe-query";
 import type { TimeRangeParams } from "@/lib/time-range";
 
@@ -21,15 +20,10 @@ export * from "./keys-management";
 export * from "./keys-probes";
 export * from "./keys-ui";
 
-export const overviewKeys = {
-  cluster: (clusterId: string, mode: DataSourceMode) => ["overview", "cluster", { clusterId, mode }] as const,
-};
-
 /**
  * 集群资源的种类。
  *
- * 取值与数据源模块的 key（config/data-source.ts 的注册表）一致，
- * 所以同一个值既用来拼键，也用来读该模块当前是真实数据还是演示数据。
+ * 同一个值既用来拼查询键，也用来决定改动后刷新哪一类清单。
  */
 export type ClusterResourceKind =
   | "pod"

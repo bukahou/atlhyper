@@ -23,21 +23,6 @@ export interface NodeMetricsHistoryResult {
   data: Record<string, Point[]>;
 }
 
-// ============================================================================
-// API 函数
-// ============================================================================
-
-/**
- * 获取集群所有节点指标（含汇总）
- * @param clusterId 集群 ID
- */
-export async function getClusterNodeMetrics(clusterId: string): Promise<ClusterNodeMetricsResult> {
-  const response = await get<ClusterNodeMetricsResult>("/api/v2/node-metrics", {
-    cluster_id: clusterId,
-  });
-  return response.data;
-}
-
 /**
  * 获取节点历史数据
  * @param clusterId 集群 ID

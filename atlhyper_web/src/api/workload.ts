@@ -211,20 +211,6 @@ export function getStatefulSetList(params: ListParams, signal?: AbortSignal) {
   return get<StatefulSetListResponse>("/api/v2/statefulsets", params, signal);
 }
 
-/**
- * 获取 StatefulSet 详情
- */
-export async function getStatefulSetDetail(data: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<{ message: string; data: StatefulSetDetail }>(
-    `/api/v2/statefulsets/${encodeURIComponent(data.Name)}`,
-    {
-      cluster_id: data.ClusterID,
-      namespace: data.Namespace,
-    },
-    signal,
-  );
-}
-
 // ============================================================
 // DaemonSet API
 // ============================================================
@@ -234,19 +220,5 @@ export async function getStatefulSetDetail(data: { ClusterID: string; Namespace:
  */
 export function getDaemonSetList(params: ListParams, signal?: AbortSignal) {
   return get<DaemonSetListResponse>("/api/v2/daemonsets", params, signal);
-}
-
-/**
- * 获取 DaemonSet 详情
- */
-export async function getDaemonSetDetail(data: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<{ message: string; data: DaemonSetDetail }>(
-    `/api/v2/daemonsets/${encodeURIComponent(data.Name)}`,
-    {
-      cluster_id: data.ClusterID,
-      namespace: data.Namespace,
-    },
-    signal,
-  );
 }
 

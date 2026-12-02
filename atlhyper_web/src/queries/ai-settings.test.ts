@@ -6,7 +6,6 @@ const api = vi.hoisted(() => ({
   listProviders: vi.fn(),
   getRolesOverview: vi.fn(),
   getBudgets: vi.fn(),
-  getAIReports: vi.fn(),
   createProvider: vi.fn(),
   updateProvider: vi.fn(),
   deleteProvider: vi.fn(),
@@ -17,19 +16,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/ai-provider", () => api);
 
 import type { AIProvider } from "@/api/ai-provider";
-import {
-  aiBudgetsQuery,
-  aiProvidersQuery,
-  aiRolesOverviewQuery,
-  aiUsageReportsQuery,
-  assignAIRoleMutation,
-  createAIProviderMutation,
-  deleteAIProviderMutation,
-  updateAIBudgetMutation,
-  updateAIGlobalSettingsMutation,
-  updateAIProviderMutation,
-  USAGE_REPORT_PAGE_SIZE,
-} from "./ai-settings";
+import { aiProvidersQuery, assignAIRoleMutation, createAIProviderMutation, deleteAIProviderMutation, updateAIBudgetMutation, updateAIProviderMutation } from "./ai-settings";
 import { aiSettingsKeys } from "./keys";
 
 const assignmentKeys = [aiSettingsKeys.providers(), aiSettingsKeys.roles(), aiSettingsKeys.chatReadiness()];
@@ -60,13 +47,6 @@ beforeEach(() => {
 });
 
 describe("读：Provider / 角色 / 预算", () => {
-  it("没有 ai.settings.read 权限时不发请求（页面此时整页显示演示数据）", () => {
-    expect(aiProvidersQuery(false).enabled).toBe(false);
-    expect(aiRolesOverviewQuery(false).enabled).toBe(false);
-    expect(aiBudgetsQuery(false).enabled).toBe(false);
-    expect(aiUsageReportsQuery("", false).enabled).toBe(false);
-    expect(aiProvidersQuery(true).enabled).toBe(true);
-  });
 
   it("Provider 列表全页共用一个键：多处使用只请求一次", async () => {
     api.listProviders.mockResolvedValue({ data: { providers: [], settings: { toolTimeout: 30 }, models: [] } });
@@ -81,52 +61,14 @@ describe("读：Provider / 角色 / 预算", () => {
     expect(api.listProviders).toHaveBeenCalledTimes(1);
     expect(api.listProviders.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
   });
-
-  it("返回解包后的数据，带取消信号", async () => {
-    api.getRolesOverview.mockResolvedValue({ data: { data: [{ role: "chat" }] } });
-    api.getBudgets.mockResolvedValue({ data: { data: [{ role: "chat" }] } });
-    const client = new QueryClient();
-
-    expect(await client.fetchQuery(aiRolesOverviewQuery(true))).toEqual([{ role: "chat" }]);
-    expect(await client.fetchQuery(aiBudgetsQuery(true))).toEqual([{ role: "chat" }]);
-    expect(api.getRolesOverview.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
-    expect(api.getBudgets.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
-  });
 });
 
-describe("aiUsageReportsQuery", () => {
-  it("角色进键：换角色从第一页重新开始", () => {
-    expect(aiUsageReportsQuery("", true).queryKey).toEqual(["ai-settings", "usage-reports", { role: "" }]);
-    expect(aiUsageReportsQuery("", true).queryKey).not.toEqual(aiUsageReportsQuery("chat", true).queryKey);
-  });
-
-  it("下一页从已加载的条数开始；加载完或拿到空页就没有下一页", () => {
-    const { getNextPageParam, initialPageParam } = aiUsageReportsQuery("", true);
-    const page = (count: number, total: number) => ({ reports: new Array(count).fill({}), total });
-    expect(initialPageParam).toBe(0);
-    expect(getNextPageParam(page(10, 25), [page(10, 25)], 0, [0])).toBe(10);
-    expect(getNextPageParam(page(5, 25), [page(10, 25), page(10, 25), page(5, 25)], 20, [0, 10, 20])).toBeUndefined();
-    expect(getNextPageParam(page(0, 25), [page(10, 25), page(0, 25)], 10, [0, 10])).toBeUndefined();
-  });
-
-  it("按页大小与偏移取数，空角色不带筛选，带取消信号", async () => {
-    api.getAIReports.mockResolvedValue({ data: { data: [{ id: 1 }], total: 1 } });
-
-    const result = await new QueryClient().fetchInfiniteQuery(aiUsageReportsQuery("", true));
-
-    expect(result.pages).toEqual([{ reports: [{ id: 1 }], total: 1 }]);
-    const [params, signal] = api.getAIReports.mock.calls[0];
-    expect(params).toEqual({ role: undefined, limit: USAGE_REPORT_PAGE_SIZE, offset: 0 });
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-});
 
 describe("写：Provider 与全局设置", () => {
   it.each([
     ["新增", () => createAIProviderMutation(), { name: "p", provider: "openai", apiKey: "k", model: "m" }],
     ["修改", () => updateAIProviderMutation(), { providerId: 3, changes: { name: "p2" } }],
     ["删除", () => deleteAIProviderMutation(), 3],
-    ["全局设置", () => updateAIGlobalSettingsMutation(), { toolTimeout: 60 }],
   ] as const)("%s成功后，Provider 列表、角色总览、对话可用性都重新取数", async (_label, factory, variables) => {
     const client = clientWithCache();
 

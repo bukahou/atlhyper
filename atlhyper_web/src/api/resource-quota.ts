@@ -42,11 +42,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -62,12 +57,4 @@ interface ClusterResourceParams {
 
 export function getResourceQuotaList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<ResourceQuotaItem>>("/api/v2/resource-quotas", params, signal);
-}
-
-export function getResourceQuotaDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<ResourceQuotaDetail>>(
-    `/api/v2/resource-quotas/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }
