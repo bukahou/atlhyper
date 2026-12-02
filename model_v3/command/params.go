@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -37,6 +38,39 @@ func ParseParams(params map[string]any, into any) error {
 		return err
 	}
 	return json.Unmarshal(raw, into)
+}
+
+// ParseParamsStrict 同 ParseParams，但多出的字段直接拒绝（写动作用：参数显式且类型化，⛔ 不认识的键悄悄丢掉）
+func ParseParamsStrict(params map[string]any, into any) error {
+	raw, err := json.Marshal(params)
+	if err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(into)
+}
+
+// actionTargetKinds 这些写动作只对哪些对象类型做（下发方与执行方都按这一份核对）
+var actionTargetKinds = map[string][]string{
+	ActionScale:        {"Deployment"},
+	ActionRestart:      {"Deployment"},
+	ActionUpdateImage:  {"Deployment"},
+	ActionSetResources: {"Deployment"},
+}
+
+// CheckTargetKind 这个动作能不能对这种对象做；名单外的动作不限
+func CheckTargetKind(action, kind string) error {
+	kinds, limited := actionTargetKinds[action]
+	if !limited {
+		return nil
+	}
+	for _, k := range kinds {
+		if k == kind {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s 只能对 %v 做，收到 %q", action, kinds, kind)
 }
 
 func toParams(v any) map[string]any {

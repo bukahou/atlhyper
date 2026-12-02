@@ -38,6 +38,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-scale-1",
 		Action:    command.ActionScale,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -77,6 +78,7 @@ func TestExecute_Scale_InvalidParams(t *testing.T) {
 	cmd := &command.Command{
 		ID:     "cmd-scale-2",
 		Action: command.ActionScale,
+		Kind:   "Deployment",
 		Source: command.SourceWeb,
 		Params: map[string]any{"replicas": make(chan int)},
 	}
@@ -103,6 +105,7 @@ func TestExecute_Scale_RepoError(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-scale-3",
 		Action:    command.ActionScale,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -142,6 +145,7 @@ func TestExecute_Restart_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-restart-1",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "production",
 		Name:      "api-server",
@@ -183,6 +187,7 @@ func TestExecute_UpdateImage_Success(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-update-1",
 		Action:    command.ActionUpdateImage,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -213,6 +218,7 @@ func TestExecute_UpdateImage_MissingImage(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-update-2",
 		Action:    command.ActionUpdateImage,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -731,6 +737,7 @@ func TestExecute_ResultFormat_CommandID(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-123",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -752,6 +759,7 @@ func TestExecute_ResultFormat_ExecTime(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-time",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -775,6 +783,7 @@ func TestExecute_ResultFormat_ExecutedAt(t *testing.T) {
 	cmd := &command.Command{
 		ID:        "cmd-format-at",
 		Action:    command.ActionRestart,
+		Kind:      "Deployment",
 		Source:    command.SourceWeb,
 		Namespace: "default",
 		Name:      "nginx",
@@ -853,7 +862,7 @@ func TestExecute_Scale_MissingReplicasNotExecuted(t *testing.T) {
 		},
 	}
 	result := svc.Execute(context.Background(), &command.Command{
-		ID: "cmd-scale-missing", Action: command.ActionScale, Source: command.SourceWeb,
+		ID: "cmd-scale-missing", Action: command.ActionScale, Kind: "Deployment", Source: command.SourceWeb,
 		Namespace: "default", Name: "nginx", Params: map[string]any{},
 	})
 	if called || result.Success {
@@ -899,7 +908,7 @@ func TestExecute_SetResources(t *testing.T) {
 		},
 	}}
 	run := func(params map[string]any) *command.Result {
-		return svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionSetResources, Source: command.SourceWeb, Namespace: "data", Name: "db", Params: params})
+		return svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionSetResources, Kind: "Deployment", Source: command.SourceWeb, Namespace: "data", Name: "db", Params: params})
 	}
 	if r := run(map[string]any{"container": "postgres", "limits": map[string]any{"memory": "1Gi"}}); !r.Success {
 		t.Fatalf("应成功：%s", r.Error)
@@ -917,5 +926,30 @@ func TestExecute_SetResources(t *testing.T) {
 		if r := run(params); r.Success {
 			t.Errorf("%s：不该执行", name)
 		}
+	}
+}
+
+// 写动作只对 Deployment 做：别的类型（StatefulSet 等）由执行方拒绝，不当成 Deployment 去改
+func TestExecute_WriteActionRejectsOtherKinds(t *testing.T) {
+	called := false
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		RestartDeploymentFn: func(context.Context, string, string) error { called = true; return nil },
+	}}
+	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionRestart, Kind: "StatefulSet", Source: command.SourceWeb, Namespace: "data", Name: "db"})
+	if called || result.Success || result.Code != command.CodeRejected {
+		t.Errorf("StatefulSet 应拒绝：called=%v %+v", called, result)
+	}
+}
+
+// 写动作的参数多出不认识的键：拒绝，不悄悄丢掉
+func TestExecute_WriteActionRejectsUnknownParams(t *testing.T) {
+	called := false
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		ScaleDeploymentFn: func(context.Context, string, string, int32) error { called = true; return nil },
+	}}
+	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionScale, Kind: "Deployment", Source: command.SourceWeb, Namespace: "data", Name: "db",
+		Params: map[string]any{"replicas": float64(2), "force": true}})
+	if called || result.Success {
+		t.Errorf("多出的参数应拒绝：called=%v %+v", called, result)
 	}
 }

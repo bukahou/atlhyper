@@ -169,6 +169,11 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 		return err
 	}
 
+	// 写动作只对名单里的对象类型做（Agent 执行前按同一份名单再核对一次）
+	if err := command.CheckTargetKind(req.Action, req.TargetKind); err != nil {
+		return err
+	}
+
 	// delete 只实现了删 Pod
 	if req.Action == command.ActionDelete {
 		if err := command.ValidateDeleteKind(req.TargetKind); err != nil {
