@@ -57,13 +57,18 @@ func TestOnAuthenticated_IssuesTokenViaFragment(t *testing.T) {
 
 // next 在这里再校验一次（开放重定向多验一次没有坏处）
 func TestOnAuthenticated_UnsafeNextDropped(t *testing.T) {
+	assertNextDropped(t, "//evil.example.com")
+}
+
+func assertNextDropped(t *testing.T, next string) {
+	t.Helper()
 	m := testModule(newMemAccounts())
 	req := httptest.NewRequest(http.MethodGet, "/cb", nil)
 	to, _ := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{
-		Identity: oidcrp.Identity{Subject: "sub-1"}, Next: "//evil.example.com",
+		Identity: oidcrp.Identity{Subject: "sub-1"}, Next: next,
 	})
 	if got := fragment(t, to).Get("next"); got != "" {
-		t.Errorf("不安全的 next 应丢弃，得到 %q", got)
+		t.Errorf("不安全的 next %q 应丢弃，得到 %q", next, got)
 	}
 }
 
@@ -178,5 +183,19 @@ func TestStart_LazyInitWithRetry(t *testing.T) {
 	start()
 	if calls != 2 || flow.started != 2 {
 		t.Errorf("成功后不再初始化：calls=%d started=%d", calls, flow.started)
+	}
+}
+
+// 登录成功时把是谁交给网关（审计用）
+func TestOnAuthenticated_ReportsLogin(t *testing.T) {
+	m := testModule(newMemAccounts())
+	var gotName string
+	m.cfg.OnLogin = func(_ context.Context, _ int64, username string, _ int) { gotName = username }
+	req := httptest.NewRequest(http.MethodGet, "/cb", nil)
+	if _, err := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{Identity: oidcrp.Identity{Subject: "sub-1", PreferredUsername: "alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	if gotName == "" {
+		t.Error("登录成功应交出用户名")
 	}
 }

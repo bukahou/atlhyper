@@ -48,6 +48,7 @@ export const uiJa: UiTranslations = {
     copy: "コピー",
     copied: "コピーしました",
     login: "ログイン",
+    sessionExpired: "ログインの有効期限が切れたため、権限が必要な内容をロックしました。ログインし直すとこのページに戻ります。",
     working: "処理中…",
     saved: "保存しました",
     enabled: "有効",

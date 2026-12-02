@@ -36,9 +36,6 @@ const (
 	SuggestLowerRequest = "lower_request" // 申请调低（实际不到一半）；只降申请，不降上限
 )
 
-// PlanSourceCapacity 容量页「生成方案」建的方案的来源
-const PlanSourceCapacity = "capacity"
-
 var (
 	// ErrCapacityNotFound 没有这个预测对象 / 这个工作负载没有建议
 	ErrCapacityNotFound = errors.New("没有这一项")

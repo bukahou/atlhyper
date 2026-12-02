@@ -51,6 +51,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         </div>
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
+        {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
         {p.status !== "kept" && p.status !== "expired" && (
           <ol className="flow4">
             {steps.map((label, i) => (
@@ -61,7 +62,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </ol>
         )}
         <div className="row wrap plan-ft">
-          {p.approvedBy && <span className="mut2">{fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) })}</span>}
+          {p.approvedAt && <span className="mut2">{p.approvedBy ? fill(s.approvedBy, { who: p.approvedBy, time: shortDateTime(p.approvedAt, now) }) : fill(s.approvedAt, { time: shortDateTime(p.approvedAt, now) })}</span>}
           {p.status === "proposed" &&
             (operate ? (
               <>

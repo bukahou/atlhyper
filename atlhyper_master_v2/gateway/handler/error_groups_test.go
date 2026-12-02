@@ -80,6 +80,9 @@ func TestErrorGroups_Responses(t *testing.T) {
 		return rec
 	}
 	f := &fakeErrorGroups{}
+	if rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=7d"); rec.Code != http.StatusOK {
+		t.Fatalf("界面的「7 天」预设：%d %s", rec.Code, rec.Body)
+	}
 	rec := serve(f, http.MethodGet, "/api/v2/errors?cluster_id=c1&since=1h&state=back&service=checkout")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
@@ -104,6 +107,7 @@ func TestErrorGroups_Responses(t *testing.T) {
 		"缺 cluster_id": "/api/v2/errors?since=1h",
 		"since 不是时长":   "/api/v2/errors?cluster_id=c1&since=1",
 		"超过 7 天":       "/api/v2/errors?cluster_id=c1&since=200h",
+		"超过 7 天（整天写法）": "/api/v2/errors?cluster_id=c1&since=8d",
 		"from 超过 7 天":  "/api/v2/errors?cluster_id=c1&from=2026-11-01T00:00:00Z&to=2026-11-30T00:00:00Z",
 		"不认识的 state":   "/api/v2/errors?cluster_id=c1&state=hot",
 	} {

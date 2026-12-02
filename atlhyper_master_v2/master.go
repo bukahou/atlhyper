@@ -489,6 +489,11 @@ func NewMaster() (*Master, error) {
 			NewUserRole:    middleware.RoleMember,
 			Accounts:       svc,
 			IssueToken:     middleware.GenerateToken,
+			// 回调请求的主体是访客、一律 302：登录成功的人与结果由这里交给审计
+			OnLogin: func(ctx context.Context, userID int64, username string, role int) {
+				middleware.RecordAuditSubject(ctx, userID, username, role)
+				middleware.RecordAuditOutcome(ctx, true)
+			},
 		})
 		log.Info("OIDC 登录已启用（首次使用时连接 issuer）", "issuer", cfg.OIDC.Issuer)
 	}

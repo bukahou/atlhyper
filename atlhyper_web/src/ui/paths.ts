@@ -54,9 +54,25 @@ export const paths = {
   kit: () => ui("/kit"),
 };
 
-/** 站内地址（以 / 开头、不是 //host 这类协议相对写法）：链接与跳转走客户端路由；其余（外部网址）整页打开 */
+// 解析相对地址用的占位源；只用来判断解析结果是否还在本站
+const PARSE_BASE = "http://atlhyper.invalid";
+
+/**
+ * 站内地址：链接与跳转走客户端路由；其余（外部网址）整页打开。
+ * 浏览器解析网址前会删掉制表符与换行（"/\t/evil" 变成协议相对的 "//evil"），反斜杠在部分浏览器上等同斜杠，
+ * 所以先拒绝控制字符与反斜杠，再按浏览器的规则解析，解析后仍在本站才算。
+ */
 export function isInternalPath(href: string): boolean {
-  return href.startsWith("/") && !href.startsWith("//") && !href.includes("\\") && !href.includes("://");
+  if (!href.startsWith("/") || href.startsWith("//")) return false;
+  for (let i = 0; i < href.length; i++) {
+    const c = href.charCodeAt(i);
+    if (c < 0x20 || c === 0x7f || c === 0x5c) return false;
+  }
+  try {
+    return new URL(href, PARSE_BASE).origin === PARSE_BASE;
+  } catch {
+    return false;
+  }
 }
 
 /**

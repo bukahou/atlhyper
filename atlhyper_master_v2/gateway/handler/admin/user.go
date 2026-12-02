@@ -148,6 +148,8 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusUnauthorized, "用户名或密码错误")
 		return
 	}
+	// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用）都记到这个人名下
+	middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
 
 	// 验证密码
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {

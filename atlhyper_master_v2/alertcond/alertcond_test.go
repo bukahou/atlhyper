@@ -274,3 +274,33 @@ func TestService_Validation(t *testing.T) {
 		}
 	}
 }
+
+// 服务彻底没有请求时没有读数：既不算过线也不算回到线内，事件保持进行中，等有读数再判
+func TestService_NoReadingHoldsState(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.svc.Create(context.Background(), errorRateInput(60), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	h.snaps.snap = snapWith(8)
+	h.advance(0)
+	h.advance(time.Minute)
+	if k := h.sink.kinds(); len(k) != 2 {
+		t.Fatalf("先开立：%v", k)
+	}
+
+	down := snapWith(0)
+	down.OTel.APMServices[0].SpanCount = 0 // 挂了：这段时间一个请求都没有
+	h.snaps.snap = down
+	h.advance(30 * time.Second)
+	h.advance(10 * time.Minute)
+	if k := h.sink.kinds(); len(k) != 2 {
+		t.Fatalf("没有读数不应进入恢复：%v", k)
+	}
+
+	h.snaps.snap = snapWith(1) // 有请求了，且在线内
+	h.advance(30 * time.Second)
+	h.advance(5 * time.Minute)
+	if k := h.sink.kinds(); len(k) != 3 || k[2] != aiops.TransitionRecoveryStarted {
+		t.Fatalf("有读数且回到线内 5 分钟才进入恢复：%v", k)
+	}
+}

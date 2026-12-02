@@ -90,7 +90,7 @@ func (h *NodeMetricsHandler) List(w http.ResponseWriter, r *http.Request) {
 	// 从内存快照读取节点指标
 	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取集群快照失败", err)
 		return
 	}
 	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {
@@ -128,7 +128,7 @@ func (h *NodeMetricsHandler) getDetail(w http.ResponseWriter, r *http.Request, n
 
 	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取集群快照失败", err)
 		return
 	}
 	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {

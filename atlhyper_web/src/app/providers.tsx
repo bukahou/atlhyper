@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "sonner";
+import { Toaster, toast } from "sonner";
+import { useSessionExpiry } from "@/hooks/useSessionExpiry";
+import { paths } from "@/ui/paths";
 import { I18nProvider, useI18n } from "@/i18n/context";
 import { useSessionBootstrap } from "@/hooks/useSessionBootstrap";
 import { createQueryClient } from "@/queries/client";
@@ -23,6 +26,23 @@ function HtmlLang() {
   return null;
 }
 
+/** 登录过期：后端不再认这个身份时提示一次，并给去登录的按钮（登录后回到当前页） */
+function SessionExpiryNotice() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const pathname = usePathname();
+  const onExpired = useCallback(
+    () =>
+      toast(t.ui.common.sessionExpired, {
+        duration: Infinity,
+        action: { label: t.ui.common.login, onClick: () => router.push(paths.login(pathname + window.location.search)) },
+      }),
+    [t, router, pathname],
+  );
+  useSessionExpiry(onExpired);
+  return null;
+}
+
 function ThemedToaster() {
   const { theme } = useUiTheme();
   return <Toaster theme={theme} position="bottom-center" toastOptions={{ className: "ui-toast" }} />;
@@ -37,6 +57,7 @@ export function NextProviders({ children }: { children: React.ReactNode }) {
         <I18nProvider>
           <HtmlLang />
           <ThemedToaster />
+          <SessionExpiryNotice />
           {children}
         </I18nProvider>
       </UiThemeProvider>

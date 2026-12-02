@@ -95,3 +95,26 @@ func TestSortForecasts(t *testing.T) {
 		t.Errorf("已满 → 天数少 → 不会满 → 数据不够：%s", got)
 	}
 }
+
+// 用量不变、中间缺一天：浮点误差会算出极小的正斜率，不能算成「几亿天后用完」并排到最前面
+func TestForecastOf_FlatWithGapIsNever(t *testing.T) {
+	p := model.DefaultCapacityParams()
+	item := model.CapacityForecast{Key: "volume:data:db", Kind: model.CapacityKindVolume}
+	for gap := 1; gap < 9; gap++ {
+		var h []model.CapacityPoint
+		for i := 0; i < 10; i++ {
+			if i == gap {
+				continue
+			}
+			h = append(h, model.CapacityPoint{Day: today.AddDate(0, 0, i-9).Format(dayLayout), Value: 37.3})
+		}
+		d := forecastOf(item, h, today, p)
+		if d.Item.Eta.State != model.CapacityEtaNever || d.Item.Eta.Days != nil || len(d.Projection) != 0 {
+			t.Errorf("缺第 %d 天：%+v", gap, d.Item.Eta)
+		}
+	}
+	// 涨得极慢（十年以上才满）：也算不会满，不给日期
+	if d := forecastOf(item, series(10, 20, 0.001, 0), today, p); d.Item.Eta.State != model.CapacityEtaNever {
+		t.Errorf("十年以上才满：%+v", d.Item.Eta)
+	}
+}

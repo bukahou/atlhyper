@@ -92,7 +92,11 @@ func Parse(raw []byte, kind string, cls Classifier) (*Parsed, error) {
 	if !ok {
 		return nil, fmt.Errorf("%w：种类 %q", model.ErrProfileInvalid, kind)
 	}
-	p, err := profile.ParseData(raw)
+	inflated, err := inflateProfile(raw)
+	if err != nil {
+		return nil, err
+	}
+	p, err := profile.ParseData(inflated)
 	if err != nil {
 		return nil, fmt.Errorf("解析剖析文件: %w", err)
 	}

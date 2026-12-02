@@ -107,7 +107,7 @@ type TimeWindow struct {
 
 // SinceOr since 换成时长；没给时用 def（Validate 已保证格式正确）
 func (w TimeWindow) SinceOr(def time.Duration) time.Duration {
-	if d, err := time.ParseDuration(w.Since); err == nil && d > 0 {
+	if d, err := ParseSince(w.Since); err == nil {
 		return d
 	}
 	return def
@@ -115,8 +115,8 @@ func (w TimeWindow) SinceOr(def time.Duration) time.Duration {
 
 func (w TimeWindow) validate() error {
 	if w.Since != "" {
-		if d, err := time.ParseDuration(w.Since); err != nil || d <= 0 {
-			return fmt.Errorf("since 须为正的时长（如 15m），收到 %q", w.Since)
+		if _, err := ParseSince(w.Since); err != nil {
+			return err
 		}
 	}
 	if (w.StartTime == "") != (w.EndTime == "") {
@@ -339,7 +339,7 @@ func (p QueryMetricsParams) Validate() error {
 			return fmt.Errorf("%s 须给出 node_name 与 metric", action)
 		}
 	case MetricsCapacityDaily, MetricsCapacityUsage:
-		if d, err := time.ParseDuration(p.Since); err == nil && d > MaxCapacitySince {
+		if d, err := ParseSince(p.Since); err == nil && d > MaxCapacitySince {
 			return fmt.Errorf("%s 的 since 最多 %s，收到 %q", action, MaxCapacitySince, p.Since)
 		}
 	case MetricsGetRuntime:

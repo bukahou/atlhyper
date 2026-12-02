@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/model_v3/command"
 )
 
@@ -56,6 +57,11 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	}
 
 	q := r.URL.Query()
+	// 柱图本身 0 级可看；按关键词数等于在读正文（能逐个试出正文里有没有某个词），要 logs.read
+	if q.Get("query") != "" && !middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermLogsRead) {
+		handler.WriteViewError(w, http.StatusForbidden, handler.CodeForbiddenField, "按关键词统计要有查看日志正文的权限")
+		return
+	}
 	params := command.QueryLogsParams{
 		SubAction:  command.LogsHistogram,
 		Service:    q.Get("service"),

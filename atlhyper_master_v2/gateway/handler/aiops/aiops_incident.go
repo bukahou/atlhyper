@@ -107,7 +107,7 @@ func (h *AIOpsIncidentHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	handler.WriteJSON(w, http.StatusOK, map[string]any{
 		"message": "获取成功",
-		"data":    ScaleIncidents(incidents),
+		"data":    withoutOperatorsUnless(r, ScaleIncidents(incidents)),
 		"total":   total,
 		"counts":  counts,
 	})
@@ -129,7 +129,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 	detail, err := h.svc.GetAIOpsIncidentDetail(r.Context(), id)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取事件详情失败", err)
 		return
 	}
 	if detail == nil {
@@ -137,7 +137,11 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	handler.WriteJSON(w, http.StatusOK, ScaleIncidentDetail(detail))
+	out := ScaleIncidentDetail(detail)
+	if !handler.CanSeeOperators(r) {
+		out = out.WithoutOperators()
+	}
+	handler.WriteJSON(w, http.StatusOK, out)
 }
 
 // Stats 事件统计
@@ -158,7 +162,7 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetAIOpsIncidentStats(r.Context(), clusterID, since)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "统计事件失败", err)
 		return
 	}
 
@@ -184,4 +188,18 @@ func parsePeriod(period string) time.Time {
 	}
 
 	return now.AddDate(0, 0, -7)
+}
+
+// withoutOperatorsUnless 看不到「谁做的」的人，列表里的处理人只留认领时间
+func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
+	if handler.CanSeeOperators(r) {
+		return list
+	}
+	out := make([]*aiops.Incident, len(list))
+	for i, inc := range list {
+		if inc != nil {
+			out[i] = inc.WithoutOperators()
+		}
+	}
+	return out
 }

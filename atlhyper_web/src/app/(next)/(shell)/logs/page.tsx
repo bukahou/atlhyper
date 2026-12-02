@@ -45,9 +45,11 @@ export default function LogsPage() {
   const [service, setService] = useState("");
   const [namespace, setNamespace] = useState("");
   const [limit, setLimit] = useState(PAGE);
+  // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
+  const canSearch = can("logs.read");
   const filter = {
     ...uiRangeParams(range),
-    ...(search ? { search } : {}),
+    ...(search && canSearch ? { search } : {}),
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
     ...(service ? { services: [service] } : {}),
     ...(namespace ? { namespace } : {}),
@@ -76,8 +78,9 @@ export default function LogsPage() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && reset(() => setSearch(draft.trim()))}
-            placeholder={s.search}
-            aria-label={s.search}
+            placeholder={canSearch ? s.search : s.searchLocked}
+            aria-label={canSearch ? s.search : s.searchLocked}
+            disabled={!canSearch}
             autoComplete="off"
           />
           <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{s.ask}</Btn>

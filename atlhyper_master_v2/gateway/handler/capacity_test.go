@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -61,6 +63,7 @@ func (f *fakeCapacity) ProposePlan(_ context.Context, _ string, w model.Capacity
 }
 
 func TestCapacity_Responses(t *testing.T) {
+	level := middleware.RoleAdmin
 	serve := func(svc capacity.Capacity, method, path string) *httptest.ResponseRecorder {
 		h := NewCapacityHandler(svc)
 		mux := http.NewServeMux()
@@ -69,7 +72,8 @@ func TestCapacity_Responses(t *testing.T) {
 		mux.HandleFunc("GET /api/v2/capacity/rightsizing", h.Rightsizing)
 		mux.HandleFunc("POST /api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", h.ProposePlan)
 		rec := httptest.NewRecorder()
-		mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader("")))
+		req := httptest.NewRequest(method, path, strings.NewReader(""))
+		mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
 		return rec
 	}
 	f := &fakeCapacity{}
@@ -84,6 +88,14 @@ func TestCapacity_Responses(t *testing.T) {
 		}
 		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes())
 	}
+	// 表 0 级可看，附带的方案要 1 级（与 /plans 同一条）
+	level = middleware.RoleMember
+	var guest struct{ Plans []json.RawMessage }
+	if rec := serve(f, http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1"); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &guest) != nil || guest.Plans == nil || len(guest.Plans) != 0 {
+		t.Errorf("访客应拿到空的方案列表：%d %s", rec.Code, rec.Body)
+	}
+	level = middleware.RoleAdmin
+
 	if f.key != "volume:data:db" {
 		t.Errorf("key 原样交给服务：%q", f.key)
 	}

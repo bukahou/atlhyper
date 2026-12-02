@@ -2,11 +2,13 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -89,5 +91,29 @@ func TestPlans_Responses(t *testing.T) {
 	h.List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/plans?cluster_id=c1", nil))
 	if rec.Code != http.StatusOK || rec.Body.String() == "" {
 		t.Errorf("没接上的列表：%d %s", rec.Code, rec.Body)
+	}
+}
+
+// 1 级看得到谁批准的，看不到调查写的标题与理由；2 级都看得到
+func TestPlans_RedactedByLevel(t *testing.T) {
+	get := func(level int) map[string]any {
+		h := NewPlansHandler(&fakePlanner{plan: fullPlan()})
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/plans/{id}", h.Get)
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/plans/plan-1", nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var body map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return body
+	}
+	viewer := get(middleware.RoleViewer)
+	if viewer["approvedBy"] != "alice" || viewer["title"] != "" || viewer["rationale"] != "" || viewer["reasonHidden"] != true {
+		t.Errorf("1 级：%v %v %v %v", viewer["approvedBy"], viewer["title"], viewer["rationale"], viewer["reasonHidden"])
+	}
+	op := get(middleware.RoleOperator)
+	if op["title"] != "调大内存" || op["reasonHidden"] != false {
+		t.Errorf("2 级：%v %v", op["title"], op["reasonHidden"])
 	}
 }

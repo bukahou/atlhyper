@@ -384,7 +384,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 			Namespace:   primaryMapping.Namespace,
 			Paths:       paths,
 			IngressName: primaryMapping.IngressName,
-			Target:      resolveTarget(targetMap, serviceKey),
+			Target:      resolveTarget(targetMap, domain), // 目标按域名存：入口下每个服务按这个入口的目标判
 			Status:      statusUnknown,
 		}
 

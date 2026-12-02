@@ -40,7 +40,7 @@ export function OwnerBar({ incidentId, owner, active, waitingSeconds }: { incide
     <div className="owner-bar c12">
       <Icon name="user" />
       <span className="mut2">{s.label}</span>
-      <b>{owner ? fill(s.current, { name: owner.name, time: shortDateTime(owner.claimedAt, now) }) : s.none}</b>
+      <b>{owner ? fill(s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : s.none}</b>
       {!owner && waitingSeconds != null && <span className="hot">{fill(s.waiting, { d: durationLabel(waitingSeconds, t.ui.incidents.duration) })}</span>}
       {manage && (
         <span className="row wrap owner-acts">

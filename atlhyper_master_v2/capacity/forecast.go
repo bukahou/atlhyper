@@ -94,6 +94,9 @@ func tQuantile90(df int) float64 {
 	return 1.2816
 }
 
+// maxEtaDays 预计用完的天数超过这个就算「不会满」：十年后的线性外推没有意义，换算日期也会溢出
+const maxEtaDays = 3650
+
 // forecastOf 由每天的最大值（百分比）算一行预测与往后推的曲线；today 是计算当天（UTC）
 func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, today time.Time, p model.CapacityParams) model.CapacityForecastDetail {
 	detail := model.CapacityForecastDetail{History: history, Projection: []model.CapacityProjectionPoint{}, AlertLine: p.AlertPct}
@@ -110,7 +113,8 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 		item.Eta = model.CapacityEta{State: model.CapacityEtaAlready}
 	case len(history) < p.MinDays || !ok:
 		// 数据不够：不预测（也不给每周涨多少）
-	case f.slope <= 0:
+	case round1(f.slope*7) <= 0 || (fullPct-item.NowPct)/f.slope > maxEtaDays:
+		// 在降、持平（用量不变时浮点误差会给出极小的正斜率），或要很多年才满：都算不会满
 		weekly := round1(f.slope * 7)
 		item.WeeklyGrowthPct = &weekly
 		item.Eta = model.CapacityEta{State: model.CapacityEtaNever}
@@ -120,7 +124,7 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 		left := fullPct - item.NowPct
 		days := round1(left / f.slope)
 		item.Eta = model.CapacityEta{State: model.CapacityEtaDays, Days: &days, Earliest: dayAfter(today, left/f.high)}
-		if f.low > 0 {
+		if f.low > 0 && left/f.low <= maxEtaDays {
 			item.Eta.Latest = dayAfter(today, left/f.low)
 		}
 		detail.FullAt = dayAfter(today, left/f.slope)

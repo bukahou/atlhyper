@@ -23,7 +23,6 @@ const (
 	actorSystem    = "atlhyper"
 	commandTimeout = 60 * time.Second
 	watchTick      = 30 * time.Second
-	sourceReport   = "investigation"
 )
 
 // PlanService Planner 的实现
@@ -115,7 +114,7 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			log.Warn("分析建议里的改动不合格，不建方案", "incident", incidentID, "title", p.Title, "err", err)
 			continue
 		}
-		plan := &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: sourceReport, ReportID: reportID,
+		plan := &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceInvestigation, ReportID: reportID,
 			Title: p.Title, Rationale: p.Rationale, Change: *p.Change}
 		created, err := s.create(ctx, plan)
 		if err != nil {

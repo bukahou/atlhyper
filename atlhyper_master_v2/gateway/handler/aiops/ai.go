@@ -77,7 +77,7 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 
 	conv, err := h.aiService.CreateConversation(r.Context(), userID, req.ClusterID, title)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "新建对话失败", err)
 		return
 	}
 
@@ -97,7 +97,7 @@ func (h *AIHandler) listConversations(w http.ResponseWriter, r *http.Request) {
 
 	convs, err := h.aiService.GetConversations(r.Context(), userID, limit, offset)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取对话失败", err)
 		return
 	}
 
@@ -255,5 +255,5 @@ func writeConversationError(w http.ResponseWriter, err error) {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	handler.WriteError(w, http.StatusInternalServerError, err.Error())
+	handler.WriteInternalError(w, "处理对话失败", err)
 }

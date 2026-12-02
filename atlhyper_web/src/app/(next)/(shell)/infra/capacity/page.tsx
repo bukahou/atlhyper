@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useCan } from "@/hooks/useCan";
 import { MOCK_CAPACITY_DETAIL, MOCK_CAPACITY_FORECASTS, MOCK_CAPACITY_RIGHTSIZING } from "@/mock/capacity";
 import { capacityForecastQuery, capacityForecastsQuery, capacityRightsizingQuery } from "@/queries/capacity";
 import { insightQuery } from "@/queries/insight";
@@ -24,6 +25,7 @@ import { PlanList } from "@/ui/plans/PlanList";
 import { useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 import { CapacityStats } from "./_parts/CapacityStats";
 import { ForecastChartCard } from "./_parts/ForecastChartCard";
@@ -37,6 +39,7 @@ export default function CapacityPage() {
   useCrumbs([{ label: infra.crumb, href: paths.infra() }, { label: s.crumb }]);
   const mode = useSettingsMode("metrics.read");
   const real = mode === "real";
+  const can = useCan();
   const loginHref = useLoginHref();
   const now = useNow(60_000);
   const { clusterId } = useCurrentCluster();
@@ -86,7 +89,9 @@ export default function CapacityPage() {
           )}
         </Card>
         <Card title={s.plans.title} aside={<span>{s.plans.aside}</span>} className="c12">
-          {real ? (
+          {real && !can("commands.read") ? (
+            <Locked need="commands.read" />
+          ) : real ? (
             <QueryBlock query={rightsizing} requireCluster isEmpty={(d) => d.plans.length === 0} empty={s.plans.none}>
               {(d) => <PlanList plans={d.plans} />}
             </QueryBlock>

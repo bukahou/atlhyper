@@ -48,6 +48,7 @@ export const uiZh = {
     copy: "复制",
     copied: "已复制",
     login: "登录",
+    sessionExpired: "登录已过期，需要的内容已上锁。重新登录后回到这一页。",
     working: "正在处理…",
     saved: "已保存",
     enabled: "已启用",

@@ -31,6 +31,12 @@ const (
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
 )
 
+// 方案的来源
+const (
+	PlanSourceInvestigation = "investigation" // 调查报告里的建议（标题与理由是 AI 写的）
+	PlanSourceCapacity      = "capacity"      // 容量页「生成方案」（标题与理由由规则生成）
+)
+
 // PlanInFlight 处在「批准之后、结束之前」的状态：同一个对象同时只能有一个
 var PlanInFlight = []string{PlanExecuting, PlanWatching, PlanRollingBack}
 
@@ -177,4 +183,25 @@ type ActionPlan struct {
 	ApprovedBy   string          `json:"approvedBy"`
 	ApprovedAt   string          `json:"approvedAt"`
 	Steps        []PlanStep      `json:"steps"`
+	// ReasonHidden 看的人没有查看 AI 分析的权限：AI 写的标题与理由已清空
+	ReasonHidden bool `json:"reasonHidden"`
+}
+
+// Redacted 按看的人能看什么裁剪出的副本（不改原对象）。
+// operators=false：去掉批准人与每一步的操作人；reasoning=false：调查给出的方案清空 AI 写的标题与理由并标 ReasonHidden
+// （容量页建的方案，标题与理由由规则生成，不裁）
+func (p *ActionPlan) Redacted(operators, reasoning bool) *ActionPlan {
+	cp := *p
+	if !operators {
+		cp.ApprovedBy = ""
+		cp.Steps = make([]PlanStep, len(p.Steps))
+		for i, st := range p.Steps {
+			st.Actor = ""
+			cp.Steps[i] = st
+		}
+	}
+	if !reasoning && p.Source == PlanSourceInvestigation {
+		cp.Title, cp.Rationale, cp.ReasonHidden = "", "", true
+	}
+	return &cp
 }

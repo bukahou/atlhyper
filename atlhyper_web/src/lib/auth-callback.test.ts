@@ -10,7 +10,7 @@ describe("parseAuthCallbackFragment", () => {
 
   it("没有 next 或 next 不安全 → 回首页", () => {
     expect(parseAuthCallbackFragment("#token=t")).toEqual({ kind: "success", token: "t", next: "/" });
-    for (const bad of ["//evil.example.com", "/\\evil.example.com", "https://evil.example.com", "javascript:alert(1)"]) {
+    for (const bad of ["//evil.example.com", "/\\evil.example.com", "https://evil.example.com", "javascript:alert(1)", "/\t/evil.example.com"]) {
       const r = parseAuthCallbackFragment(`#token=t&next=${encodeURIComponent(bad)}`);
       expect(r).toEqual({ kind: "success", token: "t", next: "/" });
     }

@@ -1884,7 +1884,7 @@ export interface components {
             clusterId: string;
             incidentId: string;
             /** @enum {string} */
-            source: "investigation" | "manual";
+            source: "investigation" | "capacity";
             /** Format: int64 */
             reportId: number;
             title: string;
@@ -1920,6 +1920,8 @@ export interface components {
                 /** @enum {string} */
                 code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
             }[];
+            /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
+            reasonHidden: boolean;
         };
         PostmortemSections: {
             summary: string;

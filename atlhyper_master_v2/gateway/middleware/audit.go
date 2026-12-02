@@ -81,6 +81,7 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 			r = r.WithContext(ctx)
 			next.ServeHTTP(rw, r)
 			commandID := note.CommandID()
+			subject, outcome := note.snapshot()
 
 			var sanitizedBody string
 			if captured != nil {
@@ -100,6 +101,13 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 				userID, _ := GetUserID(r.Context())
 				username, _ := GetUsername(r.Context())
 				role, _ := GetRole(r.Context())
+				if subject != nil {
+					userID, username, role = subject.userID, subject.username, subject.role
+				}
+				success := rw.statusCode >= 200 && rw.statusCode < 300
+				if outcome != nil {
+					success = *outcome
+				}
 
 				log := &database.AuditLog{
 					Timestamp:   start,
@@ -113,7 +121,7 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					Path:        r.URL.Path, // 只记路径：查询串可能带凭据
 					RequestBody: sanitizedBody,
 					StatusCode:  rw.statusCode,
-					Success:     rw.statusCode >= 200 && rw.statusCode < 300,
+					Success:     success,
 					IP:          ip,
 					UserAgent:   r.Header.Get("User-Agent"),
 					DurationMs:  time.Since(start).Milliseconds(),

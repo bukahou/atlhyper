@@ -87,3 +87,32 @@ func TestDomains_NoRequestsNotCounted(t *testing.T) {
 		t.Errorf("预算最紧的不是没有数据的入口：%+v", b)
 	}
 }
+
+// mappedSource 有路由映射：入口下面挂着后端服务
+type mappedSource struct{ *fakeSource }
+
+func (m mappedSource) GetSLOAllDomains(context.Context, string) ([]string, error) {
+	return []string{"shop.example.com"}, nil
+}
+func (m mappedSource) GetSLORouteMappingsByDomain(context.Context, string, string) ([]*model.SLORouteMapping, error) {
+	return []*model.SLORouteMapping{{Domain: "shop.example.com", PathPrefix: "/", ServiceKey: "shop/web", ServiceName: "web", Namespace: "shop"}}, nil
+}
+
+// 有路由映射时，入口下每个服务的达标判断也按这个域名的目标（目标按域名存，不按服务键）
+func TestDomains_MappedServicesUseDomainTarget(t *testing.T) {
+	resp, err := Domains(context.Background(), mappedSource{fallbackSource()}, "c1", slomodel.DefaultWindow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop := domainOf(t, resp, "shop.example.com")
+	if len(shop.Services) != 1 {
+		t.Fatalf("服务：%+v", shop.Services)
+	}
+	svc := shop.Services[0]
+	if svc.Target == nil || svc.Target.P95Latency != 400 {
+		t.Errorf("服务应用域名的目标：%+v", svc.Target)
+	}
+	if svc.Status != statusHealthy || shop.Status != statusHealthy {
+		t.Errorf("P95 350 毫秒在目标 400 以内，服务与入口都应达标：%s / %s", svc.Status, shop.Status)
+	}
+}

@@ -1,0 +1,21 @@
+package handler
+
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
+
+// 两条裁剪规则只在这里定：
+//   - 「谁做的」（处理人、批准人、操作人、修改人、转交留言）与方案本身：与变更记录的操作人、指令历史同一条权限（1 级）
+//   - 方案里 AI 写的标题与理由：与调查报告同级（2 级）
+const (
+	PermOperatorsRead   = middleware.PermCommandsRead
+	PermAIReasoningRead = middleware.PermAIAnalyze
+)
+
+// CanSeeOperators 这次请求的人能不能看「谁做的」与方案
+func CanSeeOperators(r *http.Request) bool { return callerCan(r, PermOperatorsRead) }
+
+// CanSeeAIReasoning 这次请求的人能不能看方案里 AI 写的标题与理由
+func CanSeeAIReasoning(r *http.Request) bool { return callerCan(r, PermAIReasoningRead) }
