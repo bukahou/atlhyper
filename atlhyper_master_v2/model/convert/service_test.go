@@ -73,51 +73,6 @@ func TestServiceItem_NoPorts(t *testing.T) {
 	}
 }
 
-func TestServiceDetail_FieldMapping(t *testing.T) {
-	src := &cluster.Service{
-		Summary: cluster.ServiceSummary{
-			Name:      "api",
-			Namespace: "prod",
-			Type:      "LoadBalancer",
-			CreatedAt: time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC),
-			Age:       "30d",
-			Badges:    []string{"external"},
-		},
-		Ports: []cluster.ServicePort{
-			{Port: 443, Protocol: "TCP", TargetPort: "8443", AppProtocol: "https"},
-		},
-		Selector: map[string]string{"app": "api"},
-		Network: cluster.ServiceNetwork{
-			ClusterIPs:            []string{"10.96.0.5"},
-			ExternalTrafficPolicy: "Local",
-		},
-		Spec: cluster.ServiceSpec{
-			SessionAffinity: "ClientIP",
-		},
-		Backends: &cluster.ServiceBackends{
-			Summary: cluster.BackendSummary{Ready: 3, Total: 3},
-		},
-	}
-
-	d := ServiceDetail(src)
-
-	if d.Type != "LoadBalancer" {
-		t.Errorf("Type = %q, want %q", d.Type, "LoadBalancer")
-	}
-	if len(d.Ports) != 1 || d.Ports[0].AppProtocol != "https" {
-		t.Errorf("Ports not mapped correctly")
-	}
-	if d.SessionAffinity != "ClientIP" {
-		t.Errorf("SessionAffinity = %q, want %q", d.SessionAffinity, "ClientIP")
-	}
-	if d.ExternalTrafficPolicy != "Local" {
-		t.Errorf("ExternalTrafficPolicy = %q, want %q", d.ExternalTrafficPolicy, "Local")
-	}
-	if d.Backends == nil {
-		t.Error("Backends should not be nil")
-	}
-}
-
 func TestServiceItems_NilInput(t *testing.T) {
 	result := ServiceItems(nil)
 	if result == nil {

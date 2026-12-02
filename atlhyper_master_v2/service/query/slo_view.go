@@ -12,11 +12,6 @@ func (q *QueryService) GetSLODomains(ctx context.Context, clusterID, timeRange s
 	return sloview.Domains(ctx, q, clusterID, timeRange)
 }
 
-// GetSLODomainDetail 单个 SLO 入口
-func (q *QueryService) GetSLODomainDetail(ctx context.Context, clusterID, host, timeRange string) (*model.DomainSLO, error) {
-	return sloview.Detail(ctx, q, clusterID, host, timeRange)
-}
-
 // GetSLODomainHistory SLO 入口的历史
 func (q *QueryService) GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
 	return sloview.History(ctx, q, clusterID, host, timeRange)

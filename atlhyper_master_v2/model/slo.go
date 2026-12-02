@@ -141,18 +141,6 @@ type SLODomainHistoryResponse struct {
 	History []SLODomainHistoryItem `json:"history"`
 }
 
-// SLOStatusHistoryItem 状态变更历史项
-type SLOStatusHistoryItem struct {
-	Host                 string  `json:"host"`
-	TimeRange            string  `json:"timeRange"`
-	OldStatus            string  `json:"oldStatus"`
-	NewStatus            string  `json:"newStatus"`
-	Availability         float64 `json:"availability"`
-	P95Latency           int     `json:"p95Latency"`
-	ErrorBudgetRemaining float64 `json:"errorBudgetRemaining"`
-	ChangedAt            string  `json:"changedAt"`
-}
-
 // ==================== 延迟分布 API 类型 ====================
 
 // LatencyBucket 延迟分布桶
@@ -211,15 +199,6 @@ type UpdateSLOTargetRequest struct {
 	P95LatencyTarget   int     `json:"p95LatencyTarget"`
 }
 
-// SLOQueryParams SLO 查询参数
-type SLOQueryParams struct {
-	ClusterID string `form:"cluster_id"`
-	TimeRange string `form:"time_range"` // "1d", "7d", "30d"
-	Host      string `form:"host"`
-	Limit     int    `form:"limit"`
-	Offset    int    `form:"offset"`
-}
-
 // ==================== SLO 路由映射 API 响应类型 ====================
 
 // SLORouteMapping SLO 路由映射（Service 层返回类型，不暴露 database 层）
@@ -235,55 +214,3 @@ type SLORouteMapping struct {
 }
 
 // ==================== 服务网格 API 响应类型 ====================
-
-// ServiceMeshTopologyResponse 服务拓扑响应
-type ServiceMeshTopologyResponse struct {
-	Nodes []ServiceNodeResponse `json:"nodes"`
-	Edges []ServiceEdgeResponse `json:"edges"`
-}
-
-// ServiceNodeResponse 服务节点响应
-type ServiceNodeResponse struct {
-	ID            string  `json:"id"` // "namespace/name"
-	Name          string  `json:"name"`
-	Namespace     string  `json:"namespace"`
-	RPS           float64 `json:"rps"`
-	AvgLatencyMs  float64 `json:"avgLatency"`
-	P50LatencyMs  float64 `json:"p50Latency"`
-	P95LatencyMs  float64 `json:"p95Latency"`
-	P99LatencyMs  float64 `json:"p99Latency"`
-	ErrorRate     float64 `json:"errorRate"`
-	Availability  float64 `json:"availability"`
-	Status        string  `json:"status"` // healthy/warning/critical
-	MtlsEnabled   bool    `json:"mtlsEnabled"`
-	TotalRequests int64   `json:"totalRequests"`
-}
-
-// ServiceEdgeResponse 服务拓扑边响应
-type ServiceEdgeResponse struct {
-	Source       string  `json:"source"` // "namespace/name"
-	Target       string  `json:"target"`
-	RPS          float64 `json:"rps"`
-	AvgLatencyMs float64 `json:"avgLatency"`
-	ErrorRate    float64 `json:"errorRate"`
-}
-
-// ServiceDetailResponse 服务详情响应
-type ServiceDetailResponse struct {
-	ServiceNodeResponse
-	History        []ServiceHistoryPoint `json:"history"`
-	Upstreams      []ServiceEdgeResponse `json:"upstreams"`
-	Downstreams    []ServiceEdgeResponse `json:"downstreams"`
-	StatusCodes    []StatusCodeBreakdown `json:"statusCodes"`
-	LatencyBuckets []LatencyBucket       `json:"latencyBuckets"`
-}
-
-// ServiceHistoryPoint 服务历史数据点
-type ServiceHistoryPoint struct {
-	Timestamp    string  `json:"timestamp"`
-	RPS          float64 `json:"rps"`
-	P95LatencyMs float64 `json:"p95Latency"`
-	ErrorRate    float64 `json:"errorRate"`
-	Availability float64 `json:"availability"`
-	MtlsEnabled  bool    `json:"mtlsEnabled"`
-}

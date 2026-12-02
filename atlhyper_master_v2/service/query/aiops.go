@@ -16,30 +16,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
-// GetAIOpsGraph 获取指定集群的依赖图
-func (q *AIOpsQuery) GetAIOpsGraph(ctx context.Context, clusterID string) (*aiops.DependencyGraph, error) {
-	if q.aiopsEngine == nil {
-		return nil, nil
-	}
-	return q.aiopsEngine.GetGraph(clusterID), nil
-}
-
-// GetAIOpsGraphTrace 追踪指定实体的上下游链路
-func (q *AIOpsQuery) GetAIOpsGraphTrace(ctx context.Context, clusterID, fromKey, direction string, maxDepth int) (*aiops.TraceResult, error) {
-	if q.aiopsEngine == nil {
-		return &aiops.TraceResult{}, nil
-	}
-	return q.aiopsEngine.GetGraphTrace(clusterID, fromKey, direction, maxDepth), nil
-}
-
-// GetAIOpsBaseline 获取指定实体的基线状态
-func (q *AIOpsQuery) GetAIOpsBaseline(ctx context.Context, clusterID, entityKey string) (*aiops.EntityBaseline, error) {
-	if q.aiopsEngine == nil {
-		return nil, nil
-	}
-	return q.aiopsEngine.GetBaseline(clusterID, entityKey), nil
-}
-
 // GetAIOpsClusterRisk 获取集群风险评分，附最近 1 小时每分钟的风险分
 func (q *AIOpsQuery) GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error) {
 	if q.aiopsEngine == nil {
@@ -56,22 +32,6 @@ func (q *AIOpsQuery) GetAIOpsClusterRisk(ctx context.Context, clusterID string) 
 	out := *current // 引擎返回的是它内部的那份，不改它
 	out.Series = series
 	return &out, nil
-}
-
-// GetAIOpsEntityRisks 获取实体风险列表
-func (q *AIOpsQuery) GetAIOpsEntityRisks(ctx context.Context, clusterID, sortBy string, limit int) ([]*aiops.EntityRisk, error) {
-	if q.aiopsEngine == nil {
-		return nil, nil
-	}
-	return q.aiopsEngine.GetEntityRisks(clusterID, sortBy, limit), nil
-}
-
-// GetAIOpsEntityRisk 获取单个实体的风险详情
-func (q *AIOpsQuery) GetAIOpsEntityRisk(ctx context.Context, clusterID, entityKey string) (*aiops.EntityRiskDetail, error) {
-	if q.aiopsEngine == nil {
-		return nil, nil
-	}
-	return q.aiopsEngine.GetEntityRisk(clusterID, entityKey), nil
 }
 
 // withPostmortemRules 「等复盘」筛选的规则出自复盘模型：没完成的状态、默认要复盘的严重度
@@ -297,14 +257,6 @@ func (q *AIOpsQuery) GetAIOpsIncidentStats(ctx context.Context, clusterID string
 	return q.aiopsEngine.GetIncidentStats(ctx, clusterID, since), nil
 }
 
-// GetAIOpsIncidentPatterns 获取历史事件模式
-func (q *AIOpsQuery) GetAIOpsIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
-	if q.aiopsEngine == nil {
-		return nil, nil
-	}
-	return q.aiopsEngine.GetIncidentPatterns(ctx, clusterID, entityKey, since), nil
-}
-
 // SummarizeIncident AI 增强：生成事件摘要
 func (q *AIOpsQuery) SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error) {
 	if q.aiopsAI == nil {
@@ -314,13 +266,3 @@ func (q *AIOpsQuery) SummarizeIncident(ctx context.Context, incidentID string) (
 }
 
 // ==================== AI Report ====================
-
-// ListAIReports 查询事件的 AI 分析报告列表
-func (q *AIOpsQuery) ListAIReports(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
-	return q.aiReportRepo.ListByIncident(ctx, incidentID)
-}
-
-// GetAIReport 获取单个 AI 报告详情
-func (q *AIOpsQuery) GetAIReport(ctx context.Context, id int64) (*database.AIReport, error) {
-	return q.aiReportRepo.GetByID(ctx, id)
-}

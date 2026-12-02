@@ -209,13 +209,11 @@ func maxRequestBodyBytes() int64 {
 func (r *Router) registerRoutes() {
 	// 创建 Handlers — 顶层 (package handler)
 	clusterH := handler.NewClusterHandler(r.service)
-	overviewH := handler.NewOverviewHandler(r.service)
 	eventH := handler.NewEventHandler(r.service)
 	opsH := handler.NewOpsHandler(r.service)
 
 	// 创建 Handlers — K8s 资源 (package k8s)
 	podH := k8sHandler.NewPodHandler(r.service)
-	nodeH := k8sHandler.NewNodeHandler(r.service)
 	deploymentH := k8sHandler.NewDeploymentHandler(r.service)
 	daemonsetH := k8sHandler.NewDaemonSetHandler(r.service)
 	statefulsetH := k8sHandler.NewStatefulSetHandler(r.service)
@@ -241,9 +239,6 @@ func (r *Router) registerRoutes() {
 	sloH := sloHandler.NewSLOHandler(r.service, r.service)
 
 	// 创建 Handlers — AIOps (package aiops)
-	aiopsGraphH := aiopsHandler.NewAIOpsGraphHandler(r.service)
-	aiopsBaselineH := aiopsHandler.NewAIOpsBaselineHandler(r.service)
-	aiopsRiskH := aiopsHandler.NewAIOpsRiskHandler(r.service)
 	aiopsIncidentH := aiopsHandler.NewAIOpsIncidentHandler(r.service)
 	aiopsAIH := aiopsHandler.NewAIOpsAIHandler(r.service)
 	if r.analyzeTrigger != nil {
@@ -283,26 +278,24 @@ func (r *Router) registerRoutes() {
 	// 0 级：集群状态与形状（访客 = 成员）
 	// ================================================================
 	for pattern, h := range map[string]http.HandlerFunc{
-		"/api/v2/overview": overviewH.Get,
 		"/api/v2/clusters": clusterH.List,
-		// 资源列表 / 详情
-		"/api/v2/pods": podH.List, "/api/v2/pods/": podH.Get,
-		"/api/v2/nodes": nodeH.List, "/api/v2/nodes/": nodeH.Get,
-		"/api/v2/deployments": deploymentH.List, "/api/v2/deployments/": deploymentH.Get,
-		"/api/v2/daemonsets": daemonsetH.List, "/api/v2/daemonsets/": daemonsetH.Get,
-		"/api/v2/statefulsets": statefulsetH.List, "/api/v2/statefulsets/": statefulsetH.Get,
-		"/api/v2/services": serviceH.List, "/api/v2/services/": serviceH.Get,
-		"/api/v2/ingresses": ingressH.List, "/api/v2/ingresses/": ingressH.Get,
-		"/api/v2/jobs": jobH.List, "/api/v2/jobs/": jobH.Get,
-		"/api/v2/cronjobs": cronjobH.List, "/api/v2/cronjobs/": cronjobH.Get,
-		"/api/v2/pvs": pvH.List, "/api/v2/pvs/": pvH.Get,
-		"/api/v2/pvcs": pvcH.List, "/api/v2/pvcs/": pvcH.Get,
-		"/api/v2/network-policies": networkPolicyH.List, "/api/v2/network-policies/": networkPolicyH.Get,
-		"/api/v2/resource-quotas": resourceQuotaH.List, "/api/v2/resource-quotas/": resourceQuotaH.Get,
-		"/api/v2/limit-ranges": limitRangeH.List, "/api/v2/limit-ranges/": limitRangeH.Get,
-		"/api/v2/service-accounts": serviceAccountH.List, "/api/v2/service-accounts/": serviceAccountH.Get,
-		"/api/v2/configmaps": configmapH.List, // 仅列表（名字与键数），详情见 2 级
-		"/api/v2/namespaces": namespaceH.List, "/api/v2/namespaces/": namespaceH.Get,
+		// 资源列表（单个对象的详情由各页按列表的行与抽屉取，不再有单独的详情接口）
+		"/api/v2/pods":             podH.List,
+		"/api/v2/deployments":      deploymentH.List,
+		"/api/v2/daemonsets":       daemonsetH.List,
+		"/api/v2/statefulsets":     statefulsetH.List,
+		"/api/v2/services":         serviceH.List,
+		"/api/v2/ingresses":        ingressH.List,
+		"/api/v2/jobs":             jobH.List,
+		"/api/v2/cronjobs":         cronjobH.List,
+		"/api/v2/pvs":              pvH.List,
+		"/api/v2/pvcs":             pvcH.List,
+		"/api/v2/network-policies": networkPolicyH.List,
+		"/api/v2/resource-quotas":  resourceQuotaH.List,
+		"/api/v2/limit-ranges":     limitRangeH.List,
+		"/api/v2/service-accounts": serviceAccountH.List,
+		"/api/v2/configmaps":       configmapH.List, // 仅列表（名字与键数），详情见 2 级
+		"/api/v2/namespaces":       namespaceH.List,
 	} {
 		// 统一套 env 字面值裁剪：无 workload.env.read 时剥掉任意层级 envs[].value
 		r.route(mGet, pClusterRead, pattern, middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, h))
@@ -311,7 +304,6 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pEventsRead, "/api/v2/events", eventH.List)
 	r.route(mGet, pEventsRead, "/api/v2/events/by-resource", eventH.ListByResource)
 
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics", nodeMetricsH.Route)
 	capacityH := handler.NewCapacityHandler(r.capacity)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts", capacityH.Forecasts)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
@@ -324,20 +316,14 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute) // {name}/series
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/compare", observeH.MetricsCompare)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
 
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // V2: 按真实域名
-	r.route(mGet, pSLORead, "/api/v2/slo/domains/detail", sloH.DomainDetail)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
 	r.route(mGet, pSLORead, "/api/v2/slo/targets", sloH.Targets)
-	r.route(mGet, pSLORead, "/api/v2/slo/status-history", sloH.StatusHistory)
-	r.route(mGet, pSLORead, "/api/v2/observe/slo/summary", observeH.SLOSummary)
-	r.route(mGet, pSLORead, "/api/v2/observe/slo/ingress", observeH.SLOIngress)
-	r.route(mGet, pSLORead, "/api/v2/observe/slo/timeseries", observeH.SLOTimeSeries)
 
 	probesH := handler.NewProbesHandler(r.probes)
 	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
@@ -349,12 +335,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", servicesH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", servicesH.Map)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", servicesH.Detail)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services", handler.WithFromTo(observeH.TracesServices))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/", observeH.APMServiceSeries)
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/stats", handler.WithFromTo(observeH.TracesStats))
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/topology", handler.WithFromTo(observeH.TracesTopology))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/operations", handler.WithFromTo(observeH.TracesOperations))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.route(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
 	// 服务的运行时（S2）：服务自己上报的运行时指标，聚合值（0 级）
@@ -363,16 +345,9 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/summary", observeH.LogsSummary)
 	r.route(mGet, pLogsStatsRead, "/api/v2/observe/logs/histogram", handler.WithFromTo(observeH.LogsHistogram))
 
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/graph", aiopsGraphH.Graph)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/graph/trace", aiopsGraphH.Trace)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/baseline", aiopsBaselineH.Baseline)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/risk/cluster", aiopsRiskH.ClusterRisk)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/risk/entities", aiopsRiskH.EntityRisks)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/risk/entity", aiopsRiskH.EntityRisk)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents", aiopsIncidentH.List)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/stats", aiopsIncidentH.Stats)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/overview", aiopsIncidentH.Overview)
-	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/patterns", aiopsIncidentH.Patterns)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
 	r.route(mGet, pAIAnalyze, "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
@@ -412,7 +387,6 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pTracesRead, "/api/v2/observe/traces/", observeH.TracesDetail)
 	r.route(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
 
-	r.route(mGet, pCommandsRead, "/api/v2/commands/history", commandH.ListHistory)
 	r.route(mGet, pCommandsRead, "/api/v2/commands/", commandH.GetStatus)
 
 	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
@@ -479,7 +453,6 @@ func (r *Router) registerRoutes() {
 	// 通知设置：策略、当前告警、送达记录、接收人、路由规则、静默（读写同一权限；非 GET 一律审计）
 	r.route(mGet, pNotifyManage, "/api/v2/notify/policy", notifyH.GetPolicy)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/policy", "update", "notify_policy", notifyH.UpdatePolicy)
-	r.route(mGet, pNotifyManage, "/api/v2/notify/alerts", notifyH.ListAlerts)
 	conditionsH := handler.NewConditionsHandler(r.conditions)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/conditions", conditionsH.List)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", "alert_condition", conditionsH.Create)
@@ -519,18 +492,11 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", "slo_target", sloH.Targets)
 
 	// AIOps AI 增强（有 LLM 调用成本）
-	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/summarize", "execute", "ai_summary", aiopsAIH.Summarize)
-	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/recommend", "execute", "ai_recommendation", aiopsAIH.Recommend)
-	r.route(mGet, pAIAnalyze, "/api/v2/aiops/ai/reports", aiopsAIH.ReportsHandler)
-	r.routeAudited(mGet, pAIAnalyze, "/api/v2/aiops/ai/reports/", "read", "ai_report", aiopsAIH.ReportDetailHandler)
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)
-	r.route(mGet, pAIAnalyze, "/api/v2/aiops/ai/analyze/status", aiopsAIH.AnalyzeStatus)
 
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/providers", aiProviderH.ProvidersHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/settings", aiProviderH.SettingsHandler)
-	r.route(mGet, pAISettingsRead, "/api/v2/ai/roles", aiProviderH.RolesOverviewHandler)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
-	r.route(mGet, pAISettingsRead, "/api/v2/ai/reports", aiProviderH.AIReportsHandler)
 	autonomyH := handler.NewAutonomyHandler(r.autonomy)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)
 
@@ -558,8 +524,6 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/", "delete", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/settings", "update", "ai_settings", aiProviderH.SettingsHandler)
-	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/settings", "update", "ai_settings", aiProviderH.SettingsHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/", "update", "ai_budget", aiProviderH.BudgetHandler)
 
 	// 集群注册表与 Agent 令牌。路径参数 {clusterId} 由 handler 用 PathValue 取出；
@@ -584,7 +548,6 @@ func (r *Router) registerRoutes() {
 		r.routeAudited(mPost, pGitHubManage, "/api/github/connect", "create", "github", githubH.Connect)
 		r.routeAudited(mDelete, pGitHubManage, "/api/github/disconnect", "delete", "github", githubH.Disconnect)
 		r.route(mGet, pGitHubManage, "/api/github/repos", githubH.Repos)
-		r.route(mGet, pGitHubManage, "/api/github/repos/{owner}/{repo}/dirs", githubH.RepoDirs)
 		r.routeAudited(mPut, pGitHubManage, "/api/github/repos/{owner}/{repo}/services", "update", "github_repo_services", githubH.SetRepoServices)
 	} else {
 		r.route(mGet, pGitHubStatusRead, "/api/github/connection", settingsHandler.GitHubNotConfigured)

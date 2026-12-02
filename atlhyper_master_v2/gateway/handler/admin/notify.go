@@ -34,7 +34,6 @@ const (
 type NotifyQuery interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
-	ListNotifyAlerts(ctx context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
 	GetNotifyReceiver(ctx context.Context, id int64) (*model.NotifyReceiver, error)
@@ -115,32 +114,6 @@ func (h *NotifyHandler) UpdatePolicy(w http.ResponseWriter, r *http.Request) {
 }
 
 // ==================== 当前告警与送达记录 ====================
-
-// ListAlerts 告警列表
-// GET /api/v2/notify/alerts?status=firing|resolved&cluster_id=&limit=&offset=
-func (h *NotifyHandler) ListAlerts(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	status := query.Get("status")
-	if !oneOf(status, "", "firing", "resolved") {
-		handler.WriteError(w, http.StatusBadRequest, "status 须为 firing 或 resolved")
-		return
-	}
-	limit, offset, ok := parseNotifyPage(w, r)
-	if !ok {
-		return
-	}
-	alerts, total, err := h.querySvc.ListNotifyAlerts(r.Context(), model.NotifyAlertQuery{
-		Status: status, ClusterID: handler.ClusterIDFromQuery(r), Limit: limit, Offset: offset,
-	})
-	if err != nil {
-		h.writeError(w, "获取告警列表失败", err)
-		return
-	}
-	if alerts == nil {
-		alerts = []model.NotifyAlert{}
-	}
-	writeNotifyList(w, alerts, total)
-}
 
 // ListDeliveries 送达记录
 // GET /api/v2/notify/deliveries?fingerprint=&status=&limit=&offset=

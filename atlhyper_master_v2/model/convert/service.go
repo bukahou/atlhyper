@@ -45,46 +45,6 @@ func ServiceItems(src []cluster.Service) []model.ServiceItem {
 	return result
 }
 
-// ServiceDetail 转换为详情（扁平 + 嵌套）
-func ServiceDetail(src *cluster.Service) model.ServiceDetail {
-	ports := make([]model.ServicePortResponse, len(src.Ports))
-	for i, p := range src.Ports {
-		ports[i] = model.ServicePortResponse{
-			Name:        p.Name,
-			Protocol:    p.Protocol,
-			Port:        p.Port,
-			TargetPort:  p.TargetPort,
-			NodePort:    p.NodePort,
-			AppProtocol: p.AppProtocol,
-		}
-	}
-
-	return model.ServiceDetail{
-		Name:      src.Summary.Name,
-		Namespace: src.Summary.Namespace,
-		Type:      src.Summary.Type,
-		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Age:       src.Summary.Age,
-
-		Selector: src.Selector,
-		Ports:    ports,
-
-		ClusterIPs:          src.Network.ClusterIPs,
-		ExternalIPs:         src.Network.ExternalIPs,
-		LoadBalancerIngress: src.Network.LoadBalancerIngress,
-
-		SessionAffinity:       src.Spec.SessionAffinity,
-		ExternalTrafficPolicy: src.Network.ExternalTrafficPolicy,
-		InternalTrafficPolicy: src.Network.InternalTrafficPolicy,
-
-		IPFamilies:     src.Network.IPFamilies,
-		IPFamilyPolicy: src.Network.IPFamilyPolicy,
-
-		Backends: src.Backends,
-		Badges:   src.Summary.Badges,
-	}
-}
-
 // formatServicePorts 格式化端口为字符串，如 "80:30080/TCP→8080, 443/TCP→8443"
 func formatServicePorts(ports []cluster.ServicePort) string {
 	if len(ports) == 0 {

@@ -86,20 +86,6 @@ func (q *NotifyQuery) GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, err
 	return &view, nil
 }
 
-// ListNotifyAlerts 告警列表（开始时间新的在前）与符合条件的总数
-func (q *NotifyQuery) ListNotifyAlerts(ctx context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error) {
-	filter := database.NotifyAlertQueryOpts{Status: opts.Status, ClusterID: opts.ClusterID, Limit: opts.Limit, Offset: opts.Offset}
-	rows, err := q.notify.Alerts.List(ctx, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	total, err := q.notify.Alerts.Count(ctx, filter)
-	if err != nil {
-		return nil, 0, err
-	}
-	return convert.NotifyAlertItems(rows), total, nil
-}
-
 // ListNotifyDeliveries 送达记录（新的在前）与符合条件的总数
 func (q *NotifyQuery) ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {
 	filter := database.NotifyDeliveryQueryOpts{Fingerprint: opts.Fingerprint, Status: opts.Status, Limit: opts.Limit, Offset: opts.Offset}

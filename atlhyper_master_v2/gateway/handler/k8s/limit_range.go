@@ -4,7 +4,6 @@ package k8s
 
 import (
 	"net/http"
-	"strings"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model/convert"
@@ -49,47 +48,4 @@ func (h *LimitRangeHandler) List(w http.ResponseWriter, r *http.Request) {
 		"data":    items,
 		"total":   len(items),
 	})
-}
-
-// Get 获取单个 LimitRange 详情
-// GET /api/v2/limit-ranges/{name}?cluster_id=xxx&namespace=xxx
-func (h *LimitRangeHandler) Get(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
-
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/limit-ranges/")
-	name := strings.TrimSuffix(path, "/")
-	if name == "" {
-		handler.WriteError(w, http.StatusBadRequest, "limit range name is required")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
-		return
-	}
-
-	namespace := r.URL.Query().Get("namespace")
-
-	ranges, err := h.svc.GetLimitRanges(r.Context(), clusterID, namespace)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "查询 LimitRange 失败")
-		return
-	}
-
-	for i := range ranges {
-		if ranges[i].Name == name {
-			detail := convert.LimitRangeDetail(&ranges[i])
-			handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-				"message": "获取成功",
-				"data":    detail,
-			})
-			return
-		}
-	}
-
-	handler.WriteError(w, http.StatusNotFound, "LimitRange not found")
 }

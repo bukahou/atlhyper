@@ -63,38 +63,3 @@ func jobStart(j *cluster.Job) time.Time {
 	}
 	return j.CreatedAt
 }
-
-// CronJobDetail 转换为详情
-func CronJobDetail(src *cluster.CronJob) model.CronJobDetail {
-	detail := model.CronJobDetail{
-		Name:      src.Name,
-		Namespace: src.Namespace,
-		UID:       src.UID,
-		OwnerKind: src.OwnerKind,
-		OwnerName: src.OwnerName,
-		CreatedAt: src.CreatedAt.Format(timeFormat),
-		Age:       formatAge(src.CreatedAt),
-
-		Schedule:          src.Schedule,
-		Suspend:           src.Suspend,
-		ConcurrencyPolicy: src.ConcurrencyPolicy,
-		ActiveJobs:        src.ActiveJobs,
-
-		SuccessfulJobsHistoryLimit: src.SuccessfulJobsHistoryLimit,
-		FailedJobsHistoryLimit:     src.FailedJobsHistoryLimit,
-
-		LastScheduleTime:   formatTimePtr(src.LastScheduleTime),
-		LastSuccessfulTime: formatTimePtr(src.LastSuccessfulTime),
-		LastScheduleAgo:    formatTimeAgo(src.LastScheduleTime),
-		LastSuccessAgo:     formatTimeAgo(src.LastSuccessfulTime),
-
-		Labels: src.Labels,
-	}
-
-	// Pod 模板
-	if len(src.Template.Containers) > 0 {
-		detail.Template = src.Template
-	}
-
-	return detail
-}

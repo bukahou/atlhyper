@@ -63,15 +63,6 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 	return result, nil
 }
 
-// GetNodes 获取 Node 列表
-func (q *K8sQuery) GetNodes(ctx context.Context, clusterID string) ([]cluster.Node, error) {
-	snapshot, err := q.store.GetSnapshot(clusterID)
-	if err != nil || snapshot == nil {
-		return nil, err
-	}
-	return snapshot.Nodes, nil
-}
-
 // GetDeployments 获取 Deployment 列表
 func (q *K8sQuery) GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error) {
 	snapshot, err := q.store.GetSnapshot(clusterID)

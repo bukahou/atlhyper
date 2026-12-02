@@ -72,7 +72,7 @@ func TestHandlerInvalidParams_ResponseMatchesSpec(t *testing.T) {
 	}
 	schema := doc.Components.Schemas["ObserveFailureResponse"].Value
 	rec := httptest.NewRecorder()
-	(&ObserveHandler{}).TracesServices(rec, httptest.NewRequest("GET", "/api/v2/observe/traces/services", nil))
+	(&ObserveHandler{}).TracesList(rec, httptest.NewRequest("GET", "/api/v2/observe/traces", nil))
 	if rec.Code != 400 {
 		t.Fatalf("缺 cluster_id 应 400，实际 %d", rec.Code)
 	}

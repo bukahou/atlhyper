@@ -144,36 +144,3 @@ func TestIngressItems_NilInput(t *testing.T) {
 		t.Errorf("len = %d, want 0", len(result))
 	}
 }
-
-func TestIngressDetail_FieldMapping(t *testing.T) {
-	src := &cluster.Ingress{
-		Summary: cluster.IngressSummary{
-			Name:         "main",
-			Namespace:    "prod",
-			IngressClass: "traefik",
-			CreatedAt:    time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC),
-			Age:          "30d",
-			Hosts:        []string{"example.com"},
-			TLSEnabled:   true,
-		},
-		Status: cluster.IngressStatus{
-			LoadBalancer: []string{"1.2.3.4"},
-		},
-		Annotations: map[string]string{"traefik.ingress.kubernetes.io/router.tls": "true"},
-	}
-
-	d := IngressDetail(src)
-
-	if d.Class != "traefik" {
-		t.Errorf("Class = %q, want %q", d.Class, "traefik")
-	}
-	if !d.TLSEnabled {
-		t.Error("TLSEnabled = false, want true")
-	}
-	if len(d.LoadBalancer) != 1 || d.LoadBalancer[0] != "1.2.3.4" {
-		t.Errorf("LoadBalancer = %v, want [1.2.3.4]", d.LoadBalancer)
-	}
-	if len(d.Annotations) != 1 {
-		t.Errorf("Annotations count = %d, want 1", len(d.Annotations))
-	}
-}

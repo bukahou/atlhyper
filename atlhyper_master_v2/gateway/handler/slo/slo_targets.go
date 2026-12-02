@@ -70,16 +70,6 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 
 // ==================== 状态历史 ====================
 
-// StatusHistory GET /api/v2/slo/status-history
-// 状态历史不再写入 SQLite，返回空数组
-func (h *SLOHandler) StatusHistory(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, []model.SLOStatusHistoryItem{})
-}
-
 // ==================== 写入校验 ====================
 
 // SLO 目标的取值范围，与前端目标弹窗（SLOTargetModal）的选项一致
