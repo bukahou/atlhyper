@@ -13,6 +13,7 @@ func PVItem(src *cluster.PersistentVolume) model.PVItem {
 		Name:          src.Name,
 		Capacity:      src.Capacity,
 		Phase:         src.Phase,
+		Status:        PVStatus(src.Phase),
 		StorageClass:  src.StorageClass,
 		AccessModes:   src.AccessModes,
 		ReclaimPolicy: src.ReclaimPolicy,

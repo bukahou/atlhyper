@@ -3471,6 +3471,8 @@ export interface components {
             selector: string;
             createdAt: string;
             pods: components["schemas"]["K8sServicePods"] | null;
+            /** @description 后面的 Pod：ready / partial（部分就绪）/ no_ready（一个都没就绪）/ no_pods（选不到 Pod）/ no_selector（不判）/ unknown */
+            status: components["schemas"]["ViewStatus"];
         };
         /** @description 用量占上限的百分比；没有上限或没有用量读数时为 null */
         K8sPodUsage: {

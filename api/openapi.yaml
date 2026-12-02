@@ -7557,7 +7557,7 @@ components:
     K8sServiceItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, clusterIP, ports, protocol, selector, createdAt, pods]
+      required: [name, namespace, type, clusterIP, ports, protocol, selector, createdAt, pods, status]
       properties:
         name:
           type: string
@@ -7579,6 +7579,10 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/K8sServicePods'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ViewStatus'
+          description: 后面的 Pod：ready / partial（部分就绪）/ no_ready（一个都没就绪）/ no_pods（选不到 Pod）/ no_selector（不判）/ unknown
     K8sPodUsage:
       type: object
       additionalProperties: false

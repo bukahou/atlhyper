@@ -14,6 +14,8 @@ type ServiceItem struct {
 	CreatedAt string `json:"createdAt"`
 	// Pods 后面的 Pod（取自 EndpointSlice 的就绪数 / 总数）；没有后端信息时为 null
 	Pods *ServicePods `json:"pods"`
+	// Status 后面的 Pod：ready / partial / no_ready / no_pods / no_selector / unknown
+	Status ViewStatus `json:"status"`
 }
 
 // ServicePods Service 后面有几个 Pod、几个就绪

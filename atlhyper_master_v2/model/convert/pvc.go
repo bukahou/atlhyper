@@ -13,6 +13,7 @@ func PVCItem(src *cluster.PersistentVolumeClaim) model.PVCItem {
 		Name:              src.Name,
 		Namespace:         src.Namespace,
 		Phase:             src.Phase,
+		Status:            PVCStatus(src.Phase),
 		VolumeName:        src.VolumeName,
 		StorageClass:      src.StorageClass,
 		AccessModes:       src.AccessModes,

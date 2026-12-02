@@ -10,14 +10,21 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// IngressItems 展开多个 Ingress 为行列表（1 Ingress → N 行）
-func IngressItems(src []cluster.Ingress) []model.IngressItem {
+// IngressItems 展开多个 Ingress 为行列表（1 Ingress → N 行）；services 用来判每行指向的 Service 在不在、有没有就绪的 Pod
+func IngressItems(src []cluster.Ingress, services []cluster.Service) []model.IngressItem {
 	if src == nil {
 		return []model.IngressItem{}
 	}
+	byKey := make(map[string]*cluster.Service, len(services))
+	for i := range services {
+		byKey[services[i].Summary.Namespace+"/"+services[i].Summary.Name] = &services[i]
+	}
 	var rows []model.IngressItem
 	for i := range src {
-		rows = append(rows, expandIngress(&src[i])...)
+		for _, row := range expandIngress(&src[i]) {
+			row.Status = ingressBackendStatus(byKey[row.Namespace+"/"+row.ServiceName], row.ServiceName)
+			rows = append(rows, row)
+		}
 	}
 	if rows == nil {
 		return []model.IngressItem{}

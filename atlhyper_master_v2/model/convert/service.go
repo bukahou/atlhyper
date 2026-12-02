@@ -22,6 +22,7 @@ func ServiceItem(src *cluster.Service) model.ServiceItem {
 		Selector:  formatSelector(src.Selector),
 		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Pods:      ServicePods(src.Backends),
+		Status:    ServiceStatus(src),
 	}
 }
 
