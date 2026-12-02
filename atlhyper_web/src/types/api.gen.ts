@@ -327,8 +327,185 @@ export interface paths {
         /** 接收人（不含凭据，只说明是否已配置）与「最近一次」发给它的结果 */
         get: operations["listNotifyReceivers"];
         put?: never;
+        /** 新建接收人（审计；Webhook 地址是凭据，只写不读） */
+        post: operations["createNotifyReceiver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 通知策略 */
+        get: operations["getNotifyPolicy"];
+        /** 改通知策略（审计） */
+        put: operations["updateNotifyPolicy"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/smtp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 发件设置（密码只说有没有配置） */
+        get: operations["getNotifySMTP"];
+        /** 改发件设置（审计；密码留空 = 不改） */
+        put: operations["updateNotifySMTP"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 路由规则（按顺序） */
+        get: operations["listNotifyRules"];
+        put?: never;
+        /** 新建路由规则（审计） */
+        post: operations["createNotifyRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改路由规则（审计） */
+        put: operations["updateNotifyRule"];
+        post?: never;
+        /** 删路由规则（审计） */
+        delete: operations["deleteNotifyRule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/rules/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 调整规则顺序（审计） */
+        put: operations["reorderNotifyRules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/rules/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 试匹配：这样一条告警会命中哪条规则、发给谁（只读） */
+        post: operations["matchNotifyRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/silences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 静默（state = pending / active / expired，不给为全部） */
+        get: operations["listNotifySilences"];
+        put?: never;
+        /** 新建静默（审计） */
+        post: operations["createNotifySilence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/silences/{id}/expire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 提前结束静默（审计） */
+        post: operations["expireNotifySilence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/receivers/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 给接收人发一条测试消息（审计） */
+        post: operations["testNotifyReceiver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/receivers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改接收人（审计；Webhook 留空 = 不改） */
+        put: operations["updateNotifyReceiver"];
+        post?: never;
+        /** 删接收人（审计） */
+        delete: operations["deleteNotifyReceiver"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3050,6 +3227,134 @@ export interface components {
             automountServiceAccountToken?: boolean;
             createdAt: string;
             age: string;
+        };
+        NotifyCreateNotifySilenceRequest: {
+            clusterId: string;
+            namespace: string;
+            subject: string;
+            startsAt: string;
+            endsAt: string;
+            comment: string;
+        };
+        NotifyEmailInput: {
+            toAddresses: string[];
+        };
+        NotifyPolicy: {
+            incidentAlertsEnabled: boolean;
+            /** @enum {string} */
+            minSeverity: "low" | "medium" | "high" | "critical";
+            notifyResolved: boolean;
+            warningFlapThreshold: number;
+            groupWaitSeconds: number;
+            groupIntervalSeconds: number;
+            repeatIntervalSeconds: number;
+            k8sEventAlertsEnabled: boolean;
+            defaultReceiverIds: number[];
+        };
+        NotifyReceiverRef: {
+            id: number;
+            name: string;
+            /** @enum {string} */
+            type: "slack" | "email";
+            enabled: boolean;
+        };
+        NotifyReceiverRequest: {
+            name: string;
+            type: string;
+            enabled: boolean | null;
+            slack: components["schemas"]["NotifySlackInput"] | null;
+            email: components["schemas"]["NotifyEmailInput"] | null;
+        };
+        NotifyRule: {
+            id: number;
+            name: string;
+            position: number;
+            enabled: boolean;
+            clusterIds: string[];
+            sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
+            /** @enum {string} */
+            minSeverity: "low" | "medium" | "high" | "critical";
+            receiverIds: number[];
+            groupWaitSeconds: number | null;
+            groupIntervalSeconds: number | null;
+            repeatIntervalSeconds: number | null;
+            createdAt: string;
+            updatedAt: string;
+        };
+        NotifyRuleMatchRequest: {
+            clusterId: string;
+            source: string;
+            severity: string;
+        };
+        NotifyRuleMatchResult: {
+            matchedRule: components["schemas"]["NotifyRuleRef"] | null;
+            receivers: components["schemas"]["NotifyReceiverRef"][];
+            belowMinSeverity: boolean;
+        };
+        NotifyRuleOrderRequest: {
+            ids: number[];
+        };
+        NotifyRuleRef: {
+            id: number;
+            name: string;
+        };
+        NotifyRuleRequest: {
+            name: string;
+            enabled: boolean | null;
+            clusterIds: string[];
+            sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
+            /** @enum {string} */
+            minSeverity: "low" | "medium" | "high" | "critical";
+            receiverIds: number[];
+            groupWaitSeconds: number | null;
+            groupIntervalSeconds: number | null;
+            repeatIntervalSeconds: number | null;
+        };
+        NotifySMTP: {
+            configured: boolean;
+            host: string;
+            port: number;
+            user: string;
+            tls: boolean;
+            fromAddress: string;
+            passwordConfigured: boolean;
+            updatedAt: string | null;
+        };
+        NotifySilence: {
+            id: number;
+            clusterId: string;
+            namespace: string;
+            subject: string;
+            startsAt: string;
+            endsAt: string;
+            comment: string;
+            createdBy: string;
+            createdAt: string;
+            /** @enum {string} */
+            state: "pending" | "active" | "expired";
+        };
+        NotifySlackInput: {
+            webhookUrl: string;
+        };
+        NotifyUpdateNotifyPolicyRequest: {
+            incidentAlertsEnabled: boolean | null;
+            /** @enum {string|null} */
+            minSeverity: "low" | "medium" | "high" | "critical" | null;
+            notifyResolved: boolean | null;
+            warningFlapThreshold: number | null;
+            groupWaitSeconds: number | null;
+            groupIntervalSeconds: number | null;
+            repeatIntervalSeconds: number | null;
+            k8sEventAlertsEnabled: boolean | null;
+            defaultReceiverIds: number[] | null;
+        };
+        NotifyUpdateNotifySMTPRequest: {
+            host: string;
+            port: number;
+            user: string;
+            password: string;
+            tls: boolean;
+            fromAddress: string;
         };
         InfraSummaryResponse: {
             message: string;
@@ -6849,6 +7154,599 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotifyReceiverList"];
+                };
+            };
+        };
+    };
+    createNotifyReceiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyReceiverRequest"];
+            };
+        };
+        responses: {
+            /** @description 已创建（读回失败时不带 data） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyReceiver"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotifyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyPolicy"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotifyPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyUpdateNotifyPolicyRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyPolicy"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotifySMTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifySMTP"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotifySMTP: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyUpdateNotifySMTPRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifySMTP"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotifyRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyRule"][];
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createNotifyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description 已创建（读回失败时不带 data） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyRule"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotifyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description 已更新（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyRule"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNotifyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reorderNotifyRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyRule"][];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    matchNotifyRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyRuleMatchRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyRuleMatchResult"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotifySilences: {
+        parameters: {
+            query?: {
+                state?: "pending" | "active" | "expired";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifySilence"][];
+                        total: number;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    createNotifySilence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyCreateNotifySilenceRequest"];
+            };
+        };
+        responses: {
+            /** @description 已创建（读回失败时不带 data） */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifySilence"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    expireNotifySilence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已结束（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifySilence"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    testNotifyReceiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已发出 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateNotifyReceiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotifyReceiverRequest"];
+            };
+        };
+        responses: {
+            /** @description 已更新（读回失败时不带 data） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data?: components["schemas"]["NotifyReceiver"];
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteNotifyReceiver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                    };
+                };
+            };
+            /** @description 请求不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

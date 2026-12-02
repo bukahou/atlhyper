@@ -656,6 +656,496 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/NotifyReceiverList'
+    post:
+      operationId: createNotifyReceiver
+      summary: 新建接收人（审计；Webhook 地址是凭据，只写不读）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyReceiverRequest'
+      responses:
+        '201':
+          description: 已创建（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyReceiver'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/policy:
+    get:
+      operationId: getNotifyPolicy
+      summary: 通知策略
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyPolicy'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: updateNotifyPolicy
+      summary: 改通知策略（审计）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyUpdateNotifyPolicyRequest'
+      responses:
+        '200':
+          description: 已保存（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyPolicy'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/smtp:
+    get:
+      operationId: getNotifySMTP
+      summary: 发件设置（密码只说有没有配置）
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifySMTP'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    put:
+      operationId: updateNotifySMTP
+      summary: 改发件设置（审计；密码留空 = 不改）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyUpdateNotifySMTPRequest'
+      responses:
+        '200':
+          description: 已保存（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifySMTP'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/rules:
+    get:
+      operationId: listNotifyRules
+      summary: 路由规则（按顺序）
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotifyRule'
+                  total:
+                    type: integer
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: createNotifyRule
+      summary: 新建路由规则（审计）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyRuleRequest'
+      responses:
+        '201':
+          description: 已创建（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyRule'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/rules/{id}:
+    put:
+      operationId: updateNotifyRule
+      summary: 改路由规则（审计）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyRuleRequest'
+      responses:
+        '200':
+          description: 已更新（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyRule'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteNotifyRule
+      summary: 删路由规则（审计）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/rules/order:
+    put:
+      operationId: reorderNotifyRules
+      summary: 调整规则顺序（审计）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyRuleOrderRequest'
+      responses:
+        '200':
+          description: 已保存（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotifyRule'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/rules/match:
+    post:
+      operationId: matchNotifyRule
+      summary: 试匹配：这样一条告警会命中哪条规则、发给谁（只读）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyRuleMatchRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyRuleMatchResult'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/silences:
+    get:
+      operationId: listNotifySilences
+      summary: 静默（state = pending / active / expired，不给为全部）
+      x-permission: notify.manage
+      parameters:
+      - {name: state, in: query, schema: {type: string, enum: [pending, active, expired]}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotifySilence'
+                  total:
+                    type: integer
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    post:
+      operationId: createNotifySilence
+      summary: 新建静默（审计）
+      x-permission: notify.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyCreateNotifySilenceRequest'
+      responses:
+        '201':
+          description: 已创建（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifySilence'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/silences/{id}/expire:
+    post:
+      operationId: expireNotifySilence
+      summary: 提前结束静默（审计）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: 已结束（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifySilence'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/receivers/{id}/test:
+    post:
+      operationId: testNotifyReceiver
+      summary: 给接收人发一条测试消息（审计）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: 已发出
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/receivers/{id}:
+    put:
+      operationId: updateNotifyReceiver
+      summary: 改接收人（审计；Webhook 留空 = 不改）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotifyReceiverRequest'
+      responses:
+        '200':
+          description: 已更新（读回失败时不带 data）
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyReceiver'
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: deleteNotifyReceiver
+      summary: 删接收人（审计）
+      x-permission: notify.manage
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: integer, format: int64}}
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message]
+                properties:
+                  message:
+                    type: string
+        '400':
+          description: 请求不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/conditions:
     get:
       operationId: listAlertConditions
@@ -6549,6 +7039,320 @@ components:
         createdAt:
           type: string
         age:
+          type: string
+    NotifyCreateNotifySilenceRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, subject, startsAt, endsAt, comment]
+      properties:
+        clusterId:
+          type: string
+        namespace:
+          type: string
+        subject:
+          type: string
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        comment:
+          type: string
+    NotifyEmailInput:
+      type: object
+      additionalProperties: false
+      required: [toAddresses]
+      properties:
+        toAddresses:
+          type: array
+          items:
+            type: string
+    NotifyPolicy:
+      type: object
+      additionalProperties: false
+      required: [incidentAlertsEnabled, minSeverity, notifyResolved, warningFlapThreshold, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, k8sEventAlertsEnabled, defaultReceiverIds]
+      properties:
+        incidentAlertsEnabled:
+          type: boolean
+        minSeverity:
+          type: string
+          enum: [low, medium, high, critical]
+        notifyResolved:
+          type: boolean
+        warningFlapThreshold:
+          type: integer
+        groupWaitSeconds:
+          type: integer
+        groupIntervalSeconds:
+          type: integer
+        repeatIntervalSeconds:
+          type: integer
+        k8sEventAlertsEnabled:
+          type: boolean
+        defaultReceiverIds:
+          type: array
+          items:
+            type: integer
+    NotifyReceiverRef:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, enabled]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        type:
+          type: string
+          enum: [slack, email]
+        enabled:
+          type: boolean
+    NotifyReceiverRequest:
+      type: object
+      additionalProperties: false
+      required: [name, type, enabled, slack, email]
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+        enabled:
+          type: boolean
+          nullable: true
+        slack:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NotifySlackInput'
+        email:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NotifyEmailInput'
+    NotifyRule:
+      type: object
+      additionalProperties: false
+      required: [id, name, position, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        position:
+          type: integer
+        enabled:
+          type: boolean
+        clusterIds:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            type: string
+            enum: [incident, heartbeat, k8s_event, probe]
+        minSeverity:
+          type: string
+          enum: [low, medium, high, critical]
+        receiverIds:
+          type: array
+          items:
+            type: integer
+        groupWaitSeconds:
+          type: integer
+          nullable: true
+        groupIntervalSeconds:
+          type: integer
+          nullable: true
+        repeatIntervalSeconds:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    NotifyRuleMatchRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, source, severity]
+      properties:
+        clusterId:
+          type: string
+        source:
+          type: string
+        severity:
+          type: string
+    NotifyRuleMatchResult:
+      type: object
+      additionalProperties: false
+      required: [matchedRule, receivers, belowMinSeverity]
+      properties:
+        matchedRule:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NotifyRuleRef'
+        receivers:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyReceiverRef'
+        belowMinSeverity:
+          type: boolean
+    NotifyRuleOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+    NotifyRuleRef:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+    NotifyRuleRequest:
+      type: object
+      additionalProperties: false
+      required: [name, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds]
+      properties:
+        name:
+          type: string
+        enabled:
+          type: boolean
+          nullable: true
+        clusterIds:
+          type: array
+          items:
+            type: string
+        sources:
+          type: array
+          items:
+            type: string
+            enum: [incident, heartbeat, k8s_event, probe]
+        minSeverity:
+          type: string
+          enum: [low, medium, high, critical]
+        receiverIds:
+          type: array
+          items:
+            type: integer
+        groupWaitSeconds:
+          type: integer
+          nullable: true
+        groupIntervalSeconds:
+          type: integer
+          nullable: true
+        repeatIntervalSeconds:
+          type: integer
+          nullable: true
+    NotifySMTP:
+      type: object
+      additionalProperties: false
+      required: [configured, host, port, user, tls, fromAddress, passwordConfigured, updatedAt]
+      properties:
+        configured:
+          type: boolean
+        host:
+          type: string
+        port:
+          type: integer
+        user:
+          type: string
+        tls:
+          type: boolean
+        fromAddress:
+          type: string
+        passwordConfigured:
+          type: boolean
+        updatedAt:
+          type: string
+          nullable: true
+    NotifySilence:
+      type: object
+      additionalProperties: false
+      required: [id, clusterId, namespace, subject, startsAt, endsAt, comment, createdBy, createdAt, state]
+      properties:
+        id:
+          type: integer
+        clusterId:
+          type: string
+        namespace:
+          type: string
+        subject:
+          type: string
+        startsAt:
+          type: string
+        endsAt:
+          type: string
+        comment:
+          type: string
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+        state:
+          type: string
+          enum: [pending, active, expired]
+    NotifySlackInput:
+      type: object
+      additionalProperties: false
+      required: [webhookUrl]
+      properties:
+        webhookUrl:
+          type: string
+    NotifyUpdateNotifyPolicyRequest:
+      type: object
+      additionalProperties: false
+      required: [incidentAlertsEnabled, minSeverity, notifyResolved, warningFlapThreshold, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, k8sEventAlertsEnabled, defaultReceiverIds]
+      properties:
+        incidentAlertsEnabled:
+          type: boolean
+          nullable: true
+        minSeverity:
+          type: string
+          enum: [low, medium, high, critical]
+          nullable: true
+        notifyResolved:
+          type: boolean
+          nullable: true
+        warningFlapThreshold:
+          type: integer
+          nullable: true
+        groupWaitSeconds:
+          type: integer
+          nullable: true
+        groupIntervalSeconds:
+          type: integer
+          nullable: true
+        repeatIntervalSeconds:
+          type: integer
+          nullable: true
+        k8sEventAlertsEnabled:
+          type: boolean
+          nullable: true
+        defaultReceiverIds:
+          type: array
+          nullable: true
+          items:
+            type: integer
+    NotifyUpdateNotifySMTPRequest:
+      type: object
+      additionalProperties: false
+      required: [host, port, user, password, tls, fromAddress]
+      properties:
+        host:
+          type: string
+        port:
+          type: integer
+        user:
+          type: string
+        password:
+          type: string
+        tls:
+          type: boolean
+        fromAddress:
           type: string
     InfraSummaryResponse:
       type: object
