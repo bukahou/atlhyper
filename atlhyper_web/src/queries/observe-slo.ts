@@ -12,6 +12,7 @@ import {
   upsertSLOTarget,
 } from "./slo-fetch";
 import { sloKeys } from "./keys";
+import { insightKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
 
 /** 域名 SLO 清单 + 汇总 */
@@ -63,6 +64,9 @@ export function upsertSLOTargetMutation(clusterId: string) {
     mutationFn: (target: SLOTargetChange) => upsertSLOTarget({ clusterId, ...target }),
     onSuccess: (_saved, _target, _onMutateResult, context) => {
       void context.client.invalidateQueries({ queryKey: sloKeys.all });
+      // 结论句按目标判（「在目标内」「目标 300 毫秒」），目标改了要一起重取
+      void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo"] });
+      void context.client.invalidateQueries({ queryKey: [...insightKeys.all, "slo.domain"] });
     },
   });
 }
