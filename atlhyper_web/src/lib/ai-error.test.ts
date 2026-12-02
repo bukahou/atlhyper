@@ -4,7 +4,7 @@ import { aiCodeMessage, aiKnownCodeMessage } from "./ai-error";
 const texts = {
   analysisFailed: "generic", errorRoleUnassigned: "role", errorBudgetExhausted: "budget", errorConfig: "config",
   errorAuth: "auth", errorRateLimited: "rate", errorUnreachable: "unreachable", errorInterrupted: "cut",
-  errorRefused: "refused", errorUpstream: "upstream", errorTimeout: "timeout", analysisInterrupted: "interrupted",
+  errorRefused: "refused", errorUpstream: "upstream", errorBadRequest: "bad_request", errorTimeout: "timeout", analysisInterrupted: "interrupted",
   errorNoReport: "no-report",
 };
 
@@ -23,6 +23,7 @@ describe("aiKnownCodeMessage", () => {
     ["ai_unreachable", "unreachable"],
     ["ai_interrupted", "cut"],
     ["ai_refused", "refused"],
+    ["ai_bad_request", "bad_request"],
     ["ai_no_report", "no-report"],
   ])("%s → %s", (code, want) => {
     expect(aiKnownCodeMessage(code, texts)).toBe(want);

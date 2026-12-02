@@ -42,6 +42,7 @@ func TestErrorCode(t *testing.T) {
 		{&llm.HTTPError{StatusCode: 429}, "ai_rate_limited"},
 		{&llm.HTTPError{StatusCode: 504}, "ai_timeout"},
 		{&llm.HTTPError{StatusCode: 500}, "ai_upstream"},
+		{fmt.Errorf("第 4 轮: %w", &llm.HTTPError{StatusCode: 400}), "ai_bad_request"}, // 请求本身不对：不是密钥问题
 		{&llm.KindError{Kind: llm.ErrKindRefused}, "ai_refused"},
 		{fmt.Errorf("x: %w", llm.ErrStreamIncomplete), "ai_interrupted"},
 		{&llm.KindError{Kind: llm.ErrKindConnectionLost}, "ai_interrupted"},
