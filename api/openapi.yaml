@@ -7994,8 +7994,27 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget]
+      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal]
       properties:
+        abnormal:
+          type: array
+          description: 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位）
+          items:
+            type: object
+            additionalProperties: false
+            required: [metric, unit, current, baseline]
+            properties:
+              metric:
+                type: string
+                description: 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count）
+              unit:
+                type: string
+                enum: [pct, ms, rps, count]
+              current:
+                type: number
+              baseline:
+                type: number
+                description: 平时的值（基线）
         latencyTarget:
           type: object
           nullable: true

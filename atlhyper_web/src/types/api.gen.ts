@@ -3646,6 +3646,16 @@ export interface components {
             status: components["schemas"]["ViewStatus"];
         };
         ServiceDetailView: {
+            /** @description 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位） */
+            abnormal: {
+                /** @description 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count） */
+                metric: string;
+                /** @enum {string} */
+                unit: "pct" | "ms" | "rps" | "count";
+                current: number;
+                /** @description 平时的值（基线） */
+                baseline: number;
+            }[];
             /** @description 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null */
             latencyTarget: {
                 host: string;

@@ -34,6 +34,9 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk)
+	if out != nil && q.aiopsEngine != nil {
+		out.Abnormal = abnormalMetrics(q.aiopsEngine.GetBaseline(clusterID, aiops.EntityKey(namespace, "service", name)))
+	}
 	if out != nil && q.sloTargets != nil {
 		targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
 		if err != nil {
@@ -77,6 +80,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		Series:     detailSeries(ts),
 		Operations: []model.ServiceOperation{},
 		Callers:    []model.ServiceCall{},
+		Abnormal:   []model.ServiceAbnormalMetric{},
 		Callees:    []model.ServiceCall{},
 		Events:     []model.EventLog{},
 	}

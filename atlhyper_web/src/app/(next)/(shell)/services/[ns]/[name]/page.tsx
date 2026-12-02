@@ -31,6 +31,7 @@ import { ServicePodResources } from "./_parts/ServicePodResources";
 import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -126,6 +127,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
   return (
     <>
+      <ServiceAbnormal items={v.abnormal} />
       <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} />
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />

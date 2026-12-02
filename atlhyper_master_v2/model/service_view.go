@@ -69,8 +69,18 @@ type ServiceDetailView struct {
 	Callees []ServiceCall `json:"callees"`
 	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
 	Events []EventLog `json:"events"`
+	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
+	Abnormal []ServiceAbnormalMetric `json:"abnormal"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+}
+
+// ServiceAbnormalMetric 一项不正常的指标：现在的值与平时的值（基线），unit 为 pct / ms / rps / count
+type ServiceAbnormalMetric struct {
+	Metric   string  `json:"metric"` // 引擎的指标名（如 apm_error_rate、apm_p99_latency），前端按语言文件写成话
+	Unit     string  `json:"unit"`
+	Current  float64 `json:"current"`
+	Baseline float64 `json:"baseline"`
 }
 
 // ServiceLatencyTarget 服务的延迟目标与它来自哪个域名

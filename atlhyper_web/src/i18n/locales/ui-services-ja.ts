@@ -35,6 +35,22 @@ export const servicesJa: typeof servicesZh = {
     side: { open: "サービスの詳細を開く", none: "ありません。" },
   },
   detail: {
+    abnormal: {
+      none: "現在、異常な指標はありません。",
+      title: "異常な指標",
+      aside: "普段（ベースライン）との比較",
+      line: "現在 {now}、普段 {usual}",
+      metrics: {
+        apm_error_rate: "トレースのエラー率",
+        apm_p99_latency: "P99 レイテンシ",
+        apm_rps: "リクエスト数",
+        error_rate: "エントリーのエラー率",
+        avg_latency: "エントリーの平均レイテンシ",
+        request_rate: "エントリーのリクエスト数",
+        log_error_count: "エラーログ件数",
+        log_warn_count: "警告ログ件数",
+      } as Record<string, string>,
+    },
     notFound: "このサービスは見つかりません。トレースデータになく、同じ名前でセレクター付きの Service もクラスターにありません。",
     workloadTag: "{kind} · {ready} / {desired} 個が準備完了",
     traces: "トレースを見る",
