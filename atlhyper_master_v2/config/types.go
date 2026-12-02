@@ -31,7 +31,7 @@ func (s ServerConfig) MaxRequestBodyBytes() int64 { return int64(s.MaxBodyKB) <<
 
 // AgentSDKConfig Agent 入口（AgentSDK）的认证与限额配置
 type AgentSDKConfig struct {
-	AuthMode      string `env:"MASTER_AGENT_AUTH_MODE" envDefault:"warn"`         // Agent 令牌认证模式: off / warn / enforce（启动时校验，未知值启动失败）
+	AuthMode      string `env:"MASTER_AGENT_AUTH_MODE" envDefault:"enforce"`      // Agent 令牌认证模式: off / warn / enforce（启动时校验，未知值启动失败；默认取最严的，放宽要显式写）
 	MaxSnapshotMB int    `env:"MASTER_AGENTSDK_MAX_SNAPSHOT_MB" envDefault:"256"` // 单份快照的大小上限（MB，压缩前后都适用）
 }
 

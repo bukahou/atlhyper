@@ -16,7 +16,8 @@ func TestResolveAgentEntrySettings(t *testing.T) {
 		wantBytes int64
 		wantErr   string // 非空 = 期望报错，且错误信息里要点名这个环境变量
 	}{
-		{"默认值", config.AgentSDKConfig{AuthMode: "warn", MaxSnapshotMB: 256}, agentsdk.AuthModeWarn, 256 << 20, ""},
+		{"默认值", config.AgentSDKConfig{AuthMode: "enforce", MaxSnapshotMB: 256}, agentsdk.AuthModeEnforce, 256 << 20, ""},
+		{"显式放宽", config.AgentSDKConfig{AuthMode: "warn", MaxSnapshotMB: 256}, agentsdk.AuthModeWarn, 256 << 20, ""},
 		{"关闭", config.AgentSDKConfig{AuthMode: "off", MaxSnapshotMB: 1}, agentsdk.AuthModeOff, 1 << 20, ""},
 		{"强制", config.AgentSDKConfig{AuthMode: "enforce", MaxSnapshotMB: 64}, agentsdk.AuthModeEnforce, 64 << 20, ""},
 		{"未知模式", config.AgentSDKConfig{AuthMode: "strict", MaxSnapshotMB: 256}, "", 0, "MASTER_AGENT_AUTH_MODE"},

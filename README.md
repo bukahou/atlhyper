@@ -237,7 +237,7 @@ go run main.go
 | `MASTER_MCP_MAX_RESULT_CHARS` | No | `20000` | Maximum characters of one MCP tool result; longer results are truncated and flagged |
 | `MASTER_PUBLIC_URL` | No | - | Address users open this system at (e.g. `https://atlhyper.example.com`). Used to put an incident link in notifications; when unset, notifications carry no link |
 | `MASTER_TIMEZONE` | No | `UTC` | Time zone (IANA name, e.g. `Asia/Tokyo`) used to display times in notification messages. Storage and APIs always use UTC; an invalid name falls back to UTC |
-| `MASTER_AGENT_AUTH_MODE` | No | `warn` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
+| `MASTER_AGENT_AUTH_MODE` | No | `enforce` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | `256` | Maximum size of a single snapshot in MB (applies before and after decompression) |
 | `MASTER_LOG_LEVEL` | No | `info` | Log level |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces and runtime metrics (standard OpenTelemetry variable). When unset, AtlHyper itself does not appear under "AI apps" or in a service's "Runtime" tab |
