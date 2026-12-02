@@ -130,15 +130,9 @@ func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.Search
 		c := &snap.CronJobs[i]
 		workload("cronjob", c.Namespace, c.Name, true)
 	}
-	seen := map[string]bool{}
-	for i := range snap.Ingresses {
-		for _, r := range snap.Ingresses[i].Spec.Rules {
-			if r.Host == "" || seen[r.Host] {
-				continue
-			}
-			seen[r.Host] = true
-			add(r.Host, model.SearchHit{Kind: model.SearchIngress, Entity: model.SearchEntity{Name: r.Host}, Label: r.Host, Subtitle: subtitle("ingress")})
-		}
+	// 对外域名：HTTPRoute 与 Ingress 合并后的那份（每个域名一条）
+	for _, route := range snap.EntryRoutes() {
+		add(route.Host, model.SearchHit{Kind: model.SearchIngress, Entity: model.SearchEntity{Name: route.Host}, Label: route.Host, Subtitle: subtitle("ingress")})
 	}
 }
 

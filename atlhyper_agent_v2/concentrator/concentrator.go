@@ -123,10 +123,12 @@ func (c *Concentrator) Ingest(
 	// APM Services（8 字段）
 	for i := range apmServices {
 		svc := &apmServices[i]
-		ring, ok := c.apmRings[svc.Name]
+		// 按 命名空间/服务名 分：不同命名空间的同名服务各有各的曲线
+		key := svc.Namespace + "/" + svc.Name
+		ring, ok := c.apmRings[key]
 		if !ok {
-			ring = &apmMetricsRing{namespace: svc.Namespace}
-			c.apmRings[svc.Name] = ring
+			ring = &apmMetricsRing{namespace: svc.Namespace, name: svc.Name}
+			c.apmRings[key] = ring
 		}
 		ring.put(minute, cluster.APMTimePoint{
 			Timestamp:   truncated,
@@ -186,11 +188,11 @@ func (c *Concentrator) FlushAPMSeries() []cluster.APMServiceTimeSeries {
 
 	result := make([]cluster.APMServiceTimeSeries, 0, len(c.apmRings))
 	now := alignMinute(time.Now())
-	for name, ring := range c.apmRings {
+	for _, ring := range c.apmRings {
 		points := ring.flush(now)
 		if len(points) > 0 {
 			result = append(result, cluster.APMServiceTimeSeries{
-				ServiceName: name,
+				ServiceName: ring.name,
 				Namespace:   ring.namespace,
 				Points:      points,
 			})
@@ -271,6 +273,7 @@ func (r *sloMetricsRing) flush(nowMinute int64) []cluster.SLOTimePoint {
 
 type apmMetricsRing struct {
 	namespace string
+	name      string
 	points    [ringCapacity]cluster.APMTimePoint
 	minutes   [ringCapacity]int64
 }

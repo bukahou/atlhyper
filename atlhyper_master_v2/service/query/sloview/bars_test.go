@@ -37,8 +37,8 @@ func TestWithSummaryExtras(t *testing.T) {
 		{Domain: "b.example.com", Status: statusWarning, ErrorBudgetRemaining: 61, Summary: &model.SLOMetrics{P95Latency: 1800}},
 		{Domain: "c.example.com", Status: statusUnknown},
 	})
-	if sum.Total != 3 || sum.Passing != 1 {
-		t.Errorf("达标几个 / 一共几个：%d / %d", sum.Passing, sum.Total)
+	if sum.Total != 3 || sum.Passing != 1 || sum.NoData != 1 {
+		t.Errorf("达标几个 / 一共几个 / 没请求的：%d / %d / %d", sum.Passing, sum.Total, sum.NoData)
 	}
 	if sum.TightestBudget == nil || sum.TightestBudget.Host != "b.example.com" || sum.Slowest == nil || sum.Slowest.Value != 1800 {
 		t.Errorf("预算最紧与最慢：%+v %+v", sum.TightestBudget, sum.Slowest)

@@ -57,17 +57,20 @@ type SLOMetrics struct {
 
 // SLOSummary SLO 汇总信息
 type SLOSummary struct {
-	TotalServices   int     `json:"totalServices"`
-	TotalDomains    int     `json:"totalDomains"`
-	HealthyCount    int     `json:"healthyCount"`
-	WarningCount    int     `json:"warningCount"`
-	CriticalCount   int     `json:"criticalCount"`
-	AvgAvailability float64 `json:"avgAvailability"`
-	AvgErrorBudget  float64 `json:"avgErrorBudget"`
-	TotalRPS        float64 `json:"totalRps"`
+	TotalServices int `json:"totalServices"`
+	TotalDomains  int `json:"totalDomains"`
+	HealthyCount  int `json:"healthyCount"`
+	WarningCount  int `json:"warningCount"`
+	CriticalCount int `json:"criticalCount"`
+	// AvgAvailability / AvgErrorBudget 有请求的入口的平均；一个有请求的都没有时为 null（⛔ 不当成 0%）
+	AvgAvailability *float64 `json:"avgAvailability"`
+	AvgErrorBudget  *float64 `json:"avgErrorBudget"`
+	TotalRPS        float64  `json:"totalRps"`
 	// 新界面的四个数：达标几个（状态 healthy）、一共几个、错误预算剩得最少的入口（剩余百分比）、P95 最慢的入口（毫秒）；没有入口时后两项为 null
-	Passing        int           `json:"passing"`
-	Total          int           `json:"total"`
+	Passing int `json:"passing"`
+	Total   int `json:"total"`
+	// NoData 这段时间没有请求的入口（状态 unknown：既不算达标也不算没达标）
+	NoData         int           `json:"noData"`
 	TightestBudget *SLOHostValue `json:"tightestBudget"`
 	Slowest        *SLOHostValue `json:"slowest"`
 }
@@ -145,8 +148,9 @@ type SLODomainHistoryResponse struct {
 
 // LatencyBucket 延迟分布桶
 type LatencyBucket struct {
-	LE    float64 `json:"le"`    // 上界 (ms)
+	LE    float64 `json:"le"`    // 上界 (ms)；inf 时为最后一个有限边界
 	Count int64   `json:"count"` // 该桶内的请求数
+	Inf   bool    `json:"inf"`   // 超出最后一个边界的那一桶（排在最后）
 }
 
 // MethodBreakdown HTTP 方法分布

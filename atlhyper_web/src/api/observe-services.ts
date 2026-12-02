@@ -11,14 +11,21 @@ export type ServiceCall = components["schemas"]["ServiceCall"];
 export type ServiceMapView = components["schemas"]["ServiceMapView"];
 export type ServiceMapNode = ServiceMapView["nodes"][number];
 
-export function getServiceRows(clusterId: string, signal?: AbortSignal) {
-  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId }, signal);
+/** 顶栏的时间：相对范围传 time_range（如 "1h"），绝对范围传起止时间；都不传 = 最近 15 分钟（快照） */
+export interface ServiceWindowParams {
+  time_range?: string;
+  start_time?: string;
+  end_time?: string;
 }
 
-export function getServiceDetail(clusterId: string, namespace: string, name: string, signal?: AbortSignal) {
-  return get<ServiceDetailView>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { cluster_id: clusterId }, signal);
+export function getServiceRows(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceListView>("/api/v2/observe/services", { cluster_id: clusterId, ...window }, signal);
 }
 
-export function getServiceMap(clusterId: string, signal?: AbortSignal) {
-  return get<ServiceMapView>("/api/v2/observe/services/map", { cluster_id: clusterId }, signal);
+export function getServiceDetail(clusterId: string, namespace: string, name: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceDetailView>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { cluster_id: clusterId, ...window }, signal);
+}
+
+export function getServiceMap(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceMapView>("/api/v2/observe/services/map", { cluster_id: clusterId, ...window }, signal);
 }

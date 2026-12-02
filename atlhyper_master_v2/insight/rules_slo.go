@@ -43,8 +43,14 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 	case sum.WarningCount > 0:
 		out.Tone = model.ToneWarn
 		out.Headline = model.NewPhrase(CodeSLOAtRisk, map[string]any{"count": sum.WarningCount, "total": len(resp.Domains), "host": worst})
+	case sum.NoData >= len(resp.Domains):
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeSLONoTraffic, map[string]any{"total": len(resp.Domains)})
 	default:
-		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": len(resp.Domains)})
+		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": len(resp.Domains) - sum.NoData})
+	}
+	if sum.NoData > 0 && sum.NoData < len(resp.Domains) {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData}))
 	}
 	if t := sum.TightestBudget; t != nil {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOTightest, map[string]any{"host": t.Host, "pct": t.Value}))

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
@@ -16,15 +17,15 @@ type fakeServiceList struct {
 	graph  *model.ServiceMapView
 }
 
-func (f fakeServiceList) GetServiceMap(context.Context, string) (*model.ServiceMapView, error) {
+func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
 	return f.graph, nil
 }
 
-func (f fakeServiceList) ListServiceRows(context.Context, string) (*model.ServiceListView, error) {
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow) (*model.ServiceListView, error) {
 	return f.out, nil
 }
 
-func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string) (*model.ServiceDetailView, error) {
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
 	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
 		return nil, nil
 	}
@@ -52,7 +53,7 @@ func TestServices_Responses(t *testing.T) {
 		"还没有链路数据":      {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		NewServicesHandler(fakeServiceList{out: c.out}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
+		NewServicesHandler(fakeServiceList{out: c.out}, nil).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
@@ -64,9 +65,10 @@ func TestServices_Responses(t *testing.T) {
 
 func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
+		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Service: model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
-			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi"}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
+			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series:     model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
 		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
@@ -75,7 +77,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}).Detail)
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}, nil).Detail)
 	for name, c := range map[string]struct {
 		path string
 		code int
@@ -90,7 +92,8 @@ func TestServiceDetail_Responses(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes())
+			// valueHidden 只在没有 workload.env.read 时由中间件加上
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes(), "workload.containers[].envs[].valueHidden")
 		}
 	}
 }
@@ -113,12 +116,45 @@ func TestServiceMap_Responses(t *testing.T) {
 		"还没有拓扑":        {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		NewServicesHandler(fakeServiceList{graph: c.g}).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
+		NewServicesHandler(fakeServiceList{graph: c.g}, nil).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/map", http.StatusOK, rec.Body.Bytes())
 		}
+	}
+}
+
+type windowList struct {
+	fakeServiceList
+	got *model.APMWindow
+}
+
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow) (*model.ServiceListView, error) {
+	f.got = win
+	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
+}
+
+type fakeWindow struct {
+	win *model.APMWindow
+	err error
+}
+
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, bool) (*model.APMWindow, error) { return f.win, f.err }
+
+// 顶栏选了别的时间窗：按窗口查到的统计交给服务层；查询失败按类别写出（不给原文）
+func TestServicesList_FollowsWindow(t *testing.T) {
+	svc := &windowList{}
+	win := &model.APMWindow{}
+	rec := httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{win: win}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusOK || svc.got != win {
+		t.Errorf("%d %v", rec.Code, svc.got)
+	}
+	rec = httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{err: &WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"code":"upstream_timeout"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

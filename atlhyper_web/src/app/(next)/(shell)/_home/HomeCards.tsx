@@ -32,7 +32,8 @@ const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
 export function HomeServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const h = t.ui.home.services;
-  const query = useQuery(serviceRowsQuery(clusterId));
+  // 总览的卡片只看最近 15 分钟（快照），不随顶栏
+  const query = useQuery(serviceRowsQuery(clusterId, {}));
   return (
     <Card title={h.title} aside={<UiLink href={paths.services()}>{fill(h.aside, { n: query.data?.items.length ?? 0 })}</UiLink>} className="c7">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>

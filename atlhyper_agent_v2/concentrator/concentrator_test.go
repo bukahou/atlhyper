@@ -292,3 +292,24 @@ func TestConcentrator_APMMultipleServices(t *testing.T) {
 		}
 	}
 }
+
+// 不同命名空间的同名服务各有各的曲线（dev / prod 同名服务不能合成一条）
+func TestConcentrator_APMSameNameDifferentNamespace(t *testing.T) {
+	c := NewConcentrator()
+	now := time.Now().Truncate(time.Minute)
+	c.Ingest(nil, nil, []apm.APMService{
+		{Name: "api", Namespace: "prod", RPS: 100},
+		{Name: "api", Namespace: "dev", RPS: 3},
+	}, now)
+	series := c.FlushAPMSeries()
+	if len(series) != 2 {
+		t.Fatalf("同名不同命名空间应是两条：%+v", series)
+	}
+	byNS := map[string]float64{}
+	for _, s := range series {
+		byNS[s.Namespace] = s.Points[len(s.Points)-1].RPS
+	}
+	if byNS["prod"] != 100 || byNS["dev"] != 3 {
+		t.Errorf("%v", byNS)
+	}
+}

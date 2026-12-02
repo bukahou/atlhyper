@@ -70,6 +70,10 @@ func TestServiceDetail(t *testing.T) {
 	if c := w.Containers[0]; c.CPURequest != "200m" || c.MemoryLimit != "512Mi" || c.CPULimit != "" {
 		t.Errorf("容器资源：%+v", c)
 	}
+	// 环境变量逐条给（字面值由网关按权限裁剪）
+	if envs := w.Containers[0].Envs; len(envs) != 3 {
+		t.Errorf("环境变量：%+v", envs)
+	}
 	if len(d.Events) != 2 || d.Events[0].Reason != "ScalingReplicaSet" {
 		t.Errorf("工作负载自己与名下 Pod 的事件，新的在前：%+v", d.Events)
 	}

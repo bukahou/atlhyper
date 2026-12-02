@@ -2,7 +2,7 @@
 
 /**
  * 改一个入口的 SLO 目标：可用性（%）、P95 延迟（毫秒）、滚动窗口（可选天数由后端给）。
- * 只做输入格式检查（是不是数），范围由后端校验，不合格时原样显示后端的说明。
+ * 只做输入格式检查（是不是数），范围由后端校验：不合格时后端指出是哪一项（field），这里按语言文件说那一项的提示。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -29,7 +29,8 @@ export function TargetModal({ domain, windowOptions, onClose }: { domain: Domain
   const [windowDays, setWindowDays] = useState(String(domain.target.windowDays));
   const a = num(availability);
   const l = num(p95);
-  const failure = save.error ? (isAxiosError(save.error) && typeof save.error.response?.data?.error === "string" ? save.error.response.data.error : s.failed) : "";
+  const badField = save.error && isAxiosError(save.error) ? (save.error.response?.data as { field?: unknown } | undefined)?.field : undefined;
+  const failure = save.error ? ((typeof badField === "string" && s.invalid[badField]) || s.failed) : "";
   return (
     <Modal
       title={fill(s.title, { host: domain.domain })}
@@ -63,6 +64,7 @@ export function TargetModal({ domain, windowOptions, onClose }: { domain: Domain
       <Field label={s.window}>
         <Seg label={s.window} value={windowDays} onChange={setWindowDays} options={windowOptions.map((d) => ({ value: String(d), label: fill(s.days, { n: d }) }))} />
       </Field>
+      <Note>{s.what}</Note>
       {failure && <Note tone="crit">{failure}</Note>}
     </Modal>
   );

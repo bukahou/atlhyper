@@ -186,12 +186,14 @@ const (
 	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
 	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
 	// SLO 页
-	CodeSLONone      = "slo.none"      // {}：还没有入口
-	CodeSLOOK        = "slo.ok"        // {total}
-	CodeSLOBreaching = "slo.breaching" // {count, total, host}：没达标几个、最差的入口
-	CodeSLOAtRisk    = "slo.at_risk"   // {count, total, host}：告警几个、最差的入口
-	CodeSLOTightest  = "slo.tightest"  // {host, pct}：错误预算剩得最少的入口
-	CodeSLOSlowest   = "slo.slowest"   // {host, p95Ms}：P95 最慢的入口
+	CodeSLONone         = "slo.none"          // {}：还没有入口
+	CodeSLOOK           = "slo.ok"            // {total}：有请求的入口都达标
+	CodeSLONoTraffic    = "slo.no_traffic"    // {total}：这段时间所有入口都没有请求
+	CodeSLOQuietDomains = "slo.quiet_domains" // {count}：另有几个入口这段时间没有请求
+	CodeSLOBreaching    = "slo.breaching"     // {count, total, host}：没达标几个、最差的入口
+	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host}：告警几个、最差的入口
+	CodeSLOTightest     = "slo.tightest"      // {host, pct}：错误预算剩得最少的入口
+	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
 
 	// SLO 的一个入口
 	CodeSLODomainNone       = "slo.domain_none"        // {}：这段时间没有请求
@@ -288,7 +290,7 @@ func AllCodes() []string {
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
-		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
+		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,

@@ -135,20 +135,20 @@ func TestServiceListView_Untraced(t *testing.T) {
 
 func TestServicesQuery_NoTraceData(t *testing.T) {
 	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
-	v, err := q.ListServiceRows(t.Context(), "c1")
+	v, err := q.ListServiceRows(t.Context(), "c1", nil)
 	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil || v.Untraced == nil {
 		t.Errorf("有快照但没有链路数据：空列表，不是 nil：%+v %v", v, err)
 	}
 	withSvc := &cluster.ClusterSnapshot{Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "c"}}}}
 	q2 := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": withSvc}}, nil)
-	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller"); err != nil || d == nil || d.Service.Traced {
+	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller", nil); err != nil || d == nil || d.Service.Traced {
 		t.Errorf("快照里完全没有链路数据时，有同名 Service 的详情照样能取：%+v %v", d, err)
 	}
-	m, err := q.GetServiceMap(t.Context(), "c1")
+	m, err := q.GetServiceMap(t.Context(), "c1", nil)
 	if err != nil || m == nil || len(m.Nodes) != 0 || m.Nodes == nil || m.Edges == nil {
 		t.Errorf("有快照但没有拓扑：空图：%+v %v", m, err)
 	}
-	if v, _ := q.ListServiceRows(t.Context(), "nope"); v != nil {
+	if v, _ := q.ListServiceRows(t.Context(), "nope", nil); v != nil {
 		t.Error("没有快照时返回 nil")
 	}
 }

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 配置页签：同名工作负载的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量个数；
+ * 配置页签：同名工作负载的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
  * 操作按钮（Deployment 的调副本 / 重启 / 换镜像）复用资源抽屉的弹窗。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
@@ -11,6 +11,7 @@ import { serviceKeys, changeKeys } from "@/queries/keys-ui";
 import { clusterKeys } from "@/queries/keys";
 import { fill } from "@/ui/format/template";
 import { UiLink } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
 import { Card, Empty, Kv } from "@/ui/primitives/layout";
 import { ResourceActions } from "@/ui/resources/ops/ResourceActions";
 import { paths } from "@/ui/paths";
@@ -53,9 +54,30 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
     ),
   ]);
   rows.push([c.env, fill(c.envCount, { count: w.envCount })]);
+  const d = t.ui.resources.detail;
+  const envRows: [string, React.ReactNode][] = w.containers.flatMap((ct) =>
+    ct.envs.map((e): [string, React.ReactNode] => [
+      w.containers.length > 1 ? `${e.name} · ${ct.name}` : e.name,
+      e.valueFrom ? (
+        <span key={e.name} className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
+      ) : e.valueHidden ? (
+        <span key={e.name} className="mut2">
+          <Icon name="lock" /> {d.envHidden}
+        </span>
+      ) : (
+        <span key={e.name} className="mono">{e.value ?? ""}</span>
+      ),
+    ]),
+  );
   return (
     <Card title={c.title} aside={<UiLink href={paths.resources(w.kind, { namespace: ns, name: w.name })}>{c.openResource} →</UiLink>} className="c12" pad>
       <Kv rows={rows} />
+      {envRows.length > 0 && (
+        <div style={{ marginTop: 14 }}>
+          <h3 className="sm">{d.envs}</h3>
+          <Kv rows={envRows} />
+        </div>
+      )}
       <div style={{ marginTop: 14 }}>
         <ResourceActions
           kind={w.kind}

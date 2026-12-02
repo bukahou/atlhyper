@@ -35,3 +35,23 @@ func TestSLOInsight(t *testing.T) {
 		t.Errorf("没有入口：%+v", none)
 	}
 }
+
+// 都没有请求时不说「都达标」；部分没请求时说达标的几个，另说几个没有请求
+func TestSLOInsight_NoTraffic(t *testing.T) {
+	quiet := []model.DomainSLOResponseV2{{Domain: "a.example.com", Status: "unknown"}, {Domain: "b.example.com", Status: "unknown"}}
+	if x := sloInsight(&model.SLODomainsResponseV2{Domains: quiet, Summary: model.SLOSummary{NoData: 2}}); x.Headline.Code != CodeSLONoTraffic || x.Tone != model.ToneUnknown {
+		t.Errorf("都没有请求：%+v", x)
+	}
+	mixed := append([]model.DomainSLOResponseV2{{Domain: "c.example.com", Status: "healthy"}}, quiet...)
+	x := sloInsight(&model.SLODomainsResponseV2{Domains: mixed, Summary: model.SLOSummary{NoData: 2}})
+	if x.Headline.Code != CodeSLOOK || x.Headline.Params["total"] != 1 {
+		t.Errorf("达标的只算有请求的：%+v", x.Headline)
+	}
+	found := false
+	for _, d := range x.Detail {
+		found = found || (d.Code == CodeSLOQuietDomains && d.Params["count"] == 2)
+	}
+	if !found {
+		t.Errorf("要另说几个没有请求：%+v", x.Detail)
+	}
+}

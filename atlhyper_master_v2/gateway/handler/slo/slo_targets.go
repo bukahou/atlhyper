@@ -46,12 +46,12 @@ func (h *SLOHandler) getTargets(w http.ResponseWriter, r *http.Request) {
 func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 	var req model.UpdateSLOTargetRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求参数无效")
 		return
 	}
 
-	if err := validateTargetRequest(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+	if field, err := validateTargetRequest(&req); err != nil {
+		handler.WriteFieldError(w, field, err.Error())
 		return
 	}
 
@@ -60,8 +60,7 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
-		sloLog.Error("更新 target 失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "保存 SLO 目标失败")
+		handler.WriteInternalError(w, "保存 SLO 目标失败", err)
 		return
 	}
 
@@ -91,21 +90,21 @@ var sloWindowOptions = func() map[int]bool {
 // sloHostPattern 域名（可带一层通配前缀 "*."），不含端口与路径
 var sloHostPattern = regexp.MustCompile(`^(\*\.)?([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$`)
 
-// validateTargetRequest 校验 SLO 目标写入请求，返回面向用户的错误说明
-func validateTargetRequest(req *model.UpdateSLOTargetRequest) error {
+// validateTargetRequest 校验 SLO 目标写入请求：不合格时给出是哪一项（字段名）与一句说明
+func validateTargetRequest(req *model.UpdateSLOTargetRequest) (field string, err error) {
 	switch {
 	case req.Host == "":
-		return errors.New("host required")
+		return "host", errors.New("host required")
 	case len(req.Host) > maxHostLen || !sloHostPattern.MatchString(req.Host):
-		return errors.New("host 必须是域名")
+		return "host", errors.New("host 必须是域名")
 	case len(req.ClusterID) > maxClusterIDLen:
-		return errors.New("clusterId 过长")
+		return "clusterId", errors.New("clusterId 过长")
 	case !sloWindowOptions[req.WindowDays]:
-		return fmt.Errorf("windowDays 只能是 %v 之一", model.SLOWindowOptions)
+		return "windowDays", fmt.Errorf("windowDays 只能是 %v 之一", model.SLOWindowOptions)
 	case req.AvailabilityTarget <= 0 || req.AvailabilityTarget > 100:
-		return errors.New("availabilityTarget 必须在 (0, 100] 之间")
+		return "availabilityTarget", errors.New("availabilityTarget 必须在 (0, 100] 之间")
 	case req.P95LatencyTarget <= 0 || req.P95LatencyTarget > maxP95LatencyTarget:
-		return fmt.Errorf("p95LatencyTarget 必须在 1–%d 毫秒之间", maxP95LatencyTarget)
+		return "p95LatencyTarget", fmt.Errorf("p95LatencyTarget 必须在 1–%d 毫秒之间", maxP95LatencyTarget)
 	}
-	return nil
+	return "", nil
 }

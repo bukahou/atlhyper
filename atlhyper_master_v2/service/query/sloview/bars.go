@@ -39,8 +39,11 @@ func historyOf(otel *cluster.OTelSnapshot, window string) []slomodel.SLOHistoryP
 func withSummaryExtras(sum *model.SLOSummary, domains []model.DomainSLOResponseV2) {
 	sum.Total = len(domains)
 	for _, d := range domains {
-		if d.Status == statusHealthy {
+		switch d.Status {
+		case statusHealthy:
 			sum.Passing++
+		case statusUnknown:
+			sum.NoData++
 		}
 		if d.Summary == nil {
 			continue

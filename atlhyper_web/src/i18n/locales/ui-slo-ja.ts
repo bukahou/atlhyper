@@ -12,6 +12,7 @@ export const sloJa: typeof sloZh = {
   stats: {
     passing: "達成",
     passingNote: "入口 {total} 個",
+    passingNoteQuiet: "{total} 個のエントリー、うち {n} 個はこの期間リクエストなし",
     avg: "平均可用性",
     tightest: "バジェットが最も少ない",
     slowest: "最も遅い入口",
@@ -55,6 +56,13 @@ export const sloJa: typeof sloZh = {
     save: "保存",
     saved: "目標を保存しました。バジェットと状態を再計算します",
     failed: "保存に失敗しました。しばらくしてから再試行してください",
+    what: "保存すると、このエントリーの達成状況とエラーバジェットが新しい目標で再計算されます。この変更は監査に記録されます。",
+    invalid: {
+      availabilityTarget: "可用性の目標は 0 より大きく 100 以下にしてください。",
+      p95LatencyTarget: "P95 レイテンシの目標が許容範囲外です。",
+      windowDays: "ローリングウィンドウは表示された選択肢から選んでください。",
+      host: "このエントリーのドメインが正しくありません。",
+    } as Record<string, string>,
   },
   probes: {
     title: "外部からの確認",

@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -9,29 +10,67 @@ import (
 
 // serviceListReader 只用这两个方法（service.Query 满足）
 type serviceListReader interface {
-	ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error)
-	GetServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceDetailView, error)
-	GetServiceMap(ctx context.Context, clusterID string) (*model.ServiceMapView, error)
+	ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error)
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 }
 
 // ServicesHandler GET /api/v2/observe/services（与 K8s Service 列表 /api/v2/services 不同：这里是链路数据里的服务）
 type ServicesHandler struct {
-	svc serviceListReader
+	svc    serviceListReader
+	window APMWindowFetcher // 可选：nil 时一律用快照
 }
 
-// NewServicesHandler 创建服务列表 Handler
-func NewServicesHandler(svc serviceListReader) *ServicesHandler {
-	return &ServicesHandler{svc: svc}
+// NewServicesHandler 创建服务列表 Handler；window 为 nil 时不跟顶栏的时间（一律用快照）
+func NewServicesHandler(svc serviceListReader, window APMWindowFetcher) *ServicesHandler {
+	return &ServicesHandler{svc: svc, window: window}
 }
 
-// List 服务列表（最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
+// APMWindowFetcher 顶栏选了别的时间窗时，按窗口从 Agent 现查链路统计；默认窗口返回 (nil, nil)（沿用快照）。
+// 失败返回 *WindowError（已归好类）
+type APMWindowFetcher interface {
+	FetchAPMWindow(r *http.Request, clusterID string, detail bool) (*model.APMWindow, error)
+}
+
+// WindowError 按时间窗查询失败：状态码、原因代码与一句说明（不含 Agent 原文）
+type WindowError struct {
+	Status  int
+	Code    string
+	Message string
+}
+
+func (e *WindowError) Error() string { return e.Message }
+
+// apmWindow 这次请求的时间窗统计；失败时已写好响应并返回 false
+func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, detail bool) (*model.APMWindow, bool) {
+	if h.window == nil {
+		return nil, true
+	}
+	win, err := h.window.FetchAPMWindow(r, clusterID, detail)
+	if err != nil {
+		var we *WindowError
+		if errors.As(err, &we) {
+			WriteJSON(w, we.Status, map[string]string{"error": we.Message, "code": we.Code})
+		} else {
+			WriteInternalError(w, "按时间窗查链路统计失败", err)
+		}
+		return nil, false
+	}
+	return win, true
+}
+
+// List 服务列表（数按顶栏的时间窗，默认最近 15 分钟；曲线为最近 1 小时；按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	clusterID := ClusterIDFromQuery(r)
 	if clusterID == "" {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	out, err := h.svc.ListServiceRows(r.Context(), clusterID)
+	win, ok := h.apmWindow(w, r, clusterID, false)
+	if !ok {
+		return
+	}
+	out, err := h.svc.ListServiceRows(r.Context(), clusterID, win)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务列表失败")
 		return
@@ -50,7 +89,11 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name)
+	win, ok := h.apmWindow(w, r, clusterID, true)
+	if !ok {
+		return
+	}
+	out, err := h.svc.GetServiceDetail(r.Context(), clusterID, ns, name, win)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取服务详情失败")
 		return
@@ -69,7 +112,11 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	out, err := h.svc.GetServiceMap(r.Context(), clusterID)
+	win, ok := h.apmWindow(w, r, clusterID, false)
+	if !ok {
+		return
+	}
+	out, err := h.svc.GetServiceMap(r.Context(), clusterID, win)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取依赖图失败")
 		return

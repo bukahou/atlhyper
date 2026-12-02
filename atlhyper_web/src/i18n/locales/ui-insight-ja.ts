@@ -139,6 +139,8 @@ export const insightJa: typeof insightZh = {
     "changes.recording_gap": "{at} に AtlHyper が再起動しました。停止中の設定変更やスケールは記録されていない可能性があり、この間に変更がなかったとは言えません。",
     "slo.none": "外部向けの入口の SLO データはまだありません。",
     "slo.ok": "{total} 個の入口がすべて目標を満たしています。",
+    "slo.no_traffic": "{total} 個のエントリーはこの期間リクエストがなく、達成状況はまだ判断できません。",
+    "slo.quiet_domains": "ほかに {count} 個のエントリーはこの期間リクエストがありません。",
     "slo.breaching": "{total} 個の入口のうち {count} 個が目標を下回っています。最も悪いのは {host} です。",
     "slo.at_risk": "{total} 個の入口のうち {count} 個が警告中です。最も注意が必要なのは {host} です。",
     "slo.tightest": "エラーバジェットが最も少ないのは {host} で、残り {pct}% です。",

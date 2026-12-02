@@ -31,7 +31,20 @@ func detailProbe(p *cluster.Probe) *model.DetailProbe {
 	if p == nil {
 		return nil
 	}
-	return &model.DetailProbe{Type: strings.ToLower(p.Type), Path: p.Path, Port: p.Port, Command: p.Command, PeriodSeconds: p.PeriodSeconds, FailureThreshold: p.FailureThreshold}
+	return &model.DetailProbe{Type: probeType(p.Type), Path: p.Path, Port: p.Port, Command: p.Command, PeriodSeconds: p.PeriodSeconds, FailureThreshold: p.FailureThreshold}
+}
+
+// probeType Agent 交来的探针方式（httpGet / tcpSocket / exec / grpc）→ 代码 http / tcp / exec / grpc
+func probeType(t string) string {
+	switch strings.ToLower(t) {
+	case "httpget", "http":
+		return "http"
+	case "tcpsocket", "tcp":
+		return "tcp"
+	case "grpc":
+		return "grpc"
+	}
+	return "exec"
 }
 
 func detailPorts(ports []cluster.ContainerPort) []model.DetailPort {

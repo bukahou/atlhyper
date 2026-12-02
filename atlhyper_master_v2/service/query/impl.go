@@ -273,6 +273,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ChangeQuery.plans = deps.ActionPlanRepo
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
+	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo

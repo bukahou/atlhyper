@@ -268,9 +268,10 @@ func histToLatency(hist *svcHistogram) (p50, p90, p95, p99 float64, buckets []sl
 			Count: cnt,
 		})
 	}
-	if len(hist.counts) > len(hist.bounds) {
+	if len(hist.counts) > len(hist.bounds) && len(hist.bounds) > 0 {
 		buckets = append(buckets, slo.LatencyBucket{
-			LE:    0, // +Inf
+			LE:    roundTo(hist.bounds[len(hist.bounds)-1], 2), // 超出最后一个边界：没有上界
+			Inf:   true,
 			Count: int64(hist.counts[len(hist.bounds)]),
 		})
 	}

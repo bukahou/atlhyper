@@ -13,11 +13,12 @@ import (
 )
 
 // GetServiceMap 依赖图；集群还没有快照时返回 (nil, nil)，有快照但没有拓扑数据时节点与线都是空的
-func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string) (*model.ServiceMapView, error) {
+func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil || snap.OTel.APMTopology == nil {
 		return &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}}, nil
 	}
@@ -39,36 +40,26 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		apmByID[a.Namespace+"/"+a.Name] = i
 	}
 
-	// 入口：Ingress 的域名 → 后端服务（只连到拓扑里有的服务）
+	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）
 	inTopo := map[string]bool{}
 	for _, n := range topo.Nodes {
 		inTopo[n.Id] = true
 	}
 	edgeTier := map[string]bool{}
 	entries := map[string]bool{}
-	for i := range snap.Ingresses {
-		ing := &snap.Ingresses[i]
-		for _, rule := range ing.Spec.Rules {
-			if rule.Host == "" {
+	for _, route := range snap.EntryRoutes() {
+		for _, target := range route.Backends {
+			if !inTopo[target] {
 				continue
 			}
-			for _, p := range rule.Paths {
-				if p.Backend == nil || p.Backend.Service == nil {
-					continue
-				}
-				target := ing.Summary.Namespace + "/" + p.Backend.Service.Name
-				if !inTopo[target] {
-					continue
-				}
-				entryID := "entry:" + rule.Host
-				if !entries[entryID] {
-					entries[entryID] = true
-					out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: rule.Host,
-						Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}})
-				}
-				edgeTier[target] = true
-				out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
+			entryID := "entry:" + route.Host
+			if !entries[entryID] {
+				entries[entryID] = true
+				out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host,
+					Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}})
 			}
+			edgeTier[target] = true
+			out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
 		}
 	}
 

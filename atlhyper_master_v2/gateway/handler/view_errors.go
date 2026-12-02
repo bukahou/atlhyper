@@ -32,6 +32,18 @@ type ViewError struct {
 	Code  ViewErrorCode `json:"code"`
 }
 
+// FieldError 表单某一项不合格（规格 FieldError）：界面把提示标在 field 那一项上
+type FieldError struct {
+	Error string        `json:"error"`
+	Code  ViewErrorCode `json:"code"`
+	Field string        `json:"field"` // 请求里不合格的那个字段名
+}
+
+// WriteFieldError 某一项不合格：400 + invalid_params + 字段名
+func WriteFieldError(w http.ResponseWriter, field, message string) {
+	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field})
+}
+
 // WriteViewError 写带原因代码的出错响应
 func WriteViewError(w http.ResponseWriter, status int, code ViewErrorCode, message string) {
 	WriteJSON(w, status, ViewError{Error: message, Code: code})

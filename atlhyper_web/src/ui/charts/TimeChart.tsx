@@ -13,8 +13,11 @@ const clock = (t: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-/** refLine：一条虚线参考线（如上限），标签写在线的右端上方 */
-export function TimeChart({ points, yMax, format, label, empty, refLine }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string } }) {
+/**
+ * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
+ * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
+ */
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [] }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -26,7 +29,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine }: { poi
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points));
 
   return (
     <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
@@ -57,6 +60,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine }: { poi
               </>
             )}
             <path d={g.area} fill={`url(#${gid})`} />
+            {g.extraLines.map((d, i) => d && <path key={i} className={`ln s${i + 2} dim`} d={d} />)}
             <path className="ln" d={g.line} />
             {hover !== null && (
               <>
@@ -74,6 +78,16 @@ export function TimeChart({ points, yMax, format, label, empty, refLine }: { poi
                 {label}
                 <em>{format(points[hover].v)}</em>
               </span>
+              {extra.map((e, i) => {
+                const p = e.points.find((q) => q.t === points[hover].t);
+                return p ? (
+                  <span key={e.label}>
+                    <i className={`s${i + 2}`} />
+                    {e.label}
+                    <em>{format(p.v)}</em>
+                  </span>
+                ) : null;
+              })}
             </div>
           )}
         </>

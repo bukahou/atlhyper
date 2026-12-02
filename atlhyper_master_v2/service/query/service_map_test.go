@@ -62,3 +62,15 @@ func TestServiceMap(t *testing.T) {
 		t.Errorf("指向自己有异常的服务的线要亮：%v", tones)
 	}
 }
+
+// Gateway API 集群：入口层取 Agent 合并好的路由（HTTPRoute），不只读 Ingress
+func TestServiceMap_HTTPRouteEntries(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Routes: []cluster.HostRoute{{Host: "api.example.com", Backends: []string{"shop/gateway"}}},
+		OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1}}}},
+	}
+	m := serviceMap(snap, nil)
+	if m.Nodes[0].ID != "entry:api.example.com" || len(m.Edges) != 1 || m.Edges[0].Target != "shop/gateway" {
+		t.Errorf("%+v %+v", m.Nodes, m.Edges)
+	}
+}

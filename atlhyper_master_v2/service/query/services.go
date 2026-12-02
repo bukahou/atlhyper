@@ -19,6 +19,12 @@ import (
 type ServicesQuery struct {
 	store       datahub.Store
 	aiopsEngine aiops.Engine
+	sloTargets  sloTargetsReader // 可选：延迟图的目标线；nil 时没有
+}
+
+// sloTargetsReader 读集群的 SLO 目标（服务的延迟目标线用）
+type sloTargetsReader interface {
+	GetSLOTargets(ctx context.Context, clusterID string) ([]model.SLOTargetResponse, error)
 }
 
 // NewServicesQuery 创建服务列表查询；aiopsEngine 为 nil 时状态都是 unknown
@@ -27,11 +33,12 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 }
 
 // ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）
-func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error) {
+func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil {
 		snap = &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
 	}
