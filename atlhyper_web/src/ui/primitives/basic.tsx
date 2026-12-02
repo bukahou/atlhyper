@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { isNewUiPath } from "@/ui/paths";
+import { isInternalPath } from "@/ui/paths";
 import { Icon, type IconName } from "./icons";
 
 export type Tone = "" | "ok" | "warn" | "crit" | "acc";
@@ -26,10 +26,10 @@ export function Tag({ tone = "", line, children }: { tone?: Tone; line?: boolean
 }
 
 /**
- * 链接：新界面内用 Next 的 Link；指向旧界面（两套根布局）时用普通 <a>，整页加载。
+ * 链接：站内地址用 Next 的 Link（客户端路由）；外部网址用普通 <a>。
  */
 export function UiLink({ href, className, children, title, onClick }: { href: string; className?: string; children: ReactNode; title?: string; onClick?: () => void }) {
-  if (isNewUiPath(href)) {
+  if (isInternalPath(href)) {
     return <Link href={href} className={className} title={title} onClick={onClick}>{children}</Link>;
   }
   return <a href={href} className={className} title={title} onClick={onClick}>{children}</a>;

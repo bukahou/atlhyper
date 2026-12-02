@@ -53,7 +53,7 @@ func TestRenderNoticeSlack(t *testing.T) {
 		t.Errorf("没转义: %s / %s", msg.Subject, msg.Body)
 	}
 	if !strings.Contains(msg.Subject, "[prod] shop/deployment/api · &lt;!channel&gt; 把这起事件转交给 Bob") ||
-		!strings.Contains(msg.Body, "https://atlhyper.example.com/aiops/incidents?incident=inc-1") || !strings.Contains(msg.Body, "转交") {
+		!strings.Contains(msg.Body, "https://atlhyper.example.com/incidents/inc-1") || !strings.Contains(msg.Body, "转交") {
 		t.Errorf("消息: %s\n%s", msg.Subject, msg.Body)
 	}
 }

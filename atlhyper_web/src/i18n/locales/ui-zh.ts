@@ -1,5 +1,5 @@
 /**
- * 新界面（/next）的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
+ * 界面的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
 import type { AuditActionName, AuditResourceName } from "@/types/auth";
@@ -536,6 +536,7 @@ export const uiZh = {
     registeredNoToken: "集群已登记，但令牌没签发成功：请在卡片上点「签发令牌」",
   },
   github: {
+    callback: { connecting: "正在连上 GitHub……", failed: "GitHub 没连上。回到设置页再试一次。", back: "回到 GitHub 设置" },
     lead: "连上 GitHub 后，AtlHyper 调查时能看到代码和最近的提交。",
     leadBody: "它只读代码和提交记录，不会改。仓库对应到服务后，调查一个服务时就知道去哪个仓库看。",
     connect: "连接 GitHub",
@@ -680,6 +681,20 @@ export const uiZh = {
     asGuest: "先不登录，以访客身份看看 →",
     signedIn: "你已登录为 {name}",
     goHome: "回到总览 →",
+    callback: {
+      processing: "正在完成登录……",
+      failed: "没登录上",
+      backHome: "回到总览",
+      tryAgain: "重新登录",
+      errors: {
+        cancelled: "你取消了登录。",
+        state: "这次登录已经过期，或者在别的标签页里完成了。请重新登录。",
+        upstream: "暂时连不上身份服务，请稍后再试。",
+        disabled: "这个账号已被管理员停用。",
+        rejected: "这个身份没有获准登录 AtlHyper。",
+        application: "登录没处理完，请稍后再试。",
+      } as Record<string, string>,
+    },
   },
   kit: {
     title: "设计规范",
@@ -780,7 +795,6 @@ export const uiZh = {
     title: "没有这个页面",
     desc: "地址可能打错了，或者这个页面已经搬走。",
     home: "回到总览",
-    newUi: "打开新界面",
   },
   settings: {
     title: "设置",
