@@ -193,7 +193,7 @@ export function BellPop({ anchor, onClose }: PopProps) {
             <div className="pi" key={d.id}>
               <Dot tone={d.status === "failed" || d.status === "abandoned" ? "warn" : ""} />
               <span>
-                <b>{d.alertTitle}</b>
+                <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)} onClick={onClose} title={s.bellOpen}>{d.alertTitle}</UiLink> : d.alertTitle}</b>
                 <small>{fill(s.bellItem, { time: shortDateTime(d.createdAt, now), receiver: d.receiverName })}</small>
               </span>
             </div>

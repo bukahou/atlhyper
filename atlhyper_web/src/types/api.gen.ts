@@ -300,6 +300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 发送记录（新的在前）；失败的给类别，原文另给（只在展开时看） */
+        get: operations["listNotifyDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/conditions": {
         parameters: {
             query?: never;
@@ -2141,6 +2158,44 @@ export interface components {
                 status: components["schemas"]["FreshnessStatus"];
                 at: string | null;
             };
+        };
+        NotifyDeliveryList: {
+            message: string;
+            data: components["schemas"]["NotifyDelivery"][];
+            total: number;
+        };
+        NotifyDelivery: {
+            /** Format: int64 */
+            id: number;
+            batchId: string;
+            fingerprint: string;
+            alertTitle: string;
+            /**
+             * Format: int64
+             * @description 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）
+             */
+            receiverId: number;
+            receiverName: string;
+            receiverType: string;
+            /**
+             * @description 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+             * @enum {string}
+             */
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            /** @enum {string} */
+            status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+            attempts: number;
+            /** @description 失败的原文（已抹掉凭据）；页面默认收起 */
+            lastError: string;
+            /**
+             * @description 失败的类别，页面按它写成话；没有失败为空串
+             * @enum {string}
+             */
+            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+            /** @description 对应的事件；不是事件的告警为空串 */
+            incidentId: string;
+            createdAt: string;
+            updatedAt: string;
         };
         InfraSummaryResponse: {
             message: string;
@@ -5859,6 +5914,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listNotifyDeliveries: {
+        parameters: {
+            query?: {
+                status?: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+                fingerprint?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyDeliveryList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

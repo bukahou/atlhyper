@@ -2,6 +2,7 @@
  * 画面の日本語文言。形は ui-zh.ts と同じ（UiTranslations で検査）。
  * 書き方は設計規範ページ「怎么说话」に従う：内部の書き方や英語の状態語を出さない。
  */
+import type { NotifyDeliveryErrorKind } from "@/types/notify";
 import type { ViewErrorCode } from "@/lib/view-error";
 import type { UiTranslations } from "@/types/i18n-ui";
 import { capacityJa } from "./ui-capacity-ja";
@@ -150,6 +151,7 @@ export const uiJa: UiTranslations = {
     rangeApplied: "期間を更新しました。すべてのページに反映されます",
     bellTitle: "最近の通知",
     bellItem: "{time} · {receiver} に送信済み",
+    bellOpen: "インシデントを見る",
     bellEmpty: "最近送信した通知はありません。",
     bellSettings: "通知設定 →",
     language: "言語",
@@ -327,6 +329,19 @@ export const uiJa: UiTranslations = {
     sent: "送信履歴",
     sentAside: "失敗したものは自動で再試行します。30 日間保持",
     attempts: "{n} 回試行",
+    errorKinds: {
+      "": "",
+      timeout: "相手が時間内に応答しませんでした",
+      unreachable: "相手に接続できません",
+      rejected: "相手に拒否されました",
+      auth: "メールサーバーの認証に失敗しました",
+      config: "受信者の設定に問題があります",
+      other: "送信エラー",
+      receiver_deleted: "受信者は削除されています",
+      receiver_disabled: "受信者は無効です",
+      render_failed: "メッセージの内容がないか、生成に失敗しました",
+    } satisfies Record<NotifyDeliveryErrorKind, string>,
+    showError: "原文",
     prev: "前へ",
     next: "次へ",
     pageOf: "{from}–{to} 件目（全 {total} 件）",

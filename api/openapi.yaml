@@ -606,6 +606,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/deliveries:
+    get:
+      operationId: listNotifyDeliveries
+      summary: 发送记录（新的在前）；失败的给类别，原文另给（只在展开时看）
+      x-permission: notify.manage
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
+      - name: fingerprint
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyDeliveryList'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/conditions:
     get:
       operationId: listAlertConditions
@@ -4802,6 +4840,64 @@ components:
             at:
               type: string
               nullable: true
+    NotifyDeliveryList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyDelivery'
+        total:
+          type: integer
+    NotifyDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, batchId, fingerprint, alertTitle, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        batchId:
+          type: string
+        fingerprint:
+          type: string
+        alertTitle:
+          type: string
+        receiverId:
+          type: integer
+          format: int64
+          description: 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）
+        receiverName:
+          type: string
+        receiverType:
+          type: string
+        kind:
+          type: string
+          description: 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+          enum: [firing, escalated, recurred, flapping, resolved, repeat, owner_claimed, owner_handed_off, owner_released, plan_auto_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed]
+        status:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
+        attempts:
+          type: integer
+        lastError:
+          type: string
+          description: 失败的原文（已抹掉凭据）；页面默认收起
+        errorKind:
+          type: string
+          description: 失败的类别，页面按它写成话；没有失败为空串
+          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed]
+        incidentId:
+          type: string
+          description: 对应的事件；不是事件的告警为空串
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
     InfraSummaryResponse:
       type: object
       additionalProperties: false

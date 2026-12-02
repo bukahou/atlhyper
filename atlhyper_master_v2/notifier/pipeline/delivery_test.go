@@ -37,7 +37,9 @@ func TestRetryThenAbandon(t *testing.T) {
 			h.advance(time.Second)
 		}
 		delivery := h.deliveries("incident:api")[0]
-		if delivery.Attempts != step.wantAttempts || delivery.Status != step.wantStatus || delivery.LastError != "对端返回 500" {
+		// 没标类别的错误归 other；记录带上事件编号（铃铛里点得到事件）
+		if delivery.Attempts != step.wantAttempts || delivery.Status != step.wantStatus || delivery.LastError != "对端返回 500" ||
+			delivery.ErrorKind != "other" || delivery.IncidentID != "api" {
 			t.Fatalf("第 %d 次之后的送达记录不对: %+v", step.wantAttempts, delivery)
 		}
 	}
@@ -136,7 +138,7 @@ func TestReceiverDeletedBeforeRetry(t *testing.T) {
 	}
 	h.advance(30 * time.Second)
 	delivery := h.deliveries("incident:api")[0]
-	if delivery.Status != database.NotifyDeliveryAbandoned || !strings.Contains(delivery.LastError, "接收人") || delivery.ReceiverName != "值班频道" {
+	if delivery.Status != database.NotifyDeliveryAbandoned || delivery.ErrorKind != errorReceiverDeleted || delivery.ReceiverName != "值班频道" {
 		t.Errorf("接收人删除后应放弃，记录里仍保留它的名称: %+v", delivery)
 	}
 	if calls := h.sender.callCount(); calls != 1 {

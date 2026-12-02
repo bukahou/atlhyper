@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"AtlHyper/api/contract"
 	"context"
 	"encoding/json"
 	"errors"
@@ -480,4 +481,22 @@ func TestNotifyBodyTooLarge(t *testing.T) {
 	if rec := notifyCall(h.CreateRule, http.MethodPost, "/api/v2/notify/rules", "", huge); rec.Code != http.StatusBadRequest {
 		t.Errorf("超大的请求体应被拒绝，实际 %d", rec.Code)
 	}
+}
+
+// 发送记录：失败的带类别与事件编号，没失败的为空串；响应与规格一致
+func TestListDeliveries_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.deliveries = []model.NotifyDelivery{
+		{ID: 1, BatchID: "b1", Fingerprint: "incident:inc-1", AlertTitle: "t", ReceiverID: 2, ReceiverName: "ops", ReceiverType: "slack",
+			Kind: "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:01:00Z"},
+		{ID: 2, BatchID: "b2", Fingerprint: "notice:7", AlertTitle: "t", Kind: "owner_claimed", Status: "success",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListDeliveries, http.MethodGet, "/api/v2/notify/deliveries", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries", http.StatusOK, rec.Body.Bytes())
 }

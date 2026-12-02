@@ -71,9 +71,11 @@ func (p *AlertPipeline) recordDeliveries(batchID string, receiver *database.Noti
 	ctx, cancel := p.storeContext()
 	defer cancel()
 	for _, item := range items {
+		a := p.alerts[item.fingerprint].alert
 		delivery := &database.NotifyDelivery{
-			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: p.alerts[item.fingerprint].alert.Title,
-			Kind: string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
+			BatchID: batchID, Fingerprint: item.fingerprint, AlertTitle: a.Title,
+			IncidentID: a.Detail(alert.DetailIncidentID),
+			Kind:       string(item.kind), Status: status, CreatedAt: now, UpdatedAt: now,
 		}
 		if receiver != nil {
 			delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType = receiver.ID, receiver.Name, receiver.Type

@@ -73,13 +73,13 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 	}
 	data, err := json.Marshal(payload)
 	if err != nil {
-		return fmt.Errorf("序列化 Slack 消息失败: %w", err)
+		return sendFailure(SendErrorOther, fmt.Errorf("序列化 Slack 消息失败: %w", err))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.webhookURL, bytes.NewReader(data))
 	if err != nil {
 		// 这里的错误多半是地址写错了，原文会带上整个地址：不透出细节
-		return errors.New("Slack Webhook 地址无效")
+		return sendFailure(SendErrorConfig, errors.New("Slack Webhook 地址无效"))
 	}
 	req.Header.Set("Content-Type", "application/json")
 
@@ -93,9 +93,9 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 		reason, _ := io.ReadAll(io.LimitReader(resp.Body, slackErrorBodyLimit))
 		detail := strings.TrimSpace(string(reason))
 		if detail == "" {
-			return fmt.Errorf("Slack 返回状态码 %d", resp.StatusCode)
+			return sendFailure(SendErrorRejected, fmt.Errorf("Slack 返回状态码 %d", resp.StatusCode))
 		}
-		return errors.New(ScrubSecrets(fmt.Sprintf("Slack 返回状态码 %d: %s", resp.StatusCode, detail), webhookSecrets(s.webhookURL)...))
+		return sendFailure(SendErrorRejected, errors.New(ScrubSecrets(fmt.Sprintf("Slack 返回状态码 %d: %s", resp.StatusCode, detail), webhookSecrets(s.webhookURL)...)))
 	}
 	return nil
 }
@@ -104,12 +104,12 @@ func (s *SlackNotifier) Send(ctx context.Context, msg *Message) error {
 //
 // http.Client 的错误是 *url.Error，文案形如 `Post "https://…/services/XXX": dial tcp …` ——
 // 完整地址就在里面。这里只取它包着的底层原因，再把地址的各段（主机、路径）一并抹掉。
-// 返回的是新建的错误，不保留原错误链：调用方用 %v 或 %+v 打印都拿不到地址
+// 返回的是新建的错误，不保留原错误链：调用方用 %v 或 %+v 打印都拿不到地址；类别在丢掉链之前判好
 func (s *SlackNotifier) safeError(action string, err error) error {
 	cause := err
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		cause = urlErr.Err
 	}
-	return errors.New(ScrubSecrets(action+": "+cause.Error(), webhookSecrets(s.webhookURL)...))
+	return sendFailure(ErrorKindOf(cause), errors.New(ScrubSecrets(action+": "+cause.Error(), webhookSecrets(s.webhookURL)...)))
 }

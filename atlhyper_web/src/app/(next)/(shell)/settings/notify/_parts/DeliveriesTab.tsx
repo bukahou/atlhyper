@@ -9,9 +9,10 @@ import { MOCK_NOTIFY_DELIVERIES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Chip, Dot } from "@/ui/primitives/basic";
+import { Btn, Chip, Dot, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { paths } from "@/ui/paths";
 import type { Mode } from "./mode";
 
 const PAGE = 20;
@@ -65,12 +66,20 @@ function List({ items }: { items: NotifyDelivery[] }) {
         const bad = d.status === "failed" || d.status === "abandoned" || d.status === "no-receiver";
         const parts = [shortDateTime(d.createdAt, now), `${n.kind[d.kind]} · ${n.deliveries.statusLabel[d.status]}`];
         if (d.attempts > 1) parts.push(fill(u.attempts, { n: d.attempts }));
-        if (d.lastError) parts.push(d.lastError);
+        if (d.errorKind) parts.push(u.errorKinds[d.errorKind]);
         return (
           <div className={`inc${bad ? "" : " done"}`} key={d.id}>
             <Dot tone={bad ? "warn" : ""} />
-            <b>{`${d.alertTitle} → ${d.receiverName}`}</b>
-            <span>{parts.join(" · ")}</span>
+            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${d.alertTitle} → ${d.receiverName}`}</UiLink> : `${d.alertTitle} → ${d.receiverName}`}</b>
+            <span>
+              {parts.join(" · ")}
+              {d.lastError && (
+                <details className="xs mut2">
+                  <summary>{u.showError}</summary>
+                  <code>{d.lastError}</code>
+                </details>
+              )}
+            </span>
           </div>
         );
       })}

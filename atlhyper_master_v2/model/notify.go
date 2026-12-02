@@ -50,6 +50,8 @@ type NotifyDelivery struct {
 	Status       string `json:"status"`       // pending / success / failed / abandoned / no-receiver
 	Attempts     int    `json:"attempts"`
 	LastError    string `json:"lastError"`
+	ErrorKind    string `json:"errorKind"`  // 失败的类别；没有失败为空串
+	IncidentID   string `json:"incidentId"` // 对应的事件；不是事件的告警为空串
 	CreatedAt    string `json:"createdAt"`
 	UpdatedAt    string `json:"updatedAt"`
 }

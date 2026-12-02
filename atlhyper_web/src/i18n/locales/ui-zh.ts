@@ -2,6 +2,7 @@
  * 界面的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import type { NotifyDeliveryErrorKind } from "@/types/notify";
 import type { ViewErrorCode } from "@/lib/view-error";
 import type { AuditActionName, AuditResourceName } from "@/types/auth";
 import { capacityZh } from "./ui-capacity-zh";
@@ -151,6 +152,7 @@ export const uiZh = {
     rangeApplied: "时间范围已更新，所有页面一起变",
     bellTitle: "最近的通知",
     bellItem: "{time} · 已发给 {receiver}",
+    bellOpen: "查看事件",
     bellEmpty: "最近没有发出通知。",
     bellSettings: "通知设置 →",
     language: "语言",
@@ -328,6 +330,20 @@ export const uiZh = {
     sent: "发送记录",
     sentAside: "失败的会自动重试；保留 30 天",
     attempts: "试了 {n} 次",
+    // 发送失败的类别（按 errorKind）；原文点开才看
+    errorKinds: {
+      "": "",
+      timeout: "对方没在时限内回应",
+      unreachable: "连不上对方",
+      rejected: "对方拒收了",
+      auth: "邮件服务器认证没过",
+      config: "接收人的配置有问题",
+      other: "发送出错",
+      receiver_deleted: "接收人已删除",
+      receiver_disabled: "接收人已停用",
+      render_failed: "消息内容已不在或生成失败",
+    } satisfies Record<NotifyDeliveryErrorKind, string>,
+    showError: "原文",
     prev: "上一页",
     next: "下一页",
     pageOf: "第 {from}–{to} 条，共 {total} 条",
