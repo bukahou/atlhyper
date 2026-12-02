@@ -98,6 +98,8 @@ type ServiceContainerSpec struct {
 	CPULimit      string `json:"cpuLimit"`
 	MemoryRequest string `json:"memoryRequest"`
 	MemoryLimit   string `json:"memoryLimit"`
+	// Envs 环境变量：字面值没有 workload.env.read 时由网关剥掉并标 valueHidden；引用（valueFrom）照给
+	Envs []DetailEnv `json:"envs"`
 }
 
 // ServiceOperation 一个接口（最近 15 分钟）

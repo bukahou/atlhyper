@@ -171,8 +171,12 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, ns, name string) (*model.Ser
 	wl := &model.ServiceWorkload{Kind: kind, Name: name, Ready: counts.Ready, Desired: counts.Desired, Containers: []model.ServiceContainerSpec{}, ConfigMaps: []string{}}
 	cms := map[string]bool{}
 	for _, c := range tpl.Containers {
+		envs := make([]model.DetailEnv, 0, len(c.Envs))
+		for _, e := range c.Envs {
+			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
+		}
 		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
-			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"]})
+			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs})
 		wl.EnvCount += len(c.Envs)
 		for _, e := range c.Envs {
 			// Agent 把引用写成「configmap:<名字>」

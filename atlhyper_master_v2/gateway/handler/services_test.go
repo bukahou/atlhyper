@@ -66,7 +66,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
 		Service: model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
-			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi"}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
+			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series:     model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
 		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
@@ -90,7 +90,8 @@ func TestServiceDetail_Responses(t *testing.T) {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes())
+			// valueHidden 只在没有 workload.env.read 时由中间件加上
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/{namespace}/{name}", http.StatusOK, rec.Body.Bytes(), "workload.containers[].envs[].valueHidden")
 		}
 	}
 }

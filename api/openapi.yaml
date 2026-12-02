@@ -7968,9 +7968,14 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit]
+                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs]
                 description: 资源用 K8s 的写法（200m、512Mi），没写为空串
                 properties:
+                  envs:
+                    type: array
+                    description: 环境变量；没有 workload.env.read 时字面值被剥掉并标 valueHidden
+                    items:
+                      $ref: '#/components/schemas/DetailEnv'
                   name:
                     type: string
                   image:

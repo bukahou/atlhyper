@@ -3647,6 +3647,8 @@ export interface components {
                 ready: number;
                 desired: number;
                 containers: {
+                    /** @description 环境变量；没有 workload.env.read 时字面值被剥掉并标 valueHidden */
+                    envs: components["schemas"]["DetailEnv"][];
                     name: string;
                     image: string;
                     cpuRequest: string;
