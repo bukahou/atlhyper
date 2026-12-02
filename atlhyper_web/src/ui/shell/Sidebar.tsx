@@ -18,10 +18,11 @@ import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
 import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
-import { NAV } from "./nav";
+import { isCurrent, NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
 
 export const SHOW_KIT = process.env.NODE_ENV !== "production";
+
 
 export function Brand() {
   return (
@@ -67,7 +68,7 @@ export function Sidebar() {
       <nav className="nav" aria-label={s.navLabel}>
         {NAV.map((item) =>
           item.href ? (
-            <UiLink key={item.key} href={item.href}>
+            <UiLink key={item.key} href={item.href} className={isCurrent(pathname, item.href) ? "on" : undefined}>
               <Icon name={item.icon} />
               {s.nav[item.key]}
               {item.key === "incidents" && active > 0 && <em>{active}</em>}

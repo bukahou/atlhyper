@@ -22,3 +22,10 @@ export const NAV: NavItem[] = [
   { key: "traces", icon: "trace", href: paths.traces() },
   { key: "slo", icon: "gauge", href: paths.slo() },
 ];
+
+/** 当前页属于导航的这一项：路径相同或在它下面（总览只认本页，否则所有页都算在总览下） */
+export function isCurrent(pathname: string, href: string): boolean {
+  const base = href.split("?")[0];
+  if (base === "/") return pathname === "/";
+  return pathname === base || pathname.startsWith(`${base}/`);
+}

@@ -2,6 +2,7 @@
  * 画面の日本語文言。形は ui-zh.ts と同じ（UiTranslations で検査）。
  * 書き方は設計規範ページ「怎么说话」に従う：内部の書き方や英語の状態語を出さない。
  */
+import type { ViewErrorCode } from "@/lib/view-error";
 import type { UiTranslations } from "@/types/i18n-ui";
 import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
@@ -83,6 +84,20 @@ export const uiJa: UiTranslations = {
     lockedAskAdmin: "管理者に権限の付与を依頼してください。",
     demoBanner: "このページはデモデータです。実際の設定はログインし、管理者が権限を付与すると表示されます。",
     stale: "データが古くなっています · 最終 {time}",
+    viewErrors: {
+      invalid_params: "条件が正しくありません。調整してもう一度お試しください",
+      not_found: "対象が見つかりません",
+      cluster_offline: "このクラスターの Agent に接続できません",
+      upstream_timeout: "Agent が時間内に応答しませんでした。範囲を狭めてお試しください",
+      upstream_unavailable: "Agent 側で一時的にこのデータを取得できません",
+      forbidden_field: "この絞り込みには上位の権限が必要です",
+      plan_state: "現在のプランの状態ではこの操作はできません",
+      target_busy: "この対象には別の操作が進行中です",
+      postmortem_state: "現在のポストモーテムの状態ではこの操作はできません",
+      drafting: "AI が下書き中です。しばらくしてからお試しください",
+      internal: "サーバーでエラーが発生しました。しばらくしてからお試しください",
+      no_snapshot: "このクラスターからはまだデータが届いていません",
+    } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
     navLabel: "ページ",

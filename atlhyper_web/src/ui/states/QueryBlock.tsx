@@ -50,7 +50,9 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
     isRefetchError: query.isRefetchError,
   });
   const s = t.ui.states;
-  const reason = query.error ? observeFailureReason(query.error, t.observeFailure) : null;
+  // 观测查询的失败码优先（更细），否则按新接口的原因代码
+  const viewCode = viewErrorCode(query.error);
+  const reason = query.error ? (observeFailureReason(query.error, t.observeFailure) ?? (viewCode ? s.viewErrors[viewCode] : null)) : null;
 
   if (state === "no-cluster") {
     return (
@@ -65,7 +67,7 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
     );
   }
   // 集群还没上报快照：不是「加载失败」，是还没有数据
-  if (state === "error" && viewErrorCode(query.error) === "no_snapshot") return <Empty>{s.noSnapshot}</Empty>;
+  if (state === "error" && viewCode === "no_snapshot") return <Empty>{s.noSnapshot}</Empty>;
   if (state === "error") {
     return (
       <div className="card-bd">

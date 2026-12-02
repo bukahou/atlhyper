@@ -2,6 +2,7 @@
  * 界面的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import type { ViewErrorCode } from "@/lib/view-error";
 import type { AuditActionName, AuditResourceName } from "@/types/auth";
 import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
@@ -83,6 +84,21 @@ export const uiZh = {
     lockedAskAdmin: "请管理员给你开通。",
     demoBanner: "这一页是演示数据。真实的设置要登录后由管理员开通才能看。",
     stale: "数据旧了 · 最后是 {time}",
+    // 新接口出错时的原因（按 ViewError.code）；缺一个码类型检查不过
+    viewErrors: {
+      invalid_params: "查询条件不对，请调整后再试",
+      not_found: "要找的对象不在了",
+      cluster_offline: "这个集群的 Agent 现在连不上",
+      upstream_timeout: "Agent 没在时限内回答，请缩小范围后再试",
+      upstream_unavailable: "Agent 那边暂时取不到这项数据",
+      forbidden_field: "这个筛选条件要更高的权限",
+      plan_state: "方案现在的状态不允许这样做",
+      target_busy: "这个对象正有别的操作在进行",
+      postmortem_state: "复盘现在的状态不允许这样做",
+      drafting: "AI 正在起草，稍后再试",
+      internal: "服务出错了，稍后再试",
+      no_snapshot: "这个集群还没有上报数据",
+    } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
     navLabel: "页面",
