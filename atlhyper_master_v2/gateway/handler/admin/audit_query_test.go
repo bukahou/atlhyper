@@ -76,6 +76,7 @@ func TestAuditList_MatchesSpec(t *testing.T) {
 	var row database.AuditLog
 	contract.Fill(&row)
 	row.CommandID = "cmd-1"
+	row.CommandStatus = "failed" // 枚举字段用规格里的值（Fill 填的是 "x"）
 	for _, c := range []struct {
 		name string
 		logs []*database.AuditLog

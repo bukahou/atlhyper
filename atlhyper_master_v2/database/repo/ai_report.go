@@ -33,20 +33,6 @@ func (r *aiReportRepo) Create(ctx context.Context, report *database.AIReport) er
 	return nil
 }
 
-func (r *aiReportRepo) GetByID(ctx context.Context, id int64) (*database.AIReport, error) {
-	query, args := r.dialect.SelectByID(id)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	if rows.Next() {
-		return r.dialect.ScanRow(rows)
-	}
-	return nil, rows.Err() // 没有行是 nil, nil；读取出错要报出来
-}
-
 func (r *aiReportRepo) ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error) {
 	query, args := r.dialect.SelectByIncident(incidentID)
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -83,33 +69,6 @@ func (r *aiReportRepo) ListByCluster(ctx context.Context, clusterID, role string
 		reports = append(reports, report)
 	}
 	return reports, nil
-}
-
-func (r *aiReportRepo) ListRecent(ctx context.Context, role string, limit, offset int) ([]*database.AIReport, int, error) {
-	// Count
-	countQuery, countArgs := r.dialect.CountRecent(role)
-	var total int
-	if err := r.db.QueryRowContext(ctx, countQuery, countArgs...).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-
-	// List
-	query, args := r.dialect.SelectRecent(role, limit, offset)
-	rows, err := r.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-
-	var reports []*database.AIReport
-	for rows.Next() {
-		report, err := r.dialect.ScanRow(rows)
-		if err != nil {
-			return nil, 0, err
-		}
-		reports = append(reports, report)
-	}
-	return reports, total, nil
 }
 
 func (r *aiReportRepo) UpdateResult(ctx context.Context, id int64, report *database.AIReport) error {

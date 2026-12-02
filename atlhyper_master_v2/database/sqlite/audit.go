@@ -25,37 +25,44 @@ func (d *auditDialect) Insert(log *database.AuditLog) (string, []any) {
 }
 
 // auditWhere 列表与总数共用的筛选条件（两处各写一份时，总数曾经漏掉了大半筛选）
+// auditFrom 审计连指令历史（command_id 唯一）：列表带上下发指令的执行状态，「只看失败」按执行结果筛
+const auditFrom = " FROM audit_logs a LEFT JOIN command_history h ON a.command_id != '' AND h.command_id = a.command_id"
+
 func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 	where := " WHERE 1=1"
 	args := []any{}
 	if opts.UserID > 0 {
-		where += " AND user_id = ?"
+		where += " AND a.user_id = ?"
 		args = append(args, opts.UserID)
 	}
 	if opts.Source != "" {
-		where += " AND source = ?"
+		where += " AND a.source = ?"
 		args = append(args, opts.Source)
 	}
 	if opts.Action != "" {
-		where += " AND action = ?"
+		where += " AND a.action = ?"
 		args = append(args, opts.Action)
 	}
 	if actions := database.AuditActionsByKind[opts.Kind]; len(actions) > 0 {
-		where += " AND action IN (?" + strings.Repeat(", ?", len(actions)-1) + ")"
+		where += " AND a.action IN (?" + strings.Repeat(", ?", len(actions)-1) + ")"
 		for _, a := range actions {
 			args = append(args, a)
 		}
 	}
+	// 「结果」按执行结果判：下发了指令的，指令失败或超时算失败（请求本身被接受了也一样）
 	if opts.Success != nil {
-		where += " AND success = ?"
-		args = append(args, *opts.Success)
+		if *opts.Success {
+			where += " AND a.success = 1 AND COALESCE(h.status, '') NOT IN ('failed', 'timeout')"
+		} else {
+			where += " AND (a.success = 0 OR h.status IN ('failed', 'timeout'))"
+		}
 	}
 	if !opts.Since.IsZero() {
-		where += " AND timestamp >= ?"
+		where += " AND a.timestamp >= ?"
 		args = append(args, utcStamp(opts.Since))
 	}
 	if !opts.Until.IsZero() {
-		where += " AND timestamp <= ?"
+		where += " AND a.timestamp <= ?"
 		args = append(args, utcStamp(opts.Until))
 	}
 	return where, args
@@ -63,8 +70,8 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) List(opts database.AuditQueryOpts) (string, []any) {
 	where, args := auditWhere(opts)
-	query := "SELECT id, timestamp, user_id, username, role, source, action, resource, method, path, request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id FROM audit_logs" +
-		where + " ORDER BY timestamp DESC"
+	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, '')" +
+		auditFrom + where + " ORDER BY a.timestamp DESC"
 	if opts.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, opts.Limit)
@@ -78,7 +85,7 @@ func (d *auditDialect) List(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) Count(opts database.AuditQueryOpts) (string, []any) {
 	where, args := auditWhere(opts)
-	return "SELECT COUNT(*) FROM audit_logs" + where, args
+	return "SELECT COUNT(*)" + auditFrom + where, args
 }
 
 func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
@@ -87,7 +94,7 @@ func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 	err := rows.Scan(
 		&log.ID, &ts, &log.UserID, &log.Username, &log.Role, &log.Source,
 		&log.Action, &log.Resource, &log.Method, &log.Path, &log.RequestBody, &log.StatusCode,
-		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID,
+		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus,
 	)
 	if err != nil {
 		return nil, err

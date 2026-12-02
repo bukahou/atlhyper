@@ -85,3 +85,66 @@ func TestAudit_CountMatchesListUnderEveryFilter(t *testing.T) {
 		})
 	}
 }
+
+// 下发了指令的记录带上指令的执行状态；「只看失败」包括请求被接受、指令却执行失败或超时的
+func TestAudit_CommandStatusAndFailedFilter(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	for _, c := range []struct{ id, status string }{{"cmd-ok", "success"}, {"cmd-bad", "failed"}, {"cmd-slow", "timeout"}, {"cmd-run", "running"}} {
+		if err := db.Command.Create(ctx, &database.CommandHistory{CommandID: c.id, ClusterID: "c1", Source: "web", Action: "restart", Status: c.status, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seedAudit(t, db, []database.AuditLog{
+		{Timestamp: now, Action: "execute", Resource: "deployment", Method: "POST", Path: "/a", StatusCode: 200, Success: true, CommandID: "cmd-ok"},
+		{Timestamp: now.Add(-time.Minute), Action: "execute", Resource: "deployment", Method: "POST", Path: "/b", StatusCode: 200, Success: true, CommandID: "cmd-bad"},
+		{Timestamp: now.Add(-2 * time.Minute), Action: "execute", Resource: "deployment", Method: "POST", Path: "/c", StatusCode: 200, Success: true, CommandID: "cmd-slow"},
+		{Timestamp: now.Add(-3 * time.Minute), Action: "execute", Resource: "deployment", Method: "POST", Path: "/d", StatusCode: 200, Success: true, CommandID: "cmd-run"},
+		{Timestamp: now.Add(-4 * time.Minute), Action: "login", Resource: "user", Method: "POST", Path: "/e", StatusCode: 401, Success: false},
+		{Timestamp: now.Add(-5 * time.Minute), Action: "update", Resource: "notify_rule", Method: "PUT", Path: "/f", StatusCode: 200, Success: true},
+	})
+	all, err := db.Audit.List(ctx, database.AuditQueryOpts{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, l := range all {
+		got[l.Path] = l.CommandStatus
+	}
+	want := map[string]string{"/a": "success", "/b": "failed", "/c": "timeout", "/d": "running", "/e": "", "/f": ""}
+	for p, w := range want {
+		if got[p] != w {
+			t.Errorf("%s 的指令状态 %q，应为 %q", p, got[p], w)
+		}
+	}
+	yes, no := true, false
+	for _, c := range []struct {
+		name  string
+		opts  database.AuditQueryOpts
+		paths []string
+	}{
+		{"只看失败", database.AuditQueryOpts{Success: &no}, []string{"/b", "/c", "/e"}},
+		{"只看成功", database.AuditQueryOpts{Success: &yes}, []string{"/a", "/d", "/f"}},
+	} {
+		logs, err := db.Audit.List(ctx, c.opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total, _ := db.Audit.Count(ctx, c.opts)
+		var paths []string
+		for _, l := range logs {
+			paths = append(paths, l.Path)
+		}
+		if len(paths) != len(c.paths) || int(total) != len(c.paths) {
+			t.Errorf("%s：%v（总数 %d），应为 %v", c.name, paths, total, c.paths)
+			continue
+		}
+		for i := range paths {
+			if paths[i] != c.paths[i] {
+				t.Errorf("%s：%v，应为 %v", c.name, paths, c.paths)
+				break
+			}
+		}
+	}
+}

@@ -29,10 +29,6 @@ func (d *aiReportDialect) Insert(r *database.AIReport) (string, []any) {
 	return query, args
 }
 
-func (d *aiReportDialect) SelectByID(id int64) (string, []any) {
-	return selectAIReportColumns + ` FROM ai_reports WHERE id = ?`, []any{id}
-}
-
 func (d *aiReportDialect) SelectByIncident(incidentID string) (string, []any) {
 	return selectAIReportColumns + ` FROM ai_reports WHERE incident_id = ? ORDER BY created_at DESC`, []any{incidentID}
 }
@@ -44,22 +40,6 @@ func (d *aiReportDialect) SelectByCluster(clusterID, role string, limit int) (st
 	}
 	return selectAIReportColumns + ` FROM ai_reports WHERE cluster_id = ? ORDER BY created_at DESC LIMIT ?`,
 		[]any{clusterID, limit}
-}
-
-func (d *aiReportDialect) SelectRecent(role string, limit, offset int) (string, []any) {
-	if role != "" {
-		return selectAIReportColumns + ` FROM ai_reports WHERE role = ? ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-			[]any{role, limit, offset}
-	}
-	return selectAIReportColumns + ` FROM ai_reports ORDER BY created_at DESC LIMIT ? OFFSET ?`,
-		[]any{limit, offset}
-}
-
-func (d *aiReportDialect) CountRecent(role string) (string, []any) {
-	if role != "" {
-		return `SELECT COUNT(*) FROM ai_reports WHERE role = ?`, []any{role}
-	}
-	return `SELECT COUNT(*) FROM ai_reports`, nil
 }
 
 func (d *aiReportDialect) UpdateResult(id int64, r *database.AIReport) (string, []any) {

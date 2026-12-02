@@ -46,6 +46,8 @@ type AuditLogResponse struct {
 	IP             string `json:"ip"`
 	DurationMs     int64  `json:"durationMs"`
 	CommandID      string `json:"commandId,omitempty"` // 这次操作下发的指令；展开时按它取执行结果
+	// CommandStatus 下发的指令的执行状态（列表的「结果」按它显示）；没有指令时不出现
+	CommandStatus string `json:"commandStatus,omitempty"`
 }
 
 // List 获取审计日志列表
@@ -100,6 +102,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			IP:             log.IP,
 			DurationMs:     log.DurationMs,
 			CommandID:      log.CommandID,
+			CommandStatus:  log.CommandStatus,
 		})
 	}
 
