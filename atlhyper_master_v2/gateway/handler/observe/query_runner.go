@@ -126,6 +126,9 @@ func agentFailureResponse(code string) (int, string) {
 		return http.StatusServiceUnavailable, "暂时连不上数据源，请稍后重试"
 	case command.CodeRejected:
 		return http.StatusBadGateway, "Agent 拒绝执行这次查询"
+	case command.CodeForbidden:
+		// 不用 403：那是「当前用户没有权限」，界面会按登录 / 权限处理
+		return http.StatusBadGateway, "Agent 的服务账号没有这项操作的 K8s 权限"
 	default:
 		return http.StatusBadGateway, "查询失败"
 	}

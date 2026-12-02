@@ -94,6 +94,8 @@ type routeSpec struct {
 	path    string
 	perm    perm // 空 = 无需主体
 	audited bool
+	// 审计记录里的动作与对象名（规格的 AuditActionName / AuditResourceName 枚举与之核对，界面按它翻译）
+	auditAction, auditResource string
 }
 
 // Router 路由管理器
@@ -601,7 +603,7 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 
 // openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, audited: true}, r.audit(action, resource)(h))
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
 }
 
 // route 注册需要权限的路由
@@ -612,7 +614,7 @@ func (r *Router) route(method string, p perm, path string, h http.HandlerFunc) {
 // routeAudited 注册需要权限且审计的路由
 // 顺序: Audit -> RequirePermission -> Handler
 func (r *Router) routeAudited(method string, p perm, path, action, resource string, h http.HandlerFunc) {
-	r.handle(routeSpec{method: method, path: path, perm: p, audited: true}, r.audit(action, resource)(middleware.RequirePermission(p, h)))
+	r.handle(routeSpec{method: method, path: path, perm: p, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(middleware.RequirePermission(p, h)))
 }
 
 // handle 以「方法 路径」模式注册（Go 1.22 起的 ServeMux 语法），并登记路由声明

@@ -11,6 +11,7 @@ const OBSERVE_FAILURE_CODES = [
   "timeout",
   "unavailable",
   "rejected",
+  "forbidden",
   "failed",
 ] as const satisfies readonly ObserveFailureCode[];
 
@@ -37,6 +38,8 @@ export function observeFailureReason(error: unknown, texts: ObserveFailureTransl
       return texts.unavailable;
     case "rejected":
       return texts.rejected;
+    case "forbidden":
+      return texts.forbidden;
     case "failed":
       return texts.failed;
     default: {

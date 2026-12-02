@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -82,6 +83,9 @@ func TestUpsertSLOTarget_Success(t *testing.T) {
 	}
 	if repo.upsertedTarget.WindowDays != 7 {
 		t.Errorf("expected WindowDays=7, got %d", repo.upsertedTarget.WindowDays)
+	}
+	if repo.upsertedTarget.UpdatedAt.IsZero() || repo.upsertedTarget.UpdatedAt.Location() != time.UTC {
+		t.Errorf("更新时间是当前的 UTC 时刻，不是零值：%v", repo.upsertedTarget.UpdatedAt)
 	}
 }
 

@@ -10,8 +10,8 @@ import type { CommandStatus } from "@/api/commands";
 export interface CommandOutcome {
   /** 终态；waited = 超过等待上限仍未结束（指令可能还在执行） */
   status: "success" | "failed" | "timeout" | "waited";
-  /** 失败原因（Agent 回报的） */
-  error?: string;
+  /** 失败类别（Agent 回报的 Result.Code）；⛔ 不带原始错误文字 */
+  code?: string;
 }
 
 export interface WaitOptions {
@@ -51,7 +51,7 @@ export async function waitForCommand(
       const current = await fetchStatus(commandId, signal);
       if (TERMINAL.has(current.status)) {
         const status = current.status as CommandOutcome["status"];
-        return status === "success" ? { status } : { status, error: current.result?.error };
+        return status === "success" ? { status } : { status, code: current.result?.code };
       }
     } catch (err) {
       if (signal?.aborted) throw err;
@@ -66,6 +66,8 @@ export interface OutcomeTexts {
   outcomeFailed: string;
   outcomeStillRunning: string;
   statuses: { failed: string; timeout: string };
+  /** 失败类别 → 说明（与审计详情同一份） */
+  failCodes: Record<string, string>;
 }
 
 /** 指令没有成功完成时给操作者看的提示；成功返回 null */
@@ -76,6 +78,6 @@ export function commandOutcomeMessage(outcome: CommandOutcome, texts: OutcomeTex
     case "waited":
       return texts.outcomeStillRunning;
     default:
-      return texts.outcomeFailed.replace("{error}", outcome.error || texts.statuses[outcome.status]);
+      return texts.outcomeFailed.replace("{error}", (outcome.code && texts.failCodes[outcome.code]) || texts.statuses[outcome.status]);
   }
 }

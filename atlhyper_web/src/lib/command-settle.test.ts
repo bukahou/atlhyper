@@ -7,7 +7,7 @@ function scripted(...statuses: (CommandStatus["status"] | Error)[]) {
   return async (commandId: string): Promise<CommandStatus> => {
     const next = statuses[Math.min(i++, statuses.length - 1)];
     if (next instanceof Error) throw next;
-    return { commandId, status: next, result: next === "failed" ? { success: false, error: "forbidden" } : undefined };
+    return { commandId, status: next, result: next === "failed" ? { success: false, code: "forbidden", error: "deployments.apps is forbidden: raw text" } : undefined };
   };
 }
 
@@ -19,7 +19,7 @@ describe("waitForCommand", () => {
   });
 
   it("失败时带回 Agent 的原因", async () => {
-    await expect(waitForCommand("c1", scripted("running", "failed"), instant)).resolves.toEqual({ status: "failed", error: "forbidden" });
+    await expect(waitForCommand("c1", scripted("running", "failed"), instant)).resolves.toEqual({ status: "failed", code: "forbidden" });
   });
 
   it("查询出错不算终态，继续等", async () => {
@@ -44,6 +44,7 @@ describe("commandOutcomeMessage", () => {
     outcomeFailed: "failed: {error}",
     outcomeStillRunning: "still running",
     statuses: { failed: "Failed", timeout: "Timed out" },
+    failCodes: { forbidden: "no permission", failed: "execution failed" },
   };
 
   it("成功不提示", () => {
@@ -51,7 +52,10 @@ describe("commandOutcomeMessage", () => {
   });
 
   it("失败带上 Agent 回报的原因", () => {
-    expect(commandOutcomeMessage({ status: "failed", error: "forbidden" }, texts)).toBe("failed: forbidden");
+    // 按失败类别出提示，⛔ 不显示 Agent 的原始错误；不认识的类别按「失败」说
+    expect(commandOutcomeMessage({ status: "failed", code: "forbidden" }, texts)).toBe("failed: no permission");
+    expect(commandOutcomeMessage({ status: "failed", code: "brand_new" }, texts)).toBe("failed: Failed");
+    expect(commandOutcomeMessage({ status: "failed" }, texts)).toBe("failed: Failed");
   });
 
   it("没有原因时用状态名，⛔ 不留空", () => {

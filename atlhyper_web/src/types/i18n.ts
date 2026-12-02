@@ -2665,6 +2665,7 @@ export interface ObserveFailureTranslations {
   timeout: string;
   unavailable: string;
   rejected: string;
+  forbidden: string;
   failed: string;
 }
 

@@ -11,6 +11,7 @@ export const zh: Translations = {
     timeout: "查询超时，请缩小时间范围后重试",
     unavailable: "暂时连不上数据源（ClickHouse），请稍后重试",
     rejected: "Agent 拒绝执行这次查询",
+    forbidden: "Agent 的服务账号没有这项操作的 K8s 权限",
     failed: "Agent 执行查询失败，请稍后重试",
   },
   nav: {

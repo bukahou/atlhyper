@@ -1,0 +1,89 @@
+package sloview
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
+	slomodel "AtlHyper/model_v3/slo"
+)
+
+// fakeSource 没有路由映射（dev 的实际情况）：入口列表走「按服务键分组」的退路
+type fakeSource struct {
+	otel    *cluster.OTelSnapshot
+	targets []model.SLOTargetResponse
+}
+
+func (f *fakeSource) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
+	return f.otel, nil
+}
+func (f *fakeSource) GetOTelTimeline(context.Context, string, time.Time) ([]cluster.OTelEntry, error) {
+	return nil, nil
+}
+func (f *fakeSource) GetSLOAllDomains(context.Context, string) ([]string, error) { return nil, nil }
+func (f *fakeSource) GetSLORouteMappingByServiceKey(context.Context, string, string) (*model.SLORouteMapping, error) {
+	return nil, nil
+}
+func (f *fakeSource) GetSLORouteMappingsByDomain(context.Context, string, string) ([]*model.SLORouteMapping, error) {
+	return nil, nil
+}
+func (f *fakeSource) GetSLOTargets(context.Context, string) ([]model.SLOTargetResponse, error) {
+	return f.targets, nil
+}
+
+func fallbackSource() *fakeSource {
+	return &fakeSource{
+		otel: &cluster.OTelSnapshot{SLOIngress: []slomodel.IngressSLO{
+			{ServiceKey: "shop/web", DisplayName: "shop.example.com", TotalRequests: 1000, TotalErrors: 0, SuccessRate: 100, P95Ms: 350},
+			{ServiceKey: "quiet/web", DisplayName: "quiet.example.com", TotalRequests: 0},
+		}},
+		// 目标按域名存（改目标弹窗传的是页面上的域名）
+		targets: []model.SLOTargetResponse{{Host: "shop.example.com", AvailabilityTarget: 99.5, P95LatencyTarget: 400, WindowDays: 7}},
+	}
+}
+
+func domainOf(t *testing.T, resp *model.SLODomainsResponseV2, host string) model.DomainSLOResponseV2 {
+	t.Helper()
+	for _, d := range resp.Domains {
+		if d.Domain == host {
+			return d
+		}
+	}
+	t.Fatalf("没有 %s：%+v", host, resp.Domains)
+	return model.DomainSLOResponseV2{}
+}
+
+// 没有路由映射时也按域名取目标：改过的目标要在入口列表里生效
+func TestDomains_FallbackUsesTargetByDomain(t *testing.T) {
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shop := domainOf(t, resp, "shop.example.com")
+	if shop.Target == nil || shop.Target.P95Latency != 400 || shop.Target.Availability != 99.5 {
+		t.Errorf("取到的目标：%+v", shop.Target)
+	}
+	if shop.Status != statusHealthy {
+		t.Errorf("P95 350 毫秒在目标 400 以内，应达标：%s", shop.Status)
+	}
+}
+
+// 这段时间没有请求的入口：没有现状数据（不是可用性 0%），不进汇总的平均、预算最紧与最慢
+func TestDomains_NoRequestsNotCounted(t *testing.T) {
+	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	quiet := domainOf(t, resp, "quiet.example.com")
+	if quiet.Summary != nil || quiet.ErrorBudgetRemaining < 0 || quiet.Status != statusUnknown {
+		t.Errorf("没有请求的入口：summary=%+v budget=%v status=%s", quiet.Summary, quiet.ErrorBudgetRemaining, quiet.Status)
+	}
+	if resp.Summary.AvgAvailability != 100 {
+		t.Errorf("平均可用性只算有请求的入口：%v", resp.Summary.AvgAvailability)
+	}
+	if b := resp.Summary.TightestBudget; b == nil || b.Host != "shop.example.com" {
+		t.Errorf("预算最紧的不是没有数据的入口：%+v", b)
+	}
+}

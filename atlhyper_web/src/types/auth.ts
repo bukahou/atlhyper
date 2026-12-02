@@ -44,6 +44,9 @@ export interface UserListItem {
 
 /** 审计记录（类型由 api/openapi.yaml 生成）；commandId = 这次操作下发的指令，展开时用它查执行结果 */
 export type AuditLogItem = components["schemas"]["AuditLog"];
+/** 审计记录的动作名与对象名（规格的枚举；界面的翻译表按它定义，旧记录里可能有已不再使用的名字） */
+export type AuditActionName = components["schemas"]["AuditActionName"];
+export type AuditResourceName = components["schemas"]["AuditResourceName"];
 
 // 认证状态
 export interface AuthState {

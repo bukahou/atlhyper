@@ -30,7 +30,7 @@ export function useCommandSettle() {
           { signal: controller.signal },
         );
         for (const queryKey of queryKeys) void queryClient.invalidateQueries({ queryKey });
-        const message = commandOutcomeMessage(outcome, t.commands);
+        const message = commandOutcomeMessage(outcome, { ...t.commands, failCodes: t.ui.audit.failCodes });
         if (message) {
           console.error("指令没有成功完成", commandId, outcome);
           toast.error(message);

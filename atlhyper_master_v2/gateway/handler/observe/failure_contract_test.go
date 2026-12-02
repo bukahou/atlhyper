@@ -26,8 +26,7 @@ func TestObserveFailureCodes_MatchSpec(t *testing.T) {
 	for _, v := range ref.Value.Enum {
 		specCodes = append(specCodes, v.(string))
 	}
-	goCodes := []string{command.CodeNotConfigured, command.CodeInvalidParams, command.CodeTimeout,
-		command.CodeUnavailable, command.CodeRejected, command.CodeFailed}
+	goCodes := slices.Clone(command.ResultCodes)
 	slices.Sort(specCodes)
 	slices.Sort(goCodes)
 	if !slices.Equal(specCodes, goCodes) {

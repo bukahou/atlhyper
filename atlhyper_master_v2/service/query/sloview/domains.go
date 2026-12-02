@@ -70,6 +70,9 @@ func (v view) loadTargetMap(ctx context.Context, clusterID string) (map[string]m
 	return buildTargetMap(targets), nil
 }
 
+// noRequestsBudget 这段时间没有请求的入口：没有失败的请求，预算没有消耗
+const noRequestsBudget = 100
+
 func defaultTarget() *model.SLOTargetSpec {
 	return &model.SLOTargetSpec{Availability: 99.0, P95Latency: 300, WindowDays: 7}
 }
@@ -181,9 +184,10 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 
 // buildDomainFromIngress 从 IngressSLO 构建 DomainSLO
 func (v view) buildDomainFromIngress(ctx context.Context, clusterID string, ing slomodel.IngressSLO, timeRange string, targetMap map[string]model.SLOTargetResponse) model.DomainSLO {
+	host := fallbackDomainName(ing)
 	domain := model.DomainSLO{
-		Host:   fallbackDomainName(ing),
-		Target: resolveTarget(targetMap, ing.ServiceKey),
+		Host:   host,
+		Target: resolveTarget(targetMap, host),
 		Status: statusUnknown,
 		Trend:  "stable",
 	}
@@ -275,14 +279,16 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 		}
 	}
 
+	// 平均只算这段时间有请求的入口：没有数据的入口既不是 0% 也不是 100%
 	var totalAvail, totalBudget, totalRPS float64
-	var healthyCount, warningCount, criticalCount int
+	var healthyCount, warningCount, criticalCount, withData int
 	for _, domainResp := range domainResponses {
 		if domainResp.Summary != nil {
 			totalAvail += domainResp.Summary.Availability
 			totalRPS += domainResp.Summary.RequestsPerSec
+			totalBudget += domainResp.ErrorBudgetRemaining
+			withData++
 		}
-		totalBudget += domainResp.ErrorBudgetRemaining
 
 		switch domainResp.Status {
 		case statusHealthy:
@@ -295,9 +301,9 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	}
 
 	var avgAvail, avgBudget float64
-	if len(domainResponses) > 0 {
-		avgAvail = totalAvail / float64(len(domainResponses))
-		avgBudget = totalBudget / float64(len(domainResponses))
+	if withData > 0 {
+		avgAvail = totalAvail / float64(withData)
+		avgBudget = totalBudget / float64(withData)
 	}
 
 	// Ingress 后端服务总数（SLO 只做入口视角，服务网格已移除）
@@ -427,8 +433,9 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 	// 域名级别目标
 	resp.Target = resolveTarget(targetMap, domain)
 
-	// 域名级别汇总
-	if serviceCount > 0 {
+	// 域名级别汇总：这段时间没有请求时没有现状数据（可用性不是 0），预算没有消耗
+	resp.ErrorBudgetRemaining = noRequestsBudget
+	if serviceCount > 0 && totalRequests > 0 {
 		var p95, p99 int
 		if totalRequests > 0 {
 			p95 = int(weightedP95Sum / float64(totalRequests))
@@ -516,11 +523,14 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 	serviceSLO := model.ServiceSLO{
 		ServiceKey:  ing.ServiceKey,
 		ServiceName: ing.DisplayName,
-		Target:      resolveTarget(targetMap, ing.ServiceKey),
-		Status:      statusUnknown,
+		// 目标按页面上的域名存（改目标时传的是它），⛔ 不按服务键找
+		Target: resolveTarget(targetMap, resp.Domain),
+		Status: statusUnknown,
 	}
 
-	serviceSLO.Current = ingressToSLOMetrics(ing)
+	if ing.TotalRequests > 0 {
+		serviceSLO.Current = ingressToSLOMetrics(ing)
+	}
 
 	// 上期数据
 	if prevIng.TotalRequests > 0 {
@@ -543,6 +553,7 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 	resp.Target = serviceSLO.Target
 	resp.Budget = serviceSLO.Budget
 
+	resp.ErrorBudgetRemaining = noRequestsBudget
 	if serviceSLO.Current != nil {
 		resp.ErrorBudgetRemaining = slo.CalculateErrorBudgetRemaining(
 			serviceSLO.Current.Availability, serviceSLO.Target.Availability)
@@ -590,7 +601,7 @@ func Detail(ctx context.Context, src Source, clusterID, host, timeRange string) 
 // ==================== 域名历史 ====================
 
 // DomainHistory GET /api/v2/slo/domains/history
-// History 入口的历史（窗口的预聚合历史，没有时退回最近 15 分钟的快照时间线），每点带当时的剩余预算
+// History 入口的历史（窗口的预聚合历史，没有时退回最近 15 分钟的快照时间线），按时间排好，每点带到这一点为止的剩余预算
 func History(ctx context.Context, src Source, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
 	v := view{src: src}
 
@@ -623,7 +634,7 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 	serviceKeys := ServiceKeysForDomain(host, IngressForLookup(windowed, recent), mappings)
 
 	// 优先从 SLOWindows[timeRange].History 获取历史数据
-	var history []model.SLODomainHistoryItem
+	var points []historyPoint
 
 	otel := snap
 
@@ -632,15 +643,8 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 		if w, ok := otel.SLOWindows[timeRange]; ok && w.History != nil {
 			for _, p := range w.History {
 				if serviceKeys[p.ServiceKey] {
-					history = append(history, model.SLODomainHistoryItem{
-						Timestamp:    p.Timestamp.Format(time.RFC3339),
-						Availability: p.Availability,
-						P95Latency:   int(p.P95Ms),
-						P99Latency:   int(p.P99Ms),
-						RPS:          p.RPS,
-						ErrorRate:    p.ErrorRate,
-						ErrorBudget:  slo.CalculateErrorBudgetRemaining(p.Availability, availTarget),
-					})
+					points = append(points, historyPoint{at: p.Timestamp, total: float64(p.TotalRequests), avail: p.Availability,
+						errorRate: p.ErrorRate, p95: p.P95Ms, p99: p.P99Ms, rps: p.RPS})
 					windowHit = true
 				}
 			}
@@ -661,33 +665,21 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 			}
 			for _, ing := range entry.Snapshot.SLOIngress {
 				if serviceKeys[ing.ServiceKey] {
-					avail := ing.SuccessRate
-					p95 := int(ing.P95Ms)
+					p95 := ing.P95Ms
 					if p95 == 0 {
-						p95 = int(ing.P90Ms)
+						p95 = ing.P90Ms
 					}
-					history = append(history, model.SLODomainHistoryItem{
-						Timestamp:    entry.Timestamp.Format(time.RFC3339),
-						Availability: avail,
-						P95Latency:   p95,
-						P99Latency:   int(ing.P99Ms),
-						RPS:          ing.RPS,
-						ErrorRate:    ing.ErrorRate,
-						ErrorBudget:  slo.CalculateErrorBudgetRemaining(avail, availTarget),
-					})
+					points = append(points, historyPoint{at: entry.Timestamp, total: float64(ing.TotalRequests), avail: ing.SuccessRate,
+						errorRate: ing.ErrorRate, p95: p95, p99: ing.P99Ms, rps: ing.RPS})
 					break
 				}
 			}
 		}
 	}
 
-	if history == nil {
-		history = []model.SLODomainHistoryItem{}
-	}
-
 	return &model.SLODomainHistoryResponse{
 		Host:    host,
-		History: history,
+		History: buildHistory(points, availTarget),
 	}, nil
 }
 
