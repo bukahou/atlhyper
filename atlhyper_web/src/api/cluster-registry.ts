@@ -18,17 +18,10 @@ export type ClusterRegistryStatus = "online" | "offline" | "never";
 export type ClusterRegistryItem = components["schemas"]["ClusterRegistryItem"];
 
 /** 登记集群的请求体 */
-export interface ClusterRegistration {
-  clusterId: string;
-  name: string;
-  description: string;
-}
+export type ClusterRegistration = components["schemas"]["ClusterRegistration"];
 
 /** 集群的显示名与描述 */
-export interface ClusterProfile {
-  name: string;
-  description: string;
-}
+export type ClusterProfile = components["schemas"]["ClusterProfile"];
 
 /**
  * 一次令牌签发的结果。
@@ -36,22 +29,12 @@ export interface ClusterProfile {
  * token 是明文，只在签发的这一次响应里出现，之后任何接口都取不回它。
  * ⛔ 不得写进查询缓存、localStorage 或日志。
  */
-export interface ClusterTokenIssued {
-  token: string;
-  tokenPrefix: string;
-  tokenIssuedAt: string;
-}
+export type ClusterTokenIssued = components["schemas"]["ClusterTokenIssued"];
 
-interface ClusterRegistryListResponse {
-  message: string;
-  data: ClusterRegistryItem[] | null;
-  total: number;
-}
+type ClusterRegistryListResponse = components["schemas"]["ClusterRegistryList"];
 
-interface ClusterRegistryItemResponse {
-  message: string;
-  data: ClusterRegistryItem;
-}
+/** 写操作的响应：带上该集群最新的那一行；读回失败时没有 data（写入照样生效） */
+type ClusterRowResponse = components["schemas"]["ClusterRowResponse"];
 
 // ============================================================
 // API 方法
@@ -75,7 +58,7 @@ export function getClusterRegistry(signal?: AbortSignal) {
  * POST /api/v2/admin/clusters
  */
 export function registerCluster(registration: ClusterRegistration) {
-  return post<ClusterRegistryItemResponse>("/api/v2/admin/clusters", registration);
+  return post<ClusterRowResponse>("/api/v2/admin/clusters", registration);
 }
 
 /**
@@ -83,7 +66,7 @@ export function registerCluster(registration: ClusterRegistration) {
  * PUT /api/v2/admin/clusters/{clusterId}
  */
 export function updateClusterProfile(clusterId: string, profile: ClusterProfile) {
-  return put<ClusterRegistryItemResponse>(clusterPath(clusterId), profile);
+  return put<ClusterRowResponse>(clusterPath(clusterId), profile);
 }
 
 /**
@@ -91,7 +74,7 @@ export function updateClusterProfile(clusterId: string, profile: ClusterProfile)
  * POST /api/v2/admin/clusters/{clusterId}/token
  */
 export function issueClusterToken(clusterId: string) {
-  return post<{ message: string; data: ClusterTokenIssued }>(`${clusterPath(clusterId)}/token`);
+  return post<components["schemas"]["ClusterTokenResponse"]>(`${clusterPath(clusterId)}/token`);
 }
 
 /**
@@ -99,5 +82,5 @@ export function issueClusterToken(clusterId: string) {
  * DELETE /api/v2/admin/clusters/{clusterId}
  */
 export function unregisterCluster(clusterId: string) {
-  return del<{ message: string }>(clusterPath(clusterId));
+  return del<components["schemas"]["MessageResponse"]>(clusterPath(clusterId));
 }

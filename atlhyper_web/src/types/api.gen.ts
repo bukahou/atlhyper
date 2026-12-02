@@ -1009,6 +1009,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/user/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 用户列表（人，不含服务账号）；lastActiveAdmin 的那一个不能删除、禁用、降级 */
+        get: operations["listUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/update-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 改用户角色 */
+        post: operations["updateUserRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/update-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 启用 / 禁用用户 */
+        post: operations["updateUserStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 删除用户 */
+        post: operations["deleteUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/admin/clusters": {
         parameters: {
             query?: never;
@@ -1019,7 +1087,43 @@ export interface paths {
         /** 集群管理页：已登记的与正在上报未登记的集群、令牌、在线、认证状态、节点数与 Pod 数 */
         get: operations["listClusterRegistry"];
         put?: never;
+        /** 登记集群；返回登记后的那一行（读回失败时没有 data，写入照样生效） */
+        post: operations["registerCluster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/clusters/{clusterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改集群的显示名与描述；返回改后的那一行 */
+        put: operations["updateClusterProfile"];
         post?: never;
+        /** 删除登记（令牌随之失效；历史数据保留） */
+        delete: operations["unregisterCluster"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/clusters/{clusterId}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 签发令牌；已有令牌时即为轮换，旧令牌立即失效。明文只在这一次响应里出现（Cache-Control no-store） */
+        post: operations["issueClusterToken"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2823,6 +2927,70 @@ export interface components {
                 status: components["schemas"]["FreshnessStatus"];
                 at: string | null;
             };
+        };
+        UserListItem: {
+            id: number;
+            username: string;
+            displayName: string;
+            email: string;
+            /**
+             * @description 0=Member, 1=Viewer, 2=Operator, 3=Admin
+             * @enum {integer}
+             */
+            role: 0 | 1 | 2 | 3;
+            /**
+             * @description 1=启用, 0=禁用
+             * @enum {integer}
+             */
+            status: 0 | 1;
+            createdAt: string;
+            /** @description 经外部身份（OIDC）登录建立的账号 */
+            federated: boolean;
+            /** @description 最近一次登录（UTC RFC 3339）；没登录过不给 */
+            lastLoginAt?: string;
+            /** @description 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409） */
+            lastActiveAdmin: boolean;
+        };
+        UserListResponse: {
+            message: string;
+            data: components["schemas"]["UserListItem"][];
+        };
+        UserRoleUpdate: {
+            userId: number;
+            /** @enum {integer} */
+            role: 0 | 1 | 2 | 3;
+        };
+        UserStatusUpdate: {
+            userId: number;
+            /** @enum {integer} */
+            status: 0 | 1;
+        };
+        UserDeleteRequest: {
+            userId: number;
+        };
+        ClusterRegistration: {
+            clusterId: string;
+            name: string;
+            description: string;
+        };
+        ClusterProfile: {
+            name: string;
+            description: string;
+        };
+        ClusterRowResponse: {
+            message: string;
+            data?: components["schemas"]["ClusterRegistryItem"];
+        };
+        /** @description token 是明文，只在签发的这一次响应里出现；之后任何接口都取不回它 */
+        ClusterTokenIssued: {
+            token: string;
+            tokenPrefix: string;
+            /** @description RFC 3339（UTC） */
+            tokenIssuedAt: string;
+        };
+        ClusterTokenResponse: {
+            message: string;
+            data: components["schemas"]["ClusterTokenIssued"];
         };
         ClusterRegistryList: {
             message: string;
@@ -9457,6 +9625,179 @@ export interface operations {
             };
         };
     };
+    listUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserListResponse"];
+                };
+            };
+        };
+    };
+    updateUserRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 参数不对（role 缺了或不在 0–3） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这是最后一个启用中的管理员，不能降级 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateUserStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 参数不对（status 缺了或不是 0 / 1），或禁用自己 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这是最后一个启用中的管理员，不能禁用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 参数不对，或删除自己 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个用户 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这是最后一个启用中的管理员，不能删除 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     listClusterRegistry: {
         parameters: {
             query?: never;
@@ -9473,6 +9814,154 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClusterRegistryList"];
+                };
+            };
+        };
+    };
+    registerCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterRegistration"];
+            };
+        };
+        responses: {
+            /** @description 已登记 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRowResponse"];
+                };
+            };
+            /** @description 输入不合规 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 集群 ID 已登记 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    updateClusterProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClusterProfile"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRowResponse"];
+                };
+            };
+            /** @description 输入不合规 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 集群未登记 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    unregisterCluster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除登记 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 集群未登记 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    issueClusterToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已签发 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterTokenResponse"];
+                };
+            };
+            /** @description 集群未登记 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

@@ -2267,6 +2267,126 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/user/list:
+    get:
+      operationId: listUsers
+      summary: 用户列表（人，不含服务账号）；lastActiveAdmin 的那一个不能删除、禁用、降级
+      x-permission: user.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserListResponse'
+  /api/v2/user/update-role:
+    post:
+      operationId: updateUserRole
+      summary: 改用户角色
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRoleUpdate'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数不对（role 缺了或不在 0–3）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 这是最后一个启用中的管理员，不能降级
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/user/update-status:
+    post:
+      operationId: updateUserStatus
+      summary: 启用 / 禁用用户
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserStatusUpdate'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数不对（status 缺了或不是 0 / 1），或禁用自己
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 这是最后一个启用中的管理员，不能禁用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/user/delete:
+    post:
+      operationId: deleteUser
+      summary: 删除用户
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserDeleteRequest'
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          description: 参数不对，或删除自己
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 这是最后一个启用中的管理员，不能删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/admin/clusters:
     get:
       operationId: listClusterRegistry
@@ -2279,6 +2399,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterRegistryList'
+    post:
+      operationId: registerCluster
+      summary: 登记集群；返回登记后的那一行（读回失败时没有 data，写入照样生效）
+      x-permission: clusters.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterRegistration'
+      responses:
+        '201':
+          description: 已登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterRowResponse'
+        '400':
+          description: 输入不合规
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 集群 ID 已登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/admin/clusters/{clusterId}:
+    put:
+      operationId: updateClusterProfile
+      summary: 改集群的显示名与描述；返回改后的那一行
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterProfile'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterRowResponse'
+        '400':
+          description: 输入不合规
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 集群未登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      operationId: unregisterCluster
+      summary: 删除登记（令牌随之失效；历史数据保留）
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 已删除登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: 集群未登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/admin/clusters/{clusterId}/token:
+    post:
+      operationId: issueClusterToken
+      summary: 签发令牌；已有令牌时即为轮换，旧令牌立即失效。明文只在这一次响应里出现（Cache-Control no-store）
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 已签发
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterTokenResponse'
+        '404':
+          description: 集群未登记
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/aiops/incidents:
     get:
       operationId: listAIOpsIncidents
@@ -6226,6 +6458,130 @@ components:
             at:
               type: string
               nullable: true
+    UserListItem:
+      type: object
+      additionalProperties: false
+      required: [id, username, displayName, email, role, status, createdAt, federated, lastActiveAdmin]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        role:
+          type: integer
+          enum: [0, 1, 2, 3]
+          description: 0=Member, 1=Viewer, 2=Operator, 3=Admin
+        status:
+          type: integer
+          enum: [0, 1]
+          description: 1=启用, 0=禁用
+        createdAt:
+          type: string
+        federated:
+          type: boolean
+          description: 经外部身份（OIDC）登录建立的账号
+        lastLoginAt:
+          type: string
+          description: 最近一次登录（UTC RFC 3339）；没登录过不给
+        lastActiveAdmin:
+          type: boolean
+          description: 最后一个启用中的管理员：删除、禁用、降级都会被拒绝（409）
+    UserListResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserListItem'
+    UserRoleUpdate:
+      type: object
+      additionalProperties: false
+      required: [userId, role]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        role:
+          type: integer
+          enum: [0, 1, 2, 3]
+    UserStatusUpdate:
+      type: object
+      additionalProperties: false
+      required: [userId, status]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+        status:
+          type: integer
+          enum: [0, 1]
+    UserDeleteRequest:
+      type: object
+      additionalProperties: false
+      required: [userId]
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+    ClusterRegistration:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name, description]
+      properties:
+        clusterId:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+    ClusterProfile:
+      type: object
+      additionalProperties: false
+      required: [name, description]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+    ClusterRowResponse:
+      type: object
+      additionalProperties: false
+      required: [message]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ClusterRegistryItem'
+    ClusterTokenIssued:
+      type: object
+      additionalProperties: false
+      required: [token, tokenPrefix, tokenIssuedAt]
+      description: token 是明文，只在签发的这一次响应里出现；之后任何接口都取不回它
+      properties:
+        token:
+          type: string
+        tokenPrefix:
+          type: string
+        tokenIssuedAt:
+          type: string
+          description: RFC 3339（UTC）
+    ClusterTokenResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/ClusterTokenIssued'
     ClusterRegistryList:
       type: object
       additionalProperties: false

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { ServiceAccountView } from "@/api/service-accounts";
-import type { UserListItem } from "@/types/auth";
+import type { UserListItem, UserRoleValue } from "@/types/auth";
 import { useI18n } from "@/i18n/context";
 import { deleteUserMutation, permissionTableQuery, updateUserRoleMutation, updateUserStatusMutation, userListQuery } from "@/queries/admin";
 import { deleteServiceAccountMutation, revokeAPITokenMutation, serviceAccountsQuery, updateServiceAccountMutation } from "@/queries/service-accounts";
@@ -31,7 +31,7 @@ import { IssueTokenModal } from "./_parts/IssueTokenModal";
 
 type Dialog =
   | { kind: "newUser" }
-  | { kind: "role"; user: UserListItem; role: number }
+  | { kind: "role"; user: UserListItem; role: UserRoleValue }
   | { kind: "deleteUser"; user: UserListItem }
   | { kind: "account"; editing: ServiceAccountView | null }
   | { kind: "issue"; account: ServiceAccountView }

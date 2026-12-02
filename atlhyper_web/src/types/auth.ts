@@ -27,19 +27,16 @@ export interface LoginResponse {
 }
 
 // 用户列表项（匹配后端 UserDTO JSON 格式）
-export interface UserListItem {
-  id: number;
-  username: string;
-  displayName: string;
-  email: string;
-  role: number;
-  status: number; // 1=Active, 0=Disabled
-  createdAt: string;
-  federated?: boolean; // 经外部身份（OIDC）登录建立
-  /** 最近一次登录（UTC）；没登录过没有 */
-  lastLoginAt?: string;
-  /** 最后一个启用中的管理员：删除、禁用、降级都会被拒绝 */
-  lastActiveAdmin: boolean;
+/** 用户列表的一行（类型由 api/openapi.yaml 生成）：status 1=启用 0=禁用；lastLoginAt 没登录过没有；lastActiveAdmin 的不能删除、禁用、降级 */
+export type UserListItem = components["schemas"]["UserListItem"];
+
+/** 角色值 0–3（0=Member 1=Viewer 2=Operator 3=Admin） */
+export type UserRoleValue = UserListItem["role"];
+
+/** 下拉框选中的等级（字符串）→ 角色值；不在 0–3 时为 null */
+export function parseUserRole(raw: string): UserRoleValue | null {
+  const n = Number(raw);
+  return n === 0 || n === 1 || n === 2 || n === 3 ? n : null;
 }
 
 /** 审计记录（类型由 api/openapi.yaml 生成）；commandId = 这次操作下发的指令，展开时用它查执行结果 */
