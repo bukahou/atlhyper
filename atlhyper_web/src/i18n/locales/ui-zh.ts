@@ -144,6 +144,7 @@ export const uiZh = {
     rangeTitle: "自定义时间",
     rangeFrom: "从",
     rangeTo: "到",
+    rangeAroundIncident: "事发前后 30 分钟",
     rangeYesterday: "昨天同一时段",
     rangeLastWeek: "上周同一时段",
     rangeApply: "应用",

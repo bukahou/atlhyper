@@ -143,6 +143,7 @@ export const uiJa: UiTranslations = {
     rangeTitle: "カスタム期間",
     rangeFrom: "開始",
     rangeTo: "終了",
+    rangeAroundIncident: "発生時刻の前後 30 分",
     rangeYesterday: "昨日の同じ時間帯",
     rangeLastWeek: "先週の同じ時間帯",
     rangeApply: "適用",
