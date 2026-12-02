@@ -114,7 +114,14 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
           time: <span className="num">{shortDateTime(log.timestamp, now)}</span>,
           who: log.username || <span className="mut2">{a.nobody}</span>,
           what: fill(a.what, { action: label(a.actions, log.action), resource: label(a.resources, log.resource) }).trim(),
-          result: log.success ? <Tag>{a.ok}</Tag> : <Tag tone="crit">{a.fail}</Tag>,
+          // 下发了指令的按指令的执行结果显示（请求被接受不等于执行成功）；其余按请求本身
+          result: log.commandStatus ? (
+            <Tag tone={log.commandStatus === "failed" || log.commandStatus === "timeout" ? "crit" : ""}>{a.commandStatus[log.commandStatus]}</Tag>
+          ) : log.success ? (
+            <Tag>{a.ok}</Tag>
+          ) : (
+            <Tag tone="crit">{a.fail}</Tag>
+          ),
           from: <span className="mut2">{label(a.sources, log.source)}</span>,
         },
       }))}

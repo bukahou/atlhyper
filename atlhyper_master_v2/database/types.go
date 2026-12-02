@@ -29,6 +29,9 @@ type AuditLog struct {
 	UserAgent    string
 	DurationMs   int64
 	CommandID    string // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
+	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
+	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
+	CommandStatus string
 }
 
 // AuditQueryOpts 审计查询选项

@@ -1555,6 +1555,11 @@ export interface components {
             durationMs: number;
             /** @description 这次操作下发的指令；展开时用它取 /api/v2/commands/{id}。没有下发指令时不出现 */
             commandId?: string;
+            /**
+             * @description 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+             * @enum {string}
+             */
+            commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
