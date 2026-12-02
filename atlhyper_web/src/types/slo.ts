@@ -4,13 +4,10 @@
  */
 
 // SLO 状态
-export type SLOStatus = "healthy" | "warning" | "critical" | "unknown";
-
-// 趋势方向
-export type SLOTrend = "up" | "down" | "stable";
+type SLOStatus = "healthy" | "warning" | "critical" | "unknown";
 
 // SLO 指标（对应 model.SLOMetrics）
-export interface SLOMetrics {
+interface SLOMetrics {
   availability: number;       // 可用性 (0-100)
   p95Latency: number;         // P95 延迟 (ms)
   p99Latency: number;         // P99 延迟 (ms)
@@ -24,14 +21,14 @@ export interface SLOMetrics {
 // SLO 目标规格（对应 model.SLOTargetSpec）
 // 一个域名一组目标：固定滚动窗口 + 可用率 + P95。
 // 页面上的时间范围切换只影响图表画多长，不改变目标。
-export interface SLOTargetSpec {
+interface SLOTargetSpec {
   availability: number;       // 目标可用性
   p95Latency: number;         // 目标 P95 延迟 (ms)
   windowDays: number;         // 滚动窗口天数
 }
 
 // 单个窗口的燃烧率判定（对应 slo.BurnRateWindow）
-export interface BurnRateWindow {
+interface BurnRateWindow {
   window: string;             // 1h / 6h / 24h / 3d
   rate: number;               // 燃烧率倍数
   threshold: number;          // 该窗口的告警阈值
@@ -40,28 +37,12 @@ export interface BurnRateWindow {
 
 // 错误预算与燃烧率（对应 model.SLOBudget）
 // 判定全部在后端完成，前端只渲染颜色与进度条。
-export interface SLOBudget {
+interface SLOBudget {
   remainingPct: number;
   allowedEvents: number;      // 窗口内允许出错的请求数
   consumedEvents: number;     // 已经出错的请求数
   burnRates: BurnRateWindow[];
   exhaustHours: number;       // 按当前燃烧率还能撑多少小时；0 = 窗口内不会耗尽
-}
-
-// 域名 SLO（对应 model.DomainSLO）
-export interface DomainSLO {
-  host: string;
-  ingressName: string;
-  ingressClass: string;
-  namespace: string;
-  tls: boolean;
-  target: SLOTargetSpec;
-  budget?: SLOBudget;
-  current: SLOMetrics | null;
-  previous?: SLOMetrics | null;
-  errorBudgetRemaining: number;
-  status: SLOStatus;
-  trend: SLOTrend;
 }
 
 // SLO 汇总（对应 model.SLOSummary）
@@ -81,22 +62,19 @@ export interface SLOSummary {
   slowest?: SLOHostValue | null;
 }
 
-export interface SLOHostValue {
+interface SLOHostValue {
   host: string;
   value: number;
 }
 
 /** 状态条的一格：开始时间与状态（后端按目标判） */
-export interface SLOBar {
+interface SLOBar {
   from: string;
   state: "ok" | "warn" | "crit" | "none";
 }
 
-// 域名 SLO 详情（复用 DomainSLO）
-export type DomainSLODetail = DomainSLO;
-
 // 历史数据点（对应 model.SLODomainHistoryItem）
-export interface SLOHistoryPoint {
+interface SLOHistoryPoint {
   timestamp: string;
   availability: number;
   p95Latency: number;
@@ -112,38 +90,11 @@ export interface DomainSLOHistoryResponse {
   history: SLOHistoryPoint[];
 }
 
-// SLO 目标配置（camelCase，匹配后端 model.SLOTargetResponse）
-export interface SLOTarget {
-  id?: number;
-  clusterId: string;
-  host: string;
-  windowDays: number;
-  availabilityTarget: number;
-  p95LatencyTarget: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-// 状态变更历史项
-export interface SLOStatusHistoryItem {
-  host: string;
-  timeRange: string;
-  oldStatus: SLOStatus;
-  newStatus: SLOStatus;
-  availability: number;
-  p95Latency: number;
-  errorBudgetRemaining: number;
-  changedAt: string;
-}
-
-// 状态历史响应
-export type SLOStatusHistoryResponse = SLOStatusHistoryItem[];
-
 // ==================== V2 API 类型（按真实域名分组） ====================
 
 // 后端服务级别 SLO（对应 model.ServiceSLO）
 // 注意：Metrics 数据是按 service 级别聚合的，不是按 path 级别
-export interface ServiceSLO {
+interface ServiceSLO {
   serviceKey: string;              // Traefik service key (namespace-name-port@kubernetes)
   serviceName: string;             // 服务名称
   servicePort: number;             // 服务端口
@@ -175,7 +126,7 @@ export interface DomainSLOV2 {
 }
 
 // 数据提供者信息（Ingress 和 Mesh 解耦）
-export interface SLOProviders {
+interface SLOProviders {
   ingress: "traefik" | "nginx" | null;   // Ingress 控制器类型
   mesh: "linkerd" | "istio" | null;       // 服务网格类型（null = 无网格）
   traces: boolean;                         // 是否有 OTel Traces 数据
@@ -193,19 +144,19 @@ export interface DomainSLOListResponseV2 {
 // ==================== 延迟分布 API 类型 ====================
 
 // 延迟分布桶
-export interface LatencyBucket {
+interface LatencyBucket {
   le: number;       // 上界 (ms)
   count: number;    // 该桶内的请求数
 }
 
 // HTTP 方法分布
-export interface MethodBreakdown {
+interface MethodBreakdown {
   method: string;   // GET, POST, PUT, DELETE, OTHER
   count: number;
 }
 
 // 状态码分布
-export interface StatusCodeBreakdown {
+interface StatusCodeBreakdown {
   code: string;     // "2xx", "3xx", "4xx", "5xx"
   count: number;
 }
@@ -236,12 +187,6 @@ export interface SLODomainsParams {
   timeRange?: string;  // 查看范围：1h | 6h | 24h | 3d | 7d（不影响 SLO 目标窗口）
 }
 
-export interface SLODomainDetailParams {
-  clusterId: string;
-  host: string;
-  timeRange?: string;
-}
-
 export interface SLODomainHistoryParams {
   clusterId: string;
   host: string;
@@ -254,10 +199,4 @@ export interface SLOTargetCreateParams {
   windowDays: number;
   availabilityTarget: number;
   p95LatencyTarget: number;
-}
-
-export interface SLOStatusHistoryParams {
-  clusterId?: string;
-  host?: string;
-  limit?: number;
 }

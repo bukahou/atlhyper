@@ -9,18 +9,4 @@ import type { components } from "./api.gen";
 
 type Schemas = components["schemas"];
 
-/** unknown = 没有这个读数（不是正常，也不是故障） */
-export type HardwareStatus = Schemas["HardwareRow"]["overall"];
-
-export type HardwareTempCell = Schemas["HardwareTempCell"];
-export type HardwareUndervoltCell = Schemas["HardwareUndervoltCell"];
-export type HardwareFanCell = Schemas["HardwareFanCell"];
-export type HardwareFreqCell = Schemas["HardwareFreqCell"];
-export type HardwareAwaitCell = Schemas["HardwareAwaitCell"];
-export type HardwareSensorCell = Schemas["HardwareSensorCell"];
-export type HardwareUsageCell = Schemas["HardwareUsageCell"];
-export type HardwareRow = Schemas["HardwareRow"];
-export type HardwareMaxTemp = Schemas["HardwareMaxTemp"];
-export type HardwareMaxAwait = Schemas["HardwareMaxAwait"];
-export type HardwareSummary = Schemas["HardwareSummary"];
 export type HardwareHealth = Schemas["HardwareHealthResponse"];

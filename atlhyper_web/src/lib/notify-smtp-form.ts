@@ -5,11 +5,11 @@ import type { NotifySMTPProblemKey } from "@/types/i18n-notify";
 import type { NotifySMTPSettings } from "@/types/notify";
 import { emailValidator } from "./email";
 
-export const DEFAULT_SMTP_PORT = 587;
+const DEFAULT_SMTP_PORT = 587;
 const MAX_PORT = 65_535;
 
 /** 表单里正在编辑的值（还没保存） */
-export interface SmtpFormDraft {
+interface SmtpFormDraft {
   host: string;
   port: number;
   user: string;

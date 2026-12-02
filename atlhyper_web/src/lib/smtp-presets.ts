@@ -1,6 +1,6 @@
 // SMTP 预设服务器配置
 
-export interface SmtpPreset {
+interface SmtpPreset {
   value: string;
   label: string;
   port: number;

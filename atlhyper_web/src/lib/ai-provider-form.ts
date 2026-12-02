@@ -1,10 +1,10 @@
 import type { AIProvider, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
 
 /** 新建 Provider 时默认选中的厂商 */
-export const DEFAULT_PROVIDER_VENDOR = "gemini";
+const DEFAULT_PROVIDER_VENDOR = "gemini";
 
 /** Provider 表单里正在编辑的值 */
-export interface ProviderFormDraft {
+interface ProviderFormDraft {
   name: string;
   provider: string;
   /** 只放用户新输入的 key：已存的 key 不回显，编辑时留空 = 保持不变 */
@@ -90,11 +90,11 @@ export function apiKeyRequired(provider: string): boolean {
 }
 
 /** 表单里实际选中的模型名（手填优先） */
-export function modelOfForm(draft: ProviderFormDraft): string {
+function modelOfForm(draft: ProviderFormDraft): string {
   return (draft.useCustomModel ? draft.customModel : draft.model).trim();
 }
 
-export type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired";
+type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired";
 
 /** 表单的问题；空数组 = 可以保存。新建时需要密钥的厂商必须填，编辑时留空 = 保持原有密钥 */
 export function providerFormProblems(draft: ProviderFormDraft, editing: AIProvider | null): ProviderFormProblem[] {

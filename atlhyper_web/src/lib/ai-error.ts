@@ -5,7 +5,7 @@
  * 前端只做「码 → i18n 文案」映射；未知码退回通用文案。
  */
 
-export interface AIErrorTexts {
+interface AIErrorTexts {
   analysisFailed: string;
   errorRoleUnassigned: string;
   errorBudgetExhausted: string;
@@ -18,12 +18,6 @@ export interface AIErrorTexts {
   errorUpstream: string;
   errorTimeout: string;
   analysisInterrupted: string;
-}
-
-/** HTTP 失败（axios 错误）→ 文案 */
-export function aiErrorMessage(err: unknown, texts: AIErrorTexts): string {
-  const code = (err as { response?: { data?: { code?: string } } })?.response?.data?.code;
-  return aiCodeMessage(code, texts);
 }
 
 /** 错误码 → 文案（HTTP 响应的 code、深度分析状态的 errorCode、对话流错误分段的 code 同一套） */

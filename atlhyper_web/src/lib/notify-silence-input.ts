@@ -6,7 +6,7 @@
  */
 import type { NotifySilenceBody } from "@/types/notify";
 
-export const SILENCE_MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+const SILENCE_MAX_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
 export const SILENCE_COMMENT_MAX_CHARS = 256;
 /** 新建静默时默认的时长：两小时（一次常见的维护窗口） */
 const DEFAULT_SILENCE_DURATION_MS = 2 * 60 * 60 * 1000;

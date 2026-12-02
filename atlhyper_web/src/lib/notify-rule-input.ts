@@ -6,10 +6,10 @@ import type { NotifyAlertSource, NotifyRule, NotifyRuleBody, NotifySeverity } fr
 
 /** 规则可以覆盖的三个时间参数 */
 export const RULE_TIMING_FIELDS = ["groupWaitSeconds", "groupIntervalSeconds", "repeatIntervalSeconds"] as const;
-export type RuleTimingField = (typeof RULE_TIMING_FIELDS)[number];
+type RuleTimingField = (typeof RULE_TIMING_FIELDS)[number];
 
 /** 表单里正在编辑的规则。三个时间参数以文本保存，空串 = 不覆盖，用策略里的全局值 */
-export interface NotifyRuleDraft {
+interface NotifyRuleDraft {
   name: string;
   enabled: boolean;
   clusterIds: string[];
@@ -86,7 +86,7 @@ export function ruleBodyFromDraft(draft: NotifyRuleDraft): NotifyRuleBody {
   };
 }
 
-export type RuleMoveDirection = "up" | "down";
+type RuleMoveDirection = "up" | "down";
 
 /**
  * 把一条规则上移 / 下移一位后的完整 id 顺序（交给 PUT /rules/order）。

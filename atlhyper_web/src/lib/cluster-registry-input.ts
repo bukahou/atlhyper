@@ -17,7 +17,7 @@ const CLUSTER_ID_PATTERN = /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/;
 /** Unicode 控制字符（C0、DEL、C1），对应后端的 unicode.IsControl */
 const CONTROL_CHARACTER = /\p{Cc}/u;
 
-export type ClusterIdProblem = "length" | "charset";
+type ClusterIdProblem = "length" | "charset";
 
 /**
  * 集群 ID 哪里不合规；合规返回 null。
@@ -29,7 +29,7 @@ export function clusterIdProblem(clusterId: string): ClusterIdProblem | null {
   return CLUSTER_ID_PATTERN.test(clusterId) ? null : "charset";
 }
 
-export type ClusterProfileProblem = "nameRequired" | "nameTooLong" | "descriptionTooLong" | "controlCharacter";
+type ClusterProfileProblem = "nameRequired" | "nameTooLong" | "descriptionTooLong" | "controlCharacter";
 
 /** 按字符数（码点）计长度：一个汉字算一个字，与后端的 utf8.RuneCountInString 一致 */
 function characterCount(text: string): number {
@@ -52,7 +52,7 @@ export function clusterProfileProblem(name: string, description: string): Cluste
 }
 
 /** 写操作失败的原因，页面据此选提示语 */
-export type ClusterWriteFailure = "alreadyRegistered" | "notRegistered" | "invalidInput" | "unknown";
+type ClusterWriteFailure = "alreadyRegistered" | "notRegistered" | "invalidInput" | "unknown";
 
 /**
  * 把写操作抛出的错误归成几类原因。

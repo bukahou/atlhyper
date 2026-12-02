@@ -5,7 +5,7 @@
  * 用「effect 里读出来再 setState」会多渲染一轮，首帧还会先用默认值闪一下。
  */
 
-export interface LocalPreferenceStore<T extends string> {
+interface LocalPreferenceStore<T extends string> {
   /** 订阅变化（参数与返回值的形状由 useSyncExternalStore 规定） */
   subscribe: (onChange: () => void) => () => void;
   /** 浏览器里的当前值 */

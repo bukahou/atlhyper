@@ -3,7 +3,7 @@
  */
 import { isAxiosError } from "axios";
 
-export type LoginFailure = "wrong" | "disabled" | "tooMany" | "incomplete" | "unknown";
+type LoginFailure = "wrong" | "disabled" | "tooMany" | "incomplete" | "unknown";
 
 export function loginFailure(error: unknown): LoginFailure {
   if (!isAxiosError(error)) return "unknown";

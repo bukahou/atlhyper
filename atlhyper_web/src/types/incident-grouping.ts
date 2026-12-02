@@ -5,18 +5,18 @@
  * 只给当前有效的关联；边类型等码由前端按 i18n 显示。
  */
 
-/** 依赖路径上一步的边类型：空串 = 起点；其余是依赖图的边。没见过的取值原样显示 */
-export type IncidentLinkEdge = "" | "calls" | "selects" | "runs_on" | "routes_to";
-
 /** 依赖路径的一步：实体键 + 从上一步走到这一步经过的边 */
-export interface IncidentPathStep {
+interface IncidentPathStep {
   entityKey: string;
-  /** 取值见 IncidentLinkEdge；后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string */
+  /**
+   * 边类型：空串 = 起点；其余是依赖图的边（calls / selects / runs_on / routes_to）。
+   * 后端将来新增边类型时可能出现没见过的取值，所以类型放宽为 string，没见过的取值原样显示
+   */
   edge: string;
 }
 
 /** 关联的另一端事件的概要：列表里源头的 impacted 条目 */
-export interface IncidentLinkSummary {
+interface IncidentLinkSummary {
   incidentId: string;
   /** 主体键，如 shop/service/api */
   subject: string;

@@ -8,12 +8,12 @@ const datasource = vi.hoisted(() => ({
 }));
 vi.mock("./logs-fetch", () => datasource);
 
-import { toTimeRangeParams } from "@/lib/time-range";
+import type { TimeRangeParams } from "@/lib/time-range";
 import { logHistogramQuery, logListQuery, traceLogsQuery } from "./observe-logs";
 import { REFRESH } from "./refresh";
 
 const filter = { search: "timeout", services: ["gateway"], severities: ["ERROR"], scopes: [] };
-const lastHour = toTimeRangeParams({ mode: "preset", preset: "1h" });
+const lastHour: TimeRangeParams = { since: "1h" };
 const firstPage = { ...filter, ...lastHour, limit: 50, offset: 0 };
 
 beforeEach(() => {
@@ -49,8 +49,8 @@ describe("logListQuery", () => {
   });
 
   it("相对时间范围的键稳定：同一个范围两次生成的键相等，键里没有现算的时间戳", () => {
-    const first = logListQuery("c1", { ...filter, ...toTimeRangeParams({ mode: "preset", preset: "1h" }) }, true).queryKey;
-    const second = logListQuery("c1", { ...filter, ...toTimeRangeParams({ mode: "preset", preset: "1h" }) }, true).queryKey;
+    const first = logListQuery("c1", { ...filter, ...lastHour }, true).queryKey;
+    const second = logListQuery("c1", { ...filter, ...lastHour }, true).queryKey;
     expect(first).toEqual(second);
     expect(first[2]).not.toHaveProperty("startTime");
     expect(first[2]).not.toHaveProperty("endTime");

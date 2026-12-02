@@ -74,12 +74,3 @@ export function reduceChatStream(current: ChatStreamState | null, event: ChatStr
       return { ...current, streaming: false, stopped: true };
   }
 }
-
-/**
- * 是否显示流式气泡：还在输出，或者停止 / 出错后还留着已输出的内容。
- * 正常结束并换回服务端历史后分段已清空，回答由历史里的消息显示。
- */
-export function showStreamingBubble(stream: ChatStreamState | null): boolean {
-  if (stream === null) return false;
-  return stream.streaming || stream.segments.length > 0;
-}
