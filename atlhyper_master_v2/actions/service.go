@@ -1,7 +1,6 @@
 package actions
 
 import (
-	"github.com/google/uuid"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -17,6 +16,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"
+
+	"github.com/google/uuid"
 )
 
 var log = logger.Module("Actions")
