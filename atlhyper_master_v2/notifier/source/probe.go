@@ -3,6 +3,7 @@
 package source
 
 import (
+	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"strconv"
 	"sync"
@@ -99,9 +100,11 @@ func (s *ProbeSource) check() {
 		return
 	}
 	firing := map[string]bool{}
+	firingByCluster := map[string][]*database.NotifyAlert{}
 	for _, row := range firingRows {
 		if row.Source == string(alert.SourceProbe) {
 			firing[row.Fingerprint] = true
+			firingByCluster[row.ClusterID] = append(firingByCluster[row.ClusterID], row)
 		}
 	}
 	now := s.config.Now()
@@ -114,9 +117,25 @@ func (s *ProbeSource) check() {
 			log.Warn("读探测状态失败，这个集群本轮跳过", "cluster", a.ClusterID, "err", err)
 			continue
 		}
+		probed := make(map[string]bool, len(statuses))
 		for _, st := range statuses {
+			probed[st.Host] = true
 			s.judge(a.ClusterID, st, firing, now)
 		}
+		s.resolveRemoved(a.ClusterID, probed, firingByCluster[a.ClusterID], now)
+	}
+}
+
+// resolveRemoved 域名不在探测清单里了（从路由删掉了）：它还在持续的告警发一次结束，不然会一直挂着
+func (s *ProbeSource) resolveRemoved(clusterID string, probed map[string]bool, rows []*database.NotifyAlert, now time.Time) {
+	for _, row := range rows {
+		host, check := row.Details[alert.DetailProbeHost], row.Details[alert.DetailProbeCheck]
+		if host == "" || check == "" || probed[host] {
+			continue
+		}
+		a := probeAlert(clusterID, model.ProbeHostStatus{Host: host}, check, alert.StatusResolved, now)
+		a.Summary = host + " 已不在探测清单里（域名从路由里删掉了），这条告警结束"
+		s.submitter.Submit(a)
 	}
 }
 

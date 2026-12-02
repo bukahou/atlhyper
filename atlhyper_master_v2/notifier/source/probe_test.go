@@ -69,3 +69,15 @@ func TestProbeSource(t *testing.T) {
 		t.Errorf("关着时已在持续的照常结束：%+v", got)
 	}
 }
+
+// 域名从路由里删掉、不再探测：它持续中的告警发一次结束；还在探测的不受影响
+func TestProbeSource_ResolvesRemovedHost(t *testing.T) {
+	removed := probeRow("prod", "old.example.com", alert.ProbeCheckUnreachable)
+	removed.Details = map[string]string{alert.DetailProbeHost: "old.example.com", alert.DetailProbeCheck: alert.ProbeCheckUnreachable}
+	kept := probeRow("prod", "shop.example.com", alert.ProbeCheckUnreachable)
+	kept.Details = map[string]string{alert.DetailProbeHost: "shop.example.com", alert.DetailProbeCheck: alert.ProbeCheckUnreachable}
+	got := runProbeCheck(t, []model.ProbeHostStatus{{Host: "shop.example.com", Known: true, Down: true}}, []*database.NotifyAlert{removed, kept}, func(model.DetectorKey) bool { return true })
+	if len(got) != 1 || got[0].Fingerprint != removed.Fingerprint || got[0].Status != alert.StatusResolved {
+		t.Errorf("只结束删掉的那个域名的告警：%+v", got)
+	}
+}
