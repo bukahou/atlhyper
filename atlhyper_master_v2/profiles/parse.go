@@ -125,9 +125,10 @@ func Parse(raw []byte, kind string, cls Classifier) (*Parsed, error) {
 			continue
 		}
 		total += v
-		at := -1 // 协程停住的地方（frames 里的下标）
+		at := -1      // 协程停住的地方（frames 里的下标）
+		mark := false // 停在自己的代码上才在树上标「停住」；全是库的协程（空闲连接、回收协程）不标
 		if kind == command.ProfileGoroutine {
-			at = blockedAt(frames, cls)
+			at, mark = blockedAt(frames, cls)
 			if hasPrefixFrame(frames, dbPackagePrefix) {
 				dbBlocked += v
 			}
@@ -136,7 +137,7 @@ func Parse(raw []byte, kind string, cls Classifier) (*Parsed, error) {
 		for i, f := range frames {
 			cur = cur.child(f)
 			cur.value += v
-			if i == at {
+			if i == at && mark {
 				cur.blocked = true
 			}
 		}
@@ -179,18 +180,19 @@ func stackOf(s *profile.Sample) []frame {
 	return out
 }
 
-// blockedAt 协程停在等待函数上时，「停住的地方」= 离它最近的自己的代码；全是库时取协程的入口函数（最靠根的一帧）。
-// 没停在等待函数上（正在跑）返回 -1
-func blockedAt(frames []frame, cls Classifier) int {
+// blockedAt 协程停在等待函数上时，「停住的地方」= 离它最近的自己的代码（own 为真）；
+// 全是库时取协程的入口函数（最靠根的一帧）给「占得最多的」，但它不是停住的地方（own 为假，树上不标，
+// 否则共用的入口节点会整段变成「停住」）。没停在等待函数上（正在跑）返回 -1
+func blockedAt(frames []frame, cls Classifier) (at int, own bool) {
 	if cls.IsWait == nil || !cls.IsWait(frames[len(frames)-1].fn) {
-		return -1
+		return -1, false
 	}
 	for i := len(frames) - 1; i >= 0; i-- {
 		if classOf(frames[i], cls) == model.ProfileClassOwn {
-			return i
+			return i, true
 		}
 	}
-	return 0
+	return 0, false
 }
 
 func hasPrefixFrame(frames []frame, prefix string) bool {
@@ -261,7 +263,11 @@ func noteOf(top []model.ProfileTopItem, total, dbBlocked int64, kind string) *mo
 
 // prune 转成接口的树：占比低于 pct 的子节点合成一个「其它」；子节点按值从大到小
 func prune(n *node, name string, total int64, pct float64, cls Classifier) model.ProfileNode {
-	out := model.ProfileNode{Name: name, Value: n.value, Class: classOf(frame{fn: n.name, file: n.file}, cls), Children: []model.ProfileNode{}}
+	class := classOf(frame{fn: n.name, file: n.file}, cls)
+	if n.name == "" && n.file == "" {
+		class = model.ProfileClassRoot // 根不是任何一段代码
+	}
+	out := model.ProfileNode{Name: name, Value: n.value, Class: class, Children: []model.ProfileNode{}}
 	if n.blocked {
 		out.Class = model.ProfileClassBlocked
 	}

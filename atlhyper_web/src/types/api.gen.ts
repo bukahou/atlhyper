@@ -2798,7 +2798,7 @@ export interface components {
          * @description own 自己的代码；lib 库和运行时；blocked 协程停住的地方；other 占比太小合并的「其它」
          * @enum {string}
          */
-        ProfileClass: "own" | "lib" | "blocked" | "other";
+        ProfileClass: "own" | "lib" | "blocked" | "other" | "root";
         ProfileNode: {
             /** @description 函数名；「其它」为空串 */
             name: string;

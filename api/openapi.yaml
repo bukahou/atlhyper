@@ -6101,7 +6101,7 @@ components:
       enum: [cpu, heap, goroutine]
     ProfileClass:
       type: string
-      enum: [own, lib, blocked, other]
+      enum: [own, lib, blocked, other, root]
       description: own 自己的代码；lib 库和运行时；blocked 协程停住的地方；other 占比太小合并的「其它」
     ProfileNode:
       type: object

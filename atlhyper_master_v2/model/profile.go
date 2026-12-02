@@ -8,6 +8,7 @@ const (
 	ProfileClassLib     = "lib"     // 库和运行时
 	ProfileClassBlocked = "blocked" // 协程停住的地方（离等待函数最近的那一帧）
 	ProfileClassOther   = "other"   // 占比太小合并起来的「其它」
+	ProfileClassRoot    = "root"    // 根（全部）
 )
 
 // ProfileNode 剖析树的一个节点（值是累计值：含所有子节点）

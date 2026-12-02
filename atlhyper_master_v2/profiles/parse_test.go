@@ -91,8 +91,14 @@ func TestParse_Goroutine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tree.Value != 55 || len(tree.Children) != 2 {
+	if tree.Value != 55 || len(tree.Children) != 2 || tree.Class != model.ProfileClassRoot {
 		t.Fatalf("根：%+v", tree)
+	}
+	// 全是库的等待协程：入口函数不标「停住」（它是共用节点，标了会整段变色）
+	for _, c := range tree.Children {
+		if c.Name == "net/http.(*persistConn).readLoop" && c.Class != model.ProfileClassLib {
+			t.Errorf("全是库的协程不标停住：%+v", c)
+		}
 	}
 	// 根 → PostCheckout(17) → Repo.Get(16，停住的地方) → database/sql → gopark
 	post := tree.Children[1]
