@@ -63,6 +63,9 @@ export const sloZh = {
     } as Record<string, string>,
   },
   probes: {
+    seriesTitle: "{host} · 从外面打开的耗时",
+    seriesSub: "每段时间的平均耗时；点表里的另一行换一个域名",
+    seriesFailed: "这段时间有 {n} 次没打开",
     title: "从外面看",
     aside: "定时从外面打开一次，看域名、证书和进集群的这段路通不通",
     empty: "还没有对外入口可以探测。",

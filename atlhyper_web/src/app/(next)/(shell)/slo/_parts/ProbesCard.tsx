@@ -10,7 +10,9 @@ import type { ProbeItem, ProbeList } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { probesQuery } from "@/queries/probes";
+import { probeSeriesQuery, probesQuery } from "@/queries/probes";
+import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
+import { useUiRange } from "@/ui/hooks/useUiRange";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Dot, Tag, type Tone } from "@/ui/primitives/basic";
@@ -31,11 +33,14 @@ export function ProbesCard() {
   const { clusterId } = useCurrentCluster();
   const query = useQuery(probesQuery(clusterId));
   const [editing, setEditing] = useState(false);
+  // 点一行看那个域名的曲线（再点一次收起）
+  const [picked, setPicked] = useState("");
   return (
     <Card title={p.title} aside={<span>{p.aside}</span>} className="c12">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={p.empty}>
-        {(d) => <ProbesTable list={d} />}
+        {(d) => <ProbesTable list={d} picked={picked} onPick={(h) => setPicked(picked === h ? "" : h)} />}
       </QueryBlock>
+      {picked && <ProbeSeriesChart host={picked} />}
       <div className="chain-ft">
         <div className="legend">
           <span>
@@ -69,7 +74,29 @@ export function ProbesCard() {
   );
 }
 
-function ProbesTable({ list }: { list: ProbeList }) {
+/** 顶栏的时间换成探测曲线认的几档（15 分钟没有单独一档，按 1 小时） */
+const SERIES_WINDOW: Record<string, string> = { "15m": "1h", "1h": "1h", "24h": "24h", "7d": "7d" };
+
+function ProbeSeriesChart({ host }: { host: string }) {
+  const { t } = useI18n();
+  const p = t.ui.slo.probes;
+  const { clusterId } = useCurrentCluster();
+  const [range] = useUiRange();
+  const window = range.kind === "preset" ? (SERIES_WINDOW[range.preset] ?? "1h") : "24h";
+  const query = useQuery(probeSeriesQuery(clusterId, host, window));
+  const ms = (v: number) => msText(v, t.ui.services.units);
+  const points = (query.data?.points ?? []).filter((x) => x.count > 0).map((x) => ({ t: Date.parse(x.at), v: x.totalMs }));
+  const failed = (query.data?.points ?? []).reduce((n, x) => n + x.failed, 0);
+  return (
+    <ChartCard className="c12" title={fill(p.seriesTitle, { host })} sub={failed > 0 ? fill(p.seriesFailed, { n: failed }) : p.seriesSub}>
+      <QueryBlock query={query} requireCluster>
+        {() => <TimeChart points={points} format={ms} label={p.seriesTitle.replace("{host}", host)} empty={p.noData} />}
+      </QueryBlock>
+    </ChartCard>
+  );
+}
+
+function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string; onPick: (host: string) => void }) {
   const { t } = useI18n();
   const p = t.ui.slo.probes;
   const units = t.ui.services.units;
@@ -127,11 +154,13 @@ function ProbesTable({ list }: { list: ProbeList }) {
       ]}
       rows={list.items.map((it) => ({
         key: it.host,
+        onClick: () => onPick(it.host),
         cells: {
           name: (
             <span className="nm">
               <Dot tone={STATE_TONE[it.state] ?? ""} />
               <b>{it.host}</b>
+              {it.host === picked && <span className="mut2"> ▾</span>}
             </span>
           ),
           path: <span className="mono mut">{fill(p.get, { path: it.path })}</span>,

@@ -65,6 +65,9 @@ export const sloJa: typeof sloZh = {
     } as Record<string, string>,
   },
   probes: {
+    seriesTitle: "{host} · 外部から開いたときの所要時間",
+    seriesSub: "区間ごとの平均所要時間。表の別の行をクリックすると切り替わります",
+    seriesFailed: "この期間に {n} 回開けませんでした",
     title: "外部からの確認",
     aside: "定期的に外部からアクセスし、ドメイン・証明書・クラスターまでの経路が通じているかを確認します",
     empty: "確認できる外部向けの入口がまだありません。",
