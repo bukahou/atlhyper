@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,5 +102,24 @@ func TestHandleCommands_FreshCommandIsDelivered(t *testing.T) {
 	}
 	if len(bus.acked) != 0 {
 		t.Errorf("有效指令不应被提前确认")
+	}
+}
+
+// Agent 回报的失败类别要原样进队列（界面按它说原因）；不认识的类别按「其他失败」
+func TestHandleResult_KeepsFailureCode(t *testing.T) {
+	for _, c := range []struct{ sent, want string }{
+		{command.CodeForbidden, command.CodeForbidden},
+		{"brand_new", command.CodeFailed},
+		{"", ""},
+	} {
+		bus := &fakeBus{}
+		s := &Server{bus: bus, timeout: time.Second}
+		body := `{"clusterId":"c1","commandId":"cmd-1","success":false,"error":"raw","code":"` + c.sent + `","execTime":5000000}`
+		rec := httptest.NewRecorder()
+		s.handleResult(rec, httptest.NewRequest(http.MethodPost, "/agent/result", strings.NewReader(body)))
+		got := bus.acked["cmd-1"]
+		if rec.Code != http.StatusOK || got == nil || got.Code != c.want || got.ExecTime != 5*time.Millisecond {
+			t.Errorf("回报 %q：%d %+v", c.sent, rec.Code, got)
+		}
 	}
 }

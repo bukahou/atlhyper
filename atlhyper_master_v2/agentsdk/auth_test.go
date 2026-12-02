@@ -272,7 +272,7 @@ func TestSnapshot_TooLarge(t *testing.T) {
 
 func resultBody(t *testing.T, commandID string) []byte {
 	t.Helper()
-	body, err := json.Marshal(ResultRequest{CommandID: commandID, Success: true, Output: "ok"})
+	body, err := json.Marshal(command.Result{CommandID: commandID, Success: true, Output: "ok"})
 	if err != nil {
 		t.Fatal(err)
 	}
