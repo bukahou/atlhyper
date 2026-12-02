@@ -70,6 +70,9 @@ func (v view) loadTargetMap(ctx context.Context, clusterID string) (map[string]m
 	return buildTargetMap(targets), nil
 }
 
+// noRequestsBudget 这段时间没有请求的入口：没有失败的请求，预算没有消耗
+const noRequestsBudget = 100
+
 func defaultTarget() *model.SLOTargetSpec {
 	return &model.SLOTargetSpec{Availability: 99.0, P95Latency: 300, WindowDays: 7}
 }
@@ -181,9 +184,10 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 
 // buildDomainFromIngress 从 IngressSLO 构建 DomainSLO
 func (v view) buildDomainFromIngress(ctx context.Context, clusterID string, ing slomodel.IngressSLO, timeRange string, targetMap map[string]model.SLOTargetResponse) model.DomainSLO {
+	host := fallbackDomainName(ing)
 	domain := model.DomainSLO{
-		Host:   fallbackDomainName(ing),
-		Target: resolveTarget(targetMap, ing.ServiceKey),
+		Host:   host,
+		Target: resolveTarget(targetMap, host),
 		Status: statusUnknown,
 		Trend:  "stable",
 	}
@@ -275,14 +279,16 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 		}
 	}
 
+	// 平均只算这段时间有请求的入口：没有数据的入口既不是 0% 也不是 100%
 	var totalAvail, totalBudget, totalRPS float64
-	var healthyCount, warningCount, criticalCount int
+	var healthyCount, warningCount, criticalCount, withData int
 	for _, domainResp := range domainResponses {
 		if domainResp.Summary != nil {
 			totalAvail += domainResp.Summary.Availability
 			totalRPS += domainResp.Summary.RequestsPerSec
+			totalBudget += domainResp.ErrorBudgetRemaining
+			withData++
 		}
-		totalBudget += domainResp.ErrorBudgetRemaining
 
 		switch domainResp.Status {
 		case statusHealthy:
@@ -295,9 +301,9 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	}
 
 	var avgAvail, avgBudget float64
-	if len(domainResponses) > 0 {
-		avgAvail = totalAvail / float64(len(domainResponses))
-		avgBudget = totalBudget / float64(len(domainResponses))
+	if withData > 0 {
+		avgAvail = totalAvail / float64(withData)
+		avgBudget = totalBudget / float64(withData)
 	}
 
 	// Ingress 后端服务总数（SLO 只做入口视角，服务网格已移除）
@@ -427,8 +433,9 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 	// 域名级别目标
 	resp.Target = resolveTarget(targetMap, domain)
 
-	// 域名级别汇总
-	if serviceCount > 0 {
+	// 域名级别汇总：这段时间没有请求时没有现状数据（可用性不是 0），预算没有消耗
+	resp.ErrorBudgetRemaining = noRequestsBudget
+	if serviceCount > 0 && totalRequests > 0 {
 		var p95, p99 int
 		if totalRequests > 0 {
 			p95 = int(weightedP95Sum / float64(totalRequests))
@@ -516,11 +523,14 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 	serviceSLO := model.ServiceSLO{
 		ServiceKey:  ing.ServiceKey,
 		ServiceName: ing.DisplayName,
-		Target:      resolveTarget(targetMap, ing.ServiceKey),
-		Status:      statusUnknown,
+		// 目标按页面上的域名存（改目标时传的是它），⛔ 不按服务键找
+		Target: resolveTarget(targetMap, resp.Domain),
+		Status: statusUnknown,
 	}
 
-	serviceSLO.Current = ingressToSLOMetrics(ing)
+	if ing.TotalRequests > 0 {
+		serviceSLO.Current = ingressToSLOMetrics(ing)
+	}
 
 	// 上期数据
 	if prevIng.TotalRequests > 0 {
@@ -543,6 +553,7 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 	resp.Target = serviceSLO.Target
 	resp.Budget = serviceSLO.Budget
 
+	resp.ErrorBudgetRemaining = noRequestsBudget
 	if serviceSLO.Current != nil {
 		resp.ErrorBudgetRemaining = slo.CalculateErrorBudgetRemaining(
 			serviceSLO.Current.Availability, serviceSLO.Target.Availability)
