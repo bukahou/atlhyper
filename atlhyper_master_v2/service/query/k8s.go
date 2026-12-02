@@ -100,17 +100,21 @@ func (q *K8sQuery) GetServices(ctx context.Context, clusterID string, namespace 
 		return nil, err
 	}
 
-	if namespace == "" {
-		return snapshot.Services, nil
-	}
-
-	result := make([]cluster.Service, 0)
+	result := make([]cluster.Service, 0, len(snapshot.Services))
 	for _, s := range snapshot.Services {
-		if s.GetNamespace() == namespace {
+		if namespace == "" || s.GetNamespace() == namespace {
 			result = append(result, s)
 		}
 	}
-	return result, nil
+	return withBackends(snapshot, result), nil
+}
+
+// withBackends 补上每个 Service 后面的 Pod（Agent 没带 EndpointSlice 信息时按选择器从快照推出）；改的是副本，不动快照
+func withBackends(snap *cluster.ClusterSnapshot, services []cluster.Service) []cluster.Service {
+	for i := range services {
+		services[i].Backends = snap.SelectedBackends(&services[i])
+	}
+	return services
 }
 
 // GetIngresses 获取 Ingress 列表

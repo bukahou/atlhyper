@@ -2569,3 +2569,16 @@ func TestConvert_DropsManifestCopyAnnotations(t *testing.T) {
 		})
 	}
 }
+
+// 版本号取 deployment.kubernetes.io/revision 注解，镜像取模板里第一个容器（Master 重启后按它补记停机期间的发布）
+func TestConvertReplicaSet_RevisionAndImage(t *testing.T) {
+	replicas := int32(1)
+	rs := &appsv1.ReplicaSet{
+		ObjectMeta: metav1.ObjectMeta{Name: "api-7d9f", Namespace: "shop", Annotations: map[string]string{"deployment.kubernetes.io/revision": "12"}},
+		Spec: appsv1.ReplicaSetSpec{Replicas: &replicas, Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{Containers: []corev1.Container{{Name: "app", Image: "api:v12"}, {Name: "proxy", Image: "proxy:1"}}}}},
+	}
+	got := ConvertReplicaSet(rs)
+	if got.Revision != "12" || got.Image != "api:v12" {
+		t.Errorf("%+v", got)
+	}
+}
