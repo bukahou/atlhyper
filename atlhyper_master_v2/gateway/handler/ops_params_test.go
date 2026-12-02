@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -70,5 +71,25 @@ func TestDeploymentImage_RejectsInvalidReference(t *testing.T) {
 	ok := postOps(t, NewOpsHandler(ops).DeploymentImage, `{"clusterId":"c1","namespace":"default","name":"web","container":"app","image":"nginx:1.27"}`)
 	if ok.Code != http.StatusOK || len(ops.created) != 1 {
 		t.Fatalf("合法请求 status = %d，创建 %d 条", ok.Code, len(ops.created))
+	}
+}
+
+// 写操作下发后的响应用 camelCase：界面按 commandId 等指令到终态，再说成功还是失败的原因
+func TestOps_ResponseCarriesCommandID(t *testing.T) {
+	body := `{"clusterId":"c1","namespace":"default","name":"web","nodeName":"n1","replicas":2,"container":"app","image":"nginx:1.27","podName":"web-1"}`
+	ops := &recordingOps{}
+	h := NewOpsHandler(ops)
+	for name, fn := range map[string]http.HandlerFunc{
+		"pod restart": h.PodRestart, "deployment scale": h.DeploymentScale, "deployment restart": h.DeploymentRestart,
+		"deployment image": h.DeploymentImage, "node cordon": h.NodeCordon, "node uncordon": h.NodeUncordon,
+	} {
+		rec := postOps(t, fn, body)
+		var got map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", name, rec.Code, rec.Body.String())
+		}
+		if got["commandId"] != "cmd-1" || got["command_id"] != nil {
+			t.Errorf("%s：响应 %v", name, got)
+		}
 	}
 }

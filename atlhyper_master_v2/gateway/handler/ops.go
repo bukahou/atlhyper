@@ -19,6 +19,13 @@ type OpsHandler struct {
 	svc service.Ops
 }
 
+// commandAccepted 写操作已下发（指令入队，由 Agent 稍后执行）；界面按 commandId 等指令到终态，再说成功或失败的原因
+type commandAccepted struct {
+	Message   string `json:"message"`
+	CommandID string `json:"commandId"`
+	Status    string `json:"status"`
+}
+
 // NewOpsHandler 创建 OpsHandler
 func NewOpsHandler(svc service.Ops) *OpsHandler {
 	return &OpsHandler{
@@ -184,11 +191,7 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "Pod 重启指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "Pod 重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentScale 扩缩容
@@ -232,11 +235,7 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "扩缩容指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "扩缩容指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentRestart 滚动重启 Deployment
@@ -273,11 +272,7 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "重启指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "重启指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // DeploymentImage 更新 Deployment 镜像
@@ -321,11 +316,7 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "镜像更新指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "镜像更新指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // NodeCordon 封锁 Node
@@ -361,11 +352,7 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "Node 封锁指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "Node 封锁指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // NodeUncordon 解封 Node
@@ -401,11 +388,7 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	middleware.RecordCommandID(r.Context(), resp.CommandID)
-	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"message":    "Node 解封指令已下发",
-		"command_id": resp.CommandID,
-		"status":     resp.Status,
-	})
+	writeJSON(w, http.StatusOK, commandAccepted{Message: "Node 解封指令已下发", CommandID: resp.CommandID, Status: string(resp.Status)})
 }
 
 // ConfigMapData 获取 ConfigMap 数据（同步等待）
