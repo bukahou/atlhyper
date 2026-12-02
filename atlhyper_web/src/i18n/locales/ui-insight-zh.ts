@@ -85,6 +85,7 @@ export const insightZh = {
     "brief.incident_plain": "{subject} 出了问题",
     "brief.calm": "一切正常，{entities} 个实体都在平时的范围内",
     "brief.calm_plain": "一切正常",
+    "brief.calm_anomalies": "没有事件，但有 {count} 个对象有异常信号，还没到开事件的程度",
     "brief.incident_members": "{total} 个成员里有 {affected} 个出了问题。",
     "brief.incident_restarts": "成员 Pod 一共重启了 {count} 次。",
     "brief.incident_more": "另外还有 {count} 起事件在进行。",

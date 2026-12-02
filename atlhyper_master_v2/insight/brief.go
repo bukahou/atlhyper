@@ -1,6 +1,7 @@
 package insight
 
 import (
+	"AtlHyper/common/logger"
 	"context"
 	"errors"
 	"time"
@@ -23,6 +24,8 @@ type BriefBuilder interface {
 	Brief(ctx context.Context, clusterID string, now time.Time) (*model.OverviewBrief, error)
 }
 
+var briefLog = logger.Module("Brief")
+
 // Briefer 总览简报：按规则生成（不调大模型）
 type Briefer struct {
 	src BriefSource
@@ -44,14 +47,17 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time) (*
 	if err != nil {
 		return nil, err
 	}
+	// 有没有事件决定整份简报说什么，读不到就失败；风险与事件详情只是补充，读不到时少那一部分，简报照出
 	risk, err := b.src.GetAIOpsClusterRisk(ctx, clusterID)
 	if err != nil {
-		return nil, err
+		briefLog.Warn("简报读集群风险失败，不带风险", "cluster", clusterID, "err", err)
+		risk = nil
 	}
 	var detail *aiops.IncidentDetail
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveFirst.ID); err != nil {
-			return nil, err
+			briefLog.Warn("简报读事件详情失败，不带详情", "incident", ov.ActiveFirst.ID, "err", err)
+			detail = nil
 		}
 	}
 	return briefOf(ov, detail, risk, sig, now), nil
@@ -108,7 +114,12 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 	out.State = model.BriefStateCalm
 	out.Tone = model.ToneOK
 	out.Title = model.NewPhrase(CodeBriefCalmPlain, nil)
-	if risk != nil && risk.TotalEntities > 0 {
+	switch {
+	case risk != nil && risk.AnomalyCount > 0:
+		// 没有事件不等于一切正常：有异常信号、只是还没到开事件的程度
+		out.Title = model.NewPhrase(CodeBriefCalmAnomalies, map[string]any{"count": risk.AnomalyCount})
+		out.Tone = model.ToneWarn
+	case risk != nil && risk.TotalEntities > 0:
 		out.Title = model.NewPhrase(CodeBriefCalm, map[string]any{"entities": risk.TotalEntities})
 	}
 	if sig.IngressTotal > 0 {
