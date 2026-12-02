@@ -3,9 +3,9 @@
 package observe
 
 import (
+	"AtlHyper/model_v3/metrics"
 	"errors"
 	"net/http"
-	"strings"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -90,61 +90,43 @@ func (h *ObserveHandler) MetricsHardware(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// MetricsNodeRoute GET /api/v2/observe/metrics/nodes/{name}[/series]
-//
-// 单节点详情: 从快照 MetricsNodes 中过滤
-// 节点时序: 优先从预聚合时序读取，≤15min 降级到 OTel Ring Buffer
-func (h *ObserveHandler) MetricsNodeRoute(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
+// MetricsNodeSeries GET /api/v2/observe/metrics/nodes/{name}/series：一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲）
+func (h *ObserveHandler) MetricsNodeSeries(w http.ResponseWriter, r *http.Request) {
 	clusterID, ok := requireClusterID(r)
 	if !ok {
 		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-
-	// 解析路径: /api/v2/observe/metrics/nodes/{name}[/series]
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/observe/metrics/nodes/")
-	path = strings.TrimSuffix(path, "/")
-
-	if path == "" {
-		writeInvalidQuery(w, "node name is required")
-		return
-	}
-
-	parts := strings.SplitN(path, "/", 2)
-	nodeName := parts[0]
-
+	nodeName := r.PathValue("name")
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil || otel == nil {
 		writeSnapshotMissing(w, err)
 		return
 	}
-
-	if len(parts) == 2 && parts[1] == "series" {
-		// GET /api/v2/observe/metrics/nodes/{name}/series
-		metric := r.URL.Query().Get("metric")
-		minutes := windowMinutesParam(r, "minutes", 30)
-
-		points, _, err := resolveNodeSeries(h.querySvc, r.Context(), clusterID, nodeName, metric, minutes)
-		if err == nil && len(points) > 0 {
-			handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-				"message": "获取成功",
-				"data": map[string]interface{}{
-					"metric": metric,
-					"points": points,
-				},
-			})
-			return
-		}
-
-		// 层 3: Command/MQ → ClickHouse（>60min，暂返回未就绪）
-		handler.WriteError(w, http.StatusNotFound, "时序数据未就绪")
-	} else {
-		handler.WriteError(w, http.StatusNotFound, "节点未找到")
+	metric := r.URL.Query().Get("metric")
+	minutes := windowMinutesParam(r, "minutes", 30)
+	points, _, err := resolveNodeSeries(h.querySvc, r.Context(), clusterID, nodeName, metric, minutes)
+	if err != nil {
+		handler.WriteInternalError(w, "读取节点时序失败", err)
+		return
 	}
+	if len(points) == 0 {
+		// 超过预聚合范围要经 Agent 查 ClickHouse，还没做：照实说没有
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "时序数据未就绪")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, nodeSeriesResponse{Message: "获取成功", Data: nodeSeries{Metric: metric, Points: points}})
+}
+
+// nodeSeries 一个节点一项指标的时序
+type nodeSeries struct {
+	Metric string          `json:"metric"`
+	Points []metrics.Point `json:"points"`
+}
+
+type nodeSeriesResponse struct {
+	Message string     `json:"message"`
+	Data    nodeSeries `json:"data"`
 }
 
 // MetricsNodeDetail GET /api/v2/observe/metrics/nodes/{name}：节点表那一行 + 硬件与系统

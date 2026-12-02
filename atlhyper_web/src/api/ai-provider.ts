@@ -48,19 +48,8 @@ export type RoleBudget = components["schemas"]["AIRoleBudget"];
 /** 模型的用途（规格里的枚举，与后端清单由测试核对一致） */
 export type AIRole = RoleBudget["role"];
 
-export interface BudgetUpdateRequest {
-  dailyInputTokenLimit?: number;
-  dailyOutputTokenLimit?: number;
-  dailyCallLimit?: number;
-  monthlyInputTokenLimit?: number;
-  monthlyOutputTokenLimit?: number;
-  monthlyCallLimit?: number;
-  autoTriggerMinSeverity?: string;
-  autoTriggerMode?: string;
-  scheduleStartTime?: string;
-  scheduleEndTime?: string;
-  fallbackProviderId?: number | null;
-}
+/** 改预算的请求体（只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除）；类型由 api/openapi.yaml 生成 */
+export type BudgetUpdateRequest = components["schemas"]["AIRoleBudgetUpdate"];
 
 export interface AISettingsUpdateRequest {
   toolTimeout?: number;

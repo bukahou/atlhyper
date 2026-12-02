@@ -139,7 +139,9 @@ func (s *failingBudgetList) ListAIRoleBudgets(context.Context) ([]*database.AIRo
 func TestUpdateBudget_ListFailureDoesNotOverwrite(t *testing.T) {
 	svc := &failingBudgetList{}
 	rec := httptest.NewRecorder()
-	NewAIProviderHandler(svc).BudgetHandler(rec, httptest.NewRequest(http.MethodPut, "/api/v2/ai/budgets/analysis", strings.NewReader(`{"dailyCallLimit":5}`)))
+	req := httptest.NewRequest(http.MethodPut, "/api/v2/ai/budgets/analysis", strings.NewReader(`{"dailyCallLimit":5}`))
+	req.SetPathValue("role", "analysis")
+	NewAIProviderHandler(svc).BudgetHandler(rec, req)
 	if rec.Code != http.StatusInternalServerError || svc.saved != nil {
 		t.Errorf("status = %d saved=%v，want 500 且没写库", rec.Code, svc.saved)
 	}
