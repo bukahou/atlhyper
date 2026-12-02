@@ -19,6 +19,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ServicesTable } from "@/ui/services/ServicesTable";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { UntracedServicesTable } from "@/ui/services/UntracedServicesTable";
 
 export default function ServicesPage() {
@@ -26,7 +27,8 @@ export default function ServicesPage() {
   const s = t.ui.services;
   useCrumbs([{ label: s.crumb }]);
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(serviceRowsQuery(clusterId));
+  const [range] = useUiRange();
+  const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range)));
   const insight = useQuery(insightQuery("services", clusterId));
   const [ns, setNs] = useState("");
   const total = query.data?.items.length ?? 0;

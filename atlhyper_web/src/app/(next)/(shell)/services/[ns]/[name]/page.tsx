@@ -30,6 +30,7 @@ import { ServiceOperations } from "./_parts/ServiceOperations";
 import { ServicePodResources } from "./_parts/ServicePodResources";
 import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -48,7 +49,8 @@ export default function ServiceDetailPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const loginHref = useLoginHref();
-  const query = useQuery(serviceDetailQuery(clusterId, ns, name));
+  const [range] = useUiRange();
+  const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range)));
   const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`));
   const detail = query.data;
   const status = detail?.service.status;

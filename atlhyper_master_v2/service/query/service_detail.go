@@ -19,11 +19,12 @@ import (
 )
 
 // GetServiceDetail 一个服务的详情；没有快照，或链路里没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
-func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceDetailView, error) {
+func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
 		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {

@@ -18,6 +18,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { MapCanvas } from "./_parts/MapCanvas";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { MapSide } from "./_parts/MapSide";
 
 export default function ServiceMapPage() {
@@ -26,7 +27,8 @@ export default function ServiceMapPage() {
   const g = s.graph;
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: g.title }]);
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(serviceMapQuery(clusterId));
+  const [range] = useUiRange();
+  const query = useQuery(serviceMapQuery(clusterId, uiRangeParams(range)));
   const insight = useQuery(insightQuery("map", clusterId));
   const [picked, setPicked] = useState("");
   const nodes = query.data?.nodes ?? [];

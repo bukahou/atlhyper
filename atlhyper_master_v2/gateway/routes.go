@@ -348,7 +348,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
 	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", "probe_target", probesH.SetConfig)
 
-	servicesH := handler.NewServicesHandler(r.service)
+	servicesH := handler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", servicesH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", servicesH.Map)
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）

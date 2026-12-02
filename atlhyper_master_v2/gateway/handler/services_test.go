@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
@@ -16,15 +17,15 @@ type fakeServiceList struct {
 	graph  *model.ServiceMapView
 }
 
-func (f fakeServiceList) GetServiceMap(context.Context, string) (*model.ServiceMapView, error) {
+func (f fakeServiceList) GetServiceMap(context.Context, string, *model.APMWindow) (*model.ServiceMapView, error) {
 	return f.graph, nil
 }
 
-func (f fakeServiceList) ListServiceRows(context.Context, string) (*model.ServiceListView, error) {
+func (f fakeServiceList) ListServiceRows(context.Context, string, *model.APMWindow) (*model.ServiceListView, error) {
 	return f.out, nil
 }
 
-func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string) (*model.ServiceDetailView, error) {
+func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string, _ *model.APMWindow) (*model.ServiceDetailView, error) {
 	if f.detail == nil || f.detail.Service.Namespace != ns || f.detail.Service.Name != name {
 		return nil, nil
 	}
@@ -52,7 +53,7 @@ func TestServices_Responses(t *testing.T) {
 		"还没有链路数据":      {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		NewServicesHandler(fakeServiceList{out: c.out}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
+		NewServicesHandler(fakeServiceList{out: c.out}, nil).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?"+c.query, nil))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
@@ -76,7 +77,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}).Detail)
+	mux.HandleFunc("GET /api/v2/observe/services/{namespace}/{name}", NewServicesHandler(fakeServiceList{detail: d}, nil).Detail)
 	for name, c := range map[string]struct {
 		path string
 		code int
@@ -115,12 +116,45 @@ func TestServiceMap_Responses(t *testing.T) {
 		"还没有拓扑":        {"cluster_id=c1", nil, http.StatusNotFound},
 	} {
 		rec := httptest.NewRecorder()
-		NewServicesHandler(fakeServiceList{graph: c.g}).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
+		NewServicesHandler(fakeServiceList{graph: c.g}, nil).Map(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services/map?"+c.query, nil))
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
 		if c.code == http.StatusOK {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/services/map", http.StatusOK, rec.Body.Bytes())
 		}
+	}
+}
+
+type windowList struct {
+	fakeServiceList
+	got *model.APMWindow
+}
+
+func (f *windowList) ListServiceRows(_ context.Context, _ string, win *model.APMWindow) (*model.ServiceListView, error) {
+	f.got = win
+	return &model.ServiceListView{Items: []model.ServiceRow{}}, nil
+}
+
+type fakeWindow struct {
+	win *model.APMWindow
+	err error
+}
+
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, bool) (*model.APMWindow, error) { return f.win, f.err }
+
+// 顶栏选了别的时间窗：按窗口查到的统计交给服务层；查询失败按类别写出（不给原文）
+func TestServicesList_FollowsWindow(t *testing.T) {
+	svc := &windowList{}
+	win := &model.APMWindow{}
+	rec := httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{win: win}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusOK || svc.got != win {
+		t.Errorf("%d %v", rec.Code, svc.got)
+	}
+	rec = httptest.NewRecorder()
+	NewServicesHandler(svc, fakeWindow{err: &WindowError{Status: http.StatusGatewayTimeout, Code: "upstream_timeout", Message: "等待 Agent 结果超时"}}).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/services?cluster_id=c1&time_range=6h", nil))
+	if rec.Code != http.StatusGatewayTimeout || !strings.Contains(rec.Body.String(), `"code":"upstream_timeout"`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

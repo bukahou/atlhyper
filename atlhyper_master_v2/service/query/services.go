@@ -33,11 +33,12 @@ func NewServicesQuery(store datahub.Store, aiopsEngine aiops.Engine) *ServicesQu
 }
 
 // ListServiceRows 服务列表；集群还没有快照时返回 (nil, nil)，有快照但没有链路数据时是空列表（没有数据 ≠ 取数失败）
-func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string) (*model.ServiceListView, error) {
+func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceListView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
 	}
+	snap = withAPMWindow(snap, win)
 	if snap.OTel == nil {
 		snap = &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}
 	}
