@@ -900,6 +900,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/slo/domains/v2": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** SLO 入口列表（按真实域名）：每个域名的指标、目标、错误预算、状态条与汇总 */
+        get: operations["listSLODomainsV2"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/users/assignable": {
         parameters: {
             query?: never;
@@ -2612,6 +2629,97 @@ export interface components {
         AIOpsRootCauseCount: {
             entityKey: string;
             count: number;
+        };
+        SLOV2Bar: {
+            from: string;
+            /** @enum {string} */
+            state: "ok" | "warn" | "crit" | "none";
+        };
+        SLOV2BurnRateWindow: {
+            window: string;
+            rate: number;
+            threshold: number;
+            /**
+             * @description 按窗口阈值判：没超 good；超了 warn（1h 窗口超了直接 crit）
+             * @enum {string}
+             */
+            status: "good" | "warn" | "crit";
+        };
+        SLOV2DomainSLOResponseV2: {
+            domain: string;
+            tls: boolean;
+            services: components["schemas"]["SLOV2ServiceSLO"][];
+            summary: components["schemas"]["SLOV2SLOMetrics"] | null;
+            previous?: components["schemas"]["SLOV2SLOMetrics"] | null;
+            /** @description 这个域名的目标；没单独配时为默认目标 */
+            target: components["schemas"]["SLOV2SLOTargetSpec"];
+            budget?: components["schemas"]["SLOV2SLOBudget"];
+            /** @enum {string} */
+            status: "healthy" | "warning" | "critical" | "unknown";
+            errorBudgetRemaining: number;
+            bars24h: components["schemas"]["SLOV2Bar"][];
+            bars7d: components["schemas"]["SLOV2Bar"][];
+        };
+        SLOV2SLOBudget: {
+            remainingPct: number;
+            allowedEvents: number;
+            consumedEvents: number;
+            burnRates: components["schemas"]["SLOV2BurnRateWindow"][];
+            exhaustHours: number;
+        };
+        SLOV2SLODomainsResponseV2: {
+            domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
+            summary: components["schemas"]["SLOV2SLOSummary"];
+            windowOptions: number[];
+        };
+        SLOV2SLOHostValue: {
+            host: string;
+            value: number;
+        };
+        SLOV2SLOMetrics: {
+            availability: number;
+            p95Latency: number;
+            p99Latency: number;
+            errorRate: number;
+            requestsPerSec: number;
+            totalRequests: number;
+            goodRequests: number;
+            badRequests: number;
+        };
+        SLOV2SLOSummary: {
+            totalServices: number;
+            totalDomains: number;
+            healthyCount: number;
+            warningCount: number;
+            criticalCount: number;
+            avgAvailability: number | null;
+            avgErrorBudget: number | null;
+            totalRps: number;
+            passing: number;
+            total: number;
+            noData: number;
+            tightestBudget: components["schemas"]["SLOV2SLOHostValue"] | null;
+            slowest: components["schemas"]["SLOV2SLOHostValue"] | null;
+        };
+        SLOV2SLOTargetSpec: {
+            availability: number;
+            p95Latency: number;
+            windowDays: number;
+        };
+        SLOV2ServiceSLO: {
+            serviceKey: string;
+            serviceName: string;
+            servicePort: number;
+            namespace: string;
+            paths: string[];
+            ingressName: string;
+            current: components["schemas"]["SLOV2SLOMetrics"] | null;
+            previous?: components["schemas"]["SLOV2SLOMetrics"] | null;
+            target: components["schemas"]["SLOV2SLOTargetSpec"] | null;
+            budget?: components["schemas"]["SLOV2SLOBudget"];
+            /** @enum {string} */
+            status: "healthy" | "warning" | "critical" | "unknown";
+            errorBudgetRemaining: number;
         };
         InfraSummaryResponse: {
             message: string;
@@ -8025,6 +8133,40 @@ export interface operations {
             };
             /** @description 没有这个事件 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listSLODomainsV2: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 窗口（1d / 7d / 30d，不给为默认） */
+                time_range?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SLOV2SLODomainsResponseV2"];
+                };
+            };
+            /** @description 窗口不认识 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

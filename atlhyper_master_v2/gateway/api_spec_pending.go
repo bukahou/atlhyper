@@ -45,7 +45,6 @@ var specPending = map[string]string{
 	"GET /api/v2/service-accounts":                  "待补",
 	"GET /api/v2/slo/domains/history":               "待补",
 	"GET /api/v2/slo/domains/latency":               "待补",
-	"GET /api/v2/slo/domains/v2":                    "待补",
 	"GET /api/v2/slo/targets":                       "待补",
 	"GET /api/v2/user/list":                         "待补",
 	"GET /health":                                   "存活探针，不是业务接口",

@@ -89,10 +89,14 @@ func (g *schemaGen) fields(t reflect.Type) (props []string, required []string) {
 		if name == "" {
 			name = f.Name
 		}
-		if !strings.Contains(opts, "omitempty") {
+		ft := f.Type
+		if strings.Contains(opts, "omitempty") {
+			// omitempty 的指针为 nil 时整个字段不出现，不会是 null
+			ft = deref(ft)
+		} else {
 			required = append(required, name)
 		}
-		props = append(props, fmt.Sprintf("        %s:\n%s", name, g.typeOf(f.Type, 10)))
+		props = append(props, fmt.Sprintf("        %s:\n%s", name, g.typeOf(ft, 10)))
 	}
 	return props, required
 }
