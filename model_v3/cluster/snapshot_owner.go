@@ -24,3 +24,27 @@ func (s *ClusterSnapshot) PodsOwnedBy(namespace, ownerKind, owner string) (pods 
 	}
 	return pods, replicaSets
 }
+
+// PodsSelectedBy 同命名空间里标签满足选择器的 Pod（Service 认 Pod 的规则）；选择器为空时返回 nil：没有选择器的 Service 不指向 Pod
+func (s *ClusterSnapshot) PodsSelectedBy(namespace string, selector map[string]string) []*Pod {
+	if len(selector) == 0 {
+		return nil
+	}
+	var out []*Pod
+	for i := range s.Pods {
+		p := &s.Pods[i]
+		if p.Summary.Namespace == namespace && labelsMatch(selector, p.Labels) {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func labelsMatch(selector, labels map[string]string) bool {
+	for k, v := range selector {
+		if labels[k] != v {
+			return false
+		}
+	}
+	return true
+}

@@ -86,10 +86,11 @@ func TestServiceDetail_Untraced(t *testing.T) {
 	replicas := int32(1)
 	snap := &cluster.ClusterSnapshot{
 		Services: []cluster.Service{
-			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "controller"},
-				Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 1, Total: 1}}},
+			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "controller"}},
 			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "external"}},
 		},
+		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops", Name: "controller-a"}, Labels: map[string]string{"app": "controller"},
+			Status: cluster.PodStatus{Conditions: []cluster.PodCondition{{Type: "Ready", Status: "True"}}}}},
 		Deployments: []cluster.Deployment{
 			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "controller", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},
 			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "worker", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},
@@ -100,7 +101,7 @@ func TestServiceDetail_Untraced(t *testing.T) {
 		t.Fatal("快照里没有链路数据、但有同名 Service：应当找到")
 	}
 	s := d.Service
-	if s.Traced || s.Name != "controller" || s.Namespace != "ops" || s.Status.Code != model.ServiceUnknown || s.Pods == nil || s.Series.RPS == nil {
+	if s.Traced || s.Name != "controller" || s.Namespace != "ops" || s.Status.Code != model.ServiceUnknown || s.Pods == nil || *s.Pods != (model.ServicePods{Ready: 1, Total: 1}) || s.Series.RPS == nil {
 		t.Errorf("服务这一行：%+v", s)
 	}
 	if d.Workload == nil || d.Workload.Name != "controller" {

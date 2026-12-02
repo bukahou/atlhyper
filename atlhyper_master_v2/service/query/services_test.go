@@ -1,6 +1,7 @@
 package query
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -34,7 +35,8 @@ func TestServiceListView(t *testing.T) {
 		points[i] = cluster.APMTimePoint{Timestamp: now.Add(time.Duration(i) * time.Minute), RPS: float64(i), P95Ms: float64(100 + i)}
 	}
 	snap := &cluster.ClusterSnapshot{
-		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 2, Total: 3}}}},
+		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
+		Pods:     checkoutPods(2, 3),
 		OTel: &cluster.OTelSnapshot{
 			APMServices: []apm.APMService{
 				{Name: "busy", Namespace: "shop", RPS: 900, SpanCount: 10, SuccessRate: 1},
@@ -78,19 +80,38 @@ func TestServiceListView(t *testing.T) {
 		}
 	}
 	if got.Untraced == nil || len(got.Untraced) != 0 {
-		t.Errorf("同名 Service 没有选择器时不算没有链路的服务；没有时为空数组：%+v", got.Untraced)
+		t.Errorf("链路里已有的不再算没有链路的服务；没有时为空数组：%+v", got.Untraced)
 	}
+}
+
+// checkoutPods shop 里 app=checkout 的 total 个 Pod，前 ready 个就绪
+func checkoutPods(ready, total int) []cluster.Pod {
+	out := make([]cluster.Pod, total)
+	for i := range out {
+		out[i] = cluster.Pod{Summary: cluster.PodSummary{Namespace: "shop", Name: fmt.Sprintf("checkout-%d", i)}, Labels: map[string]string{"app": "checkout"}}
+		if i < ready {
+			out[i].Status.Conditions = []cluster.PodCondition{{Type: "Ready", Status: "True"}}
+		}
+	}
+	return out
 }
 
 // 没有链路数据的服务：带选择器、链路里没有的 K8s Service，另列一组，按命名空间、名字排
 func TestServiceListView_Untraced(t *testing.T) {
 	sel := map[string]string{"app": "x"}
 	svc := func(ns, name string, selector map[string]string) cluster.Service {
-		return cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: name}, Selector: selector,
-			Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 1, Total: 2}}}
+		return cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: name}, Selector: selector}
+	}
+	pod := func(ns, name string, ready bool) cluster.Pod {
+		p := cluster.Pod{Summary: cluster.PodSummary{Namespace: ns, Name: name}, Labels: sel}
+		if ready {
+			p.Status.Conditions = []cluster.PodCondition{{Type: "Ready", Status: "True"}}
+		}
+		return p
 	}
 	snap := &cluster.ClusterSnapshot{
 		Services: []cluster.Service{svc("shop", "checkout", sel), svc("ops", "worker", sel), svc("ops", "controller", sel), svc("ops", "external", nil), svc("argo", "server", sel)},
+		Pods:     []cluster.Pod{pod("ops", "x-1", true), pod("ops", "x-2", false), pod("argo", "x-1", true), pod("argo", "x-2", false)},
 		OTel:     &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 1, SpanCount: 1, SuccessRate: 1}}},
 	}
 	got := serviceListView(snap, nil)

@@ -60,7 +60,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		}
 	}
 	out := &model.ServiceDetailView{
-		Service:    serviceRow(ns, name, a, ts, svc, risk),
+		Service:    serviceRow(ns, name, a, ts, servicePods(snap, svc), risk),
 		Series:     detailSeries(ts),
 		Operations: []model.ServiceOperation{},
 		Callers:    []model.ServiceCall{},
