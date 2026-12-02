@@ -99,6 +99,8 @@ export const uiJa: UiTranslations = {
       drafting: "AI が下書き中です。しばらくしてからお試しください",
       internal: "サーバーでエラーが発生しました。しばらくしてからお試しください",
       no_snapshot: "このクラスターからはまだデータが届いていません",
+      bad_credentials: "アカウントまたはパスワードが正しくありません",
+      account_locked: "アカウントは一時的にロックされています",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -524,6 +526,10 @@ export const uiJa: UiTranslations = {
     deleteUserTitle: "ユーザーを削除",
     deleteUserBody: "「{name}」を削除すると元に戻せません。外部 ID でログインする人は次回ログイン時にメンバーとして再び追加されます。",
     problems: { usernameRequired: "アカウントを入力してください", passwordRequired: "パスワードを入力してください", emailInvalid: "メールの形式が正しくありません" },
+    rules: {
+      username: { too_short: "アカウントは {min} 文字以上にしてください", too_long: "アカウントは {max} 文字以内にしてください", format: "アカウントには英小文字・数字・. _ - のみ使え、先頭は英字か数字にしてください" },
+      password: { too_short: "パスワードは {min} 文字以上にしてください", too_long: "パスワードは {max} 文字以内にしてください", same_as_username: "パスワードをアカウントと同じにはできません" },
+    } as Record<string, Record<string, string>>,
     failures: {
       conflictCreate: "このアカウントはすでに使われています",
       conflictAdmin: "最後の有効な管理者のため、削除・無効化・降格はできません",
@@ -714,6 +720,8 @@ export const uiJa: UiTranslations = {
     submit: "ログイン",
     failures: {
       wrong: "アカウントまたはパスワードが正しくありません。",
+      wrongWithLock: "アカウントまたはパスワードが正しくありません。{attempts} 回続けて間違えると {minutes} 分間ロックされます。",
+      locked: "続けて間違えたため、このアカウントは一時的にロックされています。{minutes} 分後にもう一度お試しください。",
       disabled: "このアカウントは無効になっています。管理者に連絡してください。",
       tooMany: "試行回数が多すぎます。1 分ほど待ってからやり直してください。",
       incomplete: "アカウントとパスワードを入力してください。",

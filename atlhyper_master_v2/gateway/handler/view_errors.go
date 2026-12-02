@@ -24,6 +24,9 @@ const (
 	CodeInternal ViewErrorCode = "internal"
 	// CodeNoSnapshot 集群还没上报快照（Agent 刚接入或一直没连上）
 	CodeNoSnapshot ViewErrorCode = "no_snapshot"
+	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
+	CodeBadCredentials ViewErrorCode = "bad_credentials"
+	CodeAccountLocked  ViewErrorCode = "account_locked"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}
@@ -37,11 +40,19 @@ type FieldError struct {
 	Error string        `json:"error"`
 	Code  ViewErrorCode `json:"code"`
 	Field string        `json:"field"` // 请求里不合格的那个字段名
+	// Problem 不合格的原因代码（如 too_short），Params 它的参数（如 {"min": 12}）：页面照着说，规则只在后端；没细分时不给
+	Problem string         `json:"problem,omitempty"`
+	Params  map[string]any `json:"params,omitempty"`
 }
 
 // WriteFieldError 某一项不合格：400 + invalid_params + 字段名
 func WriteFieldError(w http.ResponseWriter, field, message string) {
 	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field})
+}
+
+// WriteFieldProblem 某一项不合格，并给出原因代码与参数
+func WriteFieldProblem(w http.ResponseWriter, field, problem string, params map[string]any, message string) {
+	WriteJSON(w, http.StatusBadRequest, FieldError{Error: message, Code: CodeInvalidParams, Field: field, Problem: problem, Params: params})
 }
 
 // WriteViewError 写带原因代码的出错响应

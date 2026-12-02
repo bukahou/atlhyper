@@ -1672,6 +1672,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/user/login:
+    post:
+      operationId: passwordLogin
+      summary: 账号密码登录；连续错几次会锁一段时间（参数随 401 下发），锁住时 429 并带 Retry-After
+      x-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 没填全
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 账号或密码不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '403':
+          description: 账号已停用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 连续输错已锁住（code = account_locked），或同一来源试得太频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+  /api/v2/user/register:
+    post:
+      operationId: createUser
+      summary: 新建用户；账号与密码不合格时 400 FieldError（problem + params）
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                displayName:
+                  type: string
+                email:
+                  type: string
+                role:
+                  type: integer
+                  nullable: true
+      responses:
+        '200':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '409':
+          description: 账号已被占用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
@@ -4488,6 +4581,13 @@ components:
         field:
           type: string
           description: 请求里不合格的那个字段名
+        problem:
+          type: string
+          description: 不合格的原因代码（如 too_short / too_long / format / same_as_username）；没细分时不给
+        params:
+          type: object
+          description: "原因的参数（如 min: 12），页面照着说；规则只在后端"
+          additionalProperties: true
     ViewErrorCode:
       type: string
       enum:
@@ -4503,6 +4603,8 @@ components:
       - drafting
       - internal
       - no_snapshot
+      - bad_credentials
+      - account_locked
     ChangeKind:
       type: string
       enum:
@@ -4898,6 +5000,27 @@ components:
           type: string
         updatedAt:
           type: string
+    LoginFailure:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: 给人看的说明（程序看 code）
+        code:
+          type: string
+          enum: [bad_credentials, account_locked]
+          description: 同一来源试得太频繁时不给
+        maxAttempts:
+          type: integer
+          description: 连续错几次会锁（401 时给）
+        lockMinutes:
+          type: integer
+          description: 锁多久（401 时给）
+        retryAfterSeconds:
+          type: integer
+          description: 还要等几秒（锁住时给，同 Retry-After 头）
     InfraSummaryResponse:
       type: object
       additionalProperties: false

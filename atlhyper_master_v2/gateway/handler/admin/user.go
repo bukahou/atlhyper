@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/config"
@@ -42,11 +43,33 @@ type UserOps interface {
 type UserHandler struct {
 	querySvc UserQuery
 	opsSvc   UserOps
+	lockout  *loginLockout
+	now      func() time.Time
 }
 
 // NewUserHandler 创建 UserHandler
 func NewUserHandler(querySvc UserQuery, opsSvc UserOps) *UserHandler {
-	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc}
+	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, lockout: newLoginLockout(), now: time.Now}
+}
+
+// LoginFailure 登录失败（401 账号或密码不对 / 429 锁住了）：参数随响应下发，页面照着说
+type LoginFailure struct {
+	Error string                `json:"error"`
+	Code  handler.ViewErrorCode `json:"code"`
+	// MaxAttempts 连续错几次会锁、LockMinutes 锁多久（401 时给）
+	MaxAttempts int `json:"maxAttempts,omitempty"`
+	LockMinutes int `json:"lockMinutes,omitempty"`
+	// RetryAfterSeconds 还要等几秒（429 时给，同 Retry-After 头）
+	RetryAfterSeconds int `json:"retryAfterSeconds,omitempty"`
+}
+
+// wrongCredentials 401：记一次失败，回答里带锁定规则
+func (h *UserHandler) wrongCredentials(w http.ResponseWriter, username string) {
+	h.lockout.recordFailure(username, h.now())
+	handler.WriteJSON(w, http.StatusUnauthorized, LoginFailure{
+		Error: "用户名或密码错误", Code: handler.CodeBadCredentials,
+		MaxAttempts: loginMaxFails, LockMinutes: int(loginLockFor / time.Minute),
+	})
 }
 
 // ==================== 请求/响应结构 ====================
@@ -144,18 +167,28 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusInternalServerError, "查询用户失败") // 原因只进日志（此接口未登录也能调）
 		return
 	}
-	if user == nil {
-		handler.WriteError(w, http.StatusUnauthorized, "用户名或密码错误")
+	if user != nil {
+		// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用、锁住）都记到这个人名下
+		middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
+	}
+	// 锁住时不再核对密码（锁住期间猜对了也不放行）；账号不存在时同样处理
+	if wait := h.lockout.lockedFor(req.Username, h.now()); wait > 0 {
+		secs := int((wait + time.Second - 1) / time.Second)
+		w.Header().Set("Retry-After", strconv.Itoa(secs))
+		handler.WriteJSON(w, http.StatusTooManyRequests, LoginFailure{Error: "账号暂时锁住了", Code: handler.CodeAccountLocked, RetryAfterSeconds: secs})
 		return
 	}
-	// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用）都记到这个人名下
-	middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
+	if user == nil {
+		h.wrongCredentials(w, req.Username)
+		return
+	}
 
 	// 验证密码
 	if err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(req.Password)); err != nil {
-		handler.WriteError(w, http.StatusUnauthorized, "用户名或密码错误")
+		h.wrongCredentials(w, req.Username)
 		return
 	}
+	h.lockout.reset(req.Username)
 
 	// 检查用户状态
 	if user.Status != 1 {
@@ -204,8 +237,8 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Username == "" || req.Password == "" {
-		handler.WriteError(w, http.StatusBadRequest, "用户名和密码不能为空")
+	if p := newUserProblem(req.Username, req.Password); p != nil {
+		handler.WriteFieldProblem(w, p.field, p.problem, p.params, p.message)
 		return
 	}
 

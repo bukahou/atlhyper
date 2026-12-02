@@ -100,6 +100,8 @@ export const uiZh = {
       drafting: "AI 正在起草，稍后再试",
       internal: "服务出错了，稍后再试",
       no_snapshot: "这个集群还没有上报数据",
+      bad_credentials: "账号或密码不对",
+      account_locked: "账号暂时锁住了",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -526,6 +528,11 @@ export const uiZh = {
     deleteUserTitle: "删除用户",
     deleteUserBody: "删除「{name}」后不能恢复。用外部身份登录的人下次登录会重新出现，默认是成员。",
     problems: { usernameRequired: "请填写账号", passwordRequired: "请填写密码", emailInvalid: "邮箱格式不对" },
+    // 后端按规则判出的不合格（FieldError.problem + params）；字段名 → 原因 → 话
+    rules: {
+      username: { too_short: "账号至少 {min} 个字符", too_long: "账号最多 {max} 个字符", format: "账号只能用小写字母、数字和 . _ -，以字母或数字开头" },
+      password: { too_short: "密码至少 {min} 个字符", too_long: "密码最多 {max} 个字符", same_as_username: "密码不能和账号一样" },
+    } as Record<string, Record<string, string>>,
     failures: {
       conflictCreate: "账号已被占用",
       conflictAdmin: "这是最后一个启用中的管理员，不能删除、停用或降级",
@@ -716,6 +723,8 @@ export const uiZh = {
     submit: "登录",
     failures: {
       wrong: "账号或密码不对。",
+      wrongWithLock: "账号或密码不对。连续错 {attempts} 次会锁 {minutes} 分钟。",
+      locked: "连续输错太多次，这个账号暂时锁住了，{minutes} 分钟后再试。",
       disabled: "这个账号已停用，请联系管理员。",
       tooMany: "试得太频繁了，请过一分钟再试。",
       incomplete: "请填写账号和密码。",

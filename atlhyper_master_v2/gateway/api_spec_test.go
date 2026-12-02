@@ -33,6 +33,10 @@ func TestAPISpec_OperationsMatchRoutes(t *testing.T) {
 				t.Errorf("%s 在规格里没有声明 x-permission", key)
 				continue
 			}
+			// 不要登录的接口（open 路由）在规格里写 public
+			if declared == "public" && route.perm == "" {
+				continue
+			}
 			if declared != string(route.perm) {
 				t.Errorf("%s 的权限：规格 %q，路由表 %q", key, declared, route.perm)
 			}

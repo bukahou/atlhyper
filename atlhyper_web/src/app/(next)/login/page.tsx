@@ -74,7 +74,7 @@ function LoginForm() {
             {signIn.isPending ? t.ui.common.working : l.submit}
           </Btn>
         </form>
-        {signIn.isError && <Note tone="crit" icon="alert">{l.failures[loginFailure(signIn.error)]}</Note>}
+        {signIn.isError && <LoginFailureNote error={signIn.error} />}
         <UiLink className="sm mut2 back" href={paths.home()}>{l.asGuest}</UiLink>
       </section>
     </main>
@@ -87,4 +87,13 @@ export default function LoginPage() {
       <LoginForm />
     </Suspense>
   );
+}
+
+/** 登录失败：账号或密码不对时一并说锁定规则（规则来自后端） */
+function LoginFailureNote({ error }: { error: unknown }) {
+  const { t } = useI18n();
+  const l = t.ui.login;
+  const f = loginFailure(error);
+  const text = f.kind === "wrong" && f.params.attempts ? fill(l.failures.wrongWithLock, f.params) : f.kind === "locked" ? fill(l.failures.locked, f.params) : l.failures[f.kind];
+  return <Note tone="crit" icon="alert">{text}</Note>;
 }
