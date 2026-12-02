@@ -80,7 +80,7 @@ func TestDomains_NoRequestsNotCounted(t *testing.T) {
 	if quiet.Summary != nil || quiet.ErrorBudgetRemaining < 0 || quiet.Status != statusUnknown {
 		t.Errorf("没有请求的入口：summary=%+v budget=%v status=%s", quiet.Summary, quiet.ErrorBudgetRemaining, quiet.Status)
 	}
-	if resp.Summary.AvgAvailability != 100 {
+	if resp.Summary.AvgAvailability == nil || *resp.Summary.AvgAvailability != 100 {
 		t.Errorf("平均可用性只算有请求的入口：%v", resp.Summary.AvgAvailability)
 	}
 	if b := resp.Summary.TightestBudget; b == nil || b.Host != "shop.example.com" {

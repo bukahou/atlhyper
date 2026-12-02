@@ -52,11 +52,14 @@ export interface SLOSummary {
   healthyCount: number;
   warningCount: number;
   criticalCount: number;
-  avgAvailability: number;
-  avgErrorBudget: number;
+  /** 有请求的入口的平均；一个有请求的都没有时为 null */
+  avgAvailability: number | null;
+  avgErrorBudget: number | null;
   totalRps: number;
   /** 新界面的四个数（后端给）：达标几个、一共几个、预算剩得最少的入口、P95 最慢的入口；没有入口时后两项为 null */
   passing?: number;
+  /** 这段时间没有请求的入口（不算达标也不算没达标） */
+  noData: number;
   total?: number;
   tightestBudget?: SLOHostValue | null;
   slowest?: SLOHostValue | null;

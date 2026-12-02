@@ -140,6 +140,8 @@ export const insightZh = {
     "changes.recording_gap": "{at} AtlHyper 重启过：之前停机的那段时间，改配置、扩缩容可能没记下，不能断定这段时间没有变更。",
     "slo.none": "还没有对外入口的 SLO 数据。",
     "slo.ok": "{total} 个入口都达标。",
+    "slo.no_traffic": "{total} 个入口这段时间都没有请求，还说不上达没达标。",
+    "slo.quiet_domains": "另有 {count} 个入口这段时间没有请求。",
     "slo.breaching": "{total} 个入口里有 {count} 个没达标，最差的是 {host}。",
     "slo.at_risk": "{total} 个入口里有 {count} 个在告警，最需要留意的是 {host}。",
     "slo.tightest": "错误预算剩得最少的是 {host}，还剩 {pct}%。",

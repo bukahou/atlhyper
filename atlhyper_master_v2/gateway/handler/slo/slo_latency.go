@@ -42,16 +42,14 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 	// 获取 OTelSnapshot
 	otel, err := h.querySvc.GetOTelSnapshot(ctx, clusterID)
 	if err != nil {
-		sloLog.Error("获取 OTelSnapshot 失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "读取观测快照失败")
+		handler.WriteInternalError(w, "读取观测快照失败", err)
 		return
 	}
 
 	// 获取域名下所有 service_key
 	mappings, err := h.querySvc.GetSLORouteMappingsByDomain(ctx, clusterID, domain)
 	if err != nil {
-		sloLog.Error("获取路由映射失败", "domain", domain, "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "读取路由映射失败")
+		handler.WriteInternalError(w, "读取路由映射失败", err)
 		return
 	}
 

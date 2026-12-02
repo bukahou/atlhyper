@@ -10,6 +10,7 @@ export const sloZh = {
   stats: {
     passing: "达标",
     passingNote: "{total} 个入口",
+    passingNoteQuiet: "{total} 个入口，{n} 个这段时间没有请求",
     avg: "平均可用性",
     tightest: "预算最紧",
     slowest: "最慢的入口",

@@ -9505,6 +9505,8 @@ components:
       - changes.recording_gap
       - slo.none
       - slo.ok
+      - slo.no_traffic
+      - slo.quiet_domains
       - slo.breaching
       - slo.at_risk
       - slo.tightest

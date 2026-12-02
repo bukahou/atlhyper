@@ -300,10 +300,10 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 		}
 	}
 
-	var avgAvail, avgBudget float64
+	var avgAvail, avgBudget *float64
 	if withData > 0 {
-		avgAvail = totalAvail / float64(withData)
-		avgBudget = totalBudget / float64(withData)
+		a, b := totalAvail/float64(withData), totalBudget/float64(withData)
+		avgAvail, avgBudget = &a, &b
 	}
 
 	// Ingress 后端服务总数（SLO 只做入口视角，服务网格已移除）

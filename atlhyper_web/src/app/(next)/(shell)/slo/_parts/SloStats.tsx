@@ -16,12 +16,20 @@ export function SloStats({ summary, failed = false }: { summary?: SLOSummary; fa
   if (!summary) return <PendingStats labels={[s.passing, s.avg, s.tightest, s.slowest]} failed={failed} />;
   const units = t.ui.services.units;
   const total = summary?.total ?? summary?.totalDomains ?? 0;
+  // 分母只算这段时间有请求的入口；没有请求的另外说
+  const judged = total - (summary.noData ?? 0);
   const passing = summary?.passing;
   const slowest = summary?.slowest ? msText(summary.slowest.value, units).split(" ") : null;
   return (
     <>
-      <Stat label={s.passing} value={passing === undefined ? s.none : String(passing)} unit={`/ ${total}`} note={fill(s.passingNote, { total })} tone={passing !== undefined && passing < total ? "warn" : undefined} />
-      <Stat label={s.avg} value={summary ? String(Number(summary.avgAvailability.toFixed(2))) : s.none} unit="%" />
+      <Stat
+        label={s.passing}
+        value={passing === undefined ? s.none : String(passing)}
+        unit={`/ ${judged}`}
+        note={summary.noData > 0 ? fill(s.passingNoteQuiet, { total, n: summary.noData }) : fill(s.passingNote, { total })}
+        tone={passing !== undefined && passing < judged ? "warn" : undefined}
+      />
+      <Stat label={s.avg} value={summary.avgAvailability === null ? s.none : String(Number(summary.avgAvailability.toFixed(2)))} unit={summary.avgAvailability === null ? "" : "%"} />
       <Stat label={s.tightest} value={summary?.tightestBudget ? String(Math.round(summary.tightestBudget.value)) : s.none} unit={summary?.tightestBudget ? "%" : ""} note={summary?.tightestBudget?.host ?? ""} />
       <Stat label={s.slowest} value={slowest ? slowest[0] : s.none} unit={slowest ? slowest.slice(1).join(" ") : ""} note={summary?.slowest ? fill(s.p95Of, { host: summary.slowest.host }) : ""} />
     </>

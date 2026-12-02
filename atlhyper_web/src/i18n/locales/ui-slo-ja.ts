@@ -12,6 +12,7 @@ export const sloJa: typeof sloZh = {
   stats: {
     passing: "達成",
     passingNote: "入口 {total} 個",
+    passingNoteQuiet: "{total} 個のエントリー、うち {n} 個はこの期間リクエストなし",
     avg: "平均可用性",
     tightest: "バジェットが最も少ない",
     slowest: "最も遅い入口",
