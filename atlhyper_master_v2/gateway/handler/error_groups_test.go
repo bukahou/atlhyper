@@ -31,6 +31,7 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 		return nil, f.err
 	}
 	return &model.ErrorGroupList{
+		Services: []model.ErrorServiceCount{{Name: "checkout", Count: 40}},
 		From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		Rules:   model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},

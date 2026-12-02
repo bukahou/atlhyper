@@ -54,11 +54,15 @@ export default function ErrorsPage() {
                 {s.states[st]} <b>{byState ? byState[st] : "—"}</b>
               </Chip>
             ))}
-            {service && (
-              <Chip on onClick={() => router.push(paths.errors())}>
-                {s.service}：{service} ✕
-              </Chip>
-            )}
+            <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined))} aria-label={s.service}>
+              <option value="">{s.allServices}</option>
+              {/* 当前筛的服务这段时间可能没出错，也留在下拉里 */}
+              {[...(list.data?.services ?? []), ...(service && !list.data?.services.some((x) => x.name === service) ? [{ name: service, count: 0 }] : [])].map((x) => (
+                <option key={x.name} value={x.name}>
+                  {x.name}（{x.count}）
+                </option>
+              ))}
+            </select>
           </div>
         }
       />

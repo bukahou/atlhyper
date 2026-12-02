@@ -115,6 +115,14 @@ type ErrorGroupList struct {
 	Truncated bool `json:"truncated"`
 	// ContentHidden 没有 traces.read：样例信息置空
 	ContentHidden bool `json:"contentHidden"`
+	// Services 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
+	Services []ErrorServiceCount `json:"services"`
+}
+
+// ErrorServiceCount 一个服务这段时间的出错次数
+type ErrorServiceCount struct {
+	Name  string `json:"name"`
+	Count int64  `json:"count"`
 }
 
 // ErrorStackFrame 堆栈的一帧

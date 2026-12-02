@@ -2438,6 +2438,12 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响） */
+            services: {
+                name: string;
+                /** Format: int64 */
+                count: number;
+            }[];
             /** Format: date-time */
             from: string;
             /** Format: date-time */

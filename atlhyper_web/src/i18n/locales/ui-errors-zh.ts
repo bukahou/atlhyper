@@ -7,6 +7,7 @@ export const errorsZh = {
   desc: "同一种错误合并成一条。看它是新出现的还是老问题、什么时候开始的、影响了多少请求。",
   all: "全部",
   service: "服务",
+  allServices: "全部服务",
   states: { new: "新出现", back: "又出现", rising: "变多", ongoing: "持续", known: "已知" } as Record<string, string>,
   stats: {
     kinds: "错误种类",
