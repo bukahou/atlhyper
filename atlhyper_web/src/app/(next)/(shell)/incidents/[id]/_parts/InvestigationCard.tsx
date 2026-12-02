@@ -21,8 +21,8 @@ import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { setAskDraft } from "@/ui/ask/pending";
-import { paths } from "@/ui/paths";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { AskButton } from "@/ui/ask/AskButton";
 
 /** 调查过程：每步的工具、对象与结果摘要。进行中时展开（已完成的几步会随刷新增加） */
 function Steps({ steps, open }: { steps: IncidentInvestigation["steps"]; open?: boolean }) {
@@ -126,11 +126,7 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
     <Card
       title={s.title}
       aside={
-        can("ai.chat") && (
-          <Btn small icon="spark" href={paths.ask()} onClick={() => setAskDraft(fill(s.followUpQ, { id, subject }))}>
-            {s.followUp}
-          </Btn>
-        )
+        <AskButton onClick={() => setAskDraft(fill(s.followUpQ, { id, subject }))}>{s.followUp}</AskButton>
       }
       className="c12"
     >

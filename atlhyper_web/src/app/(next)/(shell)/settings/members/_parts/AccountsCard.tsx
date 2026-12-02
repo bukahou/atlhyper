@@ -58,7 +58,7 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
                       {tk.expiresAt ? fill(m.tokenExpires, { date: shortDateTime(tk.expiresAt, now) }) : s.tokenNeverExpires}
                     </span>
                     <Tag tone={tk.status === "active" ? "ok" : ""}>{statusText[tk.status]}</Tag>
-                    {real && tk.status === "active" && <Btn small variant="ghost" onClick={() => h.onRevoke(a, tk.id)}>{s.revokeToken}</Btn>}
+                    {tk.status === "active" && (real ? <Btn small variant="ghost" onClick={() => h.onRevoke(a, tk.id)}>{s.revokeToken}</Btn> : <LockedAction need="user.manage">{s.revokeToken}</LockedAction>)}
                   </div>
                 ))}
                 <div className="row wrap">
@@ -73,6 +73,8 @@ export function AccountsCard({ accounts, maxLevel, maxActiveTokens, real, ...h }
                     <>
                       <LockedAction need="user.manage">{s.issueToken}</LockedAction>
                       <LockedAction need="user.manage">{t.ui.common.edit}</LockedAction>
+                      <LockedAction need="user.manage">{a.enabled ? m.disable : m.enable}</LockedAction>
+                      <LockedAction need="user.manage">{t.ui.common.delete}</LockedAction>
                     </>
                   )}
                 </div>

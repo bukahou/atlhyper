@@ -13,13 +13,11 @@ import { useSessionReady } from "@/hooks/useSessionReady";
 import { insightQuery } from "@/queries/insight";
 import { logHistogramQuery, logListQuery, logsSummaryQuery } from "@/queries/observe-logs";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
-import { Btn, Chip } from "@/ui/primitives/basic";
+import { Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
-import { paths } from "@/ui/paths";
 import { LEVEL_PARAM, LogFacets } from "./_parts/LogFacets";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
@@ -27,6 +25,7 @@ import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
 import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { LogList } from "./_parts/LogList";
+import { AskButton } from "@/ui/ask/AskButton";
 
 const PAGE = 50;
 const MAX = 500;
@@ -38,7 +37,6 @@ export default function LogsPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const loginHref = useLoginHref();
   const [range] = useUiRange();
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
@@ -86,7 +84,7 @@ export default function LogsPage() {
             disabled={!canSearch}
             autoComplete="off"
           />
-          <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{s.ask}</Btn>
+          <AskButton>{s.ask}</AskButton>
         </label>
         {filtered && (
           <div className="chips">

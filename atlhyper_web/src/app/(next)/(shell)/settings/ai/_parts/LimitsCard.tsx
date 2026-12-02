@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
+import { LockedAction } from "@/ui/states/Locked";
 
 export function useRuleText() {
   const { t } = useI18n();
@@ -40,7 +41,7 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dd>
             <span className="row wrap">
               {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy.allowedChanges.includes(r.change))}</span>)}
-              {canWrite && <Btn small onClick={onEditAllowlist}>{l.edit}</Btn>}
+              {canWrite ? <Btn small onClick={onEditAllowlist}>{l.edit}</Btn> : <LockedAction need="ai.settings.write">{l.edit}</LockedAction>}
             </span>
           </dd>
         </dl>

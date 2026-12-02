@@ -8,14 +8,12 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
-import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import type { ServiceDetailView } from "@/api/observe-services";
 import { insightQuery } from "@/queries/insight";
 import { serviceDetailQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
-import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { Btn, Pill, Tag, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Tabs } from "@/ui/primitives/layout";
 import { RecentChanges } from "@/ui/resources/RecentChanges";
@@ -33,6 +31,7 @@ import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
+import { AskButton } from "@/ui/ask/AskButton";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
@@ -48,8 +47,6 @@ export default function ServiceDetailPage() {
   const tab: ServiceTab = SERVICE_TABS.includes(raw as ServiceTab) ? (raw as ServiceTab) : "overview";
   useCrumbs([{ label: s.crumb, href: paths.services() }, { label: name }]);
   const { clusterId } = useCurrentCluster();
-  const can = useCan();
-  const loginHref = useLoginHref();
   const [range] = useUiRange();
   const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range)));
   const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`));
@@ -77,7 +74,7 @@ export default function ServiceDetailPage() {
           <span className="row wrap">
             <Btn small icon="trace" href={paths.traces(name)}>{d.traces}</Btn>
             <Btn small icon="logs" href={paths.logs(name)}>{d.logs}</Btn>
-            <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>
+            <AskButton>{d.ask}</AskButton>
           </span>
         }
       />

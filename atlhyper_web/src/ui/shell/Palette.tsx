@@ -7,7 +7,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
-import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MAX_SEARCH_QUERY, searchQuery } from "@/queries/search";
@@ -32,7 +31,6 @@ interface Item {
 export function Palette({ onClose }: { onClose: () => void }) {
   const { t } = useI18n();
   const s = t.ui.palette;
-  const can = useCan();
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [q, setQ] = useState("");
@@ -47,7 +45,8 @@ export function Palette({ onClose }: { onClose: () => void }) {
   }, []);
 
   const groups = useMemo(() => {
-    const ask: Item[] = can("ai.chat") ? [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }] : [];
+    // 没有 ai.chat 也列出：提问页会显示锁与提示（⛔ 整组藏掉）
+    const ask: Item[] = [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }];
     const pods = t.ui.infra.node.pods;
     const label = {
       state: (st: string) => t.ui.incidents.state[st] ?? st,
@@ -69,7 +68,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
       { title: s.groupEntities, items: entities },
       { title: s.groupPages, items: pages.filter(match) },
     ].filter((g) => g.items.length > 0);
-  }, [can, q, s, t, found.data]);
+  }, [q, s, t, found.data]);
 
   const flat = groups.flatMap((g) => g.items);
   const go = (item: Item) => {

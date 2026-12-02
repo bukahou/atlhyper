@@ -16,8 +16,7 @@ import { useSessionReady } from "@/hooks/useSessionReady";
 import { apmTraceDetailQuery } from "@/queries/observe-apm";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { useLoginHref } from "@/ui/hooks/useLoginHref";
-import { Btn, Pill } from "@/ui/primitives/basic";
+import { Pill } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -26,6 +25,7 @@ import { paths } from "@/ui/paths";
 import { SpanCard } from "./_parts/SpanCard";
 import { TraceLogs } from "./_parts/TraceLogs";
 import { Waterfall } from "@/ui/traces/Waterfall";
+import { AskButton } from "@/ui/ask/AskButton";
 
 export default function TraceDetailPage() {
   const { t } = useI18n();
@@ -35,7 +35,6 @@ export default function TraceDetailPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const loginHref = useLoginHref();
   const query = useQuery(apmTraceDetailQuery(clusterId, traceId, ready && can("traces.read")));
   const insight = useQuery(insightQuery("trace", clusterId, traceId, ready && can("traces.read")));
   const detail = query.data ?? undefined;
@@ -75,7 +74,7 @@ export default function TraceDetailPage() {
             <span className="mono">{traceId}</span>
           )
         }
-        actions={<Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>}
+        actions={<AskButton>{d.ask}</AskButton>}
       />
       <InsightLine query={insight} />
       {query.isSuccess && query.data === null ? (

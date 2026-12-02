@@ -23,7 +23,6 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
-import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { Btn, MeterValue, Pill, Tag } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Stat } from "@/ui/primitives/layout";
 import { LockedAction } from "@/ui/states/Locked";
@@ -32,6 +31,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ErrorStackCard } from "./_parts/ErrorStackCard";
 import { EpisodesCard, LogsCard, SamplesCard } from "./_parts/ErrorSideCards";
+import { AskButton } from "@/ui/ask/AskButton";
 
 export default function ErrorDetailPage() {
   const { t } = useI18n();
@@ -68,7 +68,6 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
   const s = t.ui.errors;
   const x = s.detail;
   const can = useCan();
-  const loginHref = useLoginHref();
   const now = useNow(60_000);
   const g = d.group;
   const known = useMutation(markErrorKnownMutation());
@@ -96,7 +95,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
           <div className="row wrap">
             <Btn small icon="trace" href={paths.traces()}>{x.actions.traces}</Btn>
             <Btn small icon="logs" href={paths.logs()}>{x.actions.logs}</Btn>
-            <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{x.actions.ask}</Btn>
+            <AskButton>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
             ) : can("incident.manage") ? (
