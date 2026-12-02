@@ -832,6 +832,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/admin/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 集群管理页：已登记的与正在上报未登记的集群、令牌、在线、认证状态、节点数与 Pod 数 */
+        get: operations["listClusterRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/users/assignable": {
         parameters: {
             query?: never;
@@ -2215,6 +2232,33 @@ export interface components {
                 status: components["schemas"]["FreshnessStatus"];
                 at: string | null;
             };
+        };
+        ClusterRegistryList: {
+            message: string;
+            data: components["schemas"]["ClusterRegistryItem"][];
+            total: number;
+        };
+        ClusterRegistryItem: {
+            clusterId: string;
+            /** @description 显示名；未登记的集群为空串 */
+            name: string;
+            description: string;
+            /** @description 为假表示这一行来自正在上报但尚未登记的集群 */
+            registered: boolean;
+            tokenIssued: boolean;
+            /** @description 令牌开头的几个字符，供辨认；未签发时为空串 */
+            tokenPrefix: string;
+            tokenIssuedAt: string;
+            /** @enum {string} */
+            status: "online" | "offline" | "never";
+            /** @description 从未上报时为空串 */
+            lastSeen: string;
+            agentVersion: string;
+            /** @description 最近一次上报是否带了有效令牌 */
+            authenticated: boolean;
+            /** @description 最新快照里的节点数；还没有快照为 null */
+            nodeCount: number | null;
+            podCount: number | null;
         };
         NotifyReceiverList: {
             message: string;
@@ -7555,6 +7599,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listClusterRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRegistryList"];
                 };
             };
         };

@@ -1777,6 +1777,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/admin/clusters:
+    get:
+      operationId: listClusterRegistry
+      summary: 集群管理页：已登记的与正在上报未登记的集群、令牌、在线、认证状态、节点数与 Pod 数
+      x-permission: clusters.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterRegistryList'
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
@@ -4954,6 +4966,59 @@ components:
             at:
               type: string
               nullable: true
+    ClusterRegistryList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterRegistryItem'
+        total:
+          type: integer
+    ClusterRegistryItem:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name, description, registered, tokenIssued, tokenPrefix, tokenIssuedAt, status, lastSeen, agentVersion, authenticated, nodeCount, podCount]
+      properties:
+        clusterId:
+          type: string
+        name:
+          type: string
+          description: 显示名；未登记的集群为空串
+        description:
+          type: string
+        registered:
+          type: boolean
+          description: 为假表示这一行来自正在上报但尚未登记的集群
+        tokenIssued:
+          type: boolean
+        tokenPrefix:
+          type: string
+          description: 令牌开头的几个字符，供辨认；未签发时为空串
+        tokenIssuedAt:
+          type: string
+        status:
+          type: string
+          enum: [online, offline, never]
+        lastSeen:
+          type: string
+          description: 从未上报时为空串
+        agentVersion:
+          type: string
+        authenticated:
+          type: boolean
+          description: 最近一次上报是否带了有效令牌
+        nodeCount:
+          type: integer
+          nullable: true
+          description: 最新快照里的节点数；还没有快照为 null
+        podCount:
+          type: integer
+          nullable: true
     NotifyReceiverList:
       type: object
       additionalProperties: false

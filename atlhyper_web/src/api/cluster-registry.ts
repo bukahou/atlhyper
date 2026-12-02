@@ -4,6 +4,7 @@
  * 集群是管理员登记的对象；每个集群一枚令牌，Agent 用它向 Master 证明自己属于哪个集群。
  */
 
+import type { components } from "@/types/api.gen";
 import { del, get, post, put } from "./request";
 
 // ============================================================
@@ -13,27 +14,8 @@ import { del, get, post, put } from "./request";
 /** 集群的在线状态：正在上报 / 上报过但现在离线 / 登记了但从未上报 */
 export type ClusterRegistryStatus = "online" | "offline" | "never";
 
-/** 集群管理页的一行：登记信息 + 在线状态 + 认证状态 */
-export interface ClusterRegistryItem {
-  clusterId: string;
-  /** 显示名；未登记的集群为空串 */
-  name: string;
-  description: string;
-  /** 为假表示这一行来自正在上报但尚未登记的集群，可以直接登记收编 */
-  registered: boolean;
-  tokenIssued: boolean;
-  /** 令牌开头的几个字符，供辨认；未签发时为空串 */
-  tokenPrefix: string;
-  /** RFC 3339（UTC）；未签发时为空串 */
-  tokenIssuedAt: string;
-  status: ClusterRegistryStatus;
-  /** 最近一次心跳或快照的时间，RFC 3339（UTC）；从未上报时为空串 */
-  lastSeen: string;
-  /** 该集群最近一次上报是否带了有效令牌 */
-  authenticated: boolean;
-  /** 最近一次心跳里自报的 Agent 版本；从未上报或旧版 Agent 为空串 */
-  agentVersion: string;
-}
+/** 集群管理页的一行：登记信息 + 在线状态 + 认证状态 + 节点数与 Pod 数（由 api/openapi.yaml 生成） */
+export type ClusterRegistryItem = components["schemas"]["ClusterRegistryItem"];
 
 /** 登记集群的请求体 */
 export interface ClusterRegistration {
