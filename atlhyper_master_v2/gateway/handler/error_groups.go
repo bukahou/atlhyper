@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // 错误页的时间范围：默认最近 1 小时，最多 7 天（ClickHouse 只留 7 天）；since 的终点对齐到 30 秒，
@@ -30,12 +31,12 @@ func NewErrorGroupsHandler(svc errorgroups.ErrorGroups) *ErrorGroupsHandler {
 	return &ErrorGroupsHandler{svc: svc, now: time.Now}
 }
 
-// errorsWindow since（Go 时长，如 1h）或 from / to（RFC 3339）；都不给时最近 1 小时
+// errorsWindow since（时长，如 1h、7d）或 from / to（RFC 3339）；都不给时最近 1 小时
 func (h *ErrorGroupsHandler) errorsWindow(r *http.Request) (from, to time.Time, err error) {
 	if s := r.URL.Query().Get("since"); s != "" {
-		d, perr := time.ParseDuration(s)
-		if perr != nil || d <= 0 {
-			return time.Time{}, time.Time{}, errors.New("since 要是正的时长（如 1h）")
+		d, perr := command.ParseSince(s)
+		if perr != nil {
+			return time.Time{}, time.Time{}, errors.New("since 要是正的时长（如 1h、7d）")
 		}
 		if d > errorsMaxWindow {
 			return time.Time{}, time.Time{}, errors.New("时间范围最多 7 天")

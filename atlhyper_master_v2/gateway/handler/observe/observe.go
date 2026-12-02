@@ -199,12 +199,12 @@ func clampWindowMinutes(m int) int {
 	return m
 }
 
-// parseTimeRangeMinutes 解析时间范围字符串（Go duration：15m、1h、720h）为分钟数，超过上限按上限
+// parseTimeRangeMinutes 解析时间范围字符串（15m、1h、720h、7d）为分钟数，超过上限按上限
 func parseTimeRangeMinutes(s string) (int, bool) {
 	if s == "" {
 		return 0, false
 	}
-	d, err := time.ParseDuration(s)
+	d, err := command.ParseSince(s)
 	if err != nil || d < time.Minute {
 		return 0, false
 	}
