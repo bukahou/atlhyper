@@ -130,6 +130,7 @@ export const uiZh = {
     range: "时间范围",
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
+    rangeCustomValue: "{from} – {to}",
     searchOrAsk: "搜索或提问",
     notifications: "通知",
   },

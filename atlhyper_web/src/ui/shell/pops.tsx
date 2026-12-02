@@ -17,7 +17,7 @@ import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { uiRangeStore, useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { customRangeValue, uiRangeStore, useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
 import { usePathname } from "next/navigation";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { useUiTheme } from "@/ui/theme";
@@ -161,7 +161,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
         className="btn sm primary"
         disabled={!valid}
         onClick={() => {
-          uiRangeStore.set(`custom:${new Date(from).toISOString()}~${new Date(to).toISOString()}`);
+          uiRangeStore.set(customRangeValue(new Date(from).toISOString(), new Date(to).toISOString()));
           toast(s.rangeApplied);
           onClose();
         }}
