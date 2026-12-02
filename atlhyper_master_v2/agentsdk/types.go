@@ -18,16 +18,6 @@ type CommandResponse struct {
 	Command    *command.Command `json:"command,omitempty"`
 }
 
-// ResultRequest 执行结果请求
-type ResultRequest struct {
-	ClusterID  string `json:"clusterId"`
-	CommandID  string `json:"commandId"`
-	Success    bool   `json:"success"`
-	Output     string `json:"output,omitempty"`
-	Error      string `json:"error,omitempty"`
-	ExecTimeMs int64  `json:"execTime"`
-}
-
 // ResultResponse 执行结果响应
 type ResultResponse struct {
 	Status string `json:"status"`
