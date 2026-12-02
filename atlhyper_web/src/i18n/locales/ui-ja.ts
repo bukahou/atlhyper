@@ -454,6 +454,7 @@ export const uiJa: UiTranslations = {
       empty: "まだありません。「1 件追加」を押してください",
       saveAndUse: "保存して「自分で実行」に切り替え",
       changes: { scale: "レプリカ数を変更", update_image: "イメージを変更", restart: "ローリング再起動", set_resources: "CPU / メモリを変更" },
+      disallowed: "（許可されなくなったため無効です。削除してください）",
     },
   },
   members: {

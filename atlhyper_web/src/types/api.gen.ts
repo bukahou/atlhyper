@@ -2997,6 +2997,8 @@ export interface components {
              */
             triggerMode: "manual" | "auto" | "schedule";
             allowlist: components["schemas"]["AutonomyRule"][];
+            /** @description 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」） */
+            allowedChanges: ("scale" | "update_image" | "restart" | "set_resources")[];
             limits: components["schemas"]["AutonomyLimits"];
             /** @description UTC 的 RFC 3339；没改过为空串 */
             updatedAt: string;

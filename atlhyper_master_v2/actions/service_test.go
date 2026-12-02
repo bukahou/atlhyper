@@ -74,6 +74,10 @@ func deploySnap(available int32, memLimit string) *cluster.ClusterSnapshot {
 	}}}
 }
 
+func scaleChange(n int32) *model.PlanChange {
+	return &model.PlanChange{Kind: model.ChangeScale, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Replicas: &n}
+}
+
 func memChange(limit string) *model.PlanChange {
 	return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres", Limits: map[string]string{"memory": limit}}
 }
@@ -321,10 +325,10 @@ func TestPlan_Level1DoesNotPropose(t *testing.T) {
 
 func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
-		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
 	}}
-	p := h.propose(t, memChange("1Gi"))
+	p := h.propose(t, scaleChange(3))
 	h.svc.wg.Wait()
 	got, _ := h.svc.Get(context.Background(), p.ID)
 	if got.Status != model.PlanWatching || got.ApprovedBy != actorSystem {
@@ -355,14 +359,51 @@ func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
 	if first.Status != model.PlanWatching {
 		t.Fatalf("前一个方案应在观察：%s", first.Status)
 	}
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
-		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
 	}}
-	p := h.propose(t, memChange("2Gi"))
+	p := h.propose(t, scaleChange(3))
 	if p.Status != model.PlanProposed || len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].StatusCode != 409 {
 		t.Errorf("对象正忙：方案留在待批准、审计记失败：%+v %+v", p, h.audit.logs)
 	}
 	if got := h.activity.kinds(); len(got) != 0 {
 		t.Errorf("没执行成不通知：%v", got)
+	}
+}
+
+// 3 档一份报告最多自己执行 MaxAutoPerReport 条，其余留在待批准
+func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
+		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
+	}}
+	other := &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "web"}}
+	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{
+		{Title: "加副本", Change: scaleChange(3)}, {Title: "重启 web", Change: other},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.wg.Wait()
+	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	running := 0
+	for _, p := range list {
+		if p.Status != model.PlanProposed {
+			running++
+		}
+	}
+	if running != 1 || len(h.cmds.reqs) != 1 {
+		t.Errorf("一份报告只自己执行一条：%d 条不在待批准，指令 %d", running, len(h.cmds.reqs))
+	}
+}
+
+// 换镜像、改资源不允许进 3 档白名单：库里已有的这类规则也不生效
+func TestPlan_Level3IgnoresDisallowedRules(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
+	}}
+	if p := h.propose(t, memChange("1Gi")); p.Status != model.PlanProposed || len(h.cmds.reqs) != 0 {
+		t.Errorf("改资源要人批准：%s，指令 %d", p.Status, len(h.cmds.reqs))
 	}
 }

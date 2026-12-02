@@ -454,6 +454,7 @@ export const uiZh = {
       empty: "还没有。点「加一条」",
       saveAndUse: "保存并切到「自己动手」",
       changes: { scale: "调副本数", update_image: "换镜像", restart: "滚动重启", set_resources: "改 CPU / 内存" },
+      disallowed: "（已不允许，不会生效，请去掉）",
     },
   },
   members: {

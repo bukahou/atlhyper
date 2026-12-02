@@ -110,6 +110,7 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 	if !policy.Propose {
 		return nil // 1 档：只调查，建议留在报告里
 	}
+	auto := 0 // 这份报告已经自己执行了几条
 	for _, p := range proposals {
 		if p.Change == nil {
 			continue
@@ -124,7 +125,8 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		if err != nil {
 			return err
 		}
-		if policy.AutoApproves(created.Change) {
+		if policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
+			auto++
 			s.autoApprove(ctx, created)
 		}
 	}

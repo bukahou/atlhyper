@@ -42,6 +42,8 @@ type PlanPolicy struct {
 	Propose     bool                 // 2 档以上
 	AutoExecute bool                 // 3 档
 	Allowlist   []model.AutonomyRule // 3 档时生效
+	// MaxAutoPerReport 一份报告最多自己执行几条（与设置页显示的「一次最多动几个对象」同一个数）
+	MaxAutoPerReport int
 }
 
 // AutoApproves 这个改动能不能不等批准直接执行（3 档且在白名单里）

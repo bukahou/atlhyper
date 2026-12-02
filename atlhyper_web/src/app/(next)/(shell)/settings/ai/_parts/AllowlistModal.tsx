@@ -15,8 +15,6 @@ import { Btn } from "@/ui/primitives/basic";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 
-const CHANGES = ["restart", "scale", "set_resources", "update_image"] as const;
-
 export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAutonomy; level: number; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.ai.allowlistModal;
@@ -47,7 +45,13 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
             <label className="field">
               <span>{m.change}</span>
               <select className="input" value={r.change} onChange={(e) => set(i, { ...r, change: e.target.value as AutonomyRule["change"] })}>
-                {CHANGES.map((c) => <option key={c} value={c}>{m.changes[c]}</option>)}
+                {/* 可选项来自后端；已存的、不再允许的那一项也留在下拉里，标出来让人去掉 */}
+                {(autonomy.allowedChanges.includes(r.change) ? autonomy.allowedChanges : [...autonomy.allowedChanges, r.change]).map((c) => (
+                  <option key={c} value={c}>
+                    {m.changes[c]}
+                    {autonomy.allowedChanges.includes(c) ? "" : m.disallowed}
+                  </option>
+                ))}
               </select>
             </label>
             <ListInput label={m.namespaces} values={r.namespaces} onChange={(namespaces) => set(i, { ...r, namespaces })} placeholder={m.namespacesPlaceholder} invalidText="" duplicateText={m.duplicate} />

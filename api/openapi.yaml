@@ -6546,7 +6546,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, triggerMode, allowlist, limits, updatedAt, updatedBy]
+      required: [level, triggerMode, allowlist, allowedChanges, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -6561,6 +6561,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AutonomyRule'
+        allowedChanges:
+          type: array
+          description: 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」）
+          items:
+            type: string
+            enum: [scale, update_image, restart, set_resources]
         limits:
           $ref: '#/components/schemas/AutonomyLimits'
         updatedAt:
