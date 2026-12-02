@@ -601,7 +601,7 @@ func Detail(ctx context.Context, src Source, clusterID, host, timeRange string) 
 // ==================== 域名历史 ====================
 
 // DomainHistory GET /api/v2/slo/domains/history
-// History 入口的历史（窗口的预聚合历史，没有时退回最近 15 分钟的快照时间线），每点带当时的剩余预算
+// History 入口的历史（窗口的预聚合历史，没有时退回最近 15 分钟的快照时间线），按时间排好，每点带到这一点为止的剩余预算
 func History(ctx context.Context, src Source, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
 	v := view{src: src}
 
@@ -634,7 +634,7 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 	serviceKeys := ServiceKeysForDomain(host, IngressForLookup(windowed, recent), mappings)
 
 	// 优先从 SLOWindows[timeRange].History 获取历史数据
-	var history []model.SLODomainHistoryItem
+	var points []historyPoint
 
 	otel := snap
 
@@ -643,15 +643,8 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 		if w, ok := otel.SLOWindows[timeRange]; ok && w.History != nil {
 			for _, p := range w.History {
 				if serviceKeys[p.ServiceKey] {
-					history = append(history, model.SLODomainHistoryItem{
-						Timestamp:    p.Timestamp.Format(time.RFC3339),
-						Availability: p.Availability,
-						P95Latency:   int(p.P95Ms),
-						P99Latency:   int(p.P99Ms),
-						RPS:          p.RPS,
-						ErrorRate:    p.ErrorRate,
-						ErrorBudget:  slo.CalculateErrorBudgetRemaining(p.Availability, availTarget),
-					})
+					points = append(points, historyPoint{at: p.Timestamp, total: float64(p.TotalRequests), avail: p.Availability,
+						errorRate: p.ErrorRate, p95: p.P95Ms, p99: p.P99Ms, rps: p.RPS})
 					windowHit = true
 				}
 			}
@@ -672,33 +665,21 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 			}
 			for _, ing := range entry.Snapshot.SLOIngress {
 				if serviceKeys[ing.ServiceKey] {
-					avail := ing.SuccessRate
-					p95 := int(ing.P95Ms)
+					p95 := ing.P95Ms
 					if p95 == 0 {
-						p95 = int(ing.P90Ms)
+						p95 = ing.P90Ms
 					}
-					history = append(history, model.SLODomainHistoryItem{
-						Timestamp:    entry.Timestamp.Format(time.RFC3339),
-						Availability: avail,
-						P95Latency:   p95,
-						P99Latency:   int(ing.P99Ms),
-						RPS:          ing.RPS,
-						ErrorRate:    ing.ErrorRate,
-						ErrorBudget:  slo.CalculateErrorBudgetRemaining(avail, availTarget),
-					})
+					points = append(points, historyPoint{at: entry.Timestamp, total: float64(ing.TotalRequests), avail: ing.SuccessRate,
+						errorRate: ing.ErrorRate, p95: p95, p99: ing.P99Ms, rps: ing.RPS})
 					break
 				}
 			}
 		}
 	}
 
-	if history == nil {
-		history = []model.SLODomainHistoryItem{}
-	}
-
 	return &model.SLODomainHistoryResponse{
 		Host:    host,
-		History: history,
+		History: buildHistory(points, availTarget),
 	}, nil
 }
 
