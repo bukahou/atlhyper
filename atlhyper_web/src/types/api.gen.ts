@@ -3169,6 +3169,8 @@ export interface components {
             data: components["schemas"]["AuditLog"][];
             /** @description 符合筛选条件的总条数（与列表同一份条件） */
             total: number;
+            /** @description 审计记录保留多少天后自动清理（0 = 不清理；人不能删） */
+            retentionDays: number;
         };
         /**
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
@@ -16373,8 +16375,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
             /** @description 服务端错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable） */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

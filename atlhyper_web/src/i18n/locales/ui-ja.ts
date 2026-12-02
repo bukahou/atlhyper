@@ -631,6 +631,7 @@ export const uiJa: UiTranslations = {
   audit: {
     title: "記録",
     aside: "ログイン、機密データの読み取り、すべての操作を記録します。変更・削除はできません。行をクリックすると詳細を表示します",
+    asideRetention: "ログイン、機密データの読み取り、すべての操作を記録します。変更・削除はできず、{days} 日経過後に自動で削除されます。行をクリックすると詳細を表示します",
     filters: { all: "すべて", failed: "失敗のみ", operation: "操作のみ", read: "読み取りのみ" },
     ranges: { day: "直近 24 時間", week: "直近 7 日", month: "直近 30 日", all: "全期間" },
     colTime: "時刻",

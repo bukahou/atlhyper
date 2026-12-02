@@ -56,6 +56,7 @@ type Server struct {
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
+	auditRetention time.Duration
 	httpServer     *http.Server
 }
 
@@ -80,6 +81,7 @@ type Config struct {
 	Postmortems    postmortem.Postmortems      // 可选，nil 表示复盘没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
 	PodMetrics     podmetrics.PodMetrics       // 可选，nil 表示 Pod 的资源曲线没有接上
+	AuditRetention time.Duration               // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 }
 
 // NewServer 创建 Server
@@ -104,6 +106,7 @@ func NewServer(cfg Config) *Server {
 		postmortems:    cfg.Postmortems,
 		incidentFlow:   cfg.IncidentFlow,
 		podMetrics:     cfg.PodMetrics,
+		auditRetention: cfg.AuditRetention,
 	}
 }
 
@@ -124,6 +127,7 @@ func (s *Server) Start() error {
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
+	router.SetAuditRetention(s.auditRetention)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

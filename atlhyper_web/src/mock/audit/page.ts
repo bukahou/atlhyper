@@ -8,7 +8,7 @@ import { MOCK_AUDIT_LOGS } from "./data";
 
 const MOCK_KIND: Record<number, AuditPageFilter["kind"]> = { 2: "operation", 3: "read", 4: "operation", 5: "operation" };
 
-export function mockAuditPage(filter: AuditPageFilter): { items: AuditLogItem[]; total: number } {
+export function mockAuditPage(filter: AuditPageFilter): { items: AuditLogItem[]; total: number; retentionDays: number } {
   const since = filter.since ? Date.parse(filter.since) : null;
   const matched = MOCK_AUDIT_LOGS.filter(
     (log) =>
@@ -16,5 +16,5 @@ export function mockAuditPage(filter: AuditPageFilter): { items: AuditLogItem[];
       (filter.kind === undefined || MOCK_KIND[log.id] === filter.kind) &&
       (since === null || Date.parse(log.timestamp) >= since),
   );
-  return { items: matched.slice(filter.offset, filter.offset + filter.limit), total: matched.length };
+  return { items: matched.slice(filter.offset, filter.offset + filter.limit), total: matched.length, retentionDays: 180 };
 }

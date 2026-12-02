@@ -119,6 +119,7 @@ type Router struct {
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
+	auditRetention time.Duration
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -126,6 +127,9 @@ func (r *Router) SetOIDC(m *oidc.Module) { r.oidc = m }
 
 // SetNotifyTester 注入接收人测试发送（可选，由通知模块提供）
 func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester = t }
+
+// SetAuditRetention 审计记录保留多久（审计页照着说）
+func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
 
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
@@ -252,7 +256,7 @@ func (r *Router) registerRoutes() {
 		notifyH.SetTester(r.notifyTester)
 	}
 	aiProviderH := adminHandler.NewAIProviderHandler(r.service)
-	auditH := adminHandler.NewAuditHandler(r.service)
+	auditH := adminHandler.NewAuditHandler(r.service, r.auditRetention)
 	clusterRegistryH := adminHandler.NewClusterRegistryHandler(r.service, r.service)
 	serviceAccountAdminH := adminHandler.NewServiceAccountHandler(r.service, r.service)
 

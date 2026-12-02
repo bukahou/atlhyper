@@ -529,6 +529,7 @@ func NewMaster() (*Master, error) {
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
 		PodMetrics:     podMetrics,
+		AuditRetention: cfg.Database.AuditRetention,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

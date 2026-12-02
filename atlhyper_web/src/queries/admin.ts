@@ -98,7 +98,7 @@ export function auditPageQuery(filter: AuditPageFilter, canReadAudit: boolean) {
     queryKey: adminKeys.auditPage(filter),
     queryFn: async ({ signal }) => {
       const page = (await getAuditLogs(filter, signal)).data;
-      return { items: page.data ?? [], total: page.total };
+      return { items: page.data ?? [], total: page.total, retentionDays: page.retentionDays };
     },
     placeholderData: (previous) => previous,
     enabled: canReadAudit,

@@ -64,8 +64,8 @@ export default function AuditPage() {
     </span>
   );
 
-  const records = (items: AuditLogItem[], total: number) => (
-    <Card title={a.title} aside={<span>{a.aside}</span>}>
+  const records = (items: AuditLogItem[], total: number, retentionDays: number) => (
+    <Card title={a.title} aside={<span>{retentionDays > 0 ? fill(a.asideRetention, { days: retentionDays }) : a.aside}</span>}>
       {items.length === 0 ? (
         <div className="empty">{a.empty}</div>
       ) : (
@@ -85,7 +85,7 @@ export default function AuditPage() {
 
   return (
     <SettingsFrame section="audit" mode={mode} actions={actions}>
-      {real ? <QueryBlock query={page}>{(p) => records(p.items, p.total)}</QueryBlock> : records(demo.items, demo.total)}
+      {real ? <QueryBlock query={page}>{(p) => records(p.items, p.total, p.retentionDays)}</QueryBlock> : records(demo.items, demo.total, demo.retentionDays)}
     </SettingsFrame>
   );
 }

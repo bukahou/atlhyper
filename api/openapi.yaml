@@ -6926,6 +6926,7 @@ components:
       - message
       - data
       - total
+      - retentionDays
       properties:
         message:
           type: string
@@ -6936,6 +6937,10 @@ components:
         total:
           type: integer
           description: 符合筛选条件的总条数（与列表同一份条件）
+        retentionDays:
+          type: integer
+          minimum: 0
+          description: 审计记录保留多少天后自动清理（0 = 不清理；人不能删）
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
