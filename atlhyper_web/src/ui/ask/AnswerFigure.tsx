@@ -4,6 +4,7 @@
  * 回答里的一张图：故障链用故障链图（窄版），曲线用时间折线图。数据就是后端随回答给的，这里只画。
  */
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import type { AnswerFigure as Figure } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { ChainChart } from "@/ui/charts/ChainChart";
@@ -20,6 +21,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
   const { t } = useI18n();
   const s = t.ui.ask.figure;
   const lanes = useChainLanes(true);
+  const router = useRouter();
   const [span, setSpan] = useState("");
   if (figure.kind === "chain" && figure.chain) {
     const c = figure.chain;
@@ -29,7 +31,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
           <b>{s.chain}</b>
           <UiLink href={paths.incident(c.incidentId)}>{s.openIncident}</UiLink>
         </figcaption>
-        {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart compact rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} />}
+        {c.lanes.length === 0 ? <div className="empty">{t.ui.incidents.chain.empty}</div> : <ChainChart compact rowH={40} lanes={lanes(c)} times={c.timestamps} label={s.chain} onSelect={(k) => router.push(paths.incident(c.incidentId, c.lanes[k].entity.key))} />}
       </figure>
     );
   }

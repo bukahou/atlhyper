@@ -17,7 +17,8 @@ export const paths = {
   root: () => ui(),
   home: () => ui(),
   incidents: () => ui("/incidents"),
-  incident: (id: string) => ui(`/incidents/${encodeURIComponent(id)}`),
+  /** 事件详情；lane = 进去时在故障链里选中的那一环（实体键） */
+  incident: (id: string, lane?: string) => ui(`/incidents/${encodeURIComponent(id)}${lane ? `?lane=${encodeURIComponent(lane)}` : ""}`),
   services: () => ui("/services"),
   serviceMap: () => ui("/services/map"),
   /** 服务详情；tab 不给时是概览 */
