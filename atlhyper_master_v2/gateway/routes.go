@@ -83,7 +83,6 @@ const (
 	mGet    = http.MethodGet // ServeMux 的 GET 模式同时匹配 HEAD
 	mPost   = http.MethodPost
 	mPut    = http.MethodPut
-	mPatch  = http.MethodPatch
 	mDelete = http.MethodDelete
 )
 
@@ -538,9 +537,7 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", "ai_autonomy", autonomyH.Put)
-	r.route(mGet, pAISettingsWrite, "/api/v2/ai/providers/{id}", aiProviderH.ProviderHandler) // 单个 Provider 详情
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/{role}", "update", "ai_budget", aiProviderH.BudgetHandler)

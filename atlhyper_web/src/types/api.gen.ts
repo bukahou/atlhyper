@@ -965,8 +965,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个模型（密钥只给掩码） */
-        get: operations["getAIProvider"];
+        get?: never;
         /** 改一个模型（只改给了的字段） */
         put: operations["updateAIProvider"];
         post?: never;
@@ -974,8 +973,7 @@ export interface paths {
         delete: operations["deleteAIProvider"];
         options?: never;
         head?: never;
-        /** 与 PUT 相同（只改给了的字段） */
-        patch: operations["patchAIProvider"];
+        patch?: never;
         trace?: never;
     };
     "/api/v2/ai/providers/{id}/roles": {
@@ -10614,56 +10612,6 @@ export interface operations {
             };
         };
     };
-    getAIProvider: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 模型编号 */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIProvider"];
-                };
-            };
-            /** @description 编号不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 没有这个模型 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     updateAIProvider: {
         parameters: {
             query?: never;
@@ -10758,60 +10706,6 @@ export interface operations {
                 };
             };
             /** @description 删除失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    patchAIProvider: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 模型编号 */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AIProviderUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description 已更新 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIProvider"];
-                };
-            };
-            /** @description 某一项不合格 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 没有这个模型 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 保存失败 */
             500: {
                 headers: {
                     [name: string]: unknown;

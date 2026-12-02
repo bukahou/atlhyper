@@ -122,7 +122,7 @@ func (h *AIProviderHandler) ProvidersHandler(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// ProviderHandler 单个模型：GET 取得、PUT / PATCH 更新（只改给了的字段）、DELETE 删除
+// ProviderHandler 单个模型：PUT 更新（只改给了的字段）、DELETE 删除（读走整份清单）
 // /api/v2/ai/providers/{id}
 func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := providerIDOf(w, r)
@@ -130,9 +130,7 @@ func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	switch r.Method {
-	case http.MethodGet:
-		h.getProvider(w, r, id)
-	case http.MethodPut, http.MethodPatch:
+	case http.MethodPut:
 		h.updateProvider(w, r, id)
 	case http.MethodDelete:
 		h.deleteProvider(w, r, id)
@@ -262,24 +260,6 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	provider.APIKey = plainKey
 
 	handler.WriteJSON(w, http.StatusCreated, toProviderResponse(provider))
-}
-
-// getProvider プロバイダー取得
-func (h *AIProviderHandler) getProvider(w http.ResponseWriter, r *http.Request, id int64) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	provider, err := h.svc.GetAIProviderByID(ctx, id)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to get provider")
-		return
-	}
-	if provider == nil {
-		handler.WriteError(w, http.StatusNotFound, "provider not found")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, toProviderResponse(provider))
 }
 
 // updateProvider プロバイダー更新

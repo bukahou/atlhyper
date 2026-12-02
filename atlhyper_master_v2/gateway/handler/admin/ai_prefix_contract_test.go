@@ -67,10 +67,8 @@ func TestAIProviderByIDEndpoints_MatchSpec(t *testing.T) {
 		method, pattern, target, body string
 		status                        int
 	}{
-		{http.MethodGet, "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/7", "", 200},
-		{http.MethodGet, "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/abc", "", 400},
+		{http.MethodDelete, "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/abc", "", 400},
 		{http.MethodPut, "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/7", `{"model":"claude-sonnet"}`, 200},
-		{http.MethodPatch, "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/7", `{"description":"改过"}`, 200},
 		{http.MethodPut, "/api/v2/ai/providers/{id}/roles", "/api/v2/ai/providers/7/roles", `{"roles":["chat","background"]}`, 200},
 		{http.MethodPut, "/api/v2/ai/providers/{id}/roles", "/api/v2/ai/providers/7/roles", `{"roles":["analysis"]}`, 409},
 		{http.MethodPut, "/api/v2/ai/budgets/{role}", "/api/v2/ai/budgets/analysis", `{"dailyCallLimit":5,"fallbackProviderId":null}`, 200},

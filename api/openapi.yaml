@@ -2055,77 +2055,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
   /api/v2/ai/providers/{id}:
-    get:
-      operationId: getAIProvider
-      summary: 一个模型（密钥只给掩码）
-      x-permission: ai.settings.write
-      parameters:
-      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AIProvider'
-        '400':
-          description: 编号不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 没有这个模型
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
     put:
       operationId: updateAIProvider
       summary: 改一个模型（只改给了的字段）
-      x-permission: ai.settings.write
-      parameters:
-      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AIProviderUpdateRequest'
-      responses:
-        '200':
-          description: 已更新
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AIProvider'
-        '400':
-          description: 某一项不合格
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 没有这个模型
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: 保存失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-    patch:
-      operationId: patchAIProvider
-      summary: 与 PUT 相同（只改给了的字段）
       x-permission: ai.settings.write
       parameters:
       - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
