@@ -91,18 +91,19 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 				}
 				return
 			}
+			// 收尾的一块先结束段再转发：调用方读到流结束时段已经记下，段的时长也不含调用方处理最后一块的时间
 			switch chunk.Type {
 			case ChunkDone:
 				setUsage(span, chunk.Usage)
 				if chunk.FinishReason != "" {
 					span.SetAttributes(attribute.StringSlice(apm.GenAIAttrFinishReasons, []string{string(chunk.FinishReason)}))
 				}
-				SendChunk(ctx, out, chunk)
 				span.End()
+				SendChunk(ctx, out, chunk)
 				return
 			case ChunkError:
-				SendChunk(ctx, out, chunk)
 				endFailed(span, chunk.Error, chunk.Usage)
+				SendChunk(ctx, out, chunk)
 				return
 			}
 			if !SendChunk(ctx, out, chunk) {
