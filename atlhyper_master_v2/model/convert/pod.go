@@ -28,7 +28,7 @@ func PodItem(src *cluster.Pod) model.PodItem {
 		Deployment:   deployment,
 		Ready:        src.Status.Ready,
 		Phase:        src.Status.Phase,
-		StatusLevel:  podStatusLevel(src),
+		StatusLevel:  PodStatusLevel(src),
 		StatusReason: failingContainerReason(src),
 		Restarts:     src.Status.Restarts,
 		CPUText:      cpuText,

@@ -2374,6 +2374,17 @@ paths:
         description: 不给时取全部命名空间
         schema:
           type: string
+      - name: node
+        in: query
+        description: 只看这个节点上的
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: 不给时 abnormal（不正常的在前：出错 → 有问题 → 其余，同档重启多的在前）；memory = 内存用量从高到低
+        schema:
+          type: string
+          enum: [abnormal, memory]
       responses:
         '200':
           description: 成功

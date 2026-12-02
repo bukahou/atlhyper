@@ -7294,6 +7294,10 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给时取全部命名空间 */
                 namespace?: string;
+                /** @description 只看这个节点上的 */
+                node?: string;
+                /** @description 不给时 abnormal（不正常的在前：出错 → 有问题 → 其余，同档重启多的在前）；memory = 内存用量从高到低 */
+                sort?: "abnormal" | "memory";
             };
             header?: never;
             path?: never;

@@ -46,8 +46,12 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		Phase:     r.URL.Query().Get("phase"),
 		SortBy:    r.URL.Query().Get("sort"),
 	}
-	if opts.SortBy != "" && opts.SortBy != model.PodSortMemory {
-		handler.WriteError(w, http.StatusBadRequest, "sort 只支持 memory")
+	switch opts.SortBy {
+	case "":
+		opts.SortBy = model.PodSortAbnormal // 清单默认：不正常的在前
+	case model.PodSortMemory, model.PodSortAbnormal:
+	default:
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sort 只支持 memory、abnormal")
 		return
 	}
 

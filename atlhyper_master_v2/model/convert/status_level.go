@@ -49,8 +49,9 @@ func failingContainerReason(p *cluster.Pod) string {
 	return ""
 }
 
-// podStatusLevel Pod → 显示等级。阶段是 Running 的 Pod 也可能有容器在 CrashLoopBackOff，要看容器
-func podStatusLevel(p *cluster.Pod) model.StatusLevel {
+// PodStatusLevel Pod → 显示等级。阶段是 Running 的 Pod 也可能有容器在 CrashLoopBackOff，要看容器
+// （清单的「不正常的在前」排序与列表行的状态点共用这一条规则）
+func PodStatusLevel(p *cluster.Pod) model.StatusLevel {
 	switch p.Status.Phase {
 	case "Failed":
 		return model.StatusError
