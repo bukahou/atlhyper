@@ -187,6 +187,7 @@ type TopologyEdge struct {
 	CallCount int64   `json:"callCount"`
 	RPS       float64 `json:"rps"`
 	AvgMs     float64 `json:"avgMs"`
+	P95Ms     float64 `json:"p95Ms"`     // 下游 span 耗时的 P95
 	ErrorRate float64 `json:"errorRate"` // 比率（0-1）
 	// TimeSharePct 调用方处理请求的时间里，花在这个下游上的占比（0–100）：下游 span 时长之和 / 调用方服务端 span 时长之和
 	TimeSharePct float64 `json:"timeSharePct"`

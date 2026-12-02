@@ -25,6 +25,7 @@ type RestoredSignals struct {
 	MetricsNodes bool
 	APMServices  bool
 	SLOIngress   bool
+	APMTopology  bool
 }
 
 func restoreMissingFromPrev(fresh, prev *cluster.OTelSnapshot) RestoredSignals {
@@ -59,6 +60,7 @@ func restoreMissingFromPrev(fresh, prev *cluster.OTelSnapshot) RestoredSignals {
 	}
 	if fresh.APMTopology == nil {
 		fresh.APMTopology = prev.APMTopology
+		r.APMTopology = prev.APMTopology != nil
 	}
 	if fresh.SLOSummary == nil {
 		fresh.SLOSummary = prev.SLOSummary

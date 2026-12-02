@@ -22,6 +22,7 @@ type Concentrator struct {
 	nodeRings map[string]*nodeMetricsRing
 	sloRings  map[string]*sloMetricsRing
 	apmRings  map[string]*apmMetricsRing
+	edgeRings map[edgeKey]*ring[cluster.APMEdgePoint]
 	mu        sync.RWMutex
 }
 
@@ -31,6 +32,7 @@ func NewConcentrator() TimeSeriesAggregator {
 		nodeRings: make(map[string]*nodeMetricsRing),
 		sloRings:  make(map[string]*sloMetricsRing),
 		apmRings:  make(map[string]*apmMetricsRing),
+		edgeRings: make(map[edgeKey]*ring[cluster.APMEdgePoint]),
 	}
 }
 

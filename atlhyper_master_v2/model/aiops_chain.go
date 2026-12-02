@@ -47,6 +47,7 @@ const (
 const (
 	ChainMetricServiceP95     = "service.p95"
 	ChainMetricNodeMemory     = "node.memory"
+	ChainMetricDependencyP95  = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
 	ChainMetricPodMemoryLimit = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
 	ChainMetricPodMemory      = "pod.memory"       // Pod 内存（字节，没有上限时）
 )
@@ -54,8 +55,10 @@ const (
 // ChainLane 一环
 type ChainLane struct {
 	Key    string      `json:"key"`
-	Type   string      `json:"type"` // ingress / service / pod / node
+	Type   string      `json:"type"` // ingress / service / dependency / pod / node
 	Entity ChainEntity `json:"entity"`
+	// Via 依赖行：调用它的服务（命名空间/服务名）；其余行为空串
+	Via string `json:"via,omitempty"`
 	// Metric 这一行画的是什么；取不到曲线时为 null
 	Metric *ChainMetric `json:"metric"`
 	// Values 与 Timestamps 一一对应，缺的点为 null

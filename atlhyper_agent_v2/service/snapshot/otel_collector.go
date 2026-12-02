@@ -335,9 +335,13 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 			ingestAPM = nil
 		}
 		s.conc.Ingest(ingestNodes, ingestSLO, ingestAPM, now)
+		if snapshot.APMTopology != nil && !restored.APMTopology {
+			s.conc.IngestEdges(snapshot.APMTopology.Edges, now)
+		}
 		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()
 		snapshot.SLOTimeSeries = s.conc.FlushSLOSeries()
 		snapshot.APMTimeSeries = s.conc.FlushAPMSeries()
+		snapshot.APMEdgeSeries = s.conc.FlushEdgeSeries()
 	}
 
 	// 多窗口 SLO 数据采集（带独立 TTL 缓存）
