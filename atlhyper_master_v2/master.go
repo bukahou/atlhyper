@@ -19,6 +19,7 @@ package atlhyper_master_v2
 
 import (
 	"AtlHyper/atlhyper_master_v2/actions"
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
@@ -53,6 +54,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
@@ -228,6 +230,9 @@ func NewMaster() (*Master, error) {
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps)
 
+	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
+	podMetrics := podmetrics.NewPodMetricsService(agentquery.NewAgentQueryRunner(cmdOps), store)
+
 	// 7. 初始化 AI Service（Enricher 依赖 AIService）
 	aiService := ai.NewService(
 		ai.ServiceConfig{BedrockRegion: cfg.AI.BedrockRegion},
@@ -283,6 +288,7 @@ func NewMaster() (*Master, error) {
 		AlertConditionRepo: db.AlertConditions,
 		PostmortemRepo:     db.Postmortems,
 		DeliveryRepo:       db.NotifyDelivery,
+		PodSeries:          podMetrics,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,
@@ -439,7 +445,7 @@ func NewMaster() (*Master, error) {
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
-	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner))
+	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner, podMetrics))
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
 	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，调用开放名单里的只读工具
@@ -515,6 +521,7 @@ func NewMaster() (*Master, error) {
 		Probes:         probeSvc,
 		Postmortems:    postmortems,
 		IncidentFlow:   incidentFlow,
+		PodMetrics:     podMetrics,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

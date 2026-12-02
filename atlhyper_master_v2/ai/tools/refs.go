@@ -3,11 +3,14 @@ package tools
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 // 一次回答最多列几个引用、几个按钮
@@ -26,17 +29,25 @@ type PlanLister interface {
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
 }
 
+// PodSeriesReader Pod 的资源曲线（podmetrics 满足）
+type PodSeriesReader interface {
+	PodSeries(ctx context.Context, clusterID, namespace, pod, metric string, w podmetrics.Window) (*model.PodSeriesView, error)
+}
+
 // RefResolver 回答结束时把引用过的对象取成「现在的值 + 最近的曲线」，并按规则给「你还可以」的按钮。
-// 数据都来自内存里的快照与库，不发指令；看不到某类数据的人不列那一类（与网关上同一份数据的权限一致）
+// 数据多来自内存里的快照与库；Pod 的内存曲线经 Agent 取（取不到时卡片退回状态与重启次数）。
+// 看不到某类数据的人不列那一类（与网关上同一份数据的权限一致）
 type RefResolver struct {
 	snaps     SnapshotReader
 	incidents IncidentDetailReader // nil = 不列事件
 	plans     PlanLister           // nil = 不给「看方案并批准」
+	pods      PodSeriesReader      // nil = Pod 卡片没有曲线
+	now       func() time.Time
 }
 
 // NewRefResolver 创建引用解析器
-func NewRefResolver(snaps SnapshotReader, incidents IncidentDetailReader, plans PlanLister) *RefResolver {
-	return &RefResolver{snaps: snaps, incidents: incidents, plans: plans}
+func NewRefResolver(snaps SnapshotReader, incidents IncidentDetailReader, plans PlanLister, pods PodSeriesReader) *RefResolver {
+	return &RefResolver{snaps: snaps, incidents: incidents, plans: plans, pods: pods, now: time.Now}
 }
 
 // ResolveRefs 去重、按先后取前 maxChatRefs 个；取不到数据的对象不列
@@ -55,7 +66,7 @@ func (r *RefResolver) ResolveRefs(ctx context.Context, clusterID string, allow t
 			continue
 		}
 		seen[ref] = true
-		if c, ok := r.resolveOne(ctx, snap, allow, ref); ok {
+		if c, ok := r.resolveOne(ctx, clusterID, snap, allow, ref); ok {
 			out.Refs = append(out.Refs, c)
 		}
 	}
@@ -63,7 +74,7 @@ func (r *RefResolver) ResolveRefs(ctx context.Context, clusterID string, allow t
 	return out
 }
 
-func (r *RefResolver) resolveOne(ctx context.Context, snap *cluster.ClusterSnapshot, allow toolkit.PermissionCheck, ref toolkit.Ref) (model.ChatRef, bool) {
+func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, allow toolkit.PermissionCheck, ref toolkit.Ref) (model.ChatRef, bool) {
 	switch ref.Kind {
 	case toolkit.RefService:
 		if allow(PermAPMSummaryRead) && snap != nil {
@@ -75,7 +86,11 @@ func (r *RefResolver) resolveOne(ctx context.Context, snap *cluster.ClusterSnaps
 		}
 	case toolkit.RefPod:
 		if allow(toolkit.PermClusterRead) && snap != nil {
-			return podRefCard(snap, ref)
+			c, ok := podRefCard(snap, ref)
+			if ok && allow(PermMetricsRead) {
+				c = r.withPodMemory(ctx, clusterID, c)
+			}
+			return c, ok
 		}
 	case toolkit.RefDeployment:
 		if allow(toolkit.PermClusterRead) && snap != nil {
@@ -127,7 +142,7 @@ func nodeRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef,
 	return model.ChatRef{}, false
 }
 
-// podRefCard 原因（没有时 phase）与重启次数；Pod 没有每分钟的曲线
+// podRefCard 原因（没有时 phase）与重启次数；曲线另由 withPodMemory 补
 func podRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef, bool) {
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
@@ -143,6 +158,37 @@ func podRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef, 
 			Value: &restarts, Unit: "count", Status: status, Points: []float64{}}, true
 	}
 	return model.ChatRef{}, false
+}
+
+// withPodMemory 有最近半小时的内存数据时，卡片换成内存（有上限画占上限的百分比，否则字节），状态照样带上；
+// 没有数据或取不到时原样返回（只少一条曲线，不影响回答）
+func (r *RefResolver) withPodMemory(ctx context.Context, clusterID string, c model.ChatRef) model.ChatRef {
+	if r.pods == nil {
+		return c
+	}
+	now := r.now().UTC().Truncate(time.Minute)
+	w := podmetrics.Window{From: now.Add(-time.Duration(model.ChatRefPoints) * time.Minute), To: now, Step: time.Minute}
+	v, err := r.pods.PodSeries(ctx, clusterID, c.Namespace, c.Name, metrics.PodMetricMemory, w)
+	if err != nil || v == nil || len(v.Points) == 0 {
+		return c
+	}
+	points := make([]float64, 0, len(v.Points))
+	for _, p := range v.Points {
+		switch {
+		case v.Limit == nil:
+			points = append(points, p.Value)
+		case p.LimitRatio != nil:
+			points = append(points, *p.LimitRatio)
+		}
+	}
+	if len(points) == 0 {
+		return c
+	}
+	card := model.ChatRef{Kind: c.Kind, Namespace: c.Namespace, Name: c.Name, Metric: model.ChatRefPodMemory, Unit: model.PodUnitBytes, Status: c.Status}
+	if v.Limit != nil {
+		card.Unit = "percent"
+	}
+	return withSeries(card, points)
 }
 
 func deploymentRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef, bool) {

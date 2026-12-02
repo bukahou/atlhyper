@@ -320,7 +320,7 @@ func roundBudgetHint(remaining int) string {
 	return fmt.Sprintf("\n\n[系统提示] 你还有 %d 次工具调用机会（每次可并行调用多个工具），请在用完前完成分析。", remaining)
 }
 
-// refsTimeout 回答结束时取引用的上限（数据都在内存与库里，平时毫秒级）
+// refsTimeout 回答结束时取引用的上限（多数在内存与库里，毫秒级；Pod 的内存曲线经 Agent 取，超时就不带曲线）
 const refsTimeout = 5 * time.Second
 
 // resolveRefs 没有注入取法、或没有查过任何对象时为 nil（不发 refs 分段、不存）

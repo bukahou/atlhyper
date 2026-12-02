@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
@@ -54,6 +55,7 @@ type Server struct {
 	probes         probes.Probes
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
+	podMetrics     podmetrics.PodMetrics
 	httpServer     *http.Server
 }
 
@@ -77,6 +79,7 @@ type Config struct {
 	Probes         probes.Probes               // 可选，nil 表示外部探测没有接上
 	Postmortems    postmortem.Postmortems      // 可选，nil 表示复盘没有接上
 	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
+	PodMetrics     podmetrics.PodMetrics       // 可选，nil 表示 Pod 的资源曲线没有接上
 }
 
 // NewServer 创建 Server
@@ -100,6 +103,7 @@ func NewServer(cfg Config) *Server {
 		probes:         cfg.Probes,
 		postmortems:    cfg.Postmortems,
 		incidentFlow:   cfg.IncidentFlow,
+		podMetrics:     cfg.PodMetrics,
 	}
 }
 
@@ -119,6 +123,7 @@ func (s *Server) Start() error {
 	router.SetProbes(s.probes)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
+	router.SetPodMetrics(s.podMetrics)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

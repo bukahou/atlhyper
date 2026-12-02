@@ -1777,6 +1777,134 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/metrics/pods/{namespace}/{name}/series:
+    get:
+      operationId: getPodSeries
+      summary: 一个 Pod 的 CPU 或内存曲线（kubelet 统计），带这个 Pod 的上限与申请量；不在快照里的旧 Pod 也能查，只是没有上限（不给 from / to 时看最近 1 小时，最多 8 天）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: metric
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/PodSeriesMetric'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功（没有数据时 points 为空数组、freshness.stale 为 true）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodSeriesView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有接上，或快照里没有这个工作负载
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series:
+    get:
+      operationId: getWorkloadSeries
+      summary: 一个工作负载所有 Pod 的 CPU 或内存曲线：每格的平均与最高，带每个 Pod 的上限与申请量；时间范围里被替换掉的 Pod 也算（不给 from / to 时看最近 1 小时，最多 8 天）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+          enum: [deployment, statefulset, daemonset]
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: metric
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/PodSeriesMetric'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: 成功（没有数据时 points 为空数组、freshness.stale 为 true）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodSeriesView'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有接上，或快照里没有这个工作负载
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 经 Agent 查询失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 结果超时
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/genai/uses:
     get:
       operationId: getGenAIUses
@@ -5481,6 +5609,77 @@ components:
         value:
           type: number
           format: double
+    PodSeriesMetric:
+      type: string
+      enum: [cpu, memory]
+    PodSeriesView:
+      type: object
+      additionalProperties: false
+      required: [metric, unit, limit, request, stepSeconds, points, freshness]
+      properties:
+        metric:
+          $ref: '#/components/schemas/PodSeriesMetric'
+        unit:
+          type: string
+          enum: [cores, bytes]
+        limit:
+          type: number
+          nullable: true
+          description: 每个 Pod 的上限（各容器之和）；有容器没设时为 null
+        request:
+          type: number
+          nullable: true
+          description: 每个 Pod 的申请量（各容器之和）；有容器没设时为 null
+        stepSeconds:
+          type: integer
+        points:
+          type: array
+          description: 按时间排；没有数据的格不给
+          items:
+            $ref: '#/components/schemas/PodSeriesPoint'
+        freshness:
+          $ref: '#/components/schemas/PodSeriesFreshness'
+    PodSeriesPoint:
+      type: object
+      additionalProperties: false
+      required: [at, value, max, limitRatio, maxLimitRatio, pods]
+      properties:
+        at:
+          type: string
+          format: date-time
+          description: 格的起点
+        value:
+          type: number
+          format: double
+          description: 各 Pod 在格内平均值的平均（单个 Pod 时就是它的值）
+        max:
+          type: number
+          format: double
+          description: 各 Pod 在格内平均值的最高
+        limitRatio:
+          type: number
+          nullable: true
+          description: value 占上限的百分比；没有上限时为 null
+        maxLimitRatio:
+          type: number
+          nullable: true
+          description: max 占上限的百分比；没有上限时为 null
+        pods:
+          type: integer
+          description: 这一格里有数据的 Pod 数
+    PodSeriesFreshness:
+      type: object
+      additionalProperties: false
+      required: [lastAt, stale]
+      properties:
+        lastAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 时间范围里最后一个原始点；没有为 null
+        stale:
+          type: boolean
+          description: 一个点都没有，或最后一个点离时间范围的终点超过 2 分钟
     RuntimePoolState:
       type: string
       description: ok 有余量；busy 在用接近上限；saturated 在用到了上限、后面有人排队；unknown 没报上限
@@ -6690,8 +6889,8 @@ components:
           enum: [ok, unavailable]
         reason:
           type: string
-          enum: ['', no_pod_metrics, no_series, out_of_window]
-          description: status = unavailable 时的原因
+          enum: ['', no_pod_metrics, no_series, out_of_window, query_failed]
+          description: status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
     ChainEntity:
       type: object
       required: [key, kind, namespace, name]
@@ -6710,10 +6909,11 @@ components:
       properties:
         key:
           type: string
-          enum: [service.p95, node.memory]
+          enum: [service.p95, node.memory, pod.memory_limit, pod.memory]
+          description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）
         unit:
           type: string
-          enum: [ms, percent]
+          enum: [ms, percent, bytes]
     ChainMark:
       type: object
       required: [index, kind]

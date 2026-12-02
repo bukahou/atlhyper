@@ -848,6 +848,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/metrics/pods/{namespace}/{name}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个 Pod 的 CPU 或内存曲线（kubelet 统计），带这个 Pod 的上限与申请量；不在快照里的旧 Pod 也能查，只是没有上限（不给 from / to 时看最近 1 小时，最多 8 天） */
+        get: operations["getPodSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个工作负载所有 Pod 的 CPU 或内存曲线：每格的平均与最高，带每个 Pod 的上限与申请量；时间范围里被替换掉的 Pod 也算（不给 from / to 时看最近 1 小时，最多 8 天） */
+        get: operations["getWorkloadSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/genai/uses": {
         parameters: {
             query?: never;
@@ -2537,6 +2571,53 @@ export interface components {
             /** Format: double */
             value: number;
         };
+        /** @enum {string} */
+        PodSeriesMetric: "cpu" | "memory";
+        PodSeriesView: {
+            metric: components["schemas"]["PodSeriesMetric"];
+            /** @enum {string} */
+            unit: "cores" | "bytes";
+            /** @description 每个 Pod 的上限（各容器之和）；有容器没设时为 null */
+            limit: number | null;
+            /** @description 每个 Pod 的申请量（各容器之和）；有容器没设时为 null */
+            request: number | null;
+            stepSeconds: number;
+            /** @description 按时间排；没有数据的格不给 */
+            points: components["schemas"]["PodSeriesPoint"][];
+            freshness: components["schemas"]["PodSeriesFreshness"];
+        };
+        PodSeriesPoint: {
+            /**
+             * Format: date-time
+             * @description 格的起点
+             */
+            at: string;
+            /**
+             * Format: double
+             * @description 各 Pod 在格内平均值的平均（单个 Pod 时就是它的值）
+             */
+            value: number;
+            /**
+             * Format: double
+             * @description 各 Pod 在格内平均值的最高
+             */
+            max: number;
+            /** @description value 占上限的百分比；没有上限时为 null */
+            limitRatio: number | null;
+            /** @description max 占上限的百分比；没有上限时为 null */
+            maxLimitRatio: number | null;
+            /** @description 这一格里有数据的 Pod 数 */
+            pods: number;
+        };
+        PodSeriesFreshness: {
+            /**
+             * Format: date-time
+             * @description 时间范围里最后一个原始点；没有为 null
+             */
+            lastAt: string | null;
+            /** @description 一个点都没有，或最后一个点离时间范围的终点超过 2 分钟 */
+            stale: boolean;
+        };
         /**
          * @description ok 有余量；busy 在用接近上限；saturated 在用到了上限、后面有人排队；unknown 没报上限
          * @enum {string}
@@ -3063,10 +3144,10 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "unavailable";
             /**
-             * @description status = unavailable 时的原因
+             * @description status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
              * @enum {string}
              */
-            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window";
+            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window" | "query_failed";
         };
         ChainEntity: {
             key: string;
@@ -3075,10 +3156,13 @@ export interface components {
             name: string;
         };
         ChainMetric: {
+            /**
+             * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）
+             * @enum {string}
+             */
+            key: "service.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
             /** @enum {string} */
-            key: "service.p95" | "node.memory";
-            /** @enum {string} */
-            unit: "ms" | "percent";
+            unit: "ms" | "percent" | "bytes";
         };
         ChainMark: {
             index: number;
@@ -6588,6 +6672,159 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPodSeries: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                metric: components["schemas"]["PodSeriesMetric"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有数据时 points 为空数组、freshness.stale 为 true） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodSeriesView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有接上，或快照里没有这个工作负载 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 经 Agent 查询失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 结果超时 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getWorkloadSeries: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                metric: components["schemas"]["PodSeriesMetric"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                kind: "deployment" | "statefulset" | "daemonset";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（没有数据时 points 为空数组、freshness.stale 为 true） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PodSeriesView"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有接上，或快照里没有这个工作负载 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
