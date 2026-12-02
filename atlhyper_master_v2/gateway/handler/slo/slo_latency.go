@@ -20,9 +20,9 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		clusterID = h.defaultClusterID(r.Context())
+	clusterID, ok := requireCluster(w, r)
+	if !ok {
+		return
 	}
 
 	domain := r.URL.Query().Get("domain")

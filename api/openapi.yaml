@@ -3037,11 +3037,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2SLODomainsResponseV2'
         '400':
-          description: 窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/history:
     get:
       operationId: getSLODomainHistory
@@ -3059,11 +3061,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2SLODomainHistoryResponse'
         '400':
-          description: 缺 host，或窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3087,11 +3091,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2LatencyDistributionResponse'
         '400':
-          description: 缺 domain，或窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），缺 domain，或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3114,6 +3120,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SLOV2SLOTargetResponse'
+        '400':
+          description: 缺 cluster_id（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:

@@ -28,9 +28,9 @@ func (h *SLOHandler) Targets(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *SLOHandler) getTargets(w http.ResponseWriter, r *http.Request) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		clusterID = h.defaultClusterID(r.Context())
+	clusterID, ok := requireCluster(w, r)
+	if !ok {
+		return
 	}
 
 	targets, err := h.querySvc.GetSLOTargets(r.Context(), clusterID)
@@ -55,9 +55,6 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.ClusterID == "" {
-		req.ClusterID = h.defaultClusterID(r.Context())
-	}
 
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
 		handler.WriteInternalError(w, "保存 SLO 目标失败", err)
@@ -97,6 +94,8 @@ func validateTargetRequest(req *model.UpdateSLOTargetRequest) (field string, err
 		return "host", errors.New("host required")
 	case len(req.Host) > maxHostLen || !sloHostPattern.MatchString(req.Host):
 		return "host", errors.New("host 必须是域名")
+	case req.ClusterID == "":
+		return "clusterId", errors.New("clusterId required")
 	case len(req.ClusterID) > maxClusterIDLen:
 		return "clusterId", errors.New("clusterId 过长")
 	case !sloWindowOptions[req.WindowDays]:
