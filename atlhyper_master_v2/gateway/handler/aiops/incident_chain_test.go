@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -22,6 +23,8 @@ type chainStub struct {
 	err  error
 	id   string
 	lane string
+	// withInvestigation 证据接口交下去的「可以用调查结论」
+	withInvestigation bool
 }
 
 func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*model.IncidentInvestigation, error) {
@@ -29,8 +32,8 @@ func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*mod
 	return s.inv, s.err
 }
 
-func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time) (*model.LaneEvidence, error) {
-	s.id, s.lane = id, lane
+func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
+	s.id, s.lane, s.withInvestigation = id, lane, withInvestigation
 	return s.ev, s.err
 }
 
@@ -136,6 +139,31 @@ func TestInvestigation_Responses(t *testing.T) {
 		}
 		if name == "成功" {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
+		}
+	}
+}
+
+// 「为什么说是它」用调查结论只给有 ai.analyze 的人（调查是大模型写的话，与调查接口同一个权限）
+func TestLaneEvidence_InvestigationWhyNeedsAIAnalyze(t *testing.T) {
+	why := &model.EvidenceWhy{Tone: model.ToneCrit, Source: "investigation",
+		Phrase: model.NewPhrase("why.investigation_root", map[string]any{"statement": "内存上限太小"})}
+	ev := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{}, Why: why}
+	for _, c := range []struct {
+		level int
+		want  bool
+	}{{middleware.RoleViewer, false}, {middleware.RoleOperator, true}} {
+		stub := &chainStub{ev: ev}
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/evidence", NewAIOpsIncidentHandler(stub).Evidence)
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/evidence?lane=data%2Fpod%2Fdb-0", nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: c.level}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK || stub.withInvestigation != c.want {
+			t.Errorf("level %d：%d withInvestigation=%v", c.level, rec.Code, stub.withInvestigation)
+		}
+		if c.want {
+			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", rec.Code, rec.Body.Bytes())
 		}
 	}
 }

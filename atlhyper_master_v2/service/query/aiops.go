@@ -214,16 +214,30 @@ func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, no
 	return c, err
 }
 
-// GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound
-func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time) (*model.LaneEvidence, error) {
+// GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound。
+// withInvestigation：调用方有权看调查结果时，「为什么说是它」优先用调查里关于这个实体的结论，对不上再用规则
+func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
 	c, snap, err := q.incidentChain(ctx, incidentID, now)
 	if err != nil {
 		return nil, err
 	}
 	for i := range c.Lanes {
-		if c.Lanes[i].Entity.Key == entityKey {
-			return chain.Evidence(&c.Lanes[i], snap), nil
+		if c.Lanes[i].Entity.Key != entityKey {
+			continue
 		}
+		ev := chain.Evidence(&c.Lanes[i], snap)
+		if withInvestigation {
+			inv, err := q.GetIncidentInvestigation(ctx, incidentID)
+			if err != nil {
+				// 证据本身照给：「为什么」退回规则，读不到调查的原因记日志
+				chainLog.Warn("读调查结论失败，「为什么」用规则", "incident", incidentID, "err", err)
+			} else if inv.Status == model.InvestigationDone && inv.Structured {
+				if why := chain.WhyFromInvestigation(entityKey, inv.Findings); why != nil {
+					ev.Why = why
+				}
+			}
+		}
+		return ev, nil
 	}
 	return nil, model.ErrLaneNotFound
 }

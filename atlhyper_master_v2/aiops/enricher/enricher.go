@@ -336,6 +336,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
 		Allow:        e.analysisAllow,
 		Finish:       newReportTool(box),
+		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {
 		return fmt.Errorf("深度分析失败: %w", err)

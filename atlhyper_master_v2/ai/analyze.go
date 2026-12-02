@@ -87,6 +87,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),
 		Finish:        finish,
+		OnStep:        req.OnStep,
 	})
 	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.InputTokens, out.OutputTokens) // 失败与中止也记
 	agent.end(err)

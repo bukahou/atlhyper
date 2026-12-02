@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -35,7 +36,9 @@ func (h *AIOpsIncidentHandler) Evidence(w http.ResponseWriter, r *http.Request) 
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要给事件编号与 lane（这一环的实体键）")
 		return
 	}
-	out, err := h.svc.GetLaneEvidence(r.Context(), id, lane, time.Now())
+	// 调查结论是大模型写的话，与调查接口同一个权限
+	withInvestigation := middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermAIAnalyze)
+	out, err := h.svc.GetLaneEvidence(r.Context(), id, lane, time.Now(), withInvestigation)
 	switch {
 	case errors.Is(err, model.ErrIncidentNotFound), errors.Is(err, model.ErrLaneNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
