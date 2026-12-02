@@ -6,6 +6,7 @@ export const logsZh = {
   title: "日志",
   desc: "所有服务的日志。可以搜关键词，也可以按级别、服务筛。",
   search: "搜关键词，回车生效",
+  searchLocked: "按关键词搜要有查看日志正文的权限",
   ask: "让 AtlHyper 帮我找",
   filters: { level: "级别", service: "服务", all: "全部", clear: "清除筛选", namespace: "命名空间" },
   chart: { title: "每个时段的日志条数", sub: "按级别叠起来", empty: "这个时间范围里没有日志。", unit: "条", oldAgent: "这个集群的 Agent 版本较旧，没有按级别的汇总。" },
