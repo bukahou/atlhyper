@@ -12,8 +12,17 @@ import (
 
 var log = logger.Module("Probe")
 
-// defaultConcurrency 同时打几个域名
-const defaultConcurrency = 8
+// 同时打几个域名：至少 minConcurrency，到期的域名多时跟着加到 maxConcurrency。
+// 一轮要等所有探测结束；按固定的 8 个并发，超时的域名多时一轮就超过探测间隔（每个最多等一个超时）
+const (
+	minConcurrency = 8
+	maxConcurrency = 64
+)
+
+// concurrencyFor 到期 n 个域名时的并发数：不超过 maxConcurrency 时一批打完，一轮最多约一个超时
+func concurrencyFor(n int) int {
+	return min(max(n, minConcurrency), maxConcurrency)
+}
 
 // HostSource 路由资源里的域名 → 后端（repository.RouteRepository 满足）
 type HostSource interface {
@@ -103,7 +112,7 @@ func (s *probeService) ProbeDue(ctx context.Context, now time.Time) {
 		return
 	}
 	results := make([]Result, len(targets))
-	sem := make(chan struct{}, defaultConcurrency)
+	sem := make(chan struct{}, concurrencyFor(len(targets)))
 	var wg sync.WaitGroup
 	for i, t := range targets {
 		select {
