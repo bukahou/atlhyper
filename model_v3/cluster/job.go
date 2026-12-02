@@ -29,7 +29,9 @@ func (j *Job) IsFailed() bool   { return j.Failed > 0 && j.Active == 0 && !j.Com
 // CronJob K8s CronJob 资源模型
 type CronJob struct {
 	model_v3.CommonMeta
-	Schedule                   string      `json:"schedule"`
+	Schedule string `json:"schedule"`
+	// TimeZone spec.timeZone（IANA 名）；没写为空串，按集群控制器的时区（一般是 UTC）
+	TimeZone                   string      `json:"timeZone,omitempty"`
 	Suspend                    bool        `json:"suspend"`
 	ConcurrencyPolicy          string      `json:"concurrencyPolicy,omitempty"`
 	SuccessfulJobsHistoryLimit *int32      `json:"successfulJobsHistoryLimit,omitempty"`

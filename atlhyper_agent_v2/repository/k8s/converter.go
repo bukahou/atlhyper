@@ -1669,6 +1669,10 @@ func ConvertCronJob(k8sCj *batchv1.CronJob) cluster.CronJob {
 		ActiveJobs:        int32(len(k8sCj.Status.Active)),
 	}
 
+	if k8sCj.Spec.TimeZone != nil {
+		cj.TimeZone = *k8sCj.Spec.TimeZone
+	}
+
 	// 历史保留限制
 	cj.SuccessfulJobsHistoryLimit = k8sCj.Spec.SuccessfulJobsHistoryLimit
 	cj.FailedJobsHistoryLimit = k8sCj.Spec.FailedJobsHistoryLimit

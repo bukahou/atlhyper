@@ -168,6 +168,7 @@ export function CronJobBody({ x }: { x: CronJobDetail }) {
         <Kv
           rows={[
             [d.schedule, mono(x.schedule)],
+            [d.nextRun, x.nextRunAt ? shortDateTime(x.nextRunAt, now) : null],
             [d.suspendedText, x.suspend ? <Tag tone="warn">{d.suspendedText}</Tag> : null],
             [d.concurrency, d.concurrencyText[x.concurrencyPolicy] ?? x.concurrencyPolicy],
             [d.lastSchedule, x.lastScheduleTime ? shortDateTime(x.lastScheduleTime, now) : null],

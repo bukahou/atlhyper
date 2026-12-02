@@ -11,7 +11,7 @@ import type { CronJobItem } from "@/api/cronjob";
 import { useI18n } from "@/i18n/context";
 import { cronJobListQuery, daemonSetListQuery, jobListQuery, statefulSetListQuery } from "@/queries/cluster-workload";
 import { deploymentListQuery } from "@/queries/cluster-lists";
-import { ago } from "@/ui/format/time";
+import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Tag } from "@/ui/primitives/basic";
 import { durationText } from "../change-text";
@@ -30,7 +30,9 @@ function useText() {
   const now = useNow(30_000);
   const since = (iso: string) => ago(iso, now, t.ui.time.ago) || s.none;
   const duration = (sec: number | null) => durationText(sec, s);
-  return { s, since, duration };
+  /** 将来的时刻（如定时任务的下一次）：按设备时区的短格式 */
+  const at = (iso: string) => shortDateTime(iso, new Date(now));
+  return { s, since, duration, at };
 }
 
 export function DeploymentList({ clusterId, filter }: Props) {
@@ -148,7 +150,7 @@ export function JobList({ clusterId, filter }: Props) {
 }
 
 export function CronJobList({ clusterId, filter }: Props) {
-  const { s, since, duration } = useText();
+  const { s, since, duration, at } = useText();
   const query = useQuery(cronJobListQuery(clusterId));
   return (
     <KindTable<CronJobItem>
@@ -159,7 +161,7 @@ export function CronJobList({ clusterId, filter }: Props) {
       columns={[
         { ...NAME, header: s.cols.name },
         { ...NS, header: s.cols.namespace },
-        { key: "schedule", header: s.cols.schedule, width: "minmax(110px,1fr)" },
+        { key: "schedule", header: s.cols.nextRun, width: "minmax(110px,1fr)" },
         { key: "lastRun", header: s.cols.lastRun, width: "88px", align: "right" },
         { key: "lastResult", header: s.cols.lastResult, width: "minmax(110px,auto)" },
         { key: "suspended", header: s.cols.suspended, width: "72px", align: "right" },
@@ -173,7 +175,8 @@ export function CronJobList({ clusterId, filter }: Props) {
           tone: failed ? "crit" : "",
           cells: {
             namespace: mut(c.namespace),
-            schedule: mono(c.schedule),
+            // 下一次由后端按 cron 与时区算好；暂停了或读不懂时显示原文
+            schedule: c.nextRunAt ? <span className="num" title={c.schedule}>{at(c.nextRunAt)}</span> : mono(c.schedule),
             lastRun: c.lastRun ? since(c.lastRun.at) : s.none,
             lastResult: c.lastRun ? <span>{s.job[c.lastRun.result.code] ?? c.lastRun.result.code} · {duration(c.lastRun.durationSeconds)}</span> : s.none,
             suspended: c.suspend ? <Tag tone="warn">{s.suspended}</Tag> : s.notSuspended,
