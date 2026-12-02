@@ -12907,7 +12907,31 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/APMTraceDetail'
+          $ref: '#/components/schemas/APMTraceDetailView'
+    APMTraceDetailView:
+      type: object
+      additionalProperties: false
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId]
+      description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
+      properties:
+        traceId:
+          type: string
+        durationMs:
+          type: number
+        serviceCount:
+          type: integer
+        spanCount:
+          type: integer
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMSpan'
+        hasError:
+          type: boolean
+          description: 有任一段出错（与链路列表的 hasError 同一判法）
+        focusSpanId:
+          type: string
+          description: 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串
     AIProviderRolesUpdate:
       type: object
       additionalProperties: false

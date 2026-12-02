@@ -6,7 +6,7 @@
 
 import { get } from "./request";
 import type { ObserveResponse } from "./observe-common";
-import type { TraceSummary, TraceDetail, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
+import type { TraceSummary, TraceDetailView, APMServiceSeriesResponse, CorrelationResult } from "@/types/model/apm";
 
 /** 时间范围的查询参数：相对范围传 time_range（如 "1h"），绝对范围传起止时间（ISO） */
 export interface TraceTimeRangeQuery {
@@ -68,7 +68,7 @@ export function getTracesCorrelations(
 
 /** 获取 Trace 详情 */
 export function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal) {
-  return get<ObserveResponse<TraceDetail>>(
+  return get<ObserveResponse<TraceDetailView>>(
     `/api/v2/observe/traces/${encodeURIComponent(traceId)}`,
     { cluster_id: clusterId },
     signal,

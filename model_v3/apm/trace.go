@@ -129,6 +129,27 @@ type TraceDetail struct {
 	Spans        []Span  `json:"spans"`
 }
 
+// FirstErrorSpan 按顺序第一段出错的（与链路列表的 hasError 同一判法：StatusCode = Error）；没有为 nil
+func (d *TraceDetail) FirstErrorSpan() *Span {
+	for i := range d.Spans {
+		if d.Spans[i].StatusCode == StatusCodeError {
+			return &d.Spans[i]
+		}
+	}
+	return nil
+}
+
+// FocusSpanID 详情页默认选中的一段：第一段出错的，没有出错的选第一段（根）；没有段为空串
+func (d *TraceDetail) FocusSpanID() string {
+	if s := d.FirstErrorSpan(); s != nil {
+		return s.SpanId
+	}
+	if len(d.Spans) > 0 {
+		return d.Spans[0].SpanId
+	}
+	return ""
+}
+
 // ============================================================
 // APMService — 服务级聚合统计
 // ============================================================

@@ -1,7 +1,7 @@
 /**
  * 链路（APM）的读函数：调 api 层并解包（没有演示数据）。查询工厂（observe-apm.ts）只从这里取数。
  */
-import type { TraceSummary, TraceDetail, APMTimePoint, CorrelationResult } from "@/types/model/apm";
+import type { TraceSummary, TraceDetailView, APMTimePoint, CorrelationResult } from "@/types/model/apm";
 import * as observeApi from "@/api/observe-apm";
 import type { TraceTimeRangeQuery } from "@/api/observe-apm";
 import type { TimeRangeParams } from "@/lib/time-range";
@@ -55,7 +55,7 @@ export async function queryTraces(
 }
 
 /** 链路详情（内容级数据，需要 traces.read）。后端没有返回内容时为 null */
-export async function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal): Promise<TraceDetail | null> {
+export async function getTraceDetail(clusterId: string, traceId: string, signal?: AbortSignal): Promise<TraceDetailView | null> {
   return (await observeApi.getTraceDetail(clusterId, traceId, signal)).data.data || null;
 }
 

@@ -42,7 +42,7 @@ export default function TraceDetailPage() {
   const root = detail?.spans[0];
   useCrumbs([{ label: s.crumb, href: paths.traces() }, { label: root?.spanName ?? traceId.slice(0, 8) }]);
   const [picked, setPicked] = useState("");
-  const selected = detail?.spans.find((x) => x.spanId === picked) ?? detail?.spans.find((x) => x.statusCode === "Error") ?? root;
+  const selected = detail?.spans.find((x) => x.spanId === (picked || detail.focusSpanId)) ?? root;
   const units = t.ui.services.units;
 
   if (!can("traces.read")) {
@@ -54,7 +54,7 @@ export default function TraceDetailPage() {
       </main>
     );
   }
-  const failed = detail?.spans.some((x) => x.statusCode === "Error") ?? false;
+  const failed = detail?.hasError ?? false;
   return (
     <main className="content">
       <PageHeader

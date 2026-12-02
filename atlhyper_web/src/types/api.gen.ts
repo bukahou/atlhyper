@@ -5965,7 +5965,19 @@ export interface components {
         };
         APMTraceDetailResponse: {
             message: string;
-            data: components["schemas"]["APMTraceDetail"];
+            data: components["schemas"]["APMTraceDetailView"];
+        };
+        /** @description 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端） */
+        APMTraceDetailView: {
+            traceId: string;
+            durationMs: number;
+            serviceCount: number;
+            spanCount: number;
+            spans: components["schemas"]["APMSpan"][];
+            /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
+            hasError: boolean;
+            /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
+            focusSpanId: string;
         };
         AIProviderRolesUpdate: {
             /** @description 这个模型持有的全部用途（整组替换）；一个用途同一时间只能由一个模型持有 */
