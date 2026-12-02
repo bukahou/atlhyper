@@ -209,6 +209,28 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 			return nil, errClickHouseNotConfigured
 		}
 		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
+	case command.MetricsGetPodSeries, command.MetricsGetWorkloadSeries:
+		return s.podSeries(ctx, p)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
+}
+
+// podSeries Pod 的资源曲线（参数已由 Validate 校验：起止成对、格宽在范围内）
+func (s *commandService) podSeries(ctx context.Context, p command.QueryMetricsParams) (any, error) {
+	if s.podSeriesQueryRepo == nil {
+		return nil, errClickHouseNotConfigured
+	}
+	start, err := time.Parse(time.RFC3339Nano, p.StartTime)
+	if err != nil {
+		return nil, fmt.Errorf("%w: start_time: %v", errInvalidParams, err)
+	}
+	end, err := time.Parse(time.RFC3339Nano, p.EndTime)
+	if err != nil {
+		return nil, fmt.Errorf("%w: end_time: %v", errInvalidParams, err)
+	}
+	step := time.Duration(p.StepSeconds) * time.Second
+	if p.Action() == command.MetricsGetPodSeries {
+		return s.podSeriesQueryRepo.PodSeries(ctx, p.Namespace, p.Pod, p.Metric, start, end, step)
+	}
+	return s.podSeriesQueryRepo.WorkloadSeries(ctx, p.Namespace, p.Owners, p.Metric, start, end, step)
 }
