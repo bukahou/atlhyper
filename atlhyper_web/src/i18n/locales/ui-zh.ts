@@ -70,6 +70,7 @@ export const uiZh = {
     loading: "加载中",
     loadFailed: "这一块没取到数据",
     refreshFailed: "刷新失败，显示的是上一次的数据",
+    noSnapshot: "这个集群还没有上报数据。Agent 连上后一分钟内会有。",
     noClusterTitle: "还没有集群在上报",
     noClusterDesc: "登记一个集群、部署 Agent，一两分钟后这里就有数据。",
     goRegister: "去登记",

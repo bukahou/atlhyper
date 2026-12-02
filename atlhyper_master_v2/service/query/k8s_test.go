@@ -2,6 +2,7 @@ package query
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -726,5 +727,26 @@ func TestNamespaceFilter_SmokeFiltered(t *testing.T) {
 				t.Errorf("expected %d in default, got %d", tt.wantAll, count)
 			}
 		})
+	}
+}
+
+// 不正常的在前：出错（Failed）→ 有问题（Pending）→ 其余；同一档里重启多的在前，再按快照顺序
+func TestGetPods_SortAbnormal(t *testing.T) {
+	svc := newK8sSvcWithPods()
+	snap, _ := svc.store.GetSnapshot("cluster-1")
+	for i := 0; i < 3; i++ { // pod-1..3 正常运行
+		snap.Pods[i].Status.Conditions = []cluster.PodCondition{{Type: "Ready", Status: "True"}}
+	}
+	snap.Pods[2].Status.Restarts = 7 // pod-3 正常但重启多
+	result, err := svc.GetPods(context.Background(), "cluster-1", model.PodQueryOpts{SortBy: model.PodSortAbnormal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, p := range result {
+		names = append(names, p.Summary.Name)
+	}
+	if want := "pod-5 pod-4 pod-3 pod-1 pod-2"; strings.Join(names, " ") != want {
+		t.Errorf("顺序 %v，要 %s", names, want)
 	}
 }

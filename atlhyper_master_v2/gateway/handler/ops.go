@@ -5,18 +5,24 @@ package handler
 
 import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
 // OpsHandler 操作 Handler
 type OpsHandler struct {
-	svc service.Ops
+	svc  service.Ops
+	pods PodReader // 可选：日志弹窗的容器清单与默认容器；nil 时交给 Agent 现场决定
 }
 
 // commandAccepted 写操作已下发（指令入队，由 Agent 稍后执行）；界面按 commandId 等指令到终态，再说成功或失败的原因
@@ -27,10 +33,8 @@ type commandAccepted struct {
 }
 
 // NewOpsHandler 创建 OpsHandler
-func NewOpsHandler(svc service.Ops) *OpsHandler {
-	return &OpsHandler{
-		svc: svc,
-	}
+func NewOpsHandler(svc service.Ops, pods PodReader) *OpsHandler {
+	return &OpsHandler{svc: svc, pods: pods}
 }
 
 // ==================== 请求结构 ====================
@@ -40,8 +44,25 @@ type PodLogsRequest struct {
 	ClusterID string `json:"clusterId"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
-	Container string `json:"container,omitempty"`
-	TailLines int    `json:"tailLines,omitempty"`
+	Container string `json:"container,omitempty"` // 空 = 主容器（与 Agent 同一条规则）
+	TailLines int    `json:"tailLines,omitempty"` // 1–podLogsMaxLines，不给时 podLogsDefaultLines
+	Previous  bool   `json:"previous,omitempty"`  // 读上一次运行（被终止前）的日志
+}
+
+const (
+	podLogsDefaultLines = 200
+	podLogsMaxLines     = 1000
+)
+
+// PodLogContainer 日志弹窗里可选的容器（主容器在前）；restarts 为 0 时没有「上一次运行」
+type PodLogContainer struct {
+	Name     string `json:"name"`
+	Restarts int32  `json:"restarts"`
+}
+
+// PodReader 读快照里的 Pod（日志弹窗要容器清单、默认容器）
+type PodReader interface {
+	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
 }
 
 // PodRestartRequest Pod 重启请求
@@ -106,24 +127,40 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req PodLogsRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "请求参数无效")
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
 		return
 	}
-
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
-
-	tailLines := req.TailLines
-	if tailLines <= 0 {
-		tailLines = 100
+	if req.TailLines == 0 {
+		req.TailLines = podLogsDefaultLines
+	}
+	if req.TailLines < 1 || req.TailLines > podLogsMaxLines {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, fmt.Sprintf("tailLines 要在 1 到 %d 之间", podLogsMaxLines))
+		return
+	}
+	containers, err := h.podLogContainers(r.Context(), req.ClusterID, req.Namespace, req.Name)
+	if err != nil {
+		WriteInternalError(w, "读 Pod 失败", err)
+		return
+	}
+	if req.Container == "" && len(containers) > 0 {
+		req.Container = containers[0].Name
+	}
+	if req.Container != "" && len(containers) > 0 && !slices.ContainsFunc(containers, func(c PodLogContainer) bool { return c.Name == req.Container }) {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "这个 Pod 里没有这个容器")
+		return
 	}
 
 	params := command.GetLogsParams{
 		Container: req.Container,
-		TailLines: int64(tailLines),
+		TailLines: int64(req.TailLines),
+		Previous:  req.Previous,
 	}.ToParams()
 
 	// 同步执行指令（创建 + 等待结果，30秒超时）
@@ -142,19 +179,50 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 3. 检查执行结果
 	if !result.Success {
-		writeError(w, http.StatusInternalServerError, result.Error)
+		WriteAgentFailure(w, result)
 		return
 	}
-
-	// 4. 返回日志
-	writeJSON(w, http.StatusOK, map[string]interface{}{
+	if containers == nil {
+		containers = []PodLogContainer{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
 		"message": "获取成功",
-		"data": map[string]string{
-			"logs": result.Output,
+		"data": map[string]any{
+			"logs":       result.Output,
+			"container":  req.Container,
+			"previous":   req.Previous,
+			"tailLines":  req.TailLines,
+			"containers": containers,
 		},
 	})
+}
+
+// podLogContainers 快照里这个 Pod 的容器（主容器在前，辅助容器在后）；快照里没有这个 Pod 时为 nil（由 Agent 现场决定）
+func (h *OpsHandler) podLogContainers(ctx context.Context, clusterID, namespace, name string) ([]PodLogContainer, error) {
+	if h.pods == nil {
+		return nil, nil
+	}
+	pods, err := h.pods.GetPods(ctx, clusterID, model.PodQueryOpts{Namespace: namespace})
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range pods {
+		if p.Summary.Name != name {
+			continue
+		}
+		var main, side []PodLogContainer
+		for _, c := range p.Containers {
+			item := PodLogContainer{Name: c.Name, Restarts: c.RestartCount}
+			if model_v3.IsSidecarContainer(c.Name) {
+				side = append(side, item)
+			} else {
+				main = append(main, item)
+			}
+		}
+		return append(main, side...), nil
+	}
+	return nil, nil
 }
 
 // PodRestart 重启 Pod（通过删除触发重建）
@@ -427,7 +495,7 @@ func (h *OpsHandler) ConfigMapData(w http.ResponseWriter, r *http.Request) {
 
 	// 3. 检查执行结果
 	if !result.Success {
-		writeError(w, http.StatusInternalServerError, result.Error)
+		WriteAgentFailure(w, result)
 		return
 	}
 
@@ -474,7 +542,7 @@ func (h *OpsHandler) SecretData(w http.ResponseWriter, r *http.Request) {
 
 	// 3. 检查执行结果
 	if !result.Success {
-		writeError(w, http.StatusInternalServerError, result.Error)
+		WriteAgentFailure(w, result)
 		return
 	}
 

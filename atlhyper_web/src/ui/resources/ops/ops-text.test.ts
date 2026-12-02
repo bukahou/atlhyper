@@ -4,8 +4,8 @@ import { opsZh } from "@/i18n/locales/ui-ops-zh";
 import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { opsFailure, previewPhraseText } from "./ops-text";
 
-const httpError = (status: number) =>
-  new AxiosError("x", "ERR", undefined, undefined, { status, statusText: "", headers: {}, config: { headers: new AxiosHeaders() }, data: { error: "后端的中文原因" } });
+const httpError = (status: number, code?: string) =>
+  new AxiosError("x", "ERR", undefined, undefined, { status, statusText: "", headers: {}, config: { headers: new AxiosHeaders() }, data: { error: "后端的中文原因", code } });
 
 describe("previewPhraseText", () => {
   it("按代码套模板，小写类型换成类型名", () => {
@@ -30,5 +30,15 @@ describe("opsFailure", () => {
     expect(opsFailure(httpError(504))).toBe("timeout");
     expect(opsFailure(httpError(500))).toBe("unknown");
     expect(opsFailure(new Error("x"))).toBe("unknown");
+  });
+
+  it("Agent 执行失败时按类别（code）给原因", () => {
+    expect(opsFailure(httpError(502, "forbidden"))).toBe("agentForbidden");
+    expect(opsFailure(httpError(504, "timeout"))).toBe("agentTimeout");
+    expect(opsFailure(httpError(503, "unavailable"))).toBe("agentUnavailable");
+    expect(opsFailure(httpError(502, "rejected"))).toBe("agentRejected");
+    expect(opsFailure(httpError(502, "failed"))).toBe("agentFailed");
+    expect(opsFailure(httpError(502, "不认识"))).toBe("agentFailed");
+    expect(opsFailure(httpError(400, "invalid_params"))).toBe("invalid");
   });
 });

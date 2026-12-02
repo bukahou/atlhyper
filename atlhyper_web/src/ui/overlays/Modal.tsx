@@ -8,19 +8,16 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useI18n } from "@/i18n/context";
 import { Icon } from "@/ui/primitives/icons";
+import { useEscapeLayer } from "./useEscapeLayer";
 
 export function Modal({ title, onClose, children, footer, wide, sticky }: { title: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; sticky?: boolean }) {
   const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
+  useEscapeLayer(sticky ? undefined : onClose);
+  // 打开时把焦点放进弹窗（只放一次：父组件重新渲染不会把焦点抢回第一个输入框）
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !sticky) onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    const first = box.current?.querySelector<HTMLElement>("input,select,textarea,button:not(.icbtn)");
-    first?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, sticky]);
+    box.current?.querySelector<HTMLElement>("input,select,textarea,button:not(.icbtn)")?.focus();
+  }, []);
   return (
     <>
       <div className="scrim" onClick={sticky ? undefined : onClose} />

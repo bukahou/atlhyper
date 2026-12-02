@@ -37,10 +37,12 @@ export interface NamespacedResourceParams {
  * 没有演示数据：日志由 Agent 现场读取容器输出，经指令通道同步返回。
  */
 export async function getPodLogs(
-  params: { ClusterID: string; Namespace: string; Pod: string; Container?: string; TailLines?: number },
+  params: { ClusterID: string; Namespace: string; Pod: string; Container?: string; TailLines?: number; Previous?: boolean },
   signal?: AbortSignal,
-) {
-  return (await podApi.getPodLogs(params, signal)).data.data?.logs ?? "";
+): Promise<podApi.PodLogsView> {
+  const view = (await podApi.getPodLogs(params, signal)).data.data;
+  if (!view) throw new Error("日志响应缺少 data");
+  return view;
 }
 
 /** namespace 为空字符串时取全部命名空间 */

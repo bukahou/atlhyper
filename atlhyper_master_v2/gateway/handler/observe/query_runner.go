@@ -115,23 +115,18 @@ func writeInvalidQuery(w http.ResponseWriter, reason string) {
 
 // agentFailureResponse Agent 查询失败的类别 → 状态码与通用说明（界面按 code 出中日文提示，这里的说明是兜底）
 func agentFailureResponse(code string) (int, string) {
-	switch code {
-	case command.CodeNotConfigured:
-		return http.StatusConflict, "该集群的 Agent 没有接入 ClickHouse，无法查询"
-	case command.CodeInvalidParams:
-		return http.StatusBadRequest, "查询条件不合法"
-	case command.CodeTimeout:
-		return http.StatusGatewayTimeout, "查询超时，请缩小时间范围后重试"
-	case command.CodeUnavailable:
-		return http.StatusServiceUnavailable, "暂时连不上数据源，请稍后重试"
-	case command.CodeRejected:
-		return http.StatusBadGateway, "Agent 拒绝执行这次查询"
-	case command.CodeForbidden:
-		// 不用 403：那是「当前用户没有权限」，界面会按登录 / 权限处理
-		return http.StatusBadGateway, "Agent 的服务账号没有这项操作的 K8s 权限"
-	default:
-		return http.StatusBadGateway, "查询失败"
-	}
+	return handler.AgentFailureStatus(code), queryFailureMessage[code]
+}
+
+// queryFailureMessage 观测查询失败时的说明（状态码与指令通道的读操作共用 handler.AgentFailureStatus）
+var queryFailureMessage = map[string]string{
+	command.CodeNotConfigured: "该集群的 Agent 没有接入 ClickHouse，无法查询",
+	command.CodeInvalidParams: "查询条件不合法",
+	command.CodeTimeout:       "查询超时，请缩小时间范围后重试",
+	command.CodeUnavailable:   "暂时连不上数据源，请稍后重试",
+	command.CodeRejected:      "Agent 拒绝执行这次查询",
+	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeFailed:        "查询失败",
 }
 
 // invalidQueryError 查询参数不合法（由请求方修正）

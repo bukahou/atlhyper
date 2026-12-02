@@ -50,3 +50,33 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 		t.Errorf("命名空间放在「策略与空间」、属于「配置」页签：%+v", ns)
 	}
 }
+
+// 每类「不正常的」个数：有状态规则的类给数，没有正常与否之分的类为 null（前端据此决定能不能筛）
+func TestResourceCounts_Abnormal(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Pods: []cluster.Pod{
+			{Status: cluster.PodStatus{Phase: "Failed"}},
+			{Status: cluster.PodStatus{Phase: "Running", Conditions: []cluster.PodCondition{{Type: "Ready", Status: "True"}}}},
+		},
+		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{Phase: "Pending"}, {Phase: "Bound"}},
+		Services:               []cluster.Service{{Selector: map[string]string{"app": "a"}, Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 0, Total: 1}}}},
+		Events:                 []cluster.Event{{Type: "Warning", Reason: "BackOff"}, {Type: "Normal", Reason: "Pulled"}},
+		ConfigMaps:             make([]cluster.ConfigMap, 3),
+	}
+	got := map[string]*int{}
+	for _, s := range resourceCounts(snap).Sections {
+		for _, k := range s.Kinds {
+			got[k.Kind] = k.Abnormal
+		}
+	}
+	for kind, want := range map[string]int{"pod": 1, "persistentvolumeclaim": 1, "service": 1, "event": 1, "deployment": 0} {
+		if got[kind] == nil || *got[kind] != want {
+			t.Errorf("%s 不正常的个数 %v，want %d", kind, got[kind], want)
+		}
+	}
+	for _, kind := range []string{"configmap", "secret", "networkpolicy", "serviceaccount", "limitrange", "namespace"} {
+		if got[kind] != nil {
+			t.Errorf("%s 没有正常与否之分，应为 null：%d", kind, *got[kind])
+		}
+	}
+}

@@ -14,6 +14,8 @@ export interface PVItem {
   name: string;
   capacity: string;
   phase: string;
+  /** 后端判的状态（颜色 + 代码） */
+  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
   storageClass: string;
   accessModes: string[];
   reclaimPolicy: string;

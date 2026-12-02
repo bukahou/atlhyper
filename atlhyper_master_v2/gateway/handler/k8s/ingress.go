@@ -33,6 +33,9 @@ func (h *IngressHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
 		return
 	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
+		return
+	}
 
 	namespace := r.URL.Query().Get("namespace")
 
@@ -42,7 +45,13 @@ func (h *IngressHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	items := convert.IngressItems(ingresses)
+	// 判每行指向的 Service（同一命名空间）在不在、有没有就绪的 Pod
+	services, err := h.svc.GetServices(r.Context(), clusterID, namespace)
+	if err != nil {
+		handler.WriteInternalError(w, "查询 Service 失败", err)
+		return
+	}
+	items := convert.IngressItems(ingresses, services)
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    items,

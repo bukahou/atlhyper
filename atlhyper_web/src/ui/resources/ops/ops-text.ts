@@ -22,8 +22,22 @@ export function previewPhraseText(p: OpsPreviewPhrase, templates: Record<string,
 
 export type OpsFailure = keyof typeof opsZh.failed;
 
+/** Agent 执行失败的类别（后端 code）→ 原因；不认识的当成一般失败 */
+const AGENT_FAILURE: Record<string, OpsFailure> = {
+  forbidden: "agentForbidden",
+  timeout: "agentTimeout",
+  unavailable: "agentUnavailable",
+  rejected: "agentRejected",
+  not_configured: "agentFailed",
+  failed: "agentFailed",
+};
+
 export function opsFailure(error: unknown): OpsFailure {
   if (!isAxiosError(error)) return "unknown";
+  const code = (error.response?.data as { code?: unknown } | undefined)?.code;
+  // 带 Agent 失败类别的：Agent 执行了但失败；502 不带类别的（旧版 Agent）当成一般失败；其余照状态码
+  if (typeof code === "string" && code in AGENT_FAILURE) return AGENT_FAILURE[code];
+  if (error.response?.status === 502) return "agentFailed";
   switch (error.response?.status) {
     case 400:
       return "invalid";

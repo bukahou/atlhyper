@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -41,9 +42,18 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 		result = append(result, pod)
 	}
 
-	if opts.SortBy == model.PodSortMemory {
+	switch opts.SortBy {
+	case model.PodSortMemory:
 		sort.SliceStable(result, func(i, j int) bool {
 			return model_v3.ParseMemory(result[i].Status.MemoryUsage) > model_v3.ParseMemory(result[j].Status.MemoryUsage)
+		})
+	case model.PodSortAbnormal:
+		sort.SliceStable(result, func(i, j int) bool {
+			ri, rj := abnormalRank(convert.PodStatusLevel(&result[i])), abnormalRank(convert.PodStatusLevel(&result[j]))
+			if ri != rj {
+				return ri < rj
+			}
+			return result[i].Status.Restarts > result[j].Status.Restarts
 		})
 	}
 	// 格式化 metrics 单位（排序要用原始值，所以放在排序之后）
@@ -359,4 +369,16 @@ func (q *K8sQuery) GetServiceAccounts(ctx context.Context, clusterID string, nam
 		}
 	}
 	return result, nil
+}
+
+// abnormalRank 「不正常的在前」的档位：出错 0，有问题 1，其余 2
+func abnormalRank(level model.StatusLevel) int {
+	switch level {
+	case model.StatusError:
+		return 0
+	case model.StatusWarning:
+		return 1
+	default:
+		return 2
+	}
 }

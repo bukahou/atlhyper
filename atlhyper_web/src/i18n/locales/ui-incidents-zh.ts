@@ -173,6 +173,7 @@ export const incidentsZh = {
     label: "处理人",
     none: "没人认领",
     waiting: "通知发出去 {d} 了",
+    waitingShort: "没人认领 · {d}",
     current: "{name} · {time} 认领",
     someone: "有人",
     someoneElse: "别人",

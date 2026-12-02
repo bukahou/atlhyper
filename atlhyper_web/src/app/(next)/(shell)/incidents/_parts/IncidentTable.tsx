@@ -5,6 +5,7 @@
  */
 import type { Incident } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
@@ -56,7 +57,14 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 {Math.round(x.peakRisk)}
               </MeterValue>
             ),
-            owner: <span className={x.owner ? undefined : "mut2"}>{x.owner ? x.owner.name || s.owner.someone : "—"}</span>,
+            owner: x.owner ? (
+              <span>{x.owner.name || s.owner.someone}</span>
+            ) : live ? (
+              // 进行中没人认领：标红，带上通知发出去多久了
+              <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>
+            ) : (
+              <span className="mut2">—</span>
+            ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },

@@ -22,6 +22,8 @@ const (
 	CodeDrafting ViewErrorCode = "drafting"
 	// CodeInternal 服务端出错（原因只进日志）
 	CodeInternal ViewErrorCode = "internal"
+	// CodeNoSnapshot 集群还没上报快照（Agent 刚接入或一直没连上）
+	CodeNoSnapshot ViewErrorCode = "no_snapshot"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

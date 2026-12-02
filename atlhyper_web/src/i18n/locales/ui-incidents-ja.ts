@@ -174,6 +174,7 @@ export const incidentsJa: typeof incidentsZh = {
     label: "担当者",
     none: "担当者なし",
     waiting: "通知を送ってから {d} 経過",
+    waitingShort: "担当者なし · {d}",
     current: "{name} · {time} に担当",
     someone: "誰か",
     someoneElse: "別の人",

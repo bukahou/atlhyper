@@ -11,6 +11,10 @@ import { get } from "./request";
 // ============================================================
 
 export interface ResourceQuotaItem {
+  /** 后端判的状态（颜色 + 代码） */
+  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
+  /** 每一项的已用 / 上限与占比（占比高的在前；读不懂时 ratio 为 null） */
+  usage: { resource: string; used: string; hard: string; ratio: number | null }[];
   name: string;
   namespace: string;
   scopes?: string[];

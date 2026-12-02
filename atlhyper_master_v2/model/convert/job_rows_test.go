@@ -16,9 +16,15 @@ func TestJobItem_ResultAndDuration(t *testing.T) {
 	if got := JobItem(done); got.Result.Code != model.JobSucceeded || got.DurationSeconds == nil || *got.DurationSeconds != 90 {
 		t.Errorf("完成：%+v", got)
 	}
-	running := &cluster.Job{Active: 1, StartTime: &start}
-	if got := JobItem(running); got.Result.Code != model.JobRunning || got.DurationSeconds != nil {
+	// 还在跑：已经跑了多久（开始到现在）
+	recent := time.Now().Add(-5 * time.Minute)
+	running := &cluster.Job{Active: 1, StartTime: &recent}
+	if got := JobItem(running); got.Result.Code != model.JobRunning || got.DurationSeconds == nil || *got.DurationSeconds < 299 || *got.DurationSeconds > 310 {
 		t.Errorf("还在跑：%+v", got)
+	}
+	// 没开始的没有用时
+	if got := JobItem(&cluster.Job{}); got.DurationSeconds != nil {
+		t.Errorf("没开始：%+v", got)
 	}
 	if got := JobItem(&cluster.Job{Failed: 2}); got.Result.Code != model.JobFailed {
 		t.Errorf("失败：%+v", got)

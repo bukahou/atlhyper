@@ -42,13 +42,14 @@ describe("clusterKeys", () => {
     );
   });
 
-  it("日志的键带容器与行数：换行数就是另一份数据", () => {
-    const stream = { namespace: "ns1", podName: "web-1", containerName: "app", tailLines: 100 };
+  it("日志的键带容器、行数与哪一次运行：换一样就是另一份数据", () => {
+    const stream = { namespace: "ns1", podName: "web-1", containerName: "app", tailLines: 100, previous: false };
     expect(clusterKeys.podLogs("c1", stream)).toEqual([
       "cluster",
       "pod-logs",
-      { clusterId: "c1", namespace: "ns1", name: "web-1", container: "app", tailLines: 100 },
+      { clusterId: "c1", namespace: "ns1", name: "web-1", container: "app", tailLines: 100, previous: false },
     ]);
+    expect(clusterKeys.podLogs("c1", stream)).not.toEqual(clusterKeys.podLogs("c1", { ...stream, previous: true }));
     expect(clusterKeys.podLogs("c1", stream)).not.toEqual(
       clusterKeys.podLogs("c1", { ...stream, tailLines: 200 }),
     );

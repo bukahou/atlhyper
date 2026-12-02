@@ -337,8 +337,8 @@ func TestExecute_GetLogs_TailLinesClamp(t *testing.T) {
 	}{
 		{"ZeroDefaults100", 0, 100},
 		{"NegativeDefaults100", -1, 100},
-		{"Over200ClampedTo200", 500, 200},
-		{"NormalValueKept", 150, 150},
+		{"Over1000ClampedTo1000", 5000, 1000},
+		{"NormalValueKept", 500, 500},
 	}
 
 	for _, tc := range tests {

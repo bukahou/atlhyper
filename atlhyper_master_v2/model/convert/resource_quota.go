@@ -9,7 +9,10 @@ import (
 
 // ResourceQuotaItem 转换为列表项
 func ResourceQuotaItem(src *cluster.ResourceQuota) model.ResourceQuotaItem {
+	usage, status := quotaUsage(src.Hard, src.Used)
 	return model.ResourceQuotaItem{
+		Status:    status,
+		Usage:     usage,
 		Name:      src.Name,
 		Namespace: src.Namespace,
 		Scopes:    src.Scopes,

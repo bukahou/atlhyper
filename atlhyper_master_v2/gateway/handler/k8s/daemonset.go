@@ -33,6 +33,9 @@ func (h *DaemonSetHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
 		return
 	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
+		return
+	}
 
 	namespace := r.URL.Query().Get("namespace")
 

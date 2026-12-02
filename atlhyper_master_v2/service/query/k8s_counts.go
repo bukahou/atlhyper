@@ -43,13 +43,14 @@ func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
 		"resourcequota": len(snap.ResourceQuotas), "limitrange": len(snap.LimitRanges), "namespace": len(snap.Namespaces),
 		"event": len(snap.Events),
 	}
+	abnormal := abnormalCounts(snap)
 	out := &model.ResourceCounts{Groups: []model.ResourceGroupCount{}, Sections: []model.ResourceSection{}}
 	groupCount := map[string]int{}
 	groupFirst := map[string]string{}
 	for _, sec := range resourceLayout {
 		s := model.ResourceSection{Key: sec.section, Kinds: []model.ResourceKindCount{}}
 		for _, k := range sec.kinds {
-			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind]})
+			s.Kinds = append(s.Kinds, model.ResourceKindCount{Kind: k.kind, Group: k.group, Count: n[k.kind], Abnormal: abnormal[k.kind]})
 			groupCount[k.group] += n[k.kind]
 			if groupFirst[k.group] == "" {
 				groupFirst[k.group] = k.kind

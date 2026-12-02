@@ -118,7 +118,7 @@ export interface paths {
         };
         /**
          * 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）
          */
         get: operations["listChanges"];
         put?: never;
@@ -1633,7 +1633,7 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -1733,6 +1733,8 @@ export interface components {
                     kind: components["schemas"]["ResourceKind"];
                     group: components["schemas"]["ResourceGroup"];
                     count: number;
+                    /** @description 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null */
+                    abnormal: number | null;
                 }[];
             }[];
         };
@@ -3428,6 +3430,7 @@ export interface components {
             finishTime: string;
             createdAt: string;
             age: string;
+            /** @description 用时（秒）：结束了是开始到结束，还在跑是开始到现在；没开始为 null */
             durationSeconds: number | null;
             result: components["schemas"]["K8sJobResult"];
         };
@@ -3470,6 +3473,8 @@ export interface components {
             selector: string;
             createdAt: string;
             pods: components["schemas"]["K8sServicePods"] | null;
+            /** @description 后面的 Pod：ready / partial（部分就绪）/ no_ready（一个都没就绪）/ no_pods（选不到 Pod）/ no_selector（不判）/ unknown */
+            status: components["schemas"]["ViewStatus"];
         };
         /** @description 用量占上限的百分比；没有上限或没有用量读数时为 null */
         K8sPodUsage: {
@@ -7294,6 +7299,10 @@ export interface operations {
                 cluster_id: components["parameters"]["ClusterId"];
                 /** @description 不给时取全部命名空间 */
                 namespace?: string;
+                /** @description 只看这个节点上的 */
+                node?: string;
+                /** @description 不给时 abnormal（不正常的在前：出错 → 有问题 → 其余，同档重启多的在前）；memory = 内存用量从高到低 */
+                sort?: "abnormal" | "memory";
             };
             header?: never;
             path?: never;

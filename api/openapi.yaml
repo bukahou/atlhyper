@@ -221,7 +221,7 @@ paths:
     get:
       operationId: listChanges
       summary: 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
-      description: 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
+      description: 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）
       x-permission: cluster.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -2374,6 +2374,17 @@ paths:
         description: 不给时取全部命名空间
         schema:
           type: string
+      - name: node
+        in: query
+        description: 只看这个节点上的
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: 不给时 abnormal（不正常的在前：出错 → 有问题 → 其余，同档重启多的在前）；memory = 内存用量从高到低
+        schema:
+          type: string
+          enum: [abnormal, memory]
       responses:
         '200':
           description: 成功
@@ -3637,6 +3648,7 @@ components:
       - postmortem_state
       - drafting
       - internal
+      - no_snapshot
     ChangeKind:
       type: string
       enum:
@@ -3874,6 +3886,7 @@ components:
                   - kind
                   - group
                   - count
+                  - abnormal
                   properties:
                     kind:
                       $ref: '#/components/schemas/ResourceKind'
@@ -3881,6 +3894,10 @@ components:
                       $ref: '#/components/schemas/ResourceGroup'
                     count:
                       type: integer
+                    abnormal:
+                      type: integer
+                      nullable: true
+                      description: 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null
     ViewStatus:
       type: object
       additionalProperties: false
@@ -7478,6 +7495,7 @@ components:
         durationSeconds:
           type: integer
           nullable: true
+          description: 用时（秒）：结束了是开始到结束，还在跑是开始到现在；没开始为 null
         result:
           $ref: '#/components/schemas/K8sJobResult'
     K8sCronJobItem:
@@ -7544,7 +7562,7 @@ components:
     K8sServiceItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, type, clusterIP, ports, protocol, selector, createdAt, pods]
+      required: [name, namespace, type, clusterIP, ports, protocol, selector, createdAt, pods, status]
       properties:
         name:
           type: string
@@ -7566,6 +7584,10 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/K8sServicePods'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/ViewStatus'
+          description: 后面的 Pod：ready / partial（部分就绪）/ no_ready（一个都没就绪）/ no_pods（选不到 Pod）/ no_selector（不判）/ unknown
     K8sPodUsage:
       type: object
       additionalProperties: false

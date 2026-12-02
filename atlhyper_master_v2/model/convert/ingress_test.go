@@ -65,7 +65,7 @@ func TestIngressItems_RowExpansion(t *testing.T) {
 		},
 	}
 
-	rows := IngressItems(src)
+	rows := IngressItems(src, nil)
 
 	// 1 Ingress × (2 paths + 1 path) = 3 rows
 	if len(rows) != 3 {
@@ -123,7 +123,7 @@ func TestIngressItems_NoRules(t *testing.T) {
 		},
 	}
 
-	rows := IngressItems(src)
+	rows := IngressItems(src, nil)
 	if len(rows) != 1 {
 		t.Fatalf("len(rows) = %d, want 1", len(rows))
 	}
@@ -136,7 +136,7 @@ func TestIngressItems_NoRules(t *testing.T) {
 }
 
 func TestIngressItems_NilInput(t *testing.T) {
-	result := IngressItems(nil)
+	result := IngressItems(nil, nil)
 	if result == nil {
 		t.Error("IngressItems(nil) should return non-nil empty slice")
 	}

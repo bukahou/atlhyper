@@ -11,6 +11,7 @@ import type { ResourceGroup } from "@/api/resources";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resourceCountsQuery } from "@/queries/infra";
+import { namespaceListQuery } from "@/queries/cluster-lists";
 import { InfraTabs } from "@/ui/infra/InfraTabs";
 import { Chip, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -22,6 +23,9 @@ import { IngressList, NamespaceList, NetworkPolicyList, PVCList, PVList, Service
 import { ConfigMapList, EventList, LimitRangeList, ResourceQuotaList, SecretList } from "@/ui/resources/lists/config-policy";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
+
+/** 没有命名空间的 K8s 类型 */
+const CLUSTER_SCOPED = new Set(["persistentvolume", "namespace"]);
 
 const LISTS: Record<string, (p: { clusterId: string; filter: KindFilter }) => React.ReactNode> = {
   deployment: DeploymentList,
@@ -54,8 +58,15 @@ export default function ResourcesPage() {
   const counts = useQuery(resourceCountsQuery(clusterId));
   const [text, setText] = useState("");
   const [abnormal, setAbnormal] = useState(false);
+  const [namespace, setNamespace] = useState("");
+  // 集群级的类（没有命名空间）不显示命名空间筛选
+  const namespaced = !CLUSTER_SCOPED.has(kind);
+  const namespaces = useQuery({ ...namespaceListQuery(clusterId), enabled: clusterId !== "" && namespaced });
 
-  const group = counts.data?.sections.flatMap((sec) => sec.kinds).find((k) => k.kind === kind)?.group as ResourceGroup | undefined;
+  const current = counts.data?.sections.flatMap((sec) => sec.kinds).find((k) => k.kind === kind);
+  const group = current?.group as ResourceGroup | undefined;
+  // 这一类没有正常与否之分（后端给 null）时不能按「不正常的」筛
+  const judged = current?.abnormal != null;
   const List = LISTS[kind];
   return (
     <main className="content">
@@ -80,11 +91,24 @@ export default function ResourcesPage() {
             <Icon name="search" />
             <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
           </label>
+          {namespaced && (
+            <select className="input sel" value={namespace} onChange={(e) => setNamespace(e.target.value)} aria-label={s.namespaceFilter}>
+              <option value="">{s.allNamespaces}</option>
+              {(namespaces.data ?? []).map((n) => (
+                <option key={n.name} value={n.name}>
+                  {n.name}
+                </option>
+              ))}
+            </select>
+          )}
           <Chip on={!abnormal} onClick={() => setAbnormal(false)}>{s.all}</Chip>
-          <Chip on={abnormal} onClick={() => setAbnormal(true)}>{kind === "event" ? s.warningsOnly : s.abnormal}</Chip>
+          <Chip on={abnormal && judged} onClick={() => setAbnormal(true)} disabled={current !== undefined && !judged} title={current !== undefined && !judged ? s.abnormalNone : undefined}>
+            {kind === "event" ? s.warningsOnly : s.abnormal}
+            {judged && <b>{current?.abnormal}</b>}
+          </Chip>
         </div>
         {List ? (
-          <List clusterId={clusterId} filter={{ text, abnormal }} />
+          <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged, namespace: namespaced ? namespace : "" }} />
         ) : (
           <Card title={name} className="c12">
             <Empty>{s.notYet}</Empty>
