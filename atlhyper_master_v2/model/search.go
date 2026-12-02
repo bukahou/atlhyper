@@ -55,4 +55,12 @@ type SearchResult struct {
 	Hits []SearchHit `json:"hits"`
 	// Truncated 还有更多没列出
 	Truncated bool `json:"truncated"`
+	// Unavailable 这次没搜到的那几类（读失败）：resources = 集群资源（快照）/ incidents = 事件；其余照常给
+	Unavailable []string `json:"unavailable"`
 }
+
+// 搜索里可能读不到的几类（SearchResult.Unavailable）
+const (
+	SearchSourceResources = "resources"
+	SearchSourceIncidents = "incidents"
+)

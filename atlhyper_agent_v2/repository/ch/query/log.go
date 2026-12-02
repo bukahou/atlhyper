@@ -441,7 +441,11 @@ func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	}
 
 	summary.TotalEntries = total
-	summary.LatestAt = latestAt
+	// 窗口里没有日志时 max(Timestamp) 是纪元起点（1970-01-01），不是「最新一条」
+	if total > 0 && latestAt.Unix() > 0 {
+		at := latestAt.UTC()
+		summary.LatestAt = &at
+	}
 	if errors > 0 {
 		summary.SeverityCounts["ERROR"] = errors
 	}

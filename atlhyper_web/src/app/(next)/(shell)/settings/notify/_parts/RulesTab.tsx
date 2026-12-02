@@ -3,11 +3,11 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
-import { notifyReceiversQuery, notifyRulesQuery, reorderNotifyRulesMutation, saveNotifyRuleMutation } from "@/queries/notify-routing";
+import { notifyRulesQuery, reorderNotifyRulesMutation, saveNotifyRuleMutation } from "@/queries/notify-routing";
 import { movedRuleIds, ruleBodyFromDraft, ruleDraftFrom } from "@/lib/notify-rule-input";
 import { notifyFailureText } from "@/lib/notify-failure";
-import type { NotifyReceiver, NotifyRule } from "@/types/notify";
-import { MOCK_NOTIFY_RECEIVERS, MOCK_NOTIFY_RULES } from "@/mock/notify";
+import type { NotifyRule } from "@/types/notify";
+import { MOCK_NOTIFY_RULES } from "@/mock/notify";
 import { fill } from "@/ui/format/template";
 import { Btn, Switch } from "@/ui/primitives/basic";
 import { AiLine, Card } from "@/ui/primitives/layout";
@@ -26,16 +26,15 @@ interface Handlers {
 export function RulesTab({ mode, ...h }: { mode: Mode } & Handlers) {
   const real = mode === "real";
   const rules = useQuery(notifyRulesQuery(real));
-  const receivers = useQuery(notifyReceiversQuery(real));
-  if (!real) return <RulesView rules={MOCK_NOTIFY_RULES} receivers={MOCK_NOTIFY_RECEIVERS} real={false} {...h} />;
+  if (!real) return <RulesView rules={MOCK_NOTIFY_RULES} real={false} {...h} />;
   return (
     <QueryBlock query={rules}>
-      {(list) => <RulesView rules={list} receivers={receivers.data ?? []} real {...h} />}
+      {(list) => <RulesView rules={list} real {...h} />}
     </QueryBlock>
   );
 }
 
-function RulesView({ rules, receivers, real, onEdit, onDelete, onTest }: { rules: NotifyRule[]; receivers: NotifyReceiver[]; real: boolean } & Handlers) {
+function RulesView({ rules, real, onEdit, onDelete, onTest }: { rules: NotifyRule[]; real: boolean } & Handlers) {
   const { t } = useI18n();
   const n = t.notifications;
   const u = t.ui.notify;
@@ -43,7 +42,6 @@ function RulesView({ rules, receivers, real, onEdit, onDelete, onTest }: { rules
   const reorder = useMutation(reorderNotifyRulesMutation());
   const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);
   const ids = rules.map((r) => r.id);
-  const nameOf = (id: number) => receivers.find((r) => r.id === id)?.name ?? fill(n.rules.unknownReceiver, { id });
   const what = (r: NotifyRule) =>
     [
       r.sources.length ? r.sources.map((s) => u.sources[s]).join("、") : n.rules.allSources,
@@ -77,7 +75,7 @@ function RulesView({ rules, receivers, real, onEdit, onDelete, onTest }: { rules
                 pos: <span className="num">{i + 1}</span>,
                 name: <b className="w5">{r.name}</b>,
                 what: what(r),
-                to: r.receiverIds.length ? r.receiverIds.map(nameOf).join("、") : <span className="mut2">{n.rules.noReceivers}</span>,
+                to: r.receiverIds.length ? [...r.receivers.map((x) => x.name), ...r.missingReceiverIds.map((id) => fill(n.rules.unknownReceiver, { id }))].join("、") : <span className="mut2">{n.rules.noReceivers}</span>,
                 repeat: <span className="mut2">{r.repeatIntervalSeconds === null ? n.rules.timingUseGlobal : secondsText(r.repeatIntervalSeconds, u.duration)}</span>,
                 enabled: (
                   <Switch

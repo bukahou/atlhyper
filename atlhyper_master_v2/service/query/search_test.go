@@ -1,8 +1,13 @@
 package query
 
 import (
+	"context"
+	"errors"
+	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -62,5 +67,44 @@ func TestSearchSnapshot(t *testing.T) {
 	})
 	if len(svcHits) != 2 || svcHits[0] != "shop/checkout" || svcHits[1] != "ops/controller" {
 		t.Errorf("服务：链路里的，加上没有链路、带选择器的 K8s Service（各一次）：%v", svcHits)
+	}
+}
+
+type searchStore struct {
+	datahub.Store
+	snap *cluster.ClusterSnapshot
+	err  error
+}
+
+func (s searchStore) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, s.err }
+
+type failingIncidents struct{ aiops.Engine }
+
+func (failingIncidents) GetIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	return nil, 0, errors.New("db down")
+}
+
+// 一类读失败只少那一类并标出来；Pod 给原因代码与阶段（页面翻译），颜色与 Pod 清单同一规则
+func TestSearch_PartialAndPodStatus(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{{
+		Summary:    cluster.PodSummary{Name: "web-1", Namespace: "shop"},
+		Status:     cluster.PodStatus{Phase: "Running"},
+		Containers: []cluster.PodContainerDetail{{Name: "app", State: "waiting", StateReason: "CrashLoopBackOff"}},
+	}}}
+	res, err := NewSearchQuery(searchStore{snap: snap}, failingIncidents{}).Search(context.Background(), "c1", "web", 10)
+	if err != nil {
+		t.Fatalf("事件读失败不应整个失败：%v", err)
+	}
+	if !slices.Equal(res.Unavailable, []string{model.SearchSourceIncidents}) || len(res.Hits) != 1 {
+		t.Fatalf("结果：%+v", res)
+	}
+	h := res.Hits[0]
+	if h.Tone != "crit" || h.Subtitle.Params["reason"] != "CrashLoopBackOff" || h.Subtitle.Params["phase"] != "Running" || h.Subtitle.Params["status"] != "" {
+		t.Errorf("Pod：%+v", h)
+	}
+
+	res, err = NewSearchQuery(searchStore{err: errors.New("store down")}, nil).Search(context.Background(), "c1", "web", 10)
+	if err != nil || !slices.Equal(res.Unavailable, []string{model.SearchSourceResources}) {
+		t.Errorf("快照读失败：%+v %v", res, err)
 	}
 }

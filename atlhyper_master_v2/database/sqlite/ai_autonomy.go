@@ -20,6 +20,10 @@ func (d *aiAutonomyDialect) Upsert(a *database.AIAutonomy) (string, []any) {
 		[]any{boolToInt(a.ProposePlans), boolToInt(a.AutoExecute), a.AllowlistJSON, utcStamp(a.UpdatedAt), a.UpdatedBy}
 }
 
+func (d *aiAutonomyDialect) SetTriggerMode(role, mode string, at time.Time) (string, []any) {
+	return `UPDATE ai_role_budget SET auto_trigger_mode = ?, updated_at = ? WHERE role = ?`, []any{mode, utcStamp(at), role}
+}
+
 func (d *aiAutonomyDialect) ScanRow(row interface{ Scan(...any) error }) (*database.AIAutonomy, error) {
 	a := &database.AIAutonomy{}
 	var plans, auto int

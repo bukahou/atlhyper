@@ -2,7 +2,7 @@
  * 把对话的消息排成「一问一答」：每个用户问题后面跟着这一轮调过的工具（配上结果）与最后的回答。
  * 历史消息与正在输出的分段用同一个结构，界面只管画。纯函数，不做判断。
  */
-import type { AnswerFigure, ChatRefs, Message, StreamSegment } from "@/types/ai-chat";
+import type { AnswerFigure, ChatRefs, Message, StreamNotice, StreamSegment } from "@/types/ai-chat";
 
 export interface ThreadStep {
   callId: string;
@@ -23,6 +23,8 @@ export interface ThreadTurn {
   figures: { key: string; figure: AnswerFigure }[];
   /** 回答引用的对象与按钮；没有为 null */
   refs: ChatRefs | null;
+  /** 输出时后端给的提示（省略了较早的对话、工具调用到了上限），不重复；只在正在输出的这一轮有，历史里不存 */
+  notices: StreamNotice[];
 }
 
 const RESULT_HEAD = 160;
@@ -34,7 +36,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
   let cur: ThreadTurn | null = null;
   for (const m of messages) {
     if (m.role === "user") {
-      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [], refs: null };
+      cur = { key: `m${m.id}`, question: m.content, at: m.createdAt, steps: [], answer: "", figures: [], refs: null, notices: [] };
       turns.push(cur);
       continue;
     }
@@ -60,7 +62,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
 
 /** 正在输出的分段 → 这一轮的工具与回答（调了工具的那几轮的文字是过程，不算回答） */
 export function liveTurn(question: string, at: string, segments: StreamSegment[]): ThreadTurn {
-  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [], refs: null };
+  const turn: ThreadTurn = { key: "live", question, at, steps: [], answer: "", figures: [], refs: null, notices: [] };
   const textByRound = new Map<number, string>();
   const roundsWithTools = new Set<number>();
   for (const seg of segments) {
@@ -71,6 +73,8 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
       turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", result: null, failed: false });
     } else if (seg.type === "refs" && seg.refs) {
       turn.refs = seg.refs;
+    } else if (seg.type === "notice" && seg.notice) {
+      if (!turn.notices.includes(seg.notice)) turn.notices.push(seg.notice);
     } else if (seg.type === "figure" && seg.figure) {
       turn.figures.push({ key: seg.callId ?? `f${turn.figures.length}`, figure: seg.figure });
     } else if (seg.type === "tool_result") {

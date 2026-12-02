@@ -38,13 +38,18 @@ export function genaiCallQuery(clusterId: string, traceId: string, spanId: strin
   });
 }
 
-/** 提示词和回答：用户点了「显示」才取（每次查看都记审计，不预取、不轮询） */
+/**
+ * 提示词和回答：用户点了「显示」才取（不预取、不轮询）。
+ * 显示期间不重取；收起后立刻丢弃缓存（gcTime 0），再次「显示」重新向后端要——每次查看都经后端、都记审计。
+ */
 export function genaiContentQuery(clusterId: string, traceId: string, spanId: string, service: string, revealed: boolean) {
   return queryOptions({
     queryKey: genaiKeys.content(clusterId, traceId, spanId, service),
     queryFn: ({ signal }) => getGenAICallContent(clusterId, traceId, spanId, service, signal),
     staleTime: Infinity,
+    gcTime: 0,
     retry: false,
+    refetchOnWindowFocus: false,
     enabled: revealed && clusterId !== "",
   });
 }

@@ -17,6 +17,7 @@ import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
 import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
 import { hitHref, hitIcon, hitSubtitle } from "./search-hits";
+import { fill } from "@/ui/format/template";
 
 interface Item {
   key: string;
@@ -47,7 +48,12 @@ export function Palette({ onClose }: { onClose: () => void }) {
 
   const groups = useMemo(() => {
     const ask: Item[] = can("ai.chat") ? [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }] : [];
-    const label = { state: (st: string) => t.ui.incidents.state[st] ?? st, kind: (k: string) => t.ui.incidents.subjectType[k] ?? k };
+    const pods = t.ui.infra.node.pods;
+    const label = {
+      state: (st: string) => t.ui.incidents.state[st] ?? st,
+      kind: (k: string) => t.ui.incidents.subjectType[k] ?? k,
+      podStatus: (reason: string, phase: string) => (reason && pods.reasons[reason]) || pods.phases[phase] || phase,
+    };
     const entities: Item[] =
       q.trim() && found.data
         ? found.data.hits.map((h) => ({ key: `hit-${h.kind}-${h.entity.resourceKind}-${h.entity.namespace}-${h.entity.name}-${h.entity.id}`, label: h.label, hint: hitSubtitle(h, s.subtitle, label), icon: hitIcon(h), href: hitHref(h), tone: h.tone }))
@@ -122,6 +128,9 @@ export function Palette({ onClose }: { onClose: () => void }) {
           {q.trim() && found.data && found.data.hits.length === 0 && <div className="pal-grp">{s.searchNone}</div>}
           {needleForSearch.length > MAX_SEARCH_QUERY && <div className="pal-grp">{s.searchTooLong}</div>}
           {q.trim() && found.data?.truncated && <div className="pal-grp">{s.more}</div>}
+          {q.trim() && found.data && found.data.unavailable.length > 0 && (
+            <div className="pal-grp">{fill(s.searchPartial, { what: found.data.unavailable.map((u) => s.searchSources[u] ?? u).join(" / ") })}</div>
+          )}
         </div>
       </div>
     </>

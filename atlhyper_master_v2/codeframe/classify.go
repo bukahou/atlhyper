@@ -26,11 +26,17 @@ var goStdTop = map[string]bool{
 	"text": true, "time": true, "unicode": true, "unique": true, "unsafe": true, "vendor": true, "weak": true,
 }
 
-// libPathMarks 源文件路径里出现这些片段 = 库：Go 的模块缓存与 vendor、Python 的安装目录、Node 的依赖目录
-var libPathMarks = []string{"/pkg/mod/", "/vendor/", "/site-packages/", "/dist-packages/", "/node_modules/", "node:internal/"}
+// libPathMarks 源文件路径里出现这些片段 = 库：Go 的模块缓存与 vendor、Python 的安装目录（含标准库）、Node 的依赖目录
+var libPathMarks = []string{"/pkg/mod/", "/vendor/", "/site-packages/", "/dist-packages/", "/lib/python2", "/lib/python3", "/node_modules/"}
 
-// javaLibPrefixes JVM 的运行时与语言库（类全名的前缀）
-var javaLibPrefixes = []string{"java.", "javax.", "jdk.", "sun.", "com.sun.", "kotlin.", "kotlinx.", "scala."}
+// javaLibPrefixes JVM 的运行时、语言库与常见框架和库（类全名的前缀）。不在名单里的第三方库会算成自己的代码（宁可多标，不漏掉自己的）
+var javaLibPrefixes = []string{
+	"java.", "javax.", "jakarta.", "jdk.", "sun.", "com.sun.", "kotlin.", "kotlinx.", "scala.",
+	"org.springframework.", "io.netty.", "org.apache.", "com.fasterxml.", "io.grpc.", "com.google.", "reactor.",
+	"org.hibernate.", "io.micrometer.", "io.opentelemetry.", "okhttp3.", "okio.", "com.squareup.", "org.eclipse.jetty.",
+	"io.undertow.", "org.jboss.", "io.vertx.", "io.quarkus.", "io.micronaut.", "org.slf4j.", "ch.qos.logback.",
+	"com.zaxxer.hikari.", "org.postgresql.", "com.mysql.", "io.lettuce.", "redis.clients.", "org.junit.",
+}
 
 // ClassOf 一帧是自己的代码还是库。function 是函数全名（Go 为 导入路径.函数，JVM 为 类全名.方法），file 是源文件路径（可以为空）。
 // 不会返回 Blocked：停住的地方要看栈的上下文（见 IsWaitFunction）
@@ -39,6 +45,10 @@ func ClassOf(function, file string) Class {
 		if strings.Contains(file, mark) {
 			return Lib
 		}
+	}
+	// Node 的核心模块（node:events、node:internal/… 都是 node: 开头）
+	if strings.HasPrefix(file, "node:") {
+		return Lib
 	}
 	// -trimpath 编出来的模块路径带版本：github.com/x/y@v1.2.3/z.go
 	if strings.Contains(file, "@v") {

@@ -298,6 +298,7 @@ func TestAgentFailure(t *testing.T) {
 func TestStateOf(t *testing.T) {
 	from := time.Date(2026, 12, 1, 2, 0, 0, 0, time.UTC)
 	before := from.Add(-48 * time.Hour)
+	longAgo := from.Add(-30 * 24 * time.Hour)
 	cases := []struct {
 		name string
 		in   stateInput
@@ -306,11 +307,15 @@ func TestStateOf(t *testing.T) {
 		{"第一次在窗口里", stateInput{windowFrom: from, firstSeen: from.Add(time.Minute)}, model.ErrorStateNew},
 		{"又出现", stateInput{windowFrom: from, firstSeen: before, episodes: 2, latestEpisodeStart: from.Add(time.Minute)}, model.ErrorStateBack},
 		{"只有一回、不是窗口里开始的", stateInput{windowFrom: from, firstSeen: before, episodes: 1, latestEpisodeStart: before}, model.ErrorStateOngoing},
-		{"变多（标了已知也提醒）", stateInput{windowFrom: from, firstSeen: before, count: 30, baselineCount: 70, baselineDays: 7, known: true}, model.ErrorStateRising},
-		{"刚好 3 倍", stateInput{windowFrom: from, firstSeen: before, count: 30, baselineCount: 70, baselineDays: 7}, model.ErrorStateRising},
-		{"不到 3 倍", stateInput{windowFrom: from, firstSeen: before, count: 29, baselineCount: 70, baselineDays: 7}, model.ErrorStateOngoing},
+		{"变多（标了已知也提醒）", stateInput{windowFrom: from, firstSeen: longAgo, count: 30, baselineCount: 70, baselineDays: 7, known: true}, model.ErrorStateRising},
+		{"刚好 3 倍", stateInput{windowFrom: from, firstSeen: longAgo, count: 30, baselineCount: 70, baselineDays: 7}, model.ErrorStateRising},
+		{"不到 3 倍", stateInput{windowFrom: from, firstSeen: longAgo, count: 29, baselineCount: 70, baselineDays: 7}, model.ErrorStateOngoing},
 		{"过去一次都没有：不判变多", stateInput{windowFrom: from, firstSeen: before, count: 30, baselineDays: 7}, model.ErrorStateOngoing},
 		{"已知", stateInput{windowFrom: from, firstSeen: before, known: true}, model.ErrorStateKnown},
+		// 刚出现两天、每天次数平稳：只按存在的 2 天平均，不按 7 天（原来会被标成变多）
+		{"两天前出现、次数平稳", stateInput{windowFrom: from, firstSeen: before, count: 10, baselineCount: 20, baselineDays: 7}, model.ErrorStateOngoing},
+		{"两天前出现、比这两天平均多 3 倍", stateInput{windowFrom: from, firstSeen: before, count: 30, baselineCount: 20, baselineDays: 7}, model.ErrorStateRising},
+		{"出现不满一天：没有可比的日子", stateInput{windowFrom: from, firstSeen: from.Add(-12 * time.Hour), count: 30, baselineCount: 1, baselineDays: 7}, model.ErrorStateOngoing},
 	}
 	for _, c := range cases {
 		if got := stateOf(c.in); got != c.want {

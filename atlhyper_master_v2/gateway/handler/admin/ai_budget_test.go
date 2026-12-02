@@ -146,3 +146,15 @@ func TestUpdateBudget_ListFailureDoesNotOverwrite(t *testing.T) {
 		t.Errorf("status = %d saved=%v，want 500 且没写库", rec.Code, svc.saved)
 	}
 }
+
+// 用量配色的门槛只在后端：≥ 90% crit、≥ 70% warn，不限的不标
+func TestUsageTone(t *testing.T) {
+	for _, c := range []struct {
+		used, limit int
+		want        string
+	}{{95, 100, "crit"}, {90, 100, "crit"}, {70, 100, "warn"}, {69, 100, ""}, {500, 0, ""}} {
+		if got := usageTone(c.used, c.limit); got != c.want {
+			t.Errorf("%d/%d：%q", c.used, c.limit, got)
+		}
+	}
+}

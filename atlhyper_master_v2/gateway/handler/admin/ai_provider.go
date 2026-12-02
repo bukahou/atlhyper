@@ -122,7 +122,7 @@ func (h *AIProviderHandler) ProvidersHandler(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// ProviderHandler 单个模型：GET 取得、PUT / PATCH 更新（只改给了的字段）、DELETE 删除
+// ProviderHandler 单个模型：PUT 更新（只改给了的字段）、DELETE 删除（读走整份清单）
 // /api/v2/ai/providers/{id}
 func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Request) {
 	id, ok := providerIDOf(w, r)
@@ -130,9 +130,7 @@ func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	switch r.Method {
-	case http.MethodGet:
-		h.getProvider(w, r, id)
-	case http.MethodPut, http.MethodPatch:
+	case http.MethodPut:
 		h.updateProvider(w, r, id)
 	case http.MethodDelete:
 		h.deleteProvider(w, r, id)
@@ -262,24 +260,6 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 	provider.APIKey = plainKey
 
 	handler.WriteJSON(w, http.StatusCreated, toProviderResponse(provider))
-}
-
-// getProvider プロバイダー取得
-func (h *AIProviderHandler) getProvider(w http.ResponseWriter, r *http.Request, id int64) {
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	provider, err := h.svc.GetAIProviderByID(ctx, id)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to get provider")
-		return
-	}
-	if provider == nil {
-		handler.WriteError(w, http.StatusNotFound, "provider not found")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, toProviderResponse(provider))
 }
 
 // updateProvider プロバイダー更新
@@ -598,6 +578,8 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 			MonthlyInputTokensUsed:  b.MonthlyInputTokensUsed,
 			MonthlyOutputTokensUsed: b.MonthlyOutputTokensUsed,
 			MonthlyCallsUsed:        b.MonthlyCallsUsed,
+			MonthlyInputTone:        usageTone(b.MonthlyInputTokensUsed, b.MonthlyInputTokenLimit),
+			MonthlyOutputTone:       usageTone(b.MonthlyOutputTokensUsed, b.MonthlyOutputTokenLimit),
 			AutoTriggerMinSeverity:  b.AutoTriggerMinSeverity,
 			AutoTriggerMode:         b.AutoTriggerMode,
 			ScheduleStartTime:       b.ScheduleStartTime,
@@ -634,10 +616,13 @@ type RoleBudgetResponse struct {
 	MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
 	MonthlyCallLimit        int `json:"monthlyCallLimit"`
 	// 月消耗
-	MonthlyInputTokensUsed  int    `json:"monthlyInputTokensUsed"`
-	MonthlyOutputTokensUsed int    `json:"monthlyOutputTokensUsed"`
-	MonthlyCallsUsed        int    `json:"monthlyCallsUsed"`
-	MonthlyResetAt          string `json:"monthlyResetAt,omitempty"`
+	MonthlyInputTokensUsed  int `json:"monthlyInputTokensUsed"`
+	MonthlyOutputTokensUsed int `json:"monthlyOutputTokensUsed"`
+	MonthlyCallsUsed        int `json:"monthlyCallsUsed"`
+	// 月用量的配色（门槛在后端）：crit / warn / 空串；上限 0 = 不限，不标
+	MonthlyInputTone  string `json:"monthlyInputTone"`
+	MonthlyOutputTone string `json:"monthlyOutputTone"`
+	MonthlyResetAt    string `json:"monthlyResetAt,omitempty"`
 	// 配置
 	AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
 	AutoTriggerMode        string `json:"autoTriggerMode"`
@@ -646,6 +631,27 @@ type RoleBudgetResponse struct {
 	FallbackProviderID     *int64 `json:"fallbackProviderId"`
 	// Provider 现在持有这个用途的模型；没分配为 null
 	Provider *assignedProvider `json:"provider"`
+}
+
+// 用量的提醒门槛（占月上限的比例）：到这一线页面标黄 / 标红
+const (
+	usageWarnRatio = 0.7
+	usageCritRatio = 0.9
+)
+
+// usageTone 用量占上限的配色：crit / warn / 空串；上限 0 = 不限，不标
+func usageTone(used, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	r := float64(used) / float64(limit)
+	switch {
+	case r >= usageCritRatio:
+		return "crit"
+	case r >= usageWarnRatio:
+		return "warn"
+	}
+	return ""
 }
 
 type roleBudgetListResponse struct {

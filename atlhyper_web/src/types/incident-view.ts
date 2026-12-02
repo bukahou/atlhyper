@@ -72,6 +72,8 @@ interface IncidentMember {
   /** 当前快照里还在；false 时 status / restarts / ready 为空 */
   present: boolean;
   status: string;
+  /** 状态的配色分组（后端判）；不在快照里或这类成员没有状态时为空串 */
+  statusTone: "ok" | "pending" | "bad" | "";
   restarts: number | null;
   ready: string;
 }
@@ -134,4 +136,6 @@ export interface IncidentDetailView {
   evidence: IncidentEvidence[];
   members: IncidentMember[];
   timelineView: IncidentTimelineItem[];
+  /** 顶上那句结论用哪个模板、填什么（后端选好） */
+  verdict: import("@/lib/incident/view-format").IncidentVerdict;
 }

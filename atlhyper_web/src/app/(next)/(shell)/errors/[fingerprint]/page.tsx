@@ -76,7 +76,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
     known.mutate({ clusterId, fingerprint: g.fingerprint }, { onSuccess: () => toast(x.actions.knownToast), onError: () => toast.error(x.actions.failed) });
   const open = d.episodes[0] && d.episodes[0].endedAt === "" ? d.episodes[0] : null;
   const times = bucketTimes(d.from, d.stepSeconds, g.series.length);
-  const killedTone = g.count > 0 && (g.state === "new" || g.state === "back") ? "crit" : ERROR_STATE_TONE[g.state];
+  const tone = d.quiet ? "" : ERROR_STATE_TONE[g.state];
 
   return (
     <>
@@ -85,8 +85,8 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
         title={
           <span className="row wrap">
             <span className="mono">{g.type || x.noType}</span>
-            <Pill tone={g.count > 0 ? killedTone : ""} pulse={g.count > 0 && killedTone === "crit"}>
-              {g.count > 0 ? s.states[g.state] : x.quiet}
+            <Pill tone={tone} pulse={tone === "crit"}>
+              {d.quiet ? x.quiet : s.states[g.state]}
             </Pill>
             <Tag line>{g.service}</Tag>
           </span>
@@ -113,7 +113,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
         value={grouped(g.count)}
         unit={x.stats.countUnit}
         note={open ? fill(x.stats.countSince, { at: shortDateTime(open.startedAt, now) }) : s.stats.occurrencesNote}
-        tone={g.count > 0 ? killedTone : ""}
+        tone={tone}
       />
       <Stat label={x.stats.affected} value={grouped(g.affectedRequests.count)} unit={x.stats.affectedUnit} note={fill(x.stats.affectedNote, { service: g.service, pct: g.affectedRequests.pct })} />
       <Stat label={x.stats.first} value={shortDateTime(g.firstSeen, now)} />

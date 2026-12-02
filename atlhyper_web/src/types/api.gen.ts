@@ -965,8 +965,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个模型（密钥只给掩码） */
-        get: operations["getAIProvider"];
+        get?: never;
         /** 改一个模型（只改给了的字段） */
         put: operations["updateAIProvider"];
         post?: never;
@@ -974,8 +973,7 @@ export interface paths {
         delete: operations["deleteAIProvider"];
         options?: never;
         head?: never;
-        /** 与 PUT 相同（只改给了的字段） */
-        patch: operations["patchAIProvider"];
+        patch?: never;
         trace?: never;
     };
     "/api/v2/ai/providers/{id}/roles": {
@@ -1816,40 +1814,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/node-metrics/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 旧写法的节点指标列表（只认带斜杠的这个路径；新页面用 /api/v2/observe/metrics/nodes） */
-        get: operations["listNodeMetricsLegacy"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/node-metrics/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 一个节点的指标快照 */
-        get: operations["getNodeMetricsSnapshot"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/node-metrics/{name}/history": {
         parameters: {
             query?: never;
@@ -1859,23 +1823,6 @@ export interface paths {
         };
         /** 一个节点的指标历史（每项指标一条序列） */
         get: operations["getNodeMetricsHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/observe/metrics/nodes/{name}/series": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲） */
-        get: operations["getNodeMetricSeries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3380,7 +3327,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -3788,6 +3735,11 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /**
+             * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
+             * @enum {string}
+             */
+            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
         };
@@ -3798,7 +3750,22 @@ export interface components {
             unowned: number;
             postmortemPending: number;
         };
+        /** @description 顶上那句结论用哪个模板、填什么（后端按证据与影响数字选好，页面只取模板填空） */
+        AIOpsIncidentVerdict: {
+            /** @enum {string} */
+            template: "none" | "legacy" | "workload_unavailable" | "workload_unavailable_no_percent" | "single" | "all_members" | "some_members";
+            signal?: string;
+            reason?: string;
+            affected: number;
+            total: number;
+            /** @enum {string} */
+            memberNoun?: "pod" | "member";
+            percent: number | null;
+            /** @enum {string} */
+            suffix?: "no_available_replicas" | "unavailable_percent";
+        };
         AIOpsIncidentDetail: {
+            verdict: components["schemas"]["AIOpsIncidentVerdict"];
             id: string;
             clusterId: string;
             /** @enum {string} */
@@ -3831,6 +3798,11 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /**
+             * @description 处理人一栏显示哪种；没接处理流程时不给
+             * @enum {string}
+             */
+            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
@@ -3900,6 +3872,11 @@ export interface components {
             rFinal: number;
             isLead: boolean;
             present: boolean;
+            /**
+             * @description 状态的配色分组；不在快照里或这类成员没有状态时为空串
+             * @enum {string}
+             */
+            statusTone: "ok" | "pending" | "bad" | "";
             status: string;
             restarts: number | null;
             ready: string;
@@ -4296,6 +4273,10 @@ export interface components {
             sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
+            /** @description 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里 */
+            receivers: components["schemas"]["NotifyReceiverRef"][];
+            /** @description 规则里指向、但已被删除的接收人 */
+            missingReceiverIds: number[];
             receiverIds: number[];
             groupWaitSeconds: number | null;
             groupIntervalSeconds: number | null;
@@ -4612,6 +4593,8 @@ export interface components {
         };
         SearchResult: {
             truncated: boolean;
+            /** @description 这次没搜到的那几类（读失败）；其余照常给 */
+            unavailable: ("resources" | "incidents")[];
             hits: {
                 /** @enum {string} */
                 kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
@@ -4805,6 +4788,8 @@ export interface components {
         };
         ErrorGroupDetail: {
             group: components["schemas"]["ErrorGroupItem"];
+            /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
+            quiet: boolean;
             /** Format: date-time */
             from: string;
             /** Format: date-time */
@@ -4992,8 +4977,11 @@ export interface components {
             bars: components["schemas"]["ProbeBar"][];
             last: components["schemas"]["ProbeLast"] | null;
             cert: components["schemas"]["ProbeCert"] | null;
-            /** @enum {string} */
-            tag: "reachable" | "unreachable" | "cert_expiring" | "no_data";
+            /**
+             * @description 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
+             * @enum {string}
+             */
+            tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "no_data";
         };
         ProbeList: {
             items: components["schemas"]["ProbeItem"][];
@@ -5186,6 +5174,8 @@ export interface components {
             verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
             /** @description 能不能直接生成方案（方案目前只能改 Deployment） */
             planable: boolean;
+            /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
+            planOpen: boolean;
             dataHours: number;
         };
         RightsizingRest: {
@@ -5720,6 +5710,13 @@ export interface components {
             monthlyCallLimit: number;
             monthlyInputTokensUsed: number;
             monthlyOutputTokensUsed: number;
+            /**
+             * @description 月输入用量的配色（占上限 ≥ 90% crit、≥ 70% warn，门槛在后端）；不限时为空串
+             * @enum {string}
+             */
+            monthlyInputTone: "crit" | "warn" | "";
+            /** @enum {string} */
+            monthlyOutputTone: "crit" | "warn" | "";
             monthlyCallsUsed: number;
             monthlyResetAt?: string;
             /** @enum {string} */
@@ -5765,158 +5762,6 @@ export interface components {
             message: string;
             /** @description 这个事件已在分析中，这次没有再起一个 */
             alreadyRunning: boolean;
-        };
-        NMCPUMetrics: {
-            usagePercent: number;
-            coreCount: number;
-            threadCount: number;
-            coreUsages: number[];
-            loadAvg1: number;
-            loadAvg5: number;
-            loadAvg15: number;
-            model: string;
-            frequency: number;
-        };
-        NMClusterMetricsSummary: {
-            totalNodes: number;
-            onlineNodes: number;
-            offlineNodes: number;
-            avgCPUUsage: number;
-            avgMemoryUsage: number;
-            avgDiskUsage: number;
-            maxCPUUsage: number;
-            maxMemoryUsage: number;
-            maxDiskUsage: number;
-            avgCPUTemp: number;
-            maxCPUTemp: number;
-            totalMemory: number;
-            usedMemory: number;
-            totalDisk: number;
-            usedDisk: number;
-            totalNetworkRx: number;
-            totalNetworkTx: number;
-        };
-        NMClusterNodeMetricsResponse: {
-            summary: components["schemas"]["NMClusterMetricsSummary"];
-            nodes: components["schemas"]["NMNodeMetricsSnapshot"][];
-        };
-        NMDiskMetrics: {
-            device: string;
-            mountPoint: string;
-            fsType: string;
-            totalBytes: number;
-            usedBytes: number;
-            availableBytes: number;
-            usagePercent: number;
-            readBytesPS: number;
-            writeBytesPS: number;
-            iops: number;
-            ioUtil: number;
-        };
-        NMMemoryMetrics: {
-            totalBytes: number;
-            usedBytes: number;
-            availableBytes: number;
-            usagePercent: number;
-            swapTotalBytes: number;
-            swapUsedBytes: number;
-            swapUsagePercent: number;
-            cached: number;
-            buffers: number;
-        };
-        NMNTPMetrics: {
-            offsetSeconds: number;
-            synced: boolean;
-        };
-        NMNetworkMetrics: {
-            interface: string;
-            ipAddress: string;
-            macAddress: string;
-            status: string;
-            speed: number;
-            rxBytesPS: number;
-            txBytesPS: number;
-            rxPacketsPS: number;
-            txPacketsPS: number;
-            rxErrors: number;
-            txErrors: number;
-            rxDropped: number;
-            txDropped: number;
-        };
-        NMNodeMetricsSnapshot: {
-            nodeName: string;
-            timestamp: string;
-            uptime: number;
-            os: string;
-            kernel: string;
-            cpu: components["schemas"]["NMCPUMetrics"];
-            memory: components["schemas"]["NMMemoryMetrics"];
-            disks: components["schemas"]["NMDiskMetrics"][];
-            networks: components["schemas"]["NMNetworkMetrics"][];
-            temperature: components["schemas"]["NMTemperatureMetrics"];
-            topProcesses: components["schemas"]["NMProcessMetrics"][];
-            psi: components["schemas"]["NMPSIMetrics"];
-            tcp: components["schemas"]["NMTCPMetrics"];
-            system: components["schemas"]["NMSystemMetrics"];
-            vmstat: components["schemas"]["NMVMStatMetrics"];
-            ntp: components["schemas"]["NMNTPMetrics"];
-            softnet: components["schemas"]["NMSoftnetMetrics"];
-        };
-        NMPSIMetrics: {
-            cpuSomePercent: number;
-            memorySomePercent: number;
-            memoryFullPercent: number;
-            ioSomePercent: number;
-            ioFullPercent: number;
-        };
-        NMProcessMetrics: {
-            pid: number;
-            name: string;
-            user: string;
-            state: string;
-            cpuPercent: number;
-            memPercent: number;
-            memBytes: number;
-            threads: number;
-            startTime: string;
-            command: string;
-        };
-        NMSensorReading: {
-            name: string;
-            label: string;
-            temp: number;
-            high?: number;
-            critical?: number;
-        };
-        NMSoftnetMetrics: {
-            dropped: number;
-            squeezed: number;
-        };
-        NMSystemMetrics: {
-            conntrackEntries: number;
-            conntrackLimit: number;
-            filefdAllocated: number;
-            filefdMaximum: number;
-            entropyAvailable: number;
-        };
-        NMTCPMetrics: {
-            currEstab: number;
-            timeWait: number;
-            orphan: number;
-            alloc: number;
-            inUse: number;
-            socketsUsed: number;
-        };
-        NMTemperatureMetrics: {
-            cpuTemp: number;
-            cpuTempMax: number;
-            sensors: components["schemas"]["NMSensorReading"][];
-        };
-        NMVMStatMetrics: {
-            pgfaultPS: number;
-            pgmajfaultPS: number;
-            pswpinPS: number;
-            pswpoutPS: number;
         };
         NMNodeMetricsHistoryResponse: {
             nodeName: string;
@@ -6107,13 +5952,6 @@ export interface components {
             p95Ms: number;
             p99Ms: number;
             errorCount: number;
-        };
-        NodeSeriesResponse: {
-            message: string;
-            data: {
-                metric: string;
-                points: components["schemas"]["NMTimeSeriesPoint"][];
-            };
         };
         /** @description 预聚合与 ClickHouse 两条路同一种形状；成功率 0–1 */
         APMServiceSeriesResponse: {
@@ -7300,7 +7138,11 @@ export interface components {
                 [key: string]: number;
             };
             topServices: components["schemas"]["LogServiceCount"][];
-            latestAt: string;
+            /**
+             * Format: date-time
+             * @description 最新一条日志的时间；这 5 分钟里没有日志时为 null
+             */
+            latestAt: string | null;
             serviceErrors: components["schemas"]["LogServiceErrorCount"][];
             byNamespace: components["schemas"]["LogNamespaceCount"][];
         };
@@ -9924,13 +9766,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProbeTargetView"];
                 };
             };
-            /** @description 配置不合格 */
+            /** @description 某一项不合格（FieldError：field 为 path / expect / intervalSeconds / failAfter，problem 为 not_absolute / double_slash / too_long / bad_char / not_allowed / out_of_range）；缺字段、域名不合格或请求体不是 JSON（ViewError） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 这个集群没有这个对外域名 */
@@ -10774,56 +10616,6 @@ export interface operations {
             };
         };
     };
-    getAIProvider: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 模型编号 */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIProvider"];
-                };
-            };
-            /** @description 编号不对 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 没有这个模型 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     updateAIProvider: {
         parameters: {
             query?: never;
@@ -10918,60 +10710,6 @@ export interface operations {
                 };
             };
             /** @description 删除失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    patchAIProvider: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description 模型编号 */
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AIProviderUpdateRequest"];
-            };
-        };
-        responses: {
-            /** @description 已更新 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AIProvider"];
-                };
-            };
-            /** @description 某一项不合格 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 没有这个模型 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 保存失败 */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -11133,6 +10871,15 @@ export interface operations {
             };
             /** @description 档位越界、白名单写错、3 档却没有白名单 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 深度分析还没有分配模型（analysis_not_configured），先在设置 · AI 里分配 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12185,8 +11932,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;
@@ -12220,8 +11967,8 @@ export interface operations {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;
@@ -12264,8 +12011,8 @@ export interface operations {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 domain: string;
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;
@@ -13215,81 +12962,6 @@ export interface operations {
             };
         };
     };
-    listNodeMetricsLegacy: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NMClusterNodeMetricsResponse"];
-                };
-            };
-            /** @description 读快照失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getNodeMetricsSnapshot: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NMNodeMetricsSnapshot"];
-                };
-            };
-            /** @description 没有这个节点的指标 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 读快照失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     getNodeMetricsHistory: {
         parameters: {
             query: {
@@ -13358,61 +13030,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
-                };
-            };
-        };
-    };
-    getNodeMetricSeries: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                metric?: string;
-                /** @description 不给 = 30 */
-                minutes?: number;
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeSeriesResponse"];
-                };
-            };
-            /** @description 缺 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObserveFailureResponse"];
-                };
-            };
-            /** @description 还没有快照或没有这项时序（code = no_snapshot） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

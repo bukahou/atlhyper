@@ -56,22 +56,22 @@ export const MOCK_CAPACITY_RIGHTSIZING: CapacityRightsizing = {
   plans: [],
   items: [
     {
-      workload: { kind: "StatefulSet", namespace: "data", name: "inventory-db" }, pods: 1, verdict: "tight", planable: false, dataHours: 168,
+      workload: { kind: "StatefulSet", namespace: "data", name: "inventory-db" }, pods: 1, verdict: "tight", planable: false, planOpen: false, dataHours: 168,
       containers: [{ name: "db", cpu: usage(0.5, 1, 0.12, "fine"), memory: usage(512 * MiB, 512 * MiB, 498 * MiB, "tight") }],
       suggestion: { code: "raise_limit", container: "db", resource: "memory", from: 512 * MiB, to: 640 * MiB, savings: 0 },
     },
     {
-      workload: { kind: "Deployment", namespace: "shop", name: "checkout" }, pods: 3, verdict: "under", planable: true, dataHours: 168,
+      workload: { kind: "Deployment", namespace: "shop", name: "checkout" }, pods: 3, verdict: "under", planable: true, planOpen: false, dataHours: 168,
       containers: [{ name: "app", cpu: usage(0.2, 1, 0.34, "under"), memory: usage(256 * MiB, 512 * MiB, 246 * MiB, "fine") }],
       suggestion: { code: "raise_request", container: "app", resource: "cpu", from: 0.2, to: 0.45, savings: 0 },
     },
     {
-      workload: { kind: "Deployment", namespace: "data", name: "search-index" }, pods: 1, verdict: "over", planable: true, dataHours: 168,
+      workload: { kind: "Deployment", namespace: "data", name: "search-index" }, pods: 1, verdict: "over", planable: true, planOpen: false, dataHours: 168,
       containers: [{ name: "app", cpu: usage(0.5, 2, 0.4, "fine"), memory: usage(4 * GiB, 4 * GiB, 1.3 * GiB, "over") }],
       suggestion: { code: "lower_request", container: "app", resource: "memory", from: 4 * GiB, to: 1728 * MiB, savings: 4 * GiB - 1728 * MiB },
     },
     {
-      workload: { kind: "Deployment", namespace: "shop", name: "catalog" }, pods: 3, verdict: "over", planable: true, dataHours: 168,
+      workload: { kind: "Deployment", namespace: "shop", name: "catalog" }, pods: 3, verdict: "over", planable: true, planOpen: false, dataHours: 168,
       containers: [{ name: "app", cpu: usage(0.2, 1, 0.15, "fine"), memory: usage(1 * GiB, 1 * GiB, 310 * MiB, "over") }],
       suggestion: { code: "lower_request", container: "app", resource: "memory", from: 1 * GiB, to: 448 * MiB, savings: 3 * (1024 - 448) * MiB },
     },

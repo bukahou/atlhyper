@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import type { IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import {
   evidenceTone,
   fillTemplate,
   headlineSentence,
+  type IncidentVerdict,
   impactItems,
-  memberStatusTone,
   signalReasonText,
   verdictMetaParts,
 } from "./view-format";
@@ -18,9 +18,6 @@ const ALL_SIGNALS: IncidentSignal[] = [
   "node_pressure", "apm_errors", "apm_latency", "log_errors", "other",
 ];
 
-function headline(overrides: Partial<IncidentHeadline>): IncidentHeadline {
-  return { signal: "container_crash", reason: "CrashLoopBackOff", affectedMembers: 3, totalMembers: 3, ...overrides };
-}
 
 describe("fillTemplate", () => {
   it("替换全部占位，数字转成字符串", () => {
@@ -44,85 +41,48 @@ describe("signalReasonText", () => {
 });
 
 describe("headlineSentence", () => {
-  const base = { impact: NO_IMPACT, subjectType: "deployment", subjectTypeLabel: "Deployment", hasDetections: true };
+  // 选哪一句、要不要补半句由后端判（aiops.VerdictOf 有表驱动测试），这里只核对「模板代码 → 文案」与填空
+  const v = (over: Partial<IncidentVerdict>): IncidentVerdict => ({ template: "all_members", affected: 3, total: 3, percent: null, ...over });
+  const say = (verdict: IncidentVerdict, texts = zhIncidentDetail) => headlineSentence({ verdict, subjectTypeLabel: "Deployment" }, texts);
 
-  it("成员全部中招：N 个 Pod 全部 + 信号说法 + 原因码", () => {
-    expect(headlineSentence({ ...base, headline: headline({}) }, zhIncidentDetail)).toBe(
-      "3 个 Pod 全部容器异常（CrashLoopBackOff）。",
-    );
+  it("全部成员：N 个 Pod 全部 + 信号说法 + 原因码", () => {
+    expect(say(v({ signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "pod" }))).toBe("3 个 Pod 全部容器异常（CrashLoopBackOff）。");
   });
-
-  it("部分成员中招", () => {
-    expect(
-      headlineSentence({ ...base, headline: headline({ affectedMembers: 1, reason: "" }) }, zhIncidentDetail),
-    ).toBe("3 个 Pod 中有 1 个容器异常。");
+  it("部分成员", () => {
+    expect(say(v({ template: "some_members", affected: 1, signal: "container_crash", memberNoun: "pod" }))).toBe("3 个 Pod 中有 1 个容器异常。");
   });
-
-  it("工作负载已无可用副本时补半句", () => {
-    const impact: IncidentImpact = { desiredReplicas: 3, availableReplicas: 0, restartsTotal: 18 };
-    expect(headlineSentence({ ...base, impact, headline: headline({}) }, zhIncidentDetail)).toBe(
+  it("补半句：没有可用副本 / 不可用比例", () => {
+    expect(say(v({ signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "pod", suffix: "no_available_replicas" }))).toBe(
       "3 个 Pod 全部容器异常（CrashLoopBackOff），Deployment 已无可用副本。",
     );
+    expect(say(v({ template: "some_members", affected: 1, signal: "not_ready", memberNoun: "pod", suffix: "unavailable_percent", percent: 33 }))).not.toMatch(/\{\w+\}/);
   });
-
-  it("主证据就是「不可用」：按主体说，不再补半句", () => {
-    const impact: IncidentImpact = { desiredReplicas: 3, availableReplicas: 0, restartsTotal: 18 };
-    const sentence = headlineSentence(
-      { ...base, impact, headline: headline({ signal: "workload_unavailable", reason: "100" }) },
-      zhIncidentDetail,
-    );
-    expect(sentence).toBe("Deployment 不可用 100%。");
+  it("工作负载不可用：按主体说", () => {
+    expect(say(v({ template: "workload_unavailable", percent: 100 }))).toBe("Deployment 不可用 100%。");
+    expect(say(v({ template: "workload_unavailable_no_percent" }))).toBe("Deployment 不可用。");
   });
-
-  it("不可用但没有百分比", () => {
-    expect(
-      headlineSentence({ ...base, headline: headline({ signal: "workload_unavailable", reason: "" }) }, zhIncidentDetail),
-    ).toBe("Deployment 不可用。");
-  });
-
-  it("只有一个成员的主体：按主体类型说", () => {
-    expect(
-      headlineSentence(
-        {
-          impact: NO_IMPACT,
-          subjectType: "node",
-          subjectTypeLabel: "Node",
-          hasDetections: true,
-          headline: headline({ signal: "node_pressure", reason: "MemoryPressure", affectedMembers: 1, totalMembers: 1 }),
-        },
-        zhIncidentDetail,
-      ),
-    ).toBe("Node：出现节点压力（MemoryPressure）。");
-  });
-
-  it("不是工作负载的多成员主体叫「成员」", () => {
-    expect(
-      headlineSentence({ ...base, subjectType: "service", subjectTypeLabel: "Service", headline: headline({}) }, zhIncidentDetail),
-    ).toBe("3 个成员全部容器异常（CrashLoopBackOff）。");
-  });
-
-  it("headline 为 null、也没有检测记录：说明没有本地异常信号（依赖传播）", () => {
-    expect(headlineSentence({ ...base, hasDetections: false, headline: null }, zhIncidentDetail)).toBe(
-      zhIncidentDetail.headline.none,
+  it("一个成员：按主体类型说", () => {
+    expect(headlineSentence({ verdict: v({ template: "single", signal: "node_pressure", reason: "MemoryPressure", total: 1, affected: 1 }), subjectTypeLabel: "Node" }, zhIncidentDetail)).toBe(
+      "Node：出现节点压力（MemoryPressure）。",
     );
   });
-
-  it("headline 为 null、但有检测记录：是改版前的事件，不说成依赖传播", () => {
-    expect(headlineSentence({ ...base, headline: null }, zhIncidentDetail)).toBe(zhIncidentDetail.headline.legacy);
+  it("不是工作负载的成员叫「成员」", () => {
+    expect(say(v({ signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "member" }))).toBe("3 个成员全部容器异常（CrashLoopBackOff）。");
   });
-
-  it("日文模板同样填满，没有遗留占位", () => {
-    expect(headlineSentence({ ...base, headline: headline({ affectedMembers: 2 }) }, jaIncidentDetail)).toBe(
+  it("没有本地异常信号 / 改版前的事件", () => {
+    expect(say(v({ template: "none" }))).toBe(zhIncidentDetail.headline.none);
+    expect(say(v({ template: "legacy" }))).toBe(zhIncidentDetail.headline.legacy);
+  });
+  it("日文模板同样填满", () => {
+    expect(say(v({ template: "some_members", affected: 2, signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "pod" }), jaIncidentDetail)).toBe(
       "3 個の Pod のうち 2 個でコンテナ異常（CrashLoopBackOff）。",
     );
   });
-
   it("每种信号在中日文里都有说法，句子里不留 {占位}", () => {
     for (const texts of [zhIncidentDetail, jaIncidentDetail]) {
       for (const signal of ALL_SIGNALS) {
-        for (const totals of [{ affectedMembers: 1, totalMembers: 1 }, { affectedMembers: 1, totalMembers: 3 }]) {
-          const sentence = headlineSentence({ ...base, headline: headline({ signal, ...totals }) }, texts);
-          expect(sentence).not.toMatch(/\{\w+\}/);
+        for (const template of ["single", "some_members"] as const) {
+          expect(say(v({ template, signal, affected: 1 }), texts)).not.toMatch(/\{\w+\}/);
           expect(texts.signalName[signal]).toBeTruthy();
         }
       }
@@ -177,27 +137,15 @@ describe("evidenceTone / memberStatusTone", () => {
     expect(evidenceTone("future_signal" as IncidentSignal)).toBe("gray");
   });
 
-  it("K8s 状态字符串分组", () => {
-    expect(memberStatusTone("Running")).toBe("ok");
-    expect(memberStatusTone("Ready")).toBe("ok");
-    expect(memberStatusTone("ContainerCreating")).toBe("pending");
-    expect(memberStatusTone("CrashLoopBackOff")).toBe("bad");
-    expect(memberStatusTone("OOMKilled")).toBe("bad");
-  });
 });
 
-describe("headlineSentence：原因 + 证据里记下的不可用比例", () => {
-  const base = { impact: NO_IMPACT, subjectType: "deployment", subjectTypeLabel: "Deployment", hasDetections: true };
-
-  it("对象已删除、拿不到副本数时，用证据里的不可用比例补半句（100% = 已无可用副本）", () => {
-    expect(headlineSentence({ ...base, headline: headline({ unavailablePercent: 100 }) }, zhIncidentDetail)).toBe(
-      "3 个 Pod 全部容器异常（CrashLoopBackOff），Deployment 已无可用副本。",
-    );
-  });
-
-  it("部分不可用写比例", () => {
-    expect(headlineSentence({ ...base, headline: headline({ unavailablePercent: 67 }) }, zhIncidentDetail)).toBe(
-      "3 个 Pod 全部容器异常（CrashLoopBackOff），Deployment 不可用 67%。",
-    );
+describe("headlineSentence：不可用比例的补充句", () => {
+  it("部分不可用写比例（比例由后端给）", () => {
+    expect(
+      headlineSentence(
+        { verdict: { template: "all_members", affected: 3, total: 3, percent: 67, signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "pod", suffix: "unavailable_percent" }, subjectTypeLabel: "Deployment" },
+        zhIncidentDetail,
+      ),
+    ).toBe("3 个 Pod 全部容器异常（CrashLoopBackOff），Deployment 不可用 67%。");
   });
 });

@@ -153,5 +153,9 @@ func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
 		writeSnapshotMissing(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: otel.LogsSummary})
+	out := *otel.LogsSummary // 快照共用，不改原件
+	if out.LatestAt != nil && out.LatestAt.Unix() <= 0 {
+		out.LatestAt = nil // 旧版 Agent 在没有日志时给纪元起点
+	}
+	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: &out})
 }

@@ -6,7 +6,6 @@
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { AIAutonomy, AutonomyRule } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
@@ -14,6 +13,7 @@ import { updateAIAutonomyMutation } from "@/queries/ai-settings";
 import { Btn } from "@/ui/primitives/basic";
 import { ListInput } from "@/ui/primitives/ListInput";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { autonomyFailureKey } from "@/lib/autonomy-failure";
 
 export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAutonomy; level: number; onClose: () => void }) {
   const { t } = useI18n();
@@ -31,7 +31,7 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
           toast(s.savedToast);
           onClose();
         },
-        onError: (e) => toast.error(isAxiosError(e) && e.response?.status === 400 ? s.invalid : s.failed),
+        onError: (e) => toast.error(s[autonomyFailureKey(e)]),
       },
     );
 

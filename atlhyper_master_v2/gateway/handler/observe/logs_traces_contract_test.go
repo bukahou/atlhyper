@@ -193,3 +193,18 @@ func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/traces/{id}", http.StatusOK, rec.Body.Bytes())
 }
+
+// 旧版 Agent 在没有日志时把纪元起点当作最新时间：照 null 给出去，不改快照里的原件
+func TestLogsSummary_EpochLatestAtIsNull(t *testing.T) {
+	epoch := time.Unix(0, 0).UTC()
+	summary := logmodel.Summary{SeverityCounts: map[string]int64{}, TopServices: []logmodel.ServiceCount{}, LatestAt: &epoch}
+	h := NewObserveHandler(outputOps{}, otelQueryStub{otel: &cluster.OTelSnapshot{LogsSummary: &summary}})
+	rec := httptest.NewRecorder()
+	h.LogsSummary(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/logs/summary?cluster_id=c1", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"latestAt":null`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if summary.LatestAt != &epoch {
+		t.Error("快照里的原件不该被改")
+	}
+}

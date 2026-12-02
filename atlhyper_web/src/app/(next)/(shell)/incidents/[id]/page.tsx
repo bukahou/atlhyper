@@ -62,10 +62,7 @@ export default function IncidentDetailPage() {
   }
   const live = isActive(x.state);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
-  const sentence = headlineSentence(
-    { headline: x.headline, impact: x.impact, subjectType: x.subjectType, subjectTypeLabel: typeLabel, hasDetections: x.timelineView.some((i) => i.kind === "anomaly") },
-    d,
-  );
+  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel }, d);
   return (
     <main className="content">
       <PageHeader
@@ -79,7 +76,7 @@ export default function IncidentDetailPage() {
         }
         desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
       />
-      <OwnerBar incidentId={id} owner={x.owner} active={live} waitingSeconds={x.waitingSeconds} />
+      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} active={live} waitingSeconds={x.waitingSeconds} />
       {x.source === "condition" && (
         <div className="owner-bar c12">
           <Icon name="bell" />

@@ -68,6 +68,12 @@ func TestAutonomy_Responses(t *testing.T) {
 		contract.AssertResponse(t, http.MethodPut, "/api/v2/ai/autonomy", http.StatusBadRequest, rec.Body.Bytes())
 	}
 	rec = httptest.NewRecorder()
+	NewAutonomyHandler(&fakeAutonomy{err: model.ErrAnalysisNotConfigured}).Put(rec, httptest.NewRequest(http.MethodPut, "/api/v2/ai/autonomy", strings.NewReader(`{"level":1}`)))
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"analysis_not_configured"`) {
+		t.Errorf("深度分析没分配模型：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPut, "/api/v2/ai/autonomy", http.StatusConflict, rec.Body.Bytes())
+	rec = httptest.NewRecorder()
 	NewAutonomyHandler(nil).Get(rec, httptest.NewRequest(http.MethodGet, "/api/v2/ai/autonomy", nil))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("没接上：%d", rec.Code)

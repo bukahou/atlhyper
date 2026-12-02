@@ -102,6 +102,7 @@ export const uiZh = {
       no_snapshot: "这个集群还没有上报数据",
       bad_credentials: "账号或密码不对",
       account_locked: "账号暂时锁住了",
+      analysis_not_configured: "深度分析还没有分配模型",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -112,6 +113,8 @@ export const uiZh = {
     threads: "调查",
     newThread: "+ 新建",
     loginToAsk: "登录后可以提问",
+    askNeedsLevel: "你的等级还不能提问",
+    askAskAdmin: "提问要 Viewer 及以上，请联系管理员",
     guestSeesState: "访客只能看集群状态",
     kit: "设计规范",
     devOnly: "开发用",
@@ -178,6 +181,8 @@ export const uiZh = {
     searchFailed: "搜索没成功，稍后再试",
     searchNone: "没有找到匹配的对象",
     searchTooLong: "搜索词太长了，缩短一些再搜",
+    searchPartial: "{what}这一类暂时没搜到（读取失败），其余结果照常",
+    searchSources: { resources: "集群资源", incidents: "事件" } as Record<string, string>,
     more: "还有更多，输入得更具体一些",
     subtitle: {
       service: "服务 · {namespace}",
@@ -466,6 +471,7 @@ export const uiZh = {
       savedToast: "已保存",
       failed: "没保存成功",
       invalid: "设置不合格：3 档要至少一条白名单，命名空间要写对",
+      noAnalysisModel: "深度分析还没有分配模型：先在「用在哪、用了多少」里给它选一个模型，再改档位",
     },
     limits: {
       title: "限制",

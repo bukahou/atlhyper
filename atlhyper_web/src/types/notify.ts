@@ -179,8 +179,19 @@ export interface NotifyRuleBody {
   repeatIntervalSeconds: number | null;
 }
 
+/** 接收人的简要信息 */
+export interface NotifyReceiverRef {
+  id: number;
+  name: string;
+  type: NotifyReceiverType;
+  enabled: boolean;
+}
+
 export interface NotifyRule extends NotifyRuleBody {
   id: number;
+  /** 这些接收人的名字与类型（后端补上，直接显示）；已删除的在 missingReceiverIds */
+  receivers: NotifyReceiverRef[];
+  missingReceiverIds: number[];
   /** 匹配顺序：从小到大，第一条命中的生效 */
   position: number;
   createdAt: string;
@@ -197,7 +208,7 @@ export interface NotifyRuleMatchRequest {
 export interface NotifyRuleMatchResult {
   /** null = 没有规则命中，走默认策略 */
   matchedRule: { id: number; name: string } | null;
-  receivers: { id: number; name: string; type: NotifyReceiverType; enabled: boolean }[];
+  receivers: NotifyReceiverRef[];
   /** 默认策略下严重度不到 minSeverity，不会发送 */
   belowMinSeverity: boolean;
 }

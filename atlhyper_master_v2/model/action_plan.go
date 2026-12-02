@@ -63,6 +63,19 @@ type PlanCreateRequest struct {
 // PlanInFlight 处在「批准之后、结束之前」的状态：同一个对象同时只能有一个
 var PlanInFlight = []string{PlanExecuting, PlanWatching, PlanRollingBack}
 
+// PlanOpenStatuses 还没结束的状态：待批准，或已批准还在执行、观察、改回去
+var PlanOpenStatuses = append([]string{PlanProposed}, PlanInFlight...)
+
+// PlanIsOpen 这个状态是不是还没结束
+func PlanIsOpen(status string) bool {
+	for _, s := range PlanOpenStatuses {
+		if s == status {
+			return true
+		}
+	}
+	return false
+}
+
 // 改动的类型
 const (
 	ChangeScale        = "scale"

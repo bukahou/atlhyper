@@ -59,7 +59,7 @@ func (s *Service) SetConfig(ctx context.Context, host string, in model.ProbeConf
 	}
 	t := probe.Target{Host: host, Path: *in.Path, Expect: *in.Expect, IntervalSeconds: *in.IntervalSeconds, FailAfter: *in.FailAfter}
 	if err := t.Validate(); err != nil {
-		return nil, fmt.Errorf("%w：%v", ErrInvalidParams, err)
+		return nil, fmt.Errorf("%w：%w", ErrInvalidParams, err)
 	}
 	hosts, err := s.domains(ctx, in.ClusterID)
 	if err != nil {

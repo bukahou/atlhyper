@@ -25,6 +25,8 @@ const (
 // 右侧的标签
 const (
 	ProbeTagReachable    = "reachable"
+	ProbeTagRedirected   = "redirected" // 打得开，最近一次回的是 3xx（标签写状态码）
+	ProbeTagFailing      = "failing"    // 刚失败、还没到门槛（标签写连续失败几次）
 	ProbeTagUnreachable  = "unreachable"
 	ProbeTagCertExpiring = "cert_expiring"
 	ProbeTagNoData       = "no_data"

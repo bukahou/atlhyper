@@ -5,15 +5,16 @@
  * 右侧是最近一个回答引用的数据；
  * 正在输出时显示进行中的步骤与回答；底部可以接着问。从新建调查页跳过来时，把交过来的问题发出去（只发一次）。
  */
-import { useEffect, useRef } from "react";
-import { useParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery } from "@/queries/ai-chat";
+import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, deleteConversationMutation } from "@/queries/ai-chat";
 import { AnswerFigure } from "@/ui/ask/AnswerFigure";
 import { AnswerActions, RefsAside } from "@/ui/ask/AnswerRefs";
 import { AskBox } from "@/ui/ask/AskBox";
@@ -23,9 +24,10 @@ import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Skeleton } from "@/ui/primitives/basic";
+import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
-import { Locked } from "@/ui/states/Locked";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
+import { Locked, LockedAction } from "@/ui/states/Locked";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 
@@ -59,6 +61,11 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           ))}
         </ol>
       )}
+      {turn.notices.map((n) => (
+        <p key={n} className="th-meta">
+          {s.notices[n]}
+        </p>
+      ))}
       {(turn.answer || live || turn.figures.length > 0) && (
         <article className="ans">
           <h2>{s.answer}</h2>
@@ -88,6 +95,9 @@ export default function AskThreadPage() {
   const { clusterId } = useCurrentCluster();
   const { stream, sendAndStream, stopStreaming } = useChatStream(clusterId);
   const title = list.data?.find((c) => c.id === convId)?.title ?? s.crumb;
+  const router = useRouter();
+  const remove = useMutation(deleteConversationMutation());
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   useCrumbs([{ label: s.crumb, href: paths.ask() }, { label: title }]);
 
   const mine = stream && stream.conversationId === convId ? stream : null;
@@ -131,6 +141,17 @@ export default function AskThreadPage() {
   return (
     <main className="content thread">
       <div className="th-main">
+        {convId !== null && history.isSuccess && turns.length > 0 && (
+          <div className="th-actions">
+            {can("ai.conversation.delete") ? (
+              <Btn small disabled={!!mine?.streaming || remove.isPending} onClick={() => setConfirmingDelete(true)}>
+                {s.thread.delete}
+              </Btn>
+            ) : (
+              <LockedAction need="ai.conversation.delete">{s.thread.delete}</LockedAction>
+            )}
+          </div>
+        )}
         {convId === null || (history.isSuccess && turns.length === 0 && !mine) ? (
           history.isPending ? <Skeleton width="60%" /> : <div className="empty">{s.thread.notFound}</div>
         ) : (
@@ -153,6 +174,27 @@ export default function AskThreadPage() {
         )}
       </div>
       <RefsAside refs={sideRefs} />
+      {confirmingDelete && convId !== null && (
+        <ConfirmModal
+          danger
+          title={s.thread.deleteTitle}
+          confirm={s.thread.delete}
+          pending={remove.isPending}
+          onClose={() => setConfirmingDelete(false)}
+          onConfirm={() =>
+            remove.mutate(convId, {
+              onSuccess: () => {
+                toast(s.thread.deleted);
+                router.push(paths.ask());
+              },
+              onError: () => toast.error(s.thread.deleteFailed),
+            })
+          }
+        >
+          <p>{fill(s.thread.deleteBody, { title })}</p>
+          <p className="mut2">{t.ui.common.auditNote}</p>
+        </ConfirmModal>
+      )}
     </main>
   );
 }

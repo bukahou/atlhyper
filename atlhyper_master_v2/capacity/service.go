@@ -381,9 +381,22 @@ func (s *Service) Rightsizing(ctx context.Context, clusterID string) (*model.Cap
 		if err != nil {
 			return nil, fmt.Errorf("读方案: %w", err)
 		}
+		open := map[string]bool{}
 		for _, p := range plans {
-			if p.Source == model.PlanSourceCapacity && len(rs.Plans) < model.CapacityPlansShown {
+			if p.Source != model.PlanSourceCapacity {
+				continue
+			}
+			if len(rs.Plans) < model.CapacityPlansShown {
 				rs.Plans = append(rs.Plans, *p)
+			}
+			if model.PlanIsOpen(p.Status) {
+				open[p.Change.EntityKey()] = true
+			}
+		}
+		// 与 ProposeChange 去重同一判法（同一来源、同一对象、没结束），不受上面只列 10 个的限制
+		for i := range rs.Items {
+			if rs.Items[i].Suggestion != nil {
+				rs.Items[i].PlanOpen = open[changeOf(rs.Items[i]).EntityKey()]
 			}
 		}
 	}

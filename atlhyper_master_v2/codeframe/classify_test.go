@@ -22,6 +22,12 @@ func TestClassOf(t *testing.T) {
 		{"Python 自己的代码", "app.handlers.checkout", "/app/handlers.py", Own},
 		{"Node 依赖", "Layer.handle", "/app/node_modules/express/lib/router/layer.js", Lib},
 		{"Node 内部", "processTicksAndRejections", "node:internal/process/task_queues", Lib},
+		{"Node 核心模块", "EventEmitter.emit", "node:events", Lib},
+		{"JVM 框架：Spring", "org.springframework.web.servlet.DispatcherServlet.doDispatch", "DispatcherServlet.java", Lib},
+		{"JVM 框架：Netty", "io.netty.channel.nio.NioEventLoop.run", "NioEventLoop.java", Lib},
+		{"JVM 常用库：Jackson", "com.fasterxml.jackson.databind.ObjectMapper.readValue", "ObjectMapper.java", Lib},
+		{"Python 标准库", "socket.create_connection", "/usr/local/lib/python3.12/socket.py", Lib},
+		{"Python 自己的代码", "app.views.checkout", "/app/app/views.py", Own},
 	}
 	for _, c := range cases {
 		if got := ClassOf(c.function, c.file); got != c.want {

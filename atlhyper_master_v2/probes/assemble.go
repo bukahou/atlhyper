@@ -119,8 +119,12 @@ func buildItem(t probe.Target, latest *probe.HostLatest, buckets []probe.Bucket,
 	switch {
 	case it.State == model.ProbeStateDown:
 		it.Tag = model.ProbeTagUnreachable
+	case it.State == model.ProbeStateFailing:
+		it.Tag = model.ProbeTagFailing
 	case it.Cert != nil && it.Cert.Expiring:
 		it.Tag = model.ProbeTagCertExpiring
+	case it.State == model.ProbeStateOK && it.Last.ErrorType == "" && it.Last.StatusCode >= 300:
+		it.Tag = model.ProbeTagRedirected
 	case it.State != model.ProbeStateUnknown:
 		it.Tag = model.ProbeTagReachable
 	}

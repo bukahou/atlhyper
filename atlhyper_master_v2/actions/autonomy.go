@@ -3,6 +3,7 @@ package actions
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -85,16 +86,14 @@ func (s *AutonomyService) SetAutonomy(ctx context.Context, upd model.AutonomyUpd
 		return nil, fmt.Errorf("读深度分析的设置: %w", err)
 	}
 	if b == nil {
-		return nil, fmt.Errorf("深度分析还没有设置（先在设置 · AI 里给它分配模型）")
+		return nil, model.ErrAnalysisNotConfigured
 	}
+	mode := "" // 不用改
 	switch {
 	case level == model.AutonomyWatch && b.AutoTriggerMode != triggerManual:
-		b.AutoTriggerMode = triggerManual
+		mode = triggerManual
 	case level > model.AutonomyWatch && (b.AutoTriggerMode == triggerManual || b.AutoTriggerMode == ""):
-		b.AutoTriggerMode = triggerAuto
-	}
-	if err := s.budgets.Upsert(ctx, b); err != nil {
-		return nil, fmt.Errorf("写深度分析的触发方式: %w", err)
+		mode = triggerAuto
 	}
 	if upd.Allowlist == nil {
 		upd.Allowlist = []model.AutonomyRule{}
@@ -103,11 +102,15 @@ func (s *AutonomyService) SetAutonomy(ctx context.Context, upd model.AutonomyUpd
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.Save(ctx, &database.AIAutonomy{
+	err = s.repo.SaveWithTriggerMode(ctx, &database.AIAutonomy{
 		ProposePlans: level >= model.AutonomyPropose, AutoExecute: level >= model.AutonomyAct,
 		AllowlistJSON: string(list), UpdatedAt: s.now().UTC(), UpdatedBy: actor,
-	}); err != nil {
-		return nil, fmt.Errorf("写档位: %w", err)
+	}, analysisRole, mode)
+	switch {
+	case errors.Is(err, database.ErrAIRoleBudgetMissing):
+		return nil, model.ErrAnalysisNotConfigured // 读完之后被删了
+	case err != nil:
+		return nil, fmt.Errorf("写档位与深度分析的触发方式: %w", err)
 	}
 	return s.GetAutonomy(ctx)
 }

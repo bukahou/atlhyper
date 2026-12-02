@@ -57,7 +57,8 @@ export interface LogsSummary {
   totalEntries: number;
   severityCounts: Record<string, number>;
   topServices: { service: string; count: number }[];
-  latestAt: string;
+  /** 这 5 分钟里没有日志时为 null */
+  latestAt: string | null;
   /** 按命名空间的条数（同一 5 分钟窗口；旧版 Agent 没有） */
   byNamespace?: { namespace: string; count: number }[] | null;
 }

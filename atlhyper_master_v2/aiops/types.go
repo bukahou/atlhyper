@@ -508,9 +508,18 @@ type Incident struct {
 
 	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
 	Owner *IncidentOwner `json:"owner"`
+	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了（查询层补；没接处理流程时不给）
+	OwnerStatus string `json:"ownerStatus,omitempty"`
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 }
+
+// 处理人一栏的状态（Incident.OwnerStatus）
+const (
+	OwnerClaimed       = "claimed"
+	OwnerUnclaimed     = "unclaimed"
+	OwnerSelfRecovered = "self_recovered"
+)
 
 // IncidentOwner 事件的处理人
 type IncidentOwner struct {
@@ -593,6 +602,8 @@ type IncidentDetail struct {
 	Evidence       []IncidentEvidence     `json:"evidence"`     // 按信号类型去重，最高分从高到低
 	Members        []IncidentMember       `json:"members"`      // 与 Entities 一一对应，带当前快照里的状态
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
+	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
+	Verdict IncidentVerdict `json:"verdict"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）
@@ -658,8 +669,10 @@ type IncidentMember struct {
 	IsLead     bool    `json:"isLead"`  // 风险最高的成员（事件的 root_cause）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
 	Status     string  `json:"status"`
-	Restarts   *int    `json:"restarts"`
-	Ready      string  `json:"ready"`
+	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串
+	StatusTone string `json:"statusTone"`
+	Restarts   *int   `json:"restarts"`
+	Ready      string `json:"ready"`
 }
 
 // 时间线展示条目的种类

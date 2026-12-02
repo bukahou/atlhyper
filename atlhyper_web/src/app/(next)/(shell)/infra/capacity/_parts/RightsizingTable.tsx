@@ -2,8 +2,9 @@
 
 /**
  * 申请的和实际用的：只列要处理的工作负载（判断、建议值、能省多少都由后端给）。量条的底是上限、蓝条是实际 P95、竖线是申请。
- * 「生成方案」要 cluster.operate；方案目前只能改 Deployment，其余对象不给按钮、写明原因。已有没结束的方案时不再给按钮。
+ * 「生成方案」要 cluster.operate，点了先确认；方案目前只能改 Deployment，其余对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen）时不再给按钮。
  */
+import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { CapacityRightsizing, ResourceUse, RightsizingItem } from "@/api/capacity";
@@ -13,11 +14,11 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { proposeCapacityPlanMutation } from "@/queries/capacity";
 import { fill } from "@/ui/format/template";
 import { amountText, resourceBar } from "@/ui/capacity/capacity-text";
+import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { LockedAction } from "@/ui/states/Locked";
 
-const OPEN_PLAN = new Set(["proposed", "executing", "watching", "rolling_back"]);
 const VERDICT_TONE: Record<string, Tone> = { tight: "crit", under: "warn" };
 
 /** 表本身与「其余几个」（卡片外壳与标题由页面给） */
@@ -28,6 +29,7 @@ export function RightsizingTable({ data, real }: { data: CapacityRightsizing; re
   const can = useCan();
   const { clusterId } = useCurrentCluster();
   const propose = useMutation(proposeCapacityPlanMutation(clusterId));
+  const [confirming, setConfirming] = useState<RightsizingItem | null>(null);
 
   const bar = (resource: "cpu" | "memory", u: ResourceUse) => {
     const b = resourceBar(u);
@@ -55,20 +57,13 @@ export function RightsizingTable({ data, real }: { data: CapacityRightsizing; re
     });
   };
 
-  const hasOpenPlan = (it: RightsizingItem) =>
-    data.plans.some((p) => OPEN_PLAN.has(p.status) && p.change.target.kind === it.workload.kind && p.change.target.namespace === it.workload.namespace && p.change.target.name === it.workload.name);
-
   const action = (it: RightsizingItem) => {
     if (!it.suggestion) return null;
     if (!it.planable) return <span className="xs mut2" title={r.notPlanable}>{r.notPlanable}</span>;
-    if (hasOpenPlan(it)) return <span className="xs mut2">{r.proposed}</span>;
+    if (it.planOpen) return <span className="xs mut2">{r.proposed}</span>;
     if (!real || !can("cluster.operate")) return <LockedAction need="cluster.operate">{r.plan}</LockedAction>;
     return (
-      <Btn
-        small
-        disabled={propose.isPending}
-        onClick={() => propose.mutate(it.workload, { onSuccess: () => toast(r.proposed), onError: () => toast.error(r.failed) })}
-      >
+      <Btn small disabled={propose.isPending} onClick={() => setConfirming(it)}>
         {r.plan}
       </Btn>
     );
@@ -112,6 +107,27 @@ export function RightsizingTable({ data, real }: { data: CapacityRightsizing; re
         />
       )}
       {(data.rest.fine > 0 || data.rest.noData > 0) && <div className="card-ft">{fill(r.rest, { fine: data.rest.fine, noData: data.rest.noData })}</div>}
+      {confirming && (
+        <ConfirmModal
+          title={fill(r.confirmTitle, { workload: confirming.workload.name })}
+          confirm={r.confirm}
+          pending={propose.isPending}
+          onClose={() => setConfirming(null)}
+          onConfirm={() =>
+            propose.mutate(confirming.workload, {
+              onSuccess: () => {
+                toast(r.proposed);
+                setConfirming(null);
+              },
+              onError: () => toast.error(r.failed),
+            })
+          }
+        >
+          <p>{advice(confirming)}</p>
+          <p className="mut2">{r.confirmBody}</p>
+          <p className="mut2">{t.ui.common.auditNote}</p>
+        </ConfirmModal>
+      )}
     </>
   );
 }

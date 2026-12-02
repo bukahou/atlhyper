@@ -18,6 +18,7 @@ const VIEW_ERROR_CODES = [
   "no_snapshot",
   "bad_credentials",
   "account_locked",
+  "analysis_not_configured",
 ] as const satisfies readonly ViewErrorCode[];
 
 /** 从请求错误里取出原因代码；不是带代码的出错响应时返回 null */

@@ -63,7 +63,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               // 进行中没人认领：标红，带上通知发出去多久了
               <span className="hot">{x.waitingSeconds != null ? fill(s.owner.waitingShort, { d: durationLabel(x.waitingSeconds, s.duration) }) : s.owner.none}</span>
             ) : (
-              <span className="mut2">—</span>
+              <span className="mut2">{x.ownerStatus === "self_recovered" ? s.owner.selfRecovered : "—"}</span>
             ),
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,

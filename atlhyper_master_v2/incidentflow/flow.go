@@ -105,6 +105,10 @@ func (s *Service) Handoff(ctx context.Context, incidentID string, actorID, toUse
 
 // Release 放手：没人处理了
 func (s *Service) Release(ctx context.Context, incidentID string, actorID int64) error {
+	// 关闭后保留处理人（列表里显示「谁处理的」），不能放手
+	if err := s.active(ctx, incidentID); err != nil {
+		return err
+	}
 	cur, err := s.owners.Get(ctx, incidentID)
 	if err != nil {
 		return err

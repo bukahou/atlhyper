@@ -23,6 +23,9 @@ const maxAutonomyRules = 20
 // ErrAutonomyInvalid 设置不合格（档位越界、白名单写错、3 档却没有白名单）
 var ErrAutonomyInvalid = errors.New("设置不合格")
 
+// ErrAnalysisNotConfigured 深度分析还没有分配模型：档位改不了（档位的「自动 / 手动」存在它的触发方式里）
+var ErrAnalysisNotConfigured = errors.New("深度分析还没有分配模型")
+
 // AutonomyRule 白名单的一条：这种改动、对这些类型的对象、在这些命名空间里（空 = 所有命名空间）可以不等批准
 type AutonomyRule struct {
 	Change      string   `json:"change"`      // scale / update_image / restart / set_resources

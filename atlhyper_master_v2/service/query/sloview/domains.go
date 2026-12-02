@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -410,11 +411,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 			totalRequests += ing.TotalRequests
 			errorRequests += ing.TotalErrors
 			totalRPS += ing.RPS
-			p95 := ing.P95Ms
-			if p95 == 0 {
-				p95 = ing.P90Ms
-			}
-			weightedP95Sum += p95 * float64(ing.TotalRequests)
+			weightedP95Sum += ing.P95Ms * float64(ing.TotalRequests)
 			weightedP99Sum += ing.P99Ms * float64(ing.TotalRequests)
 			serviceCount++
 		}
@@ -455,9 +452,9 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 		resp.Summary.BadRequests = errorRequests
 		resp.ErrorBudgetRemaining = slo.CalculateErrorBudgetRemaining(resp.Summary.Availability, resp.Target.Availability)
 
-		// 域名可能有多个后端服务，燃烧率取该域名下第一个有数据的服务
-		// —— 域名级窗口聚合需要 Agent 侧支持，当前场景（1 域名 1 服务）等价
-		for serviceKey := range serviceKeyGroups {
+		// 域名可能有多个后端服务：燃烧率取请求最多的那个有数据的服务（按请求数、再按名字排，结果固定；
+		// 原来取 map 遍历到的第一个，刷新时数字会跳）。域名级窗口聚合要 Agent 侧支持
+		for _, serviceKey := range keysByRequests(serviceKeyGroups, ingressMap) {
 			if b := buildBudget(otel, serviceKey, resp.Summary, resp.Target); b != nil {
 				resp.Budget = b
 				break
@@ -474,11 +471,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 				prevTotal += prevIng.TotalRequests
 				prevErrors += prevIng.TotalErrors
 				prevRPS += prevIng.RPS
-				pp95 := prevIng.P95Ms
-				if pp95 == 0 {
-					pp95 = prevIng.P90Ms
-				}
-				prevWP95 += pp95 * float64(prevIng.TotalRequests)
+				prevWP95 += prevIng.P95Ms * float64(prevIng.TotalRequests)
 				prevWP99 += prevIng.P99Ms * float64(prevIng.TotalRequests)
 			}
 		}
@@ -666,12 +659,8 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 			}
 			for _, ing := range entry.Snapshot.SLOIngress {
 				if serviceKeys[ing.ServiceKey] {
-					p95 := ing.P95Ms
-					if p95 == 0 {
-						p95 = ing.P90Ms
-					}
 					points = append(points, historyPoint{at: entry.Timestamp, total: float64(ing.TotalRequests), avail: ing.SuccessRate,
-						errorRate: ing.ErrorRate, p95: p95, p99: ing.P99Ms, rps: ing.RPS})
+						errorRate: ing.ErrorRate, p95: ing.P95Ms, p99: ing.P99Ms, rps: ing.RPS})
 					break
 				}
 			}
@@ -719,4 +708,20 @@ func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetR
 		}
 	}
 	return host, p95Ms, ok
+}
+
+// keysByRequests 域名下的后端，按这个窗口的请求数从多到少（一样多按名字）
+func keysByRequests[V any](groups map[string]V, ingress map[string]slomodel.IngressSLO) []string {
+	keys := make([]string, 0, len(groups))
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := ingress[keys[i]].TotalRequests, ingress[keys[j]].TotalRequests
+		if a != b {
+			return a > b
+		}
+		return keys[i] < keys[j]
+	})
+	return keys
 }

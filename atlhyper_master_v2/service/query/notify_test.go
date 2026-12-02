@@ -177,3 +177,21 @@ func TestListNotifyDeliveries(t *testing.T) {
 		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d", empty, total)
 	}
 }
+
+// 规则带上接收人的名字与类型（页面不再拿接收人清单自己对）；已删除的列进 missingReceiverIds
+func TestListNotifyRules_ResolvesReceivers(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	oncall := seedReceiver(t, db, "值班频道", true)
+	if err := db.NotifyRule.Create(ctx, &database.NotifyRule{Name: "全部", Enabled: true, MinSeverity: "low", ReceiverIDs: []int64{oncall, 999}}); err != nil {
+		t.Fatal(err)
+	}
+	rules, err := q.ListNotifyRules(ctx)
+	if err != nil || len(rules) != 1 {
+		t.Fatalf("%v %v", rules, err)
+	}
+	r := rules[0]
+	if len(r.Receivers) != 1 || r.Receivers[0].Name != "值班频道" || len(r.MissingReceiverIDs) != 1 || r.MissingReceiverIDs[0] != 999 {
+		t.Errorf("接收人：%+v 缺 %v", r.Receivers, r.MissingReceiverIDs)
+	}
+}

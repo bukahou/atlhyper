@@ -6,12 +6,13 @@ const chatApi = vi.hoisted(() => ({
   getConversations: vi.fn(),
   getMessages: vi.fn(),
   createConversation: vi.fn(),
+  deleteConversation: vi.fn(),
 }));
 const providerApi = vi.hoisted(() => ({ getAISettings: vi.fn() }));
 vi.mock("@/api/ai", () => chatApi);
 vi.mock("@/api/ai-provider", () => providerApi);
 
-import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, createConversationMutation } from "./ai-chat";
+import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, createConversationMutation, deleteConversationMutation } from "./ai-chat";
 import { aiChatKeys } from "./keys";
 
 beforeEach(() => {
@@ -85,6 +86,32 @@ describe("createConversationMutation", () => {
     await expect(
       client.getMutationCache().build(client, createConversationMutation()).execute({ clusterId: "c1" }),
     ).rejects.toThrow("forbidden");
+    expect(client.getQueryData(aiChatKeys.conversations())).toEqual([{ id: 1 }]);
+  });
+});
+
+describe("deleteConversationMutation", () => {
+  it("删除成功：从列表里去掉，丢掉它的消息缓存，别的对话不动", async () => {
+    chatApi.deleteConversation.mockResolvedValue({ data: { status: "ok" } });
+    const client = new QueryClient();
+    client.setQueryData(aiChatKeys.conversations(), [{ id: 1 }, { id: 2 }]);
+    client.setQueryData(aiChatKeys.messages(1), [{ id: 10 }]);
+    client.setQueryData(aiChatKeys.messages(2), [{ id: 20 }]);
+
+    await client.getMutationCache().build(client, deleteConversationMutation()).execute(1);
+
+    expect(chatApi.deleteConversation).toHaveBeenCalledWith(1);
+    expect(client.getQueryData(aiChatKeys.conversations())).toEqual([{ id: 2 }]);
+    expect(client.getQueryData(aiChatKeys.messages(1))).toBeUndefined();
+    expect(client.getQueryData(aiChatKeys.messages(2))).toEqual([{ id: 20 }]);
+  });
+
+  it("删除失败不动列表", async () => {
+    chatApi.deleteConversation.mockRejectedValue(new Error("403"));
+    const client = new QueryClient();
+    client.setQueryData(aiChatKeys.conversations(), [{ id: 1 }]);
+
+    await expect(client.getMutationCache().build(client, deleteConversationMutation()).execute(1)).rejects.toThrow("403");
     expect(client.getQueryData(aiChatKeys.conversations())).toEqual([{ id: 1 }]);
   });
 });

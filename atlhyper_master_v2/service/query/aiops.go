@@ -162,11 +162,18 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	}
 	now := time.Now()
 	for _, inc := range list {
+		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if o, ok := owners[inc.ID]; ok {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+			inc.OwnerStatus = aiops.OwnerClaimed
 			continue
 		}
-		if q.deliveries == nil || (inc.State != aiops.StateWarning && inc.State != aiops.StateIncident) {
+		if !active {
+			inc.OwnerStatus = aiops.OwnerSelfRecovered
+			continue
+		}
+		inc.OwnerStatus = aiops.OwnerUnclaimed
+		if q.deliveries == nil {
 			continue
 		}
 		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
@@ -203,6 +210,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 		if snap, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
 			enrichIncidentDetail(detail, snap)
 		}
+	}
+	if detail != nil {
+		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
 	}
 	return detail, nil
 }

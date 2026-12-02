@@ -173,6 +173,7 @@ export const incidentsZh = {
   owner: {
     label: "处理人",
     none: "没人认领",
+    selfRecovered: "自己恢复的（没人认领）",
     waiting: "通知发出去 {d} 了",
     waitingShort: "没人认领 · {d}",
     current: "{name} · {time} 认领",

@@ -23,7 +23,7 @@ import { LockedAction } from "@/ui/states/Locked";
 import { ProbeConfigModal } from "./ProbeConfigModal";
 
 const STATE_TONE: Record<string, Tone> = { ok: "ok", failing: "warn", down: "crit", unknown: "" };
-const TAG_TONE: Record<string, Tone> = { unreachable: "crit", cert_expiring: "warn" };
+const TAG_TONE: Record<string, Tone> = { unreachable: "crit", failing: "warn", cert_expiring: "warn" };
 const BAR_CLASS: Record<string, string | undefined> = { ok: undefined, partial: "warn", down: "crit", none: "none" };
 
 export function ProbesCard() {
@@ -131,14 +131,11 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
     );
   };
 
+  // 选哪个标签由后端定；这里只按标签填数
   const tag = (it: ProbeItem) => {
-    if (it.state === "failing") {
-      return <Tag tone="warn">{fill(p.failures, { n: it.consecutiveFailures })}</Tag>;
-    }
-    if (it.state === "ok" && it.last && it.last.statusCode >= 300 && !it.last.errorType) {
-      return <Tag>{fill(p.status, { code: it.last.statusCode })}</Tag>;
-    }
-    return <Tag tone={TAG_TONE[it.tag] ?? ""}>{p.tags[it.tag] ?? it.tag}</Tag>;
+    const text =
+      it.tag === "failing" ? fill(p.failures, { n: it.consecutiveFailures }) : it.tag === "redirected" ? fill(p.status, { code: it.last?.statusCode ?? "" }) : (p.tags[it.tag] ?? it.tag);
+    return <Tag tone={TAG_TONE[it.tag] ?? ""}>{text}</Tag>;
   };
 
   return (

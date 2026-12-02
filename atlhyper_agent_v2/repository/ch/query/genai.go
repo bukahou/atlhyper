@@ -207,7 +207,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		       if(indexOf(Events.Name, '%s') > 0,
 		          toUnixTimestamp64Nano(Events.Timestamp[indexOf(Events.Name, '%s')]) - toUnixTimestamp64Nano(Timestamp), -1) AS firstChunkNs
 		FROM otel_traces
-		WHERE TraceId = ? AND ServiceName = ?
+		WHERE TraceId = ? AND ServiceName = ? AND Timestamp >= ? AND Timestamp <= ?
 		ORDER BY Timestamp
 		LIMIT %d`,
 		spanAttr(apm.GenAIAttrOperationName), spanAttr(apm.GenAIAttrAgentName),
@@ -228,7 +228,11 @@ func (r *genaiRepository) GetCall(ctx context.Context, traceID, service string, 
 	if traceID == "" || service == "" {
 		return nil, fmt.Errorf("traceID 与 service 必填")
 	}
-	rows, err := r.client.Query(ctx, buildGenAICallSpansQuery(withContent), traceID, service)
+	from, to, err := traceWindow(ctx, r.client, traceID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.client.Query(ctx, buildGenAICallSpansQuery(withContent), traceID, service, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("查大模型调用的每一段: %w", err)
 	}

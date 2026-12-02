@@ -1449,11 +1449,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProbeTargetView'
         '400':
-          description: 配置不合格
+          description: 某一项不合格（FieldError：field 为 path / expect / intervalSeconds / failAfter，problem 为 not_absolute / double_slash / too_long / bad_char / not_allowed / out_of_range）；缺字段、域名不合格或请求体不是 JSON（ViewError）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ViewError'
         '404':
           description: 这个集群没有这个对外域名
           content:
@@ -2053,77 +2055,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
   /api/v2/ai/providers/{id}:
-    get:
-      operationId: getAIProvider
-      summary: 一个模型（密钥只给掩码）
-      x-permission: ai.settings.write
-      parameters:
-      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AIProvider'
-        '400':
-          description: 编号不对
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 没有这个模型
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
     put:
       operationId: updateAIProvider
       summary: 改一个模型（只改给了的字段）
-      x-permission: ai.settings.write
-      parameters:
-      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AIProviderUpdateRequest'
-      responses:
-        '200':
-          description: 已更新
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AIProvider'
-        '400':
-          description: 某一项不合格
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '404':
-          description: 没有这个模型
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: 保存失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-    patch:
-      operationId: patchAIProvider
-      summary: 与 PUT 相同（只改给了的字段）
       x-permission: ai.settings.write
       parameters:
       - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
@@ -2296,6 +2230,12 @@ paths:
                 $ref: '#/components/schemas/AIAutonomy'
         '400':
           description: 档位越界、白名单写错、3 档却没有白名单
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: 深度分析还没有分配模型（analysis_not_configured），先在设置 · AI 里分配
           content:
             application/json:
               schema:
@@ -3088,7 +3028,7 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
@@ -3110,7 +3050,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: host, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
@@ -3138,7 +3078,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: domain, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
@@ -3898,53 +3838,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
-  /api/v2/node-metrics/:
-    get:
-      operationId: listNodeMetricsLegacy
-      summary: 旧写法的节点指标列表（只认带斜杠的这个路径；新页面用 /api/v2/observe/metrics/nodes）
-      x-permission: metrics.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NMClusterNodeMetricsResponse'
-        '500':
-          description: 读快照失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-  /api/v2/node-metrics/{name}:
-    get:
-      operationId: getNodeMetricsSnapshot
-      summary: 一个节点的指标快照
-      x-permission: metrics.read
-      parameters:
-      - {name: name, in: path, required: true, schema: {type: string}}
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NMNodeMetricsSnapshot'
-        '404':
-          description: 没有这个节点的指标
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '500':
-          description: 读快照失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/node-metrics/{name}/history:
     get:
       operationId: getNodeMetricsHistory
@@ -3995,41 +3888,6 @@ paths:
                 oneOf:
                 - $ref: '#/components/schemas/ViewError'
                 - $ref: '#/components/schemas/ObserveFailureResponse'
-  /api/v2/observe/metrics/nodes/{name}/series:
-    get:
-      operationId: getNodeMetricSeries
-      summary: 一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲）
-      x-permission: metrics.read
-      parameters:
-      - {name: name, in: path, required: true, schema: {type: string}}
-      - $ref: '#/components/parameters/ClusterId'
-      - {name: metric, in: query, schema: {type: string}}
-      - {name: minutes, in: query, description: 不给 = 30, schema: {type: integer, minimum: 1}}
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/NodeSeriesResponse'
-        '400':
-          description: 缺 cluster_id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ObserveFailureResponse'
-        '404':
-          description: 还没有快照或没有这项时序（code = no_snapshot）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/traces/services/{name}/series:
     get:
       operationId: getServiceSeries
@@ -7436,6 +7294,7 @@ components:
       - no_snapshot
       - bad_credentials
       - account_locked
+      - analysis_not_configured
     ChangeKind:
       type: string
       enum:
@@ -8264,6 +8123,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        ownerStatus:
+          type: string
+          enum: [claimed, unclaimed, self_recovered]
+          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
         owner:
           nullable: true
           allOf:
@@ -8286,11 +8149,39 @@ components:
           type: integer
         postmortemPending:
           type: integer
+    AIOpsIncidentVerdict:
+      type: object
+      additionalProperties: false
+      required: [template, affected, total, percent]
+      description: 顶上那句结论用哪个模板、填什么（后端按证据与影响数字选好，页面只取模板填空）
+      properties:
+        template:
+          type: string
+          enum: [none, legacy, workload_unavailable, workload_unavailable_no_percent, single, all_members, some_members]
+        signal:
+          type: string
+        reason:
+          type: string
+        affected:
+          type: integer
+        total:
+          type: integer
+        memberNoun:
+          type: string
+          enum: [pod, member]
+        percent:
+          type: integer
+          nullable: true
+        suffix:
+          type: string
+          enum: [no_available_replicas, unavailable_percent]
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict]
       properties:
+        verdict:
+          $ref: '#/components/schemas/AIOpsIncidentVerdict'
         id:
           type: string
         clusterId:
@@ -8356,6 +8247,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        ownerStatus:
+          type: string
+          enum: [claimed, unclaimed, self_recovered]
+          description: 处理人一栏显示哪种；没接处理流程时不给
         owner:
           nullable: true
           allOf:
@@ -8500,7 +8395,7 @@ components:
     AIOpsIncidentMember:
       type: object
       additionalProperties: false
-      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready]
+      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone]
       properties:
         entityKey:
           type: string
@@ -8518,6 +8413,10 @@ components:
           type: boolean
         present:
           type: boolean
+        statusTone:
+          type: string
+          enum: [ok, pending, bad, '']
+          description: 状态的配色分组；不在快照里或这类成员没有状态时为空串
         status:
           type: string
         restarts:
@@ -9367,7 +9266,7 @@ components:
     NotifyRule:
       type: object
       additionalProperties: false
-      required: [id, name, position, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, createdAt, updatedAt]
+      required: [id, name, position, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, createdAt, updatedAt, receivers, missingReceiverIds]
       properties:
         id:
           type: integer
@@ -9389,6 +9288,16 @@ components:
         minSeverity:
           type: string
           enum: [low, medium, high, critical]
+        receivers:
+          type: array
+          description: 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里
+          items:
+            $ref: '#/components/schemas/NotifyReceiverRef'
+        missingReceiverIds:
+          type: array
+          description: 规则里指向、但已被删除的接收人
+          items:
+            type: integer
         receiverIds:
           type: array
           items:
@@ -10110,10 +10019,16 @@ components:
     SearchResult:
       type: object
       additionalProperties: false
-      required: [hits, truncated]
+      required: [hits, truncated, unavailable]
       properties:
         truncated:
           type: boolean
+        unavailable:
+          type: array
+          description: 这次没搜到的那几类（读失败）；其余照常给
+          items:
+            type: string
+            enum: [resources, incidents]
         hits:
           type: array
           items:
@@ -10470,10 +10385,13 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
+      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
+        quiet:
+          type: boolean
+          description: 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态）
         from:
           type: string
           format: date-time
@@ -10846,7 +10764,8 @@ components:
           - $ref: '#/components/schemas/ProbeCert'
         tag:
           type: string
-          enum: [reachable, unreachable, cert_expiring, no_data]
+          enum: [reachable, redirected, failing, unreachable, cert_expiring, no_data]
+          description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
     ProbeList:
       type: object
       additionalProperties: false
@@ -11236,7 +11155,7 @@ components:
     RightsizingItem:
       type: object
       additionalProperties: false
-      required: [workload, pods, containers, suggestion, verdict, planable, dataHours]
+      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, dataHours]
       properties:
         workload:
           $ref: '#/components/schemas/CapacityWorkload'
@@ -11256,6 +11175,9 @@ components:
         planable:
           type: boolean
           description: 能不能直接生成方案（方案目前只能改 Deployment）
+        planOpen:
+          type: boolean
+          description: 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false
         dataHours:
           type: number
     RightsizingRest:
@@ -12426,7 +12348,7 @@ components:
     AIRoleBudget:
       type: object
       additionalProperties: false
-      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider]
+      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
       properties:
         role:
           type: string
@@ -12455,6 +12377,13 @@ components:
           type: integer
         monthlyOutputTokensUsed:
           type: integer
+        monthlyInputTone:
+          type: string
+          enum: [crit, warn, '']
+          description: 月输入用量的配色（占上限 ≥ 90% crit、≥ 70% warn，门槛在后端）；不限时为空串
+        monthlyOutputTone:
+          type: string
+          enum: [crit, warn, '']
         monthlyCallsUsed:
           type: integer
         monthlyResetAt:
@@ -12553,338 +12482,6 @@ components:
         alreadyRunning:
           type: boolean
           description: 这个事件已在分析中，这次没有再起一个
-    NMCPUMetrics:
-      type: object
-      additionalProperties: false
-      required: [usagePercent, coreCount, threadCount, coreUsages, loadAvg1, loadAvg5, loadAvg15, model, frequency]
-      properties:
-        usagePercent:
-          type: number
-        coreCount:
-          type: integer
-        threadCount:
-          type: integer
-        coreUsages:
-          type: array
-          items:
-            type: number
-        loadAvg1:
-          type: number
-        loadAvg5:
-          type: number
-        loadAvg15:
-          type: number
-        model:
-          type: string
-        frequency:
-          type: number
-    NMClusterMetricsSummary:
-      type: object
-      additionalProperties: false
-      required: [totalNodes, onlineNodes, offlineNodes, avgCPUUsage, avgMemoryUsage, avgDiskUsage, maxCPUUsage, maxMemoryUsage, maxDiskUsage, avgCPUTemp, maxCPUTemp, totalMemory, usedMemory, totalDisk, usedDisk, totalNetworkRx, totalNetworkTx]
-      properties:
-        totalNodes:
-          type: integer
-        onlineNodes:
-          type: integer
-        offlineNodes:
-          type: integer
-        avgCPUUsage:
-          type: number
-        avgMemoryUsage:
-          type: number
-        avgDiskUsage:
-          type: number
-        maxCPUUsage:
-          type: number
-        maxMemoryUsage:
-          type: number
-        maxDiskUsage:
-          type: number
-        avgCPUTemp:
-          type: number
-        maxCPUTemp:
-          type: number
-        totalMemory:
-          type: integer
-        usedMemory:
-          type: integer
-        totalDisk:
-          type: integer
-        usedDisk:
-          type: integer
-        totalNetworkRx:
-          type: integer
-        totalNetworkTx:
-          type: integer
-    NMClusterNodeMetricsResponse:
-      type: object
-      additionalProperties: false
-      required: [summary, nodes]
-      properties:
-        summary:
-          $ref: '#/components/schemas/NMClusterMetricsSummary'
-        nodes:
-          type: array
-          items:
-            $ref: '#/components/schemas/NMNodeMetricsSnapshot'
-    NMDiskMetrics:
-      type: object
-      additionalProperties: false
-      required: [device, mountPoint, fsType, totalBytes, usedBytes, availableBytes, usagePercent, readBytesPS, writeBytesPS, iops, ioUtil]
-      properties:
-        device:
-          type: string
-        mountPoint:
-          type: string
-        fsType:
-          type: string
-        totalBytes:
-          type: integer
-        usedBytes:
-          type: integer
-        availableBytes:
-          type: integer
-        usagePercent:
-          type: number
-        readBytesPS:
-          type: number
-        writeBytesPS:
-          type: number
-        iops:
-          type: number
-        ioUtil:
-          type: number
-    NMMemoryMetrics:
-      type: object
-      additionalProperties: false
-      required: [totalBytes, usedBytes, availableBytes, usagePercent, swapTotalBytes, swapUsedBytes, swapUsagePercent, cached, buffers]
-      properties:
-        totalBytes:
-          type: integer
-        usedBytes:
-          type: integer
-        availableBytes:
-          type: integer
-        usagePercent:
-          type: number
-        swapTotalBytes:
-          type: integer
-        swapUsedBytes:
-          type: integer
-        swapUsagePercent:
-          type: number
-        cached:
-          type: integer
-        buffers:
-          type: integer
-    NMNTPMetrics:
-      type: object
-      additionalProperties: false
-      required: [offsetSeconds, synced]
-      properties:
-        offsetSeconds:
-          type: number
-        synced:
-          type: boolean
-    NMNetworkMetrics:
-      type: object
-      additionalProperties: false
-      required: [interface, ipAddress, macAddress, status, speed, rxBytesPS, txBytesPS, rxPacketsPS, txPacketsPS, rxErrors, txErrors, rxDropped, txDropped]
-      properties:
-        interface:
-          type: string
-        ipAddress:
-          type: string
-        macAddress:
-          type: string
-        status:
-          type: string
-        speed:
-          type: integer
-        rxBytesPS:
-          type: number
-        txBytesPS:
-          type: number
-        rxPacketsPS:
-          type: number
-        txPacketsPS:
-          type: number
-        rxErrors:
-          type: integer
-        txErrors:
-          type: integer
-        rxDropped:
-          type: integer
-        txDropped:
-          type: integer
-    NMNodeMetricsSnapshot:
-      type: object
-      additionalProperties: false
-      required: [nodeName, timestamp, uptime, os, kernel, cpu, memory, disks, networks, temperature, topProcesses, psi, tcp, system, vmstat, ntp, softnet]
-      properties:
-        nodeName:
-          type: string
-        timestamp:
-          type: string
-        uptime:
-          type: integer
-        os:
-          type: string
-        kernel:
-          type: string
-        cpu:
-          $ref: '#/components/schemas/NMCPUMetrics'
-        memory:
-          $ref: '#/components/schemas/NMMemoryMetrics'
-        disks:
-          type: array
-          items:
-            $ref: '#/components/schemas/NMDiskMetrics'
-        networks:
-          type: array
-          items:
-            $ref: '#/components/schemas/NMNetworkMetrics'
-        temperature:
-          $ref: '#/components/schemas/NMTemperatureMetrics'
-        topProcesses:
-          type: array
-          items:
-            $ref: '#/components/schemas/NMProcessMetrics'
-        psi:
-          $ref: '#/components/schemas/NMPSIMetrics'
-        tcp:
-          $ref: '#/components/schemas/NMTCPMetrics'
-        system:
-          $ref: '#/components/schemas/NMSystemMetrics'
-        vmstat:
-          $ref: '#/components/schemas/NMVMStatMetrics'
-        ntp:
-          $ref: '#/components/schemas/NMNTPMetrics'
-        softnet:
-          $ref: '#/components/schemas/NMSoftnetMetrics'
-    NMPSIMetrics:
-      type: object
-      additionalProperties: false
-      required: [cpuSomePercent, memorySomePercent, memoryFullPercent, ioSomePercent, ioFullPercent]
-      properties:
-        cpuSomePercent:
-          type: number
-        memorySomePercent:
-          type: number
-        memoryFullPercent:
-          type: number
-        ioSomePercent:
-          type: number
-        ioFullPercent:
-          type: number
-    NMProcessMetrics:
-      type: object
-      additionalProperties: false
-      required: [pid, name, user, state, cpuPercent, memPercent, memBytes, threads, startTime, command]
-      properties:
-        pid:
-          type: integer
-        name:
-          type: string
-        user:
-          type: string
-        state:
-          type: string
-        cpuPercent:
-          type: number
-        memPercent:
-          type: number
-        memBytes:
-          type: integer
-        threads:
-          type: integer
-        startTime:
-          type: string
-        command:
-          type: string
-    NMSensorReading:
-      type: object
-      additionalProperties: false
-      required: [name, label, temp]
-      properties:
-        name:
-          type: string
-        label:
-          type: string
-        temp:
-          type: number
-        high:
-          type: number
-        critical:
-          type: number
-    NMSoftnetMetrics:
-      type: object
-      additionalProperties: false
-      required: [dropped, squeezed]
-      properties:
-        dropped:
-          type: integer
-        squeezed:
-          type: integer
-    NMSystemMetrics:
-      type: object
-      additionalProperties: false
-      required: [conntrackEntries, conntrackLimit, filefdAllocated, filefdMaximum, entropyAvailable]
-      properties:
-        conntrackEntries:
-          type: integer
-        conntrackLimit:
-          type: integer
-        filefdAllocated:
-          type: integer
-        filefdMaximum:
-          type: integer
-        entropyAvailable:
-          type: integer
-    NMTCPMetrics:
-      type: object
-      additionalProperties: false
-      required: [currEstab, timeWait, orphan, alloc, inUse, socketsUsed]
-      properties:
-        currEstab:
-          type: integer
-        timeWait:
-          type: integer
-        orphan:
-          type: integer
-        alloc:
-          type: integer
-        inUse:
-          type: integer
-        socketsUsed:
-          type: integer
-    NMTemperatureMetrics:
-      type: object
-      additionalProperties: false
-      required: [cpuTemp, cpuTempMax, sensors]
-      properties:
-        cpuTemp:
-          type: number
-        cpuTempMax:
-          type: number
-        sensors:
-          type: array
-          items:
-            $ref: '#/components/schemas/NMSensorReading'
-    NMVMStatMetrics:
-      type: object
-      additionalProperties: false
-      required: [pgfaultPS, pgmajfaultPS, pswpinPS, pswpoutPS]
-      properties:
-        pgfaultPS:
-          type: number
-        pgmajfaultPS:
-          type: number
-        pswpinPS:
-          type: number
-        pswpoutPS:
-          type: number
     NMNodeMetricsHistoryResponse:
       type: object
       additionalProperties: false
@@ -13280,24 +12877,6 @@ components:
           type: number
         errorCount:
           type: integer
-    NodeSeriesResponse:
-      type: object
-      additionalProperties: false
-      required: [message, data]
-      properties:
-        message:
-          type: string
-        data:
-          type: object
-          additionalProperties: false
-          required: [metric, points]
-          properties:
-            metric:
-              type: string
-            points:
-              type: array
-              items:
-                $ref: '#/components/schemas/NMTimeSeriesPoint'
     APMServiceSeriesResponse:
       type: object
       additionalProperties: false
@@ -16106,6 +15685,9 @@ components:
             $ref: '#/components/schemas/LogServiceCount'
         latestAt:
           type: string
+          format: date-time
+          nullable: true
+          description: 最新一条日志的时间；这 5 分钟里没有日志时为 null
         serviceErrors:
           type: array
           items:

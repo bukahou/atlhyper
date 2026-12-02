@@ -83,7 +83,6 @@ const (
 	mGet    = http.MethodGet // ServeMux 的 GET 模式同时匹配 HEAD
 	mPost   = http.MethodPost
 	mPut    = http.MethodPut
-	mPatch  = http.MethodPatch
 	mDelete = http.MethodDelete
 )
 
@@ -326,13 +325,10 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{$}", nodeMetricsH.List) // 只认带斜杠的这一个路径（旧写法的列表）
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}", nodeMetricsH.Detail)
 	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}/series", observeH.MetricsNodeSeries)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
@@ -541,9 +537,7 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", "ai_autonomy", autonomyH.Put)
-	r.route(mGet, pAISettingsWrite, "/api/v2/ai/providers/{id}", aiProviderH.ProviderHandler) // 单个 Provider 详情
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/{role}", "update", "ai_budget", aiProviderH.BudgetHandler)

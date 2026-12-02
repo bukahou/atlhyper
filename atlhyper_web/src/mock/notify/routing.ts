@@ -72,6 +72,12 @@ export const MOCK_NOTIFY_SMTP: NotifySMTP = {
   updatedAt: "2026-10-01T08:55:00Z",
 };
 
+/** 演示规则指向的接收人（与真实接口一样由「后端」补上名字；演示数据里按上面的接收人清单对出来） */
+const receiversOf = (ids: number[]) => ({
+  receivers: MOCK_NOTIFY_RECEIVERS.filter((r) => ids.includes(r.id)).map(({ id, name, type, enabled }) => ({ id, name, type, enabled })),
+  missingReceiverIds: ids.filter((id) => !MOCK_NOTIFY_RECEIVERS.some((r) => r.id === id)),
+});
+
 export const MOCK_NOTIFY_RULES: NotifyRule[] = [
   {
     id: 1,
@@ -82,6 +88,7 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
     sources: ["incident"],
     minSeverity: "high",
     receiverIds: [1, 2],
+    ...receiversOf([1, 2]),
     groupWaitSeconds: null,
     groupIntervalSeconds: null,
     repeatIntervalSeconds: 3600,
@@ -97,6 +104,7 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
     sources: ["heartbeat"],
     minSeverity: "low",
     receiverIds: [1],
+    ...receiversOf([1]),
     groupWaitSeconds: 0,
     groupIntervalSeconds: null,
     repeatIntervalSeconds: null,
@@ -112,6 +120,7 @@ export const MOCK_NOTIFY_RULES: NotifyRule[] = [
     sources: [],
     minSeverity: "medium",
     receiverIds: [3],
+    ...receiversOf([3]),
     groupWaitSeconds: null,
     groupIntervalSeconds: null,
     repeatIntervalSeconds: null,

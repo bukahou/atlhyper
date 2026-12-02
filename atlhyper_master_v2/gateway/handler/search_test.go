@@ -22,10 +22,10 @@ func (f *fakeSearch) Search(_ context.Context, _ string, text string, limit int)
 	}
 	return &model.SearchResult{Hits: []model.SearchHit{
 		{Kind: "pod", Entity: model.SearchEntity{ResourceKind: "pod", Namespace: "shop", Name: "api-7f"}, Label: "api-7f",
-			Subtitle: model.SearchSubtitle{Code: "pod", Params: map[string]string{"namespace": "shop", "status": "Running"}}, Tone: "crit"},
+			Subtitle: model.SearchSubtitle{Code: "pod", Params: map[string]string{"namespace": "shop", "phase": "Running", "reason": "CrashLoopBackOff"}}, Tone: "crit"},
 		{Kind: "incident", Entity: model.SearchEntity{ID: "inc-1", Namespace: "shop", Name: "api"}, Label: "api",
 			Subtitle: model.SearchSubtitle{Code: "incident", Params: map[string]string{"id": "inc-1"}}},
-	}, Truncated: true}, nil
+	}, Truncated: true, Unavailable: []string{model.SearchSourceIncidents}}, nil
 }
 
 func TestSearch_Responses(t *testing.T) {

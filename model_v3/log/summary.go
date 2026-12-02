@@ -9,7 +9,8 @@ type Summary struct {
 	TotalEntries   int64            `json:"totalEntries"`
 	SeverityCounts map[string]int64 `json:"severityCounts"` // {"ERROR": 10, "WARN": 50, ...}
 	TopServices    []ServiceCount   `json:"topServices"`    // Top 10 服务按日志量排序
-	LatestAt       time.Time        `json:"latestAt"`       // 最新一条日志时间
+	// LatestAt 最新一条日志的时间；这段时间里没有日志（拿不到时间）时为 nil，⛔ 不给零值
+	LatestAt *time.Time `json:"latestAt"`
 
 	// ServiceErrors 按服务的 ERROR 日志数：时间窗与「什么算 ERROR」同 SeverityCounts["ERROR"]，
 	// 按错误数从多到少，只含错误数最多的若干个服务（条数上限由 Agent 的查询定），没有错误的服务不在其中。

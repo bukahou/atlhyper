@@ -26,6 +26,9 @@ func TestNotifyEndpoints_MatchSpec(t *testing.T) {
 	var rule model.NotifyRule
 	contract.Fill(&rule)
 	rule.ID, rule.MinSeverity, rule.Sources = 1, "medium", []string{"incident"}
+	for i := range rule.Receivers {
+		rule.Receivers[i].Type = "email"
+	}
 	svc.rules = map[int64]*model.NotifyRule{1: &rule}
 	var silence model.NotifySilence
 	contract.Fill(&silence)

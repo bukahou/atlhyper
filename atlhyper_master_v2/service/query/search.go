@@ -11,10 +11,14 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
 
 // 事件只在最近这么多起里找
+var searchLog = logger.Module("Search")
+
 const searchIncidentWindow = 300
 
 // SearchQuery ⌘K 搜索（满足 service.QuerySearch）
@@ -48,17 +52,21 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 			hits = append(hits, scoredHit{hit: h, score: s})
 		}
 	}
+	// 一类读失败只少那一类（记日志、在结果里标出来），其余照常搜
+	unavailable := []string{}
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
-		return nil, fmt.Errorf("读快照: %w", err)
-	}
-	if snap != nil {
+		searchLog.Warn("搜索读快照失败，集群资源这一类没搜", "cluster", clusterID, "err", err)
+		unavailable = append(unavailable, model.SearchSourceResources)
+	} else if snap != nil {
 		searchSnapshot(snap, add)
 	}
 	if q.aiopsEngine != nil {
 		incidents, _, err := q.aiopsEngine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Limit: searchIncidentWindow})
 		if err != nil {
-			return nil, fmt.Errorf("读事件: %w", err)
+			searchLog.Warn("搜索读事件失败，事件这一类没搜", "cluster", clusterID, "err", err)
+			unavailable = append(unavailable, model.SearchSourceIncidents)
+			incidents = nil
 		}
 		seenSubject := map[string]bool{}
 		for _, inc := range incidents { // 按开始时间倒序：同一主体只留最近的那起
@@ -72,7 +80,9 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 			add(inc.SubjectName, h)
 		}
 	}
-	return rankHits(hits, limit), nil
+	out := rankHits(hits, limit)
+	out.Unavailable = unavailable
+	return out, nil
 }
 
 func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.SearchHit)) {
@@ -90,12 +100,16 @@ func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.Search
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
+		// 状态与颜色与 Pod 清单同一条规则：给原因代码与阶段，页面用同一张文案表翻译（不给 K8s 原文）
 		tone := ""
-		if !p.IsRunning() && !p.IsSucceeded() {
+		switch convert.PodStatusLevel(p) {
+		case model.StatusError:
 			tone = "crit"
+		case model.StatusWarning:
+			tone = "warn"
 		}
 		add(p.GetName(), model.SearchHit{Kind: model.SearchPod, Entity: model.SearchEntity{ResourceKind: "pod", Namespace: p.GetNamespace(), Name: p.GetName()},
-			Label: p.GetName(), Subtitle: subtitle("pod", "namespace", p.GetNamespace(), "status", p.DisplayStatus()), Tone: tone})
+			Label: p.GetName(), Subtitle: subtitle("pod", "namespace", p.GetNamespace(), "phase", p.Status.Phase, "reason", convert.PodStatusReason(p)), Tone: tone})
 	}
 	for i := range snap.Nodes {
 		n := &snap.Nodes[i]
@@ -183,7 +197,7 @@ func rankHits(hits []scoredHit, limit int) *model.SearchResult {
 		}
 		return key(a.hit) < key(b.hit)
 	})
-	out := &model.SearchResult{Hits: []model.SearchHit{}}
+	out := &model.SearchResult{Hits: []model.SearchHit{}, Unavailable: []string{}}
 	for i, h := range list {
 		if i == limit {
 			out.Truncated = true

@@ -204,7 +204,9 @@ type RightsizingItem struct {
 	Suggestion *RightsizingSuggestion `json:"suggestion"`
 	Verdict    string                 `json:"verdict"`
 	// Planable 能不能直接生成方案（方案目前只能改 Deployment）
-	Planable  bool    `json:"planable"`
+	Planable bool `json:"planable"`
+	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
+	PlanOpen  bool    `json:"planOpen"`
 	DataHours float64 `json:"dataHours"` // 实际用量覆盖了多少小时
 }
 

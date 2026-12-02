@@ -27,6 +27,7 @@ func filledIncident() aiops.Incident {
 	contract.Fill(&inc, aiops.StateIncident)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
+	inc.OwnerStatus = aiops.OwnerClaimed
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
 	}
@@ -47,6 +48,10 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	detail.Incident = inc
 	// 规格里是枚举的纯字符串字段：填合法值
 	detail.EvidenceStatus = "recorded"
+	detail.Verdict.Template, detail.Verdict.MemberNoun, detail.Verdict.Suffix = "some_members", "pod", "unavailable_percent"
+	for i := range detail.Members {
+		detail.Members[i].StatusTone = "ok"
+	}
 	if detail.Headline != nil {
 		detail.Headline.Signal = "restarts"
 	}
