@@ -31,6 +31,8 @@ type ClusterSnapshot struct {
 	// 网络
 	Services  []Service `json:"services"`
 	Ingresses []Ingress `json:"ingresses"`
+	// Routes 对外域名 → 后端服务（HTTPRoute 与 Ingress 合并）；旧版 Agent 不带
+	Routes []HostRoute `json:"routes,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`

@@ -251,7 +251,7 @@ func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot
 func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.ClusterSnapshot) []kindCollector {
 	opts := model.ListOptions{}
 	type snap = cluster.ClusterSnapshot
-	return []kindCollector{
+	collectors := []kindCollector{
 		collectorFor("pods", true, snapshot,
 			func(c *snap) *[]cluster.Pod { return &c.Pods },
 			func() ([]cluster.Pod, error) { return s.podRepo.List(ctx, "", opts) }),
@@ -313,6 +313,19 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 			func(c *snap) *[]cluster.ServiceAccount { return &c.ServiceAccounts },
 			func() ([]cluster.ServiceAccount, error) { return s.serviceAccountRepo.List(ctx, "", opts) }),
 	}
+	if s.routeRepo != nil {
+		// 对外域名 → 后端（HTTPRoute 与 Ingress 合并）：Master 的路由映射只看 Ingress 时，用 Gateway API 的集群一个域名都认不到
+		collectors = append(collectors, collectorFor("routes", false, snapshot,
+			func(c *snap) *[]cluster.HostRoute { return &c.Routes },
+			func() ([]cluster.HostRoute, error) {
+				hostBackends, err := s.routeRepo.GetHostBackends(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return cluster.HostRoutesFrom(hostBackends), nil
+			}))
+	}
+	return collectors
 }
 
 // calculateNamespaceResources 统计每个 Namespace 的资源数量
