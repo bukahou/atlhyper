@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 func TestPostmortemTool_ValidatesAndKeeps(t *testing.T) {
@@ -44,5 +46,15 @@ func TestPostmortemUserPrompt_Times(t *testing.T) {
 		if !strings.Contains(p, want) {
 			t.Errorf("用户消息里应有 %q", want)
 		}
+	}
+}
+
+// 模型没交复盘稿：归为「没交报告」（ai_no_report），⛔ 不说成模型服务出错
+func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
+	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	e := NewEnricher(repo, nil, &textOnlyAIService{newMockAIService(`{}`)})
+	_, err := e.DraftPostmortem(context.Background(), "inc-test-001", model.PostmortemTimes{})
+	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
+		t.Errorf("没交稿应归为没交报告：%v（%s）", err, ai.ErrorCode(err))
 	}
 }
