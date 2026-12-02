@@ -33,11 +33,13 @@ func (f fakeServiceList) GetServiceDetail(_ context.Context, _, ns, name string)
 
 func TestServices_Responses(t *testing.T) {
 	ok := &model.ServiceListView{
-		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
+		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
 			Pods:   &model.ServicePods{Ready: 2, Total: 3},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
 			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}},
-			{Name: "batch", Namespace: "ops", Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}}},
+			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}}},
+		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
+			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}}},
 		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}}},
 	}
 	for name, c := range map[string]struct {

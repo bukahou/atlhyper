@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 服务列表（/next/services）：命名空间标签（个数由后端给）、列表 / 依赖图切换、全部服务（按影响排序）。
+ * 服务列表（/next/services）：命名空间标签（个数由后端给）、列表 / 依赖图切换、全部服务（按影响排序），
+ * 下面另列没有链路数据的服务（命名空间标签同样筛它）。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ServicesTable } from "@/ui/services/ServicesTable";
+import { UntracedServicesTable } from "@/ui/services/UntracedServicesTable";
 
 export default function ServicesPage() {
   const { t } = useI18n();
@@ -63,6 +65,18 @@ export default function ServicesPage() {
           {(d) => {
             const rows = ns ? d.items.filter((r) => r.namespace === ns) : d.items;
             return rows.length === 0 ? <div className="empty">{s.noMatch}</div> : <ServicesTable rows={rows} />;
+          }}
+        </QueryBlock>
+      </Card>
+      <Card
+        title={s.untraced.title}
+        aside={query.data ? <span>{fill(s.untraced.aside, { count: query.data.untraced.length })}</span> : null}
+        className="c12"
+      >
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.untraced.length === 0} empty={s.untraced.empty}>
+          {(d) => {
+            const rows = ns ? d.untraced.filter((r) => r.namespace === ns) : d.untraced;
+            return rows.length === 0 ? <div className="empty">{s.untraced.noMatch}</div> : <UntracedServicesTable rows={rows} />;
           }}
         </QueryBlock>
       </Card>

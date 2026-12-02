@@ -88,6 +88,7 @@ const (
 	CodeServiceAffected     = "service.affected"       // {}
 	CodeServiceOK           = "service.ok"             // {p95Ms}
 	CodeServiceUnknown      = "service.unknown"        // {p95Ms}
+	CodeServiceUntraced     = "service.untraced"       // 没有链路数据
 	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
@@ -258,7 +259,7 @@ func AllCodes() []string {
 		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
-		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,

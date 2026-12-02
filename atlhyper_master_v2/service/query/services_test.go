@@ -72,13 +72,56 @@ func TestServiceListView(t *testing.T) {
 	if ns := got.Facets.Namespaces; len(ns) != 2 || ns[0] != (model.NamespaceFacet{Name: "shop", Count: 2}) || ns[1].Name != "ops" {
 		t.Errorf("命名空间按个数从多到少：%+v", ns)
 	}
+	for _, r := range got.Items {
+		if !r.Traced {
+			t.Errorf("链路里的服务 traced 为 true：%s", r.Name)
+		}
+	}
+	if got.Untraced == nil || len(got.Untraced) != 0 {
+		t.Errorf("同名 Service 没有选择器时不算没有链路的服务；没有时为空数组：%+v", got.Untraced)
+	}
+}
+
+// 没有链路数据的服务：带选择器、链路里没有的 K8s Service，另列一组，按命名空间、名字排
+func TestServiceListView_Untraced(t *testing.T) {
+	sel := map[string]string{"app": "x"}
+	svc := func(ns, name string, selector map[string]string) cluster.Service {
+		return cluster.Service{Summary: cluster.ServiceSummary{Namespace: ns, Name: name}, Selector: selector,
+			Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 1, Total: 2}}}
+	}
+	snap := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{svc("shop", "checkout", sel), svc("ops", "worker", sel), svc("ops", "controller", sel), svc("ops", "external", nil), svc("argo", "server", sel)},
+		OTel:     &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 1, SpanCount: 1, SuccessRate: 1}}},
+	}
+	got := serviceListView(snap, nil)
+	if len(got.Items) != 1 || got.Items[0].Name != "checkout" {
+		t.Fatalf("链路里的服务照旧：%+v", got.Items)
+	}
+	names := []string{}
+	for _, r := range got.Untraced {
+		names = append(names, r.Namespace+"/"+r.Name)
+		if r.Traced || r.Pods == nil || *r.Pods != (model.ServicePods{Ready: 1, Total: 2}) || r.Status.Code != model.ServiceUnknown || r.Series.RPS == nil {
+			t.Errorf("没有链路的一行：%+v", r)
+		}
+	}
+	if len(names) != 3 || names[0] != "argo/server" || names[1] != "ops/controller" || names[2] != "ops/worker" {
+		t.Errorf("链路里没有、带选择器的 Service，按命名空间、名字排：%v", names)
+	}
+	if ns := got.Facets.Namespaces; len(ns) != 1 || ns[0].Name != "shop" {
+		t.Errorf("命名空间标签只数链路里的服务：%+v", ns)
+	}
 }
 
 func TestServicesQuery_NoTraceData(t *testing.T) {
 	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, nil)
 	v, err := q.ListServiceRows(t.Context(), "c1")
-	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil {
+	if err != nil || v == nil || len(v.Items) != 0 || v.Items == nil || v.Facets.Namespaces == nil || v.Untraced == nil {
 		t.Errorf("有快照但没有链路数据：空列表，不是 nil：%+v %v", v, err)
+	}
+	withSvc := &cluster.ClusterSnapshot{Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "c"}}}}
+	q2 := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": withSvc}}, nil)
+	if d, err := q2.GetServiceDetail(t.Context(), "c1", "ops", "controller"); err != nil || d == nil || d.Service.Traced {
+		t.Errorf("快照里完全没有链路数据时，有同名 Service 的详情照样能取：%+v %v", d, err)
 	}
 	m, err := q.GetServiceMap(t.Context(), "c1")
 	if err != nil || m == nil || len(m.Nodes) != 0 || m.Nodes == nil || m.Edges == nil {

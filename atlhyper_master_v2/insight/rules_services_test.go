@@ -35,7 +35,7 @@ func TestServicesInsight(t *testing.T) {
 
 func TestServiceInsight(t *testing.T) {
 	slow := serviceInsight(&model.ServiceDetailView{
-		Service: model.ServiceRow{P95Ms: 1820, Status: stSlow, Pods: &model.ServicePods{Ready: 2, Total: 3}},
+		Service: model.ServiceRow{Traced: true, P95Ms: 1820, Status: stSlow, Pods: &model.ServicePods{Ready: 2, Total: 3}},
 		Callees: []model.ServiceCall{{Name: "inventory-db", TimeSharePct: 92}},
 	})
 	codes := []string{slow.Headline.Code}
@@ -46,15 +46,19 @@ func TestServiceInsight(t *testing.T) {
 		t.Errorf("变慢：%v", codes)
 	}
 	ok := serviceInsight(&model.ServiceDetailView{
-		Service:    model.ServiceRow{P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Service:    model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", P95Ms: 410}},
 	})
 	if ok.Headline.Code != CodeServiceOK || len(ok.Detail) != 1 || ok.Detail[0].Code != CodeServiceSlowestOp || ok.Tone != model.ToneOK {
 		t.Errorf("正常时说最慢的接口：%+v %+v", ok.Headline, ok.Detail)
 	}
-	notReady := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Status: stOK, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
+	notReady := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Traced: true, Status: stOK, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
 	if notReady.Tone != model.ToneWarn {
 		t.Errorf("有 Pod 没就绪时语气是注意：%s", notReady.Tone)
+	}
+	untraced := serviceInsight(&model.ServiceDetailView{Service: model.ServiceRow{Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, Pods: &model.ServicePods{Ready: 1, Total: 2}}})
+	if untraced.Headline.Code != CodeServiceUntraced || len(untraced.Detail) != 1 || untraced.Detail[0].Code != CodeServicePodsNotReady {
+		t.Errorf("没有链路数据：不报 P95，只说没有链路与 Pod 的情况：%+v %+v", untraced.Headline, untraced.Detail)
 	}
 }
 

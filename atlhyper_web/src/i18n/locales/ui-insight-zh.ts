@@ -55,6 +55,7 @@ export const insightZh = {
     "service.affected": "它自己没有异常，风险是依赖传过来的。",
     "service.ok": "一切正常，P95 是 {p95Ms}。",
     "service.unknown": "AtlHyper 还没有它的风险数据。P95 是 {p95Ms}。",
+    "service.untraced": "它没有链路数据：请求量、延迟和调用关系要接入链路后才有。运行时、剖析和 K8s 信息照常可看。",
     "service.time_in": "时间主要花在调用 {callee} 上（{pct}%）。",
     "service.pods_not_ready": "{total} 个 Pod 里只有 {ready} 个就绪。",
     "service.slowest_op": "最慢的接口是 {operation}（P95 {p95Ms}）。",

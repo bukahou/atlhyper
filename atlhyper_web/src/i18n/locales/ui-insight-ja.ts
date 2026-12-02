@@ -54,6 +54,7 @@ export const insightJa: typeof insightZh = {
     "service.affected": "このサービス自体に異常はなく、リスクは依存先から伝わってきたものです。",
     "service.ok": "すべて正常です。P95 は {p95Ms} です。",
     "service.unknown": "AtlHyper にはまだこのサービスのリスクデータがありません。P95 は {p95Ms} です。",
+    "service.untraced": "このサービスにはトレースデータがありません。リクエスト数・レイテンシ・呼び出し関係はトレースを導入すると表示されます。ランタイム・プロファイル・K8s 情報は通常どおり見られます。",
     "service.time_in": "時間の多くは {callee} の呼び出しに使われています（{pct}%）。",
     "service.pods_not_ready": "{total} 個の Pod のうち準備完了は {ready} 個だけです。",
     "service.slowest_op": "最も遅いエンドポイントは {operation}（P95 {p95Ms}）です。",

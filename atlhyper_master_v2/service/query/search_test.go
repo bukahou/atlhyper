@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -40,5 +41,23 @@ func TestSearchSnapshot(t *testing.T) {
 	searchSnapshot(snap, func(name string, h model.SearchHit) { got = append(got, h) })
 	if len(got) != 2 || got[0].Kind != model.SearchNode || got[0].Tone != "crit" || got[1].Kind != model.SearchIngress {
 		t.Errorf("节点没就绪标出来、入口域名去重：%+v", got)
+	}
+
+	withSvc := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{
+			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "c"}},
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "s"}},
+			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "external"}},
+		},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Namespace: "shop", Name: "checkout"}}},
+	}
+	var svcHits []string
+	searchSnapshot(withSvc, func(name string, h model.SearchHit) {
+		if h.Kind == model.SearchService {
+			svcHits = append(svcHits, h.Entity.Namespace+"/"+h.Entity.Name)
+		}
+	})
+	if len(svcHits) != 2 || svcHits[0] != "shop/checkout" || svcHits[1] != "ops/controller" {
+		t.Errorf("服务：链路里的，加上没有链路、带选择器的 K8s Service（各一次）：%v", svcHits)
 	}
 }

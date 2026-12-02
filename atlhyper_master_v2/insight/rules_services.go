@@ -68,7 +68,7 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 	return out
 }
 
-// buildService 服务详情：是它自己慢还是被下游拖累，时间花在哪个下游上，Pod 有没有没就绪的；key = namespace/name
+// buildService 服务详情：是它自己慢还是被下游拖累，时间花在哪个下游上，Pod 有没有没就绪的；没有链路数据时只说这一点与 Pod；key = namespace/name
 func buildService(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
 	k, ok := parseResourceKey("service:" + req.Key)
 	if !ok || k.namespace == "" {
@@ -87,12 +87,14 @@ func buildService(ctx context.Context, src ServicesSource, req Request) (*model.
 func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	st := d.Service.Status
 	out := &model.Insight{Tone: st.Tone}
-	switch st.Code {
-	case model.ServiceSlow:
+	switch {
+	case !d.Service.Traced:
+		out.Headline = model.NewPhrase(CodeServiceUntraced, nil)
+	case st.Code == model.ServiceSlow:
 		out.Headline = model.NewPhrase(CodeServiceSlow, map[string]any{"p95Ms": d.Service.P95Ms, "errorPct": d.Service.ErrorPct})
-	case model.ServiceAffected:
+	case st.Code == model.ServiceAffected:
 		out.Headline = model.NewPhrase(CodeServiceAffected, nil)
-	case model.ServiceOK:
+	case st.Code == model.ServiceOK:
 		out.Headline = model.NewPhrase(CodeServiceOK, map[string]any{"p95Ms": d.Service.P95Ms})
 	default:
 		out.Headline = model.NewPhrase(CodeServiceUnknown, map[string]any{"p95Ms": d.Service.P95Ms})

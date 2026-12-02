@@ -1,5 +1,6 @@
 // atlhyper_master_v2/service/query/services.go
-// 新界面的服务列表：链路数据里的服务 + 最近 1 小时的曲线 + 同名 Service 后面的 Pod + AIOps 风险给出的状态，按影响排序
+// 新界面的服务列表：链路数据里的服务 + 最近 1 小时的曲线 + 同名 Service 后面的 Pod + AIOps 风险给出的状态，按影响排序；
+// 另列没有链路数据的服务（带选择器的 K8s Service）
 package query
 
 import (
@@ -68,7 +69,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		a := &snap.OTel.APMServices[i]
 		key := a.Namespace + "/" + a.Name
 		risk := risks[aiops.EntityKey(a.Namespace, "service", a.Name)]
-		row := serviceRow(a, series[key], k8sSvc[key], risk)
+		row := serviceRow(a.Namespace, a.Name, a, series[key], k8sSvc[key], risk)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -95,9 +96,13 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		return a.row.RPS > b.row.RPS
 	})
 
-	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}}}
+	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}}}
 	for i := range rows {
 		out.Items[i] = rows[i].row
+	}
+	for _, s := range untracedServices(snap) {
+		ns, name := s.Summary.Namespace, s.Summary.Name
+		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, s, risks[aiops.EntityKey(ns, "service", name)]))
 	}
 	for ns, n := range nsCount {
 		out.Facets.Namespaces = append(out.Facets.Namespaces, model.NamespaceFacet{Name: ns, Count: n})
@@ -112,15 +117,17 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	return out
 }
 
-func serviceRow(a *apm.APMService, ts *cluster.APMServiceTimeSeries, svc *cluster.Service, risk *aiops.EntityRisk) model.ServiceRow {
+func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, svc *cluster.Service, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
-		Name: a.Name, Namespace: a.Namespace, RPS: a.RPS,
-		ErrorPct: round2((1 - a.SuccessRate) * 100), P50Ms: a.P50Ms, P95Ms: a.P95Ms, P99Ms: a.P99Ms,
+		Name: name, Namespace: ns,
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}
-	if a.SpanCount == 0 {
-		row.ErrorPct = 0
+	if a != nil {
+		row.Traced, row.RPS, row.P50Ms, row.P95Ms, row.P99Ms = true, a.RPS, a.P50Ms, a.P95Ms, a.P99Ms
+		if a.SpanCount > 0 {
+			row.ErrorPct = round2((1 - a.SuccessRate) * 100)
+		}
 	}
 	if ts != nil {
 		pts := ts.Points
@@ -136,6 +143,33 @@ func serviceRow(a *apm.APMService, ts *cluster.APMServiceTimeSeries, svc *cluste
 		row.Pods = convert.ServicePods(svc.Backends)
 	}
 	return row
+}
+
+// isK8sService 带选择器的 K8s Service 才算服务：没有选择器的（ExternalName、手配 Endpoints）不指向集群里的 Pod
+func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
+
+// untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
+func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
+	traced := map[string]bool{}
+	if snap.OTel != nil {
+		for _, a := range snap.OTel.APMServices {
+			traced[a.Namespace+"/"+a.Name] = true
+		}
+	}
+	var out []*cluster.Service
+	for i := range snap.Services {
+		s := &snap.Services[i]
+		if isK8sService(s) && !traced[s.Summary.Namespace+"/"+s.Summary.Name] {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Summary.Namespace != out[j].Summary.Namespace {
+			return out[i].Summary.Namespace < out[j].Summary.Namespace
+		}
+		return out[i].Summary.Name < out[j].Summary.Name
+	})
+	return out
 }
 
 // ServiceStatus 服务的状态：中风险及以上时，自己有异常信号的是 slow，只有传播来的风险是 affected；没有风险数据为 unknown

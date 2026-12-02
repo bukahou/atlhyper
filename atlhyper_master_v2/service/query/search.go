@@ -76,11 +76,17 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 }
 
 func searchSnapshot(snap *cluster.ClusterSnapshot, add func(string, model.SearchHit)) {
+	service := func(ns, name string) {
+		add(name, model.SearchHit{Kind: model.SearchService, Entity: model.SearchEntity{Namespace: ns, Name: name}, Label: name,
+			Subtitle: subtitle("service", "namespace", ns)})
+	}
 	if snap.OTel != nil {
 		for _, s := range snap.OTel.APMServices {
-			add(s.Name, model.SearchHit{Kind: model.SearchService, Entity: model.SearchEntity{Namespace: s.Namespace, Name: s.Name}, Label: s.Name,
-				Subtitle: subtitle("service", "namespace", s.Namespace)})
+			service(s.Namespace, s.Name)
 		}
+	}
+	for _, s := range untracedServices(snap) {
+		service(s.Summary.Namespace, s.Summary.Name)
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]

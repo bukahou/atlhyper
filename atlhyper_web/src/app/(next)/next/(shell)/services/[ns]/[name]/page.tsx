@@ -2,7 +2,7 @@
 
 /**
  * 服务详情（/next/services/{namespace}/{name}?tab=）：标题与状态、页签（概览、接口、运行时、K8s 事件、配置），
- * 整页数据来自一个详情接口；最近的变更按同名工作负载取。
+ * 整页数据来自一个详情接口；最近的变更按同名工作负载取。没有链路数据的服务标题旁标出来，链路那几块显示各自的空状态。
  */
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -59,6 +59,7 @@ export default function ServiceDetailPage() {
     <span className="row wrap">
       <span className="mono">{name}</span>
       {status && <Pill tone={toneOf(status.tone)}>{s.status[status.code] ?? status.code}</Pill>}
+      {detail && !detail.service.traced && <Tag>{s.untraced.tag}</Tag>}
       <Tag line>{ns}</Tag>
       {w && <Tag line>{fill(d.workloadTag, { kind: t.ui.resources.kinds[w.kind] ?? w.kind, ready: w.ready, desired: w.desired })}</Tag>}
     </span>
