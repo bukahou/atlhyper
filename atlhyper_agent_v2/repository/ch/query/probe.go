@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
@@ -348,4 +349,127 @@ func (r *probeRepository) CountResponses(ctx context.Context, since time.Duratio
 		out[host] = c
 	}
 	return out, rows.Err()
+}
+
+// probeSlotExpr 分段的时间列：bucket = 0 时整段是一格（零值时刻）
+func probeSlotExpr(bucket time.Duration) string {
+	if bucket <= 0 {
+		return "toDateTime(0)"
+	}
+	return fmt.Sprintf("toStartOfInterval(TimeUnix, INTERVAL %d SECOND)", sinceSeconds(bucket))
+}
+
+// ResponsesBySlot 见 ProbeCounter
+func (r *probeRepository) ResponsesBySlot(ctx context.Context, since, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeResponses, error) {
+	skips := newScanSkips("probeResponsesBySlot")
+	defer skips.report()
+	where, args := probeWhere(ProbeMetricStatus, "", since)
+	q := fmt.Sprintf(`
+		SELECT Attributes['%[1]s'] AS host, %[6]s AS slot,
+		       countIf(Attributes['%[2]s'] = '2xx'), countIf(Attributes['%[2]s'] = '3xx'),
+		       countIf(Attributes['%[2]s'] = '4xx'), countIf(Attributes['%[2]s'] = '5xx')
+		FROM otel_metrics_gauge
+		WHERE %[3]s AND Attributes['%[4]s'] = ''
+		GROUP BY host, slot
+		LIMIT %[5]d`,
+		ProbeAttrHost, ProbeAttrStatusClass, where, ProbeAttrErrorType, probeRowLimit, probeSlotExpr(bucket))
+	rows, err := r.client.Query(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query probe responses by slot: %w", err)
+	}
+	defer rows.Close()
+	out := map[repository.ProbeSlot]repository.ProbeResponses{}
+	for rows.Next() {
+		var slot repository.ProbeSlot
+		var c repository.ProbeResponses
+		if err := rows.Scan(&slot.Host, &slot.At, &c.Class2, &c.Class3, &c.Class4, &c.Class5); err != nil {
+			skips.add(err)
+			continue
+		}
+		if bucket <= 0 {
+			slot.At = time.Time{}
+		}
+		out[slot] = c
+	}
+	return out, rows.Err()
+}
+
+// buildProbeDurationsQuery 每个域名（每段）总耗时落在各边界以内的次数、总次数与耗时之和；边界作为参数
+func buildProbeDurationsQuery(where string, bounds int, bucket time.Duration) string {
+	cols := make([]string, bounds)
+	for i := range cols {
+		cols[i] = "countIf(Value <= ?)"
+	}
+	return fmt.Sprintf(`
+		SELECT Attributes['%[1]s'] AS host, %[2]s AS slot, %[3]s, count(), sum(Value)
+		FROM otel_metrics_gauge
+		WHERE %[4]s AND Attributes['%[5]s'] = '%[6]s'
+		GROUP BY host, slot
+		LIMIT %[7]d`,
+		ProbeAttrHost, probeSlotExpr(bucket), strings.Join(cols, ", "), where, ProbeAttrPhase, ProbePhaseTotal, probeRowLimit)
+}
+
+// Durations 见 ProbeCounter。耗时指标不带结果，没收到回应的那几次也在里面；扣的时候按桶夹到 0
+func (r *probeRepository) Durations(ctx context.Context, since time.Duration, previous bool, bounds []float64, bucket time.Duration) (map[repository.ProbeSlot]repository.ProbeDurations, error) {
+	if len(bounds) == 0 {
+		return map[repository.ProbeSlot]repository.ProbeDurations{}, nil
+	}
+	skips := newScanSkips("probeDurations")
+	defer skips.report()
+	window := since
+	if previous && bucket <= 0 {
+		window = 2 * since
+	}
+	where, whereArgs := probeWhere(ProbeMetricDuration, "", window)
+	if previous && bucket <= 0 {
+		where += fmt.Sprintf(" AND TimeUnix < now() - INTERVAL %d SECOND", sinceSeconds(since))
+	}
+	// 参数顺序与 SQL 里 ? 出现的顺序一致：先是 SELECT 里的各边界，再是 WHERE
+	args := make([]any, 0, len(bounds)+len(whereArgs))
+	for _, b := range bounds {
+		args = append(args, b)
+	}
+	args = append(args, whereArgs...)
+	rows, err := r.client.Query(ctx, buildProbeDurationsQuery(where, len(bounds), bucket), args...)
+	if err != nil {
+		return nil, fmt.Errorf("query probe durations: %w", err)
+	}
+	defer rows.Close()
+	out := map[repository.ProbeSlot]repository.ProbeDurations{}
+	for rows.Next() {
+		var slot repository.ProbeSlot
+		cum := make([]uint64, len(bounds))
+		var total uint64
+		var sum float64
+		dest := []any{&slot.Host, &slot.At}
+		for i := range cum {
+			dest = append(dest, &cum[i])
+		}
+		dest = append(dest, &total, &sum)
+		if err := rows.Scan(dest...); err != nil {
+			skips.add(err)
+			continue
+		}
+		if bucket <= 0 {
+			slot.At = time.Time{}
+		}
+		out[slot] = repository.ProbeDurations{Buckets: perBucket(cum, total), Sum: sum}
+	}
+	return out, rows.Err()
+}
+
+// perBucket 「边界以内的次数」（累计）→ 每桶的次数，最后一格是超出最后边界的
+func perBucket(cum []uint64, total uint64) []int64 {
+	out := make([]int64, len(cum)+1)
+	var prev uint64
+	for i, c := range cum {
+		if c >= prev {
+			out[i] = int64(c - prev)
+		}
+		prev = c
+	}
+	if total >= prev {
+		out[len(cum)] = int64(total - prev)
+	}
+	return out
 }

@@ -11,6 +11,7 @@
 package snapshot
 
 import (
+	"AtlHyper/atlhyper_agent_v2/repository"
 	"context"
 	"time"
 
@@ -90,12 +91,12 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		log.Warn("SLO 窗口 previous 查询失败", "window", wc.key, "err", err)
 		return nil
 	}
-	s.subtractProbes(windowCtx, wc, current, previous)
 	history, err := s.dashboardRepo.GetIngressSLOHistory(windowCtx, wc.since, wc.bucket)
 	if err != nil {
 		log.Warn("SLO 窗口 history 查询失败", "window", wc.key, "err", err)
 		return nil
 	}
+	s.subtractProbes(windowCtx, wc, current, previous, history)
 
 	// 服务网格 SLO 已移除：SLO 只做 ingress 外部视角，
 	// 服务间调用质量由 APM 承担。
@@ -106,9 +107,11 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 	}
 }
 
-// subtractProbes 当前与上一周期都扣掉 AtlHyper 自己的外部探测（见 query.SubtractProbeResponses）。
-// 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）
-func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO) {
+// subtractProbes 当前与上一周期、历史曲线都扣掉 AtlHyper 自己的外部探测
+// （次数与延迟分布，见 query.SubtractProbeResponses / SubtractProbeHistory）。
+// 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）；
+// 耗时查不到时只扣次数
+func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO, history []slo.SLOHistoryPoint) {
 	if s.probeCounter == nil || s.routeRepo == nil {
 		return
 	}
@@ -116,6 +119,17 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 	if err != nil {
 		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
 		return
+	}
+	bounds := chquery.LatencyBounds(current)
+	// 历史用当前窗口的条目对域名：先扣历史（条目的 ServiceKey 不会变，扣次数不影响对应关系）
+	if slotCounts, err := s.probeCounter.ResponsesBySlot(ctx, wc.since, wc.bucket); err != nil {
+		log.Warn("查各段的探测次数失败，SLO 历史没扣探测请求", "window", wc.key, "err", err)
+	} else {
+		slotDurations, err := s.probeCounter.Durations(ctx, wc.since, false, bounds, wc.bucket)
+		if err != nil {
+			log.Warn("查各段的探测耗时失败，SLO 历史只扣次数", "window", wc.key, "err", err)
+		}
+		chquery.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
 	}
 	for _, part := range []struct {
 		items    []slo.IngressSLO
@@ -126,7 +140,16 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 			log.Warn("查探测次数失败，SLO 没扣探测请求", "window", wc.key, "previous", part.previous, "err", err)
 			continue
 		}
-		chquery.SubtractProbeResponses(part.items, counts, backends, wc.since)
+		var byHost map[string]repository.ProbeDurations
+		if d, err := s.probeCounter.Durations(ctx, wc.since, part.previous, bounds, 0); err != nil {
+			log.Warn("查探测耗时失败，SLO 延迟分布没扣探测请求", "window", wc.key, "previous", part.previous, "err", err)
+		} else {
+			byHost = make(map[string]repository.ProbeDurations, len(d))
+			for slot, v := range d {
+				byHost[slot.Host] = v
+			}
+		}
+		chquery.SubtractProbeResponses(part.items, counts, byHost, backends, wc.since)
 	}
 }
 

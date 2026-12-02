@@ -559,8 +559,9 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 			point.ErrorRate = roundTo(float64(d.totalErrors)/float64(d.totalReqs)*100, 2)
 		}
 		if hist, ok := latencyByBucket[key]; ok {
-			point.P95Ms = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.95)*1000, 2)
-			point.P99Ms = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.99)*1000, 2)
+			// 契约桶已是毫秒，不再 ×1000（同 histToLatency）；桶带上，扣探测后重算用
+			_, _, p95, p99, buckets := histToLatency(hist)
+			point.P95Ms, point.P99Ms, point.LatencyBuckets = p95, p99, buckets
 		}
 		result = append(result, point)
 	}
