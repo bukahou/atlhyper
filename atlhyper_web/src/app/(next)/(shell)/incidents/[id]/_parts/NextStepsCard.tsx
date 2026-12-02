@@ -6,22 +6,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { useCan } from "@/hooks/useCan";
 import { plansQuery } from "@/queries/plans";
 import { Card } from "@/ui/primitives/layout";
 import { PlanList } from "@/ui/plans/PlanList";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { Locked } from "@/ui/states/Locked";
 
 export function NextStepsCard({ incidentId }: { incidentId: string }) {
   const { t } = useI18n();
   const s = t.ui.incidents.plans;
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(plansQuery(clusterId, incidentId));
+  const can = useCan();
+  // 方案与指令历史同一条权限（1 级）
+  const allowed = can("commands.read");
+  const query = useQuery({ ...plansQuery(clusterId, incidentId), enabled: allowed && clusterId !== "" && incidentId !== "" });
 
   return (
     <Card title={s.title} aside={<span>{s.hint}</span>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.none}>
-        {(plans) => <PlanList plans={plans} />}
-      </QueryBlock>
+      {allowed ? (
+        <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.none}>
+          {(plans) => <PlanList plans={plans} />}
+        </QueryBlock>
+      ) : (
+        <Locked need="commands.read" />
+      )}
     </Card>
   );
 }

@@ -89,6 +89,15 @@ func (h *ProbesHandler) Config(w http.ResponseWriter, r *http.Request) {
 		writeProbeError(w, err)
 		return
 	}
+	if out != nil && !CanSeeOperators(r) {
+		cp := *out
+		cp.Items = make([]model.ProbeTargetView, len(out.Items))
+		for i, it := range out.Items {
+			it.UpdatedBy = ""
+			cp.Items[i] = it
+		}
+		out = &cp
+	}
 	WriteJSON(w, http.StatusOK, out)
 }
 

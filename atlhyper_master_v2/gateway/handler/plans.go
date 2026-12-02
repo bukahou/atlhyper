@@ -39,7 +39,9 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 			WriteError(w, http.StatusInternalServerError, "读取方案失败")
 			return
 		}
-		out.Plans = plans
+		for _, p := range plans {
+			out.Plans = append(out.Plans, redactPlan(r, p))
+		}
 	}
 	WriteJSON(w, http.StatusOK, out)
 }
@@ -87,6 +89,11 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 	case err != nil:
 		WriteError(w, http.StatusInternalServerError, "处理方案失败")
 	default:
-		WriteJSON(w, http.StatusOK, plan)
+		WriteJSON(w, http.StatusOK, redactPlan(r, plan))
 	}
+}
+
+// redactPlan 按看的人的权限裁掉操作人与 AI 写的标题、理由
+func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
+	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r))
 }

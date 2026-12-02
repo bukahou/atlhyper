@@ -8,7 +8,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
-	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -44,7 +43,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, msg)
 		return
 	}
-	in.WithActor = middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermCommandsRead)
+	in.WithActor = CanSeeOperators(r)
 	out, err := h.svc.ListChanges(r.Context(), in)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "读取变更失败")

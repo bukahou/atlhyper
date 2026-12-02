@@ -56,7 +56,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 {Math.round(x.peakRisk)}
               </MeterValue>
             ),
-            owner: <span className={x.owner ? undefined : "mut2"}>{x.owner?.name ?? "—"}</span>,
+            owner: <span className={x.owner ? undefined : "mut2"}>{x.owner ? x.owner.name || s.owner.someone : "—"}</span>,
             postmortem: x.postmortemStatus ? <span className={x.postmortemStatus === "none" ? "hot" : x.postmortemStatus === "skipped" ? "mut2" : undefined}>{s.postmortem.status[x.postmortemStatus] ?? x.postmortemStatus}</span> : <span className="mut2">—</span>,
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },

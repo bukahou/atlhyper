@@ -76,6 +76,17 @@ func (h *CapacityHandler) Rightsizing(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, http.StatusInternalServerError, "读申请与实际失败")
 		return
 	}
+	// 这张表 0 级可看；表里附带的方案与 /plans 同一条权限
+	if out != nil {
+		cp := *out
+		cp.Plans = make([]model.ActionPlan, 0, len(out.Plans))
+		if CanSeeOperators(r) {
+			for i := range out.Plans {
+				cp.Plans = append(cp.Plans, *redactPlan(r, &out.Plans[i]))
+			}
+		}
+		out = &cp
+	}
 	WriteJSON(w, http.StatusOK, out)
 }
 

@@ -389,7 +389,7 @@ paths:
     get:
       operationId: listPlans
       summary: 方案列表（可按事件筛；事件详情的「下一步」）
-      x-permission: aiops.read
+      x-permission: commands.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - name: incident_id
@@ -414,7 +414,7 @@ paths:
     get:
       operationId: getPlan
       summary: 一个方案（含每一步）
-      x-permission: aiops.read
+      x-permission: commands.read
       parameters:
       - name: id
         in: path
@@ -4187,7 +4187,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -4197,7 +4197,7 @@ components:
           type: string
         source:
           type: string
-          enum: [investigation, manual]
+          enum: [investigation, capacity]
         reportId:
           type: integer
           format: int64
@@ -4266,6 +4266,9 @@ components:
               code:
                 type: string
                 enum: ['', criteria_met, criteria_not_met, command_failed, resumed]
+        reasonHidden:
+          type: boolean
+          description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
     PostmortemSections:
       type: object
       additionalProperties: false

@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -146,5 +148,40 @@ func TestScaleIncidents_PeakRiskToPercent(t *testing.T) {
 	patterns := ScaleIncidentPatterns([]*aiops.IncidentPattern{{EntityKey: "shop/deployment/api", Incidents: src}})
 	if patterns[0].Incidents[0].PeakRisk != 75 {
 		t.Errorf("事件模式的 peakRisk = %v，期望 75", patterns[0].Incidents[0].PeakRisk)
+	}
+}
+
+// 访客看不到谁在处理、谁转交给谁与留言；1 级看得到
+func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
+	inc := closedWorkloadIncident()
+	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice"}
+	detail := &aiops.IncidentDetail{Incident: inc,
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemHandedOff, Actor: "alice", Target: "bob", Note: "交给你了"}}}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
+	serve := func(level int, path string, handle http.HandlerFunc, pattern string) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc(pattern, handle)
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	for _, c := range []struct {
+		path, pattern string
+		handle        http.HandlerFunc
+	}{
+		{"/api/v2/aiops/incidents/inc-1", "GET /api/v2/aiops/incidents/{id}", h.Detail},
+		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List},
+	} {
+		guest := serve(middleware.RoleMember, c.path, c.handle, c.pattern)
+		for _, leak := range []string{"alice", "bob", "交给你了"} {
+			if strings.Contains(guest, leak) {
+				t.Errorf("%s 访客响应里不应出现 %q：%s", c.path, leak, guest)
+			}
+		}
+		if viewer := serve(middleware.RoleViewer, c.path, c.handle, c.pattern); !strings.Contains(viewer, "alice") {
+			t.Errorf("%s 1 级应看得到处理人：%s", c.path, viewer)
+		}
 	}
 }
