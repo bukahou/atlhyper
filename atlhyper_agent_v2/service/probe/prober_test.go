@@ -104,3 +104,17 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
+
+// 探测路径带查询串：? 后面是查询，不能被转义成 %3F 当成路径的一部分
+func TestProbe_PathWithQuery(t *testing.T) {
+	var gotPath, gotQuery string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	r := newHTTPProber(5*time.Second, trusting(srv)).Probe(context.Background(), hostOf(t, srv), "/health?full=1")
+	if r.ErrorType != "" || gotPath != "/health" || gotQuery != "full=1" {
+		t.Errorf("路径 %q 查询 %q：%+v", gotPath, gotQuery, r)
+	}
+}

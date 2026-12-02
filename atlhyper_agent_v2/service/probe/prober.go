@@ -150,7 +150,13 @@ func ms(from, to time.Time) float64 {
 // Probe 见 Prober。地址用 url.URL 组装（G10），host 与 path 已由目标合成那一步校验过
 func (p *httpProber) Probe(ctx context.Context, host, path string) Result {
 	res := Result{Host: host, Path: path, At: p.now()}
-	target := url.URL{Scheme: "https", Host: host, Path: path}
+	// 路径里可能带查询串：先按地址解析，再把路径与查询分别放进 url.URL（直接放进 Path 会把 ? 转义成 %3F）
+	ref, err := url.Parse(path)
+	if err != nil || ref.Scheme != "" || ref.Host != "" {
+		res.ErrorType = probe.ErrorOther
+		return res
+	}
+	target := url.URL{Scheme: "https", Host: host, Path: ref.Path, RawQuery: ref.RawQuery}
 	tm := &traceMarks{}
 	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, tm.trace()), http.MethodGet, target.String(), nil)
 	if err != nil {

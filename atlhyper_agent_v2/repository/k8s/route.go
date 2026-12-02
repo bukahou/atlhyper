@@ -2,14 +2,12 @@ package k8s
 
 import (
 	"context"
+	"fmt"
 
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
-	"AtlHyper/common/logger"
 )
-
-var routeLog = logger.Module("RouteRepo")
 
 // routeRepository 路由映射仓库实现
 type routeRepository struct {
@@ -27,31 +25,36 @@ func NewRouteRepository(client sdk.K8sClient, ingressRepo repository.IngressRepo
 // 优先 Gateway API HTTPRoute（本集群使用），未装则退回原生 Ingress。
 // 两者并存时合并 —— 迁移过渡期可能同时存在。
 func (r *routeRepository) GetServiceHostMap(ctx context.Context) (map[string]string, error) {
-	return BuildRouteMap(r.entries(ctx)), nil
+	entries, err := r.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return BuildRouteMap(entries), nil
 }
 
 // GetHostBackends 域名 → 后端（两类路由资源合并，与 GetServiceHostMap 同一份来源）
 func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]string, error) {
-	return BuildHostBackends(r.entries(ctx)), nil
+	entries, err := r.entries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return BuildHostBackends(entries), nil
 }
 
-// entries 两类路由资源各自查；一类查不到只记日志（另一类照样可用）
-func (r *routeRepository) entries(ctx context.Context) []RouteEntry {
-	var entries []RouteEntry
-
+// entries 两类路由资源合并（没装 Gateway API 不算出错）。任一类查询出错就返回错误：
+// 少了一类的路由是不完整的，交出去会让探测目标、路由映射少掉一批域名；调用方各自沿用上一次
+func (r *routeRepository) entries(ctx context.Context) ([]RouteEntry, error) {
 	httpRoutes, err := FetchHTTPRoutes(ctx, r.client.RestConfig())
 	if err != nil {
-		routeLog.Warn("HTTPRoute 查询失败，只用 Ingress 的路由", "err", err)
+		return nil, fmt.Errorf("读 HTTPRoute: %w", err)
 	}
-	entries = append(entries, httpRoutes...)
-
+	entries := append([]RouteEntry{}, httpRoutes...)
 	if r.ingressRepo != nil {
-		ingresses, ierr := r.ingressRepo.List(ctx, "", model.ListOptions{})
-		if ierr != nil {
-			routeLog.Warn("Ingress 查询失败", "err", ierr)
-		} else {
-			entries = append(entries, IngressesToRouteEntries(ingresses)...)
+		ingresses, err := r.ingressRepo.List(ctx, "", model.ListOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("读 Ingress: %w", err)
 		}
+		entries = append(entries, IngressesToRouteEntries(ingresses)...)
 	}
-	return entries
+	return entries, nil
 }

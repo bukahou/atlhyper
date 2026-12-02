@@ -187,11 +187,15 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		       ServiceName, Duration, StatusCode, StatusMessage,
 		       SpanAttributes, ResourceAttributes, Events.Timestamp, Events.Name, Events.Attributes
 		FROM otel_traces
-		WHERE TraceId = ?
+		WHERE TraceId = ? AND Timestamp >= ? AND Timestamp <= ?
 		ORDER BY Timestamp
 	`
 
-	rows, err := r.client.Query(ctx, query, traceID)
+	from, to, err := traceWindow(ctx, r.client, traceID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.client.Query(ctx, query, traceID, from, to)
 	if err != nil {
 		return nil, fmt.Errorf("get trace detail: %w", err)
 	}
