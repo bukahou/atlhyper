@@ -41,7 +41,7 @@ export function NodePodsCard({ clusterId, name }: { clusterId: string; name: str
               const mem = p.usage.memoryLimitPct;
               return {
                 key: `${p.namespace}/${p.name}`,
-                href: paths.resources("pod"),
+                href: paths.resources("pod", { namespace: p.namespace, name: p.name }),
                 cells: {
                   pod: (
                     <span className="nm">

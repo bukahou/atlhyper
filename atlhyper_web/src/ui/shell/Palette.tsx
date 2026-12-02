@@ -15,6 +15,7 @@ import { setAskDraft } from "@/ui/ask/pending";
 import { Icon, type IconName } from "@/ui/primitives/icons";
 import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
+import { useEscapeLayer } from "@/ui/overlays/useEscapeLayer";
 import { hitHref, hitIcon, hitSubtitle } from "./search-hits";
 
 interface Item {
@@ -39,12 +40,10 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const needleForSearch = useDebouncedValue(q.trim(), 200);
   const found = useQuery(searchQuery(clusterId, needleForSearch));
 
+  useEscapeLayer(onClose);
   useEffect(() => {
     input.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   const groups = useMemo(() => {
     const ask: Item[] = can("ai.chat") ? [{ key: "ask", label: q.trim() ? q.trim() : s.askNew, hint: s.askHint, icon: "spark", href: paths.ask(), ai: true }] : [];

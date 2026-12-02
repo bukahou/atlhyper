@@ -3,6 +3,7 @@
 /**
  * 顶栏与侧栏的下拉：贴着触发按钮出现，放不下时往上翻；点外面或 Esc 关闭。
  */
+import { useEscapeLayer } from "./useEscapeLayer";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 /**
@@ -52,14 +53,10 @@ export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | n
       if (box.current?.contains(target) || anchor?.contains(target)) return;
       onClose();
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onDown);
   }, [anchor, onClose]);
+  useEscapeLayer(onClose);
 
   return (
     <div ref={box} className="pop" role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
