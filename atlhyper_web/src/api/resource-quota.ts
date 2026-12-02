@@ -18,8 +18,9 @@ export interface ResourceQuotaItem {
   name: string;
   namespace: string;
   scopes?: string[];
-  hard: Record<string, string>;
-  used: Record<string, string>;
+  /** 没写为不给 */
+  hard?: Record<string, string>;
+  used?: Record<string, string>;
   createdAt: string;
   age: string;
 }

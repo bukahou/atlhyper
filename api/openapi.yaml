@@ -1894,6 +1894,317 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/ingresses:
+    get:
+      operationId: listIngresses
+      summary: Ingress 列表（每条规则一行，后端给状态）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sIngressItem'
+                  total:
+                    type: integer
+  /api/v2/pvs:
+    get:
+      operationId: listPVs
+      summary: PersistentVolume 列表（后端给状态）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sPVItem'
+                  total:
+                    type: integer
+  /api/v2/pvcs:
+    get:
+      operationId: listPVCs
+      summary: PersistentVolumeClaim 列表（后端给状态）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sPVCItem'
+                  total:
+                    type: integer
+  /api/v2/network-policies:
+    get:
+      operationId: listNetworkPolicies
+      summary: NetworkPolicy 列表
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sNetworkPolicyItem'
+                  total:
+                    type: integer
+  /api/v2/resource-quotas:
+    get:
+      operationId: listResourceQuotas
+      summary: ResourceQuota 列表（用量占比与状态由后端给）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sResourceQuotaItem'
+                  total:
+                    type: integer
+  /api/v2/limit-ranges:
+    get:
+      operationId: listLimitRanges
+      summary: LimitRange 列表
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sLimitRangeItem'
+                  total:
+                    type: integer
+  /api/v2/service-accounts:
+    get:
+      operationId: listK8sServiceAccounts
+      summary: ServiceAccount 列表
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sServiceAccountItem'
+                  total:
+                    type: integer
+  /api/v2/configmaps:
+    get:
+      operationId: listConfigMaps
+      summary: ConfigMap 列表：只有名字与键（内容另走 2 级的读内容接口）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sRawConfigMap'
+                  total:
+                    type: integer
+  /api/v2/namespaces:
+    get:
+      operationId: listNamespaces
+      summary: 命名空间列表
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sNamespaceItem'
+                  total:
+                    type: integer
+  /api/v2/secrets:
+    get:
+      operationId: listSecrets
+      summary: Secret 列表：只有名字、类型与键，不含值
+      x-permission: secret.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sRawSecret'
+                  total:
+                    type: integer
+  /api/v2/clusters:
+    get:
+      operationId: listClusters
+      summary: 在上报的集群（侧栏的集群切换用：节点数、Pod 数、在线状态）
+      x-permission: cluster.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [clusters, total]
+                properties:
+                  clusters:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AgentClusterInfo'
+                  total:
+                    type: integer
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
@@ -5944,6 +6255,301 @@ components:
           enum: [healthy, warning, critical, unknown]
         errorBudgetRemaining:
           type: number
+    AgentClusterInfo:
+      type: object
+      additionalProperties: false
+      required: [clusterId, status, lastSeen, nodeCount, podCount, otelAvailable]
+      properties:
+        clusterId:
+          type: string
+        status:
+          type: string
+        lastSeen:
+          type: string
+        nodeCount:
+          type: integer
+        podCount:
+          type: integer
+        otelAvailable:
+          type: boolean
+    K8sIngressItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, host, path, serviceName, servicePort, tls, status, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        host:
+          type: string
+        path:
+          type: string
+        serviceName:
+          type: string
+        servicePort:
+          type: string
+        tls:
+          type: boolean
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        createdAt:
+          type: string
+    K8sLimitRangeItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, items, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/K8sLimitRangeItemEntry'
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sLimitRangeItemEntry:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type:
+          type: string
+        default:
+          type: object
+          additionalProperties:
+            type: string
+        defaultRequest:
+          type: object
+          additionalProperties:
+            type: string
+        max:
+          type: object
+          additionalProperties:
+            type: string
+        min:
+          type: object
+          additionalProperties:
+            type: string
+        maxLimitRequestRatio:
+          type: object
+          additionalProperties:
+            type: string
+    K8sNamespaceItem:
+      type: object
+      additionalProperties: false
+      required: [name, status, statusLevel, podCount, labelCount, annotationCount, createdAt]
+      properties:
+        name:
+          type: string
+        status:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        podCount:
+          type: integer
+        labelCount:
+          type: integer
+        annotationCount:
+          type: integer
+        createdAt:
+          type: string
+    K8sNetworkPolicyItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, podSelector, policyTypes, ingressRuleCount, egressRuleCount, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        podSelector:
+          type: string
+        policyTypes:
+          type: array
+          items:
+            type: string
+        ingressRuleCount:
+          type: integer
+        egressRuleCount:
+          type: integer
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sPVCItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, phase, status, volumeName, storageClass, accessModes, requestedCapacity, actualCapacity, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        phase:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        volumeName:
+          type: string
+        storageClass:
+          type: string
+        accessModes:
+          type: array
+          items:
+            type: string
+        requestedCapacity:
+          type: string
+        actualCapacity:
+          type: string
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sPVItem:
+      type: object
+      additionalProperties: false
+      required: [name, capacity, phase, status, storageClass, accessModes, reclaimPolicy, createdAt, age]
+      properties:
+        name:
+          type: string
+        capacity:
+          type: string
+        phase:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        storageClass:
+          type: string
+        accessModes:
+          type: array
+          items:
+            type: string
+        reclaimPolicy:
+          type: string
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sRawConfigMap:
+      type: object
+      additionalProperties: false
+      required: [uid, name, kind, createdAt]
+      properties:
+        uid:
+          type: string
+        name:
+          type: string
+        namespace:
+          type: string
+        kind:
+          type: string
+        nodeName:
+          type: string
+        ownerKind:
+          type: string
+        ownerName:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+        dataKeys:
+          type: array
+          items:
+            type: string
+        resourceVersion:
+          type: string
+    K8sRawSecret:
+      type: object
+      additionalProperties: false
+      required: [uid, name, kind, createdAt, type]
+      properties:
+        uid:
+          type: string
+        name:
+          type: string
+        namespace:
+          type: string
+        kind:
+          type: string
+        nodeName:
+          type: string
+        ownerKind:
+          type: string
+        ownerName:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
+        type:
+          type: string
+        dataKeys:
+          type: array
+          items:
+            type: string
+        resourceVersion:
+          type: string
+    K8sResourceQuotaItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, usage, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        scopes:
+          type: array
+          items:
+            type: string
+        hard:
+          type: object
+          additionalProperties:
+            type: string
+        used:
+          type: object
+          additionalProperties:
+            type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/K8sQuotaUsage'
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sServiceAccountItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, secretsCount, imagePullSecretsCount, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        secretsCount:
+          type: integer
+        imagePullSecretsCount:
+          type: integer
+        automountServiceAccountToken:
+          type: boolean
+        createdAt:
+          type: string
+        age:
+          type: string
     InfraSummaryResponse:
       type: object
       additionalProperties: false

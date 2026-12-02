@@ -917,6 +917,193 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ingresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ingress 列表（每条规则一行，后端给状态） */
+        get: operations["listIngresses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pvs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PersistentVolume 列表（后端给状态） */
+        get: operations["listPVs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pvcs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** PersistentVolumeClaim 列表（后端给状态） */
+        get: operations["listPVCs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/network-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** NetworkPolicy 列表 */
+        get: operations["listNetworkPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/resource-quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ResourceQuota 列表（用量占比与状态由后端给） */
+        get: operations["listResourceQuotas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/limit-ranges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** LimitRange 列表 */
+        get: operations["listLimitRanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ServiceAccount 列表 */
+        get: operations["listK8sServiceAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/configmaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ConfigMap 列表：只有名字与键（内容另走 2 级的读内容接口） */
+        get: operations["listConfigMaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/namespaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 命名空间列表 */
+        get: operations["listNamespaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Secret 列表：只有名字、类型与键，不含值 */
+        get: operations["listSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 在上报的集群（侧栏的集群切换用：节点数、Pod 数、在线状态） */
+        get: operations["listClusters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/users/assignable": {
         parameters: {
             query?: never;
@@ -2720,6 +2907,149 @@ export interface components {
             /** @enum {string} */
             status: "healthy" | "warning" | "critical" | "unknown";
             errorBudgetRemaining: number;
+        };
+        AgentClusterInfo: {
+            clusterId: string;
+            status: string;
+            lastSeen: string;
+            nodeCount: number;
+            podCount: number;
+            otelAvailable: boolean;
+        };
+        K8sIngressItem: {
+            name: string;
+            namespace: string;
+            host: string;
+            path: string;
+            serviceName: string;
+            servicePort: string;
+            tls: boolean;
+            status: components["schemas"]["ViewStatus"];
+            createdAt: string;
+        };
+        K8sLimitRangeItem: {
+            name: string;
+            namespace: string;
+            items: components["schemas"]["K8sLimitRangeItemEntry"][];
+            createdAt: string;
+            age: string;
+        };
+        K8sLimitRangeItemEntry: {
+            type: string;
+            default?: {
+                [key: string]: string;
+            };
+            defaultRequest?: {
+                [key: string]: string;
+            };
+            max?: {
+                [key: string]: string;
+            };
+            min?: {
+                [key: string]: string;
+            };
+            maxLimitRequestRatio?: {
+                [key: string]: string;
+            };
+        };
+        K8sNamespaceItem: {
+            name: string;
+            status: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            podCount: number;
+            labelCount: number;
+            annotationCount: number;
+            createdAt: string;
+        };
+        K8sNetworkPolicyItem: {
+            name: string;
+            namespace: string;
+            podSelector: string;
+            policyTypes: string[];
+            ingressRuleCount: number;
+            egressRuleCount: number;
+            createdAt: string;
+            age: string;
+        };
+        K8sPVCItem: {
+            name: string;
+            namespace: string;
+            phase: string;
+            status: components["schemas"]["ViewStatus"];
+            volumeName: string;
+            storageClass: string;
+            accessModes: string[];
+            requestedCapacity: string;
+            actualCapacity: string;
+            createdAt: string;
+            age: string;
+        };
+        K8sPVItem: {
+            name: string;
+            capacity: string;
+            phase: string;
+            status: components["schemas"]["ViewStatus"];
+            storageClass: string;
+            accessModes: string[];
+            reclaimPolicy: string;
+            createdAt: string;
+            age: string;
+        };
+        K8sRawConfigMap: {
+            uid: string;
+            name: string;
+            namespace?: string;
+            kind: string;
+            nodeName?: string;
+            ownerKind?: string;
+            ownerName?: string;
+            labels?: {
+                [key: string]: string;
+            };
+            createdAt: string;
+            dataKeys?: string[];
+            resourceVersion?: string;
+        };
+        K8sRawSecret: {
+            uid: string;
+            name: string;
+            namespace?: string;
+            kind: string;
+            nodeName?: string;
+            ownerKind?: string;
+            ownerName?: string;
+            labels?: {
+                [key: string]: string;
+            };
+            createdAt: string;
+            type: string;
+            dataKeys?: string[];
+            resourceVersion?: string;
+        };
+        K8sResourceQuotaItem: {
+            name: string;
+            namespace: string;
+            scopes?: string[];
+            hard?: {
+                [key: string]: string;
+            };
+            used?: {
+                [key: string]: string;
+            };
+            status: components["schemas"]["ViewStatus"];
+            usage: components["schemas"]["K8sQuotaUsage"][];
+            createdAt: string;
+            age: string;
+        };
+        K8sServiceAccountItem: {
+            name: string;
+            namespace: string;
+            secretsCount: number;
+            imagePullSecretsCount: number;
+            automountServiceAccountToken?: boolean;
+            createdAt: string;
+            age: string;
         };
         InfraSummaryResponse: {
             message: string;
@@ -8172,6 +8502,315 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listIngresses: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sIngressItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listPVs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sPVItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listPVCs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sPVCItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listNetworkPolicies: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sNetworkPolicyItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listResourceQuotas: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sResourceQuotaItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listLimitRanges: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sLimitRangeItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listK8sServiceAccounts: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sServiceAccountItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listConfigMaps: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sRawConfigMap"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listNamespaces: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sNamespaceItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listSecrets: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sRawSecret"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listClusters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        clusters: components["schemas"]["AgentClusterInfo"][];
+                        total: number;
+                    };
                 };
             };
         };
