@@ -318,6 +318,9 @@ func convertTools(tools []llm.ToolDefinition) ([]anthropicsdk.ToolUnionParam, er
 			if err := json.Unmarshal(tool.Parameters, &fields); err != nil {
 				return nil, fmt.Errorf("工具 %s 的参数定义不是合法 JSON: %w", tool.Name, err)
 			}
+			if tool.Strict {
+				strictSchema(fields)
+			}
 			for key, value := range fields {
 				switch key {
 				case "type": // 固定是 object
@@ -346,7 +349,53 @@ func convertTools(tools []llm.ToolDefinition) ([]anthropicsdk.ToolUnionParam, er
 		if tool.Description != "" {
 			wire.Description = anthropicsdk.String(tool.Description)
 		}
+		if tool.Strict {
+			wire.Strict = anthropicsdk.Bool(true)
+		}
 		converted = append(converted, anthropicsdk.ToolUnionParam{OfTool: &wire})
 	}
 	return converted, nil
+}
+
+// strictUnsupported Claude 的 strict 工具不支持的约束：发出去之前去掉（服务端照常按完整结构校验）
+var strictUnsupported = []string{"minLength", "maxLength", "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
+	"multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"}
+
+// strictSchema 就地改成 strict 能用的结构：去掉不支持的约束，每个对象都要 additionalProperties: false。
+// 按 JSON Schema 的结构往下走（properties 里是字段名 → 子结构，不能当关键字处理）
+func strictSchema(node map[string]any) {
+	for _, key := range strictUnsupported {
+		delete(node, key)
+	}
+	if props, ok := node["properties"].(map[string]any); ok {
+		node["additionalProperties"] = false
+		for _, p := range props {
+			if m, ok := p.(map[string]any); ok {
+				strictSchema(m)
+			}
+		}
+	} else if node["type"] == "object" {
+		node["additionalProperties"] = false
+	}
+	if items, ok := node["items"].(map[string]any); ok {
+		strictSchema(items)
+	}
+	for _, key := range []string{"anyOf", "allOf", "oneOf"} {
+		if list, ok := node[key].([]any); ok {
+			for _, item := range list {
+				if m, ok := item.(map[string]any); ok {
+					strictSchema(m)
+				}
+			}
+		}
+	}
+	for _, key := range []string{"$defs", "definitions"} {
+		if defs, ok := node[key].(map[string]any); ok {
+			for _, d := range defs {
+				if m, ok := d.(map[string]any); ok {
+					strictSchema(m)
+				}
+			}
+		}
+	}
 }

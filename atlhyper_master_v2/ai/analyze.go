@@ -69,6 +69,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
 		def := req.Finish.Definition()
+		def.Strict = true // 交报告的参数嵌套多层：不约束时模型会把对象写成带标签的字符串，校验不过、反复重交
 		finish = &def
 		tools = append(tools, def)
 	}

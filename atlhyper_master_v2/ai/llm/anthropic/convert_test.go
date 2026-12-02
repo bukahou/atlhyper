@@ -100,6 +100,48 @@ func TestBuildParams_RequestShape(t *testing.T) {
 	}
 }
 
+// strict 的工具：发 strict: true，去掉 strict 不支持的约束，每个对象都带 additionalProperties: false；字段名叫 properties / maxLength 的照样保留
+func TestBuildParams_StrictTool(t *testing.T) {
+	schema := `{"type":"object","properties":{
+		"sections":{"type":"object","properties":{"summary":{"type":"string","maxLength":1000},"properties":{"type":"string"}},"required":["summary"]},
+		"items":{"type":"array","maxItems":10,"items":{"type":"object","properties":{"text":{"type":"string","maxLength":300},"maxLength":{"type":"integer","minimum":0}}}}
+	},"required":["sections"]}`
+	params := mustBuild(t, &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交稿"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema), Strict: true}, {Name: "plain", Parameters: json.RawMessage(`{"type":"object","properties":{"q":{"type":"string","maxLength":5}}}`)}},
+	})
+	tools := wire(t, params)["tools"].([]any)
+	strict := tools[0].(map[string]any)
+	if strict["strict"] != true {
+		t.Fatalf("strict 工具要发 strict: true：%v", strict)
+	}
+	in := strict["input_schema"].(map[string]any)
+	sections := in["properties"].(map[string]any)["sections"].(map[string]any)
+	items := in["properties"].(map[string]any)["items"].(map[string]any)
+	item := items["items"].(map[string]any)
+	for name, obj := range map[string]map[string]any{"根": in, "sections": sections, "items.items": item} {
+		if obj["additionalProperties"] != false {
+			t.Errorf("%s 要带 additionalProperties: false：%v", name, obj)
+		}
+	}
+	if _, ok := sections["properties"].(map[string]any)["summary"].(map[string]any)["maxLength"]; ok {
+		t.Error("strict 不支持 maxLength：要去掉")
+	}
+	if _, ok := items["maxItems"]; ok {
+		t.Error("strict 不支持 maxItems：要去掉")
+	}
+	if sections["properties"].(map[string]any)["properties"] == nil || item["properties"].(map[string]any)["maxLength"] == nil {
+		t.Error("字段名叫 properties / maxLength 的照样保留")
+	}
+	plain := tools[1].(map[string]any)
+	if _, ok := plain["strict"]; ok {
+		t.Error("没标 strict 的工具不发 strict")
+	}
+	if plain["input_schema"].(map[string]any)["properties"].(map[string]any)["q"].(map[string]any)["maxLength"] == nil {
+		t.Error("没标 strict 的工具结构原样")
+	}
+}
+
 func TestBuildParams_RejectsInvalidToolSchema(t *testing.T) {
 	_, err := buildParams("claude-haiku-5-5", &llm.Request{
 		Messages: []llm.Message{{Role: "user", Content: "hi"}},

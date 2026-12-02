@@ -41,6 +41,8 @@ type Client struct {
 //
 // ⛔ 没配 key 的路径全进程共用一个 SDK 客户端（按地址各一个）：SDK 按客户端各存一份令牌，集群令牌带 jti、
 // 同一张只能换一次，而 AI 服务每次请求都会新建 LLMClient —— 每次新建 SDK 客户端的话，第二次起换令牌就会 401。
+// SDK 自带的 OpenTelemetry 段关掉（option.WithoutOpenTelemetry）：大模型调用的链路段由公共层（llm.instrument）
+// 按同一个约定给所有厂商打，SDK 再打一份会让每一轮变成两段、「等模型」的时间翻倍。
 func NewAnthropicClient(cfg llm.Config) (*Client, error) {
 	model := cfg.Model
 	if model == "" {
@@ -49,7 +51,7 @@ func NewAnthropicClient(cfg llm.Config) (*Client, error) {
 	if cfg.APIKey == "" {
 		return &Client{api: keylessClient(cfg.BaseURL), model: model}, nil
 	}
-	options := []option.RequestOption{option.WithAPIKey(cfg.APIKey)}
+	options := []option.RequestOption{option.WithAPIKey(cfg.APIKey), option.WithoutOpenTelemetry()}
 	if cfg.BaseURL != "" {
 		options = append(options, option.WithBaseURL(cfg.BaseURL))
 	}
@@ -69,7 +71,7 @@ func keylessClient(baseURL string) *anthropicsdk.Client {
 	if api, ok := keylessClients[baseURL]; ok {
 		return api
 	}
-	var options []option.RequestOption
+	options := []option.RequestOption{option.WithoutOpenTelemetry()}
 	if baseURL != "" {
 		options = append(options, option.WithBaseURL(baseURL))
 	}
