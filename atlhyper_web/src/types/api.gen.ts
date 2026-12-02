@@ -3788,6 +3788,11 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /**
+             * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
+             * @enum {string}
+             */
+            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
         };
@@ -3831,6 +3836,11 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /**
+             * @description 处理人一栏显示哪种；没接处理流程时不给
+             * @enum {string}
+             */
+            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];

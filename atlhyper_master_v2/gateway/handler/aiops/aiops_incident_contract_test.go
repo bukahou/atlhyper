@@ -27,6 +27,7 @@ func filledIncident() aiops.Incident {
 	contract.Fill(&inc, aiops.StateIncident)
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
+	inc.OwnerStatus = aiops.OwnerClaimed
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
 	}

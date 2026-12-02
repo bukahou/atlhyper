@@ -8264,6 +8264,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        ownerStatus:
+          type: string
+          enum: [claimed, unclaimed, self_recovered]
+          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
         owner:
           nullable: true
           allOf:
@@ -8356,6 +8360,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        ownerStatus:
+          type: string
+          enum: [claimed, unclaimed, self_recovered]
+          description: 处理人一栏显示哪种；没接处理流程时不给
         owner:
           nullable: true
           allOf:

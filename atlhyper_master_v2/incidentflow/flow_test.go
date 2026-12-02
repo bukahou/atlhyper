@@ -67,6 +67,9 @@ func TestFlow(t *testing.T) {
 	if _, err := s.Claim(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
 		t.Errorf("已恢复的不能认领：%v", err)
 	}
+	if err := s.Release(ctx, "inc-done", alice); !errors.Is(err, ErrNotActive) {
+		t.Errorf("已恢复的不能放手（关闭后处理人保留）：%v", err)
+	}
 	if _, err := s.Claim(ctx, "nope", alice); !errors.Is(err, model.ErrIncidentNotFound) {
 		t.Errorf("没有的事件：%v", err)
 	}

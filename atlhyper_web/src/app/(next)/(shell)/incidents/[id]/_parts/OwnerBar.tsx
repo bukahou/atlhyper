@@ -8,7 +8,7 @@ import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
-import type { IncidentOwner } from "@/api/aiops";
+import type { Incident, IncidentOwner } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { assignableQuery, incidentOwnerMutation } from "@/queries/aiops";
@@ -19,9 +19,10 @@ import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
+import { LockedAction } from "@/ui/states/Locked";
 import { durationLabel } from "@/ui/incidents/format";
 
-export function OwnerBar({ incidentId, owner, active, waitingSeconds }: { incidentId: string; owner?: IncidentOwner | null; active: boolean; waitingSeconds?: number | null }) {
+export function OwnerBar({ incidentId, owner, ownerStatus, active, waitingSeconds }: { incidentId: string; owner?: IncidentOwner | null; ownerStatus?: Incident["ownerStatus"]; active: boolean; waitingSeconds?: number | null }) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
   const can = useCan();
@@ -40,13 +41,20 @@ export function OwnerBar({ incidentId, owner, active, waitingSeconds }: { incide
     <div className="owner-bar c12">
       <Icon name="user" />
       <span className="mut2">{s.label}</span>
-      <b>{owner ? fill(s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : s.none}</b>
+      <b>{owner ? fill(s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : ownerStatus === "self_recovered" ? s.selfRecovered : s.none}</b>
       {!owner && waitingSeconds != null && <span className="hot">{fill(s.waiting, { d: durationLabel(waitingSeconds, t.ui.incidents.duration) })}</span>}
-      {manage && (
+      {/* 只有进行中的事件能认领、转交、放手；关闭后处理人保留。没有 incident.manage 时显示带锁的按钮 */}
+      {active && manage && (
         <span className="row wrap owner-acts">
-          {active && <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>}
-          {active && <Btn small disabled={m.isPending} onClick={() => setHanding(true)}>{s.handoff}</Btn>}
+          <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>
+          <Btn small disabled={m.isPending} onClick={() => setHanding(true)}>{s.handoff}</Btn>
           {owner && <Btn small disabled={m.isPending} onClick={() => m.mutate({ kind: "release" }, { onSuccess: () => toast(s.released), onError: fail })}>{s.release}</Btn>}
+        </span>
+      )}
+      {active && !manage && (
+        <span className="row wrap owner-acts">
+          <LockedAction need="incident.manage">{s.claim}</LockedAction>
+          <LockedAction need="incident.manage">{s.handoff}</LockedAction>
         </span>
       )}
       {handing && (

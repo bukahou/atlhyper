@@ -53,3 +53,24 @@ func TestWithOwners_Waiting(t *testing.T) {
 		t.Errorf("有人认领、已恢复、没发过通知的都不给：%+v %+v %+v", list[1], list[2], list[3])
 	}
 }
+
+// 处理人一栏：有人认领 / 进行中没人认领 / 没人认领就恢复了（自己恢复的）
+func TestWithOwners_OwnerStatus(t *testing.T) {
+	q := &AIOpsQuery{owners: &fakeOwners{m: map[string]*database.IncidentOwner{"b": {IncidentID: "b", UserID: 1, Name: "王"}, "e": {IncidentID: "e", UserID: 1}}}}
+	list := []*aiops.Incident{
+		{ID: "a", State: aiops.StateIncident},
+		{ID: "b", State: aiops.StateIncident},
+		{ID: "c", State: aiops.StateStable},
+		{ID: "d", State: aiops.StateWarning},
+		{ID: "e", State: aiops.StateStable}, // 关闭后处理人保留
+	}
+	if err := q.withOwners(context.Background(), list); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{aiops.OwnerUnclaimed, aiops.OwnerClaimed, aiops.OwnerSelfRecovered, aiops.OwnerUnclaimed, aiops.OwnerClaimed}
+	for i, inc := range list {
+		if inc.OwnerStatus != want[i] {
+			t.Errorf("%s：%q，want %q", inc.ID, inc.OwnerStatus, want[i])
+		}
+	}
+}

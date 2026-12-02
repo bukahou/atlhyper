@@ -174,6 +174,7 @@ export const incidentsJa: typeof incidentsZh = {
   owner: {
     label: "担当者",
     none: "担当者なし",
+    selfRecovered: "担当者なしで自然回復",
     waiting: "通知を送ってから {d} 経過",
     waitingShort: "担当者なし · {d}",
     current: "{name} · {time} に担当",

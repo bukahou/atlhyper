@@ -162,11 +162,18 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 	}
 	now := time.Now()
 	for _, inc := range list {
+		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if o, ok := owners[inc.ID]; ok {
 			inc.Owner = &aiops.IncidentOwner{UserID: o.UserID, Name: o.Name, ClaimedAt: o.ClaimedAt}
+			inc.OwnerStatus = aiops.OwnerClaimed
 			continue
 		}
-		if q.deliveries == nil || (inc.State != aiops.StateWarning && inc.State != aiops.StateIncident) {
+		if !active {
+			inc.OwnerStatus = aiops.OwnerSelfRecovered
+			continue
+		}
+		inc.OwnerStatus = aiops.OwnerUnclaimed
+		if q.deliveries == nil {
 			continue
 		}
 		first, err := database.FirstDeliveredAt(ctx, q.deliveries, alert.IncidentFingerprint(inc.ID))
