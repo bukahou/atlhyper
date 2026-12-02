@@ -185,3 +185,17 @@ func TestStart_LazyInitWithRetry(t *testing.T) {
 		t.Errorf("成功后不再初始化：calls=%d started=%d", calls, flow.started)
 	}
 }
+
+// 登录成功时把是谁交给网关（审计用）
+func TestOnAuthenticated_ReportsLogin(t *testing.T) {
+	m := testModule(newMemAccounts())
+	var gotName string
+	m.cfg.OnLogin = func(_ context.Context, _ int64, username string, _ int) { gotName = username }
+	req := httptest.NewRequest(http.MethodGet, "/cb", nil)
+	if _, err := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{Identity: oidcrp.Identity{Subject: "sub-1", PreferredUsername: "alice"}}); err != nil {
+		t.Fatal(err)
+	}
+	if gotName == "" {
+		t.Error("登录成功应交出用户名")
+	}
+}

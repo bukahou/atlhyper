@@ -38,6 +38,9 @@ func (AdmitAll) Admit(oidcrp.Identity) bool { return true }
 // TokenIssuer 签发本系统的登录 token（由网关注入，避免本模块反向依赖网关）
 type TokenIssuer func(userID int64, username string, role int) (string, error)
 
+// LoginRecorder 登录成功时把是谁交给调用方（网关用来记审计：回调请求本身的主体是访客、响应一律 302）
+type LoginRecorder func(ctx context.Context, userID int64, username string, role int)
+
 // flowHandler oidcrp.Flow 的最小能力（测试替身用）
 type flowHandler interface {
 	Start(w http.ResponseWriter, r *http.Request)

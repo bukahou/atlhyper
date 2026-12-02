@@ -46,6 +46,7 @@ type Config struct {
 	Accounts    Accounts        // 必填
 	Admission   AdmissionPolicy // 留空 = AdmitAll
 	IssueToken  TokenIssuer     // 必填
+	OnLogin     LoginRecorder   // 可选
 }
 
 // Module OIDC 登录模块（对外 Facade）
@@ -181,6 +182,9 @@ func (m *Module) onAuthenticated(_ http.ResponseWriter, r *http.Request, res oid
 		log.Warn("更新最后登录时间失败", "user_id", user.ID, "err", err)
 	}
 	log.Info("OIDC 登录成功", "user_id", user.ID, "username", user.Username, "role", user.Role)
+	if m.cfg.OnLogin != nil {
+		m.cfg.OnLogin(r.Context(), user.ID, user.Username, user.Role)
+	}
 
 	v := url.Values{"token": {token}}
 	if isSafeNext(res.Next) { // Start 时已验过，这里再验一次

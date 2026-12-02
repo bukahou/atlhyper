@@ -10,6 +10,14 @@ import (
 type auditNote struct {
 	mu        sync.Mutex
 	commandID string
+	subject   *auditSubject // 登录类请求：主体是访客，成功登录的人由处理函数交过来
+	outcome   *bool         // 结果不能从状态码看出时（外部身份回调一律 302），由处理函数说
+}
+
+type auditSubject struct {
+	userID   int64
+	username string
+	role     int
 }
 
 type auditNoteKey struct{}
@@ -35,4 +43,28 @@ func (n *auditNote) CommandID() string {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.commandID
+}
+
+// RecordAuditSubject 把这次请求「是谁」交给审计（登录类请求用：请求本身的主体是访客）。没经过审计中间件时什么也不做
+func RecordAuditSubject(ctx context.Context, userID int64, username string, role int) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.subject = &auditSubject{userID: userID, username: username, role: role}
+		note.mu.Unlock()
+	}
+}
+
+// RecordAuditOutcome 把这次请求成没成功交给审计（结果不能从状态码看出时用）。没经过审计中间件时什么也不做
+func RecordAuditOutcome(ctx context.Context, success bool) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.outcome = &success
+		note.mu.Unlock()
+	}
+}
+
+func (n *auditNote) snapshot() (subject *auditSubject, outcome *bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.subject, n.outcome
 }
