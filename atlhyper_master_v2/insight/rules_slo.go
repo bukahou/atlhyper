@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	slomodel "AtlHyper/model_v3/slo"
@@ -16,7 +17,11 @@ type SLOSource interface {
 // buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；
 // 补一句错误预算剩得最少的入口，和 P95 最慢的入口
 func buildSLO(ctx context.Context, src SLOSource, req Request) (*model.Insight, error) {
-	resp, err := src.GetSLODomains(ctx, req.ClusterID, slomodel.DefaultWindow)
+	window, err := sloWindowOf(req)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := src.GetSLODomains(ctx, req.ClusterID, window)
 	if err != nil {
 		return nil, err
 	}
@@ -66,4 +71,16 @@ func worstDomain(domains []model.DomainSLOResponseV2) string {
 		}
 	}
 	return host
+}
+
+// sloWindowOf SLO 结论的统计窗口：与页面相同（页面按顶栏的时间范围取）；不给时用默认窗口
+func sloWindowOf(req Request) (string, error) {
+	window := req.Window
+	if window == "" {
+		window = slomodel.DefaultWindow
+	}
+	if err := slomodel.CheckWindow(window); err != nil {
+		return "", fmt.Errorf("%w: %v", ErrInvalidParams, err)
+	}
+	return window, nil
 }

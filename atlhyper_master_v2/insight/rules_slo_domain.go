@@ -6,7 +6,6 @@ import (
 	"math"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	slomodel "AtlHyper/model_v3/slo"
 )
 
 // lowTrafficRequests 窗口内的请求少于这个数时，提醒百分比容易失真（10 个请求错 1 个就是 90%）
@@ -16,12 +15,9 @@ const lowTrafficRequests = 100
 // 没达标时说哪一项没达标（可用性 / P95），达标时把两项与目标并列；再说错误预算还剩多少或按现在的速度多久用完；请求太少时提醒百分比失真。
 // 数据就是 SLO 页的入口列表（同一个窗口、同一份数）；按钮是入口按路由转给的后端服务
 func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Insight, error) {
-	window := req.Window
-	if window == "" {
-		window = slomodel.DefaultWindow
-	}
-	if err := slomodel.CheckWindow(window); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidParams, err)
+	window, err := sloWindowOf(req)
+	if err != nil {
+		return nil, err
 	}
 	if req.Key == "" {
 		return nil, fmt.Errorf("%w: 缺少 key（入口域名）", ErrInvalidParams)

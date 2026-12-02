@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { sloDomainsQuery } from "@/queries/observe-slo";
-import { insightQuery } from "@/queries/insight";
+import { sloInsightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
 import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
@@ -38,7 +38,7 @@ export default function SloPage() {
   const [range] = useUiRange();
   const window = sloWindow(range);
   const query = useQuery(sloDomainsQuery(clusterId, window));
-  const insight = useQuery(insightQuery("slo", clusterId));
+  const insight = useQuery(sloInsightQuery(clusterId, window));
   const domains = query.data?.domains ?? [];
   const selected = domains.find((d) => d.domain === host) ?? domains[0];
   return (
