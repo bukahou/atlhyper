@@ -9405,6 +9405,12 @@ components:
       - resource.workload_down
       - resource.workload_degraded
       - resource.job_failed
+      - resource.job_slow
+      - resource.job_near_incident
+      - resource.cronjob_ok
+      - resource.cronjob_last_failed
+      - resource.cronjob_suspended
+      - resource.status
       - resource.job_running
       - resource.job_succeeded
       - resource.job_pending

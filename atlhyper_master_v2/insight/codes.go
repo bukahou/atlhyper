@@ -55,22 +55,28 @@ const (
 	CodeNodeHardwareOK    = "node.hardware_ok"    // {}
 
 	// 资源抽屉：粗体那句
-	CodeResourceOK               = "resource.ok"                // {}
-	CodeResourceNoJudgement      = "resource.no_judgement"      // {}：这一类还没有规则
-	CodeResourcePodImagePull     = "resource.pod_image_pull"    // {container, image}
-	CodeResourcePodOOM           = "resource.pod_oom"           // {container, restarts}
-	CodeResourcePodCrashLoop     = "resource.pod_crashloop"     // {container, restarts}
-	CodeResourcePodPending       = "resource.pod_pending"       // {}
-	CodeResourcePodNotReady      = "resource.pod_not_ready"     // {container}
-	CodeResourcePodRestarted     = "resource.pod_restarted"     // {container, restarts}
-	CodeResourceWorkloadStopped  = "resource.workload_stopped"  // {}
-	CodeResourceWorkloadUpdating = "resource.workload_updating" // {updated, desired}
-	CodeResourceWorkloadDown     = "resource.workload_down"     // {desired}
-	CodeResourceWorkloadDegraded = "resource.workload_degraded" // {ready, desired}
-	CodeResourceJobFailed        = "resource.job_failed"        // {}
-	CodeResourceJobRunning       = "resource.job_running"       // {}
-	CodeResourceJobSucceeded     = "resource.job_succeeded"     // {}
-	CodeResourceJobPending       = "resource.job_pending"       // {}
+	CodeResourceOK                = "resource.ok"                  // {}
+	CodeResourceNoJudgement       = "resource.no_judgement"        // {}：这一类还没有规则
+	CodeResourcePodImagePull      = "resource.pod_image_pull"      // {container, image}
+	CodeResourcePodOOM            = "resource.pod_oom"             // {container, restarts}
+	CodeResourcePodCrashLoop      = "resource.pod_crashloop"       // {container, restarts}
+	CodeResourcePodPending        = "resource.pod_pending"         // {}
+	CodeResourcePodNotReady       = "resource.pod_not_ready"       // {container}
+	CodeResourcePodRestarted      = "resource.pod_restarted"       // {container, restarts}
+	CodeResourceWorkloadStopped   = "resource.workload_stopped"    // {}
+	CodeResourceWorkloadUpdating  = "resource.workload_updating"   // {updated, desired}
+	CodeResourceWorkloadDown      = "resource.workload_down"       // {desired}
+	CodeResourceWorkloadDegraded  = "resource.workload_degraded"   // {ready, desired}
+	CodeResourceJobFailed         = "resource.job_failed"          // {}
+	CodeResourceJobRunning        = "resource.job_running"         // {}
+	CodeResourceJobSucceeded      = "resource.job_succeeded"       // {}
+	CodeResourceJobPending        = "resource.job_pending"         // {}
+	CodeResourceJobSlow           = "resource.job_slow"            // {elapsedSeconds, typicalSeconds}：还在跑，已经比平时慢一倍以上
+	CodeResourceJobNearIncident   = "resource.job_near_incident"   // {subject, at, incidentAt, minutes}：开始的时间和进行中事件出事的时间只差几分钟
+	CodeResourceCronJobOK         = "resource.cronjob_ok"          // {}
+	CodeResourceCronJobLastFailed = "resource.cronjob_last_failed" // {job}
+	CodeResourceCronJobSuspended  = "resource.cronjob_suspended"   // {}
+	CodeResourceStatus            = "resource.status"              // {kind, state}：按清单同一套状态（state 为各类自己的代码）
 	// 资源抽屉：补充句
 	CodeResourceMemoryLimit = "resource.memory_limit" // {limit}：K8s 的写法，如 512Mi
 	CodeResourceLastExit    = "resource.last_exit"    // {reason}：K8s 给的上次退出原因（Error / OOMKilled …）
@@ -263,7 +269,8 @@ func AllCodes() []string {
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
-		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending, CodeResourceMemoryLimit,
+		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending,
+		CodeResourceJobSlow, CodeResourceJobNearIncident, CodeResourceCronJobOK, CodeResourceCronJobLastFailed, CodeResourceCronJobSuspended, CodeResourceStatus, CodeResourceMemoryLimit,
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,

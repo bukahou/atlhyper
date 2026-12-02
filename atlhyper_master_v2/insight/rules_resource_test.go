@@ -2,7 +2,9 @@ package insight
 
 import (
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -65,7 +67,7 @@ func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 			{Summary: cluster.PodSummary{Namespace: "other", Name: "web-1-c", OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Status: cluster.PodStatus{Phase: "Pending"}},
 		},
 	}
-	got, err := resourceInsight(snap, resourceKey{"deployment", "shop", "web"})
+	got, err := resourceInsight(snap, resourceKey{"deployment", "shop", "web"}, nil, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,13 +84,65 @@ func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 
 func TestResourceInsight_OtherKindsAndMissing(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}, Failed: 1}}}
-	if got, _ := resourceInsight(snap, resourceKey{"job", "ops", "backup"}); got.Headline.Code != CodeResourceJobFailed || got.Tone != model.ToneCrit {
+	if got, _ := resourceInsight(snap, resourceKey{"job", "ops", "backup"}, nil, time.Now()); got.Headline.Code != CodeResourceJobFailed || got.Tone != model.ToneCrit {
 		t.Errorf("Job 失败：%+v", got)
 	}
-	if got, _ := resourceInsight(snap, resourceKey{"configmap", "ops", "x"}); got.Headline.Code != CodeResourceNoJudgement || got.Tone != model.ToneUnknown {
+	if got, _ := resourceInsight(snap, resourceKey{"configmap", "ops", "x"}, nil, time.Now()); got.Headline.Code != CodeResourceNoJudgement || got.Tone != model.ToneUnknown {
 		t.Errorf("没有规则的类型如实说：%+v", got)
 	}
-	if _, err := resourceInsight(snap, resourceKey{"pod", "ops", "nope"}); err != ErrNotFound {
+	if _, err := resourceInsight(snap, resourceKey{"pod", "ops", "nope"}, nil, time.Now()); err != ErrNotFound {
 		t.Errorf("找不到对象：%v", err)
+	}
+}
+
+// E20：在跑的 Job 对照进行中的事件（开始时间相差 15 分钟以内的点名）、比平时慢一倍以上的说出来
+func TestResourceInsight_JobAgainstIncidents(t *testing.T) {
+	now := time.Date(2026, 12, 2, 14, 30, 0, 0, time.UTC)
+	start := now.Add(-62 * time.Minute)
+	done := func(name string, secs int) cluster.Job {
+		s := now.Add(-24 * time.Hour)
+		e := s.Add(time.Duration(secs) * time.Second)
+		return cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: name, OwnerKind: "CronJob", OwnerName: "sync"}, Complete: true, Succeeded: 1, StartTime: &s, FinishTime: &e}
+	}
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{
+		{CommonMeta: model_v3.CommonMeta{Namespace: "data", Name: "sync-3", OwnerKind: "CronJob", OwnerName: "sync"}, Active: 1, StartTime: &start},
+		done("sync-1", 720), done("sync-2", 660),
+	}}
+	active := []*aiops.Incident{
+		{ID: "inc-1", SubjectName: "inventory-db", StartedAt: start.Add(5 * time.Minute)},
+		{ID: "inc-2", SubjectName: "far-away", StartedAt: start.Add(3 * time.Hour)},
+	}
+	got, err := resourceInsight(snap, resourceKey{"job", "data", "sync-3"}, active, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Headline.Code != CodeResourceJobSlow || got.Tone != model.ToneWarn {
+		t.Errorf("比平时慢：%+v", got.Headline)
+	}
+	if len(got.Detail) != 1 || got.Detail[0].Code != CodeResourceJobNearIncident || got.Detail[0].Params["subject"] != "inventory-db" {
+		t.Errorf("对照事件：%+v", got.Detail)
+	}
+	if len(got.Actions) != 1 || got.Actions[0].Code != ActionViewIncident || got.Actions[0].Target.Ref != "inc-1" {
+		t.Errorf("按钮：%+v", got.Actions)
+	}
+}
+
+func TestResourceInsight_CronJobAndStatusKinds(t *testing.T) {
+	now := time.Now()
+	start := now.Add(-time.Hour)
+	snap := &cluster.ClusterSnapshot{
+		CronJobs:               []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}}, {CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "paused"}, Suspend: true}},
+		Jobs:                   []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup-1", OwnerKind: "CronJob", OwnerName: "backup"}, Failed: 2, StartTime: &start}},
+		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "data"}, Phase: "Pending"}},
+	}
+	if got, _ := resourceInsight(snap, resourceKey{"cronjob", "ops", "backup"}, nil, now); got.Headline.Code != CodeResourceCronJobLastFailed || got.Tone != model.ToneCrit {
+		t.Errorf("上一次失败：%+v", got)
+	}
+	if got, _ := resourceInsight(snap, resourceKey{"cronjob", "ops", "paused"}, nil, now); got.Headline.Code != CodeResourceCronJobSuspended {
+		t.Errorf("暂停：%+v", got)
+	}
+	got, _ := resourceInsight(snap, resourceKey{"persistentvolumeclaim", "ops", "data"}, nil, now)
+	if got.Headline.Code != CodeResourceStatus || got.Tone != model.ToneWarn || got.Headline.Params["state"] != "pending" || got.Headline.Params["kind"] != "persistentvolumeclaim" {
+		t.Errorf("按状态：%+v", got)
 	}
 }

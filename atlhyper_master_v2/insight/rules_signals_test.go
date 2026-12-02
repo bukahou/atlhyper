@@ -1,6 +1,7 @@
 package insight
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"context"
 	"testing"
 
@@ -14,6 +15,10 @@ type snapSource struct{ snap *cluster.ClusterSnapshot }
 
 func (s snapSource) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
 	return s.snap, nil
+}
+
+func (s snapSource) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	return nil, 0, nil
 }
 
 func TestLogsInsight(t *testing.T) {
