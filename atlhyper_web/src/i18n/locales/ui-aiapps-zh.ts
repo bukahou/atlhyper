@@ -5,13 +5,10 @@ export const aiAppsZh = {
   crumb: "AI 应用",
   title: "AI 应用",
   desc: "集群里哪些服务在调用大模型，包括 AtlHyper 自己：调了多少次、用了多少 token、多慢、出了多少错。",
-  line: {
-    none: "这段时间没有服务调用大模型。",
-    total: "这段时间一共调了 {calls} 次、用了 {tokens} token；单次最重的是 {use}，用了 {heavy} token。",
-    errors: "有 {n} 次出错，最多的原因是「{reason}」。",
-    ok: "都没有出错。",
-    truncated: "调用太多，只统计了最新的 {n} 次。",
-  },
+  filterService: "服务",
+  filterModel: "模型",
+  allServices: "全部服务",
+  allModels: "全部模型",
   stats: {
     calls: "调了几次",
     callsUnit: "次",

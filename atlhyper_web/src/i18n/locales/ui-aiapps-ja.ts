@@ -7,13 +7,10 @@ export const aiAppsJa: typeof aiAppsZh = {
   crumb: "AI アプリ",
   title: "AI アプリ",
   desc: "クラスター内で大規模言語モデルを呼び出しているサービス（AtlHyper 自身を含む）：呼び出し回数、token の使用量、速さ、エラーの数。",
-  line: {
-    none: "この期間、大規模言語モデルを呼び出したサービスはありません。",
-    total: "この期間の呼び出しは合計 {calls} 回、{tokens} token を使用しました。1 回で最も多かったのは {use} の {heavy} token です。",
-    errors: "{n} 回エラーになり、最も多い原因は「{reason}」です。",
-    ok: "エラーはありません。",
-    truncated: "呼び出しが多いため、最新の {n} 回だけを集計しています。",
-  },
+  filterService: "サービス",
+  filterModel: "モデル",
+  allServices: "すべてのサービス",
+  allModels: "すべてのモデル",
   stats: {
     calls: "呼び出し回数",
     callsUnit: "回",

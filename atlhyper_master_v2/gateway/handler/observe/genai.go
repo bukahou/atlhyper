@@ -27,7 +27,8 @@ func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	out, err := h.genai.Uses(r.Context(), clusterID, from, to)
+	q := r.URL.Query()
+	out, err := h.genai.Uses(r.Context(), clusterID, from, to, model.GenAIUsesFilter{Service: q.Get("service"), Model: q.Get("model")})
 	if err != nil {
 		writeViewQueryError(w, err)
 		return

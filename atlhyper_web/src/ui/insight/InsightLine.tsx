@@ -36,13 +36,16 @@ export function insightActionHref(action: InsightAction): string | null {
       const svc = parseResourceRef(action.target.ref);
       return svc && svc.namespace ? paths.service(svc.namespace, svc.name) : null;
     }
+    case "view_ai_call": {
+      // ref = 服务/traceId/spanId
+      const [service, traceId, spanId] = action.target.ref.split("/");
+      return service && traceId && spanId ? paths.aiCall(traceId, spanId, service) : null;
+    }
   }
 }
 
 export function InsightLine({ query, className = "c12" }: { query: UseQueryResult<Insight>; className?: string }) {
   const { t } = useI18n();
-  const ti = t.ui.insight;
-  const text = usePhraseText();
   if (query.isPending) {
     return (
       <AiLine className={className}>
@@ -50,9 +53,16 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
       </AiLine>
     );
   }
-  if (!query.data) return <AiLine className={className}>{ti.unavailable}</AiLine>;
+  if (!query.data) return <AiLine className={className}>{t.ui.insight.unavailable}</AiLine>;
+  return <InsightView insight={query.data} className={className} />;
+}
 
-  const actions = query.data.actions
+/** 已经拿到的一句结论（随别的接口一起给的，如运行时、AI 应用） */
+export function InsightView({ insight, className = "c12" }: { insight: Insight; className?: string }) {
+  const { t } = useI18n();
+  const ti = t.ui.insight;
+  const text = usePhraseText();
+  const actions = insight.actions
     .map((a) => ({ a, href: insightActionHref(a) }))
     .filter((x): x is { a: InsightAction; href: string } => x.href !== null);
   return (
@@ -64,8 +74,8 @@ export function InsightLine({ query, className = "c12" }: { query: UseQueryResul
         </Btn>
       ))}
     >
-      <b>{text(query.data.headline)}</b>
-      {query.data.detail.map((p, i) => (
+      <b>{text(insight.headline)}</b>
+      {insight.detail.map((p, i) => (
         <span key={i}>{text(p)}</span>
       ))}
     </AiLine>

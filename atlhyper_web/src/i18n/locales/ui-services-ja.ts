@@ -96,13 +96,6 @@ export const servicesJa: typeof servicesZh = {
     },
   },
   runtime: {
-    lineOk: "ランタイムはすべて正常です。",
-    lineOkDetail: "ゴルーチン（スレッド）は約 {goroutines} 個、{pools}。",
-    poolsNone: "接続プールの報告はありません",
-    poolsOk: "接続プールはいずれも余裕があります",
-    lineSaturated: "接続プール「{pool}」が満杯で、{pending} 件のリクエストが接続待ちです。",
-    lineSaturatedSince: "{since} からこの状態が続いています。",
-    lineBusy: "接続プール「{pool}」がもうすぐ満杯です：{used} / {max}。",
     charts: {
       pool: "接続プール · {pool}",
       poolSub: "全 Pod の合計",

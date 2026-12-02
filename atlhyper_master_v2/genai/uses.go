@@ -2,9 +2,11 @@ package genai
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 )
@@ -56,7 +58,13 @@ func bucketSize(from, to time.Time) time.Duration {
 }
 
 // BuildUses 组装「AI 应用」页：汇总、每个时间桶的 token、最近 7 天每天的 token、按用途、出错原因
-func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time) model.GenAIUses {
+func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter) model.GenAIUses {
+	out := buildUses(list, daily, from, to, filter)
+	out.Insight = usesInsight(&out)
+	return out
+}
+
+func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter) model.GenAIUses {
 	from, to = from.UTC(), to.UTC()
 	size := bucketSize(from, to)
 	start := from.Truncate(size)
@@ -67,7 +75,8 @@ func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	out := model.GenAIUses{
 		From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(size.Seconds()),
 		Buckets: make([]model.GenAIBucket, n), Items: []model.GenAIUseItem{}, ErrorReasons: []model.GenAIReasonCount{},
-		Daily: buildDaily(daily, to),
+		Daily:    buildDaily(filterDaily(daily, filter.Service), to),
+		Services: []model.GenAIFilterOption{}, Models: []model.GenAIFilterOption{},
 	}
 	for i := range out.Buckets {
 		out.Buckets[i].At = start.Add(time.Duration(i) * size).Format(time.RFC3339)
@@ -76,6 +85,7 @@ func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 		return out
 	}
 	out.Truncated = list.Truncated
+	out.Services, out.Models = filterOptions(list.Calls)
 
 	type useAgg struct {
 		item      model.GenAIUseItem
@@ -91,6 +101,9 @@ func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	services := map[string]bool{}
 	reasons := map[string]int{}
 	for _, c := range list.Calls {
+		if !matchesFilter(c, filter) {
+			continue
+		}
 		out.Summary.Calls++
 		addTokens(&out.Summary.Tokens, c.Tokens)
 		services[c.Namespace+"/"+c.Service] = true
@@ -261,3 +274,72 @@ func median(values []float64) float64 {
 }
 
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
+
+func matchesFilter(c apm.GenAICallRow, f model.GenAIUsesFilter) bool {
+	return (f.Service == "" || c.Service == f.Service) && (f.Model == "" || slices.Contains(c.Models, f.Model))
+}
+
+func filterDaily(daily []apm.GenAIDailyUsage, service string) []apm.GenAIDailyUsage {
+	if service == "" {
+		return daily
+	}
+	out := make([]apm.GenAIDailyUsage, 0, len(daily))
+	for _, d := range daily {
+		if d.Service == service {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// filterOptions 筛选下拉：调过的服务与用到的模型，次数多的在前（同次数按名字）
+func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilterOption) {
+	bySvc, byModel := map[string]int{}, map[string]int{}
+	for _, c := range calls {
+		bySvc[c.Service]++
+		for _, m := range c.Models {
+			byModel[m]++
+		}
+	}
+	toList := func(m map[string]int) []model.GenAIFilterOption {
+		out := make([]model.GenAIFilterOption, 0, len(m))
+		for name, n := range m {
+			out = append(out, model.GenAIFilterOption{Name: name, Calls: n})
+		}
+		sort.Slice(out, func(i, j int) bool {
+			if out[i].Calls != out[j].Calls {
+				return out[i].Calls > out[j].Calls
+			}
+			return out[i].Name < out[j].Name
+		})
+		return out
+	}
+	return toList(bySvc), toList(byModel)
+}
+
+// usesInsight 顶上那句：没有调用 / 一共多少、最重的一次；补充句：出错最多的原因或都没出错、只统计了一部分
+func usesInsight(u *model.GenAIUses) model.Insight {
+	out := model.Insight{Scope: insight.ScopeAIApps, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
+	s := u.Summary
+	if s.Calls == 0 {
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(insight.CodeAIAppsNone, nil)
+		return out
+	}
+	params := map[string]any{"calls": s.Calls, "tokens": s.Tokens.Total, "service": "", "useKey": "", "heavyTokens": 0}
+	if h := s.Heaviest; h != nil {
+		params["service"], params["useKey"], params["heavyTokens"] = h.Use.Service, h.Use.Key, h.Tokens
+		out.Actions = append(out.Actions, model.InsightAction{Code: insight.ActionViewAICall, Target: model.InsightTarget{Kind: "ai_call", Ref: h.Use.Service + "/" + h.TraceID + "/" + h.SpanID}})
+	}
+	out.Headline = model.NewPhrase(insight.CodeAIAppsTotal, params)
+	if s.Errors > 0 && len(u.ErrorReasons) > 0 {
+		out.Tone = model.ToneWarn
+		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsErrors, map[string]any{"count": s.Errors, "reasonCode": u.ErrorReasons[0].Code}))
+	} else {
+		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsOK, nil))
+	}
+	if u.Truncated {
+		out.Detail = append(out.Detail, model.NewPhrase(insight.CodeAIAppsTruncated, map[string]any{"calls": s.Calls}))
+	}
+	return out
+}

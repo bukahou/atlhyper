@@ -158,6 +158,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 	}
 	if out.Usual = usualOf(history, f.use, cs.TraceID); out.Usual != nil {
 		out.Usual.RoundsDiff = round1(float64(out.Rounds) - out.Usual.Rounds)
+		out.Usual.RoundsVs = roundsVs(out.Usual.RoundsDiff)
 	}
 	return out, nil
 }
@@ -224,4 +225,17 @@ func nonEmptyAll(in []string) []string {
 		}
 	}
 	return out
+}
+
+// roundsSameWithin 和平时差不到这么多轮算「差不多」
+const roundsSameWithin = 0.5
+
+func roundsVs(diff float64) string {
+	switch {
+	case diff > roundsSameWithin:
+		return "more"
+	case diff < -roundsSameWithin:
+		return "less"
+	}
+	return "same"
 }

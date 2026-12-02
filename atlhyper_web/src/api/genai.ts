@@ -21,8 +21,10 @@ export interface GenAIWindow {
   to?: string;
 }
 
-export async function getGenAIUses(clusterId: string, window: GenAIWindow, signal?: AbortSignal): Promise<GenAIUses> {
-  return (await get<GenAIUses>("/api/v2/genai/uses", { cluster_id: clusterId, ...window }, signal)).data;
+/** service / model：只看这个服务 / 用到这个模型的（空串 = 全部，不带） */
+export async function getGenAIUses(clusterId: string, window: GenAIWindow, filter: { service: string; model: string }, signal?: AbortSignal): Promise<GenAIUses> {
+  const params = { cluster_id: clusterId, ...window, ...(filter.service ? { service: filter.service } : {}), ...(filter.model ? { model: filter.model } : {}) };
+  return (await get<GenAIUses>("/api/v2/genai/uses", params, signal)).data;
 }
 
 export interface GenAICallsParams extends GenAIWindow {

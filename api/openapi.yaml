@@ -2092,6 +2092,16 @@ paths:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - name: service
+        in: query
+        description: 只看这个服务（每天的图也按它筛）
+        schema:
+          type: string
+      - name: model
+        in: query
+        description: 只看用到这个模型的调用（每天的图没有模型维度，不按它筛）
+        schema:
+          type: string
       responses:
         '200':
           description: 成功
@@ -7039,6 +7049,7 @@ components:
       type: object
       additionalProperties: false
       required:
+      - insight
       - instrumented
       - reason
       - language
@@ -7053,6 +7064,11 @@ components:
       - anomalies
       - metrics
       properties:
+        insight:
+          nullable: true
+          description: 顶上那句结论（代码 + 参数）；没接入时为 null
+          allOf:
+          - $ref: '#/components/schemas/Insight'
         instrumented:
           type: boolean
         reason:
@@ -7342,10 +7358,22 @@ components:
             $ref: '#/components/schemas/GenAIReasonCount'
         last:
           $ref: '#/components/schemas/GenAICallRef'
+    GenAIFilterOption:
+      type: object
+      additionalProperties: false
+      required: [name, calls]
+      properties:
+        name:
+          type: string
+        calls:
+          type: integer
     GenAIUses:
       type: object
       additionalProperties: false
       required:
+      - services
+      - models
+      - insight
       - from
       - to
       - bucketSeconds
@@ -7356,6 +7384,18 @@ components:
       - errorReasons
       - truncated
       properties:
+        services:
+          type: array
+          description: 筛选下拉：这段时间调过的服务（次数多的在前，不受筛选影响）
+          items:
+            $ref: '#/components/schemas/GenAIFilterOption'
+        models:
+          type: array
+          description: 筛选下拉：用到的模型
+          items:
+            $ref: '#/components/schemas/GenAIFilterOption'
+        insight:
+          $ref: '#/components/schemas/Insight'
         from:
           type: string
           format: date-time
@@ -7525,7 +7565,12 @@ components:
       - durationMs
       - basis
       - roundsDiff
+      - roundsVs
       properties:
+        roundsVs:
+          type: string
+          enum: [more, less, same]
+          description: 和平时比多问了几轮（差不到半轮算 same），页面按它说
         roundsDiff:
           type: number
           format: double
@@ -10056,6 +10101,18 @@ components:
       - kv.error_rate
       - kv.p95
       - why.root_killed
+      - runtime.pool_saturated
+      - runtime.saturated_since
+      - runtime.pool_busy
+      - runtime.ok
+      - runtime.goroutines
+      - runtime.pools_ok
+      - runtime.pools_none
+      - aiapps.none
+      - aiapps.total
+      - aiapps.errors
+      - aiapps.ok
+      - aiapps.truncated
       - why.root_first
       - why.propagated
       - why.node_ruled_out
@@ -10121,6 +10178,7 @@ components:
           - view_incident
           - view_slo
           - view_error
+          - view_ai_call
         target:
           type: object
           additionalProperties: false

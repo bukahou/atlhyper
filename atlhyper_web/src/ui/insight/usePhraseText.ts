@@ -7,7 +7,7 @@
 import type { InsightPhrase } from "@/api/insight";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
-import { msText, rpsText } from "@/ui/format/number";
+import { compactNumber, msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { delayLabel } from "@/ui/incidents/format";
@@ -25,6 +25,10 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 资源的状态：state 是各类自己的代码，按资源清单的状态文字
     if (typeof params.state === "string" && typeof params.kind === "string") params.state = t.ui.resources.status[params.kind]?.[params.state] ?? params.state;
     if (typeof params.signal === "string") params.signal = (t.aiops.detail.signalPhrase as Record<string, string>)[params.signal] ?? params.signal;
+    // 连接池没报名字；AI 应用的用途键与出错原因代码 → 显示名
+    if (params.pool === "") params.pool = t.ui.services.runtime.pools.unnamed;
+    if (typeof params.useKey === "string") params.useKey = (t.ui.aiApps.kinds as Record<string, string>)[params.useKey] ?? params.useKey;
+    if (typeof params.reasonCode === "string") params.reasonCode = (t.ui.aiApps.reasons as Record<string, string>)[params.reasonCode] ?? params.reasonCode;
     // 时刻：at / …At 是 RFC 3339，按设备时区写短格式
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
@@ -34,6 +38,7 @@ export function usePhraseText(): (p: InsightPhrase) => string {
       if (typeof v !== "number") continue;
       if (k.endsWith("Ms")) params[k] = msText(v, t.ui.services.units);
       else if (k.endsWith("Bytes")) params[k] = formatBytes(v, 1);
+      else if (k === "tokens" || k.endsWith("Tokens")) params[k] = compactNumber(v);
       else if (k.endsWith("Seconds")) params[k] = delayLabel(v, t.ui.incidents.chain.delay);
       else if (k === "rps") params[k] = rpsText(v, t.ui.services.units.perSec);
       else if (k === "pct" || k.endsWith("Pct")) params[k] = Number(v.toFixed(1));

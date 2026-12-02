@@ -5,6 +5,18 @@ import type { insightZh } from "./ui-insight-zh";
 
 export const insightJa: typeof insightZh = {
   codes: {
+    "runtime.pool_saturated": "コネクションプール「{pool}」が満杯で、{pending} 件のリクエストが接続待ちです。",
+    "runtime.saturated_since": "{at} からずっとこの状態です。",
+    "runtime.pool_busy": "コネクションプール「{pool}」がほぼ満杯です：{used} / {max}。",
+    "runtime.ok": "ランタイムは正常です。",
+    "runtime.goroutines": "ゴルーチン（スレッド）は約 {count} 個、",
+    "runtime.pools_ok": "コネクションプールには余裕があります。",
+    "runtime.pools_none": "コネクションプールの報告はありません。",
+    "aiapps.none": "この期間に LLM を呼び出したサービスはありません。",
+    "aiapps.total": "この期間に計 {calls} 回呼び出し、{tokens} トークンを使用。最も重い 1 回は {service} · {useKey} で {heavyTokens} トークン。",
+    "aiapps.errors": "{count} 回エラーがあり、最も多い原因は「{reasonCode}」です。",
+    "aiapps.ok": "エラーはありません。",
+    "aiapps.truncated": "呼び出しが多いため、最新の {calls} 回のみ集計しています。",
     "infra.offline": "{offline} 台のノードがオフラインです（全 {total} 台）。",
     "infra.memory_tight": "{total} 台のノードはすべてオンラインですが、{node} のメモリが逼迫しています。",
     "infra.disk": "{total} 台のノードはすべてオンラインですが、{node} のディスクに注意が必要です。",
@@ -203,6 +215,7 @@ export const insightJa: typeof insightZh = {
     view_incident: "見る",
     view_slo: "この入口を見る",
     view_error: "最も多いものを見る",
+    view_ai_call: "この呼び出しを見る",
   },
   unavailable: "AtlHyper はこのページの結論をまだ出せません。",
 };

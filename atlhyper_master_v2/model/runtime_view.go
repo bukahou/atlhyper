@@ -68,4 +68,6 @@ type ServiceRuntime struct {
 	Anomalies    []RuntimeAnomaly     `json:"anomalies"`
 	// Metrics 报了哪些统一名（「有哪些」）
 	Metrics []string `json:"metrics"`
+	// Insight 顶上那句结论（代码 + 参数）；没接入时为 null
+	Insight *Insight `json:"insight"`
 }

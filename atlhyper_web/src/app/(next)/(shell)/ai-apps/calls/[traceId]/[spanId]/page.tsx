@@ -71,7 +71,8 @@ export default function AICallPage() {
   const selectedId = picked || d.longestRound?.spanId || "";
   const selected = d.steps.find((s) => s.spanId === selectedId) ?? null;
   const longest = d.longestRound;
-  const vs = d.usual ? (d.usual.roundsDiff > 0.5 ? fill(c.vsMore, { n: d.usual.roundsDiff }) : d.usual.roundsDiff < -0.5 ? fill(c.vsLess, { n: -d.usual.roundsDiff }) : c.vsSame) : "";
+  // 多了 / 少了 / 差不多由后端判（roundsVs），这里只按它说
+  const vs = d.usual ? (d.usual.roundsVs === "more" ? fill(c.vsMore, { n: d.usual.roundsDiff }) : d.usual.roundsVs === "less" ? fill(c.vsLess, { n: -d.usual.roundsDiff }) : c.vsSame) : "";
   return (
     <main className="content">
       <div className="ph c12">

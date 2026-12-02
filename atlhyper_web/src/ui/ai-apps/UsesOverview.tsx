@@ -8,10 +8,9 @@ import type { GenAIUses } from "@/api/genai";
 import { StackedBars } from "@/ui/charts/StackedBars";
 import { compactNumber } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { Btn } from "@/ui/primitives/basic";
-import { AiLine, Stat } from "@/ui/primitives/layout";
+import { Stat } from "@/ui/primitives/layout";
 import { ChartCard } from "@/ui/charts/TimeChart";
-import { paths } from "@/ui/paths";
+import { InsightView } from "@/ui/insight/InsightLine";
 import { useGenAIText } from "./text";
 
 /** 每天的图按用途上色（用途超过 8 种时后端已合成「其它」） */
@@ -22,25 +21,11 @@ export function UsesOverview({ uses }: { uses: GenAIUses }) {
   const s = uses.summary;
   const heavy = s.heaviest;
   const topReason = uses.errorReasons[0];
-  const line =
-    s.calls === 0 ? (
-      <b>{a.line.none}</b>
-    ) : (
-      <>
-        <b>{fill(a.line.total, { calls: s.calls, tokens: compactNumber(s.tokens.total), use: heavy ? fullLabelOf(heavy.use) : "", heavy: compactNumber(heavy?.tokens ?? 0) })}</b>
-        {s.errors > 0 && topReason ? fill(a.line.errors, { n: s.errors, reason: reason(topReason.code) }) : a.line.ok}
-        {uses.truncated && ` ${fill(a.line.truncated, { n: s.calls })}`}
-      </>
-    );
   const daily = uses.daily;
   return (
     <>
-      <AiLine
-        className="c12"
-        action={heavy && <Btn small href={paths.aiCall(heavy.traceId, heavy.spanId, heavy.use.service)}>{fullLabelOf(heavy.use)}</Btn>}
-      >
-        {line}
-      </AiLine>
+      {/* 那句结论与「看这一次」由后端给 */}
+      <InsightView insight={uses.insight} />
       <Stat label={a.stats.calls} value={s.calls} unit={a.stats.callsUnit} note={fill(a.stats.callsNote, { services: s.services, uses: s.uses })} />
       <Stat label={a.stats.tokens} value={compactNumber(s.tokens.total)} note={a.stats.tokensNote} />
       <Stat label={a.stats.heaviest} value={heavy ? compactNumber(heavy.tokens) : "—"} unit={heavy ? "token" : undefined} note={heavy ? fullLabelOf(heavy.use) : a.stats.heaviestNone} />
