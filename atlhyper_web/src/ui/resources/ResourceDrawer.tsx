@@ -21,7 +21,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { ConfigContent } from "./ConfigContent";
 import { RecentChanges } from "./RecentChanges";
 import { ResourceActions } from "./ops/ResourceActions";
-import { hasDetail } from "@/api/resource-detail";
+import { hasDetail } from "@/queries/resource-detail";
 import { KindDetail } from "./detail/KindDetail";
 
 export interface DrawerTarget {
