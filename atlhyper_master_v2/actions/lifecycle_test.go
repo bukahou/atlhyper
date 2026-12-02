@@ -215,3 +215,15 @@ func TestPlan_StuckRolloutIsNotMet(t *testing.T) {
 		t.Errorf("滚动更新卡住不应算达标：%s %q", got.Status, lastCode(got))
 	}
 }
+
+// 观察期满条件都满足，但改动已被别处改回（如 Argo 按 git 同步回去）：不能判达标，记被别处改过
+func TestPlan_MetButRevertedElsewhere(t *testing.T) {
+	h := newHarness(t)
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	h.setSnap(deploySnap(2, "512Mi")) // 副本全好，但内存上限又回到了 512Mi
+	h.clock = h.clock.Add(11 * time.Minute)
+	h.svc.tick()
+	if got := h.get(t, p.ID); got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeChangedElsewhere {
+		t.Errorf("改动已不在：%s %q", got.Status, lastCode(got))
+	}
+}
