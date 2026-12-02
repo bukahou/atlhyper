@@ -4326,6 +4326,336 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/pods/logs:
+    post:
+      operationId: readPodLogs
+      summary: 读 Pod 一个容器的日志（同步等 Agent，30 秒）；带回容器清单与这次实际读的容器
+      x-permission: pod.logs.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsPodLogsRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsPodLogsResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没有接入所需的数据源（code = not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 执行失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 结果超时（ViewError upstream_timeout），或 Agent 执行超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/configmaps/data:
+    post:
+      operationId: readConfigMapData
+      summary: 读 ConfigMap 的键值（同步等 Agent，30 秒）；不落库
+      x-permission: secret.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsKeyValuesResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没有接入所需的数据源（code = not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 执行失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 结果超时（ViewError upstream_timeout），或 Agent 执行超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/secrets/data:
+    post:
+      operationId: readSecretData
+      summary: 读 Secret 的键值（同步等 Agent，30 秒）；不落库
+      x-permission: secret.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsKeyValuesResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没有接入所需的数据源（code = not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 执行失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 结果超时（ViewError upstream_timeout），或 Agent 执行超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/pods/restart:
+    post:
+      operationId: restartPod
+      summary: 重启 Pod（删掉由控制器重建）；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/deployments/scale:
+    post:
+      operationId: scaleDeployment
+      summary: Deployment 扩缩容；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsScaleRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/deployments/restart:
+    post:
+      operationId: restartDeployment
+      summary: Deployment 滚动重启；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/deployments/image:
+    post:
+      operationId: updateDeploymentImage
+      summary: 改 Deployment 一个容器的镜像；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsImageRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/nodes/cordon:
+    post:
+      operationId: cordonNode
+      summary: 封锁节点（不再调度新 Pod）；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsNodeRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/nodes/uncordon:
+    post:
+      operationId: uncordonNode
+      summary: 解封节点；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsNodeRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/insights/infra:
     get:
       operationId: getInfraInsight
@@ -12096,6 +12426,160 @@ components:
           type: integer
         total:
           type: integer
+    OpsTargetRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, name]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+    OpsNodeRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+    OpsScaleRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, name, replicas]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        replicas:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: 必填（缺了不当成 0）；上限防止把一个服务扩到集群装不下
+    OpsImageRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, name, container, image]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        container:
+          type: string
+          minLength: 1
+          description: 改哪个容器由调用方指定（DNS-1123 标签）
+        image:
+          type: string
+          minLength: 1
+          description: 镜像引用（按 docker reference 规则校验）
+    OpsPodLogsRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, namespace, name]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        namespace:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        container:
+          type: string
+          description: 不给 = 主容器
+        tailLines:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          description: 不给 = 200
+        previous:
+          type: boolean
+          description: 读上一次运行（被终止前）的日志
+    OpsCommandAccepted:
+      type: object
+      additionalProperties: false
+      required: [message, commandId, status]
+      description: 写操作已下发（指令入队，Agent 稍后执行）；页面按 commandId 等指令到终态
+      properties:
+        message:
+          type: string
+        commandId:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, success, failed, timeout]
+    OpsPodLogContainer:
+      type: object
+      additionalProperties: false
+      required: [name, restarts]
+      properties:
+        name:
+          type: string
+        restarts:
+          type: integer
+          description: 为 0 时没有「上一次运行」
+    OpsPodLogsView:
+      type: object
+      additionalProperties: false
+      required: [logs, container, previous, tailLines, containers]
+      properties:
+        logs:
+          type: string
+        container:
+          type: string
+          description: 这次实际读的容器（快照里没有这个 Pod 时可能为空，由 Agent 现场决定）
+        previous:
+          type: boolean
+        tailLines:
+          type: integer
+        containers:
+          type: array
+          description: 主容器在前；快照里没有这个 Pod 时为空
+          items:
+            $ref: '#/components/schemas/OpsPodLogContainer'
+    OpsPodLogsResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/OpsPodLogsView'
+    OpsKeyValuesResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          description: 键 → 值（Secret 为解码后的明文）；没有键时为空对象
+          additionalProperties:
+            type: string
     OpsPreview:
       type: object
       additionalProperties: false

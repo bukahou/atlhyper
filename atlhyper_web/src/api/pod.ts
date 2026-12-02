@@ -4,7 +4,8 @@
  * 后端已完成 model_v3 → model 扁平化转换，前端直接使用
  */
 
-import type { CommandResponse } from "./commands";
+import type { CommandResponse, OpsTargetRequest } from "./commands";
+import type { components } from "@/types/api.gen";
 import { get, post } from "./request";
 import type { PodItem } from "@/types/cluster";
 
@@ -50,18 +51,9 @@ export function getPodList(params: PodListParams, signal?: AbortSignal) {
  * POST /api/v2/ops/pods/logs
  */
 /** 日志与这次实际读的是哪个容器；containers 主容器在前，restarts 为 0 的没有「上一次运行」 */
-export interface PodLogsView {
-  logs: string;
-  container: string;
-  previous: boolean;
-  tailLines: number;
-  containers: { name: string; restarts: number }[];
-}
+export type PodLogsView = components["schemas"]["OpsPodLogsView"];
 
-interface PodLogsResponse {
-  message: string;
-  data?: PodLogsView;
-}
+type PodLogsResponse = components["schemas"]["OpsPodLogsResponse"];
 
 export function getPodLogs(data: {
   ClusterID: string;
@@ -80,7 +72,7 @@ export function getPodLogs(data: {
       container: data.Container,
       tailLines: data.TailLines,
       previous: data.Previous || undefined,
-    },
+    } satisfies components["schemas"]["OpsPodLogsRequest"],
     signal,
   );
 }
@@ -99,5 +91,5 @@ export function restartPod(data: {
     clusterId: data.ClusterID,
     namespace: data.Namespace,
     name: data.Pod,
-  });
+  } satisfies OpsTargetRequest);
 }

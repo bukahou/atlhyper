@@ -13,15 +13,15 @@ import (
 func WriteCommandError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, model.ErrInvalidCommand):
-		WriteError(w, http.StatusBadRequest, err.Error())
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrClusterOffline):
-		WriteError(w, http.StatusServiceUnavailable, "集群不在线：没有可接收指令的 Agent")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线：没有可接收指令的 Agent")
 	case errors.Is(err, model.ErrEnqueueFailed):
-		WriteError(w, http.StatusServiceUnavailable, "指令未能下发，请稍后重试")
+		WriteViewError(w, http.StatusServiceUnavailable, CodeUpstreamUnavailable, "指令未能下发，请稍后重试")
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
-		WriteError(w, http.StatusGatewayTimeout, "等待 Agent 结果超时，请稍后重试")
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时，请稍后重试")
 	default:
-		WriteError(w, http.StatusInternalServerError, "指令执行失败")
+		WriteInternalError(w, "指令执行失败", err)
 	}
 }
 

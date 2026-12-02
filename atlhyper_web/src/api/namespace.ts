@@ -5,6 +5,8 @@
  */
 
 import { get, post } from "./request";
+import type { OpsTargetRequest } from "./commands";
+import type { components } from "@/types/api.gen";
 import type { ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
 
 // ============================================================
@@ -83,21 +85,8 @@ export function getSecretList(params: { cluster_id: string; namespace: string },
 // ConfigMap/Secret 数据获取 (需要 Operator 权限)
 // ============================================================
 
-/** 后端把键值内容编成 JSON 字符串返回；解析失败要报错，不能装成「没有内容」 */
-function parseContent(raw: string): Record<string, string> {
-  if (!raw) return {};
-  return JSON.parse(raw) as Record<string, string>;
-}
-
-interface ConfigMapDataResponse {
-  message: string;
-  data: string; // JSON 字符串，需要 parse
-}
-
-interface SecretDataResponse {
-  message: string;
-  data: string; // JSON 字符串，需要 parse
-}
+/** 键 → 值（Secret 为解码后的明文）；后端已解开，没有键时为空对象 */
+type KeyValuesResponse = components["schemas"]["OpsKeyValuesResponse"];
 
 /**
  * 获取 ConfigMap 数据内容
@@ -108,12 +97,12 @@ export async function getConfigMapData(
   data: { ClusterID: string; Namespace: string; Name: string },
   signal?: AbortSignal,
 ): Promise<Record<string, string>> {
-  const res = await post<ConfigMapDataResponse>(
+  const res = await post<KeyValuesResponse>(
     "/api/v2/ops/configmaps/data",
-    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
+    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name } satisfies OpsTargetRequest,
     signal,
   );
-  return parseContent(res.data.data);
+  return res.data.data;
 }
 
 /**
@@ -125,10 +114,10 @@ export async function getSecretData(
   data: { ClusterID: string; Namespace: string; Name: string },
   signal?: AbortSignal,
 ): Promise<Record<string, string>> {
-  const res = await post<SecretDataResponse>(
+  const res = await post<KeyValuesResponse>(
     "/api/v2/ops/secrets/data",
-    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name },
+    { clusterId: data.ClusterID, namespace: data.Namespace, name: data.Name } satisfies OpsTargetRequest,
     signal,
   );
-  return parseContent(res.data.data);
+  return res.data.data;
 }
