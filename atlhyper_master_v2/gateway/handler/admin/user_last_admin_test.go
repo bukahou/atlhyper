@@ -109,9 +109,9 @@ func TestUserHandler_RegisterRole(t *testing.T) {
 		wantCode int
 		wantRole int
 	}{
-		{`{"username":"a","password":"placeholder-not-real"}`, http.StatusOK, middleware.RoleViewer},
-		{`{"username":"b","password":"placeholder-not-real","role":0}`, http.StatusOK, middleware.RoleMember},
-		{`{"username":"c","password":"placeholder-not-real","role":9}`, http.StatusBadRequest, 0},
+		{`{"username":"user-a","password":"placeholder-not-real"}`, http.StatusOK, middleware.RoleViewer},
+		{`{"username":"user-b","password":"placeholder-not-real","role":0}`, http.StatusOK, middleware.RoleMember},
+		{`{"username":"user-c","password":"placeholder-not-real","role":9}`, http.StatusBadRequest, 0},
 	}
 	for _, c := range cases {
 		users := lastAdminFixture()

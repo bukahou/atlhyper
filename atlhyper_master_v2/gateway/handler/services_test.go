@@ -67,7 +67,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
-		Service: model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series:     model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30}},
@@ -142,7 +142,9 @@ type fakeWindow struct {
 	err error
 }
 
-func (f fakeWindow) FetchAPMWindow(*http.Request, string, bool) (*model.APMWindow, error) { return f.win, f.err }
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, bool) (*model.APMWindow, error) {
+	return f.win, f.err
+}
 
 // 顶栏选了别的时间窗：按窗口查到的统计交给服务层；查询失败按类别写出（不给原文）
 func TestServicesList_FollowsWindow(t *testing.T) {

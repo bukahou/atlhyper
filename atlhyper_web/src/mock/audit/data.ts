@@ -19,6 +19,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "192.168.1.100",
     status: 200,
     durationMs: 125,
+    target: { kind: "user", namespace: "", name: "admin" },
   },
   {
     id: 2,
@@ -36,6 +37,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "192.168.1.101",
     status: 200,
     durationMs: 342,
+    target: { kind: "deployment", namespace: "shop", name: "checkout" },
   },
   {
     id: 3,
@@ -52,6 +54,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "192.168.1.102",
     status: 403,
     durationMs: 15,
+    target: { kind: "pod", namespace: "shop", name: "checkout-7d9f8b6c5-x2k4j" },
   },
   {
     id: 4,
@@ -68,6 +71,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "192.168.1.100",
     status: 201,
     durationMs: 89,
+    target: { kind: "user", namespace: "", name: "ops-wang" },
   },
   {
     id: 5,
@@ -84,6 +88,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "192.168.1.101",
     status: 200,
     durationMs: 1250,
+    target: { kind: "pod", namespace: "shop", name: "cart-5c8d7f9b4-q7m2n" },
   },
   {
     id: 6,
@@ -100,6 +105,7 @@ export const MOCK_AUDIT_LOGS: AuditLogItem[] = [
     ip: "10.0.0.50",
     status: 401,
     durationMs: 45,
+    target: null,
   },
 ];
 

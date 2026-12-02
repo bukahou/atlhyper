@@ -63,7 +63,7 @@ export default function ServicesPage() {
       />
       <InsightLine query={insight} />
       <Card title={s.tableTitle} aside={<span>{s.sortHint}</span>} className="c12">
-        <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
+        <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
             const rows = ns ? d.items.filter((r) => r.namespace === ns) : d.items;
             return rows.length === 0 ? <div className="empty">{s.noMatch}</div> : <ServicesTable rows={rows} />;

@@ -31,6 +31,10 @@ type ClusterRegistryItem struct {
 
 	// Authenticated 该集群最近一次上报是否带了有效令牌
 	Authenticated bool `json:"authenticated"`
+
+	// NodeCount / PodCount 最新快照里的节点数与 Pod 数；还没有快照为 null
+	NodeCount *int `json:"nodeCount"`
+	PodCount  *int `json:"podCount"`
 }
 
 // RegisterClusterRequest 登记集群

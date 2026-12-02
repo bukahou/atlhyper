@@ -76,7 +76,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
         : fill(s.total, { count: all.length });
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
+      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
         {() =>
           shown.length === 0 ? (
             <div className="empty">{s.noMatch}</div>

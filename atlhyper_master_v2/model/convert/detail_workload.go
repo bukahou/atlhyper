@@ -28,12 +28,12 @@ func DeploymentDetail(src *cluster.Deployment, snap *cluster.ClusterSnapshot, up
 	}
 	return model.DeploymentDetail{
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Status: c.Status,
-		Replicas:  model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
-		Strategy:  st,
-		Selector:  selector,
-		Paused:    src.Summary.Paused,
-		CreatedAt: stamp(src.Summary.CreatedAt),
-		UpdatedAt: stampPtr(updatedAt),
+		Replicas:   model.WorkloadReplicas{Desired: c.Desired, Ready: c.Ready, Available: src.Summary.Available, Updated: c.Updated},
+		Strategy:   st,
+		Selector:   selector,
+		Paused:     src.Summary.Paused,
+		CreatedAt:  stamp(src.Summary.CreatedAt),
+		UpdatedAt:  stampPtr(updatedAt),
 		Containers: detailContainers(src.Template.Containers),
 		Pods:       detailPods(pods),
 		Services:   servicesSelecting(snap, src.Summary.Namespace, src.Template.Labels),

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 各信号的数据有多新（指标 / 链路 / 日志 / SLO / K8s），采集器在不在线，顶栏那一项 */
+        get: operations["getSignalFreshness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/summary": {
         parameters: {
             query?: never;
@@ -275,6 +292,40 @@ export interface paths {
         };
         /** ⌘K 搜索：服务、Pod、节点、工作负载、入口域名、最近的事件（完全相同 > 前缀 > 包含；同分时出问题的在前） */
         get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 发送记录（新的在前）；失败的给类别，原文另给（只在展开时看） */
+        get: operations["listNotifyDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/notify/receivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 接收人（不含凭据，只说明是否已配置）与「最近一次」发给它的结果 */
+        get: operations["listNotifyReceivers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -741,6 +792,57 @@ export interface paths {
         put?: never;
         /** 放手（没人处理了；记进时间线） */
         post: operations["releaseIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 账号密码登录；连续错几次会锁一段时间（参数随 401 下发），锁住时 429 并带 Retry-After */
+        post: operations["passwordLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/user/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 新建用户；账号与密码不合格时 400 FieldError（problem + params） */
+        post: operations["createUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/admin/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 集群管理页：已登记的与正在上报未登记的集群、令牌、在线、认证状态、节点数与 Pod 数 */
+        get: operations["listClusterRegistry"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1901,6 +2003,12 @@ export interface components {
              * @enum {string}
              */
             commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
+            /** @description 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null */
+            target: {
+                kind: string;
+                namespace: string;
+                name: string;
+            } | null;
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
@@ -1979,9 +2087,15 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
             /** @description 请求里不合格的那个字段名 */
             field: string;
+            /** @description 不合格的原因代码（如 too_short / too_long / format / same_as_username）；没细分时不给 */
+            problem?: string;
+            /** @description 原因的参数（如 min: 12），页面照着说；规则只在后端 */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -2097,6 +2211,143 @@ export interface components {
         NodeUsageSeries: {
             cpu: number[];
             memory: number[];
+        };
+        FreshnessEnvelope: {
+            message: string;
+            data: components["schemas"]["FreshnessResponse"];
+        };
+        /**
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据
+         * @enum {string}
+         */
+        FreshnessStatus: "live" | "idle" | "stale" | "absent";
+        FreshnessResponse: {
+            signals: {
+                /** @enum {string} */
+                signal: "metrics" | "traces" | "logs" | "slo" | "k8s";
+                /** @description RFC 3339；从未有数据时不给 */
+                lastDataAt?: string;
+                /** Format: int64 */
+                lagSeconds: number;
+                status: components["schemas"]["FreshnessStatus"];
+            }[];
+            /** @description 采集链路是否健康（以拉取式的指标为准） */
+            collectorHealthy: boolean;
+            /** @description 顶栏「实时 · N 秒前」：以 K8s 快照为准 */
+            headline: {
+                status: components["schemas"]["FreshnessStatus"];
+                at: string | null;
+            };
+        };
+        ClusterRegistryList: {
+            message: string;
+            data: components["schemas"]["ClusterRegistryItem"][];
+            total: number;
+        };
+        ClusterRegistryItem: {
+            clusterId: string;
+            /** @description 显示名；未登记的集群为空串 */
+            name: string;
+            description: string;
+            /** @description 为假表示这一行来自正在上报但尚未登记的集群 */
+            registered: boolean;
+            tokenIssued: boolean;
+            /** @description 令牌开头的几个字符，供辨认；未签发时为空串 */
+            tokenPrefix: string;
+            tokenIssuedAt: string;
+            /** @enum {string} */
+            status: "online" | "offline" | "never";
+            /** @description 从未上报时为空串 */
+            lastSeen: string;
+            agentVersion: string;
+            /** @description 最近一次上报是否带了有效令牌 */
+            authenticated: boolean;
+            /** @description 最新快照里的节点数；还没有快照为 null */
+            nodeCount: number | null;
+            podCount: number | null;
+        };
+        NotifyReceiverList: {
+            message: string;
+            data: components["schemas"]["NotifyReceiver"][];
+            total: number;
+        };
+        NotifyReceiver: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            type: "slack" | "email";
+            enabled: boolean;
+            /** @description 只说明是否已配置，不给地址 */
+            slack?: {
+                webhookConfigured: boolean;
+            };
+            email?: {
+                toAddresses: string[];
+            };
+            createdAt: string;
+            updatedAt: string;
+            /** @description 最近一次发给它的结果；还没发过为 null */
+            lastDelivery: {
+                at: string;
+                /** @enum {string} */
+                status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+                /** @enum {string} */
+                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+            } | null;
+        };
+        NotifyDeliveryList: {
+            message: string;
+            data: components["schemas"]["NotifyDelivery"][];
+            total: number;
+        };
+        NotifyDelivery: {
+            /** Format: int64 */
+            id: number;
+            batchId: string;
+            fingerprint: string;
+            alertTitle: string;
+            /**
+             * Format: int64
+             * @description 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）
+             */
+            receiverId: number;
+            receiverName: string;
+            receiverType: string;
+            /**
+             * @description 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+             * @enum {string}
+             */
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            /** @enum {string} */
+            status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+            attempts: number;
+            /** @description 失败的原文（已抹掉凭据）；页面默认收起 */
+            lastError: string;
+            /**
+             * @description 失败的类别，页面按它写成话；没有失败为空串
+             * @enum {string}
+             */
+            errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+            /** @description 对应的事件；不是事件的告警为空串 */
+            incidentId: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        LoginFailure: {
+            /** @description 给人看的说明（程序看 code） */
+            error: string;
+            /**
+             * @description 同一来源试得太频繁时不给
+             * @enum {string}
+             */
+            code?: "bad_credentials" | "account_locked";
+            /** @description 连续错几次会锁（401 时给） */
+            maxAttempts?: number;
+            /** @description 锁多久（401 时给） */
+            lockMinutes?: number;
+            /** @description 还要等几秒（锁住时给，同 Retry-After 头） */
+            retryAfterSeconds?: number;
         };
         InfraSummaryResponse: {
             message: string;
@@ -5086,6 +5337,47 @@ export interface operations {
             };
         };
     };
+    getSignalFreshness: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreshnessEnvelope"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getInfraSummary: {
         parameters: {
             query: {
@@ -5774,6 +6066,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listNotifyDeliveries: {
+        parameters: {
+            query?: {
+                status?: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+                fingerprint?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyDeliveryList"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotifyReceivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyReceiverList"];
                 };
             };
         };
@@ -7148,6 +7494,137 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    passwordLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 登录成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description 没填全 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 账号或密码不对 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+            /** @description 账号已停用 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 连续输错已锁住（code = account_locked），或同一来源试得太频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginFailure"];
+                };
+            };
+        };
+    };
+    createUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                    displayName?: string;
+                    email?: string;
+                    role?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 已建立 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description 某一项不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"];
+                };
+            };
+            /** @description 账号已被占用 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listClusterRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClusterRegistryList"];
                 };
             };
         };

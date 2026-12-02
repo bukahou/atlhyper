@@ -17,7 +17,7 @@ export function NamespacesCard({ query }: { query: UseQueryResult<InfraSummary> 
   const usage = (v: number | null) => (v === null ? <span className="mut2">{s.noReading}</span> : <MeterValue value={v}>{v}%</MeterValue>);
   return (
     <Card title={s.title} aside={<span>{s.aside}</span>} className="c5">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.namespaces.length === 0} empty={s.empty}>
+      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.namespaces.length === 0} empty={s.empty}>
         {(d) => (
           <Table
             label={s.title}

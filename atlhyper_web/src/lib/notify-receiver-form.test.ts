@@ -14,6 +14,7 @@ const slackReceiver: NotifyReceiver = {
   slack: { webhookConfigured: true },
   createdAt: "2026-11-01T00:00:00Z",
   updatedAt: "2026-11-01T00:00:00Z",
+  lastDelivery: null,
 };
 
 const emailReceiver: NotifyReceiver = {
@@ -24,6 +25,7 @@ const emailReceiver: NotifyReceiver = {
   email: { toAddresses: ["a@example.com"] },
   createdAt: "2026-11-01T00:00:00Z",
   updatedAt: "2026-11-01T00:00:00Z",
+  lastDelivery: null,
 };
 
 describe("receiverFormFrom", () => {

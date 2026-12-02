@@ -2,6 +2,8 @@
  * 界面的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import type { NotifyDeliveryErrorKind } from "@/types/notify";
+import type { ViewErrorCode } from "@/lib/view-error";
 import type { AuditActionName, AuditResourceName } from "@/types/auth";
 import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
@@ -83,6 +85,24 @@ export const uiZh = {
     lockedAskAdmin: "请管理员给你开通。",
     demoBanner: "这一页是演示数据。真实的设置要登录后由管理员开通才能看。",
     stale: "数据旧了 · 最后是 {time}",
+    staleNever: "数据旧了 · 这个来源还没有过数据",
+    // 新接口出错时的原因（按 ViewError.code）；缺一个码类型检查不过
+    viewErrors: {
+      invalid_params: "查询条件不对，请调整后再试",
+      not_found: "要找的对象不在了",
+      cluster_offline: "这个集群的 Agent 现在连不上",
+      upstream_timeout: "Agent 没在时限内回答，请缩小范围后再试",
+      upstream_unavailable: "Agent 那边暂时取不到这项数据",
+      forbidden_field: "这个筛选条件要更高的权限",
+      plan_state: "方案现在的状态不允许这样做",
+      target_busy: "这个对象正有别的操作在进行",
+      postmortem_state: "复盘现在的状态不允许这样做",
+      drafting: "AI 正在起草，稍后再试",
+      internal: "服务出错了，稍后再试",
+      no_snapshot: "这个集群还没有上报数据",
+      bad_credentials: "账号或密码不对",
+      account_locked: "账号暂时锁住了",
+    } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
     navLabel: "页面",
@@ -103,7 +123,7 @@ export const uiZh = {
     menu: "菜单",
     live: "实时 · {ago}更新",
     liveUnknown: "实时",
-    stale: "数据旧了",
+    staleAgo: "数据旧了 · {ago}",
     range: "时间范围",
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
@@ -118,21 +138,23 @@ export const uiZh = {
     clusterNone: "还没有集群在上报。",
     clusterManage: "管理集群 →",
     freshTitle: "数据有多新",
-    signals: { metrics: "指标", traces: "链路", logs: "日志" },
+    signals: { metrics: "指标", traces: "链路", logs: "日志", slo: "SLO", k8s: "K8s 资源" },
     freshNever: "还没有数据",
     collector: "采集器",
     collectorUp: "在线",
     collectorDown: "停了",
-    freshHint: "超过 2 分钟没有新数据的会变黄，页面上对应的块会标「数据旧了」。",
+    freshHint: "拉取的（指标、K8s 资源）停了就是断了；靠请求触发的（链路、日志、SLO）安静时只算没流量。断了的会变黄，页面上用到它的块会标「数据旧了」。",
     rangeTitle: "自定义时间",
     rangeFrom: "从",
     rangeTo: "到",
+    rangeAroundIncident: "事发前后 30 分钟",
     rangeYesterday: "昨天同一时段",
     rangeLastWeek: "上周同一时段",
     rangeApply: "应用",
     rangeApplied: "时间范围已更新，所有页面一起变",
     bellTitle: "最近的通知",
     bellItem: "{time} · 已发给 {receiver}",
+    bellOpen: "查看事件",
     bellEmpty: "最近没有发出通知。",
     bellSettings: "通知设置 →",
     language: "语言",
@@ -310,6 +332,22 @@ export const uiZh = {
     sent: "发送记录",
     sentAside: "失败的会自动重试；保留 30 天",
     attempts: "试了 {n} 次",
+    // 发送失败的类别（按 errorKind）；原文点开才看
+    errorKinds: {
+      "": "",
+      timeout: "对方没在时限内回应",
+      unreachable: "连不上对方",
+      rejected: "对方拒收了",
+      auth: "邮件服务器认证没过",
+      config: "接收人的配置有问题",
+      other: "发送出错",
+      receiver_deleted: "接收人已删除",
+      receiver_disabled: "接收人已停用",
+      render_failed: "消息内容已不在或生成失败",
+    } satisfies Record<NotifyDeliveryErrorKind, string>,
+    showError: "原文",
+    lastDelivery: "最近一次",
+    neverSent: "还没发过",
     prev: "上一页",
     next: "下一页",
     pageOf: "第 {from}–{to} 条，共 {total} 条",
@@ -492,6 +530,11 @@ export const uiZh = {
     deleteUserTitle: "删除用户",
     deleteUserBody: "删除「{name}」后不能恢复。用外部身份登录的人下次登录会重新出现，默认是成员。",
     problems: { usernameRequired: "请填写账号", passwordRequired: "请填写密码", emailInvalid: "邮箱格式不对" },
+    // 后端按规则判出的不合格（FieldError.problem + params）；字段名 → 原因 → 话
+    rules: {
+      username: { too_short: "账号至少 {min} 个字符", too_long: "账号最多 {max} 个字符", format: "账号只能用小写字母、数字和 . _ -，以字母或数字开头" },
+      password: { too_short: "密码至少 {min} 个字符", too_long: "密码最多 {max} 个字符", same_as_username: "密码不能和账号一样" },
+    } as Record<string, Record<string, string>>,
     failures: {
       conflictCreate: "账号已被占用",
       conflictAdmin: "这是最后一个启用中的管理员，不能删除、停用或降级",
@@ -590,6 +633,7 @@ export const uiZh = {
     colTime: "时间",
     colWho: "谁",
     colWhat: "做了什么",
+    colTarget: "对象",
     colResult: "结果",
     colFrom: "从哪",
     ok: "成功",
@@ -682,6 +726,8 @@ export const uiZh = {
     submit: "登录",
     failures: {
       wrong: "账号或密码不对。",
+      wrongWithLock: "账号或密码不对。连续错 {attempts} 次会锁 {minutes} 分钟。",
+      locked: "连续输错太多次，这个账号暂时锁住了，{minutes} 分钟后再试。",
       disabled: "这个账号已停用，请联系管理员。",
       tooMany: "试得太频繁了，请过一分钟再试。",
       incomplete: "请填写账号和密码。",
@@ -776,7 +822,7 @@ export const uiZh = {
       empty: ["没有数据", "说清楚是什么没有，以及什么时候会有。"],
       error: ["出错了", "说清楚哪里出错，给一个能点的出路。"],
       locked: ["没权限", "原地显示，说明要什么权限。不整块藏起来。"],
-      stale: ["数据旧了", "超过 2 分钟没有新数据。图表变淡，标出最后的时间。"],
+      stale: ["数据旧了", "这一块的数据来源断了（后端判定）。内容变淡，标出最后的时间。"],
       notInstrumented: ["这个服务没接入", "运行时、剖析、AI 应用都靠服务自己上报。没接入的要写明缺什么、怎么接，不能只留一片空白。"],
       noCluster: ["还没接入集群", "第一次用的时候。"],
     },

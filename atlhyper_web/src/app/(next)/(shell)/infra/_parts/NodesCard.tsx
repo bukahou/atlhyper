@@ -25,7 +25,7 @@ export function NodesCard({ query, summary }: { query: UseQueryResult<NodeMetric
     : "";
   return (
     <Card title={s.title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
+      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
         {(nodes) => (
           <Table
             label={s.title}

@@ -20,7 +20,7 @@ const (
 
 // SignalFreshnessItem 单个信号的新鲜度
 type SignalFreshnessItem struct {
-	Signal     string          `json:"signal"`               // metrics / traces / logs
+	Signal     string          `json:"signal"`               // metrics / traces / logs / slo / k8s
 	LastDataAt string          `json:"lastDataAt,omitempty"` // RFC3339；从未有数据时为空
 	LagSeconds int64           `json:"lagSeconds"`
 	Status     FreshnessStatus `json:"status"`
@@ -32,4 +32,12 @@ type FreshnessResponse struct {
 	// CollectorHealthy 采集链路是否健康。以 metrics 为准 —— 它是主动拉取的，
 	// 只要节点活着就该有数据；它停了说明链路有问题，而不是没人访问。
 	CollectorHealthy bool `json:"collectorHealthy"`
+	// Headline 顶栏「实时 · N 秒前」那一项：以 K8s 快照为准（Agent 定时推送，最能说明还连着集群）
+	Headline FreshnessHeadline `json:"headline"`
+}
+
+// FreshnessHeadline 顶栏的一项：状态与最后的时间（没有时为 null）
+type FreshnessHeadline struct {
+	Status FreshnessStatus `json:"status"`
+	At     *string         `json:"at"`
 }

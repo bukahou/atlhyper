@@ -22,7 +22,7 @@ export function HardwareCard() {
   const aside = d ? fill(d.issues.length > 0 ? s.aside : s.asideAllGood, { checks: d.checks, count: d.issues.length }) : "";
   return (
     <Card title={s.title} aside={<span>{aside}</span>} className="c7">
-      <QueryBlock query={query} requireCluster isEmpty={(h) => h.checks === 0} empty={s.empty}>
+      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(h) => h.checks === 0} empty={s.empty}>
         {(h) => (
           <Table
             label={s.title}

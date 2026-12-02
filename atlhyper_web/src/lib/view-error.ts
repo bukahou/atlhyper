@@ -16,6 +16,8 @@ const VIEW_ERROR_CODES = [
   "drafting",
   "internal",
   "no_snapshot",
+  "bad_credentials",
+  "account_locked",
 ] as const satisfies readonly ViewErrorCode[];
 
 /** 从请求错误里取出原因代码；不是带代码的出错响应时返回 null */

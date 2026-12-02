@@ -137,6 +137,7 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "clusterId、namespace、name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 	if req.TailLines == 0 {
 		req.TailLines = podLogsDefaultLines
 	}
@@ -243,6 +244,7 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:       req.ClusterID,
@@ -280,6 +282,7 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.ScaleParams{Replicas: req.Replicas}
 	if err := params.Validate(); err != nil {
@@ -324,6 +327,7 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:       req.ClusterID,
@@ -361,6 +365,7 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	params := command.UpdateImageParams{Container: req.Container, Image: req.Image}
 	if err := params.Validate(); err != nil {
@@ -405,6 +410,7 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), "", req.Name)
 
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:  req.ClusterID,
@@ -441,6 +447,7 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), "", req.Name)
 
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:  req.ClusterID,
@@ -477,6 +484,7 @@ func (h *OpsHandler) ConfigMapData(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	// 同步执行指令（创建 + 等待结果，30秒超时）
 	result, err := h.svc.ExecuteCommandSync(r.Context(), &model.CreateCommandRequest{
@@ -524,6 +532,7 @@ func (h *OpsHandler) SecretData(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "cluster_id, namespace, name 不能为空")
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Name)
 
 	// 同步执行指令（创建 + 等待结果，30秒超时）
 	result, err := h.svc.ExecuteCommandSync(r.Context(), &model.CreateCommandRequest{

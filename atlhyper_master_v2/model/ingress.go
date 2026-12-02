@@ -12,6 +12,6 @@ type IngressItem struct {
 	ServicePort string `json:"servicePort"`
 	TLS         bool   `json:"tls"`
 	// Status 这一行指向的 Service：ready / backend_partial / backend_down / backend_missing / unknown
-	Status ViewStatus `json:"status"`
-	CreatedAt   string `json:"createdAt"`
+	Status    ViewStatus `json:"status"`
+	CreatedAt string     `json:"createdAt"`
 }

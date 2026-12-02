@@ -125,8 +125,8 @@ func TestGetSignalFreshness_NilFromOldAgent(t *testing.T) {
 	if err != nil {
 		t.Fatalf("旧版 Agent 不该导致报错: %v", err)
 	}
-	if len(resp.Signals) != 3 {
-		t.Fatalf("仍应返回三个信号，得到 %d", len(resp.Signals))
+	if len(resp.Signals) != 5 {
+		t.Fatalf("仍应返回五个信号，得到 %d", len(resp.Signals))
 	}
 	for _, s := range resp.Signals {
 		if s.Status != model.FreshnessAbsent {
@@ -142,7 +142,50 @@ func TestGetSignalFreshness_NoSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("缺快照不该报错: %v", err)
 	}
-	if len(resp.Signals) != 3 {
-		t.Errorf("期望三个信号占位，得到 %d", len(resp.Signals))
+	if len(resp.Signals) != 5 {
+		t.Errorf("期望五个信号占位，得到 %d", len(resp.Signals))
+	}
+	if resp.Headline.Status != model.FreshnessAbsent || resp.Headline.At != nil {
+		t.Errorf("没有快照时顶栏应为 absent：%+v", resp.Headline)
+	}
+}
+
+// SLO 取最近一个有流量的点；K8s 取快照的采集时间，顶栏跟它走
+func TestGetSignalFreshness_SLOAndK8s(t *testing.T) {
+	now := time.Now()
+	withTraffic := now.Add(-3 * time.Minute)
+	snap := func(fetched time.Time) *OTelQuery {
+		return &OTelQuery{store: &mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {
+			FetchedAt: fetched,
+			OTel: &cluster.OTelSnapshot{
+				Freshness: &cluster.SignalFreshness{MetricsAt: now.Add(-20 * time.Second)},
+				SLOTimeSeries: []cluster.SLOServiceTimeSeries{{ServiceName: "web", Points: []cluster.SLOTimePoint{
+					{Timestamp: withTraffic, RPS: 1.5},
+					{Timestamp: now.Add(-time.Minute), RPS: 0},
+				}}},
+			},
+		}}}}
+	}
+	resp, err := snap(now.Add(-30*time.Second)).GetSignalFreshness(context.Background(), "c1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	slo := findSignal(t, resp, "slo")
+	if slo.Status != model.FreshnessLive || slo.LastDataAt != withTraffic.UTC().Format(time.RFC3339) {
+		t.Errorf("slo = %+v", slo)
+	}
+	if k := findSignal(t, resp, "k8s"); k.Status != model.FreshnessLive {
+		t.Errorf("k8s = %+v", k)
+	}
+	if resp.Headline.Status != model.FreshnessLive || resp.Headline.At == nil {
+		t.Errorf("headline = %+v", resp.Headline)
+	}
+
+	resp, _ = snap(now.Add(-5*time.Minute)).GetSignalFreshness(context.Background(), "c1")
+	if k := findSignal(t, resp, "k8s"); k.Status != model.FreshnessStale {
+		t.Errorf("快照 5 分钟没更新应为 stale：%+v", k)
+	}
+	if resp.Headline.Status != model.FreshnessStale {
+		t.Errorf("顶栏跟 K8s 走：%+v", resp.Headline)
 	}
 }

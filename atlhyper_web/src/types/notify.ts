@@ -6,6 +6,8 @@
  */
 
 /** 严重度四档，与 AIOps 事件一致；顺序从低到高 */
+import type { components } from "./api.gen";
+
 export type NotifySeverity = "low" | "medium" | "high" | "critical";
 export const NOTIFY_SEVERITIES: readonly NotifySeverity[] = ["low", "medium", "high", "critical"];
 
@@ -89,22 +91,10 @@ export const NOTIFY_DELIVERY_STATUSES: readonly NotifyDeliveryStatus[] = [
   "no-receiver",
 ];
 
-export interface NotifyDelivery {
-  id: number;
-  batchId: string;
-  fingerprint: string;
-  alertTitle: string;
-  /** 接收人删除后记录仍可读，所以名称与类型随记录保存 */
-  receiverId: number;
-  receiverName: string;
-  receiverType: string;
-  kind: NotifyDeliveryKind;
-  status: NotifyDeliveryStatus;
-  attempts: number;
-  lastError: string;
-  createdAt: string;
-  updatedAt: string;
-}
+/** 一条发送记录（由 api/openapi.yaml 生成）；接收人删除后记录仍可读，名称与类型随记录保存 */
+export type NotifyDelivery = components["schemas"]["NotifyDelivery"];
+/** 失败的类别；没有失败为空串 */
+export type NotifyDeliveryErrorKind = NotifyDelivery["errorKind"];
 
 // ============================================================
 // 接收人
@@ -123,16 +113,8 @@ export interface NotifyEmailRecipients {
 /**
  * 接收人（列表项）。凭据只写不读：Webhook 地址永不返回，只返回「是否已配置」。
  */
-export interface NotifyReceiver {
-  id: number;
-  name: string;
-  type: NotifyReceiverType;
-  enabled: boolean;
-  slack?: { webhookConfigured: boolean };
-  email?: NotifyEmailRecipients;
-  createdAt: string;
-  updatedAt: string;
-}
+/** 一个接收人（由 api/openapi.yaml 生成）：不含凭据；lastDelivery 是最近一次发给它的结果 */
+export type NotifyReceiver = components["schemas"]["NotifyReceiver"];
 
 /**
  * 新建 / 修改接收人的请求体。

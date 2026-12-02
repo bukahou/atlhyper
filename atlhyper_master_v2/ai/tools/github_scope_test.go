@@ -3,6 +3,7 @@ package tools
 import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"errors"
 	"strings"
@@ -90,7 +91,7 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 	gh := newScopeFake()
 	gh.contents = "kind: Secret\ndata:\n  PASSWORD: aHVudGVyMg==\n"
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil))...)
+	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
 	ctx := context.Background()
 	allow := func(string) bool { return true }
 
@@ -102,5 +103,33 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 	out, err := reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_read_file", Params: `{"repo":"owner/public-repo","path":"secret.yaml"}`})
 	if err != nil || gh.reads != 1 || strings.Contains(out, "aHVudGVyMg==") || !strings.Contains(out, "<redacted>") {
 		t.Errorf("公开仓库可读但 Secret 值要脱敏：reads=%d err=%v out=%q", gh.reads, err, out)
+	}
+}
+
+type fakeRepoServices []database.RepoService
+
+func (f fakeRepoServices) ListRepoServices(context.Context) ([]database.RepoService, error) {
+	return f, nil
+}
+
+// 按服务找仓库：只列登记了、且在可读范围内的；没有登记时说没有
+func TestGitHubReposForService(t *testing.T) {
+	gh := newScopeFake()
+	reg := toolkit.NewRegistry()
+	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), fakeRepoServices{
+		{Repo: "owner/public-repo", Namespace: "shop", Service: "api"},
+		{Repo: "owner/private-repo", Namespace: "shop", Service: "api"},
+		{Repo: "owner/public-repo", Namespace: "shop", Service: "web"},
+	})...)
+	ctx := context.Background()
+	allow := func(string) bool { return true }
+
+	out, err := reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_repos_for_service", Params: `{"namespace":"shop","service":"api"}`})
+	if err != nil || !strings.Contains(out, "owner/public-repo") || strings.Contains(out, "owner/private-repo") {
+		t.Errorf("只列可读的仓库：%q %v", out, err)
+	}
+	out, err = reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_repos_for_service", Params: `{"namespace":"shop","service":"cart"}`})
+	if err != nil || !strings.Contains(out, "没有登记") {
+		t.Errorf("没有登记时应说明：%q %v", out, err)
 	}
 }

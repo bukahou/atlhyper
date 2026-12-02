@@ -101,7 +101,8 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
       columns={[
         { key: "time", header: a.colTime, width: "110px" },
         { key: "who", header: a.colWho, width: "minmax(90px,.8fr)" },
-        { key: "what", header: a.colWhat, width: "minmax(160px,1.6fr)" },
+        { key: "what", header: a.colWhat, width: "minmax(140px,1.2fr)" },
+        { key: "target", header: a.colTarget, width: "minmax(140px,1.2fr)" },
         { key: "result", header: a.colResult, width: "64px" },
         { key: "from", header: a.colFrom, width: "80px", align: "right" },
       ]}
@@ -114,6 +115,8 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
           time: <span className="num">{shortDateTime(log.timestamp, now)}</span>,
           who: log.username || <span className="mut2">{a.nobody}</span>,
           what: fill(a.what, { action: label(a.actions, log.action), resource: label(a.resources, log.resource) }).trim(),
+          // 对象：命名空间 / 名字（类型已在「做了什么」里）；记不出来的写 —
+          target: log.target ? <span className="mono">{log.target.namespace ? `${log.target.namespace} / ${log.target.name}` : log.target.name}</span> : <span className="mut2">—</span>,
           // 下发了指令的按指令的执行结果显示（请求被接受不等于执行成功）；其余按请求本身
           result: log.commandStatus ? (
             <Tag tone={log.commandStatus === "failed" || log.commandStatus === "timeout" ? "crit" : ""}>{a.commandStatus[log.commandStatus]}</Tag>

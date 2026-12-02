@@ -14,10 +14,11 @@ import (
 // 只实现契约测试用到的两个查询，其余方法不会被调用
 type metricsQueryStub struct {
 	ObserveQuery
-	views   []model.NodeMetricsView
-	health  *model.HardwareHealthResponse
-	summary *model.InfraSummary
-	detail  *model.NodeDetailView
+	views     []model.NodeMetricsView
+	health    *model.HardwareHealthResponse
+	summary   *model.InfraSummary
+	detail    *model.NodeDetailView
+	freshness *model.FreshnessResponse
 }
 
 func (s metricsQueryStub) ListNodeMetricsViews(context.Context, string) ([]model.NodeMetricsView, error) {
@@ -100,4 +101,29 @@ func TestMetricsNodeDetail_MatchesSpec(t *testing.T) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/metrics/nodes/{name}", http.StatusOK, rec.Body.Bytes())
+}
+
+func (s metricsQueryStub) GetSignalFreshness(context.Context, string) (*model.FreshnessResponse, error) {
+	return s.freshness, nil
+}
+
+// 数据有多新：五个信号都在、顶栏那一项有时间和没时间两种
+func TestSignalFreshness_MatchesSpec(t *testing.T) {
+	at := "2026-12-02T10:00:00Z"
+	for _, headAt := range []*string{&at, nil} {
+		resp := &model.FreshnessResponse{
+			Signals: []model.SignalFreshnessItem{
+				{Signal: "metrics", LastDataAt: at, LagSeconds: 5, Status: model.FreshnessLive},
+				{Signal: "traces", Status: model.FreshnessAbsent},
+				{Signal: "logs", LastDataAt: at, LagSeconds: 1200, Status: model.FreshnessIdle},
+				{Signal: "slo", LastDataAt: at, LagSeconds: 60, Status: model.FreshnessLive},
+				{Signal: "k8s", LastDataAt: at, LagSeconds: 400, Status: model.FreshnessStale},
+			},
+			CollectorHealthy: true,
+			Headline:         model.FreshnessHeadline{Status: model.FreshnessStale, At: headAt},
+		}
+		h := NewObserveHandler(nil, metricsQueryStub{freshness: resp})
+		rec := serveMetrics(t, h.Freshness, "/api/v2/observe/freshness")
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/freshness", http.StatusOK, rec.Body.Bytes())
+	}
 }

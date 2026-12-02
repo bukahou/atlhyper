@@ -89,6 +89,8 @@ type NotifyDelivery struct {
 	Status        string
 	Attempts      int
 	LastError     string
+	ErrorKind     string // 失败的类别（channel.SendError*）；没有失败为空
+	IncidentID    string // 对应的事件；不是事件的告警为空
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -99,6 +101,7 @@ type NotifyDeliveryResult struct {
 	Status        string
 	Attempts      int
 	LastError     string
+	ErrorKind     string
 	NextAttemptAt *time.Time
 	UpdatedAt     time.Time
 }

@@ -37,15 +37,15 @@ func (p *AlertPipeline) sendDueBatches(current *settings, now time.Time) {
 		receiver := current.receiver(batch.receiverID)
 		switch {
 		case receiver == nil:
-			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已删除", now)
+			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已删除", errorReceiverDeleted, now)
 			continue
 		case !receiver.Enabled:
-			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已停用", now)
+			p.closeBatch(batch, database.NotifyDeliveryAbandoned, "接收人已停用", errorReceiverDisabled, now)
 			continue
 		}
 		message, reason := p.renderBatch(batch, receiver.Type, now)
 		if message == nil {
-			p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, now)
+			p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, errorRenderFailed, now)
 			continue
 		}
 		jobs = append(jobs, sendJob{batch: batch, receiver: receiver, message: message})
@@ -116,20 +116,28 @@ func (p *AlertPipeline) runSendJobs(jobs []sendJob) []error {
 	return results
 }
 
+// 没发出去就放弃的类别（与 channel.SendError* 一起构成送达记录的 error_kind）
+const (
+	errorReceiverDeleted  = "receiver_deleted"
+	errorReceiverDisabled = "receiver_disabled"
+	errorRenderFailed     = "render_failed" // 告警或说明已不在、消息渲染失败
+)
+
 // recordSendResult 记下一次发送的结果：成功即结束；失败则安排重试，重试用尽后放弃
 func (p *AlertPipeline) recordSendResult(job sendJob, sendErr error, now time.Time) {
 	batch := job.batch
 	batch.attempts++
 	if sendErr == nil {
-		p.closeBatch(batch, database.NotifyDeliverySuccess, "", now)
+		p.closeBatch(batch, database.NotifyDeliverySuccess, "", "", now)
 		return
 	}
 
 	// 发送器按约定不会把凭据放进错误里；这里再抹一遍，送达记录与日志是最后一道
 	reason := truncate(channel.ScrubSecrets(sendErr.Error(), channel.ReceiverSecrets(job.receiver)...), maxLastErrorLength)
+	kind := channel.ErrorKindOf(sendErr)
 	if batch.attempts > len(retryBackoff) {
-		log.Warn("通知发送失败，重试已用尽，放弃", "receiver", job.receiver.Name, "attempts", batch.attempts, "err", reason)
-		p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, now)
+		log.Warn("通知发送失败，重试已用尽，放弃", "receiver", job.receiver.Name, "attempts", batch.attempts, "kind", kind, "err", reason)
+		p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, kind, now)
 		return
 	}
 
@@ -138,14 +146,14 @@ func (p *AlertPipeline) recordSendResult(job sendJob, sendErr error, now time.Ti
 		"retryIn", retryBackoff[batch.attempts-1].String(), "err", reason)
 	nextAttemptAt := batch.nextAttemptAt
 	p.updateBatch(batch, database.NotifyDeliveryResult{
-		Status: database.NotifyDeliveryFailed, Attempts: batch.attempts, LastError: reason,
+		Status: database.NotifyDeliveryFailed, Attempts: batch.attempts, LastError: reason, ErrorKind: kind,
 		NextAttemptAt: &nextAttemptAt, UpdatedAt: now,
 	})
 }
 
 // closeBatch 批次有了定论（成功 / 放弃）：写回送达记录并从内存里移除
-func (p *AlertPipeline) closeBatch(batch *batchState, status, reason string, now time.Time) {
-	p.updateBatch(batch, database.NotifyDeliveryResult{Status: status, Attempts: batch.attempts, LastError: reason, UpdatedAt: now})
+func (p *AlertPipeline) closeBatch(batch *batchState, status, reason, kind string, now time.Time) {
+	p.updateBatch(batch, database.NotifyDeliveryResult{Status: status, Attempts: batch.attempts, LastError: reason, ErrorKind: kind, UpdatedAt: now})
 	delete(p.batches, batch.id)
 }
 

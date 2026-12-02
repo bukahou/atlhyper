@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"AtlHyper/api/contract"
 	"context"
 	"encoding/json"
 	"errors"
@@ -480,4 +481,40 @@ func TestNotifyBodyTooLarge(t *testing.T) {
 	if rec := notifyCall(h.CreateRule, http.MethodPost, "/api/v2/notify/rules", "", huge); rec.Code != http.StatusBadRequest {
 		t.Errorf("超大的请求体应被拒绝，实际 %d", rec.Code)
 	}
+}
+
+// 发送记录：失败的带类别与事件编号，没失败的为空串；响应与规格一致
+func TestListDeliveries_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.deliveries = []model.NotifyDelivery{
+		{ID: 1, BatchID: "b1", Fingerprint: "incident:inc-1", AlertTitle: "t", ReceiverID: 2, ReceiverName: "ops", ReceiverType: "slack",
+			Kind: "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:01:00Z"},
+		{ID: 2, BatchID: "b2", Fingerprint: "notice:7", AlertTitle: "t", Kind: "owner_claimed", Status: "success",
+			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListDeliveries, http.MethodGet, "/api/v2/notify/deliveries", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries", http.StatusOK, rec.Body.Bytes())
+}
+
+// 接收人列表：有发过的带「最近一次」，没发过的为 null；响应与规格一致
+func TestListReceivers_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.receivers = map[int64]*model.NotifyReceiver{
+		1: {ID: 1, Name: "ops", Type: "slack", Enabled: true, Slack: &model.NotifySlackConfig{WebhookConfigured: true},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z",
+			LastDelivery: &model.NotifyReceiverLastDelivery{At: "2026-12-02T10:00:00Z", Status: "failed", ErrorKind: "timeout"}},
+		2: {ID: 2, Name: "mail", Type: "email", Enabled: false, Email: &model.NotifyEmailConfig{ToAddresses: []string{"ops@example.com"}},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListReceivers, http.MethodGet, "/api/v2/notify/receivers", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/receivers", http.StatusOK, rec.Body.Bytes())
 }

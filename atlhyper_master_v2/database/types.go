@@ -10,6 +10,13 @@ import (
 // ==================== 模型定义 ====================
 
 // AuditLog 审计日志
+// AuditTarget 审计记录的对象：kind 同记录的 resource（如 secret、deployment、user）；集群级对象没有 namespace
+type AuditTarget struct {
+	Kind      string `json:"kind"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+}
+
 type AuditLog struct {
 	ID           int64
 	Timestamp    time.Time
@@ -28,7 +35,8 @@ type AuditLog struct {
 	IP           string
 	UserAgent    string
 	DurationMs   int64
-	CommandID    string // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
+	CommandID    string       // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
+	Target       *AuditTarget // 这次操作的对象；记不出来时为 nil
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string

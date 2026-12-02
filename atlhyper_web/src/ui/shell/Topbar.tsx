@@ -21,8 +21,9 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
   const { clusterId } = useCurrentCluster();
   const now = useNow(5_000);
   const fresh = useQuery(signalFreshnessQuery(clusterId));
-  const newest = (fresh.data?.signals ?? []).map((x) => x.lastDataAt).filter(Boolean).sort().at(-1);
-  const stale = fresh.data ? !fresh.data.collectorHealthy : false;
+  // 顶栏这一项由后端给（以 K8s 快照为准）
+  const head = fresh.data?.headline;
+  const stale = head?.status === "stale";
   const [range, setRange] = useUiRange();
 
   return (
@@ -41,7 +42,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
       </div>
       <PopoverButton className="live" content={(close, anchor) => <FreshPop anchor={anchor} onClose={close} />}>
         <i className="pulse" style={stale ? { color: "var(--warn)" } : undefined} />
-        {stale ? s.stale : newest ? fill(s.live, { ago: ago(newest, now, t.ui.time.ago) }) : s.liveUnknown}
+        {!head?.at ? s.liveUnknown : fill(stale ? s.staleAgo : s.live, { ago: ago(head.at, now, t.ui.time.ago) })}
       </PopoverButton>
       <div className="seg" role="group" aria-label={s.range}>
         {UI_RANGE_PRESETS.map((p) => (

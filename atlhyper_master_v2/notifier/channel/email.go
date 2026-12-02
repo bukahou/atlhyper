@@ -66,8 +66,8 @@ func (e *EmailNotifier) Send(ctx context.Context, msg *Message) error {
 
 	err := e.deliver(ctx, deadline, e.buildMailMessage(msg.Subject, msg.Body, time.Now()))
 	if err != nil {
-		// 认证失败等报错来自对端，理论上不带密码；这里再兜一层
-		return errors.New(ScrubSecrets(err.Error(), e.config.SMTPPassword))
+		// 认证失败等报错来自对端，理论上不带密码；这里再兜一层（类别在丢掉链之前判好）
+		return sendFailure(ErrorKindOf(err), errors.New(ScrubSecrets(err.Error(), e.config.SMTPPassword)))
 	}
 	return nil
 }
@@ -97,7 +97,7 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 
 	client, err := smtp.NewClient(conn, e.config.SMTPHost)
 	if err != nil {
-		return fmt.Errorf("SMTP 握手失败: %w", err)
+		return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("SMTP 握手失败: %w", err))
 	}
 	defer client.Close()
 
@@ -106,35 +106,35 @@ func (e *EmailNotifier) deliver(ctx context.Context, deadline time.Time, message
 		switch {
 		case supportsStartTLS:
 			if err := client.StartTLS(tlsConfig); err != nil {
-				return fmt.Errorf("STARTTLS 失败: %w", err)
+				return sendFailure(unreachableUnlessTimeout(err), fmt.Errorf("STARTTLS 失败: %w", err))
 			}
 		case e.config.UseTLS:
-			return errors.New("SMTP 服务器不支持 STARTTLS，而配置要求使用 TLS")
+			return sendFailure(SendErrorConfig, errors.New("SMTP 服务器不支持 STARTTLS，而配置要求使用 TLS"))
 		}
 	}
 
 	// PlainAuth 自身拒绝在未加密的非本机连接上发送密码
 	auth := smtp.PlainAuth("", e.config.SMTPUser, e.config.SMTPPassword, e.config.SMTPHost)
 	if err := client.Auth(auth); err != nil {
-		return fmt.Errorf("SMTP 认证失败: %w", err)
+		return sendFailure(SendErrorAuth, fmt.Errorf("SMTP 认证失败: %w", err))
 	}
 	if err := client.Mail(e.fromAddress()); err != nil {
-		return fmt.Errorf("SMTP 发件人被拒绝: %w", err)
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 发件人被拒绝: %w", err))
 	}
 	for _, recipient := range e.config.ToAddresses {
 		if err := client.Rcpt(recipient); err != nil {
-			return fmt.Errorf("SMTP 收件人 %s 被拒绝: %w", recipient, err)
+			return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 收件人 %s 被拒绝: %w", recipient, err))
 		}
 	}
 	writer, err := client.Data()
 	if err != nil {
-		return fmt.Errorf("SMTP 发送正文失败: %w", err)
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 发送正文失败: %w", err))
 	}
 	if _, err := writer.Write([]byte(message)); err != nil {
-		return fmt.Errorf("SMTP 写入正文失败: %w", err)
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 写入正文失败: %w", err))
 	}
 	if err := writer.Close(); err != nil {
-		return fmt.Errorf("SMTP 提交正文失败: %w", err)
+		return sendFailure(rejectedUnlessNet(err), fmt.Errorf("SMTP 提交正文失败: %w", err))
 	}
 	return client.Quit()
 }
@@ -177,4 +177,20 @@ func (e *EmailNotifier) buildMailMessage(subject, body string, sentAt time.Time)
 // singleLine 去掉回车换行：头部的值里出现换行就能伪造出新的邮件头
 func singleLine(value string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(value)
+}
+
+// rejectedUnlessNet SMTP 命令失败：网络层的错误（超时、断开）按网络归类，否则是对端拒收
+func rejectedUnlessNet(err error) string {
+	if kind := ErrorKindOf(err); kind != SendErrorOther {
+		return kind
+	}
+	return SendErrorRejected
+}
+
+// unreachableUnlessTimeout 握手阶段失败：超时按超时，否则算连不上
+func unreachableUnlessTimeout(err error) string {
+	if ErrorKindOf(err) == SendErrorTimeout {
+		return SendErrorTimeout
+	}
+	return SendErrorUnreachable
 }

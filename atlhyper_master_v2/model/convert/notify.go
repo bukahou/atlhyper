@@ -71,6 +71,8 @@ func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 		Status:       src.Status,
 		Attempts:     src.Attempts,
 		LastError:    src.LastError,
+		ErrorKind:    src.ErrorKind,
+		IncidentID:   src.IncidentID,
 		CreatedAt:    formatUTC(src.CreatedAt),
 		UpdatedAt:    formatUTC(src.UpdatedAt),
 	}

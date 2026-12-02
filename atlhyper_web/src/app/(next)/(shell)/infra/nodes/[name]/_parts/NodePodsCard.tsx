@@ -24,7 +24,7 @@ export function NodePodsCard({ clusterId, name }: { clusterId: string; name: str
   const statusText = (p: PodItem) => (p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase;
   return (
     <Card title={s.title} aside={<span>{query.data ? fill(s.aside, { count: query.data.length }) : ""}</span>} className="c8">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
+      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
         {(pods) => (
           <Table
             label={s.title}

@@ -36,6 +36,7 @@ export const MOCK_NOTIFY_RECEIVERS: NotifyReceiver[] = [
     slack: { webhookConfigured: true },
     createdAt: "2026-10-01T09:00:00Z",
     updatedAt: "2026-10-01T09:00:00Z",
+    lastDelivery: { at: "2026-11-30T08:31:00Z", status: "success", errorKind: "" },
   },
   {
     id: 2,
@@ -45,6 +46,7 @@ export const MOCK_NOTIFY_RECEIVERS: NotifyReceiver[] = [
     email: { toAddresses: ["oncall@example.com", "sre@example.com"] },
     createdAt: "2026-10-01T09:05:00Z",
     updatedAt: "2026-10-20T02:30:00Z",
+    lastDelivery: { at: "2026-11-30T08:20:00Z", status: "abandoned", errorKind: "timeout" },
   },
   {
     id: 3,
@@ -54,6 +56,7 @@ export const MOCK_NOTIFY_RECEIVERS: NotifyReceiver[] = [
     slack: { webhookConfigured: false },
     createdAt: "2026-10-12T04:00:00Z",
     updatedAt: "2026-10-12T04:00:00Z",
+    lastDelivery: null,
   },
 ];
 

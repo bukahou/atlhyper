@@ -367,3 +367,57 @@ func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
 		t.Errorf("同一对象第二个进行中的方案应违反唯一约束：%v", err)
 	}
 }
+
+// 第 25 版：已有的送达记录升级后事件编号与失败类别为空串，新列可写
+func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 24); err != nil {
+		t.Fatalf("迁到第 24 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, attempts, last_error, created_at, updated_at)
+		VALUES ('b1', 'incident:x', 't', 'firing', 'failed', 1, '对端返回 500', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var incidentID, errorKind string
+	if err := db.QueryRow(`SELECT incident_id, error_kind FROM notify_deliveries WHERE batch_id = 'b1'`).Scan(&incidentID, &errorKind); err != nil {
+		t.Fatal(err)
+	}
+	if incidentID != "" || errorKind != "" {
+		t.Errorf("旧行应为空串：%q %q", incidentID, errorKind)
+	}
+	if _, err := db.Exec(`UPDATE notify_deliveries SET incident_id = 'x', error_kind = 'rejected' WHERE batch_id = 'b1'`); err != nil {
+		t.Errorf("新列应可写：%v", err)
+	}
+}
+
+// 第 26 版：已有的审计记录升级后对象为空串
+func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("迁到第 25 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO audit_logs (timestamp, action, resource, method, path, status_code, success)
+		VALUES ('2026-12-01T00:00:00Z', 'read', 'secret', 'POST', '/api/v2/ops/secrets/data', 200, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var target string
+	if err := db.QueryRow(`SELECT target FROM audit_logs`).Scan(&target); err != nil || target != "" {
+		t.Errorf("旧行的对象应为空串：%q %v", target, err)
+	}
+}

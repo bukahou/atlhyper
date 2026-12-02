@@ -91,7 +91,7 @@ type NamespacePolicy struct {
 // NamespaceDetail Namespace 抽屉
 type NamespaceDetail struct {
 	Name      string            `json:"name"`
-	Phase     string            `json:"phase"` // Active / Terminating（K8s 原值，前端按语言文件写成话）
+	Phase     string            `json:"phase"`  // Active / Terminating（K8s 原值，前端按语言文件写成话）
 	Counts    []NamespaceCount  `json:"counts"` // 只列有对象的类，按固定顺序
 	Quotas    []NamespaceQuota  `json:"quotas"`
 	Policies  []NamespacePolicy `json:"policies"`

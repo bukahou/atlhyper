@@ -13,24 +13,24 @@ import (
 type notifyDeliveryDialect struct{}
 
 const notifyDeliveryColumns = `id, batch_id, fingerprint, alert_title, receiver_id, receiver_name, receiver_type,
-	kind, status, attempts, last_error, next_attempt_at, created_at, updated_at`
+	kind, status, attempts, last_error, error_kind, incident_id, next_attempt_at, created_at, updated_at`
 
 func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (string, []any) {
 	query := `INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, receiver_id, receiver_name, receiver_type,
-		kind, status, attempts, last_error, next_attempt_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		kind, status, attempts, last_error, error_kind, incident_id, next_attempt_at, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	return query, []any{
 		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle,
 		delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType,
-		delivery.Kind, delivery.Status, delivery.Attempts, delivery.LastError,
+		delivery.Kind, delivery.Status, delivery.Attempts, delivery.LastError, delivery.ErrorKind, delivery.IncidentID,
 		nullableStamp(delivery.NextAttemptAt), utcStamp(delivery.CreatedAt), utcStamp(delivery.UpdatedAt),
 	}
 }
 
 func (d *notifyDeliveryDialect) UpdateBatch(batchID string, result database.NotifyDeliveryResult) (string, []any) {
-	return `UPDATE notify_deliveries SET status = ?, attempts = ?, last_error = ?, next_attempt_at = ?, updated_at = ?
+	return `UPDATE notify_deliveries SET status = ?, attempts = ?, last_error = ?, error_kind = ?, next_attempt_at = ?, updated_at = ?
 		WHERE batch_id = ?`,
-		[]any{result.Status, result.Attempts, result.LastError, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt), batchID}
+		[]any{result.Status, result.Attempts, result.LastError, result.ErrorKind, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt), batchID}
 }
 
 func (d *notifyDeliveryDialect) SelectUnfinished() (string, []any) {
@@ -71,13 +71,18 @@ func (d *notifyDeliveryDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM notify_deliveries WHERE created_at < ?", []any{utcStamp(before)}
 }
 
+func (d *notifyDeliveryDialect) LatestByReceiver() (string, []any) {
+	return "SELECT " + notifyDeliveryColumns + " FROM notify_deliveries WHERE id IN (" +
+		"SELECT MAX(id) FROM notify_deliveries WHERE receiver_id != 0 GROUP BY receiver_id)", nil
+}
+
 func (d *notifyDeliveryDialect) ScanRow(rows *sql.Rows) (*database.NotifyDelivery, error) {
 	delivery := &database.NotifyDelivery{}
 	var nextAttemptAt sql.NullString
 	var createdAt, updatedAt string
 	err := rows.Scan(&delivery.ID, &delivery.BatchID, &delivery.Fingerprint, &delivery.AlertTitle,
 		&delivery.ReceiverID, &delivery.ReceiverName, &delivery.ReceiverType,
-		&delivery.Kind, &delivery.Status, &delivery.Attempts, &delivery.LastError,
+		&delivery.Kind, &delivery.Status, &delivery.Attempts, &delivery.LastError, &delivery.ErrorKind, &delivery.IncidentID,
 		&nextAttemptAt, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err

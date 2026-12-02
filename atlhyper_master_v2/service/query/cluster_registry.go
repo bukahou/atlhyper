@@ -93,7 +93,13 @@ func (q *ClusterRegistryQuery) clusterRegistryItem(registered *database.Cluster,
 	case presence != nil:
 		clusterID = presence.ClusterID
 	}
-	return convert.ClusterRegistryItem(registered, presence, q.isClusterAuthenticated(clusterID))
+	item := convert.ClusterRegistryItem(registered, presence, q.isClusterAuthenticated(clusterID))
+	// 节点数与 Pod 数：与侧栏的集群切换同一个来源（最新快照）
+	if snap, err := q.store.GetSnapshot(clusterID); err == nil && snap != nil {
+		nodes, pods := len(snap.Nodes), len(snap.Pods)
+		item.NodeCount, item.PodCount = &nodes, &pods
+	}
+	return item
 }
 
 // isClusterAuthenticated 没上报过、或没有接入认证状态时一律为假

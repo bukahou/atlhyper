@@ -60,6 +60,9 @@ export const zh: Translations = {
       "ai.settings.write": "修改 AI 配置",
       "github.manage": "GitHub 连接与仓库",
       "clusters.manage": "集群登记与 Agent 令牌",
+      "incident.manage": "认领、转交事件，写复盘",
+      "profiles.read": "看代码剖析的结果",
+      "genai.content.read": "看 AI 应用的提示词和回答",
     },
   },
 

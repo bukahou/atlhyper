@@ -40,6 +40,7 @@ export function ClusterCards({ clusters, real, ...h }: { clusters: ClusterRegist
             </div>
             {cl.name && cl.name !== cl.clusterId && <p className="sm mono mut2">{cl.clusterId}</p>}
             {cl.description && <p className="sm mut">{cl.description}</p>}
+            {cl.nodeCount !== null && cl.podCount !== null && <p className="sm num">{fill(t.ui.shell.clusterCounts, { nodes: cl.nodeCount, pods: cl.podCount })}</p>}
             <p className="sm mut2">
               {!cl.lastSeen ? c.agentNever : fill(cl.agentVersion ? c.agentReport : c.agentNoVersion, { version: cl.agentVersion, time: since(cl.lastSeen) })}
             </p>

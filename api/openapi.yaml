@@ -65,6 +65,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/observe/freshness:
+    get:
+      operationId: getSignalFreshness
+      summary: 各信号的数据有多新（指标 / 链路 / 日志 / SLO / K8s），采集器在不在线，顶栏那一项
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FreshnessEnvelope'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 数据尚未就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/observe/metrics/summary:
     get:
       operationId: getInfraSummary
@@ -580,6 +606,56 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/notify/deliveries:
+    get:
+      operationId: listNotifyDeliveries
+      summary: 发送记录（新的在前）；失败的给类别，原文另给（只在展开时看）
+      x-permission: notify.manage
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
+      - name: fingerprint
+        in: query
+        schema:
+          type: string
+      - name: limit
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: offset
+        in: query
+        schema:
+          type: integer
+          minimum: 0
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyDeliveryList'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/receivers:
+    get:
+      operationId: listNotifyReceivers
+      summary: 接收人（不含凭据，只说明是否已配置）与「最近一次」发给它的结果
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyReceiverList'
   /api/v2/notify/conditions:
     get:
       operationId: listAlertConditions
@@ -1608,6 +1684,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/user/login:
+    post:
+      operationId: passwordLogin
+      summary: 账号密码登录；连续错几次会锁一段时间（参数随 401 下发），锁住时 429 并带 Retry-After
+      x-permission: public
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 没填全
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 账号或密码不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+        '403':
+          description: 账号已停用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: 连续输错已锁住（code = account_locked），或同一来源试得太频繁
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginFailure'
+  /api/v2/user/register:
+    post:
+      operationId: createUser
+      summary: 新建用户；账号与密码不合格时 400 FieldError（problem + params）
+      x-permission: user.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+                displayName:
+                  type: string
+                email:
+                  type: string
+                role:
+                  type: integer
+                  nullable: true
+      responses:
+        '200':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: 某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '409':
+          description: 账号已被占用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/admin/clusters:
+    get:
+      operationId: listClusterRegistry
+      summary: 集群管理页：已登记的与正在上报未登记的集群、令牌、在线、认证状态、节点数与 Pod 数
+      x-permission: clusters.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterRegistryList'
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
@@ -4179,6 +4360,7 @@ components:
       - success
       - ip
       - durationMs
+      - target
       properties:
         id:
           type: integer
@@ -4221,6 +4403,19 @@ components:
           type: string
           enum: [pending, running, success, failed, timeout]
           description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+        target:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [kind, namespace, name]
+          description: 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null
+          properties:
+            kind:
+              type: string
+            namespace:
+              type: string
+            name:
+              type: string
     GitHubRepoListResponse:
       type: object
       additionalProperties: false
@@ -4424,6 +4619,13 @@ components:
         field:
           type: string
           description: 请求里不合格的那个字段名
+        problem:
+          type: string
+          description: 不合格的原因代码（如 too_short / too_long / format / same_as_username）；没细分时不给
+        params:
+          type: object
+          description: "原因的参数（如 min: 12），页面照着说；规则只在后端"
+          additionalProperties: true
     ViewErrorCode:
       type: string
       enum:
@@ -4439,6 +4641,8 @@ components:
       - drafting
       - internal
       - no_snapshot
+      - bad_credentials
+      - account_locked
     ChangeKind:
       type: string
       enum:
@@ -4724,6 +4928,254 @@ components:
           items:
             type: number
             format: double
+    FreshnessEnvelope:
+      type: object
+      additionalProperties: false
+      required:
+      - message
+      - data
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/FreshnessResponse'
+    FreshnessStatus:
+      type: string
+      description: live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据
+      enum: [live, idle, stale, absent]
+    FreshnessResponse:
+      type: object
+      additionalProperties: false
+      required: [signals, collectorHealthy, headline]
+      properties:
+        signals:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [signal, lagSeconds, status]
+            properties:
+              signal:
+                type: string
+                enum: [metrics, traces, logs, slo, k8s]
+              lastDataAt:
+                type: string
+                description: RFC 3339；从未有数据时不给
+              lagSeconds:
+                type: integer
+                format: int64
+              status:
+                $ref: '#/components/schemas/FreshnessStatus'
+        collectorHealthy:
+          type: boolean
+          description: 采集链路是否健康（以拉取式的指标为准）
+        headline:
+          type: object
+          additionalProperties: false
+          required: [status, at]
+          description: 顶栏「实时 · N 秒前」：以 K8s 快照为准
+          properties:
+            status:
+              $ref: '#/components/schemas/FreshnessStatus'
+            at:
+              type: string
+              nullable: true
+    ClusterRegistryList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterRegistryItem'
+        total:
+          type: integer
+    ClusterRegistryItem:
+      type: object
+      additionalProperties: false
+      required: [clusterId, name, description, registered, tokenIssued, tokenPrefix, tokenIssuedAt, status, lastSeen, agentVersion, authenticated, nodeCount, podCount]
+      properties:
+        clusterId:
+          type: string
+        name:
+          type: string
+          description: 显示名；未登记的集群为空串
+        description:
+          type: string
+        registered:
+          type: boolean
+          description: 为假表示这一行来自正在上报但尚未登记的集群
+        tokenIssued:
+          type: boolean
+        tokenPrefix:
+          type: string
+          description: 令牌开头的几个字符，供辨认；未签发时为空串
+        tokenIssuedAt:
+          type: string
+        status:
+          type: string
+          enum: [online, offline, never]
+        lastSeen:
+          type: string
+          description: 从未上报时为空串
+        agentVersion:
+          type: string
+        authenticated:
+          type: boolean
+          description: 最近一次上报是否带了有效令牌
+        nodeCount:
+          type: integer
+          nullable: true
+          description: 最新快照里的节点数；还没有快照为 null
+        podCount:
+          type: integer
+          nullable: true
+    NotifyReceiverList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyReceiver'
+        total:
+          type: integer
+    NotifyReceiver:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, enabled, createdAt, updatedAt, lastDelivery]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type:
+          type: string
+          enum: [slack, email]
+        enabled:
+          type: boolean
+        slack:
+          type: object
+          additionalProperties: false
+          required: [webhookConfigured]
+          description: 只说明是否已配置，不给地址
+          properties:
+            webhookConfigured:
+              type: boolean
+        email:
+          type: object
+          additionalProperties: false
+          required: [toAddresses]
+          properties:
+            toAddresses:
+              type: array
+              items:
+                type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        lastDelivery:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [at, status, errorKind]
+          description: 最近一次发给它的结果；还没发过为 null
+          properties:
+            at:
+              type: string
+            status:
+              type: string
+              enum: [pending, success, failed, abandoned, no-receiver]
+            errorKind:
+              type: string
+              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed]
+    NotifyDeliveryList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyDelivery'
+        total:
+          type: integer
+    NotifyDelivery:
+      type: object
+      additionalProperties: false
+      required: [id, batchId, fingerprint, alertTitle, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          format: int64
+        batchId:
+          type: string
+        fingerprint:
+          type: string
+        alertTitle:
+          type: string
+        receiverId:
+          type: integer
+          format: int64
+          description: 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）
+        receiverName:
+          type: string
+        receiverType:
+          type: string
+        kind:
+          type: string
+          description: 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+          enum: [firing, escalated, recurred, flapping, resolved, repeat, owner_claimed, owner_handed_off, owner_released, plan_auto_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed]
+        status:
+          type: string
+          enum: [pending, success, failed, abandoned, no-receiver]
+        attempts:
+          type: integer
+        lastError:
+          type: string
+          description: 失败的原文（已抹掉凭据）；页面默认收起
+        errorKind:
+          type: string
+          description: 失败的类别，页面按它写成话；没有失败为空串
+          enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed]
+        incidentId:
+          type: string
+          description: 对应的事件；不是事件的告警为空串
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    LoginFailure:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: 给人看的说明（程序看 code）
+        code:
+          type: string
+          enum: [bad_credentials, account_locked]
+          description: 同一来源试得太频繁时不给
+        maxAttempts:
+          type: integer
+          description: 连续错几次会锁（401 时给）
+        lockMinutes:
+          type: integer
+          description: 锁多久（401 时给）
+        retryAfterSeconds:
+          type: integer
+          description: 还要等几秒（锁住时给，同 Retry-After 头）
     InfraSummaryResponse:
       type: object
       additionalProperties: false
