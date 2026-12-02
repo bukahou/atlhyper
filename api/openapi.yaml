@@ -64,7 +64,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/freshness:
     get:
       operationId: getSignalFreshness
@@ -122,7 +122,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/nodes:
     get:
       operationId: listNodeMetrics
@@ -148,7 +148,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
@@ -191,7 +191,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/hardware:
     get:
       operationId: getHardwareHealth
@@ -217,7 +217,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
@@ -242,7 +242,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/changes:
     get:
       operationId: listChanges
@@ -288,7 +288,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/resources/counts:
     get:
       operationId: getResourceCounts
@@ -3958,7 +3958,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/github/repos:
     get:
       operationId: listGitHubRepos
@@ -3976,7 +3976,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/github/repos/{owner}/{repo}/services:
     put:
       operationId: setGitHubRepoServices
@@ -4036,7 +4036,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/admin/service-accounts:
     get:
       operationId: listServiceAccounts
@@ -4054,7 +4054,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
     post:
       operationId: createServiceAccount
       summary: 新建服务账号（新建即启用；账号名与任何用户名都不能重复）
@@ -4089,7 +4089,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/admin/service-accounts/{id}:
     parameters:
     - $ref: '#/components/parameters/ServiceAccountId'
@@ -4127,7 +4127,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
     delete:
       operationId: deleteServiceAccount
       summary: 删除服务账号（它的令牌随之删除）
@@ -4156,7 +4156,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/admin/service-accounts/{id}/tokens:
     parameters:
     - $ref: '#/components/parameters/ServiceAccountId'
@@ -4200,7 +4200,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/admin/service-accounts/{id}/tokens/{tokenId}:
     parameters:
     - $ref: '#/components/parameters/ServiceAccountId'
@@ -4233,7 +4233,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
 components:
   parameters:
     ClusterId:
