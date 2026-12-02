@@ -1821,6 +1821,171 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/providers:
+    get:
+      operationId: listAIProviders
+      summary: 模型清单（密钥只给掩码）、AI 设置、各家可选的模型
+      x-permission: ai.settings.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProviderListResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: createAIProvider
+      summary: 加一个模型（密钥加密存库，响应只给掩码）
+      x-permission: ai.settings.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIProviderCreateRequest'
+      responses:
+        '201':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProvider'
+        '400':
+          description: 某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/settings:
+    get:
+      operationId: getAISettings
+      summary: AI 设置：工具超时，与是否已有模型负责对话
+      x-permission: ai.settings.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AISettings'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/budgets:
+    get:
+      operationId: listAIRoleBudgets
+      summary: 各用途的预算（限额、已用、自动触发设置、现在持有它的模型）
+      x-permission: ai.settings.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIRoleBudgetListResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/conversations:
+    get:
+      operationId: listAIConversations
+      summary: 自己的 AI 对话（新的在前）
+      x-permission: ai.chat
+      parameters:
+      - {name: limit, in: query, description: 不给 = 20, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AIConversation'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: createAIConversation
+      summary: 新建一个对话
+      x-permission: ai.chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIConversationCreateRequest'
+      responses:
+        '201':
+          description: 已建立
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIConversation'
+        '400':
+          description: 缺 clusterId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/ai/analyze:
+    post:
+      operationId: analyzeAIOpsIncident
+      summary: 对一个事件发起深度分析（异步；同一事件已在分析中时不再起）
+      x-permission: ai.analyze
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIAnalyzeRequest'
+      responses:
+        '200':
+          description: 已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAnalyzeAccepted'
+        '400':
+          description: 缺 incidentId
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 深度分析服务没启用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -11610,6 +11775,242 @@ components:
         watchMinutes:
           type: integer
           description: 改动后观察多久
+    AISettings:
+      type: object
+      additionalProperties: false
+      required: [toolTimeout, chatReady]
+      properties:
+        toolTimeout:
+          type: integer
+        chatReady:
+          type: boolean
+    AIProviderListResponse:
+      type: object
+      additionalProperties: false
+      required: [providers, settings, models]
+      properties:
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIProvider'
+        settings:
+          $ref: '#/components/schemas/AISettings'
+        models:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIProviderModelInfo'
+    AIProviderModelInfo:
+      type: object
+      additionalProperties: false
+      required: [provider, name, models]
+      properties:
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        name:
+          type: string
+        models:
+          type: array
+          items:
+            type: string
+    AIProvider:
+      type: object
+      additionalProperties: false
+      required: [id, name, provider, model, description, apiKeyMasked, apiKeySet, roles, contextWindowOverride, status, totalRequests, totalTokens, totalCost, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        model:
+          type: string
+        baseUrl:
+          type: string
+        description:
+          type: string
+        apiKeyMasked:
+          type: string
+        apiKeySet:
+          type: boolean
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [background, chat, analysis]
+        contextWindowOverride:
+          type: integer
+        status:
+          type: string
+          enum: [unknown, active, error]
+          description: unknown = 建好后还没调用过
+        totalRequests:
+          type: integer
+        totalTokens:
+          type: integer
+        totalCost:
+          type: number
+        lastUsedAt:
+          type: string
+        lastError:
+          type: string
+        lastErrorAt:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    AIProviderCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [name, provider, model]
+      description: apiKey 除 ollama 外必填；baseUrl 不给用各家默认地址
+      properties:
+        name:
+          type: string
+        provider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+        apiKey:
+          type: string
+        model:
+          type: string
+        baseUrl:
+          type: string
+        description:
+          type: string
+    AIRoleBudget:
+      type: object
+      additionalProperties: false
+      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider]
+      properties:
+        role:
+          type: string
+          enum: [background, chat, analysis]
+        dailyInputTokenLimit:
+          type: integer
+        dailyOutputTokenLimit:
+          type: integer
+        dailyCallLimit:
+          type: integer
+        dailyInputTokensUsed:
+          type: integer
+        dailyOutputTokensUsed:
+          type: integer
+        dailyCallsUsed:
+          type: integer
+        dailyResetAt:
+          type: string
+        monthlyInputTokenLimit:
+          type: integer
+        monthlyOutputTokenLimit:
+          type: integer
+        monthlyCallLimit:
+          type: integer
+        monthlyInputTokensUsed:
+          type: integer
+        monthlyOutputTokensUsed:
+          type: integer
+        monthlyCallsUsed:
+          type: integer
+        monthlyResetAt:
+          type: string
+        autoTriggerMinSeverity:
+          type: string
+          enum: [critical, high, medium, low, off]
+        autoTriggerMode:
+          type: string
+          enum: [auto, manual, schedule]
+        scheduleStartTime:
+          type: string
+        scheduleEndTime:
+          type: string
+        fallbackProviderId:
+          type: integer
+          nullable: true
+        provider:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIAssignedProvider'
+    AIAssignedProvider:
+      type: object
+      additionalProperties: false
+      required: [id, name, model]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        model:
+          type: string
+    AIConversation:
+      type: object
+      additionalProperties: false
+      required: [id, userId, clusterId, title, messageCount, totalInputTokens, totalOutputTokens, totalToolCalls, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        clusterId:
+          type: string
+        title:
+          type: string
+        messageCount:
+          type: integer
+        totalInputTokens:
+          type: integer
+        totalOutputTokens:
+          type: integer
+        totalToolCalls:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    AIRoleBudgetListResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIRoleBudget'
+    AIConversationCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId]
+      properties:
+        clusterId:
+          type: string
+          minLength: 1
+        title:
+          type: string
+          description: 不给 = 「新对话」
+    AIAnalyzeRequest:
+      type: object
+      additionalProperties: false
+      required: [incidentId]
+      properties:
+        incidentId:
+          type: string
+          minLength: 1
+    AIAnalyzeAccepted:
+      type: object
+      additionalProperties: false
+      required: [message, alreadyRunning]
+      description: 已提交（异步）；进展看事件的分析状态
+      properties:
+        message:
+          type: string
+        alreadyRunning:
+          type: boolean
+          description: 这个事件已在分析中，这次没有再起一个
     AIAutonomy:
       type: object
       additionalProperties: false

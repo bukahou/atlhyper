@@ -156,7 +156,7 @@ export const mockProviderList: ProviderListResponse = {
       apiKeySet: true,
       roles: ["background", "chat"],
       contextWindowOverride: 0,
-      status: "healthy",
+      status: "active",
       totalRequests: 1234,
       totalTokens: 456789,
       totalCost: 12.34,

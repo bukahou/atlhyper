@@ -5,7 +5,7 @@
  * 传进来；没有权限时页面整页显示演示数据（由页面自己取，不经过这里）。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
+import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
 import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
 import { aiSettingsKeys } from "./keys";
 
@@ -77,7 +77,7 @@ export function deleteAIProviderMutation() {
 }
 
 export interface AIRoleAssignment {
-  role: string;
+  role: AIRole;
   /** 分配给哪个 Provider；null = 不分配 */
   providerId: number | null;
   /** 当前的 Provider 列表（用来找出现在持有该角色的 Provider，以及各 Provider 已有的角色） */

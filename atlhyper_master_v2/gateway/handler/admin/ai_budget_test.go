@@ -3,7 +3,9 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -124,5 +126,21 @@ func TestListBudgets_CarriesAssignedProviderInRoleOrder(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), `"provider":null`) {
 		t.Errorf("未分配时应显式返回 null: %s", rec.Body.String())
+	}
+}
+
+type failingBudgetList struct{ stubBudgetSvc }
+
+func (s *failingBudgetList) ListAIRoleBudgets(context.Context) ([]*database.AIRoleBudget, error) {
+	return nil, errors.New("db down")
+}
+
+// 读不到现有预算时报错，不用默认值整条覆盖
+func TestUpdateBudget_ListFailureDoesNotOverwrite(t *testing.T) {
+	svc := &failingBudgetList{}
+	rec := httptest.NewRecorder()
+	NewAIProviderHandler(svc).BudgetHandler(rec, httptest.NewRequest(http.MethodPut, "/api/v2/ai/budgets/analysis", strings.NewReader(`{"dailyCallLimit":5}`)))
+	if rec.Code != http.StatusInternalServerError || svc.saved != nil {
+		t.Errorf("status = %d saved=%v，want 500 且没写库", rec.Code, svc.saved)
 	}
 }

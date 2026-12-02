@@ -17,7 +17,7 @@ export function roleWhen(b: RoleBudget, a: AiTexts): string {
   if (!trigger.severity) return a.when.chat;
   if (trigger.mode && b.autoTriggerMode === "manual") return a.when.manual;
   const severity = b.autoTriggerMinSeverity;
-  if (severity === "off" || severity === "") return a.when.off;
+  if (severity === "off") return a.when.off;
   const base = severity === "low" ? a.when.everyIncident : fill(a.when.atLeast, { severity: (a.severity as Record<string, string>)[severity] ?? severity });
   if (trigger.mode && b.autoTriggerMode === "schedule") {
     return fill(a.when.window, { start: b.scheduleStartTime ?? "", end: b.scheduleEndTime ?? "" }) + base;

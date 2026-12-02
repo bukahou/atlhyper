@@ -837,6 +837,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 模型清单（密钥只给掩码）、AI 设置、各家可选的模型 */
+        get: operations["listAIProviders"];
+        put?: never;
+        /** 加一个模型（密钥加密存库，响应只给掩码） */
+        post: operations["createAIProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** AI 设置：工具超时，与是否已有模型负责对话 */
+        get: operations["getAISettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 各用途的预算（限额、已用、自动触发设置、现在持有它的模型） */
+        get: operations["listAIRoleBudgets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 自己的 AI 对话（新的在前） */
+        get: operations["listAIConversations"];
+        put?: never;
+        /** 新建一个对话 */
+        post: operations["createAIConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/ai/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 对一个事件发起深度分析（异步；同一事件已在分析中时不再起） */
+        post: operations["analyzeAIOpsIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -5360,6 +5447,118 @@ export interface components {
             /** @description 改动后观察多久 */
             watchMinutes: number;
         };
+        AISettings: {
+            toolTimeout: number;
+            chatReady: boolean;
+        };
+        AIProviderListResponse: {
+            providers: components["schemas"]["AIProvider"][];
+            settings: components["schemas"]["AISettings"];
+            models: components["schemas"]["AIProviderModelInfo"][];
+        };
+        AIProviderModelInfo: {
+            /** @enum {string} */
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            name: string;
+            models: string[];
+        };
+        AIProvider: {
+            id: number;
+            name: string;
+            /** @enum {string} */
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            model: string;
+            baseUrl?: string;
+            description: string;
+            apiKeyMasked: string;
+            apiKeySet: boolean;
+            roles: ("background" | "chat" | "analysis")[];
+            contextWindowOverride: number;
+            /**
+             * @description unknown = 建好后还没调用过
+             * @enum {string}
+             */
+            status: "unknown" | "active" | "error";
+            totalRequests: number;
+            totalTokens: number;
+            totalCost: number;
+            lastUsedAt?: string;
+            lastError?: string;
+            lastErrorAt?: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        /** @description apiKey 除 ollama 外必填；baseUrl 不给用各家默认地址 */
+        AIProviderCreateRequest: {
+            name: string;
+            /** @enum {string} */
+            provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
+            apiKey?: string;
+            model: string;
+            baseUrl?: string;
+            description?: string;
+        };
+        AIRoleBudget: {
+            /** @enum {string} */
+            role: "background" | "chat" | "analysis";
+            dailyInputTokenLimit: number;
+            dailyOutputTokenLimit: number;
+            dailyCallLimit: number;
+            dailyInputTokensUsed: number;
+            dailyOutputTokensUsed: number;
+            dailyCallsUsed: number;
+            dailyResetAt?: string;
+            monthlyInputTokenLimit: number;
+            monthlyOutputTokenLimit: number;
+            monthlyCallLimit: number;
+            monthlyInputTokensUsed: number;
+            monthlyOutputTokensUsed: number;
+            monthlyCallsUsed: number;
+            monthlyResetAt?: string;
+            /** @enum {string} */
+            autoTriggerMinSeverity: "critical" | "high" | "medium" | "low" | "off";
+            /** @enum {string} */
+            autoTriggerMode: "auto" | "manual" | "schedule";
+            scheduleStartTime?: string;
+            scheduleEndTime?: string;
+            fallbackProviderId: number | null;
+            provider: components["schemas"]["AIAssignedProvider"] | null;
+        };
+        AIAssignedProvider: {
+            id: number;
+            name: string;
+            model: string;
+        };
+        AIConversation: {
+            id: number;
+            userId: number;
+            clusterId: string;
+            title: string;
+            messageCount: number;
+            totalInputTokens: number;
+            totalOutputTokens: number;
+            totalToolCalls: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        AIRoleBudgetListResponse: {
+            message: string;
+            data: components["schemas"]["AIRoleBudget"][];
+        };
+        AIConversationCreateRequest: {
+            clusterId: string;
+            /** @description 不给 = 「新对话」 */
+            title?: string;
+        };
+        AIAnalyzeRequest: {
+            incidentId: string;
+        };
+        /** @description 已提交（异步）；进展看事件的分析状态 */
+        AIAnalyzeAccepted: {
+            message: string;
+            /** @description 这个事件已在分析中，这次没有再起一个 */
+            alreadyRunning: boolean;
+        };
         AIAutonomy: {
             /** @description 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手 */
             level: number;
@@ -9615,6 +9814,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listAIProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderListResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    createAIProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description 已建立 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description 某一项不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAISettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AISettings"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listAIRoleBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRoleBudgetListResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listAIConversations: {
+        parameters: {
+            query?: {
+                /** @description 不给 = 20 */
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversation"][];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    createAIConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIConversationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description 已建立 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIConversation"];
+                };
+            };
+            /** @description 缺 clusterId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    analyzeAIOpsIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIAnalyzeRequest"];
+            };
+        };
+        responses: {
+            /** @description 已提交 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIAnalyzeAccepted"];
+                };
+            };
+            /** @description 缺 incidentId */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 深度分析服务没启用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
