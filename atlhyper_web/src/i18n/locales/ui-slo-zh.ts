@@ -54,6 +54,13 @@ export const sloZh = {
     save: "保存",
     saved: "目标已保存，预算与状态随之重算",
     failed: "保存失败，请稍后重试",
+    what: "保存后，这个入口的达标与否、错误预算都按新目标重算。这次修改会记进审计。",
+    invalid: {
+      availabilityTarget: "可用性目标要大于 0、不超过 100。",
+      p95LatencyTarget: "P95 延迟目标不在允许的范围内。",
+      windowDays: "滚动窗口只能从给出的几项里选。",
+      host: "这个入口的域名不合规。",
+    } as Record<string, string>,
   },
   probes: {
     title: "从外面看",

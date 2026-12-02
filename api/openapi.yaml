@@ -4372,6 +4372,23 @@ components:
           description: 给人看的错误说明（程序判断看 code，不看这段文字）
         code:
           $ref: '#/components/schemas/ViewErrorCode'
+    FieldError:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      - code
+      - field
+      description: 表单某一项不合格（code 为 invalid_params）；界面把提示标在 field 那一项上
+      properties:
+        error:
+          type: string
+          description: 给人看的错误说明（程序判断看 code 与 field，不看这段文字）
+        code:
+          $ref: '#/components/schemas/ViewErrorCode'
+        field:
+          type: string
+          description: 请求里不合格的那个字段名
     ViewErrorCode:
       type: string
       enum:

@@ -1972,6 +1972,14 @@ export interface components {
             error: string;
             code: components["schemas"]["ViewErrorCode"];
         };
+        /** @description 表单某一项不合格（code 为 invalid_params）；界面把提示标在 field 那一项上 */
+        FieldError: {
+            /** @description 给人看的错误说明（程序判断看 code 与 field，不看这段文字） */
+            error: string;
+            code: components["schemas"]["ViewErrorCode"];
+            /** @description 请求里不合格的那个字段名 */
+            field: string;
+        };
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot";
         /** @enum {string} */
