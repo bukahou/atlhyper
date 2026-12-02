@@ -49,7 +49,7 @@ func TestDeploymentDetail_PodsServicesStrategy(t *testing.T) {
 	d := cluster.Deployment{
 		Summary:  cluster.DeploymentSummary{Name: "api", Namespace: "shop", Replicas: 2, Ready: 1, Updated: 2},
 		Spec:     cluster.DeploymentSpec{Strategy: &cluster.DeploymentStrategy{Type: "RollingUpdate", RollingUpdate: &cluster.RollingUpdateStrategy{MaxUnavailable: "1", MaxSurge: "25%"}}, Selector: &cluster.LabelSelector{MatchLabels: map[string]string{"tier": "web", "app": "api"}}},
-		Template: cluster.PodTemplate{Labels: map[string]string{"app": "api", "tier": "web"}, Containers: []cluster.ContainerDetail{{Name: "app", Image: "api:v2", Requests: map[string]string{"cpu": "200m", "memory": "256Mi"}, ReadinessProbe: &cluster.Probe{Type: "HTTP", Path: "/healthz", Port: 8080}}}},
+		Template: cluster.PodTemplate{Labels: map[string]string{"app": "api", "tier": "web"}, Containers: []cluster.ContainerDetail{{Name: "app", Image: "api:v2", Requests: map[string]string{"cpu": "200m", "memory": "256Mi"}, ReadinessProbe: &cluster.Probe{Type: "httpGet", Path: "/healthz", Port: 8080}, LivenessProbe: &cluster.Probe{Type: "tcpSocket", Port: 8080}}}},
 	}
 	got := DeploymentDetail(&d, snap, nil)
 	if len(got.Pods) != 2 || got.Pods[0].Name != "api-abc-2" {
@@ -62,7 +62,7 @@ func TestDeploymentDetail_PodsServicesStrategy(t *testing.T) {
 		t.Errorf("更新方式 / 选择器：%+v %s", got.Strategy, got.Selector)
 	}
 	c := got.Containers[0]
-	if *c.Requests.CPUCores != 0.2 || *c.Requests.MemoryBytes != 256<<20 || c.Limits.CPUCores != nil || c.Readiness.Type != "http" {
+	if *c.Requests.CPUCores != 0.2 || *c.Requests.MemoryBytes != 256<<20 || c.Limits.CPUCores != nil || c.Readiness.Type != "http" || c.Liveness.Type != "tcp" {
 		t.Errorf("容器 %+v", c)
 	}
 	if got.Status.Code != model.WorkloadDegraded {
