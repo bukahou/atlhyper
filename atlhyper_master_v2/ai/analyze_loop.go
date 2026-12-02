@@ -117,7 +117,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			}
 			content := clipToolResult(result, p.MaxToolResult)
 			if i == len(toolCalls)-1 {
-				content += analyzeBudgetHint(p.MaxRounds - round)
+				content += analyzeBudgetHint(p.MaxRounds-round, p.Finish)
 			}
 			messages = append(messages, llm.Message{
 				Role:       "tool",
@@ -129,8 +129,14 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 	return out, nil // 轮次用尽：Response 为空，由调用方判定
 }
 
-// analyzeBudgetHint 附在一轮最后一条工具结果上的剩余调查轮次
-func analyzeBudgetHint(remaining int) string {
+// analyzeBudgetHint 附在一轮最后一条工具结果上的剩余调查轮次；有交报告的工具时只说用它交（与系统提示词一致）
+func analyzeBudgetHint(remaining int, finish *llm.ToolDefinition) string {
+	if finish != nil {
+		if remaining <= 1 {
+			return fmt.Sprintf("\n\n[系统提示] 下一轮是最后一轮，只提供 %s。请基于已有信息用它交报告。", finish.Name)
+		}
+		return fmt.Sprintf("\n\n[系统提示] 剩余调查轮次: %d。如果信息已足够，请调用 %s 交报告。", remaining, finish.Name)
+	}
 	if remaining <= 1 {
 		return "\n\n[系统提示] 下一轮是最后一轮，不再提供工具。请基于已有信息输出最终分析报告。"
 	}

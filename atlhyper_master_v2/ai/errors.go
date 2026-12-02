@@ -17,6 +17,8 @@ var (
 	ErrConversationNotFound = errors.New("对话不存在")
 	// ErrEmptyMessage 既没有用户消息也没有要分析的告警
 	ErrEmptyMessage = errors.New("消息为空")
+	// ErrNoReport 深度分析结束时模型没有用交报告的工具交报告（只输出了文字或什么都没给）
+	ErrNoReport = errors.New("模型没有交报告")
 )
 
 // 错误码（网关响应、深度分析状态、对话流的错误分段共用；前端 i18n 按码给出可操作提示）
@@ -31,6 +33,7 @@ const (
 	CodeInterrupted     = "ai_interrupted"      // 回答在完成前中断（流没结束、连接中途断开）
 	CodeRefused         = "ai_refused"          // 模型拒绝回答（安全审核）
 	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败
+	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告
 )
 
 // ErrorCode 把错误归为稳定的错误码；nil → ""。
@@ -43,6 +46,8 @@ func ErrorCode(err error) string {
 		return CodeRoleUnassigned
 	case errors.Is(err, ErrBudgetExhausted):
 		return CodeBudgetExhausted
+	case errors.Is(err, ErrNoReport):
+		return CodeNoReport
 	}
 	switch llm.Classify(err) {
 	case llm.ErrKindAuth, llm.ErrKindForbidden:

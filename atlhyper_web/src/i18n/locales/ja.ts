@@ -700,6 +700,7 @@ kubectl -n default set resources deployment/nginx-deployment --limits=memory=256
       errorInterrupted: "AI の回答が完了前に中断されました。もう一度お試しください",
       errorRefused: "モデルがこのリクエストへの回答を拒否しました。表現を変えてお試しください",
       errorUpstream: "AI モデルの呼び出しに失敗しました。プロバイダーの API Key と状態を確認するか、後でもう一度お試しください",
+      errorNoReport: "調査は終わりましたがモデルがレポートを提出しませんでした。もう一度試してください。繰り返す場合は別のモデルを検討してください",
       errorTimeout: "AI 分析がタイムアウトしました（5 分超過）。後でもう一度お試しいただくか、より高速なモデルをご利用ください",
       analysisInterrupted: "分析が中断されました（サービス再起動）。もう一度実行してください",
       summary: "概要",

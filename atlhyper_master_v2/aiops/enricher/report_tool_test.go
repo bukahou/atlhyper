@@ -1,6 +1,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai"
 	"context"
 	"errors"
 	"strings"
@@ -74,4 +75,24 @@ func TestReportTool_ValidatesChange(t *testing.T) {
 	if !strings.Contains(string(tool.InputSchema()), `"set_resources"`) {
 		t.Error("schema 里要有改动类型的枚举")
 	}
+}
+
+// 模型只输出文字、没有交报告：记失败（ai_no_report），不把文字当成报告存下
+func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
+	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
+	reports := &captureReportRepo{}
+	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
+	err := e.runAnalysis(context.Background(), "inc-test-001", "manual")
+	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
+		t.Errorf("应记没交报告：%v", err)
+	}
+	if len(reports.saved) != 0 {
+		t.Errorf("不应存下报告：%d", len(reports.saved))
+	}
+}
+
+type textOnlyAIService struct{ *mockAIService }
+
+func (s *textOnlyAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
+	return &ai.AnalyzeResult{Response: `{"summary":"s","rootCauseAnalysis":"r"}`, ProviderName: "p", Model: "m"}, nil
 }

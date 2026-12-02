@@ -55,7 +55,7 @@ export const incidentsZh = {
     start: "开始调查",
     startFailed: "没能开始调查，请稍后重试",
     running: "正在调查，{time} 开始。查完会在这里给出根因、证实了 / 排除了 / 还不确定的判断和下一步。",
-    failed: "上一次调查没有完成（{code}）。",
+    failed: "上一次调查没有完成：{reason}",
     retry: "重新调查",
     root: "根因",
     confidence: "把握 {pct}%",
