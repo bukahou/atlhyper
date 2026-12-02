@@ -172,13 +172,42 @@ func TestRunToolLoop_FinishTool(t *testing.T) {
 		t.Errorf("不合法的报告要把错误交回模型")
 	}
 
-	// 最后一轮只给交报告的工具
-	llmc = &scriptedLLM{rounds: [][]*llm.Chunk{{call("c1", "get_events"), done(1, 1)}, {call("c2", "submit_report"), done(1, 1)}}}
-	out, _ = runToolLoop(context.Background(), llmc, func(context.Context, *llm.ToolCall) (string, error) { return "ok", nil }, loopParams{
-		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000,
-	})
-	if tools := llmc.requests[1].Tools; len(tools) != 1 || tools[0].Name != "submit_report" || !out.Finished {
-		t.Errorf("最后一轮的工具：%+v finished=%v", tools, out.Finished)
+	// 每一轮的工具清单都一样（中途换清单会让之前的思考块失效）；最后一轮只执行交报告的工具，别的不执行、再给一轮
+	tools := []llm.ToolDefinition{{Name: "get_events"}, finish}
+	executed = nil
+	execOK := func(_ context.Context, tc *llm.ToolCall) (string, error) {
+		executed = append(executed, tc.ID)
+		return "ok", nil
+	}
+	llmc = &scriptedLLM{rounds: [][]*llm.Chunk{
+		{call("c1", "get_events"), done(1, 1)},
+		{call("c2", "get_events"), done(1, 1)}, // 最后一轮还想取证：不执行
+		{call("c3", "submit_report"), done(1, 1)},
+	}}
+	out, _ = runToolLoop(context.Background(), llmc, execOK, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: tools, MaxToolResult: 1000})
+	for i, req := range llmc.requests {
+		if len(req.Tools) != 2 {
+			t.Errorf("第 %d 轮的工具清单变了：%+v", i+1, req.Tools)
+		}
+	}
+	if !out.Finished || out.Rounds != 3 || strings.Join(executed, ",") != "c1,c3" {
+		t.Errorf("最后一轮不执行取证、补一轮交报告：finished=%v rounds=%d executed=%v", out.Finished, out.Rounds, executed)
+	}
+	if last := llmc.requests[2].Messages; !last[len(last)-1].ToolResult.IsError {
+		t.Error("没执行的调用要告诉模型")
+	}
+
+	// 补的那一轮还不交：按轮次用尽收尾，不再往下
+	executed = nil
+	llmc = &scriptedLLM{rounds: [][]*llm.Chunk{
+		{call("c1", "get_events"), done(1, 1)},
+		{call("c2", "get_events"), done(1, 1)},
+		{call("c3", "get_events"), done(1, 1)},
+		{call("c4", "submit_report"), done(1, 1)},
+	}}
+	out, _ = runToolLoop(context.Background(), llmc, execOK, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: tools, MaxToolResult: 1000})
+	if out.Finished || out.Rounds != 3 || len(llmc.requests) != 3 || strings.Join(executed, ",") != "c1" {
+		t.Errorf("至多补一轮：finished=%v rounds=%d requests=%d executed=%v", out.Finished, out.Rounds, len(llmc.requests), executed)
 	}
 }
 

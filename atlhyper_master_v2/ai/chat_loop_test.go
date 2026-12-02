@@ -3,6 +3,7 @@ package ai
 import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"context"
+	"fmt"
 	"sync"
 	"testing"
 
@@ -190,5 +191,53 @@ func TestChatLoop_Refs(t *testing.T) {
 	}
 	if m := toMessage(last); m.Refs == nil {
 		t.Error("读回消息时带上引用")
+	}
+}
+
+// 工具轮次用尽：之后那次请求照旧带同一份工具清单（中途换清单会让之前的思考块失效）；模型还调工具时不执行、回「已用完」再要一次结论
+func TestChatLoop_ToolsUnchangedAfterBudgetSpent(t *testing.T) {
+	reg := toolkit.NewRegistry()
+	type podParams struct {
+		Name string `json:"name"`
+	}
+	executed := 0
+	reg.Register(toolkit.MustDefine(toolkit.Spec[podParams]{
+		Name: "look_pod", Description: "看 Pod",
+		Handler: func(context.Context, string, podParams) (string, error) { executed++; return "ok", nil },
+	}))
+	call := func(id string) []*llm.Chunk {
+		return []*llm.Chunk{{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: id, Name: "look_pod", Params: `{"name":"db-0"}`}}, done(1, 1)}
+	}
+	rounds := [][]*llm.Chunk{}
+	for i := 0; i < maxToolRounds; i++ {
+		rounds = append(rounds, call(fmt.Sprintf("r%d", i)))
+	}
+	rounds = append(rounds, call("extra"), []*llm.Chunk{text("db-0 在反复重启"), done(1, 1)})
+	llmc := &scriptedLLM{rounds: rounds}
+	msgs := &memMsgRepo{}
+	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg,
+		newClient: func(llm.Config) (llm.LLMClient, error) { return llmc, nil }}
+	out := make(chan *ChatChunk, 128)
+	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, nil, out)
+	close(out)
+	refused := 0
+	for c := range out {
+		if c.Type == "tool_result" && c.Content == toolBudgetSpent {
+			refused++
+		}
+	}
+	if len(llmc.requests) != maxToolRounds+2 {
+		t.Fatalf("请求次数 %d", len(llmc.requests))
+	}
+	for i, req := range llmc.requests {
+		if len(req.Tools) != len(llmc.requests[0].Tools) || len(req.Tools) == 0 {
+			t.Errorf("第 %d 次请求的工具清单变了：%d 个", i+1, len(req.Tools))
+		}
+	}
+	if executed != maxToolRounds || refused != 1 {
+		t.Errorf("用尽后的调用不执行：executed=%d refused=%d", executed, refused)
+	}
+	if last := msgs.saved[len(msgs.saved)-1]; last.Role != "assistant" || last.Content != "db-0 在反复重启" {
+		t.Errorf("最终回答：%+v", last)
 	}
 }

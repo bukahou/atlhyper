@@ -32,7 +32,8 @@ const (
 	CodeUnreachable     = "ai_unreachable"      // 连不上提供商（连接被拒、地址解析失败）
 	CodeInterrupted     = "ai_interrupted"      // 回答在完成前中断（流没结束、连接中途断开）
 	CodeRefused         = "ai_refused"          // 模型拒绝回答（安全审核）
-	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败
+	CodeBadRequest      = "ai_bad_request"      // 提供商拒绝了这次请求（其余 4xx：参数不对、上下文过长、模型不存在；多半是程序的问题，不是密钥）
+	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败（提供商自身出错等）
 	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告
 )
 
@@ -62,6 +63,8 @@ func ErrorCode(err error) string {
 		return CodeInterrupted
 	case llm.ErrKindRefused:
 		return CodeRefused
+	case llm.ErrKindBadRequest:
+		return CodeBadRequest
 	default:
 		return CodeUpstream
 	}

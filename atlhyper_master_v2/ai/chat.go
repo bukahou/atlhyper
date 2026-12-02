@@ -303,14 +303,32 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		}
 	}
 
-	// 轮次用尽：最后一次调模型不给工具，强制给出文字结论（最后一条工具结果上已附「已用完」）
-	res, ok := readRound(&llm.Request{SystemPrompt: systemPrompt, Messages: fit(), Tools: nil})
-	if !ok {
-		return
+	// 轮次用尽：工具清单照旧给（中途换清单会让之前各轮的思考块失效，Anthropic 直接 400），最后一条工具结果上已附「已用完」。
+	// 模型还要调工具时不执行、回它「已用完」，再要一次文字结论（至多一次）
+	for attempt := 0; ; attempt++ {
+		res, ok := readRound(&llm.Request{SystemPrompt: systemPrompt, Messages: fit(), Tools: tools})
+		if !ok {
+			return
+		}
+		if len(res.ToolCalls) == 0 || attempt > 0 {
+			finalText = res.Text
+			finish()
+			return
+		}
+		messages = append(messages, llm.Message{Role: "assistant", Content: res.Text, ToolCalls: res.ToolCalls, ProviderTurn: res.ProviderTurn})
+		s.persistAssistantWithToolCalls(ctx, convID, res.Text, res.ToolCalls)
+		for _, tc := range res.ToolCalls {
+			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params}
+			refused := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: toolBudgetSpent, IsError: true}
+			ch <- &ChatChunk{Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name, Content: toolBudgetSpent, IsError: true}
+			s.persistToolResultMessage(ctx, convID, refused, nil)
+			messages = append(messages, llm.Message{Role: "tool", ToolResult: refused})
+		}
 	}
-	finalText = res.Text
-	finish()
 }
+
+// toolBudgetSpent 轮次用尽后模型仍调工具时回给它的话（不执行）
+const toolBudgetSpent = "工具调用次数已用完，这次调用没有执行。请根据已获取的信息直接给出结论。"
 
 // roundBudgetHint 附在一轮最后一条工具结果上的轮次预算（系统提示词保持逐字不变）
 func roundBudgetHint(remaining int) string {
