@@ -30,8 +30,13 @@ func (q *AIOpsQuery) GetIncidentsOverview(ctx context.Context, clusterID string,
 	if err != nil {
 		return nil, err
 	}
+	// 进行中的另查、不限开始时间：开始超过 7 天还没结束的也是进行中
+	active, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive})
+	if err != nil {
+		return nil, err
+	}
 	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
-	return incidentsOverview(thisWeek, prevWeek, stats, weekStart, loc), nil
+	return incidentsOverview(thisWeek, prevWeek, active, stats, weekStart, loc), nil
 }
 
 // allIncidents 按页取完（事件页的汇总要全量计数，不能只数第一页）
@@ -53,7 +58,7 @@ func (q *AIOpsQuery) allIncidents(ctx context.Context, opts aiops.IncidentQueryO
 
 func severe(s string) bool { return severity.Rank(s) >= severity.Rank(severity.High) }
 
-func incidentsOverview(thisWeek, prevWeek []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
+func incidentsOverview(thisWeek, prevWeek, active []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
 	out := &model.IncidentsOverview{TZ: loc.String(), Recurring: []model.SubjectCount{}, Daily: make([]model.IncidentDay, 7)}
 	for i := range out.Daily {
 		out.Daily[i].Day = weekStart.AddDate(0, 0, i).Format("2006-01-02")
@@ -73,12 +78,12 @@ func incidentsOverview(thisWeek, prevWeek []*aiops.Incident, stats *aiops.Incide
 				out.Daily[i].Warning++
 			}
 		}
-		if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident {
-			out.Active++
-			if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
-				out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
-				firstAt = inc.StartedAt
-			}
+	}
+	for _, inc := range active {
+		out.Active++
+		if out.ActiveFirst == nil || inc.StartedAt.Before(firstAt) {
+			out.ActiveFirst = &model.IncidentRefSummary{ID: inc.ID, SubjectName: inc.SubjectName, Severity: inc.Severity}
+			firstAt = inc.StartedAt
 		}
 	}
 	out.LastResolvedAt = lastResolved(thisWeek, prevWeek)
