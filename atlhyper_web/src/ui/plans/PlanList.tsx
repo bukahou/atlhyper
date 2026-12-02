@@ -116,8 +116,9 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change)}
           </p>
-          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60) })}</p>
+          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60), criteria: confirming.criteria.map((c) => s.criteria[c.metric] ?? c.metric).join("、") })}</p>
           <p className="mut2">{confirming.reversible ? s.confirmRevert : s.confirmNoRevert}</p>
+          <p className="mut2">{t.ui.common.auditNote}</p>
         </ConfirmModal>
       )}
     </>
