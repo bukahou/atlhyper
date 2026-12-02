@@ -28,7 +28,9 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 			risks[r.EntityKey] = r
 		}
 	}
-	return serviceMap(snap, risks), nil
+	m := serviceMap(snap, risks)
+	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID))
+	return m, nil
 }
 
 func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk) *model.ServiceMapView {

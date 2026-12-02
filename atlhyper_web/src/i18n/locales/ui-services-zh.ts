@@ -21,6 +21,7 @@ export const servicesZh = {
   },
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知" } as Record<string, string>,
+  root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
   graph: {
     title: "依赖图",

@@ -35,6 +35,8 @@ type ServiceRow struct {
 	Pods   *ServicePods  `json:"pods"`
 	Series ServiceSeries `json:"series"`
 	Status ViewStatus    `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // ServiceSeries 最近 1 小时、每分钟一点（来自 Agent 的汇聚；没有时为空数组）
@@ -158,6 +160,8 @@ type ServiceMapNode struct {
 	ErrorPct float64    `json:"errorPct"`
 	P95Ms    float64    `json:"p95Ms"`
 	Status   ViewStatus `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号，否则为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）
@@ -168,4 +172,6 @@ type ServiceMapEdge struct {
 	TimeSharePct float64 `json:"timeSharePct"`
 	// Tone 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
 	Tone Tone `json:"tone"`
+	// OnIncidentPath 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
+	OnIncidentPath bool `json:"onIncidentPath"`
 }

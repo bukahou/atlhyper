@@ -3613,6 +3613,8 @@ export interface components {
             };
         };
         ServiceRow: {
+            /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
+            incidentId: string;
             /** @description 链路数据里的服务名，或带选择器的 K8s Service 的名字 */
             name: string;
             namespace: string;
@@ -3692,6 +3694,8 @@ export interface components {
         ServiceMapView: {
             /** @description 按层（entry → edge → app → data）再按名字排 */
             nodes: {
+                /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
+                incidentId: string;
                 id: string;
                 /** @enum {string} */
                 kind: "entry" | "service" | "database";
@@ -3707,6 +3711,8 @@ export interface components {
                 status: components["schemas"]["ViewStatus"];
             }[];
             edges: {
+                /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
+                onIncidentPath: boolean;
                 source: string;
                 target: string;
                 rps: number;

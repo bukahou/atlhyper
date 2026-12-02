@@ -42,6 +42,7 @@ export function ServicesTable({ rows }: { rows: ServiceRow[] }) {
               <span className="nm">
                 <Dot tone={tone} />
                 <b>{r.name}</b>
+                {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
               </span>
             ),
             namespace: <span className="mut2">{r.namespace}</span>,

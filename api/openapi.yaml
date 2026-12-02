@@ -7917,8 +7917,11 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status]
+      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status, incidentId]
       properties:
+        incidentId:
+          type: string
+          description: 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
         name:
           type: string
           description: 链路数据里的服务名，或带选择器的 K8s Service 的名字
@@ -8109,8 +8112,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status]
+            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status, incidentId]
             properties:
+              incidentId:
+                type: string
+                description: 它是某起进行中事件的源头时为那起事件的编号，否则为空串
               id:
                 type: string
               kind:
@@ -8138,8 +8144,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [source, target, rps, timeSharePct, tone]
+            required: [source, target, rps, timeSharePct, tone, onIncidentPath]
             properties:
+              onIncidentPath:
+                type: boolean
+                description: 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
               source:
                 type: string
               target:

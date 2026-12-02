@@ -23,6 +23,7 @@ export const servicesJa: typeof servicesZh = {
   },
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明" },
+  root: "発生源",
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
   graph: {
     title: "依存関係図",

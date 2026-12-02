@@ -50,7 +50,7 @@ func TestServiceListView(t *testing.T) {
 		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{}}},
 		aiops.EntityKey("shop", "service", "busy"):     {RiskLevel: "healthy", RFinal: 0.1},
 	}
-	got := serviceListView(snap, risks)
+	got := serviceListView(snap, risks, map[string]string{"shop/checkout": "inc-9"})
 	order := []string{}
 	for _, r := range got.Items {
 		order = append(order, r.Name)
@@ -59,6 +59,9 @@ func TestServiceListView(t *testing.T) {
 		t.Fatalf("按影响排：%v", order)
 	}
 	c := got.Items[0]
+	if c.IncidentID != "inc-9" || got.Items[1].IncidentID != "" {
+		t.Errorf("源头标在那起事件上：%q %q", c.IncidentID, got.Items[1].IncidentID)
+	}
 	if c.ErrorPct != 4 || c.Pods == nil || *c.Pods != (model.ServicePods{Ready: 2, Total: 3}) || c.Status.Code != model.ServiceSlow {
 		t.Errorf("checkout 这一行：%+v", c)
 	}
@@ -114,7 +117,7 @@ func TestServiceListView_Untraced(t *testing.T) {
 		Pods:     []cluster.Pod{pod("ops", "x-1", true), pod("ops", "x-2", false), pod("argo", "x-1", true), pod("argo", "x-2", false)},
 		OTel:     &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", RPS: 1, SpanCount: 1, SuccessRate: 1}}},
 	}
-	got := serviceListView(snap, nil)
+	got := serviceListView(snap, nil, nil)
 	if len(got.Items) != 1 || got.Items[0].Name != "checkout" {
 		t.Fatalf("链路里的服务照旧：%+v", got.Items)
 	}

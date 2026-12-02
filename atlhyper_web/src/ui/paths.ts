@@ -39,8 +39,9 @@ export const paths = {
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
   capacity: () => ui("/infra/capacity"),
-  logs: () => ui("/logs"),
-  traces: () => ui("/traces"),
+  /** service：打开时先按这个服务筛 */
+  logs: (service?: string) => ui(`/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  traces: (service?: string) => ui(`/traces${service ? `?service=${encodeURIComponent(service)}` : ""}`),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),

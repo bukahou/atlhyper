@@ -74,8 +74,8 @@ export default function ServiceDetailPage() {
         title={title}
         actions={
           <span className="row wrap">
-            <Btn small icon="trace" href={paths.traces()}>{d.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs()}>{d.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces(name)}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs(name)}>{d.logs}</Btn>
             <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>
           </span>
         }

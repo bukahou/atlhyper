@@ -50,10 +50,11 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 			}
 		}
 	}
-	return serviceListView(snap, risks), nil
+	return serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID)), nil
 }
 
-func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk) *model.ServiceListView {
+// serviceListView roots 为进行中事件的源头服务（namespace/name → 事件编号），列表上标「源头」
+func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots map[string]string) *model.ServiceListView {
 	series := map[string]*cluster.APMServiceTimeSeries{}
 	for i := range snap.OTel.APMTimeSeries {
 		ts := &snap.OTel.APMTimeSeries[i]
@@ -105,6 +106,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}}}
 	for i := range rows {
 		out.Items[i] = rows[i].row
+		out.Items[i].IncidentID = roots[rows[i].row.Namespace+"/"+rows[i].row.Name]
 	}
 	for _, s := range untracedServices(snap) {
 		ns, name := s.Summary.Namespace, s.Summary.Name
@@ -149,18 +151,16 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 }
 
 // servicePods 同名 K8s Service 的选择器选中的 Pod 有几个、几个就绪；没有这个 Service 或它没有选择器时为 nil
+// servicePods 同名 K8s Service 后面的 Pod（与资源清单同一条规则：SelectedBackends，不算已结束的）
 func servicePods(snap *cluster.ClusterSnapshot, svc *cluster.Service) *model.ServicePods {
 	if svc == nil || !isK8sService(svc) {
 		return nil
 	}
-	pods := snap.PodsSelectedBy(svc.Summary.Namespace, svc.Selector)
-	out := &model.ServicePods{Total: len(pods)}
-	for _, p := range pods {
-		if p.IsReady() {
-			out.Ready++
-		}
+	b := snap.SelectedBackends(svc)
+	if b == nil {
+		return nil
 	}
-	return out
+	return &model.ServicePods{Ready: b.Summary.Ready, Total: b.Summary.Total}
 }
 
 // isK8sService 带选择器的 K8s Service 才算服务：没有选择器的（ExternalName、手配 Endpoints）不指向集群里的 Pod
