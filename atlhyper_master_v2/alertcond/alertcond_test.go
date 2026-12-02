@@ -304,3 +304,51 @@ func TestService_NoReadingHoldsState(t *testing.T) {
 		t.Fatalf("有读数且回到线内 5 分钟才进入恢复：%v", k)
 	}
 }
+
+// 同一对象已有进行中的事件：条件并进去（不另开、记一条并入）；别的集群的同名对象不算；那起事件不在了、条件仍满足：开自己的
+func TestService_MergesIntoOpenIncidentOfSameSubject(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	if _, err := h.svc.Create(ctx, errorRateInput(300), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	h.sink.open = []*aiops.Incident{
+		{ID: "inc-other-cluster", ClusterID: "c2", State: aiops.StateIncident, Subject: "shop/service/checkout", StartedAt: h.clock},
+		{ID: "inc-host", ClusterID: "c1", State: aiops.StateIncident, Subject: "shop/service/checkout", Source: database.IncidentSourceDetected, StartedAt: h.clock},
+	}
+	h.snaps.snap = snapWith(8)
+	h.advance(0)
+	h.advance(5 * time.Minute)
+	k := h.sink.kinds()
+	if len(k) != 1 || k[0] != aiops.TransitionConditionMatched || h.sink.transitions[0].IncidentID != "inc-host" || h.sink.risks[0] == nil {
+		t.Fatalf("并进同一集群同一对象的事件：%v %+v", k, h.sink.transitions)
+	}
+	if tr := h.sink.transitions[0]; tr.Condition == nil || tr.Severity != severity.Critical {
+		t.Errorf("并入带上条件与严重度：%+v", tr)
+	}
+	h.advance(time.Minute)
+	if len(h.sink.kinds()) != 1 {
+		t.Errorf("挂着时不重复记：%v", h.sink.kinds())
+	}
+
+	h.sink.open = nil // 那起事件恢复了，条件还满足
+	h.advance(30 * time.Second)
+	k = h.sink.kinds()
+	if len(k) != 3 || k[1] != aiops.TransitionCreated || k[2] != aiops.TransitionEscalated || h.sink.transitions[1].IncidentID == "inc-host" {
+		t.Fatalf("那起事件不在了：开自己的 %v", k)
+	}
+}
+
+// 恢复观察中的事件不算进行中：条件满足时照常开自己的
+func TestService_DoesNotMergeIntoRecoveringIncident(t *testing.T) {
+	h := newHarness(t)
+	if _, err := h.svc.Create(context.Background(), errorRateInput(0), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	h.sink.open = []*aiops.Incident{{ID: "inc-rec", ClusterID: "c1", State: aiops.StateRecovery, Subject: "shop/service/checkout", StartedAt: h.clock}}
+	h.snaps.snap = snapWith(8)
+	h.advance(0)
+	if k := h.sink.kinds(); len(k) != 2 || k[0] != aiops.TransitionCreated {
+		t.Fatalf("恢复观察中的不并：%v", k)
+	}
+}

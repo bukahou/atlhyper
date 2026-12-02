@@ -410,6 +410,8 @@ const (
 	TransitionRecurred        TransitionKind = "recurred"         // 恢复观察 → 警告
 	TransitionClosed          TransitionKind = "closed"           // 观察期满
 	TransitionClosedStale     TransitionKind = "closed_stale"     // 失联关闭
+	// TransitionConditionMatched 告警条件命中了已有进行中事件的对象：并进那起事件（不改状态、不另开、不另发通知）
+	TransitionConditionMatched TransitionKind = "condition_matched"
 )
 
 // IncidentTransition 一次事件变化，由引擎发给订阅者（AI 后台分析、通知）
@@ -576,6 +578,8 @@ const (
 	TimelineClaimed   = "claimed"
 	TimelineHandedOff = "handed_off"
 	TimelineReleased  = "released"
+	// TimelineConditionMatched 告警条件并入；Detail 为 ConditionMatchDetail 的 JSON
+	TimelineConditionMatched = "condition_matched"
 )
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
@@ -677,21 +681,28 @@ type IncidentMember struct {
 
 // 时间线展示条目的种类
 const (
-	TimelineItemCreated         = "created"
-	TimelineItemEscalated       = "escalated"
-	TimelineItemSeverityRaised  = "severity_raised"
-	TimelineItemRecoveryStarted = "recovery_started"
-	TimelineItemRecurred        = "recurred"
-	TimelineItemClosed          = "closed"
-	TimelineItemClosedStale     = "closed_stale"
-	TimelineItemAnomaly         = "anomaly" // 合并后的检测记录
-	TimelineItemNote            = "note"    // 其余（旧版本写下的类型），原文放在 Detail
-	TimelineItemClaimed         = "claimed"
-	TimelineItemHandedOff       = "handed_off"
-	TimelineItemReleased        = "released"
+	TimelineItemCreated          = "created"
+	TimelineItemEscalated        = "escalated"
+	TimelineItemSeverityRaised   = "severity_raised"
+	TimelineItemRecoveryStarted  = "recovery_started"
+	TimelineItemRecurred         = "recurred"
+	TimelineItemClosed           = "closed"
+	TimelineItemClosedStale      = "closed_stale"
+	TimelineItemAnomaly          = "anomaly" // 合并后的检测记录
+	TimelineItemNote             = "note"    // 其余（旧版本写下的类型），原文放在 Detail
+	TimelineItemClaimed          = "claimed"
+	TimelineItemHandedOff        = "handed_off"
+	TimelineItemReleased         = "released"
+	TimelineItemConditionMatched = "condition_matched"
 )
 
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
+// ConditionMatchDetail 告警条件并入的时间线详情（结构化，读时不解析文字）
+type ConditionMatchDetail struct {
+	Condition string `json:"condition"` // 条件名
+	Severity  string `json:"severity"`  // 条件的严重度
+}
+
 type OwnerChangeDetail struct {
 	Actor string `json:"actor"`          // 谁做的
 	To    string `json:"to,omitempty"`   // 转交给谁
@@ -712,6 +723,8 @@ type IncidentTimelineItem struct {
 	Actor    string     `json:"actor,omitempty"`    // claimed / handed_off / released：谁做的
 	Target   string     `json:"target,omitempty"`   // handed_off：转给谁
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
+	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
+	Condition string `json:"condition,omitempty"`
 }
 
 // IncidentStats 事件统计

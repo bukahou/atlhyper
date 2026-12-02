@@ -92,7 +92,9 @@ export type IncidentTimelineKind =
   | "note"
   | "claimed"
   | "handed_off"
-  | "released";
+  | "released"
+  /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
+  | "condition_matched";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 interface IncidentTimelineItem {
@@ -116,6 +118,8 @@ interface IncidentTimelineItem {
   target?: string | null;
   /** handed_off：留言 */
   note?: string | null;
+  /** condition_matched：哪条告警条件 */
+  condition?: string | null;
 }
 
 /**

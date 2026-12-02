@@ -234,6 +234,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		}
 	case t.EventType == aiops.TimelineRecurrence:
 		item.Kind = aiops.TimelineItemRecurred
+	case t.EventType == aiops.TimelineConditionMatched:
+		var d aiops.ConditionMatchDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
 	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
 		var d aiops.OwnerChangeDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

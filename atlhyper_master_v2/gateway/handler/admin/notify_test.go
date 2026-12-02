@@ -494,7 +494,7 @@ func TestListDeliveries_MatchesSpec(t *testing.T) {
 	svc.deliveries = []model.NotifyDelivery{
 		{ID: 1, BatchID: "b1", Fingerprint: "incident:inc-1", AlertTitle: "t", ReceiverID: 2, ReceiverName: "ops", ReceiverType: "slack",
 			Title: &model.NotifyTitle{Code: "incident_risk", Params: map[string]string{"subject": "shop/service/checkout"}},
-			Kind: "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
+			Kind:  "firing", Status: "failed", Attempts: 2, LastError: "Slack 返回状态码 403", ErrorKind: "rejected", IncidentID: "inc-1",
 			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:01:00Z"},
 		{ID: 2, BatchID: "b2", Fingerprint: "notice:7", AlertTitle: "t", Kind: "owner_claimed", Status: "success",
 			CreatedAt: "2026-12-02T10:00:00Z", UpdatedAt: "2026-12-02T10:00:00Z"},

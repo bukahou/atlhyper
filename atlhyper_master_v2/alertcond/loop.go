@@ -88,6 +88,7 @@ func (s *Service) tick() {
 		conds[c.ID] = c
 	}
 	views := newSnapshotViews(s.snaps)
+	hosts := s.openIncidentsBySubject(ctx)
 	now := s.now()
 
 	var out []emit
@@ -113,7 +114,7 @@ func (s *Service) tick() {
 			v = views.verdict(c)
 		}
 		st.remember(id, c, v)
-		emits, drop := st.step(now, c, v, st.trigger)
+		emits, drop := st.step(now, c, v, st.trigger, hosts.lookup(st.clusterID, id))
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
@@ -126,6 +127,44 @@ func (s *Service) tick() {
 		s.sink.RecordExternalTransition(ctx, e.transition, e.risk)
 	}
 }
+
+// openHosts 进行中的事件按（集群, 对象）
+type openHosts map[string]*aiops.Incident
+
+func hostKey(clusterID, subject string) string { return clusterID + "\x00" + subject }
+
+// lookup 给一条条件用的查找：同一对象正在进行（预警或事件中）的事件，这条条件自己开的不算；读不到进行中的事件时一律没有（各开各的）
+func (h openHosts) lookup(clusterID, conditionID string) hostLookup {
+	return func(subject string) string {
+		if inc := h[hostKey(clusterID, subject)]; inc != nil && inc.ConditionID != conditionID {
+			return inc.ID
+		}
+		return ""
+	}
+}
+
+// openIncidentsBySubject 进行中的事件（预警或事件中；恢复观察中的不算，条件此时满足应当另开）
+func (s *Service) openIncidentsBySubject(ctx context.Context) openHosts {
+	list, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{Phase: aiops.PhaseActive, Limit: maxOpenIncidents})
+	if err != nil {
+		log.Warn("读进行中的事件失败，这一轮条件各开各的事件", "err", err)
+		return nil
+	}
+	out := openHosts{}
+	for _, inc := range list {
+		if inc.ResolvedAt != nil || (inc.State != aiops.StateWarning && inc.State != aiops.StateIncident) {
+			continue
+		}
+		key := hostKey(inc.ClusterID, inc.Subject)
+		if prev := out[key]; prev == nil || inc.StartedAt.Before(prev.StartedAt) {
+			out[key] = inc // 同一对象有几起时并进最早的那起
+		}
+	}
+	return out
+}
+
+// maxOpenIncidents 一轮最多看多少起进行中的事件（远多于正常情况）
+const maxOpenIncidents = 1000
 
 // remember 记下这条条件最近一次的样子（删掉之后恢复与关闭的通知仍能写出是哪条条件）
 func (st *condState) remember(id string, c *model.AlertCondition, v verdict) {
