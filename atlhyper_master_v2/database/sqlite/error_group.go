@@ -35,6 +35,15 @@ func (d *errorGroupDialect) SetKnown(clusterID, fingerprint, by string, at time.
 		[]any{by, utcStamp(at), clusterID, fingerprint}
 }
 
+func (d *errorGroupDialect) SelectRefreshedUntil(clusterID string) (string, []any) {
+	return `SELECT refreshed_until FROM error_group_progress WHERE cluster_id = ?`, []any{clusterID}
+}
+
+func (d *errorGroupDialect) UpsertRefreshedUntil(clusterID string, at time.Time) (string, []any) {
+	return `INSERT INTO error_group_progress (cluster_id, refreshed_until) VALUES (?, ?)
+		ON CONFLICT(cluster_id) DO UPDATE SET refreshed_until = excluded.refreshed_until`, []any{clusterID, utcStamp(at)}
+}
+
 func (d *errorGroupDialect) ScanGroup(row interface{ Scan(...any) error }) (*database.ErrorGroup, error) {
 	g := &database.ErrorGroup{}
 	var first, last, knownAt string

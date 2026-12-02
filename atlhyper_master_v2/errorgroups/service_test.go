@@ -347,3 +347,25 @@ func TestList_ServiceOptions(t *testing.T) {
 		t.Errorf("items=%d services=%+v", len(l.Items), l.Services)
 	}
 }
+
+// 重启后接着刷：新的进程从库里记的进度起查，停机期间的错误不漏
+func TestRefresh_ResumesAfterRestart(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	agent := &fakeAgent{groups: func(command.QueryTracesParams) apm.ErrorGroupsResult {
+		return apm.ErrorGroupsResult{Groups: nil, ServiceRequests: map[string]int64{}}
+	}}
+	s, r := newTestService(t, agent, t0)
+	s.refreshAll() // 刷到 02:58
+	if at, found, err := r.RefreshedUntil(context.Background(), "c1"); err != nil || !found || !at.Equal(t0.Add(-2*time.Minute)) {
+		t.Fatalf("进度应记进库：%v %v %v", at, found, err)
+	}
+
+	// 「重启」：新的服务实例，10 分钟后
+	restarted := NewErrorGroupService(r, agent, fakeAgents{}, fakeIncidents{}, nil)
+	restarted.now = func() time.Time { return t0.Add(10 * time.Minute) }
+	restarted.refreshAll()
+	p := agent.calls[len(agent.calls)-1]
+	if p.StartTime != "2026-12-01T02:58:00Z" || p.EndTime != "2026-12-01T03:08:00Z" {
+		t.Errorf("应从库里记的进度接着查：%+v", p)
+	}
+}

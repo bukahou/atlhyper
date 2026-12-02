@@ -48,6 +48,10 @@ type ErrorGroupRepository interface {
 	GetGroup(ctx context.Context, clusterID, fingerprint string) (g *ErrorGroup, found bool, err error)
 	// SetKnown 标为已知；返回改了没有（没有这一种时为 false）
 	SetKnown(ctx context.Context, clusterID, fingerprint, by string, at time.Time) (bool, error)
+	// RefreshedUntil 这个集群已经刷新到的时刻；found = false 表示还没刷过
+	RefreshedUntil(ctx context.Context, clusterID string) (at time.Time, found bool, err error)
+	// SetRefreshedUntil 记下已经刷新到的时刻
+	SetRefreshedUntil(ctx context.Context, clusterID string, at time.Time) error
 
 	// OpenEpisode 还没结束的那一回；found = false 表示没有
 	OpenEpisode(ctx context.Context, clusterID, fingerprint string) (e *ErrorGroupEpisode, found bool, err error)
@@ -71,6 +75,8 @@ type ErrorGroupDialect interface {
 	SelectGroups(clusterID string, limit int) (string, []any)
 	SelectGroup(clusterID, fingerprint string) (string, []any)
 	SetKnown(clusterID, fingerprint, by string, at time.Time) (string, []any)
+	SelectRefreshedUntil(clusterID string) (string, []any)
+	UpsertRefreshedUntil(clusterID string, at time.Time) (string, []any)
 	ScanGroup(row interface{ Scan(...any) error }) (*ErrorGroup, error)
 
 	SelectOpenEpisode(clusterID, fingerprint string) (string, []any)

@@ -37,7 +37,7 @@ type Service struct {
 	now       func() time.Time
 
 	mu        sync.Mutex
-	watermark map[string]time.Time // 各集群已经刷新到的时刻（只在内存里）
+	watermark map[string]time.Time // 各集群已经刷新到的时刻（库里另存一份，重启后从库里接着刷）
 
 	ctx    context.Context
 	cancel context.CancelFunc
