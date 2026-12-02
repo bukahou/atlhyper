@@ -42,3 +42,15 @@ func TestBuildWhere_Namespace(t *testing.T) {
 		t.Errorf("where=%s args=%v", where, args)
 	}
 }
+
+// 选「错误」：ERROR 与 SEVERE 都算（与计数同一张表），参数化
+func TestBuildWhere_LevelExpandsToClass(t *testing.T) {
+	r := &logRepository{}
+	where, args, err := r.buildWhere(300, repository.LogQueryOptions{Level: "ERROR"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(where, "SeverityText IN (?, ?)") || args[len(args)-2] != "ERROR" || args[len(args)-1] != "SEVERE" {
+		t.Errorf("where=%q args=%v", where, args)
+	}
+}

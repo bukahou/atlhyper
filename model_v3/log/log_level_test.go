@@ -1,0 +1,26 @@
+package log
+
+import (
+	"reflect"
+	"testing"
+)
+
+// 一个级别类别对应的全部 severity（筛选、计数、结论共用这一张表）
+func TestSeveritiesOf(t *testing.T) {
+	for in, want := range map[string][]string{
+		"error": {"ERROR", "SEVERE"}, "ERROR": {"ERROR", "SEVERE"}, "SEVERE": {"ERROR", "SEVERE"},
+		"warn": {"WARN", "WARNING"}, "WARNING": {"WARN", "WARNING"}, "INFO": {"INFO"}, "DEBUG": {"DEBUG"},
+	} {
+		if got := SeveritiesOf(in); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s → %v，want %v", in, got, want)
+		}
+	}
+	var c LevelCounts
+	c.Add("SEVERE", 2)
+	c.Add("ERROR", 1)
+	c.Add("WARNING", 3)
+	c.Add("TRACE", 1)
+	if c.Error != 3 || c.Warn != 3 || c.Other != 1 {
+		t.Errorf("%+v", c)
+	}
+}

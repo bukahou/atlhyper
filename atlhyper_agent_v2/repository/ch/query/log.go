@@ -136,8 +136,12 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		args = append(args, opts.Namespace)
 	}
 	if opts.Level != "" {
-		conditions = append(conditions, "SeverityText = ?")
-		args = append(args, opts.Level)
+		// 级别按类别展开（选「错误」= ERROR 与 SEVERE），与各处的错误计数同一张表
+		sevs := log.SeveritiesOf(opts.Level)
+		conditions = append(conditions, "SeverityText IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(sevs)), ", ")+")")
+		for _, s := range sevs {
+			args = append(args, s)
+		}
 	}
 	if opts.Scope != "" {
 		conditions = append(conditions, "ScopeName = ?")
@@ -358,16 +362,26 @@ func histogramBucketSeconds(sinceSeconds int64) int64 {
 
 // 日志概要的统计口径：时间窗与「什么算 ERROR」。总的 ERROR 计数（SeverityCounts["ERROR"]）与按服务的
 // 错误数都由这两段拼出，同一批日志在两处的数才对得上
-const (
-	logSummaryWindow  = "Timestamp >= now() - INTERVAL 5 MINUTE"
-	logErrorCondition = "SeverityText IN ('ERROR', 'SEVERE')"
-)
+const logSummaryWindow = "Timestamp >= now() - INTERVAL 5 MINUTE"
+
+// logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
+var logErrorCondition = severityInSQL("error")
+
+// severityInSQL 一个级别类别写成 SeverityText IN ('A', 'B')（取值来自固定的类别表，不来自请求）
+func severityInSQL(level string) string {
+	sevs := log.SeveritiesOf(level)
+	quoted := make([]string, len(sevs))
+	for i, s := range sevs {
+		quoted[i] = "'" + s + "'"
+	}
+	return "SeverityText IN (" + strings.Join(quoted, ", ") + ")"
+}
 
 // logSummaryAggQuery 日志概要的聚合：总数 + 各级别计数 + 最新时间
-const logSummaryAggQuery = `
+var logSummaryAggQuery = `
 		SELECT count() AS total,
 		       countIf(` + logErrorCondition + `) AS errors,
-		       countIf(SeverityText IN ('WARN', 'WARNING')) AS warns,
+		       countIf(` + severityInSQL("warn") + `) AS warns,
 		       countIf(SeverityText = 'INFO') AS infos,
 		       countIf(SeverityText = 'DEBUG') AS debugs,
 		       max(Timestamp) AS latest_at

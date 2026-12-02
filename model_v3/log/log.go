@@ -3,6 +3,11 @@
 // 数据源: ClickHouse otel_logs 表
 package log
 
+import (
+	"slices"
+	"strings"
+)
+
 import "time"
 
 // Entry 单条日志记录
@@ -73,14 +78,42 @@ type LevelCounts struct {
 	Other int64 `json:"other"`
 }
 
-// Add 把一个级别的条数加进来
+// severityClasses 级别类别 → 属于它的 severity。日志页的「错误」筛选、各处的错误计数、结论都按这一张表
+var severityClasses = map[string][]string{
+	"error": {"ERROR", "SEVERE"},
+	"warn":  {"WARN", "WARNING"},
+	"info":  {"INFO"},
+}
+
+// classOf severity（或类别名）属于哪个类别；不属于任何类别返回空串
+func classOf(s string) string {
+	if _, ok := severityClasses[strings.ToLower(s)]; ok {
+		return strings.ToLower(s)
+	}
+	for class, members := range severityClasses {
+		if slices.Contains(members, strings.ToUpper(s)) {
+			return class
+		}
+	}
+	return ""
+}
+
+// SeveritiesOf 一个级别（类别名如 error，或其中任一 severity 如 SEVERE）对应的全部 severity；不属于任何类别的原样返回
+func SeveritiesOf(level string) []string {
+	if class := classOf(level); class != "" {
+		return append([]string(nil), severityClasses[class]...)
+	}
+	return []string{level}
+}
+
+// Add 把一个级别的条数加进来（按 severityClasses 归类，其余算 other）
 func (c *LevelCounts) Add(severity string, n int64) {
-	switch severity {
-	case "ERROR", "SEVERE":
+	switch classOf(severity) {
+	case "error":
 		c.Error += n
-	case "WARN", "WARNING":
+	case "warn":
 		c.Warn += n
-	case "INFO":
+	case "info":
 		c.Info += n
 	default:
 		c.Other += n
