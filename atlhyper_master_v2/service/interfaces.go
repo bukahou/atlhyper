@@ -303,9 +303,20 @@ type QuerySearch interface {
 	Search(ctx context.Context, clusterID, text string, limit int) (*model.SearchResult, error)
 }
 
+// QueryResourceDetail 资源抽屉：单个对象的详情。对象不在快照里（或还没有快照）时返回 (nil, nil)
+type QueryResourceDetail interface {
+	GetDeploymentDetail(ctx context.Context, clusterID, namespace, name string) (*model.DeploymentDetail, error)
+	GetStatefulSetDetail(ctx context.Context, clusterID, namespace, name string) (*model.StatefulSetDetail, error)
+	GetDaemonSetDetail(ctx context.Context, clusterID, namespace, name string) (*model.DaemonSetDetail, error)
+	GetJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.JobDetail, error)
+	GetCronJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.CronJobDetail, error)
+	GetPodDetail(ctx context.Context, clusterID, namespace, name string) (*model.PodDetail, error)
+}
+
 // Query 只读查询接口
 type Query interface {
 	QueryK8s
+	QueryResourceDetail
 	QuerySearch
 	QueryOTel
 	QuerySLO

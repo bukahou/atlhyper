@@ -279,7 +279,7 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	for pattern, h := range map[string]http.HandlerFunc{
 		"/api/v2/clusters": clusterH.List,
-		// 资源列表（单个对象的详情由各页按列表的行与抽屉取，不再有单独的详情接口）
+		// 资源列表
 		"/api/v2/pods":             podH.List,
 		"/api/v2/deployments":      deploymentH.List,
 		"/api/v2/daemonsets":       daemonsetH.List,
@@ -296,6 +296,13 @@ func (r *Router) registerRoutes() {
 		"/api/v2/service-accounts": serviceAccountH.List,
 		"/api/v2/configmaps":       configmapH.List, // 仅列表（名字与键数），详情见 2 级
 		"/api/v2/namespaces":       namespaceH.List,
+		// 资源抽屉：单个对象的详情（各类一个接口）
+		"/api/v2/deployments/detail":  k8sHandler.DetailHandler(r.service, true, r.service.GetDeploymentDetail),
+		"/api/v2/statefulsets/detail": k8sHandler.DetailHandler(r.service, true, r.service.GetStatefulSetDetail),
+		"/api/v2/daemonsets/detail":   k8sHandler.DetailHandler(r.service, true, r.service.GetDaemonSetDetail),
+		"/api/v2/jobs/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetJobDetail),
+		"/api/v2/cronjobs/detail":     k8sHandler.DetailHandler(r.service, true, r.service.GetCronJobDetail),
+		"/api/v2/pods/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetPodDetail),
 	} {
 		// 统一套 env 字面值裁剪：无 workload.env.read 时剥掉任意层级 envs[].value
 		r.route(mGet, pClusterRead, pattern, middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, h))

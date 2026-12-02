@@ -38,6 +38,7 @@ import (
 // QueryService Query 层的对外入口：各功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
+	*ResourceDetailQuery
 	*OTelQuery
 	*SLOQuery
 	*AIOpsQuery
@@ -270,6 +271,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo

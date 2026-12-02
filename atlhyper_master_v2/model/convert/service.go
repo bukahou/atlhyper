@@ -4,6 +4,7 @@ package convert
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -79,9 +80,14 @@ func formatSelector(sel map[string]string) string {
 	if len(sel) == 0 {
 		return ""
 	}
-	parts := make([]string, 0, len(sel))
-	for k, v := range sel {
-		parts = append(parts, k+"="+v)
+	keys := make([]string, 0, len(sel))
+	for k := range sel {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys) // 顺序固定：map 遍历顺序不定，同一个选择器每次写出来要一样
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+"="+sel[k])
 	}
 	return strings.Join(parts, ",")
 }
