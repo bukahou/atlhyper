@@ -120,15 +120,19 @@ func (f fakeRoutes) GetAllRouteMappings(context.Context, string) ([]*database.SL
 }
 
 type fakeCmds struct {
-	calls   int
-	actions []string
-	fail    string
+	calls       int
+	actions     []string
+	fail        string
+	latestSince string // 最近几次那条查询的回看
 }
 
 func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
 	f.calls++
 	sub, _ := req.Params["sub_action"].(string)
 	f.actions = append(f.actions, sub)
+	if sub == command.ProbesLatest {
+		f.latestSince, _ = req.Params["since"].(string)
+	}
 	if f.fail != "" {
 		return &command.Result{Success: false, Code: f.fail, Error: "clickhouse down"}, nil
 	}
@@ -229,5 +233,28 @@ func TestSeries(t *testing.T) {
 	got, err := s.Series(context.Background(), "c1", "shop.example.com", "")
 	if err != nil || got.Window != DefaultSeriesWindow || got.BucketSeconds != 1800 {
 		t.Errorf("默认窗口：%+v %v", got, err)
+	}
+}
+
+// 回看要够判出最慢那个域名的连续失败门槛：5 分钟一次、连续 5 次 → 至少 30 分钟（门槛 + 1 次）
+func TestLatestLookbackCoversFailAfter(t *testing.T) {
+	cmds := &fakeCmds{}
+	s, repo := newTestService(cmds)
+	repo.rows["api.example.com"] = &database.ProbeTarget{ClusterID: "c1", Host: "api.example.com", Path: "/", Expect: probe.DefaultExpect, IntervalSeconds: 300, FailAfter: 5}
+	if _, err := s.ProbeStatuses(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	d, err := command.ParseSince(cmds.latestSince)
+	if err != nil || d < 30*time.Minute {
+		t.Errorf("回看 %q（%v），要至少 30 分钟", cmds.latestSince, err)
+	}
+
+	quick := &fakeCmds{}
+	s2, _ := newTestService(quick)
+	if _, err := s2.ProbeStatuses(context.Background(), "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := command.ParseSince(quick.latestSince); d != latestSince {
+		t.Errorf("都是默认配置时回看 %v", d)
 	}
 }

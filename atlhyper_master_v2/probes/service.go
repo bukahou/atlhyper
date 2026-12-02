@@ -106,14 +106,25 @@ func (s *Service) domains(ctx context.Context, clusterID string) (map[string]boo
 	return out, nil
 }
 
-// latest 每个域名最近几次（回看 15 分钟，次数够判最大的连续失败门槛）
-func (s *Service) latest(ctx context.Context, clusterID string) (map[string]*probe.HostLatest, error) {
+// latestLookback 回看要够判出每个域名的连续失败门槛：最慢那个域名的「间隔 ×（门槛 + 1）」，至少 latestSince
+func latestLookback(stored map[string]*database.ProbeTarget) time.Duration {
+	d := latestSince
+	for _, t := range stored {
+		if need := time.Duration(t.IntervalSeconds*(t.FailAfter+1)) * time.Second; need > d {
+			d = need
+		}
+	}
+	return d
+}
+
+// latest 每个域名最近几次（次数够判最大的连续失败门槛，回看够最慢的配置）
+func (s *Service) latest(ctx context.Context, clusterID string, stored map[string]*database.ProbeTarget) (map[string]*probe.HostLatest, error) {
 	out := map[string]*probe.HostLatest{}
 	if s.cmds == nil {
 		return out, nil
 	}
 	p := command.QueryProbesParams{SubAction: command.ProbesLatest, Attempts: probe.MaxFailAfter,
-		TimeWindow: command.TimeWindow{Since: latestSince.String()}}
+		TimeWindow: command.TimeWindow{Since: latestLookback(stored).String()}}
 	var rows []probe.HostLatest
 	if err := s.query(ctx, clusterID, p, latestTTL, &rows); err != nil {
 		return nil, err
@@ -134,7 +145,7 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ProbeList,
 	if err != nil {
 		return nil, err
 	}
-	latest, err := s.latest(ctx, clusterID)
+	latest, err := s.latest(ctx, clusterID, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +178,7 @@ func (s *Service) ProbeStatuses(ctx context.Context, clusterID string) ([]model.
 	if err != nil {
 		return nil, err
 	}
-	latest, err := s.latest(ctx, clusterID)
+	latest, err := s.latest(ctx, clusterID, stored)
 	if err != nil {
 		return nil, err
 	}
