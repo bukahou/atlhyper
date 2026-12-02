@@ -1570,7 +1570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志页顶上那句结论（最近 5 分钟有没有错误、哪个服务最多） */
+        /** 日志页顶上那句结论（有没有错误、哪个服务最多；默认快照的最近 5 分钟，给了时间窗时按窗口统计、不点名服务） */
         get: operations["getLogsInsight"];
         put?: never;
         post?: never;
@@ -5006,6 +5006,8 @@ export interface components {
         TraceStartTime: string;
         /** @description 绝对时间窗的终点（RFC 3339） */
         TraceEndTime: string;
+        /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+        InsightSince: string;
         /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
         ErrorFingerprint: string;
         /** @description 服务账号 id */
@@ -9249,6 +9251,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -9611,6 +9615,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;

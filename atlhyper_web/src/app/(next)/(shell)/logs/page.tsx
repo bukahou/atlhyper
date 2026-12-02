@@ -62,7 +62,7 @@ export default function LogsPage() {
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
   const summary = useQuery(logsSummaryQuery(clusterId));
-  const insight = useQuery(insightQuery("logs", clusterId));
+  const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range)));
   const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
   const reset = (fn: () => void) => {
     fn();

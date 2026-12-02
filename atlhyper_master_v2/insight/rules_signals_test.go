@@ -64,3 +64,17 @@ func TestTracesInsight(t *testing.T) {
 		t.Errorf("没有链路：%+v", none)
 	}
 }
+
+// 顶栏选了别的时间窗：结论按网关现查的那份说（日志不点名服务；链路覆盖快照的统计）
+func TestSignalsInsight_Window(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{LogsSummary: &log.Summary{TotalEntries: 5}}}
+	got, err := buildLogs(context.Background(), snapSource{snap}, Request{ClusterID: "c1", Logs: &model.LogsWindow{Total: 9000, Errors: 30}})
+	if err != nil || got.Headline.Code != CodeLogsErrors || got.Headline.Params["count"] != int64(30) || got.Headline.Params["total"] != int64(9000) || len(got.Detail) != 0 {
+		t.Errorf("日志按窗口：%+v %v", got, err)
+	}
+	win := &model.APMWindow{Services: []apm.APMService{{Name: "api", Namespace: "shop", SpanCount: 100, SuccessRate: 1, P95Ms: 80}}, Topology: &apm.Topology{}}
+	got, err = buildTraces(context.Background(), snapSource{&cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{}}}, Request{ClusterID: "c1", APM: win})
+	if err != nil || got.Headline.Code != CodeTracesOK || got.Headline.Params["service"] != "api" {
+		t.Errorf("链路按窗口：%+v %v", got, err)
+	}
+}

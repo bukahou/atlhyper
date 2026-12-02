@@ -2,14 +2,17 @@
  * 每页顶上那句结论。和那一页的主体数据同权限、同刷新档；集群还没数据时后端 404，页面不显示这一行。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getInsight, getOverviewBrief, type InsightScope } from "@/api/insight";
+import { type InsightRange, getInsight, getOverviewBrief, type InsightScope } from "@/api/insight";
 import { insightKeys } from "./keys";
+import type { TimeRangeParams } from "@/lib/time-range";
 import { REFRESH } from "./refresh";
 
-export function insightQuery(scope: InsightScope, clusterId: string, key = "", enabled = true) {
+export function insightQuery(scope: InsightScope, clusterId: string, key = "", enabled = true, range?: TimeRangeParams) {
+  // 日志与链路的结论跟顶栏的时间（后端在超过最近 15 分钟时按窗口现查）；时间窗进键
+  const r: InsightRange | undefined = range ? (range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) : undefined;
   return queryOptions({
-    queryKey: insightKeys.scope(scope, clusterId, key),
-    queryFn: async ({ signal }) => (await getInsight(scope, clusterId, key || undefined, signal)).data,
+    queryKey: r ? ([...insightKeys.scope(scope, clusterId, key), r] as const) : insightKeys.scope(scope, clusterId, key),
+    queryFn: async ({ signal }) => (await getInsight(scope, clusterId, key || undefined, signal, undefined, r)).data,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: enabled && clusterId !== "",

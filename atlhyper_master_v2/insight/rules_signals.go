@@ -6,34 +6,44 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/log"
 )
 
-// buildLogs 日志页：最近 5 分钟有没有错误、哪个服务最多；没有错误时说一共多少条（与日志页左侧的分布同一份摘要）
+// buildLogs 日志页：有没有错误、哪个服务最多；没有错误时说一共多少条。默认按快照的最近 5 分钟（与日志页左侧的分布同一份摘要）；
+// 顶栏选了别的时间窗时按网关现查的条数（req.Logs）
 func buildLogs(ctx context.Context, src ResourceSource, req Request) (*model.Insight, error) {
 	snap, err := src.GetSnapshot(ctx, req.ClusterID)
 	if err != nil {
 		return nil, err
 	}
+	if w := req.Logs; w != nil {
+		// 顶栏选的时间窗：只有条数（按服务的错误数只在快照的 5 分钟里有，不点名）
+		return logsInsight(w.Total, w.Errors, nil), nil
+	}
 	if snap == nil || snap.OTel == nil || snap.OTel.LogsSummary == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
 	s := snap.OTel.LogsSummary
-	errs := s.SeverityCounts["ERROR"]
-	if s.TotalEntries == 0 {
-		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeLogsNone, nil)}, nil
-	}
-	if errs == 0 {
-		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeLogsOK, map[string]any{"total": s.TotalEntries})}, nil
-	}
-	out := &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeLogsErrors, map[string]any{"count": errs, "total": s.TotalEntries})}
-	if len(s.ServiceErrors) > 0 {
-		top := s.ServiceErrors[0] // 已按错误数从多到少
-		out.Detail = append(out.Detail, model.NewPhrase(CodeLogsTopService, map[string]any{"service": top.Service, "count": top.Count}))
-	}
-	return out, nil
+	return logsInsight(s.TotalEntries, s.SeverityCounts["ERROR"], s.ServiceErrors), nil
 }
 
-// buildTraces 链路页（快照的 15 分钟窗口）：这个服务的请求有没有出错、P95、时间主要花在哪；key = 服务名（空 = 请求最多的）
+// logsInsight 这段时间有没有错误、哪个服务最多（topErrors 为空时不点名）
+func logsInsight(total, errs int64, topErrors []log.ServiceErrorCount) *model.Insight {
+	if total == 0 {
+		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeLogsNone, nil)}
+	}
+	if errs == 0 {
+		return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeLogsOK, map[string]any{"total": total})}
+	}
+	out := &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeLogsErrors, map[string]any{"count": errs, "total": total})}
+	if len(topErrors) > 0 {
+		top := topErrors[0] // 已按错误数从多到少
+		out.Detail = append(out.Detail, model.NewPhrase(CodeLogsTopService, map[string]any{"service": top.Service, "count": top.Count}))
+	}
+	return out
+}
+
+// buildTraces 链路页（默认快照的 15 分钟窗口；顶栏选了别的时间窗时按 req.APM）：这个服务的请求有没有出错、P95、时间主要花在哪；key = 服务名（空 = 请求最多的）
 func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.Insight, error) {
 	snap, err := src.GetSnapshot(ctx, req.ClusterID)
 	if err != nil {
@@ -42,7 +52,8 @@ func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.I
 	if snap == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return tracesInsight(snap, req.Key)
+	// 顶栏选了别的时间窗时用网关现查的服务统计与拓扑
+	return tracesInsight(req.APM.Apply(snap), req.Key)
 }
 
 func tracesInsight(snap *cluster.ClusterSnapshot, service string) (*model.Insight, error) {

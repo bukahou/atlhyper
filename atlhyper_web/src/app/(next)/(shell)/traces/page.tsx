@@ -46,7 +46,7 @@ export default function TracesPage() {
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
   const service = picked || overview.data?.service || "";
-  const insight = useQuery(insightQuery("traces", clusterId, picked));
+  const insight = useQuery(insightQuery("traces", clusterId, picked, true, params));
   const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
   // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
