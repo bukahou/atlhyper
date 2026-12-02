@@ -27,6 +27,7 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
           {items.map((x, i) => {
             const extra: string[] = [];
             if (x.kind === "severity_raised" && x.severity) extra.push(fillTemplate(d.timelineSeverityRaisedTo, { severity: sev[x.severity] ?? x.severity }));
+            if (x.kind === "condition_matched" && x.severity) extra.push(fillTemplate(d.timelineSeverity, { severity: sev[x.severity] ?? x.severity }));
             if (x.risk !== null && x.risk !== undefined) extra.push(fillTemplate(d.timelineRisk, { risk: Math.round(x.risk) }));
             if (x.kind === "anomaly" && x.count) extra.push(fillTemplate(d.timelineAnomalyMerged, { count: x.count, first: shortDateTime(x.firstAt, now), last: shortDateTime(x.lastAt, now) }));
             return (
@@ -34,7 +35,11 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                 <time>{shortDateTime(x.at, now)}</time>
                 <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : ""}`} />
                 <span>
-                  {owner[x.kind] ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse }) : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
+                  {owner[x.kind]
+                    ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
+                    : x.kind === "condition_matched" && x.condition
+                      ? fill(d.timelineConditionMatched, { condition: x.condition })
+                      : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
                   {x.note && <span className="mut2"> · “{x.note}”</span>}
                   {extra.length > 0 && <span className="mut2"> · {extra.join(" · ")}</span>}
                 </span>

@@ -4,6 +4,7 @@ package incident
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sync/atomic"
 	"time"
@@ -53,6 +54,8 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
 	case aiops.TransitionClosedStale:
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
+	case aiops.TransitionConditionMatched:
+		writes = s.conditionMatchedWrites(transition, risk)
 	default:
 		log.Warn("未知的事件变化，未落库", "kind", transition.Kind, "incident", transition.IncidentID)
 		return
@@ -119,6 +122,21 @@ func (s *Store) severityRaisedWrites(t aiops.IncidentTransition, risk *aiops.Sub
 	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineSeverityRaised, t.RootCause,
 		fmt.Sprintf("严重度升高 → %s (风险 %s)", t.Severity, displayRisk(t.RFinal))))
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
+}
+
+// conditionMatchedWrites 告警条件并进已有事件：严重度只升不降、条件的信号记进证据、一条时间线；状态、根因与成员都不动
+func (s *Store) conditionMatchedWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
+	detail := aiops.ConditionMatchDetail{Severity: t.Severity}
+	if t.Condition != nil {
+		detail.Condition = t.Condition.Name
+	}
+	raw, _ := json.Marshal(detail) // 两个字符串字段，编码不会失败
+	writes := []pendingWrite{s.severityWrite(t), s.timelineWrite(t.IncidentID, t.At, aiops.TimelineConditionMatched, t.RootCause, string(raw))}
+	if risk != nil {
+		writes = append(writes, s.memberSignalWrites(t.IncidentID, risk.Members, t.At)...)
+	}
+	log.Info("告警条件并入已有事件", "id", t.IncidentID, "condition", detail.Condition, "subject", t.SubjectKey)
+	return writes
 }
 
 // recoveryStartedWrites → 恢复观察：状态、至今的峰值风险、时间线。成员不动（这一轮的风险已经回落）

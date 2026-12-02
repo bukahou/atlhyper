@@ -3924,7 +3924,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -3935,6 +3935,8 @@ export interface components {
             actor?: string;
             target?: string;
             note?: string;
+            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity） */
+            condition?: string;
         };
         AIOpsLinkPathStep: {
             entityKey: string;

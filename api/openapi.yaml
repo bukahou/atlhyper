@@ -8540,7 +8540,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released]
+          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched]
         risk:
           type: integer
           nullable: true
@@ -8564,6 +8564,9 @@ components:
           type: string
         note:
           type: string
+        condition:
+          type: string
+          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
