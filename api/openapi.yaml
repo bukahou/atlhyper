@@ -7943,8 +7943,19 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events]
+      required: [service, workload, series, operations, callers, callees, events, latencyTarget]
       properties:
+        latencyTarget:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [host, p95Ms]
+          description: 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
+          properties:
+            host:
+              type: string
+            p95Ms:
+              type: number
         service:
           $ref: '#/components/schemas/ServiceRow'
         workload:

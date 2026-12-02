@@ -17,6 +17,8 @@ export interface TimeChartGeometry {
   plot: { left: number; right: number; top: number; bottom: number };
   /** 参考线（如上限）的纵坐标；没给或在纵轴之外时为 null */
   refY: number | null;
+  /** 附加线（如 P50 / P99）的路径，与 extra 一一对应；不足两个点的为空串 */
+  extraLines: string[];
 }
 
 export const CHART_PAD = { left: 64, right: 8, top: 8, bottom: 22 };
@@ -29,13 +31,14 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number): TimeChartGeometry | null {
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number, extra: TimePoint[][] = []): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
   const t0 = pts[0].t;
   const t1 = pts[pts.length - 1].t;
-  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v), refValue ?? 0));
+  const extraPts = extra.map((line) => line.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t)));
+  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v), ...extraPts.flat().map((p) => p.v), refValue ?? 0));
   const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
   const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));
@@ -47,7 +50,8 @@ export function timeChartGeometry(points: TimePoint[], width: number, height: nu
     return { t, x: x(t) };
   });
   const refY = refValue !== undefined && refValue >= 0 && refValue <= top ? y(refValue) : null;
-  return { line, area, yTicks, xTicks, coords, plot, refY };
+  const extraLines = extraPts.map((line) => (line.length < 2 ? "" : "M" + line.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("L")));
+  return { line, area, yTicks, xTicks, coords, plot, refY, extraLines };
 }
 
 /** 离 x 最近的点的下标 */

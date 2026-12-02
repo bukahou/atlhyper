@@ -19,6 +19,12 @@ import (
 type ServicesQuery struct {
 	store       datahub.Store
 	aiopsEngine aiops.Engine
+	sloTargets  sloTargetsReader // 可选：延迟图的目标线；nil 时没有
+}
+
+// sloTargetsReader 读集群的 SLO 目标（服务的延迟目标线用）
+type sloTargetsReader interface {
+	GetSLOTargets(ctx context.Context, clusterID string) ([]model.SLOTargetResponse, error)
 }
 
 // NewServicesQuery 创建服务列表查询；aiopsEngine 为 nil 时状态都是 unknown

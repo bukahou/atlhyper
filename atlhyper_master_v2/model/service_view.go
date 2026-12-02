@@ -67,6 +67,14 @@ type ServiceDetailView struct {
 	Callees []ServiceCall `json:"callees"`
 	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
 	Events []EventLog `json:"events"`
+	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
+	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+}
+
+// ServiceLatencyTarget 服务的延迟目标与它来自哪个域名
+type ServiceLatencyTarget struct {
+	Host  string  `json:"host"`
+	P95Ms float64 `json:"p95Ms"`
 }
 
 // ServiceDetailSeries 最近 1 小时、每分钟一点（At 是 UTC 的 RFC 3339）
@@ -79,7 +87,7 @@ type ServiceDetailSeries struct {
 	P99Ms    []float64 `json:"p99Ms"`
 }
 
-// ServiceWorkload 服务背后的工作负载（配置页签用；环境变量只给个数，值不在这里）
+// ServiceWorkload 服务背后的工作负载（配置页签用）
 type ServiceWorkload struct {
 	Kind       string                 `json:"kind"` // deployment / statefulset / daemonset
 	Name       string                 `json:"name"`

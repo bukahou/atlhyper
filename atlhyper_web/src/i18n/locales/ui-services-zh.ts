@@ -44,7 +44,8 @@ export const servicesZh = {
       error: "错误率",
       errorSub: "出错的请求占比",
       latency: "延迟",
-      latencySub: "P95",
+      latencySub: "P95 为主线，P50 / P99 为细线",
+      target: "目标 {ms}",
       empty: "最近 1 小时没有数据。",
     },
     calls: {

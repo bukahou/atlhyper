@@ -5,6 +5,7 @@ package sloview
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -702,4 +703,20 @@ func ingressToSLOMetrics(ing slomodel.IngressSLO) *model.SLOMetrics {
 		GoodRequests:   ing.TotalRequests - ing.TotalErrors,
 		BadRequests:    ing.TotalErrors,
 	}
+}
+
+// ServiceLatencyTarget 一个服务（namespace/name）的延迟目标：转到它的各个对外域名里最紧的 P95 目标
+// （与 SLO 页同一套取法：没配过的域名用默认）；没有域名转到它时 ok = false
+func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetResponse, serviceKey string) (host string, p95Ms float64, ok bool) {
+	targetMap := buildTargetMap(targets)
+	for _, r := range routes {
+		if !slices.Contains(r.Backends, serviceKey) {
+			continue
+		}
+		t := resolveTarget(targetMap, r.Host)
+		if ms := float64(t.P95Latency); !ok || ms < p95Ms {
+			host, p95Ms, ok = r.Host, ms, true
+		}
+	}
+	return host, p95Ms, ok
 }

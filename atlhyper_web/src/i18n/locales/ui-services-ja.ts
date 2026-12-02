@@ -46,7 +46,8 @@ export const servicesJa: typeof servicesZh = {
       error: "エラー率",
       errorSub: "エラーになったリクエストの割合",
       latency: "レイテンシ",
-      latencySub: "P95",
+      latencySub: "P95 が太線、P50 / P99 が細線",
+      target: "目標 {ms}",
       empty: "直近 1 時間のデータはありません。",
     },
     calls: {

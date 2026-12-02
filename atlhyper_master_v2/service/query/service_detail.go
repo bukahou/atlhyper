@@ -5,6 +5,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
@@ -30,7 +32,17 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 			}
 		}
 	}
-	return serviceDetail(snap, clusterID, namespace, name, risk), nil
+	out := serviceDetail(snap, clusterID, namespace, name, risk)
+	if out != nil && q.sloTargets != nil {
+		targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
+		if err != nil {
+			return nil, fmt.Errorf("读 SLO 目标: %w", err)
+		}
+		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, namespace+"/"+name); ok {
+			out.LatencyTarget = &model.ServiceLatencyTarget{Host: host, P95Ms: ms}
+		}
+	}
+	return out, nil
 }
 
 func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk) *model.ServiceDetailView {

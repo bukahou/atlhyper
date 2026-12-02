@@ -3638,6 +3638,11 @@ export interface components {
             status: components["schemas"]["ViewStatus"];
         };
         ServiceDetailView: {
+            /** @description 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null */
+            latencyTarget: {
+                host: string;
+                p95Ms: number;
+            } | null;
             service: components["schemas"]["ServiceRow"];
             /** @description 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null。环境变量只给个数 */
             workload: {

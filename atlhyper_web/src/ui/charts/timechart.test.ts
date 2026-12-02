@@ -48,3 +48,20 @@ describe("timeChartGeometry", () => {
     expect(timeChartGeometry(pts, 400, 170, 100, 150)!.refY).toBeNull();
   });
 });
+
+describe("timeChartGeometry 的附加线", () => {
+  it("附加线按同一纵轴画，纵轴上限也算上附加线", () => {
+    const main = [{ t: 0, v: 100 }, { t: 60_000, v: 120 }];
+    const p99 = [{ t: 0, v: 300 }, { t: 60_000, v: 380 }];
+    const g = timeChartGeometry(main, 400, 170, undefined, undefined, [p99])!;
+    expect(g.yTicks[2].v).toBe(500);
+    expect(g.extraLines).toHaveLength(1);
+    expect(g.extraLines[0].startsWith("M")).toBe(true);
+  });
+
+  it("不足两个点的附加线不画", () => {
+    const main = [{ t: 0, v: 1 }, { t: 1, v: 2 }];
+    const g = timeChartGeometry(main, 400, 170, undefined, undefined, [[{ t: 0, v: 3 }]])!;
+    expect(g.extraLines).toEqual([""]);
+  });
+});
