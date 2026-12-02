@@ -20,9 +20,6 @@ var specPending = map[string]string{
 	"GET /api/v2/observe/traces/":                   "前缀分发的旧写法（参数在处理函数里切路径），要先改成 {参数} 路由才能写进规格",
 	"GET /api/v2/observe/traces/correlations":       "待补",
 	"GET /api/v2/observe/traces/services/":          "前缀分发的旧写法（参数在处理函数里切路径），要先改成 {参数} 路由才能写进规格",
-	"GET /api/v2/slo/domains/history":               "待补",
-	"GET /api/v2/slo/domains/latency":               "待补",
-	"GET /api/v2/slo/targets":                       "待补",
 	"GET /health":                                   "存活探针，不是业务接口",
 	"PATCH /api/v2/ai/providers/":                   "前缀分发的旧写法（参数在处理函数里切路径），要先改成 {参数} 路由才能写进规格",
 	"POST /api/v2/ai/chat":                          "流式响应（SSE），规格描述不了逐块的格式；块的结构见 ai.ChatChunk",
@@ -32,5 +29,4 @@ var specPending = map[string]string{
 	"POST /api/v2/observe/logs/query":               "待补",
 	"PUT /api/v2/ai/budgets/":                       "前缀分发的旧写法（参数在处理函数里切路径），要先改成 {参数} 路由才能写进规格",
 	"PUT /api/v2/ai/providers/":                     "前缀分发的旧写法（参数在处理函数里切路径），要先改成 {参数} 路由才能写进规格",
-	"PUT /api/v2/slo/targets":                       "待补",
 }

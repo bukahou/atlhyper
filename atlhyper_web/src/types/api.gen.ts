@@ -1249,6 +1249,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/slo/domains/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个域名在窗口内的历史点（可用率、P95 / P99、RPS、错误率、错误预算）；扣掉探测后一个请求都不剩的段不出点 */
+        get: operations["getSLODomainHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/slo/domains/latency": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个域名在窗口内的延迟分布（分桶、分位数、方法、状态码） */
+        get: operations["getSLOLatencyDistribution"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/slo/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 各域名的 SLO 目标 */
+        get: operations["listSLOTargets"];
+        /** 设一个域名的 SLO 目标（没有就建） */
+        put: operations["updateSLOTarget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ingresses": {
         parameters: {
             query?: never;
@@ -3504,6 +3556,69 @@ export interface components {
         AIOpsRootCauseCount: {
             entityKey: string;
             count: number;
+        };
+        SLOV2SLODomainHistoryItem: {
+            timestamp: string;
+            availability: number;
+            p95Latency: number;
+            p99Latency: number;
+            rps: number;
+            errorRate: number;
+            errorBudget: number;
+        };
+        SLOV2SLODomainHistoryResponse: {
+            host: string;
+            history: components["schemas"]["SLOV2SLODomainHistoryItem"][];
+        };
+        SLOV2LatencyBucket: {
+            /** @description 上界（毫秒）；inf 时为最后一个有界桶的上界 */
+            le: number;
+            count: number;
+            /** @description 超出最后一个边界的那一档 */
+            inf: boolean;
+        };
+        SLOV2LatencyDistributionResponse: {
+            domain: string;
+            totalRequests: number;
+            p50LatencyMs: number;
+            p95LatencyMs: number;
+            p99LatencyMs: number;
+            avgLatencyMs: number;
+            buckets: components["schemas"]["SLOV2LatencyBucket"][];
+            methods: components["schemas"]["SLOV2MethodBreakdown"][];
+            statusCodes: components["schemas"]["SLOV2StatusCodeBreakdown"][];
+        };
+        SLOV2MethodBreakdown: {
+            method: string;
+            count: number;
+        };
+        SLOV2StatusCodeBreakdown: {
+            code: string;
+            count: number;
+        };
+        SLOV2SLOTargetResponse: {
+            id: number;
+            clusterId: string;
+            host: string;
+            /** @description 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验） */
+            windowDays: number;
+            /** @description 百分比，(0, 100] */
+            availabilityTarget: number;
+            /** @description 毫秒 */
+            p95LatencyTarget: number;
+            createdAt: string;
+            updatedAt: string;
+        };
+        SLOV2UpdateSLOTargetRequest: {
+            /** @description 不给 = 第一个集群 */
+            clusterId?: string;
+            /** @description 域名 */
+            host: string;
+            /** @description 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验） */
+            windowDays: number;
+            availabilityTarget: number;
+            /** @description 毫秒 */
+            p95LatencyTarget: number;
         };
         SLOV2Bar: {
             from: string;
@@ -10369,6 +10484,171 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSLODomainHistory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                host: string;
+                /** @description 窗口（1d / 7d / 30d，不给为默认） */
+                time_range?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SLOV2SLODomainHistoryResponse"];
+                };
+            };
+            /** @description 缺 host，或窗口不认识 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getSLOLatencyDistribution: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                domain: string;
+                /** @description 窗口（1d / 7d / 30d，不给为默认） */
+                time_range?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SLOV2LatencyDistributionResponse"];
+                };
+            };
+            /** @description 缺 domain，或窗口不认识 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listSLOTargets: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SLOV2SLOTargetResponse"][];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateSLOTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SLOV2UpdateSLOTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description 已保存 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        status: "ok";
+                    };
+                };
+            };
+            /** @description 某一项不合格（FieldError 的 field 指出哪一项）；或请求体不是 JSON（ViewError） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

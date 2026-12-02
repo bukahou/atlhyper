@@ -2658,6 +2658,121 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/slo/domains/history:
+    get:
+      operationId: getSLODomainHistory
+      summary: 一个域名在窗口内的历史点（可用率、P95 / P99、RPS、错误率、错误预算）；扣掉探测后一个请求都不剩的段不出点
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: host, in: query, required: true, schema: {type: string}}
+      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SLOV2SLODomainHistoryResponse'
+        '400':
+          description: 缺 host，或窗口不认识
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/slo/domains/latency:
+    get:
+      operationId: getSLOLatencyDistribution
+      summary: 一个域名在窗口内的延迟分布（分桶、分位数、方法、状态码）
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: domain, in: query, required: true, schema: {type: string}}
+      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SLOV2LatencyDistributionResponse'
+        '400':
+          description: 缺 domain，或窗口不认识
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/slo/targets:
+    get:
+      operationId: listSLOTargets
+      summary: 各域名的 SLO 目标
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SLOV2SLOTargetResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    put:
+      operationId: updateSLOTarget
+      summary: 设一个域名的 SLO 目标（没有就建）
+      x-permission: slo.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SLOV2UpdateSLOTargetRequest'
+      responses:
+        '200':
+          description: 已保存
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+        '400':
+          description: 某一项不合格（FieldError 的 field 指出哪一项）；或请求体不是 JSON（ViewError）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ingresses:
     get:
       operationId: listIngresses
@@ -7507,6 +7622,147 @@ components:
           type: string
         count:
           type: integer
+    SLOV2SLODomainHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [timestamp, availability, p95Latency, p99Latency, rps, errorRate, errorBudget]
+      properties:
+        timestamp:
+          type: string
+        availability:
+          type: number
+        p95Latency:
+          type: integer
+        p99Latency:
+          type: integer
+        rps:
+          type: number
+        errorRate:
+          type: number
+        errorBudget:
+          type: number
+    SLOV2SLODomainHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [host, history]
+      properties:
+        host:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/SLOV2SLODomainHistoryItem'
+    SLOV2LatencyBucket:
+      type: object
+      additionalProperties: false
+      required: [le, count, inf]
+      properties:
+        le:
+          type: number
+          description: 上界（毫秒）；inf 时为最后一个有界桶的上界
+        count:
+          type: integer
+        inf:
+          type: boolean
+          description: 超出最后一个边界的那一档
+    SLOV2LatencyDistributionResponse:
+      type: object
+      additionalProperties: false
+      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, buckets, methods, statusCodes]
+      properties:
+        domain:
+          type: string
+        totalRequests:
+          type: integer
+        p50LatencyMs:
+          type: integer
+        p95LatencyMs:
+          type: integer
+        p99LatencyMs:
+          type: integer
+        avgLatencyMs:
+          type: integer
+        buckets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SLOV2LatencyBucket'
+        methods:
+          type: array
+          items:
+            $ref: '#/components/schemas/SLOV2MethodBreakdown'
+        statusCodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SLOV2StatusCodeBreakdown'
+    SLOV2MethodBreakdown:
+      type: object
+      additionalProperties: false
+      required: [method, count]
+      properties:
+        method:
+          type: string
+        count:
+          type: integer
+    SLOV2StatusCodeBreakdown:
+      type: object
+      additionalProperties: false
+      required: [code, count]
+      properties:
+        code:
+          type: string
+        count:
+          type: integer
+    SLOV2SLOTargetResponse:
+      type: object
+      additionalProperties: false
+      required: [id, clusterId, host, windowDays, availabilityTarget, p95LatencyTarget, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        clusterId:
+          type: string
+        host:
+          type: string
+        windowDays:
+          type: integer
+          description: 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验）
+        availabilityTarget:
+          type: number
+          description: 百分比，(0, 100]
+        p95LatencyTarget:
+          type: integer
+          description: 毫秒
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+    SLOV2UpdateSLOTargetRequest:
+      type: object
+      additionalProperties: false
+      required: [host, windowDays, availabilityTarget, p95LatencyTarget]
+      properties:
+        clusterId:
+          type: string
+          maxLength: 128
+          description: 不给 = 第一个集群
+        host:
+          type: string
+          minLength: 1
+          maxLength: 253
+          description: 域名
+        windowDays:
+          type: integer
+          description: 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验）
+        availabilityTarget:
+          type: number
+          exclusiveMinimum: true
+          minimum: 0
+          maximum: 100
+        p95LatencyTarget:
+          type: integer
+          minimum: 1
+          maximum: 600000
+          description: 毫秒
     SLOV2Bar:
       type: object
       additionalProperties: false
