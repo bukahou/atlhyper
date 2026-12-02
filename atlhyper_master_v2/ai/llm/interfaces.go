@@ -58,6 +58,9 @@ type ToolDefinition struct {
 	Name        string          // 函数名
 	Description string          // 描述
 	Parameters  json.RawMessage // JSON Schema
+	// Strict 参数必须合乎 Parameters 的结构（嵌套对象多的交报告工具用）：支持的厂商据此约束模型输出，
+	// 不支持的忽略；服务端照常按完整结构校验（长度、条数等约束只在服务端判）
+	Strict bool
 }
 
 // Chunk 流式响应块
