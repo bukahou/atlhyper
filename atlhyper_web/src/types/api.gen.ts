@@ -4994,6 +4994,12 @@ export interface components {
         From: string;
         /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
         To: string;
+        /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+        TraceTimeRange: string;
+        /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+        TraceStartTime: string;
+        /** @description 绝对时间窗的终点（RFC 3339） */
+        TraceEndTime: string;
         /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
         ErrorFingerprint: string;
         /** @description 服务账号 id */
@@ -7778,6 +7784,12 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+                time_range?: components["parameters"]["TraceTimeRange"];
+                /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+                start_time?: components["parameters"]["TraceStartTime"];
+                /** @description 绝对时间窗的终点（RFC 3339） */
+                end_time?: components["parameters"]["TraceEndTime"];
             };
             header?: never;
             path?: never;
@@ -7819,6 +7831,12 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+                time_range?: components["parameters"]["TraceTimeRange"];
+                /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+                start_time?: components["parameters"]["TraceStartTime"];
+                /** @description 绝对时间窗的终点（RFC 3339） */
+                end_time?: components["parameters"]["TraceEndTime"];
             };
             header?: never;
             path?: never;
@@ -7860,6 +7878,12 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+                time_range?: components["parameters"]["TraceTimeRange"];
+                /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+                start_time?: components["parameters"]["TraceStartTime"];
+                /** @description 绝对时间窗的终点（RFC 3339） */
+                end_time?: components["parameters"]["TraceEndTime"];
             };
             header?: never;
             path: {

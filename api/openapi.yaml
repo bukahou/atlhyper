@@ -2130,6 +2130,9 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/TraceTimeRange'
+      - $ref: '#/components/parameters/TraceStartTime'
+      - $ref: '#/components/parameters/TraceEndTime'
       responses:
         '200':
           description: 成功
@@ -2156,6 +2159,9 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/TraceTimeRange'
+      - $ref: '#/components/parameters/TraceStartTime'
+      - $ref: '#/components/parameters/TraceEndTime'
       responses:
         '200':
           description: 成功
@@ -2182,6 +2188,9 @@ paths:
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/TraceTimeRange'
+      - $ref: '#/components/parameters/TraceStartTime'
+      - $ref: '#/components/parameters/TraceEndTime'
       - name: namespace
         in: path
         required: true
@@ -4056,6 +4065,24 @@ components:
         type: string
         format: date-time
       description: 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天
+    TraceTimeRange:
+      name: time_range
+      in: query
+      description: 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟）
+      schema:
+        type: string
+    TraceStartTime:
+      name: start_time
+      in: query
+      description: 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range）
+      schema:
+        type: string
+    TraceEndTime:
+      name: end_time
+      in: query
+      description: 绝对时间窗的终点（RFC 3339）
+      schema:
+        type: string
     ErrorFingerprint:
       name: fingerprint
       in: path
