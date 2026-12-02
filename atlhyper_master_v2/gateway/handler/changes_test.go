@@ -119,3 +119,14 @@ func TestParseTimeWindow_OnlyOneEnd(t *testing.T) {
 		t.Errorf("正好 30 天应当可以：%v", err)
 	}
 }
+
+// 单个对象不给时间窗时取整个保留期（抽屉写的是「最近 30 天」）；方案的两种可以筛
+func TestChanges_EntityDefaultsToRetention(t *testing.T) {
+	rec, svc := callChanges(t, "cluster_id=c1&entity=shop/deployment/checkout&kinds=plan_executed,plan_rolled_back", 1, true)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
+	}
+	if g := svc.got; !g.From.Equal(hNow.Add(-30*24*time.Hour)) || len(g.Kinds) != 2 {
+		t.Errorf("单个对象的默认窗口 %+v", g)
+	}
+}

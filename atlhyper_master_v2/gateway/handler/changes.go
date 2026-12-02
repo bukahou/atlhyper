@@ -23,6 +23,7 @@ var changeKinds = map[string]bool{
 	changes.KindRollout: true, changes.KindScale: true, changes.KindConfigChanged: true,
 	changes.KindCronJobStarted: true, changes.KindJobFinished: true,
 	changes.KindNodeCordoned: true, changes.KindNodeUncordoned: true, changes.KindCommand: true,
+	changes.KindPlanExecuted: true, changes.KindPlanRolledBack: true,
 }
 
 // ChangesHandler GET /api/v2/changes
@@ -46,7 +47,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 	in.WithActor = CanSeeOperators(r)
 	out, err := h.svc.ListChanges(r.Context(), in)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "读取变更失败")
+		WriteInternalError(w, "读取变更失败", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
@@ -58,7 +59,12 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	if in.ClusterID == "" {
 		return in, "缺少 cluster_id"
 	}
-	from, to, err := ParseTimeWindow(r, changesDefaultWindow, h.now())
+	// 单个对象（抽屉、服务详情）不给时间窗时取整个保留期
+	window := changesDefaultWindow
+	if q.Get("entity") != "" {
+		window = changes.Keep
+	}
+	from, to, err := ParseTimeWindow(r, window, h.now())
 	if err != nil {
 		return in, err.Error()
 	}

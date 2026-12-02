@@ -118,7 +118,7 @@ export interface paths {
         };
         /**
          * 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）
          */
         get: operations["listChanges"];
         put?: never;
