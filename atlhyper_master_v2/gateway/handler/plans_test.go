@@ -21,8 +21,8 @@ type fakePlanner struct {
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
-func (f *fakePlanner) Approve(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
-	f.actor = actor
+func (f *fakePlanner) Approve(_ context.Context, _ string, actor model.PlanActor) (*model.ActionPlan, error) {
+	f.actor = actor.Name
 	return f.plan, f.err
 }
 func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {

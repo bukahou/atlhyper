@@ -41,6 +41,12 @@ const (
 	PlanCodeTargetMissing = "target_missing"
 )
 
+// PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
+type PlanActor struct {
+	UserID int64
+	Name   string
+}
+
 // 方案的来源
 const (
 	PlanSourceInvestigation = "investigation" // 调查报告里的建议（标题与理由是 AI 写的）

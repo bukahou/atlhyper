@@ -51,9 +51,21 @@ func (h *PlansHandler) Get(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Get(r.Context(), id) })
 }
 
-// Approve POST /api/v2/plans/{id}/approve：批准并执行（批准的人取自登录主体）
+// Approve POST /api/v2/plans/{id}/approve：批准并执行（批准的人取自登录主体）。
+// 下发的指令编号记进这次请求的审计：指令后来失败时，审计里这一行跟着显示失败
 func (h *PlansHandler) Approve(w http.ResponseWriter, r *http.Request) {
-	h.reply(w, r, func(id string) (*model.ActionPlan, error) { return h.planner.Approve(r.Context(), id, actorOf(r)) })
+	h.reply(w, r, func(id string) (*model.ActionPlan, error) {
+		p := middleware.GetPrincipal(r.Context())
+		plan, err := h.planner.Approve(r.Context(), id, model.PlanActor{UserID: p.UserID, Name: actorOf(r)})
+		if err == nil {
+			for _, st := range plan.Steps {
+				if st.Status == model.PlanExecuting && st.CommandID != "" {
+					middleware.RecordCommandID(r.Context(), st.CommandID)
+				}
+			}
+		}
+		return plan, err
+	})
 }
 
 // Keep POST /api/v2/plans/{id}/keep：只要方案，不执行

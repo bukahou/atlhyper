@@ -44,7 +44,7 @@ func TestPlan_ShutdownLeavesExecuting(t *testing.T) {
 	h := newHarness(t)
 	h.cmds.block = true
 	p := h.propose(t, memChange("1Gi"))
-	if _, err := h.svc.Approve(context.Background(), p.ID, "alice"); err != nil {
+	if _, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{Name: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	h.svc.Stop()
@@ -176,3 +176,27 @@ func TestPlan_TargetMissing(t *testing.T) {
 }
 
 var _ = command.ActionScale
+
+// 批准：先把指令编号记进「执行中」那一步再入队；指令带着批准的人与方案编号
+func TestPlan_ApproveRecordsCommandAndApprover(t *testing.T) {
+	h := newHarness(t)
+	p := h.propose(t, memChange("1Gi"))
+	got, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{UserID: 9, Name: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.svc.wg.Wait()
+	req := h.cmds.reqs[0]
+	if req.UserID != 9 || req.Issuer != "plan:"+p.ID || req.CommandID == "" {
+		t.Errorf("指令：UserID %d Issuer %q CommandID %q", req.UserID, req.Issuer, req.CommandID)
+	}
+	var stepCmd string
+	for _, st := range got.Steps {
+		if st.Status == model.PlanExecuting {
+			stepCmd = st.CommandID
+		}
+	}
+	if stepCmd != req.CommandID {
+		t.Errorf("执行中那一步的指令编号 %q，下发的 %q", stepCmd, req.CommandID)
+	}
+}

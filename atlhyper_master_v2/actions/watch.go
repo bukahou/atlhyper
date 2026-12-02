@@ -96,7 +96,7 @@ func (s *PlanService) rollback(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
 		return
 	}
-	cmdID, err := s.run(s.ctx, plan.ID, *plan.Before)
+	cmdID, err := s.runSync(s.ctx, plan, *plan.Before)
 	if err != nil {
 		if s.ctx.Err() != nil {
 			log.Info("停机打断了改回去，重启后重试", "plan", plan.ID)
@@ -124,7 +124,7 @@ func (s *PlanService) adopt(plan *model.ActionPlan) {
 		s.transition(plan.ID, model.PlanExecuting, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
 	default:
 		log.Info("重新下发重启前没做完的方案", "plan", plan.ID)
-		s.launch(plan.ID, plan.Change)
+		s.relaunch(plan)
 	}
 }
 

@@ -26,21 +26,27 @@ type fakeCmds struct {
 	block bool  // 一直等到 ctx 取消（模拟停机）
 }
 
-func (f *fakeCmds) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.reqs = append(f.reqs, req)
+	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
+}
+
+func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
 	if f.block {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.reqs = append(f.reqs, req)
 	if f.err != nil {
 		return nil, f.err
 	}
 	if f.fail {
-		return &command.Result{CommandID: "cmd-x", Success: false, Error: "boom"}, nil
+		return &command.Result{CommandID: cmdID, Success: false, Error: "boom"}, nil
 	}
-	return &command.Result{CommandID: "cmd-" + req.Action, Success: true}, nil
+	return &command.Result{CommandID: cmdID, Success: true}, nil
 }
 
 type fakeSnaps struct {
@@ -163,7 +169,7 @@ func (h *harness) propose(t *testing.T, c *model.PlanChange) *model.ActionPlan {
 
 func (h *harness) approveAndWait(t *testing.T, id string) *model.ActionPlan {
 	t.Helper()
-	if _, err := h.svc.Approve(context.Background(), id, "alice"); err != nil {
+	if _, err := h.svc.Approve(context.Background(), id, model.PlanActor{Name: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait() // 等后台执行
@@ -214,7 +220,7 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	}
 	// 同一对象上已有方案在观察：再批准一个要拒
 	other := h.propose(t, memChange("2Gi"))
-	if _, err := h.svc.Approve(context.Background(), other.ID, "bob"); !errors.Is(err, model.ErrPlanTargetBusy) {
+	if _, err := h.svc.Approve(context.Background(), other.ID, model.PlanActor{Name: "bob"}); !errors.Is(err, model.ErrPlanTargetBusy) {
 		t.Errorf("同一对象互斥：%v", err)
 	}
 	// 观察期没到不判
@@ -266,7 +272,7 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	if p.Status != model.PlanFailed || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCommandFailed {
 		t.Errorf("指令失败：%+v", p)
 	}
-	if _, err := h.svc.Approve(context.Background(), p.ID, "alice"); !errors.Is(err, model.ErrPlanState) {
+	if _, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{Name: "alice"}); !errors.Is(err, model.ErrPlanState) {
 		t.Errorf("失败的方案不能再批准：%v", err)
 	}
 

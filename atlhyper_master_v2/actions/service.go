@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"github.com/google/uuid"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -137,7 +138,7 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 // 同一对象正忙等批准失败时方案留在待批准，审计照写失败
 func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	start := s.now().UTC()
-	approved, err := s.Approve(ctx, plan.ID, actorSystem)
+	approved, err := s.Approve(ctx, plan.ID, model.PlanActor{Name: actorSystem})
 	if err == nil {
 		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
 			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey()})
@@ -199,8 +200,9 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	return s.Get(ctx, id)
 }
 
-// Approve 见 Planner：记原值、迁到执行中，指令在后台下发（受服务的 ctx 约束）
-func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.ActionPlan, error) {
+// Approve 见 Planner：记原值、迁到执行中（这一步带上指令编号）、同步入队，结果在后台等（受服务的 ctx 约束）。
+// 入队失败（集群不在线等）当场记失败、什么都没改；返回的方案里「执行中」那一步的指令编号供网关记进审计
+func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error) {
 	row, plan, err := s.load(ctx, id)
 	if err != nil {
 		return nil, err
@@ -221,7 +223,7 @@ func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.Act
 	}
 	before := beforeOf(snap, plan.Change)
 	now := s.now().UTC()
-	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt = model.PlanExecuting, actor, now, now
+	row.Status, row.ApprovedBy, row.ApprovedAt, row.UpdatedAt = model.PlanExecuting, actor.Name, now, now
 	row.Reversible = before != nil
 	if before != nil {
 		b, err := json.Marshal(before)
@@ -230,7 +232,8 @@ func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.Act
 		}
 		row.BeforeJSON = string(b)
 	}
-	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor})
+	cmdID := uuid.NewString()
+	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor.Name, CommandID: cmdID})
 	if errors.Is(err, database.ErrActionPlanTargetBusy) {
 		return nil, model.ErrPlanTargetBusy // 与上面的计数之间被别人抢先批准了同一对象
 	}
@@ -240,12 +243,33 @@ func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.Act
 	if !ok {
 		return nil, model.ErrPlanState
 	}
-	s.launch(id, plan.Change)
+	if err := s.issue(context.WithoutCancel(ctx), row.ClusterID, id, plan.Change, cmdID, actor.UserID); err != nil {
+		log.Warn("方案的指令没能入队", "plan", id, "err", err)
+		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
+		return s.Get(ctx, id)
+	}
+	s.await(id, cmdID)
 	return s.Get(ctx, id)
 }
 
-// launch 在后台下发；下发期间观察循环不碰它
-func (s *PlanService) launch(id string, c model.PlanChange) {
+// issue 把改动变成指令入队（不等结果）。指令带上方案编号作下发者说明，人批准的带上这个人
+func (s *PlanService) issue(ctx context.Context, clusterID, planID string, c model.PlanChange, cmdID string, userID int64) error {
+	action, params, err := c.Command()
+	if err != nil {
+		return err
+	}
+	req := &model.CreateCommandRequest{ClusterID: clusterID, Action: action, Source: command.SourceWeb, UserID: userID,
+		CommandID: cmdID, Issuer: "plan:" + planID,
+		TargetKind: c.Target.Kind, TargetNamespace: c.Target.Namespace, TargetName: c.Target.Name}
+	if params != nil {
+		req.Params = params.ToParams()
+	}
+	_, err = s.cmds.CreateCommand(ctx, req)
+	return err
+}
+
+// await 在后台等这条指令的结果并迁状态；等的期间观察循环不碰这个方案
+func (s *PlanService) await(id, cmdID string) {
 	s.runningMu.Lock()
 	if s.running == nil {
 		s.running = map[string]bool{}
@@ -260,7 +284,11 @@ func (s *PlanService) launch(id string, c model.PlanChange) {
 			delete(s.running, id)
 			s.runningMu.Unlock()
 		}()
-		s.execute(id, c)
+		res, err := s.cmds.WaitCommandResult(s.ctx, cmdID, commandTimeout)
+		if err == nil && !res.Success {
+			err = fmt.Errorf("Agent 执行失败: %s", res.Error)
+		}
+		s.settle(id, cmdID, err)
 	}()
 }
 
@@ -270,11 +298,10 @@ func (s *PlanService) isRunning(id string) bool {
 	return s.running[id]
 }
 
-// execute 下发改动并按结果迁状态：
+// settle 按下发结果迁状态：
 // 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；
 // 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来 → 照常观察；其余 → 失败
-func (s *PlanService) execute(id string, c model.PlanChange) {
-	cmdID, err := s.run(s.ctx, id, c)
+func (s *PlanService) settle(id, cmdID string, err error) {
 	switch {
 	case err == nil:
 		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, "")
@@ -292,29 +319,32 @@ func (s *PlanService) execute(id string, c model.PlanChange) {
 	}
 }
 
-// run 把改动变成指令下发并等结果
-func (s *PlanService) run(ctx context.Context, id string, c model.PlanChange) (string, error) {
-	row, err := s.repo.Get(ctx, id)
-	if err != nil || row == nil {
-		return "", fmt.Errorf("读方案 %s: %v", id, err)
+// relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）
+func (s *PlanService) relaunch(plan *model.ActionPlan) {
+	cmdID := uuid.NewString()
+	if err := s.issue(s.ctx, plan.ClusterID, plan.ID, plan.Change, cmdID, 0); err != nil {
+		if s.ctx.Err() == nil {
+			log.Warn("重新下发没能入队，下一轮再试", "plan", plan.ID, "err", err)
+		}
+		return
 	}
-	action, params, err := c.Command()
-	if err != nil {
+	s.await(plan.ID, cmdID)
+}
+
+// runSync 下发并等结果（改回去用：在观察循环里同步做）
+func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange) (string, error) {
+	cmdID := uuid.NewString()
+	if err := s.issue(ctx, plan.ClusterID, plan.ID, c, cmdID, 0); err != nil {
 		return "", err
 	}
-	req := &model.CreateCommandRequest{ClusterID: row.ClusterID, Action: action, Source: command.SourceWeb,
-		TargetKind: c.Target.Kind, TargetNamespace: c.Target.Namespace, TargetName: c.Target.Name}
-	if params != nil {
-		req.Params = params.ToParams()
-	}
-	res, err := s.cmds.ExecuteCommandSync(ctx, req, commandTimeout)
+	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
 	if err != nil {
-		return "", err
+		return cmdID, err
 	}
 	if !res.Success {
-		return res.CommandID, fmt.Errorf("Agent 执行失败: %s", res.Error)
+		return cmdID, fmt.Errorf("Agent 执行失败: %s", res.Error)
 	}
-	return res.CommandID, nil
+	return cmdID, nil
 }
 
 // transition 状态 from → to 并追加一步；状态已经被别人改过时什么都不做
