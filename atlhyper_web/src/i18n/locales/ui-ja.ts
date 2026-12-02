@@ -619,6 +619,7 @@ export const uiJa: UiTranslations = {
       timeout: "実行がタイムアウトしました",
       unavailable: "データソースに接続できません",
       rejected: "実行側が拒否しました（送信元・クラスター・対象が許可されていない）。実行していません",
+      forbidden: "実行側のサービスアカウントにこの操作の K8s 権限がありません",
       failed: "実行に失敗しました",
     },
     ms: "{n} ミリ秒",

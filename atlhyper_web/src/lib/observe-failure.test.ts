@@ -8,6 +8,7 @@ const texts: ObserveFailureTranslations = {
   timeout: "timeout",
   unavailable: "unavailable",
   rejected: "rejected",
+  forbidden: "forbidden",
   failed: "failed",
 };
 
@@ -30,9 +31,9 @@ describe("observeFailureCode", () => {
 
 describe("observeFailureReason", () => {
   it("每个类别都有自己的提示", () => {
-    const codes = ["not_configured", "invalid_params", "timeout", "unavailable", "rejected", "failed"];
+    const codes = ["not_configured", "invalid_params", "timeout", "unavailable", "rejected", "forbidden", "failed"];
     const reasons = codes.map((code) => observeFailureReason(axiosLikeError({ code }), texts));
-    expect(reasons).toEqual(["not-configured", "invalid-params", "timeout", "unavailable", "rejected", "failed"]);
+    expect(reasons).toEqual(["not-configured", "invalid-params", "timeout", "unavailable", "rejected", "forbidden", "failed"]);
   });
 
   it("⛔ 不显示后端给的错误文字", () => {

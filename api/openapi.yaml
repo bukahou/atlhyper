@@ -7881,6 +7881,7 @@ components:
       - timeout
       - unavailable
       - rejected
+      - forbidden
       - failed
     ObserveFailureResponse:
       type: object

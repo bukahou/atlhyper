@@ -618,6 +618,7 @@ export const uiZh = {
       timeout: "执行超时",
       unavailable: "数据源连不上",
       rejected: "执行方拒绝（来源、集群或目标不被允许），没有执行",
+      forbidden: "执行方的服务账号没有这项操作的 K8s 权限",
       failed: "执行失败",
     },
     ms: "{n} 毫秒",

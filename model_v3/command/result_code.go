@@ -1,5 +1,7 @@
 package command
 
+import "slices"
+
 // 指令失败的类别（Result.Code）。Master 按它决定状态码与界面提示，⛔ 不比较 Error 文字；
 // Error 是执行方的原始错误，只进日志。
 const (
@@ -8,14 +10,14 @@ const (
 	CodeTimeout       = "timeout"        // 执行超时
 	CodeUnavailable   = "unavailable"    // 数据源连不上（拒绝连接、域名解析失败）
 	CodeRejected      = "rejected"       // 执行方守门拒绝（来源、集群或目标不被允许），未执行
+	CodeForbidden     = "forbidden"      // K8s 拒绝：执行方的服务账号没有这项操作的权限
 	CodeFailed        = "failed"         // 其他失败
 )
 
+// ResultCodes 全部失败类别（规格里的 ObserveFailureCode 枚举与它核对）
+var ResultCodes = []string{CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeForbidden, CodeFailed}
+
 // IsKnownResultCode 是否为已定义的失败类别。旧版 Agent 不带类别，不认识的类别都按 CodeFailed 处理
 func IsKnownResultCode(code string) bool {
-	switch code {
-	case CodeNotConfigured, CodeInvalidParams, CodeTimeout, CodeUnavailable, CodeRejected, CodeFailed:
-		return true
-	}
-	return false
+	return slices.Contains(ResultCodes, code)
 }

@@ -6,6 +6,8 @@ import (
 	"net"
 	"syscall"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+
 	"AtlHyper/model_v3/command"
 )
 
@@ -27,6 +29,8 @@ func resultCode(err error) string {
 		return command.CodeInvalidParams
 	case errors.Is(err, errNoProfilePort):
 		return command.CodeNotConfigured
+	case apierrors.IsForbidden(err):
+		return command.CodeForbidden
 	case errors.Is(err, context.DeadlineExceeded):
 		return command.CodeTimeout
 	case errors.As(err, &dnsErr):

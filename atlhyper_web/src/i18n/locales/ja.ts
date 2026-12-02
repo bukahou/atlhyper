@@ -11,6 +11,7 @@ export const ja: Translations = {
     timeout: "照会がタイムアウトしました。時間範囲を狭めて再試行してください",
     unavailable: "データソース（ClickHouse）に接続できません。しばらくしてから再試行してください",
     rejected: "Agent がこの照会の実行を拒否しました",
+    forbidden: "Agent のサービスアカウントにこの操作の K8s 権限がありません",
     failed: "Agent での照会に失敗しました。しばらくしてから再試行してください",
   },
   nav: {
