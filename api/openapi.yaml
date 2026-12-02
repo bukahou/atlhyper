@@ -2403,6 +2403,270 @@ paths:
                       $ref: '#/components/schemas/K8sPodItem'
                   total:
                     type: integer
+  /api/v2/deployments/detail:
+    get:
+      operationId: getDeploymentDetail
+      summary: Deployment 抽屉：副本、更新方式、容器、Pod、选中它的 Service
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DeploymentDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/statefulsets/detail:
+    get:
+      operationId: getStatefulSetDetail
+      summary: StatefulSet 抽屉：副本、更新方式、存储模板、容器、Pod
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/StatefulSetDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/daemonsets/detail:
+    get:
+      operationId: getDaemonSetDetail
+      summary: DaemonSet 抽屉：应有 / 就绪 / 没调度上的、容器、Pod
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/DaemonSetDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/jobs/detail:
+    get:
+      operationId: getJobDetail
+      summary: Job 抽屉：结果、用时与平时用时、容器、Pod
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/JobDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/cronjobs/detail:
+    get:
+      operationId: getCronJobDetail
+      summary: CronJob 抽屉：什么时候跑、并发策略、最近几次
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/CronJobDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/pods/detail:
+    get:
+      operationId: getPodDetail
+      summary: Pod 抽屉：属于谁、各容器的模板与状态、环境变量
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PodDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/services:
     get:
       operationId: listK8sServices
@@ -7600,6 +7864,481 @@ components:
         memoryLimitPct:
           type: number
           nullable: true
+    DetailRef:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name]
+      properties:
+        kind:
+          type: string
+          description: 小写的 K8s 类型
+        namespace:
+          type: string
+          description: 集群级对象为空串
+        name:
+          type: string
+    DetailResources:
+      type: object
+      additionalProperties: false
+      required: [cpuCores, memoryBytes]
+      properties:
+        cpuCores:
+          type: number
+          nullable: true
+          description: 核；没写为 null
+        memoryBytes:
+          type: integer
+          nullable: true
+          description: 字节；没写为 null
+    DetailProbe:
+      type: object
+      additionalProperties: false
+      required: [type, path, port, command, periodSeconds, failureThreshold]
+      properties:
+        type:
+          type: string
+          enum: [http, tcp, exec, grpc]
+        path:
+          type: string
+        port:
+          type: integer
+        command:
+          type: string
+        periodSeconds:
+          type: integer
+        failureThreshold:
+          type: integer
+    DetailPort:
+      type: object
+      additionalProperties: false
+      required: [name, port, protocol]
+      properties:
+        name:
+          type: string
+        port:
+          type: integer
+        protocol:
+          type: string
+    DetailContainer:
+      type: object
+      additionalProperties: false
+      required: [name, image, requests, limits, ports, readiness, liveness]
+      properties:
+        name:
+          type: string
+        image:
+          type: string
+        requests:
+          $ref: '#/components/schemas/DetailResources'
+        limits:
+          $ref: '#/components/schemas/DetailResources'
+        ports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPort'
+        readiness:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailProbe'
+        liveness:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailProbe'
+    DetailPod:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, node, statusLevel, statusReason, ready, restarts, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        node:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        statusReason:
+          type: string
+          description: 有容器故障时为其原因代码，否则为空串
+        ready:
+          type: boolean
+        restarts:
+          type: integer
+        createdAt:
+          type: string
+    DetailStrategy:
+      type: object
+      additionalProperties: false
+      required: [type, maxUnavailable, maxSurge, partition]
+      properties:
+        type:
+          type: string
+          description: rolling_update / recreate / on_delete（认不得的为 K8s 原值转小写）
+        maxUnavailable:
+          type: string
+        maxSurge:
+          type: string
+        partition:
+          type: integer
+          nullable: true
+    WorkloadReplicas:
+      type: object
+      additionalProperties: false
+      required: [desired, ready, available, updated]
+      properties:
+        desired:
+          type: integer
+        ready:
+          type: integer
+        available:
+          type: integer
+        updated:
+          type: integer
+    DeploymentDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, replicas, strategy, selector, paused, createdAt, updatedAt, containers, pods, services]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        replicas:
+          $ref: '#/components/schemas/WorkloadReplicas'
+        strategy:
+          $ref: '#/components/schemas/DetailStrategy'
+        selector:
+          type: string
+        paused:
+          type: boolean
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+          nullable: true
+          description: 最近一次发布（变更记录）；没有记录为 null
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailContainer'
+        pods:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPod'
+          description: 不正常的在前
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+          description: 选中它的 Pod 的 Service
+    DetailVolumeClaim:
+      type: object
+      additionalProperties: false
+      required: [name, storage, storageClass, accessModes]
+      properties:
+        name:
+          type: string
+        storage:
+          type: string
+        storageClass:
+          type: string
+        accessModes:
+          type: array
+          items:
+            type: string
+    StatefulSetDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, replicas, strategy, serviceName, createdAt, volumeClaims, containers, pods]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        replicas:
+          $ref: '#/components/schemas/WorkloadReplicas'
+        strategy:
+          $ref: '#/components/schemas/DetailStrategy'
+        serviceName:
+          type: string
+        createdAt:
+          type: string
+        volumeClaims:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailVolumeClaim'
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailContainer'
+        pods:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPod'
+    DaemonSetDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, desired, ready, available, updated, unscheduled, misscheduled, strategy, createdAt, containers, pods]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        desired:
+          type: integer
+        ready:
+          type: integer
+        available:
+          type: integer
+        updated:
+          type: integer
+        unscheduled:
+          type: integer
+          description: 应有但没调度上的
+        misscheduled:
+          type: integer
+          description: 跑在不该跑的节点上的
+        strategy:
+          $ref: '#/components/schemas/DetailStrategy'
+        createdAt:
+          type: string
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailContainer'
+        pods:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPod'
+    JobDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, owner, result, startTime, finishTime, durationSeconds, typicalSeconds, active, succeeded, failed, completions, parallelism, backoffLimit, createdAt, containers, pods]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        owner:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailRef'
+          description: 由哪个 CronJob 创建；手工创建为 null
+        result:
+          $ref: '#/components/schemas/K8sJobResult'
+        startTime:
+          type: string
+          nullable: true
+        finishTime:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          nullable: true
+          description: 结束了是开始到结束，还在跑是开始到现在
+        typicalSeconds:
+          type: integer
+          nullable: true
+          description: 同一个 CronJob 之前成功的几次用时的中位数；没有可比的为 null
+        active:
+          type: integer
+        succeeded:
+          type: integer
+        failed:
+          type: integer
+        completions:
+          type: integer
+          nullable: true
+        parallelism:
+          type: integer
+          nullable: true
+        backoffLimit:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailContainer'
+        pods:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPod'
+    CronJobRun:
+      type: object
+      additionalProperties: false
+      required: [job, startTime, durationSeconds, result]
+      properties:
+        job:
+          type: string
+        startTime:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          nullable: true
+        result:
+          $ref: '#/components/schemas/K8sJobResult'
+    CronJobDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, schedule, suspend, concurrencyPolicy, successfulKeep, failedKeep, lastScheduleTime, lastSuccessfulTime, active, runs, typicalSeconds, createdAt, containers]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        schedule:
+          type: string
+          description: cron 原文
+        suspend:
+          type: boolean
+        concurrencyPolicy:
+          type: string
+          enum: [allow, forbid, replace]
+          description: 上一次还没跑完时：照跑 / 跳过这一次 / 停掉上一次
+        successfulKeep:
+          type: integer
+          nullable: true
+        failedKeep:
+          type: integer
+          nullable: true
+        lastScheduleTime:
+          type: string
+          nullable: true
+        lastSuccessfulTime:
+          type: string
+          nullable: true
+        active:
+          type: integer
+        runs:
+          type: array
+          items:
+            $ref: '#/components/schemas/CronJobRun'
+          description: 集群里还留着的它创建的 Job，最新的在前
+        typicalSeconds:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailContainer'
+    PodTermination:
+      type: object
+      additionalProperties: false
+      required: [reason, at]
+      properties:
+        reason:
+          type: string
+        at:
+          type: string
+    DetailEnv:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+          description: 字面值；无 workload.env.read 时不出现，并标 valueHidden
+        valueFrom:
+          type: string
+          description: 引用，如 secret:name/key
+        valueHidden:
+          type: boolean
+    PodDetailContainer:
+      type: object
+      additionalProperties: false
+      required: [name, image, requests, limits, ports, readiness, liveness, state, stateReason, ready, restarts, lastTermination, envs]
+      properties:
+        name:
+          type: string
+        image:
+          type: string
+        requests:
+          $ref: '#/components/schemas/DetailResources'
+        limits:
+          $ref: '#/components/schemas/DetailResources'
+        ports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPort'
+        readiness:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailProbe'
+        liveness:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailProbe'
+        state:
+          type: string
+          description: running / waiting / terminated
+        stateReason:
+          type: string
+        ready:
+          type: boolean
+        restarts:
+          type: integer
+        lastTermination:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/PodTermination'
+          description: 上一次退出；没退出过为 null
+        envs:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailEnv'
+    PodDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, node, podIP, hostIP, qosClass, phase, statusLevel, statusReason, restarts, createdAt, owner, usage, containers]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        node:
+          type: string
+        podIP:
+          type: string
+        hostIP:
+          type: string
+        qosClass:
+          type: string
+        phase:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        statusReason:
+          type: string
+        restarts:
+          type: integer
+        createdAt:
+          type: string
+        owner:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailRef'
+          description: 属于哪个工作负载（ReplicaSet 换成它的 Deployment）；没有为 null
+        usage:
+          $ref: '#/components/schemas/K8sPodUsage'
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PodDetailContainer'
     K8sJobResult:
       type: object
       additionalProperties: false
@@ -7823,6 +8562,7 @@ components:
       - changes.none_in_window
       - changes.deploy_before_onset
       - changes.no_deploy_24h
+      - changes.recording_gap
       - slo.none
       - slo.ok
       - slo.breaching

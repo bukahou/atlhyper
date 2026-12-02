@@ -1581,6 +1581,10 @@ func ConvertReplicaSet(k8sRs *appsv1.ReplicaSet) cluster.ReplicaSet {
 	if k8sRs.Spec.Selector != nil {
 		rs.Selector = k8sRs.Spec.Selector.MatchLabels
 	}
+	rs.Revision = k8sRs.Annotations["deployment.kubernetes.io/revision"]
+	if cs := k8sRs.Spec.Template.Spec.Containers; len(cs) > 0 {
+		rs.Image = cs[0].Image
+	}
 
 	return rs
 }

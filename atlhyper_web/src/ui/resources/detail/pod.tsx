@@ -1,0 +1,81 @@
+"use client";
+
+/**
+ * Pod 抽屉自己的块：属于谁、节点与地址、各容器（状态、上次退出、申请与上限、健康检查）、环境变量。
+ * 环境变量的字面值由后端按权限裁剪（没权限时 valueHidden），这里只照着显示。
+ */
+import type { PodDetail } from "@/api/resource-detail";
+import { useI18n } from "@/i18n/context";
+import { fill } from "@/ui/format/template";
+import { ago, shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
+import { MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { paths } from "@/ui/paths";
+import { ContainerCard, Kv, mono, OwnerLine, Section } from "./blocks";
+
+const STATE_TONE: Record<string, Tone> = { running: "ok", waiting: "warn", terminated: "crit" };
+
+export function PodBody({ x }: { x: PodDetail }) {
+  const { t } = useI18n();
+  const s = t.ui.resources;
+  const d = s.detail;
+  const now = useNow(60_000);
+  const mem = x.usage.memoryLimitPct;
+  return (
+    <>
+      {x.owner && <OwnerLine owner={x.owner} text={d.belongsTo} />}
+      <Section title={s.drawer.basics}>
+        <Kv
+          rows={[
+            [d.node, x.node ? <UiLink className="mono" href={paths.node(x.node)}>{x.node}</UiLink> : null],
+            [d.podIP, x.podIP ? mono(x.podIP) : null],
+            [d.age, ago(x.createdAt, now, t.ui.time.ago)],
+            [d.restarts, x.restarts > 0 ? <span className="hot">{fill(d.restartsN, { n: x.restarts })}</span> : d.noRestart],
+            [d.qos, x.qosClass ? (d.qosText[x.qosClass] ?? x.qosClass) : null],
+            [d.memory, mem !== null ? <MeterValue value={mem} tone={mem >= 90 ? "crit" : mem >= 75 ? "warn" : ""}>{Math.round(mem)}%</MeterValue> : null],
+          ]}
+        />
+      </Section>
+      <Section title={d.containers}>
+        {x.containers.map((c) => (
+          <ContainerCard
+            key={c.name}
+            c={c}
+            tone={STATE_TONE[c.state] ?? ""}
+            extra={[
+              [s.cols.status, `${d.state[c.state] ?? c.state}${c.stateReason ? ` · ${c.stateReason}` : ""}`],
+              [d.restarts, c.restarts > 0 ? fill(d.restartsN, { n: c.restarts }) : d.noRestart],
+              [d.lastExit, c.lastTermination ? `${c.lastTermination.reason}${c.lastTermination.at ? ` · ${shortDateTime(c.lastTermination.at, now)}` : ""}` : null],
+            ]}
+          />
+        ))}
+      </Section>
+      <Section title={d.envs}>
+        {x.containers.every((c) => c.envs.length === 0) ? (
+          <p className="sm mut2">{d.noEnvs}</p>
+        ) : (
+          x.containers
+            .filter((c) => c.envs.length > 0)
+            .map((c) => (
+              <Kv
+                key={c.name}
+                rows={c.envs.map((e) => [
+                  e.name,
+                  e.valueFrom ? (
+                    <span className="mut2">{fill(d.envFrom, { ref: e.valueFrom })}</span>
+                  ) : e.valueHidden ? (
+                    <span className="mut2">
+                      <Icon name="lock" /> {d.envHidden}
+                    </span>
+                  ) : (
+                    mono(e.value ?? "")
+                  ),
+                ])}
+              />
+            ))
+        )}
+      </Section>
+    </>
+  );
+}

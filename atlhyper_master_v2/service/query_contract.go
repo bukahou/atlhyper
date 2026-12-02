@@ -7,6 +7,7 @@ import "AtlHyper/atlhyper_master_v2/service/query"
 
 var (
 	_ QueryK8s             = (*query.K8sQuery)(nil)
+	_ QueryResourceDetail  = (*query.ResourceDetailQuery)(nil)
 	_ QueryOTel            = (*query.OTelQuery)(nil)
 	_ QuerySLO             = (*query.SLOQuery)(nil)
 	_ QueryAIOps           = (*query.AIOpsQuery)(nil)

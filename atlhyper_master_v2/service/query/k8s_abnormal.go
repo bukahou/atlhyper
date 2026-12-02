@@ -10,6 +10,7 @@ import (
 // 不在结果里的类（ConfigMap、Secret、NetworkPolicy、ServiceAccount、LimitRange、Namespace）没有正常与否之分
 func abnormalCounts(snap *cluster.ClusterSnapshot) map[string]*int {
 	out := map[string]*int{}
+	services := withBackends(snap, append([]cluster.Service(nil), snap.Services...))
 	count := func(kind string, n int) { out[kind] = &n }
 	bad := func(t model.Tone) bool { return t == model.ToneWarn || t == model.ToneCrit }
 
@@ -56,15 +57,15 @@ func abnormalCounts(snap *cluster.ClusterSnapshot) map[string]*int {
 	}
 	count("pod", n)
 	n = 0
-	for i := range snap.Services {
-		if bad(convert.ServiceStatus(&snap.Services[i]).Tone) {
+	for i := range services {
+		if bad(convert.ServiceStatus(&services[i]).Tone) {
 			n++
 		}
 	}
 	count("service", n)
 	// Ingress 按对象数：一个 Ingress 有任一行不正常就算一个
 	bads := map[string]bool{}
-	for _, row := range convert.IngressItems(snap.Ingresses, snap.Services) {
+	for _, row := range convert.IngressItems(snap.Ingresses, services) {
 		if bad(row.Status.Tone) {
 			bads[row.Namespace+"/"+row.Name] = true
 		}

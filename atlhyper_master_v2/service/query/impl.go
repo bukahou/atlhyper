@@ -38,6 +38,7 @@ import (
 // QueryService Query 层的对外入口：各功能域小服务的组合
 type QueryService struct {
 	*K8sQuery
+	*ResourceDetailQuery
 	*OTelQuery
 	*SLOQuery
 	*AIOpsQuery
@@ -88,6 +89,7 @@ func NewSLOQuery(sloRepo database.SLORepository) *SLOQuery {
 
 // AIOpsQuery AIOps 风险、依赖图、基线、事件与 AI 报告查询（满足 service.QueryAIOps）；事件详情按快照补成员状态
 type AIOpsQuery struct {
+	startedAt    time.Time                             // Master 这次启动的时刻（变更记录从这时起才连续）
 	owners       database.IncidentOwnerRepository      // 可选：事件的处理人（处理流程模块写）
 	conditions   database.AlertConditionRepository     // 可选：告警条件（条件开立的事件补名字）
 	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
@@ -269,6 +271,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
@@ -277,5 +280,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	q.AIOpsQuery.podSeries = deps.PodSeries
 	q.AIOpsQuery.changes = q.ChangeQuery
+	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	return q
 }

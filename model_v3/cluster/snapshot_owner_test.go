@@ -43,3 +43,26 @@ func TestPodsSelectedBy(t *testing.T) {
 		t.Errorf("选择器为空时一个都不选（K8s 的约定：没有选择器的 Service 不指向 Pod）：%v", got)
 	}
 }
+
+// 没有 EndpointSlice 信息时按选择器从 Pod 推出后端：已结束的 Pod 不算；就绪看 Ready 条件；已有后端信息的照用
+func TestSelectedBackends(t *testing.T) {
+	ready := []PodCondition{{Type: "Ready", Status: "True"}}
+	snap := &ClusterSnapshot{Pods: []Pod{
+		{Summary: PodSummary{Name: "a", Namespace: "shop", NodeName: "n1"}, Labels: map[string]string{"app": "api"}, Status: PodStatus{Phase: "Running", PodIP: "10.0.0.1", Conditions: ready}},
+		{Summary: PodSummary{Name: "b", Namespace: "shop"}, Labels: map[string]string{"app": "api"}, Status: PodStatus{Phase: "Running", PodIP: "10.0.0.2"}},
+		{Summary: PodSummary{Name: "c", Namespace: "shop"}, Labels: map[string]string{"app": "api"}, Status: PodStatus{Phase: "Succeeded"}},
+		{Summary: PodSummary{Name: "d", Namespace: "other"}, Labels: map[string]string{"app": "api"}, Status: PodStatus{Phase: "Running", Conditions: ready}},
+	}}
+	svc := &Service{Summary: ServiceSummary{Name: "api", Namespace: "shop"}, Selector: map[string]string{"app": "api"}}
+	b := snap.SelectedBackends(svc)
+	if b == nil || b.Summary.Total != 2 || b.Summary.Ready != 1 || b.Summary.NotReady != 1 || len(b.Endpoints) != 2 || b.Endpoints[0].TargetRef.Name != "a" || b.Endpoints[0].Address != "10.0.0.1" {
+		t.Errorf("%+v", b)
+	}
+	if snap.SelectedBackends(&Service{Summary: ServiceSummary{Namespace: "shop"}}) != nil {
+		t.Error("没有选择器不推")
+	}
+	given := &ServiceBackends{Summary: BackendSummary{Ready: 9, Total: 9}}
+	if got := snap.SelectedBackends(&Service{Selector: map[string]string{"app": "api"}, Backends: given}); got != given {
+		t.Error("已有 EndpointSlice 信息时照用")
+	}
+}

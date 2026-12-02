@@ -64,7 +64,20 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	r.prev[clusterID] = curr
 	r.mu.Unlock()
 
-	if !seen || len(found) == 0 {
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+	if !seen {
+		// 第一份只当基线；停机期间的发布按 ReplicaSet 补记
+		if missed := r.baselineRollouts(ctx, clusterID, snap, curr.stale); len(missed) > 0 {
+			if err := r.repo.InsertBatch(ctx, missed); err != nil {
+				log.Error("补记停机期间的发布失败", "cluster", clusterID, "count", len(missed), "err", err)
+			} else {
+				log.Info("补记了停机期间的发布", "cluster", clusterID, "count", len(missed))
+			}
+		}
+		return
+	}
+	if len(found) == 0 {
 		return
 	}
 	at := snap.FetchedAt
@@ -78,8 +91,6 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 			Detail: encodeDetail(c.detail), Source: SourceK8s,
 		})
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
 	if err := r.repo.InsertBatch(ctx, events); err != nil {
 		log.Error("变更写库失败，这一批没有记下", "cluster", clusterID, "count", len(events), "err", err)
 	}

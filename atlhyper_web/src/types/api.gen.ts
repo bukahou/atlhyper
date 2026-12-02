@@ -1087,6 +1087,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/deployments/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Deployment 抽屉：副本、更新方式、容器、Pod、选中它的 Service
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getDeploymentDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/statefulsets/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * StatefulSet 抽屉：副本、更新方式、存储模板、容器、Pod
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getStatefulSetDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/daemonsets/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DaemonSet 抽屉：应有 / 就绪 / 没调度上的、容器、Pod
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getDaemonSetDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/jobs/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job 抽屉：结果、用时与平时用时、容器、Pod
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getJobDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/cronjobs/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CronJob 抽屉：什么时候跑、并发策略、最近几次
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getCronJobDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pods/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pod 抽屉：属于谁、各容器的模板与状态、环境变量
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getPodDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/services": {
         parameters: {
             query?: never;
@@ -3481,6 +3601,216 @@ export interface components {
             cpuLimitPct: number | null;
             memoryLimitPct: number | null;
         };
+        DetailRef: {
+            /** @description 小写的 K8s 类型 */
+            kind: string;
+            /** @description 集群级对象为空串 */
+            namespace: string;
+            name: string;
+        };
+        DetailResources: {
+            /** @description 核；没写为 null */
+            cpuCores: number | null;
+            /** @description 字节；没写为 null */
+            memoryBytes: number | null;
+        };
+        DetailProbe: {
+            /** @enum {string} */
+            type: "http" | "tcp" | "exec" | "grpc";
+            path: string;
+            port: number;
+            command: string;
+            periodSeconds: number;
+            failureThreshold: number;
+        };
+        DetailPort: {
+            name: string;
+            port: number;
+            protocol: string;
+        };
+        DetailContainer: {
+            name: string;
+            image: string;
+            requests: components["schemas"]["DetailResources"];
+            limits: components["schemas"]["DetailResources"];
+            ports: components["schemas"]["DetailPort"][];
+            readiness: components["schemas"]["DetailProbe"] | null;
+            liveness: components["schemas"]["DetailProbe"] | null;
+        };
+        DetailPod: {
+            name: string;
+            namespace: string;
+            node: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            /** @description 有容器故障时为其原因代码，否则为空串 */
+            statusReason: string;
+            ready: boolean;
+            restarts: number;
+            createdAt: string;
+        };
+        DetailStrategy: {
+            /** @description rolling_update / recreate / on_delete（认不得的为 K8s 原值转小写） */
+            type: string;
+            maxUnavailable: string;
+            maxSurge: string;
+            partition: number | null;
+        };
+        WorkloadReplicas: {
+            desired: number;
+            ready: number;
+            available: number;
+            updated: number;
+        };
+        DeploymentDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            replicas: components["schemas"]["WorkloadReplicas"];
+            strategy: components["schemas"]["DetailStrategy"];
+            selector: string;
+            paused: boolean;
+            createdAt: string;
+            /** @description 最近一次发布（变更记录）；没有记录为 null */
+            updatedAt: string | null;
+            containers: components["schemas"]["DetailContainer"][];
+            /** @description 不正常的在前 */
+            pods: components["schemas"]["DetailPod"][];
+            /** @description 选中它的 Pod 的 Service */
+            services: components["schemas"]["DetailRef"][];
+        };
+        DetailVolumeClaim: {
+            name: string;
+            storage: string;
+            storageClass: string;
+            accessModes: string[];
+        };
+        StatefulSetDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            replicas: components["schemas"]["WorkloadReplicas"];
+            strategy: components["schemas"]["DetailStrategy"];
+            serviceName: string;
+            createdAt: string;
+            volumeClaims: components["schemas"]["DetailVolumeClaim"][];
+            containers: components["schemas"]["DetailContainer"][];
+            pods: components["schemas"]["DetailPod"][];
+        };
+        DaemonSetDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            desired: number;
+            ready: number;
+            available: number;
+            updated: number;
+            /** @description 应有但没调度上的 */
+            unscheduled: number;
+            /** @description 跑在不该跑的节点上的 */
+            misscheduled: number;
+            strategy: components["schemas"]["DetailStrategy"];
+            createdAt: string;
+            containers: components["schemas"]["DetailContainer"][];
+            pods: components["schemas"]["DetailPod"][];
+        };
+        JobDetail: {
+            name: string;
+            namespace: string;
+            /** @description 由哪个 CronJob 创建；手工创建为 null */
+            owner: components["schemas"]["DetailRef"] | null;
+            result: components["schemas"]["K8sJobResult"];
+            startTime: string | null;
+            finishTime: string | null;
+            /** @description 结束了是开始到结束，还在跑是开始到现在 */
+            durationSeconds: number | null;
+            /** @description 同一个 CronJob 之前成功的几次用时的中位数；没有可比的为 null */
+            typicalSeconds: number | null;
+            active: number;
+            succeeded: number;
+            failed: number;
+            completions: number | null;
+            parallelism: number | null;
+            backoffLimit: number | null;
+            createdAt: string;
+            containers: components["schemas"]["DetailContainer"][];
+            pods: components["schemas"]["DetailPod"][];
+        };
+        CronJobRun: {
+            job: string;
+            startTime: string | null;
+            durationSeconds: number | null;
+            result: components["schemas"]["K8sJobResult"];
+        };
+        CronJobDetail: {
+            name: string;
+            namespace: string;
+            /** @description cron 原文 */
+            schedule: string;
+            suspend: boolean;
+            /**
+             * @description 上一次还没跑完时：照跑 / 跳过这一次 / 停掉上一次
+             * @enum {string}
+             */
+            concurrencyPolicy: "allow" | "forbid" | "replace";
+            successfulKeep: number | null;
+            failedKeep: number | null;
+            lastScheduleTime: string | null;
+            lastSuccessfulTime: string | null;
+            active: number;
+            /** @description 集群里还留着的它创建的 Job，最新的在前 */
+            runs: components["schemas"]["CronJobRun"][];
+            typicalSeconds: number | null;
+            createdAt: string;
+            containers: components["schemas"]["DetailContainer"][];
+        };
+        PodTermination: {
+            reason: string;
+            at: string;
+        };
+        DetailEnv: {
+            name: string;
+            /** @description 字面值；无 workload.env.read 时不出现，并标 valueHidden */
+            value?: string;
+            /** @description 引用，如 secret:name/key */
+            valueFrom?: string;
+            valueHidden?: boolean;
+        };
+        PodDetailContainer: {
+            name: string;
+            image: string;
+            requests: components["schemas"]["DetailResources"];
+            limits: components["schemas"]["DetailResources"];
+            ports: components["schemas"]["DetailPort"][];
+            readiness: components["schemas"]["DetailProbe"] | null;
+            liveness: components["schemas"]["DetailProbe"] | null;
+            /** @description running / waiting / terminated */
+            state: string;
+            stateReason: string;
+            ready: boolean;
+            restarts: number;
+            /** @description 上一次退出；没退出过为 null */
+            lastTermination: components["schemas"]["PodTermination"] | null;
+            envs: components["schemas"]["DetailEnv"][];
+        };
+        PodDetail: {
+            name: string;
+            namespace: string;
+            node: string;
+            podIP: string;
+            hostIP: string;
+            qosClass: string;
+            phase: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            statusReason: string;
+            restarts: number;
+            createdAt: string;
+            /** @description 属于哪个工作负载（ReplicaSet 换成它的 Deployment）；没有为 null */
+            owner: components["schemas"]["DetailRef"] | null;
+            usage: components["schemas"]["K8sPodUsage"];
+            containers: components["schemas"]["PodDetailContainer"][];
+        };
         K8sJobResult: {
             /** @enum {string} */
             code: "running" | "succeeded" | "failed" | "pending";
@@ -3524,7 +3854,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "error.active" | "error.quiet" | "error.with_incident" | "error.kills" | "error.episodes" | "error.known";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "changes.recording_gap" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "error.active" | "error.quiet" | "error.with_incident" | "error.kills" | "error.episodes" | "error.known";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error";
@@ -7321,6 +7651,282 @@ export interface operations {
                         data: components["schemas"]["K8sPodItem"][];
                         total: number;
                     };
+                };
+            };
+        };
+    };
+    getDeploymentDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["DeploymentDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getStatefulSetDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["StatefulSetDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getDaemonSetDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["DaemonSetDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getJobDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["JobDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCronJobDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["CronJobDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPodDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["PodDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
