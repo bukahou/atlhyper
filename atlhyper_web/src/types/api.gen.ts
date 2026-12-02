@@ -4086,6 +4086,8 @@ export interface components {
             result: components["schemas"]["K8sJobResult"];
         };
         K8sCronJobItem: {
+            /** @description 下一次在什么时候跑（按 spec.timeZone，没写按 UTC）；暂停了或表达式读不懂时为 null */
+            nextRunAt: string | null;
             name: string;
             namespace: string;
             schedule: string;
@@ -4274,6 +4276,8 @@ export interface components {
             result: components["schemas"]["K8sJobResult"];
         };
         CronJobDetail: {
+            /** @description 下一次在什么时候跑（按 spec.timeZone，没写按 UTC）；暂停了或表达式读不懂时为 null */
+            nextRunAt: string | null;
             name: string;
             namespace: string;
             /** @description cron 原文 */

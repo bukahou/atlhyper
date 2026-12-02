@@ -15,4 +15,6 @@ type CronJobItem struct {
 	Age                string `json:"age"`
 	// LastRun 最近一次跑的情况；集群里还没有它创建的 Job 时为 null
 	LastRun *CronJobLastRun `json:"lastRun"`
+	// NextRunAt 下一次在什么时候跑（RFC 3339）；暂停了或表达式读不懂时为 null
+	NextRunAt *string `json:"nextRunAt"`
 }

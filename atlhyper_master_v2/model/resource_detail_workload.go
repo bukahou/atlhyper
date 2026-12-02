@@ -109,7 +109,9 @@ type CronJobDetail struct {
 	FailedKeep         *int32  `json:"failedKeep"`
 	LastScheduleTime   *string `json:"lastScheduleTime"`
 	LastSuccessfulTime *string `json:"lastSuccessfulTime"`
-	Active             int32   `json:"active"`
+	// NextRunAt 下一次在什么时候跑；暂停了或表达式读不懂时为 null
+	NextRunAt *string `json:"nextRunAt"`
+	Active    int32   `json:"active"`
 	// Runs 最近几次（集群里还留着的它创建的 Job，最新的在前）
 	Runs           []CronJobRun      `json:"runs"`
 	TypicalSeconds *int64            `json:"typicalSeconds"`

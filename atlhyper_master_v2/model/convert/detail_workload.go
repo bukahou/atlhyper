@@ -185,6 +185,7 @@ func CronJobDetail(src *cluster.CronJob, snap *cluster.ClusterSnapshot) model.Cr
 		FailedKeep:         src.FailedJobsHistoryLimit,
 		LastScheduleTime:   stampPtr(src.LastScheduleTime),
 		LastSuccessfulTime: stampPtr(src.LastSuccessfulTime),
+		NextRunAt:          CronJobNextRun(src, time.Now()),
 		Active:             src.ActiveJobs,
 		Runs:               runs,
 		TypicalSeconds:     TypicalJobSeconds(snap.Jobs, src.Namespace, src.Name, ""),

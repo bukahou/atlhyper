@@ -21,6 +21,7 @@ func CronJobItem(src *cluster.CronJob) model.CronJobItem {
 		LastSuccessfulTime: formatTimePtr(src.LastSuccessfulTime),
 		CreatedAt:          src.CreatedAt.Format(timeFormat),
 		Age:                formatAge(src.CreatedAt),
+		NextRunAt:          CronJobNextRun(src, time.Now()),
 	}
 }
 

@@ -48,7 +48,7 @@ export const resourcesJa: typeof resourcesZh = {
   notYet: "この種類の一覧は準備中です。",
   cols: {
     name: "名前", namespace: "名前空間", ready: "準備完了", image: "イメージ", updated: "最終更新", storage: "ストレージ", desired: "期待数",
-    status: "状態", completed: "完了", started: "開始", duration: "所要時間", schedule: "実行タイミング", lastRun: "前回",
+    status: "状態", completed: "完了", started: "開始", duration: "所要時間", nextRun: "次回", schedule: "実行タイミング", lastRun: "前回",
     lastResult: "前回の結果", suspended: "一時停止", restarts: "再起動", cpu: "CPU", memory: "メモリ", node: "ノード", age: "稼働時間",
     type: "種類", clusterIP: "クラスター内アドレス", ports: "ポート", backends: "背後の Pod",
     host: "ドメイン", path: "パス", backend: "転送先", https: "HTTPS", selector: "対象の Pod", ingressRules: "受信を制御", egressRules: "送信を制御",
@@ -217,6 +217,7 @@ export const resourcesJa: typeof resourcesZh = {
     failedTimes: "{n} 回失敗",
     backoffLimit: "失敗時の最大リトライ",
     schedule: "実行タイミング",
+    nextRun: "次回",
     concurrency: "前回が終わっていないとき",
     concurrencyText: { allow: "もう一つ実行する", forbid: "今回はスキップ", replace: "前回を止める" } as Record<string, string>,
     lastSchedule: "前回",

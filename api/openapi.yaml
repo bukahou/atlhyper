@@ -8855,8 +8855,12 @@ components:
     K8sCronJobItem:
       type: object
       additionalProperties: false
-      required: [name, namespace, schedule, suspend, activeJobs, lastScheduleTime, lastSuccessfulTime, createdAt, age, lastRun]
+      required: [name, namespace, schedule, suspend, activeJobs, lastScheduleTime, lastSuccessfulTime, createdAt, age, lastRun, nextRunAt]
       properties:
+        nextRunAt:
+          type: string
+          nullable: true
+          description: 下一次在什么时候跑（按 spec.timeZone，没写按 UTC）；暂停了或表达式读不懂时为 null
         name:
           type: string
         namespace:
@@ -9280,8 +9284,12 @@ components:
     CronJobDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, schedule, suspend, concurrencyPolicy, successfulKeep, failedKeep, lastScheduleTime, lastSuccessfulTime, active, runs, typicalSeconds, createdAt, containers]
+      required: [name, namespace, schedule, suspend, concurrencyPolicy, successfulKeep, failedKeep, lastScheduleTime, lastSuccessfulTime, active, runs, typicalSeconds, createdAt, containers, nextRunAt]
       properties:
+        nextRunAt:
+          type: string
+          nullable: true
+          description: 下一次在什么时候跑（按 spec.timeZone，没写按 UTC）；暂停了或表达式读不懂时为 null
         name:
           type: string
         namespace:

@@ -24,7 +24,7 @@ func TestSubtractProbeResponses(t *testing.T) {
 		"quiet.example.com": {Class2: 120},            // 只有探测在访问
 	}
 	backends := map[string][]string{"api.example.com": {"api/api"}, "multi.example.com": {"multi/a", "multi/b"}}
-	SubtractProbeResponses(items, counts, backends, time.Hour)
+	SubtractProbeResponses(items, counts, nil, backends, time.Hour)
 
 	shop := items[0]
 	if shop.TotalRequests != 880 || shop.TotalErrors != 5 || shop.StatusCodes[0].Count != 875 || shop.StatusCodes[1].Count != 5 {
@@ -66,5 +66,58 @@ func TestProbeQueries_Bounded(t *testing.T) {
 	}
 	if w, a := probeWhere(ProbeMetricStatus, "", time.Hour); strings.Contains(w, ProbeResourceCluster) || len(a) != 2 {
 		t.Errorf("不分集群时不带集群条件：%s", w)
+	}
+}
+
+// 延迟分布扣探测：按桶扣（夹到 0），分位数按扣过的桶重算，平均延迟按探测耗时之和扣
+func TestSubtractProbeResponses_Latency(t *testing.T) {
+	items := []slo.IngressSLO{{
+		ServiceKey: "shop.example.com", TotalRequests: 100, AvgMs: 40,
+		StatusCodes: []slo.StatusCodeCount{{Code: "2xx", Count: 100}},
+		LatencyBuckets: []slo.LatencyBucket{
+			{LE: 10, Count: 60}, {LE: 50, Count: 20}, {LE: 100, Count: 15}, {LE: 100, Inf: true, Count: 5},
+		},
+	}}
+	counts := map[string]repository.ProbeResponses{"shop.example.com": {Class2: 20}}
+	// 探测 20 次：都落在 50~100 之间（客户端总耗时偏长），另有 3 次超出（多于入口那一桶，夹到 0 不出负数）
+	durations := map[string]repository.ProbeDurations{"shop.example.com": {Buckets: []int64{0, 0, 17, 3}, Sum: 20 * 80}}
+	SubtractProbeResponses(items, counts, durations, nil, time.Hour)
+	it := items[0]
+	got := []int64{it.LatencyBuckets[0].Count, it.LatencyBuckets[1].Count, it.LatencyBuckets[2].Count, it.LatencyBuckets[3].Count}
+	if got[0] != 60 || got[1] != 20 || got[2] != 0 || got[3] != 2 {
+		t.Errorf("按桶扣：%v", got)
+	}
+	if it.P50Ms <= 0 || it.P50Ms > 10 || it.P95Ms > 100 {
+		t.Errorf("分位数按扣过的桶重算：p50=%v p95=%v", it.P50Ms, it.P95Ms)
+	}
+	if it.AvgMs != 30 { // (40×100 − 80×20) / 80
+		t.Errorf("平均延迟：%v", it.AvgMs)
+	}
+}
+
+// 历史每一段同样扣：次数、错误率、每秒请求，延迟桶扣完重算 P95
+func TestSubtractProbeHistory(t *testing.T) {
+	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	items := []slo.IngressSLO{{ServiceKey: "shop.example.com"}}
+	points := []slo.SLOHistoryPoint{{
+		Timestamp: t0, ServiceKey: "shop.example.com", TotalRequests: 40, ErrorRate: 10, Availability: 90, RPS: 40.0 / 3600,
+		P95Ms: 90, LatencyBuckets: []slo.LatencyBucket{{LE: 10, Count: 20}, {LE: 100, Count: 20}, {LE: 100, Inf: true}},
+	}}
+	slot := repository.ProbeSlot{Host: "shop.example.com", At: t0}
+	SubtractProbeHistory(points, items,
+		map[repository.ProbeSlot]repository.ProbeResponses{slot: {Class2: 18, Class5: 2}},
+		map[repository.ProbeSlot]repository.ProbeDurations{slot: {Buckets: []int64{0, 20, 0}}},
+		nil, time.Hour)
+	p := points[0]
+	if p.TotalRequests != 20 || p.ErrorRate != 10 || p.Availability != 90 || p.P95Ms > 10 {
+		t.Errorf("这一段扣完：%+v", p)
+	}
+}
+
+// 累计 → 每桶，最后一格是超出最后边界的
+func TestPerBucket(t *testing.T) {
+	got := perBucket([]uint64{3, 3, 10}, 12)
+	if len(got) != 4 || got[0] != 3 || got[1] != 0 || got[2] != 7 || got[3] != 2 {
+		t.Errorf("%v", got)
 	}
 }

@@ -349,11 +349,38 @@ type ProbeResponses struct {
 // Total 收到回应的总次数
 func (p ProbeResponses) Total() int64 { return p.Class2 + p.Class3 + p.Class4 + p.Class5 }
 
-// ProbeCounter 探测在各域名上收到回应的次数（SLO 扣掉自己的探测用）。
+// ProbeSlot 一个域名的一段时间（At 为这一段的开始，按整个窗口统计时为零值）
+type ProbeSlot struct {
+	Host string
+	At   time.Time
+}
+
+// ProbeDurations 探测的总耗时（毫秒）：Buckets 与入口延迟桶的边界对齐（长度 = 边界数 + 1，最后一格是超出最后边界的），
+// Sum 是这些耗时的和（扣平均延迟用）
+type ProbeDurations struct {
+	Buckets []int64
+	Sum     float64
+}
+
+// Total 次数
+func (d ProbeDurations) Total() int64 {
+	var n int64
+	for _, c := range d.Buckets {
+		n += c
+	}
+	return n
+}
+
+// ProbeCounter 探测在各域名上收到回应的次数与耗时（SLO 扣掉自己的探测用）。
 // 不分集群：经过同一个入口的探测都会被入口计数，哪个 Agent 发的都要扣
 type ProbeCounter interface {
 	// CountResponses previous = false 查 [now-since, now)，true 查上一段 [now-2·since, now-since)
 	CountResponses(ctx context.Context, since time.Duration, previous bool) (map[string]ProbeResponses, error)
+	// ResponsesBySlot 同 CountResponses（当前窗口），按 bucket 分段（与入口历史同一种分段）
+	ResponsesBySlot(ctx context.Context, since, bucket time.Duration) (map[ProbeSlot]ProbeResponses, error)
+	// Durations 探测的总耗时落在 bounds 各桶里的次数；bucket = 0 时按整个窗口（previous 同 CountResponses），
+	// > 0 时按段（只看当前窗口）
+	Durations(ctx context.Context, since time.Duration, previous bool, bounds []float64, bucket time.Duration) (map[ProbeSlot]ProbeDurations, error)
 }
 
 // ProbeQueryRepository 外部探测的结果（Agent 自己探测、经采集器写进 ClickHouse）
