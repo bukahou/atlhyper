@@ -64,7 +64,9 @@ type IncidentInvestigation struct {
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）
 type InvestigationStep struct {
-	Round   int    `json:"round"`
-	Tool    string `json:"tool"`
+	Round int    `json:"round"`
+	Tool  string `json:"tool"`
+	// Target 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
+	Target  string `json:"target"`
 	Summary string `json:"summary"`
 }

@@ -87,8 +87,14 @@ function Findings({ x }: { x: IncidentInvestigation }) {
           <ol>
             {x.steps.map((st, i) => (
               <li key={i}>
-                <code>{st.tool}</code>
-                <span>{st.summary}</span>
+                <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
+                {st.target && <span className="mono"> · {st.target}</span>}
+                {st.summary && (
+                  <details>
+                    <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
+                    <span className="xs">{st.summary}</span>
+                  </details>
+                )}
               </li>
             ))}
           </ol>
