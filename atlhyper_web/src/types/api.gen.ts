@@ -1207,6 +1207,226 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/services/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Service 抽屉：类型、地址、端口映射、选择器、后面的 Pod
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getK8sServiceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ingresses/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ingress 抽屉：规则（各自的后端状态）、证书、入口类
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getIngressDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/network-policies/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * NetworkPolicy 抽屉：管哪些 Pod、每个方向放行谁
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getNetworkPolicyDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pvs/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PersistentVolume 抽屉：容量、怎么挂、删除后、绑定到谁、谁在用
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getPVDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/pvcs/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PersistentVolumeClaim 抽屉：申请与实际、绑定的卷、谁在用
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getPVCDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/configmaps/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ConfigMap 抽屉：键、上次改动、谁在用（内容另走 2 级）
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getConfigMapDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/service-accounts/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ServiceAccount 抽屉：令牌挂载、镜像仓库凭证、谁在用
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getServiceAccountDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/resource-quotas/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * ResourceQuota 抽屉：每项用了多少
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getResourceQuotaDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/limit-ranges/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * LimitRange 抽屉：默认申请 / 上限、最少、最多
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getLimitRangeDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/namespaces/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Namespace 抽屉：里面有什么（含不正常的个数）、配额、网络策略
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getNamespaceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/secrets/detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Secret 抽屉：类型、键、上次改动、谁在用（内容另走读内容接口）
+         * @description 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+         */
+        get: operations["getSecretDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/services": {
         parameters: {
             query?: never;
@@ -3810,6 +4030,194 @@ export interface components {
             owner: components["schemas"]["DetailRef"] | null;
             usage: components["schemas"]["K8sPodUsage"];
             containers: components["schemas"]["PodDetailContainer"][];
+        };
+        DetailServicePort: {
+            name: string;
+            port: number;
+            targetPort: string;
+            protocol: string;
+            nodePort: number;
+        };
+        DetailBackend: {
+            pod: string;
+            address: string;
+            node: string;
+            ready: boolean;
+        };
+        K8sServiceDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            /** @description ClusterIP / NodePort / LoadBalancer / ExternalName */
+            type: string;
+            clusterIP: string;
+            externalIPs: string[];
+            loadBalancerIngress: string[];
+            externalName: string;
+            ports: components["schemas"]["DetailServicePort"][];
+            selector: string;
+            sessionAffinity: string;
+            createdAt: string;
+            /** @description 就绪的在前 */
+            backends: components["schemas"]["DetailBackend"][];
+        };
+        DetailIngressRule: {
+            host: string;
+            path: string;
+            pathType: string;
+            service: string;
+            port: string;
+            status: components["schemas"]["ViewStatus"];
+        };
+        DetailIngressTLS: {
+            hosts: string[];
+            secret: string;
+        };
+        IngressDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            ingressClass: string;
+            rules: components["schemas"]["DetailIngressRule"][];
+            tls: components["schemas"]["DetailIngressTLS"][];
+            loadBalancer: string[];
+            createdAt: string;
+        };
+        DetailPolicyPeer: {
+            /** @enum {string} */
+            type: "pods" | "namespaces" | "ip_block" | "all";
+            selector: string;
+            cidr: string;
+            except: string[];
+        };
+        DetailPolicyRule: {
+            /** @description 为空 = 任何来源 / 去向 */
+            peers: components["schemas"]["DetailPolicyPeer"][];
+            /** @description 如 5432/TCP；为空 = 全部端口 */
+            ports: string[];
+        };
+        NetworkPolicyDetail: {
+            name: string;
+            namespace: string;
+            /** @description 空串 = 命名空间里全部 Pod */
+            podSelector: string;
+            /** @enum {string} */
+            ingress: "not_managed" | "deny_all" | "listed";
+            /** @enum {string} */
+            egress: "not_managed" | "deny_all" | "listed";
+            ingressRules: components["schemas"]["DetailPolicyRule"][];
+            egressRules: components["schemas"]["DetailPolicyRule"][];
+            createdAt: string;
+        };
+        PVDetail: {
+            name: string;
+            status: components["schemas"]["ViewStatus"];
+            capacity: string;
+            accessModes: string[];
+            reclaimPolicy: string;
+            storageClass: string;
+            source: string;
+            claim: components["schemas"]["DetailRef"] | null;
+            usedBy: components["schemas"]["DetailRef"][];
+            createdAt: string;
+        };
+        PVCDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            requested: string;
+            actual: string;
+            storageClass: string;
+            accessModes: string[];
+            volumeMode: string;
+            volume: components["schemas"]["DetailRef"] | null;
+            usedBy: components["schemas"]["DetailRef"][];
+            createdAt: string;
+        };
+        ConfigMapDetail: {
+            name: string;
+            namespace: string;
+            keys: string[];
+            lastChange: string | null;
+            usedBy: components["schemas"]["DetailRef"][];
+            createdAt: string;
+        };
+        SecretDetail: {
+            name: string;
+            namespace: string;
+            type: string;
+            keys: string[];
+            lastChange: string | null;
+            usedBy: components["schemas"]["DetailRef"][];
+            createdAt: string;
+        };
+        ServiceAccountDetail: {
+            name: string;
+            namespace: string;
+            automount: boolean | null;
+            secrets: string[];
+            imagePullSecrets: string[];
+            usedBy: components["schemas"]["DetailRef"][];
+            createdAt: string;
+        };
+        ResourceQuotaDetail: {
+            name: string;
+            namespace: string;
+            status: components["schemas"]["ViewStatus"];
+            scopes: string[];
+            usage: components["schemas"]["K8sQuotaUsage"][];
+            createdAt: string;
+        };
+        K8sQuotaUsage: {
+            resource: string;
+            used: string;
+            hard: string;
+            ratio: number | null;
+        };
+        LimitRangeLimit: {
+            resource: string;
+            defaultRequest: string;
+            default: string;
+            min: string;
+            max: string;
+        };
+        LimitRangeGroup: {
+            type: string;
+            limits: components["schemas"]["LimitRangeLimit"][];
+        };
+        LimitRangeDetail: {
+            name: string;
+            namespace: string;
+            groups: components["schemas"]["LimitRangeGroup"][];
+            createdAt: string;
+        };
+        NamespaceCount: {
+            kind: string;
+            count: number;
+            abnormal: number | null;
+        };
+        NamespaceQuota: {
+            name: string;
+            status: components["schemas"]["ViewStatus"];
+            top: components["schemas"]["K8sQuotaUsage"] | null;
+        };
+        NamespacePolicy: {
+            name: string;
+            /** @enum {string} */
+            ingress: "not_managed" | "deny_all" | "listed";
+            /** @enum {string} */
+            egress: "not_managed" | "deny_all" | "listed";
+        };
+        NamespaceDetail: {
+            name: string;
+            phase: string;
+            counts: components["schemas"]["NamespaceCount"][];
+            quotas: components["schemas"]["NamespaceQuota"][];
+            policies: components["schemas"]["NamespacePolicy"][];
+            labels: {
+                [key: string]: string;
+            };
+            createdAt: string;
         };
         K8sJobResult: {
             /** @enum {string} */
@@ -7908,6 +8316,510 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["PodDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getK8sServiceDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sServiceDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getIngressDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["IngressDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNetworkPolicyDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NetworkPolicyDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPVDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["PVDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPVCDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["PVCDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getConfigMapDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["ConfigMapDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceAccountDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["ServiceAccountDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getResourceQuotaDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["ResourceQuotaDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getLimitRangeDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["LimitRangeDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNamespaceDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NamespaceDetail"];
+                    };
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 还没有快照（no_snapshot）或对象不在了（not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getSecretDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["SecretDetail"];
                     };
                 };
             };

@@ -2667,6 +2667,480 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/services/detail:
+    get:
+      operationId: getK8sServiceDetail
+      summary: Service 抽屉：类型、地址、端口映射、选择器、后面的 Pod
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/K8sServiceDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ingresses/detail:
+    get:
+      operationId: getIngressDetail
+      summary: Ingress 抽屉：规则（各自的后端状态）、证书、入口类
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/IngressDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/network-policies/detail:
+    get:
+      operationId: getNetworkPolicyDetail
+      summary: NetworkPolicy 抽屉：管哪些 Pod、每个方向放行谁
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NetworkPolicyDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/pvs/detail:
+    get:
+      operationId: getPVDetail
+      summary: PersistentVolume 抽屉：容量、怎么挂、删除后、绑定到谁、谁在用
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PVDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/pvcs/detail:
+    get:
+      operationId: getPVCDetail
+      summary: PersistentVolumeClaim 抽屉：申请与实际、绑定的卷、谁在用
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/PVCDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/configmaps/detail:
+    get:
+      operationId: getConfigMapDetail
+      summary: ConfigMap 抽屉：键、上次改动、谁在用（内容另走 2 级）
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ConfigMapDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/service-accounts/detail:
+    get:
+      operationId: getServiceAccountDetail
+      summary: ServiceAccount 抽屉：令牌挂载、镜像仓库凭证、谁在用
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ServiceAccountDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/resource-quotas/detail:
+    get:
+      operationId: getResourceQuotaDetail
+      summary: ResourceQuota 抽屉：每项用了多少
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ResourceQuotaDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/limit-ranges/detail:
+    get:
+      operationId: getLimitRangeDetail
+      summary: LimitRange 抽屉：默认申请 / 上限、最少、最多
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/LimitRangeDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/namespaces/detail:
+    get:
+      operationId: getNamespaceDetail
+      summary: Namespace 抽屉：里面有什么（含不正常的个数）、配额、网络策略
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NamespaceDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/secrets/detail:
+    get:
+      operationId: getSecretDetail
+      summary: Secret 抽屉：类型、键、上次改动、谁在用（内容另走读内容接口）
+      description: 还没有快照 404 no_snapshot；对象不在快照里 404 not_found
+      x-permission: secret.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/SecretDetail'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 还没有快照（no_snapshot）或对象不在了（not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/services:
     get:
       operationId: listK8sServices
@@ -8339,6 +8813,466 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PodDetailContainer'
+    DetailServicePort:
+      type: object
+      additionalProperties: false
+      required: [name, port, targetPort, protocol, nodePort]
+      properties:
+        name:
+          type: string
+        port:
+          type: integer
+        targetPort:
+          type: string
+        protocol:
+          type: string
+        nodePort:
+          type: integer
+    DetailBackend:
+      type: object
+      additionalProperties: false
+      required: [pod, address, node, ready]
+      properties:
+        pod:
+          type: string
+        address:
+          type: string
+        node:
+          type: string
+        ready:
+          type: boolean
+    K8sServiceDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, type, clusterIP, externalIPs, loadBalancerIngress, externalName, ports, selector, sessionAffinity, createdAt, backends]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        type:
+          type: string
+          description: ClusterIP / NodePort / LoadBalancer / ExternalName
+        clusterIP:
+          type: string
+        externalIPs:
+          type: array
+          items:
+            type: string
+        loadBalancerIngress:
+          type: array
+          items:
+            type: string
+        externalName:
+          type: string
+        ports:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailServicePort'
+        selector:
+          type: string
+        sessionAffinity:
+          type: string
+        createdAt:
+          type: string
+        backends:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailBackend'
+          description: 就绪的在前
+    DetailIngressRule:
+      type: object
+      additionalProperties: false
+      required: [host, path, pathType, service, port, status]
+      properties:
+        host:
+          type: string
+        path:
+          type: string
+        pathType:
+          type: string
+        service:
+          type: string
+        port:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+    DetailIngressTLS:
+      type: object
+      additionalProperties: false
+      required: [hosts, secret]
+      properties:
+        hosts:
+          type: array
+          items:
+            type: string
+        secret:
+          type: string
+    IngressDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, ingressClass, rules, tls, loadBalancer, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        ingressClass:
+          type: string
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailIngressRule'
+        tls:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailIngressTLS'
+        loadBalancer:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+    DetailPolicyPeer:
+      type: object
+      additionalProperties: false
+      required: [type, selector, cidr, except]
+      properties:
+        type:
+          type: string
+          enum: [pods, namespaces, ip_block, all]
+        selector:
+          type: string
+        cidr:
+          type: string
+        except:
+          type: array
+          items:
+            type: string
+    DetailPolicyRule:
+      type: object
+      additionalProperties: false
+      required: [peers, ports]
+      properties:
+        peers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPolicyPeer'
+          description: 为空 = 任何来源 / 去向
+        ports:
+          type: array
+          items:
+            type: string
+          description: 如 5432/TCP；为空 = 全部端口
+    NetworkPolicyDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, podSelector, ingress, egress, ingressRules, egressRules, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        podSelector:
+          type: string
+          description: 空串 = 命名空间里全部 Pod
+        ingress:
+          type: string
+          enum: [not_managed, deny_all, listed]
+        egress:
+          type: string
+          enum: [not_managed, deny_all, listed]
+        ingressRules:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPolicyRule'
+        egressRules:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailPolicyRule'
+        createdAt:
+          type: string
+    PVDetail:
+      type: object
+      additionalProperties: false
+      required: [name, status, capacity, accessModes, reclaimPolicy, storageClass, source, claim, usedBy, createdAt]
+      properties:
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        capacity:
+          type: string
+        accessModes:
+          type: array
+          items:
+            type: string
+        reclaimPolicy:
+          type: string
+        storageClass:
+          type: string
+        source:
+          type: string
+        claim:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailRef'
+        usedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+        createdAt:
+          type: string
+    PVCDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, requested, actual, storageClass, accessModes, volumeMode, volume, usedBy, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        requested:
+          type: string
+        actual:
+          type: string
+        storageClass:
+          type: string
+        accessModes:
+          type: array
+          items:
+            type: string
+        volumeMode:
+          type: string
+        volume:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/DetailRef'
+        usedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+        createdAt:
+          type: string
+    ConfigMapDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, keys, lastChange, usedBy, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        keys:
+          type: array
+          items:
+            type: string
+        lastChange:
+          type: string
+          nullable: true
+        usedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+        createdAt:
+          type: string
+    SecretDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, type, keys, lastChange, usedBy, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        type:
+          type: string
+        keys:
+          type: array
+          items:
+            type: string
+        lastChange:
+          type: string
+          nullable: true
+        usedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+        createdAt:
+          type: string
+    ServiceAccountDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, automount, secrets, imagePullSecrets, usedBy, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        automount:
+          type: boolean
+          nullable: true
+        secrets:
+          type: array
+          items:
+            type: string
+        imagePullSecrets:
+          type: array
+          items:
+            type: string
+        usedBy:
+          type: array
+          items:
+            $ref: '#/components/schemas/DetailRef'
+        createdAt:
+          type: string
+    ResourceQuotaDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, status, scopes, usage, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        scopes:
+          type: array
+          items:
+            type: string
+        usage:
+          type: array
+          items:
+            $ref: '#/components/schemas/K8sQuotaUsage'
+        createdAt:
+          type: string
+    K8sQuotaUsage:
+      type: object
+      additionalProperties: false
+      required: [resource, used, hard, ratio]
+      properties:
+        resource:
+          type: string
+        used:
+          type: string
+        hard:
+          type: string
+        ratio:
+          type: number
+          nullable: true
+    LimitRangeLimit:
+      type: object
+      additionalProperties: false
+      required: [resource, defaultRequest, default, min, max]
+      properties:
+        resource:
+          type: string
+        defaultRequest:
+          type: string
+        default:
+          type: string
+        min:
+          type: string
+        max:
+          type: string
+    LimitRangeGroup:
+      type: object
+      additionalProperties: false
+      required: [type, limits]
+      properties:
+        type:
+          type: string
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/LimitRangeLimit'
+    LimitRangeDetail:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, groups, createdAt]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/LimitRangeGroup'
+        createdAt:
+          type: string
+    NamespaceCount:
+      type: object
+      additionalProperties: false
+      required: [kind, count, abnormal]
+      properties:
+        kind:
+          type: string
+        count:
+          type: integer
+        abnormal:
+          type: integer
+          nullable: true
+    NamespaceQuota:
+      type: object
+      additionalProperties: false
+      required: [name, status, top]
+      properties:
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ViewStatus'
+        top:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/K8sQuotaUsage'
+    NamespacePolicy:
+      type: object
+      additionalProperties: false
+      required: [name, ingress, egress]
+      properties:
+        name:
+          type: string
+        ingress:
+          type: string
+          enum: [not_managed, deny_all, listed]
+        egress:
+          type: string
+          enum: [not_managed, deny_all, listed]
+    NamespaceDetail:
+      type: object
+      additionalProperties: false
+      required: [name, phase, counts, quotas, policies, labels, createdAt]
+      properties:
+        name:
+          type: string
+        phase:
+          type: string
+        counts:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamespaceCount'
+        quotas:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamespaceQuota'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamespacePolicy'
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        createdAt:
+          type: string
     K8sJobResult:
       type: object
       additionalProperties: false
