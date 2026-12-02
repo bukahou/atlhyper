@@ -7138,7 +7138,11 @@ export interface components {
                 [key: string]: number;
             };
             topServices: components["schemas"]["LogServiceCount"][];
-            latestAt: string;
+            /**
+             * Format: date-time
+             * @description 最新一条日志的时间；这 5 分钟里没有日志时为 null
+             */
+            latestAt: string | null;
             serviceErrors: components["schemas"]["LogServiceErrorCount"][];
             byNamespace: components["schemas"]["LogNamespaceCount"][];
         };

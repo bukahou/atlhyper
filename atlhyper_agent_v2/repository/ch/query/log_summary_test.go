@@ -189,6 +189,40 @@ func TestGetSummary_ServiceErrors(t *testing.T) {
 	}
 }
 
+// 最新一条的时间：窗口里没有日志时 ClickHouse 的 max 给纪元起点，⛔ 当成时间交出去
+func TestGetSummary_LatestAt(t *testing.T) {
+	for name, c := range map[string]struct {
+		row  string
+		want string // 空串 = nil
+	}{
+		"有日志":  {`(500, 45, 30, 400, 25, '2026-11-21 09:00:00')`, "2026-11-21T09:00:00Z"},
+		"没有日志": {`(0, 0, 0, 0, 0, '1970-01-01 00:00:00')`, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := sqliteDB(t)
+			mustExec(t, db, `CREATE TABLE agg(total INTEGER, errors INTEGER, warns INTEGER, infos INTEGER, debugs INTEGER, latest_at DATETIME)`)
+			mustExec(t, db, `INSERT INTO agg VALUES `+c.row)
+			client := &cannedClient{db: db, canned: map[string]string{
+				logSummaryAggQuery:  `SELECT total, errors, warns, infos, debugs, latest_at FROM agg`,
+				logTopServicesQuery: `SELECT 'checkout', 300 WHERE 0`,
+				logNamespacesQuery:  `SELECT 'shop', 320 WHERE 0`,
+				serviceErrorsQuery:  `SELECT 'checkout', 'shop', 42 WHERE 0`,
+			}}
+			summary, err := NewLogQueryRepository(client).GetSummary(context.Background())
+			if err != nil {
+				t.Fatalf("GetSummary: %v", err)
+			}
+			got := ""
+			if summary.LatestAt != nil {
+				got = summary.LatestAt.Format(time.RFC3339)
+			}
+			if got != c.want {
+				t.Errorf("LatestAt = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
 // cannedClient 按查询文本给出事先在 SQLite 上备好的结果，并记下每条查询收到的参数。
 // ClickHouse 方言在 SQLite 上跑不了，这里验证的是读取与组装；没备结果的查询按失败处理
 type cannedClient struct {

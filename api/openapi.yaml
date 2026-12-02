@@ -15685,6 +15685,9 @@ components:
             $ref: '#/components/schemas/LogServiceCount'
         latestAt:
           type: string
+          format: date-time
+          nullable: true
+          description: 最新一条日志的时间；这 5 分钟里没有日志时为 null
         serviceErrors:
           type: array
           items:
