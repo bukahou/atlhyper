@@ -31,6 +31,9 @@ export async function getProfile(id: string, signal?: AbortSignal): Promise<Prof
   return (await get<Profile>(`/api/v2/profiles/${encodeURIComponent(id)}`, undefined, signal)).data;
 }
 
+// 抓取是同步的（CPU 最长 30 秒 + 后端余量）：前端等得比网关的写超时（60 秒）久，超时由后端判，前端不先断开
+const CAPTURE_TIMEOUT_MS = 70_000;
+
 export async function captureProfile(req: ProfileCaptureRequest): Promise<Profile> {
-  return (await post<Profile>("/api/v2/profiles", req)).data;
+  return (await post<Profile>("/api/v2/profiles", req, undefined, CAPTURE_TIMEOUT_MS)).data;
 }
