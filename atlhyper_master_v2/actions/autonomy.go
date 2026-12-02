@@ -48,7 +48,7 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 	if err != nil {
 		return nil, err
 	}
-	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, Limits: s.limits, UpdatedBy: row.UpdatedBy}
+	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, Limits: s.limits, UpdatedBy: row.UpdatedBy}
 	if err := json.Unmarshal([]byte(row.AllowlistJSON), &out.Allowlist); err != nil {
 		return nil, fmt.Errorf("白名单: %w", err)
 	}
@@ -59,14 +59,17 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 		out.Limits.ToolTimeoutSeconds = st.ToolTimeout
 	}
 	switch {
-	case mode == triggerManual:
-		out.Level = model.AutonomyWatch
 	case !row.ProposePlans:
-		out.Level = model.AutonomyInvestigate
+		out.LevelWhenAuto = model.AutonomyInvestigate
 	case !row.AutoExecute:
-		out.Level = model.AutonomyPropose
+		out.LevelWhenAuto = model.AutonomyPropose
 	default:
-		out.Level = model.AutonomyAct
+		out.LevelWhenAuto = model.AutonomyAct
+	}
+	out.LevelWhenManual = model.AutonomyWatch
+	out.Level = out.LevelWhenAuto
+	if mode == triggerManual {
+		out.Level = out.LevelWhenManual
 	}
 	return out, nil
 }
@@ -126,7 +129,8 @@ func (s *AutonomyService) PlanPolicy(ctx context.Context) (PlanPolicy, error) {
 	if err != nil {
 		return PlanPolicy{}, err
 	}
-	return PlanPolicy{Propose: a.Level >= model.AutonomyPropose, AutoExecute: a.Level >= model.AutonomyAct, Allowlist: a.Allowlist}, nil
+	return PlanPolicy{Propose: a.Level >= model.AutonomyPropose, AutoExecute: a.Level >= model.AutonomyAct, Allowlist: a.Allowlist,
+		MaxAutoPerReport: a.Limits.MaxTargetsPerRun}, nil
 }
 
 var (

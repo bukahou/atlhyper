@@ -90,6 +90,9 @@ func (r *actionPlanRepo) Transition(ctx context.Context, p *database.ActionPlan,
 	q, args := r.dialect.UpdateFrom(p, from)
 	res, err := tx.ExecContext(ctx, q, args...)
 	if err != nil {
+		if r.dialect.IsTargetBusy(err) {
+			return false, fmt.Errorf("改方案 %s 的状态: %w", p.ID, database.ErrActionPlanTargetBusy)
+		}
 		return false, fmt.Errorf("改方案 %s 的状态: %w", p.ID, err)
 	}
 	n, err := res.RowsAffected()

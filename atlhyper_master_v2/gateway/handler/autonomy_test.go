@@ -19,7 +19,7 @@ type fakeAutonomy struct {
 }
 
 func fullAutonomy() *model.AIAutonomy {
-	return &model.AIAutonomy{Level: 3, TriggerMode: "schedule", UpdatedAt: "2026-12-01T05:00:00Z", UpdatedBy: "alice",
+	return &model.AIAutonomy{Level: 3, TriggerMode: "schedule", UpdatedAt: "2026-12-01T05:00:00Z", UpdatedBy: "alice", AllowedChanges: model.AutonomyChanges,
 		Allowlist: []model.AutonomyRule{{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}, Namespaces: []string{"web"}}},
 		Limits:    model.AutonomyLimits{MaxRounds: 8, MaxToolsPerRound: 5, ToolTimeoutSeconds: 30, ChatMinLevel: 1, MaxTargetsPerRun: 1, WatchMinutes: 10}}
 }

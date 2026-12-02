@@ -149,6 +149,15 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		return result
 	}
 
+	// 写动作只对名单里的对象类型做（执行方自己核对，不假设 Master 已经拦过）
+	if err = command.CheckTargetKind(cmd.Action, cmd.Kind); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("%v，未执行", err)
+		result.Code = command.CodeRejected
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
 	// 目标会成为 K8s API 请求的一部分：不是合法资源名的指令不执行
 	if err = command.ValidateTarget(cmd.Namespace, cmd.Name); err != nil {
 		result.Success = false
@@ -225,7 +234,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 // handleScale 处理扩缩容指令
 func (s *commandService) handleScale(ctx context.Context, cmd *command.Command) error {
 	var params command.ScaleParams
-	if err := command.ParseParams(cmd.Params, &params); err != nil {
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
 		return fmt.Errorf("invalid scale params: %w", err)
 	}
 	if err := params.Validate(); err != nil {
@@ -243,7 +252,7 @@ func (s *commandService) handleRestart(ctx context.Context, cmd *command.Command
 // handleUpdateImage 处理更新镜像指令
 func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Command) error {
 	var params command.UpdateImageParams
-	if err := command.ParseParams(cmd.Params, &params); err != nil {
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
 		return fmt.Errorf("invalid update_image params: %w", err)
 	}
 	if err := params.Validate(); err != nil {
@@ -256,7 +265,7 @@ func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Com
 // handleSetResources 改容器的 requests / limits（目前只支持 Deployment）
 func (s *commandService) handleSetResources(ctx context.Context, cmd *command.Command) error {
 	var params command.SetResourcesParams
-	if err := command.ParseParams(cmd.Params, &params); err != nil {
+	if err := command.ParseParamsStrict(cmd.Params, &params); err != nil {
 		return fmt.Errorf("invalid set_resources params: %w", err)
 	}
 	if err := params.Validate(); err != nil {

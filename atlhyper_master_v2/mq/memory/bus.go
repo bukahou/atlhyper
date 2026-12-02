@@ -287,8 +287,35 @@ func (b *MemoryBus) WaitCommandResult(ctx context.Context, cmdID string, timeout
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	case <-time.After(timeout):
+		if b.withdrawQueued(cmdID) {
+			return nil, contract.ErrNotDelivered
+		}
 		return nil, contract.ErrWaitTimeout
 	}
+}
+
+// withdrawQueued 还在队列里（没被 Agent 取走）的指令撤回并记为超时；已取走的返回 false。
+// 查找与移除在队列锁内完成，与取指令互斥：不会出现「撤回了、Agent 也拿到了」
+func (b *MemoryBus) withdrawQueued(cmdID string) bool {
+	b.queuesMu.RLock()
+	queues := make([]*commandQueue, 0, len(b.queues))
+	for _, q := range b.queues {
+		queues = append(queues, q)
+	}
+	b.queuesMu.RUnlock()
+	for _, q := range queues {
+		q.mu.Lock()
+		for i, c := range q.commands {
+			if c.ID == cmdID {
+				q.commands = append(q.commands[:i], q.commands[i+1:]...)
+				q.mu.Unlock()
+				b.updateCommandStatus(cmdID, command.StatusTimeout)
+				return true
+			}
+		}
+		q.mu.Unlock()
+	}
+	return false
 }
 
 // cleanupLoop 定期清理

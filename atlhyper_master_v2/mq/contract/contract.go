@@ -21,6 +21,8 @@ var (
 	// ErrWaitTimeout 等指令结果等到了上限（同时是 context.DeadlineExceeded）。
 	// 「超时」是一种失败，⛔ 不用 (nil, nil) 表示
 	ErrWaitTimeout = fmt.Errorf("等待指令结果超时: %w", context.DeadlineExceeded)
+	// ErrNotDelivered 等到上限时指令还没被 Agent 取走，已从队列撤回（不会再执行）；同时是 ErrWaitTimeout
+	ErrNotDelivered = fmt.Errorf("指令没被取走，已撤回: %w", ErrWaitTimeout)
 )
 
 // CheckTopic 话题是否在名单里

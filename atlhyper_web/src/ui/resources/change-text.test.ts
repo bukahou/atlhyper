@@ -23,8 +23,10 @@ describe("changeText", () => {
 
   it("AtlHyper 的指令：动作、状态与操作人", () => {
     const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
-    expect(r.title).toBe("AtlHyper 下发的操作：restart");
+    expect(r.title).toBe("AtlHyper 下发的操作：滚动重启");
     expect(r.sub).toEqual(["成功", "ops-a 操作"]);
+    // 不认识的动作照原样显示
+    expect(changeText(item("command", { action: "new_action" }, { source: "atlhyper" }), resourcesZh).title).toBe("AtlHyper 下发的操作：new_action");
   });
 
   it("没有补充信息的种类只有标题", () => {

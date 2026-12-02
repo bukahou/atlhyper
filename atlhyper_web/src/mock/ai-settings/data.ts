@@ -221,7 +221,10 @@ export const mockProviderList: ProviderListResponse = {
 export const mockAutonomy: AIAutonomy = {
   level: 2,
   triggerMode: "auto",
+  levelWhenManual: 0,
+  levelWhenAuto: 2,
   allowlist: [{ change: "restart", targetKinds: ["Deployment"], namespaces: ["web"] }],
+  allowedChanges: ["restart", "scale"],
   limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10 },
   updatedAt: "",
   updatedBy: "",

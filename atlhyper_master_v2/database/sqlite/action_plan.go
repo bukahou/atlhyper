@@ -119,3 +119,8 @@ func (d *actionPlanDialect) ScanStep(rows *sql.Rows) (database.ActionPlanStep, e
 	s.At = t
 	return s, nil
 }
+
+// IsTargetBusy action_plans 上只有「同一对象一个进行中」这一个唯一索引（id 是主键，插入时不会撞）
+func (d *actionPlanDialect) IsTargetBusy(err error) bool {
+	return violatesUnique(err)
+}

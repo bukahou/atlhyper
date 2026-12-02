@@ -13,8 +13,9 @@ import { Card } from "@/ui/primitives/layout";
 export function useRuleText() {
   const { t } = useI18n();
   const l = t.ui.ai.limits;
-  const changes = t.ui.ai.allowlistModal.changes;
-  return (r: AutonomyRule) => `${changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join("、") : l.allNamespaces}`;
+  const modal = t.ui.ai.allowlistModal;
+  return (r: AutonomyRule, allowed: boolean) =>
+    `${modal.changes[r.change]} · ${r.targetKinds.join(" / ")} · ${r.namespaces.length ? r.namespaces.join("、") : l.allNamespaces}${allowed ? "" : modal.disallowed}`;
 }
 
 export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: AIAutonomy; canWrite: boolean; onEditAllowlist: () => void }) {
@@ -38,7 +39,7 @@ export function LimitsCard({ autonomy, canWrite, onEditAllowlist }: { autonomy: 
           <dt>{l.allowlist}</dt>
           <dd>
             <span className="row wrap">
-              {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i}>{ruleText(r)}</span>)}
+              {autonomy.allowlist.length === 0 ? <span className="mut">{l.allowlistEmpty}</span> : autonomy.allowlist.map((r, i) => <span key={i} className={autonomy.allowedChanges.includes(r.change) ? undefined : "mut2"}>{ruleText(r, autonomy.allowedChanges.includes(r.change))}</span>)}
               {canWrite && <Btn small onClick={onEditAllowlist}>{l.edit}</Btn>}
             </span>
           </dd>

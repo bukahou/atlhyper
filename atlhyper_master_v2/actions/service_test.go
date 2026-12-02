@@ -19,19 +19,34 @@ import (
 )
 
 type fakeCmds struct {
-	mu   sync.Mutex
-	reqs []*model.CreateCommandRequest
-	fail bool
+	mu    sync.Mutex
+	reqs  []*model.CreateCommandRequest
+	fail  bool
+	err   error // 等结果时的错误（如超时）
+	block bool  // 一直等到 ctx 取消（模拟停机）
 }
 
-func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+func (f *fakeCmds) CreateCommand(_ context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, req)
-	if f.fail {
-		return &command.Result{CommandID: "cmd-x", Success: false, Error: "boom"}, nil
+	return &model.CreateCommandResponse{CommandID: req.CommandID, Status: "pending"}, nil
+}
+
+func (f *fakeCmds) WaitCommandResult(ctx context.Context, cmdID string, _ time.Duration) (*command.Result, error) {
+	if f.block {
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
-	return &command.Result{CommandID: "cmd-" + req.Action, Success: true}, nil
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.fail {
+		return &command.Result{CommandID: cmdID, Success: false, Error: "boom"}, nil
+	}
+	return &command.Result{CommandID: cmdID, Success: true}, nil
 }
 
 type fakeSnaps struct {
@@ -63,6 +78,10 @@ func deploySnap(available int32, memLimit string) *cluster.ClusterSnapshot {
 		Spec:     cluster.DeploymentSpec{Replicas: &replicas},
 		Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "postgres", Image: "postgres:16", Limits: map[string]string{"memory": memLimit}}}},
 	}}}
+}
+
+func scaleChange(n int32) *model.PlanChange {
+	return &model.PlanChange{Kind: model.ChangeScale, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Replicas: &n}
 }
 
 func memChange(limit string) *model.PlanChange {
@@ -150,7 +169,7 @@ func (h *harness) propose(t *testing.T, c *model.PlanChange) *model.ActionPlan {
 
 func (h *harness) approveAndWait(t *testing.T, id string) *model.ActionPlan {
 	t.Helper()
-	if _, err := h.svc.Approve(context.Background(), id, "alice"); err != nil {
+	if _, err := h.svc.Approve(context.Background(), id, model.PlanActor{Name: "alice"}); err != nil {
 		t.Fatal(err)
 	}
 	h.svc.wg.Wait() // 等后台执行
@@ -201,7 +220,7 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	}
 	// 同一对象上已有方案在观察：再批准一个要拒
 	other := h.propose(t, memChange("2Gi"))
-	if _, err := h.svc.Approve(context.Background(), other.ID, "bob"); !errors.Is(err, model.ErrPlanTargetBusy) {
+	if _, err := h.svc.Approve(context.Background(), other.ID, model.PlanActor{Name: "bob"}); !errors.Is(err, model.ErrPlanTargetBusy) {
 		t.Errorf("同一对象互斥：%v", err)
 	}
 	// 观察期没到不判
@@ -253,7 +272,7 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	if p.Status != model.PlanFailed || p.Steps[len(p.Steps)-1].Code != model.PlanCodeCommandFailed {
 		t.Errorf("指令失败：%+v", p)
 	}
-	if _, err := h.svc.Approve(context.Background(), p.ID, "alice"); !errors.Is(err, model.ErrPlanState) {
+	if _, err := h.svc.Approve(context.Background(), p.ID, model.PlanActor{Name: "alice"}); !errors.Is(err, model.ErrPlanState) {
 		t.Errorf("失败的方案不能再批准：%v", err)
 	}
 
@@ -279,21 +298,6 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	// 只要方案的那个不通知
 	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_failed/command_failed,plan_failed/criteria_not_met" {
 		t.Errorf("通知：%v", got)
-	}
-}
-
-func TestPlan_ResumeAfterRestart(t *testing.T) {
-	h := newHarness(t)
-	p := h.propose(t, memChange("1Gi"))
-	// 模拟批准后、指令还没回来时 Master 重启：状态停在 executing
-	row, _ := h.svc.repo.Get(context.Background(), p.ID)
-	row.Status, row.UpdatedAt = model.PlanExecuting, h.clock
-	if ok, err := h.svc.repo.Transition(context.Background(), row, model.PlanProposed, database.ActionPlanStep{At: h.clock, Status: model.PlanExecuting, Actor: "alice"}); !ok || err != nil {
-		t.Fatal(err)
-	}
-	h.svc.resume()
-	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching || p.Steps[len(p.Steps)-1].Code != model.PlanCodeResumed {
-		t.Errorf("重启后接着观察：%+v", p)
 	}
 }
 
@@ -327,10 +331,10 @@ func TestPlan_Level1DoesNotPropose(t *testing.T) {
 
 func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
 	h := newHarness(t)
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
-		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"data"}},
 	}}
-	p := h.propose(t, memChange("1Gi"))
+	p := h.propose(t, scaleChange(3))
 	h.svc.wg.Wait()
 	got, _ := h.svc.Get(context.Background(), p.ID)
 	if got.Status != model.PlanWatching || got.ApprovedBy != actorSystem {
@@ -361,14 +365,51 @@ func TestPlan_Level3BusyTargetStaysProposed(t *testing.T) {
 	if first.Status != model.PlanWatching {
 		t.Fatalf("前一个方案应在观察：%s", first.Status)
 	}
-	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, Allowlist: []model.AutonomyRule{
-		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
 	}}
-	p := h.propose(t, memChange("2Gi"))
+	p := h.propose(t, scaleChange(3))
 	if p.Status != model.PlanProposed || len(h.audit.logs) != 1 || h.audit.logs[0].Success || h.audit.logs[0].StatusCode != 409 {
 		t.Errorf("对象正忙：方案留在待批准、审计记失败：%+v %+v", p, h.audit.logs)
 	}
 	if got := h.activity.kinds(); len(got) != 0 {
 		t.Errorf("没执行成不通知：%v", got)
+	}
+}
+
+// 3 档一份报告最多自己执行 MaxAutoPerReport 条，其余留在待批准
+func TestPlan_Level3AtMostOnePerReport(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
+		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
+	}}
+	other := &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "web"}}
+	if err := h.svc.ProposeFromReport(context.Background(), "c1", "inc-1", 7, []model.InvestigationProposal{
+		{Title: "加副本", Change: scaleChange(3)}, {Title: "重启 web", Change: other},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.wg.Wait()
+	list, _ := h.svc.List(context.Background(), "c1", "inc-1")
+	running := 0
+	for _, p := range list {
+		if p.Status != model.PlanProposed {
+			running++
+		}
+	}
+	if running != 1 || len(h.cmds.reqs) != 1 {
+		t.Errorf("一份报告只自己执行一条：%d 条不在待批准，指令 %d", running, len(h.cmds.reqs))
+	}
+}
+
+// 换镜像、改资源不允许进 3 档白名单：库里已有的这类规则也不生效
+func TestPlan_Level3IgnoresDisallowedRules(t *testing.T) {
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeSetResources, TargetKinds: []string{"Deployment"}},
+	}}
+	if p := h.propose(t, memChange("1Gi")); p.Status != model.PlanProposed || len(h.cmds.reqs) != 0 {
+		t.Errorf("改资源要人批准：%s，指令 %d", p.Status, len(h.cmds.reqs))
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"maps"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -78,4 +79,62 @@ func findContainer(d *cluster.Deployment, name string) *cluster.ContainerDetail 
 		}
 	}
 	return nil
+}
+
+// currentMatches 快照里对象现在的值是不是就是 c 设的值（只看 c 改到的那几项）。
+// 对象或容器不在、重启这类看不出值的改动：known = false
+func currentMatches(snap *cluster.ClusterSnapshot, c model.PlanChange) (match, known bool) {
+	if snap == nil {
+		return false, false
+	}
+	d := findDeployment(snap, c.Target.Namespace, c.Target.Name)
+	if d == nil {
+		return false, false
+	}
+	switch c.Kind {
+	case model.ChangeScale:
+		r := d.Summary.Replicas
+		if d.Spec.Replicas != nil {
+			r = *d.Spec.Replicas
+		}
+		return c.Replicas != nil && r == *c.Replicas, true
+	case model.ChangeUpdateImage:
+		ct := findContainer(d, c.Container)
+		if ct == nil {
+			return false, false
+		}
+		return ct.Image == c.Image, true
+	case model.ChangeSetResources:
+		ct := findContainer(d, c.Container)
+		if ct == nil {
+			return false, false
+		}
+		return sameQuantities(ct.Requests, c.Requests) && sameQuantities(ct.Limits, c.Limits), true
+	}
+	return false, false
+}
+
+// sameQuantities want 里每一项在 current 里都有、且数量相等（1Gi 与 1024Mi 算相等：K8s 会改写成规范写法）
+func sameQuantities(current, want map[string]string) bool {
+	for k, w := range want {
+		v, ok := current[k]
+		if !ok {
+			return false
+		}
+		switch k {
+		case "cpu":
+			if modelv3.ParseCPU(v) != modelv3.ParseCPU(w) {
+				return false
+			}
+		case "memory":
+			if modelv3.ParseMemory(v) != modelv3.ParseMemory(w) {
+				return false
+			}
+		default:
+			if v != w {
+				return false
+			}
+		}
+	}
+	return true
 }

@@ -6,6 +6,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -52,8 +53,11 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 		return nil, fmt.Errorf("%w: %s", model.ErrClusterOffline, req.ClusterID)
 	}
 
-	// 2. 生成指令 ID
-	commandID := uuid.New().String()
+	// 2. 指令 ID：调用方给了就用，否则生成
+	commandID := req.CommandID
+	if commandID == "" {
+		commandID = uuid.New().String()
+	}
 
 	// 3. 构建 Command
 	cmd := &command.Command{
@@ -130,6 +134,22 @@ func (s *CommandService) markHistoryFailed(history *database.CommandHistory, cau
 	}
 }
 
+// markHistoryWithdrawn 指令到时限还没被 Agent 取走、已撤回：历史记为超时（没有执行）
+func (s *CommandService) markHistoryWithdrawn(cmdID string) {
+	ctx := context.Background()
+	history, err := s.cmdRepo.GetByCommandID(ctx, cmdID)
+	if err != nil || history == nil {
+		return // 不留痕的指令没有历史
+	}
+	now := time.Now()
+	history.Status = command.StatusTimeout
+	history.ErrorMessage = "Agent 没在时限内取走，已撤回，没有执行"
+	history.FinishedAt = &now
+	if err := s.cmdRepo.Update(ctx, history); err != nil {
+		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
+	}
+}
+
 // validateRequest 校验请求
 func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error {
 	if req.ClusterID == "" {
@@ -146,6 +166,11 @@ func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error 
 
 	// 目标的命名空间 / 名字必须是合法的 K8s 资源名
 	if err := command.ValidateTarget(req.TargetNamespace, req.TargetName); err != nil {
+		return err
+	}
+
+	// 写动作只对名单里的对象类型做（Agent 执行前按同一份名单再核对一次）
+	if err := command.CheckTargetKind(req.Action, req.TargetKind); err != nil {
 		return err
 	}
 
@@ -182,19 +207,30 @@ func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.bus.WaitCommandResult(ctx, resp.CommandID, timeout)
+	return s.WaitCommandResult(ctx, resp.CommandID, timeout)
+}
+
+// WaitCommandResult 等一条已入队指令的结果；到时限还没被取走的已撤回（ErrNotDelivered），历史记为超时
+func (s *CommandService) WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error) {
+	result, err := s.bus.WaitCommandResult(ctx, cmdID, timeout)
 	if err != nil {
-		return nil, fmt.Errorf("wait command %s: %w", resp.CommandID, err)
+		if errors.Is(err, mq.ErrNotDelivered) {
+			s.markHistoryWithdrawn(cmdID)
+		}
+		return nil, fmt.Errorf("wait command %s: %w", cmdID, err)
 	}
 	if result == nil {
 		// 总线约定 err 为 nil 时一定有结果；守住这个约定，调用方不必再判空
-		return nil, fmt.Errorf("wait command %s: %w", resp.CommandID, mq.ErrWaitTimeout)
+		return nil, fmt.Errorf("wait command %s: %w", cmdID, mq.ErrWaitTimeout)
 	}
 	return result, nil
 }
 
 // issuer 指令的下发者，随指令带给 Agent 写进执行记录："user:<id>" 或来源（ai / web）
 func issuer(req *model.CreateCommandRequest) string {
+	if req.Issuer != "" {
+		return req.Issuer
+	}
 	if req.UserID > 0 {
 		return fmt.Sprintf("user:%d", req.UserID)
 	}

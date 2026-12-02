@@ -183,3 +183,34 @@ func TestGetCommandStatus_ConcurrentWithAck(t *testing.T) {
 	_ = bus.AckCommand("c1", "cmd-1", &command.Result{CommandID: "cmd-1", Success: true})
 	<-done
 }
+
+// 等到上限还没被 Agent 取走的指令要撤回：否则 Agent 回来后照样执行，调用方却已当成失败
+func TestWaitCommandResult_TimeoutWithdrawsUndelivered(t *testing.T) {
+	bus := NewMemoryBus()
+	enqueued(t, bus, "c1", "cmd-1")
+	_, err := bus.WaitCommandResult(context.Background(), "cmd-1", 10*time.Millisecond)
+	if !errors.Is(err, mq.ErrNotDelivered) || !errors.Is(err, mq.ErrWaitTimeout) {
+		t.Fatalf("没取走：err = %v，要 ErrNotDelivered（同时是 ErrWaitTimeout）", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	if cmd, _ := bus.WaitCommand(ctx, "c1", mq.TopicOps, 10*time.Millisecond); cmd != nil {
+		t.Fatalf("撤回的指令不应再交给 Agent：%+v", cmd)
+	}
+	if st, _ := bus.GetCommandStatus("cmd-1"); st == nil || st.Status != command.StatusTimeout {
+		t.Errorf("撤回的指令记为超时：%+v", st)
+	}
+}
+
+// 已经被取走、结果没回来：不能撤回，返回的是普通超时（不知道执行没执行）
+func TestWaitCommandResult_TimeoutAfterDeliveryIsUnknown(t *testing.T) {
+	bus := NewMemoryBus()
+	enqueued(t, bus, "c1", "cmd-1")
+	if cmd, err := bus.WaitCommand(context.Background(), "c1", mq.TopicOps, time.Second); err != nil || cmd == nil {
+		t.Fatalf("取指令：%v %v", cmd, err)
+	}
+	_, err := bus.WaitCommandResult(context.Background(), "cmd-1", 10*time.Millisecond)
+	if !errors.Is(err, mq.ErrWaitTimeout) || errors.Is(err, mq.ErrNotDelivered) {
+		t.Fatalf("取走后超时：err = %v", err)
+	}
+}

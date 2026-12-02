@@ -207,7 +207,8 @@ export interface paths {
         /** 方案列表（可按事件筛；事件详情的「下一步」） */
         get: operations["listPlans"];
         put?: never;
-        post?: never;
+        /** 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它 */
+        post: operations["createPlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1884,7 +1885,7 @@ export interface components {
             clusterId: string;
             incidentId: string;
             /** @enum {string} */
-            source: "investigation" | "capacity";
+            source: "investigation" | "capacity" | "manual";
             /** Format: int64 */
             reportId: number;
             title: string;
@@ -1918,7 +1919,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -2996,7 +2997,13 @@ export interface components {
              * @enum {string}
              */
             triggerMode: "manual" | "auto" | "schedule";
+            /** @description 触发方式改成手动后的档位 */
+            levelWhenManual: number;
+            /** @description 触发方式改成自动或定时后的档位（由两个开关推出） */
+            levelWhenAuto: number;
             allowlist: components["schemas"]["AutonomyRule"][];
+            /** @description 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」） */
+            allowedChanges: ("scale" | "update_image" | "restart" | "set_resources")[];
             limits: components["schemas"]["AutonomyLimits"];
             /** @description UTC 的 RFC 3339；没改过为空串 */
             updatedAt: string;
@@ -3005,6 +3012,10 @@ export interface components {
         AutonomyUpdate: {
             level: number;
             allowlist?: components["schemas"]["AutonomyRule"][];
+        };
+        PlanCreateRequest: {
+            clusterId: string;
+            change: components["schemas"]["PlanChange"];
         };
         PlanChange: {
             /** @enum {string} */
@@ -4729,6 +4740,48 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    createPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description 建好的（或已有的）方案 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionPlan"];
+                };
+            };
+            /** @description 请求体或改动不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 方案功能没有接上 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

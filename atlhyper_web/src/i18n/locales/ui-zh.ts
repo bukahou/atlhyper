@@ -381,6 +381,8 @@ export const uiZh = {
     },
     budgetModal: {
       title: "{role} · 设置",
+      levelChange: "改了触发方式，「AtlHyper 能做到哪一步」会从「{from}」变成「{to}」。",
+      saveWithLevel: "保存（档位会变）",
       model: "用哪个模型",
       noModel: "不分配（这个用途停用）",
       monthly: "每月上限",
@@ -454,6 +456,7 @@ export const uiZh = {
       empty: "还没有。点「加一条」",
       saveAndUse: "保存并切到「自己动手」",
       changes: { scale: "调副本数", update_image: "换镜像", restart: "滚动重启", set_resources: "改 CPU / 内存" },
+      disallowed: "（已不允许，不会生效，请去掉）",
     },
   },
   members: {

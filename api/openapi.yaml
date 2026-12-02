@@ -410,6 +410,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: createPlan
+      summary: 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanCreateRequest'
+      responses:
+        '201':
+          description: 建好的（或已有的）方案
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPlan'
+        '400':
+          description: 请求体或改动不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 方案功能没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/plans/{id}:
     get:
       operationId: getPlan
@@ -4197,7 +4226,7 @@ components:
           type: string
         source:
           type: string
-          enum: [investigation, capacity]
+          enum: [investigation, capacity, manual]
         reportId:
           type: integer
           format: int64
@@ -4265,7 +4294,7 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
@@ -6546,7 +6575,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, triggerMode, allowlist, limits, updatedAt, updatedBy]
+      required: [level, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -6557,10 +6586,22 @@ components:
           type: string
           enum: [manual, auto, schedule]
           description: 深度分析现在的触发方式（0 档就是手动）
+        levelWhenManual:
+          type: integer
+          description: 触发方式改成手动后的档位
+        levelWhenAuto:
+          type: integer
+          description: 触发方式改成自动或定时后的档位（由两个开关推出）
         allowlist:
           type: array
           items:
             $ref: '#/components/schemas/AutonomyRule'
+        allowedChanges:
+          type: array
+          description: 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」）
+          items:
+            type: string
+            enum: [scale, update_image, restart, set_resources]
         limits:
           $ref: '#/components/schemas/AutonomyLimits'
         updatedAt:
@@ -6582,6 +6623,15 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/AutonomyRule'
+    PlanCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, change]
+      properties:
+        clusterId:
+          type: string
+        change:
+          $ref: '#/components/schemas/PlanChange'
     PlanChange:
       type: object
       additionalProperties: false

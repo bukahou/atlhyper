@@ -90,6 +90,7 @@ export const resourcesZh = {
     node_uncordoned: "节点解除封锁",
     command: "AtlHyper 下发的操作：{action}",
     commandStatus: { pending: "等待执行", running: "执行中", success: "成功", failed: "失败", timeout: "超时" } as Record<string, string>,
+    commandAction: { scale: "调副本数", restart: "滚动重启", update_image: "换镜像", set_resources: "改 CPU / 内存", delete: "删除", cordon: "封锁节点", uncordon: "解封节点" } as Record<string, string>,
   },
   durationS: "{n} 秒",
   durationM: "{n} 分钟",

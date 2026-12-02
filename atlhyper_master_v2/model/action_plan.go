@@ -29,13 +29,36 @@ const (
 	PlanCodeCriteriaNotMet = "criteria_not_met"
 	PlanCodeCommandFailed  = "command_failed"
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
+	// PlanCodeNotDelivered 指令到时限没被 Agent 取走、已撤回：什么都没改
+	PlanCodeNotDelivered = "not_delivered"
+	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
+	PlanCodeResultUnknown = "result_unknown"
+	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
+	PlanCodeChangedElsewhere = "changed_elsewhere"
+	// PlanCodeNoData 观察期满后一直读不到快照：没法判，不改回
+	PlanCodeNoData = "no_data"
+	// PlanCodeTargetMissing 对象不在了
+	PlanCodeTargetMissing = "target_missing"
 )
+
+// PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
+type PlanActor struct {
+	UserID int64
+	Name   string
+}
 
 // 方案的来源
 const (
 	PlanSourceInvestigation = "investigation" // 调查报告里的建议（标题与理由是 AI 写的）
 	PlanSourceCapacity      = "capacity"      // 容量页「生成方案」（标题与理由由规则生成）
+	PlanSourceManual        = "manual"        // 手动建（POST /plans）
 )
+
+// PlanCreateRequest POST /api/v2/plans 的请求体
+type PlanCreateRequest struct {
+	ClusterID string     `json:"clusterId"`
+	Change    PlanChange `json:"change"`
+}
 
 // PlanInFlight 处在「批准之后、结束之前」的状态：同一个对象同时只能有一个
 var PlanInFlight = []string{PlanExecuting, PlanWatching, PlanRollingBack}
@@ -58,6 +81,8 @@ var (
 	ErrPlanState = errors.New("方案当前的状态不允许这样做")
 	// ErrPlanTargetBusy 同一个对象上已经有一个方案在执行或观察
 	ErrPlanTargetBusy = errors.New("这个对象上已经有一个方案在执行或观察，等它结束再动")
+	// ErrPlanInvalid 改动不合格（对象类型、名字、参数）
+	ErrPlanInvalid = errors.New("改动不合格")
 )
 
 // PlanTarget 改哪个对象

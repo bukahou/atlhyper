@@ -52,6 +52,10 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {(() => {
+          const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
+          return code && s.codes[code] ? <p className="xs mut2">{s.codes[code]}</p> : null;
+        })()}
         {p.status !== "kept" && p.status !== "expired" && (
           <ol className="flow4">
             {steps.map((label, i) => (
@@ -112,8 +116,9 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change)}
           </p>
-          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60) })}</p>
+          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60), criteria: confirming.criteria.map((c) => s.criteria[c.metric] ?? c.metric).join("、") })}</p>
           <p className="mut2">{confirming.reversible ? s.confirmRevert : s.confirmNoRevert}</p>
+          <p className="mut2">{t.ui.common.auditNote}</p>
         </ConfirmModal>
       )}
     </>

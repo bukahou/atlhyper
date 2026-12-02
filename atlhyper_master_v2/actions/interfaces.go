@@ -19,17 +19,21 @@ import (
 type Planner interface {
 	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格的跳过并记日志
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
-	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy）
-	Approve(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy）。
+	// 返回的方案里「执行中」那一步带着下发的指令编号
+	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
+	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
 }
 
-// CommandRunner 下发指令并等结果（operations.CommandService 满足）
+// CommandRunner 指令入队与等结果分开（operations.CommandService 满足）：方案要先拿到指令编号再等
 type CommandRunner interface {
-	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)
+	CreateCommand(ctx context.Context, req *model.CreateCommandRequest) (*model.CreateCommandResponse, error)
+	WaitCommandResult(ctx context.Context, cmdID string, timeout time.Duration) (*command.Result, error)
 }
 
 // SnapshotReader 集群快照（记原值、判成功条件用）
@@ -42,6 +46,8 @@ type PlanPolicy struct {
 	Propose     bool                 // 2 档以上
 	AutoExecute bool                 // 3 档
 	Allowlist   []model.AutonomyRule // 3 档时生效
+	// MaxAutoPerReport 一份报告最多自己执行几条（与设置页显示的「一次最多动几个对象」同一个数）
+	MaxAutoPerReport int
 }
 
 // AutoApproves 这个改动能不能不等批准直接执行（3 档且在白名单里）

@@ -38,7 +38,7 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       title = fill(c.cronjob_started, { job: d.job ?? "" });
       break;
     case "command":
-      title = fill(c.command, { action: d.action ?? "" });
+      title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
       if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);
       break;
     default:

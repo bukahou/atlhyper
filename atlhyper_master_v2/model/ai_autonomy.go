@@ -30,9 +30,13 @@ type AutonomyRule struct {
 	Namespaces  []string `json:"namespaces"`  // 空 = 所有命名空间
 }
 
-// Matches 这个改动在不在这条规则里
+// AutonomyChanges 允许进 3 档白名单（不经人批准就执行）的改动，只在这里定。
+// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准
+var AutonomyChanges = []string{ChangeRestart, ChangeScale}
+
+// Matches 这个改动在不在这条规则里；不在允许名单里的改动类型一律不算（库里旧的规则也不生效）
 func (r AutonomyRule) Matches(c PlanChange) bool {
-	if r.Change != c.Kind || !contains(r.TargetKinds, c.Target.Kind) {
+	if !contains(AutonomyChanges, r.Change) || r.Change != c.Kind || !contains(r.TargetKinds, c.Target.Kind) {
 		return false
 	}
 	return len(r.Namespaces) == 0 || contains(r.Namespaces, c.Target.Namespace)
@@ -63,9 +67,15 @@ type AIAutonomy struct {
 	// TriggerMode 深度分析现在的触发方式（manual / auto / schedule）；0 档就是手动
 	TriggerMode string         `json:"triggerMode"`
 	Allowlist   []AutonomyRule `json:"allowlist"`
-	Limits      AutonomyLimits `json:"limits"`
-	UpdatedAt   string         `json:"updatedAt"` // 没改过为空串
-	UpdatedBy   string         `json:"updatedBy"`
+	// LevelWhenManual / LevelWhenAuto 把深度分析的触发方式改成手动 / 自动（或定时）后档位是几：
+	// 档位由触发方式与两个开关一起推出，在预算弹窗改触发方式时据此写明档位会不会变
+	LevelWhenManual int `json:"levelWhenManual"`
+	LevelWhenAuto   int `json:"levelWhenAuto"`
+	// AllowedChanges 允许进白名单的改动（设置页的可选项；Allowlist 里不在其中的规则不生效）
+	AllowedChanges []string       `json:"allowedChanges"`
+	Limits         AutonomyLimits `json:"limits"`
+	UpdatedAt      string         `json:"updatedAt"` // 没改过为空串
+	UpdatedBy      string         `json:"updatedBy"`
 }
 
 // AutonomyUpdate 改档位与白名单
@@ -83,10 +93,8 @@ func (u AutonomyUpdate) Validate() error {
 		return fmt.Errorf("%w：白名单最多 %d 条", ErrAutonomyInvalid, maxAutonomyRules)
 	}
 	for i, r := range u.Allowlist {
-		switch r.Change {
-		case ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources:
-		default:
-			return fmt.Errorf("%w：allowlist[%d].change %q 不认识", ErrAutonomyInvalid, i, r.Change)
+		if !contains(AutonomyChanges, r.Change) {
+			return fmt.Errorf("%w：allowlist[%d].change %q 不允许不经批准执行（只允许 %v）", ErrAutonomyInvalid, i, r.Change, AutonomyChanges)
 		}
 		if len(r.TargetKinds) == 0 {
 			return fmt.Errorf("%w：allowlist[%d].targetKinds 至少一个", ErrAutonomyInvalid, i)

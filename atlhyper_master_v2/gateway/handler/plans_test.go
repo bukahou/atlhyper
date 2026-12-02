@@ -3,8 +3,10 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
@@ -21,8 +23,8 @@ type fakePlanner struct {
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
-func (f *fakePlanner) Approve(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
-	f.actor = actor
+func (f *fakePlanner) Approve(_ context.Context, _ string, actor model.PlanActor) (*model.ActionPlan, error) {
+	f.actor = actor.Name
 	return f.plan, f.err
 }
 func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.ActionPlan, error) {
@@ -115,5 +117,39 @@ func TestPlans_RedactedByLevel(t *testing.T) {
 	op := get(middleware.RoleOperator)
 	if op["title"] != "调大内存" || op["reasonHidden"] != false {
 		t.Errorf("2 级：%v %v", op["title"], op["reasonHidden"])
+	}
+}
+
+func (f *fakePlanner) ProposeChange(_ context.Context, _, source string, c model.PlanChange, actor string) (*model.ActionPlan, error) {
+	f.actor = actor
+	if err := c.Validate(); err != nil {
+		return nil, fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
+	}
+	p := fullPlan() // 改动用带全字段的那份，好让契约核对覆盖每个字段
+	p.Source = source
+	return p, f.err
+}
+
+// 手动建方案：类型化改动，严格解码；不合格 400
+func TestPlans_Create(t *testing.T) {
+	serve := func(body string) *httptest.ResponseRecorder {
+		h := NewPlansHandler(&fakePlanner{})
+		rec := httptest.NewRecorder()
+		h.Create(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans", strings.NewReader(body)))
+		return rec
+	}
+	rec := serve(`{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"atlhyper-dev","name":"plan-sandbox"},"replicas":2}}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("建：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans", http.StatusCreated, rec.Body.Bytes())
+	for name, body := range map[string]string{
+		"多出字段":   `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2},"x":1}`,
+		"缺集群":    `{"change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2}}`,
+		"不支持的对象": `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"StatefulSet","namespace":"a","name":"b"},"replicas":2}}`,
+	} {
+		if rec := serve(body); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
+		}
 	}
 }
