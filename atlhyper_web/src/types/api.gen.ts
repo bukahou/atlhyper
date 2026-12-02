@@ -1816,40 +1816,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v2/node-metrics/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 旧写法的节点指标列表（只认带斜杠的这个路径；新页面用 /api/v2/observe/metrics/nodes） */
-        get: operations["listNodeMetricsLegacy"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/node-metrics/{name}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 一个节点的指标快照 */
-        get: operations["getNodeMetricsSnapshot"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/node-metrics/{name}/history": {
         parameters: {
             query?: never;
@@ -1859,23 +1825,6 @@ export interface paths {
         };
         /** 一个节点的指标历史（每项指标一条序列） */
         get: operations["getNodeMetricsHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v2/observe/metrics/nodes/{name}/series": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲） */
-        get: operations["getNodeMetricSeries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5816,158 +5765,6 @@ export interface components {
             /** @description 这个事件已在分析中，这次没有再起一个 */
             alreadyRunning: boolean;
         };
-        NMCPUMetrics: {
-            usagePercent: number;
-            coreCount: number;
-            threadCount: number;
-            coreUsages: number[];
-            loadAvg1: number;
-            loadAvg5: number;
-            loadAvg15: number;
-            model: string;
-            frequency: number;
-        };
-        NMClusterMetricsSummary: {
-            totalNodes: number;
-            onlineNodes: number;
-            offlineNodes: number;
-            avgCPUUsage: number;
-            avgMemoryUsage: number;
-            avgDiskUsage: number;
-            maxCPUUsage: number;
-            maxMemoryUsage: number;
-            maxDiskUsage: number;
-            avgCPUTemp: number;
-            maxCPUTemp: number;
-            totalMemory: number;
-            usedMemory: number;
-            totalDisk: number;
-            usedDisk: number;
-            totalNetworkRx: number;
-            totalNetworkTx: number;
-        };
-        NMClusterNodeMetricsResponse: {
-            summary: components["schemas"]["NMClusterMetricsSummary"];
-            nodes: components["schemas"]["NMNodeMetricsSnapshot"][];
-        };
-        NMDiskMetrics: {
-            device: string;
-            mountPoint: string;
-            fsType: string;
-            totalBytes: number;
-            usedBytes: number;
-            availableBytes: number;
-            usagePercent: number;
-            readBytesPS: number;
-            writeBytesPS: number;
-            iops: number;
-            ioUtil: number;
-        };
-        NMMemoryMetrics: {
-            totalBytes: number;
-            usedBytes: number;
-            availableBytes: number;
-            usagePercent: number;
-            swapTotalBytes: number;
-            swapUsedBytes: number;
-            swapUsagePercent: number;
-            cached: number;
-            buffers: number;
-        };
-        NMNTPMetrics: {
-            offsetSeconds: number;
-            synced: boolean;
-        };
-        NMNetworkMetrics: {
-            interface: string;
-            ipAddress: string;
-            macAddress: string;
-            status: string;
-            speed: number;
-            rxBytesPS: number;
-            txBytesPS: number;
-            rxPacketsPS: number;
-            txPacketsPS: number;
-            rxErrors: number;
-            txErrors: number;
-            rxDropped: number;
-            txDropped: number;
-        };
-        NMNodeMetricsSnapshot: {
-            nodeName: string;
-            timestamp: string;
-            uptime: number;
-            os: string;
-            kernel: string;
-            cpu: components["schemas"]["NMCPUMetrics"];
-            memory: components["schemas"]["NMMemoryMetrics"];
-            disks: components["schemas"]["NMDiskMetrics"][];
-            networks: components["schemas"]["NMNetworkMetrics"][];
-            temperature: components["schemas"]["NMTemperatureMetrics"];
-            topProcesses: components["schemas"]["NMProcessMetrics"][];
-            psi: components["schemas"]["NMPSIMetrics"];
-            tcp: components["schemas"]["NMTCPMetrics"];
-            system: components["schemas"]["NMSystemMetrics"];
-            vmstat: components["schemas"]["NMVMStatMetrics"];
-            ntp: components["schemas"]["NMNTPMetrics"];
-            softnet: components["schemas"]["NMSoftnetMetrics"];
-        };
-        NMPSIMetrics: {
-            cpuSomePercent: number;
-            memorySomePercent: number;
-            memoryFullPercent: number;
-            ioSomePercent: number;
-            ioFullPercent: number;
-        };
-        NMProcessMetrics: {
-            pid: number;
-            name: string;
-            user: string;
-            state: string;
-            cpuPercent: number;
-            memPercent: number;
-            memBytes: number;
-            threads: number;
-            startTime: string;
-            command: string;
-        };
-        NMSensorReading: {
-            name: string;
-            label: string;
-            temp: number;
-            high?: number;
-            critical?: number;
-        };
-        NMSoftnetMetrics: {
-            dropped: number;
-            squeezed: number;
-        };
-        NMSystemMetrics: {
-            conntrackEntries: number;
-            conntrackLimit: number;
-            filefdAllocated: number;
-            filefdMaximum: number;
-            entropyAvailable: number;
-        };
-        NMTCPMetrics: {
-            currEstab: number;
-            timeWait: number;
-            orphan: number;
-            alloc: number;
-            inUse: number;
-            socketsUsed: number;
-        };
-        NMTemperatureMetrics: {
-            cpuTemp: number;
-            cpuTempMax: number;
-            sensors: components["schemas"]["NMSensorReading"][];
-        };
-        NMVMStatMetrics: {
-            pgfaultPS: number;
-            pgmajfaultPS: number;
-            pswpinPS: number;
-            pswpoutPS: number;
-        };
         NMNodeMetricsHistoryResponse: {
             nodeName: string;
             start: string;
@@ -6157,13 +5954,6 @@ export interface components {
             p95Ms: number;
             p99Ms: number;
             errorCount: number;
-        };
-        NodeSeriesResponse: {
-            message: string;
-            data: {
-                metric: string;
-                points: components["schemas"]["NMTimeSeriesPoint"][];
-            };
         };
         /** @description 预聚合与 ClickHouse 两条路同一种形状；成功率 0–1 */
         APMServiceSeriesResponse: {
@@ -13274,81 +13064,6 @@ export interface operations {
             };
         };
     };
-    listNodeMetricsLegacy: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NMClusterNodeMetricsResponse"];
-                };
-            };
-            /** @description 读快照失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    getNodeMetricsSnapshot: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NMNodeMetricsSnapshot"];
-                };
-            };
-            /** @description 没有这个节点的指标 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 读快照失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
     getNodeMetricsHistory: {
         parameters: {
             query: {
@@ -13417,61 +13132,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
-                };
-            };
-        };
-    };
-    getNodeMetricSeries: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-                metric?: string;
-                /** @description 不给 = 30 */
-                minutes?: number;
-            };
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NodeSeriesResponse"];
-                };
-            };
-            /** @description 缺 cluster_id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObserveFailureResponse"];
-                };
-            };
-            /** @description 还没有快照或没有这项时序（code = no_snapshot） */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

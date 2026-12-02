@@ -326,13 +326,10 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{$}", nodeMetricsH.List) // 只认带斜杠的这一个路径（旧写法的列表）
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}", nodeMetricsH.Detail)
 	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}/series", observeH.MetricsNodeSeries)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)

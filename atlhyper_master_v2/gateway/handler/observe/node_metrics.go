@@ -13,10 +13,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
-	"AtlHyper/model_v3/metrics"
 )
 
 // NodeMetricsHandler 节点指标处理器
@@ -40,11 +38,6 @@ func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps) *NodeMetricsHa
 	}
 }
 
-// Detail GET /api/v2/node-metrics/{name}：一个节点的指标详情
-func (h *NodeMetricsHandler) Detail(w http.ResponseWriter, r *http.Request) {
-	h.getDetail(w, r, r.PathValue("name"))
-}
-
 // History GET /api/v2/node-metrics/{name}/history：一个节点的指标历史
 func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 	h.getHistory(w, r, r.PathValue("name"))
@@ -53,83 +46,8 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 // List 获取集群所有节点指标
 // GET /api/v2/node-metrics?cluster_id=xxx
 //
-// 数据源: OTelSnapshot.NodeMetrics（内存快照）→ convert → API 模型
-func (h *NodeMetricsHandler) List(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		writeInvalidQuery(w, "cluster_id is required")
-		return
-	}
-
-	// 从内存快照读取节点指标
-	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteInternalError(w, "读取集群快照失败", err)
-		return
-	}
-	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {
-		handler.WriteJSON(w, http.StatusOK, model.ClusterNodeMetricsResponse{
-			Summary: model.ClusterMetricsSummary{},
-			Nodes:   []model.NodeMetricsSnapshot{},
-		})
-		return
-	}
-
-	// 构建节点列表
-	nodes := make([]*metrics.NodeMetrics, 0, len(snapshot.OTel.MetricsNodes))
-	for i := range snapshot.OTel.MetricsNodes {
-		nodes = append(nodes, &snapshot.OTel.MetricsNodes[i])
-	}
-
-	// 计算汇总统计并转换为 API 响应
-	summary := calculateSummary(nodes)
-
-	handler.WriteJSON(w, http.StatusOK, model.ClusterNodeMetricsResponse{
-		Summary: convert.ClusterMetricsSummary(summary),
-		Nodes:   convert.NodeMetricsSnapshots(nodes),
-	})
-}
-
 // getDetail 获取单节点详情
 //
-// 数据源: OTelSnapshot.NodeMetrics[nodeName]
-func (h *NodeMetricsHandler) getDetail(w http.ResponseWriter, r *http.Request, nodeName string) {
-	clusterID := r.URL.Query().Get("cluster_id")
-	if clusterID == "" {
-		writeInvalidQuery(w, "cluster_id is required")
-		return
-	}
-
-	snapshot, err := h.querySvc.GetSnapshot(r.Context(), clusterID)
-	if err != nil {
-		handler.WriteInternalError(w, "读取集群快照失败", err)
-		return
-	}
-	if snapshot == nil || snapshot.OTel == nil || len(snapshot.OTel.MetricsNodes) == 0 {
-		handler.WriteError(w, http.StatusNotFound, "node metrics not found")
-		return
-	}
-
-	var nodeMetrics *metrics.NodeMetrics
-	for i := range snapshot.OTel.MetricsNodes {
-		if snapshot.OTel.MetricsNodes[i].NodeName == nodeName {
-			nodeMetrics = &snapshot.OTel.MetricsNodes[i]
-			break
-		}
-	}
-	if nodeMetrics == nil {
-		handler.WriteError(w, http.StatusNotFound, "node metrics not found")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, convert.NodeMetricsSnapshot(nodeMetrics))
-}
-
 // getHistory 获取节点历史数据
 //
 // 3 层路由:
@@ -216,60 +134,6 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 		End:      end,
 		Data:     data,
 	})
-}
-
-// calculateSummary 计算集群汇总统计
-func calculateSummary(nodes []*metrics.NodeMetrics) metrics.Summary {
-	summary := metrics.Summary{
-		TotalNodes:  len(nodes),
-		OnlineNodes: len(nodes),
-	}
-
-	if len(nodes) == 0 {
-		return summary
-	}
-
-	var (
-		totalCPU, totalMem float64
-		maxCPU, maxMem     float64
-		totalTemp          float64
-		tempCount          int
-	)
-
-	for _, node := range nodes {
-		// CPU
-		totalCPU += node.CPU.UsagePct
-		if node.CPU.UsagePct > maxCPU {
-			maxCPU = node.CPU.UsagePct
-		}
-
-		// 内存
-		totalMem += node.Memory.UsagePct
-		if node.Memory.UsagePct > maxMem {
-			maxMem = node.Memory.UsagePct
-		}
-
-		// 温度
-		if node.Temperature.CPUTempC > 0 {
-			totalTemp += node.Temperature.CPUTempC
-			tempCount++
-			if node.Temperature.CPUTempC > summary.MaxCPUTemp {
-				summary.MaxCPUTemp = node.Temperature.CPUTempC
-			}
-		}
-	}
-
-	n := float64(len(nodes))
-	summary.AvgCPUPct = totalCPU / n
-	summary.AvgMemPct = totalMem / n
-	summary.MaxCPUPct = maxCPU
-	summary.MaxMemPct = maxMem
-
-	if tempCount > 0 {
-		summary.MaxCPUTemp = totalTemp / float64(tempCount)
-	}
-
-	return summary
 }
 
 // ==================== 历史数据构建辅助函数 ====================
