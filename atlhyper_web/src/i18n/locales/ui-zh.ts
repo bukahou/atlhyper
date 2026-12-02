@@ -346,6 +346,8 @@ export const uiZh = {
       render_failed: "消息内容已不在或生成失败",
     } satisfies Record<NotifyDeliveryErrorKind, string>,
     showError: "原文",
+    lastDelivery: "最近一次",
+    neverSent: "还没发过",
     prev: "上一页",
     next: "下一页",
     pageOf: "第 {from}–{to} 条，共 {total} 条",

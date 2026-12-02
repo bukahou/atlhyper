@@ -500,3 +500,21 @@ func TestListDeliveries_MatchesSpec(t *testing.T) {
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries", http.StatusOK, rec.Body.Bytes())
 }
+
+// 接收人列表：有发过的带「最近一次」，没发过的为 null；响应与规格一致
+func TestListReceivers_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.receivers = map[int64]*model.NotifyReceiver{
+		1: {ID: 1, Name: "ops", Type: "slack", Enabled: true, Slack: &model.NotifySlackConfig{WebhookConfigured: true},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z",
+			LastDelivery: &model.NotifyReceiverLastDelivery{At: "2026-12-02T10:00:00Z", Status: "failed", ErrorKind: "timeout"}},
+		2: {ID: 2, Name: "mail", Type: "email", Enabled: false, Email: &model.NotifyEmailConfig{ToAddresses: []string{"ops@example.com"}},
+			CreatedAt: "2026-12-01T00:00:00Z", UpdatedAt: "2026-12-01T00:00:00Z"},
+	}
+	h := NewNotifyHandler(svc, svc)
+	rec := notifyCall(h.ListReceivers, http.MethodGet, "/api/v2/notify/receivers", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/receivers", http.StatusOK, rec.Body.Bytes())
+}

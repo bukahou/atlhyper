@@ -344,6 +344,8 @@ export const uiJa: UiTranslations = {
       render_failed: "メッセージの内容がないか、生成に失敗しました",
     } satisfies Record<NotifyDeliveryErrorKind, string>,
     showError: "原文",
+    lastDelivery: "直近の送信",
+    neverSent: "まだ送信していません",
     prev: "前へ",
     next: "次へ",
     pageOf: "{from}–{to} 件目（全 {total} 件）",

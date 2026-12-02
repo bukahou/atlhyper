@@ -116,7 +116,6 @@ func (p *AlertPipeline) runSendJobs(jobs []sendJob) []error {
 	return results
 }
 
-
 // 没发出去就放弃的类别（与 channel.SendError* 一起构成送达记录的 error_kind）
 const (
 	errorReceiverDeleted  = "receiver_deleted"

@@ -60,3 +60,8 @@ func (r *notifyDeliveryRepo) DeleteBefore(ctx context.Context, before time.Time)
 }
 
 var _ database.NotifyDeliveryRepository = (*notifyDeliveryRepo)(nil)
+
+func (r *notifyDeliveryRepo) LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error) {
+	query, args := r.dialect.LatestByReceiver()
+	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+}

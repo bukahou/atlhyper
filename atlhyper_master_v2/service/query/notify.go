@@ -30,6 +30,7 @@ type NotifyAlertReader interface {
 type NotifyDeliveryReader interface {
 	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
 	Count(ctx context.Context, opts database.NotifyDeliveryQueryOpts) (int, error)
+	LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error)
 }
 
 // NotifyReceiverReader 接收人（只读）
@@ -106,7 +107,22 @@ func (q *NotifyQuery) ListNotifyReceivers(ctx context.Context) ([]model.NotifyRe
 	if err != nil {
 		return nil, err
 	}
-	return convert.NotifyReceiverItems(receivers), nil
+	items := convert.NotifyReceiverItems(receivers)
+	// 「最近一次」：发送记录里每个接收人最近的一条
+	latest, err := q.notify.Deliveries.LatestByReceiver(ctx)
+	if err != nil {
+		return nil, err
+	}
+	byReceiver := make(map[int64]*database.NotifyDelivery, len(latest))
+	for _, d := range latest {
+		byReceiver[d.ReceiverID] = d
+	}
+	for i := range items {
+		if d := byReceiver[items[i].ID]; d != nil {
+			items[i].LastDelivery = &model.NotifyReceiverLastDelivery{At: d.CreatedAt.UTC().Format(time.RFC3339), Status: d.Status, ErrorKind: d.ErrorKind}
+		}
+	}
+	return items, nil
 }
 
 // GetNotifyReceiver 单个接收人；不存在时返回 (nil, nil)

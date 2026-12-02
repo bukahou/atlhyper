@@ -644,6 +644,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/receivers:
+    get:
+      operationId: listNotifyReceivers
+      summary: 接收人（不含凭据，只说明是否已配置）与「最近一次」发给它的结果
+      x-permission: notify.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotifyReceiverList'
   /api/v2/notify/conditions:
     get:
       operationId: listAlertConditions
@@ -4942,6 +4954,70 @@ components:
             at:
               type: string
               nullable: true
+    NotifyReceiverList:
+      type: object
+      additionalProperties: false
+      required: [message, data, total]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotifyReceiver'
+        total:
+          type: integer
+    NotifyReceiver:
+      type: object
+      additionalProperties: false
+      required: [id, name, type, enabled, createdAt, updatedAt, lastDelivery]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type:
+          type: string
+          enum: [slack, email]
+        enabled:
+          type: boolean
+        slack:
+          type: object
+          additionalProperties: false
+          required: [webhookConfigured]
+          description: 只说明是否已配置，不给地址
+          properties:
+            webhookConfigured:
+              type: boolean
+        email:
+          type: object
+          additionalProperties: false
+          required: [toAddresses]
+          properties:
+            toAddresses:
+              type: array
+              items:
+                type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+        lastDelivery:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [at, status, errorKind]
+          description: 最近一次发给它的结果；还没发过为 null
+          properties:
+            at:
+              type: string
+            status:
+              type: string
+              enum: [pending, success, failed, abandoned, no-receiver]
+            errorKind:
+              type: string
+              enum: ["", timeout, unreachable, rejected, auth, config, other, receiver_deleted, receiver_disabled, render_failed]
     NotifyDeliveryList:
       type: object
       additionalProperties: false

@@ -68,6 +68,15 @@ type NotifyReceiver struct {
 	Email     *NotifyEmailConfig `json:"email,omitempty"`
 	CreatedAt string             `json:"createdAt"`
 	UpdatedAt string             `json:"updatedAt"`
+	// LastDelivery 最近一次发给它的结果（列表里给）；还没发过为 null
+	LastDelivery *NotifyReceiverLastDelivery `json:"lastDelivery"`
+}
+
+// NotifyReceiverLastDelivery 接收人「最近一次」
+type NotifyReceiverLastDelivery struct {
+	At        string `json:"at"`
+	Status    string `json:"status"`    // 同发送记录
+	ErrorKind string `json:"errorKind"` // 同发送记录；没有失败为空串
 }
 
 // NotifySlackConfig Slack 接收人的可见配置

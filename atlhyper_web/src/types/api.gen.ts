@@ -317,6 +317,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/receivers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 接收人（不含凭据，只说明是否已配置）与「最近一次」发给它的结果 */
+        get: operations["listNotifyReceivers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/conditions": {
         parameters: {
             query?: never;
@@ -2198,6 +2215,36 @@ export interface components {
                 status: components["schemas"]["FreshnessStatus"];
                 at: string | null;
             };
+        };
+        NotifyReceiverList: {
+            message: string;
+            data: components["schemas"]["NotifyReceiver"][];
+            total: number;
+        };
+        NotifyReceiver: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @enum {string} */
+            type: "slack" | "email";
+            enabled: boolean;
+            /** @description 只说明是否已配置，不给地址 */
+            slack?: {
+                webhookConfigured: boolean;
+            };
+            email?: {
+                toAddresses: string[];
+            };
+            createdAt: string;
+            updatedAt: string;
+            /** @description 最近一次发给它的结果；还没发过为 null */
+            lastDelivery: {
+                at: string;
+                /** @enum {string} */
+                status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
+                /** @enum {string} */
+                errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
+            } | null;
         };
         NotifyDeliveryList: {
             message: string;
@@ -6003,6 +6050,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    listNotifyReceivers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotifyReceiverList"];
                 };
             };
         };

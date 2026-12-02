@@ -71,6 +71,11 @@ func (d *notifyDeliveryDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM notify_deliveries WHERE created_at < ?", []any{utcStamp(before)}
 }
 
+func (d *notifyDeliveryDialect) LatestByReceiver() (string, []any) {
+	return "SELECT " + notifyDeliveryColumns + " FROM notify_deliveries WHERE id IN (" +
+		"SELECT MAX(id) FROM notify_deliveries WHERE receiver_id != 0 GROUP BY receiver_id)", nil
+}
+
 func (d *notifyDeliveryDialect) ScanRow(rows *sql.Rows) (*database.NotifyDelivery, error) {
 	delivery := &database.NotifyDelivery{}
 	var nextAttemptAt sql.NullString

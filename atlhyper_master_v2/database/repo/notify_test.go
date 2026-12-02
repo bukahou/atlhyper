@@ -465,3 +465,31 @@ func TestNotifySilence_CreateExpireAndCleanup(t *testing.T) {
 		t.Errorf("应清理 1 条过期已久的静默，实际 %d (%v)", deleted, err)
 	}
 }
+
+// 每个接收人最近的一条（没有接收人的不算）；事件编号与失败类别读得回来
+func TestNotifyDelivery_LatestByReceiver(t *testing.T) {
+	db := openNotifyTestDB(t)
+	ctx := t.Context()
+	rows := []*database.NotifyDelivery{
+		{BatchID: "b1", Fingerprint: "incident:a", AlertTitle: "t", ReceiverID: 1, Kind: "firing", Status: database.NotifyDeliverySuccess, CreatedAt: notifyT0, UpdatedAt: notifyT0},
+		{BatchID: "b2", Fingerprint: "incident:b", AlertTitle: "t", ReceiverID: 1, Kind: "firing", Status: database.NotifyDeliveryFailed, ErrorKind: "timeout", IncidentID: "b", CreatedAt: notifyT0.Add(time.Minute), UpdatedAt: notifyT0},
+		{BatchID: "b3", Fingerprint: "incident:c", AlertTitle: "t", ReceiverID: 2, Kind: "firing", Status: database.NotifyDeliverySuccess, CreatedAt: notifyT0, UpdatedAt: notifyT0},
+		{BatchID: "b4", Fingerprint: "incident:d", AlertTitle: "t", Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyT0.Add(time.Hour), UpdatedAt: notifyT0},
+	}
+	for _, d := range rows {
+		if err := db.NotifyDelivery.Create(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	latest, err := db.NotifyDelivery.LatestByReceiver(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[int64]*database.NotifyDelivery{}
+	for _, d := range latest {
+		got[d.ReceiverID] = d
+	}
+	if len(latest) != 2 || got[1].BatchID != "b2" || got[1].ErrorKind != "timeout" || got[1].IncidentID != "b" || got[2].BatchID != "b3" {
+		t.Errorf("%+v", latest)
+	}
+}

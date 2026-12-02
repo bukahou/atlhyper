@@ -113,16 +113,8 @@ export interface NotifyEmailRecipients {
 /**
  * 接收人（列表项）。凭据只写不读：Webhook 地址永不返回，只返回「是否已配置」。
  */
-export interface NotifyReceiver {
-  id: number;
-  name: string;
-  type: NotifyReceiverType;
-  enabled: boolean;
-  slack?: { webhookConfigured: boolean };
-  email?: NotifyEmailRecipients;
-  createdAt: string;
-  updatedAt: string;
-}
+/** 一个接收人（由 api/openapi.yaml 生成）：不含凭据；lastDelivery 是最近一次发给它的结果 */
+export type NotifyReceiver = components["schemas"]["NotifyReceiver"];
 
 /**
  * 新建 / 修改接收人的请求体。

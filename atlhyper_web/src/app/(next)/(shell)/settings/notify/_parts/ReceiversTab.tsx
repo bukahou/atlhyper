@@ -81,7 +81,7 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
               { key: "type", header: n.receivers.type, width: "70px" },
               { key: "target", header: n.receivers.target, width: "minmax(160px,1.4fr)" },
               { key: "enabled", header: n.receivers.enabled, width: "50px" },
-              { key: "updated", header: n.receivers.updatedAt, width: "minmax(100px,.8fr)" },
+              { key: "last", header: u.lastDelivery, width: "minmax(140px,1fr)" },
               { key: "ops", header: "", width: "minmax(200px,auto)", align: "right" },
             ]}
             rows={receivers.map((r) => ({
@@ -96,7 +96,13 @@ function ReceiversView({ smtp, receivers, real, onEdit, onEditSmtp, onDelete }: 
                     <span className="mono">{(r.email?.toAddresses ?? []).join(", ")}</span>
                   ),
                 enabled: <Switch on={r.enabled} label={r.enabled ? t.ui.common.enabled : t.ui.common.disabled} onChange={real ? (v) => toggle(r, v) : undefined} />,
-                updated: <span className="mut2">{shortDateTime(r.updatedAt, now)}</span>,
+                last: r.lastDelivery ? (
+                  <span className={r.lastDelivery.status === "failed" || r.lastDelivery.status === "abandoned" ? "t-warn" : "mut2"}>
+                    {[shortDateTime(r.lastDelivery.at, now), n.deliveries.statusLabel[r.lastDelivery.status], r.lastDelivery.errorKind ? u.errorKinds[r.lastDelivery.errorKind] : ""].filter(Boolean).join(" · ")}
+                  </span>
+                ) : (
+                  <span className="mut2">{u.neverSent}</span>
+                ),
                 ops: real ? (
                   <span className="row" style={{ justifyContent: "flex-end" }}>
                     <Btn small onClick={() => test.mutate(r.id, { onSuccess: () => toast(n.receivers.testSent), onError: failure })}>{n.receivers.test}</Btn>
