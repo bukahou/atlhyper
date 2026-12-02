@@ -59,6 +59,11 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
           ))}
         </ol>
       )}
+      {turn.notices.map((n) => (
+        <p key={n} className="th-meta">
+          {s.notices[n]}
+        </p>
+      ))}
       {(turn.answer || live || turn.figures.length > 0) && (
         <article className="ans">
           <h2>{s.answer}</h2>

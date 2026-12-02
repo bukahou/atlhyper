@@ -45,8 +45,8 @@ export interface Message {
 }
 
 // 流式渲染段
-/** 流里的提示代码（文案在 i18n aiChatPage.notice） */
-type StreamNotice = "historyTrimmed" | "toolCallsCapped";
+/** 流里的提示代码（文案在 i18n ui.ask.thread.notices） */
+export type StreamNotice = "historyTrimmed" | "toolCallsCapped";
 
 // 流式渲染段（对齐后端 ai.ChatChunk）
 export interface StreamSegment {

@@ -60,6 +60,10 @@ export const askZh = {
     running: "正在查…",
     failed: "执行失败",
     answer: "结论",
+    notices: {
+      historyTrimmed: "较早的对话已按轮省略，以适应模型的上下文长度",
+      toolCallsCapped: "这一轮要查的地方超过上限，只查了前几处",
+    },
     stopped: "已停止生成。",
     notFound: "找不到这个调查。",
     usage: "{rounds} 轮 · {tools} 次查询 · {tokens} tokens",

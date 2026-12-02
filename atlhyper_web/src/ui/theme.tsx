@@ -2,15 +2,16 @@
 
 /**
  * 新界面的深色 / 浅色。默认深色（设计定的是深色为主），选过的存在 localStorage。
- * 主题写在 <html data-theme>，令牌在 ui/styles/app.css 里按它切换。
+ * 主题写在 <html data-theme>，令牌在 ui/styles/app.css 里按它切换；首次绘制前由 theme-boot.ts 的脚本先设好。
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";
+import { UI_THEME_STORAGE_KEY } from "./theme-boot";
 
 export type UiTheme = "dark" | "light";
 
 export const uiThemeStore = createLocalPreferenceStore<UiTheme>({
-  storageKey: "atlhyper-ui-theme",
+  storageKey: UI_THEME_STORAGE_KEY,
   parse: (raw) => (raw === "light" ? "light" : "dark"),
   serverValue: "dark",
 });

@@ -40,6 +40,15 @@ describe("liveTurn", () => {
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
+    expect(t.notices).toEqual([]);
+  });
+  it("后端给的提示收进这一轮，不重复", () => {
+    const t = liveTurn("q", "t", [
+      { type: "notice", round: 2, notice: "historyTrimmed" },
+      { type: "notice", round: 3, notice: "historyTrimmed" },
+      { type: "notice", round: 3, notice: "toolCallsCapped" },
+    ]);
+    expect(t.notices).toEqual(["historyTrimmed", "toolCallsCapped"]);
   });
 });
 

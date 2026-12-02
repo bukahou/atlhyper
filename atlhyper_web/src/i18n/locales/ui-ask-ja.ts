@@ -61,6 +61,10 @@ export const askJa: typeof askZh = {
     running: "調査中…",
     failed: "実行に失敗",
     answer: "結論",
+    notices: {
+      historyTrimmed: "モデルのコンテキスト長に収めるため、古い会話をターン単位で省略しました",
+      toolCallsCapped: "このラウンドで調べる箇所が上限を超えたため、先頭のいくつかだけ調べました",
+    },
     stopped: "生成を停止しました。",
     notFound: "この調査は見つかりません。",
     usage: "{rounds} ラウンド · 照会 {tools} 回 · {tokens} tokens",
