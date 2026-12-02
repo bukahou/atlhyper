@@ -48,14 +48,6 @@ export type AuditLogItem = components["schemas"]["AuditLog"];
 export type AuditActionName = components["schemas"]["AuditActionName"];
 export type AuditResourceName = components["schemas"]["AuditResourceName"];
 
-// 认证状态
-export interface AuthState {
-  token: string | null;
-  user: UserInfo | null;
-  clusterIds: string[];
-  isAuthenticated: boolean;
-}
-
 // 角色常量（0 = 成员：与访客权限完全相同）
 export const UserRole = {
   MEMBER: 0,
@@ -63,8 +55,6 @@ export const UserRole = {
   OPERATOR: 2,
   ADMIN: 3,
 } as const;
-
-export type UserRoleType = typeof UserRole[keyof typeof UserRole];
 
 // 权限（与后端 middleware/permission.go 一一对应，由 /api/v2/auth/me 下发）
 export type Permission =
@@ -84,7 +74,7 @@ export interface AuthMe {
 }
 
 // 完整权限表（GET /api/v2/auth/permissions）：某一级拥有 minLevel <= 该级的全部权限
-export interface PermissionTableRow {
+interface PermissionTableRow {
   permission: Permission;
   minLevel: number;
 }

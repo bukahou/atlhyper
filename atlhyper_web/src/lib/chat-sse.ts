@@ -13,7 +13,7 @@ export type ChatStreamFailure =
   | { kind: "interrupted" } // 没收到 done / error 就断开
   | { kind: "network"; message: string }; // 请求本身没发出去或连接出错
 
-export interface ChatStreamHandlers {
+interface ChatStreamHandlers {
   onSegment: (segment: StreamSegment) => void;
   onDone: (stats?: ChatStats) => void;
 }
@@ -68,7 +68,7 @@ export async function readChatStream(
 }
 
 /** 生成失败提示用到的文案（取自 t.aiChatPage.streamErrors） */
-export interface ChatStreamFailureTexts {
+interface ChatStreamFailureTexts {
   unauthorized: string;
   forbidden: string;
   rateLimited: string;

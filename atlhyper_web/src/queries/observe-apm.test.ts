@@ -15,10 +15,10 @@ const datasource = vi.hoisted(() => ({
 }));
 vi.mock("./apm-fetch", () => datasource);
 
-import { toTimeRangeParams } from "@/lib/time-range";
+import type { TimeRangeParams } from "@/lib/time-range";
 import { apmCorrelationsQuery, apmServiceSeriesQuery, apmTraceDetailQuery, apmTracesQuery } from "./observe-apm";
 
-const lastHour = toTimeRangeParams({ mode: "preset", preset: "1h" });
+const lastHour: TimeRangeParams = { since: "1h" };
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();

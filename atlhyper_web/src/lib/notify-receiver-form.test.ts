@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NotifyReceiver } from "@/types/notify";
 import {
-  receiverCredentialFromForm,
   receiverFormFrom,
   receiverFormProblems,
   receiverSettingsFromForm,
@@ -87,14 +86,13 @@ describe("receiverFormProblems", () => {
   });
 });
 
-describe("receiverSettingsFromForm / receiverCredentialFromForm", () => {
-  it("Slack：设置里没有 Webhook 地址，地址单独作为凭据取出（去掉首尾空白）", () => {
+describe("receiverSettingsFromForm", () => {
+  it("Slack：设置里没有 Webhook 地址", () => {
     const draft = { ...receiverFormFrom(null), name: " 值班频道 ", webhookUrl: " https://hooks.example.com/x " };
     expect(receiverSettingsFromForm(draft)).toEqual({ name: "值班频道", type: "slack", enabled: true });
-    expect(receiverCredentialFromForm(draft)).toBe("https://hooks.example.com/x");
   });
 
-  it("邮件：设置里只有收件人；没有凭据", () => {
+  it("邮件：设置里只有收件人", () => {
     const draft = { ...receiverFormFrom(emailReceiver), webhookUrl: "https://hooks.example.com/leftover" };
     expect(receiverSettingsFromForm(draft)).toEqual({
       name: "运维邮件",
@@ -102,11 +100,5 @@ describe("receiverSettingsFromForm / receiverCredentialFromForm", () => {
       enabled: true,
       email: { toAddresses: ["a@example.com"] },
     });
-    // 切换过类型时 Slack 那一半留着的地址不会被当成邮件的凭据发出去
-    expect(receiverCredentialFromForm(draft)).toBe("");
-  });
-
-  it("编辑 Slack 时凭据留空：取出空串（接口约定 = 保持原值）", () => {
-    expect(receiverCredentialFromForm(receiverFormFrom(slackReceiver))).toBe("");
   });
 });

@@ -43,7 +43,7 @@ export function signalReasonText(signal: IncidentSignal, reason: string): string
   return signal === "workload_unavailable" ? `${reason}%` : reason;
 }
 
-export interface HeadlineInput {
+interface HeadlineInput {
   headline: IncidentHeadline | null;
   impact: IncidentImpact;
   /** 主体类型的原值（deployment 等），用来决定成员的叫法 */
@@ -111,7 +111,7 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
 }
 
 /** 结论第一行用到的事件字段 */
-export interface VerdictMetaSource {
+interface VerdictMetaSource {
   state: string;
   durationS: number;
   startedAt: string;
@@ -141,7 +141,7 @@ export function verdictMetaParts(
 }
 
 /** 证据卡左侧色条：直接表明「坏了」的信号红色，指标类橙色，旁证灰色 */
-export type EvidenceTone = "red" | "amber" | "gray";
+type EvidenceTone = "red" | "amber" | "gray";
 
 const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
@@ -162,7 +162,7 @@ export function evidenceTone(signal: IncidentSignal): EvidenceTone {
 }
 
 /** 成员状态徽标的配色分组：K8s 原样的状态字符串 → 正常 / 过渡中 / 异常 */
-export type MemberStatusTone = "ok" | "pending" | "bad";
+type MemberStatusTone = "ok" | "pending" | "bad";
 
 const OK_STATUSES = new Set(["Running", "Ready", "Succeeded", "Completed", "Active"]);
 const PENDING_STATUSES = new Set(["Pending", "ContainerCreating", "PodInitializing", "Terminating"]);

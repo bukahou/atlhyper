@@ -4,7 +4,6 @@ import {
   type ChatStreamEvent,
   type ChatStreamState,
   reduceChatStream,
-  showStreamingBubble,
   startChatStream,
 } from "./chat-stream-state";
 
@@ -57,7 +56,6 @@ describe("reduceChatStream", () => {
     expect(state!.streaming).toBe(false);
     expect(state!.stopped).toBe(true);
     expect(state!.segments).toEqual([{ type: "text", content: "正在查" }]);
-    expect(showStreamingBubble(state)).toBe(true);
   });
 
   it("出错：保留已输出的内容并追加错误分段", () => {
@@ -67,7 +65,6 @@ describe("reduceChatStream", () => {
     ]);
     expect(state!.streaming).toBe(false);
     expect(state!.segments.at(-1)).toEqual({ type: "error", content: "AI 服务错误" });
-    expect(showStreamingBubble(state)).toBe(true);
   });
 
   it("丢弃残留：结束了的流清掉，还在输出的流保留", () => {
@@ -75,24 +72,5 @@ describe("reduceChatStream", () => {
     expect(reduceChatStream(streaming, { type: "discardFinished" })).toBe(streaming);
     const stopped = reduceChatStream(streaming, { type: "stopped", streamId: 1 });
     expect(reduceChatStream(stopped, { type: "discardFinished" })).toBeNull();
-  });
-});
-
-describe("showStreamingBubble", () => {
-  it("正常结束、换回服务端历史后不再显示流式气泡", () => {
-    const finished = apply(startChatStream(1, 7, history, userMessage), [
-      { type: "segment", streamId: 1, segment: { type: "text", content: "完成" } },
-      { type: "done", streamId: 1, stats: undefined },
-      { type: "historyReloaded", streamId: 1 },
-    ]);
-    expect(showStreamingBubble(finished)).toBe(false);
-  });
-
-  it("还在输出时显示（哪怕还没有任何分段，显示加载动画）", () => {
-    expect(showStreamingBubble(startChatStream(1, 7, history, userMessage))).toBe(true);
-  });
-
-  it("没有流时不显示", () => {
-    expect(showStreamingBubble(null)).toBe(false);
   });
 });

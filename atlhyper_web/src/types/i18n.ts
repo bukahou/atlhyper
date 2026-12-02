@@ -9,7 +9,7 @@ import type { NotificationsTranslations } from "./i18n-notify";
 import type { IncidentDetailTranslations, IncidentGroupingTranslations } from "./i18n-incident";
 
 // Roles 页面翻译
-export interface RolesTranslations {
+interface RolesTranslations {
   pageDescription: string;
   // 角色（名称 + 描述，按等级 0-3）
   memberName: string;
@@ -34,7 +34,7 @@ export interface RolesTranslations {
 }
 
 // 集群管理页（集群注册表与 Agent 令牌）翻译
-export interface ClusterRegistryTranslations {
+interface ClusterRegistryTranslations {
   pageDescription: string;
   demoHint: string;
   // 表头
@@ -110,7 +110,7 @@ export interface ClusterRegistryTranslations {
 }
 
 // 服务账号管理页（服务账号与访问令牌）翻译
-export interface ServiceAccountsTranslations {
+interface ServiceAccountsTranslations {
   pageDescription: string;
   demoHint: string;
   createAccount: string;
@@ -202,7 +202,7 @@ export interface ServiceAccountsTranslations {
 export type { NotificationsTranslations } from "./i18n-notify";
 
 // Commands 页面翻译
-export interface CommandsTranslations {
+interface CommandsTranslations {
   pageDescription: string;
   searchPlaceholder: string;
   allSources: string;
@@ -246,7 +246,7 @@ export interface CommandsTranslations {
 }
 
 // AI Settings 页面翻译
-export interface AISettingsPageTranslations {
+interface AISettingsPageTranslations {
   // 页面标题
   pageTitle: string;
   pageDescription: string;
@@ -371,7 +371,7 @@ export interface AISettingsPageTranslations {
 }
 
 // AI Chat 页面翻译
-export interface AIChatPageTranslations {
+interface AIChatPageTranslations {
   // 状态页面
   loading: string;
   checkingConfig: string;
@@ -493,7 +493,7 @@ export interface AIChatPageTranslations {
 }
 
 // AIOps 翻译
-export interface AIOpsTranslations {
+interface AIOpsTranslations {
   // 页面标题
   riskDashboard: string;
   incidents: string;
@@ -730,7 +730,7 @@ export interface AIOpsTranslations {
 }
 
 // GitHub 集成页面翻译（/settings/github）
-export interface GitHubPageTranslations {
+interface GitHubPageTranslations {
   pageTitle: string;
   pageDescription: string;
   // 连接状態

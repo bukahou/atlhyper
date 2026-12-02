@@ -2,7 +2,7 @@
  * QueryView 显示哪一种状态的判定（纯函数，便于单测）
  */
 
-export type ViewState = "no-cluster" | "loading" | "error" | "stale" | "empty" | "ready";
+type ViewState = "no-cluster" | "loading" | "error" | "stale" | "empty" | "ready";
 
 export interface ViewStateInput {
   /** 这块内容是否按集群取数 */

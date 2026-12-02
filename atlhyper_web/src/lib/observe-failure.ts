@@ -2,7 +2,7 @@ import type { components } from "@/types/api.gen";
 import type { ObserveFailureTranslations } from "@/types/i18n";
 
 /** 观测查询失败的类别，由 api/openapi.yaml 生成（后端 model_v3/command/result_code.go 与之核对） */
-export type ObserveFailureCode = components["schemas"]["ObserveFailureCode"];
+type ObserveFailureCode = components["schemas"]["ObserveFailureCode"];
 
 /** 运行时要逐个比对的取值；satisfies 保证这里只有规格里的取值，下面 switch 的穷尽检查保证一个不漏 */
 const OBSERVE_FAILURE_CODES = [

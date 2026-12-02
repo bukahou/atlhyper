@@ -14,7 +14,7 @@ export interface CommandOutcome {
   code?: string;
 }
 
-export interface WaitOptions {
+interface WaitOptions {
   intervalMs?: number;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -62,7 +62,7 @@ export async function waitForCommand(
 }
 
 /** 生成提示用到的文案（取自 t.commands） */
-export interface OutcomeTexts {
+interface OutcomeTexts {
   outcomeFailed: string;
   outcomeStillRunning: string;
   statuses: { failed: string; timeout: string };

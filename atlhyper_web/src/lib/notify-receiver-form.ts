@@ -8,7 +8,7 @@ import type { NotifyReceiverProblemKey } from "@/types/i18n-notify";
 import type { NotifyReceiver, NotifyReceiverType } from "@/types/notify";
 
 /** 表单里正在编辑的接收人。两种类型的字段都留着：切换类型时已填的内容不丢 */
-export interface ReceiverFormDraft {
+interface ReceiverFormDraft {
   name: string;
   type: NotifyReceiverType;
   enabled: boolean;
@@ -53,9 +53,4 @@ export function receiverSettingsFromForm(draft: ReceiverFormDraft): NotifyReceiv
   const name = draft.name.trim();
   if (draft.type === "slack") return { name, type: "slack", enabled: draft.enabled };
   return { name, type: "email", enabled: draft.enabled, email: { toAddresses: draft.recipients } };
-}
-
-/** 草稿里的凭据明文：Slack 的 Webhook 地址（去掉首尾空白）；邮件接收人没有凭据，为空串 */
-export function receiverCredentialFromForm(draft: ReceiverFormDraft): string {
-  return draft.type === "slack" ? draft.webhookUrl.trim() : "";
 }

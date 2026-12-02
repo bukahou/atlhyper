@@ -40,7 +40,7 @@ export interface NotifyPolicy {
 
 export type NotifyAlertStatus = "firing" | "resolved";
 /** 告警最近一次变化 */
-export type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved";
+type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved";
 
 export interface NotifyAlert {
   fingerprint: string;
@@ -68,7 +68,7 @@ export interface NotifyAlert {
 }
 
 /** 说明类消息的种类：事件处理过程中的一步（与后端 aiops.ActivityKinds 一一对应） */
-export type NotifyNoticeKind =
+type NotifyNoticeKind =
   | "owner_claimed"
   | "owner_handed_off"
   | "owner_released"
@@ -104,12 +104,6 @@ export interface NotifyDelivery {
   lastError: string;
   createdAt: string;
   updatedAt: string;
-}
-
-/** 一页结果：列表 + 符合条件的总数 */
-export interface NotifyPage<T> {
-  items: T[];
-  total: number;
 }
 
 // ============================================================
