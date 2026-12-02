@@ -7823,6 +7823,7 @@ components:
       - changes.none_in_window
       - changes.deploy_before_onset
       - changes.no_deploy_24h
+      - changes.recording_gap
       - slo.none
       - slo.ok
       - slo.breaching

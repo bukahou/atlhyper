@@ -21,8 +21,10 @@ const (
 var deployActions = map[string]bool{command.ActionUpdateImage: true, command.ActionSetResources: true, command.ActionRestart: true}
 
 // WithChanges 把时间轴内的变更放进链，并给出关于变更的结论。
-// items 要覆盖事件开始前 24 小时到时间轴终点；rootOnset 为源头开始出问题的时刻（没有时用事件开始），rootNS 为源头的命名空间
-func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string) {
+// items 要覆盖事件开始前 24 小时到时间轴终点；rootOnset 为源头开始出问题的时刻（没有时用事件开始），rootNS 为源头的命名空间。
+// recordingSince 为 AtlHyper 这次开始记录变更的时刻（零值 = 不知道）：落在回看范围里说明中间重启过，
+// 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
+func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time) {
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	to, _ := time.Parse(time.RFC3339, c.Window.To)
 	onset := startedAt
@@ -57,7 +59,8 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	if len(c.Changes) > maxChainChanges {
 		c.Changes = c.Changes[:maxChainChanges]
 	}
-	if len(c.Changes) == 0 {
+	gap := !recordingSince.IsZero() && recordingSince.After(startedAt.Add(-deployLookback)) && !recordingSince.After(to.Add(time.Minute))
+	if len(c.Changes) == 0 && !gap {
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoneInWindow, nil))
 	}
 	switch {
@@ -66,6 +69,8 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 			"namespace": lastDeploy.Entity.Namespace, "name": lastDeploy.Entity.Name, "at": lastDeploy.At,
 			"minutes": int(onset.Sub(lastDeployAt).Minutes()),
 		}))
+	case gap:
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesRecordingGap, map[string]any{"at": recordingSince.UTC().Format(time.RFC3339)}))
 	case !deployIn24h:
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoDeploy24h, nil))
 	}

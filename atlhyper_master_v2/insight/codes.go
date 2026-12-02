@@ -178,6 +178,7 @@ const (
 	CodeChangesNoneInWindow      = "changes.none_in_window"      // {}：这段时间里没有变更
 	CodeChangesDeployBeforeOnset = "changes.deploy_before_onset" // {namespace, name, at, minutes}：源头开始前不久同命名空间有发布
 	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
+	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
 	// SLO 页
 	CodeSLONone      = "slo.none"      // {}：还没有入口
 	CodeSLOOK        = "slo.ok"        // {total}
@@ -279,7 +280,7 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
-		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h,
+		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,

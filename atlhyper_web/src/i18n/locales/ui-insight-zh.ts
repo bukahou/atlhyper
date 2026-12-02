@@ -131,6 +131,7 @@ export const insightZh = {
     "changes.none_in_window": "这段时间里没有变更和作业。",
     "changes.deploy_before_onset": "源头开始前 {minutes} 分钟，{namespace}/{name} 刚发布过（{at}），先看这次发布。",
     "changes.no_deploy_24h": "开始前 24 小时里没有发布，不像是发布引起的。",
+    "changes.recording_gap": "{at} AtlHyper 重启过：之前停机的那段时间，改配置、扩缩容可能没记下，不能断定这段时间没有变更。",
     "slo.none": "还没有对外入口的 SLO 数据。",
     "slo.ok": "{total} 个入口都达标。",
     "slo.breaching": "{total} 个入口里有 {count} 个没达标，最差的是 {host}。",

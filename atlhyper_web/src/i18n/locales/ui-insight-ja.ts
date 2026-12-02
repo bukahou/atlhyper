@@ -130,6 +130,7 @@ export const insightJa: typeof insightZh = {
     "changes.none_in_window": "この間に変更やジョブはありません。",
     "changes.deploy_before_onset": "起点の {minutes} 分前に {namespace}/{name} がデプロイされています（{at}）。まずこのデプロイを確認してください。",
     "changes.no_deploy_24h": "開始前 24 時間にデプロイはなく、デプロイが原因ではなさそうです。",
+    "changes.recording_gap": "{at} に AtlHyper が再起動しました。停止中の設定変更やスケールは記録されていない可能性があり、この間に変更がなかったとは言えません。",
     "slo.none": "外部向けの入口の SLO データはまだありません。",
     "slo.ok": "{total} 個の入口がすべて目標を満たしています。",
     "slo.breaching": "{total} 個の入口のうち {count} 個が目標を下回っています。最も悪いのは {host} です。",

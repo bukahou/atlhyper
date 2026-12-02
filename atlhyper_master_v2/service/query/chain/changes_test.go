@@ -32,7 +32,7 @@ func TestWithChanges(t *testing.T) {
 		change(changes.KindRollout, "other", "x", t0.Add(-20*time.Hour), "{}"),                    // 24 小时内、别的命名空间
 		change(changes.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
 	}
-	WithChanges(c, items, &onset, t0, "shop")
+	WithChanges(c, items, &onset, t0, "shop", time.Time{})
 	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" {
 		t.Errorf("时间轴内只有调副本那一条（起点前 10 分钟的发布在时间轴外，只进结论）：%+v", c.Changes)
 	}
@@ -42,15 +42,32 @@ func TestWithChanges(t *testing.T) {
 	}
 
 	quiet := &model.IncidentChain{Window: c.Window}
-	WithChanges(quiet, nil, &onset, t0, "shop")
+	WithChanges(quiet, nil, &onset, t0, "shop", time.Time{})
 	if got := codes(quiet.ChangeSummary); len(got) != 2 || got[0] != insight.CodeChangesNoneInWindow || got[1] != insight.CodeChangesNoDeploy24h || quiet.Changes == nil {
 		t.Errorf("什么都没有：%v %+v", got, quiet.Changes)
 	}
 
 	// 方案换镜像也算发布
 	img := &model.IncidentChain{Window: c.Window}
-	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop")
+	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop", time.Time{})
 	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset {
 		t.Errorf("AtlHyper 换镜像：%v", got)
+	}
+}
+
+// 时间段里 AtlHyper 重启过（记录可能有缺口）：不说「没有变更」「没有发布」，改说重启过；点名的发布照常
+func TestWithChanges_RecordingGap(t *testing.T) {
+	onset := t0
+	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
+	quiet := &model.IncidentChain{Window: window}
+	WithChanges(quiet, nil, &onset, t0, "shop", t0.Add(-3*time.Hour))
+	if got := codes(quiet.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesRecordingGap || quiet.ChangeSummary[0].Params["at"] != t0.Add(-3*time.Hour).UTC().Format(time.RFC3339) {
+		t.Errorf("重启过：%v %+v", got, quiet.ChangeSummary)
+	}
+	// 重启在开始前 24 小时之外：照常下结论
+	old := &model.IncidentChain{Window: window}
+	WithChanges(old, nil, &onset, t0, "shop", t0.Add(-30*time.Hour))
+	if got := codes(old.ChangeSummary); len(got) != 2 {
+		t.Errorf("重启早于回看范围：%v", got)
 	}
 }
