@@ -94,7 +94,7 @@ export default function IncidentDetailPage() {
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} />
-      <NextStepsCard incidentId={id} />
+      <NextStepsCard incidentId={id} recovered={!live} />
       <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
       <IncidentEvidenceCard detail={x} />
       <IncidentMembersCard detail={x} />

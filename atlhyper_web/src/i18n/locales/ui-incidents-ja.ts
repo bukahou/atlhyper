@@ -72,6 +72,10 @@ export const incidentsJa: typeof incidentsZh = {
   },
   plans: {
     title: "次の一手",
+    titleDone: "実施したこと",
+    hintDone: "このインシデントで実行したプランと結果",
+    noneDone: "このインシデントで実行したプランはありません。",
+    others: "その他の方法（調査が挙げた、直接実行できない提案）",
     hint: "AtlHyper が提案する具体的な変更です。承認すると AtlHyper が実行してしばらく監視し、目標に届かなければ自動で元に戻します",
     none: "すぐ実行できる変更はまだありません。調査で具体的な変更が提案されると、ここに表示されます。",
     steps: { proposed: "プランを作成", approve: "承認待ち", execute: "実行", watch: "{m} 分間監視" },

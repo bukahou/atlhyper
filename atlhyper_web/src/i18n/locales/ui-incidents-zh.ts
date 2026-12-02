@@ -70,6 +70,10 @@ export const incidentsZh = {
   },
   plans: {
     title: "下一步",
+    titleDone: "做了什么",
+    hintDone: "这起事件里执行过的方案和结果",
+    noneDone: "这起事件里没有执行过方案。",
+    others: "其它办法（调查给的、没法直接执行的建议）",
     hint: "AtlHyper 给出的具体改动：批准后由它执行，盯一段时间，没达标会自动改回去",
     none: "还没有能直接执行的改动。调查给出具体改动后会出现在这里。",
     steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行", watch: "盯 {m} 分钟" },
