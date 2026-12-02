@@ -49,11 +49,18 @@ export function getPodList(params: PodListParams, signal?: AbortSignal) {
  * 获取 Pod 日志（需要 Operator 权限）
  * POST /api/v2/ops/pods/logs
  */
+/** 日志与这次实际读的是哪个容器；containers 主容器在前，restarts 为 0 的没有「上一次运行」 */
+export interface PodLogsView {
+  logs: string;
+  container: string;
+  previous: boolean;
+  tailLines: number;
+  containers: { name: string; restarts: number }[];
+}
+
 interface PodLogsResponse {
   message: string;
-  data?: {
-    logs: string;
-  };
+  data?: PodLogsView;
 }
 
 export function getPodLogs(data: {
@@ -62,6 +69,7 @@ export function getPodLogs(data: {
   Pod: string;
   Container?: string;
   TailLines?: number;
+  Previous?: boolean;
 }, signal?: AbortSignal) {
   return post<PodLogsResponse>(
     "/api/v2/ops/pods/logs",
@@ -71,6 +79,7 @@ export function getPodLogs(data: {
       name: data.Pod,
       container: data.Container,
       tailLines: data.TailLines,
+      previous: data.Previous || undefined,
     },
     signal,
   );

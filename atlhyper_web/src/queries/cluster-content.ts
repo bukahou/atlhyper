@@ -31,6 +31,7 @@ export function podLogsQuery(clusterId: string, stream: PodLogStream | null) {
                 Pod: stream.podName,
                 Container: stream.containerName || undefined,
                 TailLines: stream.tailLines,
+                Previous: stream.previous || undefined,
               },
               signal,
             ),
@@ -43,9 +44,12 @@ export function podLogsQuery(clusterId: string, stream: PodLogStream | null) {
         previous.clusterId === current.clusterId &&
         previous.namespace === current.namespace &&
         previous.name === current.name &&
-        previous.container === current.container;
+        previous.container === current.container &&
+        previous.previous === current.previous;
       return sameContainer ? previousLogs : undefined;
     },
+    // 日志只留在正在看它的弹窗里：关掉就从缓存丢弃
+    gcTime: 0,
     ...COMMAND_BACKED_READ,
   });
 }

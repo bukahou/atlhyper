@@ -323,6 +323,7 @@ button.tr-btn:hover{background:var(--raised)}
 .tabs button b{font:500 11.5px var(--f-mono);color:var(--fg3)}
 button.switch{padding:0;cursor:pointer} button.switch:disabled{cursor:not-allowed;opacity:.6}
 button.chip{cursor:pointer}
+button.chip:disabled{opacity:.45;cursor:not-allowed}
 .btn:disabled{opacity:.55;cursor:not-allowed}
 .ui-toast{background:var(--fg)!important;color:var(--bg)!important;border:0!important;font:500 13.5px var(--f-ui)!important}
 button.pi{background:none;border:0;width:100%;text-align:left;color:inherit;cursor:pointer}

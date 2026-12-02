@@ -43,12 +43,21 @@ export function RestartPodModal({ target, onSubmitted, onClose }: Props) {
 
 const TAILS = [200, 1000] as const;
 
+/** 容器日志：行数、哪个容器（主容器在前）、这次运行还是上一次运行（容器没重启过时没有上一次） */
 export function PodLogsModal({ target, onClose }: { target: NamespacedTarget; onClose: () => void }) {
   const { t } = useI18n();
   const o = t.ui.ops;
   const { clusterId } = useCurrentCluster();
   const [tail, setTail] = useState<(typeof TAILS)[number]>(200);
-  const logs = useQuery(podLogsQuery(clusterId, { namespace: target.namespace, podName: target.name, containerName: "", tailLines: tail }));
+  const [container, setContainer] = useState("");
+  const [previous, setPrevious] = useState(false);
+  const logs = useQuery(podLogsQuery(clusterId, { namespace: target.namespace, podName: target.name, containerName: container, tailLines: tail, previous }));
+  const view = logs.data;
+  const current = view?.containers.find((c) => c.name === view.container);
+  const pickContainer = (name: string) => {
+    setContainer(name);
+    setPrevious(false);
+  };
   return (
     <Modal
       wide
@@ -61,6 +70,24 @@ export function PodLogsModal({ target, onClose }: { target: NamespacedTarget; on
       }
     >
       <div className="row wrap">
+        {(view?.containers.length ?? 0) > 1 && (
+          <label className="sm">
+            {o.logs.container}{" "}
+            <select value={view?.container ?? container} onChange={(e) => pickContainer(e.target.value)} aria-label={o.logs.container}>
+              {view?.containers.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <Chip on={!previous} onClick={() => setPrevious(false)}>
+          {o.logs.current}
+        </Chip>
+        <Chip on={previous} onClick={() => setPrevious(true)} disabled={!current || current.restarts === 0} title={current && current.restarts === 0 ? o.logs.noPrevious : undefined}>
+          {o.logs.previous}
+        </Chip>
         {TAILS.map((n) => (
           <Chip key={n} on={tail === n} onClick={() => setTail(n)}>
             {fill(o.logs.tail, { n })}
@@ -72,7 +99,7 @@ export function PodLogsModal({ target, onClose }: { target: NamespacedTarget; on
       ) : logs.isError ? (
         <Note tone="crit">{fill(o.logs.failed, { reason: o.failed[opsFailure(logs.error)] })}</Note>
       ) : (
-        <div className="codeblk tall">{logs.data || o.logs.empty}</div>
+        <div className="codeblk tall">{logs.data.logs || o.logs.empty}</div>
       )}
       <Note>{o.logs.note}</Note>
     </Modal>

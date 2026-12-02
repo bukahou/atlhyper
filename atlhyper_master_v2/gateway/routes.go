@@ -210,7 +210,7 @@ func (r *Router) registerRoutes() {
 	// 创建 Handlers — 顶层 (package handler)
 	clusterH := handler.NewClusterHandler(r.service)
 	eventH := handler.NewEventHandler(r.service)
-	opsH := handler.NewOpsHandler(r.service)
+	opsH := handler.NewOpsHandler(r.service, r.service)
 
 	// 创建 Handlers — K8s 资源 (package k8s)
 	podH := k8sHandler.NewPodHandler(r.service)

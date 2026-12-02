@@ -63,6 +63,8 @@ export interface PodLogStream {
   /** 空串 = 不指定容器，由后端取默认容器 */
   containerName: string;
   tailLines: number;
+  /** 读上一次运行（被终止前）的日志 */
+  previous: boolean;
 }
 
 /** 某类资源的全部列表查询（不分集群与数据源）。只用来按前缀失效 */
@@ -118,6 +120,7 @@ export const clusterKeys = {
         name: stream?.podName ?? "",
         container: stream?.containerName ?? "",
         tailLines: stream?.tailLines ?? 0,
+        previous: stream?.previous ?? false,
       },
     ] as const,
 };

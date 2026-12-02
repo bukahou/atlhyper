@@ -46,7 +46,7 @@ func TestDeploymentScale_Params(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			ops := &recordingOps{}
-			rec := postOps(t, NewOpsHandler(ops).DeploymentScale, c.body)
+			rec := postOps(t, NewOpsHandler(ops, nil).DeploymentScale, c.body)
 			if rec.Code != c.wantStatus {
 				t.Fatalf("status = %d, want %d（%s）", rec.Code, c.wantStatus, rec.Body.String())
 			}
@@ -60,7 +60,7 @@ func TestDeploymentScale_Params(t *testing.T) {
 func TestDeploymentImage_RejectsInvalidReference(t *testing.T) {
 	ops := &recordingOps{}
 	body := `{"clusterId":"c1","namespace":"default","name":"web","container":"app","image":"nginx\",\"securityContext\":{\"privileged\":true}"}`
-	rec := postOps(t, NewOpsHandler(ops).DeploymentImage, body)
+	rec := postOps(t, NewOpsHandler(ops, nil).DeploymentImage, body)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", rec.Code)
 	}
@@ -68,7 +68,7 @@ func TestDeploymentImage_RejectsInvalidReference(t *testing.T) {
 		t.Error("不合法的镜像引用不应创建指令")
 	}
 
-	ok := postOps(t, NewOpsHandler(ops).DeploymentImage, `{"clusterId":"c1","namespace":"default","name":"web","container":"app","image":"nginx:1.27"}`)
+	ok := postOps(t, NewOpsHandler(ops, nil).DeploymentImage, `{"clusterId":"c1","namespace":"default","name":"web","container":"app","image":"nginx:1.27"}`)
 	if ok.Code != http.StatusOK || len(ops.created) != 1 {
 		t.Fatalf("合法请求 status = %d，创建 %d 条", ok.Code, len(ops.created))
 	}
@@ -78,7 +78,7 @@ func TestDeploymentImage_RejectsInvalidReference(t *testing.T) {
 func TestOps_ResponseCarriesCommandID(t *testing.T) {
 	body := `{"clusterId":"c1","namespace":"default","name":"web","nodeName":"n1","replicas":2,"container":"app","image":"nginx:1.27","podName":"web-1"}`
 	ops := &recordingOps{}
-	h := NewOpsHandler(ops)
+	h := NewOpsHandler(ops, nil)
 	for name, fn := range map[string]http.HandlerFunc{
 		"pod restart": h.PodRestart, "deployment scale": h.DeploymentScale, "deployment restart": h.DeploymentRestart,
 		"deployment image": h.DeploymentImage, "node cordon": h.NodeCordon, "node uncordon": h.NodeUncordon,

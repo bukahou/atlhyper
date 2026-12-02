@@ -293,8 +293,8 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 		}
 	}
 
-	// 强制 tailLines 范围
-	const maxTailLines int64 = 200
+	// 强制 tailLines 范围（Master 已拒绝超出的请求；这里兜底，与 Master 的上限一致）
+	const maxTailLines int64 = 1000
 	if params.TailLines <= 0 {
 		params.TailLines = 100
 	}
