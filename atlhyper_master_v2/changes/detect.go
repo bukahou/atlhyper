@@ -69,7 +69,7 @@ func diffStates(prev, curr snapshotState) []change {
 			out = append(out, change{kind: KindConfigChanged, entityKey: key, detail: map[string]any{"kind": kind}})
 		}
 	}
-	if !curr.stale[staleJobs] {
+	if !curr.stale[staleJobs] && !prev.jobsUnseen {
 		for key, now := range curr.jobs {
 			before, existed := prev.jobs[key]
 			if !existed && now.cronJobKey != "" {
@@ -116,7 +116,7 @@ func carryStale(prev, curr snapshotState) snapshotState {
 		}
 	}
 	if curr.stale[staleJobs] {
-		curr.jobs = prev.jobs
+		curr.jobs, curr.jobsUnseen = prev.jobs, prev.jobsUnseen
 	}
 	if curr.stale[staleNodes] {
 		curr.nodes = prev.nodes

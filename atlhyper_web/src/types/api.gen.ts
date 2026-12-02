@@ -3169,6 +3169,8 @@ export interface components {
             data: components["schemas"]["AuditLog"][];
             /** @description 符合筛选条件的总条数（与列表同一份条件） */
             total: number;
+            /** @description 审计记录保留多少天后自动清理（0 = 不清理；人不能删） */
+            retentionDays: number;
         };
         /**
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
@@ -3639,12 +3641,24 @@ export interface components {
             data: components["schemas"]["NotifyDelivery"][];
             total: number;
         };
+        NotifyTitle: {
+            /**
+             * @description incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+             * @enum {string}
+             */
+            code: "incident_risk" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
+            params: {
+                [key: string]: string;
+            };
+        };
         NotifyDelivery: {
             /** Format: int64 */
             id: number;
             batchId: string;
             fingerprint: string;
             alertTitle: string;
+            /** @description 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示 */
+            title: components["schemas"]["NotifyTitle"] | null;
             /**
              * Format: int64
              * @description 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）
@@ -5542,6 +5556,8 @@ export interface components {
         GenAIContent: {
             captured: boolean;
             steps: components["schemas"]["GenAIContentStep"][];
+            /** @description 内容太多，后面几轮没取（每项内容另有字数上限） */
+            truncated: boolean;
         };
         ConditionInput: {
             clusterId: string;
@@ -5965,7 +5981,19 @@ export interface components {
         };
         APMTraceDetailResponse: {
             message: string;
-            data: components["schemas"]["APMTraceDetail"];
+            data: components["schemas"]["APMTraceDetailView"];
+        };
+        /** @description 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端） */
+        APMTraceDetailView: {
+            traceId: string;
+            durationMs: number;
+            serviceCount: number;
+            spanCount: number;
+            spans: components["schemas"]["APMSpan"][];
+            /** @description 有任一段出错（与链路列表的 hasError 同一判法） */
+            hasError: boolean;
+            /** @description 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串 */
+            focusSpanId: string;
         };
         AIProviderRolesUpdate: {
             /** @description 这个模型持有的全部用途（整组替换）；一个用途同一时间只能由一个模型持有 */
@@ -9457,6 +9485,15 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
+            /** @description 查历史超时（upstream_timeout；整次回放最多等 45 秒） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     updateAlertCondition: {
@@ -11950,13 +11987,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2SLODomainsResponseV2"];
                 };
             };
-            /** @description 窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
         };
@@ -11985,13 +12022,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2SLODomainHistoryResponse"];
                 };
             };
-            /** @description 缺 host，或窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -12029,13 +12066,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2LatencyDistributionResponse"];
                 };
             };
-            /** @description 缺 domain，或窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 domain，或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -12068,6 +12105,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SLOV2SLOTargetResponse"][];
+                };
+            };
+            /** @description 缺 cluster_id（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -13039,6 +13085,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这个命名空间里的服务；不给 = 不分命名空间 */
+                namespace?: string;
                 /** @description 不给 = 60 */
                 minutes?: number;
             };
@@ -16361,8 +16409,26 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
             /** @description 服务端错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable） */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

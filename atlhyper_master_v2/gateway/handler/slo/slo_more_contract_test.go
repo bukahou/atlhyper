@@ -70,19 +70,19 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		handle(rec, httptest.NewRequest(http.MethodGet, target, nil))
 		return rec
 	}
-	rec := get(h.DomainHistory, "/api/v2/slo/domains/history?host=shop.example.com")
+	rec := get(h.DomainHistory, "/api/v2/slo/domains/history?cluster_id=c1&host=shop.example.com")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("history：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/slo/domains/history", http.StatusOK, rec.Body.Bytes())
 
-	rec = get(h.LatencyDistribution, "/api/v2/slo/domains/latency?domain=shop.example.com")
+	rec = get(h.LatencyDistribution, "/api/v2/slo/domains/latency?cluster_id=c1&domain=shop.example.com")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("latency：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/slo/domains/latency", http.StatusOK, rec.Body.Bytes())
 
-	rec = get(h.Targets, "/api/v2/slo/targets")
+	rec = get(h.Targets, "/api/v2/slo/targets?cluster_id=c1")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("targets：%d %s", rec.Code, rec.Body)
 	}
@@ -93,7 +93,26 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		h.Targets(rec, httptest.NewRequest(http.MethodPut, "/api/v2/slo/targets", strings.NewReader(body)))
 		return rec
 	}
-	rec = put(`{"host":"shop.example.com","windowDays":7,"availabilityTarget":99.9,"p95LatencyTarget":300}`)
+	// 不带集群：400，⛔ 不回落到「第一个集群」（多集群时是随机的）
+	for _, c := range []struct {
+		handle       http.HandlerFunc
+		target, spec string
+	}{
+		{h.DomainHistory, "/api/v2/slo/domains/history?host=shop.example.com", "/api/v2/slo/domains/history"},
+		{h.LatencyDistribution, "/api/v2/slo/domains/latency?domain=shop.example.com", "/api/v2/slo/domains/latency"},
+		{h.Targets, "/api/v2/slo/targets", "/api/v2/slo/targets"},
+	} {
+		rec := get(c.handle, c.target)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("%s 缺 cluster_id：%d %s", c.target, rec.Code, rec.Body)
+			continue
+		}
+		contract.AssertValid(t, http.MethodGet, c.spec, http.StatusBadRequest, rec.Body.Bytes())
+	}
+	if rec := put(`{"host":"shop.example.com","windowDays":7,"availabilityTarget":99.9,"p95LatencyTarget":300}`); rec.Code != http.StatusBadRequest || ops.saved != nil {
+		t.Errorf("put 缺 clusterId 应 400、不写：%d %s", rec.Code, rec.Body)
+	}
+	rec = put(`{"clusterId":"c1","host":"shop.example.com","windowDays":7,"availabilityTarget":99.9,"p95LatencyTarget":300}`)
 	if rec.Code != http.StatusOK || ops.saved == nil || ops.saved.ClusterID != "c1" {
 		t.Fatalf("put：%d %s saved=%+v", rec.Code, rec.Body, ops.saved)
 	}

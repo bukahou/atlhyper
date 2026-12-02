@@ -49,7 +49,8 @@ func newAgentQuery(cmds CommandRunner, now func() time.Time) *agentQuery {
 	return &agentQuery{cmds: cmds, now: now, cache: map[string]cacheEntry{}}
 }
 
-// run ttl = 0 不缓存；失败结果一律不缓存
+// run ttl = 0 不缓存；失败结果一律不缓存。
+// 指令本身按 queryTimeout 跑完（同时到达的调用方共用一条，结果照常进缓存）；调用方的 ctx 到期就先返回，不陪着等
 func (q *agentQuery) run(ctx context.Context, clusterID, action string, p command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
 	if err := p.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", ErrInvalidQuery, err)
@@ -61,7 +62,7 @@ func (q *agentQuery) run(ctx context.Context, clusterID, action string, p comman
 	if data, ok := q.cached(key); ok {
 		return data, nil
 	}
-	v, err, _ := q.group.Do(key, func() (any, error) {
+	ch := q.group.DoChan(key, func() (any, error) {
 		if data, ok := q.cached(key); ok {
 			return data, nil
 		}
@@ -81,10 +82,15 @@ func (q *agentQuery) run(ctx context.Context, clusterID, action string, p comman
 		}
 		return data, nil
 	})
-	if err != nil {
-		return nil, err
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		return r.Val.(json.RawMessage), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
-	return v.(json.RawMessage), nil
 }
 
 func (q *agentQuery) cached(key string) (json.RawMessage, bool) {

@@ -28,8 +28,10 @@ const (
 	maxGenAIDailyRows = 5000
 	// maxGenAISpans 一次调用最多看几段
 	maxGenAISpans = 500
-	// maxGenAIContentBytes 内容属性每项最多取多少字节
-	maxGenAIContentBytes = 32 << 10
+	// maxGenAIContentChars 内容属性每项最多取多少个字符（按字符截，⛔ 按字节截会把中日文切坏）
+	maxGenAIContentChars = 16 << 10
+	// maxGenAIContentTotalBytes 一次调用的内容合计上限：经指令结果通道回传，超过后后面几段不带内容并标 contentTruncated
+	maxGenAIContentTotalBytes = 4 << 20
 	// genaiOuterSlack 外层按链路聚合时比内层的时间窗多看的长度：一次调用的段可能早于或晚于窗口边缘
 	genaiOuterSlack = time.Hour
 )
@@ -162,7 +164,7 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQueryOptions) ([]apm.GenAIDailyUsage, error) {
 	calls, args := buildGenAICallsQuery(opts)
 	q := fmt.Sprintf(`
-		SELECT toDate(startedAt) AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
+		SELECT toDate(startedAt, 'UTC') AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
 		       count() AS calls, sum(tin + tout) AS tokens
 		FROM (%s)
 		GROUP BY day, ServiceName, namespace, agentName, entry
@@ -192,7 +194,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 	content := "'', '', ''"
 	if withContent {
 		clip := func(key string) string {
-			return fmt.Sprintf("substring(%s, 1, %d)", spanAttr(key), maxGenAIContentBytes)
+			return fmt.Sprintf("substringUTF8(%s, 1, %d)", spanAttr(key), maxGenAIContentChars)
 		}
 		content = clip(apm.GenAIAttrInputMessages) + ", " + clip(apm.GenAIAttrOutputMessages) + ", " + clip(apm.GenAIAttrSystemInstructions)
 	}
@@ -261,7 +263,26 @@ func (r *genaiRepository) GetCall(ctx context.Context, traceID, service string, 
 		out.ContentCaptured = out.ContentCaptured || hasContent
 		out.Spans = append(out.Spans, s)
 	}
+	capGenAIContent(out, maxGenAIContentTotalBytes)
 	return out, rows.Err()
+}
+
+// capGenAIContent 按先后累计内容的字节数，超过 limit 的段不带内容并标 ContentTruncated
+func capGenAIContent(out *apm.GenAICallSpans, limit int) {
+	total := 0
+	for i := range out.Spans {
+		s := &out.Spans[i]
+		n := len(s.InputMessages) + len(s.OutputMessages) + len(s.SystemInstructions)
+		if n == 0 {
+			continue
+		}
+		if total+n > limit {
+			s.InputMessages, s.OutputMessages, s.SystemInstructions = "", "", ""
+			out.ContentTruncated = true
+			continue
+		}
+		total += n
+	}
 }
 
 // parseFinishReasons 停止原因的属性是字符串数组：ClickHouse 里存成 JSON 数组文本（"[\"stop\"]"），

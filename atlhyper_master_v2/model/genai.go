@@ -248,4 +248,6 @@ type GenAIContentStep struct {
 type GenAIContent struct {
 	Captured bool               `json:"captured"`
 	Steps    []GenAIContentStep `json:"steps"`
+	// Truncated 内容太多，后面几轮没取（每项内容另有字数上限）
+	Truncated bool `json:"truncated"`
 }

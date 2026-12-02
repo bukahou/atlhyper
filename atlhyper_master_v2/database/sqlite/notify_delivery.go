@@ -4,6 +4,8 @@ package sqlite
 
 import (
 	"database/sql"
+	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
 
@@ -12,15 +14,16 @@ import (
 
 type notifyDeliveryDialect struct{}
 
-const notifyDeliveryColumns = `id, batch_id, fingerprint, alert_title, receiver_id, receiver_name, receiver_type,
+const notifyDeliveryColumns = `id, batch_id, fingerprint, alert_title, title_code, title_params, receiver_id, receiver_name, receiver_type,
 	kind, status, attempts, last_error, error_kind, incident_id, next_attempt_at, created_at, updated_at`
 
 func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (string, []any) {
-	query := `INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, receiver_id, receiver_name, receiver_type,
+	query := `INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, title_code, title_params, receiver_id, receiver_name, receiver_type,
 		kind, status, attempts, last_error, error_kind, incident_id, next_attempt_at, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+	params, _ := json.Marshal(delivery.TitleParams) // map[string]string 编码不会失败；nil 编成 null，读回时当空
 	return query, []any{
-		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle,
+		delivery.BatchID, delivery.Fingerprint, delivery.AlertTitle, delivery.TitleCode, string(params),
 		delivery.ReceiverID, delivery.ReceiverName, delivery.ReceiverType,
 		delivery.Kind, delivery.Status, delivery.Attempts, delivery.LastError, delivery.ErrorKind, delivery.IncidentID,
 		nullableStamp(delivery.NextAttemptAt), utcStamp(delivery.CreatedAt), utcStamp(delivery.UpdatedAt),
@@ -79,13 +82,19 @@ func (d *notifyDeliveryDialect) LatestByReceiver() (string, []any) {
 func (d *notifyDeliveryDialect) ScanRow(rows *sql.Rows) (*database.NotifyDelivery, error) {
 	delivery := &database.NotifyDelivery{}
 	var nextAttemptAt sql.NullString
-	var createdAt, updatedAt string
-	err := rows.Scan(&delivery.ID, &delivery.BatchID, &delivery.Fingerprint, &delivery.AlertTitle,
+	var createdAt, updatedAt, titleParams string
+	err := rows.Scan(&delivery.ID, &delivery.BatchID, &delivery.Fingerprint, &delivery.AlertTitle, &delivery.TitleCode, &titleParams,
 		&delivery.ReceiverID, &delivery.ReceiverName, &delivery.ReceiverType,
 		&delivery.Kind, &delivery.Status, &delivery.Attempts, &delivery.LastError, &delivery.ErrorKind, &delivery.IncidentID,
 		&nextAttemptAt, &createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
+	}
+	if err := json.Unmarshal([]byte(titleParams), &delivery.TitleParams); err != nil {
+		return nil, fmt.Errorf("送达记录 %d 的标题参数: %w", delivery.ID, err)
+	}
+	if delivery.TitleParams == nil {
+		delivery.TitleParams = map[string]string{}
 	}
 	delivery.NextAttemptAt = parseNullableStamp(nextAttemptAt)
 	delivery.CreatedAt = parseStamp(createdAt)

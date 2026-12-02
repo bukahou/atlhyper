@@ -56,7 +56,7 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Server.MaxRequestBodyBytes", c.Server.MaxRequestBodyBytes(), int64(1024 << 10)},
 		{"Server.RateLimitPerMinute", c.Server.RateLimitPerMinute, 3000},
 		{"Server.LoginRateLimitPerMinute", c.Server.LoginRateLimitPerMinute, 20},
-		{"AgentSDK.AuthMode", c.AgentSDK.AuthMode, "warn"},
+		{"AgentSDK.AuthMode", c.AgentSDK.AuthMode, "enforce"},
 		{"AgentSDK.MaxSnapshotMB", c.AgentSDK.MaxSnapshotMB, 256},
 		{"DataHub.EventRetention", c.DataHub.EventRetention, 30 * time.Minute},
 		{"DataHub.HeartbeatExpire", c.DataHub.HeartbeatExpire, 45 * time.Second},

@@ -129,6 +129,7 @@ export const uiJa: UiTranslations = {
     range: "期間",
     ranges: { "15m": "15 分", "1h": "1 時間", "24h": "24 時間", "7d": "7 日" },
     rangeCustom: "カスタム",
+    rangeCustomValue: "{from} – {to}",
     searchOrAsk: "検索または質問",
     notifications: "通知",
   },
@@ -336,6 +337,13 @@ export const uiJa: UiTranslations = {
     sent: "送信履歴",
     sentAside: "失敗したものは自動で再試行します。30 日間保持",
     attempts: "{n} 回試行",
+    titles: {
+      incident_risk: "{subject} のリスク異常",
+      agent_offline: "Agent オフライン（{cluster}）",
+      probe_unreachable: "{host} に外部から接続できません",
+      cert_expiring: "{host} の証明書の期限が近づいています",
+      k8s_event: "{kind} {resource} {reason}",
+    } as Record<string, string>,
     errorKinds: {
       "": "",
       timeout: "相手が時間内に応答しませんでした",
@@ -631,6 +639,7 @@ export const uiJa: UiTranslations = {
   audit: {
     title: "記録",
     aside: "ログイン、機密データの読み取り、すべての操作を記録します。変更・削除はできません。行をクリックすると詳細を表示します",
+    asideRetention: "ログイン、機密データの読み取り、すべての操作を記録します。変更・削除はできず、{days} 日経過後に自動で削除されます。行をクリックすると詳細を表示します",
     filters: { all: "すべて", failed: "失敗のみ", operation: "操作のみ", read: "読み取りのみ" },
     ranges: { day: "直近 24 時間", week: "直近 7 日", month: "直近 30 日", all: "全期間" },
     colTime: "時刻",

@@ -9,8 +9,9 @@
 package slo
 
 import (
-	"context"
+	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/common/logger"
 )
@@ -31,11 +32,12 @@ func NewSLOHandler(querySvc service.Query, opsSvc service.Ops) *SLOHandler {
 	}
 }
 
-// defaultClusterID 获取默认集群 ID
-func (h *SLOHandler) defaultClusterID(ctx context.Context) string {
-	agents, err := h.querySvc.ListClusters(ctx)
-	if err == nil && len(agents) > 0 {
-		return agents[0].ClusterID
+// requireCluster 请求里的 cluster_id；没给时已写出 400（⛔ 不回落到「第一个集群」：多集群时它是随机的，写操作会落错集群）
+func requireCluster(w http.ResponseWriter, r *http.Request) (string, bool) {
+	id := r.URL.Query().Get("cluster_id")
+	if id == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
+		return "", false
 	}
-	return "default"
+	return id, true
 }

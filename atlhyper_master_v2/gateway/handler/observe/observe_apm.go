@@ -5,6 +5,7 @@ package observe
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"sort"
@@ -173,8 +174,36 @@ func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraceDetail, command.QueryTraceDetailParams{TraceID: traceID}, traceDetailTTL)
+	d, err := h.TraceDetail(r.Context(), clusterID, traceID)
+	if err != nil {
+		var parseErr *traceParseError
+		if errors.As(err, &parseErr) {
+			handler.WriteInternalError(w, "Agent 返回的链路详情无法解析", err)
+			return
+		}
+		writeQueryError(w, err)
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, traceDetailResponse{Message: "获取成功", Data: traceDetailView{TraceDetail: d, HasError: d.FirstErrorSpan() != nil, FocusSpanID: d.FocusSpanID()}})
 }
+
+// traceDetailView 链路详情页：Agent 的结果加上「这条链路失败了没有」与默认选中的一段（判法在 apm 包，页面不另算）
+type traceDetailView struct {
+	*apm.TraceDetail
+	HasError    bool   `json:"hasError"`
+	FocusSpanID string `json:"focusSpanId"`
+}
+
+type traceDetailResponse struct {
+	Message string          `json:"message"`
+	Data    traceDetailView `json:"data"`
+}
+
+// traceParseError Agent 给的链路详情解析不了（与查询失败分开报）
+type traceParseError struct{ err error }
+
+func (e *traceParseError) Error() string { return e.err.Error() }
+func (e *traceParseError) Unwrap() error { return e.err }
 
 // TracesCorrelations GET /api/v2/observe/traces/correlations
 //
@@ -221,6 +250,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 		return
 	}
 	serviceName := r.PathValue("name")
+	namespace := r.URL.Query().Get("namespace") // 可选：同名服务在别的命名空间不混进来
 	minutes := windowMinutesParam(r, "minutes", 60)
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
@@ -231,7 +261,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 	}
 	if minutes <= 60 && otel != nil {
 		for _, s := range otel.APMTimeSeries {
-			if s.ServiceName != serviceName {
+			if s.ServiceName != serviceName || (namespace != "" && s.Namespace != namespace) {
 				continue
 			}
 			if points := filterAPMPointsByMinutes(s.Points, minutes); len(points) > 0 {
@@ -242,7 +272,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
+	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, Namespace: namespace, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
 	if err != nil {
 		writeQueryError(w, err)
@@ -339,7 +369,8 @@ func (h *ObserveHandler) TraceDetail(ctx context.Context, clusterID, traceID str
 	}
 	var d apm.TraceDetail
 	if err := json.Unmarshal(raw, &d); err != nil {
-		return nil, fmt.Errorf("解析链路 %s: %w", traceID, err)
+		return nil, &traceParseError{fmt.Errorf("解析链路 %s: %w", traceID, err)}
 	}
+	d.DropGenAIEventContent() // 旧版 Agent 不去，这里兜底
 	return &d, nil
 }

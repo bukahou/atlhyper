@@ -143,7 +143,9 @@ func (w TimeWindow) validate() error {
 type QueryTracesParams struct {
 	SubAction string `json:"sub_action,omitempty"` // 见 Trace* 常量；空 = list_traces
 	TimeWindow
-	Service       string  `json:"service,omitempty"`
+	Service string `json:"service,omitempty"`
+	// Namespace service_series：只看这个命名空间里的服务（与服务列表同一个命名空间取法）；空 = 不分命名空间
+	Namespace     string  `json:"namespace,omitempty"`
 	Operation     string  `json:"operation,omitempty"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty"`
 	Limit         int     `json:"limit,omitempty"`

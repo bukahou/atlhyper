@@ -107,6 +107,12 @@ export interface TraceDetail {
   spans: Span[];
 }
 
+/** 链路详情页：加上失败与否、默认选中的一段（判法只在后端） */
+export interface TraceDetailView extends TraceDetail {
+  hasError: boolean;
+  focusSpanId: string;
+}
+
 // ============================================================
 // Correlations — 相关性分析（对齐 model_v3/apm/correlation.go）
 // ============================================================

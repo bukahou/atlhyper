@@ -277,11 +277,17 @@ func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to 
 	return apm.ErrorGroupKey{}, nil, model.ErrErrorGroupNotFound
 }
 
+// detailBudget 一次详情最多等多久（可能连查三次 Agent；要短于页面请求的超时）：到期先返回，
+// 还在跑的查询照常进缓存，下次打开直接用；样例日志只用剩下的时间，来不及就空着
+var detailBudget = 25 * time.Second
+
 // Detail 一种错误：次数与曲线、出错的请求有什么共同点、出错的位置、样例、日志、以前出现过的几回
 func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupDetail, error) {
 	if !validFingerprint(q.Fingerprint) {
 		return nil, model.ErrErrorGroupNotFound
 	}
+	ctx, cancel := context.WithTimeout(ctx, detailBudget)
+	defer cancel()
 	key, stored, err := s.lookupKey(ctx, q.ClusterID, q.Fingerprint, q.From, q.To)
 	if err != nil {
 		return nil, err

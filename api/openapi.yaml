@@ -1219,6 +1219,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 查历史超时（upstream_timeout；整次回放最多等 45 秒）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/conditions/{id}:
     put:
       operationId: updateAlertCondition
@@ -3037,11 +3043,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2SLODomainsResponseV2'
         '400':
-          description: 窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/history:
     get:
       operationId: getSLODomainHistory
@@ -3059,11 +3067,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2SLODomainHistoryResponse'
         '400':
-          description: 缺 host，或窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3087,11 +3097,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/SLOV2LatencyDistributionResponse'
         '400':
-          description: 缺 domain，或窗口不认识
+          description: 缺 cluster_id（ViewError，code = invalid_params），缺 domain，或窗口不认识
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                oneOf:
+                - $ref: '#/components/schemas/ErrorResponse'
+                - $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3114,6 +3126,12 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/SLOV2SLOTargetResponse'
+        '400':
+          description: 缺 cluster_id（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3896,6 +3914,7 @@ paths:
       parameters:
       - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
       - $ref: '#/components/parameters/ClusterId'
+      - {name: namespace, in: query, description: 只看这个命名空间里的服务；不给 = 不分命名空间, schema: {type: string}}
       - {name: minutes, in: query, description: 不给 = 60, schema: {type: integer, minimum: 1}}
       responses:
         '200':
@@ -6611,6 +6630,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -6914,6 +6945,7 @@ components:
       - message
       - data
       - total
+      - retentionDays
       properties:
         message:
           type: string
@@ -6924,6 +6956,10 @@ components:
         total:
           type: integer
           description: 符合筛选条件的总条数（与列表同一份条件）
+        retentionDays:
+          type: integer
+          minimum: 0
+          description: 审计记录保留多少天后自动清理（0 = 不清理；人不能删）
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
@@ -7982,10 +8018,23 @@ components:
             $ref: '#/components/schemas/NotifyDelivery'
         total:
           type: integer
+    NotifyTitle:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          type: string
+          enum: [incident_risk, agent_offline, probe_unreachable, cert_expiring, k8s_event]
+          description: incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+        params:
+          type: object
+          additionalProperties:
+            type: string
     NotifyDelivery:
       type: object
       additionalProperties: false
-      required: [id, batchId, fingerprint, alertTitle, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
+      required: [id, batchId, fingerprint, alertTitle, title, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -7996,6 +8045,11 @@ components:
           type: string
         alertTitle:
           type: string
+        title:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NotifyTitle'
+          description: 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示
         receiverId:
           type: integer
           format: int64
@@ -12025,6 +12079,7 @@ components:
       required:
       - captured
       - steps
+      - truncated
       properties:
         captured:
           type: boolean
@@ -12032,6 +12087,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GenAIContentStep'
+        truncated:
+          type: boolean
+          description: 内容太多，后面几轮没取（每项内容另有字数上限）
     ConditionInput:
       type: object
       additionalProperties: false
@@ -12907,7 +12965,31 @@ components:
         message:
           type: string
         data:
-          $ref: '#/components/schemas/APMTraceDetail'
+          $ref: '#/components/schemas/APMTraceDetailView'
+    APMTraceDetailView:
+      type: object
+      additionalProperties: false
+      required: [traceId, durationMs, serviceCount, spanCount, spans, hasError, focusSpanId]
+      description: 链路详情页：链路本身加上失败与否、默认选中的一段（判法只在后端）
+      properties:
+        traceId:
+          type: string
+        durationMs:
+          type: number
+        serviceCount:
+          type: integer
+        spanCount:
+          type: integer
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMSpan'
+        hasError:
+          type: boolean
+          description: 有任一段出错（与链路列表的 hasError 同一判法）
+        focusSpanId:
+          type: string
+          description: 默认选中的一段：第一段出错的，没有出错的选根；没有段为空串
     AIProviderRolesUpdate:
       type: object
       additionalProperties: false

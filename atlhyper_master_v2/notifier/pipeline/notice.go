@@ -45,6 +45,7 @@ func (p *AlertPipeline) dispatchNotice(n alert.Notice, current *settings, now ti
 		return
 	}
 	n.ID, n.ClusterID, n.Severity, n.Title = id, incident.ClusterID, incident.Severity, incident.Title
+	n.TitleCode, n.TitleParams = alert.TitlePhraseOf(*incident)
 	n.Subject = incident.Label(alert.LabelSubject)
 	if n.CreatedAt.IsZero() {
 		n.CreatedAt = now
@@ -99,7 +100,7 @@ func (p *AlertPipeline) recordNoticeDelivery(batchID string, receiver *database.
 	ctx, cancel := p.storeContext()
 	defer cancel()
 	delivery := &database.NotifyDelivery{
-		BatchID: batchID, Fingerprint: alert.NoticeFingerprint(n.ID), AlertTitle: n.Title,
+		BatchID: batchID, Fingerprint: alert.NoticeFingerprint(n.ID), AlertTitle: n.Title, TitleCode: n.TitleCode, TitleParams: n.TitleParams,
 		Kind: string(n.Kind), Status: status, CreatedAt: now, UpdatedAt: now,
 	}
 	if receiver != nil {

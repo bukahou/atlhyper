@@ -59,11 +59,20 @@ func NotifyAlertItems(src []*database.NotifyAlert) []model.NotifyAlert {
 
 // NotifyDeliveryItem 一条送达记录
 func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
+	var title *model.NotifyTitle
+	if src.TitleCode != "" {
+		params := src.TitleParams
+		if params == nil {
+			params = map[string]string{}
+		}
+		title = &model.NotifyTitle{Code: src.TitleCode, Params: params}
+	}
 	return model.NotifyDelivery{
 		ID:           src.ID,
 		BatchID:      src.BatchID,
 		Fingerprint:  src.Fingerprint,
 		AlertTitle:   src.AlertTitle,
+		Title:        title,
 		ReceiverID:   src.ReceiverID,
 		ReceiverName: src.ReceiverName,
 		ReceiverType: src.ReceiverType,

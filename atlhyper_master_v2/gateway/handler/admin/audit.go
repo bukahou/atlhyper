@@ -13,18 +13,18 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/common/truncate"
 )
 
 // AuditHandler 审计日志 Handler
 type AuditHandler struct {
-	svc service.Query
+	svc       service.Query
+	retention time.Duration // 保留多久（<= 0 不清理），随列表下发给页面照着说
 }
 
 // NewAuditHandler 创建 AuditHandler
-func NewAuditHandler(svc service.Query) *AuditHandler {
-	return &AuditHandler{
-		svc: svc,
-	}
+func NewAuditHandler(svc service.Query, retention time.Duration) *AuditHandler {
+	return &AuditHandler{svc: svc, retention: retention}
 }
 
 // AuditLogResponse 审计日志响应
@@ -110,18 +110,24 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    responses,
-		"total":   total,
+		"message":       "获取成功",
+		"data":          responses,
+		"total":         total,
+		"retentionDays": retentionDays(h.retention),
 	})
 }
 
-// summarizeRequest 摘要请求体（脱敏）
-func summarizeRequest(body string) string {
-	if len(body) > 100 {
-		return body[:100] + "..."
+// retentionDays 保留期折成天（不足一天按一天）；0 = 不清理
+func retentionDays(d time.Duration) int {
+	if d <= 0 {
+		return 0
 	}
-	return body
+	return int((d + 24*time.Hour - 1) / (24 * time.Hour))
+}
+
+// summarizeRequest 摘要请求体（库里已脱敏）：按字符截，不把中日文切成乱码
+func summarizeRequest(body string) string {
+	return truncate.Runes(body, 100, "...")
 }
 
 // parseAuditQuery 解析审计列表的查询参数。新加的筛选（kind、success）和时间写错时直接拒绝，

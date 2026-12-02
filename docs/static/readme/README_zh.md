@@ -236,7 +236,7 @@ go run main.go
 | `MASTER_MCP_MAX_RESULT_CHARS` | 否 | `20000` | 单次 MCP 工具结果的字符上限，超出截断并标记 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户从浏览器访问本系统的地址（如 `https://atlhyper.example.com`）。用于在通知里带上事件页面的链接；不配则通知不带链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知消息里时间的显示时区（IANA 名，如 `Asia/Tokyo`）。存储与接口一律 UTC；不合法时按 UTC 显示 |
-| `MASTER_AGENT_AUTH_MODE` | 否 | `warn` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
+| `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | `256` | 单份快照的大小上限（MB，压缩前后都适用） |
 | `MASTER_LOG_LEVEL` | 否 | `info` | 日志级别 |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自己的链路与运行时指标发往的 OTLP 地址（OpenTelemetry 的标准变量）。不配时「AI 应用」与服务的「运行时」里不会有 AtlHyper 自己 |

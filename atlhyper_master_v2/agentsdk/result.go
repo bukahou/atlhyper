@@ -14,6 +14,10 @@ import (
 
 // 使用 server.go 中定义的 log 变量
 
+// maxResultBytes 一条执行结果的上限：读类指令的输出（日志、链路、大模型内容）各有条数与字数上限，正常远到不了；
+// 防的是异常的 Agent 一次把 Master 的内存吃满
+const maxResultBytes = 64 << 20
+
 // handleResult 处理执行结果上报
 // POST /agent/result
 func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
@@ -24,7 +28,7 @@ func (s *Server) handleResult(w http.ResponseWriter, r *http.Request) {
 
 	// Agent 上报的就是 command.Result（同一个结构，⛔ 不另定义一份：此前另一份漏了失败类别、执行时间的单位也对不上）
 	var result command.Result
-	if err := json.NewDecoder(r.Body).Decode(&result); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxResultBytes)).Decode(&result); err != nil {
 		log.Error("解析执行结果失败", "err", err)
 		http.Error(w, "Invalid JSON", http.StatusBadRequest)
 		return

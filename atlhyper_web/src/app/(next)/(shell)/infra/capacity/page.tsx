@@ -2,27 +2,23 @@
 
 /**
  * 基础设施 · 容量：结论、顶上四个数、选中那一项的预测图、多久会用完、申请的和实际用的、从这里生成的方案、这些数怎么算的。
- * 结果由后端几小时算一次（页面只读）；要 metrics.read，没有时整页演示数据 + 横幅。
+ * 结果由后端几小时算一次（页面只读）。这是真实数据页：要 metrics.read（0 级就有），没有时显示锁；附带的方案另要 commands.read。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useCan } from "@/hooks/useCan";
-import { MOCK_CAPACITY_DETAIL, MOCK_CAPACITY_FORECASTS, MOCK_CAPACITY_RIGHTSIZING } from "@/mock/capacity";
 import { capacityForecastQuery, capacityForecastsQuery, capacityRightsizingQuery } from "@/queries/capacity";
 import { insightQuery } from "@/queries/insight";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { InfraTabs } from "@/ui/infra/InfraTabs";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { Icon } from "@/ui/primitives/icons";
-import { UiLink } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { PlanList } from "@/ui/plans/PlanList";
-import { useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { useSessionReady } from "@/hooks/useSessionReady";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { Locked } from "@/ui/states/Locked";
@@ -37,10 +33,9 @@ export default function CapacityPage() {
   const s = t.ui.capacity;
   const infra = t.ui.infra;
   useCrumbs([{ label: infra.crumb, href: paths.infra() }, { label: s.crumb }]);
-  const mode = useSettingsMode("metrics.read");
-  const real = mode === "real";
+  const ready = useSessionReady();
   const can = useCan();
-  const loginHref = useLoginHref();
+  const real = ready && can("metrics.read");
   const now = useNow(60_000);
   const { clusterId } = useCurrentCluster();
   const forecasts = useQuery(capacityForecastsQuery(clusterId, real));
@@ -48,64 +43,56 @@ export default function CapacityPage() {
   const insight = useQuery(insightQuery("capacity", clusterId, "", real));
   const [pickedKey, setPickedKey] = useState("");
 
-  const list = real ? forecasts.data : mode === "demo" ? MOCK_CAPACITY_FORECASTS : undefined;
+  const list = forecasts.data;
   // 默认看最先用完的那一项；点表里的一行换
   const picked = pickedKey || list?.summary.first?.key || list?.items[0]?.key || "";
   const detail = useQuery(capacityForecastQuery(clusterId, picked, real));
   const item = list?.items.find((it) => it.key === picked);
   const params = list?.params;
 
-  return (
-    <>
-      {mode === "demo" && (
-        <div className="banner">
-          <Icon name="alert" />
-          <span>{t.ui.states.demoBanner}</span>
-          <UiLink href={loginHref}>{t.ui.common.login}</UiLink>
-        </div>
-      )}
+  if (ready && !real) {
+    return (
       <main className="content">
         <PageHeader className="c12" title={infra.title} desc={infra.desc} />
-        {real && <InsightLine query={insight} />}
         <InfraTabs on="capacity" />
-        <CapacityStats list={list} failed={real && forecasts.isError} />
-        <ForecastChartCard item={item} detail={real ? detail.data : MOCK_CAPACITY_DETAIL} loading={mode === "loading" || (real && forecasts.isPending)} pending={real && picked !== "" && detail.isPending} failed={real && forecasts.isError && !forecasts.data} detailFailed={real && detail.isError} />
-        <Card title={s.forecasts.title} aside={params && <span>{fill(s.forecasts.aside, { days: params.historyDays })}</span>} className="c5">
-          {real ? (
-            <QueryBlock query={forecasts} requireCluster>
-              {(l) => <ForecastsTable list={l} picked={picked} onPick={setPickedKey} />}
-            </QueryBlock>
-          ) : (
-            list && <ForecastsTable list={list} picked={picked} />
-          )}
-        </Card>
-        <Card title={s.rightsizing.title} aside={params && <span>{fill(s.rightsizing.aside, { days: params.usageWindowDays })}</span>} className="c12">
-          {real ? (
-            <QueryBlock query={rightsizing} requireCluster>
-              {(d) => <RightsizingTable data={d} real />}
-            </QueryBlock>
-          ) : (
-            mode === "demo" && <RightsizingTable data={MOCK_CAPACITY_RIGHTSIZING} real={false} />
-          )}
-        </Card>
-        <Card title={s.plans.title} aside={<span>{s.plans.aside}</span>} className="c12">
-          {real && !can("commands.read") ? (
-            <Locked need="commands.read" />
-          ) : real ? (
-            <QueryBlock query={rightsizing} requireCluster isEmpty={(d) => d.plans.length === 0} empty={s.plans.none}>
-              {(d) => <PlanList plans={d.plans} />}
-            </QueryBlock>
-          ) : (
-            <div className="empty">{s.plans.none}</div>
-          )}
-        </Card>
-        {params && (
-          <p className="c12 xs mut2">
-            {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, min: params.minDays })}
-            {list?.computedAt && ` ${fill(s.computedAt, { time: shortDateTime(list.computedAt, now) })}`}
-          </p>
-        )}
+        <div className="c12">
+          <Locked need="metrics.read" />
+        </div>
       </main>
-    </>
+    );
+  }
+  return (
+    <main className="content">
+      <PageHeader className="c12" title={infra.title} desc={infra.desc} />
+      <InsightLine query={insight} />
+      <InfraTabs on="capacity" />
+      <CapacityStats list={list} failed={real && forecasts.isError} />
+      <ForecastChartCard item={item} detail={detail.data} loading={!ready || forecasts.isPending} pending={picked !== "" && detail.isPending} failed={forecasts.isError && !forecasts.data} detailFailed={detail.isError} />
+      <Card title={s.forecasts.title} aside={params && <span>{fill(s.forecasts.aside, { days: params.historyDays })}</span>} className="c5">
+        <QueryBlock query={forecasts} requireCluster>
+          {(l) => <ForecastsTable list={l} picked={picked} onPick={setPickedKey} />}
+        </QueryBlock>
+      </Card>
+      <Card title={s.rightsizing.title} aside={params && <span>{fill(s.rightsizing.aside, { days: params.usageWindowDays })}</span>} className="c12">
+        <QueryBlock query={rightsizing} requireCluster>
+          {(d) => <RightsizingTable data={d} />}
+        </QueryBlock>
+      </Card>
+      <Card title={s.plans.title} aside={<span>{s.plans.aside}</span>} className="c12">
+        {ready && !can("commands.read") ? (
+          <Locked need="commands.read" />
+        ) : (
+          <QueryBlock query={rightsizing} requireCluster isEmpty={(d) => d.plans.length === 0} empty={s.plans.none}>
+            {(d) => <PlanList plans={d.plans} />}
+          </QueryBlock>
+        )}
+      </Card>
+      {params && (
+        <p className="c12 xs mut2">
+          {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, min: params.minDays })}
+          {list?.computedAt && ` ${fill(s.computedAt, { time: shortDateTime(list.computedAt, now) })}`}
+        </p>
+      )}
+    </main>
   );
 }

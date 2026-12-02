@@ -245,6 +245,18 @@ func TestNotifyDelivery_LifecycleAndQueries(t *testing.T) {
 	if err != nil || deleted != 2 {
 		t.Errorf("应清理 2 条旧记录，实际 %d (%v)", deleted, err)
 	}
+	// 标题代码与参数原样存取；没写代码的（旧行）读出空代码与空参数
+	titled := newDelivery("b-3", "probe:c1:shop.example.com:unreachable", database.NotifyDeliverySuccess, notifyT0.Add(2*time.Hour))
+	titled.TitleCode, titled.TitleParams = "probe_unreachable", map[string]string{"host": "shop.example.com"}
+	if err := db.NotifyDelivery.Create(ctx, titled); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Fingerprint: titled.Fingerprint}); len(got) != 1 || got[0].TitleCode != "probe_unreachable" || got[0].TitleParams["host"] != "shop.example.com" {
+		t.Errorf("标题代码与参数：%+v", got)
+	}
+	if byFingerprint[0].TitleCode != "" || byFingerprint[0].TitleParams == nil || len(byFingerprint[0].TitleParams) != 0 {
+		t.Errorf("没写代码：空代码、空参数 %+v", byFingerprint[0])
+	}
 }
 
 // ==================== 接收人 ====================

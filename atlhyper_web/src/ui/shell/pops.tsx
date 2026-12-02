@@ -17,7 +17,7 @@ import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { uiRangeStore, useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { customRangeValue, uiRangeStore, useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
 import { usePathname } from "next/navigation";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { useUiTheme } from "@/ui/theme";
@@ -27,6 +27,7 @@ import { Popover } from "@/ui/overlays/Popover";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { deliveryTitleText } from "@/lib/notify-title";
 
 type PopProps = { anchor: HTMLElement | null; onClose: () => void };
 
@@ -34,7 +35,6 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
   const { t } = useI18n();
   const s = t.ui.pops;
   const now = useNow();
-  const can = useCan();
   const { clusterId } = useCurrentCluster();
   const setCurrent = useClusterStore((st) => st.setCurrentCluster);
   const clusters = useQuery(clusterListQuery());
@@ -64,9 +64,7 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
         </button>
       ))}
       {clusters.data?.length === 0 && <p className="xs mut2">{s.clusterNone}</p>}
-      {can("clusters.manage") && (
-        <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>
-      )}
+      <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>
     </Popover>
   );
 }
@@ -164,7 +162,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
         className="btn sm primary"
         disabled={!valid}
         onClick={() => {
-          uiRangeStore.set(`custom:${new Date(from).toISOString()}~${new Date(to).toISOString()}`);
+          uiRangeStore.set(customRangeValue(new Date(from).toISOString(), new Date(to).toISOString()));
           toast(s.rangeApplied);
           onClose();
         }}
@@ -193,7 +191,7 @@ export function BellPop({ anchor, onClose }: PopProps) {
             <div className="pi" key={d.id}>
               <Dot tone={d.status === "failed" || d.status === "abandoned" ? "warn" : ""} />
               <span>
-                <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)} onClick={onClose} title={s.bellOpen}>{d.alertTitle}</UiLink> : d.alertTitle}</b>
+                <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)} onClick={onClose} title={s.bellOpen}>{deliveryTitleText(d, t.ui.notify.titles)}</UiLink> : deliveryTitleText(d, t.ui.notify.titles)}</b>
                 <small>{fill(s.bellItem, { time: shortDateTime(d.createdAt, now), receiver: d.receiverName })}</small>
               </span>
             </div>
@@ -213,7 +211,6 @@ export function UserPop({ anchor, onClose }: PopProps) {
   const { theme, setTheme } = useUiTheme();
   const user = useAuthStore((st) => st.user);
   const logout = useAuthStore((st) => st.logout);
-  const can = useCan();
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{user ? `${user.displayName || user.username} · ${t.ui.levels.names[(user.role as 0 | 1 | 2 | 3) ?? 0]}` : `${t.ui.levels.guest} · ${t.ui.shell.notLoggedIn}`}</h3>
@@ -227,7 +224,7 @@ export function UserPop({ anchor, onClose }: PopProps) {
       </div>
       {user ? (
         <>
-          {can("user.manage") && <UiLink className="pl" href={paths.settings("members")} onClick={onClose}>{s.members}</UiLink>}
+          <UiLink className="pl" href={paths.settings("members")} onClick={onClose}>{s.members}</UiLink>
           <button
             type="button"
             className="pl"

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { signalFreshnessQuery } from "@/queries/observe-freshness";
-import { ago } from "@/ui/format/time";
+import { ago, shortDateTime } from "@/ui/format/time";
 import { fill } from "@/ui/format/template";
 import { useNow } from "@/ui/hooks/useNow";
 import { useUiRange, UI_RANGE_PRESETS } from "@/ui/hooks/useUiRange";
@@ -51,7 +51,7 @@ export function Topbar({ onMenu, onPalette }: { onMenu: () => void; onPalette: (
           </button>
         ))}
         <PopoverButton className={range.kind === "custom" ? "on" : ""} content={(close, anchor) => <RangePop anchor={anchor} onClose={close} />}>
-          {s.rangeCustom}
+          {range.kind === "custom" ? fill(s.rangeCustomValue, { from: shortDateTime(range.from, now), to: shortDateTime(range.to, now) }) : s.rangeCustom}
         </PopoverButton>
       </div>
       <button className="kbtn" type="button" onClick={onPalette}>

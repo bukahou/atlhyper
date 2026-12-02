@@ -101,4 +101,6 @@ type GenAICallSpans struct {
 	Spans     []GenAISpan `json:"spans"`
 	// ContentCaptured 这次调用有没有采集提示词和回答（任一段带内容属性即为 true）
 	ContentCaptured bool `json:"contentCaptured"`
+	// ContentTruncated 内容合计超过上限，后面几段没带内容（只有查内容的子动作会是 true）
+	ContentTruncated bool `json:"contentTruncated,omitempty"`
 }

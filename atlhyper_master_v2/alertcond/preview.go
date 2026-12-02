@@ -11,10 +11,16 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
+
+	"golang.org/x/sync/errgroup"
 )
 
-// 节点最多回放几个（「所有节点」时每个节点一条指令）
-const maxPreviewNodes = 20
+// 节点最多回放几个（「所有节点」时每个节点一条指令），同时查几个；整次回放最多等多久（要短于网关写超时 60 秒）
+const (
+	maxPreviewNodes = 20
+	previewParallel = 5
+	previewTimeout  = 45 * time.Second
+)
 
 // CommandRunner 下发查询指令并等结果（operations.CommandService 满足）
 type CommandRunner interface {
@@ -41,6 +47,8 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 	if s.cmds == nil || in.Target.Kind == model.ConditionTargetPod {
 		return out, nil // Pod 的历史还没有采集；没接上历史查询时同样回放不了
 	}
+	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
+	defer cancel()
 	series, err := s.history(ctx, in)
 	if err != nil {
 		return nil, err
@@ -60,7 +68,8 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 	since := fmt.Sprintf("%dh", model.PreviewDays*24)
 	switch in.Target.Kind {
 	case model.ConditionTargetService:
-		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: in.Target.Name, TimeWindow: command.TimeWindow{Since: since}}
+		// 带命名空间：与实时判断（readings 按命名空间 + 名字找服务）同一个对象，同名服务在别的命名空间不混进来
+		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: in.Target.Name, Namespace: in.Target.Namespace, TimeWindow: command.TimeWindow{Since: since}}
 		var res struct {
 			Points []apm.TimePoint `json:"points"`
 		}
@@ -76,18 +85,27 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 		}
 		return [][]sample{one}, nil
 	case model.ConditionTargetNode:
-		var out [][]sample
-		for _, node := range s.nodesOf(in) {
-			p := command.QueryMetricsParams{SubAction: command.MetricsGetHistory, NodeName: node, Since: since}
-			var res map[string][]metrics.Point
-			if err := s.query(ctx, in.ClusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
-				return nil, err
-			}
-			var one []sample
-			for _, pt := range res[nodeHistoryKey[in.Metric]] {
-				one = append(one, sample{at: pt.Timestamp, value: pt.Value})
-			}
-			out = append(out, one)
+		nodes := s.nodesOf(in)
+		out := make([][]sample, len(nodes))
+		g, gctx := errgroup.WithContext(ctx)
+		g.SetLimit(previewParallel) // 「所有节点」：有上限地并发，原来逐个串行，节点多时超过网关时限
+		for i, node := range nodes {
+			g.Go(func() error {
+				p := command.QueryMetricsParams{SubAction: command.MetricsGetHistory, NodeName: node, Since: since}
+				var res map[string][]metrics.Point
+				if err := s.query(gctx, in.ClusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
+					return err
+				}
+				var one []sample
+				for _, pt := range res[nodeHistoryKey[in.Metric]] {
+					one = append(one, sample{at: pt.Timestamp, value: pt.Value})
+				}
+				out[i] = one
+				return nil
+			})
+		}
+		if err := g.Wait(); err != nil {
+			return nil, err
 		}
 		return out, nil
 	}

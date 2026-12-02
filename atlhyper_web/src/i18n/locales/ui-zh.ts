@@ -130,6 +130,7 @@ export const uiZh = {
     range: "时间范围",
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
+    rangeCustomValue: "{from} – {to}",
     searchOrAsk: "搜索或提问",
     notifications: "通知",
   },
@@ -337,6 +338,14 @@ export const uiZh = {
     sent: "发送记录",
     sentAside: "失败的会自动重试；保留 30 天",
     attempts: "试了 {n} 次",
+    // 发送记录的标题（按后端给的代码与参数；改版前的旧记录照原文）
+    titles: {
+      incident_risk: "{subject} 风险异常",
+      agent_offline: "Agent 离线（{cluster}）",
+      probe_unreachable: "{host} 从外面打不开",
+      cert_expiring: "{host} 的证书快到期",
+      k8s_event: "{kind} {resource} {reason}",
+    } as Record<string, string>,
     // 发送失败的类别（按 errorKind）；原文点开才看
     errorKinds: {
       "": "",
@@ -634,6 +643,7 @@ export const uiZh = {
   audit: {
     title: "记录",
     aside: "登录、读敏感数据、每一次操作都会记下来。不能改、不能删。点一行看详情",
+    asideRetention: "登录、读敏感数据、每一次操作都会记下来。不能改、不能删，保留 {days} 天后自动清理。点一行看详情",
     filters: { all: "全部", failed: "只看失败", operation: "只看操作", read: "只看读取" },
     ranges: { day: "最近 24 小时", week: "最近 7 天", month: "最近 30 天", all: "全部时间" },
     colTime: "时间",

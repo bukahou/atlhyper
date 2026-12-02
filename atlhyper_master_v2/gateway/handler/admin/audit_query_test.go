@@ -5,7 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
+	"time"
+	"unicode/utf8"
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -83,7 +86,7 @@ func TestAuditList_MatchesSpec(t *testing.T) {
 	}{{"有记录", []*database.AuditLog{&row}}, {"没有记录", nil}} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			NewAuditHandler(auditQueryStub{logs: c.logs}).List(rec, httptest.NewRequest(http.MethodGet, path+"?kind=operation&success=true", nil))
+			NewAuditHandler(auditQueryStub{logs: c.logs}, 180*24*time.Hour).List(rec, httptest.NewRequest(http.MethodGet, path+"?kind=operation&success=true", nil))
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 			}
@@ -91,8 +94,22 @@ func TestAuditList_MatchesSpec(t *testing.T) {
 		})
 	}
 	rec := httptest.NewRecorder()
-	NewAuditHandler(auditQueryStub{}).List(rec, httptest.NewRequest(http.MethodGet, path+"?success=maybe", nil))
+	NewAuditHandler(auditQueryStub{}, 180*24*time.Hour).List(rec, httptest.NewRequest(http.MethodGet, path+"?success=maybe", nil))
 	if rec.Code != http.StatusBadRequest {
 		t.Errorf("参数写错 status = %d, want 400", rec.Code)
+	}
+}
+
+// 保留期折成天随列表下发；摘要按字符截，不把中文切坏
+func TestAuditRetentionAndSummary(t *testing.T) {
+	for d, want := range map[time.Duration]int{0: 0, -time.Hour: 0, 4320 * time.Hour: 180, 25 * time.Hour: 2} {
+		if got := retentionDays(d); got != want {
+			t.Errorf("retentionDays(%s) = %d, want %d", d, got, want)
+		}
+	}
+	long := strings.Repeat("中", 120)
+	got := summarizeRequest(long)
+	if !utf8.ValidString(got) || got != strings.Repeat("中", 100)+"..." {
+		t.Errorf("按字符截到 100 个：%q", got)
 	}
 }

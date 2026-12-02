@@ -22,7 +22,7 @@ import { LockedAction } from "@/ui/states/Locked";
 const VERDICT_TONE: Record<string, Tone> = { tight: "crit", under: "warn" };
 
 /** 表本身与「其余几个」（卡片外壳与标题由页面给） */
-export function RightsizingTable({ data, real }: { data: CapacityRightsizing; real: boolean }) {
+export function RightsizingTable({ data }: { data: CapacityRightsizing }) {
   const { t } = useI18n();
   const s = t.ui.capacity;
   const r = s.rightsizing;
@@ -61,7 +61,7 @@ export function RightsizingTable({ data, real }: { data: CapacityRightsizing; re
     if (!it.suggestion) return null;
     if (!it.planable) return <span className="xs mut2" title={r.notPlanable}>{r.notPlanable}</span>;
     if (it.planOpen) return <span className="xs mut2">{r.proposed}</span>;
-    if (!real || !can("cluster.operate")) return <LockedAction need="cluster.operate">{r.plan}</LockedAction>;
+    if (!can("cluster.operate")) return <LockedAction need="cluster.operate">{r.plan}</LockedAction>;
     return (
       <Btn small disabled={propose.isPending} onClick={() => setConfirming(it)}>
         {r.plan}

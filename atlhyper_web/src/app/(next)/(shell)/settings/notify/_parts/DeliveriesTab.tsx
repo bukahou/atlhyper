@@ -14,6 +14,7 @@ import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import type { Mode } from "./mode";
+import { deliveryTitleText } from "@/lib/notify-title";
 
 const PAGE = 20;
 
@@ -70,7 +71,7 @@ function List({ items }: { items: NotifyDelivery[] }) {
         return (
           <div className={`inc${bad ? "" : " done"}`} key={d.id}>
             <Dot tone={bad ? "warn" : ""} />
-            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${d.alertTitle} → ${d.receiverName}`}</UiLink> : `${d.alertTitle} → ${d.receiverName}`}</b>
+            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${deliveryTitleText(d, u.titles)} → ${d.receiverName}`}</UiLink> : `${deliveryTitleText(d, u.titles)} → ${d.receiverName}`}</b>
             <span>
               {parts.join(" · ")}
               {d.lastError && (

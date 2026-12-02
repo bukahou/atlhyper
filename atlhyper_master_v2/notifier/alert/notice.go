@@ -23,6 +23,9 @@ type Notice struct {
 	Severity  Severity
 	Subject   string // 事件的主体键
 	Title     string // 事件告警的标题
+	// TitleCode / TitleParams 事件告警的标题代码与参数（送达记录用，见 TitlePhraseOf）
+	TitleCode   string
+	TitleParams map[string]string
 }
 
 // 说明的详情键

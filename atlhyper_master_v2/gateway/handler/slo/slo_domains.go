@@ -21,14 +21,6 @@ func sloWindowParam(r *http.Request) (string, error) {
 	return window, nil
 }
 
-// clusterOf 请求里的 cluster_id；没给时取第一个集群
-func (h *SLOHandler) clusterOf(r *http.Request) string {
-	if id := r.URL.Query().Get("cluster_id"); id != "" {
-		return id
-	}
-	return h.defaultClusterID(r.Context())
-}
-
 // DomainsV2 GET /api/v2/slo/domains/v2
 func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -40,7 +32,11 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	resp, err := h.querySvc.GetSLODomains(r.Context(), h.clusterOf(r), timeRange)
+	clusterID, ok := requireCluster(w, r)
+	if !ok {
+		return
+	}
+	resp, err := h.querySvc.GetSLODomains(r.Context(), clusterID, timeRange)
 	if err != nil {
 		sloLog.Error("组装 SLO 入口列表失败", "err", err)
 		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口失败")
@@ -65,7 +61,11 @@ func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	resp, err := h.querySvc.GetSLODomainHistory(r.Context(), h.clusterOf(r), host, timeRange)
+	clusterID, ok := requireCluster(w, r)
+	if !ok {
+		return
+	}
+	resp, err := h.querySvc.GetSLODomainHistory(r.Context(), clusterID, host, timeRange)
 	if err != nil {
 		sloLog.Error("组装 SLO 入口历史失败", "err", err)
 		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口历史失败")

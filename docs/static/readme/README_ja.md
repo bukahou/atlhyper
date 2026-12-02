@@ -236,7 +236,7 @@ go run main.go
 | `MASTER_MCP_MAX_RESULT_CHARS` | いいえ | `20000` | MCP ツール結果 1 件の最大文字数。超過分は切り詰めてフラグを付ける |
 | `MASTER_PUBLIC_URL` | いいえ | - | ユーザーがブラウザで本システムを開くアドレス（例：`https://atlhyper.example.com`）。通知にインシデントページへのリンクを付けるために使用。未設定の場合、通知にリンクは付きません |
 | `MASTER_TIMEZONE` | いいえ | `UTC` | 通知メッセージ内の時刻を表示するタイムゾーン（IANA 名、例：`Asia/Tokyo`）。保存と API は常に UTC。不正な値の場合は UTC で表示 |
-| `MASTER_AGENT_AUTH_MODE` | いいえ | `warn` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
+| `MASTER_AGENT_AUTH_MODE` | いいえ | `enforce` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | `256` | スナップショット 1 件のサイズ上限（MB、圧縮前後の両方に適用） |
 | `MASTER_LOG_LEVEL` | いいえ | `info` | ログレベル |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイム指標の送信先 OTLP アドレス（OpenTelemetry の標準変数）。未設定だと「AI アプリ」やサービスの「ランタイム」に AtlHyper 自身は表示されません |

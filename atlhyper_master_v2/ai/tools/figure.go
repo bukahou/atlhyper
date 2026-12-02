@@ -176,5 +176,6 @@ func traceDetail(ctx context.Context, d Deps, clusterID, traceID string) (*apm.T
 	if len(detail.Spans) == 0 {
 		return nil, fmt.Errorf("没有找到链路 %s", traceID)
 	}
+	detail.DropGenAIEventContent() // 图会给提问的人看（ai.chat），不带提示词与回答
 	return &detail, nil
 }

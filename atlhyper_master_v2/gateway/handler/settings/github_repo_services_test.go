@@ -110,11 +110,13 @@ func TestSetRepoServices(t *testing.T) {
 		{"仓库名不合法", "example-org", "sh%op", `{"services":[]}`, 400, nil},
 		{"多余的字段", "example-org", "shop", `{"services":[],"extra":1}`, 400, nil},
 		{"缺 services", "example-org", "shop", `{}`, 400, nil},
+		{"不在授权范围内", "example-org", "other", `{"services":[]}`, 404, nil},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			store := &fakeRepoServiceStore{}
-			rec := putServices(NewGitHubHandler(&fakeRepoReader{}, store, store), c.owner, c.repo, c.body)
+			store := &fakeRepoServiceStore{fakeGitHubStore: fakeGitHubStore{saved: &database.GitHubInstallation{InstallationID: 7}}}
+			gh := &fakeRepoReader{repos: []github.Repository{{FullName: "example-org/shop"}}}
+			rec := putServices(NewGitHubHandler(gh, store, store), c.owner, c.repo, c.body)
 			if rec.Code != c.status {
 				t.Fatalf("status = %d, want %d: %s", rec.Code, c.status, rec.Body)
 			}
@@ -135,5 +137,14 @@ func TestSetRepoServices(t *testing.T) {
 			}
 			contract.AssertValid(t, http.MethodPut, "/api/github/repos/{owner}/{repo}/services", http.StatusOK, rec.Body.Bytes())
 		})
+	}
+}
+
+// 还没连上 GitHub：什么都不写
+func TestSetRepoServices_NotConnected(t *testing.T) {
+	store := &fakeRepoServiceStore{}
+	rec := putServices(NewGitHubHandler(&fakeRepoReader{}, store, store), "example-org", "shop", `{"services":[]}`)
+	if rec.Code != http.StatusNotFound || len(store.replaced) != 0 {
+		t.Fatalf("%d %s %v", rec.Code, rec.Body, store.replaced)
 	}
 }
