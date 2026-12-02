@@ -93,6 +93,7 @@ type AIOpsQuery struct {
 	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
 	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
 	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
+	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      *enricher.Enricher
@@ -273,5 +274,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	q.AIOpsQuery.podSeries = deps.PodSeries
+	q.AIOpsQuery.changes = q.ChangeQuery
 	return q
 }

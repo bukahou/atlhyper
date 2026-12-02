@@ -1,0 +1,56 @@
+package chain
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/changes"
+	"AtlHyper/atlhyper_master_v2/insight"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+func change(kind, ns, name string, at time.Time, detail string) model.ChangeItem {
+	return model.ChangeItem{ID: kind + name + at.String(), At: at.UTC().Format(time.RFC3339), Kind: kind,
+		Entity: model.ChangeEntity{Key: ns + "/deployment/" + name, Kind: "deployment", Namespace: ns, Name: name}, Detail: []byte(detail)}
+}
+
+func codes(ps []model.Phrase) []string {
+	out := []string{}
+	for _, p := range ps {
+		out = append(out, p.Code)
+	}
+	return out
+}
+
+// 窗口内的变更放进链；结论：源头起点前 30 分钟内同命名空间有发布 → 点名；开始前 24 小时没发布 → 说没有；窗口里什么都没有 → 说没有
+func TestWithChanges(t *testing.T) {
+	c := &model.IncidentChain{Window: model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}}
+	onset := t0
+	items := []model.ChangeItem{
+		change(changes.KindRollout, "shop", "checkout", t0.Add(-10*time.Minute), "{}"),            // 起点前 10 分钟、同命名空间：点名
+		change(changes.KindScale, "shop", "web", t0.Add(5*time.Minute), "{}"),                     // 窗口内
+		change(changes.KindRollout, "other", "x", t0.Add(-20*time.Hour), "{}"),                    // 24 小时内、别的命名空间
+		change(changes.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
+	}
+	WithChanges(c, items, &onset, t0, "shop")
+	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" {
+		t.Errorf("时间轴内只有调副本那一条（起点前 10 分钟的发布在时间轴外，只进结论）：%+v", c.Changes)
+	}
+	got := codes(c.ChangeSummary)
+	if len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset || c.ChangeSummary[0].Params["name"] != "checkout" {
+		t.Errorf("结论：%v %+v", got, c.ChangeSummary)
+	}
+
+	quiet := &model.IncidentChain{Window: c.Window}
+	WithChanges(quiet, nil, &onset, t0, "shop")
+	if got := codes(quiet.ChangeSummary); len(got) != 2 || got[0] != insight.CodeChangesNoneInWindow || got[1] != insight.CodeChangesNoDeploy24h || quiet.Changes == nil {
+		t.Errorf("什么都没有：%v %+v", got, quiet.Changes)
+	}
+
+	// 方案换镜像也算发布
+	img := &model.IncidentChain{Window: c.Window}
+	WithChanges(img, []model.ChangeItem{change(changes.KindCommand, "shop", "api", t0.Add(-5*time.Minute), `{"action":"update_image"}`)}, &onset, t0, "shop")
+	if got := codes(img.ChangeSummary); len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset {
+		t.Errorf("AtlHyper 换镜像：%v", got)
+	}
+}

@@ -172,6 +172,11 @@ const (
 	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+
+	// 故障链底部「这段时间的变更和作业」的结论
+	CodeChangesNoneInWindow      = "changes.none_in_window"      // {}：这段时间里没有变更
+	CodeChangesDeployBeforeOnset = "changes.deploy_before_onset" // {namespace, name, at, minutes}：源头开始前不久同命名空间有发布
+	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
 	// SLO 页
 	CodeSLONone      = "slo.none"      // {}：还没有入口
 	CodeSLOOK        = "slo.ok"        // {total}
@@ -273,6 +278,7 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
+		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h,
 		CodeSLONone, CodeSLOOK, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,

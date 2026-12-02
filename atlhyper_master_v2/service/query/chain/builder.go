@@ -52,7 +52,8 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	}
 	n := int(to.Sub(from)/step) + 1
 	times := make([]time.Time, n)
-	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{}}
+	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{},
+		Changes: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
 	for i := range times {
 		times[i] = from.Add(time.Duration(i) * step)
 		out.Timestamps[i] = utc(times[i])

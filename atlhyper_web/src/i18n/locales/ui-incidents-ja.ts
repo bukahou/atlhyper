@@ -35,6 +35,8 @@ export const incidentsJa: typeof incidentsZh = {
     propagation: "最初に問題が出た段から最後の段まで {d}",
     root: "発生源",
     after: "{d} 後",
+    changesTitle: "この間の変更とジョブ",
+    changesAside: "障害チェーンの時間軸内のもの。結論は開始前 24 時間も見ています",
     before: "起点より {d} 前",
     killed: "この間に強制終了あり",
     markCount: "{label} ×{n}",

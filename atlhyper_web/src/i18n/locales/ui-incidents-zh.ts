@@ -33,6 +33,8 @@ export const incidentsZh = {
     propagation: "从最早出问题的一环到最晚的一环隔了 {d}",
     root: "源头",
     after: "晚 {d}",
+    changesTitle: "这段时间的变更和作业",
+    changesAside: "列故障链时间轴内的；结论还看了开始前 24 小时",
     before: "比源头早 {d}",
     killed: "这段时间被终止过",
     markCount: "{label} ×{n}",

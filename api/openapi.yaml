@@ -6827,8 +6827,18 @@ components:
             nullable: true
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, changeSummary]
       properties:
+        changes:
+          type: array
+          description: 时间轴内的变更与作业（时间倒序，最多 30 条；不带操作人）
+          items:
+            $ref: '#/components/schemas/ChangeItem'
+        changeSummary:
+          type: array
+          description: 关于变更的结论句
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
         incidentId:
           type: string
         window:
@@ -7775,6 +7785,9 @@ components:
       - why.propagated
       - why.node_ruled_out
       - why.no_signal
+      - changes.none_in_window
+      - changes.deploy_before_onset
+      - changes.no_deploy_24h
       - slo.none
       - slo.ok
       - slo.breaching

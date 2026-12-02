@@ -19,6 +19,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { IncidentChainCard } from "./_parts/IncidentChainCard";
+import { ChainChangesCard } from "./_parts/ChainChangesCard";
 import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
 import { InvestigationCard } from "./_parts/InvestigationCard";
 import { NextStepsCard } from "./_parts/NextStepsCard";
@@ -91,6 +92,7 @@ export default function IncidentDetailPage() {
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
       </AiLine>
       <IncidentChainCard id={id} />
+      <ChainChangesCard id={id} />
       <InvestigationCard id={id} subject={x.subjectName} />
       <NextStepsCard incidentId={id} />
       <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />

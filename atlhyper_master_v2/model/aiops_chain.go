@@ -16,6 +16,9 @@ type IncidentChain struct {
 	// PropagationSeconds 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
 	PropagationSeconds *int        `json:"propagationSeconds"`
 	Lanes              []ChainLane `json:"lanes"`
+	// Changes 时间轴内的变更与作业（C5），时间倒序；ChangeSummary 关于变更的结论句
+	Changes       []ChangeItem `json:"changes"`
+	ChangeSummary []Phrase     `json:"changeSummary"`
 }
 
 // ChainWindow 时间轴的范围与步长
