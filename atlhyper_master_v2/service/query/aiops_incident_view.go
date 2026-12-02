@@ -48,6 +48,7 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		if member.Present {
 			presentCount++
 		}
+		member.StatusTone = aiops.MemberStatusTone(member.Present, member.Status)
 	}
 
 	// 结论里的「N / 总数」：成员表会留着已删除的旧 Pod（重建前的名字），总数按当前还在的成员算，

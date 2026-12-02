@@ -3803,7 +3803,22 @@ export interface components {
             unowned: number;
             postmortemPending: number;
         };
+        /** @description 顶上那句结论用哪个模板、填什么（后端按证据与影响数字选好，页面只取模板填空） */
+        AIOpsIncidentVerdict: {
+            /** @enum {string} */
+            template: "none" | "legacy" | "workload_unavailable" | "workload_unavailable_no_percent" | "single" | "all_members" | "some_members";
+            signal?: string;
+            reason?: string;
+            affected: number;
+            total: number;
+            /** @enum {string} */
+            memberNoun?: "pod" | "member";
+            percent: number | null;
+            /** @enum {string} */
+            suffix?: "no_available_replicas" | "unavailable_percent";
+        };
         AIOpsIncidentDetail: {
+            verdict: components["schemas"]["AIOpsIncidentVerdict"];
             id: string;
             clusterId: string;
             /** @enum {string} */
@@ -3910,6 +3925,11 @@ export interface components {
             rFinal: number;
             isLead: boolean;
             present: boolean;
+            /**
+             * @description 状态的配色分组；不在快照里或这类成员没有状态时为空串
+             * @enum {string}
+             */
+            statusTone: "ok" | "pending" | "bad" | "";
             status: string;
             restarts: number | null;
             ready: string;

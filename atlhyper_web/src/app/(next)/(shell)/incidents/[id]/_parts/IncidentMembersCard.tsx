@@ -5,7 +5,7 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fillTemplate, memberStatusTone } from "@/lib/incident/view-format";
+import { fillTemplate } from "@/lib/incident/view-format";
 import { MeterValue, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
@@ -44,7 +44,7 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
               key: m.entityKey,
               cells: {
                 name: href ? <UiLink href={href}>{name}</UiLink> : name,
-                status: m.present ? <Tag tone={STATUS_TONE[memberStatusTone(m.status)] ?? ""}>{m.status || "—"}</Tag> : <Tag>{d.memberGone}</Tag>,
+                status: m.present ? <Tag tone={STATUS_TONE[m.statusTone] ?? ""}>{m.status || "—"}</Tag> : <Tag>{d.memberGone}</Tag>,
                 restarts: <span className="num">{m.restarts ?? "—"}</span>,
                 risk: <MeterValue value={m.rFinal} tone={m.isLead ? "crit" : ""}>{Math.round(m.rFinal)}</MeterValue>,
               },

@@ -211,6 +211,9 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 			enrichIncidentDetail(detail, snap)
 		}
 	}
+	if detail != nil {
+		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
+	}
 	return detail, nil
 }
 

@@ -62,10 +62,7 @@ export default function IncidentDetailPage() {
   }
   const live = isActive(x.state);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
-  const sentence = headlineSentence(
-    { headline: x.headline, impact: x.impact, subjectType: x.subjectType, subjectTypeLabel: typeLabel, hasDetections: x.timelineView.some((i) => i.kind === "anomaly") },
-    d,
-  );
+  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel }, d);
   return (
     <main className="content">
       <PageHeader

@@ -8290,11 +8290,39 @@ components:
           type: integer
         postmortemPending:
           type: integer
+    AIOpsIncidentVerdict:
+      type: object
+      additionalProperties: false
+      required: [template, affected, total, percent]
+      description: 顶上那句结论用哪个模板、填什么（后端按证据与影响数字选好，页面只取模板填空）
+      properties:
+        template:
+          type: string
+          enum: [none, legacy, workload_unavailable, workload_unavailable_no_percent, single, all_members, some_members]
+        signal:
+          type: string
+        reason:
+          type: string
+        affected:
+          type: integer
+        total:
+          type: integer
+        memberNoun:
+          type: string
+          enum: [pod, member]
+        percent:
+          type: integer
+          nullable: true
+        suffix:
+          type: string
+          enum: [no_available_replicas, unavailable_percent]
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict]
       properties:
+        verdict:
+          $ref: '#/components/schemas/AIOpsIncidentVerdict'
         id:
           type: string
         clusterId:
@@ -8508,7 +8536,7 @@ components:
     AIOpsIncidentMember:
       type: object
       additionalProperties: false
-      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready]
+      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone]
       properties:
         entityKey:
           type: string
@@ -8526,6 +8554,10 @@ components:
           type: boolean
         present:
           type: boolean
+        statusTone:
+          type: string
+          enum: [ok, pending, bad, '']
+          description: 状态的配色分组；不在快照里或这类成员没有状态时为空串
         status:
           type: string
         restarts:

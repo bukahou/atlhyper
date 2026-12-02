@@ -602,6 +602,8 @@ type IncidentDetail struct {
 	Evidence       []IncidentEvidence     `json:"evidence"`     // 按信号类型去重，最高分从高到低
 	Members        []IncidentMember       `json:"members"`      // 与 Entities 一一对应，带当前快照里的状态
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
+	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
+	Verdict IncidentVerdict `json:"verdict"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）
@@ -667,8 +669,10 @@ type IncidentMember struct {
 	IsLead     bool    `json:"isLead"`  // 风险最高的成员（事件的 root_cause）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
 	Status     string  `json:"status"`
-	Restarts   *int    `json:"restarts"`
-	Ready      string  `json:"ready"`
+	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串
+	StatusTone string `json:"statusTone"`
+	Restarts   *int   `json:"restarts"`
+	Ready      string `json:"ready"`
 }
 
 // 时间线展示条目的种类
