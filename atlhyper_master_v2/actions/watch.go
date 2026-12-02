@@ -62,6 +62,11 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	case verdictPending:
 		return
 	case verdictMet:
+		// 条件都满足也要看改动还在不在：GitOps 管的对象常被同步回 git 里的值，那样的「达标」不是这次改动的功劳
+		if match, known := currentMatches(snap, plan.Change); known && !match {
+			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeChangedElsewhere)
+			return
+		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanSucceeded, actorSystem, "", model.PlanCodeCriteriaMet)
 	case verdictMissing:
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
