@@ -48,6 +48,8 @@ type AuditLogResponse struct {
 	CommandID      string `json:"commandId,omitempty"` // 这次操作下发的指令；展开时按它取执行结果
 	// CommandStatus 下发的指令的执行状态（列表的「结果」按它显示）；没有指令时不出现
 	CommandStatus string `json:"commandStatus,omitempty"`
+	// Target 这次操作的对象；记不出来（或改版前的记录）为 null
+	Target *database.AuditTarget `json:"target"`
 }
 
 // List 获取审计日志列表
@@ -103,6 +105,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			DurationMs:     log.DurationMs,
 			CommandID:      log.CommandID,
 			CommandStatus:  log.CommandStatus,
+			Target:         log.Target,
 		})
 	}
 

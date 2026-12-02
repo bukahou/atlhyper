@@ -4360,6 +4360,7 @@ components:
       - success
       - ip
       - durationMs
+      - target
       properties:
         id:
           type: integer
@@ -4402,6 +4403,19 @@ components:
           type: string
           enum: [pending, running, success, failed, timeout]
           description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+        target:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [kind, namespace, name]
+          description: 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null
+          properties:
+            kind:
+              type: string
+            namespace:
+              type: string
+            name:
+              type: string
     GitHubRepoListResponse:
       type: object
       additionalProperties: false

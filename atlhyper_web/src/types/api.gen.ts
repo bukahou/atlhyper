@@ -2003,6 +2003,12 @@ export interface components {
              * @enum {string}
              */
             commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
+            /** @description 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null */
+            target: {
+                kind: string;
+                namespace: string;
+                name: string;
+            } | null;
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];

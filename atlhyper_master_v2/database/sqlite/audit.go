@@ -4,6 +4,7 @@ package sqlite
 
 import (
 	"database/sql"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -14,12 +15,12 @@ type auditDialect struct{}
 
 func (d *auditDialect) Insert(log *database.AuditLog) (string, []any) {
 	query := `INSERT INTO audit_logs (timestamp, user_id, username, role, source, action, resource, method, path,
-		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		utcStamp(log.Timestamp), log.UserID, log.Username, log.Role, log.Source,
 		log.Action, log.Resource, log.Method, log.Path, log.RequestBody, log.StatusCode,
-		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID,
+		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID, auditTargetJSON(log.Target),
 	}
 	return query, args
 }
@@ -70,7 +71,7 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) List(opts database.AuditQueryOpts) (string, []any) {
 	where, args := auditWhere(opts)
-	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, '')" +
+	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, ''), a.target" +
 		auditFrom + where + " ORDER BY a.timestamp DESC"
 	if opts.Limit > 0 {
 		query += " LIMIT ?"
@@ -90,14 +91,20 @@ func (d *auditDialect) Count(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 	log := &database.AuditLog{}
-	var ts string
+	var ts, target string
 	err := rows.Scan(
 		&log.ID, &ts, &log.UserID, &log.Username, &log.Role, &log.Source,
 		&log.Action, &log.Resource, &log.Method, &log.Path, &log.RequestBody, &log.StatusCode,
-		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus,
+		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus, &target,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if target != "" {
+		var t database.AuditTarget
+		if json.Unmarshal([]byte(target), &t) == nil {
+			log.Target = &t
+		}
 	}
 	log.Timestamp, _ = time.Parse(time.RFC3339, ts)
 	return log, nil
@@ -105,4 +112,16 @@ func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 
 func (d *auditDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM audit_logs WHERE timestamp < ?", []any{utcStamp(before)}
+}
+
+// auditTargetJSON 对象存成 JSON（由结构体编码，不拼接）；没有对象存空串
+func auditTargetJSON(t *database.AuditTarget) string {
+	if t == nil {
+		return ""
+	}
+	b, err := json.Marshal(t)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }

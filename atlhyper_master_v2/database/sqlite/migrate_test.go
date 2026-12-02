@@ -397,3 +397,27 @@ func TestMigrate_NotifyDeliveryLinks_ExistingV24Database(t *testing.T) {
 		t.Errorf("新列应可写：%v", err)
 	}
 }
+
+// 第 26 版：已有的审计记录升级后对象为空串
+func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 25); err != nil {
+		t.Fatalf("迁到第 25 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO audit_logs (timestamp, action, resource, method, path, status_code, success)
+		VALUES ('2026-12-01T00:00:00Z', 'read', 'secret', 'POST', '/api/v2/ops/secrets/data', 200, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	var target string
+	if err := db.QueryRow(`SELECT target FROM audit_logs`).Scan(&target); err != nil || target != "" {
+		t.Errorf("旧行的对象应为空串：%q %v", target, err)
+	}
+}

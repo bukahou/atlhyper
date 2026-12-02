@@ -40,6 +40,24 @@ func TestAudit_CommandIDRoundTrip(t *testing.T) {
 	}
 }
 
+// 对象原样读回；没有对象的为 nil
+func TestAudit_TargetRoundTrip(t *testing.T) {
+	db := openTestDB(t)
+	now := time.Now().UTC()
+	seedAudit(t, db, []database.AuditLog{
+		{Timestamp: now, Action: "read", Resource: "secret", Method: "POST", Path: "/api/v2/ops/secrets/data", StatusCode: 200, Success: true,
+			Target: &database.AuditTarget{Kind: "secret", Namespace: "data", Name: "db-auth"}},
+		{Timestamp: now.Add(-time.Minute), Action: "update", Resource: "notify_policy", Method: "PUT", Path: "/api/v2/notify/policy", StatusCode: 200, Success: true},
+	})
+	logs, err := db.Audit.List(context.Background(), database.AuditQueryOpts{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 2 || logs[0].Target == nil || *logs[0].Target != (database.AuditTarget{Kind: "secret", Namespace: "data", Name: "db-auth"}) || logs[1].Target != nil {
+		t.Errorf("%+v / %+v", logs[0].Target, logs[1].Target)
+	}
+}
+
 // 列表与总数用同一份筛选条件：任何筛选下，总数都等于不分页时的条数
 func TestAudit_CountMatchesListUnderEveryFilter(t *testing.T) {
 	db := openTestDB(t)

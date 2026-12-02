@@ -168,8 +168,9 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if user != nil {
-		// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用、锁住）都记到这个人名下
+		// 请求本身的主体是访客：账号存在时，成功与失败（密码错、已禁用、锁住）都记到这个人名下，对象也是这个账号
 		middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
+		middleware.RecordAuditTarget(r.Context(), "", user.Username)
 	}
 	// 锁住时不再核对密码（锁住期间猜对了也不放行）；账号不存在时同样处理
 	if wait := h.lockout.lockedFor(req.Username, h.now()); wait > 0 {
@@ -241,6 +242,7 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 		handler.WriteFieldProblem(w, p.field, p.problem, p.params, p.message)
 		return
 	}
+	middleware.RecordAuditTarget(r.Context(), "", req.Username)
 
 	// 检查用户名是否已存在
 	existing, err := h.querySvc.GetUserByUsername(r.Context(), req.Username)
@@ -523,6 +525,8 @@ func (h *UserHandler) managedUser(w http.ResponseWriter, ctx context.Context, id
 		handler.WriteError(w, http.StatusNotFound, "用户不存在")
 		return nil, false
 	}
+	// 审计「对象」：被改的那个账号（请求体里只有编号）
+	middleware.RecordAuditTarget(ctx, "", user.Username)
 	return user, true
 }
 

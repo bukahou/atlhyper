@@ -630,6 +630,7 @@ export const uiJa: UiTranslations = {
     colTime: "時刻",
     colWho: "誰が",
     colWhat: "何をしたか",
+    colTarget: "対象",
     colResult: "結果",
     colFrom: "どこから",
     ok: "成功",

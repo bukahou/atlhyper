@@ -633,6 +633,7 @@ export const uiZh = {
     colTime: "时间",
     colWho: "谁",
     colWhat: "做了什么",
+    colTarget: "对象",
     colResult: "结果",
     colFrom: "从哪",
     ok: "成功",

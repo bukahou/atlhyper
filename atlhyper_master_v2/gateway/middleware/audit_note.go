@@ -10,8 +10,14 @@ import (
 type auditNote struct {
 	mu        sync.Mutex
 	commandID string
-	subject   *auditSubject // 登录类请求：主体是访客，成功登录的人由处理函数交过来
-	outcome   *bool         // 结果不能从状态码看出时（外部身份回调一律 302），由处理函数说
+	subject   *auditSubject    // 登录类请求：主体是访客，成功登录的人由处理函数交过来
+	outcome   *bool            // 结果不能从状态码看出时（外部身份回调一律 302），由处理函数说
+	target    *auditTargetNote // 对象在请求体里时，由处理函数交过来
+}
+
+type auditTargetNote struct {
+	namespace string
+	name      string
 }
 
 type auditSubject struct {
@@ -63,8 +69,18 @@ func RecordAuditOutcome(ctx context.Context, success bool) {
 	}
 }
 
-func (n *auditNote) snapshot() (subject *auditSubject, outcome *bool) {
+func (n *auditNote) snapshot() (subject *auditSubject, outcome *bool, target *auditTargetNote) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.subject, n.outcome
+	return n.subject, n.outcome, n.target
+}
+
+// RecordAuditTarget 把这次操作的对象交给审计（对象在请求体里、路径上没有时用；类型取路由登记的 resource）。
+// 没经过审计中间件时什么也不做
+func RecordAuditTarget(ctx context.Context, namespace, name string) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.target = &auditTargetNote{namespace: namespace, name: name}
+		note.mu.Unlock()
+	}
 }
