@@ -82,6 +82,15 @@ export const incidentsJa: typeof incidentsZh = {
       kept: "プランだけ残し、実行していません",
       expired: "インシデントが閉じたため無効",
     },
+    codes: {
+      command_failed: "コマンドを送りましたが Agent が失敗を報告しました。クラスターは変更されていません。",
+      not_delivered: "Agent が期限内にコマンドを受け取らなかったため取り消しました。クラスターは変更されていません。",
+      result_unknown: "コマンドは送信済みですが結果を待てませんでした。通常どおり監視し、期間終了時に判定します。",
+      changed_elsewhere: "監視期間中に別の場所で変更されたため、上書きしないよう自動では元に戻していません。確認が必要です。",
+      no_data: "監視期間終了後もクラスターのスナップショットが読めず判定できないため、元に戻していません。確認が必要です。",
+      target_missing: "変更対象のオブジェクトがもうありません。",
+      resumed: "Master が再起動したため、オブジェクトの現在の値をもとに監視を続けています。",
+    },
     change: {
       scale: "{target} のレプリカ数を {n} にする",
       update_image: "{target} の {container} をイメージ {image} に替える",

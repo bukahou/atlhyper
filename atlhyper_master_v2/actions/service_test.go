@@ -19,15 +19,24 @@ import (
 )
 
 type fakeCmds struct {
-	mu   sync.Mutex
-	reqs []*model.CreateCommandRequest
-	fail bool
+	mu    sync.Mutex
+	reqs  []*model.CreateCommandRequest
+	fail  bool
+	err   error // 等结果时的错误（如超时）
+	block bool  // 一直等到 ctx 取消（模拟停机）
 }
 
-func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+func (f *fakeCmds) ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+	if f.block {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reqs = append(f.reqs, req)
+	if f.err != nil {
+		return nil, f.err
+	}
 	if f.fail {
 		return &command.Result{CommandID: "cmd-x", Success: false, Error: "boom"}, nil
 	}
@@ -279,21 +288,6 @@ func TestPlan_CommandFailedAndKeepAndRestart(t *testing.T) {
 	// 只要方案的那个不通知
 	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_failed/command_failed,plan_failed/criteria_not_met" {
 		t.Errorf("通知：%v", got)
-	}
-}
-
-func TestPlan_ResumeAfterRestart(t *testing.T) {
-	h := newHarness(t)
-	p := h.propose(t, memChange("1Gi"))
-	// 模拟批准后、指令还没回来时 Master 重启：状态停在 executing
-	row, _ := h.svc.repo.Get(context.Background(), p.ID)
-	row.Status, row.UpdatedAt = model.PlanExecuting, h.clock
-	if ok, err := h.svc.repo.Transition(context.Background(), row, model.PlanProposed, database.ActionPlanStep{At: h.clock, Status: model.PlanExecuting, Actor: "alice"}); !ok || err != nil {
-		t.Fatal(err)
-	}
-	h.svc.resume()
-	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanWatching || p.Steps[len(p.Steps)-1].Code != model.PlanCodeResumed {
-		t.Errorf("重启后接着观察：%+v", p)
 	}
 }
 

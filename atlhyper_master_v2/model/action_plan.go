@@ -29,6 +29,16 @@ const (
 	PlanCodeCriteriaNotMet = "criteria_not_met"
 	PlanCodeCommandFailed  = "command_failed"
 	PlanCodeResumed        = "resumed" // Master 重启后接着观察
+	// PlanCodeNotDelivered 指令到时限没被 Agent 取走、已撤回：什么都没改
+	PlanCodeNotDelivered = "not_delivered"
+	// PlanCodeResultUnknown 指令已被取走、结果没回来：照常观察
+	PlanCodeResultUnknown = "result_unknown"
+	// PlanCodeChangedElsewhere 观察期内对象被别处改过：不自动改回，要人看
+	PlanCodeChangedElsewhere = "changed_elsewhere"
+	// PlanCodeNoData 观察期满后一直读不到快照：没法判，不改回
+	PlanCodeNoData = "no_data"
+	// PlanCodeTargetMissing 对象不在了
+	PlanCodeTargetMissing = "target_missing"
 )
 
 // 方案的来源

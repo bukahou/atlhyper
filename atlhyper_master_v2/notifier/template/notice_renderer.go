@@ -74,8 +74,17 @@ func NoticeSentence(n *alert.Notice) string {
 	case aiops.ActivityPlanSucceeded:
 		return fmt.Sprintf("方案「%s」观察期满，已达标", plan)
 	case aiops.ActivityPlanFailed:
-		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeCommandFailed {
+		switch n.Detail(alert.NoticeDetailPlanCode) {
+		case model.PlanCodeCommandFailed:
 			return fmt.Sprintf("方案「%s」下发失败", plan)
+		case model.PlanCodeNotDelivered:
+			return fmt.Sprintf("方案「%s」的指令没被 Agent 及时取走，已撤回，集群没有改动", plan)
+		case model.PlanCodeChangedElsewhere:
+			return fmt.Sprintf("方案「%s」没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
+		case model.PlanCodeNoData:
+			return fmt.Sprintf("方案「%s」观察期满后一直读不到集群快照，没法判断，没有改回，需要人看", plan)
+		case model.PlanCodeTargetMissing:
+			return fmt.Sprintf("方案「%s」要改的对象已经不在了", plan)
 		}
 		return fmt.Sprintf("方案「%s」观察期满没达标，这次改动改不回去，需要人看", plan)
 	case aiops.ActivityPlanRolledBack:

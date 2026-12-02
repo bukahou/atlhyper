@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"
 )
@@ -37,6 +38,10 @@ type PlanService struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+
+	// running 本进程正在后台下发的方案（观察循环不碰它们）
+	running   map[string]bool
+	runningMu sync.Mutex
 
 	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
 	listeners []aiops.ActivityListener
@@ -72,9 +77,8 @@ func NewPlanService(repo database.ActionPlanRepository, cmds CommandRunner, snap
 	return &PlanService{repo: repo, cmds: cmds, snaps: snaps, policy: policy, audit: audit, now: time.Now, ctx: ctx, cancel: cancel}
 }
 
-// Start 接着处理重启前没做完的方案，并开始观察循环
+// Start 开始观察循环（重启前没做完的方案由循环按现值接上）
 func (s *PlanService) Start() {
-	s.resume()
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -231,23 +235,56 @@ func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.Act
 	if !ok {
 		return nil, model.ErrPlanState
 	}
-	s.wg.Add(1)
-	go func() {
-		defer s.wg.Done()
-		s.execute(id, plan.Change)
-	}()
+	s.launch(id, plan.Change)
 	return s.Get(ctx, id)
 }
 
-// execute 下发改动；成功进观察，失败记下
+// launch 在后台下发；下发期间观察循环不碰它
+func (s *PlanService) launch(id string, c model.PlanChange) {
+	s.runningMu.Lock()
+	if s.running == nil {
+		s.running = map[string]bool{}
+	}
+	s.running[id] = true
+	s.runningMu.Unlock()
+	s.wg.Add(1)
+	go func() {
+		defer s.wg.Done()
+		defer func() {
+			s.runningMu.Lock()
+			delete(s.running, id)
+			s.runningMu.Unlock()
+		}()
+		s.execute(id, c)
+	}()
+}
+
+func (s *PlanService) isRunning(id string) bool {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	return s.running[id]
+}
+
+// execute 下发改动并按结果迁状态：
+// 成功 → 观察；停机打断 → 不动（留在执行中，重启后由观察循环按现值接上）；
+// 到时限没被取走（已撤回，什么都没改）→ 失败；取走了结果没回来 → 照常观察；其余 → 失败
 func (s *PlanService) execute(id string, c model.PlanChange) {
 	cmdID, err := s.run(s.ctx, id, c)
-	next, code := model.PlanWatching, ""
-	if err != nil {
+	switch {
+	case err == nil:
+		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, "")
+	case s.ctx.Err() != nil:
+		log.Info("停机打断了方案执行，重启后接着处理", "plan", id)
+	case errors.Is(err, mq.ErrNotDelivered):
+		log.Warn("方案的指令没被 Agent 取走，已撤回", "plan", id)
+		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeNotDelivered)
+	case errors.Is(err, mq.ErrWaitTimeout):
+		log.Warn("方案的指令已被取走、结果没回来，照常观察", "plan", id)
+		s.transition(id, model.PlanExecuting, model.PlanWatching, actorSystem, cmdID, model.PlanCodeResultUnknown)
+	default:
 		log.Warn("方案执行失败", "plan", id, "err", err)
-		next, code = model.PlanFailed, model.PlanCodeCommandFailed
+		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
 	}
-	s.transition(id, model.PlanExecuting, next, actorSystem, cmdID, code)
 }
 
 // run 把改动变成指令下发并等结果

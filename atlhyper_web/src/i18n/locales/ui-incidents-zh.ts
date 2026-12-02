@@ -80,6 +80,16 @@ export const incidentsZh = {
       kept: "只保留了方案，没有执行",
       expired: "事件已关闭，方案作废",
     } as Record<string, string>,
+    // 最后一步的说明代码（后端给的码，前端只翻成话）
+    codes: {
+      command_failed: "指令下发后 Agent 回报失败，集群没有改动。",
+      not_delivered: "Agent 没在时限内取走指令，已经撤回，集群没有改动。",
+      result_unknown: "指令已经发出，但没等到结果；照常观察，期满按结果判断。",
+      changed_elsewhere: "观察期内这个对象被别处改过，为了不覆盖别人的改动，没有自动改回，需要人看。",
+      no_data: "观察期满后一直读不到集群快照，没法判断，没有改回，需要人看。",
+      target_missing: "要改的对象已经不在了。",
+      resumed: "Master 重启过，按对象现在的值接着观察。",
+    } as Record<string, string>,
     change: {
       scale: "把 {target} 的副本数改成 {n}",
       update_image: "把 {target} 的 {container} 换成镜像 {image}",

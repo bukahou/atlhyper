@@ -52,6 +52,10 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {(() => {
+          const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
+          return code && s.codes[code] ? <p className="xs mut2">{s.codes[code]}</p> : null;
+        })()}
         {p.status !== "kept" && p.status !== "expired" && (
           <ol className="flow4">
             {steps.map((label, i) => (

@@ -21,22 +21,43 @@ func defaultCriteria(c model.PlanChange) []model.PlanCriterion {
 	}
 }
 
-// evaluate 观察期结束时逐条判；取不到数（对象不在、快照没有）算没达标
-func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, watchStart time.Time) bool {
-	if snap == nil {
-		return false
-	}
+// verdict 一轮判断的结果
+type verdict int
+
+const (
+	verdictPending verdict = iota // 还没到期，也没有提前不达标的
+	verdictMet
+	verdictNotMet
+	verdictMissing // 对象不在了
+)
+
+// earlyFail 这一项一旦不满足就不会再满足（只增不减）：观察期内随时可判没达标
+var earlyFail = map[string]bool{model.CriterionRestarts: true}
+
+// evaluate 一轮判断：只增不减的那几项随时判，其余期满才判（滚动更新中途可用副本会掉）
+func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, watchStart time.Time, due bool) verdict {
 	d := findDeployment(snap, c.Target.Namespace, c.Target.Name)
 	if d == nil {
-		return false
+		return verdictMissing
 	}
+	failed := false
 	for _, cr := range criteria {
 		v, ok := measure(snap, d, cr.Metric, watchStart)
-		if !ok || !compare(v, cr.Op, cr.Value) {
-			return false
+		if ok && compare(v, cr.Op, cr.Value) {
+			continue
 		}
+		if earlyFail[cr.Metric] {
+			return verdictNotMet
+		}
+		failed = true
 	}
-	return true
+	switch {
+	case !due:
+		return verdictPending
+	case failed:
+		return verdictNotMet
+	}
+	return verdictMet
 }
 
 func measure(snap *cluster.ClusterSnapshot, d *cluster.Deployment, metric string, watchStart time.Time) (float64, bool) {
