@@ -1,6 +1,7 @@
 package chain
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -59,7 +60,7 @@ func TestBuild_RolesOnsetsAndDelays(t *testing.T) {
 		{EntityKey: pod.EntityKey, Metric: "restarts", FirstSeen: t0.Add(2 * time.Minute)},
 		{EntityKey: pod.EntityKey, Metric: "not_ready", FirstSeen: t0.Add(90 * time.Second)},
 	}
-	c := Build(detail, signals, snapWithSeries(), t0.Add(time.Hour))
+	c := Build(context.Background(), detail, signals, snapWithSeries(), nil, t0.Add(time.Hour))
 
 	// 时间轴：开始前 8 分钟到恢复后 5 分钟，每分钟一点
 	if c.Window.From != "2026-11-30T04:52:00Z" || c.Window.To != "2026-11-30T05:25:00Z" || len(c.Timestamps) != 34 {
@@ -100,7 +101,7 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	old := detailOf(svc.EntityKey, svc)
 	old.StartedAt = t0.Add(-3 * time.Hour)
-	c := Build(old, nil, snapWithSeries(), t0)
+	c := Build(context.Background(), old, nil, snapWithSeries(), nil, t0)
 	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || l.Metric != nil {
 		t.Errorf("早于快照保留窗口的事件：%+v", l)
 	}
@@ -108,7 +109,7 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 		t.Errorf("没有信号时没有传播时长：%v", *c.PropagationSeconds)
 	}
 
-	c = Build(detailOf("", svc), nil, nil, t0.Add(time.Hour))
+	c = Build(context.Background(), detailOf("", svc), nil, nil, nil, t0.Add(time.Hour))
 	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoSeries || len(l.Values) != len(c.Timestamps) || l.Marks == nil {
 		t.Errorf("没有快照：%+v", l)
 	}
@@ -118,7 +119,7 @@ func TestBuild_ActiveIncidentRunsToNow(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	d := detailOf(svc.EntityKey, svc)
 	d.ResolvedAt, d.State, d.DurationS = nil, aiops.StateIncident, 600
-	c := Build(d, nil, snapWithSeries(), t0.Add(10*time.Minute+30*time.Second))
+	c := Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(10*time.Minute+30*time.Second))
 	if c.Window.To != "2026-11-30T05:10:00Z" {
 		t.Errorf("进行中的事件画到现在：%s", c.Window.To)
 	}

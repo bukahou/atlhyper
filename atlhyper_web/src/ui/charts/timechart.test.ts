@@ -39,4 +39,12 @@ describe("timeChartGeometry", () => {
     expect(nearestIndex(g.coords, g.coords[1].x + 3)).toBe(1);
     expect(nearestIndex(g.coords, 0)).toBe(0);
   });
+  it("参考线（如上限）：纵轴要放得下它，没给时不画", () => {
+    expect(timeChartGeometry(pts, 400, 170)!.refY).toBeNull();
+    const g = timeChartGeometry(pts, 400, 170, undefined, 150)!;
+    expect(g.yTicks[2].v).toBe(200);
+    expect(g.refY).toBeCloseTo(170 - CHART_PAD.bottom - (150 / 200) * (170 - CHART_PAD.bottom - CHART_PAD.top));
+    // 给了纵轴上限、参考线又在上限之外：不画
+    expect(timeChartGeometry(pts, 400, 170, 100, 150)!.refY).toBeNull();
+  });
 });

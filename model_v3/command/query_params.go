@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"time"
+
+	"AtlHyper/model_v3/metrics"
 )
 
 // 查询类指令（链路 / 日志 / 指标）的共享参数。
@@ -55,6 +57,10 @@ const (
 	MetricsCapacityUsage = "capacity_usage"
 	// MetricsGetRuntime 一个服务自己上报的运行时指标（协程、内存、回收、连接池）
 	MetricsGetRuntime = "get_runtime"
+	// MetricsGetPodSeries 一个 Pod 的 CPU 或内存曲线（kubelet 统计）
+	MetricsGetPodSeries = "get_pod_series"
+	// MetricsGetWorkloadSeries 一个工作负载所有 Pod 的 CPU 或内存曲线（每格的平均与最高）
+	MetricsGetWorkloadSeries = "get_workload_series"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -78,9 +84,10 @@ var (
 	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
-	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime)
-	correlationModes  = setOf("", "failure", "latency")
-	traceSorts        = setOf("", TraceSortDurationDesc)
+	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
+		MetricsGetPodSeries, MetricsGetWorkloadSeries)
+	correlationModes = setOf("", "failure", "latency")
+	traceSorts       = setOf("", TraceSortDurationDesc)
 )
 
 func setOf(items ...string) map[string]bool {
@@ -294,6 +301,10 @@ type QueryMetricsParams struct {
 	Namespace string `json:"namespace,omitempty"`
 	StartTime string `json:"start_time,omitempty"`
 	EndTime   string `json:"end_time,omitempty"`
+	// get_pod_series：哪个 Pod；get_workload_series：名下 Pod 的起名规则。两者的 Metric 是 cpu / memory
+	Pod         string             `json:"pod,omitempty"`
+	Owners      []metrics.PodOwner `json:"owners,omitempty"`
+	StepSeconds int                `json:"step_seconds,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -334,6 +345,10 @@ func (p QueryMetricsParams) Validate() error {
 	case MetricsGetRuntime:
 		if p.Service == "" {
 			return fmt.Errorf("%s 须给出 service", action)
+		}
+	case MetricsGetPodSeries, MetricsGetWorkloadSeries:
+		if err := p.validatePodSeries(action); err != nil {
+			return err
 		}
 	}
 	if len(p.Namespace) > maxNamespaceLength {

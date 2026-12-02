@@ -63,7 +63,7 @@ func (s snapshotSeries) forMember(m aiops.IncidentMember) (*model.ChainMetric, [
 		for _, p := range ts.Points {
 			pts = append(pts, point{p.Timestamp, p.P95Ms})
 		}
-		return &model.ChainMetric{Key: "service.p95", Unit: "ms"}, pts
+		return &model.ChainMetric{Key: model.ChainMetricServiceP95, Unit: "ms"}, pts
 	case "node":
 		ts := s.nodes[m.Name]
 		if ts == nil {
@@ -73,7 +73,7 @@ func (s snapshotSeries) forMember(m aiops.IncidentMember) (*model.ChainMetric, [
 		for _, p := range ts.Points {
 			pts = append(pts, point{p.Timestamp, p.MemPct})
 		}
-		return &model.ChainMetric{Key: "node.memory", Unit: "percent"}, pts
+		return &model.ChainMetric{Key: model.ChainMetricNodeMemory, Unit: "percent"}, pts
 	}
 	return nil, nil
 }

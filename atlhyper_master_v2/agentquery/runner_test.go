@@ -1,0 +1,115 @@
+package agentquery
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
+)
+
+type fakeCommands struct {
+	mu    sync.Mutex
+	calls int
+	res   *command.Result
+	err   error
+}
+
+func (f *fakeCommands) ExecuteCommandSync(_ context.Context, _ *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	return f.res, f.err
+}
+
+func okQuery() command.QueryMetricsParams {
+	return command.QueryMetricsParams{SubAction: command.MetricsGetRuntime, Service: "checkout"}
+}
+
+func TestRun_CachesSuccess(t *testing.T) {
+	cmds := &fakeCommands{res: &command.Result{Success: true, Output: `{"x":1}`}}
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	r := NewAgentQueryRunner(cmds)
+	r.now = func() time.Time { return now }
+	for i := 0; i < 2; i++ {
+		raw, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), time.Minute)
+		if err != nil || string(raw) != `{"x":1}` {
+			t.Fatalf("%s %v", raw, err)
+		}
+	}
+	if cmds.calls != 1 {
+		t.Errorf("缓存期内只发一条指令：%d", cmds.calls)
+	}
+	now = now.Add(2 * time.Minute)
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), time.Minute); err != nil || cmds.calls != 2 {
+		t.Errorf("过期后重新查：%d %v", cmds.calls, err)
+	}
+	if _, err := r.Run(context.Background(), "c2", command.ActionQueryMetrics, okQuery(), time.Minute); err != nil || cmds.calls != 3 {
+		t.Errorf("别的集群不共用：%d", cmds.calls)
+	}
+}
+
+func TestRun_Failures(t *testing.T) {
+	cmds := &fakeCommands{res: &command.Result{Success: false, Code: command.CodeTimeout, Error: "select ... secret"}}
+	r := NewAgentQueryRunner(cmds)
+	_, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), time.Minute)
+	var agentErr *AgentError
+	if !errors.As(err, &agentErr) || agentErr.Code != command.CodeTimeout {
+		t.Fatalf("Agent 失败带类别：%v", err)
+	}
+	if err != nil && strings.Contains(err.Error(), "secret") {
+		t.Error("原始错误不往外传")
+	}
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), time.Minute); err == nil || cmds.calls != 2 {
+		t.Errorf("失败不缓存：%d", cmds.calls)
+	}
+	cmds.res = &command.Result{Success: false, Code: "weird"}
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0); !errors.As(err, &agentErr) || agentErr.Code != command.CodeFailed {
+		t.Errorf("不认识的类别按失败：%v", err)
+	}
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, command.QueryMetricsParams{SubAction: "drop"}, 0); !errors.Is(err, ErrInvalidQuery) {
+		t.Errorf("参数不合格不发指令：%v", err)
+	}
+	cmds.err, cmds.res = model.ErrClusterOffline, nil
+	if _, err := r.Run(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0); !errors.Is(err, model.ErrClusterOffline) {
+		t.Errorf("指令错误原样往上：%v", err)
+	}
+}
+
+type slowCommands struct{ release chan struct{} }
+
+func (s *slowCommands) ExecuteCommandSync(context.Context, *model.CreateCommandRequest, time.Duration) (*command.Result, error) {
+	<-s.release
+	return &command.Result{Success: true, Output: `{}`}, nil
+}
+
+// 调用方的期限到了就不再等（共享的那条指令照常跑完，结果给别的调用方）
+func TestRun_CallerDeadline(t *testing.T) {
+	cmds := &slowCommands{release: make(chan struct{})}
+	defer close(cmds.release)
+	r := NewAgentQueryRunner(cmds)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := r.Run(ctx, "c1", command.ActionQueryMetrics, okQuery(), time.Minute)
+	if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+		t.Errorf("到期就返回：%v %s", err, time.Since(start))
+	}
+}
+
+func TestRun_Unmarshal(t *testing.T) {
+	cmds := &fakeCommands{res: &command.Result{Success: true, Output: `{"x":2}`}}
+	r := NewAgentQueryRunner(cmds)
+	var out struct{ X int }
+	if err := r.RunInto(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0, &out); err != nil || out.X != 2 {
+		t.Errorf("%+v %v", out, err)
+	}
+	cmds.res = &command.Result{Success: true, Output: `not json`}
+	if err := r.RunInto(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0, &out); err == nil {
+		t.Error("解析失败要报错")
+	}
+}

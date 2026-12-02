@@ -1,6 +1,6 @@
 /**
  * 时间折线图的几何（纯函数）：点 → 路径、刻度、坐标换算。
- * 纵轴从 0 开始；上限取给定的 yMax（百分比类给 100），否则取数据最大值往上取整到「好看」的数。
+ * 纵轴从 0 开始；上限取给定的 yMax（百分比类给 100），否则取数据最大值（与参考线）往上取整到「好看」的数。
  */
 export interface TimePoint {
   t: number; // 毫秒时间戳
@@ -15,6 +15,8 @@ export interface TimeChartGeometry {
   /** 每个点的屏幕坐标（悬停找最近的点用） */
   coords: { x: number; y: number }[];
   plot: { left: number; right: number; top: number; bottom: number };
+  /** 参考线（如上限）的纵坐标；没给或在纵轴之外时为 null */
+  refY: number | null;
 }
 
 export const CHART_PAD = { left: 64, right: 8, top: 8, bottom: 22 };
@@ -27,13 +29,13 @@ export function niceMax(v: number): number {
   return 10 * p;
 }
 
-export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number): TimeChartGeometry | null {
+export function timeChartGeometry(points: TimePoint[], width: number, height: number, yMax?: number, refValue?: number): TimeChartGeometry | null {
   const pts = points.filter((p) => Number.isFinite(p.v) && Number.isFinite(p.t));
   if (pts.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
   const plot = { left: CHART_PAD.left, right: width - CHART_PAD.right, top: CHART_PAD.top, bottom: height - CHART_PAD.bottom };
   const t0 = pts[0].t;
   const t1 = pts[pts.length - 1].t;
-  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v)));
+  const top = yMax ?? niceMax(Math.max(...pts.map((p) => p.v), refValue ?? 0));
   const x = (t: number) => plot.left + (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * (plot.right - plot.left));
   const y = (v: number) => plot.bottom - (Math.min(Math.max(v, 0), top) / top) * (plot.bottom - plot.top);
   const coords = pts.map((p) => ({ x: x(p.t), y: y(p.v) }));
@@ -44,7 +46,8 @@ export function timeChartGeometry(points: TimePoint[], width: number, height: nu
     const t = t0 + (t1 - t0) * f;
     return { t, x: x(t) };
   });
-  return { line, area, yTicks, xTicks, coords, plot };
+  const refY = refValue !== undefined && refValue >= 0 && refValue <= top ? y(refValue) : null;
+  return { line, area, yTicks, xTicks, coords, plot, refY };
 }
 
 /** 离 x 最近的点的下标 */

@@ -1,10 +1,11 @@
 // Package chain 故障链的组装（查询层，只读）：把一起事件的成员排成一环一行，配上各自的序列、起点与角色。
 //
-// v1 的序列只取快照里最近 1 小时、每分钟一点的预聚合（服务 P95、节点内存）；Pod 的资源历史等 C2，
-// 入口的序列要先把域名对上 SLO 的服务键，都先标 unavailable，照样占一行。
+// 服务 P95 与节点内存取快照里最近 1 小时、每分钟一点的预聚合；Pod 的内存经 Agent 按链的时间轴取（kubelet 统计）；
+// 入口的序列要先把域名对上 SLO 的服务键，先标 unavailable，照样占一行。
 package chain
 
 import (
+	"context"
 	"sort"
 	"time"
 
@@ -27,8 +28,8 @@ var typeRank = map[string]int{"ingress": 0, "service": 1, "pod": 2, "node": 3}
 // 记成标记的 K8s 事件原因
 var markKinds = map[string]string{"OOMKilling": "oom_killed", "Killing": "killed", "BackOff": "backoff", "Unhealthy": "unhealthy"}
 
-// Build 组装一起事件的故障链；snap 为 nil 时所有环都没有曲线
-func Build(detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, now time.Time) *model.IncidentChain {
+// Build 组装一起事件的故障链；snap 为 nil 时服务与节点没有曲线，pods 为 nil 时 Pod 没有曲线
+func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, pods PodSeriesReader, now time.Time) *model.IncidentChain {
 	from := detail.StartedAt.Add(-lead).Truncate(step)
 	to := now
 	if detail.State != aiops.StateWarning && detail.State != aiops.StateIncident {
@@ -66,6 +67,8 @@ func Build(detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *clu
 	}
 	series := seriesSource(snap)
 	oldest := series.oldest()
+	podLanes := fetchPodLanes(ctx, pods, detail.ClusterID, detail.Members, from, to)
+	podsTooLong := pods != nil && podLanes == nil
 
 	for _, m := range detail.Members {
 		if _, ok := typeRank[m.EntityType]; !ok {
@@ -89,8 +92,11 @@ func Build(detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *clu
 		}
 		metric, points := series.forMember(m)
 		switch {
-		case metric == nil && m.EntityType == "pod":
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoPodMetrics
+		case m.EntityType == "pod" && podsTooLong:
+			lane.Status, lane.Reason = "unavailable", model.ChainReasonOutOfWindow
+		case m.EntityType == "pod":
+			got, fetched := podLanes[m.EntityKey]
+			fillPodLane(&lane, got, fetched, index)
 		case metric == nil:
 			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoSeries
 		case oldest.IsZero() || to.Before(oldest):

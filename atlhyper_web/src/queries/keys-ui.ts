@@ -80,3 +80,9 @@ export const genaiKeys = {
 export const runtimeKeys = {
   service: (clusterId: string, namespace: string, service: string, window: string) => ["runtime", { clusterId, namespace, service, window }] as const,
 };
+
+/** Pod 的资源曲线（kubelet 统计）：一个工作负载的所有 Pod */
+export const podSeriesKeys = {
+  workload: (clusterId: string, namespace: string, kind: string, name: string, metric: string) =>
+    ["pod-series", "workload", { clusterId, namespace, kind, name, metric }] as const,
+};

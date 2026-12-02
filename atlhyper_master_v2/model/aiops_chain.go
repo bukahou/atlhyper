@@ -34,9 +34,18 @@ const (
 
 // 取不到曲线的原因（status = unavailable 时）
 const (
-	ChainReasonNoPodMetrics = "no_pod_metrics" // Pod 的资源历史还没采（C2）
+	ChainReasonNoPodMetrics = "no_pod_metrics" // 这段时间里没有这个 Pod 的资源数据（采集器没采到，或超过保留期）
 	ChainReasonNoSeries     = "no_series"      // 这类实体还没有对应的序列
-	ChainReasonOutOfWindow  = "out_of_window"  // 事件早于快照里保留的 1 小时，历史要另取
+	ChainReasonOutOfWindow  = "out_of_window"  // 事件早于快照里保留的 1 小时（Pod：时间轴超过一次能取的长度），历史要另取
+	ChainReasonQueryFailed  = "query_failed"   // 取曲线失败（经 Agent 查询出错），不是没有数据
+)
+
+// 环画的指标（ChainMetric.Key）
+const (
+	ChainMetricServiceP95     = "service.p95"
+	ChainMetricNodeMemory     = "node.memory"
+	ChainMetricPodMemoryLimit = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
+	ChainMetricPodMemory      = "pod.memory"       // Pod 内存（字节，没有上限时）
 )
 
 // ChainLane 一环
@@ -68,8 +77,8 @@ type ChainEntity struct {
 
 // ChainMetric 画的指标与单位
 type ChainMetric struct {
-	Key  string `json:"key"`  // service.p95 / node.memory
-	Unit string `json:"unit"` // ms / percent
+	Key  string `json:"key"`  // 见 ChainMetric* 常量
+	Unit string `json:"unit"` // ms / percent / bytes
 }
 
 // ChainMark 时间轴上的标记（Pod 被终止、退避等，来自 K8s 事件）

@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/profiles"
@@ -116,6 +117,7 @@ type Router struct {
 	probes         probes.Probes
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
+	podMetrics     podmetrics.PodMetrics
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -153,6 +155,9 @@ func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
 
 // SetIncidentFlow 注入事件处理流程（可选；没有时认领等写操作 404）
 func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
+
+// SetPodMetrics 注入 Pod 的资源曲线（C2）；nil = 接口 404
+func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 
 // NewRouter 创建路由管理器
 func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client) *Router {
@@ -318,6 +323,9 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/compare", observeH.MetricsCompare)
+	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/pods/{namespace}/{name}/series", podSeriesH.Pod)
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/workloads/{namespace}/{kind}/{name}/series", podSeriesH.Workload)
 
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // V2: 按真实域名
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/detail", sloH.DomainDetail)

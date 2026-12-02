@@ -13,7 +13,8 @@ const clock = (t: number) => {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 };
 
-export function TimeChart({ points, yMax, format, label, empty }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode }) {
+/** refLine：一条虚线参考线（如上限），标签写在线的右端上方 */
+export function TimeChart({ points, yMax, format, label, empty, refLine }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string } }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -25,7 +26,7 @@ export function TimeChart({ points, yMax, format, label, empty }: { points: Time
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const g = timeChartGeometry(points, width, HEIGHT, yMax);
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value);
 
   return (
     <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>
@@ -49,6 +50,12 @@ export function TimeChart({ points, yMax, format, label, empty }: { points: Time
             {g.xTicks.map((t, i) => (
               <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === g.xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
             ))}
+            {refLine && g.refY !== null && (
+              <>
+                <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />
+                <text className="thl" x={g.plot.right} y={g.refY - 4} textAnchor="end">{refLine.label}</text>
+              </>
+            )}
             <path d={g.area} fill={`url(#${gid})`} />
             <path className="ln" d={g.line} />
             {hover !== null && (
