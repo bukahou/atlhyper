@@ -2575,6 +2575,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/github/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GitHub App 的连接状态；部署时没给 App 凭据时 configured=false（其余 GitHub 接口都不存在） */
+        get: operations["getGitHubConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 发起连接：App 所有者名下已装过时直接接上（connected=true）；否则 connected=false 并给授权地址 */
+        post: operations["connectGitHub"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 装完 App 回跳后登记安装；只接 App 所有者名下的安装，校验通过之前不落库 */
+        post: operations["completeGitHubInstall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/github/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 断开 GitHub 连接（删掉安装记录） */
+        delete: operations["disconnectGitHub"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/github/repos": {
         parameters: {
             query?: never;
@@ -2749,6 +2817,35 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+        };
+        GitHubConnection: {
+            /** @description 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */
+            configured: boolean;
+            connected: boolean;
+            accountLogin: string;
+            avatarUrl: string;
+            installationId: number;
+        };
+        GitHubConnectionResponse: {
+            message: string;
+            data: components["schemas"]["GitHubConnection"];
+        };
+        /** @description 已连上时带账号；还没装 App 时 connected=false 并给 authUrl */
+        GitHubConnectResult: {
+            connected: boolean;
+            authUrl?: string;
+            accountLogin?: string;
+            avatarUrl?: string;
+            installationId?: number;
+        };
+        GitHubConnectResponse: {
+            message: string;
+            data: components["schemas"]["GitHubConnectResult"];
+        };
+        GitHubInstallCallback: {
+            installationId: number;
+            /** @description GitHub 回跳带的 setup_action（install / update），只记录 */
+            setupAction?: string;
         };
         GitHubRepoListResponse: {
             data: components["schemas"]["GitHubRepo"][];
@@ -13605,6 +13702,144 @@ export interface operations {
                 };
             };
             /** @description 服务端错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getGitHubConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubConnectionResponse"];
+                };
+            };
+            /** @description 读连接状态失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    connectGitHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubConnectResponse"];
+                };
+            };
+            /** @description App 没配置，或保存安装记录失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    completeGitHubInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubInstallCallback"];
+            };
+        };
+        responses: {
+            /** @description 已连接 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubConnectResponse"];
+                };
+            };
+            /** @description 缺 installationId，或 GitHub 上找不到这个安装 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 安装不属于 App 所有者账号 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 向 GitHub 确认 App 所有者失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    disconnectGitHub: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已断开 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 断开失败 */
             500: {
                 headers: {
                     [name: string]: unknown;

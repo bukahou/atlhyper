@@ -5469,6 +5469,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/github/connection:
+    get:
+      operationId: getGitHubConnection
+      summary: GitHub App 的连接状态；部署时没给 App 凭据时 configured=false（其余 GitHub 接口都不存在）
+      x-permission: github.status.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubConnectionResponse'
+        '500':
+          description: 读连接状态失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/github/connect:
+    post:
+      operationId: connectGitHub
+      summary: 发起连接：App 所有者名下已装过时直接接上（connected=true）；否则 connected=false 并给授权地址
+      x-permission: github.manage
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubConnectResponse'
+        '500':
+          description: App 没配置，或保存安装记录失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/github/callback:
+    post:
+      operationId: completeGitHubInstall
+      summary: 装完 App 回跳后登记安装；只接 App 所有者名下的安装，校验通过之前不落库
+      x-permission: github.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GitHubInstallCallback'
+      responses:
+        '200':
+          description: 已连接
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GitHubConnectResponse'
+        '400':
+          description: 缺 installationId，或 GitHub 上找不到这个安装
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 安装不属于 App 所有者账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: 向 GitHub 确认 App 所有者失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/github/disconnect:
+    delete:
+      operationId: disconnectGitHub
+      summary: 断开 GitHub 连接（删掉安装记录）
+      x-permission: github.manage
+      responses:
+        '200':
+          description: 已断开
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '500':
+          description: 断开失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/github/repos:
     get:
       operationId: listGitHubRepos
@@ -5936,6 +6026,67 @@ components:
               type: string
             name:
               type: string
+    GitHubConnection:
+      type: object
+      additionalProperties: false
+      required: [configured, connected, accountLogin, avatarUrl, installationId]
+      properties:
+        configured:
+          type: boolean
+          description: 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在
+        connected:
+          type: boolean
+        accountLogin:
+          type: string
+        avatarUrl:
+          type: string
+        installationId:
+          type: integer
+    GitHubConnectionResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GitHubConnection'
+    GitHubConnectResult:
+      type: object
+      additionalProperties: false
+      required: [connected]
+      description: 已连上时带账号；还没装 App 时 connected=false 并给 authUrl
+      properties:
+        connected:
+          type: boolean
+        authUrl:
+          type: string
+        accountLogin:
+          type: string
+        avatarUrl:
+          type: string
+        installationId:
+          type: integer
+    GitHubConnectResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/GitHubConnectResult'
+    GitHubInstallCallback:
+      type: object
+      additionalProperties: false
+      required: [installationId]
+      properties:
+        installationId:
+          type: integer
+          minimum: 1
+        setupAction:
+          type: string
+          description: GitHub 回跳带的 setup_action（install / update），只记录
     GitHubRepoListResponse:
       type: object
       additionalProperties: false
