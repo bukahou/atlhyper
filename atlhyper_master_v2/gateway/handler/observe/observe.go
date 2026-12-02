@@ -14,6 +14,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -180,6 +181,15 @@ func buildCacheKey(clusterID, action string, params map[string]interface{}) stri
 	b, _ := json.Marshal(params)
 	hash := sha256.Sum256(b)
 	return fmt.Sprintf("%s:%s:%x", clusterID, action, hash[:8])
+}
+
+// writeSnapshotMissing 读快照出错（500）与还没有快照（404 no_snapshot）分开报：查失败不能说成「还没数据」
+func writeSnapshotMissing(w http.ResponseWriter, err error) {
+	if err != nil && !errors.Is(err, model.ErrSnapshotNotReady) {
+		handler.WriteInternalError(w, "读取观测数据失败", err)
+		return
+	}
+	handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "数据尚未就绪")
 }
 
 // requireClusterID 提取并校验 cluster_id 参数

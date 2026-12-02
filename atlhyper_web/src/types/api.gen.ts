@@ -1539,6 +1539,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/logs/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 日志摘要（快照里最近 5 分钟；只有计数，0 级可看） */
+        get: operations["getLogsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/logs/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read */
+        get: operations["getLogsHistogram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/logs/query": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 日志列表（正文，经 Agent 查 ClickHouse，不缓存） */
+        post: operations["queryLogs"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 链路列表；默认 15 分钟从快照读，自定义时间经 Agent 查 ClickHouse，两条路返回同一种形状 */
+        get: operations["listTraces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces/correlations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 相关性分析：慢 / 错的入口 span 里哪些属性值显著超标（返回属性值，要 traces.read） */
+        get: operations["getTraceCorrelations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/events/by-resource": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个资源的 K8s 事件（与事件列表同一种形状） */
+        get: operations["listEventsByResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/traces/overview": {
         parameters: {
             query?: never;
@@ -6314,6 +6416,160 @@ export interface components {
             /** @description 给人看的错误说明（程序判断看状态码，不看这段文字） */
             error: string;
         };
+        LogEntry: {
+            timestamp: string;
+            traceId: string;
+            spanId: string;
+            severity: string;
+            severityNum: number;
+            serviceName: string;
+            body: string;
+            scopeName: string;
+            attributes: {
+                [key: string]: string;
+            };
+            resource: {
+                [key: string]: string;
+            };
+        };
+        LogFacet: {
+            value: string;
+            count: number;
+        };
+        LogFacets: {
+            services: components["schemas"]["LogFacet"][];
+            severities: components["schemas"]["LogFacet"][];
+            scopes: components["schemas"]["LogFacet"][];
+        };
+        LogQueryResult: {
+            logs: components["schemas"]["LogEntry"][];
+            total: number;
+            facets: components["schemas"]["LogFacets"];
+        };
+        LogHistogramBucket: {
+            timestamp: string;
+            severity: string;
+            count: number;
+        };
+        LogHistogramPoint: {
+            timestamp: string;
+            error: number;
+            warn: number;
+            info: number;
+            other: number;
+        };
+        LogHistogramResult: {
+            /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
+            buckets: components["schemas"]["LogHistogramBucket"][];
+            intervalMs: number;
+            points: components["schemas"]["LogHistogramPoint"][];
+            total: number;
+            levels: components["schemas"]["LogLevelCounts"];
+        };
+        LogLevelCounts: {
+            error: number;
+            warn: number;
+            info: number;
+            other: number;
+        };
+        LogNamespaceCount: {
+            namespace: string;
+            count: number;
+        };
+        LogServiceCount: {
+            service: string;
+            count: number;
+        };
+        LogServiceErrorCount: {
+            namespace: string;
+            service: string;
+            count: number;
+        };
+        LogSummary: {
+            totalEntries: number;
+            severityCounts: {
+                [key: string]: number;
+            };
+            topServices: components["schemas"]["LogServiceCount"][];
+            latestAt: string;
+            serviceErrors: components["schemas"]["LogServiceErrorCount"][];
+            byNamespace: components["schemas"]["LogNamespaceCount"][];
+        };
+        APMTraceSummary: {
+            traceId: string;
+            rootService: string;
+            rootOperation: string;
+            services: string[];
+            durationMs: number;
+            spanCount: number;
+            serviceCount: number;
+            hasError: boolean;
+            errorType?: string;
+            errorMessage?: string;
+            timestamp: string;
+        };
+        APMCorrelationItem: {
+            field: string;
+            value: string;
+            fgCount: number;
+            bgCount: number;
+            fgRatio: number;
+            bgRatio: number;
+            lift: number;
+            score: number;
+            /** @enum {string} */
+            impact: "high" | "medium" | "low";
+        };
+        APMCorrelationResult: {
+            /** @enum {string} */
+            mode: "latency" | "failure";
+            foregroundCount: number;
+            backgroundCount: number;
+            lowSample: boolean;
+            thresholdMs?: number;
+            items: components["schemas"]["APMCorrelationItem"][];
+        };
+        /** @description 日志列表查询（只认这些字段） */
+        LogQueryRequest: {
+            cluster_id: string;
+            query?: string;
+            service?: string;
+            namespace?: string;
+            level?: string;
+            scope?: string;
+            trace_id?: string;
+            span_id?: string;
+            limit?: number;
+            offset?: number;
+            /** @description 相对时间窗（如 15m、1h、24h） */
+            since?: string;
+            start_time?: string;
+            end_time?: string;
+        };
+        LogQueryResponse: {
+            message: string;
+            data: components["schemas"]["LogQueryResult"];
+        };
+        LogHistogramResponse: {
+            message: string;
+            data: components["schemas"]["LogHistogramResult"];
+        };
+        LogSummaryResponse: {
+            message: string;
+            data: components["schemas"]["LogSummary"];
+        };
+        APMTraceList: {
+            traces: components["schemas"]["APMTraceSummary"][];
+            total: number;
+        };
+        APMTraceListResponse: {
+            message: string;
+            data: components["schemas"]["APMTraceList"];
+        };
+        APMCorrelationResponse: {
+            message: string;
+            data: components["schemas"]["APMCorrelationResult"];
+        };
         /**
          * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面
          * @enum {string}
@@ -11055,6 +11311,431 @@ export interface operations {
             };
             /** @description 没有这起事件 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getLogsSummary: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogSummaryResponse"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 还没有快照（code = no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读快照失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getLogsHistogram: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 15m、1h、24h） */
+                since?: string;
+                start_time?: string;
+                end_time?: string;
+                service?: string;
+                namespace?: string;
+                level?: string;
+                scope?: string;
+                /** @description 关键词（要 logs.read） */
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogHistogramResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 按关键词统计要 logs.read（code = forbidden_field） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    queryLogs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogQueryRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogQueryResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    listTraces: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h）；不给或 15m 时从快照读 */
+                time_range?: string;
+                start_time?: string;
+                end_time?: string;
+                service?: string;
+                operation?: string;
+                /** @description 毫秒 */
+                min_duration?: string;
+                status_code?: string;
+                method?: string;
+                sort?: "duration_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APMTraceListResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 还没有快照（code = no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 读快照失败，或 Agent 返回的内容无法解析 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getTraceCorrelations: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                service: string;
+                operation?: string;
+                /** @description 不给 = failure */
+                mode?: "latency" | "failure";
+                time_range?: string;
+                start_time?: string;
+                end_time?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APMCorrelationResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    listEventsByResource: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                kind: string;
+                /** @description 集群级资源（如 Node）不给 */
+                namespace?: string;
+                name: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventListResponse"];
+                };
+            };
+            /** @description 缺 cluster_id / kind / name */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

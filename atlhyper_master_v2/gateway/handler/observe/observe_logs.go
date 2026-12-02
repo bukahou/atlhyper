@@ -11,7 +11,42 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
+
+// logsQueryBody 日志查询的请求体
+type logsQueryBody struct {
+	ClusterID string `json:"cluster_id"`
+	Query     string `json:"query,omitempty"`
+	Service   string `json:"service,omitempty"`
+	Namespace string `json:"namespace,omitempty"`
+	Level     string `json:"level,omitempty"`
+	Scope     string `json:"scope,omitempty"`
+	TraceID   string `json:"trace_id,omitempty"`
+	SpanID    string `json:"span_id,omitempty"`
+	Limit     int    `json:"limit,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
+	Since     string `json:"since,omitempty"`
+	StartTime string `json:"start_time,omitempty"`
+	EndTime   string `json:"end_time,omitempty"`
+}
+
+// params 转成下发给 Agent 的日志列表查询
+func (b logsQueryBody) params() command.QueryLogsParams {
+	return command.QueryLogsParams{
+		SubAction:  command.LogsList,
+		TimeWindow: command.TimeWindow{Since: b.Since, StartTime: b.StartTime, EndTime: b.EndTime},
+		Query:      b.Query,
+		Service:    b.Service,
+		Namespace:  b.Namespace,
+		Level:      b.Level,
+		Scope:      b.Scope,
+		TraceID:    b.TraceID,
+		SpanID:     b.SpanID,
+		Limit:      b.Limit,
+		Offset:     b.Offset,
+	}
+}
 
 // LogsQuery POST /api/v2/observe/logs/query
 //
@@ -23,11 +58,8 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 请求体只认这些字段：查询条件原样下发给 Agent，⛔ 不把浏览器给的任意键带过去
-	var body struct {
-		ClusterID string `json:"cluster_id"`
-		command.QueryLogsParams
-	}
+	// 请求体只认这些字段：⛔ 不把浏览器给的任意键（含子动作）带给 Agent
+	var body logsQueryBody
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&body); err != nil {
@@ -38,8 +70,7 @@ func (h *ObserveHandler) LogsQuery(w http.ResponseWriter, r *http.Request) {
 		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-	body.SubAction = command.LogsList
-	h.executeQuery(w, r, body.ClusterID, command.ActionQueryLogs, body.QueryLogsParams, 0)
+	h.executeQuery(w, r, body.ClusterID, command.ActionQueryLogs, body.params(), 0)
 }
 
 // LogsHistogram GET /api/v2/observe/logs/histogram
@@ -100,6 +131,11 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	h.executeQuery(w, r, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 }
 
+type logsSummaryResponse struct {
+	Message string            `json:"message"`
+	Data    *logmodel.Summary `json:"data"`
+}
+
 // LogsSummary GET /api/v2/observe/logs/summary (Dashboard: 快照直读)
 func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -114,11 +150,8 @@ func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil || otel == nil || otel.LogsSummary == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "获取成功",
-		"data":    otel.LogsSummary,
-	})
+	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: otel.LogsSummary})
 }

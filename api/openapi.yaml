@@ -3154,6 +3154,306 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/logs/summary:
+    get:
+      operationId: getLogsSummary
+      summary: 日志摘要（快照里最近 5 分钟；只有计数，0 级可看）
+      x-permission: logs.stats.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogSummaryResponse'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '404':
+          description: 还没有快照（code = no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 读快照失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/logs/histogram:
+    get:
+      operationId: getLogsHistogram
+      summary: 日志直方图（ClickHouse 聚合，约 30 个桶，按级别分组）；带关键词时要 logs.read
+      x-permission: logs.stats.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: since, in: query, description: 相对时间窗（如 15m、1h、24h）, schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
+      - {name: service, in: query, schema: {type: string}}
+      - {name: namespace, in: query, schema: {type: string}}
+      - {name: level, in: query, schema: {type: string}}
+      - {name: scope, in: query, schema: {type: string}}
+      - {name: query, in: query, description: 关键词（要 logs.read）, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogHistogramResponse'
+        '403':
+          description: 按关键词统计要 logs.read（code = forbidden_field）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/logs/query:
+    post:
+      operationId: queryLogs
+      summary: 日志列表（正文，经 Agent 查 ClickHouse，不缓存）
+      x-permission: logs.read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LogQueryRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogQueryResponse'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/traces:
+    get:
+      operationId: listTraces
+      summary: 链路列表；默认 15 分钟从快照读，自定义时间经 Agent 查 ClickHouse，两条路返回同一种形状
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: time_range, in: query, description: 相对时间窗（如 1h）；不给或 15m 时从快照读, schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
+      - {name: service, in: query, schema: {type: string}}
+      - {name: operation, in: query, schema: {type: string}}
+      - {name: min_duration, in: query, description: 毫秒, schema: {type: string}}
+      - {name: status_code, in: query, schema: {type: string}}
+      - {name: method, in: query, schema: {type: string}}
+      - {name: sort, in: query, schema: {type: string, enum: [duration_desc]}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APMTraceListResponse'
+        '404':
+          description: 还没有快照（code = no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 读快照失败，或 Agent 返回的内容无法解析
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/traces/correlations:
+    get:
+      operationId: getTraceCorrelations
+      summary: 相关性分析：慢 / 错的入口 span 里哪些属性值显著超标（返回属性值，要 traces.read）
+      x-permission: traces.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: service, in: query, required: true, schema: {type: string}}
+      - {name: operation, in: query, schema: {type: string}}
+      - {name: mode, in: query, description: 不给 = failure, schema: {type: string, enum: [latency, failure]}}
+      - {name: time_range, in: query, schema: {type: string}}
+      - {name: start_time, in: query, schema: {type: string}}
+      - {name: end_time, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APMCorrelationResponse'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/events/by-resource:
+    get:
+      operationId: listEventsByResource
+      summary: 一个资源的 K8s 事件（与事件列表同一种形状）
+      x-permission: events.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: kind, in: query, required: true, schema: {type: string}}
+      - {name: namespace, in: query, description: 集群级资源（如 Node）不给, schema: {type: string}}
+      - {name: name, in: query, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventListResponse'
+        '400':
+          description: 缺 cluster_id / kind / name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/traces/overview:
     get:
       operationId: getTracesOverview
@@ -13825,6 +14125,350 @@ components:
         error:
           type: string
           description: 给人看的错误说明（程序判断看状态码，不看这段文字）
+    LogEntry:
+      type: object
+      additionalProperties: false
+      required: [timestamp, traceId, spanId, severity, severityNum, serviceName, body, scopeName, attributes, resource]
+      properties:
+        timestamp:
+          type: string
+        traceId:
+          type: string
+        spanId:
+          type: string
+        severity:
+          type: string
+        severityNum:
+          type: integer
+        serviceName:
+          type: string
+        body:
+          type: string
+        scopeName:
+          type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+        resource:
+          type: object
+          additionalProperties:
+            type: string
+    LogFacet:
+      type: object
+      additionalProperties: false
+      required: [value, count]
+      properties:
+        value:
+          type: string
+        count:
+          type: integer
+    LogFacets:
+      type: object
+      additionalProperties: false
+      required: [services, severities, scopes]
+      properties:
+        services:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogFacet'
+        severities:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogFacet'
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogFacet'
+    LogQueryResult:
+      type: object
+      additionalProperties: false
+      required: [logs, total, facets]
+      properties:
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        total:
+          type: integer
+        facets:
+          $ref: '#/components/schemas/LogFacets'
+    LogHistogramBucket:
+      type: object
+      additionalProperties: false
+      required: [timestamp, severity, count]
+      properties:
+        timestamp:
+          type: string
+        severity:
+          type: string
+        count:
+          type: integer
+    LogHistogramPoint:
+      type: object
+      additionalProperties: false
+      required: [timestamp, error, warn, info, other]
+      properties:
+        timestamp:
+          type: string
+        error:
+          type: integer
+        warn:
+          type: integer
+        info:
+          type: integer
+        other:
+          type: integer
+    LogHistogramResult:
+      type: object
+      additionalProperties: false
+      required: [buckets, intervalMs, points, total, levels]
+      properties:
+        buckets:
+          type: array
+          description: 按级别的原始桶（points 已按桶分好级别，页面画 points）
+          items:
+            $ref: '#/components/schemas/LogHistogramBucket'
+        intervalMs:
+          type: integer
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogHistogramPoint'
+        total:
+          type: integer
+        levels:
+          $ref: '#/components/schemas/LogLevelCounts'
+    LogLevelCounts:
+      type: object
+      additionalProperties: false
+      required: [error, warn, info, other]
+      properties:
+        error:
+          type: integer
+        warn:
+          type: integer
+        info:
+          type: integer
+        other:
+          type: integer
+    LogNamespaceCount:
+      type: object
+      additionalProperties: false
+      required: [namespace, count]
+      properties:
+        namespace:
+          type: string
+        count:
+          type: integer
+    LogServiceCount:
+      type: object
+      additionalProperties: false
+      required: [service, count]
+      properties:
+        service:
+          type: string
+        count:
+          type: integer
+    LogServiceErrorCount:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, count]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+        count:
+          type: integer
+    LogSummary:
+      type: object
+      additionalProperties: false
+      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace]
+      properties:
+        totalEntries:
+          type: integer
+        severityCounts:
+          type: object
+          additionalProperties:
+            type: integer
+        topServices:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogServiceCount'
+        latestAt:
+          type: string
+        serviceErrors:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogServiceErrorCount'
+        byNamespace:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogNamespaceCount'
+    APMTraceSummary:
+      type: object
+      additionalProperties: false
+      required: [traceId, rootService, rootOperation, services, durationMs, spanCount, serviceCount, hasError, timestamp]
+      properties:
+        traceId:
+          type: string
+        rootService:
+          type: string
+        rootOperation:
+          type: string
+        services:
+          type: array
+          items:
+            type: string
+        durationMs:
+          type: number
+        spanCount:
+          type: integer
+        serviceCount:
+          type: integer
+        hasError:
+          type: boolean
+        errorType:
+          type: string
+        errorMessage:
+          type: string
+        timestamp:
+          type: string
+    APMCorrelationItem:
+      type: object
+      additionalProperties: false
+      required: [field, value, fgCount, bgCount, fgRatio, bgRatio, lift, score, impact]
+      properties:
+        field:
+          type: string
+        value:
+          type: string
+        fgCount:
+          type: integer
+        bgCount:
+          type: integer
+        fgRatio:
+          type: number
+        bgRatio:
+          type: number
+        lift:
+          type: number
+        score:
+          type: number
+        impact:
+          type: string
+          enum: [high, medium, low]
+    APMCorrelationResult:
+      type: object
+      additionalProperties: false
+      required: [mode, foregroundCount, backgroundCount, lowSample, items]
+      properties:
+        mode:
+          type: string
+          enum: [latency, failure]
+        foregroundCount:
+          type: integer
+        backgroundCount:
+          type: integer
+        lowSample:
+          type: boolean
+        thresholdMs:
+          type: number
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMCorrelationItem'
+    LogQueryRequest:
+      type: object
+      additionalProperties: false
+      required: [cluster_id]
+      description: 日志列表查询（只认这些字段）
+      properties:
+        cluster_id:
+          type: string
+          minLength: 1
+        query:
+          type: string
+        service:
+          type: string
+        namespace:
+          type: string
+        level:
+          type: string
+        scope:
+          type: string
+        trace_id:
+          type: string
+        span_id:
+          type: string
+        limit:
+          type: integer
+        offset:
+          type: integer
+        since:
+          type: string
+          description: 相对时间窗（如 15m、1h、24h）
+        start_time:
+          type: string
+        end_time:
+          type: string
+    LogQueryResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/LogQueryResult'
+    LogHistogramResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/LogHistogramResult'
+    LogSummaryResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/LogSummary'
+    APMTraceList:
+      type: object
+      additionalProperties: false
+      required: [traces, total]
+      properties:
+        traces:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMTraceSummary'
+        total:
+          type: integer
+    APMTraceListResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/APMTraceList'
+    APMCorrelationResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/APMCorrelationResult'
     ObserveFailureCode:
       type: string
       description: 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面

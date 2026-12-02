@@ -15,8 +15,11 @@ export interface TraceTimeRangeQuery {
   end_time?: string;
 }
 
-/** 链路列表的两种返回形态：快照直读是 { traces, total }，经指令通道读取是数组 */
-export type TraceListPayload = TraceSummary[] | { traces?: TraceSummary[]; total?: number };
+/** 链路列表：快照直读与经指令通道都是 { traces, total } */
+export interface TraceListPayload {
+  traces: TraceSummary[];
+  total: number;
+}
 
 /** 查询 Trace 列表 */
 export function getTracesList(

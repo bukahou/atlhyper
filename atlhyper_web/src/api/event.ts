@@ -6,7 +6,7 @@
 
 import { get } from "./request";
 import type { components, operations } from "@/types/api.gen";
-import type { EventOverview, EventLog } from "@/types/cluster";
+import type { EventOverview } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -35,7 +35,7 @@ export function getEventsByResource(
   params: { cluster_id: string; kind: string; namespace?: string; name: string },
   signal?: AbortSignal,
 ) {
-  return get<{ events: EventLog[] }>("/api/v2/events/by-resource", { ...params }, signal);
+  return get<Pick<EventListResponse, "events">>("/api/v2/events/by-resource", { ...params }, signal);
 }
 
 export function getEventList(params: EventListParams, signal?: AbortSignal) {

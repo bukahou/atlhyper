@@ -26,7 +26,7 @@ func (h *ObserveHandler) MetricsSummary(w http.ResponseWriter, r *http.Request) 
 	summary, err := h.querySvc.GetInfraSummary(r.Context(), clusterID)
 	switch {
 	case errors.Is(err, model.ErrSnapshotNotReady):
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, nil)
 		return
 	case err != nil:
 		handler.WriteError(w, http.StatusInternalServerError, "读取节点指标概要失败")
@@ -53,7 +53,7 @@ func (h *ObserveHandler) MetricsNodes(w http.ResponseWriter, r *http.Request) {
 	views, err := h.querySvc.ListNodeMetricsViews(r.Context(), clusterID)
 	switch {
 	case errors.Is(err, model.ErrSnapshotNotReady):
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, nil)
 		return
 	case err != nil:
 		handler.WriteError(w, http.StatusInternalServerError, "读取节点指标失败")
@@ -81,7 +81,7 @@ func (h *ObserveHandler) MetricsHardware(w http.ResponseWriter, r *http.Request)
 
 	health, err := h.querySvc.GetHardwareHealth(r.Context(), clusterID)
 	if err != nil || health == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
@@ -119,7 +119,7 @@ func (h *ObserveHandler) MetricsNodeRoute(w http.ResponseWriter, r *http.Request
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil || otel == nil {
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, err)
 		return
 	}
 
@@ -157,7 +157,7 @@ func (h *ObserveHandler) MetricsNodeDetail(w http.ResponseWriter, r *http.Reques
 	detail, err := h.querySvc.GetNodeDetail(r.Context(), clusterID, r.PathValue("name"))
 	switch {
 	case errors.Is(err, model.ErrSnapshotNotReady):
-		handler.WriteError(w, http.StatusNotFound, "数据尚未就绪")
+		writeSnapshotMissing(w, nil)
 	case err != nil:
 		handler.WriteError(w, http.StatusInternalServerError, "读取节点失败")
 	case detail == nil:
