@@ -104,7 +104,7 @@ func TestSubtractProbeHistory(t *testing.T) {
 		P95Ms: 90, LatencyBuckets: []slo.LatencyBucket{{LE: 10, Count: 20}, {LE: 100, Count: 20}, {LE: 100, Inf: true}},
 	}}
 	slot := repository.ProbeSlot{Host: "shop.example.com", At: t0}
-	SubtractProbeHistory(points, items,
+	points = SubtractProbeHistory(points, items,
 		map[repository.ProbeSlot]repository.ProbeResponses{slot: {Class2: 18, Class5: 2}},
 		map[repository.ProbeSlot]repository.ProbeDurations{slot: {Buckets: []int64{0, 20, 0}}},
 		nil, time.Hour)
@@ -119,5 +119,17 @@ func TestPerBucket(t *testing.T) {
 	got := perBucket([]uint64{3, 3, 10}, 12)
 	if len(got) != 4 || got[0] != 3 || got[1] != 0 || got[2] != 7 || got[3] != 2 {
 		t.Errorf("%v", got)
+	}
+}
+
+// 扣完一个请求都不剩的段去掉，不画成 0% 可用
+func TestSubtractProbeHistory_DropsEmptySlots(t *testing.T) {
+	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	points := []slo.SLOHistoryPoint{{Timestamp: t0, ServiceKey: "shop.example.com", TotalRequests: 3, Availability: 100}}
+	slot := repository.ProbeSlot{Host: "shop.example.com", At: t0}
+	got := SubtractProbeHistory(points, []slo.IngressSLO{{ServiceKey: "shop.example.com"}},
+		map[repository.ProbeSlot]repository.ProbeResponses{slot: {Class2: 5}}, nil, nil, time.Hour)
+	if len(got) != 0 {
+		t.Errorf("只剩探测的段应去掉：%+v", got)
 	}
 }

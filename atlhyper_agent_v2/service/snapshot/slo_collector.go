@@ -96,7 +96,7 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 		log.Warn("SLO 窗口 history 查询失败", "window", wc.key, "err", err)
 		return nil
 	}
-	s.subtractProbes(windowCtx, wc, current, previous, history)
+	history = s.subtractProbes(windowCtx, wc, current, previous, history)
 
 	// 服务网格 SLO 已移除：SLO 只做 ingress 外部视角，
 	// 服务间调用质量由 APM 承担。
@@ -111,14 +111,14 @@ func (s *snapshotService) fetchSLOWindow(ctx context.Context, wc sloWindowConfig
 // （次数与延迟分布，见 query.SubtractProbeResponses / SubtractProbeHistory）。
 // 探测次数或路由查不到时不扣、记日志：SLO 主数据照常给（扣不扣差的是探测那几次）；
 // 耗时查不到时只扣次数
-func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO, history []slo.SLOHistoryPoint) {
+func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig, current, previous []slo.IngressSLO, history []slo.SLOHistoryPoint) []slo.SLOHistoryPoint {
 	if s.probeCounter == nil || s.routeRepo == nil {
-		return
+		return history
 	}
 	backends, err := s.routeRepo.GetHostBackends(ctx)
 	if err != nil {
 		log.Warn("读路由失败，SLO 没扣探测请求", "window", wc.key, "err", err)
-		return
+		return history
 	}
 	bounds := chquery.LatencyBounds(current)
 	// 历史用当前窗口的条目对域名：先扣历史（条目的 ServiceKey 不会变，扣次数不影响对应关系）
@@ -129,7 +129,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 		if err != nil {
 			log.Warn("查各段的探测耗时失败，SLO 历史只扣次数", "window", wc.key, "err", err)
 		}
-		chquery.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
+		history = chquery.SubtractProbeHistory(history, current, slotCounts, slotDurations, backends, wc.bucket)
 	}
 	for _, part := range []struct {
 		items    []slo.IngressSLO
@@ -151,6 +151,7 @@ func (s *snapshotService) subtractProbes(ctx context.Context, wc sloWindowConfig
 		}
 		chquery.SubtractProbeResponses(part.items, counts, byHost, backends, wc.since)
 	}
+	return history
 }
 
 // applyRouteHostnames 用路由映射把 IngressSLO 的 DisplayName 从 serviceKey
