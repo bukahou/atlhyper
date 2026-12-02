@@ -21,6 +21,7 @@ export const servicesZh = {
   },
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知" } as Record<string, string>,
+  root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
   graph: {
     title: "依赖图",
@@ -32,6 +33,22 @@ export const servicesZh = {
     side: { open: "打开服务详情", none: "没有。" },
   },
   detail: {
+    abnormal: {
+      none: "现在没有不正常的指标。",
+      title: "不正常的指标",
+      aside: "与它平时（基线）比",
+      line: "现在 {now}，平时 {usual}",
+      metrics: {
+        apm_error_rate: "链路错误率",
+        apm_p99_latency: "P99 延迟",
+        apm_rps: "请求量",
+        error_rate: "入口错误率",
+        avg_latency: "入口平均延迟",
+        request_rate: "入口请求量",
+        log_error_count: "错误日志条数",
+        log_warn_count: "警告日志条数",
+      } as Record<string, string>,
+    },
     notFound: "找不到这个服务：链路数据里没有它，集群里也没有同名、带选择器的 Service。",
     workloadTag: "{kind} · {ready} / {desired} 个就绪",
     traces: "看链路",
@@ -88,6 +105,7 @@ export const servicesZh = {
       pool: "连接池 · {pool}",
       poolSub: "各 Pod 合计",
       used: "在用的连接",
+      poolMax: "上限 {n}",
       pending: "在排队的请求",
       goroutines: "协程数",
       threads: "线程数",

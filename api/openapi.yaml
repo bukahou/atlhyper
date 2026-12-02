@@ -3418,12 +3418,13 @@ paths:
   /api/v2/insights/logs:
     get:
       operationId: getLogsInsight
-      summary: 日志页顶上那句结论（最近 5 分钟有没有错误、哪个服务最多）
+      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；默认快照的最近 5 分钟，给了时间窗时按窗口统计、不点名服务）
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/InsightSince'
       responses:
         '200':
           description: 成功
@@ -3674,6 +3675,7 @@ paths:
         description: 服务名；不给时取请求最多的
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/InsightSince'
       responses:
         '200':
           description: 成功
@@ -4081,6 +4083,12 @@ components:
       name: end_time
       in: query
       description: 绝对时间窗的终点（RFC 3339）
+      schema:
+        type: string
+    InsightSince:
+      name: since
+      in: query
+      description: 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照
       schema:
         type: string
     ErrorFingerprint:
@@ -5431,8 +5439,21 @@ components:
     ErrorGroupList:
       type: object
       additionalProperties: false
-      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden]
+      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services]
       properties:
+        services:
+          type: array
+          description: 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, count]
+            properties:
+              name:
+                type: string
+              count:
+                type: integer
+                format: int64
         from:
           type: string
           format: date-time
@@ -7917,8 +7938,11 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status]
+      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status, incidentId]
       properties:
+        incidentId:
+          type: string
+          description: 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
         name:
           type: string
           description: 链路数据里的服务名，或带选择器的 K8s Service 的名字
@@ -7970,8 +7994,27 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget]
+      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal]
       properties:
+        abnormal:
+          type: array
+          description: 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位）
+          items:
+            type: object
+            additionalProperties: false
+            required: [metric, unit, current, baseline]
+            properties:
+              metric:
+                type: string
+                description: 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count）
+              unit:
+                type: string
+                enum: [pct, ms, rps, count]
+              current:
+                type: number
+              baseline:
+                type: number
+                description: 平时的值（基线）
         latencyTarget:
           type: object
           nullable: true
@@ -8109,8 +8152,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status]
+            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status, incidentId]
             properties:
+              incidentId:
+                type: string
+                description: 它是某起进行中事件的源头时为那起事件的编号，否则为空串
               id:
                 type: string
               kind:
@@ -8138,8 +8184,11 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [source, target, rps, timeSharePct, tone]
+            required: [source, target, rps, timeSharePct, tone, onIncidentPath]
             properties:
+              onIncidentPath:
+                type: boolean
+                description: 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
               source:
                 type: string
               target:

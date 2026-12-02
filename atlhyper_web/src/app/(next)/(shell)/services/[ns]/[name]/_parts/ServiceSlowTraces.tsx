@@ -24,7 +24,7 @@ export function ServiceSlowTraces({ service }: { service: string }) {
   const { clusterId } = useCurrentCluster();
   const query = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 5 }, {}, ready && can("traces.read")));
   return (
-    <Card title={s.title} aside={<UiLink href={paths.traces()}>{s.all} →</UiLink>} className="c7">
+    <Card title={s.title} aside={<UiLink href={paths.traces(service)}>{s.all} →</UiLink>} className="c7">
       {!can("traces.read") ? (
         <div className="card-bd">
           <Locked need="traces.read" />

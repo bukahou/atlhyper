@@ -22,3 +22,8 @@ export async function listProbeConfig(clusterId: string, signal?: AbortSignal): 
 export async function setProbeConfig(host: string, input: ProbeConfigInput): Promise<ProbeTargetView> {
   return (await put<ProbeTargetView>(`/api/v2/probes/config/${encodeURIComponent(host)}`, input)).data;
 }
+
+/** 一个域名的探测曲线（window：1h / 6h / 24h / 7d） */
+export async function getProbeSeries(clusterId: string, host: string, window: string, signal?: AbortSignal): Promise<ProbeSeries> {
+  return (await get<ProbeSeries>(`/api/v2/probes/${encodeURIComponent(host)}/series`, { cluster_id: clusterId, window }, signal)).data;
+}

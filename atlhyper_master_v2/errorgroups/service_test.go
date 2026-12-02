@@ -318,3 +318,32 @@ func TestStateOf(t *testing.T) {
 		}
 	}
 }
+
+// 错误页「服务」下拉：这段时间出过错的服务与次数（多的在前）；按一个服务筛时清单只剩它，下拉照样列全部
+func TestList_ServiceOptions(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	from, to := t0.Add(-time.Hour), t0
+	a := apm.ErrorGroupKey{Service: "checkout", ErrorType: "Timeout", Operation: "POST /pay"}
+	b := apm.ErrorGroupKey{Service: "catalog", ErrorType: "NotFound", Operation: "GET /items"}
+	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+		groups := []apm.ErrorGroupStat{stat(a, 40, from), stat(b, 7, from)}
+		if p.Service != "" {
+			kept := []apm.ErrorGroupStat{}
+			for _, g := range groups {
+				if g.Service == p.Service {
+					kept = append(kept, g)
+				}
+			}
+			groups = kept
+		}
+		return apm.ErrorGroupsResult{From: from, To: to, StepSeconds: 1800, Groups: groups}
+	}}
+	s, _ := newTestService(t, agent, t0)
+	l, err := s.List(context.Background(), ListQuery{ClusterID: "c1", From: from, To: to, Service: "catalog"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 1 || len(l.Services) != 2 || l.Services[0].Name != "checkout" || l.Services[0].Count != 40 {
+		t.Errorf("items=%d services=%+v", len(l.Items), l.Services)
+	}
+}

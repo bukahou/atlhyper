@@ -25,6 +25,7 @@ import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { apmServiceSeriesQuery } from "@/queries/observe-apm";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { fill } from "@/ui/format/template";
+import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { LogList } from "./_parts/LogList";
 
 const PAGE = 50;
@@ -43,6 +44,8 @@ export default function LogsPage() {
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [service, setService] = useState("");
+  // 从服务详情点「看日志」过来时（?service=）先按那个服务筛
+  useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
   const [limit, setLimit] = useState(PAGE);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
@@ -59,7 +62,7 @@ export default function LogsPage() {
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
   const summary = useQuery(logsSummaryQuery(clusterId));
-  const insight = useQuery(insightQuery("logs", clusterId));
+  const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range)));
   const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
   const reset = (fn: () => void) => {
     fn();

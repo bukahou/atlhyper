@@ -205,7 +205,37 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	}
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
 	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].Count > out.Items[j].Count })
+	out.Services = s.serviceOptions(ctx, q, rules, byService)
 	return out, nil
+}
+
+// serviceOptions 「服务」下拉：没按服务筛时就是这次的按服务计数；按服务筛时另取不筛的那份（与列表页同一个查询、同一份缓存），
+// 取不到时只列当前这个服务（不让整页失败）
+func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[string]int64) []model.ErrorServiceCount {
+	if q.Service != "" {
+		all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
+			TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
+		}, pageCacheTTL)
+		if err != nil {
+			log.Warn("取「服务」下拉失败，只列当前服务", "cluster", q.ClusterID, "err", err)
+			return []model.ErrorServiceCount{{Name: q.Service, Count: byService[q.Service]}}
+		}
+		byService = map[string]int64{}
+		for _, g := range all.Groups {
+			byService[g.Service] += g.Count
+		}
+	}
+	out := make([]model.ErrorServiceCount, 0, len(byService))
+	for name, n := range byService {
+		out = append(out, model.ErrorServiceCount{Name: name, Count: n})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out
 }
 
 func countState(c *model.ErrorStateCounts, state string) {

@@ -31,6 +31,7 @@ import { ServicePodResources } from "./_parts/ServicePodResources";
 import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { ServiceAbnormal } from "./_parts/ServiceAbnormal";
 import { ServiceSlowTraces } from "./_parts/ServiceSlowTraces";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
@@ -74,8 +75,8 @@ export default function ServiceDetailPage() {
         title={title}
         actions={
           <span className="row wrap">
-            <Btn small icon="trace" href={paths.traces()}>{d.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs()}>{d.logs}</Btn>
+            <Btn small icon="trace" href={paths.traces(name)}>{d.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs(name)}>{d.logs}</Btn>
             <Btn small icon="spark" href={can("ai.chat") ? paths.ask() : loginHref}>{d.ask}</Btn>
           </span>
         }
@@ -126,6 +127,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
   return (
     <>
+      <ServiceAbnormal items={v.abnormal} />
       <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} />
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />

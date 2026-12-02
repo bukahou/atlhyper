@@ -74,3 +74,35 @@ func TestServiceMap_HTTPRouteEntries(t *testing.T) {
 		t.Errorf("%+v %+v", m.Nodes, m.Edges)
 	}
 }
+
+// 进行中事件的源头：依赖图上标出源头，以及从入口一路调到源头的那几条线
+func TestMarkIncidentPath(t *testing.T) {
+	m := &model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{{ID: "entry:a.example.com"}, {ID: "shop/gateway"}, {ID: "shop/checkout"}, {ID: "shop/other"}, {ID: "postgresql:inv"}},
+		Edges: []model.ServiceMapEdge{
+			{Source: "entry:a.example.com", Target: "shop/gateway"},
+			{Source: "shop/gateway", Target: "shop/checkout"},
+			{Source: "shop/gateway", Target: "shop/other"},
+			{Source: "shop/checkout", Target: "postgresql:inv"},
+		},
+	}
+	markIncidentPath(m, map[string]string{"shop/checkout": "inc-1"})
+	roots := map[string]string{}
+	for _, n := range m.Nodes {
+		if n.IncidentID != "" {
+			roots[n.ID] = n.IncidentID
+		}
+	}
+	if len(roots) != 1 || roots["shop/checkout"] != "inc-1" {
+		t.Errorf("源头：%v", roots)
+	}
+	var path []string
+	for _, e := range m.Edges {
+		if e.OnIncidentPath {
+			path = append(path, e.Source+">"+e.Target)
+		}
+	}
+	if len(path) != 2 || path[0] != "entry:a.example.com>shop/gateway" || path[1] != "shop/gateway>shop/checkout" {
+		t.Errorf("出事的那条路径（入口一路到源头，不含源头往下的）：%v", path)
+	}
+}

@@ -25,6 +25,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { TraceCompare } from "./_parts/TraceCompare";
 import { TraceStats } from "./_parts/TraceStats";
+import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { TraceTable } from "@/ui/traces/TraceTable";
 
 const DURATIONS = ["", "100", "500", "1000"] as const;
@@ -40,10 +41,12 @@ export default function TracesPage() {
   const [range] = useUiRange();
   const params = uiRangeParams(range);
   const [picked, setPicked] = useState("");
+  // 从服务详情点「看链路」过来时（?service=）先选中那个服务
+  useInitialParam("service", setPicked);
   const [minMs, setMinMs] = useState<(typeof DURATIONS)[number]>("");
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
   const service = picked || overview.data?.service || "";
-  const insight = useQuery(insightQuery("traces", clusterId, picked));
+  const insight = useQuery(insightQuery("traces", clusterId, picked, true, params));
   const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
   // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）

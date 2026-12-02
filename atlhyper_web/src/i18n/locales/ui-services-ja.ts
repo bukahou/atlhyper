@@ -23,6 +23,7 @@ export const servicesJa: typeof servicesZh = {
   },
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明" },
+  root: "発生源",
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
   graph: {
     title: "依存関係図",
@@ -34,6 +35,22 @@ export const servicesJa: typeof servicesZh = {
     side: { open: "サービスの詳細を開く", none: "ありません。" },
   },
   detail: {
+    abnormal: {
+      none: "現在、異常な指標はありません。",
+      title: "異常な指標",
+      aside: "普段（ベースライン）との比較",
+      line: "現在 {now}、普段 {usual}",
+      metrics: {
+        apm_error_rate: "トレースのエラー率",
+        apm_p99_latency: "P99 レイテンシ",
+        apm_rps: "リクエスト数",
+        error_rate: "エントリーのエラー率",
+        avg_latency: "エントリーの平均レイテンシ",
+        request_rate: "エントリーのリクエスト数",
+        log_error_count: "エラーログ件数",
+        log_warn_count: "警告ログ件数",
+      } as Record<string, string>,
+    },
     notFound: "このサービスは見つかりません。トレースデータになく、同じ名前でセレクター付きの Service もクラスターにありません。",
     workloadTag: "{kind} · {ready} / {desired} 個が準備完了",
     traces: "トレースを見る",
@@ -90,6 +107,7 @@ export const servicesJa: typeof servicesZh = {
       pool: "接続プール · {pool}",
       poolSub: "全 Pod の合計",
       used: "使用中の接続",
+      poolMax: "上限 {n}",
       pending: "待機中のリクエスト",
       goroutines: "ゴルーチン数",
       threads: "スレッド数",

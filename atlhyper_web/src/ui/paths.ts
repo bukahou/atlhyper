@@ -24,7 +24,8 @@ export const paths = {
   /** 服务详情；tab 不给时是概览 */
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
-  errors: () => ui("/errors"),
+  /** service：只看这个服务 */
+  errors: (service?: string) => ui(`/errors${service ? `?service=${encodeURIComponent(service)}` : ""}`),
   /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
   error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
   aiApps: () => ui("/ai-apps"),
@@ -39,8 +40,9 @@ export const paths = {
     ui(`/infra/resources/${encodeURIComponent(kind)}${open ? `?open=${encodeURIComponent(open.namespace ? `${open.namespace}/${open.name}` : open.name)}` : ""}`),
   /** 基础设施 · 容量 */
   capacity: () => ui("/infra/capacity"),
-  logs: () => ui("/logs"),
-  traces: () => ui("/traces"),
+  /** service：打开时先按这个服务筛 */
+  logs: (service?: string) => ui(`/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  traces: (service?: string) => ui(`/traces${service ? `?service=${encodeURIComponent(service)}` : ""}`),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),

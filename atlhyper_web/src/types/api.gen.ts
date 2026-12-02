@@ -1570,7 +1570,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志页顶上那句结论（最近 5 分钟有没有错误、哪个服务最多） */
+        /** 日志页顶上那句结论（有没有错误、哪个服务最多；默认快照的最近 5 分钟，给了时间窗时按窗口统计、不点名服务） */
         get: operations["getLogsInsight"];
         put?: never;
         post?: never;
@@ -2438,6 +2438,12 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响） */
+            services: {
+                name: string;
+                /** Format: int64 */
+                count: number;
+            }[];
             /** Format: date-time */
             from: string;
             /** Format: date-time */
@@ -3613,6 +3619,8 @@ export interface components {
             };
         };
         ServiceRow: {
+            /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
+            incidentId: string;
             /** @description 链路数据里的服务名，或带选择器的 K8s Service 的名字 */
             name: string;
             namespace: string;
@@ -3638,6 +3646,16 @@ export interface components {
             status: components["schemas"]["ViewStatus"];
         };
         ServiceDetailView: {
+            /** @description 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位） */
+            abnormal: {
+                /** @description 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count） */
+                metric: string;
+                /** @enum {string} */
+                unit: "pct" | "ms" | "rps" | "count";
+                current: number;
+                /** @description 平时的值（基线） */
+                baseline: number;
+            }[];
             /** @description 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null */
             latencyTarget: {
                 host: string;
@@ -3692,6 +3710,8 @@ export interface components {
         ServiceMapView: {
             /** @description 按层（entry → edge → app → data）再按名字排 */
             nodes: {
+                /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
+                incidentId: string;
                 id: string;
                 /** @enum {string} */
                 kind: "entry" | "service" | "database";
@@ -3707,6 +3727,8 @@ export interface components {
                 status: components["schemas"]["ViewStatus"];
             }[];
             edges: {
+                /** @description 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径） */
+                onIncidentPath: boolean;
                 source: string;
                 target: string;
                 rps: number;
@@ -5000,6 +5022,8 @@ export interface components {
         TraceStartTime: string;
         /** @description 绝对时间窗的终点（RFC 3339） */
         TraceEndTime: string;
+        /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+        InsightSince: string;
         /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
         ErrorFingerprint: string;
         /** @description 服务账号 id */
@@ -9243,6 +9267,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -9605,6 +9631,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;

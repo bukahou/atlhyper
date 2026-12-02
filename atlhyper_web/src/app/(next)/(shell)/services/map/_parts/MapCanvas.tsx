@@ -31,7 +31,8 @@ export function MapCanvas({ graph, selected, onSelect }: { graph: ServiceMapView
         {graph.edges.map((e) => {
           const d = mapEdgePath(layout, e.source, e.target);
           if (!d) return null;
-          const hot = e.tone === "crit" || e.tone === "warn";
+          // 出事的那条路径（入口一路到源头）与目标有异常的线都要亮
+          const hot = e.onIncidentPath || e.tone === "crit" || e.tone === "warn";
           return (
             <g key={`${e.source}>${e.target}`}>
               <path className={`me${hot ? " c" : ""}`} d={d} />
@@ -45,7 +46,7 @@ export function MapCanvas({ graph, selected, onSelect }: { graph: ServiceMapView
           const tone = toneClass(n.status.tone);
           return (
             <g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={() => onSelect(n.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onSelect(n.id)} style={{ cursor: "pointer" }}>
-              <rect className={`mn ${tone}${n.id === selected ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
+              <rect className={`mn ${n.incidentId ? "crit" : tone}${n.id === selected ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
               <circle className={`md ${tone}`} cx={p.x + 16} cy={p.y + 17} r={3.5} />
               <text className="mt1" x={p.x + 28} y={p.y + (sub(n) ? 21 : 27)}>
                 {n.name}

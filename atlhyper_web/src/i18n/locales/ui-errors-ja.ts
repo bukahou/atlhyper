@@ -9,6 +9,7 @@ export const errorsJa: typeof errorsZh = {
   desc: "同じ種類のエラーを 1 行にまとめます。新しく現れたものか以前からあるものか、いつ始まったか、どれだけのリクエストに影響したかを確認できます。",
   all: "すべて",
   service: "サービス",
+  allServices: "すべてのサービス",
   states: { new: "新規", back: "再発", rising: "増加", ongoing: "継続", known: "既知" },
   stats: {
     kinds: "エラーの種類",

@@ -35,6 +35,8 @@ type ServiceRow struct {
 	Pods   *ServicePods  `json:"pods"`
 	Series ServiceSeries `json:"series"`
 	Status ViewStatus    `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // ServiceSeries 最近 1 小时、每分钟一点（来自 Agent 的汇聚；没有时为空数组）
@@ -67,8 +69,18 @@ type ServiceDetailView struct {
 	Callees []ServiceCall `json:"callees"`
 	// Events 工作负载、它的 ReplicaSet 与 Pod 的 K8s 事件，新的在前
 	Events []EventLog `json:"events"`
+	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
+	Abnormal []ServiceAbnormalMetric `json:"abnormal"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+}
+
+// ServiceAbnormalMetric 一项不正常的指标：现在的值与平时的值（基线），unit 为 pct / ms / rps / count
+type ServiceAbnormalMetric struct {
+	Metric   string  `json:"metric"` // 引擎的指标名（如 apm_error_rate、apm_p99_latency），前端按语言文件写成话
+	Unit     string  `json:"unit"`
+	Current  float64 `json:"current"`
+	Baseline float64 `json:"baseline"`
 }
 
 // ServiceLatencyTarget 服务的延迟目标与它来自哪个域名
@@ -158,6 +170,8 @@ type ServiceMapNode struct {
 	ErrorPct float64    `json:"errorPct"`
 	P95Ms    float64    `json:"p95Ms"`
 	Status   ViewStatus `json:"status"`
+	// IncidentID 它是某起进行中事件的源头时为那起事件的编号，否则为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）
@@ -168,4 +182,6 @@ type ServiceMapEdge struct {
 	TimeSharePct float64 `json:"timeSharePct"`
 	// Tone 目标自己有异常信号时取目标的颜色（这条线要亮），否则为 ok
 	Tone Tone `json:"tone"`
+	// OnIncidentPath 从入口一路调到某起进行中事件的源头的那几条线（出事的那条路径）
+	OnIncidentPath bool `json:"onIncidentPath"`
 }

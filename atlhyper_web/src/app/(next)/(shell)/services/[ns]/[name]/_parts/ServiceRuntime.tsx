@@ -89,7 +89,15 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
           sub={`${c.used} · ${c.poolSub}`}
           value={chartPool.used === null ? undefined : `${Math.round(chartPool.used)}${chartPool.max === null ? "" : ` / ${Math.round(chartPool.max)}`}`}
         >
-          <TimeChart points={pts(chartPool.usedSeries)} yMax={chartPool.max ?? undefined} format={count} label={c.used} empty={c.empty} />
+          {/* 在用的连接为主线，在排队的为细线，上限为虚线（没报上限时不画） */}
+          <TimeChart
+            points={pts(chartPool.usedSeries)}
+            format={count}
+            label={c.used}
+            empty={c.empty}
+            extra={[{ label: c.pending, points: pts(chartPool.pendingSeries) }]}
+            refLine={chartPool.max === null ? undefined : { value: chartPool.max, label: fill(c.poolMax, { n: Math.round(chartPool.max) }) }}
+          />
         </ChartCard>
       )}
       <ChartCard className="c6" title={jvm ? c.threads : c.goroutines} sub={c.goroutinesSub} value={goroutinesNow === undefined ? undefined : count(goroutinesNow)}>

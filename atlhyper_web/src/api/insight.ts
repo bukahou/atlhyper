@@ -28,10 +28,17 @@ export type InsightScope =
   | "error";
 
 /** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
-export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal, window?: string) {
+/** 顶栏的时间（日志 / 链路的结论用）：相对范围 since，或绝对范围 from / to */
+export interface InsightRange {
+  since?: string;
+  from?: string;
+  to?: string;
+}
+
+export function getInsight(scope: InsightScope, clusterId: string, key?: string, signal?: AbortSignal, window?: string, range?: InsightRange) {
   return get<Insight>(
     `/api/v2/insights/${scope}`,
-    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}) },
+    { cluster_id: clusterId, ...(key ? { key } : {}), ...(window ? { window } : {}), ...(range ?? {}) },
     signal,
   );
 }
