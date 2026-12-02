@@ -849,6 +849,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/aiops/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 事件列表（按开始时间倒序）与各筛选的个数；处理人等操作人信息只给 commands.read */
+        get: operations["listAIOpsIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一段时间里的事件统计（period 如 7d） */
+        get: operations["getAIOpsIncidentStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/aiops/incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 事件详情（成员、时间线、证据、关联）；操作人信息只给 commands.read */
+        get: operations["getAIOpsIncidentDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/users/assignable": {
         parameters: {
             query?: never;
@@ -2348,6 +2399,219 @@ export interface components {
             lockMinutes?: number;
             /** @description 还要等几秒（锁住时给，同 Retry-After 头） */
             retryAfterSeconds?: number;
+        };
+        AIOpsIncident: {
+            id: string;
+            clusterId: string;
+            /**
+             * @description 事件所处的阶段（状态机）
+             * @enum {string}
+             */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /**
+             * @description 峰值严重度：只升不降
+             * @enum {string}
+             */
+            severity: "low" | "medium" | "high" | "critical";
+            subject: string;
+            subjectType: string;
+            subjectNamespace: string;
+            subjectName: string;
+            rootCause: string;
+            peakRisk: number;
+            peakRiskLevel: string;
+            startedAt: string;
+            escalatedAt: string | null;
+            resolvedAt: string | null;
+            /**
+             * @description 空串未关闭 / 恢复观察期满 / 失联
+             * @enum {string}
+             */
+            closeReason: "" | "recovered" | "stale";
+            durationS: number;
+            recurrence: number;
+            summary: string;
+            createdAt: string;
+            /**
+             * @description 系统自己发现 / 告警条件过线
+             * @enum {string}
+             */
+            source: "detected" | "condition";
+            conditionId: string;
+            conditionName: string;
+            /**
+             * @description 复盘状态；事件还在进行为空串
+             * @enum {string}
+             */
+            postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
+            rootIncidentId: string;
+            root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
+            linkedCount: number;
+            impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            owner: components["schemas"]["AIOpsIncidentOwner"] | null;
+            waitingSeconds: number | null;
+        };
+        AIOpsIncidentCounts: {
+            all: number;
+            active: number;
+            resolved: number;
+            unowned: number;
+            postmortemPending: number;
+        };
+        AIOpsIncidentDetail: {
+            id: string;
+            clusterId: string;
+            /** @enum {string} */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /** @enum {string} */
+            severity: "low" | "medium" | "high" | "critical";
+            subject: string;
+            subjectType: string;
+            subjectNamespace: string;
+            subjectName: string;
+            rootCause: string;
+            peakRisk: number;
+            peakRiskLevel: string;
+            startedAt: string;
+            escalatedAt: string | null;
+            resolvedAt: string | null;
+            /** @enum {string} */
+            closeReason: "" | "recovered" | "stale";
+            durationS: number;
+            recurrence: number;
+            summary: string;
+            createdAt: string;
+            /** @enum {string} */
+            source: "detected" | "condition";
+            conditionId: string;
+            conditionName: string;
+            /** @enum {string} */
+            postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
+            rootIncidentId: string;
+            root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
+            linkedCount: number;
+            impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            owner: components["schemas"]["AIOpsIncidentOwner"] | null;
+            waitingSeconds: number | null;
+            entities: components["schemas"]["AIOpsIncidentEntity"][];
+            timeline: components["schemas"]["AIOpsIncidentTimeline"][];
+            headline: components["schemas"]["AIOpsIncidentHeadline"] | null;
+            /** @enum {string} */
+            evidenceStatus: "recorded" | "propagation_only" | "not_recorded";
+            subjectPresent: boolean | null;
+            impact: components["schemas"]["AIOpsIncidentImpact"];
+            evidence: components["schemas"]["AIOpsIncidentEvidence"][];
+            members: components["schemas"]["AIOpsIncidentMember"][];
+            timelineView: components["schemas"]["AIOpsIncidentTimelineItem"][];
+        };
+        AIOpsIncidentEntity: {
+            incidentId: string;
+            entityKey: string;
+            entityType: string;
+            namespace: string;
+            name: string;
+            rLocal: number;
+            rFinal: number;
+            role: string;
+        };
+        AIOpsIncidentEvidence: {
+            /** @enum {string} */
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "other";
+            reason: string;
+            affectedMembers: number;
+            detail: string;
+            firstSeen: string;
+            lastSeen: string;
+            hits: number;
+            maxScore: number;
+        };
+        AIOpsIncidentHeadline: {
+            /** @enum {string} */
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "other";
+            reason: string;
+            affectedMembers: number;
+            totalMembers: number;
+            unavailablePercent: number | null;
+        };
+        AIOpsIncidentImpact: {
+            desiredReplicas: number | null;
+            availableReplicas: number | null;
+            restartsTotal: number | null;
+        };
+        AIOpsIncidentLinkRef: {
+            incidentId: string;
+            subject: string;
+            subjectType: string;
+            subjectNamespace: string;
+            subjectName: string;
+            /** @enum {string} */
+            state: "healthy" | "warning" | "incident" | "recovery" | "stable";
+            /** @enum {string} */
+            severity: "low" | "medium" | "high" | "critical";
+            path?: components["schemas"]["AIOpsLinkPathStep"][];
+            linkedAt?: string | null;
+        };
+        AIOpsIncidentMember: {
+            entityKey: string;
+            entityType: string;
+            namespace: string;
+            name: string;
+            role: string;
+            rFinal: number;
+            isLead: boolean;
+            present: boolean;
+            status: string;
+            restarts: number | null;
+            ready: string;
+        };
+        AIOpsIncidentOwner: {
+            userId: number;
+            name: string;
+            claimedAt: string;
+        };
+        AIOpsIncidentStats: {
+            totalIncidents: number;
+            activeIncidents: number;
+            mttr: number;
+            recurrenceRate: number;
+            bySeverity: {
+                [key: string]: number;
+            };
+            byState: {
+                [key: string]: number;
+            };
+            topRootCauses: components["schemas"]["AIOpsRootCauseCount"][];
+        };
+        AIOpsIncidentTimeline: {
+            id: number;
+            incidentId: string;
+            timestamp: string;
+            eventType: string;
+            entityKey: string;
+            detail: string;
+        };
+        AIOpsIncidentTimelineItem: {
+            at: string;
+            /** @enum {string} */
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released";
+            risk?: number | null;
+            severity?: string;
+            count?: number;
+            firstAt?: string | null;
+            lastAt?: string | null;
+            detail?: string;
+            reason?: string;
+            actor?: string;
+            target?: string;
+            note?: string;
+        };
+        AIOpsLinkPathStep: {
+            entityKey: string;
+            edge: string;
+        };
+        AIOpsRootCauseCount: {
+            entityKey: string;
+            count: number;
         };
         InfraSummaryResponse: {
             message: string;
@@ -5359,7 +5623,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5450,7 +5714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5500,7 +5764,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5552,7 +5816,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5602,7 +5866,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5631,7 +5895,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -5681,7 +5945,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -7652,6 +7916,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClusterRegistryList"];
+                };
+            };
+        };
+    };
+    listAIOpsIncidents: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                state?: string;
+                severity?: string;
+                /** @description true 时受影响的事件折叠到源头的 impacted 里 */
+                grouped?: "true" | "false";
+                phase?: "active" | "resolved";
+                /** @description none = 进行中且没人认领 */
+                owner?: "none";
+                /** @description pending = 已恢复、复盘没完成 */
+                postmortem?: "pending";
+                from?: string;
+                to?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["AIOpsIncident"][];
+                        total: number;
+                        counts: components["schemas"]["AIOpsIncidentCounts"];
+                    };
+                };
+            };
+            /** @description 筛选值不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAIOpsIncidentStats: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                period?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIOpsIncidentStats"];
+                };
+            };
+            /** @description 缺少 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAIOpsIncidentDetail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIOpsIncidentDetail"];
+                };
+            };
+            /** @description 没有这个事件 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -10222,7 +10600,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10251,7 +10629,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10300,7 +10678,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10329,7 +10707,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10380,7 +10758,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10434,7 +10812,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10484,7 +10862,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10547,7 +10925,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -10599,7 +10977,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

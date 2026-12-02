@@ -120,7 +120,8 @@ func (g *schemaGen) typeOf(t reflect.Type, indent int) string {
 	case reflect.String:
 		return pad + "type: string\n" + nullable
 	case reflect.Slice, reflect.Array:
-		return pad + "type: array\n" + nullable + pad + "items:\n" + g.typeOf(t.Elem(), indent+2)
+		// 元素是指针时按非空写：JSON 数组里不会放 null
+		return pad + "type: array\n" + nullable + pad + "items:\n" + g.typeOf(deref(t.Elem()), indent+2)
 	case reflect.Map:
 		return pad + "type: object\n" + nullable + pad + "additionalProperties:\n" + g.typeOf(t.Elem(), indent+2)
 	case reflect.Struct:

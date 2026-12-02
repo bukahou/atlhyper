@@ -1789,6 +1789,90 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ClusterRegistryList'
+  /api/v2/aiops/incidents:
+    get:
+      operationId: listAIOpsIncidents
+      summary: 事件列表（按开始时间倒序）与各筛选的个数；处理人等操作人信息只给 commands.read
+      x-permission: aiops.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: state, in: query, schema: {type: string}}
+      - {name: severity, in: query, schema: {type: string}}
+      - {name: grouped, in: query, description: true 时受影响的事件折叠到源头的 impacted 里, schema: {type: string, enum: ["true", "false"]}}
+      - {name: phase, in: query, schema: {type: string, enum: [active, resolved]}}
+      - {name: owner, in: query, description: none = 进行中且没人认领, schema: {type: string, enum: [none]}}
+      - {name: postmortem, in: query, description: pending = 已恢复、复盘没完成, schema: {type: string, enum: [pending]}}
+      - {name: from, in: query, schema: {type: string}}
+      - {name: to, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total, counts]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AIOpsIncident'
+                  total:
+                    type: integer
+                  counts:
+                    $ref: '#/components/schemas/AIOpsIncidentCounts'
+        '400':
+          description: 筛选值不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/aiops/incidents/stats:
+    get:
+      operationId: getAIOpsIncidentStats
+      summary: 一段时间里的事件统计（period 如 7d）
+      x-permission: aiops.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: period, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIOpsIncidentStats'
+        '400':
+          description: 缺少 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/aiops/incidents/{id}:
+    get:
+      operationId: getAIOpsIncidentDetail
+      summary: 事件详情（成员、时间线、证据、关联）；操作人信息只给 commands.read
+      x-permission: aiops.read
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIOpsIncidentDetail'
+        '404':
+          description: 没有这个事件
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
@@ -5186,6 +5270,446 @@ components:
         retryAfterSeconds:
           type: integer
           description: 还要等几秒（锁住时给，同 Retry-After 头）
+    AIOpsIncident:
+      type: object
+      additionalProperties: false
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, peakRiskLevel]
+      properties:
+        id:
+          type: string
+        clusterId:
+          type: string
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+          description: 事件所处的阶段（状态机）
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+          description: 峰值严重度：只升不降
+        subject:
+          type: string
+        subjectType:
+          type: string
+        subjectNamespace:
+          type: string
+        subjectName:
+          type: string
+        rootCause:
+          type: string
+        peakRisk:
+          type: number
+        peakRiskLevel:
+          type: string
+        startedAt:
+          type: string
+        escalatedAt:
+          type: string
+          nullable: true
+        resolvedAt:
+          type: string
+          nullable: true
+        closeReason:
+          type: string
+          enum: ["", recovered, stale]
+          description: 空串未关闭 / 恢复观察期满 / 失联
+        durationS:
+          type: integer
+        recurrence:
+          type: integer
+        summary:
+          type: string
+        createdAt:
+          type: string
+        source:
+          type: string
+          enum: [detected, condition]
+          description: 系统自己发现 / 告警条件过线
+        conditionId:
+          type: string
+        conditionName:
+          type: string
+        postmortemStatus:
+          type: string
+          enum: ["", none, draft, confirmed, skipped]
+          description: 复盘状态；事件还在进行为空串
+        rootIncidentId:
+          type: string
+        root:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        linkedCount:
+          type: integer
+        impacted:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        owner:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentOwner'
+        waitingSeconds:
+          type: integer
+          nullable: true
+    AIOpsIncidentCounts:
+      type: object
+      additionalProperties: false
+      required: [all, active, resolved, unowned, postmortemPending]
+      properties:
+        all:
+          type: integer
+        active:
+          type: integer
+        resolved:
+          type: integer
+        unowned:
+          type: integer
+        postmortemPending:
+          type: integer
+    AIOpsIncidentDetail:
+      type: object
+      additionalProperties: false
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel]
+      properties:
+        id:
+          type: string
+        clusterId:
+          type: string
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        subject:
+          type: string
+        subjectType:
+          type: string
+        subjectNamespace:
+          type: string
+        subjectName:
+          type: string
+        rootCause:
+          type: string
+        peakRisk:
+          type: number
+        peakRiskLevel:
+          type: string
+        startedAt:
+          type: string
+        escalatedAt:
+          type: string
+          nullable: true
+        resolvedAt:
+          type: string
+          nullable: true
+        closeReason:
+          type: string
+          enum: ["", recovered, stale]
+        durationS:
+          type: integer
+        recurrence:
+          type: integer
+        summary:
+          type: string
+        createdAt:
+          type: string
+        source:
+          type: string
+          enum: [detected, condition]
+        conditionId:
+          type: string
+        conditionName:
+          type: string
+        postmortemStatus:
+          type: string
+          enum: ["", none, draft, confirmed, skipped]
+        rootIncidentId:
+          type: string
+        root:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        linkedCount:
+          type: integer
+        impacted:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        owner:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentOwner'
+        waitingSeconds:
+          type: integer
+          nullable: true
+        entities:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentEntity'
+        timeline:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentTimeline'
+        headline:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentHeadline'
+        evidenceStatus:
+          type: string
+          enum: [recorded, propagation_only, not_recorded]
+        subjectPresent:
+          type: boolean
+          nullable: true
+        impact:
+          $ref: '#/components/schemas/AIOpsIncidentImpact'
+        evidence:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentEvidence'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentMember'
+        timelineView:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentTimelineItem'
+    AIOpsIncidentEntity:
+      type: object
+      additionalProperties: false
+      required: [incidentId, entityKey, entityType, namespace, name, rLocal, rFinal, role]
+      properties:
+        incidentId:
+          type: string
+        entityKey:
+          type: string
+        entityType:
+          type: string
+        namespace:
+          type: string
+        name:
+          type: string
+        rLocal:
+          type: number
+        rFinal:
+          type: number
+        role:
+          type: string
+    AIOpsIncidentEvidence:
+      type: object
+      additionalProperties: false
+      required: [signal, reason, affectedMembers, detail, firstSeen, lastSeen, hits, maxScore]
+      properties:
+        signal:
+          type: string
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, other]
+        reason:
+          type: string
+        affectedMembers:
+          type: integer
+        detail:
+          type: string
+        firstSeen:
+          type: string
+        lastSeen:
+          type: string
+        hits:
+          type: integer
+        maxScore:
+          type: number
+    AIOpsIncidentHeadline:
+      type: object
+      additionalProperties: false
+      required: [signal, reason, affectedMembers, totalMembers, unavailablePercent]
+      properties:
+        signal:
+          type: string
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, other]
+        reason:
+          type: string
+        affectedMembers:
+          type: integer
+        totalMembers:
+          type: integer
+        unavailablePercent:
+          type: integer
+          nullable: true
+    AIOpsIncidentImpact:
+      type: object
+      additionalProperties: false
+      required: [desiredReplicas, availableReplicas, restartsTotal]
+      properties:
+        desiredReplicas:
+          type: integer
+          nullable: true
+        availableReplicas:
+          type: integer
+          nullable: true
+        restartsTotal:
+          type: integer
+          nullable: true
+    AIOpsIncidentLinkRef:
+      type: object
+      additionalProperties: false
+      required: [incidentId, subject, subjectType, subjectNamespace, subjectName, state, severity]
+      properties:
+        incidentId:
+          type: string
+        subject:
+          type: string
+        subjectType:
+          type: string
+        subjectNamespace:
+          type: string
+        subjectName:
+          type: string
+        state:
+          type: string
+          enum: [healthy, warning, incident, recovery, stable]
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        path:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsLinkPathStep'
+        linkedAt:
+          type: string
+          nullable: true
+    AIOpsIncidentMember:
+      type: object
+      additionalProperties: false
+      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready]
+      properties:
+        entityKey:
+          type: string
+        entityType:
+          type: string
+        namespace:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        rFinal:
+          type: number
+        isLead:
+          type: boolean
+        present:
+          type: boolean
+        status:
+          type: string
+        restarts:
+          type: integer
+          nullable: true
+        ready:
+          type: string
+    AIOpsIncidentOwner:
+      type: object
+      additionalProperties: false
+      required: [userId, name, claimedAt]
+      properties:
+        userId:
+          type: integer
+        name:
+          type: string
+        claimedAt:
+          type: string
+    AIOpsIncidentStats:
+      type: object
+      additionalProperties: false
+      required: [totalIncidents, activeIncidents, mttr, recurrenceRate, bySeverity, byState, topRootCauses]
+      properties:
+        totalIncidents:
+          type: integer
+        activeIncidents:
+          type: integer
+        mttr:
+          type: number
+        recurrenceRate:
+          type: number
+        bySeverity:
+          type: object
+          additionalProperties:
+            type: integer
+        byState:
+          type: object
+          additionalProperties:
+            type: integer
+        topRootCauses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIOpsRootCauseCount'
+    AIOpsIncidentTimeline:
+      type: object
+      additionalProperties: false
+      required: [id, incidentId, timestamp, eventType, entityKey, detail]
+      properties:
+        id:
+          type: integer
+        incidentId:
+          type: string
+        timestamp:
+          type: string
+        eventType:
+          type: string
+        entityKey:
+          type: string
+        detail:
+          type: string
+    AIOpsIncidentTimelineItem:
+      type: object
+      additionalProperties: false
+      required: [at, kind]
+      properties:
+        at:
+          type: string
+        kind:
+          type: string
+          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released]
+        risk:
+          type: integer
+          nullable: true
+        severity:
+          type: string
+        count:
+          type: integer
+        firstAt:
+          type: string
+          nullable: true
+        lastAt:
+          type: string
+          nullable: true
+        detail:
+          type: string
+        reason:
+          type: string
+        actor:
+          type: string
+        target:
+          type: string
+        note:
+          type: string
+    AIOpsLinkPathStep:
+      type: object
+      additionalProperties: false
+      required: [entityKey, edge]
+      properties:
+        entityKey:
+          type: string
+        edge:
+          type: string
+    AIOpsRootCauseCount:
+      type: object
+      additionalProperties: false
+      required: [entityKey, count]
+      properties:
+        entityKey:
+          type: string
+        count:
+          type: integer
     InfraSummaryResponse:
       type: object
       additionalProperties: false

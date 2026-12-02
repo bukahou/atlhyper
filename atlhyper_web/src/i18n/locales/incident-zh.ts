@@ -98,6 +98,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     closed: "观察期满未复发，事件关闭",
     closed_stale: "主体失联，事件关闭",
     anomaly: "异常检测",
+    note: "记录",
     claimed: "认领",
     handed_off: "转交",
     released: "放手",

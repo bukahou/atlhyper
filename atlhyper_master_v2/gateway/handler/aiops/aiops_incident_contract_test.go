@@ -1,0 +1,83 @@
+package aiops
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
+
+type statsQuery struct {
+	stubIncidentQuery
+	stats *aiops.IncidentStats
+}
+
+func (s *statsQuery) GetAIOpsIncidentStats(context.Context, string, time.Time) (*aiops.IncidentStats, error) {
+	return s.stats, nil
+}
+
+// 各字段都填上（枚举取合法值），以能看操作人的人请求：响应与规格逐项一致
+func filledIncident() aiops.Incident {
+	var inc aiops.Incident
+	contract.Fill(&inc, aiops.StateIncident)
+	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
+	inc.PeakRiskLevel = "warning"
+	if inc.Root != nil {
+		inc.Root.Severity = "medium"
+	}
+	for i := range inc.Impacted {
+		inc.Impacted[i].Severity = "medium"
+	}
+	return inc
+}
+
+func asOperator(r *http.Request) *http.Request {
+	return r.WithContext(middleware.WithPrincipal(r.Context(), middleware.Principal{UserID: 1, Username: "ops", Level: middleware.RoleOperator}))
+}
+
+func TestIncidentEndpoints_MatchSpec(t *testing.T) {
+	inc := filledIncident()
+	var detail aiops.IncidentDetail
+	contract.Fill(&detail, aiops.StateIncident)
+	detail.Incident = inc
+	// 规格里是枚举的纯字符串字段：填合法值
+	detail.EvidenceStatus = "recorded"
+	if detail.Headline != nil {
+		detail.Headline.Signal = "restarts"
+	}
+	for i := range detail.Evidence {
+		detail.Evidence[i].Signal = "restarts"
+	}
+	for i := range detail.TimelineView {
+		detail.TimelineView[i].Kind = "claimed"
+	}
+	var stats aiops.IncidentStats
+	contract.Fill(&stats)
+	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail}, stats: &stats})
+
+	for _, c := range []struct {
+		path, target string
+		handle       http.HandlerFunc
+		pathID       string
+	}{
+		{"/api/v2/aiops/incidents", "/api/v2/aiops/incidents?cluster_id=c1", h.List, ""},
+		{"/api/v2/aiops/incidents/stats", "/api/v2/aiops/incidents/stats?cluster_id=c1", h.Stats, ""},
+		{"/api/v2/aiops/incidents/{id}", "/api/v2/aiops/incidents/inc-1", h.Detail, "inc-1"},
+	} {
+		req := asOperator(httptest.NewRequest(http.MethodGet, c.target, nil))
+		if c.pathID != "" {
+			req.SetPathValue("id", c.pathID)
+		}
+		rec := httptest.NewRecorder()
+		c.handle(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
+		}
+		contract.AssertResponse(t, http.MethodGet, c.path, http.StatusOK, rec.Body.Bytes())
+	}
+}

@@ -86,6 +86,8 @@ export type IncidentTimelineKind =
   | "closed"
   | "closed_stale"
   | "anomaly"
+  /** 其余（旧版本写下的类型），原文在 detail */
+  | "note"
   | "claimed"
   | "handed_off"
   | "released";
