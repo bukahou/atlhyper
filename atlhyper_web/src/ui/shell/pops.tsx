@@ -27,6 +27,7 @@ import { Popover } from "@/ui/overlays/Popover";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
+import { deliveryTitleText } from "@/lib/notify-title";
 
 type PopProps = { anchor: HTMLElement | null; onClose: () => void };
 
@@ -190,7 +191,7 @@ export function BellPop({ anchor, onClose }: PopProps) {
             <div className="pi" key={d.id}>
               <Dot tone={d.status === "failed" || d.status === "abandoned" ? "warn" : ""} />
               <span>
-                <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)} onClick={onClose} title={s.bellOpen}>{d.alertTitle}</UiLink> : d.alertTitle}</b>
+                <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)} onClick={onClose} title={s.bellOpen}>{deliveryTitleText(d, t.ui.notify.titles)}</UiLink> : deliveryTitleText(d, t.ui.notify.titles)}</b>
                 <small>{fill(s.bellItem, { time: shortDateTime(d.createdAt, now), receiver: d.receiverName })}</small>
               </span>
             </div>

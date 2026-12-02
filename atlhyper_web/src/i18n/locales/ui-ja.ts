@@ -337,6 +337,13 @@ export const uiJa: UiTranslations = {
     sent: "送信履歴",
     sentAside: "失敗したものは自動で再試行します。30 日間保持",
     attempts: "{n} 回試行",
+    titles: {
+      incident_risk: "{subject} のリスク異常",
+      agent_offline: "Agent オフライン（{cluster}）",
+      probe_unreachable: "{host} に外部から接続できません",
+      cert_expiring: "{host} の証明書の期限が近づいています",
+      k8s_event: "{kind} {resource} {reason}",
+    } as Record<string, string>,
     errorKinds: {
       "": "",
       timeout: "相手が時間内に応答しませんでした",

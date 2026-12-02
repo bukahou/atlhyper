@@ -37,23 +37,31 @@ type NotifyAlert struct {
 	SilencedBy     int64  `json:"silencedBy"`   // 命中的静默 id；0 = 没有
 }
 
+// NotifyTitle 送达记录的标题：代码（incident_risk / agent_offline / probe_unreachable / cert_expiring / k8s_event）与参数
+type NotifyTitle struct {
+	Code   string            `json:"code"`
+	Params map[string]string `json:"params"`
+}
+
 // NotifyDelivery 一条送达记录
 type NotifyDelivery struct {
-	ID           int64  `json:"id"`
-	BatchID      string `json:"batchId"`
-	Fingerprint  string `json:"fingerprint"`
-	AlertTitle   string `json:"alertTitle"`
-	ReceiverID   int64  `json:"receiverId"`   // 没有接收人时为 0
-	ReceiverName string `json:"receiverName"` // 没有接收人时为空串
-	ReceiverType string `json:"receiverType"` // 没有接收人时为空串
-	Kind         string `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
-	Status       string `json:"status"`       // pending / success / failed / abandoned / no-receiver
-	Attempts     int    `json:"attempts"`
-	LastError    string `json:"lastError"`
-	ErrorKind    string `json:"errorKind"`  // 失败的类别；没有失败为空串
-	IncidentID   string `json:"incidentId"` // 对应的事件；不是事件的告警为空串
-	CreatedAt    string `json:"createdAt"`
-	UpdatedAt    string `json:"updatedAt"`
+	ID          int64  `json:"id"`
+	BatchID     string `json:"batchId"`
+	Fingerprint string `json:"fingerprint"`
+	AlertTitle  string `json:"alertTitle"` // 标题原文（发出去的消息用的文字）；界面优先按 Title 写
+	// Title 标题的代码与参数，界面按自己的语言写成句子；改版前的旧记录没有，为 nil（照 AlertTitle 显示）
+	Title        *NotifyTitle `json:"title"`
+	ReceiverID   int64        `json:"receiverId"`   // 没有接收人时为 0
+	ReceiverName string       `json:"receiverName"` // 没有接收人时为空串
+	ReceiverType string       `json:"receiverType"` // 没有接收人时为空串
+	Kind         string       `json:"kind"`         // firing / escalated / recurred / flapping / resolved / repeat
+	Status       string       `json:"status"`       // pending / success / failed / abandoned / no-receiver
+	Attempts     int          `json:"attempts"`
+	LastError    string       `json:"lastError"`
+	ErrorKind    string       `json:"errorKind"`  // 失败的类别；没有失败为空串
+	IncidentID   string       `json:"incidentId"` // 对应的事件；不是事件的告警为空串
+	CreatedAt    string       `json:"createdAt"`
+	UpdatedAt    string       `json:"updatedAt"`
 }
 
 // NotifyReceiver 一个接收人。

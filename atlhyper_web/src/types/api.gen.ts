@@ -3641,12 +3641,24 @@ export interface components {
             data: components["schemas"]["NotifyDelivery"][];
             total: number;
         };
+        NotifyTitle: {
+            /**
+             * @description incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+             * @enum {string}
+             */
+            code: "incident_risk" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
+            params: {
+                [key: string]: string;
+            };
+        };
         NotifyDelivery: {
             /** Format: int64 */
             id: number;
             batchId: string;
             fingerprint: string;
             alertTitle: string;
+            /** @description 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示 */
+            title: components["schemas"]["NotifyTitle"] | null;
             /**
              * Format: int64
              * @description 没有接收人时为 0（接收人删除后记录仍可读，名称与类型随记录保存）

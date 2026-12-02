@@ -82,7 +82,9 @@ type NotifyDelivery struct {
 	BatchID       string // 同一条消息里的告警共用一个批次号
 	Fingerprint   string
 	AlertTitle    string
-	ReceiverID    int64 // 0 = 没有接收人
+	TitleCode     string            // 标题代码（alert.Title*）；旧行为空，界面照 AlertTitle 原文显示
+	TitleParams   map[string]string // 标题的参数
+	ReceiverID    int64             // 0 = 没有接收人
 	ReceiverName  string
 	ReceiverType  string
 	Kind          string // firing / escalated / recurred / flapping / resolved / repeat

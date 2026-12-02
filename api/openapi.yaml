@@ -8018,10 +8018,23 @@ components:
             $ref: '#/components/schemas/NotifyDelivery'
         total:
           type: integer
+    NotifyTitle:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          type: string
+          enum: [incident_risk, agent_offline, probe_unreachable, cert_expiring, k8s_event]
+          description: incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+        params:
+          type: object
+          additionalProperties:
+            type: string
     NotifyDelivery:
       type: object
       additionalProperties: false
-      required: [id, batchId, fingerprint, alertTitle, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
+      required: [id, batchId, fingerprint, alertTitle, title, receiverId, receiverName, receiverType, kind, status, attempts, lastError, errorKind, incidentId, createdAt, updatedAt]
       properties:
         id:
           type: integer
@@ -8032,6 +8045,11 @@ components:
           type: string
         alertTitle:
           type: string
+        title:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/NotifyTitle'
+          description: 标题的代码与参数（界面按自己的语言写成句子）；改版前的旧记录为 null，照 alertTitle 显示
         receiverId:
           type: integer
           format: int64
