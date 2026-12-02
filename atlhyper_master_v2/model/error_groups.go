@@ -193,7 +193,9 @@ type ErrorDetailLocks struct {
 
 // ErrorGroupDetail GET /api/v2/errors/{fingerprint}
 type ErrorGroupDetail struct {
-	Group       ErrorGroupItem     `json:"group"`
+	Group ErrorGroupItem `json:"group"`
+	// Quiet 这段时间一次都没有出现：页面标「这段时间没有出现」，不显示状态
+	Quiet       bool               `json:"quiet"`
 	From        string             `json:"from"`
 	To          string             `json:"to"`
 	StepSeconds int                `json:"stepSeconds"`

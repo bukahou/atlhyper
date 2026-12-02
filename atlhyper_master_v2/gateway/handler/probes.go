@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/probe"
 )
 
 // 请求体只有几个短字段
@@ -124,7 +125,10 @@ func (h *ProbesHandler) SetConfig(w http.ResponseWriter, r *http.Request) {
 // writeProbeError 错误 → 状态码与原因代码（Agent 的原始错误只进日志，不往外传）
 func writeProbeError(w http.ResponseWriter, err error) {
 	var agentErr *probes.AgentQueryError
+	var problem *probe.TargetProblem
 	switch {
+	case errors.As(err, &problem):
+		WriteFieldProblem(w, problem.Field, problem.Problem, problem.Params, "探测配置不合格")
 	case errors.Is(err, probes.ErrInvalidParams):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case errors.Is(err, model.ErrProbeHostUnknown):

@@ -4,6 +4,7 @@
 import { isAxiosError } from "axios";
 import type { NewUser } from "@/queries/admin";
 import { emailValidator } from "./email";
+import { fieldProblemOf } from "./field-problem";
 
 export interface NewUserDraft {
   username: string;
@@ -54,9 +55,4 @@ export function userWriteFailure(error: unknown): UserWriteFailure {
 }
 
 /** 后端按规则判出的不合格（400 FieldError 带 problem）；不是这种错误时返回 null */
-export function userRuleProblem(error: unknown): { field: string; problem: string; params: Record<string, unknown> } | null {
-  if (!isAxiosError(error) || error.response?.status !== 400) return null;
-  const body = error.response.data as { field?: unknown; problem?: unknown; params?: unknown } | undefined;
-  if (typeof body?.field !== "string" || typeof body.problem !== "string") return null;
-  return { field: body.field, problem: body.problem, params: (body.params as Record<string, unknown>) ?? {} };
-}
+export const userRuleProblem = fieldProblemOf;

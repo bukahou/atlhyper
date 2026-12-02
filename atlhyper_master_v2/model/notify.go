@@ -103,22 +103,22 @@ type NotifySMTP struct {
 
 // NotifyRule 一条路由规则
 type NotifyRule struct {
-	ID                    int64    `json:"id"`
-	Name                  string   `json:"name"`
-	Position              int      `json:"position"`
-	Enabled               bool     `json:"enabled"`
-	ClusterIDs            []string `json:"clusterIds"` // 空 = 全部集群
-	Sources               []string `json:"sources"`    // 空 = 全部来源
-	MinSeverity           string   `json:"minSeverity"`
-	ReceiverIDs           []int64  `json:"receiverIds"`           // 空 = 命中后不发给任何人
+	ID          int64    `json:"id"`
+	Name        string   `json:"name"`
+	Position    int      `json:"position"`
+	Enabled     bool     `json:"enabled"`
+	ClusterIDs  []string `json:"clusterIds"` // 空 = 全部集群
+	Sources     []string `json:"sources"`    // 空 = 全部来源
+	MinSeverity string   `json:"minSeverity"`
+	ReceiverIDs []int64  `json:"receiverIds"` // 空 = 命中后不发给任何人
 	// Receivers 这些接收人的名字与类型（查询层补上，页面直接显示，不再拿接收人清单自己对）；已删除的不在这里，在 MissingReceiverIDs
-	Receivers          []NotifyReceiverRef `json:"receivers"`
-	MissingReceiverIDs []int64             `json:"missingReceiverIds"`
-	GroupWaitSeconds      *int     `json:"groupWaitSeconds"`      // null = 用策略里的全局值
-	GroupIntervalSeconds  *int     `json:"groupIntervalSeconds"`  // null = 用策略里的全局值
-	RepeatIntervalSeconds *int     `json:"repeatIntervalSeconds"` // null = 用策略里的全局值
-	CreatedAt             string   `json:"createdAt"`
-	UpdatedAt             string   `json:"updatedAt"`
+	Receivers             []NotifyReceiverRef `json:"receivers"`
+	MissingReceiverIDs    []int64             `json:"missingReceiverIds"`
+	GroupWaitSeconds      *int                `json:"groupWaitSeconds"`      // null = 用策略里的全局值
+	GroupIntervalSeconds  *int                `json:"groupIntervalSeconds"`  // null = 用策略里的全局值
+	RepeatIntervalSeconds *int                `json:"repeatIntervalSeconds"` // null = 用策略里的全局值
+	CreatedAt             string              `json:"createdAt"`
+	UpdatedAt             string              `json:"updatedAt"`
 }
 
 // NotifyRuleMatchResult 试匹配的结果

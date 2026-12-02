@@ -1449,11 +1449,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProbeTargetView'
         '400':
-          description: 配置不合格
+          description: 某一项不合格（FieldError：field 为 path / expect / intervalSeconds / failAfter，problem 为 not_absolute / double_slash / too_long / bad_char / not_allowed / out_of_range）；缺字段、域名不合格或请求体不是 JSON（ViewError）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ViewError'
+                oneOf:
+                - $ref: '#/components/schemas/FieldError'
+                - $ref: '#/components/schemas/ViewError'
         '404':
           description: 这个集群没有这个对外域名
           content:
@@ -10526,10 +10528,13 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
+      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
+        quiet:
+          type: boolean
+          description: 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态）
         from:
           type: string
           format: date-time
@@ -10902,7 +10907,8 @@ components:
           - $ref: '#/components/schemas/ProbeCert'
         tag:
           type: string
-          enum: [reachable, unreachable, cert_expiring, no_data]
+          enum: [reachable, redirected, failing, unreachable, cert_expiring, no_data]
+          description: 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
     ProbeList:
       type: object
       additionalProperties: false
@@ -11292,7 +11298,7 @@ components:
     RightsizingItem:
       type: object
       additionalProperties: false
-      required: [workload, pods, containers, suggestion, verdict, planable, dataHours]
+      required: [workload, pods, containers, suggestion, verdict, planable, planOpen, dataHours]
       properties:
         workload:
           $ref: '#/components/schemas/CapacityWorkload'
@@ -11312,6 +11318,9 @@ components:
         planable:
           type: boolean
           description: 能不能直接生成方案（方案目前只能改 Deployment）
+        planOpen:
+          type: boolean
+          description: 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false
         dataHours:
           type: number
     RightsizingRest:

@@ -48,7 +48,7 @@ func (f *fakeCapacity) ForecastDetail(_ context.Context, _, key string) (*model.
 func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRightsizing, error) {
 	use := model.ResourceUse{Request: fptr(1 << 30), Limit: fptr(1 << 30), P95: fptr(310 << 20), Max: fptr(320 << 20), Verdict: model.RightsizeOver}
 	return &model.CapacityRightsizing{ComputedAt: "2026-12-01T10:00:00Z", Params: model.DefaultCapacityParams(), Rest: model.RightsizingRest{Fine: 29, NoData: 2},
-		Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Pods: 3, Verdict: model.RightsizeOver, Planable: true, DataHours: 168,
+		Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Pods: 3, Verdict: model.RightsizeOver, Planable: true, PlanOpen: true, DataHours: 168,
 			Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
 			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}}},
 		Plans: []model.ActionPlan{*fullPlan()}}, f.err
@@ -90,9 +90,15 @@ func TestCapacity_Responses(t *testing.T) {
 	}
 	// 表 0 级可看，附带的方案要 1 级（与 /plans 同一条）
 	level = middleware.RoleMember
-	var guest struct{ Plans []json.RawMessage }
+	var guest struct {
+		Plans []json.RawMessage
+		Items []struct{ PlanOpen bool }
+	}
 	if rec := serve(f, http.MethodGet, "/api/v2/capacity/rightsizing?cluster_id=c1"); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &guest) != nil || guest.Plans == nil || len(guest.Plans) != 0 {
 		t.Errorf("访客应拿到空的方案列表：%d %s", rec.Code, rec.Body)
+	}
+	if len(guest.Items) != 1 || guest.Items[0].PlanOpen {
+		t.Errorf("访客看不到有没有进行中的方案：%+v", guest.Items)
 	}
 	level = middleware.RoleAdmin
 

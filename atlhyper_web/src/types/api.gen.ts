@@ -4841,6 +4841,8 @@ export interface components {
         };
         ErrorGroupDetail: {
             group: components["schemas"]["ErrorGroupItem"];
+            /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
+            quiet: boolean;
             /** Format: date-time */
             from: string;
             /** Format: date-time */
@@ -5028,8 +5030,11 @@ export interface components {
             bars: components["schemas"]["ProbeBar"][];
             last: components["schemas"]["ProbeLast"] | null;
             cert: components["schemas"]["ProbeCert"] | null;
-            /** @enum {string} */
-            tag: "reachable" | "unreachable" | "cert_expiring" | "no_data";
+            /**
+             * @description 右侧的标签（后端按状态、证书、最近一次的状态码选好）：redirected 写最近一次的状态码，failing 写连续失败次数
+             * @enum {string}
+             */
+            tag: "reachable" | "redirected" | "failing" | "unreachable" | "cert_expiring" | "no_data";
         };
         ProbeList: {
             items: components["schemas"]["ProbeItem"][];
@@ -5222,6 +5227,8 @@ export interface components {
             verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
             /** @description 能不能直接生成方案（方案目前只能改 Deployment） */
             planable: boolean;
+            /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
+            planOpen: boolean;
             dataHours: number;
         };
         RightsizingRest: {

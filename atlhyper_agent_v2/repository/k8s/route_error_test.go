@@ -21,7 +21,9 @@ type failingIngresses struct{}
 func (failingIngresses) List(context.Context, string, model.ListOptions) ([]cluster.Ingress, error) {
 	return nil, errors.New("apiserver timeout")
 }
-func (failingIngresses) Get(context.Context, string, string) (*cluster.Ingress, error) { return nil, nil }
+func (failingIngresses) Get(context.Context, string, string) (*cluster.Ingress, error) {
+	return nil, nil
+}
 
 // 一类路由读失败：交出错误（调用方沿用上一次），不交一份少了一批域名的路由
 func TestRouteRepository_ReadFailureIsAnError(t *testing.T) {

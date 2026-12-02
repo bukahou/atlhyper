@@ -166,7 +166,7 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 	if err := change.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
 	}
-	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Statuses: append([]string{model.PlanProposed}, model.PlanInFlight...)})
+	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Statuses: model.PlanOpenStatuses})
 	if err != nil {
 		return nil, err
 	}

@@ -51,28 +51,54 @@ func (t Target) Validate() error {
 		return err
 	}
 	if t.Expect != Expect2xx && t.Expect != Expect2xx3xx {
-		return fmt.Errorf("%w：expect 只能是 %s 或 %s", ErrInvalidTarget, Expect2xx, Expect2xx3xx)
+		return &TargetProblem{Field: "expect", Problem: ProblemNotAllowed, Params: map[string]any{"allowed": []string{Expect2xx, Expect2xx3xx}}}
 	}
 	if t.IntervalSeconds < MinInterval || t.IntervalSeconds > MaxInterval {
-		return fmt.Errorf("%w：间隔须在 %d–%d 秒之间", ErrInvalidTarget, MinInterval, MaxInterval)
+		return &TargetProblem{Field: "intervalSeconds", Problem: ProblemOutOfRange, Params: map[string]any{"min": MinInterval, "max": MaxInterval}}
 	}
 	if t.FailAfter < MinFailAfter || t.FailAfter > MaxFailAfter {
-		return fmt.Errorf("%w：连续失败次数须在 %d–%d 之间", ErrInvalidTarget, MinFailAfter, MaxFailAfter)
+		return &TargetProblem{Field: "failAfter", Problem: ProblemOutOfRange, Params: map[string]any{"min": MinFailAfter, "max": MaxFailAfter}}
 	}
 	return nil
 }
 
+// 不合格的原因代码（页面按 字段 + 代码 写成话）
+const (
+	ProblemNotAbsolute = "not_absolute" // 路径不以 / 开头
+	ProblemDoubleSlash = "double_slash" // 路径以 // 开头（会被当成另一个主机）
+	ProblemTooLong     = "too_long"     // 参数 max
+	ProblemBadChar     = "bad_char"     // 带 #、反斜杠或控制字符
+	ProblemNotAllowed  = "not_allowed"  // 参数 allowed
+	ProblemOutOfRange  = "out_of_range" // 参数 min、max
+)
+
+// TargetProblem 探测配置不合格的那一项：errors.Is(err, ErrInvalidTarget) 成立
+type TargetProblem struct {
+	Field   string // 请求里的字段名（path / expect / intervalSeconds / failAfter）
+	Problem string
+	Params  map[string]any
+}
+
+func (e *TargetProblem) Error() string {
+	return fmt.Sprintf("%s：%s %s %v", ErrInvalidTarget.Error(), e.Field, e.Problem, e.Params)
+}
+
+func (e *TargetProblem) Unwrap() error { return ErrInvalidTarget }
+
 // ValidatePath 以 / 开头、不以 // 开头（否则会被当成另一个主机）、不带 # 与控制字符、不超长
 func ValidatePath(path string) error {
+	problem := func(code string, params map[string]any) error {
+		return &TargetProblem{Field: "path", Problem: code, Params: params}
+	}
 	switch {
 	case path == "" || path[0] != '/':
-		return fmt.Errorf("%w：路径须以 / 开头", ErrInvalidTarget)
+		return problem(ProblemNotAbsolute, nil)
 	case strings.HasPrefix(path, "//"):
-		return fmt.Errorf("%w：路径不能以 // 开头", ErrInvalidTarget)
+		return problem(ProblemDoubleSlash, nil)
 	case len(path) > MaxPathLength:
-		return fmt.Errorf("%w：路径不超过 %d 个字符", ErrInvalidTarget, MaxPathLength)
+		return problem(ProblemTooLong, map[string]any{"max": MaxPathLength})
 	case strings.ContainsAny(path, "#\\") || strings.IndexFunc(path, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
-		return fmt.Errorf("%w：路径里不能有 #、反斜杠或控制字符", ErrInvalidTarget)
+		return problem(ProblemBadChar, nil)
 	}
 	return nil
 }

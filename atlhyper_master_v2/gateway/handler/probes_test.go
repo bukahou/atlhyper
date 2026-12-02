@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -99,6 +100,7 @@ func TestProbes_Responses(t *testing.T) {
 		"缺 cluster_id": {&fakeProbes{}, http.MethodGet, "/api/v2/probes", "", 400, "/api/v2/probes"},
 		"多了字段":         {&fakeProbes{}, http.MethodPut, "/api/v2/probes/config/a.example.com", `{"clusterId":"c1","x":1}`, 400, "/api/v2/probes/config/{host}"},
 		"服务说不合格":       {&fakeProbes{err: probes.ErrInvalidParams}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 400, "/api/v2/probes/config/{host}"},
+		"某一项不合格":       {&fakeProbes{err: fmt.Errorf("%w：%w", probes.ErrInvalidParams, &probe.TargetProblem{Field: "intervalSeconds", Problem: probe.ProblemOutOfRange, Params: map[string]any{"min": 30, "max": 3600}})}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 400, "/api/v2/probes/config/{host}"},
 		"路由里没有":        {&fakeProbes{err: model.ErrProbeHostUnknown}, http.MethodPut, "/api/v2/probes/config/a.example.com", body, 404, "/api/v2/probes/config/{host}"},
 		"Agent 查不到":    {&fakeProbes{err: &probes.AgentQueryError{Code: command.CodeNotConfigured}}, http.MethodGet, "/api/v2/probes?cluster_id=c1", "", 502, "/api/v2/probes"},
 		"窗口不合格":        {&fakeProbes{err: probes.ErrInvalidParams}, http.MethodGet, "/api/v2/probes/a.example.com/series?cluster_id=c1&window=24h", "", 400, "/api/v2/probes/{host}/series"},

@@ -2,15 +2,15 @@
 
 /**
  * 改一个入口的外部探测：打开哪个路径、什么算打得开、多久一次、连续失败几次算打不开。
- * 可选范围由后端随配置列表给；这里只做「是不是整数」的输入检查，其余由后端校验，不合格时显示后端的说明。
+ * 可选范围由后端随配置列表给；这里只做「是不是整数」的输入检查，其余由后端校验，不合格时按后端给的字段与原因代码写成话。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import type { ProbeConfigList, ProbeTargetView } from "@/api/probes";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { fieldProblemOf } from "@/lib/field-problem";
 import { probeConfigQuery, setProbeConfigMutation } from "@/queries/probes";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -56,7 +56,9 @@ function ConfigForm({ list, clusterId, onClose }: { list: ProbeConfigList; clust
   const interval = int(draft.interval);
   const failAfter = int(draft.failAfter);
   const o = list.options;
-  const failure = save.error ? (isAxiosError(save.error) && typeof save.error.response?.data?.error === "string" ? save.error.response.data.error : m.failed) : "";
+  const fieldLabel: Record<string, string> = { path: m.path, expect: m.expect, intervalSeconds: m.interval, failAfter: m.failAfter };
+  const problem = fieldProblemOf(save.error);
+  const failure = !save.error ? "" : problem && m.problems[problem.problem] ? fill(m.problems[problem.problem], { ...problem.params, field: fieldLabel[problem.field] ?? problem.field }) : m.failed;
   return (
     <Modal
       title={m.title}

@@ -114,7 +114,11 @@ func TestRefreshAndRead(t *testing.T) {
 		daily.Nodes = append(daily.Nodes, metrics.NodeMemoryDay{Node: "worker-1", Day: day, MaxPct: 50, TotalBytes: 8 << 30})
 	}
 	agent := &fakeAgent{daily: daily, usage: []metrics.ContainerUsage{use("shop", "catalog-7d9f-aaaaa", "app", 0.15, 300, "2026-11-24T00:00:00Z")}}
-	plans := &fakePlans{plans: []*model.ActionPlan{{ID: "p-cap", Source: model.PlanSourceCapacity}, {ID: "p-inc", Source: "investigation"}}}
+	catalog := model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "catalog"}}
+	plans := &fakePlans{plans: []*model.ActionPlan{
+		{ID: "p-cap", Source: model.PlanSourceCapacity, Status: model.PlanSucceeded, Change: catalog},
+		{ID: "p-inc", Source: "investigation", Status: model.PlanProposed, Change: catalog},
+	}}
 	s, repo := newTestService(agent, plans)
 	ctx := context.Background()
 
@@ -161,6 +165,14 @@ func TestRefreshAndRead(t *testing.T) {
 	if err != nil || len(rs.Items) != 1 || len(rs.Plans) != 1 || rs.Plans[0].ID != "p-cap" || rs.Params.OverRatio != 0.5 {
 		t.Fatalf("申请的和实际用的、只列容量页生成的方案：%+v %v", rs, err)
 	}
+	if rs.Items[0].PlanOpen {
+		t.Error("容量页的方案已结束、调查的方案不算：没有进行中的方案")
+	}
+	plans.plans = append(plans.plans, &model.ActionPlan{ID: "p-cap2", Source: model.PlanSourceCapacity, Status: model.PlanWatching, Change: catalog})
+	if rs, _ = s.Rightsizing(ctx, "c1"); !rs.Items[0].PlanOpen {
+		t.Error("容量页生成、还在观察的方案：planOpen")
+	}
+	plans.plans = plans.plans[:2]
 
 	p, err := s.ProposePlan(ctx, "c1", model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, "alice")
 	if err != nil || p.ID != "plan-1" || plans.got.Requests["memory"] != "448Mi" || plans.got.Limits != nil || plans.got.Kind != model.ChangeSetResources {
