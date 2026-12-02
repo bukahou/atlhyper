@@ -181,3 +181,27 @@ func TestRunToolLoop_FinishTool(t *testing.T) {
 		t.Errorf("最后一轮的工具：%+v finished=%v", tools, out.Finished)
 	}
 }
+
+// 每轮工具执行完通知一次（含交报告的那一轮），与最后返回的步骤一致
+func TestRunToolLoop_OnStepPerRound(t *testing.T) {
+	finish := llm.ToolDefinition{Name: "submit_report"}
+	llmc := &scriptedLLM{rounds: [][]*llm.Chunk{
+		{call("c1", "get_events"), call("c2", "get_logs"), done(1, 1)},
+		{call("c3", "submit_report"), done(1, 1)},
+	}}
+	var seen []AnalyzeStep
+	out, err := runToolLoop(context.Background(), llmc, func(context.Context, *llm.ToolCall) (string, error) { return "ok", nil }, loopParams{
+		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
+		Tools: []llm.ToolDefinition{{Name: "get_events"}, {Name: "get_logs"}, finish}, MaxToolResult: 1000,
+		OnStep: func(st AnalyzeStep) { seen = append(seen, st) },
+	})
+	if err != nil || !out.Finished {
+		t.Fatalf("finished=%v err=%v", out.Finished, err)
+	}
+	if len(seen) != 2 || len(seen[0].ToolCalls) != 2 || seen[1].ToolCalls[0].Tool != "submit_report" {
+		t.Fatalf("通知的步骤：%+v", seen)
+	}
+	if len(out.Steps) != len(seen) {
+		t.Errorf("返回 %d 轮，通知 %d 轮", len(out.Steps), len(seen))
+	}
+}

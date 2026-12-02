@@ -69,3 +69,26 @@ func TestAnalysisJobs_PrunesOldFinished(t *testing.T) {
 		t.Error("超过保留期的已结束记录应被清理")
 	}
 }
+
+// 进行中的分析记下已完成的各轮；结束后不再追加；取到的是副本
+func TestAnalysisJobs_StepsWhileRunning(t *testing.T) {
+	now := time.Unix(1000, 0)
+	j := newAnalysisJobs(func() time.Time { return now })
+	j.addStep("inc-1", ai.AnalyzeStep{Round: 1}) // 没在进行中：忽略
+	j.start("inc-1")
+	j.addStep("inc-1", ai.AnalyzeStep{Round: 1, ToolCalls: []ai.ToolCallRecord{{Tool: "get_events"}}})
+	got, _ := j.get("inc-1")
+	if len(got.Steps) != 1 || got.Steps[0].ToolCalls[0].Tool != "get_events" {
+		t.Fatalf("steps = %+v", got.Steps)
+	}
+	got.Steps[0].Round = 99
+	again, _ := j.get("inc-1")
+	if again.Steps[0].Round != 1 {
+		t.Error("取到的应是副本")
+	}
+	j.finish("inc-1", nil)
+	j.addStep("inc-1", ai.AnalyzeStep{Round: 2})
+	if done, _ := j.get("inc-1"); len(done.Steps) != 1 {
+		t.Errorf("结束后不应再追加：%d", len(done.Steps))
+	}
+}

@@ -25,6 +25,7 @@
 package query
 
 import (
+	"context"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -98,13 +99,23 @@ type AIOpsQuery struct {
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
-	aiopsAI      *enricher.Enricher
+	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
 	aiReportRepo database.AIReportRepository
+}
+
+// incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：aiops/enricher.Enricher）
+type incidentAnalyzer interface {
+	Summarize(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
+	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
 }
 
 // NewAIOpsQuery 创建 AIOpsQuery
 func NewAIOpsQuery(store datahub.Store, aiopsEngine aiops.Engine, aiopsAI *enricher.Enricher, aiReportRepo database.AIReportRepository) *AIOpsQuery {
-	return &AIOpsQuery{store: store, aiopsEngine: aiopsEngine, aiopsAI: aiopsAI, aiReportRepo: aiReportRepo}
+	q := &AIOpsQuery{store: store, aiopsEngine: aiopsEngine, aiReportRepo: aiReportRepo}
+	if aiopsAI != nil { // 不把 nil 指针装进接口（装进去就不等于 nil 了）
+		q.aiopsAI = aiopsAI
+	}
+	return q
 }
 
 // OverviewQuery 集群概览、Agent 状态、指令状态与 K8s 事件查询（满足 service.QueryOverview）

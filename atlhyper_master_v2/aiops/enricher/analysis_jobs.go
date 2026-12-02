@@ -7,6 +7,7 @@
 package enricher
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -30,6 +31,8 @@ type AnalysisJob struct {
 	ErrorCode  string     `json:"errorCode,omitempty"` // 失败时：ai.Code*
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	// Steps 进行中已完成的各轮（结束后以报告里存的为准）
+	Steps []ai.AnalyzeStep `json:"steps,omitempty"`
 }
 
 type analysisJobs struct {
@@ -71,6 +74,15 @@ func (a *analysisJobs) finish(incidentID string, err error) {
 	j.State, j.ErrorCode = JobSucceeded, ""
 }
 
+// addStep 记下进行中的分析完成了一轮（不在进行中的忽略）
+func (a *analysisJobs) addStep(incidentID string, step ai.AnalyzeStep) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if j, ok := a.jobs[incidentID]; ok && j.State == JobRunning {
+		j.Steps = append(j.Steps, step)
+	}
+}
+
 // get 返回状态副本
 func (a *analysisJobs) get(incidentID string) (AnalysisJob, bool) {
 	a.mu.Lock()
@@ -79,7 +91,9 @@ func (a *analysisJobs) get(incidentID string) (AnalysisJob, bool) {
 	if !ok {
 		return AnalysisJob{}, false
 	}
-	return *j, true
+	cp := *j
+	cp.Steps = slices.Clone(j.Steps)
+	return cp, true
 }
 
 func (a *analysisJobs) pruneLocked() {

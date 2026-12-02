@@ -2,7 +2,7 @@
 
 /**
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
- * 没查过时可以开始调查；正在查时显示进行中（查询 3 秒一刷）。要 ai.analyze，没有时原地上锁。
+ * 没查过时可以开始调查；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。要 ai.analyze，没有时原地上锁。
  */
 import { aiCodeMessage } from "@/lib/ai-error";
 import { toast } from "sonner";
@@ -23,6 +23,32 @@ import { Locked } from "@/ui/states/Locked";
 import { setAskDraft } from "@/ui/ask/pending";
 import { paths } from "@/ui/paths";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+
+/** 调查过程：每步的工具、对象与结果摘要。进行中时展开（已完成的几步会随刷新增加） */
+function Steps({ steps, open }: { steps: IncidentInvestigation["steps"]; open?: boolean }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.investigation;
+  if (steps.length === 0) return null;
+  return (
+    <details className="inv-steps" open={open}>
+      <summary>{fill(s.steps, { n: steps.length })}</summary>
+      <ol>
+        {steps.map((st, i) => (
+          <li key={i}>
+            <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
+            {st.target && <span className="mono"> · {st.target}</span>}
+            {st.summary && (
+              <details>
+                <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
+                <span className="xs">{st.summary}</span>
+              </details>
+            )}
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
 
 function Points({ points, empty }: { points: InvestigationPoint[]; empty: string }) {
   if (points.length === 0) return <p className="mut2">{empty}</p>;
@@ -81,25 +107,7 @@ function Findings({ x }: { x: IncidentInvestigation }) {
           </ol>
         </section>
       )}
-      {x.steps.length > 0 && (
-        <details className="inv-steps">
-          <summary>{fill(s.steps, { n: x.steps.length })}</summary>
-          <ol>
-            {x.steps.map((st, i) => (
-              <li key={i}>
-                <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
-                {st.target && <span className="mono"> · {st.target}</span>}
-                {st.summary && (
-                  <details>
-                    <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
-                    <span className="xs">{st.summary}</span>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
+      <Steps steps={x.steps} />
       <p className="inv-meta">{fill(s.meta, { time: shortDateTime(x.startedAt, now), d: delayLabel(x.durationMs / 1000, t.ui.incidents.chain.delay), model: x.model })}</p>
     </div>
   );
@@ -137,7 +145,12 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
               case "done":
                 return <Findings x={x} />;
               case "running":
-                return <div className="card-bd mut2">{fill(s.running, { time: shortDateTime(x.startedAt, now) })}</div>;
+                return (
+                  <div className="card-bd">
+                    <p className="mut2">{fill(s.running, { time: shortDateTime(x.startedAt, now) })}</p>
+                    <Steps steps={x.steps} open />
+                  </div>
+                );
               default:
                 return (
                   <div className="card-bd row wrap">

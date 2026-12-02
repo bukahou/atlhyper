@@ -29,6 +29,8 @@ type loopParams struct {
 	MaxToolResult int
 	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；最后一轮只给它。为 nil 时按「某轮不调工具」收尾
 	Finish *llm.ToolDefinition
+	// OnStep 每轮工具执行完通知一次；nil = 不通知
+	OnStep func(AnalyzeStep)
 }
 
 // loopOutcome 循环结果
@@ -50,6 +52,12 @@ type loopOutcome struct {
 //   - LLM 流出错 → 返回错误（⛔ 不把半截文本当报告）
 func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p loopParams) (*loopOutcome, error) {
 	out := &loopOutcome{}
+	record := func(step AnalyzeStep) {
+		out.Steps = append(out.Steps, step)
+		if p.OnStep != nil {
+			p.OnStep(step)
+		}
+	}
 	messages := []llm.Message{{Role: "user", Content: p.UserPrompt}}
 	reminded := false
 
@@ -112,7 +120,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			if p.Finish != nil && tc.Name == p.Finish.Name && !isError {
 				out.Finished = true
 				out.Response = text
-				out.Steps = append(out.Steps, step)
+				record(step)
 				return out, nil
 			}
 			content := clipToolResult(result, p.MaxToolResult)
@@ -124,7 +132,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				ToolResult: &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: content, IsError: isError},
 			})
 		}
-		out.Steps = append(out.Steps, step)
+		record(step)
 	}
 	return out, nil // 轮次用尽：Response 为空，由调用方判定
 }

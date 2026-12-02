@@ -156,6 +156,9 @@ type AnalyzeRequest struct {
 	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
 	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response
 	Finish *toolkit.Tool
+
+	// OnStep 每轮工具执行完调用一次（在分析的 goroutine 里，按轮次先后）；进行中显示已完成的步骤用。nil = 不通知
+	OnStep func(AnalyzeStep)
 }
 
 // AnalyzeResult 分析结果

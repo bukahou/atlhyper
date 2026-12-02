@@ -2,6 +2,7 @@ package query
 
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			switch {
 			case job.State == "running":
 				out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
+				out.Steps = flattenSteps(runningRounds(job))
 				return out, nil
 			case job.State == "failed" && (latest == nil || job.StartedAt.After(latest.CreatedAt)):
 				out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, job.ErrorCode, job.StartedAt.UTC().Format(time.RFC3339)
@@ -111,17 +113,41 @@ func investigationSteps(raw string) ([]model.InvestigationStep, error) {
 	if raw == "" {
 		return out, nil
 	}
-	var rounds []struct {
-		Round     int `json:"round"`
-		ToolCalls []struct {
-			Tool          string `json:"tool"`
-			Params        string `json:"params"`
-			ResultSummary string `json:"resultSummary"`
-		} `json:"toolCalls"`
-	}
+	var rounds []stepRound
 	if err := json.Unmarshal([]byte(raw), &rounds); err != nil {
 		return nil, err
 	}
+	return flattenSteps(rounds), nil
+}
+
+// stepRound 一轮调查（报告里存的 JSON 与进行中的记录同一形状）
+type stepRound struct {
+	Round     int        `json:"round"`
+	ToolCalls []stepCall `json:"toolCalls"`
+}
+
+type stepCall struct {
+	Tool          string `json:"tool"`
+	Params        string `json:"params"`
+	ResultSummary string `json:"resultSummary"`
+}
+
+// runningRounds 进行中的分析已完成的各轮
+func runningRounds(job enricher.AnalysisJob) []stepRound {
+	rounds := make([]stepRound, 0, len(job.Steps))
+	for _, st := range job.Steps {
+		r := stepRound{Round: st.Round}
+		for _, c := range st.ToolCalls {
+			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary})
+		}
+		rounds = append(rounds, r)
+	}
+	return rounds
+}
+
+// flattenSteps 每轮几次工具调用摊平成一步一个工具
+func flattenSteps(rounds []stepRound) []model.InvestigationStep {
+	out := []model.InvestigationStep{}
 	for _, r := range rounds {
 		for _, c := range r.ToolCalls {
 			summary := []rune(c.ResultSummary)
@@ -131,7 +157,7 @@ func investigationSteps(raw string) ([]model.InvestigationStep, error) {
 			out = append(out, model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: stepTarget(c.Params), Summary: string(summary)})
 		}
 	}
-	return out, nil
+	return out
 }
 
 // stepTarget 这一步看的是什么对象（从工具参数里取，写成 命名空间/名字）；参数里没有对象时为空串
