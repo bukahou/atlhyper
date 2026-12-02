@@ -274,10 +274,8 @@ type AIRoleBudgetRepository interface {
 // AIReportRepository AI 分析报告接口
 type AIReportRepository interface {
 	Create(ctx context.Context, report *AIReport) error
-	GetByID(ctx context.Context, id int64) (*AIReport, error)
 	ListByIncident(ctx context.Context, incidentID string) ([]*AIReport, error)
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
-	ListRecent(ctx context.Context, role string, limit, offset int) ([]*AIReport, int, error)
 	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 	UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error
@@ -582,11 +580,8 @@ type AIRoleBudgetDialect interface {
 // AIReportDialect AI 分析报告 SQL 方言
 type AIReportDialect interface {
 	Insert(r *AIReport) (query string, args []any)
-	SelectByID(id int64) (query string, args []any)
 	SelectByIncident(incidentID string) (query string, args []any)
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
-	SelectRecent(role string, limit, offset int) (query string, args []any)
-	CountRecent(role string) (query string, args []any)
 	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)

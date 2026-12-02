@@ -304,12 +304,10 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 		"OverviewQuery.eventRepo":   svc.OverviewQuery.eventRepo == eventRepo,
 		"AdminQuery.eventRepo":      svc.AdminQuery.eventRepo == eventRepo,
 		"AdminQuery.auditRepo":      svc.AdminQuery.auditRepo == auditRepo,
-		"AdminQuery.commandRepo":    svc.AdminQuery.commandRepo == commandRepo,
 		"AdminQuery.aiProviderRepo": svc.AdminQuery.aiProviderRepo == aiProviderRepo,
 		"AdminQuery.aiSettingsRepo": svc.AdminQuery.aiSettingsRepo == aiSettingsRepo,
 		"AdminQuery.aiModelRepo":    svc.AdminQuery.aiModelRepo == aiModelRepo,
 		"AdminQuery.aiBudgetRepo":   svc.AdminQuery.aiBudgetRepo == aiBudgetRepo,
-		"AdminQuery.aiReportRepo":   svc.AdminQuery.aiReportRepo == aiReportRepo,
 	}
 	for name, ok := range checks {
 		if !ok {
