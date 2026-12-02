@@ -110,7 +110,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	}
 	got := box.take()
 	if got == nil {
-		return nil, fmt.Errorf("模型没有交复盘稿（%d 轮工具调用）", result.ToolCalls)
+		return nil, fmt.Errorf("%w：没有交复盘稿（%d 次工具调用）", ai.ErrNoReport, result.ToolCalls)
 	}
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
 }
