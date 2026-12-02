@@ -12185,8 +12185,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;
@@ -12220,8 +12220,8 @@ export interface operations {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 host: string;
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;
@@ -12264,8 +12264,8 @@ export interface operations {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
                 domain: string;
-                /** @description 窗口（1d / 7d / 30d，不给为默认） */
-                time_range?: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
             };
             header?: never;
             path?: never;

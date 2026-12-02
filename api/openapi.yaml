@@ -3088,7 +3088,7 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
@@ -3110,7 +3110,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: host, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
@@ -3138,7 +3138,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - {name: domain, in: query, required: true, schema: {type: string}}
-      - {name: time_range, in: query, description: 窗口（1d / 7d / 30d，不给为默认）, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
       responses:
         '200':
           description: 成功
