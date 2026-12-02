@@ -223,6 +223,10 @@ func TestPlan_ApproveWatchSucceed(t *testing.T) {
 	if _, err := h.svc.Approve(context.Background(), other.ID, model.PlanActor{Name: "bob"}); !errors.Is(err, model.ErrPlanTargetBusy) {
 		t.Errorf("同一对象互斥：%v", err)
 	}
+	// 改动生效了：快照里内存上限已是 1Gi
+	h.snaps.mu.Lock()
+	h.snaps.snap = deploySnap(2, "1Gi")
+	h.snaps.mu.Unlock()
 	// 观察期没到不判
 	h.clock = h.clock.Add(5 * time.Minute)
 	h.svc.tick()
