@@ -42,3 +42,13 @@ func TestIncidentsOverview(t *testing.T) {
 		t.Errorf("没有事件时：平均恢复为 null，天数照样 7 个：%+v", empty)
 	}
 }
+
+// 「已经连续多久没事」从最后一起事件的异常结束算，不从观察期满关闭的时刻算
+func TestLastResolved_UsesAnomalyEnd(t *testing.T) {
+	start := time.Date(2026, 11, 28, 1, 0, 0, 0, time.UTC)
+	closed := start.Add(48 * time.Hour)
+	got := lastResolved([]*aiops.Incident{{StartedAt: start, DurationS: 600, ResolvedAt: &closed}})
+	if got == nil || *got != "2026-11-28T01:10:00Z" {
+		t.Errorf("应是 01:10（开始 + 10 分钟），得到 %v", got)
+	}
+}

@@ -14,7 +14,12 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-const step = time.Minute
+// 步长按窗口选：3 小时以内每分钟一格（快照只有每分钟的点，更细的取不到），更长的 5 分钟一格，点数不至于上千
+const (
+	fineStep   = time.Minute
+	coarseStep = 5 * time.Minute
+	fineWindow = 3 * time.Hour
+)
 
 // 时间轴：事件开始前 8 分钟起；进行中的到现在，其余到异常结束（开始 + 持续）后 5 分钟。
 // 不用 ResolvedAt：它是观察期满关闭的时刻，比异常结束晚得多
@@ -30,20 +35,25 @@ var markKinds = map[string]string{"OOMKilling": "oom_killed", "Killing": "killed
 
 // Build 组装一起事件的故障链；snap 为 nil 时服务与节点没有曲线，pods 为 nil 时 Pod 没有曲线
 func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, pods PodSeriesReader, now time.Time) *model.IncidentChain {
-	from := detail.StartedAt.Add(-lead).Truncate(step)
 	to := now
 	if detail.State != aiops.StateWarning && detail.State != aiops.StateIncident {
 		if end := detail.StartedAt.Add(time.Duration(detail.DurationS)*time.Second + trail); end.Before(now) {
 			to = end
 		}
 	}
+	step := fineStep
+	if to.Sub(detail.StartedAt.Add(-lead)) > fineWindow {
+		step = coarseStep
+	}
+	from := detail.StartedAt.Add(-lead).Truncate(step)
 	to = to.Truncate(step)
 	if !to.After(from) {
 		to = from.Add(step)
 	}
 	n := int(to.Sub(from)/step) + 1
 	times := make([]time.Time, n)
-	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{}}
+	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{},
+		Changes: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
 	for i := range times {
 		times[i] = from.Add(time.Duration(i) * step)
 		out.Timestamps[i] = utc(times[i])
@@ -67,7 +77,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	}
 	series := seriesSource(snap)
 	oldest := series.oldest()
-	podLanes := fetchPodLanes(ctx, pods, detail.ClusterID, detail.Members, from, to)
+	podLanes := fetchPodLanes(ctx, pods, detail.ClusterID, detail.Members, from, to, step)
 	podsTooLong := pods != nil && podLanes == nil
 
 	for _, m := range detail.Members {
@@ -106,25 +116,65 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 			for _, p := range points {
 				if i := index(p.at); i != nil {
 					v := p.v
-					lane.Values[*i] = &v
+					if old := lane.Values[*i]; old == nil || v > *old { // 一格里有多个点时取最大值
+						lane.Values[*i] = &v
+					}
 				}
 			}
 		}
 		if m.EntityType == "pod" && snap != nil {
 			lane.Marks = podMarks(snap.Events, m.Namespace, m.Name, index)
 		}
+		lane.Current = currentOf(&lane, times)
+		lane.Note = noteOf(&lane)
 		out.Lanes = append(out.Lanes, lane)
 	}
 
 	withDelays(out, onset, detail.RootCause)
+	// 同类按开始出问题的先后排，没有起点的排在后面、再按名字
 	sort.SliceStable(out.Lanes, func(i, j int) bool {
 		a, b := out.Lanes[i], out.Lanes[j]
 		if typeRank[a.Type] != typeRank[b.Type] {
 			return typeRank[a.Type] < typeRank[b.Type]
 		}
+		if (a.OnsetIndex == nil) != (b.OnsetIndex == nil) {
+			return a.OnsetIndex != nil
+		}
+		if a.OnsetIndex != nil && *a.OnsetIndex != *b.OnsetIndex {
+			return *a.OnsetIndex < *b.OnsetIndex
+		}
 		return a.Entity.Name < b.Entity.Name
 	})
 	return out
+}
+
+// currentOf 这一环最后一个有值的点（每行右侧的「现在的值」）；没有曲线时为 nil
+func currentOf(lane *model.ChainLane, times []time.Time) *model.ChainCurrent {
+	if lane.Metric == nil {
+		return nil
+	}
+	for i := len(lane.Values) - 1; i >= 0; i-- {
+		if v := lane.Values[i]; v != nil {
+			return &model.ChainCurrent{Value: *v, Unit: lane.Metric.Unit, At: utc(times[i])}
+		}
+	}
+	return nil
+}
+
+// noteOf 每行右侧那句话的代码：被终止过 → killed；有起点 → onset；取不到曲线 → unavailable；其余 → no_signal
+func noteOf(lane *model.ChainLane) string {
+	for _, m := range lane.Marks {
+		if m.Kind == "oom_killed" || m.Kind == "killed" {
+			return model.ChainNoteKilled
+		}
+	}
+	switch {
+	case lane.OnsetIndex != nil:
+		return model.ChainNoteOnset
+	case lane.Status == "unavailable":
+		return model.ChainNoteUnavailable
+	}
+	return model.ChainNoteNoSignal
 }
 
 // withDelays 每一环比源头晚多久，以及整条链的传播时长（最早起点到最晚起点）
@@ -167,7 +217,7 @@ func podMarks(events []cluster.Event, ns, name string, index func(time.Time) *in
 			continue
 		}
 		if i := index(e.LastTimestamp); i != nil {
-			marks = append(marks, model.ChainMark{Index: *i, Kind: kind})
+			marks = append(marks, model.ChainMark{Index: *i, Kind: kind, Count: max(int(e.Count), 1)})
 		}
 	}
 	sort.SliceStable(marks, func(i, j int) bool { return marks[i].Index < marks[j].Index })

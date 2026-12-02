@@ -5,6 +5,7 @@
  * 曲线、起点、比源头晚多久、取不到曲线的原因、证据与判断都由后端给。
  */
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentChainQuery } from "@/queries/aiops";
@@ -21,7 +22,8 @@ export function IncidentChainCard({ id }: { id: string }) {
   const c = t.ui.incidents.chain;
   const query = useQuery(incidentChainQuery(id));
   const lanes = useChainLanes();
-  const [picked, setPicked] = useState<string | null>(null);
+  // 从总览、调查回答点某一环进来时，地址里带着那一环
+  const [picked, setPicked] = useState<string | null>(useSearchParams().get("lane"));
   const aside = query.data?.propagationSeconds != null ? fill(c.propagation, { d: delayLabel(query.data.propagationSeconds, c.delay) }) : c.sub;
   return (
     <Card title={c.title} aside={<span>{aside}</span>} className="c12">

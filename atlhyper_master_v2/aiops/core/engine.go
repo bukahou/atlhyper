@@ -118,14 +118,15 @@ func (e *engine) OnSnapshot(clusterID string) {
 	}
 
 	results := e.stateManager.Update(clusterID, points)
+	keepOpen := e.openIncidentEntities(clusterID, snap)
 	if !e.detectorOn(model.DetectorBaseline) {
-		results = quietBaselineAnomalies(results)
+		results = quietBaselineAnomalies(results, keepOpen)
 	}
 
 	// 路径 B: 确定性异常直注（绕过冷启动）
 	deterministicResults := baseline.ExtractDeterministicAnomalies(snap)
 	if !e.detectorOn(model.DetectorContainer) {
-		deterministicResults = withoutContainerAnomalies(deterministicResults)
+		deterministicResults = withoutContainerAnomalies(deterministicResults, keepOpen)
 	}
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层

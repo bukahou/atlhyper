@@ -4,6 +4,7 @@
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
  * 没查过时可以开始调查；正在查时显示进行中（查询 3 秒一刷）。要 ai.analyze，没有时原地上锁。
  */
+import { aiCodeMessage } from "@/lib/ai-error";
 import { toast } from "sonner";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type { IncidentInvestigation, InvestigationPoint } from "@/api/aiops";
@@ -134,7 +135,7 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
               default:
                 return (
                   <div className="card-bd row wrap">
-                    <span className="mut2">{x.status === "failed" ? fill(s.failed, { code: x.errorCode || "?" }) : s.none}</span>
+                    <span className="mut2">{x.status === "failed" ? fill(s.failed, { reason: aiCodeMessage(x.errorCode || undefined, t.aiops.ai) }) : s.none}</span>
                     <Btn small variant="primary" icon="spark" onClick={() => start.mutate(undefined, { onError: () => toast.error(s.startFailed) })} disabled={start.isPending}>
                       {x.status === "failed" ? s.retry : s.start}
                     </Btn>

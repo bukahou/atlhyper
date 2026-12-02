@@ -1,6 +1,8 @@
 package insight
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -130,5 +132,39 @@ func TestBrief_SharedAxis(t *testing.T) {
 		if len(k.Series) != len(b.Minutes) {
 			t.Errorf("%s 的曲线与轴不一样长：%d", k.Key, len(k.Series))
 		}
+	}
+}
+
+// 没有事件但有异常实体（还没到开事件）：标题不能说「一切正常」，语气是提醒
+func TestBrief_CalmWithAnomalies(t *testing.T) {
+	b := briefOf(&model.IncidentsOverview{}, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, briefNow)
+	if b.Title.Code != CodeBriefCalmAnomalies || b.Title.Params["count"] != 3 || b.Tone != model.ToneWarn {
+		t.Errorf("有异常还没成事件：%+v %s", b.Title, b.Tone)
+	}
+}
+
+type briefSourceStub struct {
+	BriefSource
+	riskErr, detailErr error
+}
+
+func (s briefSourceStub) GetOverviewSignals(context.Context, string) (*model.OverviewSignals, error) {
+	return &model.OverviewSignals{}, nil
+}
+func (s briefSourceStub) GetIncidentsOverview(context.Context, string, *time.Location, time.Time) (*model.IncidentsOverview, error) {
+	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}, nil
+}
+func (s briefSourceStub) GetAIOpsClusterRisk(context.Context, string) (*aiops.ClusterRisk, error) {
+	return nil, s.riskErr
+}
+func (s briefSourceStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
+	return nil, s.detailErr
+}
+
+// 风险读不到、事件详情读不到：简报照出（少了那部分），不整个失败
+func TestBrief_PartialSourcesStillBrief(t *testing.T) {
+	b, err := NewBriefer(briefSourceStub{riskErr: errors.New("engine down"), detailErr: errors.New("db busy")}).Brief(context.Background(), "c1", briefNow)
+	if err != nil || b == nil || b.State != model.BriefStateIncident {
+		t.Errorf("应照出事件简报：%+v %v", b, err)
 	}
 }

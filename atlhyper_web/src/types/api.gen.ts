@@ -1633,9 +1633,9 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
             items: components["schemas"]["ChangeItem"][];
             /**
@@ -1697,6 +1697,10 @@ export interface components {
             status?: string;
             /** @description command：指令编号（审计展开时用它取执行结果） */
             commandId?: string;
+            /** @description plan_executed / plan_rolled_back：方案编号 */
+            planId?: string;
+            /** @description plan_executed / plan_rolled_back：改动的类型（scale / update_image / restart / set_resources） */
+            change?: string;
         };
         ChangeIntPair: {
             /** Format: int64 */
@@ -3113,6 +3117,10 @@ export interface components {
             series: (number | null)[];
         };
         IncidentChain: {
+            /** @description 时间轴内的变更与作业（时间倒序，最多 30 条；不带操作人） */
+            changes: components["schemas"]["ChangeItem"][];
+            /** @description 关于变更的结论句 */
+            changeSummary: components["schemas"]["InsightPhrase"][];
             incidentId: string;
             window: components["schemas"]["ChainWindow"];
             /** @description 所有环共用的时间点（UTC 的 RFC 3339） */
@@ -3144,6 +3152,18 @@ export interface components {
             /** @enum {string} */
             role: "root" | "propagated" | "context";
             marks: components["schemas"]["ChainMark"][];
+            /** @description 最后一个有值的点（每行右侧「现在的值」）；没有曲线时为 null */
+            current: {
+                value: number;
+                unit: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /**
+             * @description 每行右侧那句话的代码
+             * @enum {string}
+             */
+            note: "onset" | "killed" | "no_signal" | "unavailable";
             /** @enum {string} */
             status: "ok" | "unavailable";
             /**
@@ -3168,6 +3188,8 @@ export interface components {
             unit: "ms" | "percent" | "bytes";
         };
         ChainMark: {
+            /** @description 这条 K8s 事件记了几次 */
+            count: number;
             index: number;
             /** @enum {string} */
             kind: "oom_killed" | "killed" | "backoff" | "unhealthy";
@@ -3495,7 +3517,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "error.active" | "error.quiet" | "error.with_incident" | "error.kills" | "error.episodes" | "error.known";
+        InsightCode: "infra.offline" | "infra.memory_tight" | "infra.disk" | "infra.ok" | "infra.node_memory" | "infra.node_disk" | "infra.pod_restarting" | "infra.usage" | "infra.hardware" | "infra.hardware_more" | "infra.nodes_no_reading" | "node.memory_tight" | "node.pressure_from" | "node.disk" | "node.ok" | "node.no_reading" | "node.usage" | "node.pod_restarting" | "node.others_ok" | "node.hardware" | "node.hardware_ok" | "resource.ok" | "resource.no_judgement" | "resource.pod_image_pull" | "resource.pod_oom" | "resource.pod_crashloop" | "resource.pod_pending" | "resource.pod_not_ready" | "resource.pod_restarted" | "resource.workload_stopped" | "resource.workload_updating" | "resource.workload_down" | "resource.workload_degraded" | "resource.job_failed" | "resource.job_running" | "resource.job_succeeded" | "resource.job_pending" | "resource.memory_limit" | "resource.last_exit" | "resource.bad_pod" | "services.unhealthy" | "services.others_ok" | "services.ok" | "services.busiest" | "services.slowest" | "service.slow" | "service.affected" | "service.ok" | "service.unknown" | "service.untraced" | "service.time_in" | "service.pods_not_ready" | "service.slowest_op" | "map.trouble" | "map.ok" | "map.busiest" | "services.none" | "map.none" | "logs.none" | "logs.ok" | "logs.errors" | "logs.top_service" | "traces.none" | "traces.ok" | "traces.errors" | "trace.failed" | "trace.message" | "trace.slowest" | "trace.shape" | "incidents.active" | "incidents.calm" | "incidents.quiet_week" | "incidents.mttr" | "incidents.recurring" | "ask.error_budget" | "ask.happened_before" | "ask.how_to_fix" | "ask.last_24h" | "ask.tightest_node" | "ask.who_else_affected" | "brief.calm" | "brief.calm_plain" | "brief.calm_anomalies" | "brief.incident_members" | "brief.incident_more" | "brief.incident_plain" | "brief.incident_restarts" | "brief.incident_root" | "brief.incident_signal" | "brief.ingress_status" | "brief.quiet_week" | "brief.recent_incidents" | "brief.tightest_node" | "kpi.down" | "kpi.no_data" | "kpi.pulled_by" | "kpi.risk_top" | "kpi.steady" | "kpi.up" | "evidence.k8s_events" | "evidence.containers" | "evidence.node_conditions" | "evidence.node_pods" | "evidence.service_now" | "evidence.event" | "evidence.last_at" | "evidence.no_events" | "evidence.pod_status" | "evidence.others_ok" | "kv.memory_limit" | "kv.memory_request" | "kv.restarts" | "kv.last_termination" | "kv.condition" | "kv.rps" | "kv.error_rate" | "kv.p95" | "why.root_killed" | "why.root_first" | "why.propagated" | "why.node_ruled_out" | "why.no_signal" | "changes.none_in_window" | "changes.deploy_before_onset" | "changes.no_deploy_24h" | "slo.none" | "slo.ok" | "slo.breaching" | "slo.at_risk" | "slo.tightest" | "slo.slowest" | "slo.domain_none" | "slo.domain_ok" | "slo.domain_below" | "slo.domain_slow" | "slo.domain_burning" | "slo.domain_budget_left" | "slo.domain_exhaust" | "slo.domain_low_traffic" | "capacity.none" | "capacity.nothing_soon" | "capacity.first_volume" | "capacity.first_node" | "capacity.first_pods" | "capacity.full_volume" | "capacity.full_node" | "capacity.full_pods" | "capacity.over_requested" | "capacity.under_requested" | "errors.none" | "errors.some" | "errors.fresh" | "errors.back" | "errors.rising" | "errors.calm" | "errors.top" | "error.active" | "error.quiet" | "error.with_incident" | "error.kills" | "error.episodes" | "error.known";
         InsightAction: {
             /** @enum {string} */
             code: "view_node" | "view_capacity" | "view_pod" | "view_map" | "view_service" | "view_incident" | "view_slo" | "view_error";

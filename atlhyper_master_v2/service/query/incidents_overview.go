@@ -118,13 +118,17 @@ func meanRecovery(list []*aiops.Incident) *float64 {
 	return &v
 }
 
-// lastResolved 这些事件里最后一起恢复的时刻；都没恢复时为 nil
+// lastResolved 这些事件里最后一起结束的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，
+// 比异常结束晚一两天，拿它算「已经连续多久没事」会少算）；都没恢复时为 nil
 func lastResolved(lists ...[]*aiops.Incident) *string {
 	var last time.Time
 	for _, list := range lists {
 		for _, inc := range list {
-			if inc.ResolvedAt != nil && inc.ResolvedAt.After(last) {
-				last = *inc.ResolvedAt
+			if inc.ResolvedAt == nil {
+				continue
+			}
+			if end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second); end.After(last) {
+				last = end
 			}
 		}
 	}

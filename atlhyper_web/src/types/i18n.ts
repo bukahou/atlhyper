@@ -688,6 +688,7 @@ interface AIOpsTranslations {
     errorInterrupted: string;
     errorRefused: string;
     errorUpstream: string;
+    errorNoReport: string;
     errorTimeout: string;
     analysisInterrupted: string;
     summary: string;

@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/service/query/chain"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"context"
 	"fmt"
@@ -246,7 +247,41 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 			snap = s
 		}
 	}
-	return chain.Build(ctx, detail, signals, snap, q.podSeries, now), snap, nil
+	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
+	q.withChainChanges(ctx, c, detail, signals)
+	return c, snap, nil
+}
+
+var chainLog = logger.Module("Chain")
+
+// changeLister 变更时间线（ChangeQuery 满足）
+type changeLister interface {
+	ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error)
+}
+
+// withChainChanges 取事件开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）
+func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal) {
+	if q.changes == nil {
+		return
+	}
+	to, err := time.Parse(time.RFC3339, c.Window.To)
+	if err != nil {
+		return
+	}
+	resp, err := q.changes.ListChanges(ctx, model.ChangeListQuery{ClusterID: detail.ClusterID, From: detail.StartedAt.Add(-24 * time.Hour), To: to.Add(time.Minute), Limit: 200})
+	if err != nil {
+		chainLog.Warn("读故障链的变更失败", "incident", detail.ID, "err", err)
+		return
+	}
+	var rootOnset *time.Time
+	for _, s := range signals {
+		if s.EntityKey == detail.RootCause && (rootOnset == nil || s.FirstSeen.Before(*rootOnset)) {
+			t := s.FirstSeen
+			rootOnset = &t
+		}
+	}
+	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS)
 }
 
 // GetAIOpsIncidentStats 获取事件统计

@@ -11,6 +11,8 @@ export const homeJa: typeof homeZh = {
   basis: { traces: "トレース", metrics: "メトリクス", logs: "ログ", k8s_events: "K8s イベント" },
   pill: { incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常" },
   actions: { viewIncident: "インシデントを見る", incidents: "インシデントを振り返る", ask: "調査を続ける", askCalm: "質問する" },
+  askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
+  askLocked: "質問するには AtlHyper との対話の権限が必要です",
   chain: { title: "障害はどう伝わったか", sub: "赤い点は各段で問題が始まった時刻", fromRoot: "発生源から最後の段まで" },
   p95: { title: "全体 · P95 レイテンシ", sub: "直近 1 時間、入口のリクエスト数で加重", empty: "直近 1 時間の入口のレイテンシデータがありません。" },
   unavailable: "このクラスターにはまだデータがないため、ブリーフを作成できません。",

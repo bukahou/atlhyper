@@ -4,6 +4,9 @@
  * 总览顶上的简报：左边状态、标题、正文与按钮（都按后端的代码拼），右边有事件时是那起事件的故障链，平静时是全站 P95；
  * 下面是建议的问题（点了打开对话）。
  */
+import { useRouter } from "next/navigation";
+import { useCan } from "@/hooks/useCan";
+import { AskBox } from "@/ui/ask/AskBox";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import type { OverviewBrief } from "@/api/insight";
@@ -30,6 +33,7 @@ function HeroChain({ incidentId }: { incidentId: string }) {
   const h = t.ui.home;
   const c = t.ui.incidents.chain;
   const chain = useQuery(incidentChainQuery(incidentId));
+  const router = useRouter();
   const lanes = useChainLanes(true);
   const x = chain.data;
   return (
@@ -51,7 +55,7 @@ function HeroChain({ incidentId }: { incidentId: string }) {
       </div>
       {x ? (
         x.lanes.length > 0 ? (
-          <ChainChart compact rowH={40} lanes={lanes(x)} times={x.timestamps} label={h.chain.title} />
+          <ChainChart compact rowH={40} lanes={lanes(x)} times={x.timestamps} label={h.chain.title} onSelect={(k) => router.push(paths.incident(incidentId, x.lanes[k].entity.key))} />
         ) : (
           <div className="empty">{c.empty}</div>
         )
@@ -92,6 +96,13 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
   const h = t.ui.home;
   const text = usePhraseText();
   const now = useNow(60_000);
+  const router = useRouter();
+  const can = useCan();
+  // 总览的提问框：带着问题去提问页（与下面的建议问题同一个流程）
+  const ask = (q: string) => {
+    setAskDraft(q);
+    router.push(paths.ask());
+  };
   const b = query.data;
   if (!b) {
     return (
@@ -138,6 +149,7 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
       </div>
       <div className="hero-r">{incident && b.incidentId ? <HeroChain incidentId={b.incidentId} /> : <HeroP95 brief={b} />}</div>
       <div className="hero-ask">
+        <AskBox placeholder={can("ai.chat") ? h.askPlaceholder : h.askLocked} disabled={!can("ai.chat")} onSend={ask} />
         <div className="chips">
           {b.suggestions.map((s) => (
             <UiLink key={s.code} className="chip" href={paths.ask()} onClick={() => setAskDraft(text(s))}>

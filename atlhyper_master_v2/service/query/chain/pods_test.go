@@ -80,12 +80,21 @@ func TestBuild_PodLaneFailures(t *testing.T) {
 		t.Errorf("取曲线失败 ≠ 没有数据：%+v", l)
 	}
 
+	// 三天的事件：5 分钟一格，点数在上限内，照常取
 	long := detailOf(pod.EntityKey, pod)
 	long.DurationS = 3 * 24 * 3600
 	pods := &fakePods{}
 	c = Build(context.Background(), long, nil, nil, pods, t0.Add(4*24*time.Hour))
+	if len(pods.asked) == 0 {
+		t.Errorf("三天的事件按 5 分钟一格应照常取：%v", pods.asked)
+	}
+	// 5 分钟一格也超过上限（超过五天）：不取，标在时间轴外
+	longer := detailOf(pod.EntityKey, pod)
+	longer.DurationS = 6 * 24 * 3600
+	pods = &fakePods{}
+	c = Build(context.Background(), longer, nil, nil, pods, t0.Add(7*24*time.Hour))
 	if l := lane(c, "checkout-1"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || len(pods.asked) != 0 {
-		t.Errorf("时间轴太长时不取：%+v %v", l, pods.asked)
+		t.Errorf("时间轴太长时不取：%+v %v", l.Reason, pods.asked)
 	}
 
 	c = Build(context.Background(), detailOf(pod.EntityKey, pod), nil, nil, nil, t0.Add(time.Hour))

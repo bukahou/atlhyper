@@ -340,11 +340,11 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 		return fmt.Errorf("深度分析失败: %w", err)
 	}
 
-	// 4. 保存分析报告：交了结构化报告就存它；否则退回到最后那段文字（仅当有内容时）
+	// 4. 保存分析报告：只认 submit_report 交的结构化报告；模型只输出文字也算没交（⛔ 不从文字里解析成「改版前的报告」）
 	rep := box.take()
-	if rep == nil && result.Response == "" {
-		log.Warn("深度分析没有交报告也没有输出文字，跳过保存", "incident", incidentID, "toolCalls", result.ToolCalls)
-		return fmt.Errorf("LLM 没有交报告（已使用 %d tokens，%d 轮 tool calls）", result.InputTokens+result.OutputTokens, result.ToolCalls)
+	if rep == nil {
+		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
+		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)
 	}
 	if err := e.saveAnalysisReport(ctx, incidentID, incident, result, rep, trigger); err != nil {
 		return err

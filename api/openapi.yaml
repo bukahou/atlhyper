@@ -3636,6 +3636,7 @@ components:
       - target_busy
       - postmortem_state
       - drafting
+      - internal
     ChangeKind:
       type: string
       enum:
@@ -3647,6 +3648,8 @@ components:
       - node_cordoned
       - node_uncordoned
       - command
+      - plan_executed
+      - plan_rolled_back
     ChangeListResponse:
       type: object
       additionalProperties: false
@@ -3767,6 +3770,12 @@ components:
         commandId:
           type: string
           description: command：指令编号（审计展开时用它取执行结果）
+        planId:
+          type: string
+          description: plan_executed / plan_rolled_back：方案编号
+        change:
+          type: string
+          description: plan_executed / plan_rolled_back：改动的类型（scale / update_image / restart / set_resources）
     ChangeIntPair:
       type: object
       additionalProperties: false
@@ -6827,8 +6836,18 @@ components:
             nullable: true
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, changeSummary]
       properties:
+        changes:
+          type: array
+          description: 时间轴内的变更与作业（时间倒序，最多 30 条；不带操作人）
+          items:
+            $ref: '#/components/schemas/ChangeItem'
+        changeSummary:
+          type: array
+          description: 关于变更的结论句
+          items:
+            $ref: '#/components/schemas/InsightPhrase'
         incidentId:
           type: string
         window:
@@ -6861,7 +6880,7 @@ components:
           type: integer
     ChainLane:
       type: object
-      required: [key, type, entity, metric, values, onsetIndex, delayFromRootSeconds, role, marks, status, reason]
+      required: [key, type, entity, metric, values, onsetIndex, delayFromRootSeconds, role, marks, current, note, status, reason]
       properties:
         key:
           type: string
@@ -6896,6 +6915,24 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChainMark'
+        current:
+          nullable: true
+          description: 最后一个有值的点（每行右侧「现在的值」）；没有曲线时为 null
+          type: object
+          additionalProperties: false
+          required: [value, unit, at]
+          properties:
+            value:
+              type: number
+            unit:
+              type: string
+            at:
+              type: string
+              format: date-time
+        note:
+          type: string
+          enum: [onset, killed, no_signal, unavailable]
+          description: 每行右侧那句话的代码
         status:
           type: string
           enum: [ok, unavailable]
@@ -6928,8 +6965,11 @@ components:
           enum: [ms, percent, bytes]
     ChainMark:
       type: object
-      required: [index, kind]
+      required: [index, kind, count]
       properties:
+        count:
+          type: integer
+          description: 这条 K8s 事件记了几次
         index:
           type: integer
         kind:
@@ -7715,6 +7755,7 @@ components:
       - ask.who_else_affected
       - brief.calm
       - brief.calm_plain
+      - brief.calm_anomalies
       - brief.incident_members
       - brief.incident_more
       - brief.incident_plain
@@ -7754,6 +7795,9 @@ components:
       - why.propagated
       - why.node_ruled_out
       - why.no_signal
+      - changes.none_in_window
+      - changes.deploy_before_onset
+      - changes.no_deploy_24h
       - slo.none
       - slo.ok
       - slo.breaching
