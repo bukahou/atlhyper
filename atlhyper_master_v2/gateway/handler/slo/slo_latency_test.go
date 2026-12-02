@@ -35,3 +35,16 @@ func TestLatencyDistributionOf_Aggregates(t *testing.T) {
 		t.Errorf("延迟桶按上界升序：%+v", got.Buckets)
 	}
 }
+
+// 超出的那一桶排在最后、标 inf；旧版 Agent 写成 LE 0 的也认成超出
+func TestLatencyDistributionOf_OverflowLast(t *testing.T) {
+	ingress := []slomodel.IngressSLO{
+		{ServiceKey: "a", TotalRequests: 10, LatencyBuckets: []slomodel.LatencyBucket{{LE: 100, Count: 6}, {LE: 500, Count: 2}, {LE: 500, Inf: true, Count: 1}}},
+		{ServiceKey: "b", TotalRequests: 10, LatencyBuckets: []slomodel.LatencyBucket{{LE: 100, Count: 8}, {LE: 0, Count: 2}}},
+	}
+	got := latencyDistributionOf("x", ingress, map[string]bool{"a": true, "b": true})
+	n := len(got.Buckets)
+	if n != 3 || !got.Buckets[n-1].Inf || got.Buckets[n-1].Count != 3 || got.Buckets[n-1].LE != 500 || got.Buckets[0].LE != 100 || got.Buckets[0].Count != 14 {
+		t.Errorf("%+v", got.Buckets)
+	}
+}

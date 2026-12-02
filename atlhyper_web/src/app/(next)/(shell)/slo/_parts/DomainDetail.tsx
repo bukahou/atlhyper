@@ -25,7 +25,10 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const CODE_TONE: Record<string, Tone> = { "5xx": "crit", "4xx": "warn" };
 
-function Histogram({ buckets, format }: { buckets: { le: number; count: number }[]; format: (v: number) => string }) {
+/** 一桶的上界：超出最后一个边界的那一桶（inf）写成「> 上一个边界」 */
+const bound = (b: { le: number; inf?: boolean }, format: (v: number) => string) => (b.inf ? `> ${format(b.le)}` : format(b.le));
+
+function Histogram({ buckets, format }: { buckets: { le: number; count: number; inf?: boolean }[]; format: (v: number) => string }) {
   const W = 300;
   const H = 120;
   const g = barsGeometry(buckets.map((b) => ({ n: b.count })), ["n"], W, H);
@@ -34,7 +37,7 @@ function Histogram({ buckets, format }: { buckets: { le: number; count: number }
     <svg viewBox={`0 0 ${W} ${H + 16}`} preserveAspectRatio="none" style={{ width: "100%", height: 150, display: "block" }} role="img">
       {g.bars.map((b, i) => (
         <g key={i}>
-          <title>{`${format(buckets[i].le)} · ${grouped(buckets[i].count)}`}</title>
+          <title>{`${bound(buckets[i], format)} · ${grouped(buckets[i].count)}`}</title>
           {b.segs.map((s) => (
             <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: "var(--series)" }} />
           ))}
@@ -42,7 +45,7 @@ function Histogram({ buckets, format }: { buckets: { le: number; count: number }
       ))}
       {[0, buckets.length - 1].map((i) => (
         <text key={i} x={i === 0 ? 0 : W} y={H + 13} textAnchor={i === 0 ? "start" : "end"} style={{ fontSize: 10, fill: "var(--fg3)" }}>
-          {format(buckets[i].le)}
+          {bound(buckets[i], format)}
         </text>
       ))}
     </svg>

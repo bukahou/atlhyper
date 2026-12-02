@@ -34,8 +34,10 @@ type IngressSLO struct {
 
 // LatencyBucket 延迟分布桶
 type LatencyBucket struct {
-	LE    float64 `json:"le"`    // 上界 (ms)
+	LE    float64 `json:"le"`    // 上界 (ms)；Inf 时为最后一个有限边界
 	Count int64   `json:"count"` // 请求数
+	// Inf 超出最后一个边界的那一桶（没有上界）。旧版 Agent 不带，把它写成 LE 0
+	Inf bool `json:"inf,omitempty"`
 }
 
 // MethodCount HTTP 方法计数

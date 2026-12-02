@@ -98,7 +98,9 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 	// 聚合 map
 	statusMap := make(map[string]int64)
 	methodMap := make(map[string]int64)
-	bucketMap := make(map[float64]int64) // le → count
+	bucketMap := make(map[float64]int64) // le → count（有上界的桶）
+	var overflow int64                   // 超出最后一个边界的
+	var lastBound float64
 
 	for _, ing := range ingressList {
 		if !serviceKeys[ing.ServiceKey] {
@@ -123,7 +125,13 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 
 		// 聚合延迟桶
 		for _, b := range ing.LatencyBuckets {
+			// 旧版 Agent 把超出的那一桶写成 LE 0
+			if b.Inf || b.LE == 0 {
+				overflow += b.Count
+				continue
+			}
 			bucketMap[b.LE] += b.Count
+			lastBound = max(lastBound, b.LE)
 		}
 
 		// 聚合方法分布
@@ -154,6 +162,9 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		buckets = append(buckets, model.LatencyBucket{LE: le, Count: count})
 	}
 	sort.Slice(buckets, func(i, j int) bool { return buckets[i].LE < buckets[j].LE })
+	if overflow > 0 {
+		buckets = append(buckets, model.LatencyBucket{LE: lastBound, Count: overflow, Inf: true})
+	}
 
 	// 构建方法分布（按方法名排序）
 	for method, count := range methodMap {

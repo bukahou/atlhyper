@@ -145,8 +145,9 @@ type SLODomainHistoryResponse struct {
 
 // LatencyBucket 延迟分布桶
 type LatencyBucket struct {
-	LE    float64 `json:"le"`    // 上界 (ms)
+	LE    float64 `json:"le"`    // 上界 (ms)；inf 时为最后一个有限边界
 	Count int64   `json:"count"` // 该桶内的请求数
+	Inf   bool    `json:"inf"`   // 超出最后一个边界的那一桶（排在最后）
 }
 
 // MethodBreakdown HTTP 方法分布

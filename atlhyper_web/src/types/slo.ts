@@ -145,8 +145,9 @@ export interface DomainSLOListResponseV2 {
 
 // 延迟分布桶
 interface LatencyBucket {
-  le: number;       // 上界 (ms)
+  le: number;       // 上界 (ms)；inf 时为最后一个有限边界
   count: number;    // 该桶内的请求数
+  inf: boolean;     // 超出最后一个边界的那一桶（排在最后）
 }
 
 // HTTP 方法分布
