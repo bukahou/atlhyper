@@ -756,3 +756,25 @@ func findStale(kinds []cluster.StaleKind, kind string) *cluster.StaleKind {
 	}
 	return nil
 }
+
+// fakeRoutes 路由仓库：域名 → 后端
+type fakeRoutes struct{ hostBackends map[string][]string }
+
+func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
+func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
+	return f.hostBackends, nil
+}
+
+// 快照带上对外域名 → 后端（HTTPRoute 与 Ingress 合并后的），Master 按它认域名
+func TestCollect_IncludesRoutes(t *testing.T) {
+	svc := newTestService(func(s *snapshotService) {
+		s.routeRepo = fakeRoutes{hostBackends: map[string][]string{"shop.example.com": {"shop/web"}}}
+	})
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Routes) != 1 || snap.Routes[0].Host != "shop.example.com" || snap.Routes[0].Backends[0] != "shop/web" {
+		t.Errorf("快照里的路由：%+v", snap.Routes)
+	}
+}

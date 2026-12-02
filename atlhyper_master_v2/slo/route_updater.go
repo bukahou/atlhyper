@@ -8,6 +8,7 @@ package slo
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -29,8 +30,7 @@ func NewRouteUpdater(sloRepo database.SLORepository) *RouteUpdater {
 	return &RouteUpdater{sloRepo: sloRepo}
 }
 
-// Sync 同步指定集群的路由映射
-// 从 ClusterSnapshot.Ingresses 提取 Host → ServiceKey 映射
+// Sync 同步指定集群的路由映射：快照里的路由（HTTPRoute 与 Ingress 合并）与 Ingress 规则
 func (u *RouteUpdater) Sync(store datahub.Store, clusterID string) error {
 	snapshot, err := store.GetSnapshot(clusterID)
 	if err != nil {
@@ -40,8 +40,43 @@ func (u *RouteUpdater) Sync(store datahub.Store, clusterID string) error {
 		return nil
 	}
 
-	u.syncFromIngresses(context.Background(), clusterID, snapshot)
+	u.syncSnapshot(context.Background(), clusterID, snapshot)
 	return nil
+}
+
+// syncSnapshot 先按快照里的路由认域名（Gateway API 的集群只有这一份），再写 Ingress 规则：
+// 同一域名、同一路径时 Ingress 那条（带路径、端口、名字）后写、覆盖
+func (u *RouteUpdater) syncSnapshot(ctx context.Context, clusterID string, snapshot *cluster.ClusterSnapshot) {
+	u.syncFromRoutes(ctx, clusterID, snapshot.Routes)
+	u.syncFromIngresses(ctx, clusterID, snapshot)
+}
+
+// syncFromRoutes 每个域名一条（路径记作 /，后端取排序后的第一个）：路由映射表一个域名一个路径只存一条；
+// 同一域名的其余后端，SLO 入口按 Agent 填的域名（DisplayName）照样对得上
+func (u *RouteUpdater) syncFromRoutes(ctx context.Context, clusterID string, routes []cluster.HostRoute) {
+	now := time.Now()
+	for _, r := range routes {
+		if r.Host == "" || len(r.Backends) == 0 {
+			continue
+		}
+		ns, name, ok := strings.Cut(r.Backends[0], "/")
+		if !ok {
+			continue
+		}
+		if err := u.sloRepo.UpsertRouteMapping(ctx, &database.SLORouteMapping{
+			ClusterID:   clusterID,
+			Domain:      r.Host,
+			PathPrefix:  "/",
+			Namespace:   ns,
+			TLS:         true, // HTTPRoute 不带 TLS 信息；与按服务键分组时的入口同样按有 TLS 记
+			ServiceKey:  slomodel.ServiceKey(ns, name),
+			ServiceName: name,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}); err != nil {
+			routeLog.Error("更新路由映射失败", "cluster", clusterID, "domain", r.Host, "err", err)
+		}
+	}
 }
 
 // syncFromIngresses 从 K8s Ingress 资源构建路由映射
