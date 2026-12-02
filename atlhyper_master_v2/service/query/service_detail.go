@@ -1,5 +1,6 @@
 // atlhyper_master_v2/service/query/service_detail.go
-// 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、同名工作负载与它的 K8s 事件）
+// 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、同名工作负载与它的 K8s 事件）；
+// 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空
 package query
 
 import (
@@ -15,10 +16,10 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetServiceDetail 一个服务的详情；还没有链路数据或链路里没有这个服务时返回 (nil, nil)
+// GetServiceDetail 一个服务的详情；没有快照，或链路里没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
 func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceDetailView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
-	if err != nil || snap == nil || snap.OTel == nil {
+	if err != nil || snap == nil {
 		return nil, err
 	}
 	var risk *aiops.EntityRisk
@@ -33,19 +34,14 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 }
 
 func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk) *model.ServiceDetailView {
+	otel := snap.OTel
+	if otel == nil {
+		otel = &cluster.OTelSnapshot{}
+	}
 	var a *apm.APMService
-	for i := range snap.OTel.APMServices {
-		if snap.OTel.APMServices[i].Namespace == ns && snap.OTel.APMServices[i].Name == name {
-			a = &snap.OTel.APMServices[i]
-		}
-	}
-	if a == nil {
-		return nil
-	}
-	var ts *cluster.APMServiceTimeSeries
-	for i := range snap.OTel.APMTimeSeries {
-		if snap.OTel.APMTimeSeries[i].Namespace == ns && snap.OTel.APMTimeSeries[i].ServiceName == name {
-			ts = &snap.OTel.APMTimeSeries[i]
+	for i := range otel.APMServices {
+		if otel.APMServices[i].Namespace == ns && otel.APMServices[i].Name == name {
+			a = &otel.APMServices[i]
 		}
 	}
 	var svc *cluster.Service
@@ -54,15 +50,28 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 			svc = &snap.Services[i]
 		}
 	}
+	if a == nil && (svc == nil || !isK8sService(svc)) {
+		return nil
+	}
+	var ts *cluster.APMServiceTimeSeries
+	for i := range otel.APMTimeSeries {
+		if otel.APMTimeSeries[i].Namespace == ns && otel.APMTimeSeries[i].ServiceName == name {
+			ts = &otel.APMTimeSeries[i]
+		}
+	}
 	out := &model.ServiceDetailView{
-		Service:    serviceRow(a, ts, svc, risk),
+		Service:    serviceRow(ns, name, a, ts, svc, risk),
 		Series:     detailSeries(ts),
-		Operations: serviceOperations(snap.OTel.APMOperations, name),
+		Operations: []model.ServiceOperation{},
 		Callers:    []model.ServiceCall{},
 		Callees:    []model.ServiceCall{},
 		Events:     []model.EventLog{},
 	}
-	out.Callers, out.Callees = serviceCalls(snap.OTel.APMTopology, ns+"/"+name)
+	// 接口统计只按服务名记（不带命名空间）：链路里没有它时不取，免得拿到别的命名空间里同名服务的
+	if a != nil {
+		out.Operations = serviceOperations(otel.APMOperations, name)
+		out.Callers, out.Callees = serviceCalls(otel.APMTopology, ns+"/"+name)
+	}
 	wl, refs := serviceWorkload(snap, ns, name)
 	out.Workload = wl
 	if refs != nil {

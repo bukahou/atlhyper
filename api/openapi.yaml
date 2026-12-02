@@ -6831,10 +6831,16 @@ components:
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, facets]
+      required: [items, untraced, facets]
       properties:
         items:
           type: array
+          description: 链路数据里的服务，按影响排序
+          items:
+            $ref: '#/components/schemas/ServiceRow'
+        untraced:
+          type: array
+          description: 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
           items:
             $ref: '#/components/schemas/ServiceRow'
         facets:
@@ -6844,7 +6850,7 @@ components:
           properties:
             namespaces:
               type: array
-              description: 按服务个数从多到少
+              description: 按服务个数从多到少（只数 items）
               items:
                 type: object
                 additionalProperties: false
@@ -6857,13 +6863,16 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status]
+      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status]
       properties:
         name:
           type: string
-          description: 链路数据里的服务名
+          description: 链路数据里的服务名，或带选择器的 K8s Service 的名字
         namespace:
           type: string
+        traced:
+          type: boolean
+          description: 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
         rps:
           type: number
         errorPct:
@@ -7461,6 +7470,7 @@ components:
       - service.affected
       - service.ok
       - service.unknown
+      - service.untraced
       - service.time_in
       - service.pods_not_ready
       - service.slowest_op

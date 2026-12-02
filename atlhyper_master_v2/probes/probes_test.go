@@ -41,9 +41,10 @@ func TestBuildItem(t *testing.T) {
 		{"打得开", def, &probe.HostLatest{Attempts: attempts(200, 0, 0)}, model.ProbeStateOK, model.ProbeTagReachable, 0},
 		{"刚失败两次", def, &probe.HostLatest{Attempts: attempts(0, 503, 200)}, model.ProbeStateFailing, model.ProbeTagReachable, 2},
 		{"连续三次", def, &probe.HostLatest{Attempts: attempts(0, 503, 0, 200)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
-		{"3xx 按期望算失败", def, &probe.HostLatest{Attempts: attempts(302, 302, 302)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
-		{"3xx 也算打得开", probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx3xx, IntervalSeconds: 30, FailAfter: 3},
-			&probe.HostLatest{Attempts: attempts(302)}, model.ProbeStateOK, model.ProbeTagReachable, 0},
+		{"默认 3xx 也算打得开", def, &probe.HostLatest{Attempts: attempts(307, 302)}, model.ProbeStateOK, model.ProbeTagReachable, 0},
+		{"默认 4xx 不算", def, &probe.HostLatest{Attempts: attempts(404, 404, 404)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
+		{"只认 2xx 时 3xx 算失败", probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx, IntervalSeconds: 30, FailAfter: 3},
+			&probe.HostLatest{Attempts: attempts(302, 302, 302)}, model.ProbeStateDown, model.ProbeTagUnreachable, 3},
 	}
 	for _, c := range cases {
 		it := buildItem(c.t, c.l, nil, now)

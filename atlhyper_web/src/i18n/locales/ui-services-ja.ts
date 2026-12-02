@@ -14,6 +14,13 @@ export const servicesJa: typeof servicesZh = {
   sortHint: "影響の大きい順",
   empty: "直近 15 分間にサーバー側のトレースデータはありません。",
   noMatch: "この名前空間にはサービスがありません。",
+  untraced: {
+    title: "トレースデータのないサービス",
+    aside: "{count} 個 · Pod・ランタイム・プロファイル・K8s 情報は見られます",
+    empty: "ありません。セレクター付きの Service はすべてトレースデータがあります。",
+    noMatch: "この名前空間にはありません。",
+    tag: "トレースデータなし",
+  },
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明" },
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
@@ -27,7 +34,7 @@ export const servicesJa: typeof servicesZh = {
     side: { open: "サービスの詳細を開く", none: "ありません。" },
   },
   detail: {
-    notFound: "トレースデータにこのサービスはありません。",
+    notFound: "このサービスは見つかりません。トレースデータになく、同じ名前でセレクター付きの Service もクラスターにありません。",
     workloadTag: "{kind} · {ready} / {desired} 個が準備完了",
     traces: "トレースを見る",
     logs: "ログを見る",

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -72,7 +73,46 @@ func TestServiceDetail(t *testing.T) {
 	if len(d.Events) != 2 || d.Events[0].Reason != "ScalingReplicaSet" {
 		t.Errorf("工作负载自己与名下 Pod 的事件，新的在前：%+v", d.Events)
 	}
+	if !d.Service.Traced {
+		t.Error("链路里有的服务 traced 为 true")
+	}
 	if serviceDetail(snap, "c1", "shop", "nope", nil) != nil {
-		t.Error("链路里没有的服务返回 nil")
+		t.Error("链路里没有、也没有同名 K8s Service 的返回 nil")
+	}
+}
+
+// 没有链路数据的服务：有同名、带选择器的 K8s Service 就能打开，请求类的数与调用关系为空
+func TestServiceDetail_Untraced(t *testing.T) {
+	replicas := int32(1)
+	snap := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{
+			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "controller"},
+				Backends: &cluster.ServiceBackends{Summary: cluster.BackendSummary{Ready: 1, Total: 1}}},
+			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "external"}},
+		},
+		Deployments: []cluster.Deployment{
+			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "controller", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},
+			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "worker", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},
+		},
+	}
+	d := serviceDetail(snap, "c1", "ops", "controller", nil)
+	if d == nil {
+		t.Fatal("快照里没有链路数据、但有同名 Service：应当找到")
+	}
+	s := d.Service
+	if s.Traced || s.Name != "controller" || s.Namespace != "ops" || s.Status.Code != model.ServiceUnknown || s.Pods == nil || s.Series.RPS == nil {
+		t.Errorf("服务这一行：%+v", s)
+	}
+	if d.Workload == nil || d.Workload.Name != "controller" {
+		t.Errorf("同名工作负载照常取：%+v", d.Workload)
+	}
+	if d.Operations == nil || len(d.Operations) != 0 || d.Callers == nil || d.Callees == nil || d.Series.At == nil || len(d.Series.At) != 0 {
+		t.Errorf("没有链路时接口、调用关系、曲线是空数组：%+v", d)
+	}
+	if serviceDetail(snap, "c1", "ops", "external", nil) != nil {
+		t.Error("没有选择器的 Service（不指向 Pod）不算服务")
+	}
+	if serviceDetail(snap, "c1", "ops", "worker", nil) != nil {
+		t.Error("只有工作负载、没有同名 Service 的不算服务")
 	}
 }

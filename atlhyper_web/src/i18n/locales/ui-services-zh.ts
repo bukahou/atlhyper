@@ -12,6 +12,13 @@ export const servicesZh = {
   sortHint: "按影响排序",
   empty: "最近 15 分钟没有服务端的链路数据。",
   noMatch: "这个命名空间里没有服务。",
+  untraced: {
+    title: "没有链路数据的服务",
+    aside: "{count} 个 · 能看 Pod、运行时、剖析和 K8s 信息",
+    empty: "没有。集群里带选择器的 Service 都有链路数据。",
+    noMatch: "这个命名空间里没有。",
+    tag: "没有链路数据",
+  },
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知" } as Record<string, string>,
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
@@ -25,7 +32,7 @@ export const servicesZh = {
     side: { open: "打开服务详情", none: "没有。" },
   },
   detail: {
-    notFound: "链路数据里没有这个服务。",
+    notFound: "找不到这个服务：链路数据里没有它，集群里也没有同名、带选择器的 Service。",
     workloadTag: "{kind} · {ready} / {desired} 个就绪",
     traces: "看链路",
     logs: "看日志",

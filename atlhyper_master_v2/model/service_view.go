@@ -12,19 +12,25 @@ const (
 
 // ServiceListView 服务列表
 type ServiceListView struct {
-	Items  []ServiceRow  `json:"items"`
+	// Items 链路数据里的服务，按影响排序
+	Items []ServiceRow `json:"items"`
+	// Untraced 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
+	Untraced []ServiceRow `json:"untraced"`
+	// Facets 只数 Items
 	Facets ServiceFacets `json:"facets"`
 }
 
-// ServiceRow 一个服务（链路数据里的服务名；最近 15 分钟的数）
+// ServiceRow 一个服务：链路数据里的服务，或带选择器的 K8s Service（最近 15 分钟的数）
 type ServiceRow struct {
-	Name      string  `json:"name"`
-	Namespace string  `json:"namespace"`
-	RPS       float64 `json:"rps"`
-	ErrorPct  float64 `json:"errorPct"` // 0–100
-	P50Ms     float64 `json:"p50Ms"`
-	P95Ms     float64 `json:"p95Ms"`
-	P99Ms     float64 `json:"p99Ms"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	// Traced 有没有链路数据；没有时请求量、错误率、延迟都是 0，曲线为空
+	Traced   bool    `json:"traced"`
+	RPS      float64 `json:"rps"`
+	ErrorPct float64 `json:"errorPct"` // 0–100
+	P50Ms    float64 `json:"p50Ms"`
+	P95Ms    float64 `json:"p95Ms"`
+	P99Ms    float64 `json:"p99Ms"`
 	// Pods 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null
 	Pods   *ServicePods  `json:"pods"`
 	Series ServiceSeries `json:"series"`
