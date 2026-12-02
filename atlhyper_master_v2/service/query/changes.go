@@ -25,6 +25,7 @@ type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
+	plans    database.ActionPlanRepository // 可选：方案执行 / 已改回两种变更
 }
 
 // NewChangeQuery 创建 ChangeQuery
@@ -52,6 +53,18 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		}
 	}
 
+	// 方案的步骤：进入观察 = 方案执行，已改回 = 方案已改回；它们下发的指令不再另记一条「AtlHyper 下发的操作」
+	planCmds := map[string]bool{}
+	if q.plans != nil && wantsPlans(in.Kinds) {
+		items, cmds, err := q.planItems(ctx, in)
+		if err != nil {
+			return nil, err
+		}
+		planCmds = cmds
+		out.Items = append(out.Items, items...)
+		out.Total += int64(len(items))
+	}
+
 	if wantsCommands(in.Kinds) {
 		opts := database.CommandQueryOpts{ClusterID: in.ClusterID, Actions: command.WriteActions(), Since: in.From, Until: in.To, Limit: in.Limit}
 		if in.EntityKey != "" {
@@ -68,6 +81,10 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.Total += n
 		names := map[int64]string{}
 		for _, c := range rows {
+			if planCmds[c.CommandID] {
+				out.Total--
+				continue
+			}
 			out.Items = append(out.Items, q.commandItem(ctx, c, in.WithActor, names))
 		}
 	}
@@ -91,11 +108,71 @@ func k8sKinds(kinds []string) []string {
 	}
 	out := []string{}
 	for _, k := range kinds {
-		if k != changes.KindCommand {
+		if k != changes.KindCommand && k != changes.KindPlanExecuted && k != changes.KindPlanRolledBack {
 			out = append(out, k)
 		}
 	}
 	return out
+}
+
+// planItems 窗口内方案的执行与改回；同时给出这些方案下发过的指令编号（指令那一路要去掉它们）
+func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery) ([]model.ChangeItem, map[string]bool, error) {
+	plans, err := q.plans.List(ctx, database.ActionPlanQuery{ClusterID: in.ClusterID})
+	if err != nil {
+		return nil, nil, fmt.Errorf("读方案: %w", err)
+	}
+	items := []model.ChangeItem{}
+	cmds := map[string]bool{}
+	for _, p := range plans {
+		if in.EntityKey != "" && p.TargetKey != in.EntityKey {
+			continue
+		}
+		steps, err := q.plans.Steps(ctx, p.ID)
+		if err != nil {
+			return nil, nil, fmt.Errorf("读方案的步骤: %w", err)
+		}
+		var change struct {
+			Kind string `json:"kind"`
+		}
+		_ = json.Unmarshal([]byte(p.ChangeJSON), &change)
+		detail, _ := json.Marshal(map[string]string{"planId": p.ID, "change": change.Kind})
+		executed := false
+		for _, st := range steps {
+			if st.CommandID != "" {
+				cmds[st.CommandID] = true
+			}
+			if st.At.Before(in.From) || !st.At.Before(in.To) {
+				continue
+			}
+			item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(p.TargetKey), Detail: detail, Source: changes.SourceAtlHyper}
+			switch {
+			case st.Status == "watching" && !executed:
+				executed = true
+				item.ID, item.Kind = "plan:"+p.ID+":executed", changes.KindPlanExecuted
+				if in.WithActor {
+					item.Actor = p.ApprovedBy
+				}
+			case st.Status == "rolled_back":
+				item.ID, item.Kind = "plan:"+p.ID+":rolled_back", changes.KindPlanRolledBack
+			default:
+				continue
+			}
+			items = append(items, item)
+		}
+	}
+	return items, cmds, nil
+}
+
+func wantsPlans(kinds []string) bool {
+	if kinds == nil {
+		return true
+	}
+	for _, k := range kinds {
+		if k == changes.KindPlanExecuted || k == changes.KindPlanRolledBack {
+			return true
+		}
+	}
+	return false
 }
 
 func wantsCommands(kinds []string) bool {

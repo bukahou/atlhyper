@@ -29,6 +29,11 @@ describe("changeText", () => {
     expect(changeText(item("command", { action: "new_action" }, { source: "atlhyper" }), resourcesZh).title).toBe("AtlHyper 下发的操作：new_action");
   });
 
+  it("方案的执行与改回：改动类型写成话", () => {
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "scale" }, { actor: "alice", source: "atlhyper" }), resourcesZh)).toEqual({ title: "方案执行：调副本数", sub: ["alice 操作"] });
+    expect(changeText(item("plan_rolled_back", { planId: "plan-1", change: "set_resources" }, { source: "atlhyper" }), resourcesZh).title).toBe("方案没达标，已改回：改 CPU / 内存");
+  });
+
   it("没有补充信息的种类只有标题", () => {
     expect(changeText(item("config_changed", { kind: "configmap" }), resourcesZh)).toEqual({ title: "内容改了", sub: [] });
   });

@@ -1635,7 +1635,7 @@ export interface components {
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
             items: components["schemas"]["ChangeItem"][];
             /**
@@ -1697,6 +1697,10 @@ export interface components {
             status?: string;
             /** @description command：指令编号（审计展开时用它取执行结果） */
             commandId?: string;
+            /** @description plan_executed / plan_rolled_back：方案编号 */
+            planId?: string;
+            /** @description plan_executed / plan_rolled_back：改动的类型（scale / update_image / restart / set_resources） */
+            change?: string;
         };
         ChangeIntPair: {
             /** Format: int64 */

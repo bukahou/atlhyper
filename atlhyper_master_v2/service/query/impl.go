@@ -247,6 +247,7 @@ type QueryServiceDeps struct {
 	PostmortemRepo     database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
 	DeliveryRepo       database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 	PodSeries          chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
+	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -267,6 +268,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	}
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
+	q.ChangeQuery.plans = deps.ActionPlanRepo
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo

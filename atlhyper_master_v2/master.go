@@ -283,6 +283,7 @@ func NewMaster() (*Master, error) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
+		ActionPlanRepo:  db.ActionPlans,
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,

@@ -3648,6 +3648,8 @@ components:
       - node_cordoned
       - node_uncordoned
       - command
+      - plan_executed
+      - plan_rolled_back
     ChangeListResponse:
       type: object
       additionalProperties: false
@@ -3768,6 +3770,12 @@ components:
         commandId:
           type: string
           description: command：指令编号（审计展开时用它取执行结果）
+        planId:
+          type: string
+          description: plan_executed / plan_rolled_back：方案编号
+        change:
+          type: string
+          description: plan_executed / plan_rolled_back：改动的类型（scale / update_image / restart / set_resources）
     ChangeIntPair:
       type: object
       additionalProperties: false

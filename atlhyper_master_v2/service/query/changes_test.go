@@ -1,6 +1,7 @@
 package query
 
 import (
+	"AtlHyper/atlhyper_master_v2/changes"
 	"context"
 	"testing"
 	"time"
@@ -151,4 +152,59 @@ func joinIDs(ids []string) string {
 		out += id
 	}
 	return out
+}
+
+type fakePlans struct {
+	database.ActionPlanRepository
+	plans []*database.ActionPlan
+	steps map[string][]database.ActionPlanStep
+}
+
+func (f *fakePlans) List(context.Context, database.ActionPlanQuery) ([]*database.ActionPlan, error) {
+	return f.plans, nil
+}
+func (f *fakePlans) Steps(_ context.Context, id string) ([]database.ActionPlanStep, error) {
+	return f.steps[id], nil
+}
+
+// 方案进入观察记一条「方案执行」，改回去记一条「方案已改回」；它下发的指令不再另记一条
+func TestListChanges_PlanSteps(t *testing.T) {
+	events, commands, users := changeFixture()
+	commands.rows = append(commands.rows, &database.CommandHistory{CommandID: "plan-cmd", UserID: 7, Action: "scale", Status: "success",
+		TargetKind: "Deployment", TargetNamespace: "shop", TargetName: "checkout", CreatedAt: tq.Add(4 * time.Minute)})
+	plans := &fakePlans{
+		plans: []*database.ActionPlan{{ID: "plan-1", ClusterID: "c1", Status: "rolled_back", TargetKey: "shop/deployment/checkout", ChangeJSON: `{"kind":"scale"}`, ApprovedBy: "alice"}},
+		steps: map[string][]database.ActionPlanStep{"plan-1": {
+			{Status: "executing", At: tq.Add(4 * time.Minute), Actor: "alice", CommandID: "plan-cmd"},
+			{Status: "watching", At: tq.Add(4 * time.Minute), Actor: "atlhyper", CommandID: "plan-cmd"},
+			{Status: "rolling_back", At: tq.Add(14 * time.Minute), Actor: "atlhyper"},
+			{Status: "rolled_back", At: tq.Add(15 * time.Minute), Actor: "atlhyper", CommandID: "rb-cmd"},
+		}},
+	}
+	q := NewChangeQuery(events, commands, users)
+	q.plans = plans
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, WithActor: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	for _, it := range got.Items {
+		kinds = append(kinds, it.Kind+"/"+it.ID)
+		if it.ID == "cmd:plan-cmd" {
+			t.Errorf("方案下发的指令不再另记：%+v", it)
+		}
+	}
+	first := got.Items[0]
+	if first.Kind != changes.KindPlanRolledBack || first.Entity.Key != "shop/deployment/checkout" {
+		t.Errorf("最新的是改回去：%v", kinds)
+	}
+	var executed *model.ChangeItem
+	for i := range got.Items {
+		if got.Items[i].Kind == changes.KindPlanExecuted {
+			executed = &got.Items[i]
+		}
+	}
+	if executed == nil || executed.Actor != "alice" || string(executed.Detail) != `{"change":"scale","planId":"plan-1"}` {
+		t.Errorf("方案执行：%+v", executed)
+	}
 }

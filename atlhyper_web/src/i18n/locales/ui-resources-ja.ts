@@ -91,6 +91,8 @@ export const resourcesJa: typeof resourcesZh = {
     node_cordoned: "ノードのスケジュールを停止（新しい Pod を受け付けない）",
     node_uncordoned: "ノードのスケジュールを再開",
     command: "AtlHyper からの操作：{action}",
+    plan_executed: "プランを実行：{change}",
+    plan_rolled_back: "プランが未達のため元に戻しました：{change}",
     commandStatus: { pending: "実行待ち", running: "実行中", success: "成功", failed: "失敗", timeout: "タイムアウト" },
     commandAction: { scale: "レプリカ数を変更", restart: "ローリング再起動", update_image: "イメージを変更", set_resources: "CPU / メモリを変更", delete: "削除", cordon: "ノードを封鎖", uncordon: "ノードの封鎖を解除" },
   },
