@@ -9,11 +9,11 @@ import (
 	"net/http"
 	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -161,19 +161,13 @@ func (h *ObserveHandler) writeTraceList(w http.ResponseWriter, r *http.Request, 
 
 // TracesDetail GET /api/v2/observe/traces/{id}
 func (h *ObserveHandler) TracesDetail(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
 		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
 
-	// 解析 trace ID
-	traceID := strings.TrimPrefix(r.URL.Path, "/api/v2/observe/traces/")
-	traceID = strings.TrimSuffix(traceID, "/")
+	traceID := r.PathValue("id")
 	if traceID == "" {
 		writeInvalidQuery(w, "trace_id is required")
 		return
@@ -219,61 +213,95 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 }
 
 // APMServiceSeries GET /api/v2/observe/traces/services/{name}/series
-// ≤60min: 从 Concentrator 预聚合读取；>60min: Command/MQ 查询 ClickHouse
+// ≤60 分钟先读 Concentrator 预聚合；更长或预聚合里没有时经 Agent 查 ClickHouse。两条路给同一种形状
 func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
-		return
-	}
 	clusterID, ok := requireClusterID(r)
 	if !ok {
 		writeInvalidQuery(w, "cluster_id is required")
 		return
 	}
-
-	// 解析路径: /api/v2/observe/traces/services/{name}/series
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/observe/traces/services/")
-	path = strings.TrimSuffix(path, "/series")
-	path = strings.TrimSuffix(path, "/")
-	serviceName := path
-	if serviceName == "" {
-		writeInvalidQuery(w, "service name is required")
-		return
-	}
-
+	serviceName := r.PathValue("name")
 	minutes := windowMinutesParam(r, "minutes", 60)
 
-	// >60min: 走 Command/MQ 查询 ClickHouse（Concentrator 只存 60 分钟）
-	if minutes > 60 {
-		params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-		h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
-		return
-	}
-
-	// ≤60min: 优先从 Concentrator 预聚合读取，无数据时回退 ClickHouse
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-	if err == nil && otel != nil && otel.APMTimeSeries != nil {
+	if err != nil {
+		// 快照读不到不挡查询：改走 ClickHouse，原因记日志
+		log.Warn("读观测快照失败，服务时序改查 ClickHouse", "cluster", clusterID, "err", err)
+		otel = nil
+	}
+	if minutes <= 60 && otel != nil {
 		for _, s := range otel.APMTimeSeries {
-			if s.ServiceName == serviceName {
-				points := filterAPMPointsByMinutes(s.Points, minutes)
-				if len(points) > 0 {
-					handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-						"message": "获取成功",
-						"data": map[string]interface{}{
-							"service":   serviceName,
-							"namespace": s.Namespace,
-							"points":    points,
-						},
-					})
-					return
-				}
+			if s.ServiceName != serviceName {
+				continue
+			}
+			if points := filterAPMPointsByMinutes(s.Points, minutes); len(points) > 0 {
+				handler.WriteJSON(w, http.StatusOK, serviceSeriesResponse{Message: "获取成功",
+					Data: serviceSeries{Service: serviceName, Namespace: s.Namespace, Points: timePointsOf(points)}})
+				return
 			}
 		}
 	}
 
-	// Concentrator 无数据（如最近无流量），回退到 ClickHouse 查询
 	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
-	h.executeQuery(w, r, clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
+	if err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	var fromAgent struct {
+		Points []apm.TimePoint `json:"points"`
+	}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &fromAgent); err != nil {
+			handler.WriteInternalError(w, "Agent 返回的服务时序无法解析", err)
+			return
+		}
+	}
+	if fromAgent.Points == nil {
+		fromAgent.Points = []apm.TimePoint{}
+	}
+	handler.WriteJSON(w, http.StatusOK, serviceSeriesResponse{Message: "获取成功",
+		Data: serviceSeries{Service: serviceName, Namespace: namespaceOfService(otel, serviceName), Points: fromAgent.Points}})
+}
+
+// serviceSeries 一个服务的时序（成功率 0–1）
+type serviceSeries struct {
+	Service   string          `json:"service"`
+	Namespace string          `json:"namespace"`
+	Points    []apm.TimePoint `json:"points"`
+}
+
+type serviceSeriesResponse struct {
+	Message string        `json:"message"`
+	Data    serviceSeries `json:"data"`
+}
+
+// timePointsOf 预聚合的点换成与 ClickHouse 查询同一种点
+func timePointsOf(points []cluster.APMTimePoint) []apm.TimePoint {
+	out := make([]apm.TimePoint, len(points))
+	for i, p := range points {
+		out[i] = apm.TimePoint{Timestamp: p.Timestamp, RPS: p.RPS, SuccessRate: p.SuccessRate, AvgMs: p.AvgMs,
+			P50Ms: p.P50Ms, P95Ms: p.P95Ms, P99Ms: p.P99Ms, ErrorCount: p.ErrorCount}
+	}
+	return out
+}
+
+// namespaceOfService 快照里这个服务名所在的命名空间；没有快照、对不上或同名服务不止一个命名空间时为空串
+func namespaceOfService(otel *cluster.OTelSnapshot, service string) string {
+	if otel == nil {
+		return ""
+	}
+	ns, found := "", false
+	for _, s := range otel.APMServices {
+		if s.Name != service {
+			continue
+		}
+		if found && s.Namespace != ns {
+			return ""
+		}
+		ns, found = s.Namespace, true
+	}
+	return ns
 }
 
 // traceListParams 链路列表的筛选条件（时间范围由调用方补）

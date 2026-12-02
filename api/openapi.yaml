@@ -1986,6 +1986,285 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/ai/conversations/{id}/messages:
+    get:
+      operationId: listAIConversationMessages
+      summary: 自己的一个对话的全部消息（别人的与不存在的同样 404）
+      x-permission: ai.chat
+      parameters:
+      - {name: id, in: path, required: true, description: 对话编号, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AIChatMessage'
+        '400':
+          description: 对话编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个对话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/conversations/{id}:
+    delete:
+      operationId: deleteAIConversation
+      summary: 删除自己的一个对话（别人的与不存在的同样 404）
+      x-permission: ai.conversation.delete
+      parameters:
+      - {name: id, in: path, required: true, description: 对话编号, schema: {type: string}}
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusOK'
+        '400':
+          description: 对话编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个对话
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 删除失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/providers/{id}:
+    get:
+      operationId: getAIProvider
+      summary: 一个模型（密钥只给掩码）
+      x-permission: ai.settings.write
+      parameters:
+      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProvider'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    put:
+      operationId: updateAIProvider
+      summary: 改一个模型（只改给了的字段）
+      x-permission: ai.settings.write
+      parameters:
+      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIProviderUpdateRequest'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProvider'
+        '400':
+          description: 某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    patch:
+      operationId: patchAIProvider
+      summary: 与 PUT 相同（只改给了的字段）
+      x-permission: ai.settings.write
+      parameters:
+      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIProviderUpdateRequest'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProvider'
+        '400':
+          description: 某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+    delete:
+      operationId: deleteAIProvider
+      summary: 删除一个模型
+      x-permission: ai.settings.write
+      parameters:
+      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusOK'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 删除失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/providers/{id}/roles:
+    put:
+      operationId: setAIProviderRoles
+      summary: 整组设定一个模型持有的用途（一个用途同一时间只能由一个模型持有）
+      x-permission: ai.settings.write
+      parameters:
+      - {name: id, in: path, required: true, description: 模型编号, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIProviderRolesUpdate'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIProviderRolesUpdated'
+        '400':
+          description: 用途不认识
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 这个用途已由别的模型持有
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这个模型
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/budgets/{role}:
+    put:
+      operationId: updateAIRoleBudget
+      summary: 改一个用途的预算与自动触发设置（只改给了的字段）
+      x-permission: ai.settings.write
+      parameters:
+      - {name: role, in: path, required: true, schema: {type: string, enum: [background, chat, analysis]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIRoleBudgetUpdate'
+      responses:
+        '200':
+          description: 已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIRoleBudgetUpdated'
+        '400':
+          description: 用途或某一项不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取或保存失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/autonomy:
     get:
       operationId: getAIAutonomy
@@ -3609,6 +3888,269 @@ paths:
                 $ref: '#/components/schemas/EventListResponse'
         '400':
           description: 缺 cluster_id / kind / name
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/node-metrics/:
+    get:
+      operationId: listNodeMetricsLegacy
+      summary: 旧写法的节点指标列表（只认带斜杠的这个路径；新页面用 /api/v2/observe/metrics/nodes）
+      x-permission: metrics.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NMClusterNodeMetricsResponse'
+        '500':
+          description: 读快照失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/node-metrics/{name}:
+    get:
+      operationId: getNodeMetricsSnapshot
+      summary: 一个节点的指标快照
+      x-permission: metrics.read
+      parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NMNodeMetricsSnapshot'
+        '404':
+          description: 没有这个节点的指标
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: 读快照失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/node-metrics/{name}/history:
+    get:
+      operationId: getNodeMetricsHistory
+      summary: 一个节点的指标历史（每项指标一条序列）
+      x-permission: metrics.read
+      parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: hours, in: query, description: 不给 = 24, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NMNodeMetricsHistoryResponse'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Agent 返回的历史数据无法解析
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/metrics/nodes/{name}/series:
+    get:
+      operationId: getNodeMetricSeries
+      summary: 一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲）
+      x-permission: metrics.read
+      parameters:
+      - {name: name, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: metric, in: query, schema: {type: string}}
+      - {name: minutes, in: query, description: 不给 = 30, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeSeriesResponse'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '404':
+          description: 还没有快照或没有这项时序（code = no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/traces/services/{name}/series:
+    get:
+      operationId: getServiceSeries
+      summary: 一个服务的时序（≤60 分钟读预聚合，更长或预聚合里没有时经 Agent 查 ClickHouse）
+      x-permission: apm.summary.read
+      parameters:
+      - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: minutes, in: query, description: 不给 = 60, schema: {type: integer, minimum: 1}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APMServiceSeriesResponse'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '500':
+          description: Agent 返回的内容无法解析
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/observe/traces/{id}:
+    get:
+      operationId: getTraceDetail
+      summary: 一条链路的全部 span（经 Agent 查 ClickHouse，短缓存）
+      x-permission: traces.read
+      parameters:
+      - {name: id, in: path, required: true, description: trace ID, schema: {type: string}}
+      - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APMTraceDetailResponse'
+        '400':
+          description: 参数不对（code = invalid_params）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '409':
+          description: Agent 没接入 ClickHouse（not_configured）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '502':
+          description: Agent 查询失败（rejected / forbidden / failed）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObserveFailureResponse'
+        '503':
+          description: 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+        '504':
+          description: 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout）
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - $ref: '#/components/schemas/ViewError'
+                - $ref: '#/components/schemas/ObserveFailureResponse'
+  /api/v2/commands/{id}:
+    get:
+      operationId: getCommandStatus
+      summary: 一条指令的状态与执行结论（不带读类指令的输出）
+      x-permission: commands.read
+      parameters:
+      - {name: id, in: path, required: true, description: 指令编号, schema: {type: string}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CmdStatus'
+        '404':
+          description: 没有这条指令
           content:
             application/json:
               schema:
@@ -12011,6 +12553,861 @@ components:
         alreadyRunning:
           type: boolean
           description: 这个事件已在分析中，这次没有再起一个
+    NMCPUMetrics:
+      type: object
+      additionalProperties: false
+      required: [usagePercent, coreCount, threadCount, coreUsages, loadAvg1, loadAvg5, loadAvg15, model, frequency]
+      properties:
+        usagePercent:
+          type: number
+        coreCount:
+          type: integer
+        threadCount:
+          type: integer
+        coreUsages:
+          type: array
+          items:
+            type: number
+        loadAvg1:
+          type: number
+        loadAvg5:
+          type: number
+        loadAvg15:
+          type: number
+        model:
+          type: string
+        frequency:
+          type: number
+    NMClusterMetricsSummary:
+      type: object
+      additionalProperties: false
+      required: [totalNodes, onlineNodes, offlineNodes, avgCPUUsage, avgMemoryUsage, avgDiskUsage, maxCPUUsage, maxMemoryUsage, maxDiskUsage, avgCPUTemp, maxCPUTemp, totalMemory, usedMemory, totalDisk, usedDisk, totalNetworkRx, totalNetworkTx]
+      properties:
+        totalNodes:
+          type: integer
+        onlineNodes:
+          type: integer
+        offlineNodes:
+          type: integer
+        avgCPUUsage:
+          type: number
+        avgMemoryUsage:
+          type: number
+        avgDiskUsage:
+          type: number
+        maxCPUUsage:
+          type: number
+        maxMemoryUsage:
+          type: number
+        maxDiskUsage:
+          type: number
+        avgCPUTemp:
+          type: number
+        maxCPUTemp:
+          type: number
+        totalMemory:
+          type: integer
+        usedMemory:
+          type: integer
+        totalDisk:
+          type: integer
+        usedDisk:
+          type: integer
+        totalNetworkRx:
+          type: integer
+        totalNetworkTx:
+          type: integer
+    NMClusterNodeMetricsResponse:
+      type: object
+      additionalProperties: false
+      required: [summary, nodes]
+      properties:
+        summary:
+          $ref: '#/components/schemas/NMClusterMetricsSummary'
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/NMNodeMetricsSnapshot'
+    NMDiskMetrics:
+      type: object
+      additionalProperties: false
+      required: [device, mountPoint, fsType, totalBytes, usedBytes, availableBytes, usagePercent, readBytesPS, writeBytesPS, iops, ioUtil]
+      properties:
+        device:
+          type: string
+        mountPoint:
+          type: string
+        fsType:
+          type: string
+        totalBytes:
+          type: integer
+        usedBytes:
+          type: integer
+        availableBytes:
+          type: integer
+        usagePercent:
+          type: number
+        readBytesPS:
+          type: number
+        writeBytesPS:
+          type: number
+        iops:
+          type: number
+        ioUtil:
+          type: number
+    NMMemoryMetrics:
+      type: object
+      additionalProperties: false
+      required: [totalBytes, usedBytes, availableBytes, usagePercent, swapTotalBytes, swapUsedBytes, swapUsagePercent, cached, buffers]
+      properties:
+        totalBytes:
+          type: integer
+        usedBytes:
+          type: integer
+        availableBytes:
+          type: integer
+        usagePercent:
+          type: number
+        swapTotalBytes:
+          type: integer
+        swapUsedBytes:
+          type: integer
+        swapUsagePercent:
+          type: number
+        cached:
+          type: integer
+        buffers:
+          type: integer
+    NMNTPMetrics:
+      type: object
+      additionalProperties: false
+      required: [offsetSeconds, synced]
+      properties:
+        offsetSeconds:
+          type: number
+        synced:
+          type: boolean
+    NMNetworkMetrics:
+      type: object
+      additionalProperties: false
+      required: [interface, ipAddress, macAddress, status, speed, rxBytesPS, txBytesPS, rxPacketsPS, txPacketsPS, rxErrors, txErrors, rxDropped, txDropped]
+      properties:
+        interface:
+          type: string
+        ipAddress:
+          type: string
+        macAddress:
+          type: string
+        status:
+          type: string
+        speed:
+          type: integer
+        rxBytesPS:
+          type: number
+        txBytesPS:
+          type: number
+        rxPacketsPS:
+          type: number
+        txPacketsPS:
+          type: number
+        rxErrors:
+          type: integer
+        txErrors:
+          type: integer
+        rxDropped:
+          type: integer
+        txDropped:
+          type: integer
+    NMNodeMetricsSnapshot:
+      type: object
+      additionalProperties: false
+      required: [nodeName, timestamp, uptime, os, kernel, cpu, memory, disks, networks, temperature, topProcesses, psi, tcp, system, vmstat, ntp, softnet]
+      properties:
+        nodeName:
+          type: string
+        timestamp:
+          type: string
+        uptime:
+          type: integer
+        os:
+          type: string
+        kernel:
+          type: string
+        cpu:
+          $ref: '#/components/schemas/NMCPUMetrics'
+        memory:
+          $ref: '#/components/schemas/NMMemoryMetrics'
+        disks:
+          type: array
+          items:
+            $ref: '#/components/schemas/NMDiskMetrics'
+        networks:
+          type: array
+          items:
+            $ref: '#/components/schemas/NMNetworkMetrics'
+        temperature:
+          $ref: '#/components/schemas/NMTemperatureMetrics'
+        topProcesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/NMProcessMetrics'
+        psi:
+          $ref: '#/components/schemas/NMPSIMetrics'
+        tcp:
+          $ref: '#/components/schemas/NMTCPMetrics'
+        system:
+          $ref: '#/components/schemas/NMSystemMetrics'
+        vmstat:
+          $ref: '#/components/schemas/NMVMStatMetrics'
+        ntp:
+          $ref: '#/components/schemas/NMNTPMetrics'
+        softnet:
+          $ref: '#/components/schemas/NMSoftnetMetrics'
+    NMPSIMetrics:
+      type: object
+      additionalProperties: false
+      required: [cpuSomePercent, memorySomePercent, memoryFullPercent, ioSomePercent, ioFullPercent]
+      properties:
+        cpuSomePercent:
+          type: number
+        memorySomePercent:
+          type: number
+        memoryFullPercent:
+          type: number
+        ioSomePercent:
+          type: number
+        ioFullPercent:
+          type: number
+    NMProcessMetrics:
+      type: object
+      additionalProperties: false
+      required: [pid, name, user, state, cpuPercent, memPercent, memBytes, threads, startTime, command]
+      properties:
+        pid:
+          type: integer
+        name:
+          type: string
+        user:
+          type: string
+        state:
+          type: string
+        cpuPercent:
+          type: number
+        memPercent:
+          type: number
+        memBytes:
+          type: integer
+        threads:
+          type: integer
+        startTime:
+          type: string
+        command:
+          type: string
+    NMSensorReading:
+      type: object
+      additionalProperties: false
+      required: [name, label, temp]
+      properties:
+        name:
+          type: string
+        label:
+          type: string
+        temp:
+          type: number
+        high:
+          type: number
+        critical:
+          type: number
+    NMSoftnetMetrics:
+      type: object
+      additionalProperties: false
+      required: [dropped, squeezed]
+      properties:
+        dropped:
+          type: integer
+        squeezed:
+          type: integer
+    NMSystemMetrics:
+      type: object
+      additionalProperties: false
+      required: [conntrackEntries, conntrackLimit, filefdAllocated, filefdMaximum, entropyAvailable]
+      properties:
+        conntrackEntries:
+          type: integer
+        conntrackLimit:
+          type: integer
+        filefdAllocated:
+          type: integer
+        filefdMaximum:
+          type: integer
+        entropyAvailable:
+          type: integer
+    NMTCPMetrics:
+      type: object
+      additionalProperties: false
+      required: [currEstab, timeWait, orphan, alloc, inUse, socketsUsed]
+      properties:
+        currEstab:
+          type: integer
+        timeWait:
+          type: integer
+        orphan:
+          type: integer
+        alloc:
+          type: integer
+        inUse:
+          type: integer
+        socketsUsed:
+          type: integer
+    NMTemperatureMetrics:
+      type: object
+      additionalProperties: false
+      required: [cpuTemp, cpuTempMax, sensors]
+      properties:
+        cpuTemp:
+          type: number
+        cpuTempMax:
+          type: number
+        sensors:
+          type: array
+          items:
+            $ref: '#/components/schemas/NMSensorReading'
+    NMVMStatMetrics:
+      type: object
+      additionalProperties: false
+      required: [pgfaultPS, pgmajfaultPS, pswpinPS, pswpoutPS]
+      properties:
+        pgfaultPS:
+          type: number
+        pgmajfaultPS:
+          type: number
+        pswpinPS:
+          type: number
+        pswpoutPS:
+          type: number
+    NMNodeMetricsHistoryResponse:
+      type: object
+      additionalProperties: false
+      required: [nodeName, start, end, data]
+      properties:
+        nodeName:
+          type: string
+        start:
+          type: string
+        end:
+          type: string
+        data:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/NMTimeSeriesPoint'
+    NMTimeSeriesPoint:
+      type: object
+      additionalProperties: false
+      required: [timestamp, value]
+      properties:
+        timestamp:
+          type: string
+        value:
+          type: number
+    APMSpan:
+      type: object
+      additionalProperties: false
+      required: [timestamp, traceId, spanId, parentSpanId, spanName, spanKind, serviceName, duration, durationMs, statusCode, statusMessage, resource, events, depth, offsetMs]
+      properties:
+        timestamp:
+          type: string
+        traceId:
+          type: string
+        spanId:
+          type: string
+        parentSpanId:
+          type: string
+        spanName:
+          type: string
+        spanKind:
+          type: string
+        serviceName:
+          type: string
+        duration:
+          type: integer
+        durationMs:
+          type: number
+        statusCode:
+          type: string
+        statusMessage:
+          type: string
+        http:
+          $ref: '#/components/schemas/APMSpanHTTP'
+        db:
+          $ref: '#/components/schemas/APMSpanDB'
+        resource:
+          $ref: '#/components/schemas/APMSpanResource'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMSpanEvent'
+        error:
+          $ref: '#/components/schemas/APMSpanError'
+        depth:
+          type: integer
+        offsetMs:
+          type: number
+    APMSpanDB:
+      type: object
+      additionalProperties: false
+      required: [system]
+      properties:
+        system:
+          type: string
+        name:
+          type: string
+        operation:
+          type: string
+        table:
+          type: string
+        statement:
+          type: string
+    APMSpanError:
+      type: object
+      additionalProperties: false
+      required: [type, message]
+      properties:
+        type:
+          type: string
+        message:
+          type: string
+        stacktrace:
+          type: string
+        source:
+          type: string
+          enum: [span_event, status_message, trace_log]
+          description: 错误证据从哪一层拿到
+        sourceService:
+          type: string
+    APMSpanEvent:
+      type: object
+      additionalProperties: false
+      required: [timestamp, name]
+      properties:
+        timestamp:
+          type: string
+        name:
+          type: string
+        attributes:
+          type: object
+          additionalProperties:
+            type: string
+    APMSpanHTTP:
+      type: object
+      additionalProperties: false
+      required: [method]
+      properties:
+        method:
+          type: string
+        route:
+          type: string
+        url:
+          type: string
+        statusCode:
+          type: integer
+        server:
+          type: string
+        serverPort:
+          type: integer
+    APMSpanResource:
+      type: object
+      additionalProperties: false
+      properties:
+        serviceVersion:
+          type: string
+        instanceId:
+          type: string
+        podName:
+          type: string
+        nodeName:
+          type: string
+        deploymentName:
+          type: string
+        namespaceName:
+          type: string
+        clusterName:
+          type: string
+    APMTraceDetail:
+      type: object
+      additionalProperties: false
+      required: [traceId, durationMs, serviceCount, spanCount, spans]
+      properties:
+        traceId:
+          type: string
+        durationMs:
+          type: number
+        serviceCount:
+          type: integer
+        spanCount:
+          type: integer
+        spans:
+          type: array
+          items:
+            $ref: '#/components/schemas/APMSpan'
+    CmdResult:
+      type: object
+      additionalProperties: false
+      required: [commandId, success, executedAt]
+      description: 指令的执行结论（读类指令的输出不在这里返回）
+      properties:
+        commandId:
+          type: string
+        success:
+          type: boolean
+        error:
+          type: string
+        code:
+          $ref: '#/components/schemas/ObserveFailureCode'
+        execTime:
+          type: integer
+          description: 执行耗时（纳秒）
+        executedAt:
+          type: string
+    CmdStatus:
+      type: object
+      additionalProperties: false
+      required: [commandId, status, createdAt]
+      properties:
+        commandId:
+          type: string
+        clusterId:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, success, failed, timeout]
+        result:
+          $ref: '#/components/schemas/CmdResult'
+        createdAt:
+          type: string
+        startedAt:
+          type: string
+        finishedAt:
+          type: string
+    AIChatChatRef:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name, metric, value, of, unit, status, severity, points]
+      properties:
+        kind:
+          type: string
+          enum: [service, pod, deployment, node, incident]
+        namespace:
+          type: string
+        name:
+          type: string
+        metric:
+          type: string
+          enum: [service.p95, node.memory, pod.status, pod.memory, deployment.ready, incident.state]
+        value:
+          type: number
+          nullable: true
+        of:
+          type: number
+          nullable: true
+        unit:
+          type: string
+          enum: [ms, percent, bytes, count, '']
+        status:
+          type: string
+        severity:
+          type: string
+        points:
+          type: array
+          items:
+            type: number
+    AIChatChatRefs:
+      type: object
+      additionalProperties: false
+      required: [refs, actions]
+      properties:
+        refs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIChatChatRef'
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIChatAction'
+    AIChatAction:
+      type: object
+      additionalProperties: false
+      required: [code, target]
+      description: 回答下面「你还可以」的按钮（能不能点由前端按权限判断）
+      properties:
+        code:
+          type: string
+          enum: [review_plan, view_chain, scale]
+        target:
+          type: object
+          additionalProperties: false
+          required: [kind, ref]
+          properties:
+            kind:
+              type: string
+            ref:
+              type: string
+    AIChatFigure:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      description: 回答里放的图（当时取的数据，回看时不重新取）
+      properties:
+        kind:
+          type: string
+          enum: [chain, series, trace]
+        chain:
+          $ref: '#/components/schemas/IncidentChain'
+        series:
+          $ref: '#/components/schemas/AIChatFigureSeries'
+        trace:
+          $ref: '#/components/schemas/APMTraceDetail'
+    AIChatFigureSeries:
+      type: object
+      additionalProperties: false
+      required: [metric, unit, entity, points]
+      properties:
+        metric:
+          type: string
+          description: node.memory / node.cpu / service.p95
+        unit:
+          type: string
+          enum: [percent, ms]
+        entity:
+          $ref: '#/components/schemas/ChainEntity'
+        points:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, value]
+            properties:
+              at:
+                type: string
+              value:
+                type: number
+    AIChatMessage:
+      type: object
+      additionalProperties: false
+      required: [id, conversationId, role, content, createdAt]
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        role:
+          type: string
+          enum: [user, assistant, tool]
+        content:
+          type: string
+        toolCalls:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIChatToolCall'
+        toolResult:
+          $ref: '#/components/schemas/AIChatToolResult'
+        figure:
+          $ref: '#/components/schemas/AIChatFigure'
+        refs:
+          $ref: '#/components/schemas/AIChatChatRefs'
+        createdAt:
+          type: string
+    AIChatToolCall:
+      type: object
+      additionalProperties: false
+      required: [id, name, params]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        params:
+          type: string
+    AIChatToolResult:
+      type: object
+      additionalProperties: false
+      required: [callId, name, content]
+      properties:
+        callId:
+          type: string
+        name:
+          type: string
+        content:
+          type: string
+        isError:
+          type: boolean
+    AIProviderUpdateRequest:
+      type: object
+      additionalProperties: false
+      description: 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址
+      properties:
+        name:
+          type: string
+        provider:
+          type: string
+        apiKey:
+          type: string
+        model:
+          type: string
+        baseUrl:
+          type: string
+        description:
+          type: string
+    APMTimePoint:
+      type: object
+      additionalProperties: false
+      required: [timestamp, rps, successRate, avgMs, p50Ms, p95Ms, p99Ms, errorCount]
+      properties:
+        timestamp:
+          type: string
+        rps:
+          type: number
+        successRate:
+          type: number
+        avgMs:
+          type: number
+        p50Ms:
+          type: number
+        p95Ms:
+          type: number
+        p99Ms:
+          type: number
+        errorCount:
+          type: integer
+    NodeSeriesResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required: [metric, points]
+          properties:
+            metric:
+              type: string
+            points:
+              type: array
+              items:
+                $ref: '#/components/schemas/NMTimeSeriesPoint'
+    APMServiceSeriesResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      description: 预聚合与 ClickHouse 两条路同一种形状；成功率 0–1
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+          additionalProperties: false
+          required: [service, namespace, points]
+          properties:
+            service:
+              type: string
+            namespace:
+              type: string
+              description: 对不上或同名服务不止一个命名空间时为空串
+            points:
+              type: array
+              items:
+                $ref: '#/components/schemas/APMTimePoint'
+    APMTraceDetailResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/APMTraceDetail'
+    AIProviderRolesUpdate:
+      type: object
+      additionalProperties: false
+      required: [roles]
+      properties:
+        roles:
+          type: array
+          description: 这个模型持有的全部用途（整组替换）；一个用途同一时间只能由一个模型持有
+          items:
+            type: string
+            enum: [background, chat, analysis]
+    AIProviderRolesUpdated:
+      type: object
+      additionalProperties: false
+      required: [message, roles]
+      properties:
+        message:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [background, chat, analysis]
+    AIRoleBudgetUpdate:
+      type: object
+      additionalProperties: false
+      description: 只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除
+      properties:
+        dailyInputTokenLimit:
+          type: integer
+          minimum: 0
+          description: 0 = 不限
+        dailyOutputTokenLimit:
+          type: integer
+          minimum: 0
+        dailyCallLimit:
+          type: integer
+          minimum: 0
+        monthlyInputTokenLimit:
+          type: integer
+          minimum: 0
+        monthlyOutputTokenLimit:
+          type: integer
+          minimum: 0
+        monthlyCallLimit:
+          type: integer
+          minimum: 0
+        autoTriggerMinSeverity:
+          type: string
+          enum: [critical, high, medium, low, off]
+        autoTriggerMode:
+          type: string
+          enum: [auto, manual, schedule]
+        scheduleStartTime:
+          type: string
+          description: HH:MM；空串 = 不限
+        scheduleEndTime:
+          type: string
+        fallbackProviderId:
+          type: integer
+          nullable: true
+    AIRoleBudgetUpdated:
+      type: object
+      additionalProperties: false
+      required: [message, role]
+      properties:
+        message:
+          type: string
+        role:
+          type: string
+          enum: [background, chat, analysis]
+    StatusOK:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, deleted]
     AIAutonomy:
       type: object
       additionalProperties: false

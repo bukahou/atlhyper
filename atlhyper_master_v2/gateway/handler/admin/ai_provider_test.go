@@ -36,10 +36,16 @@ func (s *stubProviderSvc) UpdateAIProvider(_ context.Context, p *database.AIProv
 	return nil
 }
 
+// postJSON 经过与线上相同的路由模式调用（路径参数照常解析）
 func postJSON(t *testing.T, h http.HandlerFunc, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
+	mux := http.NewServeMux()
+	for _, pattern := range []string{"/api/v2/ai/providers", "/api/v2/ai/providers/{id}", "/api/v2/ai/providers/{id}/roles",
+		"/api/v2/ai/budgets", "/api/v2/ai/budgets/{role}", "/api/v2/ai/settings"} {
+		mux.HandleFunc(pattern, h)
+	}
 	rec := httptest.NewRecorder()
-	h(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
+	mux.ServeHTTP(rec, httptest.NewRequest(method, path, strings.NewReader(body)))
 	return rec
 }
 

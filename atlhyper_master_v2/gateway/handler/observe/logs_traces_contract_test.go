@@ -143,3 +143,53 @@ func TestSnapshotMissing_SeparatesFailureFromAbsence(t *testing.T) {
 		}
 	}
 }
+
+// 服务时序：读预聚合与经 Agent 查 ClickHouse 两条路给同一种形状；链路详情与规格一致
+func TestServiceSeriesAndTraceDetail_MatchSpec(t *testing.T) {
+	var detail apm.TraceDetail
+	ops := outputOps{outputs: map[string]string{
+		command.ActionQueryTraces + "/" + command.TraceServiceSeries: `{"service":"shop","points":[{"timestamp":"2026-12-02T03:00:00Z","rps":1,"successRate":0.99,"avgMs":10,"p50Ms":8,"p95Ms":20,"p99Ms":30,"errorCount":1}]}`,
+		command.ActionQueryTraceDetail + "/": filled(t, &detail, func(d *apm.TraceDetail) {
+			for i := range d.Spans {
+				if d.Spans[i].Error != nil {
+					d.Spans[i].Error.Source = "span_event"
+				}
+			}
+		}),
+	}}
+	snap := &cluster.OTelSnapshot{
+		APMServices:   []apm.APMService{{Name: "shop", Namespace: "prod"}},
+		APMTimeSeries: []cluster.APMServiceTimeSeries{{ServiceName: "shop", Namespace: "prod", Points: []cluster.APMTimePoint{{Timestamp: time.Now().Add(-time.Minute), RPS: 1, SuccessRate: 1, P50Ms: 5, P95Ms: 9, P99Ms: 12}}}},
+	}
+	h := NewObserveHandler(ops, otelQueryStub{otel: snap})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/traces/services/{name}/series", h.APMServiceSeries)
+	mux.HandleFunc("GET /api/v2/observe/traces/{id}", h.TracesDetail)
+	var shapes []map[string]any
+	for _, target := range []string{
+		"/api/v2/observe/traces/services/shop/series?cluster_id=c1&minutes=30",  // 预聚合
+		"/api/v2/observe/traces/services/shop/series?cluster_id=c1&minutes=180", // ClickHouse
+	} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", target, rec.Code, rec.Body)
+		}
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/services/{name}/series", http.StatusOK, rec.Body.Bytes())
+		var body struct {
+			Data map[string]any `json:"data"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		shapes = append(shapes, body.Data)
+	}
+	if shapes[0]["namespace"] != "prod" || shapes[1]["namespace"] != "prod" {
+		t.Errorf("两条路都要带命名空间：%v / %v", shapes[0]["namespace"], shapes[1]["namespace"])
+	}
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces/abc123?cluster_id=c1", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("trace detail：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/traces/{id}", http.StatusOK, rec.Body.Bytes())
+}

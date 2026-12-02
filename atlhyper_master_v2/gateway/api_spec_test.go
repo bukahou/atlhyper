@@ -17,7 +17,7 @@ func TestAPISpec_OperationsMatchRoutes(t *testing.T) {
 	r, _ := testRouterWithSpecs(t)
 	registered := map[string]routeSpec{}
 	for _, s := range r.specs {
-		registered[s.method+" "+s.path] = s
+		registered[s.method+" "+specPath(s.path)] = s
 	}
 
 	for path, item := range doc.Paths.Map() {

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 
 	aiPkg "AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -104,37 +103,28 @@ func (h *AIHandler) listConversations(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, convs)
 }
 
-// ConversationByID 处理 /api/v2/ai/conversations/{id}...
-// GET .../messages: 获取消息, DELETE: 删除对话
-func (h *AIHandler) ConversationByID(w http.ResponseWriter, r *http.Request) {
-	// 解析路径: /api/v2/ai/conversations/{id} 或 /api/v2/ai/conversations/{id}/messages
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/conversations/")
-	parts := strings.SplitN(path, "/", 2)
-
-	if len(parts) == 0 || parts[0] == "" {
-		handler.WriteError(w, http.StatusBadRequest, "conversation id required")
-		return
-	}
-
-	convID, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid conversation id")
-		return
-	}
-
-	// /api/v2/ai/conversations/{id}/messages
-	if len(parts) == 2 && parts[1] == "messages" {
+// ConversationMessages GET /api/v2/ai/conversations/{id}/messages
+func (h *AIHandler) ConversationMessages(w http.ResponseWriter, r *http.Request) {
+	if convID, ok := conversationIDOf(w, r); ok {
 		h.getMessages(w, r, convID)
-		return
 	}
+}
 
-	// /api/v2/ai/conversations/{id}
-	switch r.Method {
-	case http.MethodDelete:
+// DeleteConversation DELETE /api/v2/ai/conversations/{id}
+func (h *AIHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
+	if convID, ok := conversationIDOf(w, r); ok {
 		h.deleteConversation(w, r, convID)
-	default:
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// conversationIDOf 路径里的对话编号；不是正整数时已写出 400
+func conversationIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	convID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || convID <= 0 {
+		handler.WriteError(w, http.StatusBadRequest, "invalid conversation id")
+		return 0, false
+	}
+	return convID, true
 }
 
 // getMessages 获取对话消息

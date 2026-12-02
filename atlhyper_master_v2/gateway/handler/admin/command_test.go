@@ -39,7 +39,9 @@ func TestGetStatus_StripsOutput(t *testing.T) {
 	h := NewCommandHandler(&stubCommandSvc{status: &command.Status{CommandID: "c1", Status: "success", Result: inBus}})
 
 	rec := httptest.NewRecorder()
-	h.GetStatus(rec, httptest.NewRequest(http.MethodGet, "/api/v2/commands/c1", nil))
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/commands/c1", nil)
+	req.SetPathValue("id", "c1")
+	h.GetStatus(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("code = %d", rec.Code)

@@ -6,7 +6,6 @@ package admin
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -33,9 +32,7 @@ func (h *CommandHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 解析 commandID: /api/v2/commands/{id}
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/commands/")
-	commandID := strings.TrimSuffix(path, "/")
+	commandID := r.PathValue("id")
 	if commandID == "" {
 		handler.WriteError(w, http.StatusBadRequest, "command_id required")
 		return

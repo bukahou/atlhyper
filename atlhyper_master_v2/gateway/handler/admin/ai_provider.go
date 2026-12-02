@@ -122,27 +122,13 @@ func (h *AIProviderHandler) ProvidersHandler(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// ProviderHandler 個別プロバイダー操作
-// GET    /api/v2/ai/providers/{id} -> 取得
-// PUT    /api/v2/ai/providers/{id} -> 更新
-// DELETE /api/v2/ai/providers/{id} -> 削除
-// PUT    /api/v2/ai/providers/{id}/roles -> 角色分配
+// ProviderHandler 单个模型：GET 取得、PUT / PATCH 更新（只改给了的字段）、DELETE 删除
+// /api/v2/ai/providers/{id}
 func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Request) {
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/providers/")
-	parts := strings.Split(path, "/")
-	idStr := parts[0]
-	id, err := strconv.ParseInt(idStr, 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+	id, ok := providerIDOf(w, r)
+	if !ok {
 		return
 	}
-
-	// 子路径路由: /api/v2/ai/providers/{id}/roles
-	if len(parts) >= 2 && parts[1] == "roles" {
-		h.ProviderRolesHandler(w, r)
-		return
-	}
-
 	switch r.Method {
 	case http.MethodGet:
 		h.getProvider(w, r, id)
@@ -153,6 +139,16 @@ func (h *AIProviderHandler) ProviderHandler(w http.ResponseWriter, r *http.Reque
 	default:
 		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
+}
+
+// providerIDOf 路径里的模型编号；不是正整数时已写出 400
+func providerIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+		return 0, false
+	}
+	return id, true
 }
 
 // SettingsHandler AI 全局設定操作
@@ -502,16 +498,8 @@ func (h *AIProviderHandler) ProviderRolesHandler(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// 从路径提取 provider ID: /api/v2/ai/providers/{id}/roles
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/providers/")
-	parts := strings.Split(path, "/")
-	if len(parts) < 2 || parts[1] != "roles" {
-		handler.WriteError(w, http.StatusBadRequest, "invalid path")
-		return
-	}
-	id, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid provider id")
+	id, ok := providerIDOf(w, r)
+	if !ok {
 		return
 	}
 
@@ -673,7 +661,7 @@ func (h *AIProviderHandler) BudgetHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	role := strings.TrimPrefix(r.URL.Path, "/api/v2/ai/budgets/")
+	role := r.PathValue("role")
 	if !ai.IsValidRole(role) {
 		handler.WriteError(w, http.StatusBadRequest, "invalid role: "+role)
 		return

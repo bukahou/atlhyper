@@ -924,6 +924,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ai/conversations/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 自己的一个对话的全部消息（别人的与不存在的同样 404） */
+        get: operations["listAIConversationMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除自己的一个对话（别人的与不存在的同样 404） */
+        delete: operations["deleteAIConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/providers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个模型（密钥只给掩码） */
+        get: operations["getAIProvider"];
+        /** 改一个模型（只改给了的字段） */
+        put: operations["updateAIProvider"];
+        post?: never;
+        /** 删除一个模型 */
+        delete: operations["deleteAIProvider"];
+        options?: never;
+        head?: never;
+        /** 与 PUT 相同（只改给了的字段） */
+        patch: operations["patchAIProvider"];
+        trace?: never;
+    };
+    "/api/v2/ai/providers/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 整组设定一个模型持有的用途（一个用途同一时间只能由一个模型持有） */
+        put: operations["setAIProviderRoles"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ai/budgets/{role}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** 改一个用途的预算与自动触发设置（只改给了的字段） */
+        put: operations["updateAIRoleBudget"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ai/autonomy": {
         parameters: {
             query?: never;
@@ -1720,6 +1808,125 @@ export interface paths {
         };
         /** 一个资源的 K8s 事件（与事件列表同一种形状） */
         get: operations["listEventsByResource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/node-metrics/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 旧写法的节点指标列表（只认带斜杠的这个路径；新页面用 /api/v2/observe/metrics/nodes） */
+        get: operations["listNodeMetricsLegacy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/node-metrics/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个节点的指标快照 */
+        get: operations["getNodeMetricsSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/node-metrics/{name}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个节点的指标历史（每项指标一条序列） */
+        get: operations["getNodeMetricsHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/metrics/nodes/{name}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个节点一项指标的时序（预聚合时序优先，≤15 分钟降级到 OTel 环形缓冲） */
+        get: operations["getNodeMetricSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces/services/{name}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务的时序（≤60 分钟读预聚合，更长或预聚合里没有时经 Agent 查 ClickHouse） */
+        get: operations["getServiceSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/observe/traces/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一条链路的全部 span（经 Agent 查 ClickHouse，短缓存） */
+        get: operations["getTraceDetail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/commands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一条指令的状态与执行结论（不带读类指令的输出） */
+        get: operations["getCommandStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5558,6 +5765,404 @@ export interface components {
             message: string;
             /** @description 这个事件已在分析中，这次没有再起一个 */
             alreadyRunning: boolean;
+        };
+        NMCPUMetrics: {
+            usagePercent: number;
+            coreCount: number;
+            threadCount: number;
+            coreUsages: number[];
+            loadAvg1: number;
+            loadAvg5: number;
+            loadAvg15: number;
+            model: string;
+            frequency: number;
+        };
+        NMClusterMetricsSummary: {
+            totalNodes: number;
+            onlineNodes: number;
+            offlineNodes: number;
+            avgCPUUsage: number;
+            avgMemoryUsage: number;
+            avgDiskUsage: number;
+            maxCPUUsage: number;
+            maxMemoryUsage: number;
+            maxDiskUsage: number;
+            avgCPUTemp: number;
+            maxCPUTemp: number;
+            totalMemory: number;
+            usedMemory: number;
+            totalDisk: number;
+            usedDisk: number;
+            totalNetworkRx: number;
+            totalNetworkTx: number;
+        };
+        NMClusterNodeMetricsResponse: {
+            summary: components["schemas"]["NMClusterMetricsSummary"];
+            nodes: components["schemas"]["NMNodeMetricsSnapshot"][];
+        };
+        NMDiskMetrics: {
+            device: string;
+            mountPoint: string;
+            fsType: string;
+            totalBytes: number;
+            usedBytes: number;
+            availableBytes: number;
+            usagePercent: number;
+            readBytesPS: number;
+            writeBytesPS: number;
+            iops: number;
+            ioUtil: number;
+        };
+        NMMemoryMetrics: {
+            totalBytes: number;
+            usedBytes: number;
+            availableBytes: number;
+            usagePercent: number;
+            swapTotalBytes: number;
+            swapUsedBytes: number;
+            swapUsagePercent: number;
+            cached: number;
+            buffers: number;
+        };
+        NMNTPMetrics: {
+            offsetSeconds: number;
+            synced: boolean;
+        };
+        NMNetworkMetrics: {
+            interface: string;
+            ipAddress: string;
+            macAddress: string;
+            status: string;
+            speed: number;
+            rxBytesPS: number;
+            txBytesPS: number;
+            rxPacketsPS: number;
+            txPacketsPS: number;
+            rxErrors: number;
+            txErrors: number;
+            rxDropped: number;
+            txDropped: number;
+        };
+        NMNodeMetricsSnapshot: {
+            nodeName: string;
+            timestamp: string;
+            uptime: number;
+            os: string;
+            kernel: string;
+            cpu: components["schemas"]["NMCPUMetrics"];
+            memory: components["schemas"]["NMMemoryMetrics"];
+            disks: components["schemas"]["NMDiskMetrics"][];
+            networks: components["schemas"]["NMNetworkMetrics"][];
+            temperature: components["schemas"]["NMTemperatureMetrics"];
+            topProcesses: components["schemas"]["NMProcessMetrics"][];
+            psi: components["schemas"]["NMPSIMetrics"];
+            tcp: components["schemas"]["NMTCPMetrics"];
+            system: components["schemas"]["NMSystemMetrics"];
+            vmstat: components["schemas"]["NMVMStatMetrics"];
+            ntp: components["schemas"]["NMNTPMetrics"];
+            softnet: components["schemas"]["NMSoftnetMetrics"];
+        };
+        NMPSIMetrics: {
+            cpuSomePercent: number;
+            memorySomePercent: number;
+            memoryFullPercent: number;
+            ioSomePercent: number;
+            ioFullPercent: number;
+        };
+        NMProcessMetrics: {
+            pid: number;
+            name: string;
+            user: string;
+            state: string;
+            cpuPercent: number;
+            memPercent: number;
+            memBytes: number;
+            threads: number;
+            startTime: string;
+            command: string;
+        };
+        NMSensorReading: {
+            name: string;
+            label: string;
+            temp: number;
+            high?: number;
+            critical?: number;
+        };
+        NMSoftnetMetrics: {
+            dropped: number;
+            squeezed: number;
+        };
+        NMSystemMetrics: {
+            conntrackEntries: number;
+            conntrackLimit: number;
+            filefdAllocated: number;
+            filefdMaximum: number;
+            entropyAvailable: number;
+        };
+        NMTCPMetrics: {
+            currEstab: number;
+            timeWait: number;
+            orphan: number;
+            alloc: number;
+            inUse: number;
+            socketsUsed: number;
+        };
+        NMTemperatureMetrics: {
+            cpuTemp: number;
+            cpuTempMax: number;
+            sensors: components["schemas"]["NMSensorReading"][];
+        };
+        NMVMStatMetrics: {
+            pgfaultPS: number;
+            pgmajfaultPS: number;
+            pswpinPS: number;
+            pswpoutPS: number;
+        };
+        NMNodeMetricsHistoryResponse: {
+            nodeName: string;
+            start: string;
+            end: string;
+            data: {
+                [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
+            };
+        };
+        NMTimeSeriesPoint: {
+            timestamp: string;
+            value: number;
+        };
+        APMSpan: {
+            timestamp: string;
+            traceId: string;
+            spanId: string;
+            parentSpanId: string;
+            spanName: string;
+            spanKind: string;
+            serviceName: string;
+            duration: number;
+            durationMs: number;
+            statusCode: string;
+            statusMessage: string;
+            http?: components["schemas"]["APMSpanHTTP"];
+            db?: components["schemas"]["APMSpanDB"];
+            resource: components["schemas"]["APMSpanResource"];
+            events: components["schemas"]["APMSpanEvent"][];
+            error?: components["schemas"]["APMSpanError"];
+            depth: number;
+            offsetMs: number;
+        };
+        APMSpanDB: {
+            system: string;
+            name?: string;
+            operation?: string;
+            table?: string;
+            statement?: string;
+        };
+        APMSpanError: {
+            type: string;
+            message: string;
+            stacktrace?: string;
+            /**
+             * @description 错误证据从哪一层拿到
+             * @enum {string}
+             */
+            source?: "span_event" | "status_message" | "trace_log";
+            sourceService?: string;
+        };
+        APMSpanEvent: {
+            timestamp: string;
+            name: string;
+            attributes?: {
+                [key: string]: string;
+            };
+        };
+        APMSpanHTTP: {
+            method: string;
+            route?: string;
+            url?: string;
+            statusCode?: number;
+            server?: string;
+            serverPort?: number;
+        };
+        APMSpanResource: {
+            serviceVersion?: string;
+            instanceId?: string;
+            podName?: string;
+            nodeName?: string;
+            deploymentName?: string;
+            namespaceName?: string;
+            clusterName?: string;
+        };
+        APMTraceDetail: {
+            traceId: string;
+            durationMs: number;
+            serviceCount: number;
+            spanCount: number;
+            spans: components["schemas"]["APMSpan"][];
+        };
+        /** @description 指令的执行结论（读类指令的输出不在这里返回） */
+        CmdResult: {
+            commandId: string;
+            success: boolean;
+            error?: string;
+            code?: components["schemas"]["ObserveFailureCode"];
+            /** @description 执行耗时（纳秒） */
+            execTime?: number;
+            executedAt: string;
+        };
+        CmdStatus: {
+            commandId: string;
+            clusterId?: string;
+            /** @enum {string} */
+            status: "pending" | "running" | "success" | "failed" | "timeout";
+            result?: components["schemas"]["CmdResult"];
+            createdAt: string;
+            startedAt?: string;
+            finishedAt?: string;
+        };
+        AIChatChatRef: {
+            /** @enum {string} */
+            kind: "service" | "pod" | "deployment" | "node" | "incident";
+            namespace: string;
+            name: string;
+            /** @enum {string} */
+            metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state";
+            value: number | null;
+            of: number | null;
+            /** @enum {string} */
+            unit: "ms" | "percent" | "bytes" | "count" | "";
+            status: string;
+            severity: string;
+            points: number[];
+        };
+        AIChatChatRefs: {
+            refs: components["schemas"]["AIChatChatRef"][];
+            actions: components["schemas"]["AIChatAction"][];
+        };
+        /** @description 回答下面「你还可以」的按钮（能不能点由前端按权限判断） */
+        AIChatAction: {
+            /** @enum {string} */
+            code: "review_plan" | "view_chain" | "scale";
+            target: {
+                kind: string;
+                ref: string;
+            };
+        };
+        /** @description 回答里放的图（当时取的数据，回看时不重新取） */
+        AIChatFigure: {
+            /** @enum {string} */
+            kind: "chain" | "series" | "trace";
+            chain?: components["schemas"]["IncidentChain"];
+            series?: components["schemas"]["AIChatFigureSeries"];
+            trace?: components["schemas"]["APMTraceDetail"];
+        };
+        AIChatFigureSeries: {
+            /** @description node.memory / node.cpu / service.p95 */
+            metric: string;
+            /** @enum {string} */
+            unit: "percent" | "ms";
+            entity: components["schemas"]["ChainEntity"];
+            points: {
+                at: string;
+                value: number;
+            }[];
+        };
+        AIChatMessage: {
+            id: number;
+            conversationId: number;
+            /** @enum {string} */
+            role: "user" | "assistant" | "tool";
+            content: string;
+            toolCalls?: components["schemas"]["AIChatToolCall"][];
+            toolResult?: components["schemas"]["AIChatToolResult"];
+            figure?: components["schemas"]["AIChatFigure"];
+            refs?: components["schemas"]["AIChatChatRefs"];
+            createdAt: string;
+        };
+        AIChatToolCall: {
+            id: string;
+            name: string;
+            params: string;
+        };
+        AIChatToolResult: {
+            callId: string;
+            name: string;
+            content: string;
+            isError?: boolean;
+        };
+        /** @description 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址 */
+        AIProviderUpdateRequest: {
+            name?: string;
+            provider?: string;
+            apiKey?: string;
+            model?: string;
+            baseUrl?: string;
+            description?: string;
+        };
+        APMTimePoint: {
+            timestamp: string;
+            rps: number;
+            successRate: number;
+            avgMs: number;
+            p50Ms: number;
+            p95Ms: number;
+            p99Ms: number;
+            errorCount: number;
+        };
+        NodeSeriesResponse: {
+            message: string;
+            data: {
+                metric: string;
+                points: components["schemas"]["NMTimeSeriesPoint"][];
+            };
+        };
+        /** @description 预聚合与 ClickHouse 两条路同一种形状；成功率 0–1 */
+        APMServiceSeriesResponse: {
+            message: string;
+            data: {
+                service: string;
+                /** @description 对不上或同名服务不止一个命名空间时为空串 */
+                namespace: string;
+                points: components["schemas"]["APMTimePoint"][];
+            };
+        };
+        APMTraceDetailResponse: {
+            message: string;
+            data: components["schemas"]["APMTraceDetail"];
+        };
+        AIProviderRolesUpdate: {
+            /** @description 这个模型持有的全部用途（整组替换）；一个用途同一时间只能由一个模型持有 */
+            roles: ("background" | "chat" | "analysis")[];
+        };
+        AIProviderRolesUpdated: {
+            message: string;
+            roles: ("background" | "chat" | "analysis")[];
+        };
+        /** @description 只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除 */
+        AIRoleBudgetUpdate: {
+            /** @description 0 = 不限 */
+            dailyInputTokenLimit?: number;
+            dailyOutputTokenLimit?: number;
+            dailyCallLimit?: number;
+            monthlyInputTokenLimit?: number;
+            monthlyOutputTokenLimit?: number;
+            monthlyCallLimit?: number;
+            /** @enum {string} */
+            autoTriggerMinSeverity?: "critical" | "high" | "medium" | "low" | "off";
+            /** @enum {string} */
+            autoTriggerMode?: "auto" | "manual" | "schedule";
+            /** @description HH:MM；空串 = 不限 */
+            scheduleStartTime?: string;
+            scheduleEndTime?: string;
+            fallbackProviderId?: number | null;
+        };
+        AIRoleBudgetUpdated: {
+            message: string;
+            /** @enum {string} */
+            role: "background" | "chat" | "analysis";
+        };
+        StatusOK: {
+            /** @enum {string} */
+            status: "ok" | "deleted";
         };
         AIAutonomy: {
             /** @description 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手 */
@@ -10064,6 +10669,421 @@ export interface operations {
             };
         };
     };
+    listAIConversationMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 对话编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIChatMessage"][];
+                };
+            };
+            /** @description 对话编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个对话 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    deleteAIConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 对话编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOK"];
+                };
+            };
+            /** @description 对话编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个对话 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 删除失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAIProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 模型编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateAIProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 模型编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description 某一项不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    deleteAIProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 模型编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已删除 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusOK"];
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 删除失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    patchAIProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 模型编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProvider"];
+                };
+            };
+            /** @description 某一项不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    setAIProviderRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 模型编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIProviderRolesUpdate"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIProviderRolesUpdated"];
+                };
+            };
+            /** @description 用途不认识 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这个模型 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 这个用途已由别的模型持有 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    updateAIRoleBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: "background" | "chat" | "analysis";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIRoleBudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description 已更新 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIRoleBudgetUpdated"];
+                };
+            };
+            /** @description 用途或某一项不合格 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取或保存失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     getAIAutonomy: {
         parameters: {
             query?: never;
@@ -12172,6 +13192,402 @@ export interface operations {
             };
             /** @description 缺 cluster_id / kind / name */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    listNodeMetricsLegacy: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NMClusterNodeMetricsResponse"];
+                };
+            };
+            /** @description 读快照失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNodeMetricsSnapshot: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NMNodeMetricsSnapshot"];
+                };
+            };
+            /** @description 没有这个节点的指标 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 读快照失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getNodeMetricsHistory: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给 = 24 */
+                hours?: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NMNodeMetricsHistoryResponse"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 返回的历史数据无法解析 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getNodeMetricSeries: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                metric?: string;
+                /** @description 不给 = 30 */
+                minutes?: number;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeSeriesResponse"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 还没有快照或没有这项时序（code = no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceSeries: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给 = 60 */
+                minutes?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 服务名 */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APMServiceSeriesResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 返回的内容无法解析 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getTraceDetail: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description trace ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APMTraceDetailResponse"];
+                };
+            };
+            /** @description 参数不对（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 没接入 ClickHouse（not_configured） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description Agent 查询失败（rejected / forbidden / failed） */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+            /** @description 等 Agent 超时（ViewError upstream_timeout），或查询超时（ObserveFailureResponse timeout） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"] | components["schemas"]["ObserveFailureResponse"];
+                };
+            };
+        };
+    };
+    getCommandStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 指令编号 */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CmdStatus"];
+                };
+            };
+            /** @description 没有这条指令 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

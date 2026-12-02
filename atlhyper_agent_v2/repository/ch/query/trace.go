@@ -762,9 +762,10 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		       count() / %d AS rps,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
-		       quantiles(0.95, 0.99)(Duration) AS qs,
-		       qs[1] / 1e6 AS p95Ms,
-		       qs[2] / 1e6 AS p99Ms,
+		       quantiles(0.5, 0.95, 0.99)(Duration) AS qs,
+		       qs[1] / 1e6 AS p50Ms,
+		       qs[2] / 1e6 AS p95Ms,
+		       qs[3] / 1e6 AS p99Ms,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
@@ -784,13 +785,14 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 	for rows.Next() {
 		var pt apm.TimePoint
 		var qs []float64
-		if err := rows.Scan(&pt.Timestamp, &pt.RPS, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P95Ms, &pt.P99Ms, &pt.ErrorCount); err != nil {
+		if err := rows.Scan(&pt.Timestamp, &pt.RPS, &pt.SuccessRate, &pt.AvgMs, &qs, &pt.P50Ms, &pt.P95Ms, &pt.P99Ms, &pt.ErrorCount); err != nil {
 			skips.add(err)
 			continue
 		}
 		pt.RPS = roundRPS(pt.RPS)
 		pt.SuccessRate = roundTo(pt.SuccessRate, 4)
 		pt.AvgMs = roundTo(pt.AvgMs, 2)
+		pt.P50Ms = roundTo(pt.P50Ms, 2)
 		pt.P95Ms = roundTo(pt.P95Ms, 2)
 		pt.P99Ms = roundTo(pt.P99Ms, 2)
 		result = append(result, pt)

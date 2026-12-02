@@ -9,7 +9,6 @@ package observe
 import (
 	"encoding/json"
 	"net/http"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -41,34 +40,14 @@ func NewNodeMetricsHandler(querySvc ObserveQuery, ops ObserveOps) *NodeMetricsHa
 	}
 }
 
-// Route 路由分发
-// 处理 /api/v2/node-metrics/* 路径
-func (h *NodeMetricsHandler) Route(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
+// Detail GET /api/v2/node-metrics/{name}：一个节点的指标详情
+func (h *NodeMetricsHandler) Detail(w http.ResponseWriter, r *http.Request) {
+	h.getDetail(w, r, r.PathValue("name"))
+}
 
-	// 解析路径: /api/v2/node-metrics/{nodeName}[/history]
-	path := strings.TrimPrefix(r.URL.Path, "/api/v2/node-metrics")
-	path = strings.TrimPrefix(path, "/")
-	path = strings.TrimSuffix(path, "/")
-
-	if path == "" {
-		// /api/v2/node-metrics 或 /api/v2/node-metrics/ -> 列表
-		h.List(w, r)
-		return
-	}
-
-	// 检查是否有 /history 后缀
-	if strings.HasSuffix(path, "/history") {
-		nodeName := strings.TrimSuffix(path, "/history")
-		h.getHistory(w, r, nodeName)
-		return
-	}
-
-	// /api/v2/node-metrics/{nodeName} -> 详情
-	h.getDetail(w, r, path)
+// History GET /api/v2/node-metrics/{name}/history：一个节点的指标历史
+func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
+	h.getHistory(w, r, r.PathValue("name"))
 }
 
 // List 获取集群所有节点指标

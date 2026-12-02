@@ -326,11 +326,13 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
-	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/", nodeMetricsH.Route)
+	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{$}", nodeMetricsH.List) // 只认带斜杠的这一个路径（旧写法的列表）
+	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}", nodeMetricsH.Detail)
+	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/summary", observeH.MetricsSummary)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes", observeH.MetricsNodes)
-	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/", observeH.MetricsNodeRoute) // {name}/series
+	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}/series", observeH.MetricsNodeSeries)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/nodes/{name}", observeH.MetricsNodeDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/metrics/hardware", observeH.MetricsHardware)
 	podSeriesH := handler.NewPodSeriesHandler(r.podMetrics)
@@ -353,7 +355,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/map", servicesH.Map)
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, servicesH.Detail))
-	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/", observeH.APMServiceSeries)
+	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
 	// AI 应用（S5）：汇总是聚合（0 级）；单次调用的步骤与 token 是链路内容（1 级）；提示词和回答要 genai.content.read 并记审计
 	r.route(mGet, pAPMSummaryRead, "/api/v2/genai/uses", observeH.GenAIUses)
@@ -403,18 +405,18 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pTracesRead, "/api/v2/genai/calls/{traceId}/{spanId}", observeH.GenAICall)
 	r.routeAudited(mGet, pGenAIContent, "/api/v2/genai/calls/{traceId}/{spanId}/content", "read", "genai_content", observeH.GenAIContent)
 	r.route(mGet, pTracesRead, "/api/v2/observe/traces", handler.WithFromTo(observeH.TracesList))
-	r.route(mGet, pTracesRead, "/api/v2/observe/traces/", observeH.TracesDetail)
+	r.route(mGet, pTracesRead, "/api/v2/observe/traces/{id}", observeH.TracesDetail)
 	r.route(mGet, pTracesRead, "/api/v2/observe/traces/correlations", handler.WithFromTo(observeH.TracesCorrelations)) // 返回属性值
 
-	r.route(mGet, pCommandsRead, "/api/v2/commands/", commandH.GetStatus)
+	r.route(mGet, pCommandsRead, "/api/v2/commands/{id}", commandH.GetStatus)
 
 	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
 	if r.aiService != nil {
 		aiH := aiopsHandler.NewAIHandler(r.aiService)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
 		r.route(mPost, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
-		r.route(mGet, pAIChat, "/api/v2/ai/conversations/", aiH.ConversationByID) // {id}/messages
-		r.routeAudited(mDelete, pAIConversationDelete, "/api/v2/ai/conversations/", "delete", "ai_conversation", aiH.ConversationByID)
+		r.route(mGet, pAIChat, "/api/v2/ai/conversations/{id}/messages", aiH.ConversationMessages)
+		r.routeAudited(mDelete, pAIConversationDelete, "/api/v2/ai/conversations/{id}", "delete", "ai_conversation", aiH.DeleteConversation)
 		r.route(mPost, pAIChat, "/api/v2/ai/chat", aiH.Chat)
 	}
 
@@ -539,11 +541,12 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", "ai_autonomy", autonomyH.Put)
-	r.route(mGet, pAISettingsWrite, "/api/v2/ai/providers/", aiProviderH.ProviderHandler) // 单个 Provider 详情
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/", "update", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/", "delete", "ai_provider", aiProviderH.ProviderHandler)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/", "update", "ai_budget", aiProviderH.BudgetHandler)
+	r.route(mGet, pAISettingsWrite, "/api/v2/ai/providers/{id}", aiProviderH.ProviderHandler) // 单个 Provider 详情
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
+	r.routeAudited(mPatch, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
+	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/budgets/{role}", "update", "ai_budget", aiProviderH.BudgetHandler)
 
 	// 集群注册表与 Agent 令牌。路径参数 {clusterId} 由 handler 用 PathValue 取出；
 	// 签发令牌的响应体带明文，审计只记请求体与状态码，不记响应体
