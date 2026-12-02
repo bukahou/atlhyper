@@ -331,6 +331,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 		ClusterID:    incident.ClusterID,
 		Role:         ai.RoleAnalysis,
 		Agent:        apm.GenAIAgentIncidentAnalysis,
+		IncidentID:   incident.ID,
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
 		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
 		Allow:        e.analysisAllow,

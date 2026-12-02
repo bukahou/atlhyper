@@ -73,12 +73,20 @@ func (s *Service) refreshAll() {
 }
 
 // refreshWindow 这一轮要查的一段 [start, end)；已经刷新到 end 时返回 ok = false。
-// 刚启动（没有记录）时只查最近一分钟：上一个进程刷新到哪里不知道，宁可漏几分钟也不重复计数
-func (s *Service) refreshWindow(clusterID string) (start, end time.Time, ok bool) {
+// 内存里没有时取库里记的（重启后接着刷，停机期间的错误不漏）；库里也没有（第一次）时只查最近一分钟。
+// 停得太久时最多补 refreshMaxSpan
+func (s *Service) refreshWindow(ctx context.Context, clusterID string) (start, end time.Time, ok bool) {
 	end = s.now().UTC().Add(-refreshLag).Truncate(time.Minute)
 	s.mu.Lock()
 	start = s.watermark[clusterID]
 	s.mu.Unlock()
+	if start.IsZero() {
+		if at, found, err := s.repo.RefreshedUntil(ctx, clusterID); err != nil {
+			log.Warn("读错误合并的刷新进度失败，从最近一分钟起", "cluster", clusterID, "err", err)
+		} else if found {
+			start = at.UTC()
+		}
+	}
 	switch {
 	case start.IsZero():
 		start = end.Add(-refreshEvery)
@@ -90,7 +98,7 @@ func (s *Service) refreshWindow(clusterID string) (start, end time.Time, ok bool
 
 // refreshCluster 查这一段的分组计数，合入库里；成功后才推进「已刷新到」
 func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
-	start, end, ok := s.refreshWindow(clusterID)
+	start, end, ok := s.refreshWindow(ctx, clusterID)
 	if !ok {
 		return nil
 	}
@@ -102,6 +110,10 @@ func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
 	}
 	if err := s.merge(ctx, clusterID, end, res.Groups); err != nil {
 		return err
+	}
+	// 合入成功后立刻记进度：两步之间进程退出时这一段会被重算一次（窗口只有这一步）
+	if err := s.repo.SetRefreshedUntil(ctx, clusterID, end); err != nil {
+		log.Warn("记错误合并的刷新进度失败（重启后会从更早处重刷）", "cluster", clusterID, "err", err)
 	}
 	s.mu.Lock()
 	s.watermark[clusterID] = end

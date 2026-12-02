@@ -119,6 +119,23 @@ type GenAIUses struct {
 	ErrorReasons  []GenAIReasonCount `json:"errorReasons"`
 	// Truncated 调用太多，只统计了最新的一批
 	Truncated bool `json:"truncated"`
+	// Services / Models 筛选下拉：这段时间调过的服务与用到的模型（次数多的在前，不受筛选影响）
+	Services []GenAIFilterOption `json:"services"`
+	Models   []GenAIFilterOption `json:"models"`
+	// Insight 顶上那句结论（代码 + 参数）
+	Insight Insight `json:"insight"`
+}
+
+// GenAIFilterOption 筛选下拉的一项
+type GenAIFilterOption struct {
+	Name  string `json:"name"`
+	Calls int    `json:"calls"`
+}
+
+// GenAIUsesFilter 只看某个服务 / 某个模型（空串 = 全部）；每天的图没有模型维度，只按服务筛
+type GenAIUsesFilter struct {
+	Service string
+	Model   string
 }
 
 // GenAICallItem 「最近的调用」的一行
@@ -163,10 +180,12 @@ type GenAIStep struct {
 	DurationMs float64 `json:"durationMs"`
 	Model      string  `json:"model"`
 	// Tokens chat 那一轮的用量；其余为 null
-	Tokens       *GenAITokenSum `json:"tokens"`
-	FinishReason string         `json:"finishReason"`
-	Failed       bool           `json:"failed"`
-	Reason       string         `json:"reason"`
+	Tokens *GenAITokenSum `json:"tokens"`
+	// FirstTokenMs chat 那一轮从发出到收到第一块回答（毫秒）；服务没记或不是 chat 为 null
+	FirstTokenMs *float64 `json:"firstTokenMs"`
+	FinishReason string   `json:"finishReason"`
+	Failed       bool     `json:"failed"`
+	Reason       string   `json:"reason"`
 }
 
 // GenAIRoundTokens 每一轮用了多少 token
@@ -184,6 +203,8 @@ type GenAIUsual struct {
 	Basis      int     `json:"basis"`
 	// RoundsDiff 这一次比平时多问了几轮（少时为负）
 	RoundsDiff float64 `json:"roundsDiff"`
+	// RoundsVs 和平时比：more / less / same（差不到半轮算 same），页面按它说
+	RoundsVs string `json:"roundsVs"`
 }
 
 // GenAICall GET /api/v2/genai/calls/{traceId}/{spanId}
@@ -210,6 +231,8 @@ type GenAICall struct {
 	ContentCaptured bool `json:"contentCaptured"`
 	// StepsTruncated 段太多，只给了前面的一部分
 	StepsTruncated bool `json:"stepsTruncated"`
+	// IncidentID 这次调用是为哪个事件（AtlHyper 的事件分析、复盘起草）；其余为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // GenAIContentStep 一轮问模型的内容（原文，服务采集了才有）

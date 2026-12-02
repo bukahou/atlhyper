@@ -105,7 +105,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	defer llmClient.Close()
 
 	// 这次提问记一段 invoke_agent（每一轮问模型、每次工具调用都是它下面的段）
-	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentInvestigate, roleCfg.Config, convID)
+	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentInvestigate, roleCfg.Config, convID, "")
 	var agentErr error // 问模型失败的原因
 	finished := false
 	defer func() {

@@ -75,6 +75,7 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 	VerifyMetricsCollected(ctx, client)
 	VerifyKubeletStatsCollected(ctx, client)
 	VerifyNodeHostIDs(ctx, client, nodes)
+	VerifyOptionalSignals(ctx, client)
 
 	if interval <= 0 {
 		return
@@ -90,6 +91,7 @@ func RunEnumContractChecks(ctx context.Context, client sdk.ClickHouseClient, nod
 			VerifyMetricsCollected(ctx, client)
 			VerifyKubeletStatsCollected(ctx, client)
 			VerifyNodeHostIDs(ctx, client, nodes)
+			VerifyOptionalSignals(ctx, client)
 		}
 	}
 }

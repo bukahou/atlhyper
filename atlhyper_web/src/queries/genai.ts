@@ -7,10 +7,10 @@ import { REFRESH } from "./refresh";
 import { genaiKeys } from "./keys";
 import type { WindowRange } from "./window-range";
 
-export function genaiUsesQuery(clusterId: string, range: WindowRange) {
+export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: { service: string; model: string } = { service: "", model: "" }) {
   return queryOptions({
-    queryKey: genaiKeys.uses(clusterId, range.key),
-    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), signal),
+    queryKey: genaiKeys.uses(clusterId, range.key, filter.service, filter.model),
+    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), { service: filter.service, model: filter.model }, signal),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",

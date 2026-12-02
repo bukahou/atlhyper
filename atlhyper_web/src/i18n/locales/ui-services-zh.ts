@@ -94,13 +94,6 @@ export const servicesZh = {
     },
   },
   runtime: {
-    lineOk: "运行时一切正常。",
-    lineOkDetail: "协程（线程）{goroutines} 个左右，{pools}。",
-    poolsNone: "没有报连接池",
-    poolsOk: "连接池都有余量",
-    lineSaturated: "连接池「{pool}」占满了，{pending} 个请求在排队等连接。",
-    lineSaturatedSince: "从 {since} 起一直这样。",
-    lineBusy: "连接池「{pool}」快用满了：{used} / {max}。",
     charts: {
       pool: "连接池 · {pool}",
       poolSub: "各 Pod 合计",

@@ -14,13 +14,13 @@ import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
-import { useNow } from "@/ui/hooks/useNow";
+import { spanText } from "@/ui/format/time";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
-import { AiLine, Card, CardBody, Kv } from "@/ui/primitives/layout";
+import { Card, CardBody, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
+import { InsightView } from "@/ui/insight/InsightLine";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const pts = (points: RuntimePoint[]): TimePoint[] => points.map((p) => ({ t: Date.parse(p.at), v: p.value }));
@@ -53,35 +53,15 @@ function useRuntimeText() {
 
 function RuntimeView({ data: d }: { data: ServiceRuntime }) {
   const { r, count, poolName, ms } = useRuntimeText();
-  const now = useNow(60_000);
   const c = r.charts;
-  const saturated = d.anomalies.find((a) => a.code === "runtime.pool_saturated");
-  const satPool = saturated ? d.pools.find((p) => p.name === saturated.pool) : undefined;
-  const busy = d.pools.find((p) => p.state === "busy");
+  // 顶上那句与要画的连接池都由后端定：占满的连接池排在最前
+  const satPool = d.pools.find((p) => p.state === "saturated");
   const goroutinesNow = lastOf(d.goroutines);
-  let line: React.ReactNode;
-  if (satPool) {
-    line = (
-      <>
-        <b>{fill(r.lineSaturated, { pool: poolName(satPool), pending: Math.round(satPool.pending ?? 0) })}</b>
-        {saturated?.since && fill(r.lineSaturatedSince, { since: shortDateTime(saturated.since, now) })}
-      </>
-    );
-  } else if (busy) {
-    line = <b>{fill(r.lineBusy, { pool: poolName(busy), used: Math.round(busy.used ?? 0), max: Math.round(busy.max ?? 0) })}</b>;
-  } else {
-    line = (
-      <>
-        <b>{r.lineOk}</b>
-        {fill(r.lineOkDetail, { goroutines: goroutinesNow === undefined ? "—" : Math.round(goroutinesNow), pools: d.pools.length === 0 ? r.poolsNone : r.poolsOk })}
-      </>
-    );
-  }
   const chartPool = satPool ?? d.pools[0];
   const jvm = d.language === "jvm";
   return (
     <>
-      <AiLine className="c12">{line}</AiLine>
+      {d.insight && <InsightView insight={d.insight} />}
       {chartPool && (
         <ChartCard
           className="c6"
@@ -107,7 +87,8 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
         <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} />
       </ChartCard>
       <ChartCard className="c6" title={c.gc} sub={c.gcSub} value={d.gcPauseP99Ms === null ? undefined : ms(d.gcPauseP99Ms)}>
-        {d.gcPauseP99Ms === null && <div className="empty">{c.gcNone}</div>}
+        {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 没报才是「没数据」 */}
+        {d.gcPauseP99Ms === null && <div className="empty">{jvm ? c.empty : c.gcNone}</div>}
       </ChartCard>
       <PoolsCard pools={d.pools} />
       <SourceCard data={d} />

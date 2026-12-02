@@ -421,3 +421,22 @@ func TestMigrate_AuditTarget_ExistingV25Database(t *testing.T) {
 		t.Errorf("旧行的对象应为空串：%q %v", target, err)
 	}
 }
+
+// 第 27 版：已有的库升级后有刷新进度表，可写可读
+func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 26); err != nil {
+		t.Fatalf("迁到第 26 版: %v", err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO error_group_progress (cluster_id, refreshed_until) VALUES ('c1', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Errorf("新表应可写：%v", err)
+	}
+}

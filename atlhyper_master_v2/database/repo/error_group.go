@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -62,6 +63,29 @@ func (r *errorGroupRepo) SetKnown(ctx context.Context, clusterID, fingerprint, b
 	}
 	n, err := res.RowsAffected()
 	return n > 0, err
+}
+
+func (r *errorGroupRepo) RefreshedUntil(ctx context.Context, clusterID string) (time.Time, bool, error) {
+	q, args := r.dialect.SelectRefreshedUntil(clusterID)
+	var raw string
+	err := r.db.QueryRowContext(ctx, q, args...).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	at, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("解析已刷新到的时刻 %q: %w", raw, err)
+	}
+	return at, true, nil
+}
+
+func (r *errorGroupRepo) SetRefreshedUntil(ctx context.Context, clusterID string, at time.Time) error {
+	q, args := r.dialect.UpsertRefreshedUntil(clusterID, at)
+	_, err := r.db.ExecContext(ctx, q, args...)
+	return err
 }
 
 func (r *errorGroupRepo) OpenEpisode(ctx context.Context, clusterID, fingerprint string) (*database.ErrorGroupEpisode, bool, error) {

@@ -55,7 +55,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	if agentName == "" {
 		agentName = apm.GenAIAgentIncidentAnalysis
 	}
-	ctx, agent := startAgentSpan(ctx, agentName, roleCfg.Config, 0)
+	ctx, agent := startAgentSpan(ctx, agentName, roleCfg.Config, 0, req.IncidentID)
 
 	log.Info("分析开始",
 		"cluster", req.ClusterID,

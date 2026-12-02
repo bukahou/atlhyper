@@ -65,7 +65,9 @@ func TestServiceRuntime_Response(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/runtime/{namespace}/{service}", http.StatusOK, rec.Body.Bytes())
+	// 运行时的结论没有按钮
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/runtime/{namespace}/{service}", http.StatusOK, rec.Body.Bytes(),
+		"insight.actions[].code", "insight.actions[].target", "insight.actions[].target.kind", "insight.actions[].target.ref")
 	if ops.params["service"] != "checkout" || ops.params["namespace"] != "shop" || ops.params["start_time"] != "2026-12-01T02:00:00Z" || ops.params["end_time"] != "2026-12-01T03:00:00Z" {
 		t.Errorf("起止按 15 秒取整：%v", ops.params)
 	}

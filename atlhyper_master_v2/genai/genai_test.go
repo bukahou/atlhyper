@@ -28,7 +28,7 @@ func TestBuildUses(t *testing.T) {
 		row("t2", "atlhyper-controller", apm.GenAIAgentInvestigate, "", t0.Add(2*time.Hour), 2, 3000, 2000, 200, 10000),
 		failed,
 	}}
-	u := BuildUses(list, nil, t0, t0.Add(6*time.Hour))
+	u := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{})
 
 	if u.BucketSeconds != 3600 || len(u.Buckets) != 6 {
 		t.Fatalf("6 小时按小时分桶：%d %d", u.BucketSeconds, len(u.Buckets))
@@ -57,8 +57,24 @@ func TestBuildUses(t *testing.T) {
 	if len(u.ErrorReasons) != 1 || u.ErrorReasons[0].Count != 1 {
 		t.Errorf("出错原因：%+v", u.ErrorReasons)
 	}
+	// 结论：一共多少、最重的一次（带按钮），补充句给出错最多的原因
+	if u.Insight.Headline.Code != "aiapps.total" || u.Insight.Headline.Params["useKey"] != apm.GenAIAgentInvestigate || u.Insight.Tone != model.ToneWarn ||
+		len(u.Insight.Detail) != 1 || u.Insight.Detail[0].Code != "aiapps.errors" || len(u.Insight.Actions) != 1 {
+		t.Errorf("结论：%+v", u.Insight)
+	}
+	// 筛选下拉不受筛选影响；按服务筛后只剩它的调用
+	if len(u.Services) != 2 || u.Services[0].Name != "atlhyper-controller" || u.Services[0].Calls != 2 {
+		t.Errorf("服务下拉：%+v", u.Services)
+	}
+	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "haro"})
+	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "haro" {
+		t.Errorf("按服务筛：%+v %+v", only.Summary, only.Services)
+	}
+	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
+		t.Errorf("按模型筛到没有：%+v", none.Insight)
+	}
 
-	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour))
+	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour), model.GenAIUsesFilter{})
 	if long.BucketSeconds != 86400 || len(long.Buckets) != 7 {
 		t.Errorf("超过 48 小时按天：%d %d", long.BucketSeconds, len(long.Buckets))
 	}
@@ -110,8 +126,10 @@ func span(id, parent, op, name string, startMs, durMs float64) apm.GenAISpan {
 
 func callSpans() *apm.GenAICallSpans {
 	agent := span("a", "http", apm.GenAIOpInvokeAgent, "invoke_agent x", 0, 10000)
-	agent.Agent = apm.GenAIAgentIncidentAnalysis
+	agent.Agent, agent.IncidentID = apm.GenAIAgentIncidentAnalysis, "inc-7"
 	c1 := span("c1", "a", apm.GenAIOpChat, "chat m", 100, 2000)
+	firstMs := 420.0
+	c1.FirstChunkMs = &firstMs
 	c1.Model, c1.Tokens, c1.FinishReasons = "m", apm.GenAITokens{Input: 1000, CacheRead: 800, Output: 50}, []string{"tool_calls"}
 	tool := span("t1", "a", apm.GenAIOpExecuteTool, "execute_tool look", 2200, 500)
 	tool.ToolName = "look"
@@ -142,8 +160,12 @@ func TestBuildCall(t *testing.T) {
 	if len(c.Steps) != 5 || c.Steps[0].Kind != model.GenAIStepAgent || c.Steps[0].Depth != 0 {
 		t.Fatalf("步骤按开始时间：%+v", c.Steps)
 	}
-	if s := c.Steps[1]; s.Kind != model.GenAIStepChat || s.Round != 1 || s.Depth != 1 || s.StartPct != 1 || s.WidthPct != 20 || s.FinishReason != "tool_calls" {
-		t.Errorf("第一轮：%+v", s)
+	if s := c.Steps[1]; s.Kind != model.GenAIStepChat || s.Round != 1 || s.Depth != 1 || s.StartPct != 1 || s.WidthPct != 20 || s.FinishReason != "tool_calls" ||
+		s.FirstTokenMs == nil || *s.FirstTokenMs != 420 {
+		t.Errorf("第一轮（带首个 token 时间）：%+v", s)
+	}
+	if c.Steps[4].FirstTokenMs != nil || c.IncidentID != "inc-7" {
+		t.Errorf("没记首块的轮为 null；事件编号取自 invoke_agent 段：%+v %q", c.Steps[4], c.IncidentID)
 	}
 	if s := c.Steps[2]; s.Kind != model.GenAIStepTool || s.Name != "look" {
 		t.Errorf("工具用工具名：%+v", s)
@@ -200,7 +222,7 @@ func TestService(t *testing.T) {
 	}}
 	s := NewGenAIService(src)
 	ctx := context.Background()
-	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour)); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
+	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
 		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
 	}
 	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), "svc", "POST /b", 0)

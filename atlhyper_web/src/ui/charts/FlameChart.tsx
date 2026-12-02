@@ -11,7 +11,7 @@ const W = 1000;
 const ROW_H = 26;
 
 /** 底色对应的样式类（与 pages.css 的 .fr / .ft 一致） */
-const CLASS_STYLE: Record<FlameNode["class"], string> = { own: "own", lib: "lib", blocked: "hot", other: "lib" };
+const CLASS_STYLE: Record<FlameNode["class"], string> = { own: "own", lib: "lib", blocked: "hot", other: "lib", root: "lib" };
 
 export function FlameChart({ tree, label, format, otherLabel, shareLabel }: { tree: FlameNode; label: string; format: (v: number) => string; otherLabel: string; shareLabel: string }) {
   const [hover, setHover] = useState<number | null>(null);

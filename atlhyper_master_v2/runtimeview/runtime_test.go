@@ -86,3 +86,21 @@ func TestTotalPods(t *testing.T) {
 		t.Errorf("没有快照：%d", n)
 	}
 }
+
+// 结论：占满的连接池优先（带从什么时候起）；没接入时没有结论
+func TestBuild_Insight(t *testing.T) {
+	sat := Build(&apm.RuntimeData{StepSeconds: 60, Series: []apm.RuntimeSeries{
+		series(apm.RuntimePoolUsed, "orders", 10), series(apm.RuntimePoolMax, "orders", 10), series(apm.RuntimePoolPending, "orders", 3),
+	}}, 1, t0, t0.Add(time.Hour))
+	if sat.Insight == nil || sat.Insight.Headline.Code != "runtime.pool_saturated" || sat.Insight.Tone != model.ToneCrit ||
+		len(sat.Insight.Detail) != 1 || sat.Insight.Detail[0].Code != "runtime.saturated_since" {
+		t.Errorf("占满：%+v", sat.Insight)
+	}
+	ok := Build(&apm.RuntimeData{StepSeconds: 60, Series: []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 42)}}, 1, t0, t0.Add(time.Hour))
+	if ok.Insight == nil || ok.Insight.Headline.Code != "runtime.ok" || len(ok.Insight.Detail) != 2 || ok.Insight.Detail[0].Params["count"] != float64(42) || ok.Insight.Detail[1].Code != "runtime.pools_none" {
+		t.Errorf("正常：%+v", ok.Insight)
+	}
+	if none := Build(nil, 1, t0, t0.Add(time.Hour)); none.Insight != nil {
+		t.Errorf("没接入时没有结论：%+v", none.Insight)
+	}
+}

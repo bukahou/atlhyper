@@ -2,6 +2,7 @@ package llm
 
 import (
 	"context"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -76,10 +77,17 @@ func (c *tracedClient) ChatStream(ctx context.Context, req *Request) (<-chan *Ch
 // relay 原样转发，看到收尾的那一块时记下用量与结果。调用方取消后不再转发（与适配层同一个约定，不阻塞）
 func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Chunk, out chan<- *Chunk) {
 	defer close(out)
+	first := true // 第一块回答（文字或工具调用）到达时记一个段事件：首个 token 时间
 	for {
 		select {
 		case <-ctx.Done():
-			endFailed(span, ctx.Err(), nil)
+			// 被打断的也记账：适配层收到取消后会留下带已知用量的一块再关通道
+			usage := DrainUsage(in, drainAfterCancel)
+			endFailed(span, ctx.Err(), usage)
+			select {
+			case out <- &Chunk{Type: ChunkError, Error: ctx.Err(), Usage: usage}:
+			default:
+			}
 			return
 		case chunk, ok := <-in:
 			if !ok {
@@ -105,6 +113,10 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 				endFailed(span, chunk.Error, chunk.Usage)
 				SendChunk(ctx, out, chunk)
 				return
+			}
+			if first && (chunk.Type == ChunkText || chunk.Type == ChunkToolCall) {
+				span.AddEvent(apm.AtlHyperEventFirstChunk)
+				first = false
 			}
 			if !SendChunk(ctx, out, chunk) {
 				endFailed(span, ctx.Err(), nil)
@@ -138,4 +150,27 @@ func endFailed(span trace.Span, err error, usage *Usage) {
 	span.SetAttributes(attribute.String(apm.AttrErrorType, string(kind)))
 	span.SetStatus(codes.Error, string(kind))
 	span.End()
+}
+
+// drainAfterCancel 取消后最多等适配层这么久（它收到取消就关通道，HTTP 请求随取消中断）
+const drainAfterCancel = 2 * time.Second
+
+// DrainUsage 取消之后读完流里剩下的块（最多等 wait），返回最后带着的用量；没有时为 nil
+func DrainUsage(in <-chan *Chunk, wait time.Duration) *Usage {
+	var usage *Usage
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
+	for {
+		select {
+		case chunk, ok := <-in:
+			if !ok {
+				return usage
+			}
+			if chunk != nil && chunk.Usage != nil {
+				usage = chunk.Usage
+			}
+		case <-timer.C:
+			return usage
+		}
+	}
 }

@@ -258,6 +258,27 @@ const (
 	ActionViewIncident = "view_incident" // target.ref = 事件编号
 	ActionViewSLO      = "view_slo"      // target.ref = 入口域名
 	ActionViewError    = "view_error"    // target.ref = 错误的指纹
+	ActionViewAICall   = "view_ai_call"  // target.ref = 服务/traceId/spanId（AI 应用的一次调用）
+)
+
+// 运行时页签（S2）与 AI 应用（S5）：结论随各自的接口给（ServiceRuntime.insight、GenAIUses.insight）
+const (
+	ScopeRuntime = "service.runtime"
+	ScopeAIApps  = "aiapps"
+
+	CodeRuntimePoolSaturated  = "runtime.pool_saturated"  // {pool, pending}
+	CodeRuntimeSaturatedSince = "runtime.saturated_since" // {at}
+	CodeRuntimePoolBusy       = "runtime.pool_busy"       // {pool, used, max}
+	CodeRuntimeOK             = "runtime.ok"              // {}
+	CodeRuntimeGoroutines     = "runtime.goroutines"      // {count}：协程（线程）大约几个
+	CodeRuntimePoolsOK        = "runtime.pools_ok"        // {}
+	CodeRuntimePoolsNone      = "runtime.pools_none"      // {}
+
+	CodeAIAppsNone      = "aiapps.none"      // {}
+	CodeAIAppsTotal     = "aiapps.total"     // {calls, tokens, service, useKey, heavyTokens}
+	CodeAIAppsErrors    = "aiapps.errors"    // {count, reasonCode}
+	CodeAIAppsOK        = "aiapps.ok"        // {}
+	CodeAIAppsTruncated = "aiapps.truncated" // {calls}
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -297,5 +318,8 @@ func AllCodes() []string {
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop,
 		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
+		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
+		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
+		CodeAIAppsNone, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

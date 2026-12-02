@@ -240,6 +240,9 @@ go run main.go
 | `MASTER_AGENT_AUTH_MODE` | No | `warn` | Agent token authentication: `off` / `warn` (accept requests without a valid token, log a warning) / `enforce` (reject them). Any other value fails startup |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | No | `256` | Maximum size of a single snapshot in MB (applies before and after decompression) |
 | `MASTER_LOG_LEVEL` | No | `info` | Log level |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | No | - | OTLP endpoint for AtlHyper's own traces and runtime metrics (standard OpenTelemetry variable). When unset, AtlHyper itself does not appear under "AI apps" or in a service's "Runtime" tab |
+| `MASTER_PPROF_PORT` | No | `0` | Port serving only `/debug/pprof/`, so the Agent can capture profiles of the Master on demand; `0` disables it |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | No | - | Private repositories (`owner/repo`, comma-separated) the AI's GitHub tools may read; empty = public repositories only. Do not list repositories that hold credentials |
 
 #### Agent Environment Variables
 
@@ -249,6 +252,9 @@ go run main.go
 | `AGENT_MASTER_TOKEN` | Yes | - | Cluster token issued by Master (Admin → cluster registry). Sent as `Authorization: Bearer` on every request; the Agent refuses to start without it. Treat as a credential |
 | `AGENT_CLUSTER_ID` | No | Auto-detected | Unique cluster identifier (defaults to kube-system UID) |
 | `AGENT_CLICKHOUSE_DSN` | No | - | ClickHouse connection URL (enables OTel queries) |
+| `AGENT_PROBE_INTERVAL` | No | `30s` | How often the external prober checks which domains are due (each domain's own interval is configured in Master, minimum 30s) |
+| `AGENT_PROBE_TIMEOUT` | No | `10s` | Upper bound of one probe |
+| `AGENT_PROBE_CONFIG_INTERVAL` | No | `60s` | How often the Agent pulls probe settings from Master and re-reads the routes |
 
 ---
 

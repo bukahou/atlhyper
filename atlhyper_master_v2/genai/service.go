@@ -59,7 +59,7 @@ func (s *Service) query(ctx context.Context, clusterID string, p command.QueryTr
 }
 
 // Uses 时间范围里的汇总、每个时间桶、按用途、出错原因，加上到 to 为止最近 7 天每天的 token
-func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time) (*model.GenAIUses, error) {
+func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time, filter model.GenAIUsesFilter) (*model.GenAIUses, error) {
 	var calls apm.GenAICallList
 	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Limit: summaryLimit}, usesTTL, &calls); err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time
 	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAIUses, TimeWindow: window(dayStart, to)}, dailyTTL, &daily); err != nil {
 		return nil, err
 	}
-	out := BuildUses(&calls, daily, from, to)
+	out := BuildUses(&calls, daily, from, to, filter)
 	return &out, nil
 }
 

@@ -34,6 +34,10 @@ func ReadStream(ctx context.Context, stream <-chan *Chunk, onText func(string)) 
 	for {
 		select {
 		case <-ctx.Done():
+			// 被打断的这一轮也记账：读走剩下的块里带的用量
+			if u := DrainUsage(stream, drainAfterCancel); u != nil {
+				result.Usage = u
+			}
 			return finish(ctx.Err())
 		case chunk, ok := <-stream:
 			if !ok {

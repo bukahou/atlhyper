@@ -109,3 +109,55 @@ func TestTracedClient_ClosedWithoutDone(t *testing.T) {
 		t.Error("记未完成")
 	}
 }
+
+// 第一块回答到达时记一个段事件（只记一次）：AI 应用页的「首个 token 时间」由它算
+func TestTracedClient_FirstChunkEvent(t *testing.T) {
+	c, rec := tracedFor(&scripted{chunks: []*Chunk{
+		{Type: ChunkText, Content: "好"}, {Type: ChunkText, Content: "的"},
+		{Type: ChunkDone, FinishReason: FinishStop, Usage: &Usage{InputTokens: 10, OutputTokens: 2}},
+	}})
+	stream, err := c.ChatStream(context.Background(), &Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadStream(context.Background(), stream, nil); err != nil {
+		t.Fatal(err)
+	}
+	events := rec.Ended()[0].Events()
+	if len(events) != 1 || events[0].Name != apm.AtlHyperEventFirstChunk {
+		t.Errorf("只记一次首块事件：%+v", events)
+	}
+}
+
+// cancelling 先给一段文字，等调用方取消后留下带输入用量的一块再关通道（同 Claude 适配层）
+type cancelling struct{}
+
+func (cancelling) ChatStream(ctx context.Context, _ *Request) (<-chan *Chunk, error) {
+	ch := make(chan *Chunk, 4)
+	go func() {
+		defer close(ch)
+		ch <- &Chunk{Type: ChunkText, Content: "半"}
+		<-ctx.Done()
+		ch <- &Chunk{Type: ChunkError, Error: ctx.Err(), Usage: &Usage{InputTokens: 1200}}
+	}()
+	return ch, nil
+}
+func (cancelling) Close() error { return nil }
+
+// 用户点停止：这一轮已用的输入照样记进段与读取结果（被打断的也记账）
+func TestTracedClient_CancelKeepsUsage(t *testing.T) {
+	c, rec := tracedFor(cancelling{})
+	ctx, cancel := context.WithCancel(context.Background())
+	stream, err := c.ChatStream(ctx, &Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := ReadStream(ctx, stream, func(string) { cancel() })
+	if !errors.Is(err, context.Canceled) || res.Usage == nil || res.Usage.InputTokens != 1200 {
+		t.Errorf("读取结果应带用量：%+v %v", res.Usage, err)
+	}
+	spans := rec.Ended()
+	if len(spans) != 1 || attrs(spans[0])[apm.GenAIAttrInputTokens].AsInt64() != 1200 {
+		t.Errorf("段上应记下用量：%v", spans)
+	}
+}

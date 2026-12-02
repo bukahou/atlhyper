@@ -6,6 +6,18 @@ import type { InsightCode } from "@/api/insight";
 export const insightZh = {
   // 少一个或多一个代码都编译不过（与生成的 InsightCode 对齐）
   codes: {
+    "runtime.pool_saturated": "连接池「{pool}」占满了，{pending} 个请求在排队等连接。",
+    "runtime.saturated_since": "从 {at} 起一直这样。",
+    "runtime.pool_busy": "连接池「{pool}」快用满了：{used} / {max}。",
+    "runtime.ok": "运行时一切正常。",
+    "runtime.goroutines": "协程（线程）{count} 个左右，",
+    "runtime.pools_ok": "连接池都有余量。",
+    "runtime.pools_none": "没有报连接池。",
+    "aiapps.none": "这段时间没有服务调用大模型。",
+    "aiapps.total": "这段时间一共调了 {calls} 次、用了 {tokens} token；单次最重的是 {service} · {useKey}，用了 {heavyTokens} token。",
+    "aiapps.errors": "有 {count} 次出错，最多的原因是「{reasonCode}」。",
+    "aiapps.ok": "都没有出错。",
+    "aiapps.truncated": "调用太多，只统计了最新的 {calls} 次。",
     "infra.offline": "{offline} 个节点离线（共 {total} 个）。",
     "infra.memory_tight": "{total} 个节点都在线，{node} 内存吃紧。",
     "infra.disk": "{total} 个节点都在线，{node} 的磁盘要注意。",
@@ -204,6 +216,7 @@ export const insightZh = {
     view_incident: "查看",
     view_slo: "看这个入口",
     view_error: "看最多的一种",
+    view_ai_call: "看这一次",
   },
   unavailable: "AtlHyper 现在还说不出这一页的结论。",
 };

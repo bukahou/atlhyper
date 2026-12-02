@@ -26,8 +26,8 @@ type agentSpan struct {
 	span trace.Span
 }
 
-// startAgentSpan 开始一次 invoke_agent；conversationID 为 0 时不记会话编号
-func startAgentSpan(ctx context.Context, agent string, cfg llm.Config, conversationID int64) (context.Context, *agentSpan) {
+// startAgentSpan 开始一次 invoke_agent；conversationID 为 0 时不记会话编号，incidentID 为空时不记事件编号
+func startAgentSpan(ctx context.Context, agent string, cfg llm.Config, conversationID int64, incidentID string) (context.Context, *agentSpan) {
 	kv := []attribute.KeyValue{
 		attribute.String(apm.GenAIAttrOperationName, apm.GenAIOpInvokeAgent),
 		attribute.String(apm.GenAIAttrAgentName, agent),
@@ -36,6 +36,9 @@ func startAgentSpan(ctx context.Context, agent string, cfg llm.Config, conversat
 	}
 	if conversationID > 0 {
 		kv = append(kv, attribute.String(apm.GenAIAttrConversationID, strconv.FormatInt(conversationID, 10)))
+	}
+	if incidentID != "" {
+		kv = append(kv, attribute.String(apm.AtlHyperAttrIncidentID, incidentID))
 	}
 	ctx, span := tracer.Start(ctx, apm.GenAIOpInvokeAgent+" "+agent, trace.WithSpanKind(trace.SpanKindInternal), trace.WithAttributes(kv...))
 	return ctx, &agentSpan{span: span}

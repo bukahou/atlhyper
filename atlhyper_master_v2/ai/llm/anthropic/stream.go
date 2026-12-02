@@ -64,7 +64,7 @@ func pumpStream(ctx context.Context, stream messageEventStream, ch chan<- *llm.C
 			continue
 		}
 		if text, ok := delta.Delta.AsAny().(anthropicsdk.TextDelta); ok && text.Text != "" {
-			if !emit(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}) {
+			if !emitWithUsage(ctx, ch, &llm.Chunk{Type: llm.ChunkText, Content: text.Text}, usageOf(message.Usage)) {
 				return
 			}
 		}
@@ -126,12 +126,17 @@ func finishReasonOf(r anthropicsdk.StopReason) llm.FinishReason {
 
 // emit 发出一块；调用方取消时放弃，并在缓冲区有空位时留下取消原因
 func emit(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk) bool {
+	return emitWithUsage(ctx, ch, chunk, chunk.Usage)
+}
+
+// emitWithUsage 同 emit；取消时留下的那一块带上 usage（message_start 已给出的输入用量：被打断的调用也计费）
+func emitWithUsage(ctx context.Context, ch chan<- *llm.Chunk, chunk *llm.Chunk, usage *llm.Usage) bool {
 	select {
 	case ch <- chunk:
 		return true
 	case <-ctx.Done():
 		select {
-		case ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err()}:
+		case ch <- &llm.Chunk{Type: llm.ChunkError, Error: ctx.Err(), Usage: usage}:
 		default:
 		}
 		return false

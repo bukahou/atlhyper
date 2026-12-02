@@ -33,6 +33,8 @@ export function SelectedStepCard({ call, step }: { call: GenAICall; step: GenAIS
       rows.push([s.output, step.tokens.reasoning > 0 ? fill(s.outputVal, { n: grouped(step.tokens.output), r: grouped(step.tokens.reasoning) }) : fill(s.outputPlain, { n: grouped(step.tokens.output) })]);
     }
     rows.push([s.duration, <b key="d">{text.duration(step.durationMs)}</b>]);
+    // 首个 token 时间：服务在段上记了第一块回答的时刻才有
+    if (step.firstTokenMs !== null) rows.push([s.firstToken, text.duration(step.firstTokenMs)]);
     if (step.finishReason) rows.push([s.finish, c.finish[step.finishReason] ?? step.finishReason]);
     if (step.failed) rows.push([s.reason, text.reason(step.reason || "other")]);
   }
