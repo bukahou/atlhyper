@@ -443,6 +443,7 @@ func NewMaster() (*Master, error) {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
 		toolDeps.GitHub = ghClient
 		toolDeps.GitHubScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
+		toolDeps.RepoServices = svc // 调查时按服务找对应的仓库
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案

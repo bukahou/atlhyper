@@ -4,6 +4,7 @@
 package tools
 
 import (
+	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"time"
 
@@ -61,4 +62,11 @@ type Deps struct {
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
+	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
+	RepoServices RepoServiceLister
+}
+
+// RepoServiceLister 仓库与服务的全部对应（service.Query 满足）
+type RepoServiceLister interface {
+	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
 }
