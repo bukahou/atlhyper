@@ -6,7 +6,7 @@ const budget: RoleBudget = {
   role: "analysis", dailyInputTokenLimit: 0, dailyOutputTokenLimit: 0, dailyCallLimit: 20,
   dailyInputTokensUsed: 1, dailyOutputTokensUsed: 1, dailyCallsUsed: 1,
   monthlyInputTokenLimit: 2_000_000, monthlyOutputTokenLimit: 0, monthlyCallLimit: 200,
-  monthlyInputTokensUsed: 5, monthlyOutputTokensUsed: 5, monthlyCallsUsed: 5,
+  monthlyInputTokensUsed: 5, monthlyOutputTokensUsed: 5, monthlyCallsUsed: 5, monthlyInputTone: "", monthlyOutputTone: "",
   autoTriggerMinSeverity: "high", autoTriggerMode: "auto", fallbackProviderId: 3, provider: null,
 };
 

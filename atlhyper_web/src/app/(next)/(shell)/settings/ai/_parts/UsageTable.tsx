@@ -10,12 +10,11 @@ import { LockedAction } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 import { roleName, roleWhen } from "./role-text";
 
-/** 用量 / 上限的量条；上限 0 = 不限，不画比例 */
-function UsedOf({ used, limit, label, unlimited }: { used: number; limit: number; label: string; unlimited: string }) {
+/** 用量 / 上限的量条；上限 0 = 不限，不画比例。配色由后端给（提醒门槛只在后端） */
+function UsedOf({ used, limit, label, unlimited, tone }: { used: number; limit: number; label: string; unlimited: string; tone: RoleBudget["monthlyInputTone"] }) {
   const pct = limit > 0 ? (used / limit) * 100 : 0;
-  const tone = pct >= 90 ? "crit" : pct >= 70 ? "warn" : "";
   return (
-    <MeterValue value={pct} tone={tone}>
+    <MeterValue value={pct} tone={tone || undefined}>
       {`${label} ${compactNumber(used)} / ${limit > 0 ? compactNumber(limit) : unlimited}`}
     </MeterValue>
   );
@@ -61,8 +60,8 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
             model: b.provider ? <span className="mono">{b.provider.model}</span> : <span className="mut2">{a.notAssigned}</span>,
             tokens: (
               <span className="stack">
-                <UsedOf used={b.monthlyInputTokensUsed} limit={b.monthlyInputTokenLimit} label={a.input} unlimited={a.unlimited} />
-                <UsedOf used={b.monthlyOutputTokensUsed} limit={b.monthlyOutputTokenLimit} label={a.output} unlimited={a.unlimited} />
+                <UsedOf used={b.monthlyInputTokensUsed} limit={b.monthlyInputTokenLimit} label={a.input} unlimited={a.unlimited} tone={b.monthlyInputTone} />
+                <UsedOf used={b.monthlyOutputTokensUsed} limit={b.monthlyOutputTokenLimit} label={a.output} unlimited={a.unlimited} tone={b.monthlyOutputTone} />
               </span>
             ),
             calls: <span className="num">{`${grouped(b.monthlyCallsUsed)} / ${b.monthlyCallLimit > 0 ? grouped(b.monthlyCallLimit) : a.unlimited}`}</span>,

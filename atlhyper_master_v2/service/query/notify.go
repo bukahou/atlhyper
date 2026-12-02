@@ -4,6 +4,7 @@ package query
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -141,7 +142,34 @@ func (q *NotifyQuery) ListNotifyRules(ctx context.Context) ([]model.NotifyRule, 
 	if err != nil {
 		return nil, err
 	}
-	return convert.NotifyRuleItems(rules), nil
+	items := convert.NotifyRuleItems(rules)
+	if err := q.withRuleReceivers(ctx, items); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// withRuleReceivers 给规则补上接收人的名字与类型；已删除的接收人列进 MissingReceiverIDs
+func (q *NotifyQuery) withRuleReceivers(ctx context.Context, rules []model.NotifyRule) error {
+	receivers, err := q.notify.Receivers.List(ctx)
+	if err != nil {
+		return fmt.Errorf("读接收人: %w", err)
+	}
+	byID := make(map[int64]model.NotifyReceiverRef, len(receivers))
+	for _, r := range receivers {
+		byID[r.ID] = convert.NotifyReceiverRef(r)
+	}
+	for i := range rules {
+		rules[i].Receivers, rules[i].MissingReceiverIDs = []model.NotifyReceiverRef{}, []int64{}
+		for _, id := range rules[i].ReceiverIDs {
+			if ref, ok := byID[id]; ok {
+				rules[i].Receivers = append(rules[i].Receivers, ref)
+			} else {
+				rules[i].MissingReceiverIDs = append(rules[i].MissingReceiverIDs, id)
+			}
+		}
+	}
+	return nil
 }
 
 // GetNotifyRule 单条路由规则；不存在时返回 (nil, nil)
@@ -150,8 +178,11 @@ func (q *NotifyQuery) GetNotifyRule(ctx context.Context, id int64) (*model.Notif
 	if err != nil || rule == nil {
 		return nil, err
 	}
-	item := convert.NotifyRuleItem(rule)
-	return &item, nil
+	items := []model.NotifyRule{convert.NotifyRuleItem(rule)}
+	if err := q.withRuleReceivers(ctx, items); err != nil {
+		return nil, err
+	}
+	return &items[0], nil
 }
 
 // ListNotifySilences 静默列表（开始时间新的在前）。state 为 pending / active / expired 时只返回该状态的，空 = 全部

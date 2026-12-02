@@ -598,6 +598,8 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 			MonthlyInputTokensUsed:  b.MonthlyInputTokensUsed,
 			MonthlyOutputTokensUsed: b.MonthlyOutputTokensUsed,
 			MonthlyCallsUsed:        b.MonthlyCallsUsed,
+			MonthlyInputTone:        usageTone(b.MonthlyInputTokensUsed, b.MonthlyInputTokenLimit),
+			MonthlyOutputTone:       usageTone(b.MonthlyOutputTokensUsed, b.MonthlyOutputTokenLimit),
 			AutoTriggerMinSeverity:  b.AutoTriggerMinSeverity,
 			AutoTriggerMode:         b.AutoTriggerMode,
 			ScheduleStartTime:       b.ScheduleStartTime,
@@ -634,10 +636,13 @@ type RoleBudgetResponse struct {
 	MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
 	MonthlyCallLimit        int `json:"monthlyCallLimit"`
 	// 月消耗
-	MonthlyInputTokensUsed  int    `json:"monthlyInputTokensUsed"`
-	MonthlyOutputTokensUsed int    `json:"monthlyOutputTokensUsed"`
-	MonthlyCallsUsed        int    `json:"monthlyCallsUsed"`
-	MonthlyResetAt          string `json:"monthlyResetAt,omitempty"`
+	MonthlyInputTokensUsed  int `json:"monthlyInputTokensUsed"`
+	MonthlyOutputTokensUsed int `json:"monthlyOutputTokensUsed"`
+	MonthlyCallsUsed        int `json:"monthlyCallsUsed"`
+	// 月用量的配色（门槛在后端）：crit / warn / 空串；上限 0 = 不限，不标
+	MonthlyInputTone  string `json:"monthlyInputTone"`
+	MonthlyOutputTone string `json:"monthlyOutputTone"`
+	MonthlyResetAt    string `json:"monthlyResetAt,omitempty"`
 	// 配置
 	AutoTriggerMinSeverity string `json:"autoTriggerMinSeverity"`
 	AutoTriggerMode        string `json:"autoTriggerMode"`
@@ -646,6 +651,27 @@ type RoleBudgetResponse struct {
 	FallbackProviderID     *int64 `json:"fallbackProviderId"`
 	// Provider 现在持有这个用途的模型；没分配为 null
 	Provider *assignedProvider `json:"provider"`
+}
+
+// 用量的提醒门槛（占月上限的比例）：到这一线页面标黄 / 标红
+const (
+	usageWarnRatio = 0.7
+	usageCritRatio = 0.9
+)
+
+// usageTone 用量占上限的配色：crit / warn / 空串；上限 0 = 不限，不标
+func usageTone(used, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	r := float64(used) / float64(limit)
+	switch {
+	case r >= usageCritRatio:
+		return "crit"
+	case r >= usageWarnRatio:
+		return "warn"
+	}
+	return ""
 }
 
 type roleBudgetListResponse struct {

@@ -9407,7 +9407,7 @@ components:
     NotifyRule:
       type: object
       additionalProperties: false
-      required: [id, name, position, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, createdAt, updatedAt]
+      required: [id, name, position, enabled, clusterIds, sources, minSeverity, receiverIds, groupWaitSeconds, groupIntervalSeconds, repeatIntervalSeconds, createdAt, updatedAt, receivers, missingReceiverIds]
       properties:
         id:
           type: integer
@@ -9429,6 +9429,16 @@ components:
         minSeverity:
           type: string
           enum: [low, medium, high, critical]
+        receivers:
+          type: array
+          description: 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里
+          items:
+            $ref: '#/components/schemas/NotifyReceiverRef'
+        missingReceiverIds:
+          type: array
+          description: 规则里指向、但已被删除的接收人
+          items:
+            type: integer
         receiverIds:
           type: array
           items:
@@ -12472,7 +12482,7 @@ components:
     AIRoleBudget:
       type: object
       additionalProperties: false
-      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider]
+      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
       properties:
         role:
           type: string
@@ -12501,6 +12511,13 @@ components:
           type: integer
         monthlyOutputTokensUsed:
           type: integer
+        monthlyInputTone:
+          type: string
+          enum: [crit, warn, '']
+          description: 月输入用量的配色（占上限 ≥ 90% crit、≥ 70% warn，门槛在后端）；不限时为空串
+        monthlyOutputTone:
+          type: string
+          enum: [crit, warn, '']
         monthlyCallsUsed:
           type: integer
         monthlyResetAt:

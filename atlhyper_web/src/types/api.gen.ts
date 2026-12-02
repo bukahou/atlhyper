@@ -4326,6 +4326,10 @@ export interface components {
             sources: ("incident" | "heartbeat" | "k8s_event" | "probe")[];
             /** @enum {string} */
             minSeverity: "low" | "medium" | "high" | "critical";
+            /** @description 这些接收人的名字与类型（后端补上，页面直接显示）；已删除的不在这里 */
+            receivers: components["schemas"]["NotifyReceiverRef"][];
+            /** @description 规则里指向、但已被删除的接收人 */
+            missingReceiverIds: number[];
             receiverIds: number[];
             groupWaitSeconds: number | null;
             groupIntervalSeconds: number | null;
@@ -5752,6 +5756,13 @@ export interface components {
             monthlyCallLimit: number;
             monthlyInputTokensUsed: number;
             monthlyOutputTokensUsed: number;
+            /**
+             * @description 月输入用量的配色（占上限 ≥ 90% crit、≥ 70% warn，门槛在后端）；不限时为空串
+             * @enum {string}
+             */
+            monthlyInputTone: "crit" | "warn" | "";
+            /** @enum {string} */
+            monthlyOutputTone: "crit" | "warn" | "";
             monthlyCallsUsed: number;
             monthlyResetAt?: string;
             /** @enum {string} */
