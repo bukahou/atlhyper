@@ -200,7 +200,7 @@ func BuildContent(cs *apm.GenAICallSpans) (*model.GenAIContent, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := &model.GenAIContent{Captured: cs.ContentCaptured, Steps: []model.GenAIContentStep{}}
+	out := &model.GenAIContent{Captured: cs.ContentCaptured, Steps: []model.GenAIContentStep{}, Truncated: cs.ContentTruncated}
 	if !cs.ContentCaptured {
 		return out, nil
 	}

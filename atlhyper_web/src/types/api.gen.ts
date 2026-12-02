@@ -5544,6 +5544,8 @@ export interface components {
         GenAIContent: {
             captured: boolean;
             steps: components["schemas"]["GenAIContentStep"][];
+            /** @description 内容太多，后面几轮没取（每项内容另有字数上限） */
+            truncated: boolean;
         };
         ConditionInput: {
             clusterId: string;
@@ -11964,13 +11966,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2SLODomainsResponseV2"];
                 };
             };
-            /** @description 窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
         };
@@ -11999,13 +12001,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2SLODomainHistoryResponse"];
                 };
             };
-            /** @description 缺 host，或窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -12043,13 +12045,13 @@ export interface operations {
                     "application/json": components["schemas"]["SLOV2LatencyDistributionResponse"];
                 };
             };
-            /** @description 缺 domain，或窗口不认识 */
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 domain，或窗口不认识 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -12082,6 +12084,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SLOV2SLOTargetResponse"][];
+                };
+            };
+            /** @description 缺 cluster_id（code = invalid_params） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */

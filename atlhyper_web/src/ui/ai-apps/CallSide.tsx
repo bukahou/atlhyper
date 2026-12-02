@@ -81,6 +81,7 @@ function ContentBlock({ call }: { call: GenAICall }) {
                   <div className="codeblk wrapblk">{`${ct.output}\n${st.outputMessages || ct.empty}`}</div>
                 </div>
               ))}
+              {data.truncated && <p className="xs mut2">{ct.truncated}</p>}
             </>
           )}
         </QueryBlock>

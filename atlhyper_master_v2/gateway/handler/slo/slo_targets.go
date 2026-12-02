@@ -55,7 +55,6 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
 		handler.WriteInternalError(w, "保存 SLO 目标失败", err)
 		return

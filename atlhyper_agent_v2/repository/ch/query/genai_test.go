@@ -48,12 +48,12 @@ func TestGenAIWindows_OuterWider(t *testing.T) {
 
 func TestBuildGenAICallSpansQuery_Content(t *testing.T) {
 	without := buildGenAICallSpansQuery(false)
-	if strings.Contains(without, "substring("+spanAttr(apm.GenAIAttrInputMessages)) {
+	if strings.Contains(without, "substringUTF8("+spanAttr(apm.GenAIAttrInputMessages)) {
 		t.Error("不查内容时不取提示词和回答")
 	}
 	with := buildGenAICallSpansQuery(true)
-	if !strings.Contains(with, "substring("+spanAttr(apm.GenAIAttrOutputMessages)+", 1, 32768)") {
-		t.Error("查内容时每项截到上限")
+	if !strings.Contains(with, "substringUTF8("+spanAttr(apm.GenAIAttrOutputMessages)+", 1, 16384)") {
+		t.Error("查内容时每项按字符截到上限")
 	}
 	if !strings.Contains(without, "LIMIT 500") || !strings.Contains(without, "WHERE TraceId = ? AND ServiceName = ?") {
 		t.Error("只看这条链路里这个服务的段，有上限")
@@ -67,5 +67,23 @@ func TestParseFinishReasons(t *testing.T) {
 	}
 	if got := parseFinishReasons(nil); len(got) != 0 || got == nil {
 		t.Errorf("没有时为空数组：%v", got)
+	}
+}
+
+// 内容合计超过上限：后面的段不带内容并标出来，前面的照给
+func TestCapGenAIContent(t *testing.T) {
+	out := &apm.GenAICallSpans{Spans: []apm.GenAISpan{
+		{SpanID: "a", InputMessages: strings.Repeat("x", 6)},
+		{SpanID: "b"},
+		{SpanID: "c", OutputMessages: strings.Repeat("y", 3)},
+		{SpanID: "d", SystemInstructions: "z"},
+	}}
+	capGenAIContent(out, 8)
+	if out.Spans[0].InputMessages == "" || out.Spans[2].OutputMessages != "" || out.Spans[3].SystemInstructions != "z" || !out.ContentTruncated {
+		t.Errorf("%+v", out)
+	}
+	small := &apm.GenAICallSpans{Spans: []apm.GenAISpan{{InputMessages: "x"}}}
+	if capGenAIContent(small, 8); small.ContentTruncated {
+		t.Error("没超过不标")
 	}
 }

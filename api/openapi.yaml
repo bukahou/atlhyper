@@ -12054,6 +12054,7 @@ components:
       required:
       - captured
       - steps
+      - truncated
       properties:
         captured:
           type: boolean
@@ -12061,6 +12062,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GenAIContentStep'
+        truncated:
+          type: boolean
+          description: 内容太多，后面几轮没取（每项内容另有字数上限）
     ConditionInput:
       type: object
       additionalProperties: false
