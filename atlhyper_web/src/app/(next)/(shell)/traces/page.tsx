@@ -45,7 +45,9 @@ export default function TracesPage() {
   const service = picked || overview.data?.service || "";
   const insight = useQuery(insightQuery("traces", clusterId, picked));
   const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
-  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read")));
+  const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
+  // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
+  const noService = overview.data !== undefined && service === "";
   const units = t.ui.services.units;
   return (
     <main className="content">
@@ -100,7 +102,7 @@ export default function TracesPage() {
                 <span><i className="crit" />{s.scatter.error}</span>
               </div>
             </div>
-            <QueryBlock query={traces} requireCluster>
+            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock query={traces} requireCluster>
               {(d) => (
                 <Scatter
                   points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
@@ -110,13 +112,13 @@ export default function TracesPage() {
                   onPick={(id) => router.push(paths.trace(id))}
                 />
               )}
-            </QueryBlock>
+            </QueryBlock>}
           </section>
-          <TraceCompare query={compare} />
+          <TraceCompare query={compare} noService={noService} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
-            <QueryBlock query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
+            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
               {(d) => <TraceTable traces={d.traces} />}
-            </QueryBlock>
+            </QueryBlock>}
           </Card>
         </>
       )}

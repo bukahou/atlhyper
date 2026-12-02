@@ -8,16 +8,17 @@ import type { CorrelationResult } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { Meter } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Card, Empty } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
-export function TraceCompare({ query }: { query: UseQueryResult<CorrelationResult | null> }) {
+/** noService：这段时间没有带链路的服务，不查、直接显示空状态（否则查询一直不发，卡在加载） */
+export function TraceCompare({ query, noService }: { query: UseQueryResult<CorrelationResult | null>; noService?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.traces.compare;
   const d = query.data;
   return (
     <Card title={s.title} aside={d ? <span>{fill(s.counts, { slow: d.foregroundCount, fast: d.backgroundCount })}</span> : undefined} className="c5" pad>
-      <QueryBlock query={query} requireCluster isEmpty={(x) => !x || x.items.length === 0} empty={s.empty}>
+      {noService ? <Empty>{s.empty}</Empty> : <QueryBlock query={query} requireCluster isEmpty={(x) => !x || x.items.length === 0} empty={s.empty}>
         {(x) => x && (
           <>
             <div className="legend" style={{ marginBottom: 8 }}>
@@ -34,7 +35,7 @@ export function TraceCompare({ query }: { query: UseQueryResult<CorrelationResul
             {x.lowSample && <p className="xs mut2">{s.lowSample}</p>}
           </>
         )}
-      </QueryBlock>
+      </QueryBlock>}
     </Card>
   );
 }
