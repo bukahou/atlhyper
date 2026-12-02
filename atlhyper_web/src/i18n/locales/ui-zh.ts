@@ -61,6 +61,7 @@ export const uiZh = {
   },
   time: {
     ago: { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" },
+    span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
   },
   levels: {
     guest: "访客",

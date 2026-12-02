@@ -61,6 +61,7 @@ export const uiJa: UiTranslations = {
   },
   time: {
     ago: { justNow: "たった今", seconds: "{n} 秒前", minutes: "{n} 分前", hours: "{n} 時間前", days: "{n} 日前" },
+    span: { minutes: "{n} 分", hours: "{n} 時間", days: "{n} 日" },
   },
   levels: {
     guest: "ゲスト",
