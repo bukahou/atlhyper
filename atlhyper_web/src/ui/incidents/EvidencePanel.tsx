@@ -68,8 +68,11 @@ export function EvidencePanel({ incidentId, lane, name }: { incidentId: string; 
                   ) : (
                     <dl>
                       {s.rows.map((r, j) => (
-                        <div key={j} className={tone(r.tone)}>
-                          <dt>{text(r.label)}</dt>
+                        <div key={j}>
+                          <dt>
+                            {tone(r.tone) && <Dot tone={tone(r.tone)} />}
+                            {text(r.label)}
+                          </dt>
                           <dd className="num">{value(r)}</dd>
                         </div>
                       ))}

@@ -3380,7 +3380,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -9974,13 +9974,13 @@ export interface operations {
                     "application/json": components["schemas"]["ProbeTargetView"];
                 };
             };
-            /** @description 配置不合格 */
+            /** @description 某一项不合格（FieldError：field 为 path / expect / intervalSeconds / failAfter，problem 为 not_absolute / double_slash / too_long / bad_char / not_allowed / out_of_range）；缺字段、域名不合格或请求体不是 JSON（ViewError） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ViewError"];
                 };
             };
             /** @description 这个集群没有这个对外域名 */
@@ -11183,6 +11183,15 @@ export interface operations {
             };
             /** @description 档位越界、白名单写错、3 档却没有白名单 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 深度分析还没有分配模型（analysis_not_configured），先在设置 · AI 里分配 */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

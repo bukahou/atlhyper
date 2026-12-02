@@ -25,6 +25,8 @@ var (
 	ErrNotifyReceiverNameTaken = errors.New("接收人名称已存在")
 	// ErrNotifyReceiverNotFound 接收人不存在
 	ErrNotifyReceiverNotFound = errors.New("接收人不存在")
+	// ErrAIRoleBudgetMissing 这个 AI 用途还没有设置（没分配模型）
+	ErrAIRoleBudgetMissing = errors.New("这个 AI 用途还没有设置")
 	// ErrNotifyRuleNotFound 路由规则不存在
 	ErrNotifyRuleNotFound = errors.New("路由规则不存在")
 	// ErrNotifyRuleOrderMismatch 重排给出的 id 不是全部规则的一个排列

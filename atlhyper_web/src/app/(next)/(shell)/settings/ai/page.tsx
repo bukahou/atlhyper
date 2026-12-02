@@ -27,6 +27,7 @@ import { BudgetModal } from "./_parts/BudgetModal";
 import { AutonomyCard, type Level } from "./_parts/AutonomyCard";
 import { LimitsCard } from "./_parts/LimitsCard";
 import { AllowlistModal } from "./_parts/AllowlistModal";
+import { autonomyFailureKey } from "@/lib/autonomy-failure";
 
 type Dialog =
   | { kind: "provider"; editing: AIProvider | null }
@@ -102,7 +103,7 @@ export default function AISettingsPage() {
                   toast(a.autonomy.savedToast);
                   close();
                 },
-                onError: () => toast.error(a.autonomy.failed),
+                onError: (e) => toast.error(a.autonomy[autonomyFailureKey(e)]),
               },
             )
           }

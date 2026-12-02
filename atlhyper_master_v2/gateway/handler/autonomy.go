@@ -53,8 +53,10 @@ func (h *AutonomyHandler) Put(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, model.ErrAutonomyInvalid):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, model.ErrAnalysisNotConfigured):
+		WriteViewError(w, http.StatusConflict, CodeAnalysisNotConfigured, err.Error())
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "保存档位失败")
+		WriteInternalError(w, "保存档位失败", err)
 	default:
 		WriteJSON(w, http.StatusOK, a)
 	}

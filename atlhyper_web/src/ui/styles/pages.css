@@ -442,7 +442,7 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 .evidence-grid dl div{display:flex;justify-content:space-between;gap:12px;font-size:12.5px}
 .evidence-grid dt{color:var(--fg2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .evidence-grid dd{font-family:var(--f-mono)}
-.evidence-grid dl div.warn dd{color:var(--warn)} .evidence-grid dl div.crit dd{color:var(--crit)}
+.evidence-grid dt .dot{margin-right:6px;vertical-align:middle}
 
 /* AtlHyper 的调查 */
 .inv{display:grid;gap:14px;padding:4px 16px 16px}

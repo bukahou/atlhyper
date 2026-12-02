@@ -27,6 +27,8 @@ const (
 	// CodeBadCredentials 账号或密码不对；CodeAccountLocked 连续输错已锁定（见登录接口）
 	CodeBadCredentials ViewErrorCode = "bad_credentials"
 	CodeAccountLocked  ViewErrorCode = "account_locked"
+	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
+	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

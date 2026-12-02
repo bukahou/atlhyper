@@ -95,8 +95,11 @@ func TestAutonomy_NoAnalysisRole(t *testing.T) {
 	if a, err := s.GetAutonomy(context.Background()); err != nil || a.Level != 1 {
 		t.Errorf("没设置深度分析时按自动（与后台触发的缺省一致）：%+v %v", a, err)
 	}
-	if _, err := s.SetAutonomy(context.Background(), model.AutonomyUpdate{Level: level(2)}, "alice"); err == nil {
-		t.Error("没设置深度分析时不能改档位")
+	if _, err := s.SetAutonomy(context.Background(), model.AutonomyUpdate{Level: level(2)}, "alice"); !errors.Is(err, model.ErrAnalysisNotConfigured) {
+		t.Errorf("没设置深度分析时不能改档位：%v", err)
+	}
+	if a, _ := db.AIAutonomy.Get(context.Background()); !a.UpdatedAt.IsZero() {
+		t.Errorf("什么都不写：%+v", a)
 	}
 }
 

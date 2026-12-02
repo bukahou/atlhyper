@@ -102,6 +102,7 @@ export const uiZh = {
       no_snapshot: "这个集群还没有上报数据",
       bad_credentials: "账号或密码不对",
       account_locked: "账号暂时锁住了",
+      analysis_not_configured: "深度分析还没有分配模型",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -470,6 +471,7 @@ export const uiZh = {
       savedToast: "已保存",
       failed: "没保存成功",
       invalid: "设置不合格：3 档要至少一条白名单，命名空间要写对",
+      noAnalysisModel: "深度分析还没有分配模型：先在「用在哪、用了多少」里给它选一个模型，再改档位",
     },
     limits: {
       title: "限制",

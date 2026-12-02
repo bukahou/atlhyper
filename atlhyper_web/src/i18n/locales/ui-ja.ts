@@ -101,6 +101,7 @@ export const uiJa: UiTranslations = {
       no_snapshot: "このクラスターからはまだデータが届いていません",
       bad_credentials: "アカウントまたはパスワードが正しくありません",
       account_locked: "アカウントは一時的にロックされています",
+      analysis_not_configured: "詳細分析にモデルがまだ割り当てられていません",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -468,6 +469,7 @@ export const uiJa: UiTranslations = {
       savedToast: "保存しました",
       failed: "保存できませんでした",
       invalid: "設定が正しくありません：「自分で実行」には許可リストが 1 件以上必要で、名前空間も正しく書く必要があります",
+      noAnalysisModel: "詳細分析にモデルがまだ割り当てられていません。「用途と使用量」でモデルを選んでから段階を変更してください",
     },
     limits: {
       title: "制限",
