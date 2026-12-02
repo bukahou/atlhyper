@@ -5,7 +5,11 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+
+	"AtlHyper/common/logger"
 )
+
+var handlerLog = logger.Module("Handler")
 
 // WriteJSON 写入 JSON 响应（导出供子包使用）
 func WriteJSON(w http.ResponseWriter, status int, data interface{}) {
@@ -17,6 +21,12 @@ func WriteJSON(w http.ResponseWriter, status int, data interface{}) {
 // WriteError 写入错误响应（导出供子包使用）
 func WriteError(w http.ResponseWriter, status int, message string) {
 	WriteJSON(w, status, map[string]string{"error": message})
+}
+
+// WriteInternalError 服务端出错：原因只进日志，响应只给一句说明（不把库路径、SQL 等内部细节交给看的人）
+func WriteInternalError(w http.ResponseWriter, message string, err error) {
+	handlerLog.Error(message, "err", err)
+	WriteError(w, http.StatusInternalServerError, message)
 }
 
 // writeJSON 包内便捷别名

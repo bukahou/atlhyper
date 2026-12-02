@@ -3,6 +3,7 @@ package aiops
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -19,6 +20,7 @@ type stubIncidentQuery struct {
 	service.Query
 	incidents []*aiops.Incident
 	detail    *aiops.IncidentDetail
+	detailErr error
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
@@ -30,7 +32,7 @@ func (s *stubIncidentQuery) GetAIOpsIncidentCounts(context.Context, string, bool
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
-	return s.detail, nil
+	return s.detail, s.detailErr
 }
 
 func closedWorkloadIncident() aiops.Incident {
@@ -183,5 +185,17 @@ func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
 		if viewer := serve(middleware.RoleViewer, c.path, c.handle, c.pattern); !strings.Contains(viewer, "alice") {
 			t.Errorf("%s 1 级应看得到处理人：%s", c.path, viewer)
 		}
+	}
+}
+
+// 0 级可调的接口出错时不把内部错误原文（库路径、SQL 等）返回给看的人
+func TestIncidentDetail_InternalErrorNotLeaked(t *testing.T) {
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detailErr: errors.New("sqlite: no such column: secret_col in /var/lib/atlhyper/db")})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/aiops/incidents/{id}", h.Detail)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-1", nil))
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "sqlite") || strings.Contains(rec.Body.String(), "/var/lib") {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

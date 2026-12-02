@@ -129,7 +129,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 	detail, err := h.svc.GetAIOpsIncidentDetail(r.Context(), id)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "读取事件详情失败", err)
 		return
 	}
 	if detail == nil {
@@ -162,7 +162,7 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetAIOpsIncidentStats(r.Context(), clusterID, since)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteInternalError(w, "统计事件失败", err)
 		return
 	}
 

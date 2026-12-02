@@ -36,7 +36,7 @@ func (h *SLOHandler) getTargets(w http.ResponseWriter, r *http.Request) {
 	targets, err := h.querySvc.GetSLOTargets(r.Context(), clusterID)
 	if err != nil {
 		sloLog.Error("获取 targets 失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 目标失败")
 		return
 	}
 
@@ -61,7 +61,7 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
 		sloLog.Error("更新 target 失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, err.Error())
+		handler.WriteError(w, http.StatusInternalServerError, "保存 SLO 目标失败")
 		return
 	}
 

@@ -283,7 +283,7 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 	// 从 GitHub API 获取仓库列表
 	repos, err := h.ghClient.ListRepos(r.Context(), inst.InstallationID)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取仓库列表失败: "+err.Error())
+		handler.WriteInternalError(w, "获取仓库列表失败", err)
 		return
 	}
 
