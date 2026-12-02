@@ -2,6 +2,7 @@ package repo_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -53,5 +54,29 @@ func TestActionPlans(t *testing.T) {
 	}
 	if list, _ := db.ActionPlans.List(ctx, database.ActionPlanQuery{IncidentID: "inc-2"}); len(list) != 0 {
 		t.Errorf("别的事件：%d", len(list))
+	}
+}
+
+// 两个方案同一对象：第一个迁到进行中后，第二个再迁到进行中由数据库约束挡下（并发批准的兜底）
+func TestActionPlans_InflightUniquePerTarget(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	for _, id := range []string{"a", "b"} {
+		p := &database.ActionPlan{ID: id, ClusterID: "c1", Source: "investigation", Title: id, ChangeJSON: "{}", CriteriaJSON: "[]",
+			WatchSeconds: 600, Status: "proposed", TargetKey: "data/deployment/db", CreatedAt: at, UpdatedAt: at}
+		if err := db.ActionPlans.Create(ctx, p, database.ActionPlanStep{At: at, Status: "proposed", Actor: "x"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, _ := db.ActionPlans.Get(ctx, "a")
+	a.Status = "executing"
+	if ok, err := db.ActionPlans.Transition(ctx, a, "proposed", database.ActionPlanStep{At: at, Status: "executing", Actor: "alice"}); !ok || err != nil {
+		t.Fatalf("第一个：%v %v", ok, err)
+	}
+	b, _ := db.ActionPlans.Get(ctx, "b")
+	b.Status = "executing"
+	if _, err := db.ActionPlans.Transition(ctx, b, "proposed", database.ActionPlanStep{At: at, Status: "executing", Actor: "bob"}); !errors.Is(err, database.ErrActionPlanTargetBusy) {
+		t.Errorf("第二个应被挡下：%v", err)
 	}
 }

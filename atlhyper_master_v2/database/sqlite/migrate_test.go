@@ -332,3 +332,38 @@ func TestReadSchemaVersion_IsLatestMigration(t *testing.T) {
 		t.Errorf("readSchemaVersion = %d, want %d", got, want)
 	}
 }
+
+// 第 24 版：同一对象同时只能有一个方案在执行 / 观察 / 改回去（数据库兜底并发批准）；在第 23 版、已有方案的库上升级
+func TestMigrate_PlanInflightUnique_ExistingV23Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 23); err != nil {
+		t.Fatalf("迁到第 23 版: %v", err)
+	}
+	insert := func(id, status string) error {
+		_, err := db.Exec(`INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+			VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, ?, 'data/deployment/db', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`, id, status)
+		return err
+	}
+	for id, st := range map[string]string{"p1": "watching", "p2": "proposed", "p3": "failed"} {
+		if err := insert(id, st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got, want := schemaVersion(t, db), latestVersion(t); got != want {
+		t.Errorf("版本 = %d, want %d", got, want)
+	}
+	if err := insert("p4", "proposed"); err != nil {
+		t.Errorf("待批准的不受限：%v", err)
+	}
+	if err := insert("p5", "executing"); !violatesUnique(err) {
+		t.Errorf("同一对象第二个进行中的方案应违反唯一约束：%v", err)
+	}
+}

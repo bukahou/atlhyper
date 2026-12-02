@@ -231,6 +231,9 @@ func (s *PlanService) Approve(ctx context.Context, id, actor string) (*model.Act
 		row.BeforeJSON = string(b)
 	}
 	ok, err := s.repo.Transition(ctx, row, model.PlanProposed, database.ActionPlanStep{At: now, Status: model.PlanExecuting, Actor: actor})
+	if errors.Is(err, database.ErrActionPlanTargetBusy) {
+		return nil, model.ErrPlanTargetBusy // 与上面的计数之间被别人抢先批准了同一对象
+	}
 	if err != nil {
 		return nil, err
 	}

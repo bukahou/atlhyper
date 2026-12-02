@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 )
 
@@ -71,4 +72,9 @@ type ActionPlanDialect interface {
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
 	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
 	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
+	// IsTargetBusy 该错误是否由「同一对象只能有一个进行中的方案」这条约束引起
+	IsTargetBusy(err error) bool
 }
+
+// ErrActionPlanTargetBusy 迁到进行中时，同一对象已有另一个进行中的方案（并发批准时由数据库约束挡下）
+var ErrActionPlanTargetBusy = errors.New("同一对象已有进行中的方案")
