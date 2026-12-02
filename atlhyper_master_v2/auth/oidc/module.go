@@ -89,6 +89,7 @@ func (m *Module) buildFlow(ctx context.Context) (flowHandler, error) {
 		CookiePrefix:    "atlhyper_oidc_",
 		CookiePath:      cookiePath,
 		CookieSecure:    m.cfg.CookieSecure,
+		SafeNext:        isSafeNext,
 		OnAuthenticated: m.onAuthenticated,
 		OnError:         m.onError,
 	})
@@ -182,7 +183,7 @@ func (m *Module) onAuthenticated(_ http.ResponseWriter, r *http.Request, res oid
 	log.Info("OIDC 登录成功", "user_id", user.ID, "username", user.Username, "role", user.Role)
 
 	v := url.Values{"token": {token}}
-	if oidcrp.DefaultSafeNext(res.Next) { // oidcrp 在 Start 时已验过，这里再验一次
+	if isSafeNext(res.Next) { // Start 时已验过，这里再验一次
 		v.Set("next", res.Next)
 	}
 	return fragmentURL(v), nil

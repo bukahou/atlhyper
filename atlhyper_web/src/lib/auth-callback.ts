@@ -5,6 +5,8 @@
  * 失败时 /auth/callback#error=<原因码>。片段不发往服务器、不进访问日志。
  */
 
+import { safeReturnPath } from "@/ui/paths";
+
 const AUTH_CALLBACK_REASONS = [
   "cancelled", "state", "upstream", "disabled", "rejected", "application",
 ] as const;
@@ -14,16 +16,10 @@ export type AuthCallbackResult =
   | { kind: "success"; token: string; next: string }
   | { kind: "error"; reason: AuthCallbackReason };
 
-// 只放行本站绝对路径（拦 //host 与 /\host 这类协议相对写法）
-function safeNext(next: string | null): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  return next;
-}
-
 export function parseAuthCallbackFragment(hash: string): AuthCallbackResult {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const token = params.get("token");
-  if (token) return { kind: "success", token, next: safeNext(params.get("next")) };
+  if (token) return { kind: "success", token, next: safeReturnPath(params.get("next")) };
 
   const reason = params.get("error") ?? "";
   return {

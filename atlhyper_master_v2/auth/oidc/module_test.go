@@ -57,13 +57,18 @@ func TestOnAuthenticated_IssuesTokenViaFragment(t *testing.T) {
 
 // next 在这里再校验一次（开放重定向多验一次没有坏处）
 func TestOnAuthenticated_UnsafeNextDropped(t *testing.T) {
+	assertNextDropped(t, "//evil.example.com")
+}
+
+func assertNextDropped(t *testing.T, next string) {
+	t.Helper()
 	m := testModule(newMemAccounts())
 	req := httptest.NewRequest(http.MethodGet, "/cb", nil)
 	to, _ := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{
-		Identity: oidcrp.Identity{Subject: "sub-1"}, Next: "//evil.example.com",
+		Identity: oidcrp.Identity{Subject: "sub-1"}, Next: next,
 	})
 	if got := fragment(t, to).Get("next"); got != "" {
-		t.Errorf("不安全的 next 应丢弃，得到 %q", got)
+		t.Errorf("不安全的 next %q 应丢弃，得到 %q", next, got)
 	}
 }
 
