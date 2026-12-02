@@ -91,6 +91,7 @@ export const servicesJa: typeof servicesZh = {
       pool: "接続プール · {pool}",
       poolSub: "全 Pod の合計",
       used: "使用中の接続",
+      poolMax: "上限 {n}",
       pending: "待機中のリクエスト",
       goroutines: "ゴルーチン数",
       threads: "スレッド数",

@@ -89,6 +89,7 @@ export const servicesZh = {
       pool: "连接池 · {pool}",
       poolSub: "各 Pod 合计",
       used: "在用的连接",
+      poolMax: "上限 {n}",
       pending: "在排队的请求",
       goroutines: "协程数",
       threads: "线程数",
