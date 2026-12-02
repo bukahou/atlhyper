@@ -5,6 +5,35 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
+// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil
+func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *model.EvidenceWhy {
+	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
+		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "investigation"}
+	}
+	if entityKey == "" {
+		return nil
+	}
+	if f.RootCause.EntityKey == entityKey && f.RootCause.Statement != "" {
+		return why(model.ToneCrit, insight.CodeWhyInvestigationRoot, map[string]any{"statement": f.RootCause.Statement})
+	}
+	for _, g := range []struct {
+		points []model.InvestigationPoint
+		tone   model.Tone
+		code   string
+	}{
+		{f.RuledOut, model.ToneOK, insight.CodeWhyInvestigationRuledOut},
+		{f.Confirmed, model.ToneWarn, insight.CodeWhyInvestigationConfirmed},
+		{f.Open, model.ToneWarn, insight.CodeWhyInvestigationOpen},
+	} {
+		for _, p := range g.points {
+			if p.EntityKey == entityKey {
+				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis})
+			}
+		}
+	}
+	return nil
+}
+
 // whyOf 规则：源头被终止过几次 / 是最早出问题的；其余说比源头晚多久；节点没有压力且其它 Pod 都正常就排除它；
 // 什么信号都没有的说明只是事件成员
 func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {

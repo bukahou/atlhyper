@@ -179,6 +179,11 @@ const (
 	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
+	// 调查里对这个实体的结论（statement / basis 是大模型写的话，原样给；只给有 ai.analyze 的人）
+	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement}：调查定的根因就是它
+	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis}：调查证实的判断
+	CodeWhyInvestigationRuledOut  = "why.investigation_ruled_out" // {statement, basis}：调查排除了它
+	CodeWhyInvestigationOpen      = "why.investigation_open"      // {statement, basis}：调查还不确定
 
 	// 故障链底部「这段时间的变更和作业」的结论
 	CodeChangesNoneInWindow      = "changes.none_in_window"      // {}：这段时间里没有变更
@@ -310,6 +315,7 @@ func AllCodes() []string {
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
+		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,

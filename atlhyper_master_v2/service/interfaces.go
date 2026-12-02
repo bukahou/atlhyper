@@ -88,7 +88,8 @@ type QueryAIOps interface {
 	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）
 	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
 	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
-	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time) (*model.LaneEvidence, error)
+	// withInvestigation 调用方有 ai.analyze：「为什么说是它」优先用调查结论
+	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, withInvestigation bool) (*model.LaneEvidence, error)
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
 	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)

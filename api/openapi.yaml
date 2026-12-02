@@ -14389,6 +14389,10 @@ components:
       - why.propagated
       - why.node_ruled_out
       - why.no_signal
+      - why.investigation_root
+      - why.investigation_confirmed
+      - why.investigation_ruled_out
+      - why.investigation_open
       - changes.none_in_window
       - changes.deploy_before_onset
       - changes.no_deploy_24h
