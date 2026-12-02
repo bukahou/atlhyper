@@ -6,6 +6,7 @@ package operations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -130,6 +131,22 @@ func (s *CommandService) markHistoryFailed(history *database.CommandHistory, cau
 	}
 }
 
+// markHistoryWithdrawn 指令到时限还没被 Agent 取走、已撤回：历史记为超时（没有执行）
+func (s *CommandService) markHistoryWithdrawn(cmdID string) {
+	ctx := context.Background()
+	history, err := s.cmdRepo.GetByCommandID(ctx, cmdID)
+	if err != nil || history == nil {
+		return // 不留痕的指令没有历史
+	}
+	now := time.Now()
+	history.Status = command.StatusTimeout
+	history.ErrorMessage = "Agent 没在时限内取走，已撤回，没有执行"
+	history.FinishedAt = &now
+	if err := s.cmdRepo.Update(ctx, history); err != nil {
+		log.Error("更新指令历史失败", "cmd", cmdID, "err", err)
+	}
+}
+
 // validateRequest 校验请求
 func (s *CommandService) validateRequest(req *model.CreateCommandRequest) error {
 	if req.ClusterID == "" {
@@ -184,6 +201,9 @@ func (s *CommandService) ExecuteCommandSync(ctx context.Context, req *model.Crea
 	}
 	result, err := s.bus.WaitCommandResult(ctx, resp.CommandID, timeout)
 	if err != nil {
+		if errors.Is(err, mq.ErrNotDelivered) {
+			s.markHistoryWithdrawn(resp.CommandID)
+		}
 		return nil, fmt.Errorf("wait command %s: %w", resp.CommandID, err)
 	}
 	if result == nil {
