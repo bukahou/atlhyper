@@ -230,3 +230,21 @@ func TestPostmortem_DraftDoesNotOverwriteHumanChanges(t *testing.T) {
 		})
 	}
 }
+
+// 按严重度默认「不需要复盘」的事件：人点了起草就存下这份稿（原来存之前看到状态是「不需要」就丢掉）
+func TestPostmortem_DraftOnDefaultSkipped(t *testing.T) {
+	dr := &fakeDrafter{}
+	s, _ := newService(t, detail(aiops.StateRecovery, "medium"), dr, 1)
+	ctx := context.Background()
+	if p, _ := s.Get(ctx, "inc-1"); p.Status != model.PostmortemSkipped {
+		t.Fatalf("中等严重度默认不需要复盘：%s", p.Status)
+	}
+	if _, err := s.Draft(ctx, "inc-1"); err != nil {
+		t.Fatal(err)
+	}
+	s.wg.Wait()
+	p, _ := s.Get(ctx, "inc-1")
+	if p.Status != model.PostmortemDraft || p.Sections.Summary != "库内存超限" || dr.calls != 1 {
+		t.Errorf("稿子存下、状态成稿：%+v", p)
+	}
+}

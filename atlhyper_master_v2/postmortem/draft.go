@@ -110,13 +110,14 @@ func (s *Service) draft(incidentID, before string) error {
 		return err
 	}
 	got, derr := s.drafter.DraftPostmortem(ctx, incidentID, times)
-	// 起草可能花几分钟：存之前重读一次。这期间人确认了、标了「不需要」、或改了正文的，新稿一律不覆盖
+	// 起草可能花几分钟：存之前重读一次。这期间人确认了、标了「不需要」、或改了正文的（状态与正文和起草前不一样），新稿一律不覆盖。
+	// ⛔ 不按「现在是不是不需要」判：按严重度默认「不需要」的事件，人点了起草就是要这份稿
 	save := context.WithoutCancel(ctx)
 	_, row, err := s.load(save, incidentID)
 	if err != nil {
 		return err
 	}
-	if row.Status == model.PostmortemConfirmed || row.Status == model.PostmortemSkipped || touchedBy(row) != before {
+	if touchedBy(row) != before {
 		log.Info("起草期间复盘被人改过，新稿不覆盖", "incident", incidentID)
 		return nil
 	}
