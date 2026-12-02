@@ -17,6 +17,17 @@ export function insightQuery(scope: InsightScope, clusterId: string, key = "", e
 }
 
 /** SLO 页选中的一个入口下方那句说明：窗口与页面相同（进缓存键） */
+/** SLO 入口页那句结论：与页面同一个统计窗口 */
+export function sloInsightQuery(clusterId: string, window: string) {
+  return queryOptions({
+    queryKey: insightKeys.scope("slo", clusterId, `@${window}`),
+    queryFn: async ({ signal }) => (await getInsight("slo", clusterId, undefined, signal, window)).data,
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "",
+  });
+}
+
 export function sloDomainInsightQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: insightKeys.scope("slo.domain", clusterId, `${host}@${window}`),
