@@ -200,3 +200,18 @@ func TestPlan_ApproveRecordsCommandAndApprover(t *testing.T) {
 		t.Errorf("执行中那一步的指令编号 %q，下发的 %q", stepCmd, req.CommandID)
 	}
 }
+
+// 改资源后新 Pod 起不来（滚动更新卡住，旧 Pod 还在、仍可用）：不能算「副本全部可用」，期满判没达标并改回去
+func TestPlan_StuckRolloutIsNotMet(t *testing.T) {
+	h := newHarness(t)
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	stuck := deploySnap(2, "1Gi")
+	stuck.Deployments[0].Summary.Updated = 1     // 新模板只起了一个
+	stuck.Deployments[0].Summary.Unavailable = 1 // 那个起不来
+	h.setSnap(stuck)
+	h.clock = h.clock.Add(11 * time.Minute)
+	h.svc.tick()
+	if got := h.get(t, p.ID); got.Status == model.PlanSucceeded {
+		t.Errorf("滚动更新卡住不应算达标：%s %q", got.Status, lastCode(got))
+	}
+}
