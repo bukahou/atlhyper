@@ -22,6 +22,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     if (typeof params.part === "string") params.part = ti.parts[params.part] ?? params.part;
     if (typeof params.issue === "string") params.issue = ti.issues[params.issue] ?? params.issue;
     if (typeof params.status === "string") params.status = t.ui.services.status[params.status] ?? params.status;
+    // 资源的状态：state 是各类自己的代码，按资源清单的状态文字
+    if (typeof params.state === "string" && typeof params.kind === "string") params.state = t.ui.resources.status[params.kind]?.[params.state] ?? params.state;
     if (typeof params.signal === "string") params.signal = (t.aiops.detail.signalPhrase as Record<string, string>)[params.signal] ?? params.signal;
     // 时刻：at / …At 是 RFC 3339，按设备时区写短格式
     for (const [k, v] of Object.entries(params)) {

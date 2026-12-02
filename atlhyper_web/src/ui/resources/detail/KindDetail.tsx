@@ -13,6 +13,8 @@ import { resourceDetailQuery } from "@/queries/resource-detail";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { PodBody } from "./pod";
 import { CronJobBody, DaemonSetBody, DeploymentBody, JobBody, StatefulSetBody } from "./workloads";
+import { IngressBody, NetworkPolicyBody, PVBody, PVCBody, ServiceBody } from "./network";
+import { ConfigMapBody, LimitRangeBody, NamespaceBody, ResourceQuotaBody, SecretBody, ServiceAccountBody } from "./config";
 
 interface Target {
   namespace: string;
@@ -45,5 +47,27 @@ export function KindDetail({ kind, target }: { kind: DetailKind; target: Target 
       return <Detail kind="cronjob" target={target} render={(x) => <CronJobBody x={x} />} />;
     case "pod":
       return <Detail kind="pod" target={target} render={(x) => <PodBody x={x} />} />;
+    case "service":
+      return <Detail kind="service" target={target} render={(x) => <ServiceBody x={x} />} />;
+    case "ingress":
+      return <Detail kind="ingress" target={target} render={(x) => <IngressBody x={x} />} />;
+    case "networkpolicy":
+      return <Detail kind="networkpolicy" target={target} render={(x) => <NetworkPolicyBody x={x} />} />;
+    case "persistentvolume":
+      return <Detail kind="persistentvolume" target={target} render={(x) => <PVBody x={x} />} />;
+    case "persistentvolumeclaim":
+      return <Detail kind="persistentvolumeclaim" target={target} render={(x) => <PVCBody x={x} />} />;
+    case "configmap":
+      return <Detail kind="configmap" target={target} render={(x) => <ConfigMapBody x={x} />} />;
+    case "secret":
+      return <Detail kind="secret" target={target} render={(x) => <SecretBody x={x} />} />;
+    case "serviceaccount":
+      return <Detail kind="serviceaccount" target={target} render={(x) => <ServiceAccountBody x={x} />} />;
+    case "resourcequota":
+      return <Detail kind="resourcequota" target={target} render={(x) => <ResourceQuotaBody x={x} />} />;
+    case "limitrange":
+      return <Detail kind="limitrange" target={target} render={(x) => <LimitRangeBody x={x} />} />;
+    case "namespace":
+      return <Detail kind="namespace" target={target} render={(x) => <NamespaceBody x={x} />} />;
   }
 }

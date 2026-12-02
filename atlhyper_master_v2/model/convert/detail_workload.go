@@ -113,7 +113,7 @@ func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot) model.JobDetail 
 	var typical *int64
 	if src.OwnerKind == "CronJob" {
 		owner = &model.DetailRef{Kind: "cronjob", Namespace: src.Namespace, Name: src.OwnerName}
-		typical = typicalJobSeconds(snap.Jobs, src.Namespace, src.OwnerName, src.Name)
+		typical = TypicalJobSeconds(snap.Jobs, src.Namespace, src.OwnerName, src.Name)
 	}
 	return model.JobDetail{
 		Name: src.Name, Namespace: src.Namespace, Owner: owner,
@@ -130,8 +130,8 @@ func JobDetail(src *cluster.Job, snap *cluster.ClusterSnapshot) model.JobDetail 
 	}
 }
 
-// typicalJobSeconds 同一个 CronJob 创建的、成功结束的其它 Job 用时的中位数；没有可比的为 nil
-func typicalJobSeconds(jobs []cluster.Job, namespace, cronJob, except string) *int64 {
+// TypicalJobSeconds 同一个 CronJob 创建的、成功结束的其它 Job 用时的中位数；没有可比的为 nil
+func TypicalJobSeconds(jobs []cluster.Job, namespace, cronJob, except string) *int64 {
 	var ds []int64
 	for i := range jobs {
 		j := &jobs[i]
@@ -187,7 +187,7 @@ func CronJobDetail(src *cluster.CronJob, snap *cluster.ClusterSnapshot) model.Cr
 		LastSuccessfulTime: stampPtr(src.LastSuccessfulTime),
 		Active:             src.ActiveJobs,
 		Runs:               runs,
-		TypicalSeconds:     typicalJobSeconds(snap.Jobs, src.Namespace, src.Name, ""),
+		TypicalSeconds:     TypicalJobSeconds(snap.Jobs, src.Namespace, src.Name, ""),
 		CreatedAt:          stamp(src.CreatedAt),
 		Containers:         detailContainers(src.Template.Containers),
 	}

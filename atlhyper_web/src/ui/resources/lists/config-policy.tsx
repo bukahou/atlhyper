@@ -193,7 +193,7 @@ export function EventList({ clusterId, filter }: Props) {
           cells: {
             time: <span className="num">{ago(e.eventTime, now, t.ui.time.ago) || s.none}</span>,
             severity: <Tag tone={tone}>{s.severity[e.severity] ?? e.severity}</Tag>,
-            reason: mono(e.reason),
+            reason: <span title={e.reason}>{s.eventReason[e.reason] ?? e.reason}</span>,
             message: <span className="mut2">{e.message}</span>,
             count: <span className={`num${e.count > 1 ? " hot" : ""}`}>× {e.count}</span>,
           },

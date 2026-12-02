@@ -123,3 +123,20 @@ export function OwnerLine({ owner, text }: { owner: DetailRef; text: string }) {
     </p>
   );
 }
+
+/** 「谁在用」：点了打开那个对象的抽屉 */
+export function RefRows({ refs, empty }: { refs: DetailRef[]; empty: string }) {
+  const { t } = useI18n();
+  if (refs.length === 0) return <p className="sm mut2">{empty}</p>;
+  return (
+    <div>
+      {refs.map((r) => (
+        <UiLink key={`${r.kind}/${r.namespace}/${r.name}`} className="inc done" href={paths.resources(r.kind, { namespace: r.namespace, name: r.name })}>
+          <Dot tone="" />
+          <b className="mono">{r.name}</b>
+          <span>{t.ui.resources.kinds[r.kind] ?? r.kind}</span>
+        </UiLink>
+      ))}
+    </div>
+  );
+}

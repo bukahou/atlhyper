@@ -3,16 +3,25 @@ package insight
 import (
 	"context"
 	"strings"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
 
-// ResourceSource 资源抽屉的数据：最新快照（service.Query 满足）
+// ResourceSource 资源抽屉的数据：最新快照与进行中的事件（service.Query 满足）
 type ResourceSource interface {
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
+	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 }
+
+var resourceLog = logger.Module("ResourceInsight")
+
+// jobIncidentWindow Job 开始与事件出事相差多久以内算「时间吻合」
+const jobIncidentWindow = 15 * time.Minute
 
 // resourceKey key = kind:namespace/name（集群级对象 kind:name）
 type resourceKey struct{ kind, namespace, name string }
@@ -45,10 +54,19 @@ func buildResource(ctx context.Context, src ResourceSource, req Request) (*model
 	if snap == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return resourceInsight(snap, k)
+	var active []*aiops.Incident
+	if k.kind == "job" {
+		// Job 要和进行中的事件对照时间（E20）；读不到就不对照，其余照常
+		list, _, err := src.GetAIOpsIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: req.ClusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
+		if err != nil {
+			resourceLog.Warn("读进行中的事件失败，Job 不对照事件", "cluster", req.ClusterID, "err", err)
+		}
+		active = list
+	}
+	return resourceInsight(snap, k, active, time.Now())
 }
 
-func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey) (*model.Insight, error) {
+func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aiops.Incident, now time.Time) (*model.Insight, error) {
 	switch k.kind {
 	case "pod":
 		for i := range snap.Pods {
@@ -82,13 +100,103 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey) (*model.Insig
 		for i := range snap.Jobs {
 			j := &snap.Jobs[i]
 			if j.Namespace == k.namespace && j.Name == k.name {
-				return jobInsight(convert.JobResult(j)), nil
+				return jobInsightWith(j, snap, active, now), nil
+			}
+		}
+	case "cronjob":
+		for i := range snap.CronJobs {
+			c := &snap.CronJobs[i]
+			if c.Namespace == k.namespace && c.Name == k.name {
+				return cronJobInsight(c, snap), nil
+			}
+		}
+	case "service":
+		for i := range snap.Services {
+			if s := snap.Services[i]; s.Summary.Namespace == k.namespace && s.Summary.Name == k.name {
+				s.Backends = snap.SelectedBackends(&s)
+				return statusInsight(k.kind, convert.ServiceStatus(&s)), nil
+			}
+		}
+	case "ingress":
+		for i := range snap.Ingresses {
+			if ing := &snap.Ingresses[i]; ing.Summary.Namespace == k.namespace && ing.Summary.Name == k.name {
+				services := append([]cluster.Service(nil), snap.Services...)
+				for j := range services {
+					services[j].Backends = snap.SelectedBackends(&services[j])
+				}
+				return statusInsight(k.kind, convert.IngressDetail(ing, services).Status), nil
+			}
+		}
+	case "persistentvolume":
+		for i := range snap.PersistentVolumes {
+			if p := &snap.PersistentVolumes[i]; p.Name == k.name {
+				return statusInsight(k.kind, convert.PVStatus(p.Phase)), nil
+			}
+		}
+	case "persistentvolumeclaim":
+		for i := range snap.PersistentVolumeClaims {
+			if p := &snap.PersistentVolumeClaims[i]; p.Namespace == k.namespace && p.Name == k.name {
+				return statusInsight(k.kind, convert.PVCStatus(p.Phase)), nil
+			}
+		}
+	case "resourcequota":
+		for i := range snap.ResourceQuotas {
+			if q := &snap.ResourceQuotas[i]; q.Namespace == k.namespace && q.Name == k.name {
+				return statusInsight(k.kind, convert.ResourceQuotaItem(q).Status), nil
 			}
 		}
 	default:
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeResourceNoJudgement, nil)}, nil
 	}
 	return nil, ErrNotFound
+}
+
+// statusInsight 没有更细规则的类：照清单同一套状态说一句
+func statusInsight(kind string, st model.ViewStatus) *model.Insight {
+	return &model.Insight{Tone: st.Tone, Headline: model.NewPhrase(CodeResourceStatus, map[string]any{"kind": kind, "state": st.Code})}
+}
+
+// jobInsightWith Job：结果；还在跑时比平时慢一倍以上要说；开始时间和进行中的事件只差几分钟要点名（E20）
+func jobInsightWith(j *cluster.Job, snap *cluster.ClusterSnapshot, active []*aiops.Incident, now time.Time) *model.Insight {
+	result := convert.JobResult(j)
+	out := jobInsight(result)
+	if result == model.JobRunning && j.StartTime != nil && j.OwnerKind == "CronJob" {
+		elapsed := int64(now.Sub(*j.StartTime) / time.Second)
+		if typical := convert.TypicalJobSeconds(snap.Jobs, j.Namespace, j.OwnerName, j.Name); typical != nil && *typical > 0 && elapsed > 2**typical {
+			out.Tone = model.ToneWarn
+			out.Headline = model.NewPhrase(CodeResourceJobSlow, map[string]any{"elapsedSeconds": elapsed, "typicalSeconds": *typical})
+		}
+	}
+	if j.StartTime == nil {
+		return out
+	}
+	var near *aiops.Incident
+	for _, inc := range active {
+		d := inc.StartedAt.Sub(*j.StartTime).Abs()
+		if d <= jobIncidentWindow && (near == nil || d < near.StartedAt.Sub(*j.StartTime).Abs()) {
+			near = inc
+		}
+	}
+	if near != nil {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeResourceJobNearIncident, map[string]any{
+			"subject": near.SubjectName, "at": j.StartTime.UTC().Format(time.RFC3339), "incidentAt": near.StartedAt.UTC().Format(time.RFC3339),
+			"minutes": int(near.StartedAt.Sub(*j.StartTime).Abs().Minutes()),
+		}))
+		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: near.ID}})
+	}
+	return out
+}
+
+// cronJobInsight CronJob：暂停了、上一次失败、其余正常（上一次 = 集群里留着的它创建的 Job 里开始最晚的）
+func cronJobInsight(c *cluster.CronJob, snap *cluster.ClusterSnapshot) *model.Insight {
+	if c.Suspend {
+		return &model.Insight{Tone: model.ToneWarn, Headline: model.NewPhrase(CodeResourceCronJobSuspended, nil)}
+	}
+	items := convert.CronJobItemsWithJobs([]cluster.CronJob{*c}, snap.Jobs)
+	if len(items) == 1 && items[0].LastRun != nil && items[0].LastRun.Result.Code == model.JobFailed {
+		return &model.Insight{Tone: model.ToneCrit, Headline: model.NewPhrase(CodeResourceCronJobLastFailed, nil)}
+	}
+	return &model.Insight{Tone: model.ToneOK, Headline: model.NewPhrase(CodeResourceCronJobOK, nil)}
 }
 
 // podIssue 一个 Pod 最要紧的问题（按 拉不到镜像 > 内存超限被终止 > 反复退出 > 还没起来 > 没就绪 > 重启过 的顺序取第一个）

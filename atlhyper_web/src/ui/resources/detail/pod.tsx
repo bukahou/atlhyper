@@ -7,7 +7,7 @@
 import type { PodDetail } from "@/api/resource-detail";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
-import { ago, shortDateTime } from "@/ui/format/time";
+import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -30,7 +30,7 @@ export function PodBody({ x }: { x: PodDetail }) {
           rows={[
             [d.node, x.node ? <UiLink className="mono" href={paths.node(x.node)}>{x.node}</UiLink> : null],
             [d.podIP, x.podIP ? mono(x.podIP) : null],
-            [d.age, ago(x.createdAt, now, t.ui.time.ago)],
+            [d.age, spanText((now.getTime() - Date.parse(x.createdAt)) / 1000, t.ui.time.span)],
             [d.restarts, x.restarts > 0 ? <span className="hot">{fill(d.restartsN, { n: x.restarts })}</span> : d.noRestart],
             [d.qos, x.qosClass ? (d.qosText[x.qosClass] ?? x.qosClass) : null],
             [d.memory, mem !== null ? <MeterValue value={mem} tone={mem >= 90 ? "crit" : mem >= 75 ? "warn" : ""}>{Math.round(mem)}%</MeterValue> : null],

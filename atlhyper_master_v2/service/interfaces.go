@@ -311,6 +311,17 @@ type QueryResourceDetail interface {
 	GetJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.JobDetail, error)
 	GetCronJobDetail(ctx context.Context, clusterID, namespace, name string) (*model.CronJobDetail, error)
 	GetPodDetail(ctx context.Context, clusterID, namespace, name string) (*model.PodDetail, error)
+	GetK8sServiceDetail(ctx context.Context, clusterID, namespace, name string) (*model.K8sServiceDetail, error)
+	GetIngressDetail(ctx context.Context, clusterID, namespace, name string) (*model.IngressDetail, error)
+	GetNetworkPolicyDetail(ctx context.Context, clusterID, namespace, name string) (*model.NetworkPolicyDetail, error)
+	GetPVDetail(ctx context.Context, clusterID, namespace, name string) (*model.PVDetail, error) // 集群级：namespace 不用
+	GetPVCDetail(ctx context.Context, clusterID, namespace, name string) (*model.PVCDetail, error)
+	GetConfigMapDetail(ctx context.Context, clusterID, namespace, name string) (*model.ConfigMapDetail, error)
+	GetSecretDetail(ctx context.Context, clusterID, namespace, name string) (*model.SecretDetail, error)
+	GetServiceAccountDetail(ctx context.Context, clusterID, namespace, name string) (*model.ServiceAccountDetail, error)
+	GetResourceQuotaDetail(ctx context.Context, clusterID, namespace, name string) (*model.ResourceQuotaDetail, error)
+	GetLimitRangeDetail(ctx context.Context, clusterID, namespace, name string) (*model.LimitRangeDetail, error)
+	GetNamespaceDetail(ctx context.Context, clusterID, namespace, name string) (*model.NamespaceDetail, error) // 集群级：namespace 不用
 }
 
 // Query 只读查询接口

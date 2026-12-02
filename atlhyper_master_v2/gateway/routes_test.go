@@ -139,7 +139,7 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"POST", "/api/v2/ai/chat"},
 		{"GET", "/api/github/connection"},
 		{"GET", "/api/v2/secrets"},
-		{"GET", "/api/v2/configmaps/x"},
+		{"GET", "/api/v2/secrets/detail"},
 		{"POST", "/api/v2/ops/secrets/data"},
 		{"POST", "/api/v2/ops/pods/logs"},
 		{"GET", "/api/v2/audit/logs"},

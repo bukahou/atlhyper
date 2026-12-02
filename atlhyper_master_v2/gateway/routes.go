@@ -297,12 +297,22 @@ func (r *Router) registerRoutes() {
 		"/api/v2/configmaps":       configmapH.List, // 仅列表（名字与键数），详情见 2 级
 		"/api/v2/namespaces":       namespaceH.List,
 		// 资源抽屉：单个对象的详情（各类一个接口）
-		"/api/v2/deployments/detail":  k8sHandler.DetailHandler(r.service, true, r.service.GetDeploymentDetail),
-		"/api/v2/statefulsets/detail": k8sHandler.DetailHandler(r.service, true, r.service.GetStatefulSetDetail),
-		"/api/v2/daemonsets/detail":   k8sHandler.DetailHandler(r.service, true, r.service.GetDaemonSetDetail),
-		"/api/v2/jobs/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetJobDetail),
-		"/api/v2/cronjobs/detail":     k8sHandler.DetailHandler(r.service, true, r.service.GetCronJobDetail),
-		"/api/v2/pods/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetPodDetail),
+		"/api/v2/deployments/detail":      k8sHandler.DetailHandler(r.service, true, r.service.GetDeploymentDetail),
+		"/api/v2/statefulsets/detail":     k8sHandler.DetailHandler(r.service, true, r.service.GetStatefulSetDetail),
+		"/api/v2/daemonsets/detail":       k8sHandler.DetailHandler(r.service, true, r.service.GetDaemonSetDetail),
+		"/api/v2/jobs/detail":             k8sHandler.DetailHandler(r.service, true, r.service.GetJobDetail),
+		"/api/v2/cronjobs/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetCronJobDetail),
+		"/api/v2/pods/detail":             k8sHandler.DetailHandler(r.service, true, r.service.GetPodDetail),
+		"/api/v2/services/detail":         k8sHandler.DetailHandler(r.service, true, r.service.GetK8sServiceDetail),
+		"/api/v2/ingresses/detail":        k8sHandler.DetailHandler(r.service, true, r.service.GetIngressDetail),
+		"/api/v2/network-policies/detail": k8sHandler.DetailHandler(r.service, true, r.service.GetNetworkPolicyDetail),
+		"/api/v2/pvs/detail":              k8sHandler.DetailHandler(r.service, false, r.service.GetPVDetail),
+		"/api/v2/pvcs/detail":             k8sHandler.DetailHandler(r.service, true, r.service.GetPVCDetail),
+		"/api/v2/configmaps/detail":       k8sHandler.DetailHandler(r.service, true, r.service.GetConfigMapDetail), // 键与谁在用；内容另走 2 级
+		"/api/v2/service-accounts/detail": k8sHandler.DetailHandler(r.service, true, r.service.GetServiceAccountDetail),
+		"/api/v2/resource-quotas/detail":  k8sHandler.DetailHandler(r.service, true, r.service.GetResourceQuotaDetail),
+		"/api/v2/limit-ranges/detail":     k8sHandler.DetailHandler(r.service, true, r.service.GetLimitRangeDetail),
+		"/api/v2/namespaces/detail":       k8sHandler.DetailHandler(r.service, false, r.service.GetNamespaceDetail),
 	} {
 		// 统一套 env 字面值裁剪：无 workload.env.read 时剥掉任意层级 envs[].value
 		r.route(mGet, pClusterRead, pattern, middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, h))
@@ -410,8 +420,8 @@ func (r *Router) registerRoutes() {
 	// ================================================================
 	// 2 级：凭据与写操作（写与敏感读一律审计，含权限不足的失败尝试）
 	// ================================================================
-	r.route(mGet, pSecretRead, "/api/v2/configmaps/", configmapH.Get)
 	r.route(mGet, pSecretRead, "/api/v2/secrets", secretH.List)
+	r.route(mGet, pSecretRead, "/api/v2/secrets/detail", k8sHandler.DetailHandler(r.service, true, r.service.GetSecretDetail)) // 同 Secret 清单：2 级
 	r.routeAudited(mPost, pSecretRead, "/api/v2/ops/configmaps/data", "read", "configmap", opsH.ConfigMapData)
 	r.routeAudited(mPost, pSecretRead, "/api/v2/ops/secrets/data", "read", "secret", opsH.SecretData)
 

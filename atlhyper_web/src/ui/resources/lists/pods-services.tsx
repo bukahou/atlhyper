@@ -7,6 +7,8 @@ import { useQuery } from "@tanstack/react-query";
 import type { PodItem, ServiceItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
+import { spanText } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 import { KindTable, toneOf, type KindFilter } from "../KindTable";
 import { statusTag } from "./status";
@@ -20,6 +22,7 @@ export function PodList({ clusterId, filter }: Props) {
   const s = t.ui.resources;
   const p = t.ui.infra.node.pods;
   const query = useQuery(podListQuery(clusterId));
+  const now = useNow(60_000);
   return (
     <KindTable<PodItem>
       kind="pod"
@@ -51,7 +54,7 @@ export function PodList({ clusterId, filter }: Props) {
             cpu: <span className="num">{pod.cpuText}</span>,
             memory: <span className="num">{pod.memoryText}</span>,
             node: <span className="mono">{pod.node || s.none}</span>,
-            age: <span className="num">{pod.age ?? s.none}</span>,
+            age: <span className="num">{pod.startTime ? spanText((now.getTime() - Date.parse(pod.startTime)) / 1000, t.ui.time.span) : s.none}</span>,
           },
         };
       }}
