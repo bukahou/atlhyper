@@ -239,6 +239,9 @@ go run main.go
 | `MASTER_AGENT_AUTH_MODE` | いいえ | `warn` | Agent トークン認証モード：`off` / `warn`（有効なトークンのないリクエストも受け付け、警告を記録）/ `enforce`（拒否）。それ以外の値は起動失敗 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | いいえ | `256` | スナップショット 1 件のサイズ上限（MB、圧縮前後の両方に適用） |
 | `MASTER_LOG_LEVEL` | いいえ | `info` | ログレベル |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | いいえ | - | AtlHyper 自身のトレースとランタイム指標の送信先 OTLP アドレス（OpenTelemetry の標準変数）。未設定だと「AI アプリ」やサービスの「ランタイム」に AtlHyper 自身は表示されません |
+| `MASTER_PPROF_PORT` | いいえ | `0` | `/debug/pprof/` だけを公開するポート。Agent が Master 自身のプロファイルを必要時に取得するために使います。`0` で無効 |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | いいえ | - | AI の GitHub ツールが読めるプライベートリポジトリ（`owner/repo`、カンマ区切り）。空 = 公開リポジトリのみ。認証情報を含むリポジトリは入れないでください |
 
 #### Agent 環境変数
 
@@ -248,6 +251,9 @@ go run main.go
 | `AGENT_MASTER_TOKEN` | はい | - | Master が発行するクラスタートークン（管理者がクラスターレジストリで発行）。すべてのリクエストに `Authorization: Bearer` として付与。未設定の場合 Agent は起動しない。認証情報として扱うこと |
 | `AGENT_CLUSTER_ID` | いいえ | 自動検出 | クラスター固有識別子（デフォルトは kube-system UID を使用） |
 | `AGENT_CLICKHOUSE_DSN` | いいえ | - | ClickHouse 接続アドレス（OTel クエリを有効化） |
+| `AGENT_PROBE_INTERVAL` | いいえ | `30s` | 外部プローブが期限の来たドメインを確認する間隔（ドメインごとの間隔は Master で設定、最短 30 秒） |
+| `AGENT_PROBE_TIMEOUT` | いいえ | `10s` | 1 回のプローブの上限 |
+| `AGENT_PROBE_CONFIG_INTERVAL` | いいえ | `60s` | Master からプローブ設定を取得し、ルートを読み直す間隔 |
 
 ---
 

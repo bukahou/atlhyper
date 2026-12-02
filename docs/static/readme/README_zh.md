@@ -239,6 +239,9 @@ go run main.go
 | `MASTER_AGENT_AUTH_MODE` | 否 | `warn` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
 | `MASTER_AGENTSDK_MAX_SNAPSHOT_MB` | 否 | `256` | 单份快照的大小上限（MB，压缩前后都适用） |
 | `MASTER_LOG_LEVEL` | 否 | `info` | 日志级别 |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | 否 | - | AtlHyper 自己的链路与运行时指标发往的 OTLP 地址（OpenTelemetry 的标准变量）。不配时「AI 应用」与服务的「运行时」里不会有 AtlHyper 自己 |
+| `MASTER_PPROF_PORT` | 否 | `0` | 只开 `/debug/pprof/` 的端口，供 Agent 按需抓 Master 自己的剖析；`0` 不开 |
+| `MASTER_AI_GITHUB_PRIVATE_REPOS` | 否 | - | AI 的 GitHub 工具可读的私有仓库（`owner/repo`，逗号分隔）；空 = 只读公开仓库。不要放存有凭据的仓库 |
 
 #### Agent 环境变量
 
@@ -248,6 +251,9 @@ go run main.go
 | `AGENT_MASTER_TOKEN` | 是 | - | Master 签发的集群令牌（管理员在集群注册表里签发）。每个请求以 `Authorization: Bearer` 携带；没配时 Agent 启动失败。属于凭证 |
 | `AGENT_CLUSTER_ID` | 否 | 自动检测 | 集群唯一标识（默认使用 kube-system UID） |
 | `AGENT_CLICKHOUSE_DSN` | 否 | - | ClickHouse 连接地址（启用 OTel 查询） |
+| `AGENT_PROBE_INTERVAL` | 否 | `30s` | 外部探测多久看一次哪些域名到时间了（每个域名自己的间隔在 Master 里配，最短 30 秒） |
+| `AGENT_PROBE_TIMEOUT` | 否 | `10s` | 一次探测的上限 |
+| `AGENT_PROBE_CONFIG_INTERVAL` | 否 | `60s` | 多久从 Master 拉一次探测配置、重读一次路由 |
 
 ---
 
