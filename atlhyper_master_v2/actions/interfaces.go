@@ -24,6 +24,8 @@ type Planner interface {
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
+	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
+	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
 }

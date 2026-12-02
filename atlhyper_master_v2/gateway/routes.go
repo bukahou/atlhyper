@@ -355,6 +355,7 @@ func (r *Router) registerRoutes() {
 	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
 	plansH := handler.NewPlansHandler(r.planner)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans", plansH.List)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans", "create", "action_plan", plansH.Create)
 	r.route(mGet, handler.PermOperatorsRead, "/api/v2/plans/{id}", plansH.Get)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/approve", "execute", "action_plan", plansH.Approve)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/plans/{id}/keep", "update", "action_plan", plansH.Keep)

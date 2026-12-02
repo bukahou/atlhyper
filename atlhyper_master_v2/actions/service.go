@@ -164,7 +164,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 // 同一对象上已经有同一来源、还没结束的方案（待批准或执行、观察、改回去中）时返回它，不重复建
 func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error) {
 	if err := change.Validate(); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
 	}
 	open, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, Statuses: append([]string{model.PlanProposed}, model.PlanInFlight...)})
 	if err != nil {

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -44,6 +45,34 @@ func (h *PlansHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// maxPlanCreateBody 手动建方案的请求体上限
+const maxPlanCreateBody = 16 << 10
+
+// Create POST /api/v2/plans：手动建一个待批准的方案（建的人取自登录主体）
+func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
+	if h.planner == nil {
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "方案功能没有接上")
+		return
+	}
+	var in model.PlanCreateRequest
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPlanCreateBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil || in.ClusterID == "" {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
+		return
+	}
+	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, actorOf(r))
+	if errors.Is(err, model.ErrPlanInvalid) {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+		return
+	}
+	if err != nil {
+		WriteInternalError(w, "建方案失败", err)
+		return
+	}
+	WriteJSON(w, http.StatusCreated, redactPlan(r, plan))
 }
 
 // Get GET /api/v2/plans/{id}

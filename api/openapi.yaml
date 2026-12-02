@@ -410,6 +410,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+    post:
+      operationId: createPlan
+      summary: 手动建一个待批准的方案（只有接口，界面不加入口）；同一对象上已有手动建的、还没结束的方案时返回它
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlanCreateRequest'
+      responses:
+        '201':
+          description: 建好的（或已有的）方案
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActionPlan'
+        '400':
+          description: 请求体或改动不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 方案功能没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/plans/{id}:
     get:
       operationId: getPlan
@@ -4197,7 +4226,7 @@ components:
           type: string
         source:
           type: string
-          enum: [investigation, capacity]
+          enum: [investigation, capacity, manual]
         reportId:
           type: integer
           format: int64
@@ -6588,6 +6617,15 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/AutonomyRule'
+    PlanCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [clusterId, change]
+      properties:
+        clusterId:
+          type: string
+        change:
+          $ref: '#/components/schemas/PlanChange'
     PlanChange:
       type: object
       additionalProperties: false
