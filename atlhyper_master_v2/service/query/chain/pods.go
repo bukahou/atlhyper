@@ -25,7 +25,7 @@ type podLane struct {
 
 // fetchPodLanes 链里每个 Pod 成员的内存曲线（并发取；时间轴就是链的时间轴，每分钟一格）。
 // 时间轴超过一次能取的格数时不取，返回 nil（这些环标 out_of_window）
-func fetchPodLanes(ctx context.Context, pods PodSeriesReader, clusterID string, members []aiops.IncidentMember, from, to time.Time) map[string]podLane {
+func fetchPodLanes(ctx context.Context, pods PodSeriesReader, clusterID string, members []aiops.IncidentMember, from, to time.Time, step time.Duration) map[string]podLane {
 	if pods == nil || int(to.Sub(from)/step)+1 > command.MaxPodSeriesPoints {
 		return nil
 	}

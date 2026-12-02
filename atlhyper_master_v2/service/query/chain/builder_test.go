@@ -124,3 +124,62 @@ func TestBuild_ActiveIncidentRunsToNow(t *testing.T) {
 		t.Errorf("进行中的事件画到现在：%s", c.Window.To)
 	}
 }
+
+// 每行右侧：当前值（最后一个有值的点）与说明码；被终止过的 Pod 标 killed；三角按事件的次数记
+func TestBuild_CurrentNoteAndMarkCount(t *testing.T) {
+	node, svc, pod := member("", "node", "worker-1"), member("shop", "service", "checkout"), member("shop", "pod", "checkout-7d9")
+	snap := snapWithSeries()
+	snap.Events = append(snap.Events, cluster.Event{Reason: "Killing", Count: 4, InvolvedObject: model_v3.ResourceRef{Kind: "Pod", Namespace: "shop", Name: "checkout-7d9"}, LastTimestamp: t0.Add(5 * time.Minute)})
+	signals := []aiops.MemberSignal{{EntityKey: node.EntityKey, Metric: "memory", FirstSeen: t0}}
+	c := Build(context.Background(), detailOf(node.EntityKey, svc, pod, node), signals, snap, nil, t0.Add(time.Hour))
+	n, s, p := lane(c, "worker-1"), lane(c, "checkout"), lane(c, "checkout-7d9")
+	if n.Current == nil || n.Current.Value != 50 || n.Current.Unit != "percent" || n.Note != model.ChainNoteOnset {
+		t.Errorf("节点：%+v %q", n.Current, n.Note)
+	}
+	if s.Current == nil || s.Note != model.ChainNoteNoSignal {
+		t.Errorf("服务：%+v %q", s.Current, s.Note)
+	}
+	if p.Current != nil || p.Note != model.ChainNoteKilled {
+		t.Errorf("Pod（没有曲线、被终止过）：%+v %q", p.Current, p.Note)
+	}
+	var killed *model.ChainMark
+	for i := range p.Marks {
+		if p.Marks[i].Kind == "killed" {
+			killed = &p.Marks[i]
+		}
+	}
+	if killed == nil || killed.Count != 4 {
+		t.Errorf("三角按次数：%+v", p.Marks)
+	}
+}
+
+// 同类按起点先后排（没有起点的在后），比源头早的环延迟为负数
+func TestBuild_OrderByOnsetAndEarlierThanRoot(t *testing.T) {
+	a, b, c3 := member("shop", "pod", "a-pod"), member("shop", "pod", "b-pod"), member("shop", "pod", "c-pod")
+	signals := []aiops.MemberSignal{
+		{EntityKey: c3.EntityKey, Metric: "restarts", FirstSeen: t0.Add(-2 * time.Minute)},
+		{EntityKey: b.EntityKey, Metric: "restarts", FirstSeen: t0},
+	}
+	c := Build(context.Background(), detailOf(b.EntityKey, a, b, c3), signals, snapWithSeries(), nil, t0.Add(time.Hour))
+	if c.Lanes[0].Entity.Name != "c-pod" || c.Lanes[1].Entity.Name != "b-pod" || c.Lanes[2].Entity.Name != "a-pod" {
+		t.Errorf("顺序：%s %s %s", c.Lanes[0].Entity.Name, c.Lanes[1].Entity.Name, c.Lanes[2].Entity.Name)
+	}
+	if d := lane(c, "c-pod").DelayFromRootSeconds; d == nil || *d != -120 {
+		t.Errorf("比源头早两分钟：%v", d)
+	}
+}
+
+// 长窗口（超过 3 小时）用 5 分钟一格，点数有上限；每格取最大值
+func TestBuild_StepByWindow(t *testing.T) {
+	node := member("", "node", "worker-1")
+	d := detailOf(node.EntityKey, node)
+	d.State, d.DurationS = aiops.StateIncident, 0
+	c := Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(5*time.Hour))
+	if c.Window.StepSeconds != 300 || len(c.Timestamps) > 100 {
+		t.Errorf("5 小时的窗口：步长 %d，%d 点", c.Window.StepSeconds, len(c.Timestamps))
+	}
+	short := Build(context.Background(), detailOf(node.EntityKey, node), nil, snapWithSeries(), nil, t0.Add(time.Hour))
+	if short.Window.StepSeconds != 60 {
+		t.Errorf("短窗口一分钟：%d", short.Window.StepSeconds)
+	}
+}

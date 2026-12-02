@@ -3144,6 +3144,18 @@ export interface components {
             /** @enum {string} */
             role: "root" | "propagated" | "context";
             marks: components["schemas"]["ChainMark"][];
+            /** @description 最后一个有值的点（每行右侧「现在的值」）；没有曲线时为 null */
+            current: {
+                value: number;
+                unit: string;
+                /** Format: date-time */
+                at: string;
+            } | null;
+            /**
+             * @description 每行右侧那句话的代码
+             * @enum {string}
+             */
+            note: "onset" | "killed" | "no_signal" | "unavailable";
             /** @enum {string} */
             status: "ok" | "unavailable";
             /**
@@ -3168,6 +3180,8 @@ export interface components {
             unit: "ms" | "percent" | "bytes";
         };
         ChainMark: {
+            /** @description 这条 K8s 事件记了几次 */
+            count: number;
             index: number;
             /** @enum {string} */
             kind: "oom_killed" | "killed" | "backoff" | "unhealthy";

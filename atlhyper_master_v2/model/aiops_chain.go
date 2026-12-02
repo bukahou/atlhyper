@@ -63,8 +63,12 @@ type ChainLane struct {
 	DelayFromRootSeconds *int        `json:"delayFromRootSeconds"`
 	Role                 string      `json:"role"`
 	Marks                []ChainMark `json:"marks"`
-	Status               string      `json:"status"` // ok / unavailable
-	Reason               string      `json:"reason"` // status = unavailable 时的原因，否则空串
+	// Current 最后一个有值的点；没有曲线时为 null
+	Current *ChainCurrent `json:"current"`
+	// Note 右侧那句话的代码（见 ChainNote*）
+	Note   string `json:"note"`
+	Status string `json:"status"` // ok / unavailable
+	Reason string `json:"reason"` // status = unavailable 时的原因，否则空串
 }
 
 // ChainEntity 一环对应的实体
@@ -85,4 +89,21 @@ type ChainMetric struct {
 type ChainMark struct {
 	Index int    `json:"index"`
 	Kind  string `json:"kind"` // oom_killed / killed / backoff / unhealthy
+	// Count 这条 K8s 事件记了几次（同一个事件对象会合并多次发生）
+	Count int `json:"count"`
 }
+
+// ChainCurrent 一环最后一个有值的点（每行右侧「现在的值」）
+type ChainCurrent struct {
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit"`
+	At    string  `json:"at"`
+}
+
+// 每行右侧那句话的代码（ChainLane.Note）
+const (
+	ChainNoteOnset       = "onset"       // 有起点：前端写「HH:MM 起」与比源头晚 / 早多久
+	ChainNoteKilled      = "killed"      // 这段时间里被终止过
+	ChainNoteNoSignal    = "no_signal"   // 事件成员，但自己没有异常信号
+	ChainNoteUnavailable = "unavailable" // 取不到曲线（原因见 Reason）
+)

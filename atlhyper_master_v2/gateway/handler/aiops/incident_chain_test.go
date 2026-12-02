@@ -46,6 +46,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Type, lane.Role, lane.Status, lane.Reason = "service", model.ChainRoleRoot, "ok", ""
 	lane.Metric.Key, lane.Metric.Unit = "service.p95", "ms"
 	lane.Marks[0].Kind = "backoff"
+	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
 	full.Timestamps = []string{"2026-11-30T05:00:00Z"}
 	full.Window.From, full.Window.To = "2026-11-30T05:00:00Z", "2026-11-30T05:00:00Z"
 	for name, c := range map[string]struct {
