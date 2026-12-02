@@ -751,7 +751,7 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, since 
 // GetServiceTimeSeries 获取服务时序趋势（ClickHouse 按需聚合）
 //
 // 根据 since 自动选择时间桶大小，目标 60-180 个数据点。
-func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service string, since time.Duration) ([]apm.TimePoint, error) {
+func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration) ([]apm.TimePoint, error) {
 	skips := newScanSkips("GetServiceTimeSeries")
 	defer skips.report()
 	sec := sinceSeconds(since)
@@ -784,12 +784,13 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service stri
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND ServiceName = ?
+		  AND (? = '' OR `+serviceNamespaceExpr("")+` = ?)
 		  AND Timestamp >= now() - INTERVAL %d SECOND
 		GROUP BY bucket
 		ORDER BY bucket ASC
 	`, bucketSec, bucketSec, sec)
 
-	rows, err := r.client.Query(ctx, query, service)
+	rows, err := r.client.Query(ctx, query, service, namespace, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("get service time series: %w", err)
 	}

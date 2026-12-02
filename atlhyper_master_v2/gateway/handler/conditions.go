@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -70,6 +71,8 @@ func (h *ConditionsHandler) Preview(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, model.ErrConditionInvalid):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
+	case errors.Is(err, context.DeadlineExceeded):
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "查历史超时")
 	case err != nil:
 		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "查历史失败")
 	default:

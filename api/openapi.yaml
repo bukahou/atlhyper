@@ -1219,6 +1219,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 查历史超时（upstream_timeout；整次回放最多等 45 秒）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/notify/conditions/{id}:
     put:
       operationId: updateAlertCondition
@@ -3908,6 +3914,7 @@ paths:
       parameters:
       - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
       - $ref: '#/components/parameters/ClusterId'
+      - {name: namespace, in: query, description: 只看这个命名空间里的服务；不给 = 不分命名空间, schema: {type: string}}
       - {name: minutes, in: query, description: 不给 = 60, schema: {type: integer, minimum: 1}}
       responses:
         '200':

@@ -78,7 +78,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		})
 
 	case command.TraceServiceSeries:
-		points, err := s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.SinceOr(60*time.Minute))
+		points, err := s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute))
 		if err != nil {
 			return nil, err
 		}

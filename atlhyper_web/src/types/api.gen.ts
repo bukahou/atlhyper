@@ -9473,6 +9473,15 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
+            /** @description 查历史超时（upstream_timeout；整次回放最多等 45 秒） */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
         };
     };
     updateAlertCondition: {
@@ -13064,6 +13073,8 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
+                /** @description 只看这个命名空间里的服务；不给 = 不分命名空间 */
+                namespace?: string;
                 /** @description 不给 = 60 */
                 minutes?: number;
             };

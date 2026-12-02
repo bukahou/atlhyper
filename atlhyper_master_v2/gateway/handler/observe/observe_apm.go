@@ -250,6 +250,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 		return
 	}
 	serviceName := r.PathValue("name")
+	namespace := r.URL.Query().Get("namespace") // 可选：同名服务在别的命名空间不混进来
 	minutes := windowMinutesParam(r, "minutes", 60)
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
@@ -260,7 +261,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 	}
 	if minutes <= 60 && otel != nil {
 		for _, s := range otel.APMTimeSeries {
-			if s.ServiceName != serviceName {
+			if s.ServiceName != serviceName || (namespace != "" && s.Namespace != namespace) {
 				continue
 			}
 			if points := filterAPMPointsByMinutes(s.Points, minutes); len(points) > 0 {
@@ -271,7 +272,7 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
+	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, Namespace: namespace, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
 	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryTraces, params, cacheTTLForMinutes(minutes))
 	if err != nil {
 		writeQueryError(w, err)

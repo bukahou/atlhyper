@@ -3,6 +3,7 @@ package alertcond
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"testing"
 	"time"
 
@@ -39,9 +40,16 @@ func TestReplay(t *testing.T) {
 	}
 }
 
-type fakeCmds struct{ outputs map[string]any }
+type fakeCmds struct {
+	outputs map[string]any
+	mu      sync.Mutex
+	params  []map[string]any
+}
 
 func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
+	f.mu.Lock()
+	f.params = append(f.params, req.Params)
+	f.mu.Unlock()
 	key := req.Action
 	if n, ok := req.Params["node_name"].(string); ok {
 		key += ":" + n
@@ -53,15 +61,19 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 func TestPreview(t *testing.T) {
 	h := newHarness(t)
 	t0 := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
-	h.svc.SetHistory(&fakeCmds{outputs: map[string]any{
+	cmds := &fakeCmds{outputs: map[string]any{
 		command.ActionQueryTraces: map[string]any{"points": []apm.TimePoint{
 			{Timestamp: t0, RPS: 2, SuccessRate: 0.99}, {Timestamp: t0.Add(time.Hour), RPS: 2, SuccessRate: 0.9}, {Timestamp: t0.Add(2 * time.Hour), RPS: 0, SuccessRate: 0},
 		}},
 		command.ActionQueryMetrics + ":n1": map[string][]metrics.Point{"temp": {{Timestamp: t0, Value: 85}, {Timestamp: t0.Add(15 * time.Minute), Value: 70}}},
-	}}, time.Second)
+	}}
+	h.svc.SetHistory(cmds, time.Second)
 	p, err := h.svc.Preview(context.Background(), errorRateInput(300))
 	if err != nil || !p.Supported || p.FireCount != 1 || p.EvaluatedPoints != 2 || p.StepSeconds != 3600 || p.DaysBack != 7 {
 		t.Fatalf("服务错误率：没有请求的那一小时不判 %+v %v", p, err)
+	}
+	if ns := cmds.params[0]["namespace"]; ns != errorRateInput(300).Target.Namespace || ns == "" {
+		t.Errorf("服务的历史带命名空间（与实时判断同一个对象）：%v", cmds.params[0])
 	}
 	in := errorRateInput(0)
 	in.Target, in.Metric, in.Threshold = model.ConditionTarget{Kind: "node", Name: "n1"}, "node.temperature", ptr(80.0)
