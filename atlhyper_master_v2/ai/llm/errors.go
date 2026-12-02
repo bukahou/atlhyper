@@ -90,7 +90,8 @@ func Classify(err error) ErrorKind {
 		return ErrKindTimeout
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return ErrKindUnreachable
-	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
+	case errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, io.EOF), errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE),
+		errors.Is(err, net.ErrClosed): // 对端断开后传输层先关了连接，读到的是「连接已关闭」而不是 EOF（取决于时机）
 		return ErrKindConnectionLost
 	}
 	var dnsErr *net.DNSError

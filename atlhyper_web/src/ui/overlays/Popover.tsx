@@ -2,7 +2,10 @@
 
 /**
  * 顶栏与侧栏的下拉：贴着触发按钮出现，放不下时往上翻；点外面或 Esc 关闭。
+ * 下拉挂到 body 上（portal）：顶栏带 backdrop-filter，按规范它是 fixed 后代的包含块（Firefox 照此实现），
+ * 留在顶栏里时按视口算的坐标会整体偏移一个侧栏宽。
  */
+import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./useEscapeLayer";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
@@ -58,9 +61,10 @@ export function Popover({ anchor, onClose, children }: { anchor: HTMLElement | n
   }, [anchor, onClose]);
   useEscapeLayer(onClose);
 
-  return (
+  return createPortal(
     <div ref={box} className="pop" role="dialog" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden", top: 0, left: 0 }}>
       {children}
-    </div>
+    </div>,
+    document.body,
   );
 }
