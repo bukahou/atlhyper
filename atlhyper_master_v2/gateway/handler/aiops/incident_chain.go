@@ -21,7 +21,7 @@ func (h *AIOpsIncidentHandler) Chain(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, model.ErrIncidentNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取故障链失败")
+		handler.WriteInternalError(w, "读取故障链失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
@@ -40,7 +40,7 @@ func (h *AIOpsIncidentHandler) Evidence(w http.ResponseWriter, r *http.Request) 
 	case errors.Is(err, model.ErrIncidentNotFound), errors.Is(err, model.ErrLaneNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 	case err != nil:
-		handler.WriteError(w, http.StatusInternalServerError, "读取证据失败")
+		handler.WriteInternalError(w, "读取证据失败", err)
 	default:
 		handler.WriteJSON(w, http.StatusOK, out)
 	}
@@ -55,7 +55,7 @@ func (h *AIOpsIncidentHandler) Investigation(w http.ResponseWriter, r *http.Requ
 	}
 	out, err := h.svc.GetIncidentInvestigation(r.Context(), id)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取调查结果失败")
+		handler.WriteInternalError(w, "读取调查结果失败", err)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, out)

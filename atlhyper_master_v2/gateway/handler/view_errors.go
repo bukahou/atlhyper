@@ -20,6 +20,8 @@ const (
 	CodePostmortemState ViewErrorCode = "postmortem_state"
 	// CodeDrafting 这起事件的复盘正在起草
 	CodeDrafting ViewErrorCode = "drafting"
+	// CodeInternal 服务端出错（原因只进日志）
+	CodeInternal ViewErrorCode = "internal"
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

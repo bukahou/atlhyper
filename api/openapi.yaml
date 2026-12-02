@@ -3636,6 +3636,7 @@ components:
       - target_busy
       - postmortem_state
       - drafting
+      - internal
     ChangeKind:
       type: string
       enum:

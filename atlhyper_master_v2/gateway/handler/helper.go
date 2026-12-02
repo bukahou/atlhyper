@@ -26,7 +26,7 @@ func WriteError(w http.ResponseWriter, status int, message string) {
 // WriteInternalError 服务端出错：原因只进日志，响应只给一句说明（不把库路径、SQL 等内部细节交给看的人）
 func WriteInternalError(w http.ResponseWriter, message string, err error) {
 	handlerLog.Error(message, "err", err)
-	WriteError(w, http.StatusInternalServerError, message)
+	WriteViewError(w, http.StatusInternalServerError, CodeInternal, message)
 }
 
 // writeJSON 包内便捷别名
