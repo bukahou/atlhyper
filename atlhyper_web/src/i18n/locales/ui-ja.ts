@@ -586,7 +586,7 @@ export const uiJa: UiTranslations = {
     fail: "失敗",
     nobody: "未ログイン",
     what: "{resource}を{action}",
-    actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効" },
+    actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
     resources: {
       user: "ユーザー", deployment: "Deployment ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
       cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
@@ -595,6 +595,8 @@ export const uiJa: UiTranslations = {
       notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
       notify_silence: "サイレンス", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
       github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", slo_target: "SLO 目標", mcp_tool: "MCP ツール", command: "コマンド",
+      ai_autonomy: "「AtlHyper にどこまで任せるか」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
+      action_plan: "プラン", incident_owner: "インシデントの担当者", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", profile: "プロファイル",
     },
     sources: { web: "Web", mcp: "MCP", api: "API", ai: "AtlHyper" },
     detail: {

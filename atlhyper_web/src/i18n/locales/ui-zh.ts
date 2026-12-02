@@ -2,6 +2,7 @@
  * 新界面（/next）的中文文案。日文在 ui-ja.ts，类型由本文件推出（types/i18n-ui.ts），两边必须同形。
  * 说话的方式照设计规范页「怎么说话」：不出现内部写法和英文状态词。
  */
+import type { AuditActionName, AuditResourceName } from "@/types/auth";
 import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
@@ -585,7 +586,7 @@ export const uiZh = {
     fail: "失败",
     nobody: "未登录",
     what: "{action}{resource}",
-    actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销" },
+    actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
     resources: {
       user: "用户", deployment: " Deployment", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
       cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
@@ -594,7 +595,9 @@ export const uiZh = {
       notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
       notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
       github: " GitHub 连接", github_repo_services: "仓库对应的服务", slo_target: " SLO 目标", mcp_tool: " MCP 工具", command: "指令",
-    },
+      ai_autonomy: "「AtlHyper 能做到哪一步」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
+      action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", profile: "剖析",
+    } satisfies Record<AuditResourceName, string>,
     sources: { web: "网页", mcp: "MCP", api: "API", ai: "AtlHyper" },
     detail: {
       request: "请求",

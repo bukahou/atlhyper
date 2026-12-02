@@ -3393,6 +3393,14 @@ components:
         total:
           type: integer
           description: 符合筛选条件的总条数（与列表同一份条件）
+    AuditActionName:
+      type: string
+      description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
+      enum: [login, create, update, delete, execute, read, revoke, preview]
+    AuditResourceName:
+      type: string
+      description: 审计记录的对象名（同上）
+      enum: [user, deployment, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
