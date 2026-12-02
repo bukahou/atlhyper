@@ -17,6 +17,9 @@ type snapshotState struct {
 	jobs      map[string]jobState
 	nodes     map[string]bool // 实体键 → 是否被封锁
 	stale     map[string]bool // 本轮没采到的类别（这些类别沿用上一份状态，不比对）
+	// jobsUnseen 还没采到过 Job（基线那份就没采到，之后一直沿用）：第一次采到的那份只当 Job 的基线，不比对。
+	// Job 按「上一份里没有」判新开始 / 刚结束，拿空基线比会把已有的 Job 全记一遍
+	jobsUnseen bool
 }
 
 type workloadState struct {

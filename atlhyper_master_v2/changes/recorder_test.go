@@ -177,6 +177,23 @@ func TestRecorder_Jobs(t *testing.T) {
 	expectRound(t, rounds[3], `job_finished shop/job/migrate {"result":"failed"}`)
 }
 
+// Master 重启后第一份快照里 Job 没采到：第一次采到 Job 的那份只当基线，已有的 Job 不补记成刚开始 / 刚结束
+func TestRecorder_JobsUnseenAtBaseline(t *testing.T) {
+	finish := t0.Add(-2 * time.Hour)
+	old := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Succeeded: 1, Complete: true, FinishTime: &finish}
+	fresh := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-2", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1}
+	stale := []cluster.StaleKind{{Kind: "jobs"}}
+	rounds := feed(t,
+		&cluster.ClusterSnapshot{StaleKinds: stale},
+		&cluster.ClusterSnapshot{StaleKinds: stale},
+		&cluster.ClusterSnapshot{Jobs: []cluster.Job{old}},
+		&cluster.ClusterSnapshot{Jobs: []cluster.Job{old, fresh}},
+	)
+	expectRound(t, rounds[1])
+	expectRound(t, rounds[2])
+	expectRound(t, rounds[3], `cronjob_started shop/cronjob/report {"job":"report-2"}`)
+}
+
 func TestRecorder_NodeCordon(t *testing.T) {
 	node := func(unschedulable bool) cluster.Node {
 		return cluster.Node{Summary: cluster.NodeSummary{Name: "node-a"}, Spec: cluster.NodeSpec{Unschedulable: unschedulable}}

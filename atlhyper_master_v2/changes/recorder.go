@@ -60,6 +60,8 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	if seen {
 		found = diffStates(prev, curr)
 		curr = carryStale(prev, curr)
+	} else {
+		curr.jobsUnseen = curr.stale[staleJobs]
 	}
 	r.prev[clusterID] = curr
 	r.mu.Unlock()
