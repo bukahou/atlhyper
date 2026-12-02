@@ -26,3 +26,30 @@ func HostRoutesFrom(hostBackends map[string][]string) []HostRoute {
 	sort.Slice(out, func(i, j int) bool { return out[i].Host < out[j].Host })
 	return out
 }
+
+// EntryRoutes 对外入口（域名 → 后端服务）：Agent 带了合并好的路由（HTTPRoute 与 Ingress）就用它；
+// 旧版 Agent 没带时从 Ingress 推。依赖图的入口层、⌘K 搜域名都按它，不再只读 Ingress
+func (s *ClusterSnapshot) EntryRoutes() []HostRoute {
+	if len(s.Routes) > 0 {
+		return s.Routes
+	}
+	hosts := map[string][]string{}
+	for i := range s.Ingresses {
+		ing := &s.Ingresses[i]
+		for _, rule := range ing.Spec.Rules {
+			if rule.Host == "" {
+				continue
+			}
+			for _, p := range rule.Paths {
+				if p.Backend == nil || p.Backend.Service == nil || p.Backend.Service.Name == "" {
+					continue
+				}
+				backend := ing.Summary.Namespace + "/" + p.Backend.Service.Name
+				if !slices.Contains(hosts[rule.Host], backend) {
+					hosts[rule.Host] = append(hosts[rule.Host], backend)
+				}
+			}
+		}
+	}
+	return HostRoutesFrom(hosts)
+}

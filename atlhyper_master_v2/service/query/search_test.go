@@ -35,7 +35,10 @@ func TestRankHits(t *testing.T) {
 func TestSearchSnapshot(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{
 		Nodes:     []cluster.Node{{Summary: cluster.NodeSummary{Name: "worker-1", Ready: "False"}}},
-		Ingresses: []cluster.Ingress{{Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{{Host: "shop.example.com"}, {Host: "shop.example.com"}}}}},
+		Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Namespace: "shop"}, Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "web"}}}}},
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "api"}}}}},
+		}}}},
 	}
 	var got []model.SearchHit
 	searchSnapshot(snap, func(name string, h model.SearchHit) { got = append(got, h) })
