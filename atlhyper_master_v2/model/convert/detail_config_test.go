@@ -25,7 +25,6 @@ func configSnap() *cluster.ClusterSnapshot {
 	}
 }
 
-
 func TestConfigMapAndSecretDetail_UsedBy(t *testing.T) {
 	snap := configSnap()
 	cm := ConfigMapDetail(&snap.ConfigMaps[0], snap, nil)

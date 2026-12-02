@@ -20,7 +20,7 @@ type ResourceQuotaItem struct {
 	// Status 整体：ok / near_limit（有一项用到 90%）/ at_limit（有一项满了）/ unknown（读不懂）
 	Status ViewStatus `json:"status"`
 	// Usage 每一项的已用 / 上限与占比（占比高的在前）
-	Usage []QuotaUsage `json:"usage"`
-	CreatedAt string            `json:"createdAt"`
-	Age       string            `json:"age"`
+	Usage     []QuotaUsage `json:"usage"`
+	CreatedAt string       `json:"createdAt"`
+	Age       string       `json:"age"`
 }

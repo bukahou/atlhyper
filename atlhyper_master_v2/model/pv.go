@@ -4,14 +4,14 @@ package model
 
 // PVItem PersistentVolume 列表项（集群级，无 Namespace）
 type PVItem struct {
-	Name          string   `json:"name"`
-	Capacity      string   `json:"capacity"`
-	Phase         string   `json:"phase"`
+	Name     string `json:"name"`
+	Capacity string `json:"capacity"`
+	Phase    string `json:"phase"`
 	// Status 由阶段判：bound / available（正常）、released / pending（警告）、failed（错误）、unknown
-	Status ViewStatus `json:"status"`
-	StorageClass  string   `json:"storageClass"`
-	AccessModes   []string `json:"accessModes"`
-	ReclaimPolicy string   `json:"reclaimPolicy"`
-	CreatedAt     string   `json:"createdAt"`
-	Age           string   `json:"age"`
+	Status        ViewStatus `json:"status"`
+	StorageClass  string     `json:"storageClass"`
+	AccessModes   []string   `json:"accessModes"`
+	ReclaimPolicy string     `json:"reclaimPolicy"`
+	CreatedAt     string     `json:"createdAt"`
+	Age           string     `json:"age"`
 }
