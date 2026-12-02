@@ -2174,6 +2174,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/me:
+    get:
+      operationId: getAuthMe
+      summary: 当前主体与权限（无需登录；访客与身份无效者 user = null、level = 0）
+      x-permission: public
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthMeResponse'
+        '500':
+          description: 读当前用户失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/permissions:
+    get:
+      operationId: getPermissionTable
+      summary: 完整权限表（无需登录）：某一级拥有 minLevel ≤ 该级的全部权限
+      x-permission: public
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionTableResponse'
+  /api/v2/auth/providers:
+    get:
+      operationId: listAuthProviders
+      summary: 外部登录方式（无需登录；没启用时为空列表）
+      x-permission: public
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvidersResponse'
   /api/v2/user/login:
     post:
       operationId: passwordLogin
@@ -6458,6 +6500,105 @@ components:
             at:
               type: string
               nullable: true
+    Permission:
+      type: string
+      description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, ai.conversation.delete, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+    UserLevel:
+      type: integer
+      enum: [0, 1, 2, 3]
+      description: 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
+    AuthMeUser:
+      type: object
+      additionalProperties: false
+      required: [id, username, displayName, email, role]
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/UserLevel'
+    AuthMe:
+      type: object
+      additionalProperties: false
+      required: [user, level, permissions]
+      properties:
+        user:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/AuthMeUser'
+        level:
+          $ref: '#/components/schemas/UserLevel'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+    AuthMeResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/AuthMe'
+    PermissionTableRow:
+      type: object
+      additionalProperties: false
+      required: [permission, minLevel]
+      properties:
+        permission:
+          $ref: '#/components/schemas/Permission'
+        minLevel:
+          $ref: '#/components/schemas/UserLevel'
+    PermissionTable:
+      type: object
+      additionalProperties: false
+      required: [levels, rows]
+      properties:
+        levels:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserLevel'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionTableRow'
+    PermissionTableResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/PermissionTable'
+    AuthProvider:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id:
+          type: string
+          enum: [oidc]
+        displayName:
+          type: string
+    AuthProvidersResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message:
+          type: string
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProvider'
     UserListItem:
       type: object
       additionalProperties: false
@@ -6472,9 +6613,7 @@ components:
         email:
           type: string
         role:
-          type: integer
-          enum: [0, 1, 2, 3]
-          description: 0=Member, 1=Viewer, 2=Operator, 3=Admin
+          $ref: '#/components/schemas/UserLevel'
         status:
           type: integer
           enum: [0, 1]
@@ -6510,8 +6649,7 @@ components:
           type: integer
           minimum: 1
         role:
-          type: integer
-          enum: [0, 1, 2, 3]
+          $ref: '#/components/schemas/UserLevel'
     UserStatusUpdate:
       type: object
       additionalProperties: false

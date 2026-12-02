@@ -975,6 +975,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 当前主体与权限（无需登录；访客与身份无效者 user = null、level = 0） */
+        get: operations["getAuthMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 完整权限表（无需登录）：某一级拥有 minLevel ≤ 该级的全部权限 */
+        get: operations["getPermissionTable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 外部登录方式（无需登录；没启用时为空列表） */
+        get: operations["listAuthProviders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/user/login": {
         parameters: {
             query?: never;
@@ -2928,16 +2979,59 @@ export interface components {
                 at: string | null;
             };
         };
+        /**
+         * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
+         * @enum {string}
+         */
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        /**
+         * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
+         * @enum {integer}
+         */
+        UserLevel: 0 | 1 | 2 | 3;
+        AuthMeUser: {
+            id: number;
+            username: string;
+            displayName: string;
+            email: string;
+            role: components["schemas"]["UserLevel"];
+        };
+        AuthMe: {
+            user: components["schemas"]["AuthMeUser"] | null;
+            level: components["schemas"]["UserLevel"];
+            permissions: components["schemas"]["Permission"][];
+        };
+        AuthMeResponse: {
+            message: string;
+            data: components["schemas"]["AuthMe"];
+        };
+        PermissionTableRow: {
+            permission: components["schemas"]["Permission"];
+            minLevel: components["schemas"]["UserLevel"];
+        };
+        PermissionTable: {
+            levels: components["schemas"]["UserLevel"][];
+            rows: components["schemas"]["PermissionTableRow"][];
+        };
+        PermissionTableResponse: {
+            message: string;
+            data: components["schemas"]["PermissionTable"];
+        };
+        AuthProvider: {
+            /** @enum {string} */
+            id: "oidc";
+            displayName: string;
+        };
+        AuthProvidersResponse: {
+            message: string;
+            data: components["schemas"]["AuthProvider"][];
+        };
         UserListItem: {
             id: number;
             username: string;
             displayName: string;
             email: string;
-            /**
-             * @description 0=Member, 1=Viewer, 2=Operator, 3=Admin
-             * @enum {integer}
-             */
-            role: 0 | 1 | 2 | 3;
+            role: components["schemas"]["UserLevel"];
             /**
              * @description 1=启用, 0=禁用
              * @enum {integer}
@@ -2957,8 +3051,7 @@ export interface components {
         };
         UserRoleUpdate: {
             userId: number;
-            /** @enum {integer} */
-            role: 0 | 1 | 2 | 3;
+            role: components["schemas"]["UserLevel"];
         };
         UserStatusUpdate: {
             userId: number;
@@ -9510,6 +9603,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAuthMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthMeResponse"];
+                };
+            };
+            /** @description 读当前用户失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getPermissionTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionTableResponse"];
+                };
+            };
+        };
+    };
+    listAuthProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthProvidersResponse"];
                 };
             };
         };

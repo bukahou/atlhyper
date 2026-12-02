@@ -6,7 +6,7 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
-import type { LoginRequest, LoginResponse, AuthMe, AuthProvider, PermissionTable } from "@/types/auth";
+import type { LoginRequest, LoginResponse } from "@/types/auth";
 
 // ============================================================
 // Master V2 响应类型
@@ -19,10 +19,7 @@ interface LoginApiResponse {
 }
 
 // 当前主体响应
-interface AuthMeApiResponse {
-  message: string;
-  data: AuthMe;
-}
+type AuthMeApiResponse = components["schemas"]["AuthMeResponse"];
 
 // 用户列表响应
 type UserListApiResponse = components["schemas"]["UserListResponse"];
@@ -60,7 +57,7 @@ export function getMe() {
  * GET /api/v2/auth/permissions
  */
 export function getPermissionTable(signal?: AbortSignal) {
-  return get<{ message: string; data: PermissionTable }>("/api/v2/auth/permissions", undefined, signal);
+  return get<components["schemas"]["PermissionTableResponse"]>("/api/v2/auth/permissions", undefined, signal);
 }
 
 /**
@@ -68,7 +65,7 @@ export function getPermissionTable(signal?: AbortSignal) {
  * GET /api/v2/auth/providers
  */
 export function getAuthProviders(signal?: AbortSignal) {
-  return get<{ message: string; data: AuthProvider[] }>("/api/v2/auth/providers", undefined, signal);
+  return get<components["schemas"]["AuthProvidersResponse"]>("/api/v2/auth/providers", undefined, signal);
 }
 
 /**
