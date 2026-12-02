@@ -4,6 +4,7 @@
  * 一个用途的设置：用哪个模型、上限、什么时候自动运行、上限用完换成谁。
  * 模型分配与预算是两个接口：先改分配，再存预算；后一步失败时如实说「分配已改、上限没存上」。
  */
+import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -30,7 +31,7 @@ const LIMIT_ROWS: { period: "monthly" | "daily"; fields: [BudgetLimitField, Budg
   { period: "daily", fields: ["dailyInputTokenLimit", "dailyOutputTokenLimit", "dailyCallLimit"] },
 ];
 
-export function BudgetModal({ budget, providers, onClose }: { budget: RoleBudget; providers: AIProvider[]; onClose: () => void }) {
+export function BudgetModal({ budget, providers, autonomy, onClose }: { budget: RoleBudget; providers: AIProvider[]; autonomy?: AIAutonomy; onClose: () => void }) {
   const { t } = useI18n();
   const a = t.ui.ai;
   const m = a.budgetModal;
@@ -43,6 +44,10 @@ export function BudgetModal({ budget, providers, onClose }: { budget: RoleBudget
   const problems = budgetDraftProblems(draft, budget.role);
   const trigger = roleAutoTrigger(budget.role);
   const columnLabel = [m.inputTokens, m.outputTokens, m.calls];
+  // 档位由触发方式与两个开关一起推出：改了触发方式、档位跟着变时写明（两个档位都是后端给的）
+  const nextLevel = autonomy && trigger.mode ? (draft.autoTriggerMode === "manual" ? autonomy.levelWhenManual : autonomy.levelWhenAuto) : undefined;
+  const levelChanges = autonomy !== undefined && nextLevel !== undefined && nextLevel !== autonomy.level;
+  const levelName = (l: number) => a.autonomy.names[l as 0 | 1 | 2 | 3];
 
   const submit = async () => {
     setTouched(true);
@@ -66,7 +71,7 @@ export function BudgetModal({ budget, providers, onClose }: { budget: RoleBudget
 
   const problemText = problems.map((p) => (p === "scheduleIncomplete" ? m.problems.scheduleIncomplete : m.problems.limit));
   return (
-    <Modal wide title={fill(m.title, { role: roleName(budget.role, a) })} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={pending} />}>
+    <Modal wide title={fill(m.title, { role: roleName(budget.role, a) })} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={levelChanges ? m.saveWithLevel : t.ui.common.save} pending={pending} />}>
       <Field label={m.model}>
         <select className="input" value={providerId ?? ""} onChange={(e) => setProviderId(e.target.value ? Number(e.target.value) : null)}>
           <option value="">{m.noModel}</option>
@@ -92,6 +97,7 @@ export function BudgetModal({ budget, providers, onClose }: { budget: RoleBudget
           {trigger.mode && (
             <Seg label={m.mode} value={draft.autoTriggerMode} onChange={(autoTriggerMode) => setDraft({ ...draft, autoTriggerMode })} options={AUTO_TRIGGER_MODES.map((v) => ({ value: v, label: m.modes[v] }))} />
           )}
+          {levelChanges && <p className="sm hot">{fill(m.levelChange, { from: levelName(autonomy.level), to: levelName(nextLevel) })}</p>}
           {trigger.mode && draft.autoTriggerMode === "schedule" && (
             <Field label={m.window} hint={m.windowHint}>
               <span className="row">

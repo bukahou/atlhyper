@@ -99,3 +99,16 @@ func TestAutonomy_NoAnalysisRole(t *testing.T) {
 		t.Error("没设置深度分析时不能改档位")
 	}
 }
+
+// 改触发方式后档位是几：手动一律 0；自动 / 定时由两个开关推出（预算弹窗据此写明档位会不会变）
+func TestAutonomy_LevelWhenTriggerChanges(t *testing.T) {
+	ctx := context.Background()
+	s, _ := autonomyForTest(t, "auto")
+	if _, err := s.SetAutonomy(ctx, model.AutonomyUpdate{Level: level(2)}, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	a, err := s.GetAutonomy(ctx)
+	if err != nil || a.Level != 2 || a.LevelWhenManual != 0 || a.LevelWhenAuto != 2 {
+		t.Errorf("2 档时：现在 %d、改成手动 %d、改成自动 %d %v", a.Level, a.LevelWhenManual, a.LevelWhenAuto, err)
+	}
+}

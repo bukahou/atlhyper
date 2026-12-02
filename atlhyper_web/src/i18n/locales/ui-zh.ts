@@ -381,6 +381,8 @@ export const uiZh = {
     },
     budgetModal: {
       title: "{role} · 设置",
+      levelChange: "改了触发方式，「AtlHyper 能做到哪一步」会从「{from}」变成「{to}」。",
+      saveWithLevel: "保存（档位会变）",
       model: "用哪个模型",
       noModel: "不分配（这个用途停用）",
       monthly: "每月上限",

@@ -67,6 +67,10 @@ type AIAutonomy struct {
 	// TriggerMode 深度分析现在的触发方式（manual / auto / schedule）；0 档就是手动
 	TriggerMode string         `json:"triggerMode"`
 	Allowlist   []AutonomyRule `json:"allowlist"`
+	// LevelWhenManual / LevelWhenAuto 把深度分析的触发方式改成手动 / 自动（或定时）后档位是几：
+	// 档位由触发方式与两个开关一起推出，在预算弹窗改触发方式时据此写明档位会不会变
+	LevelWhenManual int `json:"levelWhenManual"`
+	LevelWhenAuto   int `json:"levelWhenAuto"`
 	// AllowedChanges 允许进白名单的改动（设置页的可选项；Allowlist 里不在其中的规则不生效）
 	AllowedChanges []string       `json:"allowedChanges"`
 	Limits         AutonomyLimits `json:"limits"`

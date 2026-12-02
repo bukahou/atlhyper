@@ -6575,7 +6575,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, triggerMode, allowlist, allowedChanges, limits, updatedAt, updatedBy]
+      required: [level, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -6586,6 +6586,12 @@ components:
           type: string
           enum: [manual, auto, schedule]
           description: 深度分析现在的触发方式（0 档就是手动）
+        levelWhenManual:
+          type: integer
+          description: 触发方式改成手动后的档位
+        levelWhenAuto:
+          type: integer
+          description: 触发方式改成自动或定时后的档位（由两个开关推出）
         allowlist:
           type: array
           items:

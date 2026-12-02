@@ -76,7 +76,7 @@ export default function AISettingsPage() {
       <UsageTable budgets={rows} canWrite={canWrite} onEdit={(b) => setDialog({ kind: "budget", budget: b })} />
       {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
       {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} models={list.models} onClose={close} />}
-      {dialog?.kind === "budget" && <BudgetModal budget={dialog.budget} providers={list.providers} onClose={close} />}
+      {dialog?.kind === "budget" && <BudgetModal budget={dialog.budget} providers={list.providers} autonomy={real ? autonomy.data : mockAutonomy} onClose={close} />}
     </>
   );
 

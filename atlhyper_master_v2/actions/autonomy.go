@@ -59,14 +59,17 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 		out.Limits.ToolTimeoutSeconds = st.ToolTimeout
 	}
 	switch {
-	case mode == triggerManual:
-		out.Level = model.AutonomyWatch
 	case !row.ProposePlans:
-		out.Level = model.AutonomyInvestigate
+		out.LevelWhenAuto = model.AutonomyInvestigate
 	case !row.AutoExecute:
-		out.Level = model.AutonomyPropose
+		out.LevelWhenAuto = model.AutonomyPropose
 	default:
-		out.Level = model.AutonomyAct
+		out.LevelWhenAuto = model.AutonomyAct
+	}
+	out.LevelWhenManual = model.AutonomyWatch
+	out.Level = out.LevelWhenAuto
+	if mode == triggerManual {
+		out.Level = out.LevelWhenManual
 	}
 	return out, nil
 }

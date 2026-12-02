@@ -2997,6 +2997,10 @@ export interface components {
              * @enum {string}
              */
             triggerMode: "manual" | "auto" | "schedule";
+            /** @description 触发方式改成手动后的档位 */
+            levelWhenManual: number;
+            /** @description 触发方式改成自动或定时后的档位（由两个开关推出） */
+            levelWhenAuto: number;
             allowlist: components["schemas"]["AutonomyRule"][];
             /** @description 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」） */
             allowedChanges: ("scale" | "update_image" | "restart" | "set_resources")[];

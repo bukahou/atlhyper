@@ -381,6 +381,8 @@ export const uiJa: UiTranslations = {
     },
     budgetModal: {
       title: "{role} · 設定",
+      levelChange: "トリガーを変更すると「AtlHyper にどこまで任せるか」が「{from}」から「{to}」に変わります。",
+      saveWithLevel: "保存（段階が変わります）",
       model: "使うモデル",
       noModel: "割り当てない（この用途を停止）",
       monthly: "月の上限",
