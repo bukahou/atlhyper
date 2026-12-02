@@ -370,5 +370,6 @@ func (h *ObserveHandler) TraceDetail(ctx context.Context, clusterID, traceID str
 	if err := json.Unmarshal(raw, &d); err != nil {
 		return nil, &traceParseError{fmt.Errorf("解析链路 %s: %w", traceID, err)}
 	}
+	d.DropGenAIEventContent() // 旧版 Agent 不去，这里兜底
 	return &d, nil
 }

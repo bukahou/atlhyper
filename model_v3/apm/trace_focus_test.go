@@ -15,3 +15,19 @@ func TestTraceDetail_FocusSpan(t *testing.T) {
 		t.Error("没有段：空串")
 	}
 }
+
+// 按旧约定记成事件的提示词与回答不随链路详情传出；其它事件（exception 等）照常
+func TestTraceDetail_DropGenAIEventContent(t *testing.T) {
+	d := TraceDetail{Spans: []Span{{Events: []SpanEvent{
+		{Name: "gen_ai.content.prompt", Attributes: map[string]string{"gen_ai.prompt": "secret"}},
+		{Name: EventNameException, Attributes: map[string]string{AttrExceptionType: "E"}},
+	}}}}
+	d.DropGenAIEventContent()
+	ev := d.Spans[0].Events
+	if ev[0].Name != "gen_ai.content.prompt" || ev[0].Attributes != nil {
+		t.Errorf("gen_ai 事件留名字、去属性：%+v", ev[0])
+	}
+	if ev[1].Attributes[AttrExceptionType] != "E" {
+		t.Errorf("其它事件不动：%+v", ev[1])
+	}
+}

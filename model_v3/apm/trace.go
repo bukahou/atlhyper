@@ -4,6 +4,7 @@
 package apm
 
 import (
+	"strings"
 	"time"
 
 	model_v3 "AtlHyper/model_v3"
@@ -132,11 +133,26 @@ type TraceDetail struct {
 // FirstErrorSpan 按顺序第一段出错的（与链路列表的 hasError 同一判法：StatusCode = Error）；没有为 nil
 func (d *TraceDetail) FirstErrorSpan() *Span {
 	for i := range d.Spans {
-		if d.Spans[i].StatusCode == StatusCodeError {
+		if d.Spans[i].IsError() {
 			return &d.Spans[i]
 		}
 	}
 	return nil
+}
+
+// GenAIEventPrefix 按旧约定把大模型的提示词与回答记成 span 事件时的名字前缀（gen_ai.content.prompt 等）
+const GenAIEventPrefix = "gen_ai."
+
+// DropGenAIEventContent 去掉 gen_ai.* 事件的属性（事件名与时间保留）：提示词与回答只经大模型内容接口给出
+// （要 genai.content.read、记审计），链路详情的权限低于它
+func (d *TraceDetail) DropGenAIEventContent() {
+	for i := range d.Spans {
+		for j := range d.Spans[i].Events {
+			if strings.HasPrefix(d.Spans[i].Events[j].Name, GenAIEventPrefix) {
+				d.Spans[i].Events[j].Attributes = nil
+			}
+		}
+	}
 }
 
 // FocusSpanID 详情页默认选中的一段：第一段出错的，没有出错的选第一段（根）；没有段为空串

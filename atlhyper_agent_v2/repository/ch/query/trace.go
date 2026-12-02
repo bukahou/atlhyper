@@ -306,13 +306,15 @@ func (r *traceRepository) GetTraceDetail(ctx context.Context, traceID string) (*
 		}
 	}
 
-	return &apm.TraceDetail{
+	detail := &apm.TraceDetail{
 		TraceId:      traceID,
 		DurationMs:   roundTo(maxDuration, 2),
 		ServiceCount: len(serviceSet),
 		SpanCount:    len(spans),
 		Spans:        apm.LayoutSpans(spans),
-	}, rows.Err()
+	}
+	detail.DropGenAIEventContent() // 提示词与回答不经链路详情传出
+	return detail, rows.Err()
 }
 
 // ListServices 查询服务列表（聚合统计）
