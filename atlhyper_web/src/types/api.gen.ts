@@ -1633,7 +1633,7 @@ export interface components {
             code: components["schemas"]["ViewErrorCode"];
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {

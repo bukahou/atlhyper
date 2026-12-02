@@ -44,6 +44,9 @@ func (s listStub) GetPods(context.Context, string, model.PodQueryOpts) ([]cluste
 func (s listStub) GetServices(context.Context, string, string) ([]cluster.Service, error) {
 	return s.services, nil
 }
+func (s listStub) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
+	return &cluster.ClusterSnapshot{}, nil
+}
 func (s listStub) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {
 	return map[string]time.Time{}, nil
 }

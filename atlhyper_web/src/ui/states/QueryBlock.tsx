@@ -11,6 +11,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { resolveViewState } from "@/lib/query-view-state";
 import { observeFailureReason } from "@/lib/observe-failure";
+import { viewErrorCode } from "@/lib/view-error";
 import type { Permission } from "@/types/auth";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
@@ -63,6 +64,8 @@ export function QueryBlock<T>({ query, need, requireCluster = false, isEmpty, em
       </div>
     );
   }
+  // 集群还没上报快照：不是「加载失败」，是还没有数据
+  if (state === "error" && viewErrorCode(query.error) === "no_snapshot") return <Empty>{s.noSnapshot}</Empty>;
   if (state === "error") {
     return (
       <div className="card-bd">

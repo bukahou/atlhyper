@@ -70,6 +70,7 @@ export const uiJa: UiTranslations = {
     loading: "読み込み中",
     loadFailed: "このブロックのデータを取得できませんでした",
     refreshFailed: "更新に失敗しました。前回のデータを表示しています",
+    noSnapshot: "このクラスターからはまだデータが届いていません。Agent が接続すると 1 分以内に表示されます。",
     noClusterTitle: "まだデータを送っているクラスターがありません",
     noClusterDesc: "クラスターを登録して Agent をデプロイすると、1〜2 分でここにデータが表示されます。",
     goRegister: "登録する",

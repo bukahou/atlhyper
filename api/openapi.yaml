@@ -3637,6 +3637,7 @@ components:
       - postmortem_state
       - drafting
       - internal
+      - no_snapshot
     ChangeKind:
       type: string
       enum:

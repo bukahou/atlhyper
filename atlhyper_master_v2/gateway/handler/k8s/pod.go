@@ -35,6 +35,9 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
 		return
 	}
+	if !requireSnapshot(w, r, h.svc, clusterID) {
+		return
+	}
 
 	// 构建查询选项
 	opts := model.PodQueryOpts{

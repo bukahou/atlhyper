@@ -35,7 +35,7 @@ func (h *ResourceCountsHandler) Get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if out == nil {
-		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
+		WriteViewError(w, http.StatusNotFound, CodeNoSnapshot, "这个集群还没有上报数据")
 		return
 	}
 	writeJSON(w, http.StatusOK, out)
