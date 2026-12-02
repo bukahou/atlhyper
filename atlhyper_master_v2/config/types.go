@@ -49,7 +49,7 @@ type DatabaseConfig struct {
 
 	CommandHistoryRetention time.Duration `env:"MASTER_COMMAND_HISTORY_RETENTION" envDefault:"2160h"` // 90 天
 	AuditRetention          time.Duration `env:"MASTER_AUDIT_RETENTION" envDefault:"4320h"`           // 180 天
-	AIOpsIncidentRetention  time.Duration `env:"MASTER_AIOPS_INCIDENT_RETENTION" envDefault:"4320h"`  // 180 天；只删已恢复的事件，子表随外键级联
+	AIOpsIncidentRetention  time.Duration `env:"MASTER_AIOPS_INCIDENT_RETENTION" envDefault:"4320h"`  // 180 天；只删已恢复的事件，连同它的成员、时间线、处理人、复盘、方案
 	AIReportRetention       time.Duration `env:"MASTER_AI_REPORT_RETENTION" envDefault:"4320h"`       // 180 天
 }
 

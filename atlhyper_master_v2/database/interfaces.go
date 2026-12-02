@@ -303,7 +303,8 @@ type AIOpsGraphRepository interface {
 
 // AIOpsIncidentRepository 事件数据访问接口
 type AIOpsIncidentRepository interface {
-	// DeleteResolvedBefore 删除恢复时间早于 before 的事件（子表随外键级联删除），返回删除的事件数；未恢复的不删
+	// DeleteResolvedBefore 删除恢复时间早于 before 的事件，返回删除的事件数；未恢复的不删。
+	// 有外键的子表随外键级联；没有外键的（处理人、复盘、方案与方案的步骤）在同一个事务里先删
 	DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error)
 	CreateIncident(ctx context.Context, inc *AIOpsIncident) error
 	GetByID(ctx context.Context, id string) (*AIOpsIncident, error)
@@ -632,6 +633,8 @@ type AIOpsGraphDialect interface {
 // AIOpsIncidentDialect 事件 SQL 方言
 type AIOpsIncidentDialect interface {
 	DeleteResolvedBefore(before time.Time) (string, []any)
+	// DeleteResolvedChildren 依次执行的几条删除（没有外键的子表），每条只有一个参数：截止时刻
+	DeleteResolvedChildren() []string
 	InsertIncident(inc *AIOpsIncident) (string, []any)
 	SelectByID(id string) (string, []any)
 	UpdateState(id, state string) (string, []any)

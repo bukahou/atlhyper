@@ -230,6 +230,18 @@ func (d *aIOpsIncidentDialect) ScanTimeline(rows *sql.Rows) (*database.AIOpsInci
 	return t, nil
 }
 
+// resolvedBeforeIDs 要删的事件（与 DeleteResolvedBefore 同一个条件）
+const resolvedBeforeIDs = "SELECT id FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?"
+
+func (d *aIOpsIncidentDialect) DeleteResolvedChildren() []string {
+	return []string{
+		"DELETE FROM action_plan_steps WHERE plan_id IN (SELECT id FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + "))",
+		"DELETE FROM action_plans WHERE incident_id != '' AND incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_owners WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+		"DELETE FROM incident_postmortems WHERE incident_id IN (" + resolvedBeforeIDs + ")",
+	}
+}
+
 func (d *aIOpsIncidentDialect) DeleteResolvedBefore(before time.Time) (string, []any) {
 	return "DELETE FROM aiops_incidents WHERE resolved_at IS NOT NULL AND resolved_at < ?", []any{utcStamp(before)}
 }

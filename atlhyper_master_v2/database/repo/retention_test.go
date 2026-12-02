@@ -64,3 +64,57 @@ func TestIncidentDeleteResolvedBefore(t *testing.T) {
 		t.Errorf("被删事件的成员实体应级联删除，剩 %d 行", children)
 	}
 }
+
+// 删事件时，没有外键的子表（处理人、复盘、方案与步骤）一起删；别的事件的、不属于事件的方案不动
+func TestIncidentDeleteResolvedBefore_Children(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	old := now.Add(-200 * 24 * time.Hour)
+	storeIncident(t, db, "gone", "c1", "default/pod/a", old)
+	storeIncident(t, db, "kept", "c1", "default/pod/b", old)
+	if err := db.AIOpsIncident.Resolve(ctx, "gone", old.Add(time.Hour), "recovered"); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Conn.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stamp := database.Stamp(old)
+	for _, id := range []string{"gone", "kept"} {
+		exec(`INSERT INTO incident_owners (incident_id, user_id, name, claimed_at) VALUES (?, 1, 'x', ?)`, id, stamp)
+		exec(`INSERT INTO incident_postmortems (incident_id, cluster_id, status, updated_at) VALUES (?, 'c1', 'draft', ?)`, id, stamp)
+	}
+	for id, inc := range map[string]string{"p-gone": "gone", "p-kept": "kept", "p-capacity": ""} {
+		exec(`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+			VALUES (?, 'c1', ?, 'investigation', 't', '{}', 600, 1, 'succeeded', ?, ?, ?)`, id, inc, "data/deployment/"+id, stamp, stamp)
+		exec(`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, command_id, code) VALUES (?, 1, ?, 'executing', '', '', '')`, id, stamp)
+	}
+
+	if n, err := db.AIOpsIncident.DeleteResolvedBefore(ctx, now.Add(-180*24*time.Hour)); err != nil || n != 1 {
+		t.Fatalf("DeleteResolvedBefore = (%d, %v)", n, err)
+	}
+	count := func(q string) int {
+		var n int
+		if err := db.Conn.QueryRow(q).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for q, want := range map[string]int{
+		"SELECT COUNT(*) FROM incident_owners":                                 1,
+		"SELECT COUNT(*) FROM incident_postmortems":                            1,
+		"SELECT COUNT(*) FROM action_plans":                                    2, // 留下 kept 的与不属于事件的
+		"SELECT COUNT(*) FROM action_plan_steps":                               2,
+		"SELECT COUNT(*) FROM incident_owners WHERE incident_id = 'gone'":      0,
+		"SELECT COUNT(*) FROM action_plans WHERE id = 'p-capacity'":            1,
+		"SELECT COUNT(*) FROM action_plan_steps WHERE plan_id = 'p-gone'":      0,
+		"SELECT COUNT(*) FROM incident_postmortems WHERE incident_id = 'gone'": 0,
+	} {
+		if got := count(q); got != want {
+			t.Errorf("%s = %d, want %d", q, got, want)
+		}
+	}
+}
