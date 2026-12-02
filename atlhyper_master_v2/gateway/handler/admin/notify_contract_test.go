@@ -33,6 +33,9 @@ func TestNotifyEndpoints_MatchSpec(t *testing.T) {
 	svc.silences = map[int64]*model.NotifySilence{1: &silence}
 	var match model.NotifyRuleMatchResult
 	contract.Fill(&match)
+	for i := range match.Receivers {
+		match.Receivers[i].Type = "slack"
+	}
 	svc.matchResult = &match
 	h := NewNotifyHandler(svc, svc)
 	h.SetTester(okTester{})
