@@ -177,7 +177,7 @@ export const incidentsJa: typeof incidentsZh = {
     selfRecovered: "担当者なしで自然回復",
     waiting: "通知を送ってから {d} 経過",
     waitingShort: "担当者なし · {d}",
-    current: "{name} · {time} に担当",
+    current: "{name} · {time} から担当",
     someone: "誰か",
     someoneElse: "別の人",
     claim: "自分が担当する",

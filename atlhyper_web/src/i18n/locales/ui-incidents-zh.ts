@@ -176,7 +176,7 @@ export const incidentsZh = {
     selfRecovered: "自己恢复的（没人认领）",
     waiting: "通知发出去 {d} 了",
     waitingShort: "没人认领 · {d}",
-    current: "{name} · {time} 认领",
+    current: "{name} · {time} 起负责",
     someone: "有人",
     someoneElse: "别人",
     claim: "我来处理",
