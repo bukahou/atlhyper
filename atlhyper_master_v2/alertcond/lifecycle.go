@@ -43,6 +43,15 @@ type condState struct {
 
 // step 推进一步，返回要发出的事件变化（按顺序）；第二个返回值为真表示这条状态可以丢掉了
 func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger) ([]emit, bool) {
+	// 条件还在、但这一轮没有任何读数（如服务没有请求，错误率无从说起）：既不算过线也不算回到线内。
+	// 连续过线与回到线内的计时都断开，等下一次有读数重新算；已在恢复观察的，观察期满照常关闭（进入恢复时已有读数为证，不会卡住）
+	if c != nil && c.Enabled && !v.has {
+		st.breachSince, st.clearSince = time.Time{}, time.Time{}
+		if st.phase == phaseRecovering && now.Sub(st.recovering) >= observation {
+			return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
+		}
+		return nil, st.phase == phaseIdle
+	}
 	breached := c != nil && c.Enabled && len(v.breached) > 0
 	if breached {
 		if st.breachSince.IsZero() {
