@@ -6611,6 +6611,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 还没有连上 GitHub，或这个仓库不在授权范围内（code = not_found）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: 暂时取不到 GitHub 的仓库列表（code = upstream_unavailable）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:

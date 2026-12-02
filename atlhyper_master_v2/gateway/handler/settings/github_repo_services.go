@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"strings"
 	"sync"
 	"time"
 
@@ -123,9 +124,38 @@ func (h *GitHubHandler) SetRepoServices(w http.ResponseWriter, r *http.Request) 
 		refs = append(refs, s)
 	}
 
+	if ok := h.repoAuthorized(w, r, owner+"/"+name); !ok {
+		return
+	}
 	if err := h.opsSvc.ReplaceRepoServices(r.Context(), owner+"/"+name, services); err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "保存失败")
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{"services": refs})
+}
+
+// repoAuthorized 仓库在 GitHub 连接的授权范围内（与设置页列出的是同一份）；不在或还没连上时已写出 404
+// （范围外的登记在页面上看不到、也删不掉）
+func (h *GitHubHandler) repoAuthorized(w http.ResponseWriter, r *http.Request, fullName string) bool {
+	inst, err := h.querySvc.GetGitHubInstallation(r.Context())
+	if err != nil {
+		handler.WriteInternalError(w, "读取 GitHub 连接失败", err)
+		return false
+	}
+	if inst == nil {
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "还没有连上 GitHub")
+		return false
+	}
+	repos, err := h.ghClient.ListRepos(r.Context(), inst.InstallationID)
+	if err != nil {
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "暂时取不到 GitHub 的仓库列表")
+		return false
+	}
+	for _, repo := range repos {
+		if strings.EqualFold(repo.FullName, fullName) {
+			return true
+		}
+	}
+	handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "这个仓库不在 GitHub 连接的授权范围内")
+	return false
 }
