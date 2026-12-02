@@ -27,7 +27,7 @@ function Detail<K extends DetailKind>({ kind, target, render }: { kind: K; targe
   const query = useQuery(resourceDetailQuery(clusterId, kind, target));
   if (query.isError && viewErrorCode(query.error) === "not_found") return <p className="sm mut2">{t.ui.resources.detail.gone}</p>;
   return (
-    <QueryBlock query={query} requireCluster skeletonLines={6}>
+    <QueryBlock signal="k8s" query={query} requireCluster skeletonLines={6}>
       {(x) => render(x)}
     </QueryBlock>
   );

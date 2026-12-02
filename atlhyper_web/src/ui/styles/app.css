@@ -345,3 +345,6 @@ button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;t
 .stack{display:grid;gap:4px;min-width:0}
 .token{display:block;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:400 12.5px var(--f-mono);overflow-wrap:anywhere;user-select:all}
 .input.sel{height:28px;padding:2px 8px;width:auto;max-width:100%;font-size:12.5px}
+
+/* 「数据旧了」：内容变淡（QueryBlock 的 signal） */
+.is-stale .stale-body{opacity:.55}

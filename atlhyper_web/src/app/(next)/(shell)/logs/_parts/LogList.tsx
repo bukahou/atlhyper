@@ -79,7 +79,7 @@ export function LogList({ query, onMore, canMore }: { query: UseQueryResult<LogQ
         <h2>{s.list.title}</h2>
         <span>{d && d.total > d.logs.length ? fill(s.list.shown, { total: d.total, count: d.logs.length }) : s.list.hint}</span>
       </header>
-      <QueryBlock query={query} requireCluster isEmpty={(x) => x.logs.length === 0} empty={s.list.empty}>
+      <QueryBlock signal="logs" query={query} requireCluster isEmpty={(x) => x.logs.length === 0} empty={s.list.empty}>
         {(x) => (
           <>
             {x.logs.map((e, i) => {

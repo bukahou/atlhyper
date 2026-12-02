@@ -82,7 +82,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
       <InsightLine query={insight} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
       <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={last === undefined ? undefined : `${Math.round(last)}`} unit="%">
-        <QueryBlock query={history} requireCluster>
+        <QueryBlock signal="slo" query={history} requireCluster>
           {() => <TimeChart points={points} yMax={100} format={(v) => `${Math.round(v)}%`} label={s.budget} empty={s.empty} />}
         </QueryBlock>
       </ChartCard>

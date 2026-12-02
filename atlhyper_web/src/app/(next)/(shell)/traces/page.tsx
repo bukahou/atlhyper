@@ -105,7 +105,7 @@ export default function TracesPage() {
                 <span><i className="crit" />{s.scatter.error}</span>
               </div>
             </div>
-            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock query={traces} requireCluster>
+            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster>
               {(d) => (
                 <Scatter
                   points={d.traces.map((x) => ({ key: x.traceId, t: Date.parse(x.timestamp), v: x.durationMs, bad: x.hasError }))}
@@ -119,7 +119,7 @@ export default function TracesPage() {
           </section>
           <TraceCompare query={compare} noService={noService} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
-            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
+            {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
               {(d) => <TraceTable traces={d.traces} />}
             </QueryBlock>}
           </Card>

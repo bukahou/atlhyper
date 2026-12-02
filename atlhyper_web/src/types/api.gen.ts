@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/freshness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 各信号的数据有多新（指标 / 链路 / 日志 / SLO / K8s），采集器在不在线，顶栏那一项 */
+        get: operations["getSignalFreshness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/observe/metrics/summary": {
         parameters: {
             query?: never;
@@ -2097,6 +2114,33 @@ export interface components {
         NodeUsageSeries: {
             cpu: number[];
             memory: number[];
+        };
+        FreshnessEnvelope: {
+            message: string;
+            data: components["schemas"]["FreshnessResponse"];
+        };
+        /**
+         * @description live 新鲜；idle 超时但采集链路好（没有请求）；stale 采集断了；absent 从没有过数据
+         * @enum {string}
+         */
+        FreshnessStatus: "live" | "idle" | "stale" | "absent";
+        FreshnessResponse: {
+            signals: {
+                /** @enum {string} */
+                signal: "metrics" | "traces" | "logs" | "slo" | "k8s";
+                /** @description RFC 3339；从未有数据时不给 */
+                lastDataAt?: string;
+                /** Format: int64 */
+                lagSeconds: number;
+                status: components["schemas"]["FreshnessStatus"];
+            }[];
+            /** @description 采集链路是否健康（以拉取式的指标为准） */
+            collectorHealthy: boolean;
+            /** @description 顶栏「实时 · N 秒前」：以 K8s 快照为准 */
+            headline: {
+                status: components["schemas"]["FreshnessStatus"];
+                at: string | null;
+            };
         };
         InfraSummaryResponse: {
             message: string;
@@ -5077,6 +5121,47 @@ export interface operations {
             };
             /** @description 服务端错误 */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getSignalFreshness: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreshnessEnvelope"];
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 数据尚未就绪 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
