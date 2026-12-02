@@ -74,7 +74,7 @@ func dbForTest(t *testing.T) *database.DB {
 func deploySnap(available int32, memLimit string) *cluster.ClusterSnapshot {
 	replicas := int32(2)
 	return &cluster.ClusterSnapshot{Deployments: []cluster.Deployment{{
-		Summary:  cluster.DeploymentSummary{Name: "db", Namespace: "data", Replicas: replicas, Available: available},
+		Summary:  cluster.DeploymentSummary{Name: "db", Namespace: "data", Replicas: replicas, Updated: replicas, Available: available, Unavailable: replicas - available},
 		Spec:     cluster.DeploymentSpec{Replicas: &replicas},
 		Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "postgres", Image: "postgres:16", Limits: map[string]string{"memory": memLimit}}}},
 	}}}

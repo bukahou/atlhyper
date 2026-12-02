@@ -63,10 +63,15 @@ func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []mode
 func measure(snap *cluster.ClusterSnapshot, d *cluster.Deployment, metric string, watchStart time.Time) (float64, bool) {
 	switch metric {
 	case model.CriterionAvailable:
-		if d.Summary.Replicas == 0 {
+		want := d.Summary.Replicas
+		if want == 0 {
 			return 1, true
 		}
-		return float64(d.Summary.Available) / float64(d.Summary.Replicas), true
+		// 滚动更新卡住（新 Pod 起不来）时旧 Pod 仍可用：要新模板的副本都起来、且没有起不来的，才算全部可用
+		if d.Summary.Unavailable > 0 {
+			return float64(max(want-d.Summary.Unavailable, 0)) / float64(want), true
+		}
+		return float64(min(d.Summary.Available, d.Summary.Updated)) / float64(want), true
 	case model.CriterionRestarts:
 		pods, _ := snap.PodsOwnedBy(d.Summary.Namespace, "Deployment", d.Summary.Name)
 		n := 0
