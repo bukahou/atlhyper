@@ -128,9 +128,10 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 }
 
 // SubtractProbeHistory 历史曲线的每一段同样扣掉探测：次数、错误、可用性、每秒请求，延迟桶扣完重算 P95 / P99。
+// 扣完一个请求都不剩的段去掉（与没有请求的段一样不出点，不画成 0% 可用）。
 // 域名对上入口条目的规则同 SubtractProbeResponses（用当前窗口的条目来对）
 func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, counts map[repository.ProbeSlot]repository.ProbeResponses,
-	durations map[repository.ProbeSlot]repository.ProbeDurations, hostBackends map[string][]string, bucket time.Duration) {
+	durations map[repository.ProbeSlot]repository.ProbeDurations, hostBackends map[string][]string, bucket time.Duration) []slo.SLOHistoryPoint {
 	keyOf := map[string]string{} // 域名 → 入口条目的 ServiceKey
 	for slot := range counts {
 		if _, done := keyOf[slot.Host]; done {
@@ -173,6 +174,13 @@ func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, 
 			pt.P95Ms, pt.P99Ms = p[0], p[1]
 		}
 	}
+	kept := points[:0]
+	for _, pt := range points {
+		if pt.TotalRequests > 0 {
+			kept = append(kept, pt)
+		}
+	}
+	return kept
 }
 
 func subtractOne(it *slo.IngressSLO, c repository.ProbeResponses, window time.Duration) {

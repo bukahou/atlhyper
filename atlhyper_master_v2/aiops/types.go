@@ -483,7 +483,7 @@ type Incident struct {
 	RootCause        string  `json:"rootCause"` // 领头实体：主体的成员里风险最高的
 	PeakRisk         float64 `json:"peakRisk"`
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
-	PeakRiskLevel string     `json:"peakRiskLevel,omitempty"`
+	PeakRiskLevel string     `json:"peakRiskLevel"`
 	StartedAt     time.Time  `json:"startedAt"`
 	EscalatedAt   *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
 	ResolvedAt    *time.Time `json:"resolvedAt"`

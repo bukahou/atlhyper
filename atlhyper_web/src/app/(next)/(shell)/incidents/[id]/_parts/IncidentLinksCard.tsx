@@ -18,7 +18,7 @@ function Path({ link }: { link: IncidentLinkDetail }) {
   return (
     <span>
       {g.via}{" "}
-      {link.path.map((step, i) => (
+      {(link.path ?? []).map((step, i) => (
         <span key={`${step.entityKey}-${i}`} className="mono">
           {step.edge && ` → ${g.edge[step.edge as keyof typeof g.edge] ?? step.edge} → `}
           {step.entityKey.split("/").pop()}

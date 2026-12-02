@@ -32,8 +32,9 @@ interface IncidentLinkSummary {
 /** 详情里的关联：概要 + 归组依据（依赖路径）+ 归入时刻 */
 export interface IncidentLinkDetail extends IncidentLinkSummary {
   /** 从受影响事件的成员沿依赖走到源头的成员；第一步的 edge 为空串 */
-  path: IncidentPathStep[];
-  linkedAt: string;
+  /** 依赖路径；没记下时不给 */
+  path?: IncidentPathStep[];
+  linkedAt?: string | null;
 }
 
 /** 列表每条事件新增的三项 */

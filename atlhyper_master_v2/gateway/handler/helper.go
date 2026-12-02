@@ -19,7 +19,12 @@ func WriteJSON(w http.ResponseWriter, status int, data interface{}) {
 }
 
 // WriteError 写入错误响应（导出供子包使用）
+// 服务端出错（500）一律带 code internal：页面按代码说，不看文字
 func WriteError(w http.ResponseWriter, status int, message string) {
+	if status == http.StatusInternalServerError {
+		WriteViewError(w, status, CodeInternal, message)
+		return
+	}
 	WriteJSON(w, status, map[string]string{"error": message})
 }
 

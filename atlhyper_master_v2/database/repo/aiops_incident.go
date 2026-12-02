@@ -474,12 +474,28 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 var _ database.AIOpsIncidentRepository = (*aiopsIncidentRepo)(nil)
 
 func (r *aiopsIncidentRepo) DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error) {
-	query, args := r.dialect.DeleteResolvedBefore(before)
-	result, err := r.db.ExecContext(ctx, query, args...)
+	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return 0, err
 	}
-	return result.RowsAffected()
+	defer func() { _ = tx.Rollback() }()
+	// 没有外键的子表先删（同一个条件），再删事件本身；有外键的随它级联
+	at := database.Stamp(before)
+	for _, q := range r.dialect.DeleteResolvedChildren() {
+		if _, err := tx.ExecContext(ctx, q, at); err != nil {
+			return 0, fmt.Errorf("删事件的子表: %w", err)
+		}
+	}
+	query, args := r.dialect.DeleteResolvedBefore(before)
+	result, err := tx.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }
 
 // placeholders n 个 ?，逗号分隔；n 为 0 时给 NULL（IN (NULL) 什么都不匹配）

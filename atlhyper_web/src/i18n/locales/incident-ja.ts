@@ -98,6 +98,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     closed: "観察期間満了、再発なしでクローズ",
     closed_stale: "対象と連絡が取れずクローズ",
     anomaly: "異常検知",
+    note: "記録",
     claimed: "担当",
     handed_off: "引き継ぎ",
     released: "担当を外れる",

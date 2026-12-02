@@ -106,7 +106,7 @@ interface ServiceSLO {
   ingressName: string;             // IngressRoute/Ingress 名称
   current: SLOMetrics | null;      // 当前周期指标
   previous?: SLOMetrics | null;    // 上一周期指标
-  target: SLOTargetSpec;          // 该服务的 SLO 目标
+  target: SLOTargetSpec | null;     // 没有为这个服务单独配目标时为 null          // 该服务的 SLO 目标
   budget?: SLOBudget;             // 错误预算与燃烧率
   status: SLOStatus;               // 状态
   errorBudgetRemaining: number;    // 剩余错误预算
@@ -128,12 +128,6 @@ export interface DomainSLOV2 {
   bars7d?: SLOBar[];
 }
 
-// 数据提供者信息（Ingress 和 Mesh 解耦）
-interface SLOProviders {
-  ingress: "traefik" | "nginx" | null;   // Ingress 控制器类型
-  mesh: "linkerd" | "istio" | null;       // 服务网格类型（null = 无网格）
-  traces: boolean;                         // 是否有 OTel Traces 数据
-}
 
 // V2 域名列表响应（对应 model.SLODomainsResponseV2）
 export interface DomainSLOListResponseV2 {
@@ -141,7 +135,6 @@ export interface DomainSLOListResponseV2 {
   summary: SLOSummary;
   /** 改目标时可选的滚动窗口天数（后端给，与保存时的校验同一份） */
   windowOptions?: number[];
-  providers: SLOProviders;                // 当前集群的数据提供者
 }
 
 // ==================== 延迟分布 API 类型 ====================
