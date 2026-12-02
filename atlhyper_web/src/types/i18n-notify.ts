@@ -21,7 +21,7 @@ export type NotifyReceiverProblemKey = "nameRequired" | "webhookRequired" | "rec
 /** 邮件发件设置表单里可能出现的问题 */
 export type NotifySMTPProblemKey = "hostRequired" | "portInvalid" | "userRequired" | "passwordRequired" | "fromAddressInvalid";
 
-export interface NotifyAlertsTabTranslations {
+interface NotifyAlertsTabTranslations {
   statusFiring: string;
   statusResolved: string;
   severity: string;
@@ -46,7 +46,7 @@ export interface NotifyAlertsTabTranslations {
   emptyResolved: string;
 }
 
-export interface NotifyDeliveriesTabTranslations {
+interface NotifyDeliveriesTabTranslations {
   alertTitle: string;
   receiver: string;
   kind: string;
@@ -59,7 +59,7 @@ export interface NotifyDeliveriesTabTranslations {
   empty: string;
 }
 
-export interface NotifyReceiversTabTranslations {
+interface NotifyReceiversTabTranslations {
   add: string;
   createTitle: string;
   editTitle: string;
@@ -102,7 +102,7 @@ export interface NotifyReceiversTabTranslations {
 }
 
 /** 「接收人」页签顶部的邮件发件设置（全局 SMTP） */
-export interface NotifySMTPTranslations {
+interface NotifySMTPTranslations {
   title: string;
   description: string;
   /** 还没配置时的醒目提示 */
@@ -147,7 +147,7 @@ export interface NotifySMTPTranslations {
   };
 }
 
-export interface NotifyRulesTabTranslations {
+interface NotifyRulesTabTranslations {
   add: string;
   createTitle: string;
   editTitle: string;
@@ -205,7 +205,7 @@ export interface NotifyRulesTabTranslations {
   matchReceiverDisabled: string;
 }
 
-export interface NotifySilencesTabTranslations {
+interface NotifySilencesTabTranslations {
   stateLabel: Record<NotifySilenceState, string>;
   add: string;
   createTitle: string;
@@ -235,7 +235,7 @@ export interface NotifySilencesTabTranslations {
   problems: Record<NotifySilenceProblem, string>;
 }
 
-export interface NotifyPolicyTabTranslations {
+interface NotifyPolicyTabTranslations {
   incidentSection: string;
   timingSection: string;
   legacySection: string;

@@ -27,7 +27,7 @@ export function serviceRefsFromTexts(texts: string[]): RepoServiceRef[] {
   return refs;
 }
 
-export type RepoServicesProblem = "invalid" | "tooMany";
+type RepoServicesProblem = "invalid" | "tooMany";
 
 export function repoServicesProblem(texts: string[]): RepoServicesProblem | null {
   if (texts.some((t) => !isServiceRefText(t))) return "invalid";

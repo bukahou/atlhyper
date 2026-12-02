@@ -4,10 +4,7 @@
  */
 import type { BudgetUpdateRequest, RoleBudget } from "@/api/ai-provider";
 
-export const AI_ROLES = ["chat", "analysis", "background"] as const;
-export type AIRole = (typeof AI_ROLES)[number];
-
-export const BUDGET_LIMIT_FIELDS = [
+const BUDGET_LIMIT_FIELDS = [
   "monthlyInputTokenLimit",
   "monthlyOutputTokenLimit",
   "monthlyCallLimit",
@@ -18,9 +15,9 @@ export const BUDGET_LIMIT_FIELDS = [
 export type BudgetLimitField = (typeof BUDGET_LIMIT_FIELDS)[number];
 
 export const AUTO_TRIGGER_SEVERITIES = ["critical", "high", "medium", "low", "off"] as const;
-export type AutoTriggerSeverity = (typeof AUTO_TRIGGER_SEVERITIES)[number];
+type AutoTriggerSeverity = (typeof AUTO_TRIGGER_SEVERITIES)[number];
 export const AUTO_TRIGGER_MODES = ["auto", "manual", "schedule"] as const;
-export type AutoTriggerMode = (typeof AUTO_TRIGGER_MODES)[number];
+type AutoTriggerMode = (typeof AUTO_TRIGGER_MODES)[number];
 
 /** 哪个用途会被自动触发（读的是后端各自用到的字段：后台分析看最低严重度；深度分析看触发方式、定时窗口与最低严重度） */
 export function roleAutoTrigger(role: string): { severity: boolean; mode: boolean } {
@@ -29,7 +26,7 @@ export function roleAutoTrigger(role: string): { severity: boolean; mode: boolea
   return { severity: false, mode: false };
 }
 
-export interface BudgetDraft {
+interface BudgetDraft {
   limits: Record<BudgetLimitField, string>;
   autoTriggerMinSeverity: AutoTriggerSeverity;
   autoTriggerMode: AutoTriggerMode;
@@ -53,7 +50,7 @@ export function budgetDraftFrom(budget: RoleBudget): BudgetDraft {
   };
 }
 
-export type BudgetDraftProblem = BudgetLimitField | "scheduleIncomplete";
+type BudgetDraftProblem = BudgetLimitField | "scheduleIncomplete";
 
 const isNonNegativeInteger = (text: string) => /^\d+$/.test(text.trim());
 const isClock = (text: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(text);

@@ -24,7 +24,7 @@ func TestBrief_Incident(t *testing.T) {
 	ov := &model.IncidentsOverview{Active: 2, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
-		Impact:   &aiops.IncidentImpact{RestartsTotal: &restarts}}
+		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
 	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, briefNow)
 	if b.State != model.BriefStateIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)

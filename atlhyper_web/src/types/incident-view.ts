@@ -44,7 +44,7 @@ export interface IncidentImpact {
 }
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */
-export interface IncidentEvidence {
+interface IncidentEvidence {
   signal: IncidentSignal;
   reason: string;
   affectedMembers: number;
@@ -58,7 +58,7 @@ export interface IncidentEvidence {
 }
 
 /** 成员：与 entities 一一对应，补上当前快照里的状态 */
-export interface IncidentMember {
+interface IncidentMember {
   entityKey: string;
   entityType: string;
   namespace: string;
@@ -91,7 +91,7 @@ export type IncidentTimelineKind =
   | "released";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
-export interface IncidentTimelineItem {
+interface IncidentTimelineItem {
   at: string;
   kind: IncidentTimelineKind;
   /** @unit 百分制 [0, 100]；anomaly 条目没有 */
@@ -118,7 +118,7 @@ export interface IncidentTimelineItem {
  * 证据的情况：recorded = 有证据；propagation_only = 只有依赖传播、本主体没有本地异常；
  * not_recorded = 改版前的事件，当时没有记录证据
  */
-export type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
+type IncidentEvidenceStatus = "recorded" | "propagation_only" | "not_recorded";
 
 /** 详情响应在原有字段之外新增的几项 */
 export interface IncidentDetailView {
@@ -127,7 +127,7 @@ export interface IncidentDetailView {
   evidenceStatus: IncidentEvidenceStatus;
   /** 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
   subjectPresent?: boolean | null;
-  /** 后端在集群快照不可用时给 null；经 withDetailViewDefaults 补成全部为 null 的影响项 */
+  /** 始终是对象；各项为 null = 不知道或不适用（如集群快照不可用） */
   impact: IncidentImpact;
   evidence: IncidentEvidence[];
   members: IncidentMember[];

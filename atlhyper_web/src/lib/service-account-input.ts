@@ -23,7 +23,7 @@ function characterCount(text: string): number {
   return Array.from(text).length;
 }
 
-export type ServiceAccountNameProblem = "nameLength" | "nameCharset";
+type ServiceAccountNameProblem = "nameLength" | "nameCharset";
 
 /**
  * 账号名哪里不合规；合规返回 null。
@@ -35,7 +35,7 @@ export function serviceAccountNameProblem(name: string): ServiceAccountNameProbl
   return SERVICE_ACCOUNT_NAME_PATTERN.test(name) ? null : "nameCharset";
 }
 
-export type DisplayNameProblem = "displayNameTooLong" | "controlCharacter";
+type DisplayNameProblem = "displayNameTooLong" | "controlCharacter";
 
 /** 显示名哪里不合规（可空；后端会先去掉首尾空白，这里按去掉之后的内容判断）；合规返回 null */
 export function displayNameProblem(displayName: string): DisplayNameProblem | null {
@@ -44,7 +44,7 @@ export function displayNameProblem(displayName: string): DisplayNameProblem | nu
   return CONTROL_CHARACTER.test(trimmed) ? "controlCharacter" : null;
 }
 
-export type TokenRequestProblem = "tokenNameRequired" | "tokenNameTooLong" | "controlCharacter" | "expiryRange";
+type TokenRequestProblem = "tokenNameRequired" | "tokenNameTooLong" | "controlCharacter" | "expiryRange";
 
 /**
  * 签发令牌的输入哪里不合规；合规返回 null。
@@ -72,8 +72,8 @@ export function parseExpiryDays(text: string): number {
   return /^-?\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
 }
 
-export type ServiceAccountOperation = "create" | "update" | "delete" | "issue" | "revoke";
-export type ServiceAccountFailure = "nameTaken" | "tokenLimitReached" | "notFound" | "invalidInput" | "unknown";
+type ServiceAccountOperation = "create" | "update" | "delete" | "issue" | "revoke";
+type ServiceAccountFailure = "nameTaken" | "tokenLimitReached" | "notFound" | "invalidInput" | "unknown";
 
 /**
  * 把写操作抛出的错误归成几类原因，页面据此选提示语。

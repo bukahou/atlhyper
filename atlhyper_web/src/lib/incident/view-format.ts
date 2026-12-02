@@ -5,27 +5,8 @@
  * 不做业务判断。文案模板都来自 t.aiops.detail，测试直接传入模板对象。
  */
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import type { IncidentDetailView, IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import type { IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { formatDuration, formatShortTime } from "./format";
-
-const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
-
-/**
- * 补齐改版新增的四项：后端还没上线新字段（或老版本 Master）时，响应里没有它们，
- * 按「没有证据、没有影响数字、没有成员状态、没有时间线」显示，页面不至于崩。
- */
-export function withDetailViewDefaults<T extends Partial<IncidentDetailView>>(detail: T): T & IncidentDetailView {
-  return {
-    ...detail,
-    headline: detail.headline ?? null,
-    // 老版本 Master 没有这个字段：有证据算 recorded，没有按「改版前」处理
-    evidenceStatus: detail.evidenceStatus ?? ((detail.evidence ?? []).length > 0 ? "recorded" : "not_recorded"),
-    impact: detail.impact ?? NO_IMPACT,
-    evidence: detail.evidence ?? [],
-    members: detail.members ?? [],
-    timelineView: detail.timelineView ?? [],
-  };
-}
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -43,7 +24,7 @@ export function signalReasonText(signal: IncidentSignal, reason: string): string
   return signal === "workload_unavailable" ? `${reason}%` : reason;
 }
 
-export interface HeadlineInput {
+interface HeadlineInput {
   headline: IncidentHeadline | null;
   impact: IncidentImpact;
   /** 主体类型的原值（deployment 等），用来决定成员的叫法 */
@@ -111,7 +92,7 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
 }
 
 /** 结论第一行用到的事件字段 */
-export interface VerdictMetaSource {
+interface VerdictMetaSource {
   state: string;
   durationS: number;
   startedAt: string;
@@ -141,7 +122,7 @@ export function verdictMetaParts(
 }
 
 /** 证据卡左侧色条：直接表明「坏了」的信号红色，指标类橙色，旁证灰色 */
-export type EvidenceTone = "red" | "amber" | "gray";
+type EvidenceTone = "red" | "amber" | "gray";
 
 const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
@@ -162,7 +143,7 @@ export function evidenceTone(signal: IncidentSignal): EvidenceTone {
 }
 
 /** 成员状态徽标的配色分组：K8s 原样的状态字符串 → 正常 / 过渡中 / 异常 */
-export type MemberStatusTone = "ok" | "pending" | "bad";
+type MemberStatusTone = "ok" | "pending" | "bad";
 
 const OK_STATUSES = new Set(["Running", "Ready", "Succeeded", "Completed", "Active"]);
 const PENDING_STATUSES = new Set(["Pending", "ContainerCreating", "PodInitializing", "Terminating"]);

@@ -5,10 +5,10 @@
  * 失败时 /auth/callback#error=<原因码>。片段不发往服务器、不进访问日志。
  */
 
-export const AUTH_CALLBACK_REASONS = [
+const AUTH_CALLBACK_REASONS = [
   "cancelled", "state", "upstream", "disabled", "rejected", "application",
 ] as const;
-export type AuthCallbackReason = (typeof AUTH_CALLBACK_REASONS)[number];
+type AuthCallbackReason = (typeof AUTH_CALLBACK_REASONS)[number];
 
 export type AuthCallbackResult =
   | { kind: "success"; token: string; next: string }

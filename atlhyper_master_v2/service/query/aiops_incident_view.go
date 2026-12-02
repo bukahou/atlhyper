@@ -56,7 +56,7 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		detail.Headline.TotalMembers = max(presentCount, detail.Headline.AffectedMembers)
 	}
 
-	impact := &aiops.IncidentImpact{}
+	impact := aiops.IncidentImpact{}
 	if anyPod {
 		impact.RestartsTotal = &restartsTotal
 	}

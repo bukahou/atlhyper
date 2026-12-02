@@ -6,7 +6,7 @@
  */
 import type { NotifyPolicy } from "@/types/notify";
 
-export interface IntegerRange {
+interface IntegerRange {
   min: number;
   max: number;
 }
@@ -21,10 +21,10 @@ export const NOTIFY_POLICY_RANGES = {
 
 export type NotifyPolicyNumberField = keyof typeof NOTIFY_POLICY_RANGES;
 
-export const NOTIFY_POLICY_NUMBER_FIELDS = Object.keys(NOTIFY_POLICY_RANGES) as NotifyPolicyNumberField[];
+const NOTIFY_POLICY_NUMBER_FIELDS = Object.keys(NOTIFY_POLICY_RANGES) as NotifyPolicyNumberField[];
 
 /** 表单里数值项以文本保存：输入框清空、输到一半都要能表示 */
-export type NotifyPolicyNumberDraft = Record<NotifyPolicyNumberField, string>;
+type NotifyPolicyNumberDraft = Record<NotifyPolicyNumberField, string>;
 
 /**
  * 把输入框里的文本读成整数；不是整数返回 null。

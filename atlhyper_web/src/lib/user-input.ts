@@ -13,7 +13,7 @@ export interface NewUserDraft {
   role: number;
 }
 
-export type NewUserProblem = "usernameRequired" | "passwordRequired" | "emailInvalid";
+type NewUserProblem = "usernameRequired" | "passwordRequired" | "emailInvalid";
 
 export function newUserProblems(draft: NewUserDraft): NewUserProblem[] {
   const problems: NewUserProblem[] = [];
@@ -34,7 +34,7 @@ export function newUserBody(draft: NewUserDraft): NewUser {
   };
 }
 
-export type UserWriteFailure = "conflict" | "notFound" | "invalidInput" | "unknown";
+type UserWriteFailure = "conflict" | "notFound" | "invalidInput" | "unknown";
 
 /**
  * 按状态码归类，不看后端文案。409 有两种：新建时账号被占；删除 / 停用 / 降级最后一个启用中的管理员。

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import type { IncidentDetailView, IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import type { IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import {
   evidenceTone,
   fillTemplate,
@@ -10,7 +10,6 @@ import {
   memberStatusTone,
   signalReasonText,
   verdictMetaParts,
-  withDetailViewDefaults,
 } from "./view-format";
 
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
@@ -184,31 +183,6 @@ describe("evidenceTone / memberStatusTone", () => {
     expect(memberStatusTone("ContainerCreating")).toBe("pending");
     expect(memberStatusTone("CrashLoopBackOff")).toBe("bad");
     expect(memberStatusTone("OOMKilled")).toBe("bad");
-  });
-});
-
-describe("withDetailViewDefaults", () => {
-  it("老版本响应没有新字段：补成空", () => {
-    const legacyResponse: { id: string } & Partial<IncidentDetailView> = { id: "inc-1" };
-    expect(withDetailViewDefaults(legacyResponse)).toEqual({
-      id: "inc-1",
-      headline: null,
-      evidenceStatus: "not_recorded",
-      impact: NO_IMPACT,
-      evidence: [],
-      members: [],
-      timelineView: [],
-    });
-  });
-
-  it("后端给了证据情况就用后端的；没给时按有没有证据推断", () => {
-    expect(withDetailViewDefaults({ evidenceStatus: "propagation_only" }).evidenceStatus).toBe("propagation_only");
-    expect(withDetailViewDefaults({ evidence: [] }).evidenceStatus).toBe("not_recorded");
-  });
-
-  it("已有的字段原样保留", () => {
-    const impact: IncidentImpact = { desiredReplicas: 1, availableReplicas: 1, restartsTotal: 2 };
-    expect(withDetailViewDefaults({ impact, headline: headline({}) }).impact).toBe(impact);
   });
 });
 

@@ -9,7 +9,7 @@
 // Span — otel_traces 行的领域模型
 // ============================================================
 
-export interface SpanHTTP {
+interface SpanHTTP {
   method: string;
   route?: string;
   url?: string;
@@ -18,7 +18,7 @@ export interface SpanHTTP {
   serverPort?: number;
 }
 
-export interface SpanDB {
+interface SpanDB {
   system: string;
   name?: string;
   operation?: string;
@@ -26,7 +26,7 @@ export interface SpanDB {
   statement?: string;
 }
 
-export interface SpanResource {
+interface SpanResource {
   serviceVersion?: string;
   instanceId?: string;
   podName?: string;
@@ -36,15 +36,15 @@ export interface SpanResource {
   clusterName?: string;
 }
 
-export interface SpanEvent {
+interface SpanEvent {
   timestamp: string; // ISO 8601
   name: string;
   attributes?: Record<string, string>;
 }
 
-export type SpanErrorSource = "span_event" | "status_message" | "trace_log";
+type SpanErrorSource = "span_event" | "status_message" | "trace_log";
 
-export interface SpanError {
+interface SpanError {
   type: string;
   message: string;
   stacktrace?: string;
@@ -108,100 +108,13 @@ export interface TraceDetail {
 }
 
 // ============================================================
-// APMService — 服务级聚合统计
-// ============================================================
-
-export interface APMService {
-  name: string;
-  namespace: string;
-  environment?: string;
-  spanCount: number;
-  errorCount: number;
-  successRate: number;    // 0-1
-  avgDurationMs: number;
-  p50Ms: number;
-  p99Ms: number;
-  rps: number;
-}
-
-// ============================================================
-// OperationStats — 操作级聚合统计
-// ============================================================
-
-export interface OperationStats {
-  serviceName: string;
-  operationName: string;
-  spanCount: number;
-  errorCount: number;
-  successRate: number;  // 0-1
-  avgDurationMs: number;
-  p50Ms: number;
-  p99Ms: number;
-  rps: number;
-}
-
-// ============================================================
-// Topology — 服务拓扑
-// ============================================================
-
-export type HealthStatus = "healthy" | "warning" | "critical" | "unknown";
-
-export interface TopologyNode {
-  id: string;
-  name: string;
-  namespace: string;
-  type: string;           // "service" | "database" | "external"
-  rps: number;
-  successRate: number;    // 0-1
-  p99Ms: number;
-  status: HealthStatus;
-}
-
-export interface TopologyEdge {
-  source: string;
-  target: string;
-  callCount: number;
-  avgMs: number;
-  errorRate: number;      // 0-1
-}
-
-export interface Topology {
-  nodes: TopologyNode[];
-  edges: TopologyEdge[];
-}
-
-// ============================================================
-// Computed / Chart Types
-// ============================================================
-
-export interface LatencyBucket {
-  rangeStart: number;     // milliseconds
-  rangeEnd: number;
-  count: number;
-}
-
-export interface Dependency {
-  name: string;
-  type: string;           // "service" | "database" | "external"
-  callCount: number;
-  avgMs: number;
-  errorRate: number;
-  impact: number;         // 0-1
-}
-
-export interface SpanTypeBreakdown {
-  type: string;           // "HTTP" | "DB" | "Other"
-  percentage: number;
-}
-
-// ============================================================
 // Correlations — 相关性分析（对齐 model_v3/apm/correlation.go）
 // ============================================================
 
 export type CorrelationMode = "latency" | "failure";
-export type CorrelationImpact = "high" | "medium" | "low";
+type CorrelationImpact = "high" | "medium" | "low";
 
-export interface CorrelationItem {
+interface CorrelationItem {
   field: string;
   value: string;          // "(none)" = 字段缺失
   fgCount: number;
@@ -241,37 +154,3 @@ export interface APMServiceSeriesResponse {
   namespace: string;
   points: APMTimePoint[];
 }
-
-// ============================================================
-// HTTP 状态码分布统计
-// ============================================================
-
-export interface HTTPStats {
-  statusCode: number;
-  method: string;
-  operation: string;
-  count: number;
-}
-
-// ============================================================
-// 数据库操作统计
-// ============================================================
-
-export interface DBOperationStats {
-  dbSystem: string;
-  dbName: string;
-  operation: string;
-  table: string;
-  callCount: number;
-  avgMs: number;
-  p99Ms: number;
-  errorRate: number;
-}
-
-// ============================================================
-// Helper functions
-// ============================================================
-
-// span 判定函数统一由 @/lib/otel 提供（单一信任源）。
-// 此处曾有 isSpanError / isServerSpan 的重复实现，硬编码了旧版枚举字面量，
-// Collector 升级后恒为 false，已移除。

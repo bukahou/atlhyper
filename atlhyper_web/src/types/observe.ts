@@ -7,9 +7,9 @@
  * idle 与 stale 的区别是这个特性存在的全部理由：两者在页面上都表现为空白，
  * 但 idle 不用管（没人访问），stale 要救火（采集链路断了）。
  */
-export type FreshnessStatus = "live" | "idle" | "stale" | "absent";
+type FreshnessStatus = "live" | "idle" | "stale" | "absent";
 
-export interface SignalFreshnessItem {
+interface SignalFreshnessItem {
   signal: "metrics" | "traces" | "logs";
   lastDataAt?: string;
   lagSeconds: number;
