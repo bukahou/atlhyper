@@ -109,3 +109,22 @@ func TestTracedClient_ClosedWithoutDone(t *testing.T) {
 		t.Error("记未完成")
 	}
 }
+
+// 第一块回答到达时记一个段事件（只记一次）：AI 应用页的「首个 token 时间」由它算
+func TestTracedClient_FirstChunkEvent(t *testing.T) {
+	c, rec := tracedFor(&scripted{chunks: []*Chunk{
+		{Type: ChunkText, Content: "好"}, {Type: ChunkText, Content: "的"},
+		{Type: ChunkDone, FinishReason: FinishStop, Usage: &Usage{InputTokens: 10, OutputTokens: 2}},
+	}})
+	stream, err := c.ChatStream(context.Background(), &Request{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadStream(context.Background(), stream, nil); err != nil {
+		t.Fatal(err)
+	}
+	events := rec.Ended()[0].Events()
+	if len(events) != 1 || events[0].Name != apm.AtlHyperEventFirstChunk {
+		t.Errorf("只记一次首块事件：%+v", events)
+	}
+}

@@ -7492,6 +7492,7 @@ components:
       additionalProperties: false
       description: 瀑布图的一行
       required:
+      - firstTokenMs
       - spanId
       - depth
       - kind
@@ -7506,6 +7507,11 @@ components:
       - failed
       - reason
       properties:
+        firstTokenMs:
+          type: number
+          format: double
+          nullable: true
+          description: chat 那一轮从发出到收到第一块回答（毫秒）；服务没记或不是 chat 为 null
         spanId:
           type: string
         depth:
@@ -7590,6 +7596,7 @@ components:
       type: object
       additionalProperties: false
       required:
+      - incidentId
       - traceId
       - spanId
       - use
@@ -7609,6 +7616,9 @@ components:
       - contentCaptured
       - stepsTruncated
       properties:
+        incidentId:
+          type: string
+          description: 这次调用是为哪个事件（AtlHyper 的事件分析、复盘起草）；其余为空串
         traceId:
           type: string
         spanId:

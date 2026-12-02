@@ -3434,6 +3434,11 @@ export interface components {
         GenAIStepKind: "agent" | "chat" | "tool" | "call";
         /** @description 瀑布图的一行 */
         GenAIStep: {
+            /**
+             * Format: double
+             * @description chat 那一轮从发出到收到第一块回答（毫秒）；服务没记或不是 chat 为 null
+             */
+            firstTokenMs: number | null;
             spanId: string;
             depth: number;
             kind: components["schemas"]["GenAIStepKind"];
@@ -3481,6 +3486,8 @@ export interface components {
             basis: number;
         };
         GenAICall: {
+            /** @description 这次调用是为哪个事件（AtlHyper 的事件分析、复盘起草）；其余为空串 */
+            incidentId: string;
             traceId: string;
             spanId: string;
             use: components["schemas"]["GenAIUse"];

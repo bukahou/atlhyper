@@ -180,10 +180,12 @@ type GenAIStep struct {
 	DurationMs float64 `json:"durationMs"`
 	Model      string  `json:"model"`
 	// Tokens chat 那一轮的用量；其余为 null
-	Tokens       *GenAITokenSum `json:"tokens"`
-	FinishReason string         `json:"finishReason"`
-	Failed       bool           `json:"failed"`
-	Reason       string         `json:"reason"`
+	Tokens *GenAITokenSum `json:"tokens"`
+	// FirstTokenMs chat 那一轮从发出到收到第一块回答（毫秒）；服务没记或不是 chat 为 null
+	FirstTokenMs *float64 `json:"firstTokenMs"`
+	FinishReason string   `json:"finishReason"`
+	Failed       bool     `json:"failed"`
+	Reason       string   `json:"reason"`
 }
 
 // GenAIRoundTokens 每一轮用了多少 token
@@ -229,6 +231,8 @@ type GenAICall struct {
 	ContentCaptured bool `json:"contentCaptured"`
 	// StepsTruncated 段太多，只给了前面的一部分
 	StepsTruncated bool `json:"stepsTruncated"`
+	// IncidentID 这次调用是为哪个事件（AtlHyper 的事件分析、复盘起草）；其余为空串
+	IncidentID string `json:"incidentId"`
 }
 
 // GenAIContentStep 一轮问模型的内容（原文，服务采集了才有）

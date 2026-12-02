@@ -54,6 +54,14 @@ const (
 	GenAIFinishContentFilter = "content_filter"
 )
 
+// AtlHyper 自己加的（约定里没有的）：名字放在 atlhyper 名下，不占 gen_ai 的命名
+const (
+	// AtlHyperAttrIncidentID 事件分析 / 复盘起草这次调用是为哪个事件（invoke_agent 段上）
+	AtlHyperAttrIncidentID = "atlhyper.incident.id"
+	// AtlHyperEventFirstChunk 问模型的那一段收到第一块回答的时刻（段事件，事件时间减段开始 = 首个 token 时间）
+	AtlHyperEventFirstChunk = "atlhyper.first_chunk"
+)
+
 // AtlHyper 自己的用途（gen_ai.agent.name）
 const (
 	GenAIAgentInvestigate      = "atlhyper.investigate"       // 有人提问（调查页）

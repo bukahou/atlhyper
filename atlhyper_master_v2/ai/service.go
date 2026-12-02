@@ -138,7 +138,7 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	}
 	defer llmClient.Close()
 
-	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0)
+	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
 	stream, err := llmClient.ChatStream(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
 		Messages:     []llm.Message{{Role: "user", Content: req.UserPrompt}},

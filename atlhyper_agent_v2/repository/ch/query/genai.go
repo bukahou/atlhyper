@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -201,7 +202,10 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		       toInt64OrZero(%s), toInt64OrZero(%s), toInt64OrZero(%s), toInt64OrZero(%s), toInt64OrZero(%s),
 		       (%s != '' OR %s != '') AS hasContent,
 		       %s,
-		       %s AS ns
+		       %s AS ns,
+		       %s,
+		       if(indexOf(Events.Name, '%s') > 0,
+		          toUnixTimestamp64Nano(Events.Timestamp[indexOf(Events.Name, '%s')]) - toUnixTimestamp64Nano(Timestamp), -1) AS firstChunkNs
 		FROM otel_traces
 		WHERE TraceId = ? AND ServiceName = ?
 		ORDER BY Timestamp
@@ -214,6 +218,7 @@ func buildGenAICallSpansQuery(withContent bool) string {
 		spanAttr(apm.GenAIAttrInputMessages), spanAttr(apm.GenAIAttrOutputMessages),
 		content+", "+spanAttr(apm.GenAIAttrFinishReasons),
 		serviceNamespaceExpr(""),
+		spanAttr(apm.AtlHyperAttrIncidentID), apm.AtlHyperEventFirstChunk, apm.AtlHyperEventFirstChunk,
 		maxGenAISpans,
 	)
 }
@@ -234,11 +239,17 @@ func (r *genaiRepository) GetCall(ctx context.Context, traceID, service string, 
 		var durNs int64
 		var status, finishRaw string
 		var hasContent bool
+		var firstChunkNs int64
 		if err := rows.Scan(&s.SpanID, &s.ParentSpanID, &s.Name, &s.StartedAt, &durNs, &status,
 			&s.Operation, &s.Agent, &s.Model, &s.ToolName, &s.ErrorType,
 			&s.Tokens.Input, &s.Tokens.Output, &s.Tokens.CacheRead, &s.Tokens.CacheCreation, &s.Tokens.Reasoning,
-			&hasContent, &s.InputMessages, &s.OutputMessages, &s.SystemInstructions, &finishRaw, &out.Namespace); err != nil {
+			&hasContent, &s.InputMessages, &s.OutputMessages, &s.SystemInstructions, &finishRaw, &out.Namespace,
+			&s.IncidentID, &firstChunkNs); err != nil {
 			return nil, fmt.Errorf("读大模型调用的一段: %w", err)
+		}
+		if firstChunkNs >= 0 {
+			ms := math.Round(float64(firstChunkNs)/1e5) / 10
+			s.FirstChunkMs = &ms
 		}
 		s.DurationMs = float64(durNs) / 1e6
 		s.Failed = status == apm.StatusCodeError

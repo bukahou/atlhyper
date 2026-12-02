@@ -101,6 +101,9 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 	models := map[string]bool{}
 	var errorTypes, finishes []string
 	for _, s := range f.spans {
+		if s.IncidentID != "" && out.IncidentID == "" {
+			out.IncidentID = s.IncidentID
+		}
 		kind := stepKind(s.Operation)
 		step := model.GenAIStep{
 			SpanID: s.SpanID, Depth: depthOf(s.SpanID), Kind: kind, Name: s.Name, DurationMs: math.Round(s.DurationMs*10) / 10,
@@ -115,6 +118,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 			step.Round = f.rounds[s.SpanID]
 			t := tokenSum(s.Tokens)
 			step.Tokens = &t
+			step.FirstTokenMs = s.FirstChunkMs
 			if len(s.FinishReasons) > 0 {
 				step.FinishReason = s.FinishReasons[0]
 			}

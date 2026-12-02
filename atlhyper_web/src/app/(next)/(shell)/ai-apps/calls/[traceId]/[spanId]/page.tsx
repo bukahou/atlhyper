@@ -96,6 +96,11 @@ export default function AICallPage() {
           <Btn small icon="trace" href={paths.trace(d.traceId)}>
             {c.openTrace}
           </Btn>
+          {d.incidentId && (
+            <Btn small href={paths.incident(d.incidentId)}>
+              {c.openIncident}
+            </Btn>
+          )}
         </div>
       </div>
       {longest && (

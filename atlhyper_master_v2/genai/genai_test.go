@@ -126,8 +126,10 @@ func span(id, parent, op, name string, startMs, durMs float64) apm.GenAISpan {
 
 func callSpans() *apm.GenAICallSpans {
 	agent := span("a", "http", apm.GenAIOpInvokeAgent, "invoke_agent x", 0, 10000)
-	agent.Agent = apm.GenAIAgentIncidentAnalysis
+	agent.Agent, agent.IncidentID = apm.GenAIAgentIncidentAnalysis, "inc-7"
 	c1 := span("c1", "a", apm.GenAIOpChat, "chat m", 100, 2000)
+	firstMs := 420.0
+	c1.FirstChunkMs = &firstMs
 	c1.Model, c1.Tokens, c1.FinishReasons = "m", apm.GenAITokens{Input: 1000, CacheRead: 800, Output: 50}, []string{"tool_calls"}
 	tool := span("t1", "a", apm.GenAIOpExecuteTool, "execute_tool look", 2200, 500)
 	tool.ToolName = "look"
@@ -158,8 +160,12 @@ func TestBuildCall(t *testing.T) {
 	if len(c.Steps) != 5 || c.Steps[0].Kind != model.GenAIStepAgent || c.Steps[0].Depth != 0 {
 		t.Fatalf("步骤按开始时间：%+v", c.Steps)
 	}
-	if s := c.Steps[1]; s.Kind != model.GenAIStepChat || s.Round != 1 || s.Depth != 1 || s.StartPct != 1 || s.WidthPct != 20 || s.FinishReason != "tool_calls" {
-		t.Errorf("第一轮：%+v", s)
+	if s := c.Steps[1]; s.Kind != model.GenAIStepChat || s.Round != 1 || s.Depth != 1 || s.StartPct != 1 || s.WidthPct != 20 || s.FinishReason != "tool_calls" ||
+		s.FirstTokenMs == nil || *s.FirstTokenMs != 420 {
+		t.Errorf("第一轮（带首个 token 时间）：%+v", s)
+	}
+	if c.Steps[4].FirstTokenMs != nil || c.IncidentID != "inc-7" {
+		t.Errorf("没记首块的轮为 null；事件编号取自 invoke_agent 段：%+v %q", c.Steps[4], c.IncidentID)
 	}
 	if s := c.Steps[2]; s.Kind != model.GenAIStepTool || s.Name != "look" {
 		t.Errorf("工具用工具名：%+v", s)

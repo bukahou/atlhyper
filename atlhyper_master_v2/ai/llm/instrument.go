@@ -76,6 +76,7 @@ func (c *tracedClient) ChatStream(ctx context.Context, req *Request) (<-chan *Ch
 // relay 原样转发，看到收尾的那一块时记下用量与结果。调用方取消后不再转发（与适配层同一个约定，不阻塞）
 func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Chunk, out chan<- *Chunk) {
 	defer close(out)
+	first := true // 第一块回答（文字或工具调用）到达时记一个段事件：首个 token 时间
 	for {
 		select {
 		case <-ctx.Done():
@@ -105,6 +106,10 @@ func (c *tracedClient) relay(ctx context.Context, span trace.Span, in <-chan *Ch
 				endFailed(span, chunk.Error, chunk.Usage)
 				SendChunk(ctx, out, chunk)
 				return
+			}
+			if first && (chunk.Type == ChunkText || chunk.Type == ChunkToolCall) {
+				span.AddEvent(apm.AtlHyperEventFirstChunk)
+				first = false
 			}
 			if !SendChunk(ctx, out, chunk) {
 				endFailed(span, ctx.Err(), nil)

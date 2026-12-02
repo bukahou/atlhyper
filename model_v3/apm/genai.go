@@ -83,6 +83,10 @@ type GenAISpan struct {
 	ToolName      string      `json:"toolName"`
 	ErrorType     string      `json:"errorType"`
 	Failed        bool        `json:"failed"`
+	// IncidentID 事件分析 / 复盘起草的 invoke_agent 段上记的事件编号；其余为空串
+	IncidentID string `json:"incidentId,omitempty"`
+	// FirstChunkMs 问模型的段：从开始到收到第一块回答（毫秒）；没记时为 nil
+	FirstChunkMs *float64 `json:"firstChunkMs,omitempty"`
 	// 内容（只有查内容的子动作才填；服务没采集时为空串）
 	InputMessages      string `json:"inputMessages,omitempty"`
 	OutputMessages     string `json:"outputMessages,omitempty"`

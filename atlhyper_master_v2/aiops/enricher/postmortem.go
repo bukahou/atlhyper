@@ -97,6 +97,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		ClusterID:    ev.incident.ClusterID,
 		Role:         ai.RoleAnalysis,
 		Agent:        apm.GenAIAgentPostmortem,
+		IncidentID:   incidentID,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound),
 		UserPrompt: prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
 			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings),
