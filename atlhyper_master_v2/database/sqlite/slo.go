@@ -32,6 +32,7 @@ func (d *sloDialect) UpsertTarget(t *database.SLOTarget) (string, []any) {
 		ingress_class = excluded.ingress_class,
 		namespace = excluded.namespace,
 		tls = excluded.tls,
+		window_days = excluded.window_days,
 		availability_target = excluded.availability_target,
 		p95_latency_target = excluded.p95_latency_target,
 		updated_at = excluded.updated_at`
