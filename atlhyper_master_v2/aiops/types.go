@@ -589,7 +589,7 @@ type IncidentDetail struct {
 	EvidenceStatus string `json:"evidenceStatus"`
 	// SubjectPresent 主体的对象在当前快照里是否还在（已删除时「下一步」里的查看按钮不可用）；nil = 不知道（快照不可用或类型不在快照里）
 	SubjectPresent *bool                  `json:"subjectPresent"`
-	Impact         *IncidentImpact        `json:"impact"`       // nil = 查询层没有补（如集群快照不可用）
+	Impact         IncidentImpact         `json:"impact"`       // 始终是对象：各项为 nil = 不知道或不适用（如集群快照不可用）
 	Evidence       []IncidentEvidence     `json:"evidence"`     // 按信号类型去重，最高分从高到低
 	Members        []IncidentMember       `json:"members"`      // 与 Entities 一一对应，带当前快照里的状态
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录

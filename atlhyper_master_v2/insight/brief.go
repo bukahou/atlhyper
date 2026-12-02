@@ -94,7 +94,7 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 		if h := detail.Headline; h != nil && h.TotalMembers > 1 {
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMembers, map[string]any{"affected": h.AffectedMembers, "total": h.TotalMembers}))
 		}
-		if detail.Impact != nil && detail.Impact.RestartsTotal != nil && *detail.Impact.RestartsTotal > 0 {
+		if detail.Impact.RestartsTotal != nil && *detail.Impact.RestartsTotal > 0 {
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts, map[string]any{"count": *detail.Impact.RestartsTotal}))
 		}
 	}

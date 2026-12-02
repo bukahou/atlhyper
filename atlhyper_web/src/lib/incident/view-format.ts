@@ -5,27 +5,8 @@
  * 不做业务判断。文案模板都来自 t.aiops.detail，测试直接传入模板对象。
  */
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
-import type { IncidentDetailView, IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
+import type { IncidentHeadline, IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { formatDuration, formatShortTime } from "./format";
-
-const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
-
-/**
- * 补齐改版新增的四项：后端还没上线新字段（或老版本 Master）时，响应里没有它们，
- * 按「没有证据、没有影响数字、没有成员状态、没有时间线」显示，页面不至于崩。
- */
-export function withDetailViewDefaults<T extends Partial<IncidentDetailView>>(detail: T): T & IncidentDetailView {
-  return {
-    ...detail,
-    headline: detail.headline ?? null,
-    // 老版本 Master 没有这个字段：有证据算 recorded，没有按「改版前」处理
-    evidenceStatus: detail.evidenceStatus ?? ((detail.evidence ?? []).length > 0 ? "recorded" : "not_recorded"),
-    impact: detail.impact ?? NO_IMPACT,
-    evidence: detail.evidence ?? [],
-    members: detail.members ?? [],
-    timelineView: detail.timelineView ?? [],
-  };
-}
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {

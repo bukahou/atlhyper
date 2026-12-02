@@ -1,6 +1,8 @@
 package query
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -60,7 +62,7 @@ func TestEnrichIncidentDetail_MembersAndImpact(t *testing.T) {
 		t.Errorf("快照里没有的类型应为 nil（不知道）: %v", *unknown.SubjectPresent)
 	}
 	impact := detail.Impact
-	if impact == nil || impact.RestartsTotal == nil || *impact.RestartsTotal != 10 ||
+	if impact.RestartsTotal == nil || *impact.RestartsTotal != 10 ||
 		impact.DesiredReplicas == nil || *impact.DesiredReplicas != 3 || impact.AvailableReplicas == nil || *impact.AvailableReplicas != 0 {
 		t.Errorf("影响数字不对: %+v", impact)
 	}
@@ -76,14 +78,19 @@ func TestEnrichIncidentDetail_NotApplicable(t *testing.T) {
 	if !detail.Members[0].Present || detail.Members[0].Status != "True" {
 		t.Errorf("节点成员应补上就绪状态: %+v", detail.Members[0])
 	}
-	if detail.Impact == nil || detail.Impact.DesiredReplicas != nil || detail.Impact.RestartsTotal != nil {
+	if detail.Impact.DesiredReplicas != nil || detail.Impact.RestartsTotal != nil {
 		t.Errorf("不适用的影响项应为 nil: %+v", detail.Impact)
 	}
 
 	untouched := detailWithMembers("shop/deployment/api", aiops.IncidentMember{EntityKey: "shop/pod/x", EntityType: "pod"})
 	enrichIncidentDetail(untouched, nil)
-	if untouched.Impact != nil || untouched.Members[0].Present {
-		t.Errorf("快照不可用时不动: %+v", untouched)
+	if untouched.Members[0].Present {
+		t.Errorf("快照不可用时成员不动: %+v", untouched)
+	}
+	// 影响项始终是对象（各项为 null = 不知道），⛔ 不是 null：界面直接读它的字段
+	body, _ := json.Marshal(untouched)
+	if !strings.Contains(string(body), `"impact":{"desiredReplicas":null,"availableReplicas":null,"restartsTotal":null}`) {
+		t.Errorf("快照不可用时 impact 应是各项为 null 的对象: %s", body)
 	}
 }
 

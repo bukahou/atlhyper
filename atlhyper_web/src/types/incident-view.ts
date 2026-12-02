@@ -127,7 +127,7 @@ export interface IncidentDetailView {
   evidenceStatus: IncidentEvidenceStatus;
   /** 主体的对象在当前快照里是否还在；false = 已删除；null / 缺省 = 不知道 */
   subjectPresent?: boolean | null;
-  /** 后端在集群快照不可用时给 null；经 withDetailViewDefaults 补成全部为 null 的影响项 */
+  /** 始终是对象；各项为 null = 不知道或不适用（如集群快照不可用） */
   impact: IncidentImpact;
   evidence: IncidentEvidence[];
   members: IncidentMember[];
