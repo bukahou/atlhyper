@@ -1,6 +1,7 @@
 package postmortem
 
 import (
+	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"fmt"
 
@@ -70,6 +71,11 @@ func (s *Service) startDraft(incidentID string) bool {
 	}
 	s.drafting[incidentID] = true
 	s.mu.Unlock()
+	// 起草前的样子在这里同步记下（不在后台取）：开始起草之后人做的改动才认得出来
+	before := ""
+	if _, row, err := s.load(s.ctx, incidentID); err == nil {
+		before = touchedBy(row)
+	}
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
@@ -84,7 +90,7 @@ func (s *Service) startDraft(incidentID string) bool {
 			return
 		}
 		defer func() { <-s.sem }()
-		if err := s.draft(incidentID); err != nil {
+		if err := s.draft(incidentID, before); err != nil {
 			log.Warn("起草复盘失败", "incident", incidentID, "err", err)
 		}
 	}()
@@ -92,10 +98,10 @@ func (s *Service) startDraft(incidentID string) bool {
 }
 
 // draft 起草一份并存下；失败时把原因代码记在记录上（状态不变）
-func (s *Service) draft(incidentID string) error {
+func (s *Service) draft(incidentID, before string) error {
 	ctx, cancel := context.WithTimeout(s.ctx, draftTimeout)
 	defer cancel()
-	d, row, err := s.load(ctx, incidentID)
+	d, _, err := s.load(ctx, incidentID)
 	if err != nil {
 		return err
 	}
@@ -104,12 +110,14 @@ func (s *Service) draft(incidentID string) error {
 		return err
 	}
 	got, derr := s.drafter.DraftPostmortem(ctx, incidentID, times)
-	// 起草可能花几分钟：存之前重读一次，这期间已经确认的复盘不覆盖
+	// 起草可能花几分钟：存之前重读一次。这期间人确认了、标了「不需要」、或改了正文的，新稿一律不覆盖
 	save := context.WithoutCancel(ctx)
-	if _, row, err = s.load(save, incidentID); err != nil {
+	_, row, err := s.load(save, incidentID)
+	if err != nil {
 		return err
 	}
-	if row.Status == model.PostmortemConfirmed {
+	if row.Status == model.PostmortemConfirmed || row.Status == model.PostmortemSkipped || touchedBy(row) != before {
+		log.Info("起草期间复盘被人改过，新稿不覆盖", "incident", incidentID)
 		return nil
 	}
 	now := s.now().UTC()
@@ -125,4 +133,9 @@ func (s *Service) draft(incidentID string) error {
 	}
 	row.Status, row.DraftModel, row.DraftedAt, row.DraftError, row.UpdatedAt = model.PostmortemDraft, got.Model, now, "", now
 	return s.repo.Save(save, row)
+}
+
+// touchedBy 复盘记录里人能改动的部分（状态与正文）；起草前后不一样就是这期间被人改过
+func touchedBy(row *database.IncidentPostmortem) string {
+	return row.Status + "\x00" + row.SectionsJSON + "\x00" + row.ItemsJSON
 }

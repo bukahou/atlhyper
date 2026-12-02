@@ -195,3 +195,38 @@ func TestPostmortem_DraftFailureAndBusy(t *testing.T) {
 		t.Errorf("失败记下原因，状态不变：%+v", p)
 	}
 }
+
+// 起草期间人改了正文、或标了「这次不需要」：新稿不覆盖
+func TestPostmortem_DraftDoesNotOverwriteHumanChanges(t *testing.T) {
+	for name, act := range map[string]func(s *Service, ctx context.Context) error{
+		"改了正文": func(s *Service, ctx context.Context) error {
+			_, err := s.Update(ctx, "inc-1", model.PostmortemUpdate{Sections: &model.PostmortemSections{Summary: "人写的"}})
+			return err
+		},
+		"标了不需要": func(s *Service, ctx context.Context) error {
+			_, err := s.Skip(ctx, "inc-1", "alice")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dr := &fakeDrafter{block: make(chan struct{})}
+			s, _ := newService(t, detail(aiops.StateRecovery, "critical"), dr, 1)
+			ctx := context.Background()
+			if _, err := s.Draft(ctx, "inc-1"); err != nil {
+				t.Fatal(err)
+			}
+			if err := act(s, ctx); err != nil {
+				t.Fatal(err)
+			}
+			close(dr.block)
+			s.wg.Wait()
+			p, _ := s.Get(ctx, "inc-1")
+			if p.Sections.Summary == "库内存超限" {
+				t.Errorf("新稿覆盖了人的改动：%+v", p)
+			}
+			if name == "标了不需要" && p.Status != model.PostmortemSkipped {
+				t.Errorf("「不需要」被改回：%s", p.Status)
+			}
+		})
+	}
+}
