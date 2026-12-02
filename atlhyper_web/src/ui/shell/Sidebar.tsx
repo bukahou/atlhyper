@@ -95,6 +95,15 @@ export function Sidebar() {
               <span>{c.title}</span>
             </UiLink>
           ))
+        ) : user ? (
+          // 已登录但等级不够：不指向登录页，说明要找管理员
+          <span className="nav-note">
+            <Icon name="lock" />
+            <span>
+              {s.askNeedsLevel}
+              <small>{s.askAskAdmin}</small>
+            </span>
+          </span>
         ) : (
           <UiLink href={loginHref}>
             <Icon name="lock" />

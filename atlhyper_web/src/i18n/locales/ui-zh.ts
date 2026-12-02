@@ -112,6 +112,8 @@ export const uiZh = {
     threads: "调查",
     newThread: "+ 新建",
     loginToAsk: "登录后可以提问",
+    askNeedsLevel: "你的等级还不能提问",
+    askAskAdmin: "提问要 Viewer 及以上，请联系管理员",
     guestSeesState: "访客只能看集群状态",
     kit: "设计规范",
     devOnly: "开发用",
@@ -178,6 +180,8 @@ export const uiZh = {
     searchFailed: "搜索没成功，稍后再试",
     searchNone: "没有找到匹配的对象",
     searchTooLong: "搜索词太长了，缩短一些再搜",
+    searchPartial: "{what}这一类暂时没搜到（读取失败），其余结果照常",
+    searchSources: { resources: "集群资源", incidents: "事件" } as Record<string, string>,
     more: "还有更多，输入得更具体一些",
     subtitle: {
       service: "服务 · {namespace}",

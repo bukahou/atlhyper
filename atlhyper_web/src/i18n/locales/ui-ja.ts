@@ -111,6 +111,8 @@ export const uiJa: UiTranslations = {
     threads: "調査",
     newThread: "+ 新規",
     loginToAsk: "ログインすると質問できます",
+    askNeedsLevel: "現在のレベルでは質問できません",
+    askAskAdmin: "質問には Viewer 以上が必要です。管理者に連絡してください",
     guestSeesState: "ゲストはクラスターの状態のみ閲覧できます",
     kit: "デザインガイド",
     devOnly: "開発用",
@@ -177,6 +179,8 @@ export const uiJa: UiTranslations = {
     searchFailed: "検索に失敗しました。しばらくしてから再試行してください",
     searchNone: "一致するオブジェクトはありません",
     searchTooLong: "検索語が長すぎます。短くしてください",
+    searchPartial: "{what}は一時的に検索できませんでした（読み込み失敗）。ほかの結果はそのまま表示しています",
+    searchSources: { resources: "クラスタのリソース", incidents: "インシデント" } as Record<string, string>,
     more: "ほかにもあります。もう少し具体的に入力してください",
     subtitle: {
       service: "サービス · {namespace}",

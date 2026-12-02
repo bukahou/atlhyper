@@ -4622,6 +4622,8 @@ export interface components {
         };
         SearchResult: {
             truncated: boolean;
+            /** @description 这次没搜到的那几类（读失败）；其余照常给 */
+            unavailable: ("resources" | "incidents")[];
             hits: {
                 /** @enum {string} */
                 kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident";

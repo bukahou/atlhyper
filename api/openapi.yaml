@@ -10118,10 +10118,16 @@ components:
     SearchResult:
       type: object
       additionalProperties: false
-      required: [hits, truncated]
+      required: [hits, truncated, unavailable]
       properties:
         truncated:
           type: boolean
+        unavailable:
+          type: array
+          description: 这次没搜到的那几类（读失败）；其余照常给
+          items:
+            type: string
+            enum: [resources, incidents]
         hits:
           type: array
           items:

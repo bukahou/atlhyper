@@ -40,7 +40,11 @@ export function hitIcon(h: SearchHit): IconName {
 }
 
 /** 第二行：code 选模板，params 填进去；节点按是否就绪选两句之一，事件与工作负载的状态 / 类型由调用方换成文案 */
-export function hitSubtitle(h: SearchHit, copy: SearchCopy, label: { state: (s: string) => string; kind: (k: string) => string }): string {
+export function hitSubtitle(
+  h: SearchHit,
+  copy: SearchCopy,
+  label: { state: (s: string) => string; kind: (k: string) => string; podStatus: (reason: string, phase: string) => string },
+): string {
   const p = h.subtitle.params;
   switch (h.subtitle.code) {
     case "node":
@@ -49,6 +53,9 @@ export function hitSubtitle(h: SearchHit, copy: SearchCopy, label: { state: (s: 
       return fill(copy.workload, { ...p, kind: label.kind(p.kind ?? "") });
     case "incident":
       return fill(copy.incident, { ...p, state: label.state(p.state ?? "") });
+    case "pod":
+      // 状态与 Pod 清单同一张文案表：有故障原因写原因，否则写阶段（不显示 K8s 原文）
+      return fill(copy.pod, { namespace: p.namespace ?? "", status: label.podStatus(p.reason ?? "", p.phase ?? "") });
     default:
       return fill(copy[h.subtitle.code], p);
   }
