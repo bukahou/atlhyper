@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -48,6 +49,7 @@ export default function AskNewPage() {
           setPendingQuestion(String(c.id), q);
           router.push(paths.askConversation(c.id));
         },
+        onError: () => toast.error(s.createFailed),
       },
     );
 

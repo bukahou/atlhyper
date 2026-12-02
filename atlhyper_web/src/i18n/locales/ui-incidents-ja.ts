@@ -50,6 +50,7 @@ export const incidentsJa: typeof incidentsZh = {
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",
     start: "調査を始める",
+    startFailed: "調査を開始できませんでした。しばらくしてから再試行してください",
     running: "{time} から調査中です。終わるとここに根本原因、確認済み / 除外 / 未確定の判断と次の一手が出ます。",
     failed: "前回の調査は完了しませんでした（{code}）。",
     retry: "もう一度調査する",

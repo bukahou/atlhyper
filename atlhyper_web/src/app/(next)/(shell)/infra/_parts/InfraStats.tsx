@@ -8,8 +8,8 @@ import type { InfraSummary } from "@/types/node-metrics";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
-import { Skeleton } from "@/ui/primitives/basic";
 import { Stat } from "@/ui/primitives/layout";
+import { PendingStats } from "@/ui/states/PendingStats";
 
 const pct = (v: number) => Math.round(v).toString();
 
@@ -17,17 +17,7 @@ export function InfraStats({ query }: { query: UseQueryResult<InfraSummary> }) {
   const { t } = useI18n();
   const s = t.ui.infra.stats;
   const d = query.data;
-  if (!d) {
-    const loading = <Skeleton width="40%" />;
-    return (
-      <>
-        <Stat label={s.cpu} value={loading} />
-        <Stat label={s.memory} value={loading} />
-        <Stat label={s.disk} value={loading} />
-        <Stat label={s.pods} value={loading} />
-      </>
-    );
-  }
+  if (!d) return <PendingStats labels={[s.cpu, s.memory, s.disk, s.pods]} failed={query.isError} />;
   return (
     <>
       <Stat label={s.cpu} value={pct(d.avgCpuPct)} unit="%" note={fill(s.cpuNote, { cores: d.capacity.cpuCores, pct: pct(d.requested.cpuPct) })} />

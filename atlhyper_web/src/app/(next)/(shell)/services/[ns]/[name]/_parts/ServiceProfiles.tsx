@@ -113,9 +113,11 @@ export function ServiceProfiles({
           )
         }
       >
-        {canRead && items.length > 0 ? (
+        {!canRead ? null : list.isError ? (
+          <span>{t.ui.states.loadFailed}</span>
+        ) : items.length > 0 ? (
           <b>{noteText(items.find((x) => x.id === current) ?? items[0])}</b>
-        ) : (
+        ) : list.isPending ? null : (
           <span>{p.noneYet}</span>
         )}
       </AiLine>
@@ -129,10 +131,11 @@ export function ServiceProfiles({
         <ProfileView
           detail={detail.data}
           pending={!!current && detail.isPending}
+          failed={!!current && detail.isError}
         />
       )}
       {canRead && (
-        <History items={items} current={current} onPick={setPicked} />
+        <History items={items} current={current} onPick={setPicked} failed={list.isError} />
       )}
       {capturing && (
         <CaptureModal
@@ -163,9 +166,11 @@ function NotInstrumented({ targets }: { targets: ProfileTargets }) {
 function ProfileView({
   detail,
   pending,
+  failed,
 }: {
   detail: Profile | undefined;
   pending: boolean;
+  failed: boolean;
 }) {
   const { t } = useI18n();
   const p = t.ui.profiles;
@@ -180,7 +185,16 @@ function ProfileView({
       </Card>
     );
   }
-  if (!detail) return null;
+  if (!detail) {
+    if (!failed) return null;
+    return (
+      <Card className="c12">
+        <CardBody>
+          <div className="empty">{t.ui.states.loadFailed}</div>
+        </CardBody>
+      </Card>
+    );
+  }
   const kind = detail.kind;
   const who =
     detail.requestedBy.kind === "plan"
@@ -283,10 +297,12 @@ function History({
   items,
   current,
   onPick,
+  failed,
 }: {
   items: ProfileSummary[];
   current: string | null;
   onPick: (id: string) => void;
+  failed: boolean;
 }) {
   const { t } = useI18n();
   const p = t.ui.profiles;
@@ -298,7 +314,7 @@ function History({
       className="c5"
     >
       {items.length === 0 ? (
-        <div className="empty">{p.noneYet}</div>
+        <div className="empty">{failed ? t.ui.states.loadFailed : p.noneYet}</div>
       ) : (
         items.map((x) => (
           <button

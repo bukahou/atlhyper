@@ -7,10 +7,12 @@ import type { IncidentsOverview } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
+import { PendingStats } from "@/ui/states/PendingStats";
 
-export function IncidentStats({ data }: { data?: IncidentsOverview }) {
+export function IncidentStats({ data, failed = false }: { data?: IncidentsOverview; failed?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.incidents.stats;
+  if (!data) return <PendingStats labels={[s.active, s.last7d, s.mttr, s.top]} failed={failed} />;
   const minutes = (v: number | null | undefined) => (v === null || v === undefined ? null : Math.round(v / 60));
   const mttr = minutes(data?.mttrSeconds);
   const prev = minutes(data?.mttrPrevWeekSeconds);

@@ -49,7 +49,17 @@ function HeroChain({ incidentId }: { incidentId: string }) {
           </div>
         )}
       </div>
-      {x ? x.lanes.length > 0 ? <ChainChart compact rowH={40} lanes={lanes(x)} times={x.timestamps} label={h.chain.title} /> : <div className="empty">{c.empty}</div> : <Skeleton width="100%" />}
+      {x ? (
+        x.lanes.length > 0 ? (
+          <ChainChart compact rowH={40} lanes={lanes(x)} times={x.timestamps} label={h.chain.title} />
+        ) : (
+          <div className="empty">{c.empty}</div>
+        )
+      ) : chain.isError ? (
+        <div className="empty">{t.ui.states.loadFailed}</div>
+      ) : (
+        <Skeleton width="100%" />
+      )}
     </>
   );
 }

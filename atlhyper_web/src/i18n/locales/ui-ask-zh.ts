@@ -5,6 +5,7 @@ export const askZh = {
   crumb: "调查",
   aitag: "AtlHyper",
   title: "想查点什么？",
+  createFailed: "没能开始这次提问，请稍后重试",
   desc: "直接用一句话问。我会去查指标、链路、日志和 K8s 事件，把结论和依据一起给你。",
   placeholder: "比如「checkout 为什么变慢了？」",
   followUp: "接着问，比如「该怎么处理？」",

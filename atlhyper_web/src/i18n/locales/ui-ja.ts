@@ -151,6 +151,9 @@ export const uiJa: UiTranslations = {
     askHint: "AtlHyper に質問する",
     page: "ページ",
     searching: "検索中……",
+    searchFailed: "検索に失敗しました。しばらくしてから再試行してください",
+    searchNone: "一致するオブジェクトはありません",
+    searchTooLong: "検索語が長すぎます。短くしてください",
     more: "ほかにもあります。もう少し具体的に入力してください",
     subtitle: {
       service: "サービス · {namespace}",

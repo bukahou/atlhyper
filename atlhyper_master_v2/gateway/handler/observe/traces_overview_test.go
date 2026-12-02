@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
@@ -47,5 +48,15 @@ func TestTracesOverview_Snapshot(t *testing.T) {
 		if name == "默认窗口读快照" {
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/observe/traces/overview", http.StatusOK, rec.Body.Bytes())
 		}
+	}
+}
+
+// 快照到了但最近没有链路：200 + 空列表（不是 404「数据尚未就绪」，页面才不会显示「没取到」）
+func TestTracesList_SnapshotWithoutTracesIsEmpty(t *testing.T) {
+	h := NewObserveHandler(nil, otelStub{otel: &cluster.OTelSnapshot{}})
+	rec := httptest.NewRecorder()
+	h.TracesList(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces?cluster_id=c1", nil))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"traces":[]`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
 	}
 }

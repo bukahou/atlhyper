@@ -8,10 +8,12 @@ import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
+import { PendingStats } from "@/ui/states/PendingStats";
 
-export function SloStats({ summary }: { summary?: SLOSummary }) {
+export function SloStats({ summary, failed = false }: { summary?: SLOSummary; failed?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.slo.stats;
+  if (!summary) return <PendingStats labels={[s.passing, s.avg, s.tightest, s.slowest]} failed={failed} />;
   const units = t.ui.services.units;
   const total = summary?.total ?? summary?.totalDomains ?? 0;
   const passing = summary?.passing;

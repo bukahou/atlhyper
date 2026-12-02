@@ -4,6 +4,7 @@
  * 一次大模型调用（/ai-apps/calls/{traceId}/{spanId}?service=）：每一步花了多久、选中的那一步、
  * 和平时比、token 用在哪一轮、提示词和回答（服务采集了才有）。要 traces.read。
  */
+import { isAxiosError } from "axios";
 import { useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -55,10 +56,13 @@ export default function AICallPage() {
     return (
       <main className="content">
         <section className="card c12">
-          <QueryBlock query={call} requireCluster empty={c.notFound}>
-            {() => null}
-          </QueryBlock>
-          {call.isError && <div className="empty">{c.notFound}</div>}
+          {isAxiosError(call.error) && call.error.response?.status === 404 ? (
+            <div className="empty">{c.notFound}</div>
+          ) : (
+            <QueryBlock query={call} requireCluster empty={c.notFound}>
+              {() => null}
+            </QueryBlock>
+          )}
         </section>
       </main>
     );

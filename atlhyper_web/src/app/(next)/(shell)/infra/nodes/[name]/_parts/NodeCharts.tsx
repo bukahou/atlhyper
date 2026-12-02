@@ -44,7 +44,8 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
     const pts = history.data?.[key] ?? [];
     return pts.length > 0 ? pts[pts.length - 1].value : undefined;
   };
-  const empty = s.empty;
+  // 还在取、没取到、真的没有数据是三回事
+  const empty = history.isError ? t.ui.states.loadFailed : history.isPending ? t.ui.states.loading : s.empty;
   const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number) => {
     const v = last(key);
     return (
