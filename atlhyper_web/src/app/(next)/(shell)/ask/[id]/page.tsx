@@ -51,7 +51,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
             <li key={st.callId}>
               <Icon name={st.result === null ? "clock" : st.failed ? "x" : "check"} />
               <div>
-                <b>{st.tool}</b>
+                <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
                 <span>{st.result === null ? s.running : st.failed ? s.failed : st.result}</span>
               </div>
               <em>{st.tool.split("_")[0]}</em>

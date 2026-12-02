@@ -4108,12 +4108,15 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [round, tool, summary]
+            required: [round, tool, target, summary]
             properties:
               round:
                 type: integer
               tool:
                 type: string
+              target:
+                type: string
+                description: 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
               summary:
                 type: string
         model:

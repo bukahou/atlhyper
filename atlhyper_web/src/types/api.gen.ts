@@ -1836,6 +1836,8 @@ export interface components {
             steps: {
                 round: number;
                 tool: string;
+                /** @description 这一步看的是什么对象（命名空间/名字）；没有对象时为空串 */
+                target: string;
                 summary: string;
             }[];
             model: string;
