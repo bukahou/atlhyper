@@ -30,7 +30,8 @@ interface RolesTranslations {
   tierOperator: string;
   tierAdmin: string;
   // 权限名称（键 = 后端权限名；后端新增而这里没有的，页面直接显示权限名）
-  permissionLabels: Partial<Record<Permission, string>>;
+  /** 每项权限都要有文案（缺一项类型检查不过） */
+  permissionLabels: Record<Permission, string>;
 }
 
 // 集群管理页（集群注册表与 Agent 令牌）翻译

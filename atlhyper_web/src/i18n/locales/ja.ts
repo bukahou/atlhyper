@@ -60,6 +60,9 @@ export const ja: Translations = {
       "ai.settings.write": "AI 設定の変更",
       "github.manage": "GitHub 接続とリポジトリ",
       "clusters.manage": "クラスタ登録と Agent トークン",
+      "incident.manage": "インシデントの担当・引き継ぎ、ポストモーテムの作成",
+      "profiles.read": "プロファイル結果の閲覧",
+      "genai.content.read": "AI アプリのプロンプトと応答の閲覧",
     },
   },
 
