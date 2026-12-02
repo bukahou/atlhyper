@@ -19,7 +19,8 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
-import { KindTable, type KindFilter } from "../KindTable";
+import { KindTable, toneOf, type KindFilter } from "../KindTable";
+import { statusTag } from "./status";
 
 type Props = { clusterId: string; filter: KindFilter };
 const mut = (v: string) => <span className="mut2">{v}</span>;
@@ -88,18 +89,21 @@ export function SecretList({ clusterId, filter }: Props) {
         ref: { namespace: x.namespace, name: x.name },
         name: x.name,
         tone: "",
-        cells: { namespace: mut(x.namespace), type: mono(x.type), count: num(x.dataKeys?.length ?? 0), keys: keyList(x.dataKeys, s.none) },
+        cells: { namespace: mut(x.namespace), type: <span>{s.secretType[x.type] ?? x.type}</span>, count: num(x.dataKeys?.length ?? 0), keys: keyList(x.dataKeys, s.none) },
       })}
     />
   );
 }
 
-/** 「cpu 1/4 · memory 2Gi/8Gi」：按 hard 的键逐个列出已用与上限（只做拼接，不算比例） */
-const quotaText = (q: ResourceQuotaItem) =>
-  Object.keys(q.hard)
-    .sort()
-    .map((k) => `${k} ${q.used[k] ?? "0"}/${q.hard[k]}`)
-    .join(" · ");
+/** 配额用得最多的几项（后端已按占比排好、算好占比） */
+const QUOTA_SHOWN = 3;
+const quotaUsage = (q: ResourceQuotaItem, none: string) =>
+  q.usage.length === 0
+    ? none
+    : q.usage
+        .slice(0, QUOTA_SHOWN)
+        .map((u) => `${u.resource} ${u.used} / ${u.hard}${u.ratio !== null ? `（${Math.round(u.ratio * 100)}%）` : ""}`)
+        .join(" · ");
 
 export function ResourceQuotaList({ clusterId, filter }: Props) {
   const { t } = useI18n();
@@ -115,13 +119,14 @@ export function ResourceQuotaList({ clusterId, filter }: Props) {
         { ...NAME, header: s.cols.name },
         { ...NS, header: s.cols.namespace },
         { key: "limits", header: s.cols.limits, width: "minmax(220px,3fr)" },
+        { key: "state", header: "", width: "96px", align: "right" },
       ]}
       toRow={(q) => ({
         key: `${q.namespace}/${q.name}`,
         ref: { namespace: q.namespace, name: q.name },
         name: q.name,
-        tone: "",
-        cells: { namespace: mut(q.namespace), limits: mono(quotaText(q) || s.none) },
+        tone: toneOf(q.status.tone),
+        cells: { namespace: mut(q.namespace), limits: mono(quotaUsage(q, s.none)), state: statusTag("resourcequota", q.status, s) },
       })}
     />
   );

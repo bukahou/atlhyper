@@ -3886,6 +3886,7 @@ components:
                   - kind
                   - group
                   - count
+                  - abnormal
                   properties:
                     kind:
                       $ref: '#/components/schemas/ResourceKind'
@@ -3893,6 +3894,10 @@ components:
                       $ref: '#/components/schemas/ResourceGroup'
                     count:
                       type: integer
+                    abnormal:
+                      type: integer
+                      nullable: true
+                      description: 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null
     ViewStatus:
       type: object
       additionalProperties: false

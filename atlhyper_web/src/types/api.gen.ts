@@ -1733,6 +1733,8 @@ export interface components {
                     kind: components["schemas"]["ResourceKind"];
                     group: components["schemas"]["ResourceGroup"];
                     count: number;
+                    /** @description 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null */
+                    abnormal: number | null;
                 }[];
             }[];
         };

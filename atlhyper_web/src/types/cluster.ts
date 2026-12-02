@@ -69,6 +69,8 @@ export interface IngressItem {
   name: string;
   namespace: string;
   host: string;
+  /** 后端判的状态（颜色 + 代码） */
+  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
   path: string;
   serviceName: string;
   servicePort: string;

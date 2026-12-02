@@ -29,4 +29,6 @@ type ResourceKindCount struct {
 	Kind  string `json:"kind"` // 小写的 K8s 类型，如 deployment、persistentvolumeclaim
 	Group string `json:"group"`
 	Count int    `json:"count"`
+	// Abnormal 不正常的个数（与清单里状态点是黄 / 红的那些行一致）；这一类没有正常与否之分时为 null
+	Abnormal *int `json:"abnormal"`
 }

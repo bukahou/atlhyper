@@ -14,6 +14,8 @@ export interface PVCItem {
   name: string;
   namespace: string;
   phase: string;
+  /** 后端判的状态（颜色 + 代码） */
+  status: { tone: "ok" | "warn" | "crit" | "unknown"; code: string };
   volumeName: string;
   storageClass: string;
   accessModes: string[];

@@ -8,7 +8,8 @@ import type { PodItem, ServiceItem } from "@/types/cluster";
 import { useI18n } from "@/i18n/context";
 import { podListQuery, serviceListQuery } from "@/queries/cluster-lists";
 import { Tag, type Tone } from "@/ui/primitives/basic";
-import { KindTable, type KindFilter } from "../KindTable";
+import { KindTable, toneOf, type KindFilter } from "../KindTable";
+import { statusTag } from "./status";
 
 type Props = { clusterId: string; filter: KindFilter };
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
@@ -75,6 +76,7 @@ export function ServiceList({ clusterId, filter }: Props) {
         { key: "clusterIP", header: s.cols.clusterIP, width: "minmax(110px,1fr)" },
         { key: "ports", header: s.cols.ports, width: "minmax(120px,1.2fr)" },
         { key: "backends", header: s.cols.backends, width: "80px", align: "right" },
+        { key: "state", header: "", width: "minmax(110px,1fr)", align: "right" },
       ]}
       toRow={(svc) => {
         const pods = svc.pods;
@@ -82,8 +84,9 @@ export function ServiceList({ clusterId, filter }: Props) {
           key: `${svc.namespace}/${svc.name}`,
           ref: { namespace: svc.namespace, name: svc.name },
           name: svc.name,
-          tone: "",
+          tone: toneOf(svc.status.tone),
           cells: {
+            state: statusTag("service", svc.status, s),
             namespace: mut(svc.namespace),
             type: <span className="mut2">{svc.type}</span>,
             clusterIP: <span className="mono">{svc.clusterIP || s.none}</span>,

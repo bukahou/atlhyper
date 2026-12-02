@@ -55,7 +55,10 @@ export default function ResourcesPage() {
   const [text, setText] = useState("");
   const [abnormal, setAbnormal] = useState(false);
 
-  const group = counts.data?.sections.flatMap((sec) => sec.kinds).find((k) => k.kind === kind)?.group as ResourceGroup | undefined;
+  const current = counts.data?.sections.flatMap((sec) => sec.kinds).find((k) => k.kind === kind);
+  const group = current?.group as ResourceGroup | undefined;
+  // 这一类没有正常与否之分（后端给 null）时不能按「不正常的」筛
+  const judged = current?.abnormal != null;
   const List = LISTS[kind];
   return (
     <main className="content">
@@ -81,10 +84,13 @@ export default function ResourcesPage() {
             <input type="text" value={text} onChange={(e) => setText(e.target.value)} placeholder={s.filter} autoComplete="off" aria-label={s.filter} />
           </label>
           <Chip on={!abnormal} onClick={() => setAbnormal(false)}>{s.all}</Chip>
-          <Chip on={abnormal} onClick={() => setAbnormal(true)}>{kind === "event" ? s.warningsOnly : s.abnormal}</Chip>
+          <Chip on={abnormal && judged} onClick={() => setAbnormal(true)} disabled={current !== undefined && !judged} title={current !== undefined && !judged ? s.abnormalNone : undefined}>
+            {kind === "event" ? s.warningsOnly : s.abnormal}
+            {judged && <b>{current?.abnormal}</b>}
+          </Chip>
         </div>
         {List ? (
-          <List clusterId={clusterId} filter={{ text, abnormal }} />
+          <List clusterId={clusterId} filter={{ text, abnormal: abnormal && judged }} />
         ) : (
           <Card title={name} className="c12">
             <Empty>{s.notYet}</Empty>
