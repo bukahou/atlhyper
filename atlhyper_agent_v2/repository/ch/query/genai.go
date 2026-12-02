@@ -162,7 +162,7 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQueryOptions) ([]apm.GenAIDailyUsage, error) {
 	calls, args := buildGenAICallsQuery(opts)
 	q := fmt.Sprintf(`
-		SELECT toDate(startedAt) AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
+		SELECT toDate(startedAt, 'UTC') AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
 		       count() AS calls, sum(tin + tout) AS tokens
 		FROM (%s)
 		GROUP BY day, ServiceName, namespace, agentName, entry
