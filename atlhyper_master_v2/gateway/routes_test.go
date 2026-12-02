@@ -143,7 +143,6 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"POST", "/api/v2/ops/secrets/data"},
 		{"POST", "/api/v2/ops/pods/logs"},
 		{"GET", "/api/v2/audit/logs"},
-		{"GET", "/api/v2/aiops/ai/analyze/status?incidentId=x"},
 		{"GET", "/api/v2/ai/providers"},
 		{"GET", "/api/v2/user/list"},
 		{"POST", "/api/v2/user/update-role"},
@@ -209,8 +208,6 @@ func TestRoutes_WritePermissionIndependentOfRead(t *testing.T) {
 		{"PUT", "/api/v2/slo/targets", 2, http.StatusForbidden},    // Viewer 也不能
 		{"PUT", "/api/v2/slo/targets", 3, http.StatusBadRequest},   // Operator 过了权限，空请求体被校验拦下
 		{"POST", "/api/v2/ai/providers", 3, http.StatusForbidden},  // Operator 能看 AI 配置，不能新建
-		{"PUT", "/api/v2/ai/settings", 3, http.StatusForbidden},
-		{"PATCH", "/api/v2/ai/settings", 3, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		if got := call(t, h, c.method, c.path, c.userID); got != c.want {

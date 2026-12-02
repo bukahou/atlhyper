@@ -5,7 +5,7 @@
  */
 
 import { get, post } from "./request";
-import type { NamespaceOverview, NamespaceDetail, ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
+import type { ConfigMapDTO, SecretDTO, NamespaceItem } from "@/types/cluster";
 
 // ============================================================
 // 查询参数类型
@@ -53,60 +53,11 @@ export function getNamespaceList(params: NamespaceListParams, signal?: AbortSign
 }
 
 /**
- * 获取 Namespace 详情
- * GET /api/v2/namespaces/{name}?cluster_id=xxx
- */
-export async function getNamespaceDetail(data: { ClusterID: string; Namespace: string }, signal?: AbortSignal) {
-  return get<{ message: string; data: NamespaceDetail }>(
-    `/api/v2/namespaces/${encodeURIComponent(data.Namespace)}`,
-    { cluster_id: data.ClusterID },
-    signal,
-  );
-}
-
-/**
  * 获取 ConfigMap 列表
  * GET /api/v2/configmaps?cluster_id=xxx&namespace=xxx
  */
 export function getConfigMapList(params: ConfigMapListParams, signal?: AbortSignal) {
   return get<ConfigMapListResponse>("/api/v2/configmaps", params, signal);
-}
-
-// ============================================================
-// 概览聚合（前端从扁平列表计算统计卡片）
-// ============================================================
-
-/**
- * 获取 Namespace 概览（包含统计卡片和列表）
- */
-export async function getNamespaceOverview(data: { ClusterID: string }, signal?: AbortSignal) {
-  const response = await getNamespaceList({ cluster_id: data.ClusterID }, signal);
-  const items = response.data.data || [];
-
-  let activeCount = 0;
-  let terminating = 0;
-  let totalPods = 0;
-
-  for (const item of items) {
-    if (item.status === "Active") activeCount++;
-    else if (item.status === "Terminating") terminating++;
-    totalPods += item.podCount ?? 0;
-  }
-
-  const overview: NamespaceOverview = {
-    cards: {
-      totalNamespaces: items.length,
-      activeCount,
-      terminating,
-      totalPods,
-    },
-    rows: items,
-  };
-
-  return {
-    ...response,
-    data: { data: overview },
-  };
 }
 
 // ============================================================

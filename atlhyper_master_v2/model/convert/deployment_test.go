@@ -63,40 +63,6 @@ func TestDeploymentItem_NoContainers(t *testing.T) {
 	}
 }
 
-func TestDeploymentDetail_FieldMapping(t *testing.T) {
-	src := &cluster.Deployment{
-		Summary: cluster.DeploymentSummary{
-			Name:      "api",
-			Namespace: "prod",
-			Strategy:  "RollingUpdate",
-			Replicas:  5,
-			Updated:   5,
-			Ready:     5,
-			Available: 5,
-			Paused:    true,
-			Selector:  "app=api",
-			CreatedAt: time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC),
-			Age:       "30d",
-		},
-		Labels: map[string]string{"app": "api"},
-	}
-
-	d := DeploymentDetail(src)
-
-	if d.Strategy != "RollingUpdate" {
-		t.Errorf("Strategy = %q, want %q", d.Strategy, "RollingUpdate")
-	}
-	if d.Replicas != 5 {
-		t.Errorf("Replicas = %d, want 5", d.Replicas)
-	}
-	if !d.Paused {
-		t.Error("Paused = false, want true")
-	}
-	if d.Age != "30d" {
-		t.Errorf("Age = %q, want %q", d.Age, "30d")
-	}
-}
-
 func TestDeploymentItems_NilInput(t *testing.T) {
 	result := DeploymentItems(nil)
 	if result == nil {

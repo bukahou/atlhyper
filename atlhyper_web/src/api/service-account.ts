@@ -44,11 +44,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -64,12 +59,4 @@ interface ClusterResourceParams {
 
 export function getServiceAccountList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<ServiceAccountItem>>("/api/v2/service-accounts", params, signal);
-}
-
-export function getServiceAccountDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<ServiceAccountDetail>>(
-    `/api/v2/service-accounts/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

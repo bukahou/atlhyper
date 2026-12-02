@@ -44,7 +44,6 @@ export const aiopsKeys = {
   aiReports: (incidentId: string) => ["aiops", "ai-reports", { incidentId }] as const,
   aiReportDetail: (reportId: number) => ["aiops", "ai-report-detail", { reportId }] as const,
   /** 某个事件最近一次深度分析的状态 */
-  analysisStatus: (incidentId: string) => ["aiops", "analysis-status", { incidentId }] as const,
 };
 
 export const aiChatKeys = {

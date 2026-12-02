@@ -58,31 +58,3 @@ func DeploymentItemsAt(src []cluster.Deployment, latest map[string]time.Time) []
 	}
 	return result
 }
-
-// DeploymentDetail 转换为详情（扁平顶层 + 嵌套子结构）
-func DeploymentDetail(src *cluster.Deployment) model.DeploymentDetail {
-	return model.DeploymentDetail{
-		Name:        src.Summary.Name,
-		Namespace:   src.Summary.Namespace,
-		Strategy:    src.Summary.Strategy,
-		Replicas:    src.Summary.Replicas,
-		Updated:     src.Summary.Updated,
-		Ready:       src.Summary.Ready,
-		Available:   src.Summary.Available,
-		Unavailable: src.Summary.Unavailable,
-		Paused:      src.Summary.Paused,
-		Selector:    src.Summary.Selector,
-		CreatedAt:   src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Age:         src.Summary.Age,
-
-		Spec:        src.Spec,
-		Template:    src.Template,
-		Status:      src.Status,
-		Conditions:  src.Status.Conditions,
-		Rollout:     src.Rollout,
-		ReplicaSets: src.ReplicaSets,
-
-		Labels:      src.Labels,
-		Annotations: src.Annotations,
-	}
-}

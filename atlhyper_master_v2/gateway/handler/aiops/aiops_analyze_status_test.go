@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 )
@@ -51,36 +50,5 @@ func TestAnalyzeHandler_AlreadyRunning(t *testing.T) {
 	}
 	if call()["alreadyRunning"] != true {
 		t.Error("进行中再次触发 alreadyRunning 应为 true")
-	}
-}
-
-func TestAnalyzeStatus(t *testing.T) {
-	fin := time.Unix(2000, 0)
-	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{
-		"inc-run":  {IncidentID: "inc-run", State: enricher.JobRunning, StartedAt: time.Unix(1000, 0)},
-		"inc-fail": {IncidentID: "inc-fail", State: enricher.JobFailed, ErrorCode: "ai_role_unassigned", StartedAt: time.Unix(1000, 0), FinishedAt: &fin},
-	}}
-	h := newTriggerHandler(f)
-	get := func(id string) map[string]any {
-		rec := httptest.NewRecorder()
-		h.AnalyzeStatus(rec, httptest.NewRequest(http.MethodGet, "/api/v2/aiops/ai/analyze/status?incidentId="+id, nil))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("%s: code %d", id, rec.Code)
-		}
-		var body struct {
-			Data map[string]any `json:"data"`
-		}
-		json.Unmarshal(rec.Body.Bytes(), &body)
-		return body.Data
-	}
-	if d := get("inc-run"); d["state"] != "running" {
-		t.Errorf("running: %v", d)
-	}
-	if d := get("inc-fail"); d["state"] != "failed" || d["errorCode"] != "ai_role_unassigned" {
-		t.Errorf("failed: %v", d)
-	}
-	// 查不到（未触发过 / Master 重启后丢失）→ none
-	if d := get("inc-unknown"); d["state"] != "none" {
-		t.Errorf("unknown: %v", d)
 	}
 }

@@ -58,47 +58,6 @@ func TestGetNotifyPolicy_Defaults(t *testing.T) {
 	}
 }
 
-func TestListNotifyAlertsAndDeliveries(t *testing.T) {
-	q, db := newNotifyQueryService(t)
-	ctx := context.Background()
-	ended := notifyQueryNow
-	for _, row := range []*database.NotifyAlert{
-		{Fingerprint: "incident:a", Source: "incident", ClusterID: "prod", Severity: "high", Status: "firing", Kind: "firing", StartsAt: notifyQueryNow, UpdatedAt: notifyQueryNow},
-		{Fingerprint: "incident:b", Source: "incident", ClusterID: "prod", Severity: "low", Status: "resolved", Kind: "resolved", StartsAt: notifyQueryNow.Add(-time.Hour), EndsAt: &ended, UpdatedAt: notifyQueryNow},
-		{Fingerprint: "heartbeat:test", Source: "heartbeat", ClusterID: "test", Severity: "critical", Status: "firing", Kind: "firing", StartsAt: notifyQueryNow.Add(time.Minute), UpdatedAt: notifyQueryNow},
-	} {
-		if err := db.NotifyAlert.Upsert(ctx, row); err != nil {
-			t.Fatal(err)
-		}
-	}
-
-	alerts, total, err := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{Status: "firing", Limit: 1})
-	if err != nil || total != 2 || len(alerts) != 1 || alerts[0].Fingerprint != "heartbeat:test" {
-		t.Errorf("total 是符合条件的总数，不受分页影响；开始时间新的在前：%+v total=%d (%v)", alerts, total, err)
-	}
-	all, total, _ := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{})
-	if total != 3 || len(all) != 3 {
-		t.Errorf("不带条件应返回全部，实际 %d / %d", len(all), total)
-	}
-	none, total, err := q.ListNotifyAlerts(ctx, model.NotifyAlertQuery{ClusterID: "nowhere"})
-	if err != nil || none == nil || len(none) != 0 || total != 0 {
-		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d (%v)", none, total, err)
-	}
-
-	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题",
-		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
-		t.Fatal(err)
-	}
-	deliveries, total, err := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Fingerprint: "incident:a"})
-	if err != nil || total != 1 || len(deliveries) != 1 || deliveries[0].Status != "no-receiver" || deliveries[0].ReceiverID != 0 {
-		t.Errorf("送达记录不对: %+v total=%d (%v)", deliveries, total, err)
-	}
-	empty, total, _ := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Status: "success"})
-	if empty == nil || len(empty) != 0 || total != 0 {
-		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d", empty, total)
-	}
-}
-
 func TestListNotifySilences_FilterByState(t *testing.T) {
 	q, db := newNotifyQueryService(t)
 	ctx := context.Background()
@@ -199,5 +158,22 @@ func TestGetNotifyItems_NotFoundIsNil(t *testing.T) {
 	}
 	if item, err := q.GetNotifySilence(ctx, 999); item != nil || err != nil {
 		t.Errorf("不存在的静默应返回 (nil, nil)，实际 (%v, %v)", item, err)
+	}
+}
+
+func TestListNotifyDeliveries(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: "incident:a", AlertTitle: "标题",
+		Kind: "firing", Status: database.NotifyDeliveryNoReceiver, CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
+		t.Fatal(err)
+	}
+	deliveries, total, err := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Fingerprint: "incident:a"})
+	if err != nil || total != 1 || len(deliveries) != 1 || deliveries[0].Status != "no-receiver" || deliveries[0].ReceiverID != 0 {
+		t.Errorf("送达记录不对: %+v total=%d (%v)", deliveries, total, err)
+	}
+	empty, total, _ := q.ListNotifyDeliveries(ctx, model.NotifyDeliveryQuery{Status: "success"})
+	if empty == nil || len(empty) != 0 || total != 0 {
+		t.Errorf("没有匹配时应是空数组与 0，实际 %v / %d", empty, total)
 	}
 }

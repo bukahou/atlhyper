@@ -49,31 +49,6 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
-// DomainDetail GET /api/v2/slo/domains/detail
-func (h *SLOHandler) DomainDetail(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-		return
-	}
-	host := r.URL.Query().Get("host")
-	if host == "" {
-		handler.WriteError(w, http.StatusBadRequest, "host required")
-		return
-	}
-	timeRange, err := sloWindowParam(r)
-	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	domain, err := h.querySvc.GetSLODomainDetail(r.Context(), h.clusterOf(r), host, timeRange)
-	if err != nil {
-		sloLog.Error("组装 SLO 入口失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口失败")
-		return
-	}
-	handler.WriteJSON(w, http.StatusOK, domain)
-}
-
 // DomainHistory GET /api/v2/slo/domains/history
 func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {

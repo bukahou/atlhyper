@@ -43,17 +43,6 @@ export function getEventList(params: EventListParams, signal?: AbortSignal) {
 }
 
 /**
- * 获取告警列表（历史，从数据库）
- * GET /api/v2/events?cluster_id=xxx&source=history
- */
-export function getAlertList(params: EventListParams) {
-  return get<EventListResponse>("/api/v2/events", {
-    ...params,
-    source: "history",
-  });
-}
-
-/**
  * 获取事件概览（实时，从 DataHub）
  */
 export async function getEventOverview(
@@ -74,25 +63,4 @@ export async function getEventOverview(
       data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total } satisfies EventOverview,
     },
   };
-}
-
-/**
- * 获取告警概览（历史，从数据库）
- */
-export async function getAlertOverview(data: { ClusterID: string }) {
-  const response = await getAlertList({
-    cluster_id: data.ClusterID,
-  });
-
-  return {
-    ...response,
-    data: {
-      data: { cards: response.data.cards, rows: response.data.events || [], total: response.data.total } satisfies EventOverview,
-    },
-  };
-}
-
-/** @deprecated 使用 getAlertOverview 替代 */
-export function getEventLogs(data: { ClusterID: string; Namespace?: string; Type?: string }) {
-  return getAlertOverview(data);
 }

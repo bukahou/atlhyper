@@ -25,8 +25,8 @@ const (
 	slackBodyLimit = 2900
 	// groupItemLimit 一条分组消息里最多逐条列出多少条告警，其余只报数量
 	groupItemLimit = 20
-	// incidentDetailPath 事件详情页在前端的路径（事件号作为查询参数）
-	incidentDetailPath = "/aiops/incidents?incident="
+	// incidentDetailPath 事件详情页在前端的路径（后面接事件号，作为路径的一段转义）
+	incidentDetailPath = "/incidents/"
 )
 
 // Item 一条通知里的一条告警，以及这次要告诉收件人的变化。
@@ -225,7 +225,7 @@ func (r *AlertRenderer) incidentLinkByID(incidentID string) string {
 	if r.publicURL == "" || incidentID == "" {
 		return ""
 	}
-	return r.publicURL + incidentDetailPath + url.QueryEscape(incidentID)
+	return r.publicURL + incidentDetailPath + url.PathEscape(incidentID)
 }
 
 // alertDuration 已结束的告警算到结束时刻，持续中的算到现在

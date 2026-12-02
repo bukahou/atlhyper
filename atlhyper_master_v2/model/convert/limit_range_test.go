@@ -67,39 +67,3 @@ func TestLimitRangeItems_EmptyInput(t *testing.T) {
 		t.Errorf("len = %d, want 0", len(result))
 	}
 }
-
-func TestLimitRangeDetail_FieldMapping(t *testing.T) {
-	src := &cluster.LimitRange{
-		Name:      "default-limits",
-		Namespace: "production",
-		Items: []cluster.LimitRangeItem{
-			{
-				Type:    "Container",
-				Max:     map[string]string{"cpu": "4"},
-				Default: map[string]string{"cpu": "500m"},
-			},
-		},
-		CreatedAt:   "2025-12-01T00:00:00Z",
-		Age:         "75d",
-		Labels:      map[string]string{"env": "prod"},
-		Annotations: map[string]string{"managed": "terraform"},
-	}
-
-	detail := LimitRangeDetail(src)
-
-	if detail.Name != "default-limits" {
-		t.Errorf("Name = %q, want %q", detail.Name, "default-limits")
-	}
-	if len(detail.Items) != 1 {
-		t.Fatalf("Items length = %d, want 1", len(detail.Items))
-	}
-	if detail.Items[0].Type != "Container" {
-		t.Errorf("Items[0].Type = %q, want %q", detail.Items[0].Type, "Container")
-	}
-	if detail.Labels["env"] != "prod" {
-		t.Errorf("Labels[env] = %q, want %q", detail.Labels["env"], "prod")
-	}
-	if detail.Annotations["managed"] != "terraform" {
-		t.Errorf("Annotations[managed] = %q, want %q", detail.Annotations["managed"], "terraform")
-	}
-}

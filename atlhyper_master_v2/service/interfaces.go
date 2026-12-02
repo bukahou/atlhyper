@@ -30,7 +30,6 @@ type QueryK8s interface {
 	// 找不到对象返回 model.ErrPreviewTargetNotFound，还没有快照时返回 (nil, nil)
 	GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error)
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
-	GetNodes(ctx context.Context, clusterID string) ([]cluster.Node, error)
 	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)
 	GetServices(ctx context.Context, clusterID string, namespace string) ([]cluster.Service, error)
 	GetIngresses(ctx context.Context, clusterID string, namespace string) ([]cluster.Ingress, error)
@@ -61,8 +60,6 @@ type QueryOTel interface {
 	GetNodeDetail(ctx context.Context, clusterID, nodeName string) (*model.NodeDetailView, error)
 	// GetInfraSummary 基础设施页顶上四个数与「按命名空间」；节点指标还没上报时返回 model.ErrSnapshotNotReady
 	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
-	// GetNodeComparison 节点横向对比表（硬件列复用 GetHardwareHealth 的判定）
-	GetNodeComparison(ctx context.Context, clusterID string) (*model.NodeComparisonResponse, error)
 	// GetSignalFreshness 各信号的数据新鲜度，用于区分「没有流量」和「采集挂了」
 	GetSignalFreshness(ctx context.Context, clusterID string) (*model.FreshnessResponse, error)
 	// GetOverviewSignals 总览简报用的全站数据（每分钟的全站请求量 / 错误率 / P95 等）；没有快照时 model.ErrSnapshotNotReady
@@ -81,12 +78,7 @@ type QuerySLO interface {
 
 // QueryAIOps AIOps 查询与 AI 增强
 type QueryAIOps interface {
-	GetAIOpsGraph(ctx context.Context, clusterID string) (*aiops.DependencyGraph, error)
-	GetAIOpsGraphTrace(ctx context.Context, clusterID, fromKey, direction string, maxDepth int) (*aiops.TraceResult, error)
-	GetAIOpsBaseline(ctx context.Context, clusterID, entityKey string) (*aiops.EntityBaseline, error)
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
-	GetAIOpsEntityRisks(ctx context.Context, clusterID, sortBy string, limit int) ([]*aiops.EntityRisk, error)
-	GetAIOpsEntityRisk(ctx context.Context, clusterID, entityKey string) (*aiops.EntityRiskDetail, error)
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
@@ -100,11 +92,7 @@ type QueryAIOps interface {
 	GetAIOpsIncidentStats(ctx context.Context, clusterID string, since time.Time) (*aiops.IncidentStats, error)
 	// GetIncidentsOverview 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）；loc 只用来切天。AIOps 没开时 (nil, nil)
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)
-	GetAIOpsIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error)
 	SummarizeIncident(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
-	// AI 报告查询
-	ListAIReports(ctx context.Context, incidentID string) ([]*database.AIReport, error)
-	GetAIReport(ctx context.Context, id int64) (*database.AIReport, error)
 }
 
 // QueryOverview 集群概览、Agent 状态、事件、单资源查询
@@ -122,9 +110,6 @@ type QueryAdmin interface {
 	// Audit
 	ListAuditLogs(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error)
 	CountAuditLogs(ctx context.Context, opts database.AuditQueryOpts) (int64, error)
-	// Command History
-	ListCommandHistory(ctx context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error)
-	CountCommandHistory(ctx context.Context, opts database.CommandQueryOpts) (int64, error)
 	// Event History
 	ListEventHistory(ctx context.Context, clusterID string, opts database.EventQueryOpts) ([]*database.ClusterEvent, error)
 	CountEventHistory(ctx context.Context, clusterID string) (int64, error)
@@ -135,8 +120,6 @@ type QueryAdmin interface {
 	ListAIModels(ctx context.Context) ([]*database.AIProviderModel, error)
 	// AI Role Budget
 	ListAIRoleBudgets(ctx context.Context) ([]*database.AIRoleBudget, error)
-	// AI Reports (调用历史)
-	ListRecentAIReports(ctx context.Context, role string, limit, offset int) ([]*database.AIReport, int, error)
 }
 
 // QueryGitHub GitHub 集成的读取能力。
@@ -221,8 +204,6 @@ type OpsServiceAccounts interface {
 type QueryNotify interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
-	// ListNotifyAlerts / ListNotifyDeliveries 返回当前页与符合条件的总数
-	ListNotifyAlerts(ctx context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
 	// GetNotifyReceiver / GetNotifyRule / GetNotifySilence 不存在时返回 (nil, nil)
@@ -346,7 +327,6 @@ type Query interface {
 type QuerySLOView interface {
 	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
 	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
-	GetSLODomainDetail(ctx context.Context, clusterID, host, timeRange string) (*model.DomainSLO, error)
 	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
 }
 

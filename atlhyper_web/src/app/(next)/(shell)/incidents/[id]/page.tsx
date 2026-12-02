@@ -1,0 +1,103 @@
+"use client";
+
+/**
+ * 一起事件（/incidents/{id}）：主体与严重度、状态说明、顶上那句（按后端的主证据与影响数字拼）、影响数字、
+ * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、归并关系、时间线。
+ */
+import { useParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { useI18n } from "@/i18n/context";
+import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/view-format";
+import { incidentDetailQuery } from "@/queries/aiops";
+import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { Btn, Pill, Tag } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
+import { fill } from "@/ui/format/template";
+import { AiLine, Card, Empty, PageHeader } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useCrumbs } from "@/ui/shell/crumbs";
+import { paths } from "@/ui/paths";
+import { IncidentChainCard } from "./_parts/IncidentChainCard";
+import { IncidentEvidenceCard } from "./_parts/IncidentEvidenceCard";
+import { InvestigationCard } from "./_parts/InvestigationCard";
+import { NextStepsCard } from "./_parts/NextStepsCard";
+import { OwnerBar } from "./_parts/OwnerBar";
+import { PostmortemCard } from "./_parts/PostmortemCard";
+import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
+import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
+import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
+
+export default function IncidentDetailPage() {
+  const { t } = useI18n();
+  const s = t.ui.incidents;
+  const d = t.aiops.detail;
+  const id = decodeURIComponent(useParams<{ id: string }>().id ?? "");
+  const query = useQuery(incidentDetailQuery(id));
+  const x = query.data;
+  useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x?.subjectName ?? id }]);
+  const notFound = !x && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
+
+  if (notFound) {
+    return (
+      <main className="content">
+        <Card className="c12">
+          <Empty>{s.detail.notFound}</Empty>
+          <div className="card-bd">
+            <Btn small href={paths.incidents()}>{s.title}</Btn>
+          </div>
+        </Card>
+      </main>
+    );
+  }
+  if (!x) {
+    return (
+      <main className="content">
+        <Card className="c12">
+          <QueryBlock query={query}>{() => null}</QueryBlock>
+        </Card>
+      </main>
+    );
+  }
+  const live = isActive(x.state);
+  const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
+  const sentence = headlineSentence(
+    { headline: x.headline, impact: x.impact, subjectType: x.subjectType, subjectTypeLabel: typeLabel, hasDetections: x.timelineView.some((i) => i.kind === "anomaly") },
+    d,
+  );
+  return (
+    <main className="content">
+      <PageHeader
+        className="c12"
+        title={
+          <span className="row wrap">
+            <span className="mono">{x.subjectName}</span>
+            <Pill tone={SEVERITY_TONE[x.severity] ?? ""} pulse={live}>{s.severity[x.severity] ?? x.severity}</Pill>
+            <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
+          </span>
+        }
+        desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
+      />
+      <OwnerBar incidentId={id} owner={x.owner} active={live} waitingSeconds={x.waitingSeconds} />
+      {x.source === "condition" && (
+        <div className="owner-bar c12">
+          <Icon name="bell" />
+          <span className="grow">{x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}</span>
+          <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>
+        </div>
+      )}
+      <AiLine className="c12">
+        <b>{sentence}</b>
+        <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
+      </AiLine>
+      <IncidentChainCard id={id} />
+      <InvestigationCard id={id} subject={x.subjectName} />
+      <NextStepsCard incidentId={id} />
+      <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
+      <IncidentEvidenceCard detail={x} />
+      <IncidentMembersCard detail={x} />
+      <IncidentLinksCard detail={x} />
+      <IncidentTimelineCard detail={x} />
+    </main>
+  );
+}

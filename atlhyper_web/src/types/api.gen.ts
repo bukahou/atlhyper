@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/api/v2/overview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 集群概览 */
-        get: operations["getClusterOverview"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v2/events": {
         parameters: {
             query?: never;
@@ -1528,14 +1511,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** @description 集群概览响应 */
-        ClusterOverview: {
-            alerts: components["schemas"]["OverviewAlerts"];
-            cards: components["schemas"]["OverviewCards"];
-            clusterId: string;
-            nodes: components["schemas"]["OverviewNodes"];
-            workloads: components["schemas"]["OverviewWorkloads"];
-        };
         /** @description 内核 thermal cooling device（node_cooling_device_{cur,max}_state）。 Type 取值来自内核：pwm-fan / Processor / intel_powerclamp / TCC Offset ... */
         CoolingDevice: {
             curState: number;
@@ -4092,155 +4067,6 @@ export interface components {
             /** @enum {string} */
             swapOut: "good" | "warn" | "crit" | "unknown";
         };
-        /** @description 告警统计 */
-        OverviewAlertTotals: {
-            critical: number;
-            info: number;
-            warning: number;
-        };
-        /** @description 告警趋势点 */
-        OverviewAlertTrend: {
-            /** Format: date-time */
-            at: string;
-            kinds: {
-                [key: string]: number;
-            };
-        };
-        /** @description 告警数据 */
-        OverviewAlerts: {
-            recent: components["schemas"]["OverviewRecentAlert"][];
-            totals: components["schemas"]["OverviewAlertTotals"];
-            trend: components["schemas"]["OverviewAlertTrend"][];
-        };
-        /** @description 概览卡片 */
-        OverviewCards: {
-            clusterHealth: components["schemas"]["OverviewClusterHealth"];
-            cpuUsage: components["schemas"]["OverviewPercent"];
-            events24h: number;
-            memUsage: components["schemas"]["OverviewPercent"];
-            nodeReady: components["schemas"]["OverviewResourceReady"];
-        };
-        /** @description 集群健康状态 */
-        OverviewClusterHealth: {
-            /** Format: double */
-            nodeReadyPercent: number;
-            /**
-             * @description 节点就绪率的结论（与 status 同一套取值），前端只按它上色
-             * @enum {string}
-             */
-            nodeReadyStatus: "Healthy" | "Degraded" | "Unhealthy";
-            /** Format: double */
-            podReadyPercent: number;
-            /**
-             * @description Pod 就绪率的结论（与 status 同一套取值），前端只按它上色
-             * @enum {string}
-             */
-            podReadyStatus: "Healthy" | "Degraded" | "Unhealthy";
-            /**
-             * @description 原因代码，文案由前端按语言给出；健康时缺省
-             * @enum {string}
-             */
-            reason?: "nodeReadyLow" | "podReadyLow" | "someNodesNotReady" | "somePodsNotReady";
-            /** @enum {string} */
-            status: "Healthy" | "Degraded" | "Unhealthy";
-        };
-        /** @description Job 状态 */
-        OverviewJobStatus: {
-            failed: number;
-            running: number;
-            succeeded: number;
-            total: number;
-        };
-        /** @description 节点使用率 */
-        OverviewNodeUsage: {
-            /**
-             * @description 后端按资源使用率阈值判定的等级
-             * @enum {string}
-             */
-            cpuLevel: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            cpuUsage: number;
-            /**
-             * @description 后端按资源使用率阈值判定的等级
-             * @enum {string}
-             */
-            memLevel: "good" | "warn" | "crit" | "unknown";
-            /** Format: double */
-            memUsage: number;
-            node: string;
-        };
-        /** @description 节点数据 */
-        OverviewNodes: {
-            usage: components["schemas"]["OverviewNodeUsage"][];
-        };
-        /** @description 峰值统计 */
-        OverviewPeakStats: {
-            hasData: boolean;
-            /** Format: double */
-            peakCpu: number;
-            peakCpuNode: string;
-            /** Format: double */
-            peakMem: number;
-            peakMemNode: string;
-        };
-        /** @description 百分比 */
-        OverviewPercent: {
-            /** Format: double */
-            percent: number;
-        };
-        /** @description Pod 状态分布 */
-        OverviewPodStatus: {
-            failed: number;
-            /** Format: double */
-            failedPercent: number;
-            pending: number;
-            /** Format: double */
-            pendingPercent: number;
-            running: number;
-            /** Format: double */
-            runningPercent: number;
-            succeeded: number;
-            /** Format: double */
-            succeededPercent: number;
-            total: number;
-            unknown: number;
-        };
-        /** @description 最近告警 */
-        OverviewRecentAlert: {
-            kind: string;
-            message: string;
-            name: string;
-            namespace: string;
-            reason: string;
-            /** @enum {string} */
-            severity: "critical" | "warning" | "info";
-            timestamp: string;
-        };
-        /** @description 资源就绪 */
-        OverviewResourceReady: {
-            /** Format: double */
-            percent: number;
-            ready: number;
-            total: number;
-        };
-        /** @description 工作负载状态 */
-        OverviewWorkloadStatus: {
-            ready: number;
-            total: number;
-        };
-        /** @description 工作负载汇总 */
-        OverviewWorkloadSummary: {
-            daemonsets: components["schemas"]["OverviewWorkloadStatus"];
-            deployments: components["schemas"]["OverviewWorkloadStatus"];
-            jobs: components["schemas"]["OverviewJobStatus"];
-            statefulsets: components["schemas"]["OverviewWorkloadStatus"];
-        };
-        /** @description 工作负载概览 */
-        OverviewWorkloads: {
-            peakStats?: components["schemas"]["OverviewPeakStats"] | null;
-            podStatus: components["schemas"]["OverviewPodStatus"];
-            summary: components["schemas"]["OverviewWorkloadSummary"];
-        };
         TempSensor: {
             chip: string;
             /** @description node_hwmon_chip_names 的可读名（coretemp / nvme / rp1_adc ...） */
@@ -4381,56 +4207,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getClusterOverview: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClusterOverview"];
-                };
-            };
-            /** @description 缺少或错误的参数 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 集群不存在或暂无数据 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 服务端错误 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
     listEvents: {
         parameters: {
             query: {

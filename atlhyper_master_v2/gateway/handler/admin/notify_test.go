@@ -31,7 +31,6 @@ type stubNotifyService struct {
 	rules      map[int64]*model.NotifyRule
 	silences   map[int64]*model.NotifySilence
 
-	alertQuery    model.NotifyAlertQuery
 	deliveryQuery model.NotifyDeliveryQuery
 	silenceState  string
 
@@ -66,10 +65,6 @@ func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, req *model.Updat
 	s.smtp = &model.NotifySMTP{Configured: true, Host: req.Host, Port: req.Port, User: req.User, TLS: req.TLS,
 		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt}
 	return nil
-}
-func (s *stubNotifyService) ListNotifyAlerts(_ context.Context, opts model.NotifyAlertQuery) ([]model.NotifyAlert, int, error) {
-	s.alertQuery = opts
-	return s.alerts, len(s.alerts), nil
 }
 func (s *stubNotifyService) ListNotifyDeliveries(_ context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {
 	s.deliveryQuery = opts
@@ -204,7 +199,7 @@ func TestNotifyLists_EmptyIsArrayNotNull(t *testing.T) {
 	h := NewNotifyHandler(svc, svc)
 
 	for name, handle := range map[string]http.HandlerFunc{
-		"alerts": h.ListAlerts, "deliveries": h.ListDeliveries, "receivers": h.ListReceivers, "rules": h.ListRules, "silences": h.ListSilences,
+		"deliveries": h.ListDeliveries, "receivers": h.ListReceivers, "rules": h.ListRules, "silences": h.ListSilences,
 	} {
 		rec := notifyCall(handle, http.MethodGet, "/api/v2/notify/"+name, "", "")
 		if rec.Code != http.StatusOK {
@@ -225,14 +220,6 @@ func TestNotifyLists_QueryParams(t *testing.T) {
 	svc := newStubNotifyService()
 	h := NewNotifyHandler(svc, svc)
 
-	notifyCall(h.ListAlerts, http.MethodGet, "/api/v2/notify/alerts?status=firing&cluster_id=prod&limit=20&offset=40", "", "")
-	if svc.alertQuery != (model.NotifyAlertQuery{Status: "firing", ClusterID: "prod", Limit: 20, Offset: 40}) {
-		t.Errorf("告警查询条件不对: %+v", svc.alertQuery)
-	}
-	notifyCall(h.ListAlerts, http.MethodGet, "/api/v2/notify/alerts", "", "")
-	if svc.alertQuery.Status != "" || svc.alertQuery.Limit != defaultNotifyPageSize || svc.alertQuery.Offset != 0 {
-		t.Errorf("不带参数 = 全部、默认分页: %+v", svc.alertQuery)
-	}
 	notifyCall(h.ListDeliveries, http.MethodGet, "/api/v2/notify/deliveries?fingerprint=incident:inc-1&status=failed&limit=9999", "", "")
 	if svc.deliveryQuery.Fingerprint != "incident:inc-1" || svc.deliveryQuery.Status != "failed" || svc.deliveryQuery.Limit != maxNotifyPageSize {
 		t.Errorf("送达记录查询条件不对（limit 有上限）: %+v", svc.deliveryQuery)
@@ -246,9 +233,6 @@ func TestNotifyLists_QueryParams(t *testing.T) {
 		handle http.HandlerFunc
 		target string
 	}{
-		{h.ListAlerts, "/api/v2/notify/alerts?status=unknown"},
-		{h.ListAlerts, "/api/v2/notify/alerts?limit=abc"},
-		{h.ListAlerts, "/api/v2/notify/alerts?offset=-1"},
 		{h.ListDeliveries, "/api/v2/notify/deliveries?status=sent"},
 		{h.ListSilences, "/api/v2/notify/silences?state=done"},
 	} {

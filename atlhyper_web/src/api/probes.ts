@@ -15,10 +15,6 @@ export async function listProbes(clusterId: string, signal?: AbortSignal): Promi
   return (await get<ProbeList>("/api/v2/probes", { cluster_id: clusterId }, signal)).data;
 }
 
-export async function getProbeSeries(clusterId: string, host: string, window: string, signal?: AbortSignal): Promise<ProbeSeries> {
-  return (await get<ProbeSeries>(`/api/v2/probes/${encodeURIComponent(host)}/series`, { cluster_id: clusterId, window }, signal)).data;
-}
-
 export async function listProbeConfig(clusterId: string, signal?: AbortSignal): Promise<ProbeConfigList> {
   return (await get<ProbeConfigList>("/api/v2/probes/config", { cluster_id: clusterId }, signal)).data;
 }

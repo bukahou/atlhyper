@@ -5,13 +5,8 @@
  * 详情的键带 namespace 与 name、目标不完整时不启用、不轮询。
  */
 import { queryOptions } from "@tanstack/react-query";
-import {
-  getPVCDetail,
-  getPVCList,
-  getPVDetail,
-  getPVList,
-} from "./cluster-fetch";
-import { clusterKeys, type NamespacedTarget } from "./keys";
+import { getPVCList, getPVList } from "./cluster-fetch";
+import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -28,15 +23,6 @@ export function pvListQuery(clusterId: string) {
   });
 }
 
-/** PV 是集群级资源，没有 namespace */
-export function pvDetailQuery(clusterId: string, pvName: string) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("pv", clusterId, { name: pvName }),
-    queryFn: ({ signal }) => getPVDetail({ ClusterID: clusterId, Name: pvName }, signal),
-    enabled: clusterId !== "" && pvName !== "",
-  });
-}
-
 // ============================================================
 // PersistentVolumeClaim
 // ============================================================
@@ -48,14 +34,5 @@ export function pvcListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
-  });
-}
-
-export function pvcDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("pvc", clusterId, target),
-    queryFn: ({ signal }) =>
-      getPVCDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }

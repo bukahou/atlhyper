@@ -13,7 +13,6 @@ func TestRoutes_NotifyDeclared(t *testing.T) {
 	want := map[string]bool{ // 方法 路径 → 是否审计
 		"GET /api/v2/notify/policy":                false,
 		"PUT /api/v2/notify/policy":                true,
-		"GET /api/v2/notify/alerts":                false,
 		"GET /api/v2/notify/deliveries":            false,
 		"GET /api/v2/notify/receivers":             false,
 		"POST /api/v2/notify/receivers":            true,
@@ -58,7 +57,6 @@ func TestRoutes_NotifyRequiresOperator(t *testing.T) {
 	requests := []struct{ method, path string }{
 		{"GET", "/api/v2/notify/policy"},
 		{"PUT", "/api/v2/notify/policy"},
-		{"GET", "/api/v2/notify/alerts"},
 		{"GET", "/api/v2/notify/deliveries"},
 		{"GET", "/api/v2/notify/receivers"},
 		{"POST", "/api/v2/notify/receivers"},

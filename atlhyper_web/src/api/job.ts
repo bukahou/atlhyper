@@ -77,11 +77,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -97,12 +92,4 @@ interface ClusterResourceParams {
 
 export function getJobList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<JobItem>>("/api/v2/jobs", params, signal);
-}
-
-export function getJobDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<JobDetail>>(
-    `/api/v2/jobs/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

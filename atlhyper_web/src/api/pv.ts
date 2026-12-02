@@ -48,23 +48,10 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API Functions
 // ============================================================
 
 export function getPVList(params: { cluster_id: string }, signal?: AbortSignal) {
   return get<ListResponse<PVItem>>("/api/v2/pvs", params, signal);
-}
-
-export function getPVDetail(params: { ClusterID: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<PVDetail>>(
-    `/api/v2/pvs/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID },
-    signal,
-  );
 }

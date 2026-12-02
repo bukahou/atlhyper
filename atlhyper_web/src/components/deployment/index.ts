@@ -1,1 +1,0 @@
-export { DeploymentDetailModal } from "./DeploymentDetailModal";

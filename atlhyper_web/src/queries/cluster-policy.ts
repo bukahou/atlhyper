@@ -5,17 +5,8 @@
  * 详情的键带 namespace 与 name、目标不完整时不启用、不轮询。
  */
 import { queryOptions } from "@tanstack/react-query";
-import {
-  getLimitRangeDetail,
-  getLimitRangeList,
-  getNetworkPolicyDetail,
-  getNetworkPolicyList,
-  getResourceQuotaDetail,
-  getResourceQuotaList,
-  getServiceAccountDetail,
-  getServiceAccountList,
-} from "./cluster-fetch";
-import { clusterKeys, type NamespacedTarget } from "./keys";
+import { getLimitRangeList, getNetworkPolicyList, getResourceQuotaList, getServiceAccountList } from "./cluster-fetch";
+import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
 // ============================================================
@@ -29,15 +20,6 @@ export function networkPolicyListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
-  });
-}
-
-export function networkPolicyDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("netpol", clusterId, target),
-    queryFn: ({ signal }) =>
-      getNetworkPolicyDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }
 
@@ -55,15 +37,6 @@ export function resourceQuotaListQuery(clusterId: string) {
   });
 }
 
-export function resourceQuotaDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("quota", clusterId, target),
-    queryFn: ({ signal }) =>
-      getResourceQuotaDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
-  });
-}
-
 // ============================================================
 // LimitRange
 // ============================================================
@@ -78,15 +51,6 @@ export function limitRangeListQuery(clusterId: string) {
   });
 }
 
-export function limitRangeDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("limit", clusterId, target),
-    queryFn: ({ signal }) =>
-      getLimitRangeDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
-  });
-}
-
 // ============================================================
 // ServiceAccount
 // ============================================================
@@ -98,14 +62,5 @@ export function serviceAccountListQuery(clusterId: string) {
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",
-  });
-}
-
-export function serviceAccountDetailQuery(clusterId: string, target: NamespacedTarget) {
-  return queryOptions({
-    queryKey: clusterKeys.resourceDetail("sa", clusterId, target),
-    queryFn: ({ signal }) =>
-      getServiceAccountDetail({ ClusterID: clusterId, Namespace: target.namespace, Name: target.name }, signal),
-    enabled: clusterId !== "" && target.namespace !== "" && target.name !== "",
   });
 }

@@ -1,1 +1,0 @@
-export { StatefulSetDetailModal } from "./StatefulSetDetailModal";

@@ -331,22 +331,3 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 		"data": result,
 	})
 }
-
-// RepoDirs GET /api/github/repos/{owner}/{repo}/dirs — 获取仓库顶层目录
-func (h *GitHubHandler) RepoDirs(w http.ResponseWriter, r *http.Request) {
-	owner, name := r.PathValue("owner"), r.PathValue("repo")
-	if !githubNamePattern.MatchString(owner) || !githubNamePattern.MatchString(name) {
-		handler.WriteError(w, http.StatusBadRequest, "仓库名不合法")
-		return
-	}
-
-	dirs, err := h.ghClient.ListTopDirs(r.Context(), owner+"/"+name, "")
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "获取目录失败: "+err.Error())
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"data": dirs,
-	})
-}

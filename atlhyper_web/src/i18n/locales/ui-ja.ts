@@ -1,5 +1,5 @@
 /**
- * 新界面（/next）の日本語文言。形は ui-zh.ts と同じ（UiTranslations で検査）。
+ * 画面の日本語文言。形は ui-zh.ts と同じ（UiTranslations で検査）。
  * 書き方は設計規範ページ「怎么说话」に従う：内部の書き方や英語の状態語を出さない。
  */
 import type { UiTranslations } from "@/types/i18n-ui";
@@ -536,6 +536,7 @@ export const uiJa: UiTranslations = {
     registeredNoToken: "クラスターは登録しましたが、トークンを発行できませんでした。カードの「トークンを発行」を押してください",
   },
   github: {
+    callback: { connecting: "GitHub に接続しています……", failed: "GitHub に接続できませんでした。設定ページに戻ってもう一度お試しください。", back: "GitHub の設定に戻る" },
     lead: "GitHub に接続すると、AtlHyper が調査のときにコードと最近のコミットを見られるようになります。",
     leadBody: "読み取るのはコードとコミット履歴だけで、変更はしません。リポジトリとサービスを対応づけると、サービスを調べるときにどのリポジトリを見ればよいか分かります。",
     connect: "GitHub に接続",
@@ -680,6 +681,20 @@ export const uiJa: UiTranslations = {
     asGuest: "ログインせずにゲストとして見る →",
     signedIn: "{name} としてログインしています",
     goHome: "概要に戻る →",
+    callback: {
+      processing: "ログインを完了しています……",
+      failed: "ログインできませんでした",
+      backHome: "概要に戻る",
+      tryAgain: "もう一度ログイン",
+      errors: {
+        cancelled: "ログインがキャンセルされました。",
+        state: "このログインは期限切れか、別のタブで完了しています。もう一度ログインしてください。",
+        upstream: "認証サービスに接続できません。しばらくしてから再度お試しください。",
+        disabled: "このアカウントは管理者により無効化されています。",
+        rejected: "この ID では AtlHyper にログインできません。",
+        application: "ログイン処理が完了しませんでした。しばらくしてから再度お試しください。",
+      },
+    },
   },
   kit: {
     title: "デザインガイド",
@@ -780,7 +795,6 @@ export const uiJa: UiTranslations = {
     title: "このページはありません",
     desc: "アドレスが間違っているか、ページが移動した可能性があります。",
     home: "概要に戻る",
-    newUi: "新しい画面を開く",
   },
   settings: {
     title: "設定",

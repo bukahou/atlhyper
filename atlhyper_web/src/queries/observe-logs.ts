@@ -7,7 +7,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { getLogsSummary, queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
-import type { TimeRangeParams } from "@/lib/time-range";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -17,21 +16,6 @@ export interface BrushedBuckets {
   lastBucketStartMs: number;
   /** 选中那一刻的桶宽。和选区存在一起，列表请求就不必再去读直方图的返回 */
   bucketIntervalMs: number;
-}
-
-/**
- * 列表实际查询的时间范围：有 brush 选区时用选区，否则就是页面的时间范围。
- *
- * 选区的结束时间要含最后一个桶的整段（桶的起点 + 桶宽），否则最后一个桶里的日志会被漏掉。
- * 选区是固定的时间段，换算出来的起止时间不随渲染变化，可以放进键。
- */
-export function resolveLogListRange(range: TimeRangeParams, brush: BrushedBuckets | null): TimeRangeParams {
-  if (brush === null) return range;
-  return {
-    ...range,
-    startTime: new Date(brush.firstBucketStartMs).toISOString(),
-    endTime: new Date(brush.lastBucketStartMs + brush.bucketIntervalMs).toISOString(),
-  };
 }
 
 /**

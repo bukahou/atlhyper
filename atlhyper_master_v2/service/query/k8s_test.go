@@ -74,44 +74,6 @@ func TestGetSnapshot_NoData(t *testing.T) {
 	}
 }
 
-func TestGetNodes_Found(t *testing.T) {
-	store := &mockStoreForK8s{
-		snapshots: map[string]*cluster.ClusterSnapshot{
-			"cluster-1": {
-				Nodes: []cluster.Node{
-					{Summary: cluster.NodeSummary{Name: "node-1"}},
-					{Summary: cluster.NodeSummary{Name: "node-2"}},
-				},
-			},
-		},
-	}
-	svc := &K8sQuery{store: store}
-
-	result, err := svc.GetNodes(context.Background(), "cluster-1")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(result) != 2 {
-		t.Fatalf("expected 2 nodes, got %d", len(result))
-	}
-	if result[0].GetName() != "node-1" {
-		t.Errorf("expected node-1, got %s", result[0].GetName())
-	}
-}
-
-func TestGetNodes_NoSnapshot(t *testing.T) {
-	store := &mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{}}
-	svc := &K8sQuery{store: store}
-
-	result, err := svc.GetNodes(context.Background(), "unknown")
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result != nil {
-		t.Errorf("expected nil, got %+v", result)
-	}
-}
-
 func TestGetNamespaces_Found(t *testing.T) {
 	store := &mockStoreForK8s{
 		snapshots: map[string]*cluster.ClusterSnapshot{

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 // 同一份数据只请求一次、后发的结果生效、参数变化或卸载时取消。
 // 自己在 useEffect 里调接口、自己起定时器轮询，这些保证一条都没有。
 //
-// 这里用语法树检查：app/ 与 components/ 下不得「值导入」@/api/*（只导入类型不算）。
+// 这里用语法树检查：app/ 与 ui/ 下不得「值导入」@/api/*（只导入类型不算）。
 // 全部页面已迁完，没有「尚未迁移」的豁免；唯一的例外是下面的流式豁免名单。
 // （「在 useEffect 里取数再 setState」由 lint 规则 react-hooks/set-state-in-effect 拦。）
 
@@ -23,7 +23,7 @@ export const STREAMING_API_IMPORTS: Record<string, { module: string; names: stri
 };
 
 const SRC_ROOT = path.resolve(__dirname, "..");
-const CHECKED_DIRS = ["app", "components", "ui"];
+const CHECKED_DIRS = ["app", "ui"];
 const API_MODULE = /^@\/api(\/|$)/;
 
 function sourceFiles(dir: string): string[] {

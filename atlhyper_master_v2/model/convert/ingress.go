@@ -101,23 +101,3 @@ func extractBackend(b *cluster.IngressBackend) (string, string) {
 	}
 	return b.Service.Name, port
 }
-
-// IngressDetail 转换为详情（扁平 + 嵌套 spec/status）
-func IngressDetail(src *cluster.Ingress) model.IngressDetail {
-	return model.IngressDetail{
-		Name:      src.Summary.Name,
-		Namespace: src.Summary.Namespace,
-		Class:     src.Summary.IngressClass,
-		CreatedAt: src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		Age:       src.Summary.Age,
-
-		Hosts:        src.Summary.Hosts,
-		TLSEnabled:   src.Summary.TLSEnabled,
-		LoadBalancer: src.Status.LoadBalancer,
-
-		Spec:   src.Spec,
-		Status: src.Status,
-
-		Annotations: src.Annotations,
-	}
-}

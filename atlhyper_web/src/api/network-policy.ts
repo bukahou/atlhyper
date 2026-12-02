@@ -64,11 +64,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -84,12 +79,4 @@ interface ClusterResourceParams {
 
 export function getNetworkPolicyList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<NetworkPolicyItem>>("/api/v2/network-policies", params, signal);
-}
-
-export function getNetworkPolicyDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<NetworkPolicyDetail>>(
-    `/api/v2/network-policies/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

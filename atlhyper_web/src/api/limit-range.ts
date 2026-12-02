@@ -47,11 +47,6 @@ interface ListResponse<T> {
   total: number;
 }
 
-interface DetailResponse<T> {
-  message: string;
-  data: T;
-}
-
 // ============================================================
 // API 查询参数（内部使用）
 // ============================================================
@@ -67,12 +62,4 @@ interface ClusterResourceParams {
 
 export function getLimitRangeList(params: ClusterResourceParams, signal?: AbortSignal) {
   return get<ListResponse<LimitRangeItem>>("/api/v2/limit-ranges", params, signal);
-}
-
-export function getLimitRangeDetail(params: { ClusterID: string; Namespace: string; Name: string }, signal?: AbortSignal) {
-  return get<DetailResponse<LimitRangeDetail>>(
-    `/api/v2/limit-ranges/${encodeURIComponent(params.Name)}`,
-    { cluster_id: params.ClusterID, namespace: params.Namespace },
-    signal,
-  );
 }

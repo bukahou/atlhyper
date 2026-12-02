@@ -18,9 +18,8 @@ import {
   updateUserRole,
   updateUserStatus,
 } from "@/api/auth";
-import { getCommandHistory, getCommandStatus } from "@/api/commands";
-import { adminKeys, type AuditPageFilter, type CommandHistoryFilter } from "./keys";
-import { isQueryOfCluster } from "./previous-data";
+import { getCommandStatus } from "@/api/commands";
+import { adminKeys, type AuditPageFilter } from "./keys";
 import { REFRESH } from "./refresh";
 
 /** 权限表（后端唯一权限源）。不随时间变化，不轮询 */
@@ -90,19 +89,6 @@ export function deleteUserMutation() {
   });
 }
 
-// ============================================================
-// 审计
-// ============================================================
-
-/** 审计日志（需要 audit.read）。时间、用户、结果的筛选在页面上对已加载的记录做 */
-export function auditLogsQuery(canReadAudit: boolean) {
-  return queryOptions({
-    queryKey: adminKeys.auditLogs(),
-    queryFn: async ({ signal }) => (await getAuditLogs(undefined, signal)).data.data ?? [],
-    enabled: canReadAudit,
-  });
-}
-
 /**
  * 审计的一页：筛选与分页在后端（列表与总数同一份条件）。翻页时先留着上一页。
  * 需要 audit.read。
@@ -135,30 +121,5 @@ export function commandStatusQuery(commandId: string, enabled: boolean) {
     },
     staleTime: REFRESH.standard,
     enabled: enabled && commandId !== "",
-  });
-}
-
-// ============================================================
-// 指令历史
-// ============================================================
-
-/**
- * 指令历史（内容级数据，需要 commands.read）。
- *
- * clusterId 为空串时后端返回全部集群的指令，所以这里不要求选定集群。
- * 翻页、换筛选条件时先留着上一份结果（同一个集群内）。
- */
-export function commandHistoryQuery(clusterId: string, filter: CommandHistoryFilter, canReadCommands: boolean) {
-  return queryOptions({
-    queryKey: adminKeys.commandHistory(clusterId, filter),
-    queryFn: async ({ signal }) => {
-      const page = (await getCommandHistory({ clusterId, ...filter }, signal)).data;
-      return { commands: page.commands ?? [], total: page.total ?? 0 };
-    },
-    refetchInterval: REFRESH.standard,
-    staleTime: REFRESH.standard,
-    placeholderData: (previousPage, previousQuery) =>
-      isQueryOfCluster(previousQuery, clusterId) ? previousPage : undefined,
-    enabled: canReadCommands,
   });
 }

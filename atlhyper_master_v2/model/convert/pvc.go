@@ -23,25 +23,6 @@ func PVCItem(src *cluster.PersistentVolumeClaim) model.PVCItem {
 	}
 }
 
-// PVCDetail 转换为详情
-func PVCDetail(src *cluster.PersistentVolumeClaim) model.PVCDetail {
-	return model.PVCDetail{
-		Name:              src.Name,
-		Namespace:         src.Namespace,
-		UID:               src.UID,
-		Phase:             src.Phase,
-		VolumeName:        src.VolumeName,
-		StorageClass:      src.StorageClass,
-		AccessModes:       src.AccessModes,
-		RequestedCapacity: src.RequestedCapacity,
-		ActualCapacity:    src.ActualCapacity,
-		VolumeMode:        src.VolumeMode,
-		CreatedAt:         src.CreatedAt.Format(timeFormat),
-		Age:               formatAge(src.CreatedAt),
-		Labels:            src.Labels,
-	}
-}
-
 // PVCItems 转换多个 PersistentVolumeClaim 为列表项
 func PVCItems(src []cluster.PersistentVolumeClaim) []model.PVCItem {
 	if src == nil {

@@ -168,22 +168,12 @@ export function getAISettings(signal?: AbortSignal) {
   return get<AISettings>("/api/v2/ai/settings", undefined, signal);
 }
 
-// AI 設定更新
-export function updateAISettings(data: AISettingsUpdateRequest) {
-  return put<AISettings>("/api/v2/ai/settings", data);
-}
-
 // 角色分配
 export function updateProviderRoles(id: number, roles: string[]) {
   return put<{ message: string; roles: string[] }>(
     `/api/v2/ai/providers/${id}/roles`,
     { roles }
   );
-}
-
-// 角色总览
-export function getRolesOverview(signal?: AbortSignal) {
-  return get<{ message: string; data: RoleOverview[] }>("/api/v2/ai/roles", undefined, signal);
 }
 
 // 角色预算列表
@@ -196,19 +186,5 @@ export function updateBudget(role: string, data: BudgetUpdateRequest) {
   return put<{ message: string; role: string }>(
     `/api/v2/ai/budgets/${encodeURIComponent(role)}`,
     data
-  );
-}
-
-// AI Reports (调用历史)
-export function getAIReports(params?: { role?: string; limit?: number; offset?: number }, signal?: AbortSignal) {
-  const query = new URLSearchParams();
-  if (params?.role) query.set("role", params.role);
-  if (params?.limit) query.set("limit", String(params.limit));
-  if (params?.offset) query.set("offset", String(params.offset));
-  const qs = query.toString();
-  return get<{ message: string; data: AIReportItem[]; total: number }>(
-    `/api/v2/ai/reports${qs ? `?${qs}` : ""}`,
-    undefined,
-    signal,
   );
 }

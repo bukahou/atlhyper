@@ -67,7 +67,7 @@ func TestRender_SingleSlack(t *testing.T) {
 	assertContains(t, msg.Body,
 		"*变化:* 触发", "*主体:* shop/deployment/api", "*根因实体:* shop/pod/api-7d9f", "*成员数:* 3",
 		"*峰值风险:* 72", "*持续时间:* 1 小时 5 分钟", "*复发次数:* 2",
-		"<https://atlhyper.example.com/aiops/incidents?incident=inc-123|查看事件详情>")
+		"<https://atlhyper.example.com/incidents/inc-123|查看事件详情>")
 }
 
 func TestRender_SingleEmail(t *testing.T) {
@@ -79,7 +79,7 @@ func TestRender_SingleEmail(t *testing.T) {
 		t.Errorf("邮件格式应为 text，实际 %q", msg.Format)
 	}
 	assertContains(t, msg.Body, "变化: 升级", "主体: shop/deployment/api", "峰值风险: 72",
-		"事件详情: https://atlhyper.example.com/aiops/incidents?incident=inc-123")
+		"事件详情: https://atlhyper.example.com/incidents/inc-123")
 	if strings.Contains(msg.Body, "*") || strings.Contains(msg.Body, "<https") {
 		t.Errorf("邮件正文不应带 Slack 标记：\n%s", msg.Body)
 	}

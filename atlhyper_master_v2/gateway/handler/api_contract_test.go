@@ -44,35 +44,6 @@ func get(t *testing.T, h http.HandlerFunc, target string) []byte {
 	return rec.Body.Bytes()
 }
 
-// withOverviewEnums 枚举字段换成规格允许的值（Fill 给普通字符串填的是 "x"）
-func withOverviewEnums(o *cluster.ClusterOverview) *cluster.ClusterOverview {
-	h := &o.Cards.ClusterHealth
-	h.Status, h.NodeReadyStatus, h.PodReadyStatus = cluster.HealthDegraded, cluster.HealthHealthy, cluster.HealthDegraded
-	if h.Reason != "" {
-		h.Reason = cluster.HealthReasonPodReadyLow
-	}
-	for i := range o.Alerts.Recent {
-		o.Alerts.Recent[i].Severity = "warning"
-	}
-	return o
-}
-
-func filledOverview() *cluster.ClusterOverview {
-	var o cluster.ClusterOverview
-	contract.Fill(&o, model.HardwareGood)
-	return withOverviewEnums(&o)
-}
-
-// 集群概览：输入填满时每个属性都出现且合规；输入为空时仍合规（数组不是 null）
-func TestOverview_MatchesSpec(t *testing.T) {
-	const path = "/api/v2/overview"
-	body := get(t, NewOverviewHandler(contractQueryStub{overview: filledOverview()}).Get, path+"?cluster_id=c1")
-	contract.AssertResponse(t, http.MethodGet, path, http.StatusOK, body)
-
-	body = get(t, NewOverviewHandler(contractQueryStub{overview: withOverviewEnums(&cluster.ClusterOverview{})}).Get, path+"?cluster_id=c1")
-	contract.AssertValid(t, http.MethodGet, path, http.StatusOK, body)
-}
-
 // 事件列表（实时 / 历史两个来源同一形状）
 func TestEventList_MatchesSpec(t *testing.T) {
 	const path = "/api/v2/events"

@@ -16,7 +16,7 @@ import { fill } from "@/ui/format/template";
 import { Icon } from "@/ui/primitives/icons";
 import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
 import { PopoverButton } from "@/ui/overlays/Popover";
-import { paths, UI_BASE } from "@/ui/paths";
+import { paths } from "@/ui/paths";
 import { useLoginHref } from "@/ui/hooks/useLoginHref";
 import { NAV } from "./nav";
 import { ClusterPop, UserPop } from "./pops";
@@ -49,7 +49,7 @@ export function Sidebar() {
   const active = stats.data?.activeIncidents ?? 0;
   const canChat = can("ai.chat");
   const threads = useQuery(conversationListQuery(canChat));
-  const inSettings = pathname?.startsWith(`${UI_BASE}/settings`) ?? false;
+  const inSettings = pathname?.startsWith(paths.settingsRoot()) ?? false;
 
   return (
     <>

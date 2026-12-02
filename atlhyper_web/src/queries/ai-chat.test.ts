@@ -6,19 +6,12 @@ const chatApi = vi.hoisted(() => ({
   getConversations: vi.fn(),
   getMessages: vi.fn(),
   createConversation: vi.fn(),
-  deleteConversation: vi.fn(),
 }));
 const providerApi = vi.hoisted(() => ({ getAISettings: vi.fn() }));
 vi.mock("@/api/ai", () => chatApi);
 vi.mock("@/api/ai-provider", () => providerApi);
 
-import {
-  aiChatReadinessQuery,
-  conversationListQuery,
-  conversationMessagesQuery,
-  createConversationMutation,
-  deleteConversationMutation,
-} from "./ai-chat";
+import { aiChatReadinessQuery, conversationListQuery, conversationMessagesQuery, createConversationMutation } from "./ai-chat";
 import { aiChatKeys } from "./keys";
 
 beforeEach(() => {
@@ -67,7 +60,7 @@ describe("conversationListQuery / conversationMessagesQuery", () => {
   });
 });
 
-describe("createConversationMutation / deleteConversationMutation", () => {
+describe("createConversationMutation", () => {
   it("新建成功：放到列表最前面，消息历史记为空", async () => {
     chatApi.createConversation.mockResolvedValue({ data: { id: 9, title: "t" } });
     const client = new QueryClient();
@@ -93,18 +86,5 @@ describe("createConversationMutation / deleteConversationMutation", () => {
       client.getMutationCache().build(client, createConversationMutation()).execute({ clusterId: "c1" }),
     ).rejects.toThrow("forbidden");
     expect(client.getQueryData(aiChatKeys.conversations())).toEqual([{ id: 1 }]);
-  });
-
-  it("删除成功：从列表里拿掉，丢弃它的消息缓存", async () => {
-    chatApi.deleteConversation.mockResolvedValue({ data: { status: "ok" } });
-    const client = new QueryClient();
-    client.setQueryData(aiChatKeys.conversations(), [{ id: 1 }, { id: 2 }]);
-    client.setQueryData(aiChatKeys.messages(2), [{ id: 10 }]);
-
-    await client.getMutationCache().build(client, deleteConversationMutation()).execute(2);
-
-    expect(chatApi.deleteConversation).toHaveBeenCalledWith(2);
-    expect(client.getQueryData(aiChatKeys.conversations())).toEqual([{ id: 1 }]);
-    expect(client.getQueryData(aiChatKeys.messages(2))).toBeUndefined();
   });
 });

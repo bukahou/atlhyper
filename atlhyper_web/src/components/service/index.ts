@@ -1,1 +1,0 @@
-export { ServiceDetailModal } from "./ServiceDetailModal";

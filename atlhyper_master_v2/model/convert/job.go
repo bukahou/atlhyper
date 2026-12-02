@@ -60,46 +60,6 @@ func JobItems(src []cluster.Job) []model.JobItem {
 	return result
 }
 
-// JobDetail 转换为详情
-func JobDetail(src *cluster.Job) model.JobDetail {
-	detail := model.JobDetail{
-		Name:      src.Name,
-		Namespace: src.Namespace,
-		UID:       src.UID,
-		OwnerKind: src.OwnerKind,
-		OwnerName: src.OwnerName,
-		CreatedAt: src.CreatedAt.Format(timeFormat),
-		Age:       formatAge(src.CreatedAt),
-
-		Status:    jobStatus(src),
-		Active:    src.Active,
-		Succeeded: src.Succeeded,
-		Failed:    src.Failed,
-
-		Completions:  src.Completions,
-		Parallelism:  src.Parallelism,
-		BackoffLimit: src.BackoffLimit,
-
-		StartTime:  formatTimePtr(src.StartTime),
-		FinishTime: formatTimePtr(src.FinishTime),
-		Duration:   formatDuration(src.StartTime, src.FinishTime),
-
-		Labels: src.Labels,
-	}
-
-	// Pod 模板
-	if len(src.Template.Containers) > 0 {
-		detail.Template = src.Template
-	}
-
-	// Conditions
-	if len(src.Conditions) > 0 {
-		detail.Conditions = src.Conditions
-	}
-
-	return detail
-}
-
 // jobStatus 计算 Job 状态文本
 func jobStatus(src *cluster.Job) string {
 	if src.Complete {

@@ -2,7 +2,6 @@ package convert
 
 import (
 	"testing"
-	"time"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -48,106 +47,6 @@ func TestNodeItem_MillicoreCPU(t *testing.T) {
 	result := NodeItem(&src)
 	if result.CPUCores != 0.5 {
 		t.Errorf("CPUCores: got %f, want 0.5", result.CPUCores)
-	}
-}
-
-func TestNodeDetail_FieldMapping(t *testing.T) {
-	src := cluster.Node{
-		Summary: cluster.NodeSummary{
-			Name:         "master-1",
-			Roles:        []string{"control-plane"},
-			Ready:        "True",
-			Schedulable:  false,
-			Age:          "30d",
-			CreationTime: time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC),
-			Badges:       []string{"control-plane"},
-		},
-		Spec: cluster.NodeSpec{
-			PodCIDRs: []string{"10.244.0.0/24"},
-		},
-		Capacity: cluster.NodeResources{
-			CPU:    "8",
-			Memory: "32Gi",
-			Pods:   "110",
-		},
-		Allocatable: cluster.NodeResources{
-			CPU:    "7500m",
-			Memory: "30Gi",
-		},
-		Addresses: cluster.NodeAddresses{
-			Hostname:   "master-1",
-			InternalIP: "192.168.1.10",
-		},
-		Info: cluster.NodeInfo{
-			KubeletVersion:          "v1.28.5",
-			ContainerRuntimeVersion: "containerd://1.7.2",
-			KernelVersion:           "5.15.0",
-		},
-		Conditions: []cluster.NodeCondition{
-			{Type: "Ready", Status: "True", Reason: "KubeletReady"},
-		},
-		Taints: []cluster.NodeTaint{
-			{Key: "node-role.kubernetes.io/control-plane", Effect: "NoSchedule"},
-		},
-		Metrics: &cluster.NodeResourceUsage{
-			CPU:    cluster.NodeResourceMetric{Usage: "2000m", UtilPct: 25.0},
-			Memory: cluster.NodeResourceMetric{Usage: "16Gi", UtilPct: 50.0},
-			Pods:   cluster.PodCountMetric{Used: 35, Capacity: 110, UtilPct: 31.8},
-			Pressure: cluster.PressureFlags{
-				MemoryPressure: false,
-				DiskPressure:   false,
-			},
-		},
-	}
-
-	result := NodeDetail(&src)
-
-	if result.CPUCapacityCores != 8.0 {
-		t.Errorf("CPUCapacityCores: got %f, want 8.0", result.CPUCapacityCores)
-	}
-	if result.MemCapacityGiB != 32.0 {
-		t.Errorf("MemCapacityGiB: got %f, want 32.0", result.MemCapacityGiB)
-	}
-	if result.CPUAllocatableCores != 7.5 {
-		t.Errorf("CPUAllocatableCores: got %f, want 7.5", result.CPUAllocatableCores)
-	}
-	if result.PodsCapacity != 110 {
-		t.Errorf("PodsCapacity: got %d, want 110", result.PodsCapacity)
-	}
-	if result.CPUUsageCores != 2.0 {
-		t.Errorf("CPUUsageCores: got %f, want 2.0", result.CPUUsageCores)
-	}
-	if result.MemUsageGiB != 16.0 {
-		t.Errorf("MemUsageGiB: got %f, want 16.0", result.MemUsageGiB)
-	}
-	if result.PodsUsed != 35 {
-		t.Errorf("PodsUsed: got %d, want 35", result.PodsUsed)
-	}
-	if len(result.Conditions) != 1 {
-		t.Fatalf("Conditions: got %d, want 1", len(result.Conditions))
-	}
-	if result.Conditions[0].Type != "Ready" {
-		t.Errorf("Condition Type: got %q, want %q", result.Conditions[0].Type, "Ready")
-	}
-	if len(result.Taints) != 1 {
-		t.Fatalf("Taints: got %d, want 1", len(result.Taints))
-	}
-}
-
-func TestNodeDetail_NilMetrics(t *testing.T) {
-	src := cluster.Node{
-		Summary: cluster.NodeSummary{Name: "node-no-metrics"},
-	}
-	result := NodeDetail(&src)
-	if result.CPUUsageCores != 0 {
-		t.Errorf("CPUUsageCores should be 0 without metrics, got %f", result.CPUUsageCores)
-	}
-}
-
-func TestNodeItems_NilInput(t *testing.T) {
-	result := NodeItems(nil)
-	if result == nil {
-		t.Error("should return non-nil empty slice")
 	}
 }
 

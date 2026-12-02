@@ -18,14 +18,6 @@ type UpdateNotifyPolicyRequest struct {
 	DefaultReceiverIDs    *[]int64 `json:"defaultReceiverIds"`
 }
 
-// NotifyAlertQuery 告警列表的查询条件
-type NotifyAlertQuery struct {
-	Status    string // firing / resolved；空 = 全部
-	ClusterID string // 空 = 全部
-	Limit     int
-	Offset    int
-}
-
 // NotifyDeliveryQuery 送达记录的查询条件
 type NotifyDeliveryQuery struct {
 	Fingerprint string // 空 = 全部

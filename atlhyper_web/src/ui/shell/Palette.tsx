@@ -13,7 +13,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { searchQuery } from "@/queries/search";
 import { setAskDraft } from "@/ui/ask/pending";
 import { Icon, type IconName } from "@/ui/primitives/icons";
-import { paths, isNewUiPath, SETTINGS_SECTIONS } from "@/ui/paths";
+import { paths, isInternalPath, SETTINGS_SECTIONS } from "@/ui/paths";
 import { NAV } from "./nav";
 import { hitHref, hitIcon, hitSubtitle } from "./search-hits";
 
@@ -70,7 +70,7 @@ export function Palette({ onClose }: { onClose: () => void }) {
   const go = (item: Item) => {
     onClose();
     if (item.ai && q.trim()) setAskDraft(q.trim()); // 带上输入的那句，调查页接着用
-    if (isNewUiPath(item.href)) router.push(item.href);
+    if (isInternalPath(item.href)) router.push(item.href);
     else window.location.href = item.href;
   };
 

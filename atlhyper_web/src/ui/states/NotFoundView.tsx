@@ -1,6 +1,6 @@
 "use client";
 
-/** 404：说清楚是地址不存在，给两个出口 */
+/** 404：说清楚是地址不存在，给回总览的出口 */
 import { useI18n } from "@/i18n/context";
 import { Btn } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
@@ -19,7 +19,6 @@ export function NotFoundView() {
             <Icon name="home" />
             {n.home}
           </Btn>
-          <Btn href={paths.root()}>{n.newUi}</Btn>
         </div>
       </section>
     </main>

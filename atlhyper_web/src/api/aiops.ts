@@ -3,7 +3,6 @@
  */
 
 import { get, post } from "./request";
-import type { AnalysisStatus } from "@/lib/analysis-poll";
 import type { IncidentDetailGrouping, IncidentListGrouping } from "@/types/incident-grouping";
 import type { IncidentDetailView } from "@/types/incident-view";
 
@@ -315,43 +314,6 @@ export interface IncidentCounts {
   postmortemPending: number;
 }
 
-// ==================== API 方法 ====================
-// 读函数最后一个参数是可选的 AbortSignal：查询被取消（参数变化、组件卸载）时中止请求
-
-// 风险
-export async function getClusterRisk(cluster: string, signal?: AbortSignal): Promise<ClusterRisk> {
-  const data = (await get<ClusterRisk | null>("/api/v2/aiops/risk/cluster", { cluster_id: cluster }, signal)).data;
-  return data ?? {
-    clusterId: cluster, risk: 0, level: "healthy",
-    topEntities: [], totalEntities: 0, anomalyCount: 0, updatedAt: Date.now(),
-  };
-}
-
-export async function getEntityRisks(
-  cluster: string, sort = "r_final", limit = 20, signal?: AbortSignal
-): Promise<EntityRisk[]> {
-  return (await get<EntityRisk[] | null>("/api/v2/aiops/risk/entities", { cluster_id: cluster, sort, limit }, signal)).data ?? [];
-}
-
-export async function getEntityRiskDetail(
-  cluster: string, entityKey: string, signal?: AbortSignal
-): Promise<EntityRiskDetail> {
-  const detail = (await get<EntityRiskDetail>("/api/v2/aiops/risk/entity", { cluster_id: cluster, entity: entityKey }, signal)).data;
-  // Go nil slice → JSON null，兜底为空数组
-  detail.metrics = detail.metrics ?? [];
-  detail.propagation = detail.propagation ?? [];
-  detail.causalChain = detail.causalChain ?? [];
-  return detail;
-}
-
-// 实体基线（EMA 学习状态）
-export async function getEntityBaseline(
-  cluster: string, entityKey: string, signal?: AbortSignal
-): Promise<EntityBaseline> {
-  const data = (await get<EntityBaseline>("/api/v2/aiops/baseline", { cluster_id: cluster, entity: entityKey }, signal)).data;
-  return { ...data, states: data.states ?? [] };
-}
-
 // 依赖图追踪（G3 接线，2026-08-29）：从某实体出发沿边遍历上/下游。
 // ⚠️ 后端参数名是 from（非 entity），与 aiops 其余端点不一致 —— 盘点时踩过
 export interface GraphTraceResult {
@@ -360,34 +322,11 @@ export interface GraphTraceResult {
   depth: number;
 }
 
-export async function getGraphTrace(
-  cluster: string,
-  fromKey: string,
-  direction: "upstream" | "downstream",
-  depth = 3,
-  signal?: AbortSignal
-): Promise<GraphTraceResult> {
-  const data = (await get<GraphTraceResult>("/api/v2/aiops/graph/trace", {
-    cluster_id: cluster, from: fromKey, direction, depth,
-  }, signal)).data;
-  return { nodes: data.nodes ?? [], edges: data.edges ?? [], depth: data.depth ?? 0 };
-}
-
-// 依赖图
-export async function getGraph(cluster: string, signal?: AbortSignal): Promise<DependencyGraph> {
-  return (await get<DependencyGraph>("/api/v2/aiops/graph", { cluster_id: cluster }, signal)).data;
-}
-
 // 事件
 /** 事件列表的一页与总数（总数由后端数，不受 limit 约束） */
 export async function getIncidentPage({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<{ incidents: Incident[]; total: number; counts?: IncidentCounts }> {
   const resp = (await get<{ data: Incident[]; total: number; counts?: IncidentCounts }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
   return { incidents: resp?.data ?? [], total: resp?.total ?? 0, counts: resp?.counts };
-}
-
-export async function getIncidents({ cluster, ...rest }: IncidentListParams, signal?: AbortSignal): Promise<Incident[]> {
-  const resp = (await get<{ data: Incident[]; total: number }>("/api/v2/aiops/incidents", { cluster_id: cluster, ...rest }, signal)).data;
-  return resp?.data ?? [];
 }
 
 // 历史事件模式（G2 接线，2026-08-29）：同一实体过去反复出的事件归组。
@@ -401,15 +340,6 @@ export interface IncidentPattern {
   incidents: Incident[];
 }
 
-export async function getIncidentPatterns(
-  cluster: string, entityKey: string, period = "30d", signal?: AbortSignal
-): Promise<IncidentPattern[]> {
-  const data = (await get<IncidentPattern[]>("/api/v2/aiops/incidents/patterns", {
-    cluster_id: cluster, entity: entityKey, period,
-  }, signal)).data;
-  return data ?? [];
-}
-
 export async function getIncidentDetail(id: string, signal?: AbortSignal): Promise<IncidentDetail> {
   return (await get<IncidentDetail>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}`, undefined, signal)).data;
 }
@@ -418,28 +348,8 @@ export async function getIncidentStats(cluster: string, period = "7d", signal?: 
   return (await get<IncidentStats>("/api/v2/aiops/incidents/stats", { cluster_id: cluster, period }, signal)).data;
 }
 
-// AI 增强
-export async function summarizeIncident(incidentId: string): Promise<SummarizeResponse> {
-  return (await post<SummarizeResponse>("/api/v2/aiops/ai/summarize", { incidentId })).data;
-}
-
-// AI 报告
-export async function getAIReports(incidentId: string, signal?: AbortSignal): Promise<AIReport[]> {
-  const resp = (await get<{ data: AIReport[] }>(`/api/v2/aiops/ai/reports`, { incident_id: incidentId }, signal)).data;
-  return resp?.data ?? [];
-}
-
-export async function getAIReportDetail(reportId: number, signal?: AbortSignal): Promise<AIReportDetail> {
-  return (await get<{ data: AIReportDetail }>(`/api/v2/aiops/ai/reports/${reportId}`, undefined, signal)).data.data;
-}
-
 export async function triggerAnalysis(incidentId: string): Promise<{ message: string; alreadyRunning: boolean }> {
   return (await post<{ message: string; alreadyRunning: boolean }>("/api/v2/aiops/ai/analyze", { incidentId })).data;
-}
-
-/** 深度分析状态（running / succeeded / failed / none）—— GET /api/v2/aiops/ai/analyze/status */
-export async function getAnalysisStatus(incidentId: string, signal?: AbortSignal): Promise<AnalysisStatus> {
-  return (await get<{ message: string; data: AnalysisStatus }>("/api/v2/aiops/ai/analyze/status", { incidentId }, signal)).data.data;
 }
 
 /** 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）。类型由 api/openapi.yaml 生成 */

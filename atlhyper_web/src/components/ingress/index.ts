@@ -1,1 +1,0 @@
-export { IngressDetailModal } from "./IngressDetailModal";
