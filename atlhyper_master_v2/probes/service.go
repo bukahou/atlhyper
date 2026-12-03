@@ -202,17 +202,30 @@ func (s *Service) Series(ctx context.Context, clusterID, host, window string) (*
 	if !validHost(host) {
 		return nil, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
 	}
+	return s.series(ctx, clusterID, host, window, w.since, w.bucket)
+}
+
+// ProbeSeriesSince 一个域名最近 since、每格 bucket 的探测结果（故障链的「外部」一行按时间轴的步长取）
+func (s *Service) ProbeSeriesSince(ctx context.Context, clusterID, host string, since, bucket time.Duration) (*model.ProbeSeries, error) {
+	if !validHost(host) {
+		return nil, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
+	}
+	return s.series(ctx, clusterID, host, "", since, bucket)
+}
+
+// series 按 since / bucket 取一个域名的分桶结果，失败次数按这个域名的期望（是否把 3xx 算打得开）
+func (s *Service) series(ctx context.Context, clusterID, host, window string, since, bucket time.Duration) (*model.ProbeSeries, error) {
 	stored, err := s.stored(ctx, clusterID)
 	if err != nil {
 		return nil, err
 	}
 	expect := effectiveTarget(host, stored).Expect
-	out := &model.ProbeSeries{Host: host, Window: window, BucketSeconds: int(w.bucket / time.Second), Points: []model.ProbeSeriesPoint{}}
+	out := &model.ProbeSeries{Host: host, Window: window, BucketSeconds: int(bucket / time.Second), Points: []model.ProbeSeriesPoint{}}
 	if s.cmds == nil {
 		return out, nil
 	}
 	p := command.QueryProbesParams{SubAction: command.ProbesSeries, Host: host, BucketSeconds: out.BucketSeconds,
-		TimeWindow: command.TimeWindow{Since: w.since.String()}}
+		TimeWindow: command.TimeWindow{Since: since.String()}}
 	var rows []probe.HostBuckets
 	if err := s.query(ctx, clusterID, p, seriesTTL, &rows); err != nil {
 		return nil, err

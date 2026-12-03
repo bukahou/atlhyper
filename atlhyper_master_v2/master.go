@@ -285,6 +285,7 @@ func NewMaster() (*Master, error) {
 		PostmortemRepo:     db.Postmortems,
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
+		ProbeSeries:        probeSvc,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,

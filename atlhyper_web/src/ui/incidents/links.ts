@@ -9,6 +9,8 @@ export function memberHref(type: string, namespace: string, name: string, host?:
     case "ingress":
       if (host) return paths.slo(host);
       return namespace ? paths.resources(type, { namespace, name }) : null;
+    case "external":
+      return host ? paths.slo(host) : null;
     case "pod":
     case "service":
       return namespace ? paths.resources(type, { namespace, name }) : null;

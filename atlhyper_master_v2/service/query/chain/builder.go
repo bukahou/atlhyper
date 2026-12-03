@@ -30,7 +30,7 @@ const (
 )
 
 // 行的顺序：入口 → 服务 → 依赖（服务调用的下游）→ Pod → 节点
-var typeRank = map[string]int{"ingress": 0, "service": 1, "dependency": 2, "pod": 3, "node": 4}
+var typeRank = map[string]int{"external": -1, "ingress": 0, "service": 1, "dependency": 2, "pod": 3, "node": 4}
 
 // 记成标记的 K8s 事件原因
 var markKinds = map[string]string{"OOMKilling": "oom_killed", "Killing": "killed", "BackOff": "backoff", "Unhealthy": "unhealthy"}
