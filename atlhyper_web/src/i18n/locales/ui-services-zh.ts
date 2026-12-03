@@ -31,6 +31,7 @@ export const servicesZh = {
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
     side: { open: "打开服务详情", none: "没有。" },
+    hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
   detail: {
     abnormal: {

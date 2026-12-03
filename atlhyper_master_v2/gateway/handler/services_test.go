@@ -103,10 +103,11 @@ func TestServiceDetail_Responses(t *testing.T) {
 func TestServiceMap_Responses(t *testing.T) {
 	g := &model.ServiceMapView{
 		Nodes: []model.ServiceMapNode{
-			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}},
-			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+			{ID: "entry:shop.example.com", Kind: "entry", Tier: model.MapTierEntry, Name: "shop.example.com", Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}},
+			{ID: "shop/gateway", Kind: "service", Tier: model.MapTierEdge, Name: "gateway", Namespace: "shop", RPS: 10, ErrorPct: 0.1, P95Ms: 80, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, NodeNames: []string{"worker-1"}},
 		},
 		Edges: []model.ServiceMapEdge{{Source: "entry:shop.example.com", Target: "shop/gateway", RPS: 10, TimeSharePct: 0, Tone: model.ToneOK}},
+		Hosts: []model.ServiceMapHost{{Node: "worker-1", ServiceIDs: []string{"shop/gateway"}}},
 	}
 	for name, c := range map[string]struct {
 		query string

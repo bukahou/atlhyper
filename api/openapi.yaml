@@ -13900,16 +13900,38 @@ components:
     ServiceMapView:
       type: object
       additionalProperties: false
-      required: [nodes, edges]
+      required: [nodes, edges, hosts]
       properties:
+        hosts:
+          type: array
+          description: 按 K8s 节点归组的服务（「显示所在节点」用），有异常的服务多的节点在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [node, serviceIds, troubled]
+            properties:
+              node:
+                type: string
+              serviceIds:
+                type: array
+                items:
+                  type: string
+              troubled:
+                type: integer
+                description: 其中状态不是正常（warn / crit）的个数
         nodes:
           type: array
           description: 按层（entry → edge → app → data）再按名字排
           items:
             type: object
             additionalProperties: false
-            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status, incidentId]
+            required: [id, kind, tier, name, namespace, rps, errorPct, p95Ms, status, incidentId, nodeNames]
             properties:
+              nodeNames:
+                type: array
+                description: 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
+                items:
+                  type: string
               incidentId:
                 type: string
                 description: 它是某起进行中事件的源头时为那起事件的编号，否则为空串

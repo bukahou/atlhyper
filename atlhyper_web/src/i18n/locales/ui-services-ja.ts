@@ -33,6 +33,7 @@ export const servicesJa: typeof servicesZh = {
     empty: "この期間にトポロジーのデータはありません。",
     aria: "サービスの依存関係図",
     side: { open: "サービスの詳細を開く", none: "ありません。" },
+    hosts: { show: "配置ノードを表示", hide: "配置ノードを隠す", hint: "K8s ノードごとにまとめています。ノード名をクリックすると、図上でそのノードのサービスを示します", none: "K8s Service と対応しないサービスにはノード情報がありません。", troubled: "{n} 件に異常", open: "ノード詳細" },
   },
   detail: {
     abnormal: {

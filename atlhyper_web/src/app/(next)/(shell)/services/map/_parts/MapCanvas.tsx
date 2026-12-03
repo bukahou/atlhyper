@@ -10,7 +10,7 @@ import { MAP_NODE, mapEdgePath, mapLayout } from "@/ui/services/map-layout";
 
 const toneClass = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
-export function MapCanvas({ graph, selected, onSelect }: { graph: ServiceMapView; selected: string; onSelect: (id: string) => void }) {
+export function MapCanvas({ graph, selected, onSelect, highlight }: { graph: ServiceMapView; selected: string; onSelect: (id: string) => void; highlight?: ReadonlySet<string> }) {
   const { t } = useI18n();
   const s = t.ui.services;
   const g = s.graph;
@@ -46,7 +46,7 @@ export function MapCanvas({ graph, selected, onSelect }: { graph: ServiceMapView
           const tone = toneClass(n.status.tone);
           return (
             <g key={n.id} role="button" tabIndex={0} aria-label={n.name} onClick={() => onSelect(n.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onSelect(n.id)} style={{ cursor: "pointer" }}>
-              <rect className={`mn ${n.incidentId ? "crit" : tone}${n.id === selected ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
+              <rect className={`mn ${n.incidentId ? "crit" : tone}${n.id === selected || highlight?.has(n.id) ? " sel" : ""}`} x={p.x} y={p.y} width={MAP_NODE.width} height={MAP_NODE.height} rx={10} />
               <circle className={`md ${tone}`} cx={p.x + 16} cy={p.y + 17} r={3.5} />
               <text className="mt1" x={p.x + 28} y={p.y + (sub(n) ? 21 : 27)}>
                 {n.name}

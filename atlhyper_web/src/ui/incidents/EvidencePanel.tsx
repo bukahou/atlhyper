@@ -4,20 +4,34 @@
  * 故障链选中那一环的证据：一句判断（为什么说是它 / 为什么排除它），下面几节原始证据（一条条，或名称 → 值）。
  * 都是后端给的代码与数，这里只管写法。
  */
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useCan } from "@/hooks/useCan";
+import { PodLogsModal } from "@/ui/resources/ops/PodOps";
+import { ServiceTraceEvidence } from "./ServiceTraceEvidence";
+import { LockedAction } from "@/ui/states/Locked";
 import type { EvidenceRow } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { laneEvidenceQuery } from "@/queries/aiops";
 import { msText, rpsText } from "@/ui/format/number";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { Dot } from "@/ui/primitives/basic";
+import { Btn, Dot } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const tone = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
-export function EvidencePanel({ incidentId, lane, name }: { incidentId: string; lane: string; name: string }) {
+export function EvidencePanel({ incidentId, lane, name, kind, namespace, window }: {
+  incidentId: string;
+  lane: string;
+  name: string;
+  kind: string;
+  namespace: string;
+  window: { from: string; to: string };
+}) {
   const { t } = useI18n();
   const e = t.ui.incidents.evidence;
+  const can = useCan();
+  const [logsOpen, setLogsOpen] = useState(false);
   const text = usePhraseText();
   const query = useQuery(laneEvidenceQuery(incidentId, lane));
   const value = (r: EvidenceRow) => {
@@ -80,7 +94,20 @@ export function EvidencePanel({ incidentId, lane, name }: { incidentId: string; 
                   )}
                 </section>
               ))}
+              {kind === "service" && <ServiceTraceEvidence service={name} from={window.from} to={window.to} />}
+              {kind === "pod" && namespace && (
+                // 容器日志要 pod.logs.read，经已有的带审计的日志接口按需取（不随证据一起取、不落库）
+                <section>
+                  <h3>{e.logs.title}</h3>
+                  {can("pod.logs.read") ? (
+                    <Btn small onClick={() => setLogsOpen(true)}>{e.logs.open}</Btn>
+                  ) : (
+                    <LockedAction need="pod.logs.read">{e.logs.open}</LockedAction>
+                  )}
+                </section>
+              )}
             </div>
+            {logsOpen && <PodLogsModal target={{ namespace, name }} onClose={() => setLogsOpen(false)} />}
           </>
         )}
       </QueryBlock>
