@@ -29,7 +29,7 @@ export function ConditionPreviewLine({ input }: { input: ConditionInput }) {
   if (preview.isPending) body = <p>{p.running}</p>;
   else if (preview.isError) body = <p>{p.failed}</p>;
   else if (stale) body = <p>{p.stale}</p>;
-  else if (r && !r.supported) body = <p>{p.unsupported}</p>;
+  else if (r && !r.supported) body = <p>{r.unsupportedReason ? p.unsupportedReason[r.unsupportedReason] : p.unsupported}</p>;
   else if (r && r.fireCount === 0) body = <p><b>{fill(p.none, { days: r.daysBack })}</b> {r.stepSeconds > 0 && fill(p.step, { step: span(r.stepSeconds) })}</p>;
   else if (r) {
     const recent = [...r.fires].reverse().slice(0, SHOWN);

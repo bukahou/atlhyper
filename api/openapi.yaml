@@ -10190,20 +10190,26 @@ components:
       required: [kind, namespace, name]
       properties:
         kind:
-          type: string
-          enum: [service, pod, node]
+          $ref: '#/components/schemas/ConditionTargetKind'
         namespace:
           type: string
-          description: service、pod 必填；node 为空
+          description: service、pod 必填；node、host 为空
         name:
           type: string
-          description: service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）
+          description: service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名
+    ConditionSource:
+      type: string
+      description: metric = 快照里的当前值；probe = 从外面探测
+      enum: [metric, probe]
+    ConditionTargetKind:
+      type: string
+      enum: [service, pod, node, host]
     ConditionMetric:
       type: string
-      enum: [service.error_rate, service.p95, service.rps, pod.memory_limit_pct, pod.cpu_limit_pct, node.cpu, node.memory, node.disk, node.temperature]
+      enum: [service.error_rate, service.p95, service.rps, pod.memory_limit_pct, pod.cpu_limit_pct, node.cpu, node.memory, node.disk, node.temperature, probe.consecutive_failures, probe.cert_days_left]
     ConditionUnit:
       type: string
-      enum: [percent, ms, rps, celsius]
+      enum: [percent, ms, rps, celsius, count, days]
     ErrorGroupState:
       type: string
       enum: [new, back, rising, ongoing, known]
@@ -12160,8 +12166,7 @@ components:
           type: string
           maxLength: 60
         source:
-          type: string
-          enum: [metric]
+          $ref: '#/components/schemas/ConditionSource'
         target:
           $ref: '#/components/schemas/ConditionTarget'
         metric:
@@ -12193,8 +12198,7 @@ components:
         name:
           type: string
         source:
-          type: string
-          enum: [metric]
+          $ref: '#/components/schemas/ConditionSource'
         target:
           $ref: '#/components/schemas/ConditionTarget'
         metric:
@@ -12257,6 +12261,10 @@ components:
         supported:
           type: boolean
           description: 这类指标有没有历史可回放
+        unsupportedReason:
+          type: string
+          description: 回放不了的原因（supported 为 false 且原因已知时才有）
+          enum: [pod_history, cert_history]
         fires:
           type: array
           description: 最近的触发（最多 20 条）
@@ -12297,13 +12305,14 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [key, targetKind, unit]
+                required: [key, source, targetKind, unit]
                 properties:
                   key:
                     $ref: '#/components/schemas/ConditionMetric'
+                  source:
+                    $ref: '#/components/schemas/ConditionSource'
                   targetKind:
-                    type: string
-                    enum: [service, pod, node]
+                    $ref: '#/components/schemas/ConditionTargetKind'
                   unit:
                     $ref: '#/components/schemas/ConditionUnit'
             forSeconds:

@@ -87,7 +87,7 @@ func (s *Service) tick() {
 		}
 		conds[c.ID] = c
 	}
-	views := newSnapshotViews(s.snaps)
+	views := s.newViews(ctx)
 	hosts := s.openIncidentsBySubject(ctx)
 	now := s.now()
 

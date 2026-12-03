@@ -10,11 +10,9 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
-	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
-	"AtlHyper/model_v3/cluster"
 )
 
 var log = logger.Module("AlertCond")
@@ -31,6 +29,7 @@ type Service struct {
 
 	cmds       CommandRunner // 回放用的历史查询；nil = 回放不了
 	cmdTimeout time.Duration
+	probes     ProbeReader // 探测条件的读数与回放；nil = 探测条件没有数据
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -50,7 +49,7 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ConditionL
 		return nil, fmt.Errorf("读告警条件: %w", err)
 	}
 	out := &model.ConditionList{Conditions: make([]*model.AlertCondition, 0, len(rows)), Options: model.ConditionOptionsNow()}
-	views := newSnapshotViews(s.snaps)
+	views := s.newViews(ctx)
 	for _, r := range rows {
 		c, err := toModel(r)
 		if err != nil {
@@ -151,12 +150,12 @@ func (s *Service) one(ctx context.Context, id string) (*model.AlertCondition, er
 	if err != nil {
 		return nil, err
 	}
-	s.decorate(c, newSnapshotViews(s.snaps))
+	s.decorate(c, s.newViews(ctx))
 	return c, nil
 }
 
 // decorate 补「现在」一列（启用的才算）与还没关闭的事件
-func (s *Service) decorate(c *model.AlertCondition, views *snapshotViews) {
+func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 	if c.Enabled {
 		if v := views.verdict(c); v.has {
 			c.Current = &model.ConditionCurrent{Value: round2(v.worst.value), Unit: c.Threshold.Unit,
@@ -169,51 +168,6 @@ func (s *Service) decorate(c *model.AlertCondition, views *snapshotViews) {
 		c.IncidentID = st.incidentID
 	}
 	s.mu.Unlock()
-}
-
-// snapshotViews 一轮里按集群缓存快照与主体映射（同一集群的多条条件只解析一次）
-type snapshotViews struct {
-	snaps SnapshotReader
-	cache map[string]*snapshotView
-}
-
-type snapshotView struct {
-	snap     *cluster.ClusterSnapshot
-	subjects map[string]string
-}
-
-func newSnapshotViews(snaps SnapshotReader) *snapshotViews {
-	return &snapshotViews{snaps: snaps, cache: map[string]*snapshotView{}}
-}
-
-func (v *snapshotViews) of(clusterID string) *snapshotView {
-	if sv, ok := v.cache[clusterID]; ok {
-		return sv
-	}
-	sv := &snapshotView{}
-	snap, err := v.snaps.GetSnapshot(clusterID)
-	if err != nil {
-		log.Warn("读快照失败，这一轮条件没有数据", "cluster", clusterID, "err", err)
-	} else if snap != nil {
-		sv.snap, sv.subjects = snap, subject.ResolveSubjects(snap)
-	}
-	v.cache[clusterID] = sv
-	return sv
-}
-
-// verdict 这条条件现在的判断（事件主体 = 最过线对象所属的工作负载，或对象自身）
-func (v *snapshotViews) verdict(c *model.AlertCondition) verdict {
-	sv := v.of(c.ClusterID)
-	rs := readings(sv.snap, c.Target, c.Metric)
-	out := judge(c.Op, c.Threshold.Value, rs)
-	out.matched = len(rs)
-	if out.has {
-		out.subjectKey = out.worst.entityKey
-		if sub, ok := sv.subjects[out.worst.entityKey]; ok && sub != "" {
-			out.subjectKey = sub
-		}
-	}
-	return out
 }
 
 func toRow(id string, in model.ConditionInput, createdBy string, createdAt, updatedAt time.Time) (*database.AlertCondition, error) {

@@ -44,8 +44,16 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 		return nil, err
 	}
 	out := &model.ConditionPreview{Fires: []model.ConditionFire{}, DaysBack: model.PreviewDays}
-	if s.cmds == nil || in.Target.Kind == model.ConditionTargetPod {
-		return out, nil // Pod 的历史还没有采集；没接上历史查询时同样回放不了
+	switch {
+	case in.Target.Kind == model.ConditionTargetPod:
+		out.UnsupportedReason = model.PreviewNoPodHistory
+		return out, nil
+	case in.Metric == "probe.cert_days_left":
+		out.UnsupportedReason = model.PreviewNoCertHistory
+		return out, nil
+	case in.Target.Kind == model.ConditionTargetHost && s.probes == nil,
+		in.Target.Kind != model.ConditionTargetHost && s.cmds == nil:
+		return out, nil // 没接上历史来源
 	}
 	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
 	defer cancel()
@@ -84,6 +92,12 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 			}
 		}
 		return [][]sample{one}, nil
+	case model.ConditionTargetHost:
+		series, err := s.probes.ProbeSeriesSince(ctx, in.ClusterID, in.Target.Name, model.PreviewDays*24*time.Hour, previewProbeBucket)
+		if err != nil {
+			return nil, fmt.Errorf("查探测历史: %w", err)
+		}
+		return [][]sample{consecutiveFailures(series)}, nil
 	case model.ConditionTargetNode:
 		nodes := s.nodesOf(in)
 		out := make([][]sample, len(nodes))
@@ -110,6 +124,34 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 		return out, nil
 	}
 	return nil, nil
+}
+
+// previewProbeBucket 探测回放每格多长（7 天 336 格，在探测一次能取的格数以内）
+const previewProbeBucket = 30 * time.Minute
+
+// consecutiveFailures 按格算到这一格末尾为止的连续失败次数：整格都失败就接着累加，有一次成功就清零
+// （格里成功与失败的先后不知道，宁可少算）；这一格没有探测时不出点
+func consecutiveFailures(series *model.ProbeSeries) []sample {
+	if series == nil {
+		return nil
+	}
+	points := append([]model.ProbeSeriesPoint(nil), series.Points...)
+	sort.Slice(points, func(i, j int) bool { return points[i].At < points[j].At }) // RFC 3339（UTC）按字面即按时间
+	var out []sample
+	var run int64
+	for _, p := range points {
+		at, err := time.Parse(time.RFC3339, p.At)
+		if err != nil || p.Count == 0 {
+			continue
+		}
+		if p.Failed >= p.Count {
+			run += p.Count
+		} else {
+			run = 0
+		}
+		out = append(out, sample{at: at, value: float64(run)})
+	}
+	return out
 }
 
 // nodeHistoryKey 条件指标 → 节点历史里的键

@@ -5,7 +5,7 @@ import type { AlertCondition, ConditionTarget, ConditionUnit } from "@/api/condi
 import { fill } from "@/ui/format/template";
 
 export interface ConditionCopy {
-  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string };
+  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string };
   metrics: Record<string, string>;
   units: Record<ConditionUnit, string>;
   ops: { gt: string; lt: string };
@@ -13,7 +13,7 @@ export interface ConditionCopy {
   forText: string;
 }
 
-const DIGITS: Record<ConditionUnit, number> = { percent: 1, ms: 0, rps: 2, celsius: 1 };
+const DIGITS: Record<ConditionUnit, number> = { percent: 1, ms: 0, rps: 2, celsius: 1, count: 0, days: 0 };
 
 export function valueText(value: number, unit: ConditionUnit, copy: Pick<ConditionCopy, "units">): string {
   return `${value.toFixed(DIGITS[unit])}${copy.units[unit]}`;
@@ -27,6 +27,8 @@ export function targetText(t: ConditionTarget, copy: Pick<ConditionCopy, "target
       return t.name ? fill(copy.target.podWorkload, { ns: t.namespace, name: t.name }) : fill(copy.target.podAll, { ns: t.namespace });
     case "node":
       return t.name ? fill(copy.target.node, { name: t.name }) : copy.target.nodeAll;
+    case "host":
+      return fill(copy.target.host, { name: t.name });
   }
 }
 

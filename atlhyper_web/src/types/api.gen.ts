@@ -4662,17 +4662,23 @@ export interface components {
             }[];
         };
         ConditionTarget: {
-            /** @enum {string} */
-            kind: "service" | "pod" | "node";
-            /** @description service、pod 必填；node 为空 */
+            kind: components["schemas"]["ConditionTargetKind"];
+            /** @description service、pod 必填；node、host 为空 */
             namespace: string;
-            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点） */
+            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名 */
             name: string;
         };
+        /**
+         * @description metric = 快照里的当前值；probe = 从外面探测
+         * @enum {string}
+         */
+        ConditionSource: "metric" | "probe";
         /** @enum {string} */
-        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature";
+        ConditionTargetKind: "service" | "pod" | "node" | "host";
         /** @enum {string} */
-        ConditionUnit: "percent" | "ms" | "rps" | "celsius";
+        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature" | "probe.consecutive_failures" | "probe.cert_days_left";
+        /** @enum {string} */
+        ConditionUnit: "percent" | "ms" | "rps" | "celsius" | "count" | "days";
         /**
          * @description new 新出现；back 又出现（之前安静了 quietHours 小时）；rising 变多（≥ 过去同一时段平均的 risingFactor 倍）；ongoing 持续；known 已知
          * @enum {string}
@@ -5591,8 +5597,7 @@ export interface components {
         ConditionInput: {
             clusterId: string;
             name: string;
-            /** @enum {string} */
-            source: "metric";
+            source: components["schemas"]["ConditionSource"];
             target: components["schemas"]["ConditionTarget"];
             metric: components["schemas"]["ConditionMetric"];
             /** @enum {string} */
@@ -5609,8 +5614,7 @@ export interface components {
             id: string;
             clusterId: string;
             name: string;
-            /** @enum {string} */
-            source: "metric";
+            source: components["schemas"]["ConditionSource"];
             target: components["schemas"]["ConditionTarget"];
             metric: components["schemas"]["ConditionMetric"];
             /** @enum {string} */
@@ -5644,6 +5648,11 @@ export interface components {
         ConditionPreview: {
             /** @description 这类指标有没有历史可回放 */
             supported: boolean;
+            /**
+             * @description 回放不了的原因（supported 为 false 且原因已知时才有）
+             * @enum {string}
+             */
+            unsupportedReason?: "pod_history" | "cert_history";
             /** @description 最近的触发（最多 20 条） */
             fires: {
                 at: string;
@@ -5660,8 +5669,8 @@ export interface components {
             options: {
                 metrics: {
                     key: components["schemas"]["ConditionMetric"];
-                    /** @enum {string} */
-                    targetKind: "service" | "pod" | "node";
+                    source: components["schemas"]["ConditionSource"];
+                    targetKind: components["schemas"]["ConditionTargetKind"];
                     unit: components["schemas"]["ConditionUnit"];
                 }[];
                 forSeconds: number[];

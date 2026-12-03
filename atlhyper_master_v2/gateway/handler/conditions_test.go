@@ -42,7 +42,10 @@ func (f *fakeConditions) Update(_ context.Context, id string, _ model.ConditionI
 }
 func (f *fakeConditions) Delete(_ context.Context, id string) error   { f.id = id; return f.err }
 func (f *fakeConditions) Name(context.Context, string) (string, bool) { return "", false }
-func (f *fakeConditions) Preview(context.Context, model.ConditionInput) (*model.ConditionPreview, error) {
+func (f *fakeConditions) Preview(_ context.Context, in model.ConditionInput) (*model.ConditionPreview, error) {
+	if in.Metric == "probe.cert_days_left" { // 回放不了的一种
+		return &model.ConditionPreview{Fires: []model.ConditionFire{}, UnsupportedReason: model.PreviewNoCertHistory, DaysBack: 7}, f.err
+	}
 	return &model.ConditionPreview{Supported: true, Fires: []model.ConditionFire{{At: "2026-11-26T10:00:00Z", DurationSeconds: 3600}}, FireCount: 1,
 		EvaluatedPoints: 168, StepSeconds: 3600, DaysBack: 7}, f.err
 }
@@ -83,7 +86,16 @@ func TestConditions_Responses(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("回放：%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/notify/conditions/preview", http.StatusOK, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/notify/conditions/preview", http.StatusOK, rec.Body.Bytes(), "unsupportedReason") // 回放得了时没有原因
+	rec = serve(ok, http.MethodPost, "/api/v2/notify/conditions/preview", `{"clusterId":"c1","name":"证书","source":"probe","target":{"kind":"host","namespace":"","name":"shop.example.com"},`+
+		`"metric":"probe.cert_days_left","op":"lt","threshold":14,"forSeconds":0,"severity":"high","enabled":true}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("回放不了：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertValid(t, http.MethodPost, "/api/v2/notify/conditions/preview", http.StatusOK, rec.Body.Bytes())
+	if !strings.Contains(rec.Body.String(), `"unsupportedReason":"cert_history"`) {
+		t.Errorf("回放不了时带原因：%s", rec.Body)
+	}
 	if rec := serve(ok, http.MethodDelete, "/api/v2/notify/conditions/cond-1", ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("删除：%d", rec.Code)
 	}
