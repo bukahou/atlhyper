@@ -11,6 +11,8 @@ export function memberHref(type: string, namespace: string, name: string, host?:
       return namespace ? paths.resources(type, { namespace, name }) : null;
     case "external":
       return host ? paths.slo(host) : null;
+    case "runtime":
+      return namespace ? paths.service(namespace, name, "runtime") : null;
     case "pod":
     case "service":
       return namespace ? paths.resources(type, { namespace, name }) : null;

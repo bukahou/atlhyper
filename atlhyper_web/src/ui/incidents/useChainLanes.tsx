@@ -32,7 +32,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
     const what = l.status === "ok" && l.metric ? (c.metric[l.metric.key] ?? l.metric.key) : (c.reason[l.reason] ?? l.reason);
     const name = href ? <UiLink href={href}>{l.entity.name}</UiLink> : l.entity.name;
     const root = l.role === "root" && <Tag tone="crit">{c.root}</Tag>;
-    const format = (v: number) => (percent ? `${Math.round(v)}%` : unit === "bytes" ? formatBytes(v, 0) : msText(v, t.ui.services.units));
+    const format = (v: number) =>
+      percent ? `${Math.round(v)}%` : unit === "bytes" ? formatBytes(v, 0) : unit === "count" ? String(Math.round(v)) : msText(v, t.ui.services.units);
     // 与源头的先后：源头自己 / 晚 X / 比源头早 X（起点比源头还早的照实写，不夹成 0）
     const relation =
       l.role === "root" ? c.root : delay == null ? "" : delay < 0 ? fill(c.before, { d: delayLabel(-delay, c.delay) }) : fill(c.after, { d: delayLabel(delay, c.delay) });

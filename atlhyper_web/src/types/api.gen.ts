@@ -6208,7 +6208,7 @@ export interface components {
              * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
              * @enum {string}
              */
-            type: "external" | "ingress" | "service" | "dependency" | "pod" | "node";
+            type: "external" | "ingress" | "service" | "runtime" | "dependency" | "pod" | "node";
             /** @description 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给 */
             via?: string;
             entity: components["schemas"]["ChainEntity"];
@@ -6256,9 +6256,9 @@ export interface components {
              * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
              * @enum {string}
              */
-            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
+            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "runtime.goroutines" | "runtime.heap_bytes" | "db.pool.used" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
             /** @enum {string} */
-            unit: "ms" | "percent" | "bytes";
+            unit: "ms" | "percent" | "bytes" | "count";
         };
         ChainMark: {
             /** @description 这条 K8s 事件记了几次 */

@@ -59,6 +59,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/runtimeview"
 	"AtlHyper/atlhyper_master_v2/selfprofile"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/atlhyper_master_v2/service/operations"
@@ -226,7 +227,8 @@ func NewMaster() (*Master, error) {
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps)
 
 	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
-	podMetrics := podmetrics.NewPodMetricsService(agentquery.NewAgentQueryRunner(cmdOps), store)
+	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
+	podMetrics := podmetrics.NewPodMetricsService(agentQueries, store)
 
 	// 7. 初始化 AI Service（Enricher 依赖 AIService）
 	aiService := ai.NewService(
@@ -286,6 +288,7 @@ func NewMaster() (*Master, error) {
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
+		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,

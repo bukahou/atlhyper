@@ -315,10 +315,12 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.WithExternal(ctx, c, detail, nil, now)
+		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		return c, snap, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	chain.WithExternal(ctx, c, detail, q.probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
+	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	q.withChainChanges(ctx, c, detail, signals)
 	return c, snap, nil
 }
