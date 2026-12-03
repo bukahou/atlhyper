@@ -3,6 +3,7 @@ package alertcond
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -52,7 +53,8 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 		out.UnsupportedReason = model.PreviewNoCertHistory
 		return out, nil
 	case in.Target.Kind == model.ConditionTargetHost && s.probes == nil,
-		in.Target.Kind != model.ConditionTargetHost && s.cmds == nil:
+		in.Target.Kind == model.ConditionTargetErrorGroup && s.errors == nil,
+		(in.Target.Kind == model.ConditionTargetService || in.Target.Kind == model.ConditionTargetNode) && s.cmds == nil:
 		return out, nil // 没接上历史来源
 	}
 	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
@@ -98,6 +100,8 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 			return nil, fmt.Errorf("查探测历史: %w", err)
 		}
 		return [][]sample{consecutiveFailures(series)}, nil
+	case model.ConditionTargetErrorGroup:
+		return s.errorHistory(ctx, in)
 	case model.ConditionTargetNode:
 		nodes := s.nodesOf(in)
 		out := make([][]sample, len(nodes))
@@ -150,6 +154,43 @@ func consecutiveFailures(series *model.ProbeSeries) []sample {
 			run = 0
 		}
 		out = append(out, sample{at: at, value: float64(run)})
+	}
+	return out
+}
+
+// previewErrorStep 错误回放每格多长（7 天 2016 格；最短的时间段 5 分钟正好一格）
+const previewErrorStep = 5 * time.Minute
+
+// errorHistory 一种错误过去 7 天按 5 分钟一格的次数，每个点数「到这一格末尾为止的那一段」（滚动相加，与实时按「已刷新到」往回数同一个意思）；
+// 7 天里没有这一种时没有点（一次都不触发）
+func (s *Service) errorHistory(ctx context.Context, in model.ConditionInput) ([][]sample, error) {
+	spec, _ := model.ConditionMetricOf(in.Metric) // Validate 已确认在允许名单里
+	to := s.now().UTC().Truncate(previewErrorStep)
+	series, err := s.errors.ErrorCountSeries(ctx, in.ClusterID, in.Target.Name, to.Add(-model.PreviewDays*24*time.Hour), to, previewErrorStep)
+	if errors.Is(err, model.ErrErrorGroupNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("查错误历史: %w", err)
+	}
+	return [][]sample{rollingCounts(series, spec.WindowSeconds)}, nil
+}
+
+// rollingCounts 第 i 个点 = 第 i 格往前共 window 长的各格次数之和，时刻记在第 i 格的末尾
+func rollingCounts(series *model.ErrorCountSeries, windowSeconds int) []sample {
+	if series == nil || series.StepSeconds <= 0 {
+		return nil
+	}
+	step := time.Duration(series.StepSeconds) * time.Second
+	span := max(1, windowSeconds/series.StepSeconds)
+	out := make([]sample, 0, len(series.Buckets))
+	var sum int64
+	for i, n := range series.Buckets {
+		sum += n
+		if i >= span {
+			sum -= series.Buckets[i-span]
+		}
+		out = append(out, sample{at: series.From.Add(time.Duration(i+1) * step), value: float64(sum)})
 	}
 	return out
 }

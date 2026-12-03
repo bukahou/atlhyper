@@ -12,18 +12,20 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// 条件看什么：指标（快照里的当前值）、从外面探测（S1）
+// 条件看什么：指标（快照里的当前值）、从外面探测（S1）、某一种错误（S4 的指纹）
 const (
-	ConditionSourceMetric = "metric"
-	ConditionSourceProbe  = "probe"
+	ConditionSourceMetric     = "metric"
+	ConditionSourceProbe      = "probe"
+	ConditionSourceErrorGroup = "error_group"
 )
 
 // 看谁
 const (
-	ConditionTargetService = "service"
-	ConditionTargetPod     = "pod"
-	ConditionTargetNode    = "node"
-	ConditionTargetHost    = "host" // 对外的域名（探测的对象）
+	ConditionTargetService    = "service"
+	ConditionTargetPod        = "pod"
+	ConditionTargetNode       = "node"
+	ConditionTargetHost       = "host"        // 对外的域名（探测的对象）
+	ConditionTargetErrorGroup = "error_group" // 一种错误（名字是指纹）
 )
 
 // 过线的方向
@@ -48,6 +50,8 @@ type ConditionMetricSpec struct {
 	Source     string `json:"source"`
 	TargetKind string `json:"targetKind"`
 	Unit       string `json:"unit"`
+	// WindowSeconds 数次数的一段时间（错误次数用）；0 = 看当前值
+	WindowSeconds int `json:"windowSeconds,omitempty"`
 }
 
 // ConditionMetrics 条件能看的指标（允许名单，只在这里有一份；规格的枚举与它一致，判断与「现在」一列按它取值）
@@ -63,6 +67,9 @@ var ConditionMetrics = []ConditionMetricSpec{
 	{Key: "node.temperature", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitCelsius},
 	{Key: "probe.consecutive_failures", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitCount},
 	{Key: "probe.cert_days_left", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitDays},
+	{Key: "error_group.count_5m", Source: ConditionSourceErrorGroup, TargetKind: ConditionTargetErrorGroup, Unit: UnitCount, WindowSeconds: 300},
+	{Key: "error_group.count_15m", Source: ConditionSourceErrorGroup, TargetKind: ConditionTargetErrorGroup, Unit: UnitCount, WindowSeconds: 900},
+	{Key: "error_group.count_1h", Source: ConditionSourceErrorGroup, TargetKind: ConditionTargetErrorGroup, Unit: UnitCount, WindowSeconds: 3600},
 }
 
 // ConditionMetricOf 指标的说明；不在允许名单里返回 false
@@ -95,10 +102,10 @@ var (
 
 // ConditionTarget 看谁
 type ConditionTarget struct {
-	Kind string `json:"kind"` // service / pod / node / host
-	// Namespace service、pod 必填；node、host 为空
+	Kind string `json:"kind"` // service / pod / node / host / error_group
+	// Namespace service、pod 必填；node、host、error_group 为空
 	Namespace string `json:"namespace"`
-	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）
+	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）；error_group：错误的指纹（必填）
 	Name string `json:"name"`
 }
 
@@ -244,6 +251,10 @@ func (in ConditionInput) Validate() error {
 	case ConditionTargetHost:
 		if in.Target.Namespace != "" || in.Target.Name == "" {
 			return bad("域名要给名字、不带命名空间")
+		}
+	case ConditionTargetErrorGroup:
+		if in.Target.Namespace != "" || !ValidErrorFingerprint(in.Target.Name) {
+			return bad("错误要给指纹（16 位十六进制）、不带命名空间")
 		}
 	}
 	if err := command.ValidateTarget(in.Target.Namespace, in.Target.Name); err != nil {

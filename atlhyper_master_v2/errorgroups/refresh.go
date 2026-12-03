@@ -118,6 +118,7 @@ func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
 	s.mu.Lock()
 	s.watermark[clusterID] = end
 	s.mu.Unlock()
+	s.recordRecent(clusterID, start, end, res.Groups)
 	return nil
 }
 

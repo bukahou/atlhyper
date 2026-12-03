@@ -75,6 +75,9 @@ const (
 	MaxErrorGroupsWindow = 7 * 24 * time.Hour
 	MaxErrorBaselineDays = 7
 	MaxErrorSamples      = 10
+	// 指定分桶宽度时：最细 1 分钟，最多 2100 个桶（7 天按 5 分钟是 2016 个）
+	MinErrorStepSeconds = 60
+	MaxErrorStepBuckets = 2100
 )
 
 // TraceSortDurationDesc 链路列表按耗时倒序；不填按时间倒序
@@ -161,6 +164,8 @@ type QueryTracesParams struct {
 	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
 	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）
+	// StepSeconds 分桶的宽度（只在 group + series 时可给，告警条件回放按它数一段时间里的次数）；0 = 按时间范围自动定
+	StepSeconds int `json:"step_seconds,omitempty"`
 	// TraceID genai_call / genai_content：哪一条链路
 	TraceID string `json:"trace_id,omitempty"`
 }
@@ -230,6 +235,17 @@ func (p QueryTracesParams) validateErrorGroups() error {
 	}
 	if p.Samples < 0 || p.Samples > MaxErrorSamples {
 		return fmt.Errorf("samples 须在 0–%d 之间，收到 %d", MaxErrorSamples, p.Samples)
+	}
+	if p.StepSeconds != 0 {
+		if !p.Group || !p.Series {
+			return errors.New("step_seconds 只能与 group、series 一起给")
+		}
+		if p.StepSeconds < MinErrorStepSeconds || p.StepSeconds%MinErrorStepSeconds != 0 {
+			return fmt.Errorf("step_seconds 须是 %d 的整数倍，收到 %d", MinErrorStepSeconds, p.StepSeconds)
+		}
+		if end.Sub(start)/(time.Duration(p.StepSeconds)*time.Second) > MaxErrorStepBuckets {
+			return fmt.Errorf("按 step_seconds 分桶最多 %d 个", MaxErrorStepBuckets)
+		}
 	}
 	return nil
 }

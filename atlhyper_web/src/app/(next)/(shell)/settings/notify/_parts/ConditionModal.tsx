@@ -17,11 +17,12 @@ import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { toConditionInput } from "./condition-input";
 import { ConditionPreviewLine } from "./ConditionPreviewLine";
+import { ErrorGroupPicker } from "./ErrorGroupPicker";
 
 type Kind = ConditionTarget["kind"];
-const KINDS: Kind[] = ["service", "pod", "node", "host"];
+const KINDS: Kind[] = ["service", "pod", "node", "host", "error_group"];
 /** 不带命名空间的对象 */
-const CLUSTER_WIDE: Kind[] = ["node", "host"];
+const CLUSTER_WIDE: Kind[] = ["node", "host", "error_group"];
 
 export function ConditionModal({ editing, onClose }: { editing: AlertCondition | null; onClose: () => void }) {
   const { t } = useI18n();
@@ -86,8 +87,15 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
             <input className="input mono" value={draft.target.namespace} onChange={(e) => setTarget({ namespace: e.target.value.trim() })} />
           </Field>
         )}
-        <Field label={{ service: m.serviceName, pod: m.workload, node: m.nodeName, host: m.host }[kind]} hint={{ service: undefined, pod: m.workloadHint, node: m.nodeHint, host: m.hostHint }[kind]}>
-          <input className="input mono" value={draft.target.name} onChange={(e) => setTarget({ name: e.target.value.trim() })} />
+        <Field
+          label={{ service: m.serviceName, pod: m.workload, node: m.nodeName, host: m.host, error_group: m.errorGroup }[kind]}
+          hint={{ service: undefined, pod: m.workloadHint, node: m.nodeHint, host: m.hostHint, error_group: m.errorGroupHint }[kind]}
+        >
+          {kind === "error_group" ? (
+            <ErrorGroupPicker value={draft.target.name} onChange={(name) => setTarget({ name })} />
+          ) : (
+            <input className="input mono" value={draft.target.name} onChange={(e) => setTarget({ name: e.target.value.trim() })} />
+          )}
         </Field>
       </div>
       <div className="pform three">

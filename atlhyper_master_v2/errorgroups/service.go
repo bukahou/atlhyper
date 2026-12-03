@@ -37,7 +37,8 @@ type Service struct {
 	now       func() time.Time
 
 	mu        sync.Mutex
-	watermark map[string]time.Time // 各集群已经刷新到的时刻（库里另存一份，重启后从库里接着刷）
+	watermark map[string]time.Time  // 各集群已经刷新到的时刻（库里另存一份，重启后从库里接着刷）
+	recent    map[string]*recentLog // 各集群最近一小时每次刷新的次数（告警条件数次数用，只在内存里）
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -47,7 +48,7 @@ type Service struct {
 // NewErrorGroupService 创建错误合并服务
 func NewErrorGroupService(repo database.ErrorGroupRepository, cmds CommandRunner, agents AgentLister, incidents IncidentReader, snaps SnapshotReader) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Service{repo: repo, agents: agents, incidents: incidents, snaps: snaps, now: time.Now, watermark: map[string]time.Time{}, ctx: ctx, cancel: cancel}
+	s := &Service{repo: repo, agents: agents, incidents: incidents, snaps: snaps, now: time.Now, watermark: map[string]time.Time{}, recent: map[string]*recentLog{}, ctx: ctx, cancel: cancel}
 	s.query = newAgentQuery(cmds, func() time.Time { return s.now() })
 	return s
 }
@@ -283,7 +284,7 @@ var detailBudget = 25 * time.Second
 
 // Detail 一种错误：次数与曲线、出错的请求有什么共同点、出错的位置、样例、日志、以前出现过的几回
 func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupDetail, error) {
-	if !validFingerprint(q.Fingerprint) {
+	if !model.ValidErrorFingerprint(q.Fingerprint) {
 		return nil, model.ErrErrorGroupNotFound
 	}
 	ctx, cancel := context.WithTimeout(ctx, detailBudget)
@@ -416,7 +417,7 @@ func (s *Service) killsIn(clusterID, namespace string, from, to time.Time) []mod
 
 // MarkKnown 标为已知
 func (s *Service) MarkKnown(ctx context.Context, clusterID, fingerprint, actor string) error {
-	if !validFingerprint(fingerprint) {
+	if !model.ValidErrorFingerprint(fingerprint) {
 		return model.ErrErrorGroupNotFound
 	}
 	ok, err := s.repo.SetKnown(ctx, clusterID, fingerprint, actor, s.now())

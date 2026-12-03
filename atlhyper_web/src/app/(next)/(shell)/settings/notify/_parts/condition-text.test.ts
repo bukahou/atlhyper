@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { targetText, valueText, whatText, type ConditionCopy } from "./condition-text";
 
 const copy: ConditionCopy = {
-  target: { service: "服务 {ns}/{name}", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}" },
+  target: { service: "服务 {ns}/{name}", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}", errorGroup: "一种错误 {name}" },
   metrics: { "service.error_rate": "错误率" },
   units: { percent: "%", ms: " ms", rps: " 次/秒", celsius: " ℃", count: " 次", days: " 天" },
   ops: { gt: "高于", lt: "低于" },

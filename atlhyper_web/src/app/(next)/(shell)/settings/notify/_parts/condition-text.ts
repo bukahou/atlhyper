@@ -5,7 +5,7 @@ import type { AlertCondition, ConditionTarget, ConditionUnit } from "@/api/condi
 import { fill } from "@/ui/format/template";
 
 export interface ConditionCopy {
-  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string };
+  target: { service: string; podAll: string; podWorkload: string; nodeAll: string; node: string; host: string; errorGroup: string };
   metrics: Record<string, string>;
   units: Record<ConditionUnit, string>;
   ops: { gt: string; lt: string };
@@ -29,6 +29,8 @@ export function targetText(t: ConditionTarget, copy: Pick<ConditionCopy, "target
       return t.name ? fill(copy.target.node, { name: t.name }) : copy.target.nodeAll;
     case "host":
       return fill(copy.target.host, { name: t.name });
+    case "error_group":
+      return fill(copy.target.errorGroup, { name: t.name });
   }
 }
 

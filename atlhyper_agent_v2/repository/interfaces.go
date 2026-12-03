@@ -196,6 +196,7 @@ type ErrorGroupsQuery struct {
 	BaselineDays                  int  // 再查过去几天同一时段的次数（0 = 不查）
 	Samples                       int  // 每个分组带几条样例（至少 1）
 	Limit                         int  // 最多几种（按次数从多到少）
+	StepSeconds                   int  // 分桶宽度；0 = 按时间范围自动定（约 60 个桶）
 }
 
 // LogQueryOptions 日志查询选项

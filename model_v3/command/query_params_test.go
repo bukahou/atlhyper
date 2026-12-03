@@ -38,6 +38,7 @@ func TestParseParams_WrongTypeFails(t *testing.T) {
 }
 
 var hourWindow = TimeWindow{StartTime: "2026-01-02T03:00:00Z", EndTime: "2026-01-02T04:00:00Z"}
+var weekWindow = TimeWindow{StartTime: "2026-01-01T00:00:00Z", EndTime: "2026-01-08T00:00:00Z"}
 
 func TestQueryTracesParams_Validate(t *testing.T) {
 	cases := []struct {
@@ -62,6 +63,10 @@ func TestQueryTracesParams_Validate(t *testing.T) {
 		{"error_groups 一小时", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow}, true},
 		{"error_groups 超过 7 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: TimeWindow{StartTime: "2026-01-01T00:00:00Z", EndTime: "2026-01-08T00:00:01Z"}}, false},
 		{"error_groups 指定一种缺 operation", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a"}, false},
+		{"error_groups 指定分桶宽度", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: weekWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 300}, true},
+		{"error_groups 分桶宽度不带 group", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Series: true, StepSeconds: 60}, false},
+		{"error_groups 分桶宽度不是整分钟", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 90}, false},
+		{"error_groups 分桶太多", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: weekWindow, Group: true, Series: true, Service: "a", Operation: "b", StepSeconds: 60}, false},
 		{"error_groups 指定一种（类型为空）", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Group: true, Service: "a", Operation: "GET /"}, true},
 		{"error_groups 过去 8 天", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, BaselineDays: 8}, false},
 		{"error_groups 样例 11 条", QueryTracesParams{SubAction: TraceErrorGroups, TimeWindow: hourWindow, Samples: 11}, false},

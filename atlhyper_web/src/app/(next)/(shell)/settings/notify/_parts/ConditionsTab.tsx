@@ -102,7 +102,8 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
                     {cond.incidentId && <Link className="sm" href={paths.incident(cond.incidentId)}>{c.openIncident}</Link>}
                   </span>
                 ),
-                target: targetText(cond.target, c),
+                target:
+                  cond.target.kind === "error_group" ? <Link href={paths.error(cond.target.name)}>{targetText(cond.target, c)}</Link> : targetText(cond.target, c),
                 what: whatText(cond, c, duration),
                 sev: <Tag tone={SEVERITY_TONE[cond.severity] ?? ""}>{sev[cond.severity] ?? cond.severity}</Tag>,
                 now: now(cond),

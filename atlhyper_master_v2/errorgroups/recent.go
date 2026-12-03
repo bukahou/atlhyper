@@ -1,0 +1,128 @@
+package errorgroups
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+)
+
+const (
+	// recentKeep 内存里留多久的刷新结果（告警条件数次数最长看 1 小时）
+	recentKeep = time.Hour
+	// recentStale 「已刷新到」比现在早这么多以上就不给次数（Agent 离线、刷新停了）；正常时晚 refreshLag 加不到一分钟
+	recentStale = refreshLag + 3*refreshEvery
+)
+
+type recentEntry struct {
+	service, namespace string
+	count              int64
+}
+
+// recentChunk 一次刷新的一段 [start, end) 里各种错误的次数
+type recentChunk struct {
+	start, end time.Time
+	counts     map[string]recentEntry // 指纹 → 次数与所属服务
+}
+
+// recentLog 一个集群最近的刷新结果；since 之前没有（刚启动或中间断过）
+type recentLog struct {
+	since, until time.Time
+	chunks       []recentChunk
+}
+
+// recordRecent 刷新成功后记下这一段各种错误的次数；和上一段接不上（中间有一段没查）时从这一段重新算；丢掉超过 recentKeep 的
+func (s *Service) recordRecent(clusterID string, start, end time.Time, groups []apm.ErrorGroupStat) {
+	c := recentChunk{start: start, end: end, counts: make(map[string]recentEntry, len(groups))}
+	for i := range groups {
+		g := &groups[i]
+		fp := Fingerprint(g.ErrorGroupKey)
+		e := c.counts[fp]
+		e.service, e.namespace, e.count = g.Service, g.Namespace, e.count+g.Count
+		c.counts[fp] = e
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.recent[clusterID]
+	if l == nil || !l.until.Equal(start) {
+		l = &recentLog{since: start}
+		s.recent[clusterID] = l
+	}
+	l.chunks, l.until = append(l.chunks, c), end
+	cut := end.Add(-recentKeep)
+	i := 0
+	for i < len(l.chunks) && !l.chunks[i].end.After(cut) {
+		i++
+	}
+	if i > 0 {
+		l.chunks = append([]recentChunk(nil), l.chunks[i:]...)
+		l.since = l.chunks[0].start
+	}
+}
+
+// RecentErrorCount 一种错误在「已刷新到」之前 window 里出现的次数（每分钟刷新，比现在晚约 2 分钟）。
+// 覆盖不到整个 window（刚启动、中间断过）或刷新停了时 ok = false；这段时间没出现时是 0，服务取库里记的；库里也没有这一种时 ok = false
+func (s *Service) RecentErrorCount(ctx context.Context, clusterID, fingerprint string, window time.Duration) (model.ErrorRecentCount, bool, error) {
+	var out model.ErrorRecentCount
+	s.mu.Lock()
+	l := s.recent[clusterID]
+	if l == nil || s.now().Sub(l.until) > recentStale || l.until.Add(-window).Before(l.since) {
+		s.mu.Unlock()
+		return out, false, nil
+	}
+	from, found := l.until.Add(-window), false
+	for _, c := range l.chunks {
+		if !c.end.After(from) {
+			continue
+		}
+		if e, ok := c.counts[fingerprint]; ok {
+			out.Service, out.Namespace, out.Count, found = e.service, e.namespace, out.Count+e.count, true
+		}
+	}
+	s.mu.Unlock()
+	if found {
+		return out, true, nil
+	}
+	st, ok, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
+	if err != nil {
+		return out, false, fmt.Errorf("读错误种类: %w", err)
+	}
+	if !ok {
+		return out, false, nil
+	}
+	out.Service, out.Namespace = st.Service, st.Namespace
+	return out, true, nil
+}
+
+// ErrorCountSeries 一种错误在 [from, to) 里按 step 分桶的次数（告警条件回放用）。
+// 没有这一种时返回 model.ErrErrorGroupNotFound；Agent 没按要求的宽度分桶（旧版 Agent）时返回错误
+func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint string, from, to time.Time, step time.Duration) (*model.ErrorCountSeries, error) {
+	if !model.ValidErrorFingerprint(fingerprint) {
+		return nil, model.ErrErrorGroupNotFound
+	}
+	key, _, err := s.lookupKey(ctx, clusterID, fingerprint, from, to)
+	if err != nil {
+		return nil, err
+	}
+	stepSeconds := int(step / time.Second)
+	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(from, to), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Group: true,
+		Series: true, Samples: 1, Limit: 1, StepSeconds: stepSeconds,
+	}, pageCacheTTL)
+	if err != nil {
+		return nil, err
+	}
+	if res.StepSeconds != stepSeconds {
+		return nil, fmt.Errorf("Agent 没按 %d 秒分桶（收到 %d 秒），需要更新 Agent", stepSeconds, res.StepSeconds)
+	}
+	out := &model.ErrorCountSeries{From: res.From, StepSeconds: res.StepSeconds}
+	if len(res.Groups) > 0 {
+		out.Buckets = res.Groups[0].Buckets
+	} else {
+		out.Buckets = make([]int64, bucketsBetween(res.From, res.To, res.StepSeconds))
+	}
+	return out, nil
+}

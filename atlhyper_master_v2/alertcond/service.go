@@ -29,7 +29,8 @@ type Service struct {
 
 	cmds       CommandRunner // 回放用的历史查询；nil = 回放不了
 	cmdTimeout time.Duration
-	probes     ProbeReader // 探测条件的读数与回放；nil = 探测条件没有数据
+	probes     ProbeReader  // 探测条件的读数与回放；nil = 探测条件没有数据
+	errors     ErrorCounter // 错误条件的读数与回放；nil = 错误条件没有数据
 
 	ctx    context.Context
 	cancel context.CancelFunc
