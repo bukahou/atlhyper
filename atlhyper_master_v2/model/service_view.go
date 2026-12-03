@@ -171,6 +171,15 @@ const (
 type ServiceMapView struct {
 	Nodes []ServiceMapNode `json:"nodes"`
 	Edges []ServiceMapEdge `json:"edges"`
+	// Hosts 按 K8s 节点归组的服务（「显示所在节点」用）：有异常的服务多的节点在前
+	Hosts []ServiceMapHost `json:"hosts"`
+}
+
+// ServiceMapHost 一个 K8s 节点与跑在它上面的服务
+type ServiceMapHost struct {
+	Node       string   `json:"node"`
+	ServiceIDs []string `json:"serviceIds"` // 方块的 id
+	Troubled   int      `json:"troubled"`   // 其中状态不是正常（warn / crit）的个数
 }
 
 // ServiceMapNode 一个方块
@@ -187,6 +196,8 @@ type ServiceMapNode struct {
 	Status   ViewStatus `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号，否则为空串
 	IncidentID string `json:"incidentId"`
+	// NodeNames 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
+	NodeNames []string `json:"nodeNames"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）

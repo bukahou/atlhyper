@@ -6436,8 +6436,17 @@ export interface components {
             events: components["schemas"]["EventLog"][];
         };
         ServiceMapView: {
+            /** @description 按 K8s 节点归组的服务（「显示所在节点」用），有异常的服务多的节点在前 */
+            hosts: {
+                node: string;
+                serviceIds: string[];
+                /** @description 其中状态不是正常（warn / crit）的个数 */
+                troubled: number;
+            }[];
             /** @description 按层（entry → edge → app → data）再按名字排 */
             nodes: {
+                /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
+                nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */
                 incidentId: string;
                 id: string;

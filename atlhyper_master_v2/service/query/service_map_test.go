@@ -106,3 +106,38 @@ func TestMarkIncidentPath(t *testing.T) {
 		t.Errorf("出事的那条路径（入口一路到源头，不含源头往下的）：%v", path)
 	}
 }
+
+// 每个服务带上 Pod 落在哪些节点（按 Service 选择器认 Pod），并按节点归组：有异常的服务多的节点在前
+func TestServiceMap_Hosts(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "web"}, Selector: map[string]string{"app": "web"}},
+			{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "api"}, Selector: map[string]string{"app": "api"}},
+		},
+		Pods: []cluster.Pod{
+			{Summary: cluster.PodSummary{Namespace: "shop", Name: "web-1", NodeName: "n2"}, Labels: map[string]string{"app": "web"}},
+			{Summary: cluster.PodSummary{Namespace: "shop", Name: "web-2", NodeName: "n1"}, Labels: map[string]string{"app": "web"}},
+			{Summary: cluster.PodSummary{Namespace: "shop", Name: "api-1", NodeName: "n1"}, Labels: map[string]string{"app": "api"}},
+		},
+		OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{
+			{Id: "shop/web", Name: "web", Namespace: "shop", Type: "service"},
+			{Id: "shop/api", Name: "api", Namespace: "shop", Type: "service"},
+			{Id: "postgresql:orders", Name: "orders", Type: "database"},
+		}}},
+	}
+	risks := map[string]*aiops.EntityRisk{aiops.EntityKey("shop", "service", "api"): {RFinal: 0.9, RiskLevel: "critical"}}
+	v := serviceMap(snap, risks)
+	nodes := map[string][]string{}
+	for _, n := range v.Nodes {
+		nodes[n.ID] = n.NodeNames
+	}
+	if got := nodes["shop/web"]; len(got) != 2 || got[0] != "n1" || got[1] != "n2" {
+		t.Errorf("web 落在 n1、n2（排序）：%v", got)
+	}
+	if got := nodes["postgresql:orders"]; got == nil || len(got) != 0 {
+		t.Errorf("数据库没有节点：空数组 %v", got)
+	}
+	if len(v.Hosts) != 2 || v.Hosts[0].Node != "n1" || len(v.Hosts[0].ServiceIDs) != 2 || v.Hosts[0].Troubled != 1 || v.Hosts[1].Node != "n2" {
+		t.Errorf("按节点归组、有异常的多的在前：%+v", v.Hosts)
+	}
+}

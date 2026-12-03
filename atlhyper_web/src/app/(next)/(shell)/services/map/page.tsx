@@ -11,7 +11,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { insightQuery } from "@/queries/insight";
 import { serviceMapQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { UiLink } from "@/ui/primitives/basic";
+import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -20,6 +20,7 @@ import { paths } from "@/ui/paths";
 import { MapCanvas } from "./_parts/MapCanvas";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { MapSide } from "./_parts/MapSide";
+import { MapHosts } from "./_parts/MapHosts";
 
 export default function ServiceMapPage() {
   const { t } = useI18n();
@@ -34,6 +35,10 @@ export default function ServiceMapPage() {
   const nodes = query.data?.nodes ?? [];
   const fallback = (nodes.find((n) => n.kind === "service" && (n.status.tone === "crit" || n.status.tone === "warn")) ?? nodes.find((n) => n.kind === "service"))?.id ?? "";
   const selected = picked || fallback;
+  // 「显示所在节点」默认关；点一个节点时图上标出它上面的服务
+  const [showHosts, setShowHosts] = useState(false);
+  const [host, setHost] = useState("");
+  const highlight = new Set(showHosts ? (query.data?.hosts.find((x) => x.node === host)?.serviceIds ?? []) : []);
   return (
     <main className="content">
       <PageHeader
@@ -58,13 +63,15 @@ export default function ServiceMapPage() {
         <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.nodes.length === 0} empty={g.empty}>
           {(d) => (
             <>
-              <MapCanvas graph={d} selected={selected} onSelect={setPicked} />
+              <MapCanvas graph={d} selected={selected} onSelect={setPicked} highlight={highlight} />
               <div className="legend" style={{ padding: "0 16px 14px" }}>
                 <span><i />{g.legend.ok}</span>
                 <span><i className="warn" />{g.legend.warn}</span>
                 <span><i className="crit" />{g.legend.crit}</span>
                 <span className="mut2">{g.legend.hint}</span>
+                <Btn small onClick={() => setShowHosts((v) => !v)}>{showHosts ? g.hosts.hide : g.hosts.show}</Btn>
               </div>
+              {showHosts && <MapHosts graph={d} picked={host} onPick={setHost} />}
             </>
           )}
         </QueryBlock>
