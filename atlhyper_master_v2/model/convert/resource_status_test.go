@@ -26,7 +26,10 @@ func TestServiceStatus(t *testing.T) {
 		"一个都没就绪":  {svcWith(sel, backends(0, 2)), model.ViewStatus{Tone: model.ToneCrit, Code: "no_ready"}},
 		"选不到 Pod": {svcWith(sel, backends(0, 0)), model.ViewStatus{Tone: model.ToneWarn, Code: "no_pods"}},
 		"没有选择器":   {svcWith(nil, nil), model.ViewStatus{Tone: model.ToneOK, Code: "no_selector"}},
-		"没有后端信息":  {svcWith(sel, nil), model.ViewStatus{Tone: model.ToneUnknown, Code: "unknown"}},
+		"没有选择器、手配端点都就绪": {svcWith(nil, backends(2, 2)), model.ViewStatus{Tone: model.ToneOK, Code: "ready"}},
+		"没有选择器、手配端点没就绪": {svcWith(nil, backends(0, 1)), model.ViewStatus{Tone: model.ToneCrit, Code: "no_ready"}},
+		"没有选择器、没有端点":    {svcWith(nil, backends(0, 0)), model.ViewStatus{Tone: model.ToneOK, Code: "no_selector"}},
+		"没有后端信息":        {svcWith(sel, nil), model.ViewStatus{Tone: model.ToneUnknown, Code: "unknown"}},
 	} {
 		if got := ServiceStatus(&c.svc); got != c.want {
 			t.Errorf("%s：%+v", name, got)
