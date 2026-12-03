@@ -4663,20 +4663,20 @@ export interface components {
         };
         ConditionTarget: {
             kind: components["schemas"]["ConditionTargetKind"];
-            /** @description service、pod 必填；node、host 为空 */
+            /** @description service、pod 必填；node、host、error_group 为空 */
             namespace: string;
-            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名 */
+            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名；error_group：错误的指纹 */
             name: string;
         };
         /**
-         * @description metric = 快照里的当前值；probe = 从外面探测
+         * @description metric = 快照里的当前值；probe = 从外面探测；error_group = 某一种错误的次数
          * @enum {string}
          */
-        ConditionSource: "metric" | "probe";
+        ConditionSource: "metric" | "probe" | "error_group";
         /** @enum {string} */
-        ConditionTargetKind: "service" | "pod" | "node" | "host";
+        ConditionTargetKind: "service" | "pod" | "node" | "host" | "error_group";
         /** @enum {string} */
-        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature" | "probe.consecutive_failures" | "probe.cert_days_left";
+        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature" | "probe.consecutive_failures" | "probe.cert_days_left" | "error_group.count_5m" | "error_group.count_15m" | "error_group.count_1h";
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius" | "count" | "days";
         /**
@@ -5672,6 +5672,8 @@ export interface components {
                     source: components["schemas"]["ConditionSource"];
                     targetKind: components["schemas"]["ConditionTargetKind"];
                     unit: components["schemas"]["ConditionUnit"];
+                    /** @description 数次数的一段时间（错误次数用）；看当前值的指标没有 */
+                    windowSeconds?: number;
                 }[];
                 forSeconds: number[];
                 severities: ("medium" | "high" | "critical")[];

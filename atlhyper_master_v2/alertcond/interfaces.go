@@ -40,6 +40,14 @@ type ProbeReader interface {
 	ProbeSeriesSince(ctx context.Context, clusterID, host string, since, bucket time.Duration) (*model.ProbeSeries, error)
 }
 
+// ErrorCounter 一种错误（S4 的指纹）的次数：最近一段（每轮判断）与按格的历史（回放）；errorgroups.Service 满足
+type ErrorCounter interface {
+	// RecentErrorCount 数不了（刚启动、刷新停了、没有这一种）时 ok = false
+	RecentErrorCount(ctx context.Context, clusterID, fingerprint string, window time.Duration) (model.ErrorRecentCount, bool, error)
+	// ErrorCountSeries 没有这一种时返回 model.ErrErrorGroupNotFound
+	ErrorCountSeries(ctx context.Context, clusterID, fingerprint string, from, to time.Time, step time.Duration) (*model.ErrorCountSeries, error)
+}
+
 // SnapshotReader 集群快照
 type SnapshotReader interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)

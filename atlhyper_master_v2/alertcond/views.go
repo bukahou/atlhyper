@@ -2,7 +2,9 @@ package alertcond
 
 import (
 	"context"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -11,12 +13,16 @@ import (
 // SetProbes 接上探测的最新状态与分桶结果；没接上时探测条件没有读数、回放不了
 func (s *Service) SetProbes(p ProbeReader) { s.probes = p }
 
+// SetErrors 接上错误的次数；没接上时错误条件没有读数、回放不了
+func (s *Service) SetErrors(e ErrorCounter) { s.errors = e }
+
 // readingViews 一轮里按集群缓存各来源的原料：快照与主体映射、探测状态。
 // 同一集群的多条条件只取一次；探测状态只在有条件用到时才取
 type readingViews struct {
 	ctx    context.Context
 	snaps  SnapshotReader
 	probes ProbeReader
+	errors ErrorCounter
 	cache  map[string]*clusterView
 }
 
@@ -28,7 +34,7 @@ type clusterView struct {
 }
 
 func (s *Service) newViews(ctx context.Context) *readingViews {
-	return &readingViews{ctx: ctx, snaps: s.snaps, probes: s.probes, cache: map[string]*clusterView{}}
+	return &readingViews{ctx: ctx, snaps: s.snaps, probes: s.probes, errors: s.errors, cache: map[string]*clusterView{}}
 }
 
 func (v *readingViews) of(clusterID string) *clusterView {
@@ -64,10 +70,34 @@ func (v *readingViews) probeStatuses(clusterID string, cv *clusterView) []model.
 // readings 这条条件对象现在的值（按对象类别取对应来源）
 func (v *readingViews) readings(c *model.AlertCondition) []reading {
 	cv := v.of(c.ClusterID)
-	if c.Target.Kind == model.ConditionTargetHost {
+	switch c.Target.Kind {
+	case model.ConditionTargetHost:
 		return probeReadings(v.probeStatuses(c.ClusterID, cv), cv.snap, c.Target, c.Metric)
+	case model.ConditionTargetErrorGroup:
+		return v.errorReadings(c)
 	}
 	return readings(cv.snap, c.Target, c.Metric)
+}
+
+// errorReadings 一种错误在指标的时间段里出现的次数（没出现是 0）；读数落在这种错误所属的服务上。数不了时没有读数
+func (v *readingViews) errorReadings(c *model.AlertCondition) []reading {
+	spec, ok := model.ConditionMetricOf(c.Metric)
+	if !ok || spec.WindowSeconds <= 0 || v.errors == nil {
+		return nil
+	}
+	n, ok, err := v.errors.RecentErrorCount(v.ctx, c.ClusterID, c.Target.Name, time.Duration(spec.WindowSeconds)*time.Second)
+	if err != nil {
+		log.Warn("读错误次数失败，这一轮这条条件没有数据", "condition", c.ID, "err", err)
+		return nil
+	}
+	if !ok {
+		return nil
+	}
+	r := reading{entityKey: aiops.EntityKey("", "error_group", c.Target.Name), kind: "error_group", name: c.Target.Name, value: float64(n.Count)}
+	if n.Service != "" {
+		r.entityKey, r.kind, r.namespace, r.name = aiops.EntityKey(n.Namespace, "service", n.Service), "service", n.Namespace, n.Service
+	}
+	return []reading{r}
 }
 
 // verdict 这条条件现在的判断（事件主体 = 最过线对象所属的工作负载，或对象自身）

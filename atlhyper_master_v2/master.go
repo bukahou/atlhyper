@@ -265,6 +265,7 @@ func NewMaster() (*Master, error) {
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
+	conditions.SetErrors(errorGroups) // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
 
 	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{

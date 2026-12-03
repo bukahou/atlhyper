@@ -208,3 +208,33 @@ type ErrorGroupDetail struct {
 	Episodes    []ErrorEpisodeView `json:"episodes"`
 	Locks       ErrorDetailLocks   `json:"locks"`
 }
+
+// ErrorFingerprintLen 一种错误的指纹：sha256 十六进制的前 16 位（errorgroups.Fingerprint 算出）
+const ErrorFingerprintLen = 16
+
+// ValidErrorFingerprint 指纹的写法对不对：16 位十六进制小写（地址里的指纹、告警条件的对象都按它判）
+func ValidErrorFingerprint(fp string) bool {
+	if len(fp) != ErrorFingerprintLen {
+		return false
+	}
+	for _, c := range fp {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
+}
+
+// ErrorRecentCount 一种错误最近一段时间出现的次数（告警条件每轮读）
+type ErrorRecentCount struct {
+	Service   string
+	Namespace string
+	Count     int64
+}
+
+// ErrorCountSeries 一种错误按格的次数（告警条件回放用）：第 i 格是 [From + i·Step, From + (i+1)·Step)
+type ErrorCountSeries struct {
+	From        time.Time
+	StepSeconds int
+	Buckets     []int64
+}

@@ -176,6 +176,9 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 		return nil, fmt.Errorf("error groups: from 要早于 to")
 	}
 	step := errorGroupStep(q.To.Sub(q.From))
+	if q.StepSeconds > 0 {
+		step = q.StepSeconds
+	}
 	from := q.From.UTC().Truncate(time.Duration(step) * time.Second)
 	to := q.To.UTC()
 	limit := q.Limit

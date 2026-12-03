@@ -95,7 +95,7 @@ func TestParseStack_Unknown(t *testing.T) {
 
 func TestFingerprint(t *testing.T) {
 	a := Fingerprint(apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"})
-	if len(a) != 16 || !validFingerprint(a) {
+	if len(a) != 16 || !model.ValidErrorFingerprint(a) {
 		t.Fatalf("16 位十六进制：%q", a)
 	}
 	if a != Fingerprint(apm.ErrorGroupKey{Service: "checkout", ErrorType: "TimeoutError", Operation: "POST /checkout"}) {
@@ -109,7 +109,7 @@ func TestFingerprint(t *testing.T) {
 		t.Error("类型为空的是另一种")
 	}
 	for _, bad := range []string{"", "ABCDEF0123456789", "0123456789abcde", "../../etc/passwd0"} {
-		if validFingerprint(bad) {
+		if model.ValidErrorFingerprint(bad) {
 			t.Errorf("%q 不是合格的指纹", bad)
 		}
 	}
