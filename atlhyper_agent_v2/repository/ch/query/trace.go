@@ -331,6 +331,7 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
 		       anyLast(ResourceAttributes['deployment.environment']) AS env,
+		       anyLast(ResourceAttributes['k8s.deployment.name']) AS workload,
 		       count() AS spanCount,
 		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
 		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
@@ -358,7 +359,7 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		var s apm.APMService
 		var qs []float64
 		if err := rows.Scan(
-			&s.Name, &s.Namespace, &s.Environment, &s.SpanCount, &s.ErrorCount,
+			&s.Name, &s.Namespace, &s.Environment, &s.Workload, &s.SpanCount, &s.ErrorCount,
 			&s.SuccessRate, &s.AvgDurationMs, &qs, &s.P50Ms, &s.P95Ms, &s.P99Ms, &s.RPS,
 		); err != nil {
 			skips.add(err)

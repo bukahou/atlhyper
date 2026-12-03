@@ -141,3 +141,19 @@ func TestServiceMap_Hosts(t *testing.T) {
 		t.Errorf("按节点归组、有异常的多的在前：%+v", v.Hosts)
 	}
 }
+
+// 链路服务名与 K8s 对象名不同（如带 -dev 后缀），但链路里标了 Deployment：照样带出节点
+func TestServiceMap_HostsByTracedWorkload(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		Pods:        []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "gateway-1-a", NodeName: "n3", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}}},
+		OTel: &cluster.OTelSnapshot{
+			APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}},
+			APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/gateway-dev", Name: "gateway-dev", Namespace: "shop", Type: "service"}}},
+		},
+	}
+	v := serviceMap(snap, nil)
+	if len(v.Nodes) != 1 || len(v.Nodes[0].NodeNames) != 1 || v.Nodes[0].NodeNames[0] != "n3" {
+		t.Errorf("按链路里标的 Deployment 找到节点：%+v", v.Nodes)
+	}
+}

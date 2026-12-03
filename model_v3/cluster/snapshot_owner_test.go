@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 )
 
 func TestPodsOwnedBy(t *testing.T) {
@@ -64,5 +65,34 @@ func TestSelectedBackends(t *testing.T) {
 	given := &ServiceBackends{Summary: BackendSummary{Ready: 9, Total: 9}}
 	if got := snap.SelectedBackends(&Service{Selector: map[string]string{"app": "api"}, Backends: given}); got != given {
 		t.Error("已有 EndpointSlice 信息时照用")
+	}
+}
+
+// 链路服务的 Pod：链路里标了 Deployment 的按它找（服务名与 K8s 对象名不同也对得上）；没标时退回同名 Service 的选择器，再退回同名的工作负载
+func TestServicePods(t *testing.T) {
+	s := &ClusterSnapshot{
+		ReplicaSets: []ReplicaSet{
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "batch-1", OwnerKind: "Deployment", OwnerName: "batch"}},
+		},
+		Pods: []Pod{
+			{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}},
+			{Summary: PodSummary{Namespace: "shop", Name: "web-a", OwnerKind: "ReplicaSet", OwnerName: "x"}, Labels: map[string]string{"app": "web"}},
+			{Summary: PodSummary{Namespace: "shop", Name: "batch-1-a", OwnerKind: "ReplicaSet", OwnerName: "batch-1"}},
+		},
+		Services: []Service{{Summary: ServiceSummary{Namespace: "shop", Name: "web"}, Selector: map[string]string{"app": "web"}}},
+		OTel:     &OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}}},
+	}
+	if pods := s.ServicePods("shop", "gateway-dev"); len(pods) != 1 || pods[0].Summary.Name != "gateway-1-a" {
+		t.Errorf("链路里标了 Deployment：%v", pods)
+	}
+	if pods := s.ServicePods("shop", "web"); len(pods) != 1 || pods[0].Summary.Name != "web-a" {
+		t.Errorf("退回同名 Service 的选择器：%v", pods)
+	}
+	if pods := s.ServicePods("shop", "batch"); len(pods) != 1 || pods[0].Summary.Name != "batch-1-a" {
+		t.Errorf("再退回同名的工作负载：%v", pods)
+	}
+	if pods := s.ServicePods("shop", "none"); pods != nil {
+		t.Errorf("对不上时为 nil（不知道）：%v", pods)
 	}
 }

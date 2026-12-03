@@ -73,7 +73,10 @@ func (s *Service) Targets(_ context.Context, clusterID, namespace, service strin
 	if err != nil {
 		return nil, err
 	}
-	pods := servicePods(snap, namespace, service)
+	var pods []*cluster.Pod
+	if snap != nil {
+		pods = snap.ServicePods(namespace, service) // 与服务列表、运行时同一个规则
+	}
 	if len(pods) == 0 {
 		out.Reason = "no_pods"
 		return out, nil
@@ -90,20 +93,6 @@ func (s *Service) Targets(_ context.Context, clusterID, namespace, service strin
 	sort.Slice(out.Pods, func(i, j int) bool { return out.Pods[i].Name < out.Pods[j].Name })
 	out.Instrumented = true
 	return out, nil
-}
-
-// servicePods 同名 K8s Service 的选择器选中的 Pod；没有这个 Service 或选择器为空时为空
-func servicePods(snap *cluster.ClusterSnapshot, namespace, service string) []*cluster.Pod {
-	if snap == nil {
-		return nil
-	}
-	for i := range snap.Services {
-		svc := &snap.Services[i]
-		if svc.Summary.Namespace == namespace && svc.Summary.Name == service {
-			return snap.PodsSelectedBy(namespace, svc.Selector)
-		}
-	}
-	return nil
 }
 
 func hasProfilePort(p *cluster.Pod) bool {

@@ -171,9 +171,11 @@ func (d *TraceDetail) FocusSpanID() string {
 // ============================================================
 
 type APMService struct {
-	Name          string  `json:"name"`
-	Namespace     string  `json:"namespace"`
-	Environment   string  `json:"environment,omitempty"`
+	Name        string `json:"name"`
+	Namespace   string `json:"namespace"`
+	Environment string `json:"environment,omitempty"`
+	// Workload 这个服务的 Pod 所属的 Deployment（采集器 k8sattributes 打的 k8s.deployment.name）；没打时为空
+	Workload      string  `json:"workload,omitempty"`
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"`

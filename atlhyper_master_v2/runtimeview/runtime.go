@@ -195,15 +195,10 @@ func deref(v *float64) float64 {
 	return *v
 }
 
-// TotalPods 这个服务的 Pod 数：快照里同名的 Deployment / StatefulSet / DaemonSet 拥有的 Pod（与服务详情认工作负载的规则一致）
+// TotalPods 这个服务的 Pod 数（按 ClusterSnapshot.ServicePods 认，与服务列表、依赖图、剖析同一个规则）
 func TotalPods(snap *cluster.ClusterSnapshot, namespace, name string) int {
 	if snap == nil {
 		return 0
 	}
-	for _, kind := range []string{"Deployment", "StatefulSet", "DaemonSet"} {
-		if pods, _ := snap.PodsOwnedBy(namespace, kind, name); len(pods) > 0 {
-			return len(pods)
-		}
-	}
-	return 0
+	return len(snap.ServicePods(namespace, name))
 }

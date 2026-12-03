@@ -60,11 +60,6 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		ts := &snap.OTel.APMTimeSeries[i]
 		series[ts.Namespace+"/"+ts.ServiceName] = ts
 	}
-	k8sSvc := map[string]*cluster.Service{}
-	for i := range snap.Services {
-		s := &snap.Services[i]
-		k8sSvc[s.Summary.Namespace+"/"+s.Summary.Name] = s
-	}
 
 	type ranked struct {
 		row  model.ServiceRow
@@ -76,7 +71,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		a := &snap.OTel.APMServices[i]
 		key := a.Namespace + "/" + a.Name
 		risk := risks[aiops.EntityKey(a.Namespace, "service", a.Name)]
-		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, k8sSvc[key]), risk)
+		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, a.Namespace, a.Name), risk)
 		r := ranked{row: row}
 		if risk != nil {
 			r.risk = risk.RFinal
@@ -110,7 +105,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	for _, s := range untracedServices(snap) {
 		ns, name := s.Summary.Namespace, s.Summary.Name
-		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, s), risks[aiops.EntityKey(ns, "service", name)]))
+		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, ns, name), risks[aiops.EntityKey(ns, "service", name)]))
 	}
 	for ns, n := range nsCount {
 		out.Facets.Namespaces = append(out.Facets.Namespaces, model.NamespaceFacet{Name: ns, Count: n})
@@ -150,17 +145,23 @@ func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSe
 	return row
 }
 
-// servicePods 同名 K8s Service 的选择器选中的 Pod 有几个、几个就绪；没有这个 Service 或它没有选择器时为 nil
-// servicePods 同名 K8s Service 后面的 Pod（与资源清单同一条规则：SelectedBackends，不算已结束的）
-func servicePods(snap *cluster.ClusterSnapshot, svc *cluster.Service) *model.ServicePods {
-	if svc == nil || !isK8sService(svc) {
+// servicePods 服务的 Pod 就绪数与总数（按 ClusterSnapshot.ServicePods 认，与依赖图、运行时、剖析同一个规则；已结束的 Pod 不算）；对不上时为 nil
+func servicePods(snap *cluster.ClusterSnapshot, namespace, name string) *model.ServicePods {
+	pods := snap.ServicePods(namespace, name)
+	if pods == nil {
 		return nil
 	}
-	b := snap.SelectedBackends(svc)
-	if b == nil {
-		return nil
+	out := &model.ServicePods{}
+	for _, p := range pods {
+		if p.IsSucceeded() || p.IsFailed() {
+			continue
+		}
+		out.Total++
+		if p.IsReady() {
+			out.Ready++
+		}
 	}
-	return &model.ServicePods{Ready: b.Summary.Ready, Total: b.Summary.Total}
+	return out
 }
 
 // isK8sService 带选择器的 K8s Service 才算服务：没有选择器的（ExternalName、手配 Endpoints）不指向集群里的 Pod
