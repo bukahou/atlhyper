@@ -6346,6 +6346,19 @@ export interface components {
             status: components["schemas"]["ViewStatus"];
         };
         ServiceDetailView: {
+            /** @description 每项有基线的指标平时的范围（基线 ± 3σ，与引擎判异常同一个阈值；已换成显示单位，下限不低于 0），按指标名排序 */
+            ranges: {
+                metric: string;
+                /** @enum {string} */
+                unit: "pct" | "ms" | "rps" | "count";
+                baseline: number;
+                low: number;
+                high: number;
+                /** @description 点数还不够（前 learnAfter 个点只学习不判异常），范围仅供参考 */
+                learning: boolean;
+                samples: number;
+                learnAfter: number;
+            }[];
             /** @description 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位） */
             abnormal: {
                 /** @description 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count） */

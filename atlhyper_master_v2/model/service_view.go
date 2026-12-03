@@ -71,6 +71,8 @@ type ServiceDetailView struct {
 	Events []EventLog `json:"events"`
 	// Abnormal 概览「不正常的指标」：引擎按基线判出的异常（值已换成显示单位）；没有时为空数组
 	Abnormal []ServiceAbnormalMetric `json:"abnormal"`
+	// Ranges 每项有基线的指标平时的范围（不只异常的），按指标名排序
+	Ranges []ServiceMetricRange `json:"ranges"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
 }
@@ -81,6 +83,19 @@ type ServiceAbnormalMetric struct {
 	Unit     string  `json:"unit"`
 	Current  float64 `json:"current"`
 	Baseline float64 `json:"baseline"`
+}
+
+// ServiceMetricRange 一项指标平时的范围：基线 ± 3σ（与引擎判异常同一个阈值），已换成显示单位，下限不低于 0
+type ServiceMetricRange struct {
+	Metric   string  `json:"metric"`
+	Unit     string  `json:"unit"`
+	Baseline float64 `json:"baseline"`
+	Low      float64 `json:"low"`
+	High     float64 `json:"high"`
+	// Learning 点数还不够（前 LearnAfter 个点只学习不判异常），范围仅供参考
+	Learning   bool  `json:"learning"`
+	Samples    int64 `json:"samples"`
+	LearnAfter int   `json:"learnAfter"`
 }
 
 // ServiceLatencyTarget 服务的延迟目标与它来自哪个域名

@@ -38,6 +38,9 @@ export const servicesZh = {
       title: "不正常的指标",
       aside: "与它平时（基线）比",
       line: "现在 {now}，平时 {usual}",
+      range: "平时在 {low} – {high}",
+      rangesTitle: "其余指标平时的范围",
+      learning: "还在学平时的样子（{n} / {of} 个点）",
       metrics: {
         apm_error_rate: "链路错误率",
         apm_p99_latency: "P99 延迟",

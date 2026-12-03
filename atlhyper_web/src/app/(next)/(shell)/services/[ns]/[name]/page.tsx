@@ -124,7 +124,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   if (tab === "profiles") return <ServiceProfiles namespace={ns} service={v.service.name} />;
   return (
     <>
-      <ServiceAbnormal items={v.abnormal} />
+      <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
       <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} />
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />
