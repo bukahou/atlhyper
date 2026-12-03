@@ -12,14 +12,18 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// 条件看什么（第一版只有指标；错误与从外面探测随对应的信号一起加）
-const ConditionSourceMetric = "metric"
+// 条件看什么：指标（快照里的当前值）、从外面探测（S1）
+const (
+	ConditionSourceMetric = "metric"
+	ConditionSourceProbe  = "probe"
+)
 
 // 看谁
 const (
 	ConditionTargetService = "service"
 	ConditionTargetPod     = "pod"
 	ConditionTargetNode    = "node"
+	ConditionTargetHost    = "host" // 对外的域名（探测的对象）
 )
 
 // 过线的方向
@@ -34,26 +38,31 @@ const (
 	UnitMs      = "ms"
 	UnitRPS     = "rps"
 	UnitCelsius = "celsius"
+	UnitCount   = "count"
+	UnitDays    = "days"
 )
 
-// ConditionMetricSpec 一项能看的指标：属于哪类对象、什么单位
+// ConditionMetricSpec 一项能看的指标：从哪来、属于哪类对象、什么单位
 type ConditionMetricSpec struct {
 	Key        string `json:"key"`
+	Source     string `json:"source"`
 	TargetKind string `json:"targetKind"`
 	Unit       string `json:"unit"`
 }
 
 // ConditionMetrics 条件能看的指标（允许名单，只在这里有一份；规格的枚举与它一致，判断与「现在」一列按它取值）
 var ConditionMetrics = []ConditionMetricSpec{
-	{Key: "service.error_rate", TargetKind: ConditionTargetService, Unit: UnitPercent},
-	{Key: "service.p95", TargetKind: ConditionTargetService, Unit: UnitMs},
-	{Key: "service.rps", TargetKind: ConditionTargetService, Unit: UnitRPS},
-	{Key: "pod.memory_limit_pct", TargetKind: ConditionTargetPod, Unit: UnitPercent},
-	{Key: "pod.cpu_limit_pct", TargetKind: ConditionTargetPod, Unit: UnitPercent},
-	{Key: "node.cpu", TargetKind: ConditionTargetNode, Unit: UnitPercent},
-	{Key: "node.memory", TargetKind: ConditionTargetNode, Unit: UnitPercent},
-	{Key: "node.disk", TargetKind: ConditionTargetNode, Unit: UnitPercent},
-	{Key: "node.temperature", TargetKind: ConditionTargetNode, Unit: UnitCelsius},
+	{Key: "service.error_rate", Source: ConditionSourceMetric, TargetKind: ConditionTargetService, Unit: UnitPercent},
+	{Key: "service.p95", Source: ConditionSourceMetric, TargetKind: ConditionTargetService, Unit: UnitMs},
+	{Key: "service.rps", Source: ConditionSourceMetric, TargetKind: ConditionTargetService, Unit: UnitRPS},
+	{Key: "pod.memory_limit_pct", Source: ConditionSourceMetric, TargetKind: ConditionTargetPod, Unit: UnitPercent},
+	{Key: "pod.cpu_limit_pct", Source: ConditionSourceMetric, TargetKind: ConditionTargetPod, Unit: UnitPercent},
+	{Key: "node.cpu", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.memory", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.disk", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitPercent},
+	{Key: "node.temperature", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitCelsius},
+	{Key: "probe.consecutive_failures", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitCount},
+	{Key: "probe.cert_days_left", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitDays},
 }
 
 // ConditionMetricOf 指标的说明；不在允许名单里返回 false
@@ -86,10 +95,10 @@ var (
 
 // ConditionTarget 看谁
 type ConditionTarget struct {
-	Kind string `json:"kind"` // service / pod / node
-	// Namespace service、pod 必填；node 为空
+	Kind string `json:"kind"` // service / pod / node / host
+	// Namespace service、pod 必填；node、host 为空
 	Namespace string `json:"namespace"`
-	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）
+	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）
 	Name string `json:"name"`
 }
 
@@ -159,9 +168,10 @@ type ConditionFire struct {
 
 // ConditionPreview 照这条条件回放过去 7 天会触发几次
 type ConditionPreview struct {
-	// Supported 这类指标有没有历史可回放（Pod 的历史要等采集器加上 kubelet 统计）
-	Supported bool            `json:"supported"`
-	Fires     []ConditionFire `json:"fires"`
+	// Supported 这类指标有没有历史可回放；不能回放时 UnsupportedReason 说为什么
+	Supported         bool            `json:"supported"`
+	UnsupportedReason string          `json:"unsupportedReason,omitempty"`
+	Fires             []ConditionFire `json:"fires"`
 	// FireCount 一共触发几次（Fires 最多列 MaxPreviewFires 条）
 	FireCount int `json:"fireCount"`
 	// EvaluatedPoints 判了多少个时间点；StepSeconds 每个点代表多长（历史按这个粒度取平均，比实时的判断粗）
@@ -170,6 +180,12 @@ type ConditionPreview struct {
 	// DaysBack 回放多少天
 	DaysBack int `json:"daysBack"`
 }
+
+// 回放不了的原因
+const (
+	PreviewNoPodHistory  = "pod_history"  // Pod 的历史要等采集器加上 kubelet 统计
+	PreviewNoCertHistory = "cert_history" // 证书剩余天数只有最新一次，没有历史
+)
 
 // 回放的天数与列出的触发条数上限
 const (
@@ -202,12 +218,12 @@ func (in ConditionInput) Validate() error {
 	if n := utf8.RuneCountInString(in.Name); n == 0 || n > maxConditionName {
 		return bad("名称要 1–%d 个字", maxConditionName)
 	}
-	if in.Source != ConditionSourceMetric {
-		return bad("source 只能是 metric")
-	}
 	spec, ok := ConditionMetricOf(in.Metric)
 	if !ok {
 		return bad("不认识的指标 %q", in.Metric)
+	}
+	if in.Source != spec.Source {
+		return bad("指标 %s 的 source 是 %s", in.Metric, spec.Source)
 	}
 	if in.Target.Kind != spec.TargetKind {
 		return bad("指标 %s 只能看 %s", in.Metric, spec.TargetKind)
@@ -224,6 +240,10 @@ func (in ConditionInput) Validate() error {
 	case ConditionTargetNode:
 		if in.Target.Namespace != "" {
 			return bad("节点没有命名空间")
+		}
+	case ConditionTargetHost:
+		if in.Target.Namespace != "" || in.Target.Name == "" {
+			return bad("域名要给名字、不带命名空间")
 		}
 	}
 	if err := command.ValidateTarget(in.Target.Namespace, in.Target.Name); err != nil {
@@ -278,6 +298,10 @@ func ConditionValueText(v float64, unit string) string {
 		return fmt.Sprintf("%.2f 次/秒", v)
 	case UnitCelsius:
 		return fmt.Sprintf("%.1f ℃", v)
+	case UnitCount:
+		return fmt.Sprintf("%.0f 次", v)
+	case UnitDays:
+		return fmt.Sprintf("%.0f 天", v)
 	}
 	return fmt.Sprintf("%g", v)
 }

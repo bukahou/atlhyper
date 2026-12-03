@@ -19,7 +19,9 @@ import { toConditionInput } from "./condition-input";
 import { ConditionPreviewLine } from "./ConditionPreviewLine";
 
 type Kind = ConditionTarget["kind"];
-const KINDS: Kind[] = ["service", "pod", "node"];
+const KINDS: Kind[] = ["service", "pod", "node", "host"];
+/** 不带命名空间的对象 */
+const CLUSTER_WIDE: Kind[] = ["node", "host"];
 
 export function ConditionModal({ editing, onClose }: { editing: AlertCondition | null; onClose: () => void }) {
   const { t } = useI18n();
@@ -40,8 +42,13 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
   const setTarget = (patch: Partial<ConditionTarget>) => set({ target: { ...draft.target, ...patch } });
   const pickKind = (kind: Kind) => {
     const first = metrics.find((x) => x.targetKind === kind);
-    set({ target: { kind, namespace: kind === "node" ? "" : draft.target.namespace, name: "" }, metric: (first?.key ?? draft.metric) as ConditionMetric });
+    set({
+      target: { kind, namespace: CLUSTER_WIDE.includes(kind) ? "" : draft.target.namespace, name: "" },
+      metric: first?.key ?? draft.metric,
+      source: first?.source ?? draft.source,
+    });
   };
+  const pickMetric = (key: ConditionMetric) => set({ metric: key, source: metrics.find((x) => x.key === key)?.source ?? draft.source });
 
   const submit = () =>
     save.mutate(
@@ -68,18 +75,18 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
           </select>
         </Field>
         <Field label={m.metric}>
-          <select className="input" value={draft.metric} onChange={(e) => set({ metric: e.target.value as ConditionMetric })}>
+          <select className="input" value={draft.metric} onChange={(e) => pickMetric(e.target.value as ConditionMetric)}>
             {metrics.filter((x) => x.targetKind === kind).map((x) => <option key={x.key} value={x.key}>{c.metrics[x.key] ?? x.key}</option>)}
           </select>
         </Field>
       </div>
       <div className="pform">
-        {kind !== "node" && (
+        {!CLUSTER_WIDE.includes(kind) && (
           <Field label={m.namespace}>
             <input className="input mono" value={draft.target.namespace} onChange={(e) => setTarget({ namespace: e.target.value.trim() })} />
           </Field>
         )}
-        <Field label={kind === "service" ? m.serviceName : kind === "pod" ? m.workload : m.nodeName} hint={kind === "pod" ? m.workloadHint : kind === "node" ? m.nodeHint : undefined}>
+        <Field label={{ service: m.serviceName, pod: m.workload, node: m.nodeName, host: m.host }[kind]} hint={{ service: undefined, pod: m.workloadHint, node: m.nodeHint, host: m.hostHint }[kind]}>
           <input className="input mono" value={draft.target.name} onChange={(e) => setTarget({ name: e.target.value.trim() })} />
         </Field>
       </div>
