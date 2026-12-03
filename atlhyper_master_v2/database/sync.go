@@ -11,36 +11,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/config"
 )
 
-// InitAISettings 初始化 AI 全局设置
-// 首次启动时从环境变量配置写入数据库，之后以数据库为准
-func InitAISettings(ctx context.Context, db *DB, cfg *config.AIConfig) error {
-	existing, err := db.AISettings.Get(ctx)
-	if err != nil {
-		return fmt.Errorf("读取 AI 全局设置: %w", err)
-	}
-	if existing != nil {
-		log.Info("AI Settings 已存在，跳过初始化")
-		return nil
-	}
-
-	toolTimeout := int(cfg.ToolTimeout.Seconds())
-	if toolTimeout <= 0 {
-		toolTimeout = 30
-	}
-
-	settings := &AISettings{
-		ToolTimeout: toolTimeout,
-		UpdatedAt:   time.Now(),
-	}
-
-	if err := db.AISettings.Update(ctx, settings); err != nil {
-		return err
-	}
-
-	log.Info("AI Settings 已初始化", "timeoutSec", toolTimeout)
-	return nil
-}
-
 // SeedAIProvider 从环境变量种子配置初始化 AI Provider
 // 仅在 ai_providers 表无数据且 seed.Provider 非空时执行
 // 用于部署时通过环境变量自动配置 Ollama 等本地 AI 服务

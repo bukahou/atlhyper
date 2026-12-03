@@ -183,7 +183,6 @@ export const mockProviderList: ProviderListResponse = {
     },
   ],
   settings: {
-    toolTimeout: 30,
     chatReady: true,
   },
   models: [

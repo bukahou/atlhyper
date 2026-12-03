@@ -66,10 +66,9 @@ type ProviderResponse struct {
 	UpdatedAt             string   `json:"updatedAt"`
 }
 
-// AISettingsResponse AI 全局设置レスポンス
+// AISettingsResponse AI 设置：是否已有模型负责对话（工具超时等限制见 /api/v2/ai/autonomy 的 limits）
 type AISettingsResponse struct {
-	ToolTimeout int  `json:"toolTimeout"`
-	ChatReady   bool `json:"chatReady"`
+	ChatReady bool `json:"chatReady"`
 }
 
 // ProviderListResponse プロバイダー一覧レスポンス
@@ -149,18 +148,13 @@ func providerIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	return id, true
 }
 
-// SettingsHandler AI 全局設定操作
-// GET /api/v2/ai/settings -> 取得
-// PUT /api/v2/ai/settings -> 更新
+// SettingsHandler GET /api/v2/ai/settings
 func (h *AIProviderHandler) SettingsHandler(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.getSettings(w, r)
-	case http.MethodPut, http.MethodPatch:
-		h.updateSettings(w, r)
-	default:
+	if r.Method != http.MethodGet {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
 	}
+	h.getSettings(w, r)
 }
 
 // ==================== Implementation ====================
@@ -176,15 +170,9 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
-
 	resp := ProviderListResponse{
 		Providers: make([]ProviderResponse, 0, len(providers)),
-		Settings:  aiSettingsOf(settings, providers),
+		Settings:  aiSettingsOf(providers),
 		Models:    h.loadModelsGrouped(ctx),
 	}
 
@@ -348,29 +336,18 @@ func (h *AIProviderHandler) getSettings(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
 	providers, err := h.svc.ListAIProviders(ctx)
 	if err != nil {
 		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
 		return
 	}
 
-	handler.WriteJSON(w, http.StatusOK, aiSettingsOf(settings, providers))
+	handler.WriteJSON(w, http.StatusOK, aiSettingsOf(providers))
 }
 
-// defaultToolTimeoutSeconds 库里还没有 AI 设置时的工具超时
-const defaultToolTimeoutSeconds = 30
-
-// aiSettingsOf 工具超时与「是否已有模型负责对话」（有模型持有 chat 用途才能开对话）
-func aiSettingsOf(settings *database.AISettings, providers []*database.AIProvider) AISettingsResponse {
-	resp := AISettingsResponse{ToolTimeout: defaultToolTimeoutSeconds}
-	if settings != nil {
-		resp.ToolTimeout = settings.ToolTimeout
-	}
+// aiSettingsOf 是否已有模型负责对话（有模型持有 chat 用途才能开对话）
+func aiSettingsOf(providers []*database.AIProvider) AISettingsResponse {
+	var resp AISettingsResponse
 	for _, p := range providers {
 		if slices.Contains(p.Roles, ai.RoleChat) {
 			resp.ChatReady = true
@@ -378,58 +355,6 @@ func aiSettingsOf(settings *database.AISettings, providers []*database.AIProvide
 		}
 	}
 	return resp
-}
-
-// updateSettings AI 全局設定更新
-func (h *AIProviderHandler) updateSettings(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		ToolTimeout *int `json:"toolTimeout,omitempty"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
-		return
-	}
-
-	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-	defer cancel()
-
-	settings, err := h.svc.GetAISettings(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 设置失败")
-		return
-	}
-	if settings == nil {
-		settings = &database.AISettings{ToolTimeout: defaultToolTimeoutSeconds}
-	}
-
-	if req.ToolTimeout != nil {
-		settings.ToolTimeout = *req.ToolTimeout
-	}
-	settings.UpdatedAt = time.Now()
-
-	if err := h.svc.UpdateAISettings(ctx, settings); err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "failed to update settings")
-		return
-	}
-
-	// 检查 chat 角色
-	chatReady := false
-	providers, err := h.svc.ListAIProviders(ctx)
-	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "读取 AI 提供商失败")
-		return
-	}
-	for _, p := range providers {
-		if slices.Contains(p.Roles, "chat") {
-			chatReady = true
-			break
-		}
-	}
-
-	handler.WriteJSON(w, http.StatusOK, AISettingsResponse{
-		ToolTimeout: settings.ToolTimeout,
-		ChatReady:   chatReady,
-	})
 }
 
 // ==================== Helpers ====================

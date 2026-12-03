@@ -26,9 +26,9 @@ describe("aiChatReadinessQuery", () => {
   });
 
   it("返回解包后的设置，带取消信号", async () => {
-    providerApi.getAISettings.mockResolvedValue({ data: { toolTimeout: 30, chatReady: true } });
+    providerApi.getAISettings.mockResolvedValue({ data: { chatReady: true } });
 
-    expect(await new QueryClient().fetchQuery(aiChatReadinessQuery(true))).toEqual({ toolTimeout: 30, chatReady: true });
+    expect(await new QueryClient().fetchQuery(aiChatReadinessQuery(true))).toEqual({ chatReady: true });
     expect(providerApi.getAISettings.mock.calls[0][0]).toBeInstanceOf(AbortSignal);
   });
 });

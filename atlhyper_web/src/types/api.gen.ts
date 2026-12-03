@@ -862,7 +862,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** AI 设置：工具超时，与是否已有模型负责对话 */
+        /** AI 设置：是否已有模型负责对话 */
         get: operations["getAISettings"];
         put?: never;
         post?: never;
@@ -5662,8 +5662,8 @@ export interface components {
             /** @description 改动后观察多久 */
             watchMinutes: number;
         };
+        /** @description 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改） */
         AISettings: {
-            toolTimeout: number;
             chatReady: boolean;
         };
         AIProviderListResponse: {

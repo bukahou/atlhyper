@@ -26,17 +26,16 @@ type AutonomySettings interface {
 
 // AutonomyService 档位：自动还是手动由深度分析的触发方式管，这里另存「生成方案」「自己执行」「白名单」，档位由两边推出来
 type AutonomyService struct {
-	repo     database.AIAutonomyRepository
-	budgets  database.AIRoleBudgetRepository
-	settings database.AISettingsRepository
-	limits   model.AutonomyLimits // 不随设置变的几项（轮次、每轮几处、谁能提问）
-	now      func() time.Time
+	repo    database.AIAutonomyRepository
+	budgets database.AIRoleBudgetRepository
+	limits  model.AutonomyLimits // 不随设置变的几项（轮次、每轮几处、工具超时、谁能提问）
+	now     func() time.Time
 }
 
-// NewAutonomyService 创建档位服务；limits 里的轮次、每轮几处、谁能提问由调用方从各自的出处给
-func NewAutonomyService(repo database.AIAutonomyRepository, budgets database.AIRoleBudgetRepository, settings database.AISettingsRepository, limits model.AutonomyLimits) *AutonomyService {
+// NewAutonomyService 创建档位服务；limits 里的轮次、每轮几处、工具超时、谁能提问由调用方从各自的出处给
+func NewAutonomyService(repo database.AIAutonomyRepository, budgets database.AIRoleBudgetRepository, limits model.AutonomyLimits) *AutonomyService {
 	limits.MaxTargetsPerRun, limits.WatchMinutes = 1, int(defaultWatch.Minutes())
-	return &AutonomyService{repo: repo, budgets: budgets, settings: settings, limits: limits, now: time.Now}
+	return &AutonomyService{repo: repo, budgets: budgets, limits: limits, now: time.Now}
 }
 
 // GetAutonomy 见 AutonomySettings
@@ -55,9 +54,6 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 	}
 	if !row.UpdatedAt.IsZero() {
 		out.UpdatedAt = row.UpdatedAt.UTC().Format(time.RFC3339)
-	}
-	if st, err := s.settings.Get(ctx); err == nil && st != nil && st.ToolTimeout > 0 {
-		out.Limits.ToolTimeoutSeconds = st.ToolTimeout
 	}
 	switch {
 	case !row.ProposePlans:

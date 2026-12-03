@@ -51,10 +51,6 @@ export type AIRole = RoleBudget["role"];
 /** 改预算的请求体（只改给了的字段；fallbackProviderId 不给 = 不变，null = 清除）；类型由 api/openapi.yaml 生成 */
 export type BudgetUpdateRequest = components["schemas"]["AIRoleBudgetUpdate"];
 
-export interface AISettingsUpdateRequest {
-  toolTimeout?: number;
-}
-
 export interface AIReportItem {
   id: number;
   incidentId: string;

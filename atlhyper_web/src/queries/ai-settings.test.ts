@@ -4,12 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升
 const api = vi.hoisted(() => ({
   listProviders: vi.fn(),
-  getRolesOverview: vi.fn(),
   getBudgets: vi.fn(),
   createProvider: vi.fn(),
   updateProvider: vi.fn(),
   deleteProvider: vi.fn(),
-  updateAISettings: vi.fn(),
   updateProviderRoles: vi.fn(),
   updateBudget: vi.fn(),
 }));
@@ -49,7 +47,7 @@ beforeEach(() => {
 describe("读：Provider / 角色 / 预算", () => {
 
   it("Provider 列表全页共用一个键：多处使用只请求一次", async () => {
-    api.listProviders.mockResolvedValue({ data: { providers: [], settings: { toolTimeout: 30 }, models: [] } });
+    api.listProviders.mockResolvedValue({ data: { providers: [], settings: { chatReady: true }, models: [] } });
     const client = new QueryClient();
 
     const [first, second] = await Promise.all([

@@ -440,3 +440,35 @@ func TestMigrate_ErrorGroupProgress_ExistingV26Database(t *testing.T) {
 		t.Errorf("新表应可写：%v", err)
 	}
 }
+
+// 第 29 版删掉 ai_settings：上一版本的已有库（表里有一行）升级后表不在，新库里也没有
+func TestMigrate_DropsAISettings(t *testing.T) {
+	ctx := context.Background()
+	tableExists := func(db *sql.DB) bool {
+		return scalar(t, db, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'ai_settings'") == "1"
+	}
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 28); err != nil {
+		t.Fatalf("迁到第 28 版: %v", err)
+	}
+	if _, err := existing.Exec(`INSERT INTO ai_settings (id, tool_timeout, updated_at) VALUES (1, 30, '2026-11-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if tableExists(existing) {
+		t.Error("已有库升级后 ai_settings 应已删除")
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if tableExists(fresh) {
+		t.Error("新库里不应有 ai_settings")
+	}
+}

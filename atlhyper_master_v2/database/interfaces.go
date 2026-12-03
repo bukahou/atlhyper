@@ -39,7 +39,6 @@ type DB struct {
 	AIConversation AIConversationRepository
 	AIMessage      AIMessageRepository
 	AIProvider     AIProviderRepository
-	AISettings     AISettingsRepository
 	AIModel        AIProviderModelRepository
 	SLO            SLORepository
 
@@ -222,12 +221,6 @@ type AIProviderRepository interface {
 	UpdateStatus(ctx context.Context, id int64, status, errorMsg string) error
 }
 
-// AISettingsRepository AI 全局设置接口
-type AISettingsRepository interface {
-	Get(ctx context.Context) (*AISettings, error)
-	Update(ctx context.Context, cfg *AISettings) error
-}
-
 // AIProviderModelRepository 提供商模型管理接口
 type AIProviderModelRepository interface {
 	Create(ctx context.Context, m *AIProviderModel) error
@@ -400,7 +393,6 @@ type Dialect interface {
 	AIConversation() AIConversationDialect
 	AIMessage() AIMessageDialect
 	AIProvider() AIProviderDialect
-	AISettings() AISettingsDialect
 	AIProviderModel() AIProviderModelDialect
 	SLO() SLODialect
 	AIRoleBudget() AIRoleBudgetDialect
@@ -546,13 +538,6 @@ type AIProviderDialect interface {
 	IncrementUsage(id int64, requests, tokens int64, cost float64) (query string, args []any)
 	UpdateStatus(id int64, status, errorMsg string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIProvider, error)
-}
-
-// AISettingsDialect AI 全局设置 SQL 方言
-type AISettingsDialect interface {
-	Select() (query string, args []any)
-	Update(cfg *AISettings) (query string, args []any)
-	ScanRow(rows *sql.Rows) (*AISettings, error)
 }
 
 // AIProviderModelDialect 提供商模型 SQL 方言

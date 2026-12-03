@@ -48,13 +48,16 @@ func LoadConfig() {
 		"oidc", cfg.OIDC.Enabled())
 }
 
-// validate 跨字段的校验（单个字段的必填已由标签声明）
+// validate 取值范围与跨字段的校验（单个字段的必填已由标签声明）
 func (c AppConfig) validate() error {
+	var errs []error
+	if c.AI.ToolTimeout <= 0 {
+		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))
+	}
 	if !c.OIDC.Enabled() {
-		return nil
+		return errors.Join(errs...)
 	}
 	// 启用 OIDC 时凭证类配置必填：忘配时启动即失败，优于「默默登不进去」
-	var errs []error
 	for key, value := range map[string]string{
 		"MASTER_OIDC_CLIENT_ID":     c.OIDC.ClientID,
 		"MASTER_OIDC_CLIENT_SECRET": c.OIDC.ClientSecret,

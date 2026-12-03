@@ -197,6 +197,7 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_OIDC_COOKIE_SECURE":   {"MASTER_OIDC_COOKIE_SECURE": "ture"},
 		"MASTER_JWT_SECRET":           {"MASTER_JWT_SECRET": ""},
 		"MASTER_ADMIN_PASSWORD":       {"MASTER_ADMIN_PASSWORD": ""},
+		"MASTER_AI_TOOL_TIMEOUT":      {"MASTER_AI_TOOL_TIMEOUT": "0s"},
 	}
 	for key, env := range cases {
 		t.Run(key, func(t *testing.T) {
