@@ -105,28 +105,17 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	return out
 }
 
-// serviceNodeNames 同名 K8s Service 选中的 Pod 落在哪些节点（排序、去重）；没有这个 Service 时为空数组
+// serviceNodeNames 服务的 Pod 落在哪些节点（按 ClusterSnapshot.ServicePods 认，排序、去重）；对不上时为空数组
 func serviceNodeNames(snap *cluster.ClusterSnapshot, namespace, name string) []string {
 	out := []string{}
-	for i := range snap.Services {
-		svc := &snap.Services[i]
-		if svc.Summary.Namespace != namespace || svc.Summary.Name != name || !isK8sService(svc) {
-			continue
+	seen := map[string]bool{}
+	for _, p := range snap.ServicePods(namespace, name) {
+		if n := p.Summary.NodeName; n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
 		}
-		b := snap.SelectedBackends(svc)
-		if b == nil {
-			return out
-		}
-		seen := map[string]bool{}
-		for _, ep := range b.Endpoints {
-			if ep.NodeName != "" && !seen[ep.NodeName] {
-				seen[ep.NodeName] = true
-				out = append(out, ep.NodeName)
-			}
-		}
-		sort.Strings(out)
-		return out
 	}
+	sort.Strings(out)
 	return out
 }
 
