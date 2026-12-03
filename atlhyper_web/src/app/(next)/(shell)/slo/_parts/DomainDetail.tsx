@@ -112,7 +112,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
                       <div key={`${b.namespace}/${b.service}`} className="dep">
                         <UiLink href={paths.service(b.namespace, b.service)} className="mono">{b.service}</UiLink>
                         <Meter value={b.sharePct} tone="crit" />
-                        <em>{fill(s.errorsFromLine, { pct: b.sharePct, count: grouped(b.errors5xx) })}</em>
+                        <em title={`${b.sharePct}%`}>{grouped(b.errors5xx)}</em>
                       </div>
                     ))}
                   </>

@@ -41,7 +41,6 @@ export const sloJa: typeof sloZh = {
     codes: "レスポンス結果",
     codesSub: "このウィンドウのリクエスト",
     errorsFrom: "5xx の発生元",
-    errorsFromLine: "{pct}% · {count} 件",
     code: { "2xx": "2xx 成功", "3xx": "3xx リダイレクト", "4xx": "4xx リクエスト不正", "5xx": "5xx サーバーエラー" },
     empty: "このウィンドウのデータはありません。",
     le: "{ms} 以内",
