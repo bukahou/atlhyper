@@ -520,8 +520,9 @@ export const uiZh = {
     },
     allowlistModal: {
       title: "能自己动手的操作",
-      hint: "到「自己动手」这一档时，这些改动不等批准直接执行；其余照样等人批准。目前只支持 Deployment。",
+      hint: "到「自己动手」这一档时，这些改动不等批准直接执行；其余照样等人批准。DaemonSet 没有副本数，不能调副本。",
       change: "改动",
+      targetKinds: "对象类型",
       namespaces: "命名空间",
       namespacesPlaceholder: "留空 = 所有命名空间；回车加一个",
       duplicate: "已经有了",

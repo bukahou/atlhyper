@@ -140,10 +140,11 @@ type ServiceAccountRepository interface {
 // GenericRepository 通用操作接口 (写操作 + 动态查询)
 type GenericRepository interface {
 	DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
-	ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error
-	RestartDeployment(ctx context.Context, namespace, name string) error
-	UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error
-	SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
+	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
 	CordonNode(ctx context.Context, name string) error
 	UncordonNode(ctx context.Context, name string) error
 	GetConfigMapData(ctx context.Context, namespace, name string) (map[string]string, error)

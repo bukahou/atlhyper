@@ -12,7 +12,7 @@ const (
 	defaultWatch = 10 * time.Minute
 )
 
-// defaultCriteria 改一个 Deployment 后的成功条件：副本全部可用、观察期内没有容器被终止过
+// defaultCriteria 改一个工作负载后的成功条件：副本全部可用（DaemonSet 按应调度的个数）、观察期内没有容器被终止过
 func defaultCriteria(c model.PlanChange) []model.PlanCriterion {
 	key := c.EntityKey()
 	return []model.PlanCriterion{
@@ -36,13 +36,13 @@ var earlyFail = map[string]bool{model.CriterionRestarts: true}
 
 // evaluate 一轮判断：只增不减的那几项随时判，其余期满才判（滚动更新中途可用副本会掉）
 func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, watchStart time.Time, due bool) verdict {
-	d := findDeployment(snap, c.Target.Namespace, c.Target.Name)
-	if d == nil {
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
 		return verdictMissing
 	}
 	failed := false
 	for _, cr := range criteria {
-		v, ok := measure(snap, d, cr.Metric, watchStart)
+		v, ok := measure(snap, w, cr.Metric, watchStart)
 		if ok && compare(v, cr.Op, cr.Value) {
 			continue
 		}
@@ -60,20 +60,19 @@ func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []mode
 	return verdictMet
 }
 
-func measure(snap *cluster.ClusterSnapshot, d *cluster.Deployment, metric string, watchStart time.Time) (float64, bool) {
+func measure(snap *cluster.ClusterSnapshot, w *workload, metric string, watchStart time.Time) (float64, bool) {
 	switch metric {
 	case model.CriterionAvailable:
-		want := d.Summary.Replicas
-		if want == 0 {
+		if w.want == 0 {
 			return 1, true
 		}
 		// 滚动更新卡住（新 Pod 起不来）时旧 Pod 仍可用：要新模板的副本都起来、且没有起不来的，才算全部可用
-		if d.Summary.Unavailable > 0 {
-			return float64(max(want-d.Summary.Unavailable, 0)) / float64(want), true
+		if w.unavailable > 0 {
+			return float64(max(w.want-w.unavailable, 0)) / float64(w.want), true
 		}
-		return float64(min(d.Summary.Available, d.Summary.Updated)) / float64(want), true
+		return float64(min(w.available, w.updated)) / float64(w.want), true
 	case model.CriterionRestarts:
-		pods, _ := snap.PodsOwnedBy(d.Summary.Namespace, "Deployment", d.Summary.Name)
+		pods, _ := snap.PodsOwnedBy(w.namespace, w.kind, w.name)
 		n := 0
 		for _, p := range pods {
 			for _, c := range p.Containers {

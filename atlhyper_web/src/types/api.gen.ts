@@ -5682,7 +5682,7 @@ export interface components {
         AutonomyRule: {
             /** @enum {string} */
             change: "scale" | "update_image" | "restart" | "set_resources";
-            targetKinds: "Deployment"[];
+            targetKinds: ("Deployment" | "StatefulSet" | "DaemonSet")[];
             /** @description 空 = 所有命名空间 */
             namespaces: string[];
         };
@@ -6085,6 +6085,12 @@ export interface components {
             allowlist: components["schemas"]["AutonomyRule"][];
             /** @description 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」） */
             allowedChanges: ("scale" | "update_image" | "restart" | "set_resources")[];
+            /** @description 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale） */
+            allowedTargets: {
+                /** @enum {string} */
+                change: "scale" | "update_image" | "restart" | "set_resources";
+                targetKinds: ("Deployment" | "StatefulSet" | "DaemonSet")[];
+            }[];
             limits: components["schemas"]["AutonomyLimits"];
             /** @description UTC 的 RFC 3339；没改过为空串 */
             updatedAt: string;
@@ -6103,7 +6109,7 @@ export interface components {
             kind: "scale" | "update_image" | "restart" | "set_resources";
             target: {
                 /** @enum {string} */
-                kind: "Deployment";
+                kind: "Deployment" | "StatefulSet" | "DaemonSet";
                 namespace: string;
                 name: string;
             };

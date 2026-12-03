@@ -517,8 +517,9 @@ export const uiJa: UiTranslations = {
     },
     allowlistModal: {
       title: "自分で実行できる操作",
-      hint: "「自分で実行」の段では、これらの変更は承認を待たずに実行します。それ以外は承認を待ちます。現在は Deployment のみ対応しています。",
+      hint: "「自分で実行」の段では、これらの変更は承認を待たずに実行します。それ以外は承認を待ちます。DaemonSet はレプリカ数を変えられません。",
       change: "変更",
+      targetKinds: "オブジェクトの種類",
       namespaces: "名前空間",
       namespacesPlaceholder: "空 = すべての名前空間。Enter で追加",
       duplicate: "すでにあります",

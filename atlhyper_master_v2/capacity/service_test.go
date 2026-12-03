@@ -211,13 +211,17 @@ func TestRefresh_AgentDownKeepsHistory(t *testing.T) {
 	}
 }
 
-func TestProposePlan_NotPlanable(t *testing.T) {
+func TestProposePlan_WorkloadKinds(t *testing.T) {
 	s, _ := newTestService(&fakeAgent{daily: &metrics.CapacityDaily{}, usage: []metrics.ContainerUsage{use("data", "db-0", "db", 0.12, 498, "2026-11-24T00:00:00Z")}}, &fakePlans{})
 	if err := s.Refresh(context.Background(), "c1"); err != nil {
 		t.Fatal(err)
 	}
-	_, err := s.ProposePlan(context.Background(), "c1", model.CapacityWorkload{Kind: "StatefulSet", Namespace: "data", Name: "db"}, "alice")
-	if !errors.Is(err, model.ErrCapacityNotPlanable) {
-		t.Errorf("StatefulSet 现在不能生成方案：%v", err)
+	plans := s.plans.(*fakePlans)
+	if _, err := s.ProposePlan(context.Background(), "c1", model.CapacityWorkload{Kind: "StatefulSet", Namespace: "data", Name: "db"}, "alice"); err != nil ||
+		plans.got == nil || plans.got.Target.Kind != "StatefulSet" {
+		t.Errorf("StatefulSet 也能生成方案：%v %+v", err, plans.got)
+	}
+	if !planable("Deployment") || !planable("DaemonSet") || planable("CronJob") {
+		t.Error("能生成方案的与方案能改的对象同一份")
 	}
 }

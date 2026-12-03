@@ -146,7 +146,7 @@ func TestPlans_Create(t *testing.T) {
 	for name, body := range map[string]string{
 		"多出字段":   `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2},"x":1}`,
 		"缺集群":    `{"change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2}}`,
-		"不支持的对象": `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"StatefulSet","namespace":"a","name":"b"},"replicas":2}}`,
+		"不支持的对象": `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"DaemonSet","namespace":"a","name":"b"},"replicas":2}}`,
 	} {
 		if rec := serve(body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)

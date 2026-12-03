@@ -29,13 +29,35 @@ var ErrAnalysisNotConfigured = errors.New("深度分析还没有分配模型")
 // AutonomyRule 白名单的一条：这种改动、对这些类型的对象、在这些命名空间里（空 = 所有命名空间）可以不等批准
 type AutonomyRule struct {
 	Change      string   `json:"change"`      // scale / update_image / restart / set_resources
-	TargetKinds []string `json:"targetKinds"` // 目前只有 Deployment
+	TargetKinds []string `json:"targetKinds"` // Deployment / StatefulSet / DaemonSet（DaemonSet 不能 scale）
 	Namespaces  []string `json:"namespaces"`  // 空 = 所有命名空间
 }
 
 // AutonomyChanges 允许进 3 档白名单（不经人批准就执行）的改动，只在这里定。
 // 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准
 var AutonomyChanges = []string{ChangeRestart, ChangeScale}
+
+// AutonomyTarget 一种改动能对哪些对象类型做
+type AutonomyTarget struct {
+	Change      string   `json:"change"`
+	TargetKinds []string `json:"targetKinds"`
+}
+
+// AutonomyTargetsNow 白名单里每种改动能选的对象类型：从执行方核对的同一份名单推出（DaemonSet 不能 scale）
+func AutonomyTargetsNow() []AutonomyTarget {
+	out := make([]AutonomyTarget, 0, len(AutonomyChanges))
+	for _, c := range AutonomyChanges {
+		action, _, _ := PlanChange{Kind: c}.Command()
+		kinds := []string{}
+		for _, k := range PlanTargetKinds {
+			if command.CheckTargetKind(action, k) == nil {
+				kinds = append(kinds, k)
+			}
+		}
+		out = append(out, AutonomyTarget{Change: c, TargetKinds: kinds})
+	}
+	return out
+}
 
 // Matches 这个改动在不在这条规则里；不在允许名单里的改动类型一律不算（库里旧的规则也不生效）
 func (r AutonomyRule) Matches(c PlanChange) bool {
@@ -75,10 +97,12 @@ type AIAutonomy struct {
 	LevelWhenManual int `json:"levelWhenManual"`
 	LevelWhenAuto   int `json:"levelWhenAuto"`
 	// AllowedChanges 允许进白名单的改动（设置页的可选项；Allowlist 里不在其中的规则不生效）
-	AllowedChanges []string       `json:"allowedChanges"`
-	Limits         AutonomyLimits `json:"limits"`
-	UpdatedAt      string         `json:"updatedAt"` // 没改过为空串
-	UpdatedBy      string         `json:"updatedBy"`
+	AllowedChanges []string `json:"allowedChanges"`
+	// AllowedTargets 每种允许的改动能选哪些对象类型（设置页「对象类型」的可选项）
+	AllowedTargets []AutonomyTarget `json:"allowedTargets"`
+	Limits         AutonomyLimits   `json:"limits"`
+	UpdatedAt      string           `json:"updatedAt"` // 没改过为空串
+	UpdatedBy      string           `json:"updatedBy"`
 }
 
 // AutonomyUpdate 改档位与白名单
@@ -102,9 +126,10 @@ func (u AutonomyUpdate) Validate() error {
 		if len(r.TargetKinds) == 0 {
 			return fmt.Errorf("%w：allowlist[%d].targetKinds 至少一个", ErrAutonomyInvalid, i)
 		}
+		action, _, _ := PlanChange{Kind: r.Change}.Command() // 改动类型已按允许名单核对
 		for _, k := range r.TargetKinds {
-			if !contains(PlanTargetKinds, k) {
-				return fmt.Errorf("%w：allowlist[%d] 的对象类型 %q 目前不支持", ErrAutonomyInvalid, i, k)
+			if !contains(PlanTargetKinds, k) || command.CheckTargetKind(action, k) != nil {
+				return fmt.Errorf("%w：allowlist[%d] 的对象类型 %q 不能做 %s", ErrAutonomyInvalid, i, k, r.Change)
 			}
 		}
 		for _, ns := range r.Namespaces {

@@ -31,27 +31,27 @@ func (r *genericRepository) DeletePod(ctx context.Context, namespace, name strin
 }
 
 // =============================================================================
-// Deployment 操作
+// 工作负载（Deployment / StatefulSet / DaemonSet）的写操作
 // =============================================================================
 
-// ScaleDeployment 扩缩容 Deployment
-func (r *genericRepository) ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error {
-	return r.client.UpdateDeploymentScale(ctx, namespace, name, replicas)
+// ScaleWorkload 改副本数（Deployment / StatefulSet）
+func (r *genericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error {
+	return r.client.ScaleWorkload(ctx, kind, namespace, name, replicas)
 }
 
-// RestartDeployment 重启 Deployment
-func (r *genericRepository) RestartDeployment(ctx context.Context, namespace, name string) error {
-	return r.client.RestartDeployment(ctx, namespace, name)
+// RestartWorkload 滚动重启
+func (r *genericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string) error {
+	return r.client.RestartWorkload(ctx, kind, namespace, name)
 }
 
-// UpdateDeploymentImage 更新容器镜像
-func (r *genericRepository) UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error {
-	return r.client.UpdateDeploymentImage(ctx, namespace, name, container, image)
+// UpdateWorkloadImage 更新容器镜像
+func (r *genericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error {
+	return r.client.UpdateWorkloadImage(ctx, kind, namespace, name, container, image)
 }
 
-// SetDeploymentResources 改容器的 requests / limits
-func (r *genericRepository) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
-	return r.client.SetDeploymentResources(ctx, namespace, name, container, requests, limits)
+// SetWorkloadResources 改容器的 requests / limits
+func (r *genericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
+	return r.client.SetWorkloadResources(ctx, kind, namespace, name, container, requests, limits)
 }
 
 // =============================================================================

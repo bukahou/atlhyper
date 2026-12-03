@@ -22,7 +22,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 	var calledReplicas int32
 
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			calledNs = namespace
 			calledName = name
 			calledReplicas = replicas
@@ -63,7 +63,7 @@ func TestExecute_Scale_Success(t *testing.T) {
 
 func TestExecute_Scale_InvalidParams(t *testing.T) {
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			// replicas will be 0 (zero value) since "invalid" can't parse to int32
 			return nil
 		},
@@ -92,7 +92,7 @@ func TestExecute_Scale_InvalidParams(t *testing.T) {
 
 func TestExecute_Scale_RepoError(t *testing.T) {
 	genericRepo := &mock.GenericRepository{
-		ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+		ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 			return fmt.Errorf("deployment not found")
 		},
 	}
@@ -130,7 +130,7 @@ func TestExecute_Restart_Success(t *testing.T) {
 	var calledNs, calledName string
 
 	genericRepo := &mock.GenericRepository{
-		RestartDeploymentFn: func(ctx context.Context, namespace, name string) error {
+		RestartWorkloadFn: func(ctx context.Context, kind, namespace, name string) error {
 			calledNs = namespace
 			calledName = name
 			return nil
@@ -172,7 +172,7 @@ func TestExecute_UpdateImage_Success(t *testing.T) {
 	var calledContainer, calledImage string
 
 	genericRepo := &mock.GenericRepository{
-		UpdateDeploymentImageFn: func(ctx context.Context, namespace, name, container, image string) error {
+		UpdateWorkloadImageFn: func(ctx context.Context, kind, namespace, name, container, image string) error {
 			calledContainer = container
 			calledImage = image
 			return nil
@@ -855,7 +855,7 @@ func TestExecute_Scale_MissingReplicasNotExecuted(t *testing.T) {
 	svc := &commandService{
 		podRepo: &mock.PodRepository{},
 		genericRepo: &mock.GenericRepository{
-			ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+			ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 				called = true
 				return nil
 			},
@@ -879,7 +879,7 @@ func TestExecute_UpdateImage_InvalidReferenceNotExecuted(t *testing.T) {
 	svc := &commandService{
 		podRepo: &mock.PodRepository{},
 		genericRepo: &mock.GenericRepository{
-			UpdateDeploymentImageFn: func(ctx context.Context, namespace, name, container, image string) error {
+			UpdateWorkloadImageFn: func(ctx context.Context, kind, namespace, name, container, image string) error {
 				called = true
 				return nil
 			},
@@ -902,7 +902,7 @@ func TestExecute_SetResources(t *testing.T) {
 		requests, limit map[string]string
 	}
 	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
-		SetDeploymentResourcesFn: func(_ context.Context, _, _, container string, requests, limits map[string]string) error {
+		SetWorkloadResourcesFn: func(_ context.Context, _, _, _, container string, requests, limits map[string]string) error {
 			got.container, got.requests, got.limit = container, requests, limits
 			return nil
 		},
@@ -929,15 +929,27 @@ func TestExecute_SetResources(t *testing.T) {
 	}
 }
 
-// 写动作只对 Deployment 做：别的类型（StatefulSet 等）由执行方拒绝，不当成 Deployment 去改
-func TestExecute_WriteActionRejectsOtherKinds(t *testing.T) {
+// 写动作只对三种工作负载做（按指令里的类型改对应的对象）；DaemonSet 扩缩、别的类型由执行方拒绝
+func TestExecute_WriteActionKinds(t *testing.T) {
+	var gotKind string
 	called := false
 	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
-		RestartDeploymentFn: func(context.Context, string, string) error { called = true; return nil },
+		RestartWorkloadFn: func(_ context.Context, kind, _, _ string) error { called, gotKind = true, kind; return nil },
+		ScaleWorkloadFn:   func(context.Context, string, string, string, int32) error { called = true; return nil },
 	}}
 	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionRestart, Kind: "StatefulSet", Source: command.SourceWeb, Namespace: "data", Name: "db"})
-	if called || result.Success || result.Code != command.CodeRejected {
-		t.Errorf("StatefulSet 应拒绝：called=%v %+v", called, result)
+	if !called || !result.Success || gotKind != "StatefulSet" {
+		t.Errorf("StatefulSet 能重启，按指令里的类型改：kind=%q %+v", gotKind, result)
+	}
+	for name, cmd := range map[string]*command.Command{
+		"DaemonSet 扩缩": {ID: "c2", Action: command.ActionScale, Kind: "DaemonSet", Source: command.SourceWeb, Namespace: "kube-system", Name: "agent", Params: map[string]any{"replicas": float64(2)}},
+		"Pod 重启":       {ID: "c3", Action: command.ActionRestart, Kind: "Pod", Source: command.SourceWeb, Namespace: "data", Name: "db-0"},
+	} {
+		called = false
+		result := svc.Execute(context.Background(), cmd)
+		if called || result.Success || result.Code != command.CodeRejected {
+			t.Errorf("%s 应拒绝：called=%v %+v", name, called, result)
+		}
 	}
 }
 
@@ -945,7 +957,7 @@ func TestExecute_WriteActionRejectsOtherKinds(t *testing.T) {
 func TestExecute_WriteActionRejectsUnknownParams(t *testing.T) {
 	called := false
 	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
-		ScaleDeploymentFn: func(context.Context, string, string, int32) error { called = true; return nil },
+		ScaleWorkloadFn: func(context.Context, string, string, string, int32) error { called = true; return nil },
 	}}
 	result := svc.Execute(context.Background(), &command.Command{ID: "c1", Action: command.ActionScale, Kind: "Deployment", Source: command.SourceWeb, Namespace: "data", Name: "db",
 		Params: map[string]any{"replicas": float64(2), "force": true}})

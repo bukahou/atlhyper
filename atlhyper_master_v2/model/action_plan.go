@@ -84,8 +84,8 @@ const (
 	ChangeSetResources = "set_resources"
 )
 
-// PlanTargetKinds 目前能改的对象类型（Agent 的写动作只实现了 Deployment）
-var PlanTargetKinds = []string{"Deployment"}
+// PlanTargetKinds 能改的对象类型（与 Agent 的写动作同一份；DaemonSet 不能 scale，见 command.CheckTargetKind）
+var PlanTargetKinds = command.WorkloadKinds
 
 var (
 	// ErrPlanNotFound 没有这个方案
@@ -100,7 +100,7 @@ var (
 
 // PlanTarget 改哪个对象
 type PlanTarget struct {
-	Kind      string `json:"kind" jsonschema:"对象类型，目前只支持 Deployment"`
+	Kind      string `json:"kind" jsonschema:"对象类型：Deployment / StatefulSet / DaemonSet（DaemonSet 不能 scale）"`
 	Namespace string `json:"namespace" jsonschema:"命名空间"`
 	Name      string `json:"name" jsonschema:"名字"`
 }
@@ -131,8 +131,11 @@ func (c PlanChange) Validate() error {
 	if err := command.ValidateTarget(c.Target.Namespace, c.Target.Name); err != nil {
 		return err
 	}
-	_, params, err := c.Command()
+	action, params, err := c.Command()
 	if err != nil {
+		return err
+	}
+	if err := command.CheckTargetKind(action, c.Target.Kind); err != nil {
 		return err
 	}
 	if v, ok := params.(interface{ Validate() error }); ok {

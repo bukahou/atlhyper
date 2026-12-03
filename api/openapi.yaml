@@ -12339,7 +12339,7 @@ components:
           type: array
           items:
             type: string
-            enum: [Deployment]
+            enum: [Deployment, StatefulSet, DaemonSet]
         namespaces:
           type: array
           description: 空 = 所有命名空间
@@ -13142,7 +13142,7 @@ components:
     AIAutonomy:
       type: object
       additionalProperties: false
-      required: [level, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, limits, updatedAt, updatedBy]
+      required: [level, triggerMode, levelWhenManual, levelWhenAuto, allowlist, allowedChanges, allowedTargets, limits, updatedAt, updatedBy]
       properties:
         level:
           type: integer
@@ -13169,6 +13169,22 @@ components:
           items:
             type: string
             enum: [scale, update_image, restart, set_resources]
+        allowedTargets:
+          type: array
+          description: 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale）
+          items:
+            type: object
+            additionalProperties: false
+            required: [change, targetKinds]
+            properties:
+              change:
+                type: string
+                enum: [scale, update_image, restart, set_resources]
+              targetKinds:
+                type: array
+                items:
+                  type: string
+                  enum: [Deployment, StatefulSet, DaemonSet]
         limits:
           $ref: '#/components/schemas/AutonomyLimits'
         updatedAt:
@@ -13214,7 +13230,7 @@ components:
           properties:
             kind:
               type: string
-              enum: [Deployment]
+              enum: [Deployment, StatefulSet, DaemonSet]
             namespace:
               type: string
             name:

@@ -30,7 +30,7 @@ func TestExecute_ClusterCheck(t *testing.T) {
 				clusterID: c.agentCluster,
 				podRepo:   &mock.PodRepository{},
 				genericRepo: &mock.GenericRepository{
-					ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+					ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 						executed = true
 						return nil
 					},
@@ -99,7 +99,7 @@ func TestExecute_SourceCheck(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			executed := false
 			generic := &mock.GenericRepository{
-				ScaleDeploymentFn: func(ctx context.Context, namespace, name string, replicas int32) error {
+				ScaleWorkloadFn: func(ctx context.Context, kind, namespace, name string, replicas int32) error {
 					executed = true
 					return nil
 				},

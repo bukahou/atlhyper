@@ -77,7 +77,8 @@ func TestAutonomy_Invalid(t *testing.T) {
 		{Level: level(4)},
 		{Level: level(3)},
 		{Level: level(2), Allowlist: []model.AutonomyRule{{Change: "delete", TargetKinds: []string{"Deployment"}}}},
-		{Level: level(2), Allowlist: []model.AutonomyRule{{Change: model.ChangeScale, TargetKinds: []string{"StatefulSet"}}}},
+		{Level: level(2), Allowlist: []model.AutonomyRule{{Change: model.ChangeScale, TargetKinds: []string{"DaemonSet"}}}},
+		{Level: level(2), Allowlist: []model.AutonomyRule{{Change: model.ChangeRestart, TargetKinds: []string{"ReplicaSet"}}}},
 		{Level: level(2), Allowlist: []model.AutonomyRule{{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}, Namespaces: []string{"Bad_NS"}}}},
 	}
 	for i, c := range cases {

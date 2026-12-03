@@ -13,26 +13,26 @@ func beforeOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanChan
 	if snap == nil || !c.Reversible() {
 		return nil
 	}
-	d := findDeployment(snap, c.Target.Namespace, c.Target.Name)
-	if d == nil {
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
 		return nil
 	}
 	before := model.PlanChange{Kind: c.Kind, Target: c.Target, Container: c.Container}
 	switch c.Kind {
 	case model.ChangeScale:
-		r := d.Summary.Replicas
-		if d.Spec.Replicas != nil {
-			r = *d.Spec.Replicas
+		if w.replicas == nil {
+			return nil
 		}
+		r := *w.replicas
 		before.Replicas = &r
 	case model.ChangeUpdateImage:
-		ct := findContainer(d, c.Container)
+		ct := w.container(c.Container)
 		if ct == nil {
 			return nil
 		}
 		before.Image = ct.Image
 	case model.ChangeSetResources:
-		ct := findContainer(d, c.Container)
+		ct := w.container(c.Container)
 		if ct == nil {
 			return nil
 		}
@@ -63,49 +63,30 @@ func pick(current, changed map[string]string) (map[string]string, bool) {
 	return out, true
 }
 
-func findDeployment(snap *cluster.ClusterSnapshot, ns, name string) *cluster.Deployment {
-	for i := range snap.Deployments {
-		if d := &snap.Deployments[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
-			return d
-		}
-	}
-	return nil
-}
-
-func findContainer(d *cluster.Deployment, name string) *cluster.ContainerDetail {
-	for i := range d.Template.Containers {
-		if c := &d.Template.Containers[i]; c.Name == name {
-			return c
-		}
-	}
-	return nil
-}
-
 // currentMatches 快照里对象现在的值是不是就是 c 设的值（只看 c 改到的那几项）。
 // 对象或容器不在、重启这类看不出值的改动：known = false
 func currentMatches(snap *cluster.ClusterSnapshot, c model.PlanChange) (match, known bool) {
 	if snap == nil {
 		return false, false
 	}
-	d := findDeployment(snap, c.Target.Namespace, c.Target.Name)
-	if d == nil {
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
 		return false, false
 	}
 	switch c.Kind {
 	case model.ChangeScale:
-		r := d.Summary.Replicas
-		if d.Spec.Replicas != nil {
-			r = *d.Spec.Replicas
+		if w.replicas == nil {
+			return false, false
 		}
-		return c.Replicas != nil && r == *c.Replicas, true
+		return c.Replicas != nil && *w.replicas == *c.Replicas, true
 	case model.ChangeUpdateImage:
-		ct := findContainer(d, c.Container)
+		ct := w.container(c.Container)
 		if ct == nil {
 			return false, false
 		}
 		return ct.Image == c.Image, true
 	case model.ChangeSetResources:
-		ct := findContainer(d, c.Container)
+		ct := w.container(c.Container)
 		if ct == nil {
 			return false, false
 		}
