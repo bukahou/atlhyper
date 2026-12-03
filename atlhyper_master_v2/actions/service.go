@@ -452,6 +452,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	if err != nil {
 		return nil, err
 	}
+	if p.Status == model.PlanProposed {
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+			p.Impact = impactOf(snap, p.Change)
+		}
+	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {
 		return nil, err

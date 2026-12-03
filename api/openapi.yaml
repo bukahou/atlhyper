@@ -9925,7 +9925,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -9950,6 +9950,11 @@ components:
           - $ref: '#/components/schemas/PlanChange'
           nullable: true
           description: 批准时记下的原值（改回去用）；没批准或不能改回去时为 null
+        impact:
+          allOf:
+          - $ref: '#/components/schemas/PlanImpact'
+          nullable: true
+          description: 批准前看「会发生什么」（按现在的快照算）；只给待批准的方案，对象不在快照里时也为 null
         criteria:
           type: array
           items:
@@ -15410,6 +15415,75 @@ components:
                 type: string
               image:
                 type: string
+    PlanImpact:
+      type: object
+      additionalProperties: false
+      required: [recreate, add, remove, podCpuMilli, podMemoryBytes, need, fits, room, short, warnings]
+      properties:
+        recreate:
+          type: integer
+          description: 会被替换的 Pod 个数（重启、换镜像、改资源、回滚）
+        add:
+          type: integer
+          description: 调副本数多出的
+        remove:
+          type: integer
+          description: 调副本数少掉的
+        podCpuMilli:
+          type: integer
+          format: int64
+          description: 改完后一个 Pod 申请的 CPU（毫核）
+        podMemoryBytes:
+          type: integer
+          format: int64
+          description: 改完后一个 Pod 申请的内存（字节）
+        need:
+          type: integer
+          description: 要在现有空位上同时放下的新 Pod 个数（调大副本 = 多出的；Deployment 滚动更新 = maxSurge）；先删后建为 0
+        fits:
+          type: string
+          enum: [yes, no, unknown]
+          description: 放不放得下；unknown = 节点的可分配量没采到
+        room:
+          type: array
+          description: 能放新 Pod 的节点（就绪、没封锁）现在空出的申请量
+          items:
+            type: object
+            additionalProperties: false
+            required: [node, cpuFreeMilli, memoryFreeBytes, fits]
+            properties:
+              node:
+                type: string
+              cpuFreeMilli:
+                type: integer
+                format: int64
+              memoryFreeBytes:
+                type: integer
+                format: int64
+              fits:
+                type: integer
+                description: 按改完的 Pod 还能放几个；-1 = 改完的 Pod 什么都不申请
+        short:
+          type: array
+          description: 先删后建时，腾出旧 Pod 的申请后仍放不下的节点
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanImpactPhrase'
+    PlanImpactPhrase:
+      type: object
+      additionalProperties: false
+      required: [code, params]
+      properties:
+        code:
+          type: string
+          enum: [plan.limit_below_request]
+        params:
+          type: object
+          additionalProperties: true
+          description: limit_below_request 是 key（cpu / memory）、request、limit
     OpsPreviewPhrase:
       type: object
       additionalProperties: false

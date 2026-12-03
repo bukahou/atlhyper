@@ -16,6 +16,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
+import { PlanImpact } from "./PlanImpact";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -52,6 +53,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
         {(() => {
           const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
           return code && s.codes[code] ? <p className="xs mut2">{s.codes[code]}</p> : null;
@@ -116,6 +118,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change)}
           </p>
+          {confirming.impact && <PlanImpact impact={confirming.impact} />}
           <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60), criteria: confirming.criteria.map((c) => s.criteria[c.metric] ?? c.metric).join("、") })}</p>
           <p className="mut2">{confirming.reversible ? s.confirmRevert : s.confirmNoRevert}</p>
           <p className="mut2">{t.ui.common.auditNote}</p>

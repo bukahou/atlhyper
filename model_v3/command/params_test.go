@@ -102,3 +102,18 @@ func TestUpdateImageParams_Validate(t *testing.T) {
 		})
 	}
 }
+
+// 上限不能低于申请：两边都给了的项才比（1Gi 与 1024Mi 相等）；改资源的参数校验带上它
+func TestLimitsBelowRequests(t *testing.T) {
+	got := LimitsBelowRequests(map[string]string{"cpu": "2", "memory": "1Gi"}, map[string]string{"cpu": "500m", "memory": "1024Mi"})
+	if len(got) != 1 || got[0] != "cpu" {
+		t.Errorf("只有 cpu 低于申请：%v", got)
+	}
+	if got := LimitsBelowRequests(map[string]string{"memory": "1Gi"}, map[string]string{"cpu": "1"}); len(got) != 0 {
+		t.Errorf("没有两边都给的项：%v", got)
+	}
+	p := SetResourcesParams{Container: "app", Requests: map[string]string{"memory": "2Gi"}, Limits: map[string]string{"memory": "1Gi"}}
+	if err := p.Validate(); err == nil {
+		t.Error("请求里上限低于申请要拒绝")
+	}
+}

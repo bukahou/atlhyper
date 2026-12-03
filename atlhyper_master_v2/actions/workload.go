@@ -16,6 +16,8 @@ type workload struct {
 	replicas *int32
 	// want 应有几个；available / updated / unavailable 与 Deployment 状态里的同名字段同一个意思
 	want, available, updated, unavailable int32
+	// strategy Deployment 的更新策略（算滚动时同时多出几个）；别的类型为 nil
+	strategy *cluster.DeploymentStrategy
 }
 
 // findWorkload 快照里的这个对象；不在时为 nil
@@ -31,7 +33,7 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 				if d.Spec.Replicas != nil {
 					r = *d.Spec.Replicas
 				}
-				return &workload{kind: kind, namespace: ns, name: name, template: &d.Template, replicas: &r,
+				return &workload{kind: kind, namespace: ns, name: name, template: &d.Template, replicas: &r, strategy: d.Spec.Strategy,
 					want: d.Summary.Replicas, available: d.Summary.Available, updated: d.Summary.Updated, unavailable: d.Summary.Unavailable}
 			}
 		}

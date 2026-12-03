@@ -4553,6 +4553,8 @@ export interface components {
             change: components["schemas"]["PlanChange"];
             /** @description 批准时记下的原值（改回去用）；没批准或不能改回去时为 null */
             before: components["schemas"]["PlanChange"] | null;
+            /** @description 批准前看「会发生什么」（按现在的快照算）；只给待批准的方案，对象不在快照里时也为 null */
+            impact: components["schemas"]["PlanImpact"] | null;
             criteria: {
                 /** @enum {string} */
                 metric: "workload.available" | "workload.restarts";
@@ -7107,6 +7109,52 @@ export interface components {
                 name: string;
                 image: string;
             }[];
+        };
+        PlanImpact: {
+            /** @description 会被替换的 Pod 个数（重启、换镜像、改资源、回滚） */
+            recreate: number;
+            /** @description 调副本数多出的 */
+            add: number;
+            /** @description 调副本数少掉的 */
+            remove: number;
+            /**
+             * Format: int64
+             * @description 改完后一个 Pod 申请的 CPU（毫核）
+             */
+            podCpuMilli: number;
+            /**
+             * Format: int64
+             * @description 改完后一个 Pod 申请的内存（字节）
+             */
+            podMemoryBytes: number;
+            /** @description 要在现有空位上同时放下的新 Pod 个数（调大副本 = 多出的；Deployment 滚动更新 = maxSurge）；先删后建为 0 */
+            need: number;
+            /**
+             * @description 放不放得下；unknown = 节点的可分配量没采到
+             * @enum {string}
+             */
+            fits: "yes" | "no" | "unknown";
+            /** @description 能放新 Pod 的节点（就绪、没封锁）现在空出的申请量 */
+            room: {
+                node: string;
+                /** Format: int64 */
+                cpuFreeMilli: number;
+                /** Format: int64 */
+                memoryFreeBytes: number;
+                /** @description 按改完的 Pod 还能放几个；-1 = 改完的 Pod 什么都不申请 */
+                fits: number;
+            }[];
+            /** @description 先删后建时，腾出旧 Pod 的申请后仍放不下的节点 */
+            short: string[];
+            warnings: components["schemas"]["PlanImpactPhrase"][];
+        };
+        PlanImpactPhrase: {
+            /** @enum {string} */
+            code: "plan.limit_below_request";
+            /** @description limit_below_request 是 key（cpu / memory）、request、limit */
+            params: {
+                [key: string]: unknown;
+            };
         };
         OpsPreviewPhrase: {
             code: components["schemas"]["OpsPreviewCode"];

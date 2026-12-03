@@ -45,6 +45,10 @@ func fullPlan() *model.ActionPlan {
 		Change: c, Before: &before, Criteria: []model.PlanCriterion{{Metric: model.CriterionAvailable, EntityKey: "data/deployment/db", Op: "gte", Value: 1}},
 		WatchSeconds: 600, Reversible: true, Status: model.PlanWatching, CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:01:00Z",
 		ApprovedBy: "alice", ApprovedAt: "2026-12-01T05:01:00Z",
+		Impact: &model.PlanImpact{Recreate: 3, PodCPUMilli: 1000, PodMemoryBytes: 1 << 30, Need: 1, Fits: model.FitsNo,
+			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
+			Short:    []string{"n1"},
+			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}},
 		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}}}
 }
 

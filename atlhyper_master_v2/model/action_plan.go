@@ -258,7 +258,9 @@ type ActionPlan struct {
 	Rationale  string     `json:"rationale"`
 	Change     PlanChange `json:"change"`
 	// Before 批准时记下的原值（同一形状的改动，用来改回去）；还没批准或不能改回去时为 null
-	Before       *PlanChange     `json:"before"`
+	Before *PlanChange `json:"before"`
+	// Impact 批准前看「会发生什么」；只给待批准的方案，对象不在快照里时也为 null
+	Impact       *PlanImpact     `json:"impact"`
 	Criteria     []PlanCriterion `json:"criteria"`
 	WatchSeconds int             `json:"watchSeconds"`
 	Reversible   bool            `json:"reversible"`
@@ -289,4 +291,43 @@ func (p *ActionPlan) Redacted(operators, reasoning bool) *ActionPlan {
 		cp.Title, cp.Rationale, cp.ReasonHidden = "", "", true
 	}
 	return &cp
+}
+
+// 放不放得下
+const (
+	FitsYes     = "yes"
+	FitsNo      = "no"
+	FitsUnknown = "unknown" // 节点的可分配量没采到
+)
+
+// PlanLimitBelowRequest 改完后上限低于申请（K8s 不接受，Agent 也会拒绝执行）；参数 key、request、limit
+const PlanLimitBelowRequest = "plan.limit_below_request"
+
+// PlanImpact 批准前看「会发生什么」：按现在的快照算，只给待批准的方案
+type PlanImpact struct {
+	// Recreate 会被替换的 Pod 个数（重启、换镜像、改资源、回滚）；Add / Remove 调副本数多出 / 少掉的
+	Recreate int `json:"recreate"`
+	Add      int `json:"add"`
+	Remove   int `json:"remove"`
+	// PodCPUMilli / PodMemoryBytes 改完后一个 Pod 申请的 CPU（毫核）与内存（字节）
+	PodCPUMilli    int64 `json:"podCpuMilli"`
+	PodMemoryBytes int64 `json:"podMemoryBytes"`
+	// Need 要在现有空位上同时放下的新 Pod 个数：调大副本 = 多出的；Deployment 滚动更新 = 最多同时多出的个数（maxSurge）；
+	// 先删后建（StatefulSet、DaemonSet、Deployment 的 Recreate）为 0，改看每个 Pod 在原节点上腾出旧的申请后放不放得下
+	Need int `json:"need"`
+	// Fits yes / no / unknown
+	Fits string `json:"fits"`
+	// Room 能放新 Pod 的节点（就绪、没封锁）现在空出的申请量，与按改完的 Pod 还能放几个（-1 = 改完的 Pod 什么都不申请）
+	Room []PlanNodeRoom `json:"room"`
+	// Short 先删后建时放不下的节点
+	Short    []string `json:"short"`
+	Warnings []Phrase `json:"warnings"`
+}
+
+// PlanNodeRoom 一个节点现在空出的申请量
+type PlanNodeRoom struct {
+	Node            string `json:"node"`
+	CPUFreeMilli    int64  `json:"cpuFreeMilli"`
+	MemoryFreeBytes int64  `json:"memoryFreeBytes"`
+	Fits            int    `json:"fits"`
 }

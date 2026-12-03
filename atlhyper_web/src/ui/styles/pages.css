@@ -489,6 +489,7 @@ button.sug{text-align:left;font:inherit;color:inherit;cursor:pointer}
 .plan-hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .plan-hd b{font-weight:500;font-size:14px}
 .plan-change{font-size:12.5px;color:var(--fg)}
+.plan-impact{gap:4px;padding:8px 10px;border-radius:6px;background:var(--sunk,var(--raised))} .plan-impact p{margin:0} .plan-impact-warn{color:var(--crit)}
 .plan-ft{gap:8px}
 
 /* 处理人 */
