@@ -13456,7 +13456,7 @@ components:
           enum: [ok, unavailable]
         reason:
           type: string
-          enum: ['', no_pod_metrics, no_series, out_of_window, query_failed]
+          enum: ['', no_pod_metrics, no_series, out_of_window, too_long, query_failed]
           description: status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
     ChainEntity:
       type: object

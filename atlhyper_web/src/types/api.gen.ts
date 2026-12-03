@@ -6226,7 +6226,7 @@ export interface components {
              * @description status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
              * @enum {string}
              */
-            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window" | "query_failed";
+            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window" | "too_long" | "query_failed";
         };
         ChainEntity: {
             key: string;

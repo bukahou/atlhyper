@@ -88,12 +88,12 @@ func TestBuild_PodLaneFailures(t *testing.T) {
 	if len(pods.asked) == 0 {
 		t.Errorf("三天的事件按 5 分钟一格应照常取：%v", pods.asked)
 	}
-	// 5 分钟一格也超过上限（超过五天）：不取，标在时间轴外
+	// 5 分钟一格也超过上限（超过五天）：不取，标「太长」
 	longer := detailOf(pod.EntityKey, pod)
 	longer.DurationS = 6 * 24 * 3600
 	pods = &fakePods{}
 	c = Build(context.Background(), longer, nil, nil, pods, t0.Add(7*24*time.Hour))
-	if l := lane(c, "checkout-1"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || len(pods.asked) != 0 {
+	if l := lane(c, "checkout-1"); l.Status != "unavailable" || l.Reason != model.ChainReasonTooLong || len(pods.asked) != 0 {
 		t.Errorf("时间轴太长时不取：%+v %v", l.Reason, pods.asked)
 	}
 

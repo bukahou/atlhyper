@@ -42,7 +42,7 @@ export const incidentsZh = {
     calledBy: "{via} 调用的下游",
     onsetAt: "{time} 开始",
     metric: { "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
-    reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败", no_series: "这类成员还没有可画的曲线", out_of_window: "事件早于最近 1 小时，曲线要另取" } as Record<string, string>,
+    reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败", no_series: "这类成员还没有可画的曲线", out_of_window: "事件早于最近 1 小时，曲线要另取", too_long: "事件持续太久（约 5 天以上），Pod 的曲线一次取不完" } as Record<string, string>,
     legend: { onset: "开始出问题之后", prop: "按时间连起各环的起点", mark: "K8s 事件" },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
     empty: "这起事件没有可以排进链里的成员（服务、Pod、节点）。",

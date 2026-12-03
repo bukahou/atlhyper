@@ -110,7 +110,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		metric, points := series.forMember(m)
 		switch {
 		case m.EntityType == "pod" && podsTooLong:
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonOutOfWindow
+			lane.Status, lane.Reason = "unavailable", model.ChainReasonTooLong
 		case m.EntityType == "pod":
 			got, fetched := podLanes[m.EntityKey]
 			fillPodLane(&lane, got, fetched, index)
