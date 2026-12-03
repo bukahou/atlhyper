@@ -24,6 +24,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalAlertCondition // 告警条件的指标键（允许名单只在 model 里有一份）
 	}
 	switch {
+	case strings.HasPrefix(metric, "runtime_") || strings.HasPrefix(metric, "db_pool_"):
+		return aiops.SignalRuntime
 	case metric == "container_anomaly":
 		return aiops.SignalContainerCrash
 	case metric == "deployment_impact":

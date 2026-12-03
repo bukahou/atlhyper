@@ -41,6 +41,34 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	return points
 }
 
+// extractRuntimeMetrics 从各服务运行时最新值提取：协程（线程）数、堆、占满的连接池个数，落在服务实体上；没上报的项不出点。
+// 前两项和自己平时比，占满的连接池按绝对阈值（AbsoluteThresholds）直接判
+func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
+	if otel == nil {
+		return nil
+	}
+	var points []aiops.MetricDataPoint
+	for _, r := range otel.RuntimeNow {
+		key := aiops.EntityKey(r.Namespace, "service", r.Service)
+		if r.Goroutines != nil {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "runtime_goroutines", Value: *r.Goroutines})
+		}
+		if r.HeapBytes != nil {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "runtime_heap_bytes", Value: *r.HeapBytes})
+		}
+		if len(r.Pools) > 0 {
+			saturated := 0
+			for _, p := range r.Pools {
+				if p.Saturated() {
+					saturated++
+				}
+			}
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "db_pool_saturated", Value: float64(saturated)})
+		}
+	}
+	return points
+}
+
 // extractLogMetrics 从 LogsSummary 提取日志指标：集群级的 ERROR / WARN 计数落在 logs/global 上，
 // 按服务的 ERROR 计数落在各服务实体上（旧版 Agent 的概要里没有按服务的计数，此时只有集群级）
 func extractLogMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {

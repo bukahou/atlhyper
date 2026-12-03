@@ -3857,7 +3857,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "other";
             reason: string;
             affectedMembers: number;
             detail: string;
@@ -3868,7 +3868,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;
@@ -6365,7 +6365,7 @@ export interface components {
             ranges: {
                 metric: string;
                 /** @enum {string} */
-                unit: "pct" | "ms" | "rps" | "count";
+                unit: "pct" | "ms" | "rps" | "count" | "bytes";
                 baseline: number;
                 low: number;
                 high: number;
@@ -6379,7 +6379,7 @@ export interface components {
                 /** @description 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count） */
                 metric: string;
                 /** @enum {string} */
-                unit: "pct" | "ms" | "rps" | "count";
+                unit: "pct" | "ms" | "rps" | "count" | "bytes";
                 current: number;
                 /** @description 平时的值（基线） */
                 baseline: number;

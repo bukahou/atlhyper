@@ -98,6 +98,7 @@ func New() (*Agent, error) {
 	var metricsQueryRepo repository.MetricsQueryRepository
 	var capacityQueryRepo repository.CapacityQueryRepository
 	var commandOpts []commandsvc.Option // 可选的查询仓库
+	var snapshotOpts []snapshotsvc.SnapshotOption
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var probeQueryRepo repository.ProbeQueryRepository
@@ -113,9 +114,11 @@ func New() (*Agent, error) {
 			metricsQueryRepo = chquery.NewMetricsQueryRepository(chClient, repos.node)
 			capacityQueryRepo = chquery.NewCapacityQueryRepository(chClient, repos.node)
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
+			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
-				commandsvc.WithRuntimeQuery(chquery.NewRuntimeQueryRepository(chClient)),
+				commandsvc.WithRuntimeQuery(runtimeRepo),
 				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
@@ -147,6 +150,7 @@ func New() (*Agent, error) {
 		dashboardRepo,
 		conc,
 		probeQueryRepo, // SLO 扣掉自己的外部探测
+		snapshotOpts...,
 	)
 
 	commandSvc := commandsvc.NewCommandService(

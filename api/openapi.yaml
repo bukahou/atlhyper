@@ -8404,7 +8404,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, other]
         reason:
           type: string
         affectedMembers:
@@ -8426,7 +8426,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, other]
         reason:
           type: string
         affectedMembers:
@@ -13738,7 +13738,7 @@ components:
                 type: string
               unit:
                 type: string
-                enum: [pct, ms, rps, count]
+                enum: [pct, ms, rps, count, bytes]
               baseline:
                 type: number
               low:
@@ -13765,7 +13765,7 @@ components:
                 description: 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count）
               unit:
                 type: string
-                enum: [pct, ms, rps, count]
+                enum: [pct, ms, rps, count, bytes]
               current:
                 type: number
               baseline:

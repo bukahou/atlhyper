@@ -341,6 +341,8 @@ var AbsoluteThresholds = map[string]float64{
 	"psi_memory":     30,   // 百分数：内存失速比 CPU 更早致命
 	"psi_io":         50,   // 百分数
 	"apm_error_rate": 0.05, // 比率：5% 请求失败对用户已明显可感
+	// 个数：有一个连接池占满（在用到上限且有请求排队）就是异常，不看平时
+	"db_pool_saturated": 1,
 }
 
 // ==================== 状态机类型 ====================
@@ -633,7 +635,9 @@ const (
 	SignalLogErrors           = "log_errors"
 	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
 	SignalAlertCondition = "alert_condition"
-	SignalOther          = "other"
+	// SignalRuntime 服务自己上报的运行时异常（协程、堆、连接池占满）
+	SignalRuntime = "runtime"
+	SignalOther   = "other"
 )
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）

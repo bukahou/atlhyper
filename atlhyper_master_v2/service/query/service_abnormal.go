@@ -63,6 +63,8 @@ func metricUnit(name string) (unit string, scale float64) {
 		return "ms", 1
 	case name == "apm_rps" || name == "request_rate":
 		return "rps", 1
+	case strings.HasSuffix(name, "_bytes"):
+		return "bytes", 1
 	}
 	return "count", 1
 }

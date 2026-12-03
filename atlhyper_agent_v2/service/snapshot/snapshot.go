@@ -78,6 +78,7 @@ type snapshotService struct {
 	// OTel 仓库 (可选，从 ClickHouse 聚合)
 	otelSummaryRepo repository.OTelSummaryRepository
 	dashboardRepo   repository.OTelDashboardRepository
+	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
 
 	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
 	otelCache              *cluster.OTelSnapshot
@@ -137,8 +138,9 @@ func NewSnapshotService(
 	dashboardRepo repository.OTelDashboardRepository,
 	conc concentrator.TimeSeriesAggregator,
 	probeCounter repository.ProbeCounter,
+	opts ...SnapshotOption,
 ) service.SnapshotService {
-	return &snapshotService{
+	s := &snapshotService{
 		clusterID:          clusterID,
 		podRepo:            podRepo,
 		nodeRepo:           nodeRepo,
@@ -166,6 +168,18 @@ func NewSnapshotService(
 		conc:               conc,
 		probeCounter:       probeCounter,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// SnapshotOption 快照服务的可选依赖
+type SnapshotOption func(*snapshotService)
+
+// WithRuntimeNow 每轮带上各服务运行时的最新值（基线判运行时异常用）
+func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.runtimeNow = repo }
 }
 
 // Collect 采集集群快照

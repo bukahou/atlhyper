@@ -15,7 +15,7 @@ import {
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
 const ALL_SIGNALS: IncidentSignal[] = [
   "container_crash", "workload_unavailable", "k8s_event", "restarts", "not_ready", "resource",
-  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "other",
+  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "runtime", "other",
 ];
 
 

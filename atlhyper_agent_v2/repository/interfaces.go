@@ -244,6 +244,12 @@ type GenAIQueryRepository interface {
 type RuntimeQueryRepository interface {
 	// GetRuntime namespace 为空时不按命名空间筛；start / end 成对时优先于 since
 	GetRuntime(ctx context.Context, service, namespace string, since time.Duration, start, end string) (*apm.RuntimeData, error)
+	RuntimeNowRepository
+}
+
+// RuntimeNowRepository 各服务运行时的最新值（协程、堆、连接池），每轮随快照上报
+type RuntimeNowRepository interface {
+	LatestRuntimeByService(ctx context.Context) ([]apm.ServiceRuntimeNow, error)
 }
 
 // FreshnessQueryRepository 信号新鲜度查询仓库

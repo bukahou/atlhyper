@@ -88,6 +88,29 @@ type RuntimeQuantile struct {
 }
 
 // RuntimeData 一个服务的运行时指标（Agent 按统一名查好、各 Pod 合计；Master 组装成页面要的样子）
+// ServiceRuntimeNow 一个服务运行时的最新值（各 Pod 合计；Agent 每轮带进快照，供基线判异常）。没上报的项为 nil
+type ServiceRuntimeNow struct {
+	Service    string           `json:"service"`
+	Namespace  string           `json:"namespace"`
+	Language   string           `json:"language"` // go / jvm；都没有时为空串
+	Goroutines *float64         `json:"goroutines,omitempty"`
+	HeapBytes  *float64         `json:"heapBytes,omitempty"`
+	Pools      []RuntimePoolNow `json:"pools,omitempty"`
+}
+
+// RuntimePoolNow 一个连接池的最新值；没上报的项为 nil
+type RuntimePoolNow struct {
+	Name    string   `json:"name"`
+	Used    *float64 `json:"used,omitempty"`
+	Max     *float64 `json:"max,omitempty"`
+	Pending *float64 `json:"pending,omitempty"`
+}
+
+// Saturated 占满：在用到了上限、而且有请求在排队等连接
+func (p RuntimePoolNow) Saturated() bool {
+	return p.Used != nil && p.Max != nil && p.Pending != nil && *p.Max > 0 && *p.Used >= *p.Max && *p.Pending > 0
+}
+
 type RuntimeData struct {
 	StepSeconds int               `json:"stepSeconds"`
 	Language    string            `json:"language"` // go / jvm；都没有时为空串
