@@ -335,3 +335,36 @@ func TestApplyTransition_ConditionMatched(t *testing.T) {
 		t.Errorf("时间线的并入条目：%+v", item)
 	}
 }
+
+// 同一条件在同一段里再报一次（如 Master 重启后）：时间线不重复；事件恢复观察过之后再并入照常记
+func TestApplyTransition_ConditionMatchedOncePerEpisode(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+	created := workloadRisk(podRisk(podA, 0.3))
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, created), created)
+	match := func(at time.Time) {
+		s.ApplyTransition(ctx, change(aiops.TransitionConditionMatched, at, created, func(tr *aiops.IncidentTransition) {
+			tr.Severity, tr.Condition = "high", &aiops.ConditionTrigger{ID: "cond-1", Name: "内存"}
+		}), created)
+	}
+	count := func() int {
+		n := 0
+		for _, e := range loadDetail(t, s).Timeline {
+			if e.EventType == aiops.TimelineConditionMatched {
+				n++
+			}
+		}
+		return n
+	}
+	match(transitionEpoch.Add(time.Minute))
+	match(transitionEpoch.Add(2 * time.Minute))
+	if n := count(); n != 1 {
+		t.Fatalf("同一段里只记一次，实际 %d", n)
+	}
+	s.ApplyTransition(ctx, change(aiops.TransitionRecoveryStarted, transitionEpoch.Add(3*time.Minute), nil), nil)
+	s.ApplyTransition(ctx, change(aiops.TransitionRecurred, transitionEpoch.Add(4*time.Minute), created), created)
+	match(transitionEpoch.Add(5 * time.Minute))
+	if n := count(); n != 2 {
+		t.Fatalf("复发之后再并入照常记，实际 %d", n)
+	}
+}

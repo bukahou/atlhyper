@@ -701,8 +701,9 @@ const (
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
 // ConditionMatchDetail 告警条件并入的时间线详情（结构化，读时不解析文字）
 type ConditionMatchDetail struct {
-	Condition string `json:"condition"` // 条件名
-	Severity  string `json:"severity"`  // 条件的严重度
+	ConditionID string `json:"conditionId"` // 条件编号（同一段里不重复记）
+	Condition   string `json:"condition"`   // 条件名
+	Severity    string `json:"severity"`    // 条件的严重度
 }
 
 type OwnerChangeDetail struct {

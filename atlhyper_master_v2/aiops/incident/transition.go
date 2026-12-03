@@ -128,15 +128,48 @@ func (s *Store) severityRaisedWrites(t aiops.IncidentTransition, risk *aiops.Sub
 func (s *Store) conditionMatchedWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
 	detail := aiops.ConditionMatchDetail{Severity: t.Severity}
 	if t.Condition != nil {
-		detail.Condition = t.Condition.Name
+		detail.ConditionID, detail.Condition = t.Condition.ID, t.Condition.Name
 	}
-	raw, _ := json.Marshal(detail) // 两个字符串字段，编码不会失败
-	writes := []pendingWrite{s.severityWrite(t), s.timelineWrite(t.IncidentID, t.At, aiops.TimelineConditionMatched, t.RootCause, string(raw))}
+	raw, _ := json.Marshal(detail) // 三个字符串字段，编码不会失败
+	entry := &database.AIOpsIncidentTimeline{IncidentID: t.IncidentID, Timestamp: t.At, EventType: aiops.TimelineConditionMatched, EntityKey: t.RootCause, Detail: string(raw)}
+	timeline := pendingWrite{"添加时间线 " + t.IncidentID + " " + aiops.TimelineConditionMatched, func(ctx context.Context) error {
+		existing, err := s.repo.GetTimeline(ctx, t.IncidentID)
+		if err != nil {
+			return err
+		}
+		if conditionAlreadyMatched(existing, detail.ConditionID) {
+			return nil // 条件这边的挂靠只在内存里，重启后会再报一次；同一段里已经记过就不重复
+		}
+		return s.repo.AddTimeline(ctx, entry)
+	}}
+	writes := []pendingWrite{s.severityWrite(t), timeline}
 	if risk != nil {
 		writes = append(writes, s.memberSignalWrites(t.IncidentID, risk.Members, t.At)...)
 	}
 	log.Info("告警条件并入已有事件", "id", t.IncidentID, "condition", detail.Condition, "subject", t.SubjectKey)
 	return writes
+}
+
+// conditionAlreadyMatched 这条条件在事件的当前一段里（最近一次恢复观察或复发之后）已经记过并入
+func conditionAlreadyMatched(timeline []*database.AIOpsIncidentTimeline, conditionID string) bool {
+	if conditionID == "" {
+		return false
+	}
+	var last, boundary time.Time
+	for _, e := range timeline {
+		switch e.EventType {
+		case aiops.TimelineRecoveryStarted, aiops.TimelineRecurrence:
+			if e.Timestamp.After(boundary) {
+				boundary = e.Timestamp
+			}
+		case aiops.TimelineConditionMatched:
+			var d aiops.ConditionMatchDetail
+			if json.Unmarshal([]byte(e.Detail), &d) == nil && d.ConditionID == conditionID && e.Timestamp.After(last) {
+				last = e.Timestamp
+			}
+		}
+	}
+	return !last.IsZero() && !last.Before(boundary)
 }
 
 // recoveryStartedWrites → 恢复观察：状态、至今的峰值风险、时间线。成员不动（这一轮的风险已经回落）
