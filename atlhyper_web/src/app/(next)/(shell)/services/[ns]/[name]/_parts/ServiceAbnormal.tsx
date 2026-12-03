@@ -6,6 +6,7 @@
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
+import { formatBytes } from "@/lib/format";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Card } from "@/ui/primitives/layout";
@@ -16,7 +17,15 @@ export function ServiceAbnormal({ items, ranges }: { items: ServiceDetailView["a
   const s = t.ui.services;
   const a = s.detail.abnormal;
   const fmt = (unit: string, v: number) =>
-    unit === "pct" ? `${Number(v.toFixed(2))}%` : unit === "ms" ? msText(v, s.units) : unit === "rps" ? rpsText(v, s.units.perSec) : String(Math.round(v));
+    unit === "pct"
+      ? `${Number(v.toFixed(2))}%`
+      : unit === "ms"
+        ? msText(v, s.units)
+        : unit === "rps"
+          ? rpsText(v, s.units.perSec)
+          : unit === "bytes"
+            ? formatBytes(v, 0)
+            : String(Math.round(v));
   const rangeOf = (metric: string) => ranges.find((r) => r.metric === metric);
   const abnormal = new Set(items.map((m) => m.metric));
   const usual = ranges.filter((r) => !abnormal.has(r.metric));

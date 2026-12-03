@@ -451,3 +451,28 @@ func dumpPoints(points []aiops.MetricDataPoint) {
 		fmt.Printf("  entity=%s metric=%s value=%.2f\n", p.EntityKey, p.MetricName, p.Value)
 	}
 }
+
+// 运行时：协程、堆、占满的连接池个数落在服务实体上；没上报的项不出点
+func TestExtractRuntimeMetrics(t *testing.T) {
+	g, h, used, max, pending := 120.0, 5e8, 10.0, 10.0, 2.0
+	otel := &cluster.OTelSnapshot{RuntimeNow: []apm.ServiceRuntimeNow{
+		{Service: "web", Namespace: "shop", Goroutines: &g, HeapBytes: &h, Pools: []apm.RuntimePoolNow{
+			{Name: "orders", Used: &used, Max: &max, Pending: &pending},
+			{Name: "users", Used: &used},
+		}},
+		{Service: "api", Namespace: "shop"},
+	}}
+	got := map[string]float64{}
+	for _, p := range extractRuntimeMetrics(otel) {
+		if p.EntityKey != "shop/service/web" {
+			t.Fatalf("只有上报了的服务出点：%+v", p)
+		}
+		got[p.MetricName] = p.Value
+	}
+	if len(got) != 3 || got["runtime_goroutines"] != 120 || got["runtime_heap_bytes"] != 5e8 || got["db_pool_saturated"] != 1 {
+		t.Errorf("%v", got)
+	}
+	if aiops.AbsoluteThresholds["db_pool_saturated"] != 1 {
+		t.Error("有一个池占满就触线")
+	}
+}

@@ -15,6 +15,10 @@ type fakeRuntimeRepo struct {
 	since                     time.Duration
 }
 
+func (f *fakeRuntimeRepo) LatestRuntimeByService(context.Context) ([]apm.ServiceRuntimeNow, error) {
+	return nil, nil
+}
+
 func (f *fakeRuntimeRepo) GetRuntime(_ context.Context, service, namespace string, since time.Duration, start, _ string) (*apm.RuntimeData, error) {
 	f.service, f.namespace, f.since, f.start = service, namespace, since, start
 	return &apm.RuntimeData{Language: apm.RuntimeLangGo}, nil

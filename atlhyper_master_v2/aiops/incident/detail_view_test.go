@@ -22,6 +22,7 @@ func TestSignalOf(t *testing.T) {
 		"log_error_spike": aiops.SignalLogErrors, "log_error_count": aiops.SignalLogErrors,
 		"something_new": aiops.SignalOther,
 		// 告警条件的指标键：哪怕名字里带 error_rate 也归告警条件
+		"runtime_goroutines": aiops.SignalRuntime, "runtime_heap_bytes": aiops.SignalRuntime, "db_pool_saturated": aiops.SignalRuntime,
 		"pod.memory_limit_pct": aiops.SignalAlertCondition, "service.error_rate": aiops.SignalAlertCondition, "node.temperature": aiops.SignalAlertCondition,
 	}
 	for metric, want := range cases {

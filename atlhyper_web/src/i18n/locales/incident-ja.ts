@@ -46,6 +46,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     apm_latency: "トレースのレイテンシ上昇",
     log_errors: "エラーログ急増",
     alert_condition: "アラート条件",
+    runtime: "ランタイムの異常",
     other: "その他の指標異常",
   },
   signalPhrase: {
@@ -60,6 +61,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     apm_latency: "トレースのレイテンシ上昇",
     log_errors: "エラーログ急増",
     alert_condition: "アラート条件に該当",
+    runtime: "ランタイムの異常",
     other: "指標の異常",
   },
   evidenceAffected: "{affected} / {total} メンバー",

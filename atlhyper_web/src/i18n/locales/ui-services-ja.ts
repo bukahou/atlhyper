@@ -45,6 +45,9 @@ export const servicesJa: typeof servicesZh = {
       rangesTitle: "その他の指標の普段の範囲",
       learning: "普段の様子を学習中（{n} / {of} 点）",
       metrics: {
+        runtime_goroutines: "ゴルーチン / スレッド数",
+        runtime_heap_bytes: "ヒープメモリ",
+        db_pool_saturated: "満杯の接続プール",
         apm_error_rate: "トレースのエラー率",
         apm_p99_latency: "P99 レイテンシ",
         apm_rps: "リクエスト数",

@@ -8404,7 +8404,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, other]
         reason:
           type: string
         affectedMembers:
@@ -8426,7 +8426,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, other]
         reason:
           type: string
         affectedMembers:
@@ -13432,7 +13432,7 @@ components:
           type: string
         type:
           type: string
-          enum: [external, ingress, service, dependency, pod, node]
+          enum: [external, ingress, service, runtime, dependency, pod, node]
           description: dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
         via:
           type: string
@@ -13511,11 +13511,11 @@ components:
       properties:
         key:
           type: string
-          enum: [external.total_ms, ingress.error_rate, service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
+          enum: [external.total_ms, ingress.error_rate, service.p95, runtime.goroutines, runtime.heap_bytes, db.pool.used, dependency.p95, node.memory, pod.memory_limit, pod.memory]
           description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
         unit:
           type: string
-          enum: [ms, percent, bytes]
+          enum: [ms, percent, bytes, count]
     ChainMark:
       type: object
       required: [index, kind, count]
@@ -13738,7 +13738,7 @@ components:
                 type: string
               unit:
                 type: string
-                enum: [pct, ms, rps, count]
+                enum: [pct, ms, rps, count, bytes]
               baseline:
                 type: number
               low:
@@ -13765,7 +13765,7 @@ components:
                 description: 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count）
               unit:
                 type: string
-                enum: [pct, ms, rps, count]
+                enum: [pct, ms, rps, count, bytes]
               current:
                 type: number
               baseline:

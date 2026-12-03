@@ -97,6 +97,7 @@ type AIOpsQuery struct {
 	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
 	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
 	probeSeries  chain.ProbeSeriesReader               // 可选：故障链「外部」一行的探测曲线
+	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
@@ -260,6 +261,7 @@ type QueryServiceDeps struct {
 	DeliveryRepo       database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 	PodSeries          chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
 	ProbeSeries        chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
+	RuntimeSeries      chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 }
 
@@ -292,6 +294,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	q.AIOpsQuery.podSeries = deps.PodSeries
 	q.AIOpsQuery.probeSeries = deps.ProbeSeries
+	q.AIOpsQuery.runtime = deps.RuntimeSeries
 	q.AIOpsQuery.changes = q.ChangeQuery
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	return q

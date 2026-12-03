@@ -121,6 +121,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   apm_latency: "amber",
   log_errors: "amber",
   alert_condition: "amber",
+  runtime: "amber",
   k8s_event: "gray",
   other: "gray",
 };

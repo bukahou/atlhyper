@@ -172,7 +172,9 @@ type OTelSnapshot struct {
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
-	APMTopology *apm.Topology    `json:"apmTopology,omitempty"`
+	// RuntimeNow 各服务运行时的最新值（协程、堆、连接池；最近几分钟各 Pod 合计），基线按它判运行时异常；旧版 Agent 不带
+	RuntimeNow  []apm.ServiceRuntimeNow `json:"runtimeNow,omitempty"`
+	APMTopology *apm.Topology           `json:"apmTopology,omitempty"`
 
 	// SLO Dashboard
 	SLOSummary *slo.SLOSummary  `json:"sloSummary,omitempty"`

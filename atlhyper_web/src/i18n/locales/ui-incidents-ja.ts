@@ -27,7 +27,7 @@ export const incidentsJa: typeof incidentsZh = {
   table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "開始時刻順", incident: "インシデント", severity: "重大度", started: "開始", duration: "継続", risk: "ピークリスク", empty: "インシデントはありません。" },
   severity: { critical: "重大", high: "高", medium: "中", low: "低" },
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部" },
+  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
     title: "障害チェーン",
@@ -43,7 +43,7 @@ export const incidentsJa: typeof incidentsZh = {
     noSignal: "異常シグナルなし",
     calledBy: "{via} から呼び出される下流",
     onsetAt: "{time} 開始",
-    metric: { "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
+    metric: { "runtime.goroutines": "ゴルーチン / スレッド数", "runtime.heap_bytes": "ヒープメモリ", "db.pool.used": "使用中の接続", "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
     reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました", no_series: "この種類のメンバーには描ける系列がまだありません", out_of_window: "直近 1 時間より前のインシデントのため、系列は別途取得が必要です", too_long: "インシデントが長すぎる（約 5 日以上）ため、Pod の系列を一度に取得できません" },
     legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },

@@ -43,6 +43,9 @@ export const servicesZh = {
       rangesTitle: "其余指标平时的范围",
       learning: "还在学平时的样子（{n} / {of} 个点）",
       metrics: {
+        runtime_goroutines: "协程 / 线程数",
+        runtime_heap_bytes: "堆内存",
+        db_pool_saturated: "占满的连接池",
         apm_error_rate: "链路错误率",
         apm_p99_latency: "P99 延迟",
         apm_rps: "请求量",

@@ -19,6 +19,8 @@ export type IncidentSignal =
   | "log_errors"
   /** 用户设的告警条件过线；reason 为指标键（如 pod.memory_limit_pct） */
   | "alert_condition"
+  /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
+  | "runtime"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */
