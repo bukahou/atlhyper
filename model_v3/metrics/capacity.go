@@ -3,10 +3,14 @@ package metrics
 // 容量（S6）：Agent 从 ClickHouse 取的两份原料，Master 据此预测「多久用完」、比较「申请的和实际用的」。
 // 日期一律是 UTC 的日历日（YYYY-MM-DD）。
 
+import "time"
+
 // CapacityDaily query_metrics/capacity_daily 的结果：每个对象每天的最大用量
 type CapacityDaily struct {
 	Nodes   []NodeMemoryDay `json:"nodes"`
 	Volumes []VolumeDay     `json:"volumes"`
+	// Truncated 行数到了上限、后面的没取（Master 记警告；正常集群远到不了）
+	Truncated bool `json:"truncated,omitempty"`
 }
 
 // NodeMemoryDay 一个节点一天里内存用量的最大值（5 分钟平均后取最大，避免单个采样点的毛刺）
@@ -24,6 +28,29 @@ type VolumeDay struct {
 	Day           string `json:"day"`
 	MaxUsedBytes  int64  `json:"maxUsedBytes"`
 	CapacityBytes int64  `json:"capacityBytes"`
+}
+
+// VolumeUsageNow 一个 PVC 现在的用量：最近几分钟各 Pod 最后一次上报里取最大（挂在几个 Pod 上时每个 Pod 各报一份），
+// 每轮随快照上报，告警条件按它判存储卷用量
+type VolumeUsageNow struct {
+	Namespace     string `json:"namespace"`
+	PVC           string `json:"pvc"`
+	UsedBytes     int64  `json:"usedBytes"`
+	CapacityBytes int64  `json:"capacityBytes"`
+}
+
+// VolumeSeries query_metrics/volume_series 的一项：一个 PVC 按格的用量（每格先按 Pod 平均再取最大；告警条件回放用）
+type VolumeSeries struct {
+	Namespace string        `json:"namespace"`
+	PVC       string        `json:"pvc"`
+	Points    []VolumePoint `json:"points"`
+}
+
+// VolumePoint 一格：At 是这一格的起点
+type VolumePoint struct {
+	At            time.Time `json:"at"`
+	UsedBytes     int64     `json:"usedBytes"`
+	CapacityBytes int64     `json:"capacityBytes"`
 }
 
 // ContainerUsage query_metrics/capacity_usage 的一行：一个 Pod 里一个容器在窗口内的实际用量

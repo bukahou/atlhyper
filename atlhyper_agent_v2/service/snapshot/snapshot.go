@@ -79,6 +79,7 @@ type snapshotService struct {
 	otelSummaryRepo repository.OTelSummaryRepository
 	dashboardRepo   repository.OTelDashboardRepository
 	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
+	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
 
 	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
 	otelCache              *cluster.OTelSnapshot
@@ -180,6 +181,11 @@ type SnapshotOption func(*snapshotService)
 // WithRuntimeNow 每轮带上各服务运行时的最新值（基线判运行时异常用）
 func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.runtimeNow = repo }
+}
+
+// WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
+func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
+	return func(s *snapshotService) { s.volumesNow = repo }
 }
 
 // Collect 采集集群快照

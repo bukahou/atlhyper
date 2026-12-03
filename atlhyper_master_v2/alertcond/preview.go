@@ -54,7 +54,7 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 		return out, nil
 	case in.Target.Kind == model.ConditionTargetHost && s.probes == nil,
 		in.Target.Kind == model.ConditionTargetErrorGroup && s.errors == nil,
-		(in.Target.Kind == model.ConditionTargetService || in.Target.Kind == model.ConditionTargetNode) && s.cmds == nil:
+		(in.Target.Kind == model.ConditionTargetService || in.Target.Kind == model.ConditionTargetNode || in.Target.Kind == model.ConditionTargetPVC) && s.cmds == nil:
 		return out, nil // 没接上历史来源
 	}
 	ctx, cancel := context.WithTimeout(ctx, previewTimeout)
@@ -102,6 +102,24 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 		return [][]sample{consecutiveFailures(series)}, nil
 	case model.ConditionTargetErrorGroup:
 		return s.errorHistory(ctx, in)
+	case model.ConditionTargetPVC:
+		p := command.QueryMetricsParams{SubAction: command.MetricsVolumeSeries, Namespace: in.Target.Namespace, PVC: in.Target.Name,
+			Since: since, StepSeconds: int(previewVolumeStep / time.Second)}
+		var res []metrics.VolumeSeries
+		if err := s.query(ctx, in.ClusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
+			return nil, err
+		}
+		out := make([][]sample, 0, len(res))
+		for _, v := range res {
+			var one []sample
+			for _, pt := range v.Points {
+				if pt.CapacityBytes > 0 {
+					one = append(one, sample{at: pt.At, value: float64(pt.UsedBytes) / float64(pt.CapacityBytes) * 100})
+				}
+			}
+			out = append(out, one)
+		}
+		return out, nil
 	case model.ConditionTargetNode:
 		nodes := s.nodesOf(in)
 		out := make([][]sample, len(nodes))
@@ -129,6 +147,9 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 	}
 	return nil, nil
 }
+
+// previewVolumeStep 存储卷回放每格多长（用量变得慢；7 天 336 格，命名空间里所有 PVC 时最多 20 个）
+const previewVolumeStep = 30 * time.Minute
 
 // previewProbeBucket 探测回放每格多长（7 天 336 格，在探测一次能取的格数以内）
 const previewProbeBucket = 30 * time.Minute

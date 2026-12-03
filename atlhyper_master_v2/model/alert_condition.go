@@ -26,6 +26,7 @@ const (
 	ConditionTargetNode       = "node"
 	ConditionTargetHost       = "host"        // 对外的域名（探测的对象）
 	ConditionTargetErrorGroup = "error_group" // 一种错误（名字是指纹）
+	ConditionTargetPVC        = "pvc"         // 存储卷（PVC）
 )
 
 // 过线的方向
@@ -65,6 +66,7 @@ var ConditionMetrics = []ConditionMetricSpec{
 	{Key: "node.memory", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitPercent},
 	{Key: "node.disk", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitPercent},
 	{Key: "node.temperature", Source: ConditionSourceMetric, TargetKind: ConditionTargetNode, Unit: UnitCelsius},
+	{Key: "pvc.usage_pct", Source: ConditionSourceMetric, TargetKind: ConditionTargetPVC, Unit: UnitPercent},
 	{Key: "probe.consecutive_failures", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitCount},
 	{Key: "probe.cert_days_left", Source: ConditionSourceProbe, TargetKind: ConditionTargetHost, Unit: UnitDays},
 	{Key: "error_group.count_5m", Source: ConditionSourceErrorGroup, TargetKind: ConditionTargetErrorGroup, Unit: UnitCount, WindowSeconds: 300},
@@ -102,10 +104,10 @@ var (
 
 // ConditionTarget 看谁
 type ConditionTarget struct {
-	Kind string `json:"kind"` // service / pod / node / host / error_group
-	// Namespace service、pod 必填；node、host、error_group 为空
+	Kind string `json:"kind"` // service / pod / node / host / error_group / pvc
+	// Namespace service、pod、pvc 必填；node、host、error_group 为空
 	Namespace string `json:"namespace"`
-	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）；error_group：错误的指纹（必填）
+	// Name service：服务名（必填）；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名（必填）；error_group：错误的指纹（必填）；pvc：PVC 名（空 = 命名空间里所有）
 	Name string `json:"name"`
 }
 
@@ -243,6 +245,10 @@ func (in ConditionInput) Validate() error {
 	case ConditionTargetPod:
 		if in.Target.Namespace == "" {
 			return bad("Pod 要给命名空间")
+		}
+	case ConditionTargetPVC:
+		if in.Target.Namespace == "" {
+			return bad("存储卷要给命名空间")
 		}
 	case ConditionTargetNode:
 		if in.Target.Namespace != "" {

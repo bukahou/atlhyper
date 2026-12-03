@@ -4663,9 +4663,9 @@ export interface components {
         };
         ConditionTarget: {
             kind: components["schemas"]["ConditionTargetKind"];
-            /** @description service、pod 必填；node、host、error_group 为空 */
+            /** @description service、pod、pvc 必填；node、host、error_group 为空 */
             namespace: string;
-            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名；error_group：错误的指纹 */
+            /** @description service：服务名；pod：工作负载名（空 = 命名空间里所有 Pod）；node：节点名（空 = 所有节点）；host：域名；error_group：错误的指纹；pvc：PVC 名（空 = 命名空间里所有） */
             name: string;
         };
         /**
@@ -4674,9 +4674,9 @@ export interface components {
          */
         ConditionSource: "metric" | "probe" | "error_group";
         /** @enum {string} */
-        ConditionTargetKind: "service" | "pod" | "node" | "host" | "error_group";
+        ConditionTargetKind: "service" | "pod" | "node" | "host" | "error_group" | "pvc";
         /** @enum {string} */
-        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature" | "probe.consecutive_failures" | "probe.cert_days_left" | "error_group.count_5m" | "error_group.count_15m" | "error_group.count_1h";
+        ConditionMetric: "service.error_rate" | "service.p95" | "service.rps" | "pod.memory_limit_pct" | "pod.cpu_limit_pct" | "node.cpu" | "node.memory" | "node.disk" | "node.temperature" | "pvc.usage_pct" | "probe.consecutive_failures" | "probe.cert_days_left" | "error_group.count_5m" | "error_group.count_15m" | "error_group.count_1h";
         /** @enum {string} */
         ConditionUnit: "percent" | "ms" | "rps" | "celsius" | "count" | "days";
         /**

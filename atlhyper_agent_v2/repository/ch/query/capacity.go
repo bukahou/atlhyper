@@ -12,12 +12,13 @@ import (
 
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
 )
 
 // 结果行数的上限：节点 × 天、PVC × 天、Pod × 容器（超过时截断，宁少不卡）
 const (
-	capacityDailyLimit = 5000
+	capacityDailyLimit = 50000 // 节点 / PVC × 天；到了上限时结果标 Truncated
 	capacityUsageLimit = 20000
 )
 
@@ -141,6 +142,118 @@ func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Durat
 			return nil, err
 		}
 		out.Volumes = append(out.Volumes, metrics.VolumeDay{Namespace: ns, PVC: pvc, Day: day, MaxUsedBytes: int64(used), CapacityBytes: int64(capacity)})
+	}
+	out.Truncated = len(out.Nodes) >= capacityDailyLimit || len(out.Volumes) >= capacityDailyLimit
+	return out, rows.Err()
+}
+
+// volumeNowWindow 「现在的用量」往回看多久：kubelet 统计每 30 秒左右一次，留出几次上报
+const volumeNowWindow = 5 * time.Minute
+
+// volumeNowLimit 一轮最多几个 PVC（远多于正常集群）
+const volumeNowLimit = 20000
+
+// volumeNowQuery 各 PVC 现在的用量：每个 Pod 取最近一次的容量与剩余，再按 PVC 取最大。
+// 外层别名不与子查询的列同名（同名时 ClickHouse 先用同层别名，成了聚合套聚合）
+func volumeNowQuery() string {
+	return `
+		SELECT ns, pvc, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
+		FROM (
+			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
+			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
+			       argMaxIf(Value, TimeUnix, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + KubeletVolumeCapacity + `') AS n_cap,
+			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			  AND TimeUnix >= now() - INTERVAL ? SECOND
+			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''
+			GROUP BY ns, pvc, pod
+			HAVING n_cap > 0 AND n_avail > 0 AND capacity > 0
+		)
+		GROUP BY ns, pvc
+		ORDER BY ns, pvc
+		LIMIT ` + fmt.Sprint(volumeNowLimit)
+}
+
+// LatestVolumeUsage 见 repository.VolumeNowRepository
+func (r *capacityRepository) LatestVolumeUsage(ctx context.Context) ([]metrics.VolumeUsageNow, error) {
+	rows, err := r.client.Query(ctx, volumeNowQuery(), int64(volumeNowWindow/time.Second))
+	if err != nil {
+		return nil, fmt.Errorf("查各 PVC 现在的用量: %w", err)
+	}
+	defer rows.Close()
+	out := []metrics.VolumeUsageNow{}
+	for rows.Next() {
+		var v metrics.VolumeUsageNow
+		var used, capacity float64
+		if err := rows.Scan(&v.Namespace, &v.PVC, &used, &capacity); err != nil {
+			return nil, err
+		}
+		v.UsedBytes, v.CapacityBytes = int64(used), int64(capacity)
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+// volumeSeriesQuery 一个命名空间里各 PVC 按格的用量（每格先按 Pod 平均、再按 PVC 取最大）；withPVC 时只看一个
+func volumeSeriesQuery(withPVC bool) string {
+	pvcCond := ""
+	if withPVC {
+		pvcCond = " AND ResourceAttributes['" + kubeletAttrPVC + "'] = ?"
+	}
+	return `
+		SELECT ns, pvc, bucket, max(capacity - avail) AS used_bytes, max(capacity) AS capacity_bytes
+		FROM (
+			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
+			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
+			       ResourceAttributes['` + kubeletAttrPod + `'] AS pod,
+			       toStartOfInterval(TimeUnix, INTERVAL ? SECOND) AS bucket,
+			       avgIf(Value, MetricName = '` + KubeletVolumeCapacity + `') AS capacity,
+			       avgIf(Value, MetricName = '` + KubeletVolumeAvailable + `') AS avail,
+			       countIf(MetricName = '` + KubeletVolumeAvailable + `') AS n_avail
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('` + KubeletVolumeCapacity + `', '` + KubeletVolumeAvailable + `')
+			  AND TimeUnix >= now() - INTERVAL ? SECOND
+			  AND ResourceAttributes['` + kubeletAttrNamespace + `'] = ?
+			  AND ResourceAttributes['` + kubeletAttrPVC + `'] != ''` + pvcCond + `
+			GROUP BY ns, pvc, pod, bucket
+			HAVING capacity > 0 AND n_avail > 0
+		)
+		GROUP BY ns, pvc, bucket
+		ORDER BY ns, pvc, bucket
+		LIMIT ` + fmt.Sprint(command.MaxVolumeSeriesPVCs*command.MaxVolumeSeriesBuckets)
+}
+
+// VolumeSeries 见 repository.CapacityQueryRepository：最多 command.MaxVolumeSeriesPVCs 个 PVC（按名字排在前的）
+func (r *capacityRepository) VolumeSeries(ctx context.Context, namespace, pvc string, since, step time.Duration) ([]metrics.VolumeSeries, error) {
+	args := []any{int64(step / time.Second), sinceSeconds(since), namespace}
+	if pvc != "" {
+		args = append(args, pvc)
+	}
+	rows, err := r.client.Query(ctx, volumeSeriesQuery(pvc != ""), args...)
+	if err != nil {
+		return nil, fmt.Errorf("查 PVC 用量曲线: %w", err)
+	}
+	defer rows.Close()
+	out := []metrics.VolumeSeries{}
+	for rows.Next() {
+		var ns, name string
+		var at time.Time
+		var used, capacity float64
+		if err := rows.Scan(&ns, &name, &at, &used, &capacity); err != nil {
+			return nil, err
+		}
+		if n := len(out); n == 0 || out[n-1].PVC != name {
+			if n == command.MaxVolumeSeriesPVCs {
+				continue
+			}
+			out = append(out, metrics.VolumeSeries{Namespace: ns, PVC: name, Points: []metrics.VolumePoint{}})
+		}
+		last := &out[len(out)-1]
+		last.Points = append(last.Points, metrics.VolumePoint{At: at.UTC(), UsedBytes: int64(used), CapacityBytes: int64(capacity)})
 	}
 	return out, rows.Err()
 }

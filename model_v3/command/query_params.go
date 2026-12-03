@@ -61,6 +61,8 @@ const (
 	MetricsGetPodSeries = "get_pod_series"
 	// MetricsGetWorkloadSeries 一个工作负载所有 Pod 的 CPU 或内存曲线（每格的平均与最高）
 	MetricsGetWorkloadSeries = "get_workload_series"
+	// MetricsVolumeSeries 一个命名空间里各 PVC（或给定的一个）按格的用量（告警条件回放）
+	MetricsVolumeSeries = "volume_series"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -88,7 +90,7 @@ var (
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )
@@ -323,6 +325,8 @@ type QueryMetricsParams struct {
 	Pod         string             `json:"pod,omitempty"`
 	Owners      []metrics.PodOwner `json:"owners,omitempty"`
 	StepSeconds int                `json:"step_seconds,omitempty"`
+	// volume_series：哪个 PVC（空 = 命名空间里所有，最多 MaxVolumeSeriesPVCs 个）
+	PVC string `json:"pvc,omitempty"`
 }
 
 // Action 子动作（空按默认）
@@ -368,9 +372,40 @@ func (p QueryMetricsParams) Validate() error {
 		if err := p.validatePodSeries(action); err != nil {
 			return err
 		}
+	case MetricsVolumeSeries:
+		if err := p.validateVolumeSeries(); err != nil {
+			return err
+		}
 	}
 	if len(p.Namespace) > maxNamespaceLength {
 		return fmt.Errorf("namespace 不超过 %d 个字符", maxNamespaceLength)
 	}
 	return TimeWindow{Since: p.Since, StartTime: p.StartTime, EndTime: p.EndTime}.validate()
+}
+
+// volume_series 的上限：最多几个 PVC、几格（7 天按 5 分钟是 2016 格）
+const (
+	MaxVolumeSeriesPVCs    = 20
+	MaxVolumeSeriesBuckets = 2100
+)
+
+// validateVolumeSeries 命名空间必填、名字合法；since 不超过容量的回看上限；格宽是整分钟，格数有上限
+func (p QueryMetricsParams) validateVolumeSeries() error {
+	if p.Namespace == "" {
+		return fmt.Errorf("%s 须给出 namespace", MetricsVolumeSeries)
+	}
+	if err := ValidateTarget(p.Namespace, p.PVC); err != nil {
+		return err
+	}
+	since, err := ParseSince(p.Since)
+	if err != nil || since <= 0 || since > MaxCapacitySince {
+		return fmt.Errorf("%s 的 since 须在 0–%s 之间，收到 %q", MetricsVolumeSeries, MaxCapacitySince, p.Since)
+	}
+	if p.StepSeconds < 60 || p.StepSeconds%60 != 0 {
+		return fmt.Errorf("%s 的 step_seconds 须是 60 的整数倍，收到 %d", MetricsVolumeSeries, p.StepSeconds)
+	}
+	if since/(time.Duration(p.StepSeconds)*time.Second) > MaxVolumeSeriesBuckets {
+		return fmt.Errorf("%s 最多 %d 格", MetricsVolumeSeries, MaxVolumeSeriesBuckets)
+	}
+	return nil
 }

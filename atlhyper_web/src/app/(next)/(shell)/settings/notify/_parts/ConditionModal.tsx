@@ -20,7 +20,7 @@ import { ConditionPreviewLine } from "./ConditionPreviewLine";
 import { ErrorGroupPicker } from "./ErrorGroupPicker";
 
 type Kind = ConditionTarget["kind"];
-const KINDS: Kind[] = ["service", "pod", "node", "host", "error_group"];
+const KINDS: Kind[] = ["service", "pod", "node", "pvc", "host", "error_group"];
 /** 不带命名空间的对象 */
 const CLUSTER_WIDE: Kind[] = ["node", "host", "error_group"];
 
@@ -88,8 +88,8 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
           </Field>
         )}
         <Field
-          label={{ service: m.serviceName, pod: m.workload, node: m.nodeName, host: m.host, error_group: m.errorGroup }[kind]}
-          hint={{ service: undefined, pod: m.workloadHint, node: m.nodeHint, host: m.hostHint, error_group: m.errorGroupHint }[kind]}
+          label={{ service: m.serviceName, pod: m.workload, node: m.nodeName, pvc: m.pvc, host: m.host, error_group: m.errorGroup }[kind]}
+          hint={{ service: undefined, pod: m.workloadHint, node: m.nodeHint, pvc: m.pvcHint, host: m.hostHint, error_group: m.errorGroupHint }[kind]}
         >
           {kind === "error_group" ? (
             <ErrorGroupPicker value={draft.target.name} onChange={(name) => setTarget({ name })} />

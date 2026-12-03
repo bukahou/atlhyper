@@ -12,8 +12,19 @@ import (
 )
 
 type fakeCapacityRepo struct {
-	since time.Duration
-	daily bool
+	since   time.Duration
+	daily   bool
+	ns, pvc string
+	step    time.Duration
+}
+
+func (f *fakeCapacityRepo) LatestVolumeUsage(context.Context) ([]metrics.VolumeUsageNow, error) {
+	return nil, nil
+}
+
+func (f *fakeCapacityRepo) VolumeSeries(_ context.Context, ns, pvc string, since, step time.Duration) ([]metrics.VolumeSeries, error) {
+	f.ns, f.pvc, f.since, f.step = ns, pvc, since, step
+	return []metrics.VolumeSeries{{Namespace: ns, PVC: "data-db-0", Points: []metrics.VolumePoint{}}}, nil
 }
 
 func (f *fakeCapacityRepo) CapacityDaily(_ context.Context, since time.Duration) (*metrics.CapacityDaily, error) {
@@ -44,6 +55,21 @@ func TestExecute_QueryMetrics_Capacity(t *testing.T) {
 	}
 	if res := run(map[string]any{"sub_action": command.MetricsCapacityUsage, "since": "240h"}); res.Success {
 		t.Error("超过 8 天的窗口要拒绝")
+	}
+
+	res = run(map[string]any{"sub_action": command.MetricsVolumeSeries, "namespace": "data", "pvc": "data-db-0", "since": "168h", "step_seconds": 1800})
+	if !res.Success || repo.ns != "data" || repo.pvc != "data-db-0" || repo.since != 168*time.Hour || repo.step != 30*time.Minute || !strings.Contains(res.Output, "data-db-0") {
+		t.Fatalf("PVC 用量曲线：%+v %+v", res, repo)
+	}
+	for name, params := range map[string]map[string]any{
+		"缺命名空间":   {"sub_action": command.MetricsVolumeSeries, "since": "1h", "step_seconds": 300},
+		"格太多":     {"sub_action": command.MetricsVolumeSeries, "namespace": "data", "since": "168h", "step_seconds": 60},
+		"格宽不是整分":  {"sub_action": command.MetricsVolumeSeries, "namespace": "data", "since": "1h", "step_seconds": 90},
+		"缺 since": {"sub_action": command.MetricsVolumeSeries, "namespace": "data", "step_seconds": 300},
+	} {
+		if res := run(params); res.Success {
+			t.Errorf("%s 要拒绝", name)
+		}
 	}
 
 	svc.capacityQueryRepo = nil

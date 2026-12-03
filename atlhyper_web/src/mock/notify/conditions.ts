@@ -22,6 +22,7 @@ export const MOCK_CONDITIONS: ConditionList = {
       { key: "node.memory", source: "metric", targetKind: "node", unit: "percent" },
       { key: "node.disk", source: "metric", targetKind: "node", unit: "percent" },
       { key: "node.temperature", source: "metric", targetKind: "node", unit: "celsius" },
+      { key: "pvc.usage_pct", source: "metric", targetKind: "pvc", unit: "percent" },
       { key: "probe.consecutive_failures", source: "probe", targetKind: "host", unit: "count" },
       { key: "probe.cert_days_left", source: "probe", targetKind: "host", unit: "days" },
       { key: "error_group.count_5m", source: "error_group", targetKind: "error_group", unit: "count", windowSeconds: 300 },
