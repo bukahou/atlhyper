@@ -77,7 +77,11 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 			s.Properties["confidence"].Minimum = &zero
 			s.Properties["confidence"].Maximum = &one
 			if change := props.Items.Properties["change"]; change != nil {
-				change.Properties["kind"].Enum = []any{model.ChangeScale, model.ChangeUpdateImage, model.ChangeRestart, model.ChangeSetResources}
+				changeKinds := make([]any, len(model.PlanChangeKinds))
+				for i, k := range model.PlanChangeKinds {
+					changeKinds[i] = k
+				}
+				change.Properties["kind"].Enum = changeKinds
 				kinds := make([]any, len(model.PlanTargetKinds))
 				for i, k := range model.PlanTargetKinds {
 					kinds[i] = k

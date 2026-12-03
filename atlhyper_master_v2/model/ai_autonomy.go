@@ -34,8 +34,8 @@ type AutonomyRule struct {
 }
 
 // AutonomyChanges 允许进 3 档白名单（不经人批准就执行）的改动，只在这里定。
-// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准
-var AutonomyChanges = []string{ChangeRestart, ChangeScale}
+// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准；回到上一次的镜像（镜像取自对象的版本历史）可以
+var AutonomyChanges = []string{ChangeRestart, ChangeScale, ChangeRollbackImage}
 
 // AutonomyTarget 一种改动能对哪些对象类型做
 type AutonomyTarget struct {
@@ -43,18 +43,11 @@ type AutonomyTarget struct {
 	TargetKinds []string `json:"targetKinds"`
 }
 
-// AutonomyTargetsNow 白名单里每种改动能选的对象类型：从执行方核对的同一份名单推出（DaemonSet 不能 scale）
+// AutonomyTargetsNow 白名单里每种改动能选的对象类型（DaemonSet 不能 scale，回到上一次的镜像只对 Deployment）
 func AutonomyTargetsNow() []AutonomyTarget {
 	out := make([]AutonomyTarget, 0, len(AutonomyChanges))
 	for _, c := range AutonomyChanges {
-		action, _, _ := PlanChange{Kind: c}.Command()
-		kinds := []string{}
-		for _, k := range PlanTargetKinds {
-			if command.CheckTargetKind(action, k) == nil {
-				kinds = append(kinds, k)
-			}
-		}
-		out = append(out, AutonomyTarget{Change: c, TargetKinds: kinds})
+		out = append(out, AutonomyTarget{Change: c, TargetKinds: ChangeTargetKinds(c)})
 	}
 	return out
 }
@@ -126,9 +119,9 @@ func (u AutonomyUpdate) Validate() error {
 		if len(r.TargetKinds) == 0 {
 			return fmt.Errorf("%w：allowlist[%d].targetKinds 至少一个", ErrAutonomyInvalid, i)
 		}
-		action, _, _ := PlanChange{Kind: r.Change}.Command() // 改动类型已按允许名单核对
+		allowed := ChangeTargetKinds(r.Change)
 		for _, k := range r.TargetKinds {
-			if !contains(PlanTargetKinds, k) || command.CheckTargetKind(action, k) != nil {
+			if !contains(allowed, k) {
 				return fmt.Errorf("%w：allowlist[%d] 的对象类型 %q 不能做 %s", ErrAutonomyInvalid, i, k, r.Change)
 			}
 		}

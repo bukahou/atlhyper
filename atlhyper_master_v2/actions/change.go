@@ -18,7 +18,10 @@ func beforeOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanChan
 		return nil
 	}
 	before := model.PlanChange{Kind: c.Kind, Target: c.Target, Container: c.Container}
-	switch c.Kind {
+	if c.Kind == model.ChangeRollbackImage {
+		before.Kind = model.ChangeUpdateImage // 改回去 = 换回现在的镜像（再「回到上一次」会找到别的版本）
+	}
+	switch before.Kind {
 	case model.ChangeScale:
 		if w.replicas == nil {
 			return nil
@@ -73,7 +76,11 @@ func currentMatches(snap *cluster.ClusterSnapshot, c model.PlanChange) (match, k
 	if w == nil {
 		return false, false
 	}
-	switch c.Kind {
+	kind := c.Kind
+	if kind == model.ChangeRollbackImage {
+		kind = model.ChangeUpdateImage
+	}
+	switch kind {
 	case model.ChangeScale:
 		if w.replicas == nil {
 			return false, false

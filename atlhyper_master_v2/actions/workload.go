@@ -1,6 +1,12 @@
 package actions
 
-import "AtlHyper/model_v3/cluster"
+import (
+	"fmt"
+	"sort"
+	"strconv"
+
+	"AtlHyper/model_v3/cluster"
+)
 
 // workload 方案改的对象在快照里的样子：三种工作负载统一成同一组口径（改前的值、现在的值、达标判断都按它）
 type workload struct {
@@ -60,4 +66,38 @@ func (w *workload) container(name string) *cluster.ContainerDetail {
 		}
 	}
 	return nil
+}
+
+// previousImage 回到上一次的镜像：Deployment 名下的 ReplicaSet 按版本号从新到旧，第一个镜像与现在不同的。
+// 历史里只记了模板第一个容器的镜像，所以只能回滚第一个容器
+func previousImage(snap *cluster.ClusterSnapshot, ns, name, container string) (string, error) {
+	w := findWorkload(snap, "Deployment", ns, name)
+	if w == nil {
+		return "", fmt.Errorf("快照里没有 Deployment %s/%s", ns, name)
+	}
+	if len(w.template.Containers) == 0 || w.template.Containers[0].Name != container {
+		return "", fmt.Errorf("只能回滚第一个容器（版本历史里只记了它的镜像），收到 %q", container)
+	}
+	current := w.template.Containers[0].Image
+	type version struct {
+		revision int
+		image    string
+	}
+	var history []version
+	for i := range snap.ReplicaSets {
+		rs := &snap.ReplicaSets[i]
+		if rs.Namespace != ns || rs.OwnerKind != "Deployment" || rs.OwnerName != name || rs.Image == "" {
+			continue
+		}
+		if n, err := strconv.Atoi(rs.Revision); err == nil {
+			history = append(history, version{n, rs.Image})
+		}
+	}
+	sort.Slice(history, func(i, j int) bool { return history[i].revision > history[j].revision })
+	for _, v := range history {
+		if v.image != current {
+			return v.image, nil
+		}
+	}
+	return "", fmt.Errorf("名下的 ReplicaSet 里没有别的镜像（现在是 %s）", current)
 }
