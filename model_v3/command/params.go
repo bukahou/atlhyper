@@ -53,11 +53,14 @@ func ParseParamsStrict(params map[string]any, into any) error {
 
 // actionTargetKinds 这些写动作只对哪些对象类型做（下发方与执行方都按这一份核对）
 var actionTargetKinds = map[string][]string{
-	ActionScale:        {"Deployment"},
-	ActionRestart:      {"Deployment"},
-	ActionUpdateImage:  {"Deployment"},
-	ActionSetResources: {"Deployment"},
+	ActionScale:        {"Deployment", "StatefulSet"}, // DaemonSet 没有副本数
+	ActionRestart:      WorkloadKinds,
+	ActionUpdateImage:  WorkloadKinds,
+	ActionSetResources: WorkloadKinds,
 }
+
+// WorkloadKinds 写动作能改的工作负载（Agent 的写入按这三种实现）
+var WorkloadKinds = []string{"Deployment", "StatefulSet", "DaemonSet"}
 
 // CheckTargetKind 这个动作能不能对这种对象做；名单外的动作不限
 func CheckTargetKind(action, kind string) error {

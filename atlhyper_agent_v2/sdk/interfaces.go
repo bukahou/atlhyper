@@ -63,11 +63,13 @@ type K8sClient interface {
 
 	ListDeployments(ctx context.Context, namespace string, opts ListOptions) ([]appsv1.Deployment, error)
 	GetDeployment(ctx context.Context, namespace, name string) (*appsv1.Deployment, error)
-	UpdateDeploymentScale(ctx context.Context, namespace, name string, replicas int32) error
-	RestartDeployment(ctx context.Context, namespace, name string) error
-	UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error
-	// SetDeploymentResources 改 Deployment 一个容器的 requests / limits（只改给出的项）
-	SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
+
+	// 以下四项对三种工作负载（kind 为 Deployment / StatefulSet / DaemonSet）；DaemonSet 没有副本数，不能扩缩
+	ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error
+	RestartWorkload(ctx context.Context, kind, namespace, name string) error
+	UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error
+	// SetWorkloadResources 改一个容器的 requests / limits（只改给出的项）
+	SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
 
 	// =========================================================================
 	// StatefulSet 操作

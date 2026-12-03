@@ -35,16 +35,16 @@ func (m *PodRepository) GetLogs(ctx context.Context, namespace, name string, opt
 
 // GenericRepository mock
 type GenericRepository struct {
-	DeletePodFn              func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
-	ScaleDeploymentFn        func(ctx context.Context, namespace, name string, replicas int32) error
-	RestartDeploymentFn      func(ctx context.Context, namespace, name string) error
-	UpdateDeploymentImageFn  func(ctx context.Context, namespace, name, container, image string) error
-	SetDeploymentResourcesFn func(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error
-	CordonNodeFn             func(ctx context.Context, name string) error
-	UncordonNodeFn           func(ctx context.Context, name string) error
-	GetConfigMapDataFn       func(ctx context.Context, namespace, name string) (map[string]string, error)
-	GetSecretDataFn          func(ctx context.Context, namespace, name string) (map[string]string, error)
-	ExecuteFn                func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
+	DeletePodFn            func(ctx context.Context, namespace, name string, opts model.DeleteOptions) error
+	ScaleWorkloadFn        func(ctx context.Context, kind, namespace, name string, replicas int32) error
+	RestartWorkloadFn      func(ctx context.Context, kind, namespace, name string) error
+	UpdateWorkloadImageFn  func(ctx context.Context, kind, namespace, name, container, image string) error
+	SetWorkloadResourcesFn func(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error
+	CordonNodeFn           func(ctx context.Context, name string) error
+	UncordonNodeFn         func(ctx context.Context, name string) error
+	GetConfigMapDataFn     func(ctx context.Context, namespace, name string) (map[string]string, error)
+	GetSecretDataFn        func(ctx context.Context, namespace, name string) (map[string]string, error)
+	ExecuteFn              func(ctx context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error)
 }
 
 func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name string, opts model.DeleteOptions) error {
@@ -54,23 +54,23 @@ func (m *GenericRepository) DeletePod(ctx context.Context, namespace, name strin
 	return nil
 }
 
-func (m *GenericRepository) ScaleDeployment(ctx context.Context, namespace, name string, replicas int32) error {
-	if m.ScaleDeploymentFn != nil {
-		return m.ScaleDeploymentFn(ctx, namespace, name, replicas)
+func (m *GenericRepository) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error {
+	if m.ScaleWorkloadFn != nil {
+		return m.ScaleWorkloadFn(ctx, kind, namespace, name, replicas)
 	}
 	return nil
 }
 
-func (m *GenericRepository) RestartDeployment(ctx context.Context, namespace, name string) error {
-	if m.RestartDeploymentFn != nil {
-		return m.RestartDeploymentFn(ctx, namespace, name)
+func (m *GenericRepository) RestartWorkload(ctx context.Context, kind, namespace, name string) error {
+	if m.RestartWorkloadFn != nil {
+		return m.RestartWorkloadFn(ctx, kind, namespace, name)
 	}
 	return nil
 }
 
-func (m *GenericRepository) UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error {
-	if m.UpdateDeploymentImageFn != nil {
-		return m.UpdateDeploymentImageFn(ctx, namespace, name, container, image)
+func (m *GenericRepository) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error {
+	if m.UpdateWorkloadImageFn != nil {
+		return m.UpdateWorkloadImageFn(ctx, kind, namespace, name, container, image)
 	}
 	return nil
 }
@@ -110,9 +110,9 @@ func (m *GenericRepository) Execute(ctx context.Context, req *model.DynamicReque
 	return nil, nil
 }
 
-func (m *GenericRepository) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
-	if m.SetDeploymentResourcesFn != nil {
-		return m.SetDeploymentResourcesFn(ctx, namespace, name, container, requests, limits)
+func (m *GenericRepository) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
+	if m.SetWorkloadResourcesFn != nil {
+		return m.SetWorkloadResourcesFn(ctx, kind, namespace, name, container, requests, limits)
 	}
 	return nil
 }

@@ -105,6 +105,8 @@ export const incidentsZh = {
       update_image: "把 {target} 的 {container} 换成镜像 {image}",
       restart: "滚动重启 {target}",
       set_resources: "把 {target} 的 {container} 的 {items}",
+      rollback_image: "把 {target} 的 {container} 回到上一次的镜像 {image}",
+      rollback_pending: "把 {target} 的 {container} 回到上一次的镜像",
       item: "{part}{key}改成 {value}",
       parts: { requests: "请求", limits: "上限" } as Record<string, string>,
       keys: { cpu: " CPU ", memory: "内存" } as Record<string, string>,

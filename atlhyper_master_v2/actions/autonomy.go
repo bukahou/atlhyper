@@ -48,7 +48,7 @@ func (s *AutonomyService) GetAutonomy(ctx context.Context) (*model.AIAutonomy, e
 	if err != nil {
 		return nil, err
 	}
-	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, Limits: s.limits, UpdatedBy: row.UpdatedBy}
+	out := &model.AIAutonomy{TriggerMode: mode, Allowlist: []model.AutonomyRule{}, AllowedChanges: model.AutonomyChanges, AllowedTargets: model.AutonomyTargetsNow(), Limits: s.limits, UpdatedBy: row.UpdatedBy}
 	if err := json.Unmarshal([]byte(row.AllowlistJSON), &out.Allowlist); err != nil {
 		return nil, fmt.Errorf("白名单: %w", err)
 	}

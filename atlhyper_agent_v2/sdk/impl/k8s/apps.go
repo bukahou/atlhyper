@@ -18,6 +18,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/sdk"
 
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 )
@@ -43,55 +44,106 @@ func (c *Client) GetDeployment(ctx context.Context, namespace, name string) (*ap
 	return c.clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
 }
 
-// UpdateDeploymentScale 更新 Deployment 副本数
-//
-// 通过 Scale 子资源 API 更新副本数
-func (c *Client) UpdateDeploymentScale(ctx context.Context, namespace, name string, replicas int32) error {
-	scale, err := c.clientset.AppsV1().Deployments(namespace).GetScale(ctx, name, metav1.GetOptions{})
-	if err != nil {
-		return err
-	}
-	scale.Spec.Replicas = replicas
-	_, err = c.clientset.AppsV1().Deployments(namespace).UpdateScale(ctx, name, scale, metav1.UpdateOptions{})
-	return err
+// unsupportedKind 写动作只对三种工作负载做
+func unsupportedKind(kind string) error {
+	return fmt.Errorf("不支持的对象类型 %q（只支持 Deployment / StatefulSet / DaemonSet）", kind)
 }
 
-// RestartDeployment 重启 Deployment
-//
-// 通过修改 Pod Template 的 annotation 触发滚动更新
-func (c *Client) RestartDeployment(ctx context.Context, namespace, name string) error {
+// ScaleWorkload 经 Scale 子资源改副本数（Deployment / StatefulSet；DaemonSet 没有副本数）
+func (c *Client) ScaleWorkload(ctx context.Context, kind, namespace, name string, replicas int32) error {
+	apps := c.clientset.AppsV1()
+	switch kind {
+	case "Deployment":
+		scale, err := apps.Deployments(namespace).GetScale(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		scale.Spec.Replicas = replicas
+		_, err = apps.Deployments(namespace).UpdateScale(ctx, name, scale, metav1.UpdateOptions{})
+		return err
+	case "StatefulSet":
+		scale, err := apps.StatefulSets(namespace).GetScale(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		scale.Spec.Replicas = replicas
+		_, err = apps.StatefulSets(namespace).UpdateScale(ctx, name, scale, metav1.UpdateOptions{})
+		return err
+	}
+	return unsupportedKind(kind)
+}
+
+// RestartWorkload 改 Pod 模板的 annotation 触发滚动更新
+func (c *Client) RestartWorkload(ctx context.Context, kind, namespace, name string) error {
 	patchData, err := restartPatch(time.Now())
 	if err != nil {
 		return err
 	}
-	_, err = c.clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
-	return err
+	return c.patchWorkload(ctx, kind, namespace, name, patchData)
 }
 
-// UpdateDeploymentImage 更新 Deployment 指定容器的镜像，触发滚动更新
+// UpdateWorkloadImage 改一个容器的镜像，触发滚动更新
 //
 // container 必填：改哪个容器由调用方明确指定（参数在 command.UpdateImageParams 里校验）
-func (c *Client) UpdateDeploymentImage(ctx context.Context, namespace, name, container, image string) error {
-	deploy, err := c.clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
-	if err != nil {
+func (c *Client) UpdateWorkloadImage(ctx context.Context, kind, namespace, name, container, image string) error {
+	if err := c.requireContainer(ctx, kind, namespace, name, container); err != nil {
 		return err
 	}
-	found := false
-	for _, cont := range deploy.Spec.Template.Spec.Containers {
-		if cont.Name == container {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("container %s not found in deployment %s", container, name)
-	}
-
 	patchData, err := imagePatch(container, image)
 	if err != nil {
 		return err
 	}
-	_, err = c.clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
+	return c.patchWorkload(ctx, kind, namespace, name, patchData)
+}
+
+// requireContainer Pod 模板里要有这个容器（没有时 strategic merge 会新加一个，⛔ 不能这样）
+func (c *Client) requireContainer(ctx context.Context, kind, namespace, name, container string) error {
+	apps := c.clientset.AppsV1()
+	var containers []corev1.Container
+	switch kind {
+	case "Deployment":
+		d, err := apps.Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		containers = d.Spec.Template.Spec.Containers
+	case "StatefulSet":
+		ss, err := apps.StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		containers = ss.Spec.Template.Spec.Containers
+	case "DaemonSet":
+		ds, err := apps.DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		containers = ds.Spec.Template.Spec.Containers
+	default:
+		return unsupportedKind(kind)
+	}
+	for _, ct := range containers {
+		if ct.Name == container {
+			return nil
+		}
+	}
+	return fmt.Errorf("container %s not found in %s %s", container, kind, name)
+}
+
+// patchWorkload 对三种工作负载发 strategic merge patch
+func (c *Client) patchWorkload(ctx context.Context, kind, namespace, name string, patch []byte) error {
+	apps := c.clientset.AppsV1()
+	var err error
+	switch kind {
+	case "Deployment":
+		_, err = apps.Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, patch, metav1.PatchOptions{})
+	case "StatefulSet":
+		_, err = apps.StatefulSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, patch, metav1.PatchOptions{})
+	case "DaemonSet":
+		_, err = apps.DaemonSets(namespace).Patch(ctx, name, types.StrategicMergePatchType, patch, metav1.PatchOptions{})
+	default:
+		return unsupportedKind(kind)
+	}
 	return err
 }
 
@@ -109,29 +161,17 @@ func imagePatch(container, image string) ([]byte, error) {
 	})
 }
 
-// SetDeploymentResources 改 Deployment 一个容器的 requests / limits，触发滚动更新。
+// SetWorkloadResources 改一个容器的 requests / limits，触发滚动更新。
 // 容器必须存在；只写给出的项（strategic merge 按容器名合并，其它项保留）
-func (c *Client) SetDeploymentResources(ctx context.Context, namespace, name, container string, requests, limits map[string]string) error {
-	deploy, err := c.clientset.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
-	if err != nil {
+func (c *Client) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
+	if err := c.requireContainer(ctx, kind, namespace, name, container); err != nil {
 		return err
-	}
-	found := false
-	for _, cont := range deploy.Spec.Template.Spec.Containers {
-		if cont.Name == container {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("container %s not found in deployment %s", container, name)
 	}
 	patchData, err := resourcesPatch(container, requests, limits)
 	if err != nil {
 		return err
 	}
-	_, err = c.clientset.AppsV1().Deployments(namespace).Patch(ctx, name, types.StrategicMergePatchType, patchData, metav1.PatchOptions{})
-	return err
+	return c.patchWorkload(ctx, kind, namespace, name, patchData)
 }
 
 // resourcesPatch 生成只改一个容器 resources 的 strategic merge patch（json.Marshal 生成，⛔ 不拼接）

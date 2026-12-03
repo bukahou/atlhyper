@@ -178,6 +178,23 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
 }
 
+// resolveRollback 回到上一次的镜像：建方案时从快照里的版本历史定下镜像（之后执行、改回去都按这个镜像）
+func (s *PlanService) resolveRollback(p *model.ActionPlan) error {
+	snap, err := s.snaps.GetSnapshot(p.ClusterID)
+	if err != nil {
+		return fmt.Errorf("读快照: %w", err)
+	}
+	img, err := previousImage(snap, p.Change.Target.Namespace, p.Change.Target.Name, p.Change.Container)
+	if err != nil {
+		return fmt.Errorf("%w：%v", model.ErrPlanInvalid, err)
+	}
+	if err := (command.UpdateImageParams{Container: p.Change.Container, Image: img}).Validate(); err != nil {
+		return fmt.Errorf("%w：历史里的镜像 %q 不合格：%v", model.ErrPlanInvalid, img, err)
+	}
+	p.Change.Image = img
+	return nil
+}
+
 func (s *PlanService) create(ctx context.Context, p *model.ActionPlan) (*model.ActionPlan, error) {
 	return s.createBy(ctx, p, actorSystem)
 }
@@ -187,6 +204,11 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	id, err := newPlanID()
 	if err != nil {
 		return nil, err
+	}
+	if p.Change.Kind == model.ChangeRollbackImage {
+		if err := s.resolveRollback(p); err != nil {
+			return nil, err
+		}
 	}
 	now := s.now().UTC()
 	p.ID, p.Status, p.Reversible = id, model.PlanProposed, p.Change.Reversible()

@@ -5,6 +5,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"slices"
 
 	"AtlHyper/model_v3/command"
 )
@@ -82,10 +83,15 @@ const (
 	ChangeUpdateImage  = "update_image"
 	ChangeRestart      = "restart"
 	ChangeSetResources = "set_resources"
+	// ChangeRollbackImage 回到上一次的镜像：镜像不由请求给，建方案时从对象的版本历史里找（只有 Deployment 有，名下的 ReplicaSet）
+	ChangeRollbackImage = "rollback_image"
 )
 
-// PlanTargetKinds 目前能改的对象类型（Agent 的写动作只实现了 Deployment）
-var PlanTargetKinds = []string{"Deployment"}
+// PlanChangeKinds 所有改动类型（规格的枚举、交报告工具的枚举都与它一致）
+var PlanChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage}
+
+// PlanTargetKinds 能改的对象类型（与 Agent 的写动作同一份；DaemonSet 不能 scale，见 command.CheckTargetKind）
+var PlanTargetKinds = command.WorkloadKinds
 
 var (
 	// ErrPlanNotFound 没有这个方案
@@ -100,16 +106,16 @@ var (
 
 // PlanTarget 改哪个对象
 type PlanTarget struct {
-	Kind      string `json:"kind" jsonschema:"对象类型，目前只支持 Deployment"`
+	Kind      string `json:"kind" jsonschema:"对象类型：Deployment / StatefulSet / DaemonSet（DaemonSet 不能 scale）"`
 	Namespace string `json:"namespace" jsonschema:"命名空间"`
 	Name      string `json:"name" jsonschema:"名字"`
 }
 
 // PlanChange 一个改动（按 kind 用不同的字段；缺字段即拒绝，⛔ 不按零值去执行）
 type PlanChange struct {
-	Kind      string            `json:"kind" jsonschema:"scale = 改副本数；update_image = 换镜像；restart = 滚动重启；set_resources = 改容器的 requests / limits"`
+	Kind      string            `json:"kind" jsonschema:"scale = 改副本数；update_image = 换镜像；restart = 滚动重启；set_resources = 改容器的 requests / limits；rollback_image = 回到上一次的镜像（只对 Deployment，不给 image，由版本历史定）"`
 	Target    PlanTarget        `json:"target"`
-	Container string            `json:"container,omitempty" jsonschema:"update_image / set_resources 必填：容器名"`
+	Container string            `json:"container,omitempty" jsonschema:"update_image / set_resources / rollback_image 必填：容器名"`
 	Replicas  *int32            `json:"replicas,omitempty" jsonschema:"scale 必填：改成几个副本"`
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
 	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
@@ -123,7 +129,7 @@ func (c PlanChange) Validate() error {
 		kindOK = kindOK || c.Target.Kind == k
 	}
 	if !kindOK {
-		return fmt.Errorf("target.kind 目前只支持 %v，收到 %q", PlanTargetKinds, c.Target.Kind)
+		return fmt.Errorf("target.kind 只能是 %v，收到 %q", PlanTargetKinds, c.Target.Kind)
 	}
 	if c.Target.Namespace == "" || c.Target.Name == "" {
 		return errors.New("target.namespace 与 target.name 都要给")
@@ -131,9 +137,15 @@ func (c PlanChange) Validate() error {
 	if err := command.ValidateTarget(c.Target.Namespace, c.Target.Name); err != nil {
 		return err
 	}
-	_, params, err := c.Command()
+	action, params, err := c.Command()
 	if err != nil {
 		return err
+	}
+	if err := command.CheckTargetKind(action, c.Target.Kind); err != nil {
+		return err
+	}
+	if c.Kind == ChangeRollbackImage {
+		return c.validateRollback()
 	}
 	if v, ok := params.(interface{ Validate() error }); ok {
 		return v.Validate()
@@ -152,8 +164,43 @@ func (c PlanChange) Command() (action string, params command.QueryParams, err er
 		return command.ActionRestart, nil, nil
 	case ChangeSetResources:
 		return command.ActionSetResources, command.SetResourcesParams{Container: c.Container, Requests: c.Requests, Limits: c.Limits}, nil
+	case ChangeRollbackImage:
+		return command.ActionUpdateImage, command.UpdateImageParams{Container: c.Container, Image: c.Image}, nil
 	}
 	return "", nil, fmt.Errorf("未知的改动类型 %q", c.Kind)
+}
+
+// RollbackKinds 有版本历史、能「回到上一次的镜像」的对象类型
+var RollbackKinds = []string{"Deployment"}
+
+// ChangeTargetKinds 这种改动能对哪些对象类型做（方案校验、白名单校验、设置页的可选项都按它）
+func ChangeTargetKinds(change string) []string {
+	action, _, err := PlanChange{Kind: change}.Command()
+	if err != nil {
+		return nil
+	}
+	kinds := []string{}
+	for _, k := range PlanTargetKinds {
+		if command.CheckTargetKind(action, k) != nil || (change == ChangeRollbackImage && !slices.Contains(RollbackKinds, k)) {
+			continue
+		}
+		kinds = append(kinds, k)
+	}
+	return kinds
+}
+
+// validateRollback 回到上一次的镜像：只对有版本历史的对象、容器必填、请求里不给镜像（建方案时从历史里定，见 actions）
+func (c PlanChange) validateRollback() error {
+	if !slices.Contains(RollbackKinds, c.Target.Kind) {
+		return fmt.Errorf("rollback_image 只能对 %v 做（要有版本历史），收到 %q", RollbackKinds, c.Target.Kind)
+	}
+	if c.Container == "" {
+		return errors.New("rollback_image 要给 container")
+	}
+	if c.Image != "" || c.Replicas != nil || len(c.Requests) > 0 || len(c.Limits) > 0 {
+		return errors.New("rollback_image 只带 container（镜像由版本历史定）")
+	}
+	return nil
 }
 
 // Reversible 能不能改回去（重启做了就做了，只能观察）

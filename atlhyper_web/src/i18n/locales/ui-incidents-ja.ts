@@ -106,6 +106,8 @@ export const incidentsJa: typeof incidentsZh = {
       update_image: "{target} の {container} をイメージ {image} に替える",
       restart: "{target} をローリング再起動する",
       set_resources: "{target} の {container} の {items}する",
+      rollback_image: "{target} の {container} を前回のイメージ {image} に戻す",
+      rollback_pending: "{target} の {container} を前回のイメージに戻す",
       item: "{key}{part}を {value} に",
       parts: { requests: "要求", limits: "上限" },
       keys: { cpu: "CPU ", memory: "メモリ" },

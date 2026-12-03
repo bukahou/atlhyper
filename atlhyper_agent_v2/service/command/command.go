@@ -241,12 +241,12 @@ func (s *commandService) handleScale(ctx context.Context, cmd *command.Command) 
 		return fmt.Errorf("invalid scale params: %w", err)
 	}
 
-	return s.genericRepo.ScaleDeployment(ctx, cmd.Namespace, cmd.Name, *params.Replicas)
+	return s.genericRepo.ScaleWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name, *params.Replicas)
 }
 
 // handleRestart 处理重启指令
 func (s *commandService) handleRestart(ctx context.Context, cmd *command.Command) error {
-	return s.genericRepo.RestartDeployment(ctx, cmd.Namespace, cmd.Name)
+	return s.genericRepo.RestartWorkload(ctx, cmd.Kind, cmd.Namespace, cmd.Name)
 }
 
 // handleUpdateImage 处理更新镜像指令
@@ -259,7 +259,7 @@ func (s *commandService) handleUpdateImage(ctx context.Context, cmd *command.Com
 		return fmt.Errorf("invalid update_image params: %w", err)
 	}
 
-	return s.genericRepo.UpdateDeploymentImage(ctx, cmd.Namespace, cmd.Name, params.Container, params.Image)
+	return s.genericRepo.UpdateWorkloadImage(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Image)
 }
 
 // handleSetResources 改容器的 requests / limits（目前只支持 Deployment）
@@ -271,7 +271,7 @@ func (s *commandService) handleSetResources(ctx context.Context, cmd *command.Co
 	if err := params.Validate(); err != nil {
 		return fmt.Errorf("invalid set_resources params: %w", err)
 	}
-	return s.genericRepo.SetDeploymentResources(ctx, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits)
+	return s.genericRepo.SetWorkloadResources(ctx, cmd.Kind, cmd.Namespace, cmd.Name, params.Container, params.Requests, params.Limits)
 }
 
 // handleCordon 处理封锁节点指令
