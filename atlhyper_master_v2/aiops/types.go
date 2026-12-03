@@ -629,7 +629,9 @@ const (
 	SignalAPMErrors           = "apm_errors"
 	SignalAPMLatency          = "apm_latency"
 	SignalLogErrors           = "log_errors"
-	SignalOther               = "other"
+	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
+	SignalAlertCondition = "alert_condition"
+	SignalOther          = "other"
 )
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）

@@ -15,7 +15,7 @@ import {
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
 const ALL_SIGNALS: IncidentSignal[] = [
   "container_crash", "workload_unavailable", "k8s_event", "restarts", "not_ready", "resource",
-  "node_pressure", "apm_errors", "apm_latency", "log_errors", "other",
+  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "other",
 ];
 
 
@@ -32,6 +32,11 @@ describe("fillTemplate", () => {
 describe("signalReasonText", () => {
   it("工作负载不可用的取值是百分比整数，补上 %", () => {
     expect(signalReasonText("workload_unavailable", "67")).toBe("67%");
+  });
+
+  it("告警条件的取值是指标键，换成指标名；没有对应的名字时原样", () => {
+    expect(signalReasonText("alert_condition", "pod.memory_limit_pct", { "pod.memory_limit_pct": "内存占上限的比例" })).toBe("内存占上限的比例");
+    expect(signalReasonText("alert_condition", "pod.new_metric", {})).toBe("pod.new_metric");
   });
 
   it("其余信号原样；空串仍是空串", () => {

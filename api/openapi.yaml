@@ -8372,7 +8372,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
         reason:
           type: string
         affectedMembers:
@@ -8394,7 +8394,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, other]
         reason:
           type: string
         affectedMembers:

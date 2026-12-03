@@ -21,6 +21,8 @@ func TestSignalOf(t *testing.T) {
 		"apm_high_p99_latency": aiops.SignalAPMLatency, "avg_latency": aiops.SignalAPMLatency,
 		"log_error_spike": aiops.SignalLogErrors, "log_error_count": aiops.SignalLogErrors,
 		"something_new": aiops.SignalOther,
+		// 告警条件的指标键：哪怕名字里带 error_rate 也归告警条件
+		"pod.memory_limit_pct": aiops.SignalAlertCondition, "service.error_rate": aiops.SignalAlertCondition, "node.temperature": aiops.SignalAlertCondition,
 	}
 	for metric, want := range cases {
 		if got := SignalOf(metric); got != want {
@@ -104,6 +106,25 @@ func TestBuildEvidence_GroupsBySignal(t *testing.T) {
 
 	if got := BuildEvidence(nil); got == nil || len(got) != 0 {
 		t.Errorf("没有信号时应是空切片，实际 %v", got)
+	}
+}
+
+// 告警条件按指标分行，原因是指标键（前端换成指标名）；不从原文里解析
+func TestBuildEvidence_AlertConditionPerMetric(t *testing.T) {
+	signals := []*database.AIOpsIncidentSignal{
+		sig("ns/pod/a", "pod.memory_limit_pct", 0, time.Minute, 1, 0.8, "告警条件「内存」：2.7% > 1.0%"),
+		sig("ns/pod/b", "pod.memory_limit_pct", 0, 2*time.Minute, 2, 0.8, "告警条件「内存」：3.1% > 1.0%"),
+		sig("ns/pod/a", "pod.cpu_limit_pct", 0, time.Minute, 1, 0.6, "告警条件「CPU」：90% > 80%"),
+	}
+	evidence := BuildEvidence(signals)
+	if len(evidence) != 2 {
+		t.Fatalf("两项指标两行：%+v", evidence)
+	}
+	if e := evidence[0]; e.Signal != aiops.SignalAlertCondition || e.Reason != "pod.memory_limit_pct" || e.AffectedMembers != 2 || e.Hits != 3 {
+		t.Errorf("内存那行：%+v", e)
+	}
+	if e := evidence[1]; e.Signal != aiops.SignalAlertCondition || e.Reason != "pod.cpu_limit_pct" {
+		t.Errorf("CPU 那行：%+v", e)
 	}
 }
 

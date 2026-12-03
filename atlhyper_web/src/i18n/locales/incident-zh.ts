@@ -45,6 +45,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     apm_errors: "链路错误率升高",
     apm_latency: "链路延迟升高",
     log_errors: "错误日志激增",
+    alert_condition: "告警条件",
     other: "其他指标异常",
   },
   signalPhrase: {
@@ -58,6 +59,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     apm_errors: "链路错误率升高",
     apm_latency: "链路延迟升高",
     log_errors: "错误日志激增",
+    alert_condition: "满足告警条件",
     other: "指标异常",
   },
   evidenceAffected: "{affected} / {total} 个成员",

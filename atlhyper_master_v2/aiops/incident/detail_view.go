@@ -15,10 +15,14 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // SignalOf 指标名 → 信号类型
 func SignalOf(metric string) string {
+	if _, ok := model.ConditionMetricOf(metric); ok {
+		return aiops.SignalAlertCondition // 告警条件的指标键（允许名单只在 model 里有一份）
+	}
 	switch {
 	case metric == "container_anomaly":
 		return aiops.SignalContainerCrash
@@ -90,14 +94,21 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 	var order []string
 	for _, s := range signals {
 		signal := SignalOf(s.Metric)
-		g, ok := groups[signal]
+		key := signal
+		if signal == aiops.SignalAlertCondition {
+			key = signal + "\x00" + s.Metric // 告警条件按指标分行：不同指标的条件是不同的证据
+		}
+		g, ok := groups[key]
 		if !ok {
 			g = &group{
 				evidence: aiops.IncidentEvidence{Signal: signal, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Detail: s.Detail},
 				members:  map[string]bool{},
 			}
-			groups[signal] = g
-			order = append(order, signal)
+			if signal == aiops.SignalAlertCondition {
+				g.evidence.Reason = s.Metric
+			}
+			groups[key] = g
+			order = append(order, key)
 		}
 		e := &g.evidence
 		g.members[s.EntityKey] = true
@@ -114,12 +125,14 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 	}
 
 	result := make([]aiops.IncidentEvidence, 0, len(order))
-	for _, signal := range order {
-		g := groups[signal]
+	for _, key := range order {
+		g := groups[key]
 		e := g.evidence
 		e.AffectedMembers = len(g.members)
 		e.Detail = cleanSignalDetail(e.Detail)
-		e.Reason = signalReason(signal, e.Detail)
+		if e.Signal != aiops.SignalAlertCondition {
+			e.Reason = signalReason(e.Signal, e.Detail)
+		}
 		result = append(result, e)
 	}
 	sort.SliceStable(result, func(i, j int) bool {

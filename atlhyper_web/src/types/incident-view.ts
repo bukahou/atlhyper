@@ -17,6 +17,8 @@ export type IncidentSignal =
   | "apm_errors"
   | "apm_latency"
   | "log_errors"
+  /** 用户设的告警条件过线；reason 为指标键（如 pod.memory_limit_pct） */
+  | "alert_condition"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */

@@ -16,17 +16,24 @@ export function fillTemplate(template: string, values: Record<string, string | n
   );
 }
 
-/** 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数，其余原样 */
-export function signalReasonText(signal: IncidentSignal, reason: string): string {
+/**
+ * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名（conditionMetrics）；其余原样
+ */
+export function signalReasonText(signal: IncidentSignal, reason: string, conditionMetrics: Record<string, string> = {}): string {
   if (reason === "") return "";
-  return signal === "workload_unavailable" ? `${reason}%` : reason;
+  if (signal === "workload_unavailable") return `${reason}%`;
+  if (signal === "alert_condition") return conditionMetrics[reason] ?? reason;
+  return reason;
 }
 
 /** 结论用哪个模板、填什么：后端按证据与影响数字选好（IncidentDetail.verdict），这里只取模板填空 */
 export type IncidentVerdict = components["schemas"]["AIOpsIncidentVerdict"];
 
 /** 结论的一句话：按后端给的模板代码取文案填空（选哪句、要不要补半句都由后端判） */
-export function headlineSentence(input: { verdict: IncidentVerdict; subjectTypeLabel: string }, texts: IncidentDetailTranslations): string {
+export function headlineSentence(
+  input: { verdict: IncidentVerdict; subjectTypeLabel: string; conditionMetrics?: Record<string, string> },
+  texts: IncidentDetailTranslations,
+): string {
   const { verdict: v, subjectTypeLabel } = input;
   const tpl = texts.headline;
   switch (v.template) {
@@ -41,7 +48,8 @@ export function headlineSentence(input: { verdict: IncidentVerdict; subjectTypeL
   }
   const signal = (v.signal ?? "other") as IncidentSignal;
   const phrase = texts.signalPhrase[signal] ?? texts.signalPhrase.other;
-  const what = v.reason ? fillTemplate(tpl.withReason, { what: phrase, reason: v.reason }) : phrase;
+  const reason = v.reason ? signalReasonText(signal, v.reason, input.conditionMetrics) : "";
+  const what = reason ? fillTemplate(tpl.withReason, { what: phrase, reason }) : phrase;
   const noun = v.memberNoun === "pod" ? tpl.podNoun : tpl.memberNoun;
   let sentence =
     v.template === "single"
@@ -112,6 +120,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   apm_errors: "amber",
   apm_latency: "amber",
   log_errors: "amber",
+  alert_condition: "amber",
   k8s_event: "gray",
   other: "gray",
 };

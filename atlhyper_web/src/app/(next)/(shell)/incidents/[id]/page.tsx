@@ -62,7 +62,7 @@ export default function IncidentDetailPage() {
   }
   const live = isActive(x.state);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
-  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel }, d);
+  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, conditionMetrics: t.ui.notify.cond.metrics }, d);
   return (
     <main className="content">
       <PageHeader
