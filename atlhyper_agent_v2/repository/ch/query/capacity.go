@@ -35,7 +35,7 @@ func NewCapacityQueryRepository(client sdk.ClickHouseClient, nodeRepo repository
 // nodeMemoryDailyQuery 节点内存每天的最大用量：先按 5 分钟平均（同一时刻的总量与可用量配对，也压掉单点毛刺），再取当天最大
 func nodeMemoryDailyQuery() string {
 	return `
-		SELECT host, day, max(used) AS max_used, max(total) AS total
+		SELECT host, day, max(used) AS max_used, max(total) AS max_total
 		FROM (
 			SELECT ResourceAttributes['net.host.name'] AS host,
 			       toString(toDate(TimeUnix, 'UTC')) AS day,
@@ -56,9 +56,10 @@ func nodeMemoryDailyQuery() string {
 }
 
 // volumeDailyQuery PVC 每天已用的最大值（一个 PVC 挂在几个 Pod 上时每个 Pod 各报一份，平均后是同一个数）
+// 外层的别名不能与子查询的列同名：ClickHouse 解析 max(capacity - avail) 时会先用同层的别名，成了聚合套聚合（错误 184）
 func volumeDailyQuery() string {
 	return `
-		SELECT ns, pvc, day, max(capacity - avail) AS max_used, max(capacity) AS capacity
+		SELECT ns, pvc, day, max(capacity - avail) AS max_used, max(capacity) AS max_capacity
 		FROM (
 			SELECT ResourceAttributes['` + kubeletAttrNamespace + `'] AS ns,
 			       ResourceAttributes['` + kubeletAttrPVC + `'] AS pvc,
