@@ -2,7 +2,7 @@ package model
 
 // ChatRef 回答引用过的一个对象：回答结束时取的现在的值与最近的曲线（随消息存下，回看时看到的是当时的样子）
 type ChatRef struct {
-	Kind      string `json:"kind"`      // service / pod / deployment / node / incident
+	Kind      string `json:"kind"`      // service / pod / deployment / node / incident / ingress（Name 为域名）
 	Namespace string `json:"namespace"` // 集群级对象（节点）与事件为空串
 	Name      string `json:"name"`      // 事件为事件编号
 	// Metric 这张卡片显示的是什么（前端按它出名字与单位）
@@ -26,6 +26,7 @@ const (
 	ChatRefPodMemory       = "pod.memory" // 内存：unit = percent 时是占上限的百分比，bytes 时是字节；Status 照样带 Pod 的原因或 phase
 	ChatRefDeploymentReady = "deployment.ready"
 	ChatRefIncidentState   = "incident.state"
+	ChatRefIngressErrors   = "ingress.error_rate" // 入口：经这个域名的请求错误率（百分数，各后端按请求量合）
 )
 
 // ChatRefPoints 迷你曲线最多几个点（快照里每分钟一个点，即最近半小时）

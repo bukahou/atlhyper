@@ -93,12 +93,12 @@ export interface AnswerFigure {
 
 /** 回答引用过的一个对象（对齐后端 model.ChatRef）：回答结束时取的现在的值与最近的曲线 */
 export interface ChatRef {
-  kind: "service" | "pod" | "deployment" | "node" | "incident";
-  /** 集群级对象（节点）与事件为空串 */
+  kind: "service" | "pod" | "deployment" | "node" | "incident" | "ingress";
+  /** 集群级对象（节点）、事件与入口为空串 */
   namespace: string;
-  /** 事件为事件编号 */
+  /** 事件为事件编号；入口为域名 */
   name: string;
-  metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state";
+  metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state" | "ingress.error_rate";
   value: number | null;
   /** deployment.ready 的期望副本数 */
   of: number | null;

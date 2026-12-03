@@ -5896,11 +5896,11 @@ export interface components {
         };
         AIChatChatRef: {
             /** @enum {string} */
-            kind: "service" | "pod" | "deployment" | "node" | "incident";
+            kind: "service" | "pod" | "deployment" | "node" | "incident" | "ingress";
             namespace: string;
             name: string;
             /** @enum {string} */
-            metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state";
+            metric: "service.p95" | "node.memory" | "pod.status" | "pod.memory" | "deployment.ready" | "incident.state" | "ingress.error_rate";
             value: number | null;
             of: number | null;
             /** @enum {string} */

@@ -134,6 +134,8 @@ func TestToolRefs(t *testing.T) {
 		{"list_changes", `{"entity":"_cluster/node/worker-1"}`, []toolkit.Ref{{Kind: "node", Name: "worker-1"}}},
 		{"show_figure", `{"kind":"chain","incident_id":"inc-9"}`, []toolkit.Ref{{Kind: "incident", Name: "inc-9"}}},
 		{"show_figure", `{"kind":"series","metric":"service.p95","entity_key":"shop/service/checkout"}`, []toolkit.Ref{{Kind: "service", Namespace: "shop", Name: "checkout"}}},
+		{"query_slo", `{"domain":"shop.example.com"}`, []toolkit.Ref{{Kind: "ingress", Name: "shop.example.com"}}},
+		{"query_slo", `{}`, nil},
 		{"get_cluster_risk", `{}`, nil},
 		{"query_cluster", `{"action":"get","kind":"Deployment","bogus":1}`, nil}, // 参数不合格：不算引用
 	}
@@ -148,5 +150,30 @@ func TestToolRefs(t *testing.T) {
 				t.Errorf("%s %s：%+v，期望 %+v", c.tool, c.params, got[i], c.want[i])
 			}
 		}
+	}
+}
+
+// 入口卡片：给域名时取它背后的后端，给后端服务键时对成经过它的域名；各后端的错误率按请求量合成一条
+func TestIngressRefCard(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{
+		Routes: cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web", "shop/api"}}),
+		OTel: &cluster.OTelSnapshot{SLOTimeSeries: []cluster.SLOServiceTimeSeries{
+			{ServiceName: "shop/web", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 3, ErrorRate: 0}, {Timestamp: at.Add(time.Minute), RPS: 0}}},
+			{ServiceName: "shop/api", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 1, ErrorRate: 8}}},
+			{ServiceName: "other/x", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 100, ErrorRate: 50}}},
+		}},
+	}
+	card, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop.example.com"})
+	if !ok || card.Name != "shop.example.com" || card.Metric != model.ChatRefIngressErrors || card.Unit != "percent" ||
+		len(card.Points) != 2 || card.Points[0] != 2 || card.Points[1] != 0 || card.Value == nil || *card.Value != 0 {
+		t.Fatalf("按域名：%+v", card)
+	}
+	byKey, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop/api"})
+	if !ok || byKey.Name != "shop.example.com" || len(byKey.Points) != 1 || byKey.Points[0] != 8 {
+		t.Errorf("按后端服务键对成域名、只取这个后端：%+v", byKey)
+	}
+	if _, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "nowhere.example.com"}); ok {
+		t.Error("对不上的入口不出卡片")
 	}
 }

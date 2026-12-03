@@ -111,6 +111,12 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["window"].Enum = anySlice(slomodel.Windows)
 			},
+			Refs: func(p querySLOParams) []toolkit.Ref {
+				if p.Domain == "" {
+					return nil
+				}
+				return []toolkit.Ref{{Kind: toolkit.RefIngress, Name: p.Domain}}
+			},
 			Handler: func(_ context.Context, clusterID string, p querySLOParams) (string, error) {
 				return querySLO(d, clusterID, p)
 			},

@@ -3,6 +3,8 @@ package tools
 import (
 	"context"
 	"fmt"
+	"slices"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -96,6 +98,10 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 		if allow(toolkit.PermClusterRead) && snap != nil {
 			return deploymentRefCard(snap, ref)
 		}
+	case toolkit.RefIngress:
+		if allow(toolkit.PermSLORead) && snap != nil {
+			return ingressRefCard(snap, ref)
+		}
 	case toolkit.RefIncident:
 		if allow(toolkit.PermAIOpsRead) && r.incidents != nil {
 			if d := r.incidents.GetIncidentDetail(ctx, ref.Name); d != nil {
@@ -105,6 +111,65 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 		}
 	}
 	return model.ChatRef{}, false
+}
+
+// ingressRefCard 入口的错误率与最近的曲线：参数是域名时取它背后的后端，是后端服务键时对成经过它的域名；
+// 各后端每分钟的错误率按请求量（RPS）合成一条
+func ingressRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef, bool) {
+	if snap.OTel == nil {
+		return model.ChatRef{}, false
+	}
+	host, backends := "", []string(nil)
+	for _, r := range snap.EntryRoutes() {
+		if r.Host == ref.Name {
+			host, backends = r.Host, r.Backends
+			break
+		}
+	}
+	if host == "" {
+		if hosts := snap.HostsOf(ref.Name); len(hosts) > 0 {
+			host, backends = hosts[0], []string{ref.Name}
+		}
+	}
+	if host == "" {
+		return model.ChatRef{}, false
+	}
+	type acc struct{ errs, rps float64 }
+	byMinute := map[time.Time]*acc{}
+	for i := range snap.OTel.SLOTimeSeries {
+		ts := &snap.OTel.SLOTimeSeries[i]
+		if !slices.Contains(backends, ts.ServiceName) {
+			continue
+		}
+		for _, p := range ts.Points {
+			a := byMinute[p.Timestamp]
+			if a == nil {
+				a = &acc{}
+				byMinute[p.Timestamp] = a
+			}
+			a.errs += p.ErrorRate * p.RPS
+			a.rps += p.RPS
+		}
+	}
+	minutes := make([]time.Time, 0, len(byMinute))
+	for at := range byMinute {
+		minutes = append(minutes, at)
+	}
+	sort.Slice(minutes, func(i, j int) bool { return minutes[i].Before(minutes[j]) })
+	points := make([]float64, 0, len(minutes))
+	for _, at := range minutes {
+		a := byMinute[at]
+		if a.rps > 0 {
+			points = append(points, a.errs/a.rps)
+		} else {
+			points = append(points, 0) // 这一分钟没有请求：没有出错
+		}
+	}
+	card := model.ChatRef{Kind: toolkit.RefIngress, Name: host, Metric: model.ChatRefIngressErrors, Unit: "percent", Points: []float64{}}
+	if len(points) == 0 {
+		return card, true
+	}
+	return withSeries(card, points), true
 }
 
 // serviceRefCard P95 与最近的曲线（快照里每分钟的预聚合；只给了服务名时命名空间从这里认）

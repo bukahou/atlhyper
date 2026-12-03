@@ -74,7 +74,7 @@ export const askZh = {
     usage: "{rounds} 轮 · {tools} 次查询 · {tokens} tokens",
     refs: "引用的数据",
     refsNote: "回答结束时的值",
-    refMetrics: { "service.p95": "P95 延迟", "node.memory": "内存", "pod.status": "状态", "pod.memory": "内存", "deployment.ready": "可用副本", "incident.state": "事件" } as Record<string, string>,
+    refMetrics: { "service.p95": "P95 延迟", "node.memory": "内存", "pod.status": "状态", "pod.memory": "内存", "deployment.ready": "可用副本", "incident.state": "事件", "ingress.error_rate": "错误率" } as Record<string, string>,
     refPod: "{status} · 重启 {n} 次",
     refReady: "{n} / {of}",
     youCan: "你还可以",

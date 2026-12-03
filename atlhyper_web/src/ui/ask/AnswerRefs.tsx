@@ -29,6 +29,8 @@ function refHref(r: ChatRef): string | null {
       return paths.node(r.name);
     case "incident":
       return paths.incident(r.name);
+    case "ingress":
+      return paths.slo(r.name);
   }
 }
 
@@ -42,6 +44,8 @@ function useRefValue() {
         return r.value === null ? "—" : msText(r.value, t.ui.services.units);
       case "node.memory":
         return r.value === null ? "—" : `${Math.round(r.value)}%`;
+      case "ingress.error_rate":
+        return r.value === null ? "—" : `${Math.round(r.value * 10) / 10}%`;
       case "pod.status":
         return fill(s.refPod, { status: r.status, n: r.value ?? 0 });
       case "pod.memory": {
