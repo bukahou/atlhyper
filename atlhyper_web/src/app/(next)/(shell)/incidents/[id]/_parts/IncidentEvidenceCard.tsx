@@ -24,7 +24,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
         <Empty>{detail.evidenceStatus === "not_recorded" ? d.evidenceLegacy : d.evidenceNone}</Empty>
       ) : (
         detail.evidence.map((e) => {
-          const reason = signalReasonText(e.signal, e.reason);
+          const reason = signalReasonText(e.signal, e.reason, t.ui.notify.cond.metrics);
           return (
             <div key={`${e.signal}-${e.reason}`} className="inc">
               <Dot tone={TONE[evidenceTone(e.signal)] ?? ""} />

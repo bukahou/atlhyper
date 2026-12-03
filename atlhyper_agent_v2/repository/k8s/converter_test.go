@@ -1333,6 +1333,31 @@ func TestConvertEvent_ZeroTimestamps(t *testing.T) {
 	}
 }
 
+// 新式事件（调度器等经 events.k8s.io 写入）：count 为 0、first/lastTimestamp 为空，时间在 eventTime / series
+func TestConvertEvent_NewStyleEvent(t *testing.T) {
+	at := stableTime()
+	single := &corev1.Event{
+		ObjectMeta: metav1.ObjectMeta{Name: "scheduled", Namespace: "ns", CreationTimestamp: metav1.Time{Time: at.Add(time.Second)}},
+		Reason:     "Scheduled", EventTime: metav1.MicroTime{Time: at}, InvolvedObject: corev1.ObjectReference{Kind: "Pod", Name: "p"},
+	}
+	got := ConvertEvent(single)
+	if !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at) || got.Count != 1 {
+		t.Errorf("只有 eventTime：首次 = 最近 = eventTime、1 次，实际 %v %v %d", got.FirstTimestamp, got.LastTimestamp, got.Count)
+	}
+
+	repeated := single.DeepCopy()
+	repeated.Series = &corev1.EventSeries{Count: 4, LastObservedTime: metav1.MicroTime{Time: at.Add(3 * time.Minute)}}
+	got = ConvertEvent(repeated)
+	if !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at.Add(3*time.Minute)) || got.Count != 4 {
+		t.Errorf("带 series：最近一次与次数取 series，实际 %v %v %d", got.FirstTimestamp, got.LastTimestamp, got.Count)
+	}
+
+	created := &corev1.Event{ObjectMeta: metav1.ObjectMeta{Name: "x", Namespace: "ns", CreationTimestamp: metav1.Time{Time: at}}}
+	if got := ConvertEvent(created); !got.FirstTimestamp.Equal(at) || !got.LastTimestamp.Equal(at) {
+		t.Errorf("时间都没填：退到创建时间，实际 %v %v", got.FirstTimestamp, got.LastTimestamp)
+	}
+}
+
 // =============================================================================
 // TestConvertNamespace
 // =============================================================================

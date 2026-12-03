@@ -629,7 +629,9 @@ const (
 	SignalAPMErrors           = "apm_errors"
 	SignalAPMLatency          = "apm_latency"
 	SignalLogErrors           = "log_errors"
-	SignalOther               = "other"
+	// SignalAlertCondition 用户设的告警条件过线（证据按指标分行，Reason 为指标键，如 pod.memory_limit_pct）
+	SignalAlertCondition = "alert_condition"
+	SignalOther          = "other"
 )
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）
@@ -699,8 +701,9 @@ const (
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
 // ConditionMatchDetail 告警条件并入的时间线详情（结构化，读时不解析文字）
 type ConditionMatchDetail struct {
-	Condition string `json:"condition"` // 条件名
-	Severity  string `json:"severity"`  // 条件的严重度
+	ConditionID string `json:"conditionId"` // 条件编号（同一段里不重复记）
+	Condition   string `json:"condition"`   // 条件名
+	Severity    string `json:"severity"`    // 条件的严重度
 }
 
 type OwnerChangeDetail struct {
