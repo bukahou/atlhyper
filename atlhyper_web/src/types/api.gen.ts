@@ -3894,6 +3894,8 @@ export interface components {
             status: string;
             restarts: number | null;
             ready: string;
+            /** @description 入口：经过它的对外域名（字母序第一个）；按 K8s Ingress 名记的入口或对不上域名时没有 */
+            host?: string;
         };
         AIOpsIncidentOwner: {
             userId: number;
@@ -6221,13 +6223,15 @@ export interface components {
             kind: string;
             namespace: string;
             name: string;
+            /** @description 入口行：经过它的对外域名（字母序第一个）；对不上域名时没有 */
+            host?: string;
         };
         ChainMetric: {
             /**
              * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
              * @enum {string}
              */
-            key: "service.p95" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
+            key: "ingress.error_rate" | "service.p95" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
             /** @enum {string} */
             unit: "ms" | "percent" | "bytes";
         };

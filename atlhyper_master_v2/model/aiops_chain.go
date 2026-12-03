@@ -45,11 +45,12 @@ const (
 
 // 环画的指标（ChainMetric.Key）
 const (
-	ChainMetricServiceP95     = "service.p95"
-	ChainMetricNodeMemory     = "node.memory"
-	ChainMetricDependencyP95  = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
-	ChainMetricPodMemoryLimit = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
-	ChainMetricPodMemory      = "pod.memory"       // Pod 内存（字节，没有上限时）
+	ChainMetricServiceP95       = "service.p95"
+	ChainMetricIngressErrorRate = "ingress.error_rate" // 入口行：经这个入口到后端服务的请求错误率（百分数）
+	ChainMetricNodeMemory       = "node.memory"
+	ChainMetricDependencyP95    = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
+	ChainMetricPodMemoryLimit   = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
+	ChainMetricPodMemory        = "pod.memory"       // Pod 内存（字节，没有上限时）
 )
 
 // ChainLane 一环
@@ -83,6 +84,8 @@ type ChainEntity struct {
 	Kind      string `json:"kind"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// Host 入口行：经过它的对外域名（字母序第一个）；对不上域名时为空
+	Host string `json:"host,omitempty"`
 }
 
 // ChainMetric 画的指标与单位

@@ -183,3 +183,35 @@ func TestBuild_StepByWindow(t *testing.T) {
 		t.Errorf("短窗口一分钟：%d", short.Window.StepSeconds)
 	}
 }
+
+// 入口一环画错误率（SLO 时序按「命名空间/服务」记，入口实体按后端服务命名）；查不到时仍是 no_series
+func TestBuild_IngressLaneErrorRate(t *testing.T) {
+	ing, other := member("shop", "ingress", "checkout"), member("shop", "ingress", "unknown")
+	svc := member("shop", "service", "checkout")
+	detail := detailOf(svc.EntityKey, ing, other, svc)
+	snap := snapWithSeries()
+	series := cluster.SLOServiceTimeSeries{ServiceName: "shop/checkout"}
+	for i := -30; i <= 30; i++ {
+		series.Points = append(series.Points, cluster.SLOTimePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), ErrorRate: 2.5})
+	}
+	snap.OTel.SLOTimeSeries = []cluster.SLOServiceTimeSeries{series}
+	snap.Routes = cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/checkout"}})
+	c := Build(context.Background(), detail, nil, snap, nil, t0.Add(time.Hour))
+
+	l := lane(c, "checkout")
+	if l == nil || l.Type != "ingress" {
+		t.Fatalf("入口排在最前：%+v", c.Lanes)
+	}
+	if l.Status != "ok" || l.Metric == nil || l.Metric.Key != model.ChainMetricIngressErrorRate || l.Metric.Unit != "percent" {
+		t.Fatalf("入口画错误率：%+v", l)
+	}
+	if l.Entity.Host != "shop.example.com" {
+		t.Errorf("入口行带上域名（链接到域名详情）：%+v", l.Entity)
+	}
+	if l.Values[0] == nil || *l.Values[0] != 2.5 {
+		t.Errorf("错误率的值（百分数）：%v", l.Values[0])
+	}
+	if u := lane(c, "unknown"); u == nil || u.Status != "unavailable" || u.Reason != model.ChainReasonNoSeries {
+		t.Errorf("没有时序的入口：%+v", u)
+	}
+}

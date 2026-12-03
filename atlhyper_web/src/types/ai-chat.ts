@@ -86,7 +86,7 @@ export interface AnswerFigure {
   series?: {
     metric: string;
     unit: "percent" | "ms";
-    entity: { key: string; kind: string; namespace: string; name: string };
+    entity: { key: string; kind: string; namespace: string; name: string; host?: string };
     points: { at: string; value: number }[];
   };
 }

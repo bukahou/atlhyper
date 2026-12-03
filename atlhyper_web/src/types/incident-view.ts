@@ -78,6 +78,8 @@ interface IncidentMember {
   statusTone: "ok" | "pending" | "bad" | "";
   restarts: number | null;
   ready: string;
+  /** 入口：经过它的对外域名（后端对好）；按 K8s Ingress 名记的入口没有 */
+  host?: string;
 }
 
 /** 时间线展示形态的条目类型 */

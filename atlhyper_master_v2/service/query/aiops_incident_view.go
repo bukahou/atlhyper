@@ -5,6 +5,7 @@ package query
 import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // enrichIncidentDetail 用快照补成员的当前状态（是否还在、状态、重启、就绪）与影响数字。
@@ -40,6 +41,11 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		case "node":
 			if node, ok := nodes[member.EntityKey]; ok {
 				member.Present, member.Status = true, node.Summary.Ready
+			}
+		case "ingress":
+			member.Present = true
+			if hosts := snap.HostsOf(slo.ServiceKey(member.Namespace, member.Name)); len(hosts) > 0 {
+				member.Host = hosts[0]
 			}
 		default:
 			// 服务等其他类型：快照里没有可展示的状态，按仍存在处理

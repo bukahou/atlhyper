@@ -1,7 +1,7 @@
 // Package chain 故障链的组装（查询层，只读）：把一起事件的成员排成一环一行，配上各自的序列、起点与角色。
 //
-// 服务 P95 与节点内存取快照里最近 1 小时、每分钟一点的预聚合；Pod 的内存经 Agent 按链的时间轴取（kubelet 统计）；
-// 入口的序列要先把域名对上 SLO 的服务键，先标 unavailable，照样占一行。
+// 入口错误率、服务 P95 与节点内存取快照里最近 1 小时、每分钟一点的预聚合（入口实体按后端服务命名，对上 SLO 的服务键）；
+// Pod 的内存经 Agent 按链的时间轴取（kubelet 统计）。
 package chain
 
 import (
@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 // 步长按窗口选：3 小时以内每分钟一格（快照只有每分钟的点，更细的取不到），更长的 5 分钟一格，点数不至于上千
@@ -93,6 +94,11 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 			Role:   model.ChainRoleContext,
 			Marks:  []model.ChainMark{},
 			Status: "ok",
+		}
+		if m.EntityType == "ingress" && snap != nil {
+			if hosts := snap.HostsOf(slo.ServiceKey(m.Namespace, m.Name)); len(hosts) > 0 {
+				lane.Entity.Host = hosts[0]
+			}
 		}
 		if t, ok := onset[m.EntityKey]; ok {
 			lane.OnsetIndex = index(t)

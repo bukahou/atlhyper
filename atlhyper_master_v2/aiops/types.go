@@ -679,6 +679,8 @@ type IncidentMember struct {
 	StatusTone string `json:"statusTone"`
 	Restarts   *int   `json:"restarts"`
 	Ready      string `json:"ready"`
+	// Host 入口：经过它的对外域名（有几个时取字母序第一个）；按 K8s Ingress 名记的入口、或对不上域名时为空
+	Host string `json:"host,omitempty"`
 }
 
 // 时间线展示条目的种类

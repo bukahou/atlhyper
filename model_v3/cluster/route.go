@@ -27,6 +27,17 @@ func HostRoutesFrom(hostBackends map[string][]string) []HostRoute {
 	return out
 }
 
+// HostsOf 经过这个后端服务（namespace/service）的域名，按字母序；没有为空
+func (s *ClusterSnapshot) HostsOf(serviceKey string) []string {
+	var hosts []string
+	for _, r := range s.EntryRoutes() {
+		if slices.Contains(r.Backends, serviceKey) {
+			hosts = append(hosts, r.Host)
+		}
+	}
+	return hosts // EntryRoutes 已按域名排好
+}
+
 // EntryRoutes 对外入口（域名 → 后端服务）：Agent 带了合并好的路由（HTTPRoute 与 Ingress）就用它；
 // 旧版 Agent 没带时从 Ingress 推。依赖图的入口层、⌘K 搜域名都按它，不再只读 Ingress
 func (s *ClusterSnapshot) EntryRoutes() []HostRoute {
