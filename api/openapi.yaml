@@ -8232,8 +8232,40 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
       properties:
+        similar:
+          type: object
+          nullable: true
+          description: 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过）
+          additionalProperties: false
+          required: [windowDays, count, avgDurationS, recent]
+          properties:
+            windowDays:
+              type: integer
+            count:
+              type: integer
+            avgDurationS:
+              type: integer
+              description: 平均持续秒数；没有时为 0
+            recent:
+              type: array
+              description: 最近的几起，新的在前
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, startedAt, durationS, severity, state]
+                properties:
+                  id:
+                    type: string
+                  startedAt:
+                    type: string
+                  durationS:
+                    type: integer
+                  severity:
+                    type: string
+                  state:
+                    type: string
         verdict:
           $ref: '#/components/schemas/AIOpsIncidentVerdict'
         id:

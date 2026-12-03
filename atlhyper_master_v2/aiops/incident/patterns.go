@@ -4,21 +4,21 @@ package incident
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 )
 
 // GetPatterns 获取与指定实体相关的历史事件模式
-func (s *Store) GetPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) []*aiops.IncidentPattern {
+func (s *Store) GetPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
 	incidents, err := s.repo.ListByEntity(ctx, clusterID, entityKey, since)
 	if err != nil {
-		log.Error("查询实体事件历史失败", "cluster", clusterID, "entity", entityKey, "err", err)
-		return nil
+		return nil, fmt.Errorf("查实体 %s 的事件历史: %w", entityKey, err)
 	}
 
 	if len(incidents) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	// 统计模式
@@ -48,5 +48,5 @@ func (s *Store) GetPatterns(ctx context.Context, clusterID, entityKey string, si
 			LastOccurrence: lastOccurrence,
 			Incidents:      aiopsIncidents,
 		},
-	}
+	}, nil
 }

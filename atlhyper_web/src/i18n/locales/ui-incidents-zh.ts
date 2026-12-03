@@ -194,5 +194,6 @@ export const incidentsZh = {
     column: "处理人",
     timeline: { claimed: "{actor} 认领了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
   },
+  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" },
 };

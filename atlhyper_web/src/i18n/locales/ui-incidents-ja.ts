@@ -195,5 +195,6 @@ export const incidentsJa: typeof incidentsZh = {
     column: "担当者",
     timeline: { claimed: "{actor} が担当しました", handed_off: "{actor} が {target} に引き継ぎました", released: "{actor} が担当を外れました" },
   },
+  similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、平均継続 {avg}。最近のもの：", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", d: "{d} 日 {h} 時間" },
 };

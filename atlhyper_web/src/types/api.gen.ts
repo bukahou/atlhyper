@@ -3779,6 +3779,21 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
+            similar: {
+                windowDays: number;
+                count: number;
+                /** @description 平均持续秒数；没有时为 0 */
+                avgDurationS: number;
+                /** @description 最近的几起，新的在前 */
+                recent: {
+                    id: string;
+                    startedAt: string;
+                    durationS: number;
+                    severity: string;
+                    state: string;
+                }[];
+            } | null;
             verdict: components["schemas"]["AIOpsIncidentVerdict"];
             id: string;
             clusterId: string;

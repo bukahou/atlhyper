@@ -28,6 +28,7 @@ import { PostmortemCard } from "./_parts/PostmortemCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
+import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 
 export default function IncidentDetailPage() {
   const { t } = useI18n();
@@ -94,6 +95,7 @@ export default function IncidentDetailPage() {
       <NextStepsCard incidentId={id} recovered={!live} />
       <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
       <IncidentEvidenceCard detail={x} />
+      <IncidentSimilarCard detail={x} />
       <IncidentMembersCard detail={x} />
       <IncidentLinksCard detail={x} />
       <IncidentTimelineCard detail={x} />

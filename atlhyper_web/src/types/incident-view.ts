@@ -146,4 +146,16 @@ export interface IncidentDetailView {
   timelineView: IncidentTimelineItem[];
   /** 顶上那句结论用哪个模板、填什么（后端选好） */
   verdict: import("@/lib/incident/view-format").IncidentVerdict;
+  /** 同一主体在这起之前出过的事件；null = 读不到（不是没出过） */
+  similar: IncidentSimilar | null;
+}
+
+/** 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起），后端算好 */
+interface IncidentSimilar {
+  windowDays: number;
+  count: number;
+  /** 平均持续秒数；没有时为 0 */
+  avgDurationS: number;
+  /** 最近的几起，新的在前 */
+  recent: { id: string; startedAt: string; durationS: number; severity: string; state: string }[];
 }

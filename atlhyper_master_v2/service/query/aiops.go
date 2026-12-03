@@ -10,6 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -213,8 +214,46 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
+		detail.Similar = q.similarIncidents(ctx, detail)
 	}
 	return detail, nil
+}
+
+// 「以前出过类似的」：往前看几天、列最近几起
+const (
+	similarWindowDays = 30
+	similarRecent     = 5
+)
+
+// similarIncidents 同一主体在这起开始前 similarWindowDays 天里出过的事件（不含这一起与它之后的）；
+// 读库失败时为 nil（页面说读不到，不说成以前没出过），详情本身照给
+func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.IncidentDetail) *aiops.IncidentSimilar {
+	patterns, err := q.aiopsEngine.GetIncidentPatterns(ctx, detail.ClusterID, detail.Subject, detail.StartedAt.AddDate(0, 0, -similarWindowDays))
+	if err != nil {
+		chainLog.Warn("读同一主体的历史事件失败", "incident", detail.ID, "err", err)
+		return nil
+	}
+	var past []*aiops.Incident
+	for _, p := range patterns {
+		for _, inc := range p.Incidents {
+			if inc != nil && inc.ID != detail.ID && inc.StartedAt.Before(detail.StartedAt) {
+				past = append(past, inc)
+			}
+		}
+	}
+	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
+	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
+	var total int64
+	for i, inc := range past {
+		total += inc.DurationS
+		if i < similarRecent {
+			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
+		}
+	}
+	if len(past) > 0 {
+		out.AvgDurationS = total / int64(len(past))
+	}
+	return out
 }
 
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
