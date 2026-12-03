@@ -49,7 +49,7 @@ export const incidentsZh = {
     pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟" },
   },
-  evidence: { title: "这一环的证据", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
+  evidence: { logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   investigation: {
     title: "AtlHyper 的调查",
     none: "这起事件还没有调查过。",
