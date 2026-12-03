@@ -16,6 +16,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
+import { PlanArgo } from "./PlanArgo";
 import { PlanImpact } from "./PlanImpact";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
@@ -53,6 +54,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.title && <p className="plan-change mono">{changeText(p.change, s.change)}</p>}
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
         {(() => {
           const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
@@ -72,9 +74,11 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           {p.status === "proposed" &&
             (operate ? (
               <>
-                <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
-                  {s.approve}
-                </Btn>
+                {!p.argo?.blocked && (
+                  <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
+                    {s.approve}
+                  </Btn>
+                )}
                 <Btn
                   small
                   disabled={keep.isPending}
@@ -118,6 +122,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           <p>
             <b>{s.confirmWhat}</b>：{changeText(confirming.change, s.change)}
           </p>
+          {confirming.argo && <PlanArgo argo={confirming.argo} />}
           {confirming.impact && <PlanImpact impact={confirming.impact} />}
           <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60), criteria: confirming.criteria.map((c) => s.criteria[c.metric] ?? c.metric).join("、") })}</p>
           <p className="mut2">{confirming.reversible ? s.confirmRevert : s.confirmNoRevert}</p>

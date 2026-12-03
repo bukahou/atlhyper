@@ -3329,7 +3329,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "argo_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -4555,6 +4555,8 @@ export interface components {
             before: components["schemas"]["PlanChange"] | null;
             /** @description 批准前看「会发生什么」（按现在的快照算）；只给待批准的方案，对象不在快照里时也为 null */
             impact: components["schemas"]["PlanImpact"] | null;
+            /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
+            argo: components["schemas"]["PlanArgo"] | null;
             criteria: {
                 /** @enum {string} */
                 metric: "workload.available" | "workload.restarts";
@@ -7148,6 +7150,25 @@ export interface components {
             short: string[];
             warnings: components["schemas"]["PlanImpactPhrase"][];
         };
+        PlanArgo: {
+            /** @description 应用（命名空间/名字；读不到应用时只有名字） */
+            app: string;
+            /** @description 读到了同步策略；读不到时不拦，页面提醒 */
+            policyKnown: boolean;
+            autoSync: boolean;
+            selfHeal: boolean;
+            /** @description 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改 */
+            blocked: boolean;
+            /** @description 没开自动纠偏、改动会改清单：照常执行，下次同步会改回 */
+            reverted: boolean;
+            /** @description 要让改动留下来，git 里该改的字段（重启不改清单，为空） */
+            gitEdits: {
+                field: string;
+                value: string;
+            }[];
+            repoUrl: string;
+            path: string;
+        };
         PlanImpactPhrase: {
             /** @enum {string} */
             code: "plan.limit_below_request";
@@ -8756,7 +8777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state），或同一对象上已有方案在执行或观察（target_busy） */
+            /** @description 状态不对（plan_state）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed） */
             409: {
                 headers: {
                     [name: string]: unknown;

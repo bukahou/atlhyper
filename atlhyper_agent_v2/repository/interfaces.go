@@ -348,6 +348,11 @@ type OTelDashboardRepository interface {
 //
 // 存在理由: SLO 的 displayName 要显示真实域名，但各 ingress 实现的【指标】
 // 都不带域名维度（实测 Envoy 无 vhost 统计、Hubble 无 host label）。
+// ArgoAppRepository Argo CD 应用的同步策略（方案改的对象归 Argo 管时，Master 按它决定执行还是只给 git 里该改什么）
+type ArgoAppRepository interface {
+	List(ctx context.Context) ([]cluster.ArgoApp, error)
+}
+
 type RouteRepository interface {
 	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
 	// 集群未装 Gateway API 时自动退回原生 Ingress。

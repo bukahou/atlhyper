@@ -18,6 +18,8 @@ type workload struct {
 	want, available, updated, unavailable int32
 	// strategy Deployment 的更新策略（算滚动时同时多出几个）；别的类型为 nil
 	strategy *cluster.DeploymentStrategy
+	// labels / annotations 认它归不归 Argo 管
+	labels, annotations map[string]string
 }
 
 // findWorkload 快照里的这个对象；不在时为 nil
@@ -34,6 +36,7 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 					r = *d.Spec.Replicas
 				}
 				return &workload{kind: kind, namespace: ns, name: name, template: &d.Template, replicas: &r, strategy: d.Spec.Strategy,
+					labels: d.Labels, annotations: d.Annotations,
 					want: d.Summary.Replicas, available: d.Summary.Available, updated: d.Summary.Updated, unavailable: d.Summary.Unavailable}
 			}
 		}
@@ -46,14 +49,14 @@ func findWorkload(snap *cluster.ClusterSnapshot, kind, ns, name string) *workloa
 				}
 				// StatefulSet 的状态里没有「不可用」：按换到新模板且可用的个数判
 				return &workload{kind: kind, namespace: ns, name: name, template: &s.Template, replicas: &r,
-					want: r, available: s.Summary.Available, updated: s.Summary.Updated}
+					labels: s.Labels, annotations: s.Annotations, want: r, available: s.Summary.Available, updated: s.Summary.Updated}
 			}
 		}
 	case "DaemonSet":
 		for i := range snap.DaemonSets {
 			if d := &snap.DaemonSets[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
 				return &workload{kind: kind, namespace: ns, name: name, template: &d.Template,
-					want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
+					labels: d.Labels, annotations: d.Annotations, want: d.Summary.DesiredNumberScheduled, available: d.Summary.NumberAvailable,
 					updated: d.Summary.UpdatedNumberScheduled, unavailable: d.Summary.NumberUnavailable}
 			}
 		}

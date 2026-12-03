@@ -79,6 +79,7 @@ type snapshotService struct {
 	otelSummaryRepo repository.OTelSummaryRepository
 	dashboardRepo   repository.OTelDashboardRepository
 	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
+	argoApps        repository.ArgoAppRepository    // 可选：Argo CD 应用的同步策略
 	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
 
 	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
@@ -181,6 +182,11 @@ type SnapshotOption func(*snapshotService)
 // WithRuntimeNow 每轮带上各服务运行时的最新值（基线判运行时异常用）
 func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.runtimeNow = repo }
+}
+
+// WithArgoApps 每轮带上 Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）
+func WithArgoApps(repo repository.ArgoAppRepository) SnapshotOption {
+	return func(s *snapshotService) { s.argoApps = repo }
 }
 
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
@@ -344,6 +350,12 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 				}
 				return cluster.HostRoutesFrom(hostBackends), nil
 			}))
+	}
+	if s.argoApps != nil {
+		// 没有读权限时报错、沿用上一次；没装 Argo 时为空
+		collectors = append(collectors, collectorFor("argoapps", false, snapshot,
+			func(c *snap) *[]cluster.ArgoApp { return &c.ArgoApps },
+			func() ([]cluster.ArgoApp, error) { return s.argoApps.List(ctx) }))
 	}
 	return collectors
 }

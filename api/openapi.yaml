@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state），或同一对象上已有方案在执行或观察（target_busy）
+          description: 状态不对（plan_state）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed）
           content:
             application/json:
               schema:
@@ -7324,6 +7324,7 @@ components:
       - forbidden_field
       - plan_state
       - target_busy
+      - argo_managed
       - postmortem_state
       - drafting
       - internal
@@ -9925,7 +9926,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -9955,6 +9956,11 @@ components:
           - $ref: '#/components/schemas/PlanImpact'
           nullable: true
           description: 批准前看「会发生什么」（按现在的快照算）；只给待批准的方案，对象不在快照里时也为 null
+        argo:
+          allOf:
+          - $ref: '#/components/schemas/PlanArgo'
+          nullable: true
+          description: 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null
         criteria:
           type: array
           items:
@@ -15472,6 +15478,43 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanImpactPhrase'
+    PlanArgo:
+      type: object
+      additionalProperties: false
+      required: [app, policyKnown, autoSync, selfHeal, blocked, reverted, gitEdits, repoUrl, path]
+      properties:
+        app:
+          type: string
+          description: 应用（命名空间/名字；读不到应用时只有名字）
+        policyKnown:
+          type: boolean
+          description: 读到了同步策略；读不到时不拦，页面提醒
+        autoSync:
+          type: boolean
+        selfHeal:
+          type: boolean
+        blocked:
+          type: boolean
+          description: 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改
+        reverted:
+          type: boolean
+          description: 没开自动纠偏、改动会改清单：照常执行，下次同步会改回
+        gitEdits:
+          type: array
+          description: 要让改动留下来，git 里该改的字段（重启不改清单，为空）
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, value]
+            properties:
+              field:
+                type: string
+              value:
+                type: string
+        repoUrl:
+          type: string
+        path:
+          type: string
     PlanImpactPhrase:
       type: object
       additionalProperties: false
