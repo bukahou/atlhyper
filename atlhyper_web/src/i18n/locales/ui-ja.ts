@@ -95,6 +95,7 @@ export const uiJa: UiTranslations = {
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
       target_busy: "この対象には別の操作が進行中です",
+      argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
       postmortem_state: "現在のポストモーテムの状態ではこの操作はできません",
       drafting: "AI が下書き中です。しばらくしてからお試しください",
       internal: "サーバーでエラーが発生しました。しばらくしてからお試しください",

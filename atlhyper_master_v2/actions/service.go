@@ -151,7 +151,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	if err != nil {
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
-		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) {
+		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) && !errors.Is(err, model.ErrPlanArgoManaged) {
 			entry.StatusCode = 500
 		}
 	}
@@ -243,6 +243,9 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	snap, err := s.snaps.GetSnapshot(row.ClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("读快照: %w", err)
+	}
+	if a := argoOf(snap, plan.Change); a != nil && a.Blocked {
+		return nil, model.ErrPlanArgoManaged
 	}
 	before := beforeOf(snap, plan.Change)
 	now := s.now().UTC()
@@ -451,6 +454,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	p, err := fromRow(row)
 	if err != nil {
 		return nil, err
+	}
+	if p.Status == model.PlanProposed {
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+			p.Impact, p.Argo = impactOf(snap, p.Change), argoOf(snap, p.Change)
+		}
 	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {

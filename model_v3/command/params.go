@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/distribution/reference"
@@ -180,6 +181,36 @@ func (p SetResourcesParams) Validate() error {
 				return fmt.Errorf("%s.%s must be positive, got %q", part, k, v)
 			}
 		}
+	}
+	return CheckLimitsCoverRequests(p.Requests, p.Limits)
+}
+
+// LimitsBelowRequests 同一项既有申请又有上限、而上限低于申请的那些项（按名字排；K8s 不接受这样的容器）。
+// 下发方按请求里给的两边核对，执行方按改完的容器核对，批准前的预览按快照里改完的容器核对
+func LimitsBelowRequests(requests, limits map[string]string) []string {
+	var keys []string
+	for k, r := range requests {
+		l := limits[k]
+		if r == "" || l == "" {
+			continue
+		}
+		rq, err1 := resource.ParseQuantity(r)
+		lq, err2 := resource.ParseQuantity(l)
+		if err1 != nil || err2 != nil {
+			continue // 写法不对由各自的校验报
+		}
+		if lq.Cmp(rq) < 0 {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// CheckLimitsCoverRequests 见 LimitsBelowRequests：有一项上限低于申请就报错
+func CheckLimitsCoverRequests(requests, limits map[string]string) error {
+	if keys := LimitsBelowRequests(requests, limits); len(keys) > 0 {
+		return fmt.Errorf("%s: limit must not be below request (requests %v, limits %v)", strings.Join(keys, ", "), requests, limits)
 	}
 	return nil
 }

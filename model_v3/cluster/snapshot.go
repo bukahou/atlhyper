@@ -33,6 +33,8 @@ type ClusterSnapshot struct {
 	Ingresses []Ingress `json:"ingresses"`
 	// Routes 对外域名 → 后端服务（HTTPRoute 与 Ingress 合并）；旧版 Agent 不带
 	Routes []HostRoute `json:"routes,omitempty"`
+	// ArgoApps Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）；Agent 读不到应用或集群没装 Argo 时为空
+	ArgoApps []ArgoApp `json:"argoApps,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`

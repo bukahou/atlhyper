@@ -96,6 +96,7 @@ export const uiZh = {
       forbidden_field: "这个筛选条件要更高的权限",
       plan_state: "方案现在的状态不允许这样做",
       target_busy: "这个对象正有别的操作在进行",
+      argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
       postmortem_state: "复盘现在的状态不允许这样做",
       drafting: "AI 正在起草，稍后再试",
       internal: "服务出错了，稍后再试",

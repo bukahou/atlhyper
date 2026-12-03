@@ -98,7 +98,8 @@ func New() (*Agent, error) {
 	var metricsQueryRepo repository.MetricsQueryRepository
 	var capacityQueryRepo repository.CapacityQueryRepository
 	var commandOpts []commandsvc.Option // 可选的查询仓库
-	var snapshotOpts []snapshotsvc.SnapshotOption
+	// Argo CD 应用的同步策略：没装 Argo 时为空，没有读权限时快照沿用上一次（方案按「读不到策略」处理）
+	snapshotOpts := []snapshotsvc.SnapshotOption{snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient))}
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var probeQueryRepo repository.ProbeQueryRepository

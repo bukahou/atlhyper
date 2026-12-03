@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/command"
 
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -96,38 +97,56 @@ func (c *Client) UpdateWorkloadImage(ctx context.Context, kind, namespace, name,
 	return c.patchWorkload(ctx, kind, namespace, name, patchData)
 }
 
+// mergeQuantities 容器现在的值，再盖上要改的项
+func mergeQuantities(current corev1.ResourceList, changed map[string]string) map[string]string {
+	out := make(map[string]string, len(current)+len(changed))
+	for k, q := range current {
+		out[string(k)] = q.String()
+	}
+	for k, v := range changed {
+		out[k] = v
+	}
+	return out
+}
+
 // requireContainer Pod 模板里要有这个容器（没有时 strategic merge 会新加一个，⛔ 不能这样）
 func (c *Client) requireContainer(ctx context.Context, kind, namespace, name, container string) error {
+	_, err := c.findContainer(ctx, kind, namespace, name, container)
+	return err
+}
+
+// findContainer Pod 模板里的这个容器
+func (c *Client) findContainer(ctx context.Context, kind, namespace, name, container string) (*corev1.Container, error) {
 	apps := c.clientset.AppsV1()
 	var containers []corev1.Container
 	switch kind {
 	case "Deployment":
 		d, err := apps.Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		containers = d.Spec.Template.Spec.Containers
 	case "StatefulSet":
 		ss, err := apps.StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		containers = ss.Spec.Template.Spec.Containers
 	case "DaemonSet":
 		ds, err := apps.DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		containers = ds.Spec.Template.Spec.Containers
 	default:
-		return unsupportedKind(kind)
+		return nil, unsupportedKind(kind)
 	}
-	for _, ct := range containers {
-		if ct.Name == container {
-			return nil
+	for i := range containers {
+		if containers[i].Name == container {
+			return &containers[i], nil
 		}
 	}
-	return fmt.Errorf("container %s not found in %s %s", container, kind, name)
+	return nil, fmt.Errorf("container %s not found in %s %s", container, kind, name)
 }
 
 // patchWorkload 对三种工作负载发 strategic merge patch
@@ -164,7 +183,12 @@ func imagePatch(container, image string) ([]byte, error) {
 // SetWorkloadResources 改一个容器的 requests / limits，触发滚动更新。
 // 容器必须存在；只写给出的项（strategic merge 按容器名合并，其它项保留）
 func (c *Client) SetWorkloadResources(ctx context.Context, kind, namespace, name, container string, requests, limits map[string]string) error {
-	if err := c.requireContainer(ctx, kind, namespace, name, container); err != nil {
+	ct, err := c.findContainer(ctx, kind, namespace, name, container)
+	if err != nil {
+		return err
+	}
+	// 改完的容器：上限不能低于申请（只改一边时，另一边是容器现在的值）
+	if err := command.CheckLimitsCoverRequests(mergeQuantities(ct.Resources.Requests, requests), mergeQuantities(ct.Resources.Limits, limits)); err != nil {
 		return err
 	}
 	patchData, err := resourcesPatch(container, requests, limits)

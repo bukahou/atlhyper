@@ -3329,7 +3329,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "argo_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -4553,6 +4553,10 @@ export interface components {
             change: components["schemas"]["PlanChange"];
             /** @description 批准时记下的原值（改回去用）；没批准或不能改回去时为 null */
             before: components["schemas"]["PlanChange"] | null;
+            /** @description 批准前看「会发生什么」（按现在的快照算）；只给待批准的方案，对象不在快照里时也为 null */
+            impact: components["schemas"]["PlanImpact"] | null;
+            /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
+            argo: components["schemas"]["PlanArgo"] | null;
             criteria: {
                 /** @enum {string} */
                 metric: "workload.available" | "workload.restarts";
@@ -7108,6 +7112,71 @@ export interface components {
                 image: string;
             }[];
         };
+        PlanImpact: {
+            /** @description 会被替换的 Pod 个数（重启、换镜像、改资源、回滚） */
+            recreate: number;
+            /** @description 调副本数多出的 */
+            add: number;
+            /** @description 调副本数少掉的 */
+            remove: number;
+            /**
+             * Format: int64
+             * @description 改完后一个 Pod 申请的 CPU（毫核）
+             */
+            podCpuMilli: number;
+            /**
+             * Format: int64
+             * @description 改完后一个 Pod 申请的内存（字节）
+             */
+            podMemoryBytes: number;
+            /** @description 要在现有空位上同时放下的新 Pod 个数（调大副本 = 多出的；Deployment 滚动更新 = maxSurge）；先删后建为 0 */
+            need: number;
+            /**
+             * @description 放不放得下；unknown = 节点的可分配量没采到
+             * @enum {string}
+             */
+            fits: "yes" | "no" | "unknown";
+            /** @description 能放新 Pod 的节点（就绪、没封锁）现在空出的申请量 */
+            room: {
+                node: string;
+                /** Format: int64 */
+                cpuFreeMilli: number;
+                /** Format: int64 */
+                memoryFreeBytes: number;
+                /** @description 按改完的 Pod 还能放几个；-1 = 改完的 Pod 什么都不申请 */
+                fits: number;
+            }[];
+            /** @description 先删后建时，腾出旧 Pod 的申请后仍放不下的节点 */
+            short: string[];
+            warnings: components["schemas"]["PlanImpactPhrase"][];
+        };
+        PlanArgo: {
+            /** @description 应用（命名空间/名字；读不到应用时只有名字） */
+            app: string;
+            /** @description 读到了同步策略；读不到时不拦，页面提醒 */
+            policyKnown: boolean;
+            autoSync: boolean;
+            selfHeal: boolean;
+            /** @description 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改 */
+            blocked: boolean;
+            /** @description 没开自动纠偏、改动会改清单：照常执行，下次同步会改回 */
+            reverted: boolean;
+            /** @description 要让改动留下来，git 里该改的字段（重启不改清单，为空） */
+            gitEdits: {
+                field: string;
+                value: string;
+            }[];
+            repoUrl: string;
+            path: string;
+        };
+        PlanImpactPhrase: {
+            /** @enum {string} */
+            code: "plan.limit_below_request";
+            /** @description limit_below_request 是 key（cpu / memory）、request、limit */
+            params: {
+                [key: string]: unknown;
+            };
+        };
         OpsPreviewPhrase: {
             code: components["schemas"]["OpsPreviewCode"];
             /** @description 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name） */
@@ -8708,7 +8777,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state），或同一对象上已有方案在执行或观察（target_busy） */
+            /** @description 状态不对（plan_state）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed） */
             409: {
                 headers: {
                     [name: string]: unknown;
