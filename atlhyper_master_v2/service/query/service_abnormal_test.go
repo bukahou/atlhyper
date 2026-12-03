@@ -21,3 +21,29 @@ func TestAbnormalMetrics(t *testing.T) {
 		t.Error("没有基线时为空数组")
 	}
 }
+
+// 平时的范围：基线 ± 3σ（与引擎判异常同一个阈值），下限不低于 0，换成显示单位；还在学习的标出来；按指标名排序
+func TestMetricRanges(t *testing.T) {
+	b := &aiops.EntityBaseline{States: []*aiops.BaselineState{
+		{MetricName: "apm_p99_latency", EMA: 100, Variance: 400, Count: 500},    // σ = 20 → 40–160
+		{MetricName: "apm_error_rate", EMA: 0.01, Variance: 0.0001, Count: 500}, // 比例：σ = 0.01 → 0–4%
+		{MetricName: "apm_rps", EMA: 5, Variance: 1, Count: 30},                 // 还在学
+		nil,
+	}}
+	got := metricRanges(b)
+	if len(got) != 3 || got[0].Metric != "apm_error_rate" || got[1].Metric != "apm_p99_latency" || got[2].Metric != "apm_rps" {
+		t.Fatalf("按指标名排序：%+v", got)
+	}
+	if e := got[0]; e.Unit != "pct" || e.Baseline != 1 || e.Low != 0 || e.High != 4 || e.Learning {
+		t.Errorf("错误率换成百分比、下限不低于 0：%+v", e)
+	}
+	if l := got[1]; l.Unit != "ms" || l.Low != 40 || l.High != 160 {
+		t.Errorf("延迟 ± 3σ：%+v", l)
+	}
+	if r := got[2]; !r.Learning || r.Samples != 30 || r.LearnAfter != aiops.ColdStartMinCount {
+		t.Errorf("还在学习：%+v", r)
+	}
+	if out := metricRanges(nil); out == nil || len(out) != 0 {
+		t.Error("没有基线时为空数组")
+	}
+}

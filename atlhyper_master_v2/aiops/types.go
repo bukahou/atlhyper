@@ -608,6 +608,8 @@ type IncidentDetail struct {
 	TimelineView   []IncidentTimelineItem `json:"timelineView"` // 状态与严重度的变化 + 合并后的检测记录
 	// Verdict 顶上那句结论用哪个模板、填什么（查询层按证据与影响数字算好，页面只取模板）
 	Verdict IncidentVerdict `json:"verdict"`
+	// Similar 同一主体在这起之前出过的事件（查询层补；查不到为 nil）
+	Similar *IncidentSimilar `json:"similar"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）
@@ -750,6 +752,23 @@ type RootCauseCount struct {
 }
 
 // IncidentPattern 历史事件模式
+// IncidentSimilar 同一主体在这起事件开始前 WindowDays 天里出过的事件（不含这一起）
+type IncidentSimilar struct {
+	WindowDays   int                   `json:"windowDays"`
+	Count        int                   `json:"count"`
+	AvgDurationS int64                 `json:"avgDurationS"` // 没有时为 0
+	Recent       []IncidentSimilarItem `json:"recent"`       // 最近的几起，新的在前
+}
+
+// IncidentSimilarItem 以前的一起
+type IncidentSimilarItem struct {
+	ID        string    `json:"id"`
+	StartedAt time.Time `json:"startedAt"`
+	DurationS int64     `json:"durationS"`
+	Severity  string    `json:"severity"`
+	State     string    `json:"state"`
+}
+
 type IncidentPattern struct {
 	EntityKey      string      `json:"entityKey"`
 	PatternCount   int         `json:"patternCount"`

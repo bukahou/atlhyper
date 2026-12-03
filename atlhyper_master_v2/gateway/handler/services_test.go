@@ -67,6 +67,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 	d := &model.ServiceDetailView{
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
+		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
 		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},

@@ -10,6 +10,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"context"
 	"fmt"
+	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -213,21 +214,60 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 	}
 	if detail != nil {
 		detail.Verdict = aiops.VerdictOf(detail) // 成员数与影响数字补完之后再选模板
+		detail.Similar = q.similarIncidents(ctx, detail)
 	}
 	return detail, nil
+}
+
+// 「以前出过类似的」：往前看几天、列最近几起
+const (
+	similarWindowDays = 30
+	similarRecent     = 5
+)
+
+// similarIncidents 同一主体在这起开始前 similarWindowDays 天里出过的事件（不含这一起与它之后的）；
+// 读库失败时为 nil（页面说读不到，不说成以前没出过），详情本身照给
+func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.IncidentDetail) *aiops.IncidentSimilar {
+	patterns, err := q.aiopsEngine.GetIncidentPatterns(ctx, detail.ClusterID, detail.Subject, detail.StartedAt.AddDate(0, 0, -similarWindowDays))
+	if err != nil {
+		chainLog.Warn("读同一主体的历史事件失败", "incident", detail.ID, "err", err)
+		return nil
+	}
+	var past []*aiops.Incident
+	for _, p := range patterns {
+		for _, inc := range p.Incidents {
+			if inc != nil && inc.ID != detail.ID && inc.StartedAt.Before(detail.StartedAt) {
+				past = append(past, inc)
+			}
+		}
+	}
+	sort.Slice(past, func(i, j int) bool { return past[i].StartedAt.After(past[j].StartedAt) })
+	out := &aiops.IncidentSimilar{WindowDays: similarWindowDays, Count: len(past), Recent: []aiops.IncidentSimilarItem{}}
+	var total int64
+	for i, inc := range past {
+		total += inc.DurationS
+		if i < similarRecent {
+			out.Recent = append(out.Recent, aiops.IncidentSimilarItem{ID: inc.ID, StartedAt: inc.StartedAt, DurationS: inc.DurationS, Severity: inc.Severity, State: string(inc.State)})
+		}
+	}
+	if len(past) > 0 {
+		out.AvgDurationS = total / int64(len(past))
+	}
+	return out
 }
 
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
-	c, _, err := q.incidentChain(ctx, incidentID, now)
+	c, _, err := q.incidentChain(ctx, incidentID, now, true)
 	return c, err
 }
 
 // GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound。
 // withInvestigation：调用方有权看调查结果时，「为什么说是它」优先用调查里关于这个实体的结论，对不上再用规则
 func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
-	c, snap, err := q.incidentChain(ctx, incidentID, now)
+	// 证据只用这一环的种类、实体、角色、标记与时延（来自信号与快照），不取 Pod 曲线与变更
+	c, snap, err := q.incidentChain(ctx, incidentID, now, false)
 	if err != nil {
 		return nil, err
 	}
@@ -252,8 +292,9 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 	return nil, model.ErrLaneNotFound
 }
 
-// incidentChain 组装故障链，连同用到的快照（读不到为 nil）
-func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
+// incidentChain 组装故障链，连同用到的快照（读不到为 nil）。
+// full 为假时只排环、定角色与时延：不经 Agent 取 Pod 曲线、不取变更（取一环证据时用，点一环不再把整条链重算一遍）
+func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time, full bool) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
 	if q.aiopsEngine == nil {
 		return nil, nil, model.ErrIncidentNotFound
 	}
@@ -271,7 +312,13 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 			snap = s
 		}
 	}
+	if !full {
+		c := chain.Build(ctx, detail, signals, snap, nil, now)
+		chain.WithExternal(ctx, c, detail, nil, now)
+		return c, snap, nil
+	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
+	chain.WithExternal(ctx, c, detail, q.probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	q.withChainChanges(ctx, c, detail, signals)
 	return c, snap, nil
 }

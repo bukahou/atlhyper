@@ -40,6 +40,9 @@ export const servicesJa: typeof servicesZh = {
       title: "異常な指標",
       aside: "普段（ベースライン）との比較",
       line: "現在 {now}、普段 {usual}",
+      range: "普段は {low} – {high}",
+      rangesTitle: "その他の指標の普段の範囲",
+      learning: "普段の様子を学習中（{n} / {of} 点）",
       metrics: {
         apm_error_rate: "トレースのエラー率",
         apm_p99_latency: "P99 レイテンシ",

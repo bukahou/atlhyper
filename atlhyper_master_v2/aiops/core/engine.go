@@ -419,7 +419,7 @@ func (e *engine) GetIncidentStats(ctx context.Context, clusterID string, since t
 }
 
 // GetIncidentPatterns 获取历史事件模式
-func (e *engine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) []*aiops.IncidentPattern {
+func (e *engine) GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*aiops.IncidentPattern, error) {
 	return e.incidentStore.GetPatterns(ctx, clusterID, entityKey, since)
 }
 

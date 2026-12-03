@@ -27,7 +27,7 @@ export const incidentsJa: typeof incidentsZh = {
   table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "開始時刻順", incident: "インシデント", severity: "重大度", started: "開始", duration: "継続", risk: "ピークリスク", empty: "インシデントはありません。" },
   severity: { critical: "重大", high: "高", medium: "中", low: "低" },
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先" },
+  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部" },
   detail: { notFound: "このインシデントは見つかりません（保存期間を過ぎた可能性があります）。" },
   chain: {
     title: "障害チェーン",
@@ -43,7 +43,7 @@ export const incidentsJa: typeof incidentsZh = {
     noSignal: "異常シグナルなし",
     calledBy: "{via} から呼び出される下流",
     onsetAt: "{time} 開始",
-    metric: { "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
+    metric: { "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
     reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました", no_series: "この種類のメンバーには描ける系列がまだありません", out_of_window: "直近 1 時間より前のインシデントのため、系列は別途取得が必要です", too_long: "インシデントが長すぎる（約 5 日以上）ため、Pod の系列を一度に取得できません" },
     legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
@@ -195,5 +195,6 @@ export const incidentsJa: typeof incidentsZh = {
     column: "担当者",
     timeline: { claimed: "{actor} が担当しました", handed_off: "{actor} が {target} に引き継ぎました", released: "{actor} が担当を外れました" },
   },
+  similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、平均継続 {avg}。最近のもの：", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
   duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", d: "{d} 日 {h} 時間" },
 };

@@ -18,7 +18,7 @@ const (
 	MinProbeBucket      = 60  // 秒
 	MaxProbeBucketCount = 500 // 一次最多几格
 	maxProbeHostLength  = 253 // DNS 名字的上限
-	maxProbeSince       = 8 * 24 * time.Hour
+	MaxProbeSince       = 8 * 24 * time.Hour
 )
 
 var probeSubActions = setOf(ProbesLatest, ProbesBars, ProbesSeries)
@@ -64,8 +64,8 @@ func (p QueryProbesParams) Validate() error {
 	if err := p.TimeWindow.validate(); err != nil {
 		return err
 	}
-	if p.SinceOr(0) > maxProbeSince {
-		return fmt.Errorf("since 不超过 %s", maxProbeSince)
+	if p.SinceOr(0) > MaxProbeSince {
+		return fmt.Errorf("since 不超过 %s", MaxProbeSince)
 	}
 	if action == ProbesBars || action == ProbesSeries {
 		if p.BucketSeconds < MinProbeBucket {

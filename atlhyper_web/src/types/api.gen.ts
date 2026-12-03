@@ -3779,6 +3779,21 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
+            similar: {
+                windowDays: number;
+                count: number;
+                /** @description 平均持续秒数；没有时为 0 */
+                avgDurationS: number;
+                /** @description 最近的几起，新的在前 */
+                recent: {
+                    id: string;
+                    startedAt: string;
+                    durationS: number;
+                    severity: string;
+                    state: string;
+                }[];
+            } | null;
             verdict: components["schemas"]["AIOpsIncidentVerdict"];
             id: string;
             clusterId: string;
@@ -6193,7 +6208,7 @@ export interface components {
              * @description dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
              * @enum {string}
              */
-            type: "ingress" | "service" | "dependency" | "pod" | "node";
+            type: "external" | "ingress" | "service" | "dependency" | "pod" | "node";
             /** @description 依赖行：调用这个下游的服务（命名空间/服务名）；其余行不给 */
             via?: string;
             entity: components["schemas"]["ChainEntity"];
@@ -6241,7 +6256,7 @@ export interface components {
              * @description pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
              * @enum {string}
              */
-            key: "ingress.error_rate" | "service.p95" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
+            key: "external.total_ms" | "ingress.error_rate" | "service.p95" | "dependency.p95" | "node.memory" | "pod.memory_limit" | "pod.memory";
             /** @enum {string} */
             unit: "ms" | "percent" | "bytes";
         };
@@ -6346,6 +6361,19 @@ export interface components {
             status: components["schemas"]["ViewStatus"];
         };
         ServiceDetailView: {
+            /** @description 每项有基线的指标平时的范围（基线 ± 3σ，与引擎判异常同一个阈值；已换成显示单位，下限不低于 0），按指标名排序 */
+            ranges: {
+                metric: string;
+                /** @enum {string} */
+                unit: "pct" | "ms" | "rps" | "count";
+                baseline: number;
+                low: number;
+                high: number;
+                /** @description 点数还不够（前 learnAfter 个点只学习不判异常），范围仅供参考 */
+                learning: boolean;
+                samples: number;
+                learnAfter: number;
+            }[];
             /** @description 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位） */
             abnormal: {
                 /** @description 引擎的指标名（如 apm_error_rate、apm_p99_latency、apm_rps、log_error_count） */

@@ -43,8 +43,8 @@ type Engine interface {
 	// GetIncidentStats 获取事件统计
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) *IncidentStats
 
-	// GetIncidentPatterns 获取历史事件模式
-	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) []*IncidentPattern
+	// GetIncidentPatterns 与这个实体相关的历史事件（主体是它或成员里有它）；读库失败返回错误，没有时为空
+	GetIncidentPatterns(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*IncidentPattern, error)
 
 	// SubscribeTransitions 订阅事件变化（须在 Start 之前调用）。
 	// 订阅者被同步调用：多数在快照处理主路径上，关闭类变化在引擎的定期检查协程里；

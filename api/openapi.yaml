@@ -8232,8 +8232,40 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
       properties:
+        similar:
+          type: object
+          nullable: true
+          description: 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过）
+          additionalProperties: false
+          required: [windowDays, count, avgDurationS, recent]
+          properties:
+            windowDays:
+              type: integer
+            count:
+              type: integer
+            avgDurationS:
+              type: integer
+              description: 平均持续秒数；没有时为 0
+            recent:
+              type: array
+              description: 最近的几起，新的在前
+              items:
+                type: object
+                additionalProperties: false
+                required: [id, startedAt, durationS, severity, state]
+                properties:
+                  id:
+                    type: string
+                  startedAt:
+                    type: string
+                  durationS:
+                    type: integer
+                  severity:
+                    type: string
+                  state:
+                    type: string
         verdict:
           $ref: '#/components/schemas/AIOpsIncidentVerdict'
         id:
@@ -13400,7 +13432,7 @@ components:
           type: string
         type:
           type: string
-          enum: [ingress, service, dependency, pod, node]
+          enum: [external, ingress, service, dependency, pod, node]
           description: dependency = 事件里的服务调用的下游（服务或数据库，不是事件成员，没有起点，曲线只供对照）
         via:
           type: string
@@ -13479,7 +13511,7 @@ components:
       properties:
         key:
           type: string
-          enum: [ingress.error_rate, service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
+          enum: [external.total_ms, ingress.error_rate, service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
           description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
         unit:
           type: string
@@ -13692,8 +13724,34 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal]
+      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal, ranges]
       properties:
+        ranges:
+          type: array
+          description: 每项有基线的指标平时的范围（基线 ± 3σ，与引擎判异常同一个阈值；已换成显示单位，下限不低于 0），按指标名排序
+          items:
+            type: object
+            additionalProperties: false
+            required: [metric, unit, baseline, low, high, learning, samples, learnAfter]
+            properties:
+              metric:
+                type: string
+              unit:
+                type: string
+                enum: [pct, ms, rps, count]
+              baseline:
+                type: number
+              low:
+                type: number
+              high:
+                type: number
+              learning:
+                type: boolean
+                description: 点数还不够（前 learnAfter 个点只学习不判异常），范围仅供参考
+              samples:
+                type: integer
+              learnAfter:
+                type: integer
         abnormal:
           type: array
           description: 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位）

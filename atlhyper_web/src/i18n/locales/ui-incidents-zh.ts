@@ -25,7 +25,7 @@ export const incidentsZh = {
   table: { loaded: "已加载 {n} 起，共 {total} 起", more: "再加载 {n} 起", title: "全部事件", hint: "按开始时间排序", incident: "事件", severity: "严重度", started: "开始", duration: "持续", risk: "峰值风险", empty: "没有事件。" },
   severity: { critical: "严重", high: "高", medium: "中", low: "低" } as Record<string, string>,
   state: { warning: "进行中", incident: "进行中", recovery: "恢复观察中", stable: "已恢复", healthy: "已恢复" } as Record<string, string>,
-  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖" } as Record<string, string>,
+  subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "服务", node: "节点", ingress: "入口", dependency: "依赖", external: "外部" } as Record<string, string>,
   detail: { notFound: "找不到这起事件（可能已经过了保留期）。" },
   chain: {
     title: "故障链",
@@ -41,7 +41,7 @@ export const incidentsZh = {
     noSignal: "没有异常信号",
     calledBy: "{via} 调用的下游",
     onsetAt: "{time} 开始",
-    metric: { "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
+    metric: { "external.total_ms": "从外面打开", "ingress.error_rate": "错误率", "service.p95": "P95 延迟", "dependency.p95": "调用 P95", "node.memory": "内存使用率", "pod.memory_limit": "内存占上限", "pod.memory": "内存" } as Record<string, string>,
     reason: { no_pod_metrics: "这段时间里没有这个 Pod 的资源数据", query_failed: "取曲线失败", no_series: "这类成员还没有可画的曲线", out_of_window: "事件早于最近 1 小时，曲线要另取", too_long: "事件持续太久（约 5 天以上），Pod 的曲线一次取不完" } as Record<string, string>,
     legend: { onset: "开始出问题之后", prop: "按时间连起各环的起点", mark: "K8s 事件" },
     mark: { oom_killed: "内存超限被终止", killed: "被终止", backoff: "退避重启", unhealthy: "健康检查失败" } as Record<string, string>,
@@ -194,5 +194,6 @@ export const incidentsZh = {
     column: "处理人",
     timeline: { claimed: "{actor} 认领了这起事件", handed_off: "{actor} 转交给 {target}", released: "{actor} 放手了" } as Record<string, string>,
   },
+  similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" },
 };
