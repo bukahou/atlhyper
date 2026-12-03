@@ -40,10 +40,6 @@ func (q *AdminQuery) GetAIProviderByID(ctx context.Context, id int64) (*database
 	return q.aiProviderRepo.GetByID(ctx, id)
 }
 
-func (q *AdminQuery) GetAISettings(ctx context.Context) (*database.AISettings, error) {
-	return q.aiSettingsRepo.Get(ctx)
-}
-
 func (q *AdminQuery) ListAIModels(ctx context.Context) ([]*database.AIProviderModel, error) {
 	return q.aiModelRepo.ListAll(ctx)
 }

@@ -153,11 +153,6 @@ func NewMaster() (*Master, error) {
 	repo.Init(db, dialect)
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
 
-	// 3.1 初始化 AI Settings（首次启动，从配置文件读取默认值）
-	if err := database.InitAISettings(context.Background(), db, &cfg.AI); err != nil {
-		log.Warn("AI Settings 初始化失败", "err", err)
-	}
-
 	// 3.3 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）
 	if err := database.SeedAIProvider(context.Background(), db, &cfg.AI.Seed); err != nil {
 		log.Warn("AI Provider 种子初始化失败", "err", err)
@@ -224,7 +219,7 @@ func NewMaster() (*Master, error) {
 
 	// 6. 初始化 Operations（写入路径，AI Service 依赖 cmdOps）
 	cmdOps := operations.NewCommandService(bus, db.Command, storePresence{store: store})
-	adminOps := operations.NewAdminService(db.AIProvider, db.AISettings, db.AIRoleBudget)
+	adminOps := operations.NewAdminService(db.AIProvider, db.AIRoleBudget)
 	log.Info("操作服务初始化完成")
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
@@ -253,8 +248,8 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
 	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
 	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
-	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, db.AISettings, model.AutonomyLimits{
-		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound,
+	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{
+		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
 		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat),
 	})
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, autonomy, db.Audit)
@@ -300,7 +295,6 @@ func NewMaster() (*Master, error) {
 			Audit:      db.Audit,
 			Command:    db.Command,
 			AIProvider: db.AIProvider,
-			AISettings: db.AISettings,
 			AIModel:    db.AIModel,
 			AIBudget:   db.AIRoleBudget,
 			AIReport:   db.AIReport,

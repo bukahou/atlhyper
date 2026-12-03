@@ -296,13 +296,6 @@ type AIProvider struct {
 	DeletedAt *time.Time // 软删除
 }
 
-// AISettings AI 全局设置（仅 Tool 超时等运行时配置，不含激活/Provider 选择）
-type AISettings struct {
-	ToolTimeout int // Tool 执行超时(秒)
-	UpdatedAt   time.Time
-	UpdatedBy   int64
-}
-
 // AIProviderModel 提供商支持的模型列表
 type AIProviderModel struct {
 	ID            int64

@@ -24,9 +24,6 @@ type aiContractSvc struct {
 func (s *aiContractSvc) ListAIProviders(context.Context) ([]*database.AIProvider, error) {
 	return s.providers, nil
 }
-func (s *aiContractSvc) GetAISettings(context.Context) (*database.AISettings, error) {
-	return &database.AISettings{ToolTimeout: 45}, nil
-}
 func (s *aiContractSvc) ListAIModels(context.Context) ([]*database.AIProviderModel, error) {
 	return []*database.AIProviderModel{{Provider: "anthropic", Model: "claude-haiku"}}, nil
 }

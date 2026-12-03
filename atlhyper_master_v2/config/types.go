@@ -97,10 +97,10 @@ type AdminConfig struct {
 }
 
 // AIConfig AI 功能配置
-// ToolTimeout 用于首次启动时初始化 ai_settings 表
 // 角色分配即生效：Provider 有角色就使用，无角色就不使用
 type AIConfig struct {
-	ToolTimeout time.Duration `env:"MASTER_AI_TOOL_TIMEOUT" envDefault:"30s"` // Tool 执行超时
+	// ToolTimeout 经 Agent 执行的工具等结果的上限（运行时与设置页「限制」卡都只认这里；须 > 0）
+	ToolTimeout time.Duration `env:"MASTER_AI_TOOL_TIMEOUT" envDefault:"30s"`
 	Seed        AISeed        // 种子配置：首次启动时自动创建 Provider
 
 	BedrockRegion string `env:"MASTER_AI_BEDROCK_REGION" envDefault:"ap-northeast-1"` // AWS Bedrock 区域（所有 bedrock provider 共用）

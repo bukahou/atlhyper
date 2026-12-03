@@ -19,7 +19,7 @@ func autonomyForTest(t *testing.T, mode string) (*AutonomyService, *database.DB)
 			t.Fatal(err)
 		}
 	}
-	s := NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, db.AISettings, model.AutonomyLimits{MaxRounds: 8, MaxToolsPerRound: 5, ChatMinLevel: 1})
+	s := NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{MaxRounds: 8, MaxToolsPerRound: 5, ToolTimeoutSeconds: 30, ChatMinLevel: 1})
 	s.now = func() time.Time { return time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC) }
 	return s, db
 }
@@ -33,7 +33,7 @@ func TestAutonomy_DefaultLevelFromTriggerMode(t *testing.T) {
 		if err != nil || a.Level != want || a.TriggerMode != mode {
 			t.Errorf("%s：期望 %d 档，实际 %+v %v", mode, want, a, err)
 		}
-		if a.Limits.MaxTargetsPerRun != 1 || a.Limits.WatchMinutes != 10 || a.Limits.MaxRounds != 8 || a.UpdatedAt != "" {
+		if a.Limits.MaxTargetsPerRun != 1 || a.Limits.WatchMinutes != 10 || a.Limits.MaxRounds != 8 || a.Limits.ToolTimeoutSeconds != 30 || a.UpdatedAt != "" {
 			t.Errorf("限制：%+v", a)
 		}
 	}

@@ -1,20 +1,12 @@
 package tools
 
 import (
-	"time"
-
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
-
-// defaultToolTimeout 经 Agent 执行的工具等结果的上限
-const defaultToolTimeout = 30 * time.Second
 
 // Register 把当前部署可用的工具注册进注册表：可选依赖缺失（没配置 GitHub）的工具不注册，
 // 发给模型的清单里也就没有它（⛔ 不再出现「清单里有、调用才回未启用」）
 func Register(reg *toolkit.Registry, d Deps) {
-	if d.ToolTimeout == 0 {
-		d.ToolTimeout = defaultToolTimeout
-	}
 	reg.Register(coreTools(d)...)
 	if d.Chains != nil && d.Snapshots != nil {
 		reg.Register(figureTool(d.Chains, d.Snapshots, d))

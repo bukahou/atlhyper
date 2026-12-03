@@ -1,5 +1,5 @@
 // atlhyper_master_v2/service/operations/admin.go
-// AdminService — 管理写入操作（AI 设置、AI Provider）
+// AdminService — 管理写入操作（AI Provider 与各用途的预算）
 package operations
 
 import (
@@ -11,19 +11,16 @@ import (
 // AdminService 管理写入服务
 type AdminService struct {
 	aiProviderRepo database.AIProviderRepository
-	aiSettingsRepo database.AISettingsRepository
 	aiBudgetRepo   database.AIRoleBudgetRepository
 }
 
 // NewAdminService 创建 AdminService
 func NewAdminService(
 	aiProviderRepo database.AIProviderRepository,
-	aiSettingsRepo database.AISettingsRepository,
 	aiBudgetRepo database.AIRoleBudgetRepository,
 ) *AdminService {
 	return &AdminService{
 		aiProviderRepo: aiProviderRepo,
-		aiSettingsRepo: aiSettingsRepo,
 		aiBudgetRepo:   aiBudgetRepo,
 	}
 }
@@ -40,10 +37,6 @@ func (s *AdminService) UpdateAIProvider(ctx context.Context, p *database.AIProvi
 
 func (s *AdminService) DeleteAIProvider(ctx context.Context, id int64) error {
 	return s.aiProviderRepo.Delete(ctx, id)
-}
-
-func (s *AdminService) UpdateAISettings(ctx context.Context, cfg *database.AISettings) error {
-	return s.aiSettingsRepo.Update(ctx, cfg)
 }
 
 func (s *AdminService) UpdateAIProviderRoles(ctx context.Context, id int64, roles []string) error {

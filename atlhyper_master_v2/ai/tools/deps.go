@@ -49,7 +49,8 @@ type Deps struct {
 	Clusters ClusterLister
 	Overview OverviewReader
 
-	Commands    CommandRunner
+	Commands CommandRunner
+	// ToolTimeout 经 Agent 执行的工具等结果的上限（来自配置 MASTER_AI_TOOL_TIMEOUT，加载时已校验 > 0）
 	ToolTimeout time.Duration
 	AIOps       AIOpsReader
 	// SummarizeIncident 事件 AI 总结（AIOps 增强器）

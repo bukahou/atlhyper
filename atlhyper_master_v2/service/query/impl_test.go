@@ -187,11 +187,6 @@ func (m *mockAIProviderRepo) UpdateStatus(ctx context.Context, id int64, status,
 	return nil
 }
 
-type mockAISettingsRepo struct{}
-
-func (m *mockAISettingsRepo) Get(ctx context.Context) (*database.AISettings, error)      { return nil, nil }
-func (m *mockAISettingsRepo) Update(ctx context.Context, cfg *database.AISettings) error { return nil }
-
 type mockAIModelRepo struct{}
 
 func (m *mockAIModelRepo) Create(ctx context.Context, mod *database.AIProviderModel) error {
@@ -269,7 +264,6 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 	auditRepo := &mockAuditRepo{}
 	commandRepo := &mockCommandRepo{}
 	aiProviderRepo := &mockAIProviderRepo{}
-	aiSettingsRepo := &mockAISettingsRepo{}
 	aiModelRepo := &mockAIModelRepo{}
 	aiBudgetRepo := &mockAIBudgetRepo{}
 	aiReportRepo := &mockAIReportRepo{}
@@ -284,7 +278,6 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 			Audit:      auditRepo,
 			Command:    commandRepo,
 			AIProvider: aiProviderRepo,
-			AISettings: aiSettingsRepo,
 			AIModel:    aiModelRepo,
 			AIBudget:   aiBudgetRepo,
 			AIReport:   aiReportRepo,
@@ -305,7 +298,6 @@ func TestNewQueryService_AllDeps(t *testing.T) {
 		"AdminQuery.eventRepo":      svc.AdminQuery.eventRepo == eventRepo,
 		"AdminQuery.auditRepo":      svc.AdminQuery.auditRepo == auditRepo,
 		"AdminQuery.aiProviderRepo": svc.AdminQuery.aiProviderRepo == aiProviderRepo,
-		"AdminQuery.aiSettingsRepo": svc.AdminQuery.aiSettingsRepo == aiSettingsRepo,
 		"AdminQuery.aiModelRepo":    svc.AdminQuery.aiModelRepo == aiModelRepo,
 		"AdminQuery.aiBudgetRepo":   svc.AdminQuery.aiBudgetRepo == aiBudgetRepo,
 	}
@@ -340,7 +332,6 @@ func TestNewQueryService_OptionalNil(t *testing.T) {
 			Audit:      &mockAuditRepo{},
 			Command:    &mockCommandRepo{},
 			AIProvider: &mockAIProviderRepo{},
-			AISettings: &mockAISettingsRepo{},
 			AIModel:    &mockAIModelRepo{},
 			AIBudget:   &mockAIBudgetRepo{},
 			AIReport:   &mockAIReportRepo{},

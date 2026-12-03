@@ -1879,7 +1879,7 @@ paths:
   /api/v2/ai/settings:
     get:
       operationId: getAISettings
-      summary: AI 设置：工具超时，与是否已有模型负责对话
+      summary: AI 设置：是否已有模型负责对话
       x-permission: ai.settings.read
       responses:
         '200':
@@ -12303,10 +12303,9 @@ components:
     AISettings:
       type: object
       additionalProperties: false
-      required: [toolTimeout, chatReady]
+      required: [chatReady]
+      description: 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改）
       properties:
-        toolTimeout:
-          type: integer
         chatReady:
           type: boolean
     AIProviderListResponse:

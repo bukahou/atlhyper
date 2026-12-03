@@ -243,41 +243,6 @@ func encodeRoles(roles []string) string {
 
 var _ database.AIProviderDialect = (*aiProviderDialect)(nil)
 
-// ==================== AISettings Dialect ====================
-
-type aiSettingsDialect struct{}
-
-func (d *aiSettingsDialect) Select() (string, []any) {
-	return "SELECT tool_timeout, updated_at, updated_by FROM ai_settings WHERE id = 1", nil
-}
-
-func (d *aiSettingsDialect) Update(cfg *database.AISettings) (string, []any) {
-	return `INSERT OR REPLACE INTO ai_settings (id, tool_timeout, updated_at, updated_by) VALUES (1, ?, ?, ?)`,
-		[]any{cfg.ToolTimeout, utcStamp(cfg.UpdatedAt), cfg.UpdatedBy}
-}
-
-func (d *aiSettingsDialect) ScanRow(rows *sql.Rows) (*database.AISettings, error) {
-	cfg := &database.AISettings{}
-	var updatedAt string
-	var updatedBy sql.NullInt64
-
-	err := rows.Scan(&cfg.ToolTimeout, &updatedAt, &updatedBy)
-	if err != nil {
-		return nil, err
-	}
-
-	if t, err := time.Parse(time.RFC3339, updatedAt); err == nil {
-		cfg.UpdatedAt = t
-	}
-	if updatedBy.Valid {
-		cfg.UpdatedBy = updatedBy.Int64
-	}
-
-	return cfg, nil
-}
-
-var _ database.AISettingsDialect = (*aiSettingsDialect)(nil)
-
 // ==================== AIProviderModel Dialect ====================
 
 type aiProviderModelDialect struct{}
