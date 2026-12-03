@@ -145,6 +145,9 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	if dailyErr != nil {
 		log.Warn("取每天的最大用量失败，沿用已有的历史", "cluster", clusterID, "err", dailyErr)
 	} else {
+		if daily.Truncated {
+			log.Warn("每天的最大用量到了 Agent 的行数上限，后面的节点 / PVC 这一轮没有预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
+		}
 		collectDaily(fresh, &daily)
 	}
 	if e, ok := podSlotsToday(snap, today); ok {

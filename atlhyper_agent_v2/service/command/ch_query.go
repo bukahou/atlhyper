@@ -211,6 +211,11 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	case command.MetricsGetPodSeries, command.MetricsGetWorkloadSeries:
 		return s.podSeries(ctx, p)
+	case command.MetricsVolumeSeries:
+		if s.capacityQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		return s.capacityQueryRepo.VolumeSeries(ctx, p.Namespace, p.PVC, p.SinceOr(command.MaxCapacitySince), time.Duration(p.StepSeconds)*time.Second)
 	}
 	return nil, fmt.Errorf("unknown metrics sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }

@@ -169,6 +169,8 @@ type OTelSnapshot struct {
 	// Metrics Dashboard
 	MetricsSummary *metrics.Summary      `json:"metricsSummary,omitempty"`
 	MetricsNodes   []metrics.NodeMetrics `json:"metricsNodes,omitempty"`
+	// VolumesNow 各 PVC 现在的用量（kubelet 统计，最近几分钟），告警条件按它判存储卷用量；旧版 Agent 不带
+	VolumesNow []metrics.VolumeUsageNow `json:"volumesNow,omitempty"`
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`

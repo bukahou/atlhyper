@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { targetText, valueText, whatText, type ConditionCopy } from "./condition-text";
 
 const copy: ConditionCopy = {
-  target: { service: "服务 {ns}/{name}", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}", errorGroup: "一种错误 {name}" },
+  target: { service: "服务 {ns}/{name}", podAll: "命名空间 {ns} 里的 Pod", podWorkload: "{ns}/{name} 的 Pod", nodeAll: "所有节点", node: "节点 {name}", host: "域名 {name}", errorGroup: "一种错误 {name}", pvcAll: "命名空间 {ns} 里的存储卷", pvc: "存储卷 {ns}/{name}" },
   metrics: { "service.error_rate": "错误率" },
   units: { percent: "%", ms: " ms", rps: " 次/秒", celsius: " ℃", count: " 次", days: " 天" },
   ops: { gt: "高于", lt: "低于" },
@@ -20,6 +20,8 @@ describe("condition-text", () => {
     expect(valueText(4, "count", copy)).toBe("4 次");
     expect(valueText(13.6, "days", copy)).toBe("14 天");
     expect(targetText({ kind: "host", namespace: "", name: "shop.example.com" }, copy)).toBe("域名 shop.example.com");
+    expect(targetText({ kind: "pvc", namespace: "data", name: "" }, copy)).toBe("命名空间 data 里的存储卷");
+    expect(targetText({ kind: "pvc", namespace: "data", name: "db-0" }, copy)).toBe("存储卷 data/db-0");
   });
   it("看谁", () => {
     expect(targetText({ kind: "pod", namespace: "data", name: "" }, copy)).toBe("命名空间 data 里的 Pod");

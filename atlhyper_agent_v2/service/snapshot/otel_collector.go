@@ -159,6 +159,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		snapshot.MetricsNodes = cached.MetricsNodes
 		snapshot.APMServices = cached.APMServices
 		snapshot.RuntimeNow = cached.RuntimeNow
+		snapshot.VolumesNow = cached.VolumesNow
 		snapshot.APMTopology = cached.APMTopology
 		snapshot.SLOSummary = cached.SLOSummary
 		snapshot.SLOIngress = cached.SLOIngress
@@ -276,6 +277,22 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 				}
 				mu.Lock()
 				snapshot.RuntimeNow = result
+				mu.Unlock()
+			}()
+		}
+
+		// 各 PVC 现在的用量（告警条件判存储卷用量）
+		if s.volumesNow != nil {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				result, err := s.volumesNow.LatestVolumeUsage(ctx)
+				if err != nil {
+					log.Warn("Dashboard VolumesNow 查询失败", "err", err)
+					return
+				}
+				mu.Lock()
+				snapshot.VolumesNow = result
 				mu.Unlock()
 			}()
 		}
