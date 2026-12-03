@@ -71,6 +71,21 @@ func TestSLODomainInsight(t *testing.T) {
 		})
 	}
 
+	// 出错的请求大半来自一个后端：紧跟在结论后面说是哪个；只有一个后端或分得散时不说
+	split := domainWith("critical", 99.5, 120, 5000, nil)
+	split.Services = []model.ServiceSLO{
+		{Namespace: "shop", ServiceName: "web", Current: &model.SLOMetrics{BadRequests: 4}},
+		{Namespace: "shop", ServiceName: "api", Current: &model.SLOMetrics{BadRequests: 46}},
+	}
+	if x := sloDomainInsight(&split); len(x.Detail) != 1 || x.Detail[0].Code != CodeSLODomainErrorsFrom ||
+		x.Detail[0].Params["service"] != "api" || x.Detail[0].Params["pct"] != 92.0 {
+		t.Errorf("出错来自哪个后端：%+v", x.Detail)
+	}
+	split.Services[0].Current.BadRequests = 46
+	if x := sloDomainInsight(&split); len(x.Detail) != 0 {
+		t.Errorf("没有过半（各一半）时不说：%+v", x.Detail)
+	}
+
 	// 可用性向下取两位：99.895 写成 99.89，不会写成和目标一样的 99.9
 	x := sloDomainInsight(&cases[1].domain)
 	if x.Headline.Params["availability"] != 99.89 || x.Headline.Params["target"] != 99.9 {

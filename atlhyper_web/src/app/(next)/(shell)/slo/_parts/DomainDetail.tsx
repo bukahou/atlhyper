@@ -6,7 +6,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "@/hooks/useCan";
-import { Btn } from "@/ui/primitives/basic";
+import { Btn, UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/ui/paths";
 import { LockedAction } from "@/ui/states/Locked";
 import { TargetModal } from "./TargetModal";
 import type { DomainSLOV2 } from "@/types/slo";
@@ -93,15 +94,32 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
       </Card>
       <Card title={s.codes} aside={<span>{s.codesSub}</span>} className="c3" pad>
         <QueryBlock query={latency} requireCluster isEmpty={(d) => d.statusCodes.length === 0} empty={s.empty}>
-          {(d) =>
-            d.statusCodes.map((c) => (
-              <div key={c.code} className="dep">
-                <span className="mono">{s.code[c.code] ?? c.code}</span>
-                <Meter value={d.totalRequests > 0 ? (c.count / d.totalRequests) * 100 : 0} tone={CODE_TONE[c.code] ?? ""} />
-                <em>{grouped(c.count)}</em>
-              </div>
-            ))
-          }
+          {(d) => {
+            const from = d.backends.filter((b) => b.errors5xx > 0);
+            return (
+              <>
+                {d.statusCodes.map((c) => (
+                  <div key={c.code} className="dep">
+                    <span className="mono">{s.code[c.code] ?? c.code}</span>
+                    <Meter value={d.totalRequests > 0 ? (c.count / d.totalRequests) * 100 : 0} tone={CODE_TONE[c.code] ?? ""} />
+                    <em>{grouped(c.count)}</em>
+                  </div>
+                ))}
+                {from.length > 0 && (
+                  <>
+                    <div className="mut2 xs">{s.errorsFrom}</div>
+                    {from.map((b) => (
+                      <div key={`${b.namespace}/${b.service}`} className="dep">
+                        <UiLink href={paths.service(b.namespace, b.service)} className="mono">{b.service}</UiLink>
+                        <Meter value={b.sharePct} tone="crit" />
+                        <em>{fill(s.errorsFromLine, { pct: b.sharePct, count: grouped(b.errors5xx) })}</em>
+                      </div>
+                    ))}
+                  </>
+                )}
+              </>
+            );
+          }}
         </QueryBlock>
       </Card>
     </>

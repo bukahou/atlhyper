@@ -34,6 +34,9 @@ func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Ins
 				return nil, fmt.Errorf("读入口的路由对应: %w", err)
 			}
 			out.Actions = backendServiceActions(routes)
+			if ref, _, ok := topErrorBackend(&resp.Domains[i]); ok {
+				out.Actions = errorBackendFirst(out.Actions, ref)
+			}
 			return out, nil
 		}
 	}
@@ -43,8 +46,7 @@ func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Ins
 // maxBackendActions 一个入口最多列几个后端服务的按钮（按路由出现的顺序）
 const maxBackendActions = 3
 
-// backendServiceActions 「看 <服务>」：入口按路由转给的后端服务（同一个服务挂多条路径只列一次）。
-// 只给跳转，不说错误来自哪个后端：入口的请求与错误是网关按域名统计的，没有按后端拆开
+// backendServiceActions 「看 <服务>」：入口按路由转给的后端服务（同一个服务挂多条路径只列一次）
 func backendServiceActions(routes []*model.SLORouteMapping) []model.InsightAction {
 	out := []model.InsightAction{}
 	seen := map[string]bool{}
@@ -105,6 +107,9 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 		})
 	}
 
+	if _, svc, ok := topErrorBackend(d); ok {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainErrorsFrom, map[string]any{"service": svc.ServiceName, "pct": svc.share}))
+	}
 	if b := d.Budget; b != nil {
 		if b.ExhaustHours > 0 {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainExhaust, map[string]any{
@@ -118,6 +123,52 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainLowTraffic, map[string]any{"total": s.TotalRequests, "bad": s.BadRequests}))
 	}
 	return out
+}
+
+// errorsFromMinShare 出错的请求超过这么多（百分比）来自同一个后端时，才说「来自它」
+const errorsFromMinShare = 50.0
+
+type backendShare struct {
+	ServiceName string
+	share       float64
+}
+
+// topErrorBackend 出错请求最多的后端服务（入口按后端服务记，能拆开）：两个以上后端、有出错、占比过半时才给
+func topErrorBackend(d *model.DomainSLOResponseV2) (string, backendShare, bool) {
+	if len(d.Services) < 2 {
+		return "", backendShare{}, false
+	}
+	var total int64
+	var top *model.ServiceSLO
+	for i := range d.Services {
+		svc := &d.Services[i]
+		if svc.Current == nil {
+			continue
+		}
+		total += svc.Current.BadRequests
+		if top == nil || svc.Current.BadRequests > top.Current.BadRequests {
+			top = svc
+		}
+	}
+	if top == nil || total == 0 {
+		return "", backendShare{}, false
+	}
+	share := math.Round(float64(top.Current.BadRequests)/float64(total)*1000) / 10
+	if share <= errorsFromMinShare {
+		return "", backendShare{}, false
+	}
+	return top.Namespace + "/" + top.ServiceName, backendShare{ServiceName: top.ServiceName, share: share}, true
+}
+
+// errorBackendFirst 出错最多的那个后端的按钮排到最前（不在按钮里时不动）
+func errorBackendFirst(actions []model.InsightAction, ref string) []model.InsightAction {
+	for i, a := range actions {
+		if a.Target.Ref == ref && i > 0 {
+			out := append([]model.InsightAction{a}, actions[:i]...)
+			return append(out, actions[i+1:]...)
+		}
+	}
+	return actions
 }
 
 // floor2 可用性保留两位小数，向下取：四舍五入会把 99.895 写成 99.9，看着和目标一样却「没达标」

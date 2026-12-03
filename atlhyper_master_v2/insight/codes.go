@@ -211,6 +211,7 @@ const (
 	CodeSLODomainBudgetLeft = "slo.domain_budget_left" // {pct}：错误预算还剩多少
 	CodeSLODomainExhaust    = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
 	CodeSLODomainLowTraffic = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
+	CodeSLODomainErrorsFrom = "slo.domain_errors_from" // {service, pct}：出错的请求大半来自一个后端服务（有两个以上后端时）
 )
 
 // 容量页（scope capacity）
@@ -322,7 +323,7 @@ func AllCodes() []string {
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
-		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic,
+		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop,

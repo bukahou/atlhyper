@@ -172,6 +172,7 @@ export const insightZh = {
     "slo.domain_budget_left": "错误预算还剩 {pct}%。",
     "slo.domain_exhaust": "错误预算还剩 {pct}%，按现在的速度 {exhaustSeconds}后用完。",
     "slo.domain_low_traffic": "这段时间只有 {total} 个请求（{bad} 个出错），百分比容易失真。",
+    "slo.domain_errors_from": "出错的请求 {pct}% 来自 {service}。",
     "capacity.none": "容量还没算过，或者节点内存和存储卷的用量都还没采到。",
     "capacity.nothing_soon": "照现在的涨法，没有会用完的。",
     "capacity.first_volume": "最先用完的是 {namespace}/{name} 这个存储卷：现在 {pct}%，照现在的涨法约 {days} 天后满。",

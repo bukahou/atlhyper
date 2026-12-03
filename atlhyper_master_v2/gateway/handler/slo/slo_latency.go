@@ -4,6 +4,7 @@ package slo
 
 import (
 	"AtlHyper/atlhyper_master_v2/service/query/sloview"
+	"math"
 	"net/http"
 	"sort"
 
@@ -93,6 +94,9 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 	statusCodes := []model.StatusCodeBreakdown{}
 	buckets := []model.LatencyBucket{}
 
+	backends := []model.SLOBackendErrors{}
+	var total5xx int64
+
 	// 聚合 map
 	statusMap := make(map[string]int64)
 	methodMap := make(map[string]int64)
@@ -116,9 +120,18 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		weightedP99 += ing.P99Ms * float64(ing.TotalRequests)
 		weightedAvg += ing.AvgMs * float64(ing.TotalRequests)
 
-		// 聚合状态码
+		// 聚合状态码；同时按后端记 5xx
+		var errors5xx int64
 		for _, sc := range ing.StatusCodes {
 			statusMap[sc.Code] += sc.Count
+			if sc.Code == "5xx" {
+				errors5xx += sc.Count
+			}
+		}
+		if ing.TotalRequests > 0 {
+			ns, svc := slomodel.SplitServiceKey(ing.ServiceKey)
+			backends = append(backends, model.SLOBackendErrors{Namespace: ns, Service: svc, Requests: ing.TotalRequests, Errors5xx: errors5xx})
+			total5xx += errors5xx
 		}
 
 		// 聚合延迟桶
@@ -164,6 +177,22 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		buckets = append(buckets, model.LatencyBucket{LE: lastBound, Count: overflow, Inf: true})
 	}
 
+	for i := range backends {
+		if total5xx > 0 {
+			backends[i].SharePct = math.Round(float64(backends[i].Errors5xx)/float64(total5xx)*1000) / 10
+		}
+	}
+	sort.Slice(backends, func(i, j int) bool {
+		a, b := backends[i], backends[j]
+		if a.Errors5xx != b.Errors5xx {
+			return a.Errors5xx > b.Errors5xx
+		}
+		if a.Requests != b.Requests {
+			return a.Requests > b.Requests
+		}
+		return a.Namespace+"/"+a.Service < b.Namespace+"/"+b.Service
+	})
+
 	// 构建方法分布（按方法名排序）
 	for method, count := range methodMap {
 		methods = append(methods, model.MethodBreakdown{Method: method, Count: count})
@@ -180,5 +209,6 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		Buckets:       buckets,
 		Methods:       methods,
 		StatusCodes:   statusCodes,
+		Backends:      backends,
 	}
 }

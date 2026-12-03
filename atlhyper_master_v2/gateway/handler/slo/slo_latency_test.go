@@ -34,6 +34,25 @@ func TestLatencyDistributionOf_Aggregates(t *testing.T) {
 	if len(got.Buckets) != 2 || got.Buckets[0].LE != 100 {
 		t.Errorf("延迟桶按上界升序：%+v", got.Buckets)
 	}
+	if len(got.Backends) != 2 || got.Backends[0].Service != "a" || got.Backends[0].Errors5xx != 10 || got.Backends[0].SharePct != 100 ||
+		got.Backends[1].Service != "b" || got.Backends[1].Errors5xx != 0 || got.Backends[1].SharePct != 0 {
+		t.Errorf("按后端拆开 5xx、多的在前：%+v", got.Backends)
+	}
+}
+
+// 后端的服务键拆成命名空间与服务名；没有请求的入口没有后端行（是空数组）
+func TestLatencyDistributionOf_BackendKeys(t *testing.T) {
+	ingress := []slomodel.IngressSLO{
+		{ServiceKey: "shop/web", TotalRequests: 10, StatusCodes: []slomodel.StatusCodeCount{{Code: "5xx", Count: 1}}},
+		{ServiceKey: "shop/api", TotalRequests: 30, StatusCodes: []slomodel.StatusCodeCount{{Code: "5xx", Count: 3}}},
+	}
+	got := latencyDistributionOf("x", ingress, map[string]bool{"shop/web": true, "shop/api": true})
+	if len(got.Backends) != 2 || got.Backends[0].Namespace != "shop" || got.Backends[0].Service != "api" || got.Backends[0].SharePct != 75 {
+		t.Errorf("按服务键拆、占比一位小数：%+v", got.Backends)
+	}
+	if quiet := latencyDistributionOf("q", nil, map[string]bool{}); quiet.Backends == nil || len(quiet.Backends) != 0 {
+		t.Errorf("没有请求时是空数组：%+v", quiet.Backends)
+	}
 }
 
 // 超出的那一桶排在最后、标 inf；旧版 Agent 写成 LE 0 的也认成超出

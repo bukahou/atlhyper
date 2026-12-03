@@ -176,6 +176,18 @@ type LatencyDistributionResponse struct {
 	Buckets       []LatencyBucket       `json:"buckets"`
 	Methods       []MethodBreakdown     `json:"methods"`
 	StatusCodes   []StatusCodeBreakdown `json:"statusCodes"`
+	// Backends 这个域名背后各后端服务的请求与 5xx（SLO 按后端服务记，能拆开）；5xx 多的在前
+	Backends []SLOBackendErrors `json:"backends"`
+}
+
+// SLOBackendErrors 一个后端服务经这个域名的请求与 5xx
+type SLOBackendErrors struct {
+	Namespace string `json:"namespace"`
+	Service   string `json:"service"`
+	Requests  int64  `json:"requests"`
+	Errors5xx int64  `json:"errors5xx"`
+	// SharePct 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0
+	SharePct float64 `json:"sharePct"`
 }
 
 // ==================== SLOTarget API 响应类型 ====================
