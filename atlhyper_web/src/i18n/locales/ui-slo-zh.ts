@@ -39,7 +39,6 @@ export const sloZh = {
     codes: "响应结果",
     codesSub: "这个窗口里的请求",
     errorsFrom: "5xx 来自",
-    errorsFromLine: "{pct}% · {count} 个",
     code: { "2xx": "2xx 成功", "3xx": "3xx 跳转", "4xx": "4xx 请求有误", "5xx": "5xx 服务出错" } as Record<string, string>,
     empty: "这个窗口里没有数据。",
     le: "{ms} 以内",
