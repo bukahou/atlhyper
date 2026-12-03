@@ -10,7 +10,8 @@ import (
 // 调用关系每条一个环：同一分钟取最新、按分钟成点、超过 1 小时的点不再输出
 func TestConcentrator_EdgeSeries(t *testing.T) {
 	c := NewConcentrator()
-	now := time.Now()
+	// 落在某一分钟的第 30 秒：「同一分钟再写」加 1 秒不会跨到下一分钟（正好在 :59 秒跑时原来会跨）
+	now := time.Now().Truncate(time.Minute).Add(-30 * time.Second)
 	shopDB := apm.TopologyEdge{Source: "shop/checkout", Target: "postgresql:orders", RPS: 2, AvgMs: 4, P95Ms: 10, ErrorRate: 0}
 	shopPay := apm.TopologyEdge{Source: "shop/checkout", Target: "shop/payment", RPS: 1, AvgMs: 20, P95Ms: 50, ErrorRate: 0.1}
 
