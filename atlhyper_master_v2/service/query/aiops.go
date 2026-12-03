@@ -220,14 +220,15 @@ func (q *AIOpsQuery) GetAIOpsIncidentDetail(ctx context.Context, incidentID stri
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
-	c, _, err := q.incidentChain(ctx, incidentID, now)
+	c, _, err := q.incidentChain(ctx, incidentID, now, true)
 	return c, err
 }
 
 // GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound。
 // withInvestigation：调用方有权看调查结果时，「为什么说是它」优先用调查里关于这个实体的结论，对不上再用规则
 func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
-	c, snap, err := q.incidentChain(ctx, incidentID, now)
+	// 证据只用这一环的种类、实体、角色、标记与时延（来自信号与快照），不取 Pod 曲线与变更
+	c, snap, err := q.incidentChain(ctx, incidentID, now, false)
 	if err != nil {
 		return nil, err
 	}
@@ -252,8 +253,9 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 	return nil, model.ErrLaneNotFound
 }
 
-// incidentChain 组装故障链，连同用到的快照（读不到为 nil）
-func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
+// incidentChain 组装故障链，连同用到的快照（读不到为 nil）。
+// full 为假时只排环、定角色与时延：不经 Agent 取 Pod 曲线、不取变更（取一环证据时用，点一环不再把整条链重算一遍）
+func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time, full bool) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
 	if q.aiopsEngine == nil {
 		return nil, nil, model.ErrIncidentNotFound
 	}
@@ -270,6 +272,9 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
 			snap = s
 		}
+	}
+	if !full {
+		return chain.Build(ctx, detail, signals, snap, nil, now), snap, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	q.withChainChanges(ctx, c, detail, signals)
