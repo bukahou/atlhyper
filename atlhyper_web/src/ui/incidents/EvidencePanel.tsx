@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "@/hooks/useCan";
 import { PodLogsModal } from "@/ui/resources/ops/PodOps";
+import { ServiceTraceEvidence } from "./ServiceTraceEvidence";
 import { LockedAction } from "@/ui/states/Locked";
 import type { EvidenceRow } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -19,7 +20,14 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const tone = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
-export function EvidencePanel({ incidentId, lane, name, kind, namespace }: { incidentId: string; lane: string; name: string; kind: string; namespace: string }) {
+export function EvidencePanel({ incidentId, lane, name, kind, namespace, window }: {
+  incidentId: string;
+  lane: string;
+  name: string;
+  kind: string;
+  namespace: string;
+  window: { from: string; to: string };
+}) {
   const { t } = useI18n();
   const e = t.ui.incidents.evidence;
   const can = useCan();
@@ -86,6 +94,7 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace }: { inc
                   )}
                 </section>
               ))}
+              {kind === "service" && <ServiceTraceEvidence service={name} from={window.from} to={window.to} />}
               {kind === "pod" && namespace && (
                 // 容器日志要 pod.logs.read，经已有的带审计的日志接口按需取（不随证据一起取、不落库）
                 <section>
