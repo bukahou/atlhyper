@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { paths } from "@/ui/paths";
+import { memberHref } from "./links";
+
+describe("memberHref", () => {
+  it("入口带域名时到域名详情", () => {
+    expect(memberHref("ingress", "shop", "web", "shop.example.com")).toBe(paths.slo("shop.example.com"));
+  });
+  it("入口没有域名（K8s Ingress 名）时到资源抽屉", () => {
+    expect(memberHref("ingress", "shop", "web-ingress")).toBe(paths.resources("ingress", { namespace: "shop", name: "web-ingress" }));
+  });
+  it("节点到节点页；不认识的类型没有页面", () => {
+    expect(memberHref("node", "", "worker-1")).toBe(paths.node("worker-1"));
+    expect(memberHref("logs", "shop", "x")).toBeNull();
+  });
+});

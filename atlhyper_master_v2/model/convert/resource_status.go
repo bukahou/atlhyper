@@ -11,9 +11,10 @@ import (
 
 // 网络、存储、配额几类的状态（清单的状态点、「不正常的」筛选与左侧的个数共用这几条规则）
 
-// ServiceStatus 后面的 Pod：都就绪 / 部分就绪 / 一个都没就绪 / 选不到 Pod；没有选择器的（ExternalName、手配端点）不判
+// ServiceStatus 后面的 Pod：都就绪 / 部分就绪 / 一个都没就绪 / 选不到 Pod；
+// 没有选择器的（ExternalName、手配端点）有后端时按后端判，没有后端时不判
 func ServiceStatus(src *cluster.Service) model.ViewStatus {
-	if len(src.Selector) == 0 {
+	if len(src.Selector) == 0 && (src.Backends == nil || src.Backends.Summary.Total == 0) {
 		return model.ViewStatus{Tone: model.ToneOK, Code: "no_selector"}
 	}
 	if src.Backends == nil {

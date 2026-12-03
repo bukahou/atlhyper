@@ -171,6 +171,7 @@ export const insightJa: typeof insightZh = {
     "slo.domain_budget_left": "エラーバジェットの残りは {pct}% です。",
     "slo.domain_exhaust": "エラーバジェットの残りは {pct}% で、今のペースだと {exhaustSeconds}後に使い切ります。",
     "slo.domain_low_traffic": "この期間のリクエストは {total} 件（うちエラー {bad} 件）しかなく、割合だけでは判断しにくい状態です。",
+    "slo.domain_errors_from": "エラーになったリクエストの {pct}% は {service} から。",
     "capacity.none": "容量はまだ計算していないか、ノードのメモリとボリュームの使用量がまだ収集されていません。",
     "capacity.nothing_soon": "今の増え方のままなら、使い切るものはありません。",
     "capacity.first_volume": "最初に使い切るのはボリューム {namespace}/{name} です。現在 {pct}%、今の増え方のままなら約 {days} 日で満杯になります。",

@@ -27,6 +27,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
+	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
 	"k8s.io/client-go/rest"
 )
@@ -94,6 +95,8 @@ type K8sClient interface {
 
 	ListServices(ctx context.Context, namespace string, opts ListOptions) ([]corev1.Service, error)
 	GetService(ctx context.Context, namespace, name string) (*corev1.Service, error)
+	// ListEndpointSlices Service 的后端分片（discovery.k8s.io/v1；要 endpointslices 的 list 权限）
+	ListEndpointSlices(ctx context.Context, namespace string) ([]discoveryv1.EndpointSlice, error)
 
 	// =========================================================================
 	// Ingress 操作

@@ -25,6 +25,18 @@ func TestHostRoutesFrom(t *testing.T) {
 }
 
 // 入口：Agent 合并好的路由（HTTPRoute + Ingress）优先；旧版 Agent 没带时从 Ingress 推（域名 → 同命名空间的后端服务）
+func TestHostsOf(t *testing.T) {
+	snap := &ClusterSnapshot{Routes: HostRoutesFrom(map[string][]string{
+		"b.example.com": {"shop/web"}, "a.example.com": {"shop/web", "shop/api"}, "c.example.com": {"other/web"},
+	})}
+	if got := snap.HostsOf("shop/web"); len(got) != 2 || got[0] != "a.example.com" || got[1] != "b.example.com" {
+		t.Errorf("经过 shop/web 的域名按字母序：%v", got)
+	}
+	if got := snap.HostsOf("shop/none"); len(got) != 0 {
+		t.Errorf("没有对应的域名：%v", got)
+	}
+}
+
 func TestEntryRoutes(t *testing.T) {
 	withRoutes := &ClusterSnapshot{Routes: []HostRoute{{Host: "api.example.com", Backends: []string{"shop/gateway"}}},
 		Ingresses: []Ingress{{Summary: IngressSummary{Namespace: "x"}, Spec: IngressSpec{Rules: []IngressRule{{Host: "old.example.com"}}}}}}

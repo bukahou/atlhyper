@@ -104,3 +104,19 @@ func TestPodDisplayStatus(t *testing.T) {
 		t.Errorf("没有原因时用阶段，得到 %s", got)
 	}
 }
+
+// 入口成员带上经过它的域名（页面链接到域名详情）；按 K8s Ingress 名记的入口对不上域名，不带
+func TestEnrichIncidentDetail_IngressHost(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web"}})}
+	detail := detailWithMembers("shop/service/web",
+		aiops.IncidentMember{EntityKey: "shop/ingress/web", EntityType: "ingress", Namespace: "shop", Name: "web"},
+		aiops.IncidentMember{EntityKey: "shop/ingress/web-ingress", EntityType: "ingress", Namespace: "shop", Name: "web-ingress"},
+	)
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; m.Host != "shop.example.com" || !m.Present {
+		t.Errorf("SLO 入口带域名：%+v", m)
+	}
+	if m := detail.Members[1]; m.Host != "" {
+		t.Errorf("K8s Ingress 名的入口不带域名：%+v", m)
+	}
+}

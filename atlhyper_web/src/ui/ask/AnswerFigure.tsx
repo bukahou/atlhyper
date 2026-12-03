@@ -50,7 +50,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
   if (figure.kind === "series" && figure.series) {
     const x = figure.series;
     const name = s.metrics[x.metric] ?? x.metric;
-    const href = memberHref(x.entity.kind, x.entity.namespace, x.entity.name);
+    const href = memberHref(x.entity.kind, x.entity.namespace, x.entity.name, x.entity.host);
     const format = (v: number) => (x.unit === "percent" ? `${Math.round(v)}%` : msText(v, t.ui.services.units));
     return (
       <figure className="fig">

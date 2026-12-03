@@ -39,17 +39,19 @@ const (
 const (
 	ChainReasonNoPodMetrics = "no_pod_metrics" // 这段时间里没有这个 Pod 的资源数据（采集器没采到，或超过保留期）
 	ChainReasonNoSeries     = "no_series"      // 这类实体还没有对应的序列
-	ChainReasonOutOfWindow  = "out_of_window"  // 事件早于快照里保留的 1 小时（Pod：时间轴超过一次能取的长度），历史要另取
+	ChainReasonOutOfWindow  = "out_of_window"  // 事件早于快照里保留的 1 小时，历史要另取
+	ChainReasonTooLong      = "too_long"       // Pod：事件持续太久，时间轴超过一次能取的格数（约 5 天）
 	ChainReasonQueryFailed  = "query_failed"   // 取曲线失败（经 Agent 查询出错），不是没有数据
 )
 
 // 环画的指标（ChainMetric.Key）
 const (
-	ChainMetricServiceP95     = "service.p95"
-	ChainMetricNodeMemory     = "node.memory"
-	ChainMetricDependencyP95  = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
-	ChainMetricPodMemoryLimit = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
-	ChainMetricPodMemory      = "pod.memory"       // Pod 内存（字节，没有上限时）
+	ChainMetricServiceP95       = "service.p95"
+	ChainMetricIngressErrorRate = "ingress.error_rate" // 入口行：经这个入口到后端服务的请求错误率（百分数）
+	ChainMetricNodeMemory       = "node.memory"
+	ChainMetricDependencyP95    = "dependency.p95"   // 依赖行：调用这个下游的 P95（毫秒）
+	ChainMetricPodMemoryLimit   = "pod.memory_limit" // Pod 内存占上限的百分比（所有容器都设了上限时）
+	ChainMetricPodMemory        = "pod.memory"       // Pod 内存（字节，没有上限时）
 )
 
 // ChainLane 一环
@@ -83,6 +85,8 @@ type ChainEntity struct {
 	Kind      string `json:"kind"`
 	Namespace string `json:"namespace"`
 	Name      string `json:"name"`
+	// Host 入口行：经过它的对外域名（字母序第一个）；对不上域名时为空
+	Host string `json:"host,omitempty"`
 }
 
 // ChainMetric 画的指标与单位

@@ -75,7 +75,7 @@ export const askJa: typeof askZh = {
     usage: "{rounds} ラウンド · 照会 {tools} 回 · {tokens} tokens",
     refs: "参照したデータ",
     refsNote: "回答が終わった時点の値",
-    refMetrics: { "service.p95": "P95 レイテンシ", "node.memory": "メモリ", "pod.status": "状態", "pod.memory": "メモリ", "deployment.ready": "利用可能なレプリカ", "incident.state": "インシデント" },
+    refMetrics: { "service.p95": "P95 レイテンシ", "node.memory": "メモリ", "pod.status": "状態", "pod.memory": "メモリ", "deployment.ready": "利用可能なレプリカ", "incident.state": "インシデント", "ingress.error_rate": "エラー率" },
     refPod: "{status} · 再起動 {n} 回",
     refReady: "{n} / {of}",
     youCan: "次にできること",

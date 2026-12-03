@@ -169,6 +169,17 @@ export interface LatencyDistributionResponse {
   buckets: LatencyBucket[];
   methods: MethodBreakdown[];
   statusCodes: StatusCodeBreakdown[];
+  /** 这个域名背后各后端服务的请求与 5xx，5xx 多的在前（后端拆好） */
+  backends: SLOBackendErrors[];
+}
+
+/** 一个后端服务经这个域名的请求与 5xx；sharePct 占这个域名全部 5xx 的百分比（域名没有 5xx 时为 0） */
+interface SLOBackendErrors {
+  namespace: string;
+  service: string;
+  requests: number;
+  errors5xx: number;
+  sharePct: number;
 }
 
 // 延迟分布请求参数

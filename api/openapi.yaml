@@ -8478,6 +8478,9 @@ components:
           nullable: true
         ready:
           type: string
+        host:
+          type: string
+          description: 入口：经过它的对外域名（字母序第一个）；按 K8s Ingress 名记的入口或对不上域名时没有
     AIOpsIncidentOwner:
       type: object
       additionalProperties: false
@@ -8631,7 +8634,7 @@ components:
     SLOV2LatencyDistributionResponse:
       type: object
       additionalProperties: false
-      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, buckets, methods, statusCodes]
+      required: [domain, totalRequests, p50LatencyMs, p95LatencyMs, p99LatencyMs, avgLatencyMs, buckets, methods, statusCodes, backends]
       properties:
         domain:
           type: string
@@ -8657,6 +8660,27 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SLOV2StatusCodeBreakdown'
+        backends:
+          type: array
+          description: 这个域名背后各后端服务的请求与 5xx，5xx 多的在前
+          items:
+            $ref: '#/components/schemas/SLOV2BackendErrors'
+    SLOV2BackendErrors:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, requests, errors5xx, sharePct]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+        requests:
+          type: integer
+        errors5xx:
+          type: integer
+        sharePct:
+          type: number
+          description: 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0
     SLOV2MethodBreakdown:
       type: object
       additionalProperties: false
@@ -12754,14 +12778,14 @@ components:
       properties:
         kind:
           type: string
-          enum: [service, pod, deployment, node, incident]
+          enum: [service, pod, deployment, node, incident, ingress]
         namespace:
           type: string
         name:
           type: string
         metric:
           type: string
-          enum: [service.p95, node.memory, pod.status, pod.memory, deployment.ready, incident.state]
+          enum: [service.p95, node.memory, pod.status, pod.memory, deployment.ready, incident.state, ingress.error_rate]
         value:
           type: number
           nullable: true
@@ -13432,7 +13456,7 @@ components:
           enum: [ok, unavailable]
         reason:
           type: string
-          enum: ['', no_pod_metrics, no_series, out_of_window, query_failed]
+          enum: ['', no_pod_metrics, no_series, out_of_window, too_long, query_failed]
           description: status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
     ChainEntity:
       type: object
@@ -13446,13 +13470,16 @@ components:
           type: string
         name:
           type: string
+        host:
+          type: string
+          description: 入口行：经过它的对外域名（字母序第一个）；对不上域名时没有
     ChainMetric:
       type: object
       required: [key, unit]
       properties:
         key:
           type: string
-          enum: [service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
+          enum: [ingress.error_rate, service.p95, dependency.p95, node.memory, pod.memory_limit, pod.memory]
           description: pod.memory_limit 为 Pod 内存占上限的百分比（所有容器都设了上限时），否则 pod.memory（字节）；dependency.p95 为调用这个下游的 P95
         unit:
           type: string
@@ -15479,6 +15506,7 @@ components:
       - slo.domain_budget_left
       - slo.domain_exhaust
       - slo.domain_low_traffic
+      - slo.domain_errors_from
       - capacity.none
       - capacity.nothing_soon
       - capacity.first_volume
