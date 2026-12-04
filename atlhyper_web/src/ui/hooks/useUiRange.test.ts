@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_RANGE_TTL_MS, customRangeValue, parseUiRange } from "./useUiRange";
+import { CUSTOM_RANGE_TTL_MS, customRangeValue, parseUiRange, startsBeforeRetention, uiRangeWindow } from "./useUiRange";
 
 describe("parseUiRange", () => {
   const saved = Date.parse("2026-11-30T06:00:00Z");
@@ -14,5 +14,19 @@ describe("parseUiRange", () => {
     expect(parseUiRange(v, saved + CUSTOM_RANGE_TTL_MS).kind).toBe("custom");
     expect(parseUiRange(v, saved + CUSTOM_RANGE_TTL_MS + 1)).toEqual({ kind: "preset", preset: "1h" });
     expect(parseUiRange("custom:2026-11-30T04:32:00Z~2026-11-30T05:32:00Z", saved)).toEqual({ kind: "preset", preset: "1h" });
+  });
+});
+
+describe("顶栏的时间窗与数据保留期", () => {
+  const now = Date.parse("2026-12-04T08:00:00Z");
+  const earliest = "2026-11-28T10:00:00Z";
+  it("预设按现在往前推，自定义照用起止", () => {
+    expect(uiRangeWindow({ kind: "preset", preset: "7d" }, now)).toEqual([now - 7 * 86400_000, now]);
+    expect(uiRangeWindow({ kind: "custom", from: "2026-12-01T00:00:00Z", to: "2026-12-01T01:00:00Z" }, now)).toEqual([Date.parse("2026-12-01T00:00:00Z"), Date.parse("2026-12-01T01:00:00Z")]);
+  });
+  it("直接点「7 天」时开始早于最早可查时间也要提示；1 天不早于就不提示；没有最早时间时不提示", () => {
+    expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, earliest, now)).toBe(true);
+    expect(startsBeforeRetention({ kind: "preset", preset: "24h" }, earliest, now)).toBe(false);
+    expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, null, now)).toBe(false);
   });
 });

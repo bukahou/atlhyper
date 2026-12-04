@@ -48,3 +48,18 @@ export function useUiRange(): [UiRange, (raw: string) => void] {
 export function uiRangeParams(range: UiRange): TimeRangeParams {
   return range.kind === "preset" ? { since: range.preset } : { startTime: range.from, endTime: range.to };
 }
+
+const PRESET_MS: Record<UiRangePreset, number> = { "15m": 900_000, "1h": 3600_000, "24h": 86400_000, "7d": 7 * 86400_000 };
+
+/** 顶栏现在的时间窗（起止，毫秒） */
+export function uiRangeWindow(range: UiRange, now: number): [number, number] {
+  if (range.kind === "custom") return [Date.parse(range.from), Date.parse(range.to)];
+  return [now - (PRESET_MS[range.preset] ?? 3600_000), now];
+}
+
+/** 时间窗的开始早于数据还留着的最早时间（后端给）：前面一截会是空的 */
+export function startsBeforeRetention(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
+  if (!earliestAt) return false;
+  const earliest = Date.parse(earliestAt);
+  return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest;
+}

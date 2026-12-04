@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
+import { RangeRetentionNote } from "./RangeRetentionNote";
 import { Palette } from "./Palette";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -42,6 +43,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <header className="top">
           <Topbar onMenu={() => setNavOpen((o) => !o)} onPalette={() => setPalette(true)} />
         </header>
+        <RangeRetentionNote />
         {children}
       </div>
       {palette && <Palette onClose={() => setPalette(false)} />}
