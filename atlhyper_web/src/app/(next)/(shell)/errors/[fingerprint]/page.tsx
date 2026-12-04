@@ -97,7 +97,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
           <div className="row wrap">
             <Btn small icon="trace" href={paths.traces(g.service)}>{x.actions.traces}</Btn>
             <Btn small icon="logs" href={paths.logs(g.service)}>{x.actions.logs}</Btn>
-            <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.noType))}>{x.actions.ask}</AskButton>
+            <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, s.table.noType))}>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
             ) : can("incident.manage") ? (
