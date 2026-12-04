@@ -3,7 +3,7 @@
 /**
  * 服务详情「剖析」页签（S3）：一句结论 +「抓一次剖析」、火焰图（底色分自己的代码 / 库 / 停住的地方）、
  * 占得最多的、抓过的（点一条看那一次）。能抓哪些 Pod、结论与「占得最多的」都由后端给，这里只画。
- * 结果要 profiles.read（里面是函数名与代码结构），抓要 cluster.operate；没有剖析端口时写明怎么打开。
+ * 结果要 profiles.read（里面是函数名与代码结构），抓要 cluster.operate；现在抓不了时写明原因与怎么打开，抓过的照样列出。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -98,7 +98,20 @@ export function ServiceProfiles({
       </Card>
     );
   }
-  if (!tg.instrumented) return <NotInstrumented targets={tg} />;
+  if (!tg.instrumented) {
+    // 现在抓不了（认不出 Pod、没有剖析端口、副本为 0），抓过的照样能看
+    return (
+      <>
+        <NotInstrumented targets={tg} />
+        {canRead && items.length > 0 && (
+          <>
+            <ProfileView detail={detail.data} pending={!!current && detail.isPending} failed={!!current && detail.isError} />
+            <History items={items} current={current} onPick={setPicked} failed={list.isError} />
+          </>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <AiLine
