@@ -211,7 +211,14 @@ func (c PlanChange) validateRollback() error {
 	return nil
 }
 
-// Reversible 能不能改回去（重启做了就做了，只能观察）
+// 改不回去的原因（ActionPlan.IrreversibleReason）
+const (
+	PlanIrreversibleRestart       = "restart"        // 重启做了就做了，只能观察
+	PlanIrreversibleUnset         = "unset_before"   // 改的项里有原来没设值的，改回去没法把它删掉
+	PlanIrreversibleTargetMissing = "target_missing" // 对象或容器不在快照里，记不下原值
+)
+
+// Reversible 这种改动能不能改回去（重启做了就做了，只能观察）；具体到某个对象还要看原值，见 actions
 func (c PlanChange) Reversible() bool {
 	return c.Kind != ChangeRestart
 }
@@ -274,11 +281,13 @@ type ActionPlan struct {
 	Criteria     []PlanCriterion `json:"criteria"`
 	WatchSeconds int             `json:"watchSeconds"`
 	Reversible   bool            `json:"reversible"`
-	Status       string          `json:"status"`
-	CreatedAt    string          `json:"createdAt"`
-	UpdatedAt    string          `json:"updatedAt"`
-	ApprovedBy   string          `json:"approvedBy"`
-	ApprovedAt   string          `json:"approvedAt"`
+	// IrreversibleReason 待批准的方案为什么改不回去（PlanIrreversible*）；能改回去或不是待批准时为空串
+	IrreversibleReason string `json:"irreversibleReason"`
+	Status             string `json:"status"`
+	CreatedAt          string `json:"createdAt"`
+	UpdatedAt          string `json:"updatedAt"`
+	ApprovedBy         string `json:"approvedBy"`
+	ApprovedAt         string `json:"approvedAt"`
 	// ExpiresAt 待批准、不挂在事件上的方案在这个时刻之前没人批准就作废（挂在事件上的随事件关闭作废）；其余为空串
 	ExpiresAt string     `json:"expiresAt"`
 	Steps     []PlanStep `json:"steps"`

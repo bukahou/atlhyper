@@ -24,6 +24,12 @@ const STEP_CODES: Record<StepCode, boolean> = {
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
+/** 批准弹窗里「没达标会怎样」：能改回去说会改回；改不回去按后端给的原因说 */
+export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): string {
+  if (p.reversible) return s.confirmRevert;
+  return (p.irreversibleReason && s.irreversible[p.irreversibleReason]) || s.confirmNoRevert;
+}
+
 export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
   if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
   const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";

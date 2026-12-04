@@ -122,6 +122,11 @@ export const incidentsJa: typeof incidentsZh = {
     criteria: { "workload.available": "レプリカがすべて利用可能", "workload.restarts": "その間にコンテナが強制終了されていない" },
     confirmRevert: "未達なら、承認した時点の元の値へ自動で戻します。",
     confirmNoRevert: "この変更は元に戻せません。未達なら失敗として記録するだけです。",
+    irreversible: {
+      restart: "再起動は元に戻せません。未達なら失敗として記録するだけです。",
+      unset_before: "変更する項目に元々値が設定されていないものがあり、戻すときにその値を消せません。未達なら失敗として記録するだけで、自動では戻しません。",
+      target_missing: "スナップショットにこの対象またはコンテナが見つからず、元の値を記録できません。未達なら失敗として記録するだけで、自動では戻しません。",
+    },
     approvedBy: "{who} が {time} に承認",
     approvedAt: "{time} に承認済み",
     expiresAt: "{time} までに承認されなければ無効になります。",

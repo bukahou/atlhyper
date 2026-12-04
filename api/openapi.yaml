@@ -10010,7 +10010,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -10066,6 +10066,11 @@ components:
           type: integer
         reversible:
           type: boolean
+          description: 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的
+        irreversibleReason:
+          type: string
+          enum: ['', restart, unset_before, target_missing]
+          description: 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）；能改回去或不是待批准时为空串
         status:
           type: string
           enum: [proposed, executing, watching, succeeded, failed, rolling_back, rolled_back, rollback_failed, kept, expired]

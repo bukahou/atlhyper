@@ -228,6 +228,9 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	}
 	now := s.now().UTC()
 	p.ID, p.Status, p.Reversible = id, model.PlanProposed, p.Change.Reversible()
+	if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
+		p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值；读不到快照时先按类型，批准时再按原值定
+	}
 	p.Criteria, p.WatchSeconds = defaultCriteria(p.Change), int(defaultWatch.Seconds())
 	row, err := toRow(p, now)
 	if err != nil {
@@ -500,8 +503,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if deadline := detachedDeadline(row); !deadline.IsZero() {
 			p.ExpiresAt = deadline.UTC().Format(time.RFC3339)
 		}
-		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
 			p.Impact, p.Argo = impactOf(snap, p.Change), argoOf(snap, p.Change)
+			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
+		} else if !p.Reversible && !p.Change.Reversible() {
+			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
 	}
 	steps, err := s.repo.Steps(ctx, row.ID)

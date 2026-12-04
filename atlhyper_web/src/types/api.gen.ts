@@ -4597,7 +4597,13 @@ export interface components {
                 value: number;
             }[];
             watchSeconds: number;
+            /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
+            /**
+             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）；能改回去或不是待批准时为空串
+             * @enum {string}
+             */
+            irreversibleReason: "" | "restart" | "unset_before" | "target_missing";
             /** @enum {string} */
             status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
             /** Format: date-time */

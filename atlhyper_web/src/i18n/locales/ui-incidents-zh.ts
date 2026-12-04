@@ -121,6 +121,11 @@ export const incidentsZh = {
     criteria: { "workload.available": "副本全部可用", "workload.restarts": "期间没有容器被终止" } as Record<string, string>,
     confirmRevert: "没达标会自动改回批准那一刻的原值。",
     confirmNoRevert: "这个改动做了就改不回去，没达标只会记下失败。",
+    irreversible: {
+      restart: "重启做了就做了，改不回去；没达标只会记下失败。",
+      unset_before: "这次改的项里有原来没设值的，改回去没法把它删掉；没达标只会记下失败，不会自动改回。",
+      target_missing: "快照里找不到这个对象或容器，记不下原值；没达标只会记下失败，不会自动改回。",
+    } as Record<string, string>,
     approvedBy: "{who} 于 {time} 批准",
     approvedAt: "{time} 已批准",
     expiresAt: "{time} 前没人批准就作废。",

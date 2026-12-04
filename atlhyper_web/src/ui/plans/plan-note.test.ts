@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_STEP_CODES, planNote } from "./plan-note";
+import { PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
@@ -32,5 +32,16 @@ describe("planNote", () => {
       expect(incidentsZh.plans.codes[code], code).toBeTruthy();
       expect(incidentsJa.plans.codes[code], code).toBeTruthy();
     }
+  });
+});
+
+describe("confirmRevertText", () => {
+  it("能改回去时说会改回；改不回去时按后端给的原因说", () => {
+    const s = incidentsZh.plans;
+    expect(confirmRevertText(plan({ reversible: true, irreversibleReason: "" }), s)).toBe(s.confirmRevert);
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "unset_before" }), s)).toContain("原来没设");
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "restart" }), s)).toContain("重启");
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), s)).toContain("找不到");
+    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "" }), s)).toBe(s.confirmNoRevert);
   });
 });

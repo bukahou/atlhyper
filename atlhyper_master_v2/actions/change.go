@@ -50,6 +50,22 @@ func beforeOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanChan
 	return &before
 }
 
+// reversibility 这个改动对这个对象现在能不能改回去，不能时给原因（model.PlanIrreversible*）。
+// 与批准时记原值（beforeOf）同一个判断：批准前弹窗说的与批准后实际的一致
+func reversibility(snap *cluster.ClusterSnapshot, c model.PlanChange) (bool, string) {
+	if !c.Reversible() {
+		return false, model.PlanIrreversibleRestart
+	}
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil || (c.Kind != model.ChangeScale && w.container(c.Container) == nil) {
+		return false, model.PlanIrreversibleTargetMissing
+	}
+	if beforeOf(snap, c) == nil {
+		return false, model.PlanIrreversibleUnset
+	}
+	return true, ""
+}
+
 // pick 取出 changed 里每一项的原值；有一项原来没有值时 ok = false
 func pick(current, changed map[string]string) (map[string]string, bool) {
 	if len(changed) == 0 {
