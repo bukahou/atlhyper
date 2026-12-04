@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/pressly/goose/v3"
@@ -583,5 +584,71 @@ func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
 		if _, err := db.Exec(`UPDATE action_plans SET criteria_note = 'baseline_cold' WHERE id = 'plan-new'`); err != nil {
 			t.Errorf("%s：写不进：%v", name, err)
 		}
+	}
+}
+
+// 改版前执行过的方案：批准、执行完成与结果补进挂的事件的时间线（与方案模块写的同一种类型与详情）；不挂事件的、滚动完成那一步、作废与只要方案的不补
+func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 33); err != nil {
+		t.Fatalf("迁到第 33 版: %v", err)
+	}
+	stmts := []string{
+		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+			VALUES ('inc-1', 'c1', 'recovery', 'critical', 'ns/deployment/web', 'ns/pod/web-a', 0.9, '2026-12-04T11:39:42Z', '2026-12-04T11:41:42Z', 'detected')`,
+		`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at)
+			VALUES ('plan-1', 'c1', 'inc-1', 'investigation', '调大内存', '{"kind":"set_resources"}', 600, 1, 'succeeded', 'ns/deployment/web', '2026-12-04T14:31:00Z', '2026-12-04T14:42:51Z', 'bukahou', '2026-12-04T14:32:50Z')`,
+		`INSERT INTO action_plans (id, cluster_id, incident_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+			VALUES ('plan-2', 'c1', '', 'capacity', '容量', '{"kind":"set_resources"}', 600, 1, 'succeeded', 'ns/deployment/web', '2026-12-04T14:31:00Z', '2026-12-04T14:42:51Z')`,
+		`INSERT INTO action_plan_steps (plan_id, seq, at, status, actor, code) VALUES
+			('plan-1', 1, '2026-12-04T14:31:00Z', 'proposed', 'atlhyper', ''),
+			('plan-1', 2, '2026-12-04T14:32:50Z', 'executing', 'bukahou', ''),
+			('plan-1', 3, '2026-12-04T14:32:51Z', 'watching', 'atlhyper', ''),
+			('plan-1', 4, '2026-12-04T14:33:20Z', 'watching', 'atlhyper', 'rollout_done'),
+			('plan-1', 5, '2026-12-04T14:42:51Z', 'succeeded', 'atlhyper', 'criteria_met'),
+			('plan-2', 1, '2026-12-04T14:31:00Z', 'proposed', 'alice', ''),
+			('plan-2', 2, '2026-12-04T14:32:50Z', 'executing', 'alice', '')`,
+	}
+	for _, s := range stmts {
+		if _, err := existing.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 33 版升级: %v", err)
+	}
+	rows, err := existing.Query(`SELECT timestamp, event_type, entity_key, json_extract(detail, '$.planId'), json_extract(detail, '$.change'), json_extract(detail, '$.actor'), json_extract(detail, '$.code')
+		FROM aiops_incident_timeline WHERE incident_id = 'inc-1' ORDER BY timestamp, id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var at, kind, entity, plan, change, actor, code string
+		if err := rows.Scan(&at, &kind, &entity, &plan, &change, &actor, &code); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, strings.Join([]string{at, kind, entity, plan, change, actor, code}, "|"))
+	}
+	want := []string{
+		"2026-12-04T14:32:50Z|plan_approved|ns/deployment/web|plan-1|set_resources|bukahou|",
+		"2026-12-04T14:32:51Z|plan_executed|ns/deployment/web|plan-1|set_resources||",
+		"2026-12-04T14:42:51Z|plan_succeeded|ns/deployment/web|plan-1|set_resources||criteria_met",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("补进时间线：\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if n := scalar(t, existing, `SELECT COUNT(*) FROM aiops_incident_timeline`); n != "3" {
+		t.Errorf("不挂事件的不补：%s 条", n)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
 	}
 }
