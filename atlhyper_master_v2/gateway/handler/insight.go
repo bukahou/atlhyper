@@ -8,7 +8,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 // insightDefaultWindow 结论看的时间窗（不给 from / to 时）
@@ -18,43 +20,68 @@ const insightDefaultWindow = time.Hour
 type InsightHandler struct {
 	builder insight.Builder
 	now     func() time.Time
-	window  InsightWindowFetcher // 可选：日志与链路的结论跟顶栏的时间；nil 时一律用快照
+	window  InsightWindowFetcher // 可选：日志、链路两页的结论跟顶栏的时间；nil 时一律用快照
 }
 
-// InsightWindowFetcher 日志页与链路页那句结论：页面给了时间窗时，按窗口从 Agent 现查（与页面上的柱图、服务统计同一套查询）
+// InsightWindowFetcher 日志、链路两页那句结论：页面给了时间窗时，按窗口从 Agent 现查
+// （与页面上的柱图、服务统计同一套查询；窗口写法与页面相同，落到同一份缓存）
 type InsightWindowFetcher interface {
-	APMAt(ctx context.Context, clusterID string, from, to time.Time) (*model.APMWindow, error)
-	LogsAt(ctx context.Context, clusterID string, from, to time.Time) (*model.LogsWindow, error)
+	APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error)
+	LogsIn(ctx context.Context, clusterID string, w command.TimeWindow) (*model.LogsWindow, error)
 }
 
-// NewInsightHandler 创建结论 Handler；window 为 nil 时日志与链路的结论一律用快照
+// NewInsightHandler 创建结论 Handler；window 为 nil 时日志、链路两页的结论一律用快照
 func NewInsightHandler(builder insight.Builder, window InsightWindowFetcher) *InsightHandler {
 	return &InsightHandler{builder: builder, now: time.Now, window: window}
 }
 
-// insightSnapshotSpan 页面给的时间窗不超过这么长、且到现在为止时，快照就是这段时间的数据，不再现查
-const insightSnapshotSpan = 16 * time.Minute
-
-// windowed 页面明确给了时间窗（from / to 或 since）、且不是「最近 15 分钟」时为 true
-func (h *InsightHandler) windowed(r *http.Request, from, to time.Time) bool {
-	q := r.URL.Query()
-	if q.Get("from") == "" && q.Get("to") == "" && q.Get("since") == "" {
-		return false
-	}
-	return h.now().Sub(to) > time.Minute || to.Sub(from) > insightSnapshotSpan
+// insightRange 一次求结论的时间窗：起止时刻交给规则，agent 是现查时发给 Agent 的窗口
+type insightRange struct {
+	from, to time.Time
+	agent    command.TimeWindow
+	given    bool // 页面明确给了时间（from / to 或 since）
 }
 
-// insightWindow 时间窗：页面给 since（顶栏的相对范围，如 6h、7d）时按它往前推，否则同 ParseTimeWindow
-func (h *InsightHandler) insightWindow(r *http.Request) (time.Time, time.Time, error) {
-	if s := r.URL.Query().Get("since"); s != "" && r.URL.Query().Get("from") == "" {
+// insightWindow 时间窗：页面给 since（顶栏的相对范围，如 6h、7d）时按它往前推，发给 Agent 时照原样写 since（与页面的查询同一种写法）；
+// 否则同 ParseTimeWindow，发给 Agent 时写起止时刻
+func (h *InsightHandler) insightWindow(r *http.Request) (insightRange, error) {
+	q := r.URL.Query()
+	if s := q.Get("since"); s != "" && q.Get("from") == "" {
 		d, err := command.ParseSince(s)
 		if err != nil || d <= 0 || d > MaxTimeWindow {
-			return time.Time{}, time.Time{}, errors.New("since 写法不对或超出上限")
+			return insightRange{}, errors.New("since 写法不对或超出上限")
 		}
 		to := h.now().UTC()
-		return to.Add(-d), to, nil
+		return insightRange{from: to.Add(-d), to: to, agent: command.TimeWindow{Since: s}, given: true}, nil
 	}
-	return ParseTimeWindow(r, insightDefaultWindow, h.now())
+	from, to, err := ParseTimeWindow(r, insightDefaultWindow, h.now())
+	if err != nil {
+		return insightRange{}, err
+	}
+	return insightRange{
+		from: from, to: to, given: q.Get("from") != "" || q.Get("to") != "",
+		agent: command.TimeWindow{StartTime: from.Format(time.RFC3339Nano), EndTime: to.Format(time.RFC3339Nano)},
+	}, nil
+}
+
+// snapshotSpan 快照里这一页的数覆盖多长；0 = 这一页的结论不按窗口现查
+func snapshotSpan(scope string) time.Duration {
+	switch scope {
+	case insight.ScopeLogs:
+		return logmodel.SummaryWindow
+	case insight.ScopeTraces:
+		return apm.SnapshotWindow
+	}
+	return 0
+}
+
+// windowed 页面给了时间窗、且快照不是这段时间的数（终点不在现在，或比快照覆盖的长）时为 true
+func (h *InsightHandler) windowed(scope string, rng insightRange) bool {
+	snap := snapshotSpan(scope)
+	if h.window == nil || snap == 0 || !rng.given {
+		return false
+	}
+	return h.now().Sub(rng.to) > time.Minute || rng.to.Sub(rng.from) > snap+time.Minute
 }
 
 // ForScope 某个 scope 的处理函数
@@ -65,21 +92,21 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 			return
 		}
-		from, to, err := h.insightWindow(r)
+		rng, err := h.insightWindow(r)
 		if err != nil {
 			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 			return
 		}
 		req := insight.Request{
-			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: from, To: to,
+			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to,
 			Window: r.URL.Query().Get("window"),
 		}
-		if h.window != nil && (scope == insight.ScopeLogs || scope == insight.ScopeTraces) && h.windowed(r, from, to) {
+		if h.windowed(scope, rng) {
 			var werr error
 			if scope == insight.ScopeLogs {
-				req.Logs, werr = h.window.LogsAt(r.Context(), clusterID, from, to)
+				req.Logs, werr = h.window.LogsIn(r.Context(), clusterID, rng.agent)
 			} else {
-				req.APM, werr = h.window.APMAt(r.Context(), clusterID, from, to)
+				req.APM, werr = h.window.APMIn(r.Context(), clusterID, rng.agent, scope == insight.ScopeService)
 			}
 			if werr != nil {
 				var we *WindowError

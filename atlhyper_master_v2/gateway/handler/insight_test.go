@@ -10,6 +10,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 type fakeBuilder struct {
@@ -50,29 +51,38 @@ func TestInsight_Responses(t *testing.T) {
 	}
 }
 
-type fakeInsightWindow struct{ logs, apm int }
+type fakeInsightWindow struct {
+	logs, apm int
+	detail    bool
+	got       []command.TimeWindow
+}
 
-func (f *fakeInsightWindow) APMAt(context.Context, string, time.Time, time.Time) (*model.APMWindow, error) {
+func (f *fakeInsightWindow) APMIn(_ context.Context, _ string, w command.TimeWindow, detail bool) (*model.APMWindow, error) {
 	f.apm++
+	f.detail = detail
+	f.got = append(f.got, w)
 	return &model.APMWindow{}, nil
 }
-func (f *fakeInsightWindow) LogsAt(context.Context, string, time.Time, time.Time) (*model.LogsWindow, error) {
+func (f *fakeInsightWindow) LogsIn(_ context.Context, _ string, w command.TimeWindow) (*model.LogsWindow, error) {
 	f.logs++
+	f.got = append(f.got, w)
 	return &model.LogsWindow{Total: 1}, nil
 }
 
-// 日志 / 链路的结论：页面给了「最近 15 分钟」以外的时间窗才现查；不给或就是最近 15 分钟时用快照
-func TestInsight_LogsTracesFollowWindow(t *testing.T) {
+// 日志、链路两页的结论：页面给的时间窗超出快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）才现查；不给时用快照
+func TestInsight_FollowWindow(t *testing.T) {
 	now := time.Date(2026, 12, 2, 12, 0, 0, 0, time.UTC)
 	for name, c := range map[string]struct {
 		scope, query string
 		logs, apm    int
+		detail       bool
 	}{
-		"日志 6 小时":  {"logs", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 1, 0},
-		"链路 6 小时":  {"traces", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 1},
-		"最近 15 分钟": {"logs", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0},
-		"不给时间窗":    {"traces", "", 0, 0},
-		"别的页不现查":   {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0},
+		"日志 6 小时": {"logs", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 1, 0, false},
+		"链路 6 小时": {"traces", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 1, false},
+		"日志最近 15 分钟（摘要只有 5 分钟）": {"logs", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 1, 0, false},
+		"链路最近 15 分钟":            {"traces", "&from=2026-12-02T11:45:00Z&to=2026-12-02T12:00:00Z", 0, 0, false},
+		"不给时间窗":                 {"traces", "", 0, 0, false},
+		"别的页不现查":                {"infra", "&from=2026-12-02T06:00:00Z&to=2026-12-02T12:00:00Z", 0, 0, false},
 	} {
 		b := &fakeBuilder{out: &model.Insight{}}
 		f := &fakeInsightWindow{}
@@ -86,5 +96,23 @@ func TestInsight_LogsTracesFollowWindow(t *testing.T) {
 		if c.logs == 1 && b.got.Logs == nil || c.apm == 1 && b.got.APM == nil {
 			t.Errorf("%s：现查的数据要交给规则 %+v", name, b.got)
 		}
+		if f.detail != c.detail {
+			t.Errorf("%s：detail=%v", name, f.detail)
+		}
+	}
+}
+
+// 页面给的是相对范围（since）时，发给 Agent 的窗口与页面自己的查询同一种写法（落到同一份缓存，不多查一次）
+func TestInsight_SinceSameWindowAsPage(t *testing.T) {
+	b := &fakeBuilder{out: &model.Insight{}}
+	f := &fakeInsightWindow{}
+	h := NewInsightHandler(b, f)
+	rec := httptest.NewRecorder()
+	h.ForScope("traces")(rec, httptest.NewRequest(http.MethodGet, "/api/v2/insights/traces?cluster_id=c1&since=7d", nil))
+	if len(f.got) != 1 || f.got[0] != (command.TimeWindow{Since: "7d"}) {
+		t.Errorf("发给 Agent 的窗口 %+v，want 照原样 Since 7d（由现查的一侧按页面同一规则换算）", f.got)
+	}
+	if b.got.To.Sub(b.got.From) != 7*24*time.Hour {
+		t.Errorf("交给规则的起止 %v ~ %v", b.got.From, b.got.To)
 	}
 }

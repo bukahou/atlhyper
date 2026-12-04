@@ -39,3 +39,11 @@ export function spanText(seconds: number, text: { minutes: string; hours: string
   if (s >= 3600) return text.hours.replace("{n}", String(Math.floor(s / 3600)));
   return text.minutes.replace("{n}", String(Math.max(1, Math.floor(s / 60))));
 }
+
+/** 一段时间窗的长度写成「15 分钟 / 1 小时 / 24 小时 / 7 天」：能整除的取最大单位（整天从 2 天起，24 小时仍写小时），否则按分钟 */
+export function windowText(seconds: number, text: { minutes: string; hours: string; days: string }): string {
+  const m = Math.max(1, Math.round(seconds / 60));
+  if (m >= 2 * 1440 && m % 1440 === 0) return text.days.replace("{n}", String(m / 1440));
+  if (m % 60 === 0) return text.hours.replace("{n}", String(m / 60));
+  return text.minutes.replace("{n}", String(m));
+}

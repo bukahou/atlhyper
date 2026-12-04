@@ -4,7 +4,10 @@ package log
 
 import "time"
 
-// Summary 日志统计摘要（5 分钟窗口）
+// SummaryWindow 快照里日志摘要覆盖的时间：Agent 按它统计，Master 据此判断摘要能不能当作某段时间的数
+const SummaryWindow = 5 * time.Minute
+
+// Summary 日志统计摘要（SummaryWindow 窗口）
 type Summary struct {
 	TotalEntries   int64            `json:"totalEntries"`
 	SeverityCounts map[string]int64 `json:"severityCounts"` // {"ERROR": 10, "WARN": 50, ...}

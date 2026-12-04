@@ -10,6 +10,10 @@ import (
 	model_v3 "AtlHyper/model_v3"
 )
 
+// SnapshotWindow 快照里的服务统计、拓扑、接口与最近链路覆盖的时间：Agent 按它查，
+// Master 据此判断快照能不能当作某段时间的数
+const SnapshotWindow = 15 * time.Minute
+
 // ============================================================
 // Span — otel_traces 行的领域模型
 // ============================================================

@@ -5,26 +5,27 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/log"
 )
 
-// buildLogs 日志页：有没有错误、哪个服务最多；没有错误时说一共多少条。默认按快照的最近 5 分钟（与日志页左侧的分布同一份摘要）；
-// 顶栏选了别的时间窗时按网关现查的条数（req.Logs）
+// buildLogs 日志页：有没有错误、哪个服务最多；没有错误时说一共多少条。网关按页面的时间窗现查过时用那份条数（req.Logs），
+// 否则用快照里的日志摘要（log.SummaryWindow）；句子说的那段时间随之给出（span）
 func buildLogs(ctx context.Context, src ResourceSource, req Request) (*model.Insight, error) {
 	snap, err := src.GetSnapshot(ctx, req.ClusterID)
 	if err != nil {
 		return nil, err
 	}
 	if w := req.Logs; w != nil {
-		// 顶栏选的时间窗：只有条数（按服务的错误数只在快照的 5 分钟里有，不点名）
-		return logsInsight(w.Total, w.Errors, nil), nil
+		// 按时间窗现查的只有条数（按服务的错误数只在快照的摘要里有，不点名）
+		return withSpan(logsInsight(w.Total, w.Errors, nil), windowSpan(req, true, log.SummaryWindow)), nil
 	}
 	if snap == nil || snap.OTel == nil || snap.OTel.LogsSummary == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
 	s := snap.OTel.LogsSummary
-	return logsInsight(s.TotalEntries, s.SeverityCounts["ERROR"], s.ServiceErrors), nil
+	return withSpan(logsInsight(s.TotalEntries, s.SeverityCounts["ERROR"], s.ServiceErrors), log.SummaryWindow), nil
 }
 
 // logsInsight 这段时间有没有错误、哪个服务最多（topErrors 为空时不点名）
@@ -43,7 +44,8 @@ func logsInsight(total, errs int64, topErrors []log.ServiceErrorCount) *model.In
 	return out
 }
 
-// buildTraces 链路页（默认快照的 15 分钟窗口；顶栏选了别的时间窗时按 req.APM）：这个服务的请求有没有出错、P95、时间主要花在哪；key = 服务名（空 = 请求最多的）
+// buildTraces 链路页（网关按页面的时间窗现查过时用 req.APM，否则用快照的 apm.SnapshotWindow）：这个服务的请求有没有出错、P95、
+// 时间主要花在哪；key = 服务名（空 = 请求最多的）
 func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.Insight, error) {
 	snap, err := src.GetSnapshot(ctx, req.ClusterID)
 	if err != nil {
@@ -52,8 +54,11 @@ func buildTraces(ctx context.Context, src ResourceSource, req Request) (*model.I
 	if snap == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	// 顶栏选了别的时间窗时用网关现查的服务统计与拓扑
-	return tracesInsight(req.APM.Apply(snap), req.Key)
+	out, err := tracesInsight(req.APM.Apply(snap), req.Key)
+	if err != nil {
+		return nil, err
+	}
+	return withSpan(out, windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
 func tracesInsight(snap *cluster.ClusterSnapshot, service string) (*model.Insight, error) {

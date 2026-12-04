@@ -28,15 +28,27 @@ func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, detai
 	return h.apmWindow(r.Context(), clusterID, *window, ttl, detail)
 }
 
-// APMAt 结论接口用：按起止时刻现查服务统计与拓扑
-func (h *ObserveHandler) APMAt(ctx context.Context, clusterID string, from, to time.Time) (*model.APMWindow, error) {
-	return h.apmWindow(ctx, clusterID, command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339Nano), EndTime: to.UTC().Format(time.RFC3339Nano)}, cacheTTLForMinutes(int(to.Sub(from).Minutes())), false)
+// APMIn 结论接口用：按时间窗现查服务统计与拓扑（detail 时另查接口统计）。窗口与页面的 time_range / start_time / end_time
+// 同一规则换算（traceWindow），发给 Agent 的参数与页面相同，落到同一份缓存；是快照覆盖的窗口时返回 nil（沿用快照）
+func (h *ObserveHandler) APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error) {
+	window, ttl, msg := traceWindow(w.Since, w.StartTime, w.EndTime)
+	if msg != "" {
+		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
+	}
+	if window == nil {
+		return nil, nil
+	}
+	return h.apmWindow(ctx, clusterID, *window, ttl, detail)
 }
 
-// LogsAt 结论接口用：按起止时刻统计日志条数与错误条数（与日志页柱图同一个查询；错误按级别类别表）
-func (h *ObserveHandler) LogsAt(ctx context.Context, clusterID string, from, to time.Time) (*model.LogsWindow, error) {
-	params := command.QueryLogsParams{SubAction: command.LogsHistogram, TimeWindow: command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339Nano), EndTime: to.UTC().Format(time.RFC3339Nano)}}
-	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(int(to.Sub(from).Minutes())))
+// LogsIn 结论接口用：按时间窗统计日志条数与错误条数（与日志页柱图同一个查询、同一种窗口写法；错误按级别类别表）
+func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command.TimeWindow) (*model.LogsWindow, error) {
+	params, minutes, msg := histogramWindow(w.Since, w.StartTime, w.EndTime)
+	if msg != "" {
+		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
+	}
+	params.SubAction = command.LogsHistogram
+	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
 	if err != nil {
 		return nil, windowError(err)
 	}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, shortDateTime, spanText } from "./time";
+import { ago, shortDateTime, spanText, windowText } from "./time";
 
 const text = { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" };
 const now = new Date("2026-11-30T05:32:00Z");
@@ -34,4 +34,16 @@ describe("spanText", () => {
     expect(spanText(3600 * 5 + 10, text)).toBe("5 小时");
     expect(spanText(86400 * 12 + 3600, text)).toBe("12 天");
   });
+});
+
+describe("windowText", () => {
+  const text = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
+  it.each([
+    [900, "15 分钟"],
+    [3600, "1 小时"],
+    [86400, "24 小时"],
+    [604800, "7 天"],
+    [5400, "90 分钟"],
+    [3 * 86400 + 3600, "73 小时"],
+  ])("%d 秒 → %s", (sec, want) => expect(windowText(sec, text)).toBe(want));
 });

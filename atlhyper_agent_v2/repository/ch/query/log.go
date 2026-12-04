@@ -362,7 +362,7 @@ func histogramBucketSeconds(sinceSeconds int64) int64 {
 
 // 日志概要的统计口径：时间窗与「什么算 ERROR」。总的 ERROR 计数（SeverityCounts["ERROR"]）与按服务的
 // 错误数都由这两段拼出，同一批日志在两处的数才对得上
-const logSummaryWindow = "Timestamp >= now() - INTERVAL 5 MINUTE"
+var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", int64(log.SummaryWindow.Seconds()))
 
 // logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
@@ -390,7 +390,7 @@ var logSummaryAggQuery = `
 	`
 
 // logTopServicesQuery 日志量最多的 10 个服务
-const logTopServicesQuery = `
+var logTopServicesQuery = `
 		SELECT ServiceName, count() AS cnt
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + `
@@ -426,7 +426,7 @@ var serviceErrorsQuery = `
 		LIMIT ` + strconv.Itoa(maxServiceErrors) + `
 	`
 
-// GetSummary 获取日志统计摘要（5 分钟窗口）
+// GetSummary 获取日志统计摘要（log.SummaryWindow 窗口）
 func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	summary := &log.Summary{
 		SeverityCounts: make(map[string]int64),

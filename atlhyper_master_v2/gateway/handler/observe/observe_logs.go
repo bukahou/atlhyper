@@ -93,42 +93,39 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 		handler.WriteViewError(w, http.StatusForbidden, handler.CodeForbiddenField, "按关键词统计要有查看日志正文的权限")
 		return
 	}
-	params := command.QueryLogsParams{
-		SubAction:  command.LogsHistogram,
-		Service:    q.Get("service"),
-		Namespace:  q.Get("namespace"),
-		Level:      q.Get("level"),
-		Scope:      q.Get("scope"),
-		Query:      q.Get("query"),
-		TimeWindow: command.TimeWindow{StartTime: q.Get("start_time"), EndTime: q.Get("end_time")},
+	params, minutes, msg := histogramWindow(q.Get("since"), q.Get("start_time"), q.Get("end_time"))
+	if msg != "" {
+		writeInvalidQuery(w, msg)
+		return
 	}
-	if v := q.Get("since"); v != "" {
-		m, ok := parseTimeRangeMinutes(v)
+	params.SubAction = command.LogsHistogram
+	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
+	params.Scope, params.Query = q.Get("scope"), q.Get("query")
+
+	h.executeQuery(w, r, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+}
+
+// histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；
+// minutes 是窗口长度（定缓存期），默认 15 分钟
+func histogramWindow(since, start, end string) (command.QueryLogsParams, int, string) {
+	params := command.QueryLogsParams{TimeWindow: command.TimeWindow{StartTime: start, EndTime: end}}
+	minutes := 15
+	if since != "" {
+		m, ok := parseTimeRangeMinutes(since)
 		if !ok {
-			writeInvalidQuery(w, "since 格式不合法（如 15m、1h、24h）")
-			return
+			return params, 0, "since 格式不合法（如 15m、1h、24h）"
 		}
 		params.Since = fmt.Sprintf("%dm", m)
-	}
-
-	// cacheTTL 根据时间范围决定
-	minutes := 15
-	if since := q.Get("since"); since != "" {
-		if m, valid := parseTimeRangeMinutes(since); valid {
-			minutes = m
-		}
-	} else if st := q.Get("start_time"); st != "" {
-		// 绝对时间：根据跨度计算 cacheTTL
-		if startT, err := time.Parse(time.RFC3339Nano, st); err == nil {
-			if et := q.Get("end_time"); et != "" {
-				if endT, err := time.Parse(time.RFC3339Nano, et); err == nil {
-					minutes = int(endT.Sub(startT).Minutes())
-				}
+		minutes = m
+	} else if start != "" {
+		// 绝对时间：按跨度定缓存期
+		if startT, err := time.Parse(time.RFC3339Nano, start); err == nil {
+			if endT, err := time.Parse(time.RFC3339Nano, end); err == nil {
+				minutes = int(endT.Sub(startT).Minutes())
 			}
 		}
 	}
-
-	h.executeQuery(w, r, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+	return params, minutes, ""
 }
 
 type logsSummaryResponse struct {

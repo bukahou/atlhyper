@@ -6172,7 +6172,7 @@ paths:
   /api/v2/insights/logs:
     get:
       operationId: getLogsInsight
-      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；默认快照的最近 5 分钟，给了时间窗时按窗口统计、不点名服务）
+      summary: 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span）
       x-permission: logs.stats.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6418,7 +6418,7 @@ paths:
   /api/v2/insights/traces:
     get:
       operationId: getTracesInsight
-      summary: 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；快照的 15 分钟窗口）
+      summary: 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；不给时间窗时用快照，给了时按窗口现查；标题带 span）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6944,7 +6944,7 @@ components:
     InsightSince:
       name: since
       in: query
-      description: 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照
+      description: 顶栏的相对时间窗（如 6h、7d）。日志与链路的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照。结论句说的那段时间在标题的 span 参数里（秒）
       schema:
         type: string
     ErrorFingerprint:
@@ -15707,7 +15707,7 @@ components:
         params:
           type: object
           additionalProperties: true
-          description: 字符串或数字；单位由代码的模板定
+          description: 字符串或数字；单位由代码的模板定。span 是这句话说的那段时间（秒），日志与链路两页在标题里给
     InsightCode:
       type: string
       enum:
