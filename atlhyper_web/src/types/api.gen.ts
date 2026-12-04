@@ -2076,7 +2076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、同名工作负载的配置与它的 K8s 事件） */
+        /** 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上） */
         get: operations["getServiceDetail"];
         put?: never;
         post?: never;
@@ -6443,7 +6443,7 @@ export interface components {
                 p95Ms: number;
             } | null;
             service: components["schemas"]["ServiceRow"];
-            /** @description 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null。环境变量只给个数 */
+            /** @description 服务的 Deployment / StatefulSet / DaemonSet（按服务名对应规则认，name 是 K8s 里的名字）；认不出时为 null。环境变量只给个数 */
             workload: {
                 /** @enum {string} */
                 kind: "deployment" | "statefulset" | "daemonset";

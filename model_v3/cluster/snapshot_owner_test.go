@@ -96,3 +96,57 @@ func TestServicePods(t *testing.T) {
 		t.Errorf("对不上时为 nil（不知道）：%v", pods)
 	}
 }
+
+// 对应规则同时认出工作负载：链路标的 Deployment、Service 选中的 Pod 同属的工作负载、同名工作负载；
+// 工作负载在而 Pod 都没了（副本为 0）时仍给出工作负载
+func TestResolveService(t *testing.T) {
+	s := &ClusterSnapshot{
+		Deployments: []Deployment{
+			{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}},
+			{Summary: DeploymentSummary{Namespace: "shop", Name: "idle"}},
+		},
+		StatefulSets: []StatefulSet{{Summary: StatefulSetSummary{Namespace: "shop", Name: "db"}}},
+		ReplicaSets: []ReplicaSet{
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "idle-1", OwnerKind: "Deployment", OwnerName: "idle"}},
+		},
+		Pods: []Pod{
+			{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}},
+			{Summary: PodSummary{Namespace: "shop", Name: "db-0", OwnerKind: "StatefulSet", OwnerName: "db"}, Labels: map[string]string{"app": "db", "tier": "data"}},
+			{Summary: PodSummary{Namespace: "shop", Name: "cache-0", OwnerKind: "StatefulSet", OwnerName: "cache"}, Labels: map[string]string{"tier": "data"}},
+		},
+		Services: []Service{
+			{Summary: ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "database"}, Selector: map[string]string{"app": "db"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "data"}, Selector: map[string]string{"tier": "data"}},
+		},
+		OTel: &OTelSnapshot{APMServices: []apm.APMService{
+			{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"},
+			{Name: "idle-dev", Namespace: "shop", Workload: "idle"},
+		}},
+	}
+	cases := []struct {
+		name, kind, workload string
+		pods                 int
+	}{
+		{"gateway-dev", "Deployment", "gateway", 1}, // 链路里标的 Deployment
+		{"gateway", "Deployment", "gateway", 1},     // 同名 Service 选中的 Pod 同属一个工作负载
+		{"database", "StatefulSet", "db", 1},        // Service 名与工作负载名不同
+		{"data", "", "", 2},                         // 选中的 Pod 不属于同一个工作负载：只有 Pod
+		{"idle-dev", "Deployment", "idle", 0},       // 副本为 0：工作负载在、没有 Pod
+		{"idle", "Deployment", "idle", 0},           // 同名工作负载、副本为 0
+		{"none", "", "", 0},
+	}
+	for _, c := range cases {
+		got := s.ResolveService("shop", c.name)
+		if got.Kind != c.kind || got.Workload != c.workload || len(got.Pods) != c.pods {
+			t.Errorf("%s：%s/%s，%d 个 Pod", c.name, got.Kind, got.Workload, len(got.Pods))
+		}
+		if c.pods == 0 && got.Pods != nil {
+			t.Errorf("%s：没有 Pod 时为 nil（与 ServicePods 一致）", c.name)
+		}
+	}
+	if !s.SameService("shop", "gateway-dev", "gateway") || s.SameService("shop", "gateway-dev", "database") || s.SameService("shop", "data", "none") {
+		t.Error("同一个服务 = 名字相同，或认到同一个工作负载")
+	}
+}
