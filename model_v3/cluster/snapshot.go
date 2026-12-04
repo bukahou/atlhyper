@@ -205,6 +205,8 @@ type OTelSnapshot struct {
 	NodeMetricsSeries []NodeMetricsTimeSeries `json:"nodeMetricsSeries,omitempty"`
 	// SLO 服务时序（每个服务最近 1h）
 	SLOTimeSeries []SLOServiceTimeSeries `json:"sloTimeSeries,omitempty"`
+	// SLOSiteSeries 全站时序（最近 1h）：请求量相加、错误率按请求量加权、P95 由各入口的延迟桶相加后取分位；旧版 Agent 不带
+	SLOSiteSeries []SLOSitePoint `json:"sloSiteSeries,omitempty"`
 	// APM 服务时序（每个服务最近 1h）
 	APMTimeSeries []APMServiceTimeSeries `json:"apmTimeSeries,omitempty"`
 	// APM 调用关系时序（每条 调用方 → 下游服务 / 数据库 最近 1h；故障链的「依赖」行）
@@ -284,6 +286,14 @@ type SLOServiceTimeSeries struct {
 }
 
 // SLOTimePoint SLO 时序数据点（1 分钟粒度，7 字段）
+// SLOSitePoint 全站一分钟的点；P95Ms 为 nil = 各入口的桶边界不一样，相加不了
+type SLOSitePoint struct {
+	Timestamp time.Time `json:"timestamp"`
+	RPS       float64   `json:"rps"`
+	ErrorRate float64   `json:"errorRate"` // 百分数
+	P95Ms     *float64  `json:"p95Ms"`
+}
+
 type SLOTimePoint struct {
 	Timestamp   time.Time `json:"timestamp"`
 	RPS         float64   `json:"rps"`

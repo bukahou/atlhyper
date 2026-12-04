@@ -29,7 +29,11 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 	if otel == nil {
 		return out
 	}
-	siteSeries(out, otel.SLOTimeSeries)
+	if len(otel.SLOSiteSeries) > 0 {
+		agentSiteSeries(out, otel.SLOSiteSeries)
+	} else {
+		siteSeries(out, otel.SLOTimeSeries)
+	}
 	for _, in := range otel.SLOIngress {
 		name := in.DisplayName
 		if name == "" {
@@ -49,9 +53,43 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 	return out
 }
 
-// siteSeries 把各入口每分钟的点加成全站：请求量相加，错误率与 P95 按请求量加权
+// agentSiteSeries Agent 算好的全站时序（P95 是各入口的延迟桶相加后取的分位）：最近一分钟往前 60 分钟，没有点的分钟为 nil
+func agentSiteSeries(out *model.OverviewSignals, points []cluster.SLOSitePoint) {
+	byMinute := make(map[time.Time]cluster.SLOSitePoint, len(points))
+	var latest time.Time
+	for _, p := range points {
+		m := p.Timestamp.UTC().Truncate(time.Minute)
+		byMinute[m] = p
+		if m.After(latest) {
+			latest = m
+		}
+	}
+	for i := overviewMinutes - 1; i >= 0; i-- {
+		m := latest.Add(-time.Duration(i) * time.Minute)
+		out.Minutes = append(out.Minutes, m)
+		p, ok := byMinute[m]
+		if !ok {
+			out.RPS, out.ErrorPct, out.P95Ms = append(out.RPS, nil), append(out.ErrorPct, nil), append(out.P95Ms, nil)
+			continue
+		}
+		out.RPS = append(out.RPS, ptr(p.RPS))
+		if p.RPS > 0 {
+			out.ErrorPct = append(out.ErrorPct, ptr(p.ErrorRate))
+		} else {
+			out.ErrorPct = append(out.ErrorPct, nil)
+		}
+		if p.P95Ms != nil && p.RPS > 0 {
+			out.P95Ms = append(out.P95Ms, ptr(*p.P95Ms))
+		} else {
+			out.P95Ms = append(out.P95Ms, nil)
+		}
+	}
+}
+
+// siteSeries 旧版 Agent 没带全站时序时：各入口每分钟的点加成全站 —— 请求量相加、错误率按请求量加权；
+// P95 留空（分位数不能按请求量加权平均，⛔ 不拿它充数）
 func siteSeries(out *model.OverviewSignals, series []cluster.SLOServiceTimeSeries) {
-	type acc struct{ rps, errW, p95W, p95RPS float64 }
+	type acc struct{ rps, errW float64 }
 	byMinute := map[time.Time]*acc{}
 	var latest time.Time
 	for _, s := range series {
@@ -64,10 +102,6 @@ func siteSeries(out *model.OverviewSignals, series []cluster.SLOServiceTimeSerie
 			}
 			a.rps += p.RPS
 			a.errW += p.RPS * p.ErrorRate
-			if p.P95Ms > 0 {
-				a.p95W += p.RPS * p.P95Ms
-				a.p95RPS += p.RPS
-			}
 			if m.After(latest) {
 				latest = m
 			}
@@ -90,11 +124,7 @@ func siteSeries(out *model.OverviewSignals, series []cluster.SLOServiceTimeSerie
 		} else {
 			out.ErrorPct = append(out.ErrorPct, nil)
 		}
-		if a.p95RPS > 0 {
-			out.P95Ms = append(out.P95Ms, ptr(a.p95W/a.p95RPS))
-		} else {
-			out.P95Ms = append(out.P95Ms, nil)
-		}
+		out.P95Ms = append(out.P95Ms, nil)
 	}
 }
 

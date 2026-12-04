@@ -366,6 +366,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 	var totalRequests, errorRequests int64
 	var totalRPS float64
 	var weightedP95Sum, weightedP99Sum float64
+	var domainItems []slomodel.IngressSLO // 域名下各服务的数：分位数按它们的延迟桶相加后取
 	serviceCount := 0
 
 	for serviceKey, groupMappings := range serviceKeyGroups {
@@ -413,6 +414,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 			totalRPS += ing.RPS
 			weightedP95Sum += ing.P95Ms * float64(ing.TotalRequests)
 			weightedP99Sum += ing.P99Ms * float64(ing.TotalRequests)
+			domainItems = append(domainItems, ing)
 			serviceCount++
 		}
 
@@ -434,10 +436,10 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 	// 域名级别汇总：这段时间没有请求时没有现状数据（可用性不是 0），预算没有消耗
 	resp.ErrorBudgetRemaining = noRequestsBudget
 	if serviceCount > 0 && totalRequests > 0 {
-		var p95, p99 int
-		if totalRequests > 0 {
-			p95 = int(weightedP95Sum / float64(totalRequests))
-			p99 = int(weightedP99Sum / float64(totalRequests))
+		// 各服务的延迟桶相加后取分位；桶边界不一样（相加不了）时退回按请求量加权（只是近似）
+		p95, p99 := int(weightedP95Sum/float64(totalRequests)), int(weightedP99Sum/float64(totalRequests))
+		if q, ok := slomodel.MergedPercentiles(domainItems, 0.95, 0.99); ok {
+			p95, p99 = int(q[0]), int(q[1])
 		}
 		resp.Summary = &model.SLOMetrics{
 			Availability:   slo.CalculateAvailability(totalRequests, errorRequests),

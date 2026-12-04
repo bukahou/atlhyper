@@ -253,10 +253,10 @@ func histToLatency(hist *svcHistogram) (p50, p90, p95, p99 float64, buckets []sl
 	// 契约桶单位已是毫秒，直接取用 —— 不再 ×1000。
 	// （Traefik 时代桶为秒，故旧实现有换算；换算残留会让 P99 放大一千倍，
 	//   且不产生任何报错，只是数字离谱。见 TestHistToLatency_BucketsAreMilliseconds）
-	p50 = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.50), 2)
-	p90 = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.90), 2)
-	p95 = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.95), 2)
-	p99 = roundTo(histogramPercentile(hist.bounds, hist.counts, 0.99), 2)
+	p50 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.50), 2)
+	p90 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.90), 2)
+	p95 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.95), 2)
+	p99 = roundTo(slo.HistogramPercentile(hist.bounds, hist.counts, 0.99), 2)
 
 	for i, b := range hist.bounds {
 		var cnt int64

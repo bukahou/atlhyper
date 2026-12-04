@@ -29,9 +29,9 @@ func TestOverviewSignals_SiteSeries(t *testing.T) {
 	if len(s.Minutes) != 60 || !s.Minutes[59].Equal(end) || len(s.RPS) != 60 {
 		t.Fatalf("时间轴：%d 点，最后 %v", len(s.Minutes), s.Minutes[len(s.Minutes)-1])
 	}
-	// 最后一分钟：请求量相加，错误率与 P95 按请求量加权
-	if *s.RPS[59] != 40 || *s.ErrorPct[59] != 4 || *s.P95Ms[59] != 200 {
-		t.Errorf("最后一分钟：%v %v %v", *s.RPS[59], *s.ErrorPct[59], *s.P95Ms[59])
+	// 最后一分钟：请求量相加，错误率按请求量加权；旧版 Agent 没带全站时序时 P95 没有（⛔ 不拿各入口 P95 加权平均充数）
+	if *s.RPS[59] != 40 || *s.ErrorPct[59] != 4 || s.P95Ms[59] != nil {
+		t.Errorf("最后一分钟：%v %v %v", *s.RPS[59], *s.ErrorPct[59], s.P95Ms[59])
 	}
 	// 有点但没请求：请求量 0，错误率与 P95 没有；没有点的分钟全是 nil
 	if *s.RPS[57] != 0 || s.ErrorPct[57] != nil || s.P95Ms[57] != nil || s.RPS[58] != nil {
@@ -52,5 +52,22 @@ func TestOverviewSignals_NoOTel(t *testing.T) {
 	s := overviewSignals(&cluster.ClusterSnapshot{Events: []cluster.Event{{Reason: "BackOff"}}})
 	if len(s.Minutes) != 0 || s.Tightest != nil || len(s.Basis) != 1 || s.Basis[0] != "k8s_events" {
 		t.Errorf("%+v", s)
+	}
+}
+
+// Agent 带了全站时序：全站的三条线都用它（P95 是各入口的延迟桶相加后取的分位）；P95 相加不了的分钟没有
+func TestOverviewSignals_AgentSiteSeries(t *testing.T) {
+	end := time.Date(2026, 11, 30, 5, 59, 0, 0, time.UTC)
+	p95 := 75.0
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{
+		SLOTimeSeries: []cluster.SLOServiceTimeSeries{{ServiceName: "a", Points: []cluster.SLOTimePoint{{Timestamp: end, RPS: 30, P95Ms: 100}}}},
+		SLOSiteSeries: []cluster.SLOSitePoint{
+			{Timestamp: end, RPS: 10, ErrorRate: 1, P95Ms: &p95},
+			{Timestamp: end.Add(-time.Minute), RPS: 8},
+		},
+	}}
+	s := overviewSignals(snap)
+	if len(s.Minutes) != 60 || *s.RPS[59] != 10 || *s.ErrorPct[59] != 1 || *s.P95Ms[59] != 75 || *s.RPS[58] != 8 || s.P95Ms[58] != nil || s.RPS[57] != nil {
+		t.Errorf("全站时序：%v %v %v / %v %v", *s.RPS[59], *s.ErrorPct[59], s.P95Ms[59], s.RPS[58], s.P95Ms[58])
 	}
 }

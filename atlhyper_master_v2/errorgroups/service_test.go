@@ -271,7 +271,7 @@ func TestDetail(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty = true
-	s.query = newAgentQuery(agent, s.now) // 不用上面的缓存
+	s.query = newAgentQuery(agent) // 不用上面的缓存
 	quiet, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: fp, From: from, To: to})
 	if err != nil || quiet.Group.Count != 0 || len(quiet.Group.Series) != 2 || quiet.Group.FirstSeen != "2026-11-28T03:00:00Z" {
 		t.Errorf("没有出现时：%+v %v", quiet, err)

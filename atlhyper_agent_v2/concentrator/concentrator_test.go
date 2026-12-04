@@ -313,3 +313,21 @@ func TestConcentrator_APMSameNameDifferentNamespace(t *testing.T) {
 		t.Errorf("%v", byNS)
 	}
 }
+
+// 全站每分钟一个点：P95 由各入口的延迟桶相加后取分位；没有入口数据的那一轮不记
+func TestConcentrator_SiteSeries(t *testing.T) {
+	c := NewConcentrator()
+	now := time.Now().Truncate(time.Minute).Add(-30 * time.Second)
+	b := func(counts ...int64) []slo.LatencyBucket {
+		return []slo.LatencyBucket{{LE: 10, Count: counts[0]}, {LE: 50, Count: counts[1]}, {LE: 100, Count: counts[2]}, {LE: 100, Count: counts[3], Inf: true}}
+	}
+	c.Ingest(nil, []slo.IngressSLO{
+		{ServiceKey: "a/a", RPS: 9, P95Ms: 10, LatencyBuckets: b(90, 0, 0, 0)},
+		{ServiceKey: "b/b", RPS: 1, ErrorRate: 10, P95Ms: 100, LatencyBuckets: b(0, 0, 10, 0)},
+	}, nil, now)
+	c.Ingest(nil, nil, nil, now.Add(time.Minute))
+	got := c.FlushSiteSeries()
+	if len(got) != 1 || got[0].RPS != 10 || got[0].ErrorRate != 1 || got[0].P95Ms == nil || *got[0].P95Ms != 75 {
+		t.Fatalf("全站：%+v", got)
+	}
+}

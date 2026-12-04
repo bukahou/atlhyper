@@ -49,7 +49,7 @@ type Service struct {
 func NewErrorGroupService(repo database.ErrorGroupRepository, cmds CommandRunner, agents AgentLister, incidents IncidentReader, snaps SnapshotReader) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &Service{repo: repo, agents: agents, incidents: incidents, snaps: snaps, now: time.Now, watermark: map[string]time.Time{}, recent: map[string]*recentLog{}, ctx: ctx, cancel: cancel}
-	s.query = newAgentQuery(cmds, func() time.Time { return s.now() })
+	s.query = newAgentQuery(cmds)
 	return s
 }
 

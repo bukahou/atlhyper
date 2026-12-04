@@ -7,18 +7,13 @@ import (
 	"net/http"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
-	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"
 )
 
 var log = logger.Module("Observe")
-
-// queryTimeout 经指令通道查询时等待 Agent 结果的上限
-const queryTimeout = 30 * time.Second
 
 // agentQueryError Agent 执行了查询但失败。只带失败类别：原始错误在查询时已写进日志，
 // ⛔ 不随错误往外传（这些接口访客也能调，原文里可能有 SQL 片段与内部地址）
@@ -26,65 +21,30 @@ type agentQueryError struct{ code string }
 
 func (e *agentQueryError) Error() string { return "agent query failed: " + e.code }
 
-// commandQuery 经指令通道做只读查询。
-// 缓存期内相同的查询直接用缓存；同时到达的相同查询只发一条指令、共享结果 ——
-// 这些接口访客也能调，不合并就是一个请求一条指令。
+// commandQuery 经指令通道做只读查询：缓存与合并交给 agentquery（全 Master 同一份实现），这里只把错误换成本包的两类。
+// 这些接口访客也能调，不合并就是一个请求一条指令
 type commandQuery struct {
-	ops   ObserveOps
-	cache *observeCache
-	group singleflight.Group
+	runner *agentquery.Runner
 }
 
 func newCommandQuery(ops ObserveOps) *commandQuery {
-	return &commandQuery{ops: ops, cache: newObserveCache()}
+	return &commandQuery{runner: agentquery.NewAgentQueryRunner(ops)}
 }
 
-// run 执行查询，返回 Agent 给的 JSON。ttl 为 0 时不缓存；失败结果一律不缓存。
-// 指令的等待不随某一个请求的断开而取消（结果是几个请求共享的），上限是 queryTimeout。
+// run 执行查询，返回 Agent 给的 JSON。ttl 为 0 时不缓存；失败结果一律不缓存
 func (q *commandQuery) run(ctx context.Context, clusterID, action string, query command.QueryParams, ttl time.Duration) (json.RawMessage, error) {
-	// 发送前先校验：不合法的查询在这里就拒绝（400），不进指令队列
 	if query == nil {
-		return nil, &invalidQueryError{reason: "缺少查询参数"}
+		return nil, &invalidQueryError{reason: "缺少查询参数"} // 发送前先校验：不合法的查询在这里就拒绝（400），不进指令队列
 	}
-	if err := query.Validate(); err != nil {
+	data, err := q.runner.Run(ctx, clusterID, action, query, ttl)
+	var agentErr *agentquery.AgentError
+	switch {
+	case errors.Is(err, agentquery.ErrInvalidQuery):
 		return nil, &invalidQueryError{reason: err.Error()}
+	case errors.As(err, &agentErr):
+		return nil, &agentQueryError{code: agentErr.Code}
 	}
-	params := query.ToParams()
-	key := buildCacheKey(clusterID, action, params)
-	if data, ok := q.cache.get(key); ok {
-		return data, nil
-	}
-	v, err, _ := q.group.Do(key, func() (any, error) {
-		if data, ok := q.cache.get(key); ok {
-			return data, nil
-		}
-		result, err := q.ops.ExecuteCommandSync(context.WithoutCancel(ctx), &model.CreateCommandRequest{
-			ClusterID: clusterID,
-			Action:    action,
-			Params:    params,
-			Source:    command.SourceWeb,
-		}, queryTimeout)
-		if err != nil {
-			return nil, err
-		}
-		if !result.Success {
-			code := result.Code
-			if !command.IsKnownResultCode(code) {
-				code = command.CodeFailed
-			}
-			log.Warn("Agent 查询失败", "cluster", clusterID, "action", action, "command", result.CommandID, "code", code, "err", result.Error)
-			return nil, &agentQueryError{code: code}
-		}
-		data := json.RawMessage(result.Output)
-		if ttl > 0 {
-			q.cache.set(key, data, ttl)
-		}
-		return data, nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return v.(json.RawMessage), nil
+	return data, err
 }
 
 // Run 同 run：给组装模块（如 genai）当数据源用，共用同一份缓存与合并

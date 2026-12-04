@@ -65,18 +65,21 @@ func TestCommandQuery_ConcurrentIdenticalQueriesShareOneCommand(t *testing.T) {
 	}
 }
 
-// 某一个请求断开不影响共享这次查询的其他请求
+// 某一个请求断开不影响共享这次查询的其他请求：下发给指令通道的 context 不随发起请求取消（发起的请求自己不再等）
 func TestCommandQuery_CallerCancelDoesNotCancelSharedQuery(t *testing.T) {
-	var seen context.Context
-	ops := &ctxRecordingOps{result: &command.Result{Success: true, Output: `{}`}, onCall: func(ctx context.Context) { seen = ctx }}
+	seen := make(chan context.Context, 1)
+	ops := &ctxRecordingOps{result: &command.Result{Success: true, Output: `{}`}, onCall: func(ctx context.Context) { seen <- ctx }}
 	q := newCommandQuery(ops)
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := q.run(ctx, "c1", command.ActionQueryLogs, command.QueryLogsParams{}, 0); err != nil {
-		t.Fatal(err)
-	}
-	if seen.Err() != nil {
-		t.Error("下发给指令通道的 context 不应随发起请求取消")
+	_, _ = q.run(ctx, "c1", command.ActionQueryLogs, command.QueryLogsParams{}, 0)
+	select {
+	case got := <-seen:
+		if got.Err() != nil {
+			t.Error("下发给指令通道的 context 不应随发起请求取消")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("指令没有发出")
 	}
 }
 

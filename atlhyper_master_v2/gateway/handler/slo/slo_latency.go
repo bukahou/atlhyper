@@ -90,6 +90,7 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 	var totalRequests int64
 	var totalRPS float64
 	var weightedP50, weightedP95, weightedP99, weightedAvg float64
+	var matched []slomodel.IngressSLO // 这个域名下的服务：分位数按它们的延迟桶相加后取
 	methods := []model.MethodBreakdown{}
 	statusCodes := []model.StatusCodeBreakdown{}
 	buckets := []model.LatencyBucket{}
@@ -119,6 +120,7 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		weightedP95 += p95 * float64(ing.TotalRequests)
 		weightedP99 += ing.P99Ms * float64(ing.TotalRequests)
 		weightedAvg += ing.AvgMs * float64(ing.TotalRequests)
+		matched = append(matched, ing)
 
 		// 聚合状态码；同时按后端记 5xx
 		var errors5xx int64
@@ -157,6 +159,10 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		p50 = int(weightedP50 / float64(totalRequests))
 		p95 = int(weightedP95 / float64(totalRequests))
 		p99 = int(weightedP99 / float64(totalRequests))
+		// 各服务的延迟桶相加后取分位；桶边界不一样（相加不了）时留上面按请求量加权的近似
+		if q, ok := slomodel.MergedPercentiles(matched, 0.50, 0.95, 0.99); ok {
+			p50, p95, p99 = int(q[0]), int(q[1]), int(q[2])
+		}
 		avg = int(weightedAvg / float64(totalRequests))
 	}
 
