@@ -29,7 +29,11 @@ func TestOpsPreview_Responses(t *testing.T) {
 		Warnings:   []model.Phrase{model.NewPhrase(model.PreviewOnlyInstance, map[string]any{"kind": "deployment", "name": "checkout"})},
 		Containers: []model.PreviewContainer{{Name: "app", Image: "app:v1"}},
 		Argo: &model.PlanArgo{App: "argocd/shop", PolicyKnown: true, AutoSync: true, Blocked: true,
-			GitEdits: []model.PlanGitEdit{{Field: "spec.replicas", Value: "3"}}, RepoURL: "https://git.example.com/infra.git", Path: "apps/shop"}}
+			GitEdits: []model.PlanGitEdit{{Field: "spec.replicas", Value: "3"}}, RepoURL: "https://git.example.com/infra.git", Path: "apps/shop"},
+		Impact: &model.PlanImpact{Add: 1, PodCPUMilli: 500, PodMemoryBytes: 1 << 30, Need: 1, Fits: model.FitsNo,
+			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 200, MemoryFreeBytes: 1 << 29, Fits: 0}},
+			Short:    []string{"n1"},
+			Warnings: []model.Phrase{model.NewPhrase(model.PlanLimitBelowRequest, map[string]any{"key": "memory", "request": "2Gi", "limit": "1Gi"})}}}
 	for name, c := range map[string]struct {
 		query string
 		f     *fakePreview

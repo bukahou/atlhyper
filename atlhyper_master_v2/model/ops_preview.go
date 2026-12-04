@@ -65,6 +65,9 @@ type OpsPreview struct {
 	// Argo 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断）；资源页只提醒、不拦。
 	// 动作要填的值（副本数、镜像）还没给时只有判断，GitEdits 为空；不归 Argo 管、或不是工作负载时为 null
 	Argo *PlanArgo `json:"argo"`
+	// Impact 动几个 Pod、各节点还空多少申请量、改完放不放得下（与方案批准前的预览同一个算法）：
+	// 调副本数填了数、重启时给；其余为 null
+	Impact *PlanImpact `json:"impact"`
 }
 
 // PreviewContainer 一个容器与它现在的镜像

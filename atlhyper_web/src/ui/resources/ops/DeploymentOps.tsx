@@ -4,6 +4,7 @@
  * Deployment 的三个写操作弹窗：调副本数、滚动重启、换镜像。
  */
 import { useState } from "react";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMutation } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -22,10 +23,12 @@ export function ScaleModal({ target, onSubmitted, onClose }: Props) {
   const { t } = useI18n();
   const o = t.ui.ops;
   const { clusterId } = useCurrentCluster();
-  const preview = useOpsPreview({ kind: "deployment", action: "scale", ...target });
-  const m = useMutation(scaleDeploymentMutation(clusterId));
   const [raw, setRaw] = useState("");
   const replicas = parseReplicas(raw);
+  // 填的数停下来再交给预览：后端按它算节点还剩多少、放不放得下
+  const typed = useDebouncedValue(replicas);
+  const preview = useOpsPreview({ kind: "deployment", action: "scale", ...target, ...(typed !== null ? { replicas: typed } : {}) });
+  const m = useMutation(scaleDeploymentMutation(clusterId));
   return (
     <OpsModal
       title={`${o.actions.scale} · ${target.name}`}

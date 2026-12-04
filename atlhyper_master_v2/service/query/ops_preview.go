@@ -33,7 +33,7 @@ func opsPreview(snap *cluster.ClusterSnapshot, req model.OpsPreviewRequest) (*mo
 		if d == nil {
 			return nil, model.ErrPreviewTargetNotFound
 		}
-		out.Argo = workloadArgo(snap, "Deployment", req, d.Summary.Replicas, d.Template.Containers)
+		workloadPreview(snap, "Deployment", req, d.Summary.Replicas, d.Template.Containers, out)
 		counts := map[string]any{"value": d.Summary.Replicas, "ready": d.Summary.Ready}
 		out.Facts = append(out.Facts, model.NewPhrase(model.PreviewReplicasNow, counts))
 		if action != "scale" && d.Summary.Ready < d.Summary.Replicas {
@@ -67,9 +67,10 @@ func opsPreview(snap *cluster.ClusterSnapshot, req model.OpsPreviewRequest) (*mo
 	return out, nil
 }
 
-// workloadArgo 工作负载归 Argo 管时，这个动作做了会不会被改回：按动作拼成同形状的改动交给 actions.ArgoFor（与方案同一个判断）。
-// 动作要填的值还没给（副本数、镜像）时用现在的值只为得出判断，git 里该改成什么不给
-func workloadArgo(snap *cluster.ClusterSnapshot, targetKind string, req model.OpsPreviewRequest, replicas int32, containers []cluster.ContainerDetail) *model.PlanArgo {
+// workloadPreview 工作负载的动作按同形状的改动交给方案那边的两个判断（与方案批准前同一套）：
+// 归 Argo 管时会不会被改回（actions.ArgoFor）、动几个 Pod 与节点放不放得下（actions.ImpactFor）。
+// 动作要填的值还没给（副本数、镜像）时用现在的值只为得出 Argo 的判断：git 里该改成什么不给，也不算放不放得下
+func workloadPreview(snap *cluster.ClusterSnapshot, targetKind string, req model.OpsPreviewRequest, replicas int32, containers []cluster.ContainerDetail, out *model.OpsPreview) {
 	change := model.PlanChange{Target: model.PlanTarget{Kind: targetKind, Namespace: req.Namespace, Name: req.Name}}
 	valueGiven := false
 	switch req.Action {
@@ -86,13 +87,15 @@ func workloadArgo(snap *cluster.ClusterSnapshot, targetKind string, req model.Op
 	case "restart":
 		change.Kind, valueGiven = model.ChangeRestart, true
 	default:
-		return nil
+		return
 	}
-	a := actions.ArgoFor(snap, change)
-	if a != nil && !valueGiven {
-		a.GitEdits = []model.PlanGitEdit{}
+	out.Argo = actions.ArgoFor(snap, change)
+	if out.Argo != nil && !valueGiven {
+		out.Argo.GitEdits = []model.PlanGitEdit{}
 	}
-	return a
+	if valueGiven {
+		out.Impact = actions.ImpactFor(snap, change)
+	}
 }
 
 // podOwnerPreview Pod 属于谁；属于只有 1 个副本的 Deployment / StatefulSet 时提醒它是唯一的实例，没有控制器时提醒删掉不会再建

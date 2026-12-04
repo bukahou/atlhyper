@@ -7187,6 +7187,8 @@ export interface components {
             }[];
             /** @description 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 动几个 Pod、各节点还空多少申请量、改完放不放得下（与方案批准前的预览同一个算法）；调副本数填了 replicas、重启时给，其余为 null */
+            impact: components["schemas"]["PlanImpact"] | null;
         };
         PlanImpact: {
             /** @description 会被替换的 Pod 个数（重启、换镜像、改资源、回滚） */

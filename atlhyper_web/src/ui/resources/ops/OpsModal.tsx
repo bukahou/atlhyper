@@ -15,6 +15,7 @@ import { toast } from "@/lib/toast";
 import { opsPreviewQuery } from "@/queries/ops-preview";
 import { fill } from "@/ui/format/template";
 import { argoLead } from "@/ui/plans/argo-text";
+import { PlanImpact } from "@/ui/plans/PlanImpact";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Note } from "@/ui/primitives/layout";
 import { opsFailure, previewPhraseText, type OpsFailure } from "./ops-text";
@@ -42,6 +43,7 @@ function PreviewFacts({ query }: { query: UseQueryResult<OpsPreview> }) {
           {w}
         </Note>
       ))}
+      {query.data.impact && <PlanImpact impact={query.data.impact} />}
       {argo && argoText && (
         <Note tone={argo.blocked || !argo.policyKnown ? "warn" : ""} icon={argo.blocked || !argo.policyKnown ? undefined : "info"}>
           {argoText}
