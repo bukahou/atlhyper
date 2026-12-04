@@ -62,6 +62,7 @@ export const ja: Translations = {
       "clusters.manage": "クラスタ登録と Agent トークン",
       "incident.manage": "インシデントの担当・引き継ぎ、ポストモーテムの作成",
       "profiles.read": "プロファイル結果の閲覧",
+      "code.read": "リリースで入ったコミットの閲覧",
       "genai.content.read": "AI アプリのプロンプトと応答の閲覧",
     },
   },

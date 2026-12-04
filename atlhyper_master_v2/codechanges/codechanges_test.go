@@ -1,0 +1,164 @@
+package codechanges
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/github"
+	"AtlHyper/atlhyper_master_v2/model"
+	modelv3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/cluster"
+)
+
+func TestShaOfImage(t *testing.T) {
+	for image, want := range map[string]string{
+		"bukahou/atlhyper-web:dev-2c6be38":          "2c6be38",
+		"bukahou/atlhyper-web:v1.0.0-53f203a":       "53f203a",
+		"registry:5000/team/api:9f8e7d6c5b4a":       "9f8e7d6c5b4a",
+		"nginx:1.27.3-alpine":                       "",
+		"postgres:16":                               "",
+		"registry:5000/team/api":                    "",
+		"app@sha256:0123456789abcdef0123456789abcd": "",
+		"app:deadbeef-latest":                       "",
+	} {
+		if got := shaOfImage(image); got != want {
+			t.Errorf("%s → %q，应为 %q", image, got, want)
+		}
+	}
+}
+
+type fakeGitHub struct {
+	compared [][2]string
+	ranged   int
+	fail     bool
+}
+
+func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*github.CommitRange, error) {
+	f.compared = append(f.compared, [2]string{base, head})
+	if f.fail {
+		return nil, errors.New("boom")
+	}
+	return &github.CommitRange{Commits: []github.Commit{
+		{SHA: "1111111aaaa", Message: "修 A\n\n细节", Author: "alice", Date: time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC), URL: "https://github.example/c/1"},
+		{SHA: "2222222bbbb", Message: "修 B", Author: "bob", Date: time.Date(2026, 12, 3, 2, 0, 0, 0, time.UTC)},
+	}}, nil
+}
+
+func (f *fakeGitHub) ListCommitsInRange(context.Context, string, string, time.Time, time.Time, int) ([]github.Commit, error) {
+	f.ranged++
+	return []github.Commit{{SHA: "3333333cccc", Message: "随手改", Author: "carol", Date: time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC)}}, nil
+}
+
+type fakeScope struct{ deny bool }
+
+func (f fakeScope) Check(context.Context, string) error {
+	if f.deny {
+		return errors.New("私有")
+	}
+	return nil
+}
+
+type fakeRepos []database.RepoService
+
+func (f fakeRepos) ListRepoServices(context.Context) ([]database.RepoService, error) { return f, nil }
+
+type fakeChanges struct {
+	items []model.ChangeItem
+	q     model.ChangeListQuery
+}
+
+func (f *fakeChanges) ListChanges(_ context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error) {
+	f.q = q
+	var out []model.ChangeItem
+	for _, it := range f.items {
+		if it.Entity.Key == q.EntityKey {
+			out = append(out, it)
+		}
+	}
+	return &model.ChangeListResponse{Items: out}, nil
+}
+
+type fakeSnaps struct{ snap *cluster.ClusterSnapshot }
+
+func (f fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return f.snap, nil }
+
+func rollout(at, from, to string) model.ChangeItem {
+	detail, _ := json.Marshal(map[string]any{"images": []map[string]string{{"container": "app", "from": from, "to": to}}})
+	return model.ChangeItem{At: at, Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/web"}, Detail: detail}
+}
+
+func setup(items ...model.ChangeItem) (*Service, *fakeGitHub, *fakeChanges) {
+	gh, ch := &fakeGitHub{}, &fakeChanges{items: items}
+	snap := &cluster.ClusterSnapshot{
+		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Name: "web", Namespace: "shop"}, Selector: map[string]string{"app": "web"}}},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: modelv3.CommonMeta{Name: "web-7f", Namespace: "shop", OwnerKind: "Deployment", OwnerName: "web"}}},
+		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-7f-a", Namespace: "shop", OwnerKind: "ReplicaSet", OwnerName: "web-7f"},
+			Labels: map[string]string{"app": "web"}}},
+	}
+	s := NewCodeChangeService(Deps{GitHub: gh, Scope: fakeScope{}, Repos: fakeRepos{{Repo: "team/web", Namespace: "shop", Service: "web"}}, Changes: ch, Snapshots: fakeSnaps{snap}})
+	return s, gh, ch
+}
+
+var window = Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), To: time.Date(2026, 12, 3, 6, 0, 0, 0, time.UTC)}
+
+// 有发布、标签带提交号：按两版的提交号比较；提交按新到旧，说明只留第一行
+func TestChanges_ByRelease(t *testing.T) {
+	s, gh, ch := setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByRelease || got.Repo != "team/web" || len(got.Releases) != 1 {
+		t.Fatalf("按发布：%+v %v", got, err)
+	}
+	r := got.Releases[0]
+	if len(gh.compared) != 1 || gh.compared[0] != [2]string{"aaaaaaa", "bbbbbbb"} || r.Workload != "shop/deployment/web" || r.Container != "app" ||
+		len(r.Commits) != 2 || r.Commits[0].SHA != "2222222" || r.Commits[1].Title != "修 A" {
+		t.Errorf("一次发布：%+v %v", r, gh.compared)
+	}
+	if ch.q.Kinds[0] != "rollout" || !ch.q.From.Equal(window.From.Add(-Lookback)) {
+		t.Errorf("在这段时间往前 %s 里找发布：%+v", Lookback, ch.q)
+	}
+}
+
+// 标签里没有提交号、或这段时间没有发布：按时间列出仓库的提交
+func TestChanges_FallbackToTimeWindow(t *testing.T) {
+	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || len(got.Commits) != 1 || gh.ranged != 1 || len(gh.compared) != 0 {
+		t.Errorf("退回按时间：%+v %v", got, err)
+	}
+}
+
+// 只看某一次发布：不往前多找；标签里没有提交号时不退回按时间，说清原因
+func TestChanges_ReleaseOnly(t *testing.T) {
+	s, gh, ch := setup(rollout("2026-12-03T04:00:00Z", "team/web:1.4", "team/web:1.5"))
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	got, err := s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if err != nil || got.Method != model.CodeNone || got.Reason != model.CodeNoCommitInTag || gh.ranged != 0 || !ch.q.From.Equal(at.Add(-time.Second)) {
+		t.Errorf("只看这次发布：%+v %v %+v", got, err, ch.q)
+	}
+}
+
+// 列不出来时说清原因，不当成「没有改动」
+func TestChanges_None(t *testing.T) {
+	s, _, _ := setup()
+	s.repos = fakeRepos{}
+	if got, err := s.Changes(context.Background(), window); err != nil || got.Method != model.CodeNone || got.Reason != model.CodeNoRepo {
+		t.Errorf("没有对应的仓库：%+v %v", got, err)
+	}
+	s, _, _ = setup()
+	s.scope = fakeScope{deny: true}
+	if got, _ := s.Changes(context.Background(), window); got.Method != model.CodeNone || got.Reason != model.CodeRepoNotAllowed || got.Repo != "team/web" {
+		t.Errorf("仓库不能读：%+v", got)
+	}
+	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
+	gh.fail = true
+	if got, _ := s.Changes(context.Background(), window); got.Method != model.CodeNone || got.Reason != model.CodeGitHubFailed {
+		t.Errorf("GitHub 失败：%+v", got)
+	}
+	if _, err := s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: window.From, To: window.From.Add(8 * 24 * time.Hour)}); !errors.Is(err, ErrInvalidQuery) {
+		t.Errorf("时间段太长要拒绝：%v", err)
+	}
+}

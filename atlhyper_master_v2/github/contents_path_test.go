@@ -1,6 +1,9 @@
 package github
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestContentsURLPath(t *testing.T) {
 	got, err := contentsURLPath("owner/repo", "dir/a b.yaml", "main")
@@ -21,5 +24,28 @@ func TestContentsURLPath(t *testing.T) {
 	}
 	if _, err := contentsURLPath("owner/repo/x", "a", "main"); err == nil {
 		t.Error("仓库名格式不对应拒绝")
+	}
+}
+
+// compare 的两端只认提交号；仓库名两段各自转义
+func TestCompareURLPath(t *testing.T) {
+	if got, err := compareURLPath("owner/repo", "2c6be38", "53f203a9"); err != nil || got != "/repos/owner/repo/compare/2c6be38...53f203a9" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	for _, bad := range [][2]string{{"main", "2c6be38"}, {"2c6be38", "../x"}, {"2C6BE38", "53f203a"}, {"2c6be3", "53f203a"}} {
+		if _, err := compareURLPath("owner/repo", bad[0], bad[1]); err == nil {
+			t.Errorf("%v 应拒绝", bad)
+		}
+	}
+	if _, err := compareURLPath("owner/repo/x", "2c6be38", "53f203a"); err == nil {
+		t.Error("仓库名格式不对应拒绝")
+	}
+}
+
+func TestCommitsInRangeURLPath(t *testing.T) {
+	since := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	got, err := commitsInRangeURLPath("owner/repo", "dev", since, since.Add(24*time.Hour), 30)
+	if err != nil || got != "/repos/owner/repo/commits?per_page=30&sha=dev&since=2026-12-03T00%3A00%3A00Z&until=2026-12-04T00%3A00%3A00Z" {
+		t.Errorf("got %q, %v", got, err)
 	}
 }

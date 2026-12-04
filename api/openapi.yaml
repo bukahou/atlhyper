@@ -1693,6 +1693,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/code/changes:
+    get:
+      operationId: getCodeChanges
+      summary: 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较；标签里没有提交号时按时间列出仓库的提交（私有仓库要在可读名单里）
+      x-permission: code.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: service
+        in: query
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: release_only
+        in: query
+        schema:
+          type: boolean
+        description: 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列，reason 为 no_commit_in_tag）
+      responses:
+        '200':
+          description: 成功（列不出来时 method 为 none，reason 说明原因）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeChanges'
+        '400':
+          description: 参数不对（缺服务、时间段超过 7 天）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 代码改动没有接上
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/errors:
     get:
       operationId: listErrorGroups
@@ -7672,7 +7715,7 @@ components:
     Permission:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
-      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, ai.conversation.delete, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, ai.conversation.delete, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
     UserLevel:
       type: integer
       enum: [0, 1, 2, 3]
@@ -15478,6 +15521,72 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PlanImpactPhrase'
+    CodeChanges:
+      type: object
+      additionalProperties: false
+      required: [repo, method, reason, from, to, releases, commits]
+      properties:
+        repo:
+          type: string
+          description: 对应的仓库（owner/name）；没有对应时为空串
+        method:
+          type: string
+          enum: [release, time_window, none]
+          description: release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
+        reason:
+          type: string
+          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag]
+        from:
+          type: string
+        to:
+          type: string
+        releases:
+          type: array
+          description: 这段时间（往前多找 24 小时）里的发布，新的在前
+          items:
+            type: object
+            additionalProperties: false
+            required: [at, workload, container, fromImage, toImage, commits, truncated]
+            properties:
+              at:
+                type: string
+              workload:
+                type: string
+                description: 实体键 namespace/类型小写/名字
+              container:
+                type: string
+              fromImage:
+                type: string
+              toImage:
+                type: string
+              commits:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CodeCommit'
+              truncated:
+                type: boolean
+                description: GitHub 没有全给（两版之间的提交太多）
+        commits:
+          type: array
+          description: time_window 时：仓库在这段时间里的提交，新的在前
+          items:
+            $ref: '#/components/schemas/CodeCommit'
+    CodeCommit:
+      type: object
+      additionalProperties: false
+      required: [sha, title, author, at, url]
+      properties:
+        sha:
+          type: string
+        title:
+          type: string
+          description: 提交说明的第一行
+        author:
+          type: string
+        at:
+          type: string
+        url:
+          type: string
     PlanArgo:
       type: object
       additionalProperties: false

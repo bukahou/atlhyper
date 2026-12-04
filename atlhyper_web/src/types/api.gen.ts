@@ -786,6 +786,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/code/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个服务在一段时间前后的代码改动：按发布前后镜像标签里的提交号比较；标签里没有提交号时按时间列出仓库的提交（私有仓库要在可读名单里） */
+        get: operations["getCodeChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/errors": {
         parameters: {
             query?: never;
@@ -3477,7 +3494,7 @@ export interface components {
          * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
          * @enum {string}
          */
-        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
         /**
          * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
          * @enum {integer}
@@ -7150,6 +7167,41 @@ export interface components {
             short: string[];
             warnings: components["schemas"]["PlanImpactPhrase"][];
         };
+        CodeChanges: {
+            /** @description 对应的仓库（owner/name）；没有对应时为空串 */
+            repo: string;
+            /**
+             * @description release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
+             * @enum {string}
+             */
+            method: "release" | "time_window" | "none";
+            /** @enum {string} */
+            reason: "" | "no_repo" | "repo_not_readable" | "github_failed" | "github_not_connected" | "no_commit_in_tag";
+            from: string;
+            to: string;
+            /** @description 这段时间（往前多找 24 小时）里的发布，新的在前 */
+            releases: {
+                at: string;
+                /** @description 实体键 namespace/类型小写/名字 */
+                workload: string;
+                container: string;
+                fromImage: string;
+                toImage: string;
+                commits: components["schemas"]["CodeCommit"][];
+                /** @description GitHub 没有全给（两版之间的提交太多） */
+                truncated: boolean;
+            }[];
+            /** @description time_window 时：仓库在这段时间里的提交，新的在前 */
+            commits: components["schemas"]["CodeCommit"][];
+        };
+        CodeCommit: {
+            sha: string;
+            /** @description 提交说明的第一行 */
+            title: string;
+            author: string;
+            at: string;
+            url: string;
+        };
         PlanArgo: {
             /** @description 应用（命名空间/名字；读不到应用时只有名字） */
             app: string;
@@ -10239,6 +10291,55 @@ export interface operations {
                 };
             };
             /** @description 这个工作负载没有建议 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getCodeChanges: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                namespace: string;
+                service: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+                /** @description 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列，reason 为 no_commit_in_tag） */
+                release_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（列不出来时 method 为 none，reason 说明原因） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeChanges"];
+                };
+            };
+            /** @description 参数不对（缺服务、时间段超过 7 天） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 代码改动没有接上 */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
@@ -55,6 +56,7 @@ const (
 
 	pLogsRead             = middleware.PermLogsRead
 	pTracesRead           = middleware.PermTracesRead
+	pCodeRead             = middleware.PermCodeRead
 	pCommandsRead         = middleware.PermCommandsRead
 	pGitHubStatusRead     = middleware.PermGitHubStatusRead
 	pAIChat               = middleware.PermAIChat
@@ -115,6 +117,7 @@ type Router struct {
 	profiles       profiles.Profiles
 	capacity       capacity.Capacity
 	errorGroups    errorgroups.ErrorGroups
+	codeChanges    codechanges.CodeChanges
 	probes         probes.Probes
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
@@ -148,6 +151,9 @@ func (r *Router) SetProfiles(p profiles.Profiles) { r.profiles = p }
 
 // SetCapacity 注入容量（S6）；nil = 接口 404
 func (r *Router) SetCapacity(c capacity.Capacity) { r.capacity = c }
+
+// SetCodeChanges 注入代码改动；nil = 接口 404
+func (r *Router) SetCodeChanges(c codechanges.CodeChanges) { r.codeChanges = c }
 
 // SetErrorGroups 注入错误合并（S4）；nil = 接口 404
 func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
@@ -491,6 +497,8 @@ func (r *Router) registerRoutes() {
 	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
+	codeChangesH := handler.NewCodeChangesHandler(r.codeChanges)
+	r.route(mGet, pCodeRead, "/api/v2/code/changes", codeChangesH.Changes)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)

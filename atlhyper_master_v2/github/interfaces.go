@@ -2,7 +2,10 @@
 // GitHub 集成模块 — 接口定义
 package github
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // Client GitHub API 客户端接口
 type Client interface {
@@ -17,6 +20,10 @@ type Client interface {
 
 	// Code Intel
 	ListCommits(ctx context.Context, repo, branch string, limit int) ([]Commit, error)
+	// CompareCommits base 之后到 head 为止的提交（两端都要是提交号）
+	CompareCommits(ctx context.Context, repo, base, head string) (*CommitRange, error)
+	// ListCommitsInRange 一个分支（空 = 默认分支）在 [since, until] 里的提交，新的在前
+	ListCommitsInRange(ctx context.Context, repo, branch string, since, until time.Time, limit int) ([]Commit, error)
 	SearchCode(ctx context.Context, repo, query string) ([]CodeSearchResult, error)
 }
 
