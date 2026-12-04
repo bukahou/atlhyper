@@ -1,6 +1,8 @@
 /**
  * 基础设施（节点、节点详情、K8s 资源）的中文文案。日文在 ui-infra-ja.ts。
  */
+import { podReasonsZh } from "./pod-reasons";
+
 export const infraZh = {
   crumb: "基础设施",
   title: "基础设施",
@@ -85,16 +87,12 @@ export const infraZh = {
     pods: {
       title: "这个节点上的 Pod",
       aside: "{count} 个 · 按内存排序",
+      // 已结束的（K8s 还没清掉）也列在表里，但不算进节点的 Pod 数
+      asideFinished: "{count} 个在跑 · 另有 {finished} 个已结束 · 按内存排序",
       cols: { pod: "Pod", ns: "命名空间", cpu: "CPU", memory: "内存", restarts: "重启", status: "" },
       empty: "这个节点上没有 Pod。",
       noLimit: "没设上限",
-      reasons: {
-        CrashLoopBackOff: "反复被终止",
-        OOMKilled: "内存不够被终止",
-        ImagePullBackOff: "拉不到镜像",
-        ErrImagePull: "拉不到镜像",
-        CreateContainerConfigError: "配置有误",
-      } as Record<string, string>,
+      reasons: podReasonsZh,
       phases: { Running: "运行中", Pending: "等待中", Succeeded: "已完成", Failed: "失败", Unknown: "未知" } as Record<string, string>,
     },
     system: {

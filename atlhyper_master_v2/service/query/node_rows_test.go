@@ -47,6 +47,9 @@ func TestFillNodeRows(t *testing.T) {
 	if a.Pods != 2 || b.Pods != 0 {
 		t.Errorf("Pod 数（不算已结束的）%d %d", a.Pods, b.Pods)
 	}
+	if a.FinishedPods != 1 || b.FinishedPods != 1 || c.FinishedPods != 0 {
+		t.Errorf("已结束的另计 %d %d %d", a.FinishedPods, b.FinishedPods, c.FinishedPods)
+	}
 	if a.Series == nil || len(a.Series.CPU) != 2 || a.Series.CPU[0] != 12.3 || a.Series.Memory[0] != 90.1 || b.Series != nil {
 		t.Errorf("曲线 %+v %+v", a.Series, b.Series)
 	}

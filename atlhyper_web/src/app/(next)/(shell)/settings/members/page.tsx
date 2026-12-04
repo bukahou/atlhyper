@@ -43,7 +43,7 @@ export default function MembersPage() {
   const m = t.ui.members;
   const s = t.serviceAccounts;
   const names = t.ui.levels.names as Record<number, string>;
-  const mode = useSettingsMode("user.manage");
+  const mode = useSettingsMode("members");
   const real = mode === "real";
   const users = useQuery(userListQuery(real));
   const accounts = useQuery(serviceAccountsQuery(real));

@@ -70,8 +70,10 @@ export const errorKeys = {
 /** AI 应用页：window 是顶栏的时间范围（预设或自定义），取数时才换成 from / to */
 export const genaiKeys = {
   all: ["genai"] as const,
-  uses: (clusterId: string, window: string, service = "", model = "", tz = "") => ["genai", "uses", { clusterId, window, service, model, tz }] as const,
-  calls: (clusterId: string, window: string, service: string, use: string) => ["genai", "calls", { clusterId, window, service, use }] as const,
+  uses: (clusterId: string, window: string, filter: { namespace: string; service: string; model: string }, tz = "") =>
+    ["genai", "uses", { clusterId, window, ...filter, tz }] as const,
+  calls: (clusterId: string, window: string, filter: { namespace: string; service: string; model: string }, use: string) =>
+    ["genai", "calls", { clusterId, window, ...filter, use }] as const,
   call: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "call", { clusterId, traceId, spanId, service }] as const,
   content: (clusterId: string, traceId: string, spanId: string, service: string) => ["genai", "content", { clusterId, traceId, spanId, service }] as const,
 };

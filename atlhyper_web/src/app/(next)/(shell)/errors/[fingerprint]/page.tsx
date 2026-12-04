@@ -17,7 +17,7 @@ import { errorDetailQuery, markErrorKnownMutation } from "@/queries/errors";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
-import { ERROR_STATE_TONE, bucketTimes } from "@/ui/errors/format";
+import { ERROR_STATE_TONE, bucketTimes, errorAskDraft } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -33,6 +33,7 @@ import { ErrorStackCard } from "./_parts/ErrorStackCard";
 import { EpisodesCard, LogsCard, SamplesCard } from "./_parts/ErrorSideCards";
 import { CodeChangesCard } from "@/ui/code/CodeChangesCard";
 import { AskButton } from "@/ui/ask/AskButton";
+import { setAskDraft } from "@/ui/ask/pending";
 
 export default function ErrorDetailPage() {
   const { t } = useI18n();
@@ -94,9 +95,9 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
         desc={<span className="mono">{g.operation}</span>}
         actions={
           <div className="row wrap">
-            <Btn small icon="trace" href={paths.traces()}>{x.actions.traces}</Btn>
-            <Btn small icon="logs" href={paths.logs()}>{x.actions.logs}</Btn>
-            <AskButton>{x.actions.ask}</AskButton>
+            <Btn small icon="trace" href={paths.traces(g.service)}>{x.actions.traces}</Btn>
+            <Btn small icon="logs" href={paths.logs(g.service)}>{x.actions.logs}</Btn>
+            <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.noType))}>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
             ) : can("incident.manage") ? (

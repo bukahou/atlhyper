@@ -55,7 +55,7 @@ export function SamplesCard({ d }: { d: ErrorGroupDetail }) {
   const x = t.ui.errors.detail.samples;
   const now = useNow(60_000);
   return (
-    <Card title={x.title} aside={<UiLink href={paths.traces()}>{x.aside}</UiLink>}>
+    <Card title={x.title} aside={<UiLink href={paths.traces(d.group.service)}>{x.aside}</UiLink>}>
       {d.locks.content ? (
         <div className="card-bd">
           <Locked need="traces.read" />
@@ -83,7 +83,7 @@ export function LogsCard({ d }: { d: ErrorGroupDetail }) {
   const x = t.ui.errors.detail.logs;
   const now = useNow(60_000);
   return (
-    <Card title={x.title} aside={<UiLink href={paths.logs()}>{x.aside}</UiLink>}>
+    <Card title={x.title} aside={<UiLink href={paths.logs(d.group.service)}>{x.aside}</UiLink>}>
       {d.locks.logs ? (
         <div className="card-bd">
           <Locked need="logs.read" />

@@ -59,7 +59,7 @@ export const errorsZh = {
     notFound: "找不到这一种错误。可能已经过了保留期，或者刚出现、还没记下来（一两分钟后再看）。",
     noType: "未标类型的错误",
     quiet: "这段时间没有出现",
-    actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试" },
+    actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试", askQ: "{service} 的「{type}」错误（{operation}）是怎么回事？为什么会出现，该怎么处理？" },
     stats: {
       count: "这段时间",
       countUnit: "次",

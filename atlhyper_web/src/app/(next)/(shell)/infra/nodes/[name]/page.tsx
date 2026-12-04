@@ -14,6 +14,7 @@ import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Btn } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { NodeCharts } from "./_parts/NodeCharts";
@@ -31,12 +32,18 @@ export default function NodePage() {
   const insight = useQuery(insightQuery("node", clusterId, name));
 
   if (detail.isError && !detail.data) {
-    // 只有 404 才是「找不到这个节点」；其它错误照实说没取到
+    // 只有 404 才是「找不到这个节点」；其它错误按错误码说原因并给「重试」（与各块的出错同一个样子）
     const notFound = isAxiosError(detail.error) && detail.error.response?.status === 404;
     return (
       <main className="content">
         <Card className="c12">
-          <Empty>{notFound ? s.node.notFound : t.ui.states.loadFailed}</Empty>
+          {notFound ? (
+            <Empty>{s.node.notFound}</Empty>
+          ) : (
+            <QueryBlock query={detail} requireCluster>
+              {() => null}
+            </QueryBlock>
+          )}
           <div className="card-bd">
             <Btn small href={paths.infra()}>{s.node.back}</Btn>
           </div>
@@ -49,7 +56,7 @@ export default function NodePage() {
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
       <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} />
-      <NodePodsCard clusterId={clusterId} name={name} />
+      <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>
   );

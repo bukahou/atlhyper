@@ -5,11 +5,11 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// fillNodeRows 给节点视图补上基础设施节点表要的：角色、Pod 数、最近 1 小时的曲线、状态标签。
+// fillNodeRows 给节点视图补上基础设施节点表要的：角色、Pod 数（没结束的；已结束的另计）、最近 1 小时的曲线、状态标签。
 // 状态沿用读数等级（与硬件矩阵同一套判定），⛔ 不另设阈值。
 func fillNodeRows(views []model.NodeMetricsView, snap *cluster.ClusterSnapshot) {
 	roles := map[string]string{}
-	pods := map[string]int{}
+	pods, finished := map[string]int{}, map[string]int{}
 	series := map[string]*model.NodeUsageSeries{}
 	if snap != nil {
 		for i := range snap.Nodes {
@@ -18,7 +18,12 @@ func fillNodeRows(views []model.NodeMetricsView, snap *cluster.ClusterSnapshot) 
 		}
 		for i := range snap.Pods {
 			p := &snap.Pods[i]
-			if node := p.GetNodeName(); node != "" && !podFinished(p) {
+			node := p.GetNodeName()
+			switch {
+			case node == "":
+			case p.IsFinished():
+				finished[node]++
+			default:
 				pods[node]++
 			}
 		}
@@ -37,6 +42,7 @@ func fillNodeRows(views []model.NodeMetricsView, snap *cluster.ClusterSnapshot) 
 		v := &views[i]
 		v.Role = roles[v.NodeName]
 		v.Pods = pods[v.NodeName]
+		v.FinishedPods = finished[v.NodeName]
 		v.Series = series[v.NodeName]
 		v.Status = nodeStatus(v)
 	}
@@ -49,10 +55,6 @@ func nodeRole(n *cluster.Node) string {
 		}
 	}
 	return "worker"
-}
-
-func podFinished(p *cluster.Pod) bool {
-	return p.Status.Phase == "Succeeded" || p.Status.Phase == "Failed"
 }
 
 // nodeStatus 内存吃紧优先于磁盘；颜色取对应读数的等级

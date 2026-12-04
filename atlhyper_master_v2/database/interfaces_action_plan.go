@@ -48,6 +48,24 @@ type ActionPlanQuery struct {
 	Limit      int
 }
 
+// ActionPlanStepQuery 按时间窗取方案步骤的条件（变更时间线用）；TargetKey 空 = 不限；时间窗左闭右开
+type ActionPlanStepQuery struct {
+	ClusterID string
+	TargetKey string
+	Statuses  []string
+	Since     time.Time
+	Until     time.Time
+	Limit     int
+}
+
+// ActionPlanStepRow 一步，带上所属方案里时间线要的字段
+type ActionPlanStepRow struct {
+	ActionPlanStep
+	TargetKey  string
+	ChangeJSON string
+	ApprovedBy string
+}
+
 // ActionPlanRepository 方案
 type ActionPlanRepository interface {
 	// Create 新建方案并记下第一步，全部成功或全部不写
@@ -61,6 +79,10 @@ type ActionPlanRepository interface {
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
 	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
 	DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error)
+	// StepsBetween 时间窗里处在 q.Statuses 的步骤（新的在前，最多 q.Limit 条）与满足条件的总数
+	StepsBetween(ctx context.Context, q ActionPlanStepQuery) ([]ActionPlanStepRow, int64, error)
+	// PlanCommandIDs 给定的指令编号里，哪些是方案的步骤下发的
+	PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error)
 }
 
 // ActionPlanDialect 方案的 SQL 方言
@@ -74,6 +96,10 @@ type ActionPlanDialect interface {
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
 	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args
 	DeleteDetachedBefore(before time.Time, keep []string) (steps, plans string, args []any)
+	// StepsBetween 取行与数总数的两条查询，共用 args（取行那条另在末尾加 limit）
+	StepsBetween(q ActionPlanStepQuery) (rows, count string, args []any)
+	SelectPlanCommandIDs(commandIDs []string) (query string, args []any)
+	ScanStepRow(rows *sql.Rows) (ActionPlanStepRow, error)
 	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
 	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
 	// IsTargetBusy 该错误是否由「同一对象只能有一个进行中的方案」这条约束引起

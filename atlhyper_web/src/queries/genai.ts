@@ -2,27 +2,27 @@
  * AI 应用页的取数。时间范围跟顶栏（WindowRange：缓存键用范围本身，取数时才换成 from / to）。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getGenAICall, getGenAICallContent, getGenAIUses, listGenAICalls } from "@/api/genai";
+import { callsParamsOf, getGenAICall, getGenAICallContent, getGenAIUses, listGenAICalls, type GenAIFilter } from "@/api/genai";
 import { REFRESH } from "./refresh";
 import { genaiKeys } from "./keys";
 import type { WindowRange } from "./window-range";
 
 /** tz 是看的人的设备时区（后端只用它把「最近 7 天每天」按看的人的日历切） */
-export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: { service: string; model: string }, tz: string) {
+export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: GenAIFilter, tz: string) {
   return queryOptions({
-    queryKey: genaiKeys.uses(clusterId, range.key, filter.service, filter.model, tz),
-    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), { service: filter.service, model: filter.model }, tz, signal),
+    queryKey: genaiKeys.uses(clusterId, range.key, filter, tz),
+    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), filter, tz, signal),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",
   });
 }
 
-/** 最近的调用（要 traces.read —— 有没有由调用方传进来） */
-export function genaiCallsQuery(clusterId: string, range: WindowRange, service: string, use: string, canReadTraces: boolean) {
+/** 最近的调用（要 traces.read —— 有没有由调用方传进来）：与汇总同一套筛选 */
+export function genaiCallsQuery(clusterId: string, range: WindowRange, filter: GenAIFilter, use: string, canReadTraces: boolean) {
   return queryOptions({
-    queryKey: genaiKeys.calls(clusterId, range.key, service, use),
-    queryFn: ({ signal }) => listGenAICalls(clusterId, { ...range.resolve(), ...(service ? { service } : {}), ...(use ? { use } : {}), limit: 50 }, signal),
+    queryKey: genaiKeys.calls(clusterId, range.key, filter, use),
+    queryFn: ({ signal }) => listGenAICalls(clusterId, { ...range.resolve(), ...callsParamsOf(filter), ...(use ? { use } : {}), limit: 50 }, signal),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: canReadTraces && clusterId !== "",

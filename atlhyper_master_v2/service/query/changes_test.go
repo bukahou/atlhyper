@@ -3,6 +3,8 @@ package query
 import (
 	"AtlHyper/atlhyper_master_v2/changes"
 	"context"
+	"slices"
+	"sort"
 	"testing"
 	"time"
 
@@ -154,17 +156,42 @@ func joinIDs(ids []string) string {
 	return out
 }
 
+// fakePlans 按 SQL 的语义筛步骤（集群、对象、状态、左闭右开的时间窗，新的在前）
 type fakePlans struct {
-	database.ActionPlanRepository
 	plans []*database.ActionPlan
 	steps map[string][]database.ActionPlanStep
+	got   database.ActionPlanStepQuery
 }
 
-func (f *fakePlans) List(context.Context, database.ActionPlanQuery) ([]*database.ActionPlan, error) {
-	return f.plans, nil
+func (f *fakePlans) StepsBetween(_ context.Context, q database.ActionPlanStepQuery) ([]database.ActionPlanStepRow, int64, error) {
+	f.got = q
+	out := []database.ActionPlanStepRow{}
+	for _, p := range f.plans {
+		if p.ClusterID != q.ClusterID || (q.TargetKey != "" && p.TargetKey != q.TargetKey) {
+			continue
+		}
+		for _, st := range f.steps[p.ID] {
+			if !slices.Contains(q.Statuses, st.Status) || st.At.Before(q.Since) || !st.At.Before(q.Until) {
+				continue
+			}
+			st.PlanID = p.ID
+			out = append(out, database.ActionPlanStepRow{ActionPlanStep: st, TargetKey: p.TargetKey, ChangeJSON: p.ChangeJSON, ApprovedBy: p.ApprovedBy})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.After(out[j].At) })
+	return out, int64(len(out)), nil
 }
-func (f *fakePlans) Steps(_ context.Context, id string) ([]database.ActionPlanStep, error) {
-	return f.steps[id], nil
+
+func (f *fakePlans) PlanCommandIDs(_ context.Context, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, steps := range f.steps {
+		for _, st := range steps {
+			if st.CommandID != "" && slices.Contains(ids, st.CommandID) {
+				out[st.CommandID] = true
+			}
+		}
+	}
+	return out, nil
 }
 
 // 方案进入观察记一条「方案执行」，改回去记一条「方案已改回」；它下发的指令不再另记一条
@@ -206,5 +233,33 @@ func TestListChanges_PlanSteps(t *testing.T) {
 	}
 	if executed == nil || executed.Actor != "alice" || string(executed.Detail) != `{"change":"scale","planId":"plan-1"}` {
 		t.Errorf("方案执行：%+v", executed)
+	}
+}
+
+// 种类只筛一种方案变更时，只返回这一种
+func TestListChanges_PlanKindsFilter(t *testing.T) {
+	events, commands, users := changeFixture()
+	plans := &fakePlans{
+		plans: []*database.ActionPlan{{ID: "plan-1", ClusterID: "c1", Status: "rolled_back", TargetKey: "shop/deployment/checkout", ChangeJSON: `{"kind":"scale"}`, ApprovedBy: "alice"}},
+		steps: map[string][]database.ActionPlanStep{"plan-1": {
+			{Status: "executing", At: tq.Add(4 * time.Minute), Actor: "alice", CommandID: "plan-cmd"},
+			{Status: "watching", At: tq.Add(4 * time.Minute), Actor: "atlhyper", CommandID: "plan-cmd"},
+			{Status: "rolled_back", At: tq.Add(15 * time.Minute), Actor: "atlhyper", CommandID: "rb-cmd"},
+		}},
+	}
+	q := NewChangeQuery(events, commands, users)
+	q.plans = plans
+	for kind, want := range map[string]string{changes.KindPlanExecuted: "plan:plan-1:executed", changes.KindPlanRolledBack: "plan:plan-1:rolled_back"} {
+		got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{kind}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, it := range got.Items {
+			ids = append(ids, it.ID)
+		}
+		if len(ids) != 1 || ids[0] != want || got.Total != 1 {
+			t.Errorf("只筛 %s：%v total %d", kind, ids, got.Total)
+		}
 	}
 }

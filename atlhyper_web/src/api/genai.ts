@@ -21,17 +21,36 @@ export interface GenAIWindow {
   to?: string;
 }
 
-/** service / model：只看这个服务 / 用到这个模型的（空串 = 全部，不带） */
+/** 筛选：命名空间 + 服务（同名服务在不同命名空间是两个）、模型；空串 = 全部，不带 */
+export interface GenAIFilter {
+  namespace: string;
+  service: string;
+  model: string;
+}
+
+const filterParams = (f: GenAIFilter) => ({
+  ...(f.namespace ? { namespace: f.namespace } : {}),
+  ...(f.service ? { service: f.service } : {}),
+  ...(f.model ? { model: f.model } : {}),
+});
+
 /** tz：看的人的时区（只用来把「最近 7 天每天」按看的人的日历切） */
-export async function getGenAIUses(clusterId: string, window: GenAIWindow, filter: { service: string; model: string }, tz: string, signal?: AbortSignal): Promise<GenAIUses> {
-  const params = { cluster_id: clusterId, ...window, tz, ...(filter.service ? { service: filter.service } : {}), ...(filter.model ? { model: filter.model } : {}) };
+export async function getGenAIUses(clusterId: string, window: GenAIWindow, filter: GenAIFilter, tz: string, signal?: AbortSignal): Promise<GenAIUses> {
+  const params = { cluster_id: clusterId, ...window, tz, ...filterParams(filter) };
   return (await get<GenAIUses>("/api/v2/genai/uses", params, signal)).data;
 }
 
 export interface GenAICallsParams extends GenAIWindow {
+  namespace?: string;
   service?: string;
+  model?: string;
   use?: string;
   limit?: number;
+}
+
+/** 汇总的筛选换成「最近的调用」的参数（两边同一套条件） */
+export function callsParamsOf(filter: GenAIFilter): Pick<GenAICallsParams, "namespace" | "service" | "model"> {
+  return filterParams(filter);
 }
 
 export async function listGenAICalls(clusterId: string, params: GenAICallsParams, signal?: AbortSignal): Promise<GenAICallList> {

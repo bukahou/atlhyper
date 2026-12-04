@@ -9,11 +9,13 @@ import { searchKeys } from "./keys";
 export const MAX_SEARCH_QUERY = 64;
 
 export function searchQuery(clusterId: string, q: string) {
+  const searchable = clusterId !== "" && q.length > 0 && q.length <= MAX_SEARCH_QUERY;
   return queryOptions({
     queryKey: searchKeys.query(clusterId, q),
     queryFn: ({ signal }) => search(clusterId, q, signal),
     staleTime: 15_000,
-    placeholderData: keepPreviousData,
-    enabled: clusterId !== "" && q.length > 0 && q.length <= MAX_SEARCH_QUERY,
+    // 停用的查询也会显示占位数据：不发请求时不留上一次的结果（否则「太长」旁边还列着上一个词搜到的）
+    placeholderData: searchable ? keepPreviousData : undefined,
+    enabled: searchable,
   });
 }

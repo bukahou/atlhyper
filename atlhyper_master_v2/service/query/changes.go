@@ -20,12 +20,18 @@ type userNameReader interface {
 	GetByID(ctx context.Context, id int64) (*database.User, error)
 }
 
+// planStepReader 时间线要的方案数据：时间窗里的步骤、哪些指令是方案下发的
+type planStepReader interface {
+	StepsBetween(ctx context.Context, q database.ActionPlanStepQuery) ([]database.ActionPlanStepRow, int64, error)
+	PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error)
+}
+
 // ChangeQuery 变更时间线（满足 service.QueryChanges）：快照比对的记录 + 指令历史里的写指令，合并后按时间倒序
 type ChangeQuery struct {
 	events   database.ChangeEventRepository
 	commands database.CommandHistoryRepository
 	users    userNameReader
-	plans    database.ActionPlanRepository // 可选：方案执行 / 已改回两种变更
+	plans    planStepReader // 可选：方案执行 / 已改回两种变更
 }
 
 // NewChangeQuery 创建 ChangeQuery
@@ -53,16 +59,14 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		}
 	}
 
-	// 方案的步骤：进入观察 = 方案执行，已改回 = 方案已改回；它们下发的指令不再另记一条「AtlHyper 下发的操作」
-	planCmds := map[string]bool{}
-	if q.plans != nil && wantsPlans(in.Kinds) {
-		items, cmds, err := q.planItems(ctx, in)
+	// 方案的步骤：进入观察 = 方案执行，已改回 = 方案已改回
+	if statuses := planStatuses(in.Kinds); q.plans != nil && len(statuses) > 0 {
+		items, total, err := q.planItems(ctx, in, statuses)
 		if err != nil {
 			return nil, err
 		}
-		planCmds = cmds
 		out.Items = append(out.Items, items...)
-		out.Total += int64(len(items))
+		out.Total += total
 	}
 
 	if wantsCommands(in.Kinds) {
@@ -79,6 +83,17 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 			return nil, fmt.Errorf("数指令历史: %w", err)
 		}
 		out.Total += n
+		// 方案下发的指令不再另记一条「AtlHyper 下发的操作」（方案那一路已经记了执行与改回）
+		planCmds := map[string]bool{}
+		if q.plans != nil {
+			ids := make([]string, 0, len(rows))
+			for _, c := range rows {
+				ids = append(ids, c.CommandID)
+			}
+			if planCmds, err = q.plans.PlanCommandIDs(ctx, ids); err != nil {
+				return nil, fmt.Errorf("查方案下发的指令: %w", err)
+			}
+		}
 		names := map[int64]string{}
 		for _, c := range rows {
 			if planCmds[c.CommandID] {
@@ -115,64 +130,58 @@ func k8sKinds(kinds []string) []string {
 	return out
 }
 
-// planItems 窗口内方案的执行与改回；同时给出这些方案下发过的指令编号（指令那一路要去掉它们）
-func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery) ([]model.ChangeItem, map[string]bool, error) {
-	plans, err := q.plans.List(ctx, database.ActionPlanQuery{ClusterID: in.ClusterID})
+// planItems 窗口内方案的执行与改回（一条查询，不受方案列表条数限制）；total 是满足条件的步骤数
+func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, statuses []string) ([]model.ChangeItem, int64, error) {
+	rows, total, err := q.plans.StepsBetween(ctx, database.ActionPlanStepQuery{
+		ClusterID: in.ClusterID, TargetKey: in.EntityKey, Statuses: statuses, Since: in.From, Until: in.To, Limit: in.Limit,
+	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("读方案: %w", err)
+		return nil, 0, fmt.Errorf("读方案的步骤: %w", err)
 	}
-	items := []model.ChangeItem{}
-	cmds := map[string]bool{}
-	for _, p := range plans {
-		if in.EntityKey != "" && p.TargetKey != in.EntityKey {
-			continue
-		}
-		steps, err := q.plans.Steps(ctx, p.ID)
-		if err != nil {
-			return nil, nil, fmt.Errorf("读方案的步骤: %w", err)
-		}
+	items := make([]model.ChangeItem, 0, len(rows))
+	seen := map[string]bool{}
+	for _, st := range rows {
 		var change struct {
 			Kind string `json:"kind"`
 		}
-		_ = json.Unmarshal([]byte(p.ChangeJSON), &change)
-		detail, _ := json.Marshal(map[string]string{"planId": p.ID, "change": change.Kind})
-		executed := false
-		for _, st := range steps {
-			if st.CommandID != "" {
-				cmds[st.CommandID] = true
+		_ = json.Unmarshal([]byte(st.ChangeJSON), &change)
+		detail, _ := json.Marshal(map[string]string{"planId": st.PlanID, "change": change.Kind})
+		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper}
+		switch st.Status {
+		case model.PlanWatching:
+			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
+			if in.WithActor {
+				item.Actor = st.ApprovedBy
 			}
-			if st.At.Before(in.From) || !st.At.Before(in.To) {
-				continue
-			}
-			item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(p.TargetKey), Detail: detail, Source: changes.SourceAtlHyper}
-			switch {
-			case st.Status == "watching" && !executed:
-				executed = true
-				item.ID, item.Kind = "plan:"+p.ID+":executed", changes.KindPlanExecuted
-				if in.WithActor {
-					item.Actor = p.ApprovedBy
-				}
-			case st.Status == "rolled_back":
-				item.ID, item.Kind = "plan:"+p.ID+":rolled_back", changes.KindPlanRolledBack
-			default:
-				continue
-			}
-			items = append(items, item)
+		case model.PlanRolledBack:
+			item.ID, item.Kind = "plan:"+st.PlanID+":rolled_back", changes.KindPlanRolledBack
+		default:
+			continue
 		}
+		if seen[item.ID] {
+			continue
+		}
+		seen[item.ID] = true
+		items = append(items, item)
 	}
-	return items, cmds, nil
+	return items, total, nil
 }
 
-func wantsPlans(kinds []string) bool {
+// planStatuses 种类筛选对应的方案步骤状态；nil = 不限（两种都要）
+func planStatuses(kinds []string) []string {
 	if kinds == nil {
-		return true
+		return []string{model.PlanWatching, model.PlanRolledBack}
 	}
+	out := []string{}
 	for _, k := range kinds {
-		if k == changes.KindPlanExecuted || k == changes.KindPlanRolledBack {
-			return true
+		switch k {
+		case changes.KindPlanExecuted:
+			out = append(out, model.PlanWatching)
+		case changes.KindPlanRolledBack:
+			out = append(out, model.PlanRolledBack)
 		}
 	}
-	return false
+	return out
 }
 
 func wantsCommands(kinds []string) bool {

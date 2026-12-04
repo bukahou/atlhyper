@@ -125,18 +125,34 @@ type GenAIUses struct {
 	Models   []GenAIFilterOption `json:"models"`
 	// Insight 顶上那句结论（代码 + 参数）
 	Insight Insight `json:"insight"`
+	// Instrumented 最近 7 天集群里有没有服务上报大模型段；没有时 Reason 为 GenAINoSpans，页面写接入办法
+	Instrumented bool   `json:"instrumented"`
+	Reason       string `json:"reason"`
 }
 
-// GenAIFilterOption 筛选下拉的一项
+// GenAINoSpans 没接入的原因：最近 7 天整个集群的链路里都没有按大模型约定记的段
+const GenAINoSpans = "no_genai_spans"
+
+// GenAIFilterOption 筛选下拉的一项；服务那一组带命名空间（同名服务在不同命名空间是两项），模型那一组为空串
 type GenAIFilterOption struct {
-	Name  string `json:"name"`
-	Calls int    `json:"calls"`
+	Name      string `json:"name"`
+	Namespace string `json:"namespace"`
+	Calls     int    `json:"calls"`
 }
 
-// GenAIUsesFilter 只看某个服务 / 某个模型（空串 = 全部）；每天的图没有模型维度，只按服务筛
+// GenAIUsesFilter 只看某个命名空间 / 服务 / 模型（空串 = 全部）；每天的图没有模型维度，只按命名空间与服务筛
 type GenAIUsesFilter struct {
-	Service string
-	Model   string
+	Namespace string
+	Service   string
+	Model     string
+}
+
+// GenAICallsFilter 「最近的调用」的筛选（空串 = 全部）：与汇总同一套条件，另可按用途键
+type GenAICallsFilter struct {
+	Namespace string
+	Service   string
+	Model     string
+	Use       string
 }
 
 // GenAICallItem 「最近的调用」的一行

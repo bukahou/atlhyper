@@ -45,16 +45,17 @@ const (
 	CodeInfraNodesNoData   = "infra.nodes_no_reading" // {count}：几个节点没有读数
 
 	// 节点详情
-	CodeNodeMemoryTight   = "node.memory_tight"   // {pct}：内存用到多少
-	CodeNodePressureFrom  = "node.pressure_from"  // {pod}：压力来自哪个 Pod（内存用得最多的；没有用量读数时不出这句）
-	CodeNodeDisk          = "node.disk"           // {pct}
-	CodeNodeOK            = "node.ok"             // {}
-	CodeNodeNoReading     = "node.no_reading"     // {}
-	CodeNodeUsage         = "node.usage"          // {cpuPct, memoryPct}
-	CodeNodePodRestarting = "node.pod_restarting" // {pod, restarts}
-	CodeNodeOthersOK      = "node.others_ok"      // {count}：其余没重启过的 Pod 个数
-	CodeNodeHardware      = "node.hardware"       // {part}
-	CodeNodeHardwareOK    = "node.hardware_ok"    // {}
+	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
+	CodeNodePressureFrom    = "node.pressure_from"    // {pod}：压力来自哪个 Pod（内存用得最多的；没有用量读数时不出这句）
+	CodeNodeDisk            = "node.disk"             // {pct}
+	CodeNodeOK              = "node.ok"               // {}
+	CodeNodeNoReading       = "node.no_reading"       // {}
+	CodeNodeUsage           = "node.usage"            // {cpuPct, memoryPct}
+	CodeNodePodRestarting   = "node.pod_restarting"   // {pod, restarts}
+	CodeNodeOthersOK        = "node.others_ok"        // {count}：其余没重启过的 Pod 个数（不含已结束的）
+	CodeNodeOthersRestarted = "node.others_restarted" // {count}：除点名的那个外也重启过的 Pod 个数（不含已结束的）
+	CodeNodeHardware        = "node.hardware"         // {part}
+	CodeNodeHardwareOK      = "node.hardware_ok"      // {}
 
 	// 资源抽屉：粗体那句
 	CodeResourceOK                = "resource.ok"                  // {}
@@ -343,11 +344,12 @@ const (
 	CodeRuntimePoolsOK        = "runtime.pools_ok"        // {}
 	CodeRuntimePoolsNone      = "runtime.pools_none"      // {}
 
-	CodeAIAppsNone      = "aiapps.none"      // {}
-	CodeAIAppsTotal     = "aiapps.total"     // {calls, tokens, service, useKey, heavyTokens}
-	CodeAIAppsErrors    = "aiapps.errors"    // {count, reasonCode}
-	CodeAIAppsOK        = "aiapps.ok"        // {}
-	CodeAIAppsTruncated = "aiapps.truncated" // {calls}
+	CodeAIAppsNone            = "aiapps.none"             // {}
+	CodeAIAppsNotInstrumented = "aiapps.not_instrumented" // {}：最近 7 天集群里没有服务上报大模型段
+	CodeAIAppsTotal           = "aiapps.total"            // {calls, tokens, service, useKey, heavyTokens}
+	CodeAIAppsErrors          = "aiapps.errors"           // {count, reasonCode}
+	CodeAIAppsOK              = "aiapps.ok"               // {}
+	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -357,7 +359,7 @@ func AllCodes() []string {
 		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
-		CodeNodePodRestarting, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
+		CodeNodePodRestarting, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
@@ -405,6 +407,6 @@ func AllCodes() []string {
 		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
-		CodeAIAppsNone, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
+		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

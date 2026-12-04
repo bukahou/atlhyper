@@ -225,7 +225,7 @@ func TestService(t *testing.T) {
 	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
 		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
 	}
-	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), "svc", "POST /b", 0)
+	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), model.GenAICallsFilter{Service: "svc", Use: "POST /b"}, 0)
 	if err != nil || len(list.Items) != 1 || list.Items[0].TraceID != "t2" {
 		t.Fatalf("按用途键筛：%+v %v", list, err)
 	}
@@ -262,5 +262,67 @@ func TestUses_DailyByViewerTimeZone(t *testing.T) {
 	}
 	if len(out.Daily.Series) != 1 || out.Daily.Series[0].Tokens[6] != 5 {
 		t.Errorf("东京 12-01 那一天：%+v", out.Daily.Series)
+	}
+}
+
+// 两个命名空间里同名的服务：下拉各一项（带命名空间），按命名空间 + 服务筛只算那一个（每天的图也是）
+func TestBuildUses_NamespaceFilter(t *testing.T) {
+	a := row("t1", "worker", "", "POST /a", t0.Add(time.Hour), 1, 100, 0, 10, 100)
+	b1 := row("t2", "worker", "", "POST /b", t0.Add(2*time.Hour), 1, 200, 0, 20, 100)
+	b2 := row("t3", "worker", "", "POST /b", t0.Add(3*time.Hour), 1, 300, 0, 30, 100)
+	a.Namespace, b1.Namespace, b2.Namespace = "team-a", "team-b", "team-b"
+	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{a, b1, b2}}
+	daily := []apm.GenAIDailyUsage{
+		{Day: t0, Service: "worker", Namespace: "team-a", EntrySpan: "POST /a", Calls: 1, Tokens: 110},
+		{Day: t0, Service: "worker", Namespace: "team-b", EntrySpan: "POST /b", Calls: 2, Tokens: 550},
+	}
+	u := BuildUses(list, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
+	if len(u.Services) != 2 || u.Services[0] != (model.GenAIFilterOption{Name: "worker", Namespace: "team-b", Calls: 2}) || u.Services[1].Namespace != "team-a" {
+		t.Fatalf("同名服务按命名空间分开：%+v", u.Services)
+	}
+	only := BuildUses(list, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Namespace: "team-a", Service: "worker"}, time.UTC)
+	if only.Summary.Calls != 1 || len(only.Daily.Series) != 1 || only.Daily.Series[0].Use.Namespace != "team-a" {
+		t.Errorf("只看 team-a/worker：%+v %+v", only.Summary, only.Daily.Series)
+	}
+}
+
+// 最近的调用按模型、命名空间筛（与汇总同一套条件）
+func TestBuildCallList_Filters(t *testing.T) {
+	a := row("t1", "worker", "", "POST /a", t0.Add(time.Hour), 1, 100, 0, 10, 100)
+	b := row("t2", "worker", "", "POST /b", t0.Add(2*time.Hour), 1, 200, 0, 20, 100)
+	a.Namespace, b.Namespace, b.Models = "team-a", "team-b", []string{"m2"}
+	rows := &apm.GenAICallList{Calls: []apm.GenAICallRow{b, a}}
+	ids := func(l *model.GenAICallList) []string {
+		out := []string{}
+		for _, it := range l.Items {
+			out = append(out, it.TraceID)
+		}
+		return out
+	}
+	if got := ids(BuildCallList(rows, model.GenAICallsFilter{Model: "m2"}, 50)); !reflect.DeepEqual(got, []string{"t2"}) {
+		t.Errorf("按模型：%v", got)
+	}
+	if got := ids(BuildCallList(rows, model.GenAICallsFilter{Namespace: "team-a"}, 50)); !reflect.DeepEqual(got, []string{"t1"}) {
+		t.Errorf("按命名空间：%v", got)
+	}
+	if got := ids(BuildCallList(rows, model.GenAICallsFilter{Use: "POST /b"}, 50)); !reflect.DeepEqual(got, []string{"t2"}) {
+		t.Errorf("按用途：%v", got)
+	}
+}
+
+// 最近 7 天整个集群都没有大模型段：没接入（带原因）；7 天里有、只是这段时间没有：接入了、只是没调用
+func TestBuildUses_Instrumented(t *testing.T) {
+	none := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
+	if none.Instrumented || none.Reason != model.GenAINoSpans || none.Insight.Headline.Code != "aiapps.not_instrumented" {
+		t.Errorf("没接入：%v %q %s", none.Instrumented, none.Reason, none.Insight.Headline.Code)
+	}
+	daily := []apm.GenAIDailyUsage{{Day: t0.AddDate(0, 0, -2), Service: "haro", Namespace: "ns", EntrySpan: "POST /ask", Calls: 1, Tokens: 10}}
+	quiet := BuildUses(&apm.GenAICallList{}, daily, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
+	if !quiet.Instrumented || quiet.Reason != "" || quiet.Insight.Headline.Code != "aiapps.none" {
+		t.Errorf("接入了、这段时间没调用：%v %q %s", quiet.Instrumented, quiet.Reason, quiet.Insight.Headline.Code)
+	}
+	list := &apm.GenAICallList{Calls: []apm.GenAICallRow{row("t1", "haro", "", "POST /ask", t0.Add(time.Hour), 1, 10, 0, 1, 10)}}
+	if busy := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC); !busy.Instrumented || busy.Reason != "" {
+		t.Errorf("这段时间有调用：%v %q", busy.Instrumented, busy.Reason)
 	}
 }

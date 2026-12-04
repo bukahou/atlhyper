@@ -89,6 +89,7 @@ const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", succe
 export function PodRows({ pods }: { pods: DetailPod[] }) {
   const { t } = useI18n();
   const d = t.ui.resources.detail;
+  const reasons = t.ui.infra.node.pods.reasons;
   const now = useNow(60_000);
   if (pods.length === 0) return <p className="sm mut2">{d.noPods}</p>;
   return (
@@ -98,7 +99,7 @@ export function PodRows({ pods }: { pods: DetailPod[] }) {
           <Dot tone={LEVEL_TONE[p.statusLevel] ?? ""} />
           <b className="mono">{p.name}</b>
           <span>
-            {[p.node, p.statusReason || null, ago(p.createdAt, now, t.ui.time.ago), p.restarts > 0 ? `${d.restarts} ${fill(d.restartsN, { n: p.restarts })}` : d.noRestart]
+            {[p.node, p.statusReason ? (reasons[p.statusReason] ?? p.statusReason) : null, ago(p.createdAt, now, t.ui.time.ago), p.restarts > 0 ? `${d.restarts} ${fill(d.restartsN, { n: p.restarts })}` : d.noRestart]
               .filter(Boolean)
               .join(" · ")}
           </span>

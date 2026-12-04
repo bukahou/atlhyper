@@ -42,7 +42,7 @@ func (h *CodeChangesHandler) Changes(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, codechanges.ErrInvalidQuery):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 	case err != nil:
-		WriteViewError(w, http.StatusInternalServerError, CodeInternal, "查代码改动失败")
+		WriteInternalError(w, "查代码改动失败", err)
 	default:
 		WriteJSON(w, http.StatusOK, res)
 	}

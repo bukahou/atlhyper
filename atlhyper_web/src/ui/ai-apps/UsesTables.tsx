@@ -13,11 +13,25 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { MeterValue, Tag, UiLink } from "@/ui/primitives/basic";
-import { Card } from "@/ui/primitives/layout";
+import { Card, Kv } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { useGenAIText } from "./text";
+
+/** 最近 7 天集群里没有服务上报大模型段（后端判 instrumented: false）：写明缺什么、怎么接 */
+export function NotInstrumented() {
+  const { a } = useGenAIText();
+  const n = a.notInstrumented;
+  return (
+    <Card className="c12" title={n.title}>
+      <div className="card-bd">
+        <p className="mut">{n.body}</p>
+        <Kv rows={[[n.spansLabel, n.spans], [n.agentLabel, n.agent], ["service.name", n.name]]} />
+      </div>
+    </Card>
+  );
+}
 
 export function UsesTable({ uses }: { uses: GenAIUses }) {
   const { a, labelOf, noteOf, reason, duration } = useGenAIText();

@@ -17,7 +17,7 @@ const (
 //
 // 不存在的账号同样计数、同样锁，回答与真账号一致：从响应看不出账号在不在。
 // 只在内存（Master 单副本）：重启后计数清零，攻击方无法让 Master 重启，可以接受。
-// 条目有上限：满了先清过期的，仍满则挤掉最早失败、且没锁着的那条
+// 条目有上限：满了先清过期的，仍满则挤掉最早失败、且没锁着的那条；都锁着时挤掉最早解锁的那条
 type loginLockout struct {
 	mu      sync.Mutex
 	entries map[string]*lockEntry
@@ -77,7 +77,8 @@ func (l *loginLockout) reset(username string) {
 	delete(l.entries, lockoutKey(username))
 }
 
-// makeRoom 条目满了：先清过期的（没锁着且上次失败已过 loginLockFor），仍满则挤掉最早失败、没锁着的那条
+// makeRoom 条目满了：先清过期的（没锁着且上次失败已过 loginLockFor），仍满则挤掉最早失败、没锁着的那条；
+// 全都锁着时挤掉最早解锁的那条（上限任何时候都成立；要挤掉某个刚锁上的账号，得先锁上比它多的新条目）
 func (l *loginLockout) makeRoom(now time.Time) {
 	if len(l.entries) < loginLockoutMaxEntries {
 		return
@@ -90,16 +91,20 @@ func (l *loginLockout) makeRoom(now time.Time) {
 	if len(l.entries) < loginLockoutMaxEntries {
 		return
 	}
-	oldest := ""
+	oldest, soonest := "", ""
 	for k, e := range l.entries {
 		if e.lockedUntil.After(now) {
+			if soonest == "" || e.lockedUntil.Before(l.entries[soonest].lockedUntil) {
+				soonest = k
+			}
 			continue
 		}
 		if oldest == "" || e.lastFail.Before(l.entries[oldest].lastFail) {
 			oldest = k
 		}
 	}
-	if oldest != "" {
-		delete(l.entries, oldest)
+	if oldest == "" {
+		oldest = soonest
 	}
+	delete(l.entries, oldest)
 }

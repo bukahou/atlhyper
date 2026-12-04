@@ -107,3 +107,26 @@ func TestGenAI_Errors(t *testing.T) {
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/genai/uses", http.StatusServiceUnavailable, rec.Body.Bytes())
 }
+
+// 最近的调用认 namespace 与 model（与汇总同一套条件）
+func TestGenAI_CallsFilterByNamespaceAndModel(t *testing.T) {
+	ops := &genaiOps{out: genaiFixture()}
+	count := func(path string) int {
+		rec := serveGenAI(ops, path)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s：%d %s", path, rec.Code, rec.Body)
+		}
+		var body model.GenAICallList
+		_ = json.Unmarshal(rec.Body.Bytes(), &body)
+		return len(body.Items)
+	}
+	if n := count("/api/v2/genai/calls?cluster_id=c1&namespace=atlhyper&model=m"); n != 2 {
+		t.Errorf("对得上的命名空间与模型：%d", n)
+	}
+	if n := count("/api/v2/genai/calls?cluster_id=c1&model=no-such-model"); n != 0 {
+		t.Errorf("没用这个模型：%d", n)
+	}
+	if n := count("/api/v2/genai/calls?cluster_id=c1&namespace=other"); n != 0 {
+		t.Errorf("别的命名空间：%d", n)
+	}
+}

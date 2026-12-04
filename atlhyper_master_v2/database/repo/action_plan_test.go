@@ -3,6 +3,7 @@ package repo_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -78,5 +79,84 @@ func TestActionPlans_InflightUniquePerTarget(t *testing.T) {
 	b.Status = "executing"
 	if _, err := db.ActionPlans.Transition(ctx, b, "proposed", database.ActionPlanStep{At: at, Status: "executing", Actor: "bob"}); !errors.Is(err, database.ErrActionPlanTargetBusy) {
 		t.Errorf("第二个应被挡下：%v", err)
+	}
+}
+
+// 变更时间线读方案步骤：一条查询按集群、对象、状态、时间窗取，带上方案的对象、改动与批准人；不受「最新 100 份方案」限制
+func TestActionPlans_StepsBetween(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	mk := func(id, cluster, target string, created time.Time, steps ...database.ActionPlanStep) {
+		p := &database.ActionPlan{ID: id, ClusterID: cluster, Source: "investigation", Title: id, ChangeJSON: `{"kind":"scale"}`, CriteriaJSON: "[]",
+			WatchSeconds: 600, Status: "proposed", TargetKey: target, CreatedAt: created, UpdatedAt: created}
+		if err := db.ActionPlans.Create(ctx, p, database.ActionPlanStep{At: created, Status: "proposed", Actor: "atlhyper"}); err != nil {
+			t.Fatal(err)
+		}
+		prev := "proposed"
+		for _, st := range steps {
+			p.Status, p.ApprovedBy = st.Status, "alice"
+			if ok, err := db.ActionPlans.Transition(ctx, p, prev, st); !ok || err != nil {
+				t.Fatalf("%s → %s：%v %v", id, st.Status, ok, err)
+			}
+			prev = st.Status
+		}
+	}
+	// 最早的一份方案，后面再建 100 份更新的：它的执行仍要读得到
+	mk("old", "c1", "shop/deployment/web", t0,
+		database.ActionPlanStep{At: t0.Add(time.Minute), Status: "executing", Actor: "alice", CommandID: "cmd-old"},
+		database.ActionPlanStep{At: t0.Add(2 * time.Minute), Status: "watching", Actor: "atlhyper", CommandID: "cmd-old"},
+		database.ActionPlanStep{At: t0.Add(10 * time.Minute), Status: "rolling_back", Actor: "atlhyper"},
+		database.ActionPlanStep{At: t0.Add(11 * time.Minute), Status: "rolled_back", Actor: "atlhyper", CommandID: "cmd-old-rb"})
+	for i := 0; i < 100; i++ {
+		mk(fmt.Sprintf("new-%03d", i), "c1", "shop/deployment/api", t0.Add(time.Hour+time.Duration(i)*time.Second))
+	}
+	mk("other-cluster", "c2", "shop/deployment/web", t0,
+		database.ActionPlanStep{At: t0.Add(time.Minute), Status: "executing", Actor: "alice", CommandID: "cmd-c2"},
+		database.ActionPlanStep{At: t0.Add(2 * time.Minute), Status: "watching", Actor: "atlhyper", CommandID: "cmd-c2"})
+
+	q := database.ActionPlanStepQuery{ClusterID: "c1", Statuses: []string{"watching", "rolled_back"}, Since: t0, Until: t0.Add(2 * time.Hour), Limit: 50}
+	rows, total, err := db.ActionPlans.StepsBetween(ctx, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total != 2 || len(rows) != 2 {
+		t.Fatalf("应只有 old 的观察与改回两步：total %d %+v", total, rows)
+	}
+	if rows[0].Status != "rolled_back" || rows[1].Status != "watching" || rows[1].PlanID != "old" || rows[1].TargetKey != "shop/deployment/web" ||
+		rows[1].ChangeJSON != `{"kind":"scale"}` || rows[1].ApprovedBy != "alice" || !rows[1].At.Equal(t0.Add(2*time.Minute)) {
+		t.Errorf("新的在前、带方案字段：%+v", rows)
+	}
+
+	only := q
+	only.Statuses = []string{"watching"}
+	if rows, total, _ := db.ActionPlans.StepsBetween(ctx, only); total != 1 || len(rows) != 1 || rows[0].Status != "watching" {
+		t.Errorf("只要观察：%d %+v", total, rows)
+	}
+	other := q
+	other.TargetKey = "shop/deployment/api"
+	if rows, total, _ := db.ActionPlans.StepsBetween(ctx, other); total != 0 || len(rows) != 0 {
+		t.Errorf("按对象筛：%d %+v", total, rows)
+	}
+	window := q
+	window.Since, window.Until = t0.Add(5*time.Minute), t0.Add(11*time.Minute)
+	if rows, total, _ := db.ActionPlans.StepsBetween(ctx, window); total != 0 || len(rows) != 0 {
+		t.Errorf("时间窗左闭右开：%d %+v", total, rows)
+	}
+	limited := q
+	limited.Limit = 1
+	if rows, total, _ := db.ActionPlans.StepsBetween(ctx, limited); total != 2 || len(rows) != 1 || rows[0].Status != "rolled_back" {
+		t.Errorf("条数上限只截行、不截总数：%d %+v", total, rows)
+	}
+
+	ids, err := db.ActionPlans.PlanCommandIDs(ctx, []string{"cmd-old", "cmd-old-rb", "cmd-c2", "manual-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !ids["cmd-old"] || !ids["cmd-old-rb"] || !ids["cmd-c2"] || ids["manual-1"] || len(ids) != 3 {
+		t.Errorf("哪些指令是方案下发的：%v", ids)
+	}
+	if ids, err := db.ActionPlans.PlanCommandIDs(ctx, nil); err != nil || len(ids) != 0 {
+		t.Errorf("没有编号时不查：%v %v", ids, err)
 	}
 }

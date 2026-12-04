@@ -36,7 +36,7 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   const query = useQuery(serviceRowsQuery(clusterId, {}));
   return (
     <Card title={h.title} aside={<UiLink href={paths.services()}>{fill(h.aside, { n: query.data?.items.length ?? 0 })}</UiLink>} className="c7">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>
+      <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>
         {(d) => <ServicesTable rows={d.items.slice(0, 6)} />}
       </QueryBlock>
     </Card>
@@ -50,7 +50,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   const query = useQuery(sloDomainsQuery(clusterId, "24h"));
   return (
     <Card title={h.title} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
+      <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
         {(d) => <DomainsTable compact domains={d.domains} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
       </QueryBlock>
     </Card>
@@ -71,7 +71,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
   );
   return (
     <Card title={h.title} aside={<UiLink href={paths.infra()}>{fill(h.aside, { n: query.data?.length ?? 0 })}</UiLink>} className="c5">
-      <QueryBlock query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
+      <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
         {(nodes) => (
           <div className="node-grid">
             {nodes.map((x) => {

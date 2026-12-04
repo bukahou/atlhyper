@@ -62,7 +62,7 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	var reqCPU, reqMem int64
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
-		if podFinished(p) {
+		if p.IsFinished() {
 			continue
 		}
 		if p.IsRunning() {

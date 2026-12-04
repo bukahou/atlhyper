@@ -23,6 +23,15 @@ export const aiAppsZh = {
   },
   buckets: { title: "每个时段的 token", sub: "输入分来自缓存的和新的", cacheRead: "输入 · 来自缓存", inputNew: "输入 · 新的", output: "输出", empty: "这段时间没有调用。" },
   daily: { title: "最近 7 天每天的 token", sub: "按用途", empty: "最近 7 天没有调用。" },
+  notInstrumented: {
+    title: "集群里还没有服务接入",
+    body: "这一页的数来自链路里按 OpenTelemetry 大模型约定记的段（带 gen_ai.* 属性）。最近 7 天整个集群都没有这类段。接入的办法：",
+    spansLabel: "每一轮",
+    spans: "每次问模型记一个 chat 段，写上 gen_ai.operation.name、gen_ai.request.model 与用量 gen_ai.usage.*。各语言有现成的大模型埋点库，也可以在调模型的地方自己记。",
+    agentLabel: "一次调用",
+    agent: "一次调用里有多轮问模型、调工具时，外层记一个 invoke_agent 段并写 gen_ai.agent.name，这一页按它分用途；没有时按这个服务最外层那一段的名字分。",
+    name: "链路发到集群的采集器（与其它链路同一个出口）；service.name 要和服务的名字一致。",
+  },
   uses: {
     title: "按用途",
     aside: "一个服务可以有几种用途 · 点一行看它最近一次的每一步",

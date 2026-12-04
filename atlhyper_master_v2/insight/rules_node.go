@@ -65,14 +65,24 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 
 	if restarting != "" {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodePodRestarting, map[string]any{"pod": restarting, "restarts": restarts}))
-		others := 0
+		// 其余的分两种说（只数没结束的 Pod，与节点表的 Pod 数同一口径）：也重启过几个、没重启过几个
+		restarted, calm := 0, 0
 		for i := range pods {
-			if pods[i].Summary.Name != restarting && pods[i].Status.Restarts == 0 {
-				others++
+			p := &pods[i]
+			if p.Summary.Name == restarting || p.IsFinished() {
+				continue
+			}
+			if p.HasRestarts() {
+				restarted++
+			} else {
+				calm++
 			}
 		}
-		if others > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersOK, map[string]any{"count": others}))
+		if restarted > 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersRestarted, map[string]any{"count": restarted}))
+		}
+		if calm > 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersOK, map[string]any{"count": calm}))
 		}
 	}
 

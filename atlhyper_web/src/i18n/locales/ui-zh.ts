@@ -9,6 +9,7 @@ import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
 import { planChangeKindsZh } from "./plan-change-kinds";
+import { podReasonsZh } from "./pod-reasons";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
@@ -84,7 +85,8 @@ export const uiZh = {
     lockedNeedDo: "要「{level}」权限才能做",
     lockedLogin: "登录后，由管理员开通权限。",
     lockedAskAdmin: "请管理员给你开通。",
-    demoBanner: "这一页是演示数据。真实的设置要登录后由管理员开通才能看。",
+    // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
+    demoBanner: "这一页是演示数据：{need}。{hint}",
     stale: "数据旧了 · 最后是 {time}",
     staleNever: "数据旧了 · 这个来源还没有过数据",
     // 新接口出错时的原因（按 ViewError.code）；缺一个码类型检查不过
@@ -235,11 +237,11 @@ export const uiZh = {
           cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象。这一项只发告警，不开事件",
         },
         reasons: {
-          CrashLoopBackOff: "反复崩溃",
-          OOMKilled: "内存超限被杀",
-          ImagePullBackOff: "拉不到镜像",
-          ErrImagePull: "拉不到镜像",
-          CreateContainerConfigError: "配置有错起不来",
+          CrashLoopBackOff: podReasonsZh.CrashLoopBackOff,
+          OOMKilled: podReasonsZh.OOMKilled,
+          ImagePullBackOff: podReasonsZh.ImagePullBackOff,
+          ErrImagePull: podReasonsZh.ErrImagePull,
+          CreateContainerConfigError: podReasonsZh.CreateContainerConfigError,
           RecentCrash: "{d}内崩溃过",
           NotReady: "就绪检查没过",
         },
@@ -870,8 +872,8 @@ export const uiZh = {
     voiceAside: "页面上的每个字都照这个来",
     voiceRules: [
       ["r_final 0.9、R=90", "风险 90（满分 100）"],
-      ["CrashLoopBackOff", "反复被终止，等待重启"],
-      ["OOMKilled", "内存超限被终止"],
+      ["CrashLoopBackOff", podReasonsZh.CrashLoopBackOff],
+      ["OOMKilled", podReasonsZh.OOMKilled],
       ["UNSET / STATUS_CODE_ERROR", "成功 / 超时"],
       ["P95 1820ms", "P95 1.82 秒"],
       ["Healthy / Warning / Critical", "正常 / 要注意 / 出问题"],

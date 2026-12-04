@@ -40,7 +40,7 @@ export default function AISettingsPage() {
   const { t } = useI18n();
   const a = t.ui.ai;
   const can = useCan();
-  const mode = useSettingsMode("ai.settings.read");
+  const mode = useSettingsMode("ai");
   const real = mode === "real";
   const canWrite = real && can("ai.settings.write");
   const providers = useQuery(aiProvidersQuery(real));

@@ -142,4 +142,51 @@ func (r *actionPlanRepo) DeleteDetachedBefore(ctx context.Context, before time.T
 	return n, tx.Commit()
 }
 
+func (r *actionPlanRepo) StepsBetween(ctx context.Context, q database.ActionPlanStepQuery) ([]database.ActionPlanStepRow, int64, error) {
+	limit := q.Limit
+	if limit <= 0 {
+		limit = 100
+	}
+	rowsQ, countQ, args := r.dialect.StepsBetween(q)
+	var total int64
+	if err := r.db.QueryRowContext(ctx, countQ, args...).Scan(&total); err != nil {
+		return nil, 0, fmt.Errorf("数方案步骤: %w", err)
+	}
+	rows, err := r.db.QueryContext(ctx, rowsQ, append(args, limit)...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("读方案步骤: %w", err)
+	}
+	defer rows.Close()
+	out := []database.ActionPlanStepRow{}
+	for rows.Next() {
+		s, err := r.dialect.ScanStepRow(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, s)
+	}
+	return out, total, rows.Err()
+}
+
+func (r *actionPlanRepo) PlanCommandIDs(ctx context.Context, commandIDs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(commandIDs) == 0 {
+		return out, nil
+	}
+	q, args := r.dialect.SelectPlanCommandIDs(commandIDs)
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, fmt.Errorf("查方案下发的指令: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
 var _ database.ActionPlanRepository = (*actionPlanRepo)(nil)
