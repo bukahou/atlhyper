@@ -364,7 +364,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	if q.CanReadLogs && len(stat.Samples) > 0 {
 		out.Logs = s.sampleLogs(ctx, q.ClusterID, stat.Samples[0])
 	}
-	out.Kills = s.killsIn(q.ClusterID, stat.Namespace, res.From, res.To)
+	out.Kills = s.killsIn(q.ClusterID, stat.Namespace, stat.Service, res.From, res.To)
 	eps, err := s.repo.ListEpisodes(ctx, q.ClusterID, q.Fingerprint, maxEpisodes)
 	if err != nil {
 		return nil, fmt.Errorf("读错误回合: %w", err)
@@ -419,8 +419,9 @@ func (s *Service) sampleLogs(ctx context.Context, clusterID string, sm apm.Error
 	return out
 }
 
-// killsIn 同一个命名空间里，最近一次终止落在这段时间里的容器（快照只有每个容器最近的一次）
-func (s *Service) killsIn(clusterID, namespace string, from, to time.Time) []model.ErrorKill {
+// killsIn 这个服务的 Pod（按服务名对应规则 ClusterSnapshot.ServicePods 认）里，最近一次终止落在这段时间里的容器
+// （快照只有每个容器最近的一次）；认不出这个服务的 Pod 时为空
+func (s *Service) killsIn(clusterID, namespace, service string, from, to time.Time) []model.ErrorKill {
 	out := []model.ErrorKill{}
 	if s.snaps == nil || namespace == "" {
 		return out
@@ -429,11 +430,7 @@ func (s *Service) killsIn(clusterID, namespace string, from, to time.Time) []mod
 	if err != nil || snap == nil {
 		return out
 	}
-	for i := range snap.Pods {
-		p := &snap.Pods[i]
-		if p.Summary.Namespace != namespace {
-			continue
-		}
+	for _, p := range snap.ServicePods(namespace, service) {
 		for _, c := range p.Containers {
 			at, err := time.Parse(time.RFC3339, c.LastTerminationTime)
 			if err != nil || at.Before(from) || !at.Before(to) {

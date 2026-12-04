@@ -4870,7 +4870,7 @@ export interface components {
             to: string;
             stepSeconds: number;
             rules: components["schemas"]["ErrorGroupRules"];
-            /** @description 同一个命名空间里，最近一次终止落在这段时间的容器 */
+            /** @description 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空 */
             kills: components["schemas"]["ErrorKill"][];
             dimensions: components["schemas"]["ErrorDimension"][];
             /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */

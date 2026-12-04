@@ -10587,7 +10587,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ErrorKill'
-          description: 同一个命名空间里，最近一次终止落在这段时间的容器
+          description: 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空
         dimensions:
           type: array
           items:

@@ -196,7 +196,7 @@ export const insightJa: typeof insightZh = {
     "error.active": "今回は {startedAt} から始まり、この期間に {count} 回発生しています。",
     "error.quiet": "この期間には発生していません。最後は {lastAt} です。",
     "error.with_incident": "インシデント {incidentId} と同じ時間帯です。",
-    "error.kills": "同じ時間帯に同じ名前空間で {n} 個のコンテナが強制終了されました（最初は {firstAt}）。",
+    "error.kills": "同じ時間帯にこのサービスの {n} 個のコンテナが強制終了されました（最初は {firstAt}）。",
     "error.episodes": "これまでに {n} 回現れています。",
     "error.known": "既知として扱われています。",
   },

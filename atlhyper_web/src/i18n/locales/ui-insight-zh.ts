@@ -197,7 +197,7 @@ export const insightZh = {
     "error.active": "这一回从 {startedAt} 开始，这段时间出现了 {count} 次。",
     "error.quiet": "这段时间没有出现，最近一次是 {lastAt}。",
     "error.with_incident": "和事件 {incidentId} 同时。",
-    "error.kills": "同一段时间同一个命名空间有 {n} 个容器被终止，第一次在 {firstAt}。",
+    "error.kills": "同一段时间这个服务有 {n} 个容器被终止，第一次在 {firstAt}。",
     "error.episodes": "它一共出现过 {n} 回。",
     "error.known": "有人把它标成了已知。",
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
