@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SearchHit } from "@/api/search";
 import { hitHref, hitSubtitle, type SearchCopy } from "./search-hits";
 
-const copy: SearchCopy = { service: "服务 · {namespace}", pod: "Pod · {namespace} · {status}", node: "节点", nodeNotReady: "节点 · 没有就绪", workload: "{kind} · {namespace}", ingress: "入口域名", incident: "事件 · {state}" };
+const copy: SearchCopy = { service: "服务 · {namespace}", pod: "Pod · {namespace} · {status}", node: "节点", nodeNotReady: "节点 · 没有就绪", workload: "{kind} · {namespace}", ingress: "入口域名", incident: "事件 · {state}", error: "错误 · {service} · {operation}" };
 const hit = (h: Partial<SearchHit>): SearchHit => ({ kind: "pod", entity: { resourceKind: "", namespace: "", name: "", id: "" }, label: "", subtitle: { code: "pod", params: {} }, tone: "", ...h });
 const label = {
   state: (s: string) => (s === "incident" ? "进行中" : s),
@@ -14,6 +14,7 @@ describe("search-hits", () => {
   it("按种类生成地址", () => {
     expect(hitHref(hit({ kind: "workload", entity: { resourceKind: "statefulset", namespace: "data", name: "db", id: "" } }))).toContain("/infra/resources/statefulset?open=data%2Fdb");
     expect(hitHref(hit({ kind: "incident", entity: { resourceKind: "", namespace: "", name: "", id: "inc-1" } }))).toContain("/incidents/inc-1");
+    expect(hitHref(hit({ kind: "error", entity: { resourceKind: "", namespace: "shop", name: "checkout", id: "0123456789abcdef" } }))).toContain("/errors/0123456789abcdef");
     expect(hitHref(hit({ kind: "ingress", entity: { resourceKind: "", namespace: "", name: "shop.example.com", id: "" } }))).toContain("/slo?host=shop.example.com");
   });
   it("第二行", () => {

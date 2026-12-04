@@ -262,6 +262,7 @@ type QueryServiceDeps struct {
 	PodSeries          chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
 	ProbeSeries        chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
 	RuntimeSeries      chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
+	ErrorGroups        ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
 	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 }
 
@@ -288,6 +289,9 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery
 	q.SearchQuery = NewSearchQuery(deps.Store, deps.AIOpsEngine)
+	if deps.ErrorGroups != nil {
+		q.SearchQuery.SetErrorSource(deps.ErrorGroups)
+	}
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo

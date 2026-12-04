@@ -4641,10 +4641,10 @@ export interface components {
         SearchResult: {
             truncated: boolean;
             /** @description 这次没搜到的那几类（读失败）；其余照常给 */
-            unavailable: ("resources" | "incidents")[];
+            unavailable: ("resources" | "incidents" | "errors")[];
             hits: {
                 /** @enum {string} */
-                kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                kind: "service" | "pod" | "node" | "workload" | "ingress" | "incident" | "error";
                 entity: {
                     /** @description 工作负载与 Pod 的 K8s 类型（小写）；其它为空串 */
                     resourceKind: string;
@@ -4656,7 +4656,7 @@ export interface components {
                 label: string;
                 subtitle: {
                     /** @enum {string} */
-                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident";
+                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident" | "error";
                     params: {
                         [key: string]: string;
                     };

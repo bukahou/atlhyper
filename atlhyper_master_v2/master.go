@@ -291,6 +291,7 @@ func NewMaster() (*Master, error) {
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
+		ErrorGroups:        errorGroups,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,

@@ -24,8 +24,17 @@ const searchIncidentWindow = 300
 // SearchQuery ⌘K 搜索（满足 service.QuerySearch）
 type SearchQuery struct {
 	store       datahub.Store
-	aiopsEngine aiops.Engine // 可为 nil：不搜事件
+	aiopsEngine aiops.Engine      // 可为 nil：不搜事件
+	errors      ErrorSearchSource // 可为 nil：不搜错误
 }
+
+// ErrorSearchSource 库里记着的错误种类（errorgroups.Service 满足）
+type ErrorSearchSource interface {
+	SearchCandidates(ctx context.Context, clusterID string) ([]model.ErrorGroupBrief, error)
+}
+
+// SetErrorSource 接上错误种类：⌘K 也搜错误
+func (q *SearchQuery) SetErrorSource(src ErrorSearchSource) { q.errors = src }
 
 // NewSearchQuery 创建 SearchQuery
 func NewSearchQuery(store datahub.Store, engine aiops.Engine) *SearchQuery {
@@ -78,6 +87,24 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 				Label: inc.SubjectName, Subtitle: subtitle("incident", "id", inc.ID, "state", string(inc.State), "severity", inc.Severity), Tone: incidentTone(inc)}
 			add(inc.ID, h)
 			add(inc.SubjectName, h)
+		}
+	}
+	if q.errors != nil {
+		groups, err := q.errors.SearchCandidates(ctx, clusterID)
+		if err != nil {
+			searchLog.Warn("搜索读错误种类失败，错误这一类没搜", "cluster", clusterID, "err", err)
+			unavailable = append(unavailable, model.SearchSourceErrors)
+		}
+		for _, g := range groups {
+			label := g.Type
+			if label == "" {
+				label = g.Operation
+			}
+			h := model.SearchHit{Kind: model.SearchError, Entity: model.SearchEntity{ID: g.Fingerprint, Namespace: g.Namespace, Name: g.Service},
+				Label: label, Subtitle: subtitle("error", "service", g.Service, "operation", g.Operation)}
+			add(g.Type, h)
+			add(g.Operation, h)
+			add(g.Service, h)
 		}
 	}
 	out := rankHits(hits, limit)
@@ -166,7 +193,7 @@ func matchScore(name, needle string) int {
 var toneRank = map[string]int{"crit": 0, "warn": 1, "": 2}
 
 // kindRank 同分同状态时的种类顺序：活着的对象在前，事件在后（进行中的事件有 tone，已经靠状态排到前面）
-var kindRank = map[string]int{model.SearchService: 0, model.SearchWorkload: 1, model.SearchPod: 2, model.SearchNode: 3, model.SearchIngress: 4, model.SearchIncident: 5}
+var kindRank = map[string]int{model.SearchService: 0, model.SearchWorkload: 1, model.SearchPod: 2, model.SearchNode: 3, model.SearchIngress: 4, model.SearchIncident: 5, model.SearchError: 6}
 
 // rankHits 同一对象匹配多次（事件按编号和名字）只留分高的；排序后截到 limit
 func rankHits(hits []scoredHit, limit int) *model.SearchResult {

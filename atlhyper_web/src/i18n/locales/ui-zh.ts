@@ -184,7 +184,7 @@ export const uiZh = {
     searchNone: "没有找到匹配的对象",
     searchTooLong: "搜索词太长了，缩短一些再搜",
     searchPartial: "{what}这一类暂时没搜到（读取失败），其余结果照常",
-    searchSources: { resources: "集群资源", incidents: "事件" } as Record<string, string>,
+    searchSources: { resources: "集群资源", incidents: "事件", errors: "错误" } as Record<string, string>,
     more: "还有更多，输入得更具体一些",
     subtitle: {
       service: "服务 · {namespace}",
@@ -194,6 +194,7 @@ export const uiZh = {
       workload: "{kind} · {namespace}",
       ingress: "入口域名",
       incident: "事件 · {state}",
+      error: "错误 · {service} · {operation}",
     },
   },
   notify: {

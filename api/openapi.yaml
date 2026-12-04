@@ -10152,7 +10152,7 @@ components:
           description: 这次没搜到的那几类（读失败）；其余照常给
           items:
             type: string
-            enum: [resources, incidents]
+            enum: [resources, incidents, errors]
         hits:
           type: array
           items:
@@ -10162,7 +10162,7 @@ components:
             properties:
               kind:
                 type: string
-                enum: [service, pod, node, workload, ingress, incident]
+                enum: [service, pod, node, workload, ingress, incident, error]
               entity:
                 type: object
                 additionalProperties: false
@@ -10187,7 +10187,7 @@ components:
                 properties:
                   code:
                     type: string
-                    enum: [service, pod, node, workload, ingress, incident]
+                    enum: [service, pod, node, workload, ingress, incident, error]
                   params:
                     type: object
                     additionalProperties:

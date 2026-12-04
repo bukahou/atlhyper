@@ -238,3 +238,12 @@ type ErrorCountSeries struct {
 	StepSeconds int
 	Buckets     []int64
 }
+
+// ErrorGroupBrief 一种错误的名目（⌘K 搜索用：库里记着的，不查次数）
+type ErrorGroupBrief struct {
+	Fingerprint string
+	Service     string
+	Namespace   string
+	Type        string
+	Operation   string
+}

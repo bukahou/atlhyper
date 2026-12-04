@@ -12,6 +12,7 @@ const (
 	SearchWorkload = "workload"
 	SearchIngress  = "ingress"
 	SearchIncident = "incident"
+	SearchError    = "error" // 一种错误（Entity.ID 是指纹）
 )
 
 // 搜索词长度、条数
@@ -63,4 +64,5 @@ type SearchResult struct {
 const (
 	SearchSourceResources = "resources"
 	SearchSourceIncidents = "incidents"
+	SearchSourceErrors    = "errors"
 )

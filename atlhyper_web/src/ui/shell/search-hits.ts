@@ -14,9 +14,10 @@ export interface SearchCopy {
   workload: string;
   ingress: string;
   incident: string;
+  error: string;
 }
 
-const ICON: Record<SearchHit["kind"], IconName> = { service: "svc", pod: "chip", node: "server", workload: "graph", ingress: "globe", incident: "alert" };
+const ICON: Record<SearchHit["kind"], IconName> = { service: "svc", pod: "chip", node: "server", workload: "graph", ingress: "globe", incident: "alert", error: "err" };
 
 export function hitHref(h: SearchHit): string {
   const e = h.entity;
@@ -32,6 +33,8 @@ export function hitHref(h: SearchHit): string {
       return paths.slo(e.name);
     case "incident":
       return paths.incident(e.id);
+    case "error":
+      return paths.error(e.id);
   }
 }
 
