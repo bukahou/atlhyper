@@ -1,7 +1,6 @@
 package query
 
 import (
-	"math"
 	"sort"
 	"strings"
 
@@ -30,8 +29,8 @@ func abnormalMetrics(b *aiops.EntityBaseline) []model.ServiceAbnormalMetric {
 	return out
 }
 
-// metricRanges 这个服务每项有基线的指标平时的范围：基线 ± AnomalyThreshold·σ（引擎判异常用的同一个阈值），
-// 换成显示单位、下限不低于 0；前 ColdStartMinCount 个点只学习，标 learning
+// metricRanges 这个服务每项有基线的指标平时的范围（aiops.UsualRangeOf：与异常检测同一个 k、σ 有下限，方案的成功条件也用它），
+// 换成显示单位；前 ColdStartMinCount 个点只学习，标 learning
 func metricRanges(b *aiops.EntityBaseline) []model.ServiceMetricRange {
 	out := []model.ServiceMetricRange{}
 	if b == nil {
@@ -41,16 +40,35 @@ func metricRanges(b *aiops.EntityBaseline) []model.ServiceMetricRange {
 		if s == nil {
 			continue
 		}
-		unit, scale := metricUnit(s.MetricName)
-		spread := aiops.AnomalyThreshold * math.Sqrt(math.Max(s.Variance, 0))
-		out = append(out, model.ServiceMetricRange{
-			Metric: s.MetricName, Unit: unit,
-			Baseline: round2(s.EMA * scale), Low: round2(math.Max(s.EMA-spread, 0) * scale), High: round2((s.EMA + spread) * scale),
-			Learning: s.Count <= aiops.ColdStartMinCount, Samples: s.Count, LearnAfter: aiops.ColdStartMinCount,
-		})
+		out = append(out, metricRange(s))
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Metric < out[j].Metric })
 	return out
+}
+
+// metricRange 一项指标平时的范围，换成显示单位
+func metricRange(s *aiops.BaselineState) model.ServiceMetricRange {
+	unit, scale := metricUnit(s.MetricName)
+	r := aiops.UsualRangeOf(s)
+	return model.ServiceMetricRange{
+		Metric: s.MetricName, Unit: unit,
+		Baseline: round2(r.EMA * scale), Low: round2(r.Low * scale), High: round2(r.High * scale),
+		Learning: r.Learning, Samples: r.Samples, LearnAfter: aiops.ColdStartMinCount,
+	}
+}
+
+// metricBand 一项指标平时的范围（画在曲线上的带）；基线里没有这项时为 nil
+func metricBand(b *aiops.EntityBaseline, metric string) *model.ServiceMetricRange {
+	if b == nil {
+		return nil
+	}
+	for _, s := range b.States {
+		if s != nil && s.MetricName == metric {
+			r := metricRange(s)
+			return &r
+		}
+	}
+	return nil
 }
 
 func metricUnit(name string) (unit string, scale float64) {

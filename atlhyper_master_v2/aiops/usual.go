@@ -1,0 +1,43 @@
+package aiops
+
+import "math"
+
+// 平时范围的 σ 下限：基线从没波动过（σ≈0）时范围会收成一条线，任何一点抖动都算出了范围
+const (
+	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例
+	UsualSigmaFloorRatio = 0.05
+	// UsualErrorRateSigmaFloor 链路错误率（0–1 的比例）的 σ 至少这么多：错误率平时常是 0
+	UsualErrorRateSigmaFloor = 0.005
+	// UsualIngressErrorRateSigmaFloor 入口错误率（0–100 的百分数）的 σ 至少这么多，与链路错误率同一个下限
+	UsualIngressErrorRateSigmaFloor = UsualErrorRateSigmaFloor * 100
+)
+
+// UsualRange 一项指标平时的范围（引擎内部单位）
+type UsualRange struct {
+	EMA  float64
+	Low  float64 // 不低于 0
+	High float64
+	// Learning 点数还不够（前 ColdStartMinCount 个点只学习不判异常），范围仅供参考
+	Learning bool
+	Samples  int64
+}
+
+// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k），σ 按指标取下限
+func UsualRangeOf(st *BaselineState) UsualRange {
+	sigma := math.Max(math.Sqrt(math.Max(st.Variance, 0)), usualSigmaFloor(st.MetricName, st.EMA))
+	spread := AnomalyThreshold * sigma
+	return UsualRange{
+		EMA: st.EMA, Low: math.Max(st.EMA-spread, 0), High: st.EMA + spread,
+		Learning: st.Count <= int64(ColdStartMinCount), Samples: st.Count,
+	}
+}
+
+func usualSigmaFloor(metric string, ema float64) float64 {
+	switch metric {
+	case "apm_error_rate":
+		return UsualErrorRateSigmaFloor
+	case "error_rate":
+		return UsualIngressErrorRateSigmaFloor
+	}
+	return UsualSigmaFloorRatio * math.Abs(ema)
+}
