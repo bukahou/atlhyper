@@ -104,3 +104,18 @@ func TestBuild_Insight(t *testing.T) {
 		t.Errorf("没接入时没有结论：%+v", none.Insight)
 	}
 }
+
+// 行数到了上限截掉了更早的：页面要能写出「只画了 … 以后的」
+func TestBuild_Truncated(t *testing.T) {
+	from := t0.Add(30 * time.Minute)
+	data := &apm.RuntimeData{StepSeconds: 60, Language: apm.RuntimeLangGo, Pods: []string{"p1"},
+		Series: []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 40, 41)}, TruncatedFrom: &from}
+	r := Build(data, 1, t0, t0.Add(time.Hour))
+	if r.TruncatedFrom == nil || *r.TruncatedFrom != from.Format(time.RFC3339) {
+		t.Errorf("截断要标出从哪一格起：%v", r.TruncatedFrom)
+	}
+	data.TruncatedFrom = nil
+	if r := Build(data, 1, t0, t0.Add(time.Hour)); r.TruncatedFrom != nil {
+		t.Errorf("没截断时为 null：%v", *r.TruncatedFrom)
+	}
+}

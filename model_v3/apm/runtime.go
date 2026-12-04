@@ -114,7 +114,9 @@ func (p RuntimePoolNow) Saturated() bool {
 type RuntimeData struct {
 	StepSeconds int               `json:"stepSeconds"`
 	Language    string            `json:"language"` // go / jvm；都没有时为空串
-	Pods        []string          `json:"pods"`     // 在上报的 Pod
-	Series      []RuntimeSeries   `json:"series"`
+	Pods        []string          `json:"pods"`     // 时间窗终点时还在上报的 Pod
+	Series      []RuntimeSeries   `json:"series"`   // 每格合计这一格末尾同时在报的 Pod
 	Quantiles   []RuntimeQuantile `json:"quantiles"`
+	// TruncatedFrom 行数到了上限时截掉了更早的，曲线从这一格起；没截为 nil
+	TruncatedFrom *time.Time `json:"truncatedFrom,omitempty"`
 }

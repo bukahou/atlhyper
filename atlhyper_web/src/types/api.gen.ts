@@ -5366,11 +5366,17 @@ export interface components {
             since: string;
         };
         RuntimePods: {
+            /** @description 时间窗终点时还在上报的 Pod（先后出现过、已经不在了的不算） */
             reporting: number;
             /** @description 这个服务的 Pod（按服务名对应规则认，服务闲下来时按 Agent 记下的最近 7 天的对应）；读不到快照时为 0 */
             total: number;
         };
         ServiceRuntime: {
+            /**
+             * Format: date-time
+             * @description 数据太多截掉了更早的：曲线从这一刻起（截的是最早的，最新的点都在）；没截为 null
+             */
+            truncatedFrom: string | null;
             /** @description 顶上那句结论（代码 + 参数）；没接入时为 null */
             insight: components["schemas"]["Insight"] | null;
             instrumented: boolean;
