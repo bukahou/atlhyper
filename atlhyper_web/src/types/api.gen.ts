@@ -4095,6 +4095,16 @@ export interface components {
             exhaustHours: number;
         };
         SLOV2SLODomainsResponseV2: {
+            /**
+             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+             * @enum {string}
+             */
+            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            /**
+             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
+             * @enum {string}
+             */
+            windowNote: "" | "rounded" | "custom";
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
@@ -12237,8 +12247,14 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description SLO 窗口（不给 = 24h） */
+                /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
                 time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;

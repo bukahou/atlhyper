@@ -24,6 +24,7 @@ func (q domainsQuery) GetSLODomains(context.Context, string, string) (*model.SLO
 func TestDomainsV2_MatchesSpec(t *testing.T) {
 	var resp model.SLODomainsResponseV2
 	contract.Fill(&resp)
+	resp.Window = "24h"
 	for i := range resp.Domains {
 		d := &resp.Domains[i]
 		d.Status = "warning"

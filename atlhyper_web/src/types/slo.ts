@@ -135,6 +135,10 @@ export interface DomainSLOListResponseV2 {
   summary: SLOSummary;
   /** 改目标时可选的滚动窗口天数（后端给，与保存时的校验同一份） */
   windowOptions?: number[];
+  /** 这次统计用的那一档窗口（页面其余 SLO 查询都用它） */
+  window: string;
+  /** 顶栏的时间范围对不上时怎么换的：rounded / custom，对得上为空串 */
+  windowNote: "" | "rounded" | "custom";
 }
 
 // ==================== 延迟分布 API 类型 ====================
@@ -194,7 +198,11 @@ export interface SLOLatencyParams {
 // API 请求参数
 export interface SLODomainsParams {
   clusterId?: string;
-  timeRange?: string;  // 查看范围：1h | 6h | 24h | 3d | 7d（不影响 SLO 目标窗口）
+  timeRange?: string;  // 直接指定一档：1h | 6h | 24h | 3d | 7d（不影响 SLO 目标窗口）
+  /** 顶栏的时间范围（后端换成能盖住它的一档，并在 windowNote 说明） */
+  since?: string;
+  from?: string;
+  to?: string;
 }
 
 export interface SLODomainHistoryParams {

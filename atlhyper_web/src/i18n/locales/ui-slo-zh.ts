@@ -7,6 +7,7 @@ export const sloZh = {
   desc: "每个对外入口答应用户的服务质量，和现在做到了多少。",
   window: "统计窗口：{window}",
   windows: { "1h": "最近 1 小时", "6h": "最近 6 小时", "24h": "最近 24 小时", "3d": "最近 3 天", "7d": "最近 7 天" } as Record<string, string>,
+  windowNote: { rounded: "SLO 没有正好这么长的统计窗口，这里显示的是{window}。", custom: "你选的时段这里用不了（SLO 只统计到现在为止），这里显示的是{window}。" } as Record<string, string>,
   stats: {
     passing: "达标",
     passingNote: "{total} 个入口",

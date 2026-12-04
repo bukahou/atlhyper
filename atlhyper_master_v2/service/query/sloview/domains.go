@@ -320,6 +320,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	withBars(domainResponses, otel, time.Now())
 
 	resp := model.SLODomainsResponseV2{
+		Window:        timeRange,
 		WindowOptions: model.SLOWindowOptions,
 		Domains:       domainResponses,
 		Summary: model.SLOSummary{

@@ -27,7 +27,7 @@ export function sloInsightQuery(clusterId: string, window: string) {
     queryFn: async ({ signal }) => (await getInsight("slo", clusterId, undefined, signal, window)).data,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
-    enabled: clusterId !== "",
+    enabled: clusterId !== "" && window !== "",
   });
 }
 

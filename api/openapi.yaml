@@ -3082,7 +3082,10 @@ paths:
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
-      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      - {name: time_range, in: query, description: SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      - {name: since, in: query, description: 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的）, schema: {type: string}}
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
       responses:
         '200':
           description: 成功
@@ -8935,8 +8938,16 @@ components:
     SLOV2SLODomainsResponseV2:
       type: object
       additionalProperties: false
-      required: [domains, summary, windowOptions]
+      required: [domains, summary, windowOptions, window, windowNote]
       properties:
+        window:
+          type: string
+          enum: [1h, 6h, 24h, 3d, 7d]
+          description: 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+        windowNote:
+          type: string
+          enum: ['', rounded, custom]
+          description: 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
         domains:
           type: array
           items:

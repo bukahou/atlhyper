@@ -201,6 +201,8 @@ export const sloKeys = {
   /** window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），不是任意时间范围 */
   domains: (clusterId: string, window: string) =>
     ["slo", "domains", { clusterId, window }] as const,
+  /** 按顶栏的时间范围取（后端选窗口） */
+  domainsForRange: (clusterId: string, range: TimeRangeParams) => ["slo", "domains-range", { clusterId, ...range }] as const,
   domainHistory: (clusterId: string, host: string, window: string) =>
     ["slo", "domain-history", { clusterId, host, window }] as const,
   latency: (clusterId: string, domain: string, window: string) =>

@@ -33,7 +33,7 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	timeRange, err := sloWindowParam(r)
+	timeRange, _, err := sloWindowParam(r)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return
