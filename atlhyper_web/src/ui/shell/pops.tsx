@@ -38,6 +38,7 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
   const { clusterId } = useCurrentCluster();
   const setCurrent = useClusterStore((st) => st.setCurrentCluster);
   const clusters = useQuery(clusterListQuery());
+  const can = useCan();
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.clusterTitle}</h3>
@@ -64,7 +65,8 @@ export function ClusterPop({ anchor, onClose }: PopProps) {
         </button>
       ))}
       {clusters.data?.length === 0 && <p className="xs mut2">{s.clusterNone}</p>}
-      <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>
+      {/* 管理入口要 clusters.manage；没有的人不给链接（进去也只是演示数据） */}
+      {can("clusters.manage") && <UiLink className="pl" href={paths.settings("clusters")} onClick={onClose}>{s.clusterManage}</UiLink>}
     </Popover>
   );
 }
