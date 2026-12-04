@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -11,8 +12,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/metrics"
+	slomodel "AtlHyper/model_v3/slo"
 )
 
 // FigureToolName 在回答里放图的工具
@@ -27,18 +32,23 @@ type figureParams struct {
 	Kind       string `json:"kind" jsonschema:"chain = 一起事件的故障链；series = 一个对象最近 1 小时的一条曲线；trace = 一条链路的瀑布图"`
 	TraceID    string `json:"trace_id,omitempty" jsonschema:"kind = trace 时必填：链路的 traceId（从 query_traces 的结果里取）"`
 	IncidentID string `json:"incident_id,omitempty" jsonschema:"kind = chain 时必填：事件编号"`
-	Metric     string `json:"metric,omitempty" jsonschema:"kind = series 时必填：node.memory / node.cpu（节点）或 service.p95（服务）"`
-	EntityKey  string `json:"entity_key,omitempty" jsonschema:"kind = series 时必填：实体键 namespace/type/name（节点是 _cluster/node/<名字> 或 /node/<名字>）"`
+	Metric     string `json:"metric,omitempty" jsonschema:"kind = series 时必填：node.memory / node.cpu（节点）、service.p95（服务）、pod.memory（Pod）或 slo.error_rate（入口）"`
+	EntityKey  string `json:"entity_key,omitempty" jsonschema:"kind = series 时必填：实体键 namespace/type/name（节点是 _cluster/node/<名字> 或 /node/<名字>；Pod 是 <命名空间>/pod/<名字>；入口是 <命名空间>/ingress/<后端服务名>，也可以直接给域名）"`
 }
 
 // 每种图看的权限：与网关上读同一份数据的接口一致
 var figurePermissions = map[string]string{
-	"chain":       toolkit.PermAIOpsRead,
-	"trace":       toolkit.PermTracesRead,
-	"node.memory": PermMetricsRead,
-	"node.cpu":    PermMetricsRead,
-	"service.p95": PermAPMSummaryRead,
+	"chain":          toolkit.PermAIOpsRead,
+	"trace":          toolkit.PermTracesRead,
+	"node.memory":    PermMetricsRead,
+	"node.cpu":       PermMetricsRead,
+	"service.p95":    PermAPMSummaryRead,
+	"pod.memory":     PermMetricsRead,
+	"slo.error_rate": toolkit.PermSLORead,
 }
+
+// figureWindow 曲线画多长（与快照里每分钟一点的预聚合同样长）
+const figureWindow = time.Hour
 
 // 图与网关共用的权限名（toolkit 里没有的两个）
 const (
@@ -53,12 +63,15 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 			if p.Kind == model.FigureKindChain {
 				return incidentRef(p.IncidentID)
 			}
+			if _, typ, name := aiops.SplitEntityKey(p.EntityKey); typ == "" && p.Metric == "slo.error_rate" && name != "" {
+				return []toolkit.Ref{{Kind: toolkit.RefIngress, Name: name}} // 直接给了域名
+			}
 			return entityKeyRef(p.EntityKey)
 		},
-		Description: "在回答里放一张图给用户看（故障链、一条曲线或一条链路的瀑布图），数据由系统取好直接显示，你只会收到一句确认。" +
+		Description: "在回答里放一张图给用户看（故障链、最近 1 小时的一条曲线或一条链路的瀑布图），数据由系统取好直接显示，你只会收到一句确认。" +
 			"需要让用户看到「怎么传过来的」「什么时候开始变的」「慢在哪一段」时用，每个回答最多放两三张。",
 		Permission:  toolkit.PermAIOpsRead,
-		Permissions: []string{toolkit.PermAIOpsRead, toolkit.PermTracesRead, PermMetricsRead, PermAPMSummaryRead},
+		Permissions: []string{toolkit.PermAIOpsRead, toolkit.PermTracesRead, PermMetricsRead, PermAPMSummaryRead, toolkit.PermSLORead},
 		PermissionFor: func(p figureParams) string {
 			switch p.Kind {
 			case model.FigureKindChain:
@@ -73,7 +86,7 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 		},
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["kind"].Enum = []any{model.FigureKindChain, model.FigureKindSeries, model.FigureKindTrace}
-			s.Properties["metric"].Enum = []any{"node.memory", "node.cpu", "service.p95"}
+			s.Properties["metric"].Enum = []any{"node.memory", "node.cpu", "service.p95", "pod.memory", "slo.error_rate"}
 		},
 		Handler: func(ctx context.Context, clusterID string, p figureParams) (string, error) {
 			switch p.Kind {
@@ -87,7 +100,7 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 				}
 				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了事件 %s 的故障链（%d 环）", p.IncidentID, len(c.Lanes)), model.Figure{Kind: model.FigureKindChain, Chain: c})
 			case model.FigureKindSeries:
-				s, err := figureSeries(snaps, clusterID, p.Metric, p.EntityKey)
+				s, err := figureSeries(ctx, snaps, d.Pods, clusterID, p.Metric, p.EntityKey, time.Now())
 				if err != nil {
 					return "", err
 				}
@@ -110,10 +123,33 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 	})
 }
 
-// figureSeries 从快照里每分钟的预聚合取一条曲线
-func figureSeries(snaps SnapshotReader, clusterID, metric, entityKey string) (*model.FigureSeries, error) {
+// figureSeries 最近 1 小时、每分钟一点的一条曲线：节点、服务、入口取快照里的预聚合，Pod 内存经 Agent 取 kubelet 统计
+func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReader, clusterID, metric, entityKey string, now time.Time) (*model.FigureSeries, error) {
 	if metric == "" || entityKey == "" {
 		return nil, fmt.Errorf("%w：kind = series 要给 metric 与 entity_key", toolkit.ErrInvalidParams)
+	}
+	ns, typ, name := aiops.SplitEntityKey(entityKey)
+	out := &model.FigureSeries{Metric: metric, Entity: model.ChainEntity{Key: entityKey, Kind: typ, Namespace: ns, Name: name}, Points: []model.FigurePoint{}}
+	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+	if metric == "pod.memory" {
+		if pods == nil {
+			return nil, fmt.Errorf("Pod 的资源曲线没有接上")
+		}
+		end := now.UTC().Truncate(time.Minute)
+		v, err := pods.PodSeries(ctx, clusterID, ns, name, metrics.PodMetricMemory, podmetrics.Window{From: end.Add(-figureWindow), To: end, Step: time.Minute})
+		if err != nil {
+			return nil, err
+		}
+		out.Unit = model.PodUnitBytes
+		if v != nil {
+			for _, p := range v.Points {
+				out.Points = append(out.Points, model.FigurePoint{At: p.At, Value: p.Max})
+			}
+		}
+		if len(out.Points) == 0 {
+			return nil, fmt.Errorf("最近 1 小时没有 %s 的内存数据（没采到 kubelet 统计）", entityKey)
+		}
+		return out, nil
 	}
 	snap, err := snaps.GetSnapshot(clusterID)
 	if err != nil {
@@ -122,9 +158,6 @@ func figureSeries(snaps SnapshotReader, clusterID, metric, entityKey string) (*m
 	if snap == nil || snap.OTel == nil {
 		return nil, fmt.Errorf("集群 %s 还没有指标数据", clusterID)
 	}
-	ns, typ, name := aiops.SplitEntityKey(entityKey)
-	out := &model.FigureSeries{Metric: metric, Entity: model.ChainEntity{Key: entityKey, Kind: typ, Namespace: ns, Name: name}, Points: []model.FigurePoint{}}
-	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	switch metric {
 	case "node.memory", "node.cpu":
 		out.Unit = "percent"
@@ -150,11 +183,59 @@ func figureSeries(snaps SnapshotReader, clusterID, metric, entityKey string) (*m
 				out.Points = append(out.Points, model.FigurePoint{At: at(pt.Timestamp), Value: pt.P95Ms})
 			}
 		}
+	case "slo.error_rate":
+		out.Unit = "percent"
+		backends := map[string]bool{}
+		if typ == "ingress" {
+			backends[slomodel.ServiceKey(ns, name)] = true
+		} else { // 直接给了域名：这个域名背后的各后端，同一分钟按请求量加权
+			out.Entity = model.ChainEntity{Key: entityKey, Kind: "ingress", Name: entityKey, Host: entityKey}
+			for _, ts := range snap.OTel.SLOTimeSeries {
+				if slices.Contains(snap.HostsOf(ts.ServiceName), entityKey) {
+					backends[ts.ServiceName] = true
+				}
+			}
+		}
+		out.Points = weightedErrorRate(snap.OTel.SLOTimeSeries, backends)
 	}
 	if len(out.Points) == 0 {
 		return nil, fmt.Errorf("快照里没有 %s 的 %s（最近 1 小时）", entityKey, metric)
 	}
 	return out, nil
+}
+
+// weightedErrorRate 几个后端每分钟的错误率按请求量加权成一条（一个后端时就是它自己）
+func weightedErrorRate(series []cluster.SLOServiceTimeSeries, backends map[string]bool) []model.FigurePoint {
+	type acc struct{ errs, rps float64 }
+	byMinute := map[time.Time]*acc{}
+	for _, ts := range series {
+		if !backends[ts.ServiceName] {
+			continue
+		}
+		for _, p := range ts.Points {
+			a := byMinute[p.Timestamp]
+			if a == nil {
+				a = &acc{}
+				byMinute[p.Timestamp] = a
+			}
+			a.errs += p.ErrorRate * p.RPS
+			a.rps += p.RPS
+		}
+	}
+	times := make([]time.Time, 0, len(byMinute))
+	for t := range byMinute {
+		times = append(times, t)
+	}
+	slices.SortFunc(times, func(a, b time.Time) int { return a.Compare(b) })
+	out := make([]model.FigurePoint, 0, len(times))
+	for _, t := range times {
+		v := 0.0
+		if a := byMinute[t]; a.rps > 0 {
+			v = a.errs / a.rps
+		}
+		out = append(out, model.FigurePoint{At: t.UTC().Format(time.RFC3339), Value: v})
+	}
+	return out
 }
 
 // traceDetail 经 Agent 取一条链路（已按瀑布图排好）

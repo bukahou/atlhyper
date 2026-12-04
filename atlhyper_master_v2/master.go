@@ -23,6 +23,7 @@ import (
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/chainsource"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
@@ -258,6 +259,7 @@ func NewMaster() (*Master, error) {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
+	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
 	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
 	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{
@@ -293,6 +295,10 @@ func NewMaster() (*Master, error) {
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
 		ActionPlanRepo:  db.ActionPlans,
+
+		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
+		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: chainsource.NewAgentEvidenceReader(agentQueries),
+			Profiles: profileSvc, Rightsizing: capacitySvc},
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
@@ -450,6 +456,8 @@ func NewMaster() (*Master, error) {
 		Events:    db.Event,
 		Changes:   svc,
 		Chains:    svc,
+		Pods:      podMetrics,
+		SLORoutes: svc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})

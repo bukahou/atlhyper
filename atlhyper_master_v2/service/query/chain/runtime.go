@@ -22,7 +22,8 @@ var runtimeMetric = map[string]struct{ unified, unit string }{
 	"db_pool_saturated":  {apm.RuntimePoolUsed, "count"},
 }
 
-// WithRuntime 有运行时异常信号的服务，在它的服务行下面加一行「运行时」：画最早出问题的那一项，起点取那项信号的首次时间。
+// WithRuntime 有运行时异常信号的服务，在它的服务行下面加一行「运行时」：画最早出问题的那一项，起点取那项信号的首次时间，
+// 与其它环一样算比源头晚多久。
 // reader 为 nil 时只排出这一行、不取曲线（取一环的证据时用）
 func WithRuntime(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, reader RuntimeSeriesReader, now time.Time) {
 	if len(c.Timestamps) == 0 {
@@ -52,6 +53,7 @@ func WithRuntime(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 		i := int(t.Sub(times[0]) / step)
 		return &i
 	}
+	rootAt, hasRoot := rootOnset(signals, detail.RootCause)
 	var out []model.ChainLane
 	for _, l := range c.Lanes {
 		out = append(out, l)
@@ -60,11 +62,16 @@ func WithRuntime(ctx context.Context, c *model.IncidentChain, detail *aiops.Inci
 			continue
 		}
 		key := aiops.EntityKey(l.Entity.Namespace, "runtime", l.Entity.Name)
+		// 所属服务就是源头、且这项运行时信号就是它最早的信号：源头的问题就从运行时开始
+		role := model.ChainRolePropagated
+		if l.Entity.Key == detail.RootCause && hasRoot && !sig.FirstSeen.After(rootAt) {
+			role = model.ChainRoleRoot
+		}
 		lane := model.ChainLane{
 			Key: "lane-" + key, Type: "runtime",
 			Entity: model.ChainEntity{Key: key, Kind: "runtime", Namespace: l.Entity.Namespace, Name: l.Entity.Name},
-			Values: make([]*float64, len(times)), Role: model.ChainRolePropagated, Marks: []model.ChainMark{}, Status: "ok",
-			OnsetIndex: index(sig.FirstSeen),
+			Values: make([]*float64, len(times)), Role: role, Marks: []model.ChainMark{}, Status: "ok",
+			OnsetIndex: index(sig.FirstSeen), DelayFromRootSeconds: delaySince(sig.FirstSeen, rootAt, hasRoot),
 		}
 		if reader != nil {
 			fillRuntime(ctx, &lane, detail.ClusterID, sig.Metric, reader, times[0], times[len(times)-1].Add(step), index)

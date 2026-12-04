@@ -7,6 +7,8 @@ import type { AnswerFigure, ChatRefs, Message, StreamNotice, StreamSegment } fro
 export interface ThreadStep {
   callId: string;
   tool: string;
+  /** 这一步看的是什么对象（后端给）；没有为空串 */
+  target: string;
   /** 结果的开头一段；还没回来为 null */
   result: string | null;
   failed: boolean;
@@ -43,7 +45,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
     if (!cur) continue;
     if (m.role === "assistant") {
       if (m.toolCalls && m.toolCalls.length > 0) {
-        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, result: null, failed: false });
+        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, target: c.target ?? "", result: null, failed: false });
       } else if (m.content) {
         cur.answer = m.content;
         cur.refs = m.refs ?? null;
@@ -70,7 +72,7 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
     if (seg.type === "text") textByRound.set(round, (textByRound.get(round) ?? "") + (seg.content ?? ""));
     else if (seg.type === "tool_call") {
       roundsWithTools.add(round);
-      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", result: null, failed: false });
+      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", target: seg.target ?? "", result: null, failed: false });
     } else if (seg.type === "refs" && seg.refs) {
       turn.refs = seg.refs;
     } else if (seg.type === "notice" && seg.notice) {

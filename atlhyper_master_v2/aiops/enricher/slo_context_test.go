@@ -3,6 +3,7 @@ package enricher
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
@@ -18,7 +19,7 @@ func TestBuildOTelContext_SLOForAffectedService(t *testing.T) {
 	}}
 	entities := []*database.AIOpsIncidentEntity{{EntityKey: "shop/service/api"}}
 
-	_, sloCtx := buildOTelContext(otel, entities)
+	_, sloCtx := buildOTelContext(otel, entities, time.UTC)
 
 	if !strings.Contains(sloCtx, "shop/api: SuccessRate=99.50% ErrorRate=0.5000%") {
 		t.Errorf("应带上 shop/api 的 SLO 且单位不放大，实际:\n%s", sloCtx)

@@ -88,6 +88,9 @@ type Enricher struct {
 	// 后台自动触发器（可选）
 	bgTrigger *backgroundTrigger
 
+	// location 给模型的事件时间按哪个时区写（运维时区，与页面、通知同一个显示时区）；nil = UTC
+	location *time.Location
+
 	// 并发信号量：限制同时进行的后台分析数量
 	concurrencySem chan struct{}
 
@@ -150,6 +153,9 @@ func (e *Enricher) SetAnalysisToolPolicy(allow ai.PermissionCheck) {
 
 // EnableBackgroundTrigger 启用后台自动触发器
 //
+// SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
+func (e *Enricher) SetTimeZone(loc *time.Location) { e.location = loc }
+
 // location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读
 func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepository, location *time.Location) {
 	e.bgTrigger = newBackgroundTrigger(e, budgetRepo, location)

@@ -48,10 +48,10 @@ var waitLabels = []struct{ prefix, code string }{
 
 // 结论的代码
 const (
-	NoteBlockedOnDB = "profile.blocked_on_db" // {count, pct}
-	NoteBlockedMost = "profile.blocked_most"  // {function, count, pct}
-	NoteTopOwn      = "profile.top_own"       // {function, pct}
-	NoteTopLib      = "profile.top_lib"       // {function, pct}
+	NoteBlockedOnDB = model.ProfileNoteBlockedOnDB
+	NoteBlockedMost = model.ProfileNoteBlockedMost
+	NoteTopOwn      = model.ProfileNoteTopOwn
+	NoteTopLib      = model.ProfileNoteTopLib
 )
 
 // dbPackagePrefix 停在这个包里的协程算「停在数据库调用上」

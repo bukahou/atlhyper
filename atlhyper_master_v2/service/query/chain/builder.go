@@ -214,6 +214,25 @@ func withDelays(out *model.IncidentChain, onset map[string]time.Time, root strin
 	}
 }
 
+// rootOnset 源头开始出问题的时刻：根因实体最早的信号；没有时 ok 为假（Build 的 withDelays 与后加的外部、运行时行同一个起点）
+func rootOnset(signals []aiops.MemberSignal, root string) (at time.Time, ok bool) {
+	for _, s := range signals {
+		if s.EntityKey == root && (!ok || s.FirstSeen.Before(at)) {
+			at, ok = s.FirstSeen, true
+		}
+	}
+	return at, ok
+}
+
+// delaySince 起点 t 比源头晚多少秒（早为负）；没有源头起点时为 nil
+func delaySince(t time.Time, rootAt time.Time, ok bool) *int {
+	if !ok {
+		return nil
+	}
+	d := int(t.Sub(rootAt).Seconds())
+	return &d
+}
+
 func podMarks(events []cluster.Event, ns, name string, index func(time.Time) *int) []model.ChainMark {
 	marks := []model.ChainMark{}
 	for _, e := range events {

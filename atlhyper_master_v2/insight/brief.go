@@ -1,27 +1,30 @@
 package insight
 
 import (
-	"AtlHyper/common/logger"
 	"context"
 	"errors"
+	"slices"
 	"time"
+
+	"AtlHyper/common/logger"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// BriefSource 总览简报的数据（service.Query 满足）：都是总览同样权限能看到的
+// BriefSource 总览简报的数据（service.Query 满足）：除了调查结论，都是总览同样权限能看到的
 type BriefSource interface {
 	GetIncidentsOverview(ctx context.Context, clusterID string, loc *time.Location, now time.Time) (*model.IncidentsOverview, error)
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
+	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
 }
 
-// BriefBuilder 生成总览简报（网关只认它）
+// BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多一句调查定的根因
 type BriefBuilder interface {
-	Brief(ctx context.Context, clusterID string, now time.Time) (*model.OverviewBrief, error)
+	Brief(ctx context.Context, clusterID string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error)
 }
 
 var briefLog = logger.Module("Brief")
@@ -34,39 +37,71 @@ type Briefer struct {
 // NewBriefer 创建简报生成器
 func NewBriefer(src BriefSource) *Briefer { return &Briefer{src: src} }
 
-// Brief 生成简报；集群还没上报快照时返回 ErrNotReady
-func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time) (*model.OverviewBrief, error) {
-	sig, err := b.src.GetOverviewSignals(ctx, clusterID)
-	if errors.Is(err, model.ErrSnapshotNotReady) {
-		return nil, ErrNotReady
+// Brief 生成简报；集群还没上报快照时返回 ErrNotReady。各来源独立：读不到的那部分记进 Unavailable、原因记日志，其余照出
+func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, withInvestigation bool) (*model.OverviewBrief, error) {
+	var missing []string
+	failed := func(part string, err error) {
+		briefLog.Warn("简报读不到一部分，照出其余", "cluster", clusterID, "part", part, "err", err)
+		missing = append(missing, part)
 	}
-	if err != nil {
-		return nil, err
+	sig, err := b.src.GetOverviewSignals(ctx, clusterID)
+	switch {
+	case errors.Is(err, model.ErrSnapshotNotReady):
+		return nil, ErrNotReady
+	case err != nil || sig == nil:
+		if err != nil {
+			failed(model.BriefPartSignals, err)
+		}
+		sig = &model.OverviewSignals{}
 	}
 	ov, err := b.src.GetIncidentsOverview(ctx, clusterID, time.UTC, now)
 	if err != nil {
-		return nil, err
+		failed(model.BriefPartIncidents, err)
+		ov = nil
 	}
-	// 有没有事件决定整份简报说什么，读不到就失败；风险与事件详情只是补充，读不到时少那一部分，简报照出
 	risk, err := b.src.GetAIOpsClusterRisk(ctx, clusterID)
 	if err != nil {
-		briefLog.Warn("简报读集群风险失败，不带风险", "cluster", clusterID, "err", err)
+		failed(model.BriefPartRisk, err)
 		risk = nil
 	}
 	var detail *aiops.IncidentDetail
+	var finding string
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveFirst.ID); err != nil {
-			briefLog.Warn("简报读事件详情失败，不带详情", "incident", ov.ActiveFirst.ID, "err", err)
+			failed(model.BriefPartIncidentDetail, err)
 			detail = nil
 		}
+		if withInvestigation {
+			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID)
+			switch {
+			case err != nil:
+				failed(model.BriefPartInvestigation, err)
+			case inv != nil && inv.Status == model.InvestigationDone && inv.Structured:
+				finding = inv.Findings.RootCause.Statement
+			}
+		}
 	}
-	return briefOf(ov, detail, risk, sig, now), nil
+	out := briefOf(ov, detail, risk, sig, now)
+	if finding != "" && out.State == model.BriefStateIncident {
+		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentInvestigation, map[string]any{"statement": finding}))
+	}
+	if ov == nil && slices.Contains(missing, model.BriefPartIncidents) {
+		unknownBrief(out, sig)
+	}
+	if missing != nil {
+		out.Unavailable = missing
+	}
+	return out, nil
 }
 
 // briefOf 规则本身（纯函数）
 func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *aiops.ClusterRisk, sig *model.OverviewSignals, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
-	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid)}
+	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid),
+		Unavailable: []string{}}
+	if out.Basis == nil {
+		out.Basis = []string{}
+	}
 	for i, m := range grid {
 		out.Minutes[i] = m.Format(time.RFC3339)
 	}
@@ -76,6 +111,20 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *ai
 		calmBrief(out, ov, risk, sig)
 	}
 	return out
+}
+
+// unknownBrief 读不到事件汇总：不知道有没有事件，标题、徽章都不说「一切正常」（正文里其余读得到的照留）
+func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
+	out.State, out.Pill, out.Tone = model.BriefStateCalm, model.BriefPillUnknown, model.ToneWarn
+	out.Title = model.NewPhrase(CodeBriefIncidentsUnknown, nil)
+	out.Since = nil
+	body := []model.Phrase{}
+	for _, p := range out.Body {
+		if p.Code != CodeBriefQuietWeek && p.Code != CodeBriefRecentIncidents {
+			body = append(body, p)
+		}
+	}
+	out.Body = body
 }
 
 func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail) {

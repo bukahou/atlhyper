@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一次调查（/ask/{id}）：一问一答排下来——问题、查了哪些数据（每个工具与结果开头）、结论（Markdown）与「你还可以」；
+ * 一次调查（/ask/{id}）：一问一答排下来——问题、查了哪些数据（每一步查了什么、哪个对象，原始结果收起来）、结论（Markdown）与「你还可以」；
  * 右侧是最近一个回答引用的数据；
  * 正在输出时显示进行中的步骤与回答；底部可以接着问。从新建调查页跳过来时，把交过来的问题发出去（只发一次）。
  */
@@ -10,6 +10,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
+import { aiCodeMessage } from "@/lib/ai-error";
 import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -53,10 +54,23 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
             <li key={st.callId}>
               <Icon name={st.result === null ? "clock" : st.failed ? "x" : "check"} />
               <div>
-                <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
-                <span>{st.result === null ? s.running : st.failed ? s.failed : st.result}</span>
+                <b>
+                  {t.ui.ask.tools[st.tool] ?? st.tool}
+                  {st.target && <span className="mono"> · {st.target}</span>}
+                </b>
+                {st.result === null ? (
+                  <span>{s.running}</span>
+                ) : st.failed ? (
+                  <span>{s.failed}</span>
+                ) : (
+                  // 工具返回的原始内容收起来，要看再展开
+                  <details>
+                    <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
+                    <span className="xs">{st.result}</span>
+                  </details>
+                )}
               </div>
-              <em>{st.tool.split("_")[0]}</em>
+              <em>{t.ui.ask.toolSources[st.tool] ?? ""}</em>
             </li>
           ))}
         </ol>
@@ -107,7 +121,9 @@ export default function AskThreadPage() {
     const last = turns[turns.length - 1];
     turns[turns.length - 1] = { ...liveTurn(last.question, last.at, mine.segments), key: last.key };
   }
-  const error = mine?.segments.find((x) => x.type === "error")?.content;
+  // 出错按后端给的码出当前语言的说明（不显示后端那句中文兜底）
+  const errorSeg = mine?.segments.find((x) => x.type === "error");
+  const error = errorSeg ? aiCodeMessage(errorSeg.code, t.aiops.ai) : undefined;
   // 右侧「引用的数据」跟着最近一个有引用的回答
   const sideRefs = [...turns].reverse().find((x) => x.refs)?.refs ?? null;
 

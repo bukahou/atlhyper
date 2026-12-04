@@ -13019,10 +13019,10 @@ components:
       properties:
         metric:
           type: string
-          description: node.memory / node.cpu / service.p95
+          description: node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate
         unit:
           type: string
-          enum: [percent, ms]
+          enum: [percent, ms, bytes]
         entity:
           $ref: '#/components/schemas/ChainEntity'
         points:
@@ -13065,7 +13065,7 @@ components:
     AIChatToolCall:
       type: object
       additionalProperties: false
-      required: [id, name, params]
+      required: [id, name, params, target]
       properties:
         id:
           type: string
@@ -13073,6 +13073,9 @@ components:
           type: string
         params:
           type: string
+        target:
+          type: string
+          description: 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取）；参数里没有对象时为空串
     AIChatToolResult:
       type: object
       additionalProperties: false
@@ -13387,7 +13390,7 @@ components:
     EvidenceSection:
       type: object
       additionalProperties: false
-      required: [kind, title, items, rows]
+      required: [kind, title, items, rows, locked, permission]
       properties:
         kind:
           type: string
@@ -13404,6 +13407,13 @@ components:
           description: kind = kv 时的行，否则为空
           items:
             $ref: '#/components/schemas/EvidenceRow'
+        locked:
+          type: boolean
+          description: 调用人没有看这一节的权限（后端裁掉了内容，items / rows 为空）
+        permission:
+          type: string
+          enum: ['', logs.read, profiles.read]
+          description: 锁住时要的权限；没锁为空串
     EvidenceItem:
       type: object
       additionalProperties: false
@@ -13431,7 +13441,7 @@ components:
           description: 数值（带单位）；是文字时为 null
         unit:
           type: string
-          enum: ['', ms, percent, rps]
+          enum: ['', ms, percent, rps, count, bytes]
         text:
           type: string
           description: K8s 原样的文字（512Mi、OOMKilled、True）；是数值时为空串
@@ -13454,15 +13464,15 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable]
       properties:
         state:
           type: string
           enum: [incident, calm]
         pill:
           type: string
-          enum: [incident, all_clear, watch]
-          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标
+          enum: [incident, all_clear, watch, unknown]
+          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标；unknown 读不到事件汇总，不知道有没有事件
         since:
           type: string
           format: date-time
@@ -13505,6 +13515,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BriefKPI'
+        unavailable:
+          type: array
+          description: 这份简报里读不到的部分（其余照出）；都读到为空数组
+          items:
+            type: string
+            enum: [signals, incidents, risk, incident_detail, investigation]
     BriefKPI:
       type: object
       additionalProperties: false
@@ -15848,6 +15864,8 @@ components:
       - brief.incident_root
       - brief.incident_signal
       - brief.ingress_status
+      - brief.incident_investigation
+      - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents
       - brief.tightest_node
@@ -15897,6 +15915,62 @@ components:
       - why.investigation_ruled_out
       - why.investigation_open
       - why.dependency
+      - why.before_root
+      - why.external_reachable
+      - why.external_no_data
+      - evidence.query_failed
+      - evidence.no_data
+      - evidence.at
+      - evidence.probe_attempts
+      - evidence.probe_window
+      - evidence.probe_ok
+      - evidence.probe_bad_status
+      - evidence.probe_error
+      - evidence.probe_dns
+      - evidence.dns_ok
+      - evidence.dns_failed
+      - evidence.cert
+      - evidence.cert_days
+      - evidence.cert_renewing
+      - evidence.cert_none
+      - evidence.probe_phases
+      - evidence.status_split
+      - evidence.error_operations
+      - evidence.error_operation
+      - evidence.no_errors
+      - evidence.runtime_peak
+      - evidence.profile_latest
+      - evidence.profile
+      - evidence.profile_none
+      - evidence.slow_calls
+      - evidence.db_call
+      - evidence.op_call
+      - evidence.logs_at_onset
+      - evidence.log_line
+      - evidence.log_at
+      - evidence.pod_memory
+      - evidence.memory_at_kill
+      - evidence.memory_usage
+      - evidence.memory_suggest
+      - evidence.memory_no_estimate
+      - evidence.memory_no_series
+      - evidence.hardware
+      - kv.phase_dns
+      - kv.phase_connect
+      - kv.phase_tls
+      - kv.phase_ttfb
+      - kv.phase_total
+      - kv.status
+      - kv.goroutines
+      - kv.heap
+      - kv.pool_used
+      - kv.pool_max
+      - kv.pool_pending
+      - kv.gc_pause_p99
+      - profile.blocked_on_db
+      - profile.blocked_most
+      - profile.top_own
+      - profile.top_lib
       - evidence.dependency_now
       - changes.none_in_window
       - changes.deploy_before_onset

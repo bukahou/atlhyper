@@ -268,7 +268,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		remaining := maxToolRounds - round - 1
 		for i := range toolCalls {
 			tc := toolCalls[i]
-			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params}
+			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: toolkit.CallTarget(tc.Params)}
 
 			result, err := runTracedTool(ctx, &tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
 				return s.tools.Execute(ctx, clusterID, allow, tc)
@@ -318,7 +318,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		messages = append(messages, llm.Message{Role: "assistant", Content: res.Text, ToolCalls: res.ToolCalls, ProviderTurn: res.ProviderTurn})
 		s.persistAssistantWithToolCalls(ctx, convID, res.Text, res.ToolCalls)
 		for _, tc := range res.ToolCalls {
-			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params}
+			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: toolkit.CallTarget(tc.Params)}
 			refused := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: toolBudgetSpent, IsError: true}
 			ch <- &ChatChunk{Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name, Content: toolBudgetSpent, IsError: true}
 			s.persistToolResultMessage(ctx, convID, refused, nil)

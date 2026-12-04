@@ -170,3 +170,45 @@ func TestToMessage_StructuredToolFields(t *testing.T) {
 		t.Errorf("新格式的工具结果 = %+v", newResult.ToolResult)
 	}
 }
+
+// 每次工具调用带它看的对象（与调查步骤同一个规则）：流里的 tool_call 与回看的消息都有，界面写「查了哪个对象」
+func TestChat_ToolCallTarget(t *testing.T) {
+	model := &scriptedLLM{rounds: [][]*llm.Chunk{
+		{{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "c1", Name: "query_logs", Params: `{"service":"checkout","namespace":"shop"}`}}, done(1, 1)},
+		{text("好了"), done(1, 1)},
+	}}
+	reg := toolkit.NewRegistry()
+	reg.Register(toolkit.MustDefine(toolkit.Spec[struct {
+		Service   string `json:"service"`
+		Namespace string `json:"namespace"`
+	}]{Name: "query_logs", Description: "测试", Permission: toolkit.PermAIOpsRead,
+		Handler: func(context.Context, string, struct {
+			Service   string `json:"service"`
+			Namespace string `json:"namespace"`
+		}) (string, error) {
+			return "[]", nil
+		}}))
+	msgs := &memMsgRepo{}
+	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg,
+		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil }}
+	out := make(chan *ChatChunk, 64)
+	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, []llm.Message{{Role: "user", Content: "看日志"}}, out)
+	close(out)
+	found := false
+	for c := range out {
+		if c.Type == "tool_call" {
+			found = c.Target == "shop/checkout"
+		}
+	}
+	if !found {
+		t.Error("流里的 tool_call 要带对象 shop/checkout")
+	}
+	for _, m := range msgs.saved {
+		if m.Role != "assistant" || m.ToolCalls == "" {
+			continue
+		}
+		if got := toMessage(m); len(got.ToolCalls) != 1 || got.ToolCalls[0].Target != "shop/checkout" || got.ToolCalls[0].Name != "query_logs" {
+			t.Errorf("回看的消息里的工具调用要带对象：%+v", got.ToolCalls)
+		}
+	}
+}

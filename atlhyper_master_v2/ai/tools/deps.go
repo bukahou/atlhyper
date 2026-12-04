@@ -60,11 +60,20 @@ type Deps struct {
 	Changes           ChangesReader
 	// Chains 事件的故障链（回答里放图用）；为 nil 时不注册 show_figure
 	Chains ChainReader
+	// Pods Pod 的资源曲线（回答里画 Pod 内存用）；为 nil 时画不了这一种
+	Pods PodSeriesReader
+	// SLORoutes 域名对应哪些后端（与 SLO 页同一份路由映射）；为 nil 时按快照里的显示名认
+	SLORoutes SLORouteReader
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
 	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
 	RepoServices RepoServiceLister
+}
+
+// SLORouteReader 一个域名的路由映射（service.Query 满足）
+type SLORouteReader interface {
+	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
 }
 
 // RepoServiceLister 仓库与服务的全部对应（service.Query 满足）

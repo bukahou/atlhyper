@@ -46,3 +46,23 @@ func TestWhyFromInvestigation(t *testing.T) {
 		t.Errorf("根因对不上时用证实的那条：%+v", got)
 	}
 }
+
+// 「为什么」与链上同一个算法：被终止次数是各标记 count 相加（与行上 ×N 同源）；比源头早的环说比源头早，不说被牵连
+func TestWhyOf_SameAsChain(t *testing.T) {
+	root := &model.ChainLane{Type: "pod", Role: model.ChainRoleRoot, Marks: []model.ChainMark{
+		{Index: 3, Kind: "oom_killed", Count: 6}, {Index: 5, Kind: "backoff", Count: 2}, {Index: 6, Kind: "unhealthy", Count: 9},
+	}}
+	if got := whyOf(root, nil); got == nil || got.Phrase.Code != insight.CodeWhyRootKilled || got.Phrase.Params["count"] != 8 {
+		t.Errorf("被终止或退避的次数按 count 相加（不算 unhealthy）：%+v", got)
+	}
+
+	lead, lag := -120, 90
+	before := &model.ChainLane{Type: "service", Role: model.ChainRolePropagated, DelayFromRootSeconds: &lead, OnsetIndex: new(int)}
+	if got := whyOf(before, nil); got == nil || got.Phrase.Code != insight.CodeWhyBeforeRoot || got.Phrase.Params["leadSeconds"] != 120 || got.Tone != model.ToneWarn {
+		t.Errorf("比源头早 120 秒：%+v", got)
+	}
+	after := &model.ChainLane{Type: "service", Role: model.ChainRolePropagated, DelayFromRootSeconds: &lag, OnsetIndex: new(int)}
+	if got := whyOf(after, nil); got == nil || got.Phrase.Code != insight.CodeWhyPropagated || got.Phrase.Params["delaySeconds"] != 90 {
+		t.Errorf("比源头晚 90 秒：%+v", got)
+	}
+}

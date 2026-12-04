@@ -21,8 +21,8 @@ type Figure struct {
 
 // FigureSeries 一条曲线：画的指标、单位、对象、点
 type FigureSeries struct {
-	Metric string        `json:"metric"` // node.memory / node.cpu / service.p95
-	Unit   string        `json:"unit"`   // percent / ms
+	Metric string        `json:"metric"` // node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate
+	Unit   string        `json:"unit"`   // percent / ms / bytes
 	Entity ChainEntity   `json:"entity"`
 	Points []FigurePoint `json:"points"`
 }

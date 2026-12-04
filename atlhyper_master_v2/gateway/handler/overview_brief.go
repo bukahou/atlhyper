@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/insight"
 )
 
@@ -25,12 +26,14 @@ func (h *OverviewBriefHandler) Brief(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	out, err := h.briefs.Brief(r.Context(), clusterID, time.Now())
+	// 调查那一句是大模型写的话：与调查接口同一个权限
+	withInvestigation := middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermAIAnalyze)
+	out, err := h.briefs.Brief(r.Context(), clusterID, time.Now(), withInvestigation)
 	switch {
 	case errors.Is(err, insight.ErrNotReady):
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "这个集群还没有数据")
 	case err != nil:
-		WriteError(w, http.StatusInternalServerError, "生成简报失败")
+		WriteInternalError(w, "生成简报失败", err)
 	default:
 		WriteJSON(w, http.StatusOK, out)
 	}

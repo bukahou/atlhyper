@@ -108,3 +108,33 @@ type snapshotStore struct {
 }
 
 func (s *snapshotStore) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return s.snap, nil }
+
+// 给模型的事件时间按显示时区写（带时区说明），库里取出来的原值不改
+func TestPromptContext_DisplayTimeZone(t *testing.T) {
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skip("没有时区数据")
+	}
+	start := time.Date(2026, 12, 4, 5, 2, 2, 0, time.UTC)
+	inc := makeTestIncident()
+	inc.StartedAt = start
+	repo := &mockIncidentRepo{incident: inc, timeline: []*database.AIOpsIncidentTimeline{
+		{ID: 1, IncidentID: inc.ID, Timestamp: start.Add(time.Minute), EventType: "anomaly_detected", EntityKey: "node/worker-3", Detail: "x"},
+	}}
+	e := NewEnricher(repo, nil, newMockAIService("{}"))
+	e.SetTimeZone(tokyo)
+	ev, err := e.assembleIncidentContext(context.Background(), inc.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc := ev.promptContext(0)
+	if !strings.Contains(pc.IncidentSummary, "2026-12-04 14:02:02") || strings.Contains(pc.IncidentSummary, "05:02:02") {
+		t.Errorf("事件开始按东京时间写：\n%s", pc.IncidentSummary)
+	}
+	if !strings.Contains(pc.TimelineText, "14:03:02") || pc.TimeZone != "Asia/Tokyo（UTC+09:00）" {
+		t.Errorf("时间线与时区说明：%q %q", pc.TimelineText, pc.TimeZone)
+	}
+	if ev.incident.StartedAt.Location() != time.UTC {
+		t.Errorf("库里取出来的原值不改：%v", ev.incident.StartedAt)
+	}
+}

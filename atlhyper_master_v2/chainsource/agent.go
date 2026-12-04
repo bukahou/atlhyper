@@ -1,0 +1,60 @@
+// Package chainsource 故障链证据经 Agent 取的几样数：接口统计、数据库语句统计、一段时间里的日志。
+// 子动作与页面用的同一套（缓存也在同一个 agentquery.Runner 里），时间段由调用方给（故障链的时间轴）。
+package chainsource
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
+)
+
+// readerTTL 同一段时间的结果缓存多久（点一环的证据时常连着点几次）
+const readerTTL = 30 * time.Second
+
+// Querier 经 Agent 的只读查询（agentquery.Runner 满足）
+type Querier interface {
+	RunInto(ctx context.Context, clusterID, action string, q command.QueryParams, ttl time.Duration, out any) error
+}
+
+// AgentEvidenceReader 经 Agent 取证据用的统计与日志
+type AgentEvidenceReader struct{ q Querier }
+
+// NewAgentEvidenceReader 创建读取器
+func NewAgentEvidenceReader(q Querier) *AgentEvidenceReader { return &AgentEvidenceReader{q: q} }
+
+func window(from, to time.Time) command.TimeWindow {
+	return command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339), EndTime: to.UTC().Format(time.RFC3339)}
+}
+
+// Operations 各服务各接口（服务端 Span）在这段时间的统计
+func (r *AgentEvidenceReader) Operations(ctx context.Context, clusterID string, from, to time.Time) ([]apm.OperationStats, error) {
+	var out []apm.OperationStats
+	p := command.QueryTracesParams{SubAction: command.TraceListOperations, TimeWindow: window(from, to)}
+	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryTraces, p, readerTTL, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// DBStats 一个服务（链路里的名字）调数据库按语句（操作 + 表）的统计
+func (r *AgentEvidenceReader) DBStats(ctx context.Context, clusterID, service string, from, to time.Time) ([]apm.DBOperationStats, error) {
+	var out []apm.DBOperationStats
+	p := command.QueryTracesParams{SubAction: command.TraceDBStats, Service: service, TimeWindow: window(from, to)}
+	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryTraces, p, readerTTL, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Logs 一个服务在这段时间里的日志（新的在前，最多 limit 条）
+func (r *AgentEvidenceReader) Logs(ctx context.Context, clusterID, namespace, service string, from, to time.Time, limit int) ([]logmodel.Entry, error) {
+	var out logmodel.QueryResult
+	p := command.QueryLogsParams{Service: service, Namespace: namespace, Limit: limit, TimeWindow: window(from, to)}
+	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryLogs, p, readerTTL, &out); err != nil {
+		return nil, err
+	}
+	return out.Logs, nil
+}

@@ -15,6 +15,16 @@ const (
 	BriefPillIncident = "incident"  // 事件进行中
 	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
 	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
+	BriefPillUnknown  = "unknown"   // 读不到事件汇总：不知道有没有事件
+)
+
+// 简报里读不到的部分（OverviewBrief.Unavailable）：其余照出，这几部分标出来
+const (
+	BriefPartSignals        = "signals"         // 全站请求量、错误率、P95 与入口（快照）
+	BriefPartIncidents      = "incidents"       // 事件汇总（有没有进行中的事件）
+	BriefPartRisk           = "risk"            // 集群风险
+	BriefPartIncidentDetail = "incident_detail" // 进行中那起事件的详情
+	BriefPartInvestigation  = "investigation"   // 进行中那起事件的调查结论（只对有 ai.analyze 的人取）
 )
 
 // OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
@@ -35,6 +45,8 @@ type OverviewBrief struct {
 	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
 	Minutes []string   `json:"minutes"`
 	KPIs    []BriefKPI `json:"kpis"`
+	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
+	Unavailable []string `json:"unavailable"`
 }
 
 // BriefKPI 四个数之一：请求量 / 错误率 / P95 延迟 / 风险分

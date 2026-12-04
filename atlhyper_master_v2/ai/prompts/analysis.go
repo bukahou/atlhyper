@@ -57,7 +57,7 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 
 // BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值从代码的常量渲染）
 func BuildAnalysisPrompt(maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound) + "\n\n" + EvidenceRules
+	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // BuildAnalysisUserPrompt 构建 analysis 用户提示

@@ -9,7 +9,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
-	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/slo"
 )
 
@@ -40,8 +39,8 @@ func PreferHosts(c *model.IncidentChain, snap *cluster.ClusterSnapshot, hosts []
 }
 
 // WithExternal 链里带域名的入口，各在最上面加一行「外部」：画这个域名从外面打开的总耗时（S1 探测），
-// 第一格有失败的标起点。probes 为 nil 时只排出这一行、不取曲线（取一环的证据时用）。一个域名只一行
-func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, probes ProbeSeriesReader, now time.Time) {
+// 第一格有失败的标起点（比源头晚多久按那一格的起点算）。probes 为 nil 时只排出这一行、不取曲线（取一环的证据时用）。一个域名只一行
+func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, probes ProbeSeriesReader, now time.Time) {
 	if len(c.Timestamps) == 0 {
 		return
 	}
@@ -75,6 +74,10 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 		if probes != nil {
 			fillExternal(ctx, &lane, detail.ClusterID, host, probes, times[0], step, now, index)
 		}
+		if lane.OnsetIndex != nil { // 起点按第一格失败的那一格的起点算
+			rootAt, ok := rootOnset(signals, detail.RootCause)
+			lane.DelayFromRootSeconds = delaySince(times[*lane.OnsetIndex], rootAt, ok)
+		}
 		lane.Current = currentOf(&lane, times)
 		lane.Note = noteOf(&lane)
 		lanes = append(lanes, lane)
@@ -86,11 +89,10 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 	c.Lanes = append(lanes, c.Lanes...)
 }
 
-// fillExternal 按时间轴的步长取探测分桶（不细于探测的最小一格），从时间轴起点取到现在；超出探测能取的范围时标 too_long
+// fillExternal 按时间轴的步长取探测分桶（参数见 externalQuery）；超出探测能取的范围时标 too_long
 func fillExternal(ctx context.Context, lane *model.ChainLane, clusterID, host string, probes ProbeSeriesReader, from time.Time, step time.Duration, now time.Time, index func(time.Time) *int) {
-	bucket := max(step, time.Duration(command.MinProbeBucket)*time.Second)
-	since := (now.Sub(from)/bucket + 2) * bucket // 取整到格（同一时段的查询共用缓存），多取一格让起点那一格不缺
-	if since > command.MaxProbeSince || int64(since/bucket) > command.MaxProbeBucketCount {
+	since, bucket, ok := externalQuery(from, step, now)
+	if !ok {
 		lane.Status, lane.Reason = "unavailable", model.ChainReasonTooLong
 		return
 	}

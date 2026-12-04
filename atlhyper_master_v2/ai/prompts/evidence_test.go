@@ -92,3 +92,27 @@ func TestEvidenceRules_PersistedEventsAndCommonDependency(t *testing.T) {
 		}
 	}
 }
+
+// 写给人看的文字：时间按上下文给的时区写、不写工具名与字段名（调查、复盘、对话都一样）
+func TestRolePrompts_WritingRules(t *testing.T) {
+	for role, p := range map[string]string{
+		"chat":       BuildChatPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5),
+		"postmortem": BuildPostmortemPrompt(5, 5),
+	} {
+		if !strings.Contains(p, WritingRules) {
+			t.Errorf("%s 提示词缺少写法规则", role)
+		}
+	}
+}
+
+// 事件证据的第一行说明时间是哪个时区（工具返回的是 UTC）；没给时区时不写这一行
+func TestIncidentEvidence_TimeZoneLine(t *testing.T) {
+	with := BuildAnalysisUserPrompt(&IncidentPromptContext{TimeZone: "Asia/Tokyo（UTC+09:00）", IncidentSummary: "事件概要"})
+	if !strings.Contains(with, "Asia/Tokyo（UTC+09:00）") || strings.Index(with, "Asia/Tokyo") > strings.Index(with, "事件概要") {
+		t.Errorf("时区说明在证据最前面：\n%s", with)
+	}
+	if strings.Contains(BuildPostmortemUserPrompt(&IncidentPromptContext{}, PostmortemTimes{}, ""), "时区") {
+		t.Error("没给时区时不写")
+	}
+}

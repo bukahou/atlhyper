@@ -34,7 +34,7 @@ func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *mode
 	return nil
 }
 
-// whyOf 规则：源头被终止过几次 / 是最早出问题的；其余说比源头晚多久；节点没有压力且其它 Pod 都正常就排除它；
+// whyOf 规则：源头被终止过几次 / 是最早出问题的；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
 // 什么信号都没有的说明只是事件成员
 func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
@@ -44,16 +44,19 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	case lane.Type == "dependency":
 		return why(model.ToneOK, insight.CodeWhyDependency, map[string]any{"via": lane.Via})
 	case lane.Role == model.ChainRoleRoot:
+		// 次数与行上的「×N」同源：一个 K8s 事件对象会合并多次发生，按它的 count 相加
 		killed := 0
 		for _, m := range lane.Marks {
 			if m.Kind == "oom_killed" || m.Kind == "killed" || m.Kind == "backoff" {
-				killed++
+				killed += max(m.Count, 1)
 			}
 		}
 		if killed > 0 {
 			return why(model.ToneCrit, insight.CodeWhyRootKilled, map[string]any{"count": killed})
 		}
 		return why(model.ToneCrit, insight.CodeWhyRootFirst, nil)
+	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
+		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:
 		return why(model.ToneWarn, insight.CodeWhyPropagated, map[string]any{"delaySeconds": *lane.DelayFromRootSeconds})
 	case node != nil && !node.pressured && node.podsOK == node.podsTotal:

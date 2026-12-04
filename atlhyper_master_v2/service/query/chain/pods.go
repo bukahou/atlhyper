@@ -87,3 +87,19 @@ func fillPodLane(lane *model.ChainLane, got podLane, fetched bool, index func(ti
 		lane.Values[*i] = &v
 	}
 }
+
+// PodMemorySeries 一个 Pod 一环的内存曲线（与故障链这一行同一份参数，落到同一份缓存）；
+// 没有来源或时间轴超过一次能取的格数时为 nil
+func PodMemorySeries(ctx context.Context, pods PodSeriesReader, clusterID string, lane *model.ChainLane, c *model.IncidentChain) (*model.PodSeriesView, error) {
+	if pods == nil {
+		return nil, nil
+	}
+	from, err1 := time.Parse(time.RFC3339, c.Window.From)
+	to, err2 := time.Parse(time.RFC3339, c.Window.To)
+	step := time.Duration(c.Window.StepSeconds) * time.Second
+	if err1 != nil || err2 != nil || step <= 0 || int(to.Sub(from)/step)+1 > command.MaxPodSeriesPoints {
+		return nil, nil
+	}
+	w := podmetrics.Window{From: from, To: to.Add(step), Step: step}
+	return pods.PodSeries(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name, metrics.PodMetricMemory, w)
+}

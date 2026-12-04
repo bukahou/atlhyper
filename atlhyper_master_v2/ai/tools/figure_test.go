@@ -98,3 +98,49 @@ func TestFigureTool_Trace(t *testing.T) {
 		t.Errorf("瀑布图要 traces.read：%v", err)
 	}
 }
+
+// 回答里的曲线四种来源都能画：Pod 内存（经 Agent 的 kubelet 统计）、入口错误率（快照每分钟一点，域名有几个后端时按请求量加权）；
+// 各按读同一份数据的接口的权限
+func TestFigureTool_PodMemoryAndSLOErrorRate(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{
+		Routes: cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web", "shop/api"}}),
+		OTel: &cluster.OTelSnapshot{SLOTimeSeries: []cluster.SLOServiceTimeSeries{
+			{ServiceName: "shop/web", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 3, ErrorRate: 0}}},
+			{ServiceName: "shop/api", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 1, ErrorRate: 8}}},
+		}}}
+	pods := &fakePodSeries{view: &model.PodSeriesView{Unit: "bytes", Points: []model.PodSeriesPoint{{At: "2026-12-01T03:00:00Z", Value: 3e8, Max: 3e8}}}}
+	tool := figureTool(fakeChains{}, fakeSnaps{snap}, Deps{Pods: pods})
+	all := func(string) bool { return true }
+	series := func(args string, allow toolkit.PermissionCheck) (*model.FigureSeries, error) {
+		res, err := tool.Call(context.Background(), "c1", allow, []byte(args))
+		if err != nil {
+			return nil, err
+		}
+		_, raw, _ := toolkit.SplitFigure(res)
+		var f model.Figure
+		if err := json.Unmarshal(raw, &f); err != nil {
+			t.Fatal(err)
+		}
+		return f.Series, nil
+	}
+	s, err := series(`{"kind":"series","metric":"pod.memory","entity_key":"shop/pod/web-1"}`, all)
+	if err != nil || s.Unit != "bytes" || len(s.Points) != 1 || s.Points[0].Value != 3e8 || s.Entity.Name != "web-1" {
+		t.Errorf("Pod 内存：%+v %v", s, err)
+	}
+	s, err = series(`{"kind":"series","metric":"slo.error_rate","entity_key":"shop/ingress/api"}`, all)
+	if err != nil || s.Unit != "percent" || len(s.Points) != 1 || s.Points[0].Value != 8 {
+		t.Errorf("入口错误率（按后端服务）：%+v %v", s, err)
+	}
+	s, err = series(`{"kind":"series","metric":"slo.error_rate","entity_key":"shop.example.com"}`, all)
+	if err != nil || len(s.Points) != 1 || s.Points[0].Value != 2 || s.Entity.Name != "shop.example.com" {
+		t.Errorf("入口错误率（按域名，几个后端按请求量加权）：%+v %v", s, err)
+	}
+	onlyMetrics := func(p string) bool { return p == PermMetricsRead }
+	if _, err := series(`{"kind":"series","metric":"slo.error_rate","entity_key":"shop/ingress/api"}`, onlyMetrics); !errors.Is(err, toolkit.ErrPermissionDenied) {
+		t.Errorf("入口错误率要 slo.read：%v", err)
+	}
+	if _, err := series(`{"kind":"series","metric":"pod.memory","entity_key":"shop/pod/web-1"}`, onlyMetrics); err != nil {
+		t.Errorf("Pod 内存要 metrics.read：%v", err)
+	}
+}

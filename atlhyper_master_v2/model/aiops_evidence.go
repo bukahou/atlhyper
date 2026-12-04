@@ -27,7 +27,26 @@ type EvidenceSection struct {
 	Title Phrase         `json:"title"`
 	Items []EvidenceItem `json:"items"`
 	Rows  []EvidenceRow  `json:"rows"`
+	// Locked 调用人没有看这一节的权限：只给标题与要的权限，Items / Rows 为空
+	Locked bool `json:"locked"`
+	// Permission 锁住时要的权限；没锁为空串
+	Permission string `json:"permission"`
 }
+
+// 证据里按权限裁剪的几类内容要的权限（与网关的权限名同一份，见 gateway 的对照测试）
+const (
+	EvidencePermInvestigation = "ai.analyze"    // 「为什么」用调查结论（大模型写的话）
+	EvidencePermLogs          = "logs.read"     // 依赖一环：同一时刻的日志正文
+	EvidencePermProfiles      = "profiles.read" // 运行时一环：最近一次剖析（函数名）
+)
+
+// EvidenceAccess 调用人的权限（网关给）：查询层据此决定取不取、给不给内容级的节。Can 为 nil 时一律没有
+type EvidenceAccess struct {
+	Can func(permission string) bool
+}
+
+// Allowed 有没有这项权限
+func (a EvidenceAccess) Allowed(permission string) bool { return a.Can != nil && a.Can(permission) }
 
 // EvidenceItem list 里的一条
 type EvidenceItem struct {
@@ -40,7 +59,7 @@ type EvidenceItem struct {
 type EvidenceRow struct {
 	Label Phrase   `json:"label"`
 	Value *float64 `json:"value"`
-	Unit  string   `json:"unit"` // ms / percent / rps；Value 为 null 时为空串
+	Unit  string   `json:"unit"` // ms / percent / rps / count / bytes；Value 为 null 时为空串
 	Text  string   `json:"text"`
 	Tone  Tone     `json:"tone"`
 }
