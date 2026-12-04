@@ -190,8 +190,13 @@ type APMService struct {
 	RPS           float64 `json:"rps"`
 }
 
+// ServiceWorkloadWindow 「最近见过」的长度：Agent 记这么久没见过的服务名就忘；
+// 一个工作负载有几个链路名时，这段时间里见过的优先
+const ServiceWorkloadWindow = 7 * 24 * time.Hour
+
 // ServiceWorkload 链路里的一个服务名与采集器给它标的 Deployment（k8s.deployment.name）。
-// Agent 记下最近 7 天见过的（启动时查一次 7 天，之后每轮从最近 15 分钟的服务列表补），随快照上报：
+// Agent 记下最近 7 天见过的（启动时查一次 7 天，之后每轮从最近 15 分钟的服务列表补），随快照上报；
+// Master 收到快照时补上自己记下的（Deployment 还在就一直记着，Agent 忘了的也在）：
 // 服务闲下来、不在最近 15 分钟的服务列表里时，服务名对应规则照样认得出它的工作负载
 type ServiceWorkload struct {
 	Namespace string    `json:"namespace"`

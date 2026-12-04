@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/datahub/memory"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -48,5 +49,36 @@ func TestStaleKindsKey(t *testing.T) {
 	}
 	if staleKindsKey(nil) != "" {
 		t.Error("没有没采到的类别时应为空")
+	}
+}
+
+// enrichRecorder 记下补快照时看到的东西，并在快照上留一个记号
+type enrichRecorder struct {
+	clusterID string
+	stored    bool // 补的时候快照是否已经在存储里
+	store     *memory.MemoryStore
+}
+
+func (r *enrichRecorder) EnrichSnapshot(clusterID string, snap *cluster.ClusterSnapshot) {
+	r.clusterID = clusterID
+	got, _ := r.store.GetSnapshot(clusterID)
+	r.stored = got != nil
+	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}}
+}
+
+// 补对应在写入存储之前：存进去、读出来的快照就带着补上的
+func TestProcessSnapshot_EnrichesBeforeStoring(t *testing.T) {
+	store := memory.NewMemoryStore(time.Hour, time.Minute, time.Hour)
+	rec := &enrichRecorder{store: store}
+	proc := NewProcessor(Config{Store: store, Enricher: rec})
+	if err := proc.ProcessSnapshot("c1", &cluster.ClusterSnapshot{ClusterID: "c1"}); err != nil {
+		t.Fatal(err)
+	}
+	if rec.clusterID != "c1" || rec.stored {
+		t.Errorf("应在写入存储之前、按集群调用：%+v", rec)
+	}
+	stored, _ := store.GetSnapshot("c1")
+	if stored == nil || stored.OTel == nil || len(stored.OTel.ServiceWorkloads) != 1 {
+		t.Errorf("存储里的快照应带着补上的：%+v", stored)
 	}
 }

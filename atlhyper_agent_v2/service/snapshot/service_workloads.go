@@ -11,7 +11,7 @@ import (
 
 const (
 	// serviceWorkloadKeep 记多久：与页面能选的最长时间段一致，超过这么久没在链路里见到的忘掉
-	serviceWorkloadKeep = 7 * 24 * time.Hour
+	serviceWorkloadKeep = apm.ServiceWorkloadWindow
 	// serviceWorkloadRetry 启动时查最近 7 天失败后，隔多久再试
 	serviceWorkloadRetry = 10 * time.Minute
 	// serviceWorkloadSeedTimeout 查最近 7 天的超时（只在启动与失败重试时查）

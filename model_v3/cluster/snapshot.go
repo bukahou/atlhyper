@@ -176,7 +176,8 @@ type OTelSnapshot struct {
 
 	// APM Dashboard
 	APMServices []apm.APMService `json:"apmServices,omitempty"`
-	// ServiceWorkloads 最近 7 天链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）；旧版 Agent 不带
+	// ServiceWorkloads 链路里见过的服务名 → 采集器标的 Deployment（服务名对应规则的第一步用，不依赖最近 15 分钟）：
+	// Agent 带最近 7 天的，Master 收到时补上自己记下的（Deployment 还在的）；旧版 Agent 不带
 	ServiceWorkloads []apm.ServiceWorkload `json:"serviceWorkloads,omitempty"`
 	// RuntimeNow 各服务运行时的最新值（协程、堆、连接池；最近几分钟各 Pod 合计），基线按它判运行时异常；旧版 Agent 不带
 	RuntimeNow  []apm.ServiceRuntimeNow `json:"runtimeNow,omitempty"`

@@ -58,6 +58,9 @@ type engine struct {
 	anomalyCache map[string][]*aiops.AnomalyResult // clusterID -> anomalies
 	anomalyMu    sync.RWMutex
 
+	// 各集群上一次记下的服务实体合并（K8s Service → 链路名），变化时记一条日志
+	serviceMerges serviceMergeLog
+
 	flushInterval time.Duration
 	bgCtx         context.Context
 	cancel        context.CancelFunc
@@ -94,8 +97,15 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 获取 OTel 数据（直接从 snap.OTel 读取，非 Ring Buffer）
 	otel := snap.OTel
 
+	// K8s Service 名与链路里的服务名不同时，K8s Service 的实体并到链路名的实体上（规则见 ClusterSnapshot.TracedName）；
+	// 没带 OTel 的快照里没有链路名，这一轮按 K8s 名
+	names := aiops.ServiceEntityNames(snap.TracedServiceNames())
+	if otel != nil {
+		e.serviceMerges.observe(clusterID, names)
+	}
+
 	// 1. 构建并更新依赖图
-	graph := correlator.BuildFromSnapshot(clusterID, snap, otel)
+	graph := correlator.BuildFromSnapshot(clusterID, snap, otel, names)
 	e.corr.Update(clusterID, graph)
 
 	// 持久化图快照（异步，不阻塞主流程；拓扑没变不写）
@@ -105,9 +115,15 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 	// otel 已在上方从 snap.OTel 获取（直接读取，非 Ring Buffer）
 
-	// 2. 清理已不存在于快照中的实体基线状态（防止滚动更新后旧 Pod 状态残留）
-	activeKeys := extractActiveEntityKeys(snap, otel)
-	if removed := e.stateManager.CleanupStaleEntities(clusterID, activeKeys); removed > 0 {
+	// 2. 清理已不存在于快照中的实体基线状态（防止滚动更新后旧 Pod 状态残留）。
+	// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse 等）时，服务、入口、日志的实体都不在活跃集合里，
+	// 不能据此判定它们消失：这一轮只判 K8s 来的 Pod 与节点
+	activeKeys := extractActiveEntityKeys(snap, otel, names)
+	var judged func(entityKey string) bool
+	if otel == nil {
+		judged = isK8sOnlyEntity
+	}
+	if removed := e.stateManager.CleanupStaleEntities(clusterID, activeKeys, judged); removed > 0 {
 		log.Debug("清理过期基线状态", "cluster", clusterID, "removed", removed)
 	}
 
@@ -661,8 +677,15 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 	log.Info("活跃事件恢复到状态机", "count", count)
 }
 
-// extractActiveEntityKeys 从快照中提取当前所有活跃实体的 entityKey 集合
-func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot) map[string]bool {
+// isK8sOnlyEntity 只由 K8s 资源决定在不在的实体（Pod、节点）
+func isK8sOnlyEntity(entityKey string) bool {
+	_, entityType, _ := aiops.SplitEntityKey(entityKey)
+	return entityType == "pod" || entityType == "node"
+}
+
+// extractActiveEntityKeys 从快照中提取当前所有活跃实体的 entityKey 集合；
+// K8s Service 按 names 换成它并到的链路名实体（与依赖图同一拼法），服务闲着时链路名实体也一直在
+func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) map[string]bool {
 	keys := make(map[string]bool, len(snap.Pods)+len(snap.Nodes)+len(snap.Services))
 
 	for i := range snap.Pods {
@@ -675,7 +698,7 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 	}
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		keys[aiops.EntityKey(svc.Summary.Namespace, "service", svc.Summary.Name)] = true
+		keys[aiops.EntityKey(svc.Summary.Namespace, "service", names.NameOf(svc.Summary.Namespace, svc.Summary.Name))] = true
 	}
 	for i := range snap.Ingresses {
 		ing := &snap.Ingresses[i]

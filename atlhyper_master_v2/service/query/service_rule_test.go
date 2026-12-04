@@ -74,19 +74,20 @@ func TestServiceListView_UntracedDedupByRule(t *testing.T) {
 	}
 }
 
-// AIOps 按两种来源建服务实体（K8s Service 名、链路服务名）：名字不同时，服务的状态按对应规则把两个实体一起看
+// AIOps 引擎里一个服务只有一个实体（K8s Service 并到链路名上）：服务的状态按 TracedName 取那一个实体，
+// 页面上用链路名还是 K8s 名都一样（所选时段里服务闲着时，它以 K8s 名列在「没有链路数据的服务」里）
 func TestServiceStatus_ByServiceRule(t *testing.T) {
-	k8sKey := aiops.EntityKey("shop", "service", "gateway")
-	risks := map[string]*aiops.EntityRisk{k8sKey: {EntityKey: k8sKey, EntityType: "service", RFinal: 0.5, RiskLevel: "medium"}}
+	traceKey := aiops.EntityKey("shop", "service", "gateway-dev")
+	risks := map[string]*aiops.EntityRisk{traceKey: {EntityKey: traceKey, EntityType: "service", RFinal: 0.5, RiskLevel: "medium"}}
 	snap := renamedSnap()
 
 	v := serviceListView(snap, risks, nil)
 	for _, r := range v.Items {
 		if r.Name == "gateway-dev" && (r.Status.Tone != model.ToneWarn || r.Status.Code != model.ServiceAffected) {
-			t.Errorf("链路名那一行取到 K8s Service 实体的风险：%+v", r.Status)
+			t.Errorf("链路名那一行：%+v", r.Status)
 		}
 		if r.Name == "user-dev" && r.Status.Code != model.ServiceUnknown {
-			t.Errorf("对不上的照旧是 unknown：%+v", r.Status)
+			t.Errorf("没有实体的照旧是 unknown：%+v", r.Status)
 		}
 	}
 	m := serviceMap(snap, risks)
@@ -100,11 +101,28 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 		t.Errorf("服务详情同样：%+v", d)
 	}
 
-	// 链路名实体自己有异常信号、风险更高时取它
-	traceKey := aiops.EntityKey("shop", "service", "gateway-dev")
-	risks[traceKey] = &aiops.EntityRisk{EntityKey: traceKey, EntityType: "service", RFinal: 0.7, RiskLevel: "high", Signals: []aiops.RiskSignal{{Metric: "apm_error_rate"}}}
-	if got := newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"); got != risks[traceKey] {
-		t.Errorf("取风险最高的那个实体：%+v", got)
+	// 服务闲着：所选时段的服务列表里没有它，Agent / Master 记着对应；K8s 名那一行取到链路名实体
+	idle := renamedSnap()
+	idle.OTel.APMServices = idle.OTel.APMServices[1:]
+	idle.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
+	found := false
+	for _, r := range serviceListView(idle, risks, nil).Untraced {
+		if r.Namespace == "shop" && r.Name == "gateway" {
+			found = true
+			if r.Status.Code != model.ServiceAffected {
+				t.Errorf("K8s 名那一行取到链路名实体的风险：%+v", r.Status)
+			}
+		}
+	}
+	if !found {
+		t.Error("闲着时 K8s 名那一行应列在「没有链路数据的服务」里")
+	}
+
+	// 只认一个实体：引擎里已不存在的 K8s 名实体不再拿来比
+	k8sKey := aiops.EntityKey("shop", "service", "gateway")
+	stale := map[string]*aiops.EntityRisk{k8sKey: {EntityKey: k8sKey, EntityType: "service", RFinal: 0.9, RiskLevel: "high"}}
+	if got := newServiceRiskIndex(snap, stale).of("shop", "gateway-dev"); got != nil {
+		t.Errorf("链路名的状态不取 K8s 名实体：%+v", got)
 	}
 }
 

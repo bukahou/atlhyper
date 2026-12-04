@@ -57,6 +57,8 @@ type DB struct {
 	AlertConditions AlertConditionRepository
 	// Postmortems 复盘（接口定义见 interfaces_postmortem.go）
 	Postmortems IncidentPostmortemRepository
+	// TracedServiceWorkloads 链路服务名与 Deployment 的对应（接口定义见 interfaces_traced_service_workload.go）
+	TracedServiceWorkloads TracedServiceWorkloadRepository
 
 	AIRoleBudget AIRoleBudgetRepository
 	AIReport     AIReportRepository
@@ -409,6 +411,7 @@ type Dialect interface {
 	AIAutonomy() AIAutonomyDialect
 	AlertCondition() AlertConditionDialect
 	Postmortem() IncidentPostmortemDialect
+	TracedServiceWorkload() TracedServiceWorkloadDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect

@@ -472,3 +472,44 @@ func TestMigrate_DropsAISettings(t *testing.T) {
 		t.Error("新库里不应有 ai_settings")
 	}
 }
+
+// 第 31 版：链路服务名与 Deployment 的对应表。空库与第 30 版的已有库（带别的数据）升级后都能写能读，已有数据不动
+func TestMigrate_TracedServiceWorkloads(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 30); err != nil {
+		t.Fatalf("迁到第 30 版: %v", err)
+	}
+	if _, err := existing.Exec(`INSERT INTO alert_condition_progress (condition_id, cluster_id, phase, evaluated_at)
+		VALUES ('cond-1', 'c1', 'breach', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 30 版升级: %v", err)
+	}
+	if n := scalar(t, existing, `SELECT COUNT(*) FROM alert_condition_progress`); n != "1" {
+		t.Errorf("已有数据应还在，实际 %s 行", n)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 30 版的已有库": existing, "空库": fresh} {
+		insert := `INSERT INTO traced_service_workloads (cluster_id, namespace, service, deployment, last_seen, confirmed_at)
+			VALUES ('c1', 'shop', 'gateway-dev', 'gateway', '2026-12-04T00:00:00Z', '2026-12-04T01:00:00Z')`
+		if _, err := db.Exec(insert); err != nil {
+			t.Errorf("%s：新表应可写：%v", name, err)
+			continue
+		}
+		if _, err := db.Exec(insert); err == nil {
+			t.Errorf("%s：同一集群、命名空间、服务名只能有一行", name)
+		}
+		if got := scalar(t, db, `SELECT deployment FROM traced_service_workloads WHERE cluster_id = 'c1' AND namespace = 'shop' AND service = 'gateway-dev'`); got != "gateway" {
+			t.Errorf("%s：读回 %q", name, got)
+		}
+	}
+}

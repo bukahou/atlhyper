@@ -10,8 +10,10 @@ import (
 )
 
 // BuildFromSnapshot 从快照构建完整依赖图
-// otel 参数独立传入（而非从 snap.OTel 读取），便于 AIOps 引擎控制数据源
-func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot) *aiops.DependencyGraph {
+// otel 参数独立传入（而非从 snap.OTel 读取），便于 AIOps 引擎控制数据源。
+// names：K8s Service 名与链路里的服务名不同时，K8s Service 的边（选中的 Pod、Ingress 对象与入口转给它）挂到链路名的实体上，
+// 一个服务只有一个实体；nil 时每个 K8s Service 按自己的名字成实体
+func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cluster.OTelSnapshot, names aiops.ServiceEntityNames) *aiops.DependencyGraph {
 	g := aiops.NewDependencyGraph(clusterID)
 
 	// 1. Pod → Node (runs_on)
@@ -27,11 +29,13 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		}
 	}
 
-	// 2. Service → Pod (selects)
+	// 2. Service → Pod (selects)：几个 K8s Service 并到同一个实体、选中同一个 Pod 时只连一条
+	selects := make(map[string]bool)
 	for i := range snap.Services {
 		svc := &snap.Services[i]
-		svcKey := aiops.EntityKey(svc.Summary.Namespace, "service", svc.Summary.Name)
-		g.AddNode(svcKey, "service", svc.Summary.Namespace, svc.Summary.Name, nil)
+		name := names.NameOf(svc.Summary.Namespace, svc.Summary.Name)
+		svcKey := aiops.EntityKey(svc.Summary.Namespace, "service", name)
+		g.AddNode(svcKey, "service", svc.Summary.Namespace, name, nil)
 
 		if len(svc.Selector) == 0 {
 			continue
@@ -43,6 +47,10 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			}
 			if matchSelector(svc.Selector, pod.Labels) {
 				podKey := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
+				if selects[svcKey+"->"+podKey] {
+					continue
+				}
+				selects[svcKey+"->"+podKey] = true
 				g.AddEdge(svcKey, podKey, "selects", 1.0)
 			}
 		}
@@ -57,15 +65,15 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		for _, rule := range ing.Spec.Rules {
 			for _, path := range rule.Paths {
 				if path.Backend != nil && path.Backend.Service != nil {
-					svcKey := aiops.EntityKey(ing.Summary.Namespace, "service", path.Backend.Service.Name)
+					svcKey := aiops.EntityKey(ing.Summary.Namespace, "service", names.NameOf(ing.Summary.Namespace, path.Backend.Service.Name))
 					g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 				}
 			}
 		}
 	}
 
-	// 4. 入口（SLO）→ Service (routes_to)：入口指标按服务标识上报，落到该服务的入口实体上，
-	// 与服务连起来，入口的异常才能沿依赖图传到后端
+	// 4. 入口（SLO）→ Service (routes_to)：入口指标按服务标识（K8s Service 名）上报，落到该服务的入口实体上，
+	// 与服务连起来，入口的异常才能沿依赖图传到后端。入口实体的键仍按 K8s 名（它的基线在这个键上）
 	if otel != nil {
 		for i := range otel.SLOIngress {
 			serviceKey := otel.SLOIngress[i].ServiceKey
@@ -74,9 +82,10 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 			}
 			ns, svcName := slo.SplitServiceKey(serviceKey)
 			ingKey := aiops.IngressEntityKey(serviceKey)
-			svcKey := aiops.EntityKey(ns, "service", svcName)
+			entityName := names.NameOf(ns, svcName)
+			svcKey := aiops.EntityKey(ns, "service", entityName)
 			g.AddNode(ingKey, "ingress", ns, svcName, nil)
-			g.AddNode(svcKey, "service", ns, svcName, nil)
+			g.AddNode(svcKey, "service", ns, entityName, nil)
 			g.AddEdge(ingKey, svcKey, "routes_to", 1.0)
 		}
 	}

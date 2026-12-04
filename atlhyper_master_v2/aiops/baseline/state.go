@@ -204,14 +204,18 @@ func (m *StateManager) GetStates(clusterID, entityKey string) *aiops.EntityBasel
 //
 // activeKeys 是该集群当前快照里所有实体的实体键。只动 clusterID 这一个集群：
 // 其他集群的实体不在这份快照里，不能据此判定它们已消失。
+// judged 限定这一轮判哪些实体（快照缺了一部分数据时，那部分来的实体不在 activeKeys 里也不能算消失）；nil = 全判。
 // 返回清掉的基线条数；对应的库内行在下一次 FlushToDB 时删除。
-func (m *StateManager) CleanupStaleEntities(clusterID string, activeKeys map[string]bool) int {
+func (m *StateManager) CleanupStaleEntities(clusterID string, activeKeys map[string]bool, judged func(entityKey string) bool) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	stale := func(entity aiops.EntityRef) bool {
+		return entity.ClusterID == clusterID && !activeKeys[entity.EntityKey] && (judged == nil || judged(entity.EntityKey))
+	}
 	removed := 0
 	for key := range m.states {
-		if key.entity.ClusterID != clusterID || activeKeys[key.entity.EntityKey] {
+		if !stale(key.entity) {
 			continue
 		}
 		delete(m.states, key)
@@ -221,7 +225,7 @@ func (m *StateManager) CleanupStaleEntities(clusterID string, activeKeys map[str
 	}
 
 	for entity := range m.anomalies {
-		if entity.ClusterID == clusterID && !activeKeys[entity.EntityKey] {
+		if stale(entity) {
 			delete(m.anomalies, entity)
 		}
 	}
