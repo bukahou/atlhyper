@@ -26,7 +26,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 
 // BuildPostmortemPrompt 复盘起草的系统提示词（数值从代码的常量渲染）
 func BuildPostmortemPrompt(maxItems, maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound) + "\n\n" + EvidenceRules
+	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // PostmortemTimes 四个时间（秒）；nil = 算不出

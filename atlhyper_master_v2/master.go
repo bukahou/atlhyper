@@ -259,6 +259,7 @@ func NewMaster() (*Master, error) {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
+	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
 	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
 	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{

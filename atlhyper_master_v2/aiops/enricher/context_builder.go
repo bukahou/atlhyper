@@ -175,7 +175,7 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 }
 
 // buildOTelContext 从 OTelSnapshot 过滤受影响服务的错误 Traces 与入口 SLO（日志不进快照，模型要看用 query_logs 工具）
-func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity) (traces, sloCtx string) {
+func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsIncidentEntity, loc *time.Location) (traces, sloCtx string) {
 	if otel == nil {
 		return "", ""
 	}
@@ -196,7 +196,7 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		if t.HasError && containsService(affectedServices, t.RootService) {
 			traceLines = append(traceLines, fmt.Sprintf(
 				"- [%s] %s %s 耗时=%.0fms Spans=%d 错误=%s",
-				t.Timestamp.Format("15:04:05"),
+				t.Timestamp.In(loc).Format("15:04:05"),
 				t.RootService, t.RootOperation,
 				t.DurationMs, t.SpanCount, t.ErrorMessage,
 			))

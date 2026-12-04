@@ -7,6 +7,8 @@ import "fmt"
 // IncidentPromptContext LLM 输入上下文（纯文本，不含领域类型）
 // 由 aiops 包构建后传入，prompts 包不依赖 aiops
 type IncidentPromptContext struct {
+	// TimeZone 下面各节的时间是哪个时区（如「Asia/Tokyo（UTC+09:00）」）；空 = 没换算（UTC）
+	TimeZone          string
 	IncidentSummary   string // 事件基本信息
 	TimelineText      string // 时间线叙述
 	AffectedEntities  string // 受影响实体及其风险评分
@@ -80,7 +82,11 @@ func BuildBackgroundPrompt(ctx *IncidentPromptContext) *PromptPair {
 
 // renderIncidentEvidence 事件证据正文（后台摘要与深度分析共用，两边看到的事实一致）
 func renderIncidentEvidence(ctx *IncidentPromptContext) string {
-	content := ctx.IncidentSummary + "\n\n" +
+	content := ""
+	if ctx.TimeZone != "" {
+		content = "时区：下面的时间都是 " + ctx.TimeZone + "；工具返回的时间是 UTC（带 Z），写进正文前换算成这个时区。\n\n"
+	}
+	content += ctx.IncidentSummary + "\n\n" +
 		ctx.RootCauseEntity + "\n\n" +
 		ctx.AffectedEntities + "\n\n" +
 		ctx.TimelineText + "\n\n" +

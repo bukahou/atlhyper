@@ -40,5 +40,5 @@ const chatRole = `[角色定义]
 // BuildChatPrompt 构建 chat 角色系统提示词：L0(security) + L1(role) + 证据规则。
 // 同一进程内逐字不变（缓存断点打在它上面）；数值从代码的常量渲染
 func BuildChatPrompt(maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules
+	return Security + "\n\n" + fmt.Sprintf(chatRole, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }

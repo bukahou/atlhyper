@@ -26,6 +26,8 @@ type incidentEvidence struct {
 	historical []*database.AIOpsIncident
 	snapshot   *cluster.ClusterSnapshot // 可为 nil（无 Store 或集群离线）
 
+	location *time.Location // 时间写成哪个时区；nil = 不换算（UTC）
+
 	eventsQueried bool                     // 是否注入了 event 源（未注入则上下文不出现该节）
 	events        []*database.ClusterEvent // 事件窗口内的持久化 event（已排序、已限量）
 	eventsFailed  bool
@@ -51,7 +53,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		return nil, fmt.Errorf("查询时间线失败: %w", err)
 	}
 
-	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline}
+	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline, location: e.location}
 
 	// 历史按主体查：Pod 重建会换名字，按领头 Pod 查会漏掉同一个工作负载的旧事件
 	historyKey := incident.Subject
@@ -119,6 +121,7 @@ var truncLevels = []truncLevel{
 // promptContext 按截断档位渲染为 LLM 上下文
 func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptContext {
 	lv := truncLevels[min(level, len(truncLevels)-1)]
+	ev = ev.localized()
 
 	pc := BuildIncidentContext(
 		ev.incident,
@@ -134,10 +137,54 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	}
 	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
 
+	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
+
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {
-		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities)
+		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities, ev.incident.StartedAt.Location())
 		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
 	}
 	return pc
+}
+
+// localized 一份时间换成显示时区的副本（只换写法，时刻不变）；库里取出来的原值不改。没设时区时原样返回
+func (ev *incidentEvidence) localized() *incidentEvidence {
+	loc := ev.location
+	if loc == nil {
+		return ev
+	}
+	out := *ev
+	in := func(inc *database.AIOpsIncident) *database.AIOpsIncident {
+		c := *inc
+		c.StartedAt = c.StartedAt.In(loc)
+		if c.ResolvedAt != nil {
+			r := c.ResolvedAt.In(loc)
+			c.ResolvedAt = &r
+		}
+		return &c
+	}
+	list := func(src []*database.AIOpsIncident) []*database.AIOpsIncident {
+		dst := make([]*database.AIOpsIncident, len(src))
+		for i, inc := range src {
+			dst[i] = in(inc)
+		}
+		return dst
+	}
+	out.incident = in(ev.incident)
+	out.historical, out.concurrent = list(ev.historical), list(ev.concurrent)
+	out.timeline = make([]*database.AIOpsIncidentTimeline, len(ev.timeline))
+	for i, t := range ev.timeline {
+		c := *t
+		c.Timestamp = c.Timestamp.In(loc)
+		out.timeline[i] = &c
+	}
+	return &out
+}
+
+// timeZoneLabel 时区的说明（名字 + 那一刻的偏移，如「Asia/Tokyo（UTC+09:00）」）；没设时区时为空
+func timeZoneLabel(loc *time.Location, at time.Time) string {
+	if loc == nil {
+		return ""
+	}
+	return loc.String() + "（UTC" + at.In(loc).Format("-07:00") + "）"
 }
