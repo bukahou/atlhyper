@@ -137,13 +137,15 @@ const (
 	CodeBriefCalmAnomalies  = "brief.calm_anomalies"  // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
 	CodeBriefCalmIngress    = "brief.calm_ingress"    // {count, total}：没有事件，但有几个入口没达标
 	// 总览简报：正文
-	CodeBriefIncidentMembers  = "brief.incident_members"  // {affected, total}
-	CodeBriefIncidentRestarts = "brief.incident_restarts" // {count}：成员 Pod 的重启次数之和
-	CodeBriefIncidentMore     = "brief.incident_more"     // {count}：另外还有几起在进行
-	CodeBriefIngressStatus    = "brief.ingress_status"    // {healthy, total}
-	CodeBriefRecentIncidents  = "brief.recent_incidents"  // {count}：最近 7 天几起（都已恢复）
-	CodeBriefQuietWeek        = "brief.quiet_week"        // {}
-	CodeBriefTightestNode     = "brief.tightest_node"     // {node, pct}：内存用得最多的节点
+	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
+	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {count}：成员 Pod 的重启次数之和
+	CodeBriefIncidentMore          = "brief.incident_more"          // {count}：另外还有几起在进行
+	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
+	CodeBriefIncidentsUnknown      = "brief.incidents_unknown"      // {}：读不到事件汇总，不知道有没有事件
+	CodeBriefIngressStatus         = "brief.ingress_status"         // {healthy, total}
+	CodeBriefRecentIncidents       = "brief.recent_incidents"       // {count}：最近 7 天几起（都已恢复）
+	CodeBriefQuietWeek             = "brief.quiet_week"             // {}
+	CodeBriefTightestNode          = "brief.tightest_node"          // {node, pct}：内存用得最多的节点
 	// 总览四个数下面那句
 	CodeKPISteady   = "kpi.steady"    // {}
 	CodeKPIUp       = "kpi.up"        // {pct}：最近 5 分钟比 1 小时平均高多少
@@ -370,6 +372,7 @@ func AllCodes() []string {
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
 		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,
+		CodeBriefIncidentInvestigation, CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,

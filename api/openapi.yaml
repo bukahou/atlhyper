@@ -13464,15 +13464,15 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable]
       properties:
         state:
           type: string
           enum: [incident, calm]
         pill:
           type: string
-          enum: [incident, all_clear, watch]
-          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标
+          enum: [incident, all_clear, watch, unknown]
+          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标；unknown 读不到事件汇总，不知道有没有事件
         since:
           type: string
           format: date-time
@@ -13515,6 +13515,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BriefKPI'
+        unavailable:
+          type: array
+          description: 这份简报里读不到的部分（其余照出）；都读到为空数组
+          items:
+            type: string
+            enum: [signals, incidents, risk, incident_detail, investigation]
     BriefKPI:
       type: object
       additionalProperties: false
@@ -15858,6 +15864,8 @@ components:
       - brief.incident_root
       - brief.incident_signal
       - brief.ingress_status
+      - brief.incident_investigation
+      - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents
       - brief.tightest_node

@@ -113,6 +113,8 @@ export const insightZh = {
     "brief.incident_restarts": "成员 Pod 一共重启了 {count} 次。",
     "brief.incident_more": "另外还有 {count} 起事件在进行。",
     "brief.ingress_status": "{total} 个入口里 {healthy} 个达标。",
+    "brief.incident_investigation": "调查定的根因：{statement}",
+    "brief.incidents_unknown": "读不到事件汇总，现在有没有事件说不准，去事件页看一下。",
     "brief.recent_incidents": "最近 7 天有 {count} 起事件，都已恢复。",
     "brief.quiet_week": "最近 7 天没有事件。",
     "brief.tightest_node": "眼下最吃紧的是 {node}，内存用了 {pct}%。",

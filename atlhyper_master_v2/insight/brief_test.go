@@ -156,14 +156,28 @@ func TestBrief_CalmWithAnomalies(t *testing.T) {
 
 type briefSourceStub struct {
 	BriefSource
-	riskErr, detailErr error
+	riskErr, detailErr, sigErr, ovErr, invErr error
+	inv                                       *model.IncidentInvestigation
+	invAsked                                  *int
 }
 
 func (s briefSourceStub) GetOverviewSignals(context.Context, string) (*model.OverviewSignals, error) {
+	if s.sigErr != nil {
+		return nil, s.sigErr
+	}
 	return &model.OverviewSignals{}, nil
 }
 func (s briefSourceStub) GetIncidentsOverview(context.Context, string, *time.Location, time.Time) (*model.IncidentsOverview, error) {
+	if s.ovErr != nil {
+		return nil, s.ovErr
+	}
 	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}, nil
+}
+func (s briefSourceStub) GetIncidentInvestigation(context.Context, string) (*model.IncidentInvestigation, error) {
+	if s.invAsked != nil {
+		*s.invAsked++
+	}
+	return s.inv, s.invErr
 }
 func (s briefSourceStub) GetAIOpsClusterRisk(context.Context, string) (*aiops.ClusterRisk, error) {
 	return nil, s.riskErr
@@ -174,8 +188,56 @@ func (s briefSourceStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops
 
 // 风险读不到、事件详情读不到：简报照出（少了那部分），不整个失败
 func TestBrief_PartialSourcesStillBrief(t *testing.T) {
-	b, err := NewBriefer(briefSourceStub{riskErr: errors.New("engine down"), detailErr: errors.New("db busy")}).Brief(context.Background(), "c1", briefNow)
+	b, err := NewBriefer(briefSourceStub{riskErr: errors.New("engine down"), detailErr: errors.New("db busy")}).Brief(context.Background(), "c1", briefNow, false)
 	if err != nil || b == nil || b.State != model.BriefStateIncident {
 		t.Errorf("应照出事件简报：%+v %v", b, err)
+	}
+	if len(b.Unavailable) != 2 || b.Unavailable[0] != model.BriefPartRisk || b.Unavailable[1] != model.BriefPartIncidentDetail {
+		t.Errorf("读不到的部分标出来：%v", b.Unavailable)
+	}
+}
+
+// 全站信号、事件汇总读不到时也照出：标出来；不知道有没有事件时不说「一切正常」
+func TestBrief_SignalsAndIncidentsUnavailable(t *testing.T) {
+	b, err := NewBriefer(briefSourceStub{sigErr: errors.New("store down"), ovErr: errors.New("db locked")}).Brief(context.Background(), "c1", briefNow, false)
+	if err != nil || b == nil {
+		t.Fatalf("应照出简报：%v", err)
+	}
+	if len(b.Unavailable) != 2 || b.Unavailable[0] != model.BriefPartSignals || b.Unavailable[1] != model.BriefPartIncidents {
+		t.Errorf("读不到的部分：%v", b.Unavailable)
+	}
+	if b.Pill != model.BriefPillUnknown || b.Title.Code != CodeBriefIncidentsUnknown || b.Tone != model.ToneWarn || b.Since != nil || len(b.KPIs) != 4 {
+		t.Errorf("不知道有没有事件：%+v", b)
+	}
+	if _, err := NewBriefer(briefSourceStub{sigErr: model.ErrSnapshotNotReady}).Brief(context.Background(), "c1", briefNow, false); !errors.Is(err, ErrNotReady) {
+		t.Errorf("集群还没有快照仍是 ErrNotReady：%v", err)
+	}
+}
+
+// 有事件且有调查结论时，有 ai.analyze 的人多一句调查定的根因；没有权限时不取调查
+func TestBrief_InvestigationSentence(t *testing.T) {
+	asked := 0
+	src := briefSourceStub{invAsked: &asked, inv: &model.IncidentInvestigation{Status: model.InvestigationDone, Structured: true,
+		Findings: model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "inventory-db 的内存上限不够"}}}}
+	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
+	last := b.Body[len(b.Body)-1]
+	if last.Code != CodeBriefIncidentInvestigation || last.Params["statement"] != "inventory-db 的内存上限不够" || asked != 1 {
+		t.Errorf("调查那句：%+v（取了 %d 次）", b.Body, asked)
+	}
+	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
+	for _, p := range b.Body {
+		if p.Code == CodeBriefIncidentInvestigation {
+			t.Errorf("没有 ai.analyze 不给那句")
+		}
+	}
+	if asked != 1 {
+		t.Errorf("没有权限时不取调查：%d", asked)
+	}
+	src.inv = &model.IncidentInvestigation{Status: model.InvestigationRunning}
+	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
+	for _, p := range b.Body {
+		if p.Code == CodeBriefIncidentInvestigation {
+			t.Errorf("还没查完不给那句")
+		}
 	}
 }

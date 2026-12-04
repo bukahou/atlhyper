@@ -112,6 +112,8 @@ export const insightJa: typeof insightZh = {
     "brief.incident_restarts": "メンバー Pod の再起動は合計 {count} 回です。",
     "brief.incident_more": "ほかに {count} 件のインシデントが進行中です。",
     "brief.ingress_status": "{total} 個の入口のうち {healthy} 個が目標を満たしています。",
+    "brief.incident_investigation": "調査で特定した根本原因：{statement}",
+    "brief.incidents_unknown": "インシデントの集計を読めないため、いまインシデントがあるかは分かりません。インシデントページを確認してください。",
     "brief.recent_incidents": "直近 7 日のインシデントは {count} 件で、すべて回復しています。",
     "brief.quiet_week": "直近 7 日間にインシデントはありません。",
     "brief.tightest_node": "いま最も余裕がないのは {node} で、メモリを {pct}% 使っています。",

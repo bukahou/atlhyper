@@ -114,7 +114,12 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
   const incident = b.state === "incident";
   const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : null;
   // 徽章说哪一种由后端定（与标题同一个判断），这里只按它取模板
-  const [withSince, noSince] = { incident: [h.pill.incident, h.pill.incidentNoSince], all_clear: [h.pill.calm, h.pill.calmNoSince], watch: [h.pill.watch, h.pill.watchNoSince] }[b.pill];
+  const [withSince, noSince] = {
+    incident: [h.pill.incident, h.pill.incidentNoSince],
+    all_clear: [h.pill.calm, h.pill.calmNoSince],
+    watch: [h.pill.watch, h.pill.watchNoSince],
+    unknown: [h.pill.unknown, h.pill.unknownNoSince],
+  }[b.pill];
   const pill = since ? fill(withSince, { d: since }) : noSince;
   return (
     <section className="hero c12" data-tone={b.tone}>
@@ -134,6 +139,7 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
         </Pill>
         <h1>{text(b.title)}</h1>
         {b.body.length > 0 && <p className="hero-p">{b.body.map(text).join("")}</p>}
+        {b.unavailable.length > 0 && <p className="mut2">{fill(h.partial, { parts: b.unavailable.map((x) => h.parts[x] ?? x).join("、") })}</p>}
         <div className="hero-act">
           {incident && b.incidentId ? (
             <Btn variant="primary" href={paths.incident(b.incidentId)}>
