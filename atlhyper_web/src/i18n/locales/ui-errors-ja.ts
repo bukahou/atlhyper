@@ -61,7 +61,7 @@ export const errorsJa: typeof errorsZh = {
     notFound: "このエラーは見つかりません。保存期間を過ぎたか、現れたばかりでまだ記録されていない可能性があります（1〜2 分後にもう一度確認してください）。",
     noType: "種類なしのエラー",
     quiet: "この期間には発生していません",
-    actions: { traces: "トレースを見る", logs: "ログを見る", ask: "AtlHyper に聞く", known: "既知にする", isKnown: "既知にしました", knownToast: "既知にしました", failed: "設定できませんでした。もう一度お試しください" },
+    actions: { traces: "トレースを見る", logs: "ログを見る", ask: "AtlHyper に聞く", known: "既知にする", isKnown: "既知にしました", knownToast: "既知にしました", failed: "設定できませんでした。もう一度お試しください", askQ: "{service} の「{type}」エラー（{operation}）はどういうものですか？なぜ起きていて、どう対処すればよいですか？" },
     stats: {
       count: "この期間",
       countUnit: "回",
