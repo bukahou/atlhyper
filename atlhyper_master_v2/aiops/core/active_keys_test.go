@@ -36,7 +36,7 @@ func TestExtractActiveEntityKeys_LogServices(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := extractActiveEntityKeys(&cluster.ClusterSnapshot{}, &cluster.OTelSnapshot{LogsSummary: tt.summary})
+			got := extractActiveEntityKeys(&cluster.ClusterSnapshot{}, &cluster.OTelSnapshot{LogsSummary: tt.summary}, nil)
 			if !reflect.DeepEqual(got, tt.want) {
 				t.Errorf("活跃实体 = %v, want %v", got, tt.want)
 			}

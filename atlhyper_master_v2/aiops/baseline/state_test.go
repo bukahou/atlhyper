@@ -3,6 +3,7 @@ package baseline
 import (
 	"context"
 	"sort"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -101,7 +102,7 @@ func TestCleanupStaleEntities_OnlyTouchesOwnCluster(t *testing.T) {
 	m.Update(clusterA, cpuPoint("default/pod/gone", 10))
 	m.Update(clusterB, cpuPoint("default/pod/only-in-b", 10))
 
-	removed := m.CleanupStaleEntities(clusterA, map[string]bool{podKey: true})
+	removed := m.CleanupStaleEntities(clusterA, map[string]bool{podKey: true}, nil)
 
 	if removed != 1 {
 		t.Errorf("期望清掉 1 条（集群 A 里已消失的），实际 %d 条", removed)
@@ -128,7 +129,7 @@ func TestFlushToDB_DeletesRowsOfRemovedEntities(t *testing.T) {
 		t.Fatalf("首次 flush 后期望 2 行，实际 %d 行", len(repo.rows))
 	}
 
-	m.CleanupStaleEntities(clusterA, map[string]bool{podKey: true})
+	m.CleanupStaleEntities(clusterA, map[string]bool{podKey: true}, nil)
 	m.Update(clusterA, cpuPoint(podKey, 11))
 	repo.calls = nil
 	if err := m.FlushToDB(ctx); err != nil {
@@ -162,7 +163,7 @@ func TestFlushToDB_ReappearedEntityIsNotDeleted(t *testing.T) {
 	ctx := context.Background()
 
 	m.Update(clusterA, cpuPoint(podKey, 10))
-	m.CleanupStaleEntities(clusterA, map[string]bool{})
+	m.CleanupStaleEntities(clusterA, map[string]bool{}, nil)
 	m.Update(clusterA, cpuPoint(podKey, 10))
 	if err := m.FlushToDB(ctx); err != nil {
 		t.Fatal(err)
@@ -201,4 +202,20 @@ func TestLoadFromDB_RestoresPerCluster(t *testing.T) {
 	if emas[0] == emas[1] {
 		t.Errorf("恢复后两个集群的基线相同（%v）", emas[0])
 	}
+}
+
+// 只判一部分实体（快照没带 OTel 时只判 Pod、节点）：不在判的范围里的实体，不在活跃集合里也不清
+func TestCleanupStaleEntities_OnlyJudgedEntities(t *testing.T) {
+	m := NewStateManager(newFakeBaselineRepo())
+	m.Update(clusterA, cpuPoint("default/pod/gone", 10))
+	m.Update(clusterA, cpuPoint("default/service/idle", 10))
+
+	onlyPods := func(entityKey string) bool { return strings.Contains(entityKey, "/pod/") }
+	if removed := m.CleanupStaleEntities(clusterA, map[string]bool{}, onlyPods); removed != 1 {
+		t.Errorf("期望只清 Pod 的 1 条，实际 %d 条", removed)
+	}
+	if got := len(m.GetStates(clusterA, "default/pod/gone").States); got != 0 {
+		t.Errorf("判的范围里已消失的 Pod 仍有 %d 条基线", got)
+	}
+	singleState(t, m, clusterA, "default/service/idle")
 }

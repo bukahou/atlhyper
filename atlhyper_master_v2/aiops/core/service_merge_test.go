@@ -201,3 +201,117 @@ func equalStrings(a, b []string) bool {
 	}
 	return true
 }
+
+// dev 的情形：链路名（gateway-dev）与 K8s 名（gateway）不同。引擎里只有链路名一个服务实体：
+// Pod、Ingress 对象、入口指标都连到它；服务一级只开一起事件。与同名时一样，只差名字
+func TestServiceMerge_RenamedServiceOneEntity(t *testing.T) {
+	m := newMergeEngine(t)
+	for range 4 {
+		m.round(t, mergeSnap("-dev"))
+	}
+
+	wantKeys := []string{
+		"_cluster/node/n1",
+		"shop/ingress/gateway",
+		"shop/ingress/web",
+		"shop/pod/checkout-5c-a",
+		"shop/pod/db-0",
+		"shop/pod/gateway-7d-a",
+		"shop/service/checkout-dev",
+		"shop/service/db",
+		"shop/service/gateway-dev",
+	}
+	if got := m.riskKeys(); !equalStrings(got, wantKeys) {
+		t.Errorf("实体 = %v, want %v", got, wantKeys)
+	}
+	wantCreated := []string{"shop/deployment/gateway", "shop/service/gateway-dev"}
+	if got := m.createdSubjects(); !equalStrings(got, wantCreated) {
+		t.Errorf("开出的事件主体 = %v, want %v（服务一级只开一起）", got, wantCreated)
+	}
+	g := m.GetGraph(mergeCluster)
+	for _, want := range []struct{ from, to, typ string }{
+		{"shop/service/gateway-dev", "shop/pod/gateway-7d-a", "selects"},
+		{"shop/ingress/web", "shop/service/gateway-dev", "routes_to"},
+		{"shop/ingress/gateway", "shop/service/gateway-dev", "routes_to"},
+		{"shop/service/gateway-dev", "shop/service/checkout-dev", "calls"},
+	} {
+		if !hasEdge(g, want.from, want.to, want.typ) {
+			t.Errorf("缺边 %s -%s-> %s", want.from, want.typ, want.to)
+		}
+	}
+	if n := g.Nodes["shop/service/gateway-dev"]; n == nil || n.Name != "gateway-dev" || n.Type != "service" {
+		t.Errorf("链路名节点：%+v", n)
+	}
+}
+
+// 服务闲下来（不在最近的服务列表里），且 Agent 已忘掉（超过 7 天）、只剩 Master 记下的对应：实体键不变，基线不清
+func TestServiceMerge_IdleServiceKeepsEntityAndBaseline(t *testing.T) {
+	m := newMergeEngine(t)
+	for range 3 {
+		m.round(t, mergeSnap("-dev"))
+	}
+	if n := m.baselineCount("shop/service/gateway-dev", "apm_rps"); n != 3 {
+		t.Fatalf("有请求时学了 %d 轮, want 3", n)
+	}
+
+	idle := mergeSnap("-dev")
+	idle.OTel.APMServices, idle.OTel.APMTopology = nil, nil
+	for i := range idle.OTel.ServiceWorkloads {
+		idle.OTel.ServiceWorkloads[i].LastSeen = time.Now().Add(-8 * 24 * time.Hour)
+	}
+	for range 3 {
+		m.round(t, idle)
+	}
+	keys := m.riskKeys()
+	if !containsString(keys, "shop/service/gateway-dev") || containsString(keys, "shop/service/gateway") {
+		t.Errorf("闲着时实体键应仍是链路名：%v", keys)
+	}
+	if n := m.baselineCount("shop/service/gateway-dev", "apm_rps"); n != 3 {
+		t.Errorf("闲着时基线应保留（3 轮），实际 %d", n)
+	}
+}
+
+// 快照没带 OTel（Agent 刚启动、第一份还没查完 ClickHouse）：服务、入口的基线这一轮不判、不清
+func TestServiceMerge_SnapshotWithoutOTelKeepsBaselines(t *testing.T) {
+	m := newMergeEngine(t)
+	for range 3 {
+		m.round(t, mergeSnap("-dev"))
+	}
+	noOTel := mergeSnap("-dev")
+	noOTel.OTel = nil
+	m.round(t, noOTel)
+	for _, b := range []struct{ key, metric string }{
+		{"shop/service/gateway-dev", "apm_rps"},
+		{"shop/ingress/gateway", "error_rate"},
+	} {
+		if n := m.baselineCount(b.key, b.metric); n != 3 {
+			t.Errorf("%s 的 %s 基线应保留（3 轮），实际 %d", b.key, b.metric, n)
+		}
+	}
+	// Pod 照常判：不在快照里的 Pod 的基线清掉
+	gone := mergeSnap("-dev")
+	gone.OTel = nil
+	gone.Pods = gone.Pods[1:]
+	m.round(t, gone)
+	if n := m.baselineCount("shop/pod/gateway-7d-a", "restart_count"); n != 0 {
+		t.Errorf("已不在的 Pod 的基线应清掉，实际还有 %d 轮", n)
+	}
+}
+
+func hasEdge(g *aiops.DependencyGraph, from, to, typ string) bool {
+	for _, e := range g.Edges {
+		if e.From == from && e.To == to && e.Type == typ {
+			return true
+		}
+	}
+	return false
+}
+
+func containsString(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
