@@ -115,11 +115,7 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		totalRequests += ing.TotalRequests
 		totalRPS += ing.RPS
 		weightedP50 += ing.P50Ms * float64(ing.TotalRequests)
-		p95 := ing.P95Ms
-		if p95 == 0 {
-			p95 = ing.P90Ms
-		}
-		weightedP95 += p95 * float64(ing.TotalRequests)
+		weightedP95 += ing.P95Ms * float64(ing.TotalRequests)
 		weightedP99 += ing.P99Ms * float64(ing.TotalRequests)
 		weightedAvg += ing.AvgMs * float64(ing.TotalRequests)
 		matched = append(matched, ing)

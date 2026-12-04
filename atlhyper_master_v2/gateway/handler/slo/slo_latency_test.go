@@ -89,3 +89,14 @@ func TestLatencyDistributionOf_BackendPage(t *testing.T) {
 		t.Errorf("服务页的名字：%+v", got.Backends)
 	}
 }
+
+// 加权 P95 不拿 P90 顶替（P95 为 0 就是这一份没有请求的分位）
+func TestLatencyDistributionOf_P95NotReplacedByP90(t *testing.T) {
+	ingress := []slomodel.IngressSLO{
+		{ServiceKey: "a", TotalRequests: 100, P95Ms: 200},
+		{ServiceKey: "b", TotalRequests: 100, P95Ms: 0, P90Ms: 600},
+	}
+	if got := latencyDistributionOf("shop.example.com", ingress, map[string]bool{"a": true, "b": true}, nil); got.P95LatencyMs != 100 {
+		t.Errorf("P95 = %d，want 100（b 的 P95 是 0，不用它的 P90 600 顶替）", got.P95LatencyMs)
+	}
+}
