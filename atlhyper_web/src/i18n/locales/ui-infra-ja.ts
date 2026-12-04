@@ -2,6 +2,7 @@
  * インフラ（ノード、ノード詳細、K8s リソース）の日本語文言。形は ui-infra-zh.ts と同じ。
  */
 import type { infraZh } from "./ui-infra-zh";
+import { podReasonsJa } from "./pod-reasons";
 
 export const infraJa: typeof infraZh = {
   crumb: "インフラ",
@@ -91,13 +92,7 @@ export const infraJa: typeof infraZh = {
       cols: { pod: "Pod", ns: "名前空間", cpu: "CPU", memory: "メモリ", restarts: "再起動", status: "" },
       empty: "このノードに Pod はありません。",
       noLimit: "上限なし",
-      reasons: {
-        CrashLoopBackOff: "強制終了の繰り返し",
-        OOMKilled: "メモリ不足で強制終了",
-        ImagePullBackOff: "イメージを取得できない",
-        ErrImagePull: "イメージを取得できない",
-        CreateContainerConfigError: "設定の誤り",
-      },
+      reasons: podReasonsJa,
       phases: { Running: "実行中", Pending: "待機中", Succeeded: "完了", Failed: "失敗", Unknown: "不明" },
     },
     system: {

@@ -9,6 +9,7 @@ import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
 import { planChangeKindsJa } from "./plan-change-kinds";
+import { podReasonsJa } from "./pod-reasons";
 import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
@@ -235,11 +236,11 @@ export const uiJa: UiTranslations = {
           cert_expiring: "入口の証明書の残りが {days} 日未満で、直近 {lookback} 日に更新の形跡がないとき。この項目はアラートのみで、インシデントは起票しません",
         },
         reasons: {
-          CrashLoopBackOff: "クラッシュを繰り返す",
-          OOMKilled: "メモリ上限超過で強制終了",
-          ImagePullBackOff: "イメージを取得できない",
-          ErrImagePull: "イメージを取得できない",
-          CreateContainerConfigError: "設定エラーで起動できない",
+          CrashLoopBackOff: podReasonsJa.CrashLoopBackOff,
+          OOMKilled: podReasonsJa.OOMKilled,
+          ImagePullBackOff: podReasonsJa.ImagePullBackOff,
+          ErrImagePull: podReasonsJa.ErrImagePull,
+          CreateContainerConfigError: podReasonsJa.CreateContainerConfigError,
           RecentCrash: "{d}以内にクラッシュした",
           NotReady: "Readiness Probe に失敗",
         },
@@ -867,8 +868,8 @@ export const uiJa: UiTranslations = {
     voiceAside: "ページ上のすべての文字はこれに従う",
     voiceRules: [
       ["r_final 0.9、R=90", "リスク 90（100 点満点）"],
-      ["CrashLoopBackOff", "強制終了を繰り返し、再起動待ち"],
-      ["OOMKilled", "メモリ上限を超えて強制終了"],
+      ["CrashLoopBackOff", podReasonsJa.CrashLoopBackOff],
+      ["OOMKilled", podReasonsJa.OOMKilled],
       ["UNSET / STATUS_CODE_ERROR", "成功 / タイムアウト"],
       ["P95 1820ms", "P95 1.82 秒"],
       ["Healthy / Warning / Critical", "正常 / 注意 / 問題あり"],

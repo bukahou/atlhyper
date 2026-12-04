@@ -9,6 +9,7 @@ import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
 import { planChangeKindsZh } from "./plan-change-kinds";
+import { podReasonsZh } from "./pod-reasons";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
@@ -236,11 +237,11 @@ export const uiZh = {
           cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象。这一项只发告警，不开事件",
         },
         reasons: {
-          CrashLoopBackOff: "反复崩溃",
-          OOMKilled: "内存超限被杀",
-          ImagePullBackOff: "拉不到镜像",
-          ErrImagePull: "拉不到镜像",
-          CreateContainerConfigError: "配置有错起不来",
+          CrashLoopBackOff: podReasonsZh.CrashLoopBackOff,
+          OOMKilled: podReasonsZh.OOMKilled,
+          ImagePullBackOff: podReasonsZh.ImagePullBackOff,
+          ErrImagePull: podReasonsZh.ErrImagePull,
+          CreateContainerConfigError: podReasonsZh.CreateContainerConfigError,
           RecentCrash: "{d}内崩溃过",
           NotReady: "就绪检查没过",
         },
@@ -871,8 +872,8 @@ export const uiZh = {
     voiceAside: "页面上的每个字都照这个来",
     voiceRules: [
       ["r_final 0.9、R=90", "风险 90（满分 100）"],
-      ["CrashLoopBackOff", "反复被终止，等待重启"],
-      ["OOMKilled", "内存超限被终止"],
+      ["CrashLoopBackOff", podReasonsZh.CrashLoopBackOff],
+      ["OOMKilled", podReasonsZh.OOMKilled],
       ["UNSET / STATUS_CODE_ERROR", "成功 / 超时"],
       ["P95 1820ms", "P95 1.82 秒"],
       ["Healthy / Warning / Critical", "正常 / 要注意 / 出问题"],
