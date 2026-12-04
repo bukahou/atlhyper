@@ -41,7 +41,7 @@ export default function ErrorDetailPage() {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("error", clusterId, fingerprint));
+  const insight = useQuery(insightQuery("error", clusterId, fingerprint, true, uiRangeParams(range)));
   const d = query.data;
   useCrumbs([{ label: s.crumb, href: paths.errors() }, { label: d ? d.group.type || s.detail.noType : fingerprint }]);
 

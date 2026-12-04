@@ -8,7 +8,7 @@ import type { TimeRangeParams } from "@/lib/time-range";
 import { REFRESH } from "./refresh";
 
 export function insightQuery(scope: InsightScope, clusterId: string, key = "", enabled = true, range?: TimeRangeParams) {
-  // 跟顶栏时间的几页（日志、链路、服务、依赖图）把时间窗带上（后端在快照覆盖不到时按窗口现查）；时间窗进键
+  // 跟顶栏时间的几页（日志、链路、服务、依赖图、错误）把时间窗带上（后端在快照覆盖不到时按窗口现查）；时间窗进键
   const r: InsightRange | undefined = range ? (range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) : undefined;
   return queryOptions({
     queryKey: r ? ([...insightKeys.scope(scope, clusterId, key), r] as const) : insightKeys.scope(scope, clusterId, key),

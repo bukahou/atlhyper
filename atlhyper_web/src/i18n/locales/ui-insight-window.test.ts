@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { insightJa } from "./ui-insight-ja";
 import { insightZh } from "./ui-insight-zh";
 
-// 跟顶栏时间的几页（日志、链路、服务、依赖图）：句子说的那段时间由后端给（{span}），模板里不能写死「最近 5 / 15 分钟」
+// 跟顶栏时间的几页（日志、链路、服务、依赖图、错误）：句子说的那段时间由后端给（{span}），模板里不能写死「最近 5 / 15 分钟」
 const windowed = [
   "logs.none", "logs.ok", "logs.errors",
   "traces.none", "traces.ok", "traces.errors",
   "services.none", "map.none",
+  "errors.none", "errors.some", "error.active", "error.quiet",
 ] as const;
 
 const fixedWindow = /最近\s*\d+\s*分钟|直近|\d+\s*分間|这段时间|この期間/;
