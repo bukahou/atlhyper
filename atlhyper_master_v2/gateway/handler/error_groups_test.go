@@ -53,7 +53,7 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 		Stack: &model.ErrorStack{Frames: []model.ErrorStackFrame{{Function: "inventory.(*Client).Reserve", File: "/app/inventory/client.go", Line: 88, Class: "own"}},
 			LibFrames: 0, Truncated: false},
 		Samples:    []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout"}},
-		Logs:       []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Body: "upstream timeout", TraceID: "t1"}},
+		Logs:       []model.ErrorLogLine{{At: "2026-12-01T02:31:52Z", Service: "gateway", Severity: "ERROR", Level: "error", Body: "upstream timeout", TraceID: "t1"}},
 		Episodes:   []model.ErrorEpisodeView{{StartedAt: "2026-11-26T19:05:00Z", EndedAt: "2026-11-26T19:22:00Z", Count: 96, IncidentID: "inc-0"}},
 		Locks:      model.ErrorDetailLocks{Content: false, Logs: false},
 		CodeWindow: model.ErrorCodeWindowRange{From: "2026-11-26T19:05:00Z", To: "2026-11-26T20:05:00Z"},

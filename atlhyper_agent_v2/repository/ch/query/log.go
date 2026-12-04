@@ -194,6 +194,7 @@ func (r *logRepository) queryEntries(ctx context.Context, where string, args []a
 		}
 		e.Attributes = attrs
 		e.Resource = resource
+		e.Level = log.LevelOf(e.Severity)
 		entries = append(entries, e)
 	}
 	if entries == nil {

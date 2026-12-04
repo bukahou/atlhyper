@@ -10,30 +10,22 @@ import type { LogEntry, LogQueryResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
-import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { Btn, Tag } from "@/ui/primitives/basic";
+import { logLevelTone } from "@/ui/logs/log-level";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-
-const LEVEL_OF: Record<string, { key: string; tone: Tone }> = {
-  ERROR: { key: "error", tone: "crit" },
-  SEVERE: { key: "error", tone: "crit" },
-  WARN: { key: "warn", tone: "warn" },
-  WARNING: { key: "warn", tone: "warn" },
-  INFO: { key: "info", tone: "" },
-};
 
 
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
   const s = t.ui.logs;
-  const lv = LEVEL_OF[e.severity] ?? { key: "other", tone: "" as Tone };
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
       <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
-        <Tag tone={lv.tone}>{s.levels[lv.key] ?? e.severity}</Tag>
+        <Tag tone={logLevelTone(e.level)}>{s.levels[e.level] ?? e.severity}</Tag>
         <span className="mono mut">{e.serviceName}</span>
         <code>{e.body}</code>
       </button>

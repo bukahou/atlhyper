@@ -57,7 +57,11 @@ func TestLogsAndTraces_MatchSpec(t *testing.T) {
 	var traces []apm.TraceSummary
 	var correlation apm.CorrelationResult
 	ops := outputOps{outputs: map[string]string{
-		command.ActionQueryLogs + "/" + command.LogsList:          filled(t, &queryResult, nil),
+		command.ActionQueryLogs + "/" + command.LogsList: filled(t, &queryResult, func(q *logmodel.QueryResult) {
+			for i := range q.Logs {
+				q.Logs[i].Level = logmodel.LevelOf(q.Logs[i].Severity)
+			}
+		}),
 		command.ActionQueryLogs + "/" + command.LogsHistogram:     filled(t, &histogram, nil),
 		command.ActionQueryTraces + "/" + command.TraceListTraces: filled(t, &traces, nil),
 		command.ActionQueryTraces + "/" + command.TraceCorrelations: filled(t, &correlation, func(c *apm.CorrelationResult) {

@@ -176,8 +176,10 @@ type ErrorLogLine struct {
 	At       string `json:"at"`
 	Service  string `json:"service"`
 	Severity string `json:"severity"`
-	Body     string `json:"body"`
-	TraceID  string `json:"traceId"`
+	// Level 级别类别（error / warn / info / other，按 model_v3/log 的类别表）；页面按它配色
+	Level   string `json:"level"`
+	Body    string `json:"body"`
+	TraceID string `json:"traceId"`
 }
 
 // ErrorEpisodeView 一种错误出现的一回

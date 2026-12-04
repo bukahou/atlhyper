@@ -12,6 +12,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Dot, UiLink } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { logLevelTone } from "@/ui/logs/log-level";
 import { Locked } from "@/ui/states/Locked";
 import { paths } from "@/ui/paths";
 
@@ -93,7 +94,7 @@ export function LogsCard({ d }: { d: ErrorGroupDetail }) {
       ) : (
         d.logs.map((l, i) => (
           <div key={`${l.at}/${i}`} className="inc">
-            <Dot tone={l.severity === "ERROR" || l.severity === "FATAL" ? "crit" : l.severity === "WARN" ? "warn" : ""} />
+            <Dot tone={logLevelTone(l.level)} />
             <b className="mono sm">{l.body}</b>
             <span>{`${shortDateTime(l.at, now)} · ${l.service}`}</span>
           </div>

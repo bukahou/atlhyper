@@ -4962,6 +4962,7 @@ export interface components {
             at: string;
             service: string;
             severity: string;
+            level: components["schemas"]["LogLevel"];
             body: string;
             traceId: string;
         };
@@ -7464,6 +7465,7 @@ export interface components {
             spanId: string;
             severity: string;
             severityNum: number;
+            level: components["schemas"]["LogLevel"];
             serviceName: string;
             body: string;
             scopeName: string;
@@ -7474,6 +7476,11 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * @description 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
+         * @enum {string}
+         */
+        LogLevel: "error" | "warn" | "info" | "other";
         LogFacet: {
             value: string;
             count: number;

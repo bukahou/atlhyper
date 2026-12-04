@@ -10748,7 +10748,7 @@ components:
     ErrorLogLine:
       type: object
       additionalProperties: false
-      required: [at, service, severity, body, traceId]
+      required: [at, service, severity, level, body, traceId]
       properties:
         at:
           type: string
@@ -10757,6 +10757,8 @@ components:
           type: string
         severity:
           type: string
+        level:
+          $ref: '#/components/schemas/LogLevel'
         body:
           type: string
         traceId:
@@ -16343,7 +16345,7 @@ components:
     LogEntry:
       type: object
       additionalProperties: false
-      required: [timestamp, traceId, spanId, severity, severityNum, serviceName, body, scopeName, attributes, resource]
+      required: [timestamp, traceId, spanId, severity, severityNum, level, serviceName, body, scopeName, attributes, resource]
       properties:
         timestamp:
           type: string
@@ -16355,6 +16357,8 @@ components:
           type: string
         severityNum:
           type: integer
+        level:
+          $ref: '#/components/schemas/LogLevel'
         serviceName:
           type: string
         body:
@@ -16369,6 +16373,10 @@ components:
           type: object
           additionalProperties:
             type: string
+    LogLevel:
+      type: string
+      enum: [error, warn, info, other]
+      description: 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
     LogFacet:
       type: object
       additionalProperties: false
