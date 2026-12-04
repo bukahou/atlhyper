@@ -141,6 +141,8 @@ func (e *Enricher) SetStore(store datahub.Store) {
 // PlanSink 收下分析建议的方案模块（actions.Planner 满足；本包不依赖它的实现）
 type PlanSink interface {
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
+	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 }
 
 // SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
@@ -188,25 +190,38 @@ const (
 	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：事件升级后按角色预算配置自动触发
 )
 
+// MaxAnalysisNote 补充说明的上限（字符数，去掉首尾空白后）；随调查结果下发给页面
+const MaxAnalysisNote = 500
+
+// AnalysisRequest 发起一次深度分析
+type AnalysisRequest struct {
+	IncidentID string
+	Trigger    string // Trigger*
+	// RequestedBy 手动发起的人（自动触发为空）；记进报告与进行中的状态
+	RequestedBy string
+	// Note 人补充的说明：只附在这一次发给模型的用户消息里（连同上一次的结论），记进报告
+	Note string
+}
+
 // TriggerAnalysis 触发深度分析（异步）
 // 同一事件已在分析中则不重复启动，返回 false；状态经 AnalysisStatus 查询
-func (e *Enricher) TriggerAnalysis(incidentID, trigger string) bool {
-	if !e.jobs.start(incidentID) {
-		log.Info("深度分析已在进行，忽略重复触发", "incident", incidentID)
+func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
+	if !e.jobs.start(req) {
+		log.Info("深度分析已在进行，忽略重复触发", "incident", req.IncidentID)
 		return false
 	}
-	log.Info("触发深度分析", "incident", incidentID, "trigger", trigger)
+	log.Info("触发深度分析", "incident", req.IncidentID, "trigger", req.Trigger, "by", req.RequestedBy, "withNote", req.Note != "")
 
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), analysisTimeout)
 		defer cancel()
 
-		err := e.runAnalysis(ctx, incidentID, trigger)
-		e.jobs.finish(incidentID, err)
+		err := e.runAnalysis(ctx, req)
+		e.jobs.finish(req.IncidentID, err)
 		if err != nil {
-			log.Error("深度分析失败", "incident", incidentID, "code", ai.ErrorCode(err), "err", err)
+			log.Error("深度分析失败", "incident", req.IncidentID, "code", ai.ErrorCode(err), "err", err)
 		} else {
-			log.Info("深度分析完成", "incident", incidentID)
+			log.Info("深度分析完成", "incident", req.IncidentID)
 		}
 	}()
 	return true
@@ -322,7 +337,8 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 // ==================== Analysis（analysis 角色）====================
 
 // runAnalysis 执行深度分析（通过 ai.AIService.Analyze）
-func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) error {
+func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
+	incidentID := req.IncidentID
 	// 1. 查齐证据（与后台摘要同一份；深度分析可调工具，不截断）
 	ev, err := e.assembleIncidentContext(ctx, incidentID)
 	if err != nil {
@@ -330,6 +346,14 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 	}
 	incident := ev.incident
 	incidentCtx := ev.promptContext(0)
+	userPrompt := prompts.BuildAnalysisUserPrompt(incidentCtx)
+	if req.Note != "" {
+		prev, err := e.previousConclusion(ctx, incidentID)
+		if err != nil {
+			return err
+		}
+		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
+	}
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	box := &reportBox{}
@@ -339,7 +363,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 		Agent:        apm.GenAIAgentIncidentAnalysis,
 		IncidentID:   incident.ID,
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
-		UserPrompt:   prompts.BuildAnalysisUserPrompt(incidentCtx),
+		UserPrompt:   userPrompt,
 		Allow:        e.analysisAllow,
 		Finish:       newReportTool(box),
 		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
@@ -354,7 +378,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
 		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)
 	}
-	if err := e.saveAnalysisReport(ctx, incidentID, incident, result, rep, trigger); err != nil {
+	if err := e.saveAnalysisReport(ctx, req, incident, result, rep); err != nil {
 		return err
 	}
 
@@ -366,11 +390,13 @@ func (e *Enricher) runAnalysis(ctx context.Context, incidentID, trigger string) 
 	return nil
 }
 
-// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）
-func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, incident *database.AIOpsIncident, result *ai.AnalyzeResult, rep *report, trigger string) error {
+// saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）。
+// 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案
+func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, incident *database.AIOpsIncident, result *ai.AnalyzeResult, rep *report) error {
 	if e.reportRepo == nil {
 		return nil
 	}
+	incidentID := req.IncidentID
 
 	var parsed *SummarizeResponse
 	var findings, proposals string
@@ -397,7 +423,9 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, in
 		IncidentID:         incidentID,
 		ClusterID:          incident.ClusterID,
 		Role:               "analysis",
-		Trigger:            trigger,
+		Trigger:            req.Trigger,
+		RequestedBy:        req.RequestedBy,
+		Note:               req.Note,
 		Summary:            parsed.Summary,
 		RootCauseAnalysis:  parsed.RootCauseAnalysis,
 		Recommendations:    string(recsJSON),
@@ -415,13 +443,62 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, incidentID string, in
 	if err := e.reportRepo.Create(ctx, report); err != nil {
 		return fmt.Errorf("保存分析报告: %w", err)
 	}
+	if e.plans != nil {
+		// 方案的增减不影响报告本身（报告已存下），记日志
+		if err := e.plans.SupersedeProposals(ctx, incident.ClusterID, incidentID, report.ID); err != nil {
+			log.Warn("作废更早报告的待批准方案失败", "incident", incidentID, "err", err)
+		}
+	}
 	if rep != nil && e.plans != nil {
-		// 方案建不成不影响报告本身（报告已存下），记日志
 		if err := e.plans.ProposeFromReport(ctx, incident.ClusterID, incidentID, report.ID, rep.Proposals); err != nil {
 			log.Warn("从分析建议建方案失败", "incident", incidentID, "err", err)
 		}
 	}
 	return nil
+}
+
+// previousConclusion 这起事件上一次深度分析的结论（新的在前取第一份）；没有时 nil
+func (e *Enricher) previousConclusion(ctx context.Context, incidentID string) (*prompts.PreviousConclusion, error) {
+	if e.reportRepo == nil {
+		return nil, nil
+	}
+	reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+	if err != nil {
+		return nil, fmt.Errorf("读事件 %s 以前的分析报告: %w", incidentID, err)
+	}
+	loc := e.location
+	if loc == nil {
+		loc = time.UTC
+	}
+	for _, r := range reports {
+		if r.Role != "analysis" {
+			continue
+		}
+		prev := &prompts.PreviousConclusion{At: r.CreatedAt.In(loc).Format("01-02 15:04"), RootCause: r.RootCauseAnalysis, Confidence: -1}
+		if r.Findings != "" {
+			var f model.InvestigationFindings
+			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
+				return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
+			}
+			prev.RootCause, prev.Confidence = f.RootCause.Statement, f.Confidence
+			for _, p := range f.Open {
+				prev.Open = append(prev.Open, p.Statement)
+			}
+			var proposals []model.InvestigationProposal
+			if r.Proposals != "" {
+				if err := json.Unmarshal([]byte(r.Proposals), &proposals); err != nil {
+					return nil, fmt.Errorf("报告 %d 的建议: %w", r.ID, err)
+				}
+			}
+			for _, p := range proposals {
+				if p.Change != nil {
+					prev.Proposals = append(prev.Proposals, p.Title)
+				}
+			}
+		}
+		return prev, nil
+	}
+	return nil, nil
 }
 
 // reportAsSummary 结构化报告也写进旧的三列（总结、根因分析、建议），旧界面与报告列表照常能看

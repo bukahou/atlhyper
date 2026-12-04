@@ -31,6 +31,9 @@ type AnalysisJob struct {
 	ErrorCode  string     `json:"errorCode,omitempty"` // 失败时：ai.Code*
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明
+	RequestedBy string `json:"requestedBy,omitempty"`
+	Note        string `json:"note,omitempty"`
 	// Steps 进行中已完成的各轮（结束后以报告里存的为准）
 	Steps []ai.AnalyzeStep `json:"steps,omitempty"`
 }
@@ -45,15 +48,15 @@ func newAnalysisJobs(now func() time.Time) *analysisJobs {
 	return &analysisJobs{jobs: map[string]*AnalysisJob{}, now: now}
 }
 
-// start 登记开始；同一事件已在进行中则返回 false（不重复启动）
-func (a *analysisJobs) start(incidentID string) bool {
+// start 登记开始；同一事件已在进行中则返回 false（不重复启动，说明也不排队）
+func (a *analysisJobs) start(req AnalysisRequest) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.pruneLocked()
-	if j, ok := a.jobs[incidentID]; ok && j.State == JobRunning {
+	if j, ok := a.jobs[req.IncidentID]; ok && j.State == JobRunning {
 		return false
 	}
-	a.jobs[incidentID] = &AnalysisJob{IncidentID: incidentID, State: JobRunning, StartedAt: a.now()}
+	a.jobs[req.IncidentID] = &AnalysisJob{IncidentID: req.IncidentID, State: JobRunning, StartedAt: a.now(), RequestedBy: req.RequestedBy, Note: req.Note}
 	return true
 }
 

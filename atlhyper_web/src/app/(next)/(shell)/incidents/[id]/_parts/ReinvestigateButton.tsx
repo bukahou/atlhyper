@@ -1,0 +1,61 @@
+"use client";
+
+/**
+ * 补充说明后重新调查：卡底的按钮，点开在弹窗里写一句说明（字数上限由后端随调查结果下发），交给这一次调查。
+ * 权限与审计与「开始调查」相同（ai.analyze，调用方已判过）。
+ */
+import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { useI18n } from "@/i18n/context";
+import { triggerAnalysisMutation } from "@/queries/aiops-ai";
+import { fill } from "@/ui/format/template";
+import { Modal, ModalActions } from "@/ui/overlays/Modal";
+import { Btn } from "@/ui/primitives/basic";
+import { Field } from "@/ui/primitives/layout";
+
+export function ReinvestigateButton({ id, maxLength }: { id: string; maxLength: number }) {
+  const { t } = useI18n();
+  const s = t.ui.incidents.investigation;
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const start = useMutation(triggerAnalysisMutation(id));
+  const length = [...note.trim()].length;
+  return (
+    <>
+      <Btn small icon="spark" onClick={() => setOpen(true)}>
+        {s.reinvestigate}
+      </Btn>
+      {open && (
+        <Modal
+          title={s.reinvestigateTitle}
+          onClose={() => setOpen(false)}
+          footer={
+            <ModalActions
+              onCancel={() => setOpen(false)}
+              confirm={s.submit}
+              pending={start.isPending}
+              disabled={length === 0 || length > maxLength}
+              onConfirm={() =>
+                start.mutate(note.trim(), {
+                  onSuccess: () => {
+                    toast(s.submitted);
+                    setOpen(false);
+                    setNote("");
+                  },
+                  onError: () => toast.error(s.startFailed),
+                })
+              }
+            />
+          }
+        >
+          <p className="mut2">{s.reinvestigateHint}</p>
+          <Field label={s.noteLabel}>
+            <textarea className="input" rows={4} maxLength={maxLength} value={note} placeholder={s.notePlaceholder} onChange={(e) => setNote(e.target.value)} aria-label={s.noteLabel} />
+          </Field>
+          <p className="xs mut2">{fill(s.noteCount, { n: length, max: maxLength })}</p>
+        </Modal>
+      )}
+    </>
+  );
+}

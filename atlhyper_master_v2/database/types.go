@@ -375,6 +375,9 @@ type AIReport struct {
 	// 模型经 submit_report 交报告时才有，旧报告为空串
 	Findings  string
 	Proposals string
+	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明（没有为空）
+	RequestedBy string
+	Note        string
 
 	// 生成元数据
 	ProviderName string

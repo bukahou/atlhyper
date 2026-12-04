@@ -44,6 +44,8 @@ const (
 	PlanCodeIncidentClosed = "incident_closed"
 	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
 	PlanCodeNotApprovedInTime = "not_approved_in_time"
+	// PlanCodeSuperseded 同一事件有了新的调查结论：更早报告里还待批准的方案作废
+	PlanCodeSuperseded = "superseded"
 )
 
 // PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤

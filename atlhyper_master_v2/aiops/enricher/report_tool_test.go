@@ -86,7 +86,7 @@ func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	reports := &captureReportRepo{}
 	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
-	err := e.runAnalysis(context.Background(), "inc-test-001", "manual")
+	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"})
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
 		t.Errorf("应记没交报告：%v", err)
 	}

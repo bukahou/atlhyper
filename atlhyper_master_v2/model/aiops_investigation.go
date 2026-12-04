@@ -60,6 +60,28 @@ type IncidentInvestigation struct {
 	Model      string                  `json:"model"`
 	TokensIn   int                     `json:"tokensIn"`
 	TokensOut  int                     `json:"tokensOut"`
+	// RequestedBy 这一次是谁发起的（自动触发与还没查过为空串）；Note 这一次带的补充说明（没有为空串）
+	RequestedBy string `json:"requestedBy"`
+	Note        string `json:"note"`
+	// NoteMaxLength 补充说明最多几个字（页面的输入框按它限）
+	NoteMaxLength int `json:"noteMaxLength"`
+	// History 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 InvestigationHistoryMax 份）
+	History []InvestigationHistoryItem `json:"history"`
+}
+
+// InvestigationHistoryMax 调查结果里最多带几份以前的深度分析
+const InvestigationHistoryMax = 10
+
+// InvestigationHistoryItem 以前的一次深度分析（只给结论的概要）
+type InvestigationHistoryItem struct {
+	ReportID    int64   `json:"reportId"`
+	StartedAt   string  `json:"startedAt"` // 报告时刻（RFC 3339）
+	Trigger     string  `json:"trigger"`
+	RequestedBy string  `json:"requestedBy"`
+	Note        string  `json:"note"`
+	RootCause   string  `json:"rootCause"`
+	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
+	Structured  bool    `json:"structured"`
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

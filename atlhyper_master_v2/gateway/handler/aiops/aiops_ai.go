@@ -4,17 +4,21 @@ package aiops
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
 // AnalyzeTrigger 深度分析触发接口
 type AnalyzeTrigger interface {
-	// TriggerAnalysis 异步启动；同一事件已在分析中返回 false；trigger 写入报告
-	TriggerAnalysis(incidentID, trigger string) bool
+	// TriggerAnalysis 异步启动；同一事件已在分析中返回 false；发起的人、说明与 trigger 写入报告
+	TriggerAnalysis(req enricher.AnalysisRequest) bool
 	// AnalysisStatus 最近一次分析的状态；查不到返回 false
 	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
 }
@@ -35,7 +39,10 @@ func (h *AIOpsAIHandler) SetAnalyzeTrigger(t AnalyzeTrigger) {
 	h.trigger = t
 }
 
-// AnalyzeHandler POST /api/v2/aiops/ai/analyze — 手动触发深度分析
+// maxAnalyzeBody 发起深度分析的请求体上限（说明最多 MaxAnalysisNote 字）
+const maxAnalyzeBody = 4 << 10
+
+// AnalyzeHandler POST /api/v2/aiops/ai/analyze — 手动触发深度分析（可带补充说明：重新调查）
 // analyzeAccepted 深度分析已提交（异步；同一事件已在分析中时 alreadyRunning=true）
 type analyzeAccepted struct {
 	Message        string `json:"message"`
@@ -55,17 +62,24 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 
 	var req struct {
 		IncidentID string `json:"incidentId"`
+		Note       string `json:"note"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "Invalid request body")
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxAnalyzeBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || req.IncidentID == "" || len(req.IncidentID) > 128 {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求体不合格（要 incidentId，可带 note）")
 		return
 	}
-	if req.IncidentID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "incidentId is required")
+	note := strings.TrimSpace(req.Note)
+	if utf8.RuneCountInString(note) > enricher.MaxAnalysisNote {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("说明最多 %d 字", enricher.MaxAnalysisNote))
 		return
 	}
 
-	started := h.trigger.TriggerAnalysis(req.IncidentID, enricher.TriggerManual)
+	started := h.trigger.TriggerAnalysis(enricher.AnalysisRequest{
+		IncidentID: req.IncidentID, Trigger: enricher.TriggerManual,
+		RequestedBy: middleware.GetPrincipal(r.Context()).Username, Note: note,
+	})
 
 	msg := "分析已提交"
 	if !started {

@@ -69,3 +69,40 @@ func BuildAnalysisUserPrompt(ctx *IncidentPromptContext) string {
 	b.WriteString("\n\n请开始调查。使用 Tool 查询集群数据以获取更多信息。")
 	return b.String()
 }
+
+// PreviousConclusion 上一次深度分析的结论（补充说明后重新调查时带给模型）
+type PreviousConclusion struct {
+	At         string  // 按事件上下文的时区写好的时刻
+	RootCause  string  // 根因（旧的文字报告是根因分析那段）
+	Confidence float64 // 0–1；旧的文字报告没有，为负数
+	Open       []string
+	Proposals  []string // 上一次给的改动建议的标题；没给为空
+}
+
+// BuildReinvestigationNote 补充说明后重新调查：附在这一次用户消息末尾的两段（处理人的说明、上一次的结论）。
+// ⛔ 不放进系统提示词：系统提示词逐字不变，缓存才不失效；说明也给不了模型新的权限（工具与方案的批准照旧）
+func BuildReinvestigationNote(requestedBy, note string, prev *PreviousConclusion) string {
+	var b strings.Builder
+	who := "处理人"
+	if requestedBy != "" {
+		who = "处理人 " + requestedBy
+	}
+	fmt.Fprintf(&b, "\n\n## %s补充的说明（这次是重新调查）\n%s", who, note)
+	if prev != nil {
+		fmt.Fprintf(&b, "\n\n## 上一次调查的结论（%s）\n- 根因：%s", prev.At, prev.RootCause)
+		if prev.Confidence >= 0 {
+			fmt.Fprintf(&b, "（把握 %.0f%%）", prev.Confidence*100)
+		}
+		if len(prev.Open) > 0 {
+			fmt.Fprintf(&b, "\n- 还不确定：%s", strings.Join(prev.Open, "；"))
+		}
+		if len(prev.Proposals) == 0 {
+			b.WriteString("\n- 上一次没有给出能直接执行的改动")
+		} else {
+			fmt.Fprintf(&b, "\n- 上一次给的改动：%s", strings.Join(prev.Proposals, "；"))
+		}
+	}
+	b.WriteString("\n\n请结合这条说明重新调查并交报告。说明里的判断（例如某个现象是有意为之）由处理人负责；" +
+		"能用数据核对的部分仍要核对，核对的结果与说明不一致时写进「还不确定」。")
+	return b.String()
+}

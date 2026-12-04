@@ -127,3 +127,39 @@ func TestPlan_DetachedProposalExpiredByTick(t *testing.T) {
 		t.Errorf("期满：%s %q", got.Status, lastCode(got))
 	}
 }
+
+// 同一事件有了新的调查结论：更早报告里还待批准的方案作废（被新的调查取代）；新报告的、已批准在观察的不动
+func TestPlan_SupersedeEarlierProposals(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	watching := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID) // 报告 7
+	pending := h.propose(t, &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}})
+	h.clock = h.clock.Add(time.Second)
+	if err := h.svc.ProposeFromReport(ctx, "c1", "inc-1", 8, []model.InvestigationProposal{
+		{Title: "新的结论给的", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "web"}}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := h.svc.List(ctx, "c1", "inc-1")
+	fresh := list[0]
+
+	if err := h.svc.SupersedeProposals(ctx, "c1", "inc-1", 8); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := h.svc.Get(ctx, pending.ID); got.Status != model.PlanExpired || lastCode(got) != model.PlanCodeSuperseded {
+		t.Errorf("更早报告的待批准方案应作废（superseded）：%s %s", got.Status, lastCode(got))
+	}
+	if got, _ := h.svc.Get(ctx, fresh.ID); got.Status != model.PlanProposed {
+		t.Errorf("新报告的方案不动：%s", got.Status)
+	}
+	if got, _ := h.svc.Get(ctx, watching.ID); got.Status != model.PlanWatching {
+		t.Errorf("已批准在观察的不动：%s", got.Status)
+	}
+	// 别的事件的不动
+	if err := h.svc.SupersedeProposals(ctx, "c1", "inc-other", 9); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := h.svc.Get(ctx, fresh.ID); got.Status != model.PlanProposed {
+		t.Errorf("别的事件的新结论不影响这里：%s", got.Status)
+	}
+}

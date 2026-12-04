@@ -350,8 +350,13 @@ export async function getIncidentStats(cluster: string, period = "7d", signal?: 
   return (await get<IncidentStats>("/api/v2/aiops/incidents/stats", { cluster_id: cluster, period }, signal)).data;
 }
 
-export async function triggerAnalysis(incidentId: string): Promise<{ message: string; alreadyRunning: boolean }> {
-  return (await post<{ message: string; alreadyRunning: boolean }>("/api/v2/aiops/ai/analyze", { incidentId })).data;
+type AnalyzeRequest = import("@/types/api.gen").components["schemas"]["AIAnalyzeRequest"];
+type AnalyzeAccepted = import("@/types/api.gen").components["schemas"]["AIAnalyzeAccepted"];
+
+/** 发起深度分析；带 note 时是「补充说明后重新调查」，说明交给这一次分析 */
+export async function triggerAnalysis(incidentId: string, note?: string): Promise<AnalyzeAccepted> {
+  const body: AnalyzeRequest = note ? { incidentId, note } : { incidentId };
+  return (await post<AnalyzeAccepted>("/api/v2/aiops/ai/analyze", body)).data;
 }
 
 /** 新界面事件页的汇总（四个数、最近 7 天每天几起、反复出现的主体）。类型由 api/openapi.yaml 生成 */
@@ -380,6 +385,7 @@ export async function getLaneEvidence(id: string, lane: string, signal?: AbortSi
 /** 事件最近一次调查（ai.analyze） */
 export type IncidentInvestigation = import("@/types/api.gen").components["schemas"]["IncidentInvestigation"];
 export type InvestigationPoint = import("@/types/api.gen").components["schemas"]["InvestigationPoint"];
+export type InvestigationHistoryItem = import("@/types/api.gen").components["schemas"]["InvestigationHistoryItem"];
 
 export async function getIncidentInvestigation(id: string, signal?: AbortSignal): Promise<IncidentInvestigation> {
   return (await get<IncidentInvestigation>(`/api/v2/aiops/incidents/${encodeURIComponent(id)}/investigation`, undefined, signal)).data;

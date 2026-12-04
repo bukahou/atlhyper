@@ -50,7 +50,7 @@ func TestReports_RecordLLMDuration(t *testing.T) {
 	if _, err := e.SummarizeBackground(context.Background(), "inc-test-001", "manual"); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.runAnalysis(context.Background(), "inc-test-001", "manual"); err != nil {
+	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual}); err != nil {
 		t.Fatal(err)
 	}
 	if len(reports.saved) != 2 {
@@ -72,7 +72,7 @@ func TestTriggerAnalysis_RecordsTriggerSource(t *testing.T) {
 		reports := &captureReportRepo{}
 		e := NewEnricher(repo, reports, &durationAIService{newMockAIService(`{}`)})
 
-		if !e.TriggerAnalysis("inc-test-001", trigger) {
+		if !e.TriggerAnalysis(AnalysisRequest{IncidentID: "inc-test-001", Trigger: trigger}) {
 			t.Fatal("应启动")
 		}
 		deadline := time.Now().Add(2 * time.Second)

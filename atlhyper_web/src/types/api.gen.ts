@@ -933,7 +933,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 对一个事件发起深度分析（异步；同一事件已在分析中时不再起） */
+        /** 对一个事件发起深度分析（异步；同一事件已在分析中时不再起，说明也不排队）；可带补充说明重新调查 */
         post: operations["analyzeAIOpsIncident"];
         delete?: never;
         options?: never;
@@ -4562,6 +4562,27 @@ export interface components {
             model: string;
             tokensIn: number;
             tokensOut: number;
+            /** @description 这一次是谁发起的（正在查与失败时取进行中的状态）；自动触发与还没查过为空串 */
+            requestedBy: string;
+            /** @description 这一次发起时补充的说明；没有为空串 */
+            note: string;
+            /** @description 补充说明最多几个字（输入框按它限） */
+            noteMaxLength: number;
+            /** @description 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份） */
+            history: components["schemas"]["InvestigationHistoryItem"][];
+        };
+        InvestigationHistoryItem: {
+            /** Format: int64 */
+            reportId: number;
+            /** @description 报告时刻（RFC 3339） */
+            startedAt: string;
+            trigger: string;
+            requestedBy: string;
+            note: string;
+            rootCause: string;
+            /** @description 0–1；旧的文字报告为 0 */
+            confidence: number;
+            structured: boolean;
         };
         InvestigationFindings: {
             summary: string;
@@ -4656,7 +4677,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -5914,6 +5935,8 @@ export interface components {
         };
         AIAnalyzeRequest: {
             incidentId: string;
+            /** @description 补充说明后重新调查：交给这一次分析的说明（去掉首尾空白后最多 500 字，上限随调查结果的 noteMaxLength 下发）；只附在发给模型的用户消息里，记进报告与审计 */
+            note?: string;
         };
         /** @description 已提交（异步）；进展看事件的分析状态 */
         AIAnalyzeAccepted: {
@@ -10887,13 +10910,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIAnalyzeAccepted"];
                 };
             };
-            /** @description 缺 incidentId */
+            /** @description 请求体不合格（缺 incidentId、多余字段、说明超长） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 深度分析服务没启用 */

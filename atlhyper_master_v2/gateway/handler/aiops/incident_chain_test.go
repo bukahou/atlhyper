@@ -122,7 +122,9 @@ func TestInvestigation_Responses(t *testing.T) {
 			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",
 				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
 		}()}},
-		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1}
+		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1,
+		RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
+		History: []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true}}}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int

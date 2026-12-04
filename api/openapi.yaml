@@ -2015,7 +2015,7 @@ paths:
   /api/v2/aiops/ai/analyze:
     post:
       operationId: analyzeAIOpsIncident
-      summary: 对一个事件发起深度分析（异步；同一事件已在分析中时不再起）
+      summary: 对一个事件发起深度分析（异步；同一事件已在分析中时不再起，说明也不排队）；可带补充说明重新调查
       x-permission: ai.analyze
       requestBody:
         required: true
@@ -2031,11 +2031,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AIAnalyzeAccepted'
         '400':
-          description: 缺 incidentId
+          description: 请求体不合格（缺 incidentId、多余字段、说明超长）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '503':
           description: 深度分析服务没启用
           content:
@@ -9938,7 +9938,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history]
       properties:
         status:
           type: string
@@ -9988,6 +9988,44 @@ components:
           type: integer
         tokensOut:
           type: integer
+        requestedBy:
+          type: string
+          description: 这一次是谁发起的（正在查与失败时取进行中的状态）；自动触发与还没查过为空串
+        note:
+          type: string
+          description: 这一次发起时补充的说明；没有为空串
+        noteMaxLength:
+          type: integer
+          description: 补充说明最多几个字（输入框按它限）
+        history:
+          type: array
+          description: 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份）
+          items:
+            $ref: '#/components/schemas/InvestigationHistoryItem'
+    InvestigationHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured]
+      properties:
+        reportId:
+          type: integer
+          format: int64
+        startedAt:
+          type: string
+          description: 报告时刻（RFC 3339）
+        trigger:
+          type: string
+        requestedBy:
+          type: string
+        note:
+          type: string
+        rootCause:
+          type: string
+        confidence:
+          type: number
+          description: 0–1；旧的文字报告为 0
+        structured:
+          type: boolean
     InvestigationFindings:
       type: object
       additionalProperties: false
@@ -10187,7 +10225,7 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
@@ -12822,6 +12860,11 @@ components:
         incidentId:
           type: string
           minLength: 1
+          maxLength: 128
+        note:
+          type: string
+          maxLength: 500
+          description: 补充说明后重新调查：交给这一次分析的说明（去掉首尾空白后最多 500 字，上限随调查结果的 noteMaxLength 下发）；只附在发给模型的用户消息里，记进报告与审计
     AIAnalyzeAccepted:
       type: object
       additionalProperties: false

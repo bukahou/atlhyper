@@ -7,19 +7,23 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 )
 
 type fakeTrigger struct {
 	running map[string]bool
 	jobs    map[string]enricher.AnalysisJob
+	last    enricher.AnalysisRequest
 }
 
-func (f *fakeTrigger) TriggerAnalysis(id, _ string) bool {
-	if f.running[id] {
+func (f *fakeTrigger) TriggerAnalysis(req enricher.AnalysisRequest) bool {
+	f.last = req
+	if f.running[req.IncidentID] {
 		return false
 	}
-	f.running[id] = true
+	f.running[req.IncidentID] = true
 	return true
 }
 
@@ -50,5 +54,39 @@ func TestAnalyzeHandler_AlreadyRunning(t *testing.T) {
 	}
 	if call()["alreadyRunning"] != true {
 		t.Error("进行中再次触发 alreadyRunning 应为 true")
+	}
+}
+
+// 补充说明后重新调查：说明去掉首尾空白后交给分析，带上登录的人；超长、多余字段、空编号一律 400，不起分析
+func TestAnalyzeHandler_Note(t *testing.T) {
+	serve := func(f *fakeTrigger, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/v2/aiops/ai/analyze", strings.NewReader(body))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 3, Username: "alice", Level: middleware.RoleOperator}))
+		rec := httptest.NewRecorder()
+		newTriggerHandler(f).AnalyzeHandler(rec, req)
+		return rec
+	}
+	f := &fakeTrigger{running: map[string]bool{}, jobs: map[string]enricher.AnalysisJob{}}
+	if rec := serve(f, `{"incidentId":"inc-1","note":"  这是测试对象，dd 是故意的  "}`); rec.Code != http.StatusOK {
+		t.Fatalf("带说明：%d %s", rec.Code, rec.Body)
+	}
+	if f.last != (enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "alice", Note: "这是测试对象，dd 是故意的"}) {
+		t.Errorf("交给分析的：%+v", f.last)
+	}
+	ok := strings.Repeat("长", enricher.MaxAnalysisNote)
+	if rec := serve(&fakeTrigger{running: map[string]bool{}}, `{"incidentId":"inc-2","note":"`+ok+`"}`); rec.Code != http.StatusOK {
+		t.Errorf("正好 %d 字应接受：%d", enricher.MaxAnalysisNote, rec.Code)
+	}
+	for name, body := range map[string]string{
+		"超长":   `{"incidentId":"inc-1","note":"` + ok + `长"}`,
+		"多余字段": `{"incidentId":"inc-1","note":"x","force":true}`,
+		"缺编号":  `{"note":"x"}`,
+	} {
+		f := &fakeTrigger{running: map[string]bool{}}
+		rec := serve(f, body)
+		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "invalid_params") || f.last.IncidentID != "" {
+			t.Errorf("%s：%d %s（不该起分析：%+v）", name, rec.Code, rec.Body, f.last)
+		}
+		contract.AssertValid(t, http.MethodPost, "/api/v2/aiops/ai/analyze", rec.Code, rec.Body.Bytes())
 	}
 }

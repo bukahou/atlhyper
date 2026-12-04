@@ -513,3 +513,39 @@ func TestMigrate_TracedServiceWorkloads(t *testing.T) {
 		}
 	}
 }
+
+// 第 32 版：分析报告记下谁发起、带了什么说明。第 31 版的已有库（有一份旧报告）升级后旧报告两项为空串，新旧库都能写能读
+func TestMigrate_AIReportRequester(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 31); err != nil {
+		t.Fatalf("迁到第 31 版: %v", err)
+	}
+	if _, err := existing.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES ('inc-1', 'c1', 'analysis', 'manual', '2026-12-04T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 31 版升级: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT requested_by || '|' || note FROM ai_reports WHERE incident_id = 'inc-1'`); got != "|" {
+		t.Errorf("旧报告两项应为空串：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 31 版的已有库": existing, "空库": fresh} {
+		if _, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, requested_by, note, created_at)
+			VALUES ('inc-2', 'c1', 'analysis', 'manual', 'alice', '这是测试对象', '2026-12-04T01:00:00Z')`); err != nil {
+			t.Errorf("%s：写不进：%v", name, err)
+			continue
+		}
+		if got := scalar(t, db, `SELECT requested_by || '|' || note FROM ai_reports WHERE incident_id = 'inc-2'`); got != "alice|这是测试对象" {
+			t.Errorf("%s：读回 %q", name, got)
+		}
+	}
+}

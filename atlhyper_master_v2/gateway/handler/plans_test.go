@@ -20,6 +20,7 @@ type fakePlanner struct {
 	actor string
 }
 
+func (f *fakePlanner) SupersedeProposals(context.Context, string, string, int64) error { return nil }
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
