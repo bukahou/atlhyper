@@ -77,6 +77,8 @@ type ServiceDetailView struct {
 	Ranges []ServiceMetricRange `json:"ranges"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
+	// Usage 「自己的资源」：Pod 现在的 CPU 与内存占上限的比例
+	Usage ServiceUsage `json:"usage"`
 }
 
 // ServiceAbnormalMetric 一项不正常的指标：现在的值与平时的值（基线），unit 为 pct / ms / rps / count
@@ -115,6 +117,23 @@ type ServiceDetailSeries struct {
 	P50Ms       []float64 `json:"p50Ms"`
 	P95Ms       []float64 `json:"p95Ms"`
 	P99Ms       []float64 `json:"p99Ms"`
+	// P99Band 延迟图上 P99 平时的范围（基线里只有 P99）；冷启动时 Learning（页面不画带）；没有基线时为 null
+	P99Band *ServiceMetricRange `json:"p99Band"`
+}
+
+// ServiceUsage 这个服务的 Pod 现在的用量占上限的比例（快照里的 metrics-server 用量，按服务名对应规则认 Pod）
+type ServiceUsage struct {
+	// CPU / Memory 占上限最高的那个 Pod；没有 Pod 同时有用量和上限时为 null
+	CPU    *ServiceUsageTop `json:"cpu"`
+	Memory *ServiceUsageTop `json:"memory"`
+	// TightPct 用到上限的这个百分比算顶着上限（与容量页「顶着上限」同一个线）
+	TightPct float64 `json:"tightPct"`
+}
+
+// ServiceUsageTop 占上限最高的 Pod 与占比（一位小数）
+type ServiceUsageTop struct {
+	Pod string  `json:"pod"`
+	Pct float64 `json:"pct"`
 }
 
 // ServiceWorkload 服务背后的工作负载（配置页签用）

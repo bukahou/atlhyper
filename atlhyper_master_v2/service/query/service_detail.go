@@ -40,6 +40,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	if out != nil && q.aiopsEngine != nil {
 		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
+		out.Series.P99Band = metricBand(baseline, "apm_p99_latency")
 	}
 	if out != nil && q.sloTargets != nil {
 		targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
@@ -95,6 +96,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		out.Operations = serviceOperations(otel.APMOperations, name)
 		out.Callers, out.Callees = serviceCalls(otel.APMTopology, ns+"/"+name)
 	}
+	out.Usage = serviceUsage(snap.ServicePods(ns, name))
 	wl, refs := serviceWorkload(snap, ns, name)
 	out.Workload = wl
 	if refs != nil {
@@ -270,5 +272,20 @@ func eventsAbout(events []cluster.Event, ns string, refs map[string]bool) []clus
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].LastTimestamp.After(out[j].LastTimestamp) })
+	return out
+}
+
+// serviceUsage 这个服务的 Pod 里 CPU、内存现在占上限最高的那个（convert.PodUsage：每个容器都设了上限、有用量读数才算）
+func serviceUsage(pods []*cluster.Pod) model.ServiceUsage {
+	out := model.ServiceUsage{TightPct: model.DefaultCapacityParams().TightRatio * 100}
+	for _, p := range pods {
+		u := convert.PodUsage(p)
+		if v := u.CPULimitPct; v != nil && (out.CPU == nil || *v > out.CPU.Pct) {
+			out.CPU = &model.ServiceUsageTop{Pod: p.Summary.Name, Pct: *v}
+		}
+		if v := u.MemoryLimitPct; v != nil && (out.Memory == nil || *v > out.Memory.Pct) {
+			out.Memory = &model.ServiceUsageTop{Pod: p.Summary.Name, Pct: *v}
+		}
+	}
 	return out
 }

@@ -9,10 +9,10 @@ import (
 func TestUsualRangeOf(t *testing.T) {
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 	cases := []struct {
-		name            string
-		st              BaselineState
-		low, high       float64
-		learning        bool
+		name      string
+		st        BaselineState
+		low, high float64
+		learning  bool
 	}{
 		{"σ 够大时就是 EMA ± 3σ", BaselineState{MetricName: "apm_p99_latency", EMA: 200, Variance: 400, Count: 500}, 140, 260, false},
 		{"σ 太小取平时值的 5%", BaselineState{MetricName: "apm_p99_latency", EMA: 200, Variance: 1, Count: 500}, 170, 230, false},

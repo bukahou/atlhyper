@@ -14178,37 +14178,69 @@ components:
           allOf:
           - $ref: '#/components/schemas/ViewStatus'
           description: code 为 slow（自己有异常信号）/ affected（风险是依赖传过来的）/ ok / unknown（还没有风险数据）
+    MetricRange:
+      type: object
+      additionalProperties: false
+      required: [metric, unit, baseline, low, high, learning, samples, learnAfter]
+      description: 一项指标平时的范围：基线 EMA ± 3σ（与引擎判异常同一个阈值；σ 有下限：链路错误率 0.005、入口错误率 0.5、其余平时值的 5%），已换成显示单位，下限不低于 0
+      properties:
+        metric:
+          type: string
+        unit:
+          type: string
+          enum: [pct, ms, rps, count, bytes]
+        baseline:
+          type: number
+        low:
+          type: number
+        high:
+          type: number
+        learning:
+          type: boolean
+          description: 点数还不够（前 learnAfter 个点只学习不判异常），范围仅供参考
+        samples:
+          type: integer
+        learnAfter:
+          type: integer
+    ServiceUsageTop:
+      type: object
+      additionalProperties: false
+      required: [pod, pct]
+      properties:
+        pod:
+          type: string
+        pct:
+          type: number
+          description: 用量占上限的百分比（一位小数）
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal, ranges]
+      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal, ranges, usage]
       properties:
         ranges:
           type: array
-          description: 每项有基线的指标平时的范围（基线 ± 3σ，与引擎判异常同一个阈值；已换成显示单位，下限不低于 0），按指标名排序
+          description: 每项有基线的指标平时的范围，按指标名排序
           items:
-            type: object
-            additionalProperties: false
-            required: [metric, unit, baseline, low, high, learning, samples, learnAfter]
-            properties:
-              metric:
-                type: string
-              unit:
-                type: string
-                enum: [pct, ms, rps, count, bytes]
-              baseline:
-                type: number
-              low:
-                type: number
-              high:
-                type: number
-              learning:
-                type: boolean
-                description: 点数还不够（前 learnAfter 个点只学习不判异常），范围仅供参考
-              samples:
-                type: integer
-              learnAfter:
-                type: integer
+            $ref: '#/components/schemas/MetricRange'
+        usage:
+          type: object
+          additionalProperties: false
+          required: [cpu, memory, tightPct]
+          description: 「自己的资源」：这个服务的 Pod（按服务名对应规则认）现在的用量占上限的比例（快照里的 metrics-server 用量；每个容器都设了上限才算）
+          properties:
+            cpu:
+              nullable: true
+              description: CPU 占上限最高的那个 Pod；没有 Pod 同时有用量和上限时为 null
+              allOf:
+              - $ref: '#/components/schemas/ServiceUsageTop'
+            memory:
+              nullable: true
+              description: 内存占上限最高的那个 Pod；没有 Pod 同时有用量和上限时为 null
+              allOf:
+              - $ref: '#/components/schemas/ServiceUsageTop'
+            tightPct:
+              type: number
+              description: 用到上限的这个百分比算顶着上限（与容量页同一个线）
         abnormal:
           type: array
           description: 概览「不正常的指标」：引擎按基线判出的异常（分数高的在前，值已换成显示单位）
@@ -14291,7 +14323,7 @@ components:
         series:
           type: object
           additionalProperties: false
-          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms]
+          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms, p99Band]
           description: 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点）
           properties:
             stepSeconds:
@@ -14321,6 +14353,11 @@ components:
               type: array
               items:
                 type: number
+            p99Band:
+              nullable: true
+              description: 延迟图上 P99 平时的范围（基线里只有 P99）；learning 时页面不画带；没有基线时为 null
+              allOf:
+              - $ref: '#/components/schemas/MetricRange'
         operations:
           type: array
           description: 接口，按 P95 从慢到快
@@ -16121,6 +16158,12 @@ components:
       - service.time_in
       - service.pods_not_ready
       - service.slowest_op
+      - service.vs_usual
+      - service.cpu_tight
+      - service.memory_tight
+      - service.usage_ok
+      - service.cpu_ok
+      - service.memory_ok
       - map.trouble
       - map.ok
       - map.busiest
@@ -16283,6 +16326,8 @@ components:
       - slo.at_risk
       - slo.tightest
       - slo.slowest
+      - slo.exhaust
+      - slo.cert_expiring
       - slo.domain_none
       - slo.domain_ok
       - slo.domain_below

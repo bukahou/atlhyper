@@ -36,12 +36,12 @@ func PodItem(src *cluster.Pod) model.PodItem {
 		StartTime:    src.Summary.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
 		Node:         src.Summary.NodeName,
 		Age:          src.Summary.Age,
-		Usage:        podUsage(src),
+		Usage:        PodUsage(src),
 	}
 }
 
-// podUsage 用量占上限的百分比：每个容器都设了上限、且有用量读数时才算
-func podUsage(src *cluster.Pod) model.PodUsage {
+// PodUsage 用量占上限的百分比：每个容器都设了上限、且有用量读数时才算（Pod 清单、Pod 抽屉、服务详情的「自己的资源」同一个算法）
+func PodUsage(src *cluster.Pod) model.PodUsage {
 	var cpuLimit, memLimit int64
 	cpuAll, memAll := len(src.Containers) > 0, len(src.Containers) > 0
 	for _, c := range src.Containers {

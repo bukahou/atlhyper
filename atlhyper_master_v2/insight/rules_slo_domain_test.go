@@ -160,13 +160,13 @@ func TestBuildSLODomain(t *testing.T) {
 func TestBuildSLO_UsesPageWindow(t *testing.T) {
 	ctx := context.Background()
 	src := &fakeSLO{resp: &model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{}}}
-	if _, err := buildSLO(ctx, src, Request{Window: "1h"}); err != nil || src.window != "1h" {
+	if _, err := buildSLO(ctx, src, nil, Request{Window: "1h"}); err != nil || src.window != "1h" {
 		t.Errorf("跟页面的窗口：%q %v", src.window, err)
 	}
-	if _, err := buildSLO(ctx, src, Request{}); err != nil || src.window != "24h" {
+	if _, err := buildSLO(ctx, src, nil, Request{}); err != nil || src.window != "24h" {
 		t.Errorf("不给时默认窗口：%q %v", src.window, err)
 	}
-	if _, err := buildSLO(ctx, src, Request{Window: "2d"}); !errors.Is(err, ErrInvalidParams) {
+	if _, err := buildSLO(ctx, src, nil, Request{Window: "2d"}); !errors.Is(err, ErrInvalidParams) {
 		t.Errorf("不认识的窗口报参数错：%v", err)
 	}
 }
