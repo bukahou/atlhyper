@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,13 +131,19 @@ func TestRefresh_Episodes(t *testing.T) {
 		t.Errorf("同一回加次数：%d", open.Count)
 	}
 
-	// 隔了 26 小时：先结束上一回，再开新的一回
+	// 隔了 26 小时：分段补完中间那段（每段不超过 10 分钟，一轮最多补 refreshMaxSegments 段）；先结束上一回，再开新的一回
 	later := t0.Add(26 * time.Hour)
 	s.now = func() time.Time { return later }
 	current = []apm.ErrorGroupStat{stat(keyTimeout, 1, later.Add(-3*time.Minute))}
-	s.refreshAll()
-	if p := agent.calls[2]; p.StartTime != "2026-12-02T04:48:00Z" {
-		t.Errorf("中间断了很久：最多补 10 分钟：%+v", p)
+	agent.groups = inWindow(func() []apm.ErrorGroupStat { return current })
+	for range 30 {
+		s.refreshAll()
+	}
+	if p := agent.calls[2]; p.StartTime != "2026-12-01T03:01:00Z" || p.EndTime != "2026-12-01T03:11:00Z" {
+		t.Errorf("中间断了很久：从上次刷新到的时刻起分段补：%+v", p)
+	}
+	if at, _, _ := r.RefreshedUntil(ctx, "c1"); !at.Equal(later.Add(-refreshLag)) {
+		t.Errorf("补完后刷新到现在（落后 2 分钟）：%v", at)
 	}
 	eps, _ := r.ListEpisodes(ctx, "c1", fp, 10)
 	if len(eps) != 2 || eps[1].EndedAt.IsZero() || !eps[0].EndedAt.IsZero() {
@@ -412,5 +419,49 @@ func TestCodeWindowFor(t *testing.T) {
 				t.Errorf("%+v，应为 %s ~ %s", got, c.from, c.to)
 			}
 		})
+	}
+}
+
+// inWindow 只回答出现时刻落在这次查询的那一段里的错误
+func inWindow(all func() []apm.ErrorGroupStat) func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+	return func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+		start, _ := time.Parse(time.RFC3339, p.StartTime)
+		end, _ := time.Parse(time.RFC3339, p.EndTime)
+		out := []apm.ErrorGroupStat{}
+		for _, g := range all() {
+			if !g.FirstAt.Before(start) && g.FirstAt.Before(end) {
+				out = append(out, g)
+			}
+		}
+		return apm.ErrorGroupsResult{Groups: out, ServiceRequests: map[string]int64{}}
+	}
+}
+
+// Master 停了 40 分钟：重启后从库里记的进度起分段补（每段不超过 10 分钟），停机中间出现的错误照样进回合与次数
+func TestRefresh_CatchesUpLongOutage(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	agent := &fakeAgent{}
+	errs := []apm.ErrorGroupStat{}
+	agent.groups = inWindow(func() []apm.ErrorGroupStat { return errs })
+	s, r := newTestService(t, agent, t0)
+	s.refreshAll() // 刷到 02:58
+
+	errs = []apm.ErrorGroupStat{stat(keyTimeout, 4, t0.Add(5*time.Minute))} // 03:05，停机期间
+	restarted := NewErrorGroupService(r, agent, fakeAgents{}, fakeIncidents{}, nil)
+	restarted.now = func() time.Time { return t0.Add(40 * time.Minute) }
+	restarted.refreshAll()
+	var got []string
+	for _, p := range agent.calls[1:] {
+		got = append(got, p.StartTime[11:16]+"-"+p.EndTime[11:16])
+	}
+	if want := "02:58-03:08 03:08-03:18 03:18-03:28 03:28-03:38"; strings.Join(got, " ") != want {
+		t.Errorf("分段补：%v，要 %s", got, want)
+	}
+	open, found, _ := r.OpenEpisode(context.Background(), "c1", Fingerprint(keyTimeout))
+	if !found || open.Count != 4 {
+		t.Errorf("停机中间的错误进了回合：%+v %v", open, found)
+	}
+	if at, _, _ := r.RefreshedUntil(context.Background(), "c1"); !at.Equal(t0.Add(38 * time.Minute)) {
+		t.Errorf("刷新到 03:38：%v", at)
 	}
 }

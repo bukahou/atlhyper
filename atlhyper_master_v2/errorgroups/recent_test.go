@@ -57,13 +57,10 @@ func TestRecentErrorCount(t *testing.T) {
 	if _, ok, _ := s.RecentErrorCount(ctx, "c1", fp, 5*time.Minute); ok {
 		t.Errorf("刷新停了很久：不给")
 	}
-	// 断了一阵再接上（一次最多补 10 分钟，中间有一段没查）：从接上那一段重新算覆盖
+	// 断了一阵再接上：中间那段分段补上，覆盖接得上
 	minute(30)
-	if _, ok, _ := s.RecentErrorCount(ctx, "c1", fp, 15*time.Minute); ok {
-		t.Errorf("中间断过：覆盖从接上处重算")
-	}
-	if _, ok, _ := s.RecentErrorCount(ctx, "c1", fp, 5*time.Minute); !ok {
-		t.Errorf("补的 10 分钟够数 5 分钟")
+	if _, ok, _ := s.RecentErrorCount(ctx, "c1", fp, 15*time.Minute); !ok {
+		t.Errorf("中间那段补上了：15 分钟数得了")
 	}
 	_ = r
 	var _ database.ErrorGroupRepository = r
