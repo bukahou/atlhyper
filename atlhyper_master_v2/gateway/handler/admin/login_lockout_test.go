@@ -73,6 +73,43 @@ func TestLoginLockout_Counting(t *testing.T) {
 	}
 }
 
+// 条目满了且都锁着：照样不超过上限，挤掉最早解锁的那条；没锁着的条目优先被挤
+func TestLoginLockout_CapWhenAllLocked(t *testing.T) {
+	l := newLoginLockout()
+	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
+	lockAt := func(name string, at time.Time) {
+		for i := 0; i < loginMaxFails; i++ {
+			l.recordFailure(name, at)
+		}
+	}
+	for i := 0; i < loginLockoutMaxEntries; i++ {
+		lockAt(fmt.Sprintf("u%d", i), t0.Add(time.Duration(i)*time.Millisecond))
+	}
+	now := t0.Add(time.Minute)
+	l.recordFailure("newcomer", now)
+	if n := len(l.entries); n > loginLockoutMaxEntries {
+		t.Fatalf("全都锁着时条目超过上限：%d", n)
+	}
+	if l.lockedFor("u0", now) != 0 {
+		t.Error("应挤掉最早解锁的 u0")
+	}
+	if l.lockedFor(fmt.Sprintf("u%d", loginLockoutMaxEntries-1), now) == 0 {
+		t.Error("最晚锁上的不该被挤")
+	}
+
+	// 有没锁着的条目时先挤它，锁着的都留下
+	l.recordFailure("u1", now) // u1 仍锁着，只是多记一次
+	l.reset("u2")
+	l.recordFailure("u2", t0) // u2 没锁着，且比 newcomer 失败得早
+	l.recordFailure("another", now.Add(time.Second))
+	if _, ok := l.entries["u2"]; ok {
+		t.Error("应先挤没锁着的 u2")
+	}
+	if l.lockedFor("u1", now) == 0 {
+		t.Error("锁着的 u1 不该被挤")
+	}
+}
+
 // 新建用户不合格：400 FieldError 带 problem 与 params
 func TestRegister_RuleProblem(t *testing.T) {
 	h, _, _ := userHandlerOnRealDB(t)
