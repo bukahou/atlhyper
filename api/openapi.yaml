@@ -15897,6 +15897,9 @@ components:
       - why.investigation_ruled_out
       - why.investigation_open
       - why.dependency
+      - why.before_root
+      - why.external_reachable
+      - why.external_no_data
       - evidence.dependency_now
       - changes.none_in_window
       - changes.deploy_before_onset

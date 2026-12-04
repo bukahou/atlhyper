@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -39,7 +40,7 @@ func TestWithExternal(t *testing.T) {
 		{At: "2026-11-30T05:02:00Z", Count: 2, Failed: 2, TotalMs: 3000},
 	}}
 	probes := &fakeProbes{series: map[string]*model.ProbeSeries{"shop.example.com": series}}
-	WithExternal(context.Background(), c, detail, probes, now)
+	WithExternal(context.Background(), c, detail, nil, probes, now)
 
 	if len(c.Lanes) != 3 || c.Lanes[0].Type != "external" {
 		t.Fatalf("外部排最上面：%+v", c.Lanes)
@@ -68,13 +69,13 @@ func TestWithExternal_NoSeries(t *testing.T) {
 	now := t0.Add(time.Hour)
 
 	light := Build(context.Background(), detail, nil, snap, nil, now)
-	WithExternal(context.Background(), light, detail, nil, now)
+	WithExternal(context.Background(), light, detail, nil, nil, now)
 	if light.Lanes[0].Type != "external" || light.Lanes[0].Metric != nil || countType(light, "external") != 1 {
 		t.Errorf("不取曲线也排出这一行，只一行：%+v", light.Lanes)
 	}
 
 	failing := Build(context.Background(), detail, nil, snap, nil, now)
-	WithExternal(context.Background(), failing, detail, &fakeProbes{err: errors.New("agent 超时")}, now)
+	WithExternal(context.Background(), failing, detail, nil, &fakeProbes{err: errors.New("agent 超时")}, now)
 	if l := failing.Lanes[0]; l.Status != "unavailable" || l.Reason != model.ChainReasonQueryFailed {
 		t.Errorf("探测读不到：%+v", l)
 	}
@@ -88,4 +89,22 @@ func countType(c *model.IncidentChain, typ string) int {
 		}
 	}
 	return n
+}
+
+// 外部一行第一格失败时，也算比源头晚多久（按格的起点）
+func TestWithExternal_DelayFromRoot(t *testing.T) {
+	ing := member("shop", "ingress", "web")
+	svc := member("shop", "service", "web")
+	detail := detailOf(svc.EntityKey, ing, svc)
+	snap := snapWithSeries()
+	snap.Routes = cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web"}})
+	now := t0.Add(time.Hour)
+	signals := []aiops.MemberSignal{{EntityKey: svc.EntityKey, Metric: "latency_p95", FirstSeen: t0.Add(time.Minute)}}
+	c := Build(context.Background(), detail, signals, snap, nil, now)
+	series := &model.ProbeSeries{Host: "shop.example.com", Points: []model.ProbeSeriesPoint{{At: "2026-11-30T05:03:00Z", Count: 2, Failed: 1, TotalMs: 900}}}
+	WithExternal(context.Background(), c, detail, signals, &fakeProbes{series: map[string]*model.ProbeSeries{"shop.example.com": series}}, now)
+	ext := c.Lanes[0]
+	if ext.Type != "external" || ext.DelayFromRootSeconds == nil || *ext.DelayFromRootSeconds != 120 {
+		t.Errorf("外部比源头晚 2 分钟：%+v", ext)
+	}
 }

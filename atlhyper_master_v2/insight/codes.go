@@ -179,12 +179,15 @@ const (
 	CodeKVErrorRate       = "kv.error_rate"
 	CodeKVP95             = "kv.p95"
 	// 为什么说是它 / 为什么排除它
-	CodeWhyRootKilled   = "why.root_killed"    // {count}：源头被终止 / 退避了几次
-	CodeWhyRootFirst    = "why.root_first"     // {}：链上最早出问题的一环
-	CodeWhyPropagated   = "why.propagated"     // {delaySeconds}：比源头晚多久
-	CodeWhyNodeRuledOut = "why.node_ruled_out" // {ok}：节点没有压力、其它 Pod 都正常
-	CodeWhyNoSignal     = "why.no_signal"      // {}：没有它自己的异常信号
-	CodeWhyDependency   = "why.dependency"     // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
+	CodeWhyRootKilled   = "why.root_killed"        // {count}：源头被终止 / 退避了几次
+	CodeWhyRootFirst    = "why.root_first"         // {}：链上最早出问题的一环
+	CodeWhyPropagated   = "why.propagated"         // {delaySeconds}：比源头晚多久
+	CodeWhyNodeRuledOut = "why.node_ruled_out"     // {ok}：节点没有压力、其它 Pod 都正常
+	CodeWhyNoSignal     = "why.no_signal"          // {}：没有它自己的异常信号
+	CodeWhyDependency   = "why.dependency"         // {via}：事件里的服务调用的下游，不是事件成员，曲线只供对照
+	CodeWhyBeforeRoot   = "why.before_root"        // {leadSeconds}：比源头还早开始出问题
+	CodeWhyExternalOK   = "why.external_reachable" // {count}：这段时间从外面探测一直打得开，排除外部
+	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
 	// 调查里对这个实体的结论（statement / basis 是大模型写的话，原样给；只给有 ai.analyze 的人）
 	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement}：调查定的根因就是它
 	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis}：调查证实的判断
@@ -323,6 +326,7 @@ func AllCodes() []string {
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
+		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone,
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
