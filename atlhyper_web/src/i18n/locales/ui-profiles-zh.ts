@@ -27,6 +27,8 @@ export const profilesZh = {
     "profile.top_lib": "占得最多的是库里的 {function}（{pct}%），自己的代码不是大头。",
   } as Record<string, string>,
   noneYet: "这个服务还没抓过剖析。",
+  // 没有看剖析的权限时结论那一行：{lock} =「要『查看者』权限才能看」
+  lockedLine: "剖析的结论与火焰图里有函数名和代码结构，{lock}。",
   history: "抓过的",
   historyAside: "结果保存 30 天",
   units: { goroutines: "{n} 个", bytes: "{n}", nanoseconds: "{n}" } as Record<string, string>,

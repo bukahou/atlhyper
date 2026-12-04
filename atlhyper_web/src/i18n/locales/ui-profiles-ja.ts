@@ -29,6 +29,7 @@ export const profilesJa: UiTranslations["profiles"] = {
     "profile.top_lib": "最も多くを占めるのはライブラリの {function} です（{pct}%）。自前のコードは主因ではありません。",
   },
   noneYet: "このサービスはまだプロファイルを取得していません。",
+  lockedLine: "プロファイルの結論とフレームグラフには関数名やコードの構造が含まれます。{lock}。",
   history: "取得履歴",
   historyAside: "結果は 30 日間保存します",
   units: { goroutines: "{n} 個", bytes: "{n}", nanoseconds: "{n}" },
