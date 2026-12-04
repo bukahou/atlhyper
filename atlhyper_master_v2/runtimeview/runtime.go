@@ -7,6 +7,7 @@ import (
 	"sort"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -131,6 +132,22 @@ func Build(data *apm.RuntimeData, totalPods int, from, to time.Time) *model.Serv
 	sort.Strings(out.Metrics)
 	out.Insight = runtimeInsight(out)
 	return out
+}
+
+// AttachBands 协程与堆曲线上的「平时的范围」：取服务基线里同名的两项（ranges 是服务详情「平时的范围」同一份）；没接入时不给
+func AttachBands(rt *model.ServiceRuntime, ranges []model.ServiceMetricRange) {
+	if rt == nil || !rt.Instrumented {
+		return
+	}
+	for i := range ranges {
+		r := ranges[i]
+		switch r.Metric {
+		case aiops.MetricRuntimeGoroutines:
+			rt.GoroutinesBand = &r
+		case aiops.MetricRuntimeHeapBytes:
+			rt.HeapBytesBand = &r
+		}
+	}
 }
 
 // runtimeInsight 顶上那句：占满的连接池 > 快满的 > 一切正常（带协程数与连接池概况）

@@ -5549,6 +5549,10 @@ export interface components {
             goroutines: components["schemas"]["RuntimePoint"][];
             /** @description Go 运行时占用的内存（不含栈）/ JVM 堆（字节） */
             heapBytes: components["schemas"]["RuntimePoint"][];
+            /** @description 协程（线程）数平时的范围（AIOps 基线，各 Pod 合计，与曲线同一口径）；learning 时页面不画带；没接入或基线里没有时为 null */
+            goroutinesBand: components["schemas"]["MetricRange"] | null;
+            /** @description 堆内存平时的范围（字节；同上） */
+            heapBytesBand: components["schemas"]["MetricRange"] | null;
             /**
              * Format: double
              * @description 回收停顿在整段时间里的 P99（只有 JVM 报；Go 的约定没有这一项）

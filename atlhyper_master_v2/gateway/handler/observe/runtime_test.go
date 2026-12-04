@@ -28,20 +28,28 @@ func (o *runtimeOps) ExecuteCommandSync(_ context.Context, req *model.CreateComm
 	return &command.Result{Success: true, Output: string(b)}, nil
 }
 
-// snapQuery 只给快照（运行时页签要它数这个服务的 Pod）
+// snapQuery 只给快照（运行时页签要它数这个服务的 Pod）与服务的平时范围
 type snapQuery struct {
 	service.QueryOTel
-	snap *cluster.ClusterSnapshot
+	snap   *cluster.ClusterSnapshot
+	ranges []model.ServiceMetricRange
 }
 
 func (q snapQuery) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
 	return q.snap, nil
 }
 
+func (q snapQuery) ServiceUsualRanges(context.Context, string, string, string) ([]model.ServiceMetricRange, error) {
+	return q.ranges, nil
+}
+
 func serveRuntime(ops *runtimeOps, path string) *httptest.ResponseRecorder {
 	snap := &cluster.ClusterSnapshot{}
 	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "c-0", Namespace: "shop", OwnerKind: "StatefulSet", OwnerName: "checkout"}}}
-	h := NewObserveHandler(ops, snapQuery{snap: snap})
+	h := NewObserveHandler(ops, snapQuery{snap: snap, ranges: []model.ServiceMetricRange{
+		{Metric: "runtime_goroutines", Unit: "count", Baseline: 40, Low: 34, High: 46, Samples: 500, LearnAfter: 100},
+		{Metric: "runtime_heap_bytes", Unit: "bytes", Baseline: 2e8, Low: 1.7e8, High: 2.3e8, Learning: true, Samples: 40, LearnAfter: 100},
+	}})
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/observe/runtime/{namespace}/{service}", h.ServiceRuntime)
 	rec := httptest.NewRecorder()
@@ -76,6 +84,9 @@ func TestServiceRuntime_Response(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	if !out.Instrumented || out.Pods.Total != 1 || out.Pools[0].State != model.RuntimePoolSaturated {
 		t.Errorf("%+v", out)
+	}
+	if out.GoroutinesBand == nil || out.GoroutinesBand.High != 46 || out.HeapBytesBand == nil || !out.HeapBytesBand.Learning {
+		t.Errorf("两条曲线的平时范围取服务的基线：%+v %+v", out.GoroutinesBand, out.HeapBytesBand)
 	}
 
 	empty := serveRuntime(&runtimeOps{}, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1")

@@ -17,8 +17,8 @@ type RuntimeSeriesReader interface {
 
 // runtimeMetric 基线里的运行时指标名 → 运行时的统一名与单位（画哪一条）
 var runtimeMetric = map[string]struct{ unified, unit string }{
-	"runtime_goroutines": {apm.RuntimeGoroutines, "count"},
-	"runtime_heap_bytes": {apm.RuntimeHeapBytes, "bytes"},
+	aiops.MetricRuntimeGoroutines: {apm.RuntimeGoroutines, "count"},
+	aiops.MetricRuntimeHeapBytes:  {apm.RuntimeHeapBytes, "bytes"},
 	"db_pool_saturated":  {apm.RuntimePoolUsed, "count"},
 }
 

@@ -140,3 +140,30 @@ func TestBuild_GCPauseSeries(t *testing.T) {
 		t.Errorf("Go 没有这一项：%+v", goSvc.GCPauseSeries)
 	}
 }
+
+// 协程与堆曲线上的「平时的范围」：取基线的同名两项（与服务详情「平时的范围」同一份）；没接入时不给
+func TestAttachBands(t *testing.T) {
+	ranges := []model.ServiceMetricRange{
+		{Metric: "apm_p99_latency", Unit: "ms", Low: 100, High: 300},
+		{Metric: "runtime_goroutines", Unit: "count", Baseline: 180, Low: 153, High: 207, Samples: 500, LearnAfter: 100},
+		{Metric: "runtime_heap_bytes", Unit: "bytes", Baseline: 1e8, Low: 8e7, High: 1.2e8, Learning: true, Samples: 40, LearnAfter: 100},
+	}
+	r := Build(&apm.RuntimeData{StepSeconds: 60, Series: []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 180)}}, 1, t0, t0.Add(time.Hour))
+	AttachBands(r, ranges)
+	if r.GoroutinesBand == nil || r.GoroutinesBand.Low != 153 || r.GoroutinesBand.High != 207 {
+		t.Errorf("协程的平时范围：%+v", r.GoroutinesBand)
+	}
+	if r.HeapBytesBand == nil || !r.HeapBytesBand.Learning {
+		t.Errorf("堆还在学也照给（页面不画带、写还在学）：%+v", r.HeapBytesBand)
+	}
+	none := Build(&apm.RuntimeData{StepSeconds: 60, Series: []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 180)}}, 1, t0, t0.Add(time.Hour))
+	AttachBands(none, ranges[:1])
+	if none.GoroutinesBand != nil || none.HeapBytesBand != nil {
+		t.Errorf("基线里没有这两项时为 null：%+v %+v", none.GoroutinesBand, none.HeapBytesBand)
+	}
+	off := Build(nil, 1, t0, t0.Add(time.Hour))
+	AttachBands(off, ranges)
+	if off.GoroutinesBand != nil || off.HeapBytesBand != nil {
+		t.Error("没接入时不给带")
+	}
+}

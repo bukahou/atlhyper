@@ -41,6 +41,8 @@ import (
 type ObserveQuery interface {
 	service.QueryOTel
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
+	// ServiceUsualRanges 运行时曲线上的「平时的范围」（服务的基线）
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
 }
 
 // ObserveOps 本包所需的最小写入能力（仅 TracesDetail / LogsQuery 走 Command）。

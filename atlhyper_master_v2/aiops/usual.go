@@ -2,6 +2,13 @@ package aiops
 
 import "math"
 
+// 页面上画「平时的范围」的几项基线指标名（提取器写、读的一侧取，同一份）
+const (
+	MetricAPMP99Latency     = "apm_p99_latency"
+	MetricRuntimeGoroutines = "runtime_goroutines"
+	MetricRuntimeHeapBytes  = "runtime_heap_bytes"
+)
+
 // 平时范围的 σ 下限：基线从没波动过（σ≈0）时范围会收成一条线，任何一点抖动都算出了范围
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例

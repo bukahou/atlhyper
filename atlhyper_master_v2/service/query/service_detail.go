@@ -40,7 +40,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	if out != nil && q.aiopsEngine != nil {
 		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
-		out.Series.P99Band = metricBand(baseline, "apm_p99_latency")
+		out.Series.P99Band = metricBand(baseline, aiops.MetricAPMP99Latency)
 	}
 	if out != nil && q.sloTargets != nil {
 		targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
@@ -52,6 +52,18 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		}
 	}
 	return out, nil
+}
+
+// ServiceUsualRanges 一个服务每项有基线的指标平时的范围（服务名按对应规则认成引擎里的实体，与服务详情同一份）
+func (q *ServicesQuery) ServiceUsualRanges(_ context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error) {
+	if q.aiopsEngine == nil {
+		return []model.ServiceMetricRange{}, nil
+	}
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil {
+		return nil, err
+	}
+	return metricRanges(q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))), nil
 }
 
 func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, risk *aiops.EntityRisk) *model.ServiceDetailView {

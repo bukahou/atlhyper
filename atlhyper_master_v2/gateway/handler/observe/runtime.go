@@ -58,5 +58,12 @@ func (h *ObserveHandler) ServiceRuntime(w http.ResponseWriter, r *http.Request) 
 	}
 	// 在上报的 Pod / 这个服务的 Pod：快照读不到时总数为 0（页面只写在上报的）
 	snap, _ := h.querySvc.GetSnapshot(r.Context(), clusterID)
-	handler.WriteJSON(w, http.StatusOK, runtimeview.Build(&data, runtimeview.TotalPods(snap, ns, service), from, to))
+	out := runtimeview.Build(&data, runtimeview.TotalPods(snap, ns, service), from, to)
+	// 平时的范围读不到时曲线照画、不画带（带为 null），记日志
+	if ranges, err := h.querySvc.ServiceUsualRanges(r.Context(), clusterID, ns, service); err != nil {
+		log.Warn("读服务基线失败，运行时曲线不画平时的范围", "cluster", clusterID, "service", ns+"/"+service, "err", err)
+	} else {
+		runtimeview.AttachBands(out, ranges)
+	}
+	handler.WriteJSON(w, http.StatusOK, out)
 }
