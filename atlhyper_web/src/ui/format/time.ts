@@ -75,3 +75,12 @@ export function rowTime(iso: string, withDate: boolean, ms = false): string {
   const hms = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${ms ? `.${String(d.getMilliseconds()).padStart(3, "0")}` : ""}`;
   return withDate ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hms}` : hms;
 }
+
+/** 看的人的设备时区（IANA 名；读不到时 UTC）：只交给后端按看的人的日历切天，存与传仍是 UTC */
+export function deviceTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}

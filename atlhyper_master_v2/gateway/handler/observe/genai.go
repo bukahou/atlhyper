@@ -21,14 +21,23 @@ const genaiDefaultWindow = 24 * time.Hour
 // maxIDParam 链路与段编号的长度上限（与指令参数一致）
 const maxIDParam = 128
 
-// GenAIUses GET /api/v2/genai/uses?cluster_id&from&to
+// GenAIUses GET /api/v2/genai/uses?cluster_id&from&to&tz：tz 是看的人的时区（IANA 名；缺省 UTC），只用来把「最近 7 天每天」按看的人的日历切
 func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 	clusterID, from, to, ok := genaiWindowParams(w, r)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
-	out, err := h.genai.Uses(r.Context(), clusterID, from, to, model.GenAIUsesFilter{Service: q.Get("service"), Model: q.Get("model")})
+	loc := time.UTC
+	if tz := q.Get("tz"); tz != "" {
+		l, err := time.LoadLocation(tz)
+		if err != nil || len(tz) > 64 {
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
+			return
+		}
+		loc = l
+	}
+	out, err := h.genai.Uses(r.Context(), clusterID, from, to, model.GenAIUsesFilter{Service: q.Get("service"), Model: q.Get("model")}, loc)
 	if err != nil {
 		writeViewQueryError(w, err)
 		return

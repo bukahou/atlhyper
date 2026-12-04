@@ -231,7 +231,8 @@ type GenAIQueryOptions struct {
 	Since     time.Duration // 时间范围（相对）
 	StartTime string        // 绝对开始时间（RFC3339，与 EndTime 成对，优先于 Since）
 	EndTime   string
-	Limit     int // 最多几次调用（0 = 默认上限）
+	Limit     int    // 最多几次调用（0 = 默认上限）
+	TZ        string // DailyUsage 按这个时区切天（IANA 名；空 = UTC）
 }
 
 // GenAIQueryRepository 调用大模型的链路（按 OpenTelemetry 大模型约定的 span）

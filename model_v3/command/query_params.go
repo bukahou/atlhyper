@@ -3,6 +3,7 @@ package command
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"AtlHyper/model_v3/metrics"
@@ -171,7 +172,12 @@ type QueryTracesParams struct {
 	StepSeconds int `json:"step_seconds,omitempty"`
 	// TraceID genai_call / genai_content：哪一条链路
 	TraceID string `json:"trace_id,omitempty"`
+	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
+	TZ string `json:"tz,omitempty"`
 }
+
+// tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
+var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
 
 // Action 子动作（空按默认）
 func (p QueryTracesParams) Action() string {
@@ -213,6 +219,9 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if err := p.TimeWindow.validate(); err != nil {
 		return err
+	}
+	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
+		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
 	}
 	if action == TraceErrorGroups {
 		return p.validateErrorGroups()

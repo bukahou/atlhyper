@@ -5474,9 +5474,11 @@ export interface components {
             use: components["schemas"]["GenAIUse"];
             tokens: number[];
         };
-        /** @description 最近 7 天（UTC）每天的 token；用途超过 8 种时其余合成 key 为 _other 的一种 */
+        /** @description 最近 7 天每天的 token（按请求带的 tz 的日历切天，缺省 UTC）；用途超过 8 种时其余合成 key 为 _other 的一种 */
         GenAIDaily: {
             days: string[];
+            /** @description 按哪个时区切的天（IANA 名） */
+            tz: string;
             series: components["schemas"]["GenAIDailySeries"][];
         };
         GenAICallRef: {
@@ -13847,6 +13849,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 只看这个服务（每天的图也按它筛） */
                 service?: string;
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天每天」按看的人的日历切；缺省 UTC */
+                tz?: string;
                 /** @description 只看用到这个模型的调用（每天的图没有模型维度，不按它筛） */
                 model?: string;
             };

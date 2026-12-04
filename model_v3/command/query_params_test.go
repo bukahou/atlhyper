@@ -144,3 +144,20 @@ func TestQueryTraceDetailParams_Validate(t *testing.T) {
 		t.Error("合法 trace_id 被拒")
 	}
 }
+
+// 按时区切天只给 genai_uses，时区名只认 IANA 写法的字符（执行方据此拼进 ClickHouse 的 toDate）
+func TestQueryTracesParams_TZ(t *testing.T) {
+	for _, c := range []struct {
+		p  QueryTracesParams
+		ok bool
+	}{
+		{QueryTracesParams{SubAction: TraceGenAIUses, TZ: "Asia/Tokyo"}, true},
+		{QueryTracesParams{SubAction: TraceGenAIUses, TZ: "America/Argentina/Buenos_Aires"}, true},
+		{QueryTracesParams{SubAction: TraceGenAIUses, TZ: "Asia/Tokyo'); DROP"}, false},
+		{QueryTracesParams{SubAction: TraceListServices, TZ: "Asia/Tokyo"}, false},
+	} {
+		if err := c.p.Validate(); (err == nil) != c.ok {
+			t.Errorf("%+v：%v", c.p, err)
+		}
+	}
+}

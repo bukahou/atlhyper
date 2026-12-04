@@ -87,3 +87,14 @@ func TestCapGenAIContent(t *testing.T) {
 		t.Error("没超过不标")
 	}
 }
+
+// 每天的用量按给的时区切天（没给时 UTC），时区作为参数传，不拼进 SQL
+func TestGenAIDailyQuery_TimeZone(t *testing.T) {
+	q, args := buildGenAIDailyQuery(repository.GenAIQueryOptions{TZ: "Asia/Tokyo", Since: 7 * 24 * time.Hour})
+	if !strings.Contains(q, "toDate(startedAt, ?)") || len(args) == 0 || args[0] != "Asia/Tokyo" {
+		t.Errorf("按时区切天：%v\n%s", args, q)
+	}
+	if _, args := buildGenAIDailyQuery(repository.GenAIQueryOptions{Since: time.Hour}); args[0] != "UTC" {
+		t.Errorf("没给时区按 UTC：%v", args)
+	}
+}

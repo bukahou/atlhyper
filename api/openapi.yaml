@@ -4327,6 +4327,11 @@ paths:
         description: 只看这个服务（每天的图也按它筛）
         schema:
           type: string
+      - name: tz
+        in: query
+        description: 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天每天」按看的人的日历切；缺省 UTC
+        schema:
+          type: string
       - name: model
         in: query
         description: 只看用到这个模型的调用（每天的图没有模型维度，不按它筛）
@@ -11842,15 +11847,19 @@ components:
     GenAIDaily:
       type: object
       additionalProperties: false
-      description: 最近 7 天（UTC）每天的 token；用途超过 8 种时其余合成 key 为 _other 的一种
+      description: 最近 7 天每天的 token（按请求带的 tz 的日历切天，缺省 UTC）；用途超过 8 种时其余合成 key 为 _other 的一种
       required:
       - days
+      - tz
       - series
       properties:
         days:
           type: array
           items:
             type: string
+        tz:
+          type: string
+          description: 按哪个时区切的天（IANA 名）
         series:
           type: array
           items:

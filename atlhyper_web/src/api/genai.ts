@@ -22,8 +22,9 @@ export interface GenAIWindow {
 }
 
 /** service / model：只看这个服务 / 用到这个模型的（空串 = 全部，不带） */
-export async function getGenAIUses(clusterId: string, window: GenAIWindow, filter: { service: string; model: string }, signal?: AbortSignal): Promise<GenAIUses> {
-  const params = { cluster_id: clusterId, ...window, ...(filter.service ? { service: filter.service } : {}), ...(filter.model ? { model: filter.model } : {}) };
+/** tz：看的人的时区（只用来把「最近 7 天每天」按看的人的日历切） */
+export async function getGenAIUses(clusterId: string, window: GenAIWindow, filter: { service: string; model: string }, tz: string, signal?: AbortSignal): Promise<GenAIUses> {
+  const params = { cluster_id: clusterId, ...window, tz, ...(filter.service ? { service: filter.service } : {}), ...(filter.model ? { model: filter.model } : {}) };
   return (await get<GenAIUses>("/api/v2/genai/uses", params, signal)).data;
 }
 

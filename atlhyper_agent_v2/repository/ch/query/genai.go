@@ -160,16 +160,27 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 	return out, rows.Err()
 }
 
-// DailyUsage 每天每个用途的调用次数与 token（按调用聚合后再按天汇总，与 ListCalls 同一个调用口径）
-func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQueryOptions) ([]apm.GenAIDailyUsage, error) {
-	calls, args := buildGenAICallsQuery(opts)
+// buildGenAIDailyQuery 每天每个用途的调用次数与 token：按 opts.TZ 的日历切天（空 = UTC），时区作为参数传
+func buildGenAIDailyQuery(opts repository.GenAIQueryOptions) (string, []any) {
+	calls, callArgs := buildGenAICallsQuery(opts)
+	tz := opts.TZ
+	if tz == "" {
+		tz = "UTC"
+	}
 	q := fmt.Sprintf(`
-		SELECT toDate(startedAt, 'UTC') AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
+		SELECT toDate(startedAt, ?) AS day, ServiceName, namespace, agentName, if(agentName = '', entrySpan, '') AS entry,
 		       count() AS calls, sum(tin + tout) AS tokens
 		FROM (%s)
 		GROUP BY day, ServiceName, namespace, agentName, entry
 		ORDER BY day
 		LIMIT %d`, calls, maxGenAIDailyRows)
+	return q, append([]any{tz}, callArgs...)
+}
+
+// DailyUsage 每天每个用途的调用次数与 token（按调用聚合后再按天汇总，与 ListCalls 同一个调用口径）；
+// Day 是那个时区里的日期（以 UTC 零点的时刻表示）
+func (r *genaiRepository) DailyUsage(ctx context.Context, opts repository.GenAIQueryOptions) ([]apm.GenAIDailyUsage, error) {
+	q, args := buildGenAIDailyQuery(opts)
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("查大模型每天的用量: %w", err)

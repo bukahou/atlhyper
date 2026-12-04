@@ -6,6 +6,7 @@
  * 汇总带设备时区，后端按它切天。
  */
 import { useState } from "react";
+import { deviceTimeZone } from "@/ui/format/time";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -24,20 +25,13 @@ import { IncidentTable } from "./_parts/IncidentTable";
 
 const FILTERS: IncidentFilter[] = ["all", "active", "resolved", "unowned", "postmortem"];
 const PAGE = 50;
-const deviceTz = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-};
 
 export default function IncidentsPage() {
   const { t } = useI18n();
   const s = t.ui.incidents;
   useCrumbs([{ label: s.crumb }]);
   const { clusterId } = useCurrentCluster();
-  const [tz] = useState(deviceTz);
+  const [tz] = useState(deviceTimeZone);
   const overview = useQuery(incidentsOverviewQuery(clusterId, tz));
   const [limit, setLimit] = useState(PAGE);
   const [filter, setFilter] = useState<IncidentFilter>("all");

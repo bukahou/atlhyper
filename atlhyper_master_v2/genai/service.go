@@ -58,19 +58,32 @@ func (s *Service) query(ctx context.Context, clusterID string, p command.QueryTr
 	return nil
 }
 
-// Uses 时间范围里的汇总、每个时间桶、按用途、出错原因，加上到 to 为止最近 7 天每天的 token
-func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time, filter model.GenAIUsesFilter) (*model.GenAIUses, error) {
+// Uses 时间范围里的汇总、每个时间桶、按用途、出错原因，加上到 to 为止最近 7 天每天的 token（按 loc 的日历切天；nil = UTC）
+func (s *Service) Uses(ctx context.Context, clusterID string, from, to time.Time, filter model.GenAIUsesFilter, loc *time.Location) (*model.GenAIUses, error) {
+	if loc == nil {
+		loc = time.UTC
+	}
 	var calls apm.GenAICallList
 	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Limit: summaryLimit}, usesTTL, &calls); err != nil {
 		return nil, err
 	}
-	dayStart := to.UTC().Truncate(24*time.Hour).AddDate(0, 0, -(dailyDays - 1))
+	dayStart := startOfDay(to, loc).AddDate(0, 0, -(dailyDays - 1))
 	var daily []apm.GenAIDailyUsage
-	if err := s.query(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceGenAIUses, TimeWindow: window(dayStart, to)}, dailyTTL, &daily); err != nil {
+	p := command.QueryTracesParams{SubAction: command.TraceGenAIUses, TimeWindow: window(dayStart, to)}
+	if loc != time.UTC {
+		p.TZ = loc.String()
+	}
+	if err := s.query(ctx, clusterID, p, dailyTTL, &daily); err != nil {
 		return nil, err
 	}
-	out := BuildUses(&calls, daily, from, to, filter)
+	out := BuildUses(&calls, daily, from, to, filter, loc)
 	return &out, nil
+}
+
+// startOfDay t 在 loc 的日历里那一天的零点
+func startOfDay(t time.Time, loc *time.Location) time.Time {
+	y, m, d := t.In(loc).Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
 // Calls 「最近的调用」：可按服务与用途键筛，新的在前
