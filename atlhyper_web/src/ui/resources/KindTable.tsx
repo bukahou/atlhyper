@@ -5,12 +5,12 @@
  * 点一行打开详情抽屉：打开的是谁记在地址的 open 参数里（namespace/name），别处可以直接链过来；浏览器「后退」关掉抽屉。
  * 每一类的列与取值在 lists/ 里定义。
  */
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
-import { Dot, type Tone } from "@/ui/primitives/basic";
+import { Btn, Dot, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table, type Column } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -19,6 +19,7 @@ import { changeKeys } from "@/queries/keys-ui";
 import { clusterKeys, type ClusterResourceKind } from "@/queries/keys";
 import { parseResourceRef, paths } from "@/ui/paths";
 import { ResourceDrawer, type DrawerTarget } from "./ResourceDrawer";
+import { KIND_PAGE, pageOf } from "./paging";
 
 export interface KindRow {
   key: string;
@@ -67,6 +68,11 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
       (!filter.abnormal || r.tone === "warn" || r.tone === "crit") &&
       (!filter.namespace || (r.ref?.namespace ?? r.namespace) === filter.namespace),
   );
+  // 一次显示一页；换类型或筛选条件时回到第一页
+  const pageKey = `${kind}|${text}|${filter.abnormal}|${filter.namespace}`;
+  const [paging, setPaging] = useState({ key: pageKey, limit: KIND_PAGE });
+  const limit = paging.key === pageKey ? paging.limit : KIND_PAGE;
+  const page = pageOf(shown, limit);
   const aside = !query.data
     ? ""
     : shown.length !== all.length
@@ -84,7 +90,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
             <Table
               label={title}
               columns={columns}
-              rows={shown.map((r) => ({
+              rows={page.rows.map((r) => ({
                 key: r.key,
                 onClick: r.ref ? () => openDrawer(r.ref!) : undefined,
                 cells: {
@@ -101,6 +107,16 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
           )
         }
       </QueryBlock>
+      {shown.length > KIND_PAGE && (
+        <div className="card-ft">
+          <span>{fill(s.pageShown, { n: page.rows.length, total: shown.length })}</span>
+          {page.next > 0 && (
+            <Btn small onClick={() => setPaging({ key: pageKey, limit: limit + KIND_PAGE })}>
+              {fill(s.pageMore, { n: page.next })}
+            </Btn>
+          )}
+        </div>
+      )}
       {open && <OpenDrawer target={{ kind, ...open }} rows={all} columns={columns} loaded={query.data !== undefined} onCommand={onCommand} onClose={closeDrawer} />}
     </Card>
   );

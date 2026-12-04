@@ -45,6 +45,8 @@ export const resourcesZh = {
   latest: "共 {total} 个，这里列出最新的 {count} 个",
   empty: "这一类还没有对象。",
   noMatch: "没有符合条件的。",
+  pageShown: "已显示 {n} 个，共 {total} 个",
+  pageMore: "再显示 {n} 个",
   notYet: "这一类的清单还在做。",
   cols: {
     name: "名称", namespace: "命名空间", ready: "就绪", image: "镜像", updated: "上次更新", storage: "存储", desired: "应有",
