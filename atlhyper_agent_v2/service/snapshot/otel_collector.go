@@ -374,6 +374,7 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 		}
 		snapshot.NodeMetricsSeries = s.conc.FlushNodeSeries()
 		snapshot.SLOTimeSeries = s.conc.FlushSLOSeries()
+		snapshot.SLOSiteSeries = s.conc.FlushSiteSeries()
 		snapshot.APMTimeSeries = s.conc.FlushAPMSeries()
 		snapshot.APMEdgeSeries = s.conc.FlushEdgeSeries()
 	}

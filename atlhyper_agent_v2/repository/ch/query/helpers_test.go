@@ -4,6 +4,8 @@ import (
 	"math"
 	"testing"
 	"time"
+
+	"AtlHyper/model_v3/slo"
 )
 
 // 服务命名空间只有一种取法：主控按「命名空间 + 服务名」拼服务实体键，按服务分组的查询各取各的，
@@ -116,7 +118,7 @@ func TestHistogramPercentile_P50(t *testing.T) {
 	bounds := []float64{10, 50, 100}
 	counts := []uint64{20, 30, 40, 10} // total=100
 
-	p50 := histogramPercentile(bounds, counts, 0.50)
+	p50 := slo.HistogramPercentile(bounds, counts, 0.50)
 
 	// P50: target = 50
 	// bucket 0: cumulative=20 < 50
@@ -133,7 +135,7 @@ func TestHistogramPercentile_P99(t *testing.T) {
 	bounds := []float64{10, 50, 100}
 	counts := []uint64{20, 30, 40, 10} // total=100
 
-	p99 := histogramPercentile(bounds, counts, 0.99)
+	p99 := slo.HistogramPercentile(bounds, counts, 0.99)
 
 	// target = 99
 	// bucket 0: 20 < 99
@@ -146,12 +148,12 @@ func TestHistogramPercentile_P99(t *testing.T) {
 }
 
 func TestHistogramPercentile_Empty(t *testing.T) {
-	v := histogramPercentile(nil, nil, 0.5)
+	v := slo.HistogramPercentile(nil, nil, 0.5)
 	if v != 0 {
 		t.Errorf("expected 0 for empty, got %f", v)
 	}
 
-	v = histogramPercentile([]float64{10}, []uint64{0, 0}, 0.5)
+	v = slo.HistogramPercentile([]float64{10}, []uint64{0, 0}, 0.5)
 	if v != 0 {
 		t.Errorf("expected 0 for zero total, got %f", v)
 	}
@@ -162,13 +164,13 @@ func TestHistogramPercentile_Boundary(t *testing.T) {
 	counts := []uint64{10, 0, 0}
 
 	// All in first bucket, p=0
-	v := histogramPercentile(bounds, counts, 0)
+	v := slo.HistogramPercentile(bounds, counts, 0)
 	if v != 0 {
 		t.Errorf("expected 0 for p=0, got %f", v)
 	}
 
 	// p=1
-	v = histogramPercentile(bounds, counts, 1)
+	v = slo.HistogramPercentile(bounds, counts, 1)
 	if v != 50 {
 		t.Errorf("expected 50 for p=1, got %f", v)
 	}

@@ -46,7 +46,7 @@ type OverviewSignals struct {
 	// Minutes 最近 1 小时每分钟（以快照里最新的一分钟为止），下面三条序列与它一一对应
 	Minutes []time.Time
 	// RPS 全站请求量（各入口相加）；ErrorPct 全站错误率（按请求量加权，百分数，没有请求为 nil）；
-	// P95Ms 全站 P95（按请求量加权；Agent 不报 P95 时为 nil）
+	// P95Ms 全站 P95（Agent 把各入口的延迟桶相加后取的分位；旧版 Agent 或桶边界不一样时为 nil）
 	RPS      []*float64
 	ErrorPct []*float64
 	P95Ms    []*float64

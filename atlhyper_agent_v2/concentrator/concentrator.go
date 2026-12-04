@@ -21,6 +21,7 @@ const ringCapacity = 60 // 60 分钟 = 1 小时
 type Concentrator struct {
 	nodeRings map[string]*nodeMetricsRing
 	sloRings  map[string]*sloMetricsRing
+	siteRing  siteRing // 全站（各入口合起来）
 	apmRings  map[string]*apmMetricsRing
 	edgeRings map[edgeKey]*ring[cluster.APMEdgePoint]
 	mu        sync.RWMutex
@@ -122,6 +123,17 @@ func (c *Concentrator) Ingest(
 		})
 	}
 
+	// 全站：各入口这一刻合起来（P95 由延迟桶相加后取分位）；这一轮没有入口数据时不记
+	if len(sloIngress) > 0 {
+		site := slo.SiteNow(sloIngress)
+		pt := cluster.SLOSitePoint{Timestamp: truncated, RPS: site.RPS, ErrorRate: site.ErrorRate}
+		if site.P95Known {
+			p95 := site.P95Ms
+			pt.P95Ms = &p95
+		}
+		c.siteRing.put(minute, pt)
+	}
+
 	// APM Services（8 字段）
 	for i := range apmServices {
 		svc := &apmServices[i]
@@ -181,6 +193,13 @@ func (c *Concentrator) FlushSLOSeries() []cluster.SLOServiceTimeSeries {
 		}
 	}
 	return result
+}
+
+// FlushSiteSeries 输出全站的预聚合时序
+func (c *Concentrator) FlushSiteSeries() []cluster.SLOSitePoint {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.siteRing.flush(alignMinute(time.Now()))
 }
 
 // FlushAPMSeries 输出所有服务的预聚合 APM 时序
@@ -256,6 +275,32 @@ func (r *sloMetricsRing) put(minute int64, pt cluster.SLOTimePoint) {
 
 func (r *sloMetricsRing) flush(nowMinute int64) []cluster.SLOTimePoint {
 	result := make([]cluster.SLOTimePoint, 0, ringCapacity)
+	for i := 0; i < ringCapacity; i++ {
+		m := nowMinute - int64(ringCapacity-1) + int64(i)
+		idx := int(m % ringCapacity)
+		if idx < 0 {
+			idx += ringCapacity
+		}
+		if r.minutes[idx] == m {
+			result = append(result, r.points[idx])
+		}
+	}
+	return result
+}
+
+// siteRing 全站一分钟一个点
+type siteRing struct {
+	points  [ringCapacity]cluster.SLOSitePoint
+	minutes [ringCapacity]int64
+}
+
+func (r *siteRing) put(minute int64, pt cluster.SLOSitePoint) {
+	idx := int(minute % ringCapacity)
+	r.minutes[idx], r.points[idx] = minute, pt
+}
+
+func (r *siteRing) flush(nowMinute int64) []cluster.SLOSitePoint {
+	result := make([]cluster.SLOSitePoint, 0, ringCapacity)
 	for i := 0; i < ringCapacity; i++ {
 		m := nowMinute - int64(ringCapacity-1) + int64(i)
 		idx := int(m % ringCapacity)

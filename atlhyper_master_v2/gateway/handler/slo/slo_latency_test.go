@@ -28,6 +28,10 @@ func TestLatencyDistributionOf_Aggregates(t *testing.T) {
 	if got.TotalRequests != 200 || got.P95LatencyMs != 300 {
 		t.Errorf("只合这个域名的服务、P95 按请求数加权：%+v", got)
 	}
+	ingress[1].LatencyBuckets = []slomodel.LatencyBucket{{LE: 100, Count: 100}, {LE: 500, Count: 0}}
+	if got := latencyDistributionOf("shop.example.com", ingress, map[string]bool{"a": true, "b": true}); got.P95LatencyMs != 400 {
+		t.Errorf("两个服务都有桶：桶相加后取分位（160 个 ≤100ms、40 个在 100–500ms，第 190 个在 400），实际 %d", got.P95LatencyMs)
+	}
 	if len(got.StatusCodes) != 2 || got.StatusCodes[0].Code != "2xx" || got.StatusCodes[0].Count != 190 || got.StatusCodes[1].Code != "5xx" {
 		t.Errorf("状态码按 code 升序合并：%+v", got.StatusCodes)
 	}

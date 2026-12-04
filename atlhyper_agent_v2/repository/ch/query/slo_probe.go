@@ -112,7 +112,7 @@ func percentilesOf(buckets []slo.LatencyBucket, qs ...float64) []float64 {
 	counts = append(counts, overflow)
 	out := make([]float64, len(qs))
 	for i, q := range qs {
-		out[i] = roundTo(histogramPercentile(bounds, counts, q), 2)
+		out[i] = roundTo(slo.HistogramPercentile(bounds, counts, q), 2)
 	}
 	return out
 }
