@@ -4551,6 +4551,8 @@ paths:
       - $ref: '#/components/parameters/TraceTimeRange'
       - $ref: '#/components/parameters/TraceStartTime'
       - $ref: '#/components/parameters/TraceEndTime'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
       responses:
         '200':
           description: 成功
@@ -4580,6 +4582,8 @@ paths:
       - $ref: '#/components/parameters/TraceTimeRange'
       - $ref: '#/components/parameters/TraceStartTime'
       - $ref: '#/components/parameters/TraceEndTime'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
       responses:
         '200':
           description: 成功
@@ -4609,6 +4613,8 @@ paths:
       - $ref: '#/components/parameters/TraceTimeRange'
       - $ref: '#/components/parameters/TraceStartTime'
       - $ref: '#/components/parameters/TraceEndTime'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
       - name: namespace
         in: path
         required: true

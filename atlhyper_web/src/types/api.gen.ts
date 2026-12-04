@@ -14101,6 +14101,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;
@@ -14148,6 +14152,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;
@@ -14195,6 +14203,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path: {
