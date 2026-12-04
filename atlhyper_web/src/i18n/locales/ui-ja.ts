@@ -699,7 +699,7 @@ export const uiJa: UiTranslations = {
     what: "{resource}を{action}",
     actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
     resources: {
-      user: "ユーザー", deployment: "Deployment ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
+      user: "ユーザー", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
       cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
       ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",

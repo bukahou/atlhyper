@@ -44,6 +44,20 @@ func opsPreview(snap *cluster.ClusterSnapshot, req model.OpsPreviewRequest) (*mo
 				out.Containers = append(out.Containers, model.PreviewContainer{Name: c.Name, Image: c.Image})
 			}
 		}
+	case "statefulset":
+		s := findStatefulSet(snap, namespace, name)
+		if s == nil {
+			return nil, model.ErrPreviewTargetNotFound
+		}
+		replicasPreview(s.Summary.Replicas, s.Summary.Ready, out)
+		workloadPreview(snap, "StatefulSet", req, s.Summary.Replicas, s.Template.Containers, out)
+	case "daemonset":
+		d := findDaemonSet(snap, namespace, name)
+		if d == nil {
+			return nil, model.ErrPreviewTargetNotFound
+		}
+		replicasPreview(d.Summary.DesiredNumberScheduled, d.Summary.NumberReady, out)
+		workloadPreview(snap, "DaemonSet", req, d.Summary.DesiredNumberScheduled, d.Template.Containers, out)
 	case "pod":
 		p := findPod(snap, namespace, name)
 		if p == nil {
@@ -138,6 +152,33 @@ func findDeployment(snap *cluster.ClusterSnapshot, namespace, name string) *clus
 	for i := range snap.Deployments {
 		if snap.Deployments[i].Summary.Namespace == namespace && snap.Deployments[i].Summary.Name == name {
 			return &snap.Deployments[i]
+		}
+	}
+	return nil
+}
+
+// replicasPreview 现在应有几个、几个就绪；有没就绪的时提醒（重启这类会替换 Pod 的动作）
+func replicasPreview(want, ready int32, out *model.OpsPreview) {
+	counts := map[string]any{"value": want, "ready": ready}
+	out.Facts = append(out.Facts, model.NewPhrase(model.PreviewReplicasNow, counts))
+	if ready < want {
+		out.Warnings = append(out.Warnings, model.NewPhrase(model.PreviewNotReady, counts))
+	}
+}
+
+func findStatefulSet(snap *cluster.ClusterSnapshot, namespace, name string) *cluster.StatefulSet {
+	for i := range snap.StatefulSets {
+		if snap.StatefulSets[i].Summary.Namespace == namespace && snap.StatefulSets[i].Summary.Name == name {
+			return &snap.StatefulSets[i]
+		}
+	}
+	return nil
+}
+
+func findDaemonSet(snap *cluster.ClusterSnapshot, namespace, name string) *cluster.DaemonSet {
+	for i := range snap.DaemonSets {
+		if snap.DaemonSets[i].Summary.Namespace == namespace && snap.DaemonSets[i].Summary.Name == name {
+			return &snap.DaemonSets[i]
 		}
 	}
 	return nil

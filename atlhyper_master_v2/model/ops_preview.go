@@ -6,9 +6,11 @@ import "errors"
 
 // 能预览的「类型 + 动作」（允许名单，与现有的写接口一一对应）
 var opsPreviewAllowed = map[string][]string{
-	"deployment": {"scale", "restart", "image"},
-	"pod":        {"restart"},
-	"node":       {"cordon", "uncordon"},
+	"deployment":  {"scale", "restart", "image"},
+	"statefulset": {"restart"},
+	"daemonset":   {"restart"},
+	"pod":         {"restart"},
+	"node":        {"cordon", "uncordon"},
 }
 
 // OpsPreviewAllowed 这个类型能不能预览这个动作

@@ -38,7 +38,7 @@ func TestOpsPreviewAllowed(t *testing.T) {
 	for _, c := range []struct {
 		kind, action string
 		want         bool
-	}{{"deployment", "scale", true}, {"pod", "restart", true}, {"node", "uncordon", true}, {"pod", "scale", false}, {"statefulset", "restart", false}, {"", "", false}} {
+	}{{"deployment", "scale", true}, {"pod", "restart", true}, {"node", "uncordon", true}, {"pod", "scale", false}, {"statefulset", "restart", true}, {"daemonset", "restart", true}, {"statefulset", "scale", false}, {"", "", false}} {
 		if got := OpsPreviewAllowed(c.kind, c.action); got != c.want {
 			t.Errorf("%s %s：%v", c.kind, c.action, got)
 		}

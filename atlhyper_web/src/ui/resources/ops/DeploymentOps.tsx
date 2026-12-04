@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * Deployment 的三个写操作弹窗：调副本数、滚动重启、换镜像。
+ * Deployment 的三个写操作弹窗：调副本数、滚动重启、换镜像；StatefulSet / DaemonSet 的滚动重启。
  */
 import { useState } from "react";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMutation } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { restartDeploymentMutation, scaleDeploymentMutation, updateDeploymentImageMutation } from "@/queries/cluster-mutations";
+import type { RestartableWorkload } from "@/api/workload";
+import { restartDeploymentMutation, restartWorkloadMutation, scaleDeploymentMutation, updateDeploymentImageMutation } from "@/queries/cluster-mutations";
 import type { NamespacedTarget } from "@/queries/keys";
 import { fill } from "@/ui/format/template";
 import { Field } from "@/ui/primitives/layout";
@@ -59,6 +60,29 @@ export function RestartDeploymentModal({ target, onSubmitted, onClose }: Props) 
       title={`${o.actions.restart} · ${target.name}`}
       preview={preview}
       what={o.what.restart}
+      confirm={o.confirm.restart}
+      submit={() => m.mutateAsync(target)}
+      done={() => fill(o.done.restart, { name: target.name })}
+      onSubmitted={onSubmitted}
+      onClose={onClose}
+    />
+  );
+}
+
+const RESTART_WHAT = { statefulset: "restartStatefulSet", daemonset: "restartDaemonSet" } as const;
+
+/** StatefulSet / DaemonSet 的滚动重启：与 Deployment 同一个重启指令，权限与审计相同 */
+export function RestartWorkloadModal({ kind, target, onSubmitted, onClose }: Props & { kind: RestartableWorkload }) {
+  const { t } = useI18n();
+  const o = t.ui.ops;
+  const { clusterId } = useCurrentCluster();
+  const preview = useOpsPreview({ kind, action: "restart", ...target });
+  const m = useMutation(restartWorkloadMutation(clusterId, kind));
+  return (
+    <OpsModal
+      title={`${o.actions.restart} · ${target.name}`}
+      preview={preview}
+      what={o.what[RESTART_WHAT[kind]]}
       confirm={o.confirm.restart}
       submit={() => m.mutateAsync(target)}
       done={() => fill(o.done.restart, { name: target.name })}

@@ -14,8 +14,8 @@ export const resourcesZh = {
   } as Record<string, string>,
   hints: {
     deployment: "无状态的服务。点一行可以调副本数、重启、换镜像。",
-    statefulset: "有状态的服务，比如数据库。每个实例有固定的名字和自己的存储。",
-    daemonset: "每个节点上都跑一份的程序。",
+    statefulset: "有状态的服务，比如数据库。每个实例有固定的名字和自己的存储。点一行可以重启。",
+    daemonset: "每个节点上都跑一份的程序。点一行可以重启。",
     job: "跑一次就结束的任务。",
     cronjob: "定时任务。",
     pod: "集群里正在跑的每一个实例。",

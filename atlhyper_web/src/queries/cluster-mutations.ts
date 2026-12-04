@@ -8,10 +8,12 @@
  * - 指令到终态（成功 / 失败 / 超时）后再失效一次（组件里用 useCommandSettle，范围取 clusterKeys.resourceScope）
  */
 import { mutationOptions, type QueryClient } from "@tanstack/react-query";
+import type { RestartableWorkload } from "@/api/workload";
 import {
   cordonNode,
   restartDeployment,
   restartPod,
+  restartWorkload,
   scaleDeployment,
   uncordonNode,
   updateDeploymentImage,
@@ -92,5 +94,13 @@ export function restartDeploymentMutation(clusterId: string) {
   return mutationOptions({
     mutationFn: ({ namespace, name }: NamespacedTarget) => restartDeployment({ ClusterID: clusterId, Namespace: namespace, Name: name }),
     onSuccess: (_command, _target, _onMutateResult, context) => invalidateResource(context.client, "deployment"),
+  });
+}
+
+/** StatefulSet / DaemonSet 滚动重启 */
+export function restartWorkloadMutation(clusterId: string, kind: RestartableWorkload) {
+  return mutationOptions({
+    mutationFn: ({ namespace, name }: NamespacedTarget) => restartWorkload(kind, { ClusterID: clusterId, Namespace: namespace, Name: name }),
+    onSuccess: (_command, _target, _onMutateResult, context) => invalidateResource(context.client, kind),
   });
 }

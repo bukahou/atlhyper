@@ -327,6 +327,23 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 // DeploymentRestart 滚动重启 Deployment
 // POST /api/v2/ops/deployments/restart
 func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "Deployment")
+}
+
+// StatefulSetRestart 滚动重启 StatefulSet（与 Deployment 同一个重启指令）
+// POST /api/v2/ops/statefulsets/restart
+func (h *OpsHandler) StatefulSetRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "StatefulSet")
+}
+
+// DaemonSetRestart 滚动重启 DaemonSet（与 Deployment 同一个重启指令）
+// POST /api/v2/ops/daemonsets/restart
+func (h *OpsHandler) DaemonSetRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "DaemonSet")
+}
+
+// restartWorkload 滚动重启一个工作负载：下发重启指令，Agent 按类型改 Pod 模板上的重启时刻注解
+func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kind string) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -346,7 +363,7 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:       req.ClusterID,
 		Action:          command.ActionRestart,
-		TargetKind:      "Deployment",
+		TargetKind:      kind,
 		TargetNamespace: req.Namespace,
 		TargetName:      req.Name,
 		Source:          command.SourceWeb,

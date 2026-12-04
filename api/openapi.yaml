@@ -5624,11 +5624,11 @@ paths:
         required: true
         schema:
           type: string
-          enum: [deployment, pod, node]
+          enum: [deployment, statefulset, daemonset, pod, node]
       - name: action
         in: query
         required: true
-        description: deployment 能 scale / restart / image；pod 能 restart；node 能 cordon / uncordon
+        description: deployment 能 scale / restart / image；statefulset、daemonset、pod 能 restart；node 能 cordon / uncordon
         schema:
           type: string
           enum: [scale, restart, image, cordon, uncordon]
@@ -5882,6 +5882,66 @@ paths:
     post:
       operationId: restartDeployment
       summary: Deployment 滚动重启；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/statefulsets/restart:
+    post:
+      operationId: restartStatefulSet
+      summary: StatefulSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/daemonsets/restart:
+    post:
+      operationId: restartDaemonSet
+      summary: DaemonSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回
       x-permission: cluster.operate
       requestBody:
         required: true
@@ -7041,7 +7101,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, deployment, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, command]
+      enum: [user, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, command]
     AuditLog:
       type: object
       additionalProperties: false

@@ -96,6 +96,7 @@ export async function getEventsByResource(
 export { restartPod } from "@/api/pod";
 export { cordonNode, uncordonNode } from "@/api/node";
 export { scaleDeployment, restartDeployment, updateDeploymentImage } from "@/api/deployment";
+export { restartWorkload } from "@/api/workload";
 
 // ============================================================
 // StatefulSet / DaemonSet

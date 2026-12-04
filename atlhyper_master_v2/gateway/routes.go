@@ -440,6 +440,8 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/pods/restart", "execute", "pod", opsH.PodRestart)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/scale", "execute", "deployment", opsH.DeploymentScale)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/restart", "execute", "deployment", opsH.DeploymentRestart)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/statefulsets/restart", "execute", "statefulset", opsH.StatefulSetRestart)
+	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/daemonsets/restart", "execute", "daemonset", opsH.DaemonSetRestart)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/deployments/image", "execute", "deployment", opsH.DeploymentImage)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/nodes/cordon", "execute", "node", opsH.NodeCordon)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/ops/nodes/uncordon", "execute", "node", opsH.NodeUncordon)

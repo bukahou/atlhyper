@@ -703,7 +703,7 @@ export const uiZh = {
     what: "{action}{resource}",
     actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
     resources: {
-      user: "用户", deployment: " Deployment", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
+      user: "用户", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
       cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
       ai_provider: " AI 模型", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
