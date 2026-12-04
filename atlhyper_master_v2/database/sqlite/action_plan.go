@@ -101,6 +101,47 @@ func (d *actionPlanDialect) DeleteDetachedBefore(before time.Time, keep []string
 		"DELETE FROM action_plans WHERE " + cond, args
 }
 
+func (d *actionPlanDialect) StepsBetween(q database.ActionPlanStepQuery) (string, string, []any) {
+	conds := []string{"p.cluster_id = ?", "s.at >= ?", "s.at < ?"}
+	args := []any{q.ClusterID, utcStamp(q.Since), utcStamp(q.Until)}
+	if q.TargetKey != "" {
+		conds, args = append(conds, "p.target_key = ?"), append(args, q.TargetKey)
+	}
+	if len(q.Statuses) > 0 {
+		conds = append(conds, "s.status IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.Statuses)), ",")+")")
+		for _, st := range q.Statuses {
+			args = append(args, st)
+		}
+	}
+	from := ` FROM action_plan_steps s JOIN action_plans p ON p.id = s.plan_id WHERE ` + strings.Join(conds, " AND ")
+	return `SELECT s.plan_id, s.seq, s.at, s.status, s.actor, s.command_id, s.code, p.target_key, p.change_json, p.approved_by` + from +
+			` ORDER BY s.at DESC, s.plan_id, s.seq DESC LIMIT ?`,
+		`SELECT COUNT(*)` + from, args
+}
+
+func (d *actionPlanDialect) SelectPlanCommandIDs(commandIDs []string) (string, []any) {
+	args := make([]any, len(commandIDs))
+	for i, id := range commandIDs {
+		args[i] = id
+	}
+	return `SELECT DISTINCT command_id FROM action_plan_steps WHERE command_id IN (` +
+		strings.TrimSuffix(strings.Repeat("?,", len(commandIDs)), ",") + `)`, args
+}
+
+func (d *actionPlanDialect) ScanStepRow(rows *sql.Rows) (database.ActionPlanStepRow, error) {
+	var r database.ActionPlanStepRow
+	var at string
+	if err := rows.Scan(&r.PlanID, &r.Seq, &at, &r.Status, &r.Actor, &r.CommandID, &r.Code, &r.TargetKey, &r.ChangeJSON, &r.ApprovedBy); err != nil {
+		return r, err
+	}
+	t, err := time.Parse(time.RFC3339, at)
+	if err != nil {
+		return r, fmt.Errorf("方案 %s 第 %d 步的时间 %q: %w", r.PlanID, r.Seq, at, err)
+	}
+	r.At = t
+	return r, nil
+}
+
 func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*database.ActionPlan, error) {
 	p := &database.ActionPlan{}
 	var reversible int
