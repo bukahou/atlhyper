@@ -36,7 +36,7 @@ func (s *PlanService) tick() {
 		case model.PlanWatching:
 			s.judge(plan)
 		case model.PlanRollingBack:
-			s.rollback(plan)
+			s.rollback(plan, true)
 		case model.PlanExecuting:
 			s.adopt(plan)
 		}
@@ -74,7 +74,7 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		if plan.Reversible && plan.Before != nil {
 			s.transition(plan.ID, model.PlanWatching, model.PlanRollingBack, actorSystem, "", model.PlanCodeCriteriaNotMet)
 			plan.Status = model.PlanRollingBack
-			s.rollback(plan)
+			s.rollback(plan, false)
 			return
 		}
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeCriteriaNotMet)
@@ -82,8 +82,9 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 }
 
 // rollback 用批准时记下的原值改回去。先核对对象现值：已不是方案设的值（别处改过）就不覆盖，记失败等人看；
-// 读不到快照下一轮再试；停机打断时留在改回去中，重启后重试
-func (s *PlanService) rollback(plan *model.ActionPlan) {
+// 读不到快照下一轮再试；停机打断时留在改回去中，重启后重试。
+// resumed = 接着上一轮留下的「改回去中」：上一次的指令可能已经执行（停机时正在等结果），现值已是原值就记已改回
+func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 	if plan.Before == nil {
 		s.transition(plan.ID, model.PlanRollingBack, model.PlanRollbackFailed, actorSystem, "", "")
 		return
@@ -91,6 +92,12 @@ func (s *PlanService) rollback(plan *model.ActionPlan) {
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
 	if err != nil || snap == nil {
 		return
+	}
+	if resumed {
+		if reverted, known := currentMatches(snap, *plan.Before); known && reverted {
+			s.transition(plan.ID, model.PlanRollingBack, model.PlanRolledBack, actorSystem, "", "")
+			return
+		}
 	}
 	match, known := currentMatches(snap, plan.Change)
 	switch {

@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
+	"AtlHyper/model_v3/cluster"
 )
 
 type chainEngine struct {
@@ -100,5 +102,55 @@ func TestIncidentSimilar(t *testing.T) {
 	engine.err = errors.New("库被锁")
 	if got, err := q.GetAIOpsIncidentDetail(context.Background(), "inc-now"); err != nil || got.Similar != nil {
 		t.Errorf("查失败：这一段为 null（不说成没出过），详情照给：%v %+v", err, got.Similar)
+	}
+}
+
+// conditionList 告警条件表只用到 List
+type conditionList struct {
+	database.AlertConditionRepository
+	rows []*database.AlertCondition
+}
+
+func (c conditionList) List(context.Context, string) ([]*database.AlertCondition, error) {
+	return c.rows, nil
+}
+
+// 一个服务挂两个域名，探测条件盯的是按字母序排第二的 b：入口一环与最上面的外部一行画 b，不画 a
+func TestIncidentChain_ExternalFollowsTriggeringHost(t *testing.T) {
+	now := time.Date(2026, 12, 3, 5, 0, 0, 0, time.UTC)
+	ing := aiops.IncidentMember{EntityKey: "shop/ingress/web", EntityType: "ingress", Namespace: "shop", Name: "web"}
+	engine := &chainEngine{detail: &aiops.IncidentDetail{
+		Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateIncident, StartedAt: now.Add(-10 * time.Minute), RootCause: ing.EntityKey,
+			Source: database.IncidentSourceCondition, ConditionID: "cond-b"},
+		Members: []aiops.IncidentMember{ing},
+	}}
+	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"a.example.com": {"shop/web"}, "b.example.com": {"shop/web"}})}
+	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+	q.conditions = conditionList{rows: []*database.AlertCondition{
+		{ID: "cond-a", TargetJSON: `{"kind":"host","name":"a.example.com"}`},
+		{ID: "cond-b", TargetJSON: `{"kind":"host","name":"b.example.com"}`},
+	}}
+	c, err := q.GetIncidentChain(context.Background(), "inc-1", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hosts := map[string]string{}
+	for _, l := range c.Lanes {
+		hosts[l.Type] = l.Entity.Host
+	}
+	if hosts["ingress"] != "b.example.com" || hosts["external"] != "b.example.com" {
+		t.Errorf("按触发的那个域名画：%v", hosts)
+	}
+
+	// 条件并进别的事件（时间线里记着并入的条件）同样按它盯的域名
+	engine.detail.Source, engine.detail.ConditionID = database.IncidentSourceDetected, ""
+	engine.detail.Timeline = []*aiops.IncidentTimeline{{EventType: aiops.TimelineConditionMatched, Detail: `{"conditionId":"cond-b","condition":"b 打不开"}`}}
+	if c, _ = q.GetIncidentChain(context.Background(), "inc-1", now); c.Lanes[0].Entity.Host != "b.example.com" {
+		t.Errorf("并入的条件：%+v", c.Lanes[0].Entity)
+	}
+	// 没有探测条件：照旧取字母序第一个
+	engine.detail.Timeline = nil
+	if c, _ = q.GetIncidentChain(context.Background(), "inc-1", now); c.Lanes[0].Entity.Host != "a.example.com" {
+		t.Errorf("没有条件时：%+v", c.Lanes[0].Entity)
 	}
 }

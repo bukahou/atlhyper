@@ -431,10 +431,16 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		conditions = append(conditions, "started_at <= ?")
 		args = append(args, database.Stamp(opts.To))
 	}
-	if opts.ExcludeLinked {
-		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
-	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
+	if opts.ExcludeLinked {
+		if opts.Phase == "active" || opts.Unowned {
+			// 只看进行中的：源头也在进行中才折叠到它下面。归组只在进行中的事件之间做，源头一进恢复观察，
+			// 受影响的那起就解除关联、自己接着进行；这时源头不在这份清单里，再折叠它就哪里都不算了
+			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE r."+activeStates+")")
+		} else {
+			conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
+		}
+	}
 	switch opts.Phase {
 	case "active":
 		conditions = append(conditions, activeStates)

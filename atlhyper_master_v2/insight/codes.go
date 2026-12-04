@@ -130,6 +130,7 @@ const (
 	CodeBriefCalm           = "brief.calm"            // {entities}：AIOps 看着的实体数
 	CodeBriefCalmPlain      = "brief.calm_plain"      // {}
 	CodeBriefCalmAnomalies  = "brief.calm_anomalies"  // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
+	CodeBriefCalmIngress    = "brief.calm_ingress"    // {count, total}：没有事件，但有几个入口没达标
 	// 总览简报：正文
 	CodeBriefIncidentMembers  = "brief.incident_members"  // {affected, total}
 	CodeBriefIncidentRestarts = "brief.incident_restarts" // {count}：成员 Pod 的重启次数之和
@@ -309,7 +310,7 @@ func AllCodes() []string {
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
-		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies,
+		CodeBriefIncidentRoot, CodeBriefIncidentSignal, CodeBriefIncidentPlain, CodeBriefCalm, CodeBriefCalmPlain, CodeBriefCalmAnomalies, CodeBriefCalmIngress,
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
 		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData,

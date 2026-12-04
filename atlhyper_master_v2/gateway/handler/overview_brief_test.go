@@ -25,7 +25,7 @@ func (f *fakeBriefer) Brief(context.Context, string, time.Time) (*model.Overview
 func TestOverviewBrief_Responses(t *testing.T) {
 	since, id, v := "2026-11-30T05:20:00Z", "inc-1", 1.24
 	phrase := model.NewPhrase(insight.CodeKPISteady, nil)
-	full := &model.OverviewBrief{State: model.BriefStateIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
+	full := &model.OverviewBrief{State: model.BriefStateIncident, Pill: model.BriefPillIncident, Since: &since, GeneratedAt: "2026-11-30T05:32:00Z", Basis: []string{"metrics"},
 		Tone: model.ToneCrit, Title: model.NewPhrase(insight.CodeBriefIncidentPlain, map[string]any{"subject": "checkout"}), Body: []model.Phrase{phrase},
 		IncidentID: &id, Suggestions: []model.Phrase{model.NewPhrase(insight.CodeAskHowToFix, nil)}, Minutes: []string{"2026-11-30T05:31:00Z", "2026-11-30T05:32:00Z"},
 		KPIs: []model.BriefKPI{{Key: "rps", Value: &v, Unit: "rps", Tone: model.ToneOK, Note: phrase, Series: []*float64{&v, nil}}}}

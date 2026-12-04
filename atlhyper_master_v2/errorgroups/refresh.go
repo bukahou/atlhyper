@@ -17,11 +17,13 @@ const (
 	refreshEvery = time.Minute
 	// refreshLag 只刷新到这么久以前：链路从应用到 ClickHouse 有批量写入的延迟，太新的一段还不全
 	refreshLag = 2 * time.Minute
-	// refreshMaxSpan 一次最多补多长（Agent 离线一阵后回来，不一次扫很长的一段）
-	refreshMaxSpan  = 10 * time.Minute
-	refreshTimeout  = 45 * time.Second
-	refreshMaxKinds = 500
-	cleanupEvery    = time.Hour
+	// refreshMaxSpan 一次查询最多查多长（停机或 Agent 离线一阵后回来，不一次扫很长的一段，分段补）
+	refreshMaxSpan = 10 * time.Minute
+	// refreshMaxSegments 一轮最多补几段：停得久时分几轮补完，每轮最多补 refreshMaxSpan × 这么多
+	refreshMaxSegments = 6
+	refreshTimeout     = 45 * time.Second
+	refreshMaxKinds    = 500
+	cleanupEvery       = time.Hour
 )
 
 // Start 每分钟刷新一次在线集群；每小时清一次过了保留期的种类与回合
@@ -72,9 +74,9 @@ func (s *Service) refreshAll() {
 	}
 }
 
-// refreshWindow 这一轮要查的一段 [start, end)；已经刷新到 end 时返回 ok = false。
+// refreshWindow 下一段要查的 [start, end)；已经刷新到最新时返回 ok = false。
 // 内存里没有时取库里记的（重启后接着刷，停机期间的错误不漏）；库里也没有（第一次）时只查最近一分钟。
-// 停得太久时最多补 refreshMaxSpan
+// 落后很多时从已刷新到的时刻起取一段不超过 refreshMaxSpan 的（分段补，不跳过）；早于保留期的部分不补（补了也会被清掉）
 func (s *Service) refreshWindow(ctx context.Context, clusterID string) (start, end time.Time, ok bool) {
 	end = s.now().UTC().Add(-refreshLag).Truncate(time.Minute)
 	s.mu.Lock()
@@ -87,29 +89,45 @@ func (s *Service) refreshWindow(ctx context.Context, clusterID string) (start, e
 			start = at.UTC()
 		}
 	}
+	oldest := end.Add(-model.ErrorRetentionDays * 24 * time.Hour)
 	switch {
 	case start.IsZero():
 		start = end.Add(-refreshEvery)
-	case end.Sub(start) > refreshMaxSpan:
-		start = end.Add(-refreshMaxSpan)
+	case start.Before(oldest):
+		log.Warn("错误合并落后超过保留期，更早的一段不补", "cluster", clusterID, "from", start, "to", oldest)
+		start = oldest
+	}
+	if end.Sub(start) > refreshMaxSpan {
+		end = start.Add(refreshMaxSpan)
 	}
 	return start, end, start.Before(end)
 }
 
-// refreshCluster 查这一段的分组计数，合入库里；成功后才推进「已刷新到」
+// refreshCluster 从已刷新到的时刻起一段段往后刷，直到最新或这一轮的段数用完（剩下的下一轮接着补）
 func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
+	for range refreshMaxSegments {
+		more, err := s.refreshSegment(ctx, clusterID)
+		if err != nil || !more {
+			return err
+		}
+	}
+	return nil
+}
+
+// refreshSegment 查一段的分组计数，合入库里；成功后才推进「已刷新到」。more = 刷了一段（后面可能还有）
+func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bool, err error) {
 	start, end, ok := s.refreshWindow(ctx, clusterID)
 	if !ok {
-		return nil
+		return false, nil
 	}
 	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
 		TimeWindow: windowParams(start, end), Samples: 1, Limit: refreshMaxKinds,
 	}, 0)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := s.merge(ctx, clusterID, end, res.Groups); err != nil {
-		return err
+		return false, err
 	}
 	// 合入成功后立刻记进度：两步之间进程退出时这一段会被重算一次（窗口只有这一步）
 	if err := s.repo.SetRefreshedUntil(ctx, clusterID, end); err != nil {
@@ -119,7 +137,7 @@ func (s *Service) refreshCluster(ctx context.Context, clusterID string) error {
 	s.watermark[clusterID] = end
 	s.mu.Unlock()
 	s.recordRecent(clusterID, start, end, res.Groups)
-	return nil
+	return true, nil
 }
 
 // merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次；有没结束的一回就加次数，没有就开新的一回

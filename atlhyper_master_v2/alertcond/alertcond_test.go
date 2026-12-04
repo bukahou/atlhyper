@@ -352,3 +352,42 @@ func TestService_DoesNotMergeIntoRecoveringIncident(t *testing.T) {
 		t.Fatalf("恢复观察中的不并：%v", k)
 	}
 }
+
+// 「请求量低于 N」在流量全停时：服务 15 分钟没请求就从服务列表消失，但最近一小时的服务曲线里还有它——读数按 0 算，
+// 计时不断开，持续时间到了就开事件；曲线里也没有（一小时以上没请求、或从没出现过）的仍然没有读数
+func TestService_RPSBelowFiresWhenTrafficStops(t *testing.T) {
+	h := newHarness(t)
+	in := errorRateInput(300)
+	in.Name, in.Metric, in.Op, in.Threshold = "下单请求量", "service.rps", "lt", ptr(1.0)
+	c, err := h.svc.Create(context.Background(), in, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.advance(0) // 平时 3 次/秒
+	stopped := snapWith(1)
+	stopped.OTel.APMServices = []apm.APMService{{Name: "other", Namespace: "shop", SpanCount: 10, RPS: 1}}
+	stopped.OTel.APMTimeSeries = []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", Points: []cluster.APMTimePoint{{Timestamp: h.clock, RPS: 0.2}}}}
+	h.snaps.snap = stopped
+	if rs := readings(stopped, c.Target, c.Metric); len(rs) != 1 || rs[0].value != 0 || rs[0].entityKey != "shop/service/checkout" {
+		t.Errorf("从服务列表消失、最近一小时还有曲线：读数 0 %+v", rs)
+	}
+	h.advance(30 * time.Second)
+	h.advance(4 * time.Minute)
+	if n := len(h.sink.kinds()); n != 0 {
+		t.Fatalf("还没满 5 分钟：%v", h.sink.kinds())
+	}
+	h.advance(time.Minute)
+	if k := h.sink.kinds(); len(k) != 2 || k[0] != aiops.TransitionCreated {
+		t.Errorf("流量归零持续 5 分钟：开事件 %v", k)
+	}
+	// 一小时以上没请求（曲线里也没有了）：没有读数，不当成 0
+	stopped.OTel.APMTimeSeries = nil
+	if rs := readings(stopped, c.Target, c.Metric); len(rs) != 0 {
+		t.Errorf("曲线里也没有：没有读数 %+v", rs)
+	}
+	// 错误率、P95 没有请求时仍然无从说起
+	stopped.OTel.APMTimeSeries = []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", Points: []cluster.APMTimePoint{{Timestamp: h.clock}}}}
+	if rs := readings(stopped, c.Target, "service.error_rate"); len(rs) != 0 {
+		t.Errorf("错误率没有请求时没有读数 %+v", rs)
+	}
+}

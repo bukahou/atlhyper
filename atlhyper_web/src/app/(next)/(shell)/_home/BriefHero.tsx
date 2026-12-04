@@ -113,7 +113,9 @@ export function BriefHero({ query }: { query: UseQueryResult<OverviewBrief> }) {
   }
   const incident = b.state === "incident";
   const since = b.since ? durationLabel((now.getTime() - Date.parse(b.since)) / 1000, t.ui.incidents.duration) : null;
-  const pill = incident ? (since ? fill(h.pill.incident, { d: since }) : h.pill.incidentNoSince) : since ? fill(h.pill.calm, { d: since }) : h.pill.calmNoSince;
+  // 徽章说哪一种由后端定（与标题同一个判断），这里只按它取模板
+  const [withSince, noSince] = { incident: [h.pill.incident, h.pill.incidentNoSince], all_clear: [h.pill.calm, h.pill.calmNoSince], watch: [h.pill.watch, h.pill.watchNoSince] }[b.pill];
+  const pill = since ? fill(withSince, { d: since }) : noSince;
   return (
     <section className="hero c12" data-tone={b.tone}>
       <div className="hero-l">

@@ -9,7 +9,7 @@ export const homeJa: typeof homeZh = {
   generated: "{time} 作成",
   basisLead: "根拠",
   basis: { traces: "トレース", metrics: "メトリクス", logs: "ログ", k8s_events: "K8s イベント" },
-  pill: { incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常" },
+  pill: { incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常", watch: "要注意 · インシデントなしで {d} 経過", watchNoSince: "要注意" },
   actions: { viewIncident: "インシデントを見る", incidents: "インシデントを振り返る", ask: "調査を続ける", askCalm: "質問する" },
   askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
   askLocked: "質問するには AtlHyper との対話の権限が必要です",

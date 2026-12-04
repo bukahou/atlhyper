@@ -22,7 +22,10 @@ func TestIncidentsOverview(t *testing.T) {
 	// 进行中的另查、不限开始时间：10 天前开始还没结束的 old 也算，且开始得最早
 	old := &aiops.Incident{ID: "old", SubjectName: "ledger", Severity: "high", State: aiops.StateIncident, StartedAt: time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)}
 	active := []*aiops.Incident{thisWeek[0], thisWeek[1], old}
-	o := incidentsOverview(thisWeek, prevWeek, active, stats, weekStart, tokyo)
+	// 并进源头的 child 不按归并视图数，但它比源头结束得晚：最后一起结束的时刻按它
+	child := &aiops.Incident{ID: "child", State: aiops.StateRecovery, RootIncidentID: "c", StartedAt: time.Date(2026, 11, 24, 3, 5, 0, 0, time.UTC), DurationS: 1200}
+	ended := []*aiops.Incident{thisWeek[2], prevWeek[0], child}
+	o := incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, tokyo)
 	if o.Active != 3 || o.ActiveFirst == nil || o.ActiveFirst.ID != "old" {
 		t.Errorf("进行中三起（含 7 天前开始的），开始得最早的是 old：%d %+v", o.Active, o.ActiveFirst)
 	}
@@ -38,7 +41,10 @@ func TestIncidentsOverview(t *testing.T) {
 	if len(o.Recurring) != 2 || o.Recurring[0].Name != "inventory-db-0" {
 		t.Errorf("反复出现的：%+v", o.Recurring)
 	}
-	if empty := incidentsOverview(nil, nil, nil, nil, weekStart, tokyo); empty.MTTRSeconds != nil || empty.ActiveFirst != nil || empty.Recurring == nil || len(empty.Daily) != 7 {
+	if deref(o.LastResolvedAt) != "2026-11-24T03:25:00Z" {
+		t.Errorf("最后一起结束的是并进源头的 child（03:05 + 20 分钟）：%s", deref(o.LastResolvedAt))
+	}
+	if empty := incidentsOverview(nil, nil, nil, nil, nil, weekStart, tokyo); empty.MTTRSeconds != nil || empty.ActiveFirst != nil || empty.Recurring == nil || len(empty.Daily) != 7 {
 		t.Errorf("没有事件时：平均恢复为 null，天数照样 7 个：%+v", empty)
 	}
 }
@@ -47,8 +53,33 @@ func TestIncidentsOverview(t *testing.T) {
 func TestLastResolved_UsesAnomalyEnd(t *testing.T) {
 	start := time.Date(2026, 11, 28, 1, 0, 0, 0, time.UTC)
 	closed := start.Add(48 * time.Hour)
-	got := lastResolved([]*aiops.Incident{{StartedAt: start, DurationS: 600, ResolvedAt: &closed}})
+	got := lastResolved([]*aiops.Incident{{State: aiops.StateStable, StartedAt: start, DurationS: 600, ResolvedAt: &closed}})
 	if got == nil || *got != "2026-11-28T01:10:00Z" {
 		t.Errorf("应是 01:10（开始 + 10 分钟），得到 %v", got)
 	}
+}
+
+// 最近一起还在恢复观察期（异常已结束、观察期没满所以没有 ResolvedAt）：从它的异常结束算，不跳过它
+func TestLastResolved_CountsRecovering(t *testing.T) {
+	older := time.Date(2026, 11, 24, 1, 0, 0, 0, time.UTC)
+	closed := older.Add(48 * time.Hour)
+	recent := time.Date(2026, 11, 29, 11, 0, 0, 0, time.UTC)
+	got := lastResolved([]*aiops.Incident{
+		{State: aiops.StateRecovery, StartedAt: recent, DurationS: 600},
+		{State: aiops.StateStable, StartedAt: older, DurationS: 600, ResolvedAt: &closed},
+	})
+	if got == nil || *got != "2026-11-29T11:10:00Z" {
+		t.Errorf("观察期中的那起 11:10 结束，应从它算，得到 %v", deref(got))
+	}
+	// 还在异常中的没有结束时刻，不算
+	if got := lastResolved([]*aiops.Incident{{State: aiops.StateIncident, StartedAt: recent, DurationS: 600}}); got != nil {
+		t.Errorf("进行中的事件不算结束：%v", *got)
+	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return "<nil>"
+	}
+	return *s
 }

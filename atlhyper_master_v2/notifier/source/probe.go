@@ -6,17 +6,24 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ProbeStatusReader 每个域名的外部探测状态（probes.Service 满足）
 type ProbeStatusReader interface {
 	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)
+}
+
+// SnapshotReader 集群最新的快照（datahub.Store 满足）：快照里的对外路由就是 Agent 的探测清单
+type SnapshotReader interface {
+	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
 // ProbeConfig 探测告警的配置
@@ -29,10 +36,11 @@ type ProbeConfig struct {
 
 // ProbeSource 定期看各集群每个域名的探测状态，只在状态翻转时提交（与心跳来源同一个做法：
 // 自己不记「告过警没有」，每轮从库里看持续中的告警，Master 重启后不受影响）。
-// 这段时间没有探测结果的域名不判：没有数据不等于恢复，也不等于打不开
+// 这段时间没有探测结果的域名不判：没有数据不等于恢复，也不等于打不开，也不等于域名从路由删掉了
 type ProbeSource struct {
 	agents    AgentLister
 	statuses  ProbeStatusReader
+	snapshots SnapshotReader
 	alerts    FiringAlertReader
 	submitter AlertSubmitter
 	config    ProbeConfig
@@ -44,14 +52,14 @@ type ProbeSource struct {
 }
 
 // NewProbeSource 创建探测告警来源
-func NewProbeSource(agents AgentLister, statuses ProbeStatusReader, alerts FiringAlertReader, submitter AlertSubmitter, cfg ProbeConfig) *ProbeSource {
+func NewProbeSource(agents AgentLister, statuses ProbeStatusReader, snapshots SnapshotReader, alerts FiringAlertReader, submitter AlertSubmitter, cfg ProbeConfig) *ProbeSource {
 	if cfg.CheckInterval <= 0 {
 		cfg.CheckInterval = time.Minute
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &ProbeSource{agents: agents, statuses: statuses, alerts: alerts, submitter: submitter, config: cfg}
+	return &ProbeSource{agents: agents, statuses: statuses, snapshots: snapshots, alerts: alerts, submitter: submitter, config: cfg}
 }
 
 // Start 启动检测协程。重复调用无效果
@@ -122,15 +130,40 @@ func (s *ProbeSource) check() {
 			probed[st.Host] = true
 			s.judge(a.ClusterID, st, firing, now)
 		}
-		s.resolveRemoved(a.ClusterID, probed, firingByCluster[a.ClusterID], now)
+		routed, ok := s.routeHosts(a.ClusterID)
+		if !ok {
+			continue // 不知道现在的路由：不判哪些域名被删了
+		}
+		s.resolveRemoved(a.ClusterID, probed, routed, firingByCluster[a.ClusterID], now)
 	}
 }
 
-// resolveRemoved 域名不在探测清单里了（从路由删掉了）：它还在持续的告警发一次结束，不然会一直挂着
-func (s *ProbeSource) resolveRemoved(clusterID string, probed map[string]bool, rows []*database.NotifyAlert, now time.Time) {
+// routeHosts 集群现在的对外域名（最新快照里的路由，即 Agent 的探测清单；小写）。还没有快照或读不到时 ok=false
+func (s *ProbeSource) routeHosts(clusterID string) (map[string]bool, bool) {
+	if s.snapshots == nil {
+		return nil, false
+	}
+	snap, err := s.snapshots.GetSnapshot(clusterID)
+	if err != nil {
+		log.Warn("读快照失败，这一轮不判域名是否已从路由删掉", "cluster", clusterID, "err", err)
+		return nil, false
+	}
+	if snap == nil {
+		return nil, false
+	}
+	out := map[string]bool{}
+	for _, r := range snap.EntryRoutes() {
+		out[strings.ToLower(r.Host)] = true
+	}
+	return out, true
+}
+
+// resolveRemoved 域名从路由删掉了（不在现在的路由里，也没有最近的探测结果）：它还在持续的告警发一次结束，不然会一直挂着。
+// 「在不在清单里」按路由判，不按有没有探测结果判：采集断、Agent 的出口失败时结果会暂时一条都没有，那不是域名删了
+func (s *ProbeSource) resolveRemoved(clusterID string, probed, routed map[string]bool, rows []*database.NotifyAlert, now time.Time) {
 	for _, row := range rows {
 		host, check := row.Details[alert.DetailProbeHost], row.Details[alert.DetailProbeCheck]
-		if host == "" || check == "" || probed[host] {
+		if host == "" || check == "" || probed[host] || routed[strings.ToLower(host)] {
 			continue
 		}
 		a := probeAlert(clusterID, model.ProbeHostStatus{Host: host}, check, alert.StatusResolved, now)

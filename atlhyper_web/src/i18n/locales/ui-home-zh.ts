@@ -7,7 +7,7 @@ export const homeZh = {
   generated: "{time} 生成",
   basisLead: "依据",
   basis: { traces: "链路", metrics: "指标", logs: "日志", k8s_events: "K8s 事件" } as Record<string, string>,
-  pill: { incident: "事件进行中 · 已持续 {d}", incidentNoSince: "事件进行中", calm: "一切正常 · 已连续 {d} 没有事件", calmNoSince: "一切正常" },
+  pill: { incident: "事件进行中 · 已持续 {d}", incidentNoSince: "事件进行中", calm: "一切正常 · 已连续 {d} 没有事件", calmNoSince: "一切正常", watch: "需要留意 · 已连续 {d} 没有事件", watchNoSince: "需要留意" },
   actions: { viewIncident: "查看事件", incidents: "看事件回顾", ask: "继续调查", askCalm: "问点什么" },
   askPlaceholder: "问 AtlHyper，比如「checkout 为什么变慢了」，回车提问",
   askLocked: "提问要有和 AtlHyper 对话的权限",

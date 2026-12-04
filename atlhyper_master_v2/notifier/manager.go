@@ -40,6 +40,8 @@ type Config struct {
 	HeartbeatEnabled func() bool
 	// ProbeStatuses 每个域名的外部探测状态；nil = 不起探测告警来源
 	ProbeStatuses source.ProbeStatusReader
+	// Snapshots 各集群最新的快照：探测告警按其中的路由判断域名是否已删掉；nil = 不判删除（已删域名的告警不会自动结束）
+	Snapshots source.SnapshotReader
 	// ProbeEnabled 「从外面打不开」「证书快到期」两项自带检测此刻开没开；nil = 都开
 	ProbeEnabled          func(model.DetectorKey) bool
 	ProbeCheckInterval    time.Duration // 探测告警的检测间隔；0 = 60 秒
@@ -95,7 +97,7 @@ func NewAlertManager(cfg Config) (*Manager, error) {
 	})
 	var probes *source.ProbeSource
 	if cfg.ProbeStatuses != nil {
-		probes = source.NewProbeSource(cfg.Agents, cfg.ProbeStatuses, cfg.Repos.Alerts, alertPipeline, source.ProbeConfig{
+		probes = source.NewProbeSource(cfg.Agents, cfg.ProbeStatuses, cfg.Snapshots, cfg.Repos.Alerts, alertPipeline, source.ProbeConfig{
 			CheckInterval: cfg.ProbeCheckInterval,
 			Enabled:       cfg.ProbeEnabled,
 		})
