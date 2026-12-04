@@ -314,3 +314,55 @@ func TestBuildParams_NoToolsButHistoryHasToolUse(t *testing.T) {
 		t.Errorf("tool_choice 应为 none: %v", got["tool_choice"])
 	}
 }
+
+// 一轮的工具要求：能强制选工具的型号按名字强制；会拒收强制的型号（与没登记的）按自动发、限一次只调一个；工具清单不变
+func TestBuildParams_ToolChoice(t *testing.T) {
+	tools := []llm.ToolDefinition{
+		{Name: "get_pods", Parameters: json.RawMessage(`{"type":"object"}`)},
+		{Name: "submit_report", Parameters: json.RawMessage(`{"type":"object"}`)},
+	}
+	build := func(model string, choice llm.ToolChoice) map[string]any {
+		t.Helper()
+		params, err := buildParams(model, &llm.Request{Messages: []llm.Message{{Role: "user", Content: "q"}}, Tools: tools, ToolChoice: choice})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := wire(t, params)
+		if list, _ := got["tools"].([]any); len(list) != 2 {
+			t.Errorf("%s：工具清单变了 %v", model, got["tools"])
+		}
+		return got
+	}
+	choiceOf := func(got map[string]any) map[string]any {
+		c, _ := got["tool_choice"].(map[string]any)
+		return c
+	}
+	cases := []struct {
+		model  string
+		choice llm.ToolChoice
+		want   map[string]any // nil = 不带 tool_choice
+	}{
+		{"claude-haiku-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "tool", "name": "submit_report", "disable_parallel_tool_use": true}},
+		{"claude-opus-5", llm.RequireTool("submit_report"), map[string]any{"type": "tool", "name": "submit_report", "disable_parallel_tool_use": true}},
+		{"claude-opus-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-sonnet-5-5", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-fable-5-2", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-next-9", llm.RequireTool("submit_report"), map[string]any{"type": "auto", "disable_parallel_tool_use": true}},
+		{"claude-haiku-5-5", llm.ToolChoice{Mode: llm.ToolChoiceNone}, map[string]any{"type": "none"}},
+		{"claude-haiku-5-5", llm.ToolChoice{}, nil},
+	}
+	for _, c := range cases {
+		got := choiceOf(build(c.model, c.choice))
+		if c.want == nil {
+			if got != nil {
+				t.Errorf("%s %+v：不该带 tool_choice，得到 %v", c.model, c.choice, got)
+			}
+			continue
+		}
+		for k, v := range c.want {
+			if got[k] != v {
+				t.Errorf("%s %+v：tool_choice.%s = %v，要 %v（%v）", c.model, c.choice, k, got[k], v, got)
+			}
+		}
+	}
+}

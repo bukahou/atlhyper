@@ -55,9 +55,10 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 		model.SystemInstruction = genai.NewUserContent(genai.Text(req.SystemPrompt))
 	}
 
-	// 设置 Tools
+	// 设置 Tools 与这一轮的工具要求
 	if len(req.Tools) > 0 {
 		model.Tools = convertTools(req.Tools)
+		model.ToolConfig = toolConfigFor(req.ToolChoice)
 	}
 
 	// 构建 Chat Session
@@ -276,6 +277,17 @@ func convertMessage(msg llm.Message) *genai.Content {
 	default:
 		return nil
 	}
+}
+
+// toolConfigFor 通用层的工具要求 → Gemini 的函数调用配置（只能调某个 = ANY + 只允许这一个；零值不设）
+func toolConfigFor(c llm.ToolChoice) *genai.ToolConfig {
+	switch c.Mode {
+	case llm.ToolChoiceNone:
+		return &genai.ToolConfig{FunctionCallingConfig: &genai.FunctionCallingConfig{Mode: genai.FunctionCallingNone}}
+	case llm.ToolChoiceRequired:
+		return &genai.ToolConfig{FunctionCallingConfig: &genai.FunctionCallingConfig{Mode: genai.FunctionCallingAny, AllowedFunctionNames: []string{c.Name}}}
+	}
+	return nil
 }
 
 // convertTools 将 ToolDefinition 列表转换为 genai.Tool

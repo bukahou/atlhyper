@@ -48,8 +48,36 @@ func buildParams(model string, req *llm.Request) (anthropicsdk.MessageNewParams,
 			return params, err
 		}
 		params.Tools = converted
+		if choice, ok := toolChoiceFor(model, req.ToolChoice); ok {
+			params.ToolChoice = choice
+		}
 	}
 	return params, nil
+}
+
+// forcedToolChoiceModels 接受强制选工具（tool_choice 为 tool）的型号；思考开着时也接受。
+// Opus 5.5、Sonnet 5.5、Fable 5.1 / 5.2、Mythos 5.1 / 5.2 对强制选工具直接 400；没登记的型号按不能强制处理（400 会让整次调用失败）
+var forcedToolChoiceModels = map[string]bool{
+	"claude-haiku-5-5": true,
+	"claude-opus-5":    true,
+	"claude-fable-5":   true,
+}
+
+// toolChoiceFor 通用层的工具要求 → Claude 的 tool_choice；不需要带时 ok = false。
+// 只能调某个工具：能强制的型号按名字强制；不能强制的按自动发、限一次只调一个（调用方照样只执行那个工具）
+func toolChoiceFor(model string, c llm.ToolChoice) (anthropicsdk.ToolChoiceUnionParam, bool) {
+	switch c.Mode {
+	case llm.ToolChoiceNone:
+		return anthropicsdk.ToolChoiceUnionParam{OfNone: &anthropicsdk.ToolChoiceNoneParam{}}, true
+	case llm.ToolChoiceRequired:
+		if forcedToolChoiceModels[model] {
+			return anthropicsdk.ToolChoiceUnionParam{OfTool: &anthropicsdk.ToolChoiceToolParam{
+				Name: c.Name, DisableParallelToolUse: anthropicsdk.Bool(true),
+			}}, true
+		}
+		return anthropicsdk.ToolChoiceUnionParam{OfAuto: &anthropicsdk.ToolChoiceAutoParam{DisableParallelToolUse: anthropicsdk.Bool(true)}}, true
+	}
+	return anthropicsdk.ToolChoiceUnionParam{}, false
 }
 
 // ==================== 消息 ====================

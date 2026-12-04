@@ -66,6 +66,7 @@ type chatRequest struct {
 	Model         string         `json:"model"`
 	Messages      []messageParam `json:"messages"`
 	Tools         []toolParam    `json:"tools,omitempty"`
+	ToolChoice    any            `json:"tool_choice,omitempty"` // "none" / 按名字指定函数；零值不带（模型自己决定）
 	Stream        bool           `json:"stream"`
 	StreamOptions *streamOptions `json:"stream_options,omitempty"`
 }
@@ -188,20 +189,7 @@ type functionDelta struct {
 
 // ChatStream 发送流式对话请求
 func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.Chunk, error) {
-	// リクエスト構築
-	apiReq := chatRequest{
-		Model:         c.model,
-		Stream:        true,
-		StreamOptions: &streamOptions{IncludeUsage: true},
-	}
-
-	// メッセージ変換
-	apiReq.Messages = convertMessages(req.Messages, req.SystemPrompt)
-
-	// ツール変換
-	if len(req.Tools) > 0 {
-		apiReq.Tools = convertTools(req.Tools)
-	}
+	apiReq := buildChatRequest(c.model, req)
 
 	// JSON エンコード
 	body, err := json.Marshal(apiReq)
@@ -339,6 +327,36 @@ func (c *Client) Close() error {
 }
 
 // ==================== Helpers ====================
+
+// buildChatRequest 组装一次流式请求：消息、工具与这一轮的工具要求
+func buildChatRequest(model string, req *llm.Request) chatRequest {
+	apiReq := chatRequest{
+		Model:         model,
+		Messages:      convertMessages(req.Messages, req.SystemPrompt),
+		Stream:        true,
+		StreamOptions: &streamOptions{IncludeUsage: true},
+	}
+	if len(req.Tools) > 0 {
+		apiReq.Tools = convertTools(req.Tools)
+		switch req.ToolChoice.Mode {
+		case llm.ToolChoiceNone:
+			apiReq.ToolChoice = "none"
+		case llm.ToolChoiceRequired:
+			apiReq.ToolChoice = namedToolChoice{Type: "function", Function: namedFunction{Name: req.ToolChoice.Name}}
+		}
+	}
+	return apiReq
+}
+
+// namedToolChoice 指定这一轮只能调的函数
+type namedToolChoice struct {
+	Type     string        `json:"type"`
+	Function namedFunction `json:"function"`
+}
+
+type namedFunction struct {
+	Name string `json:"name"`
+}
 
 // convertMessages llm.Message を OpenAI 形式に変換
 func convertMessages(msgs []llm.Message, systemPrompt string) []messageParam {
