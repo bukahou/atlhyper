@@ -15,11 +15,28 @@ const (
 	IssueInvalidValue = "invalid_value" // 取值按业务规则不合格（如改动不能执行）
 )
 
-// ParamIssue 参数里不合格的一处。Field 与 Category 会进日志，⛔ 不放参数原文；Detail 只回给模型
+// ParamIssue 参数里不合格的一处（回给模型，也进日志与调查步骤）
 type ParamIssue struct {
-	Field    string // JSON 里的位置，如 confirmed[2].basis
-	Category string // Issue* 之一
-	Detail   string // 给模型看的说明，如「超过 500 字（有 734 字）」
+	Field    string `json:"field"`    // JSON 里的位置，如 confirmed[2].basis
+	Category string `json:"category"` // Issue* 之一
+	// Section 这一处属于哪一栏（处理函数定；页面按它说哪一栏不合格）；分不出为空串
+	Section string `json:"section,omitempty"`
+	// Value 被退回的那个值（经 ClipValue 限长）；正文类的字段（结论、依据）⛔ 不填
+	Value string `json:"value,omitempty"`
+	// Detail 为什么不行，如「超过 500 字（有 734 字）」；⛔ 不带正文原文
+	Detail string `json:"detail"`
+}
+
+// MaxIssueValue 退回说明与日志里带上的值最多几个字符
+const MaxIssueValue = 120
+
+// ClipValue 把要写进退回说明、日志的值限长（超出的截断加「…」）
+func ClipValue(v string) string {
+	r := []rune(v)
+	if len(r) <= MaxIssueValue {
+		return v
+	}
+	return string(r[:MaxIssueValue]) + "…"
 }
 
 // ParamIssuesError 处理函数逐处检查参数发现的问题（errors.Is(err, ErrInvalidParams) 为真）
