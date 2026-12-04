@@ -1725,7 +1725,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeChanges'
         '400':
-          description: 参数不对（缺服务、时间段超过 7 天）
+          description: 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值）
           content:
             application/json:
               schema:

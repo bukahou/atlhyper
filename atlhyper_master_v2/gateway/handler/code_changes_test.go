@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -49,5 +50,57 @@ func TestCodeChanges_Responses(t *testing.T) {
 		if rec.Code != http.StatusNotFound {
 			t.Errorf("没接上：%d", rec.Code)
 		}
+	}
+}
+
+// release_only 在规格里是 boolean：各种布尔写法都按布尔解析，认不出的值是参数错误（不静默当成 false）
+func TestCodeChanges_ReleaseOnly(t *testing.T) {
+	cases := []struct {
+		raw      string
+		want     bool
+		badParam bool
+	}{
+		{raw: "", want: false},
+		{raw: "true", want: true},
+		{raw: "True", want: true},
+		{raw: "TRUE", want: true},
+		{raw: "1", want: true},
+		{raw: "t", want: true},
+		{raw: "false", want: false},
+		{raw: "False", want: false},
+		{raw: "0", want: false},
+		{raw: "yes", badParam: true},
+		{raw: "tru", badParam: true},
+		{raw: "2", badParam: true},
+	}
+	for _, tc := range cases {
+		t.Run("release_only="+tc.raw, func(t *testing.T) {
+			f := &fakeCodeChanges{}
+			rec := httptest.NewRecorder()
+			path := "/api/v2/code/changes?cluster_id=c1&namespace=shop&service=web"
+			if tc.raw != "" {
+				path += "&release_only=" + tc.raw
+			}
+			NewCodeChangesHandler(f).Changes(rec, httptest.NewRequest(http.MethodGet, path, nil))
+			if tc.badParam {
+				if rec.Code != http.StatusBadRequest {
+					t.Fatalf("写错的值应是参数错误：%d %s", rec.Code, rec.Body)
+				}
+				var body ViewError
+				if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != CodeInvalidParams {
+					t.Fatalf("应带 invalid_params：%s", rec.Body)
+				}
+				if f.q.Service != "" {
+					t.Errorf("参数错误时不该查：%+v", f.q)
+				}
+				return
+			}
+			if rec.Code != http.StatusOK {
+				t.Fatalf("%d %s", rec.Code, rec.Body)
+			}
+			if f.q.ReleaseOnly != tc.want {
+				t.Errorf("ReleaseOnly = %v，应为 %v", f.q.ReleaseOnly, tc.want)
+			}
+		})
 	}
 }

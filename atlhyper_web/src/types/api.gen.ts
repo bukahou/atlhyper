@@ -10332,7 +10332,7 @@ export interface operations {
                     "application/json": components["schemas"]["CodeChanges"];
                 };
             };
-            /** @description 参数不对（缺服务、时间段超过 7 天） */
+            /** @description 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值） */
             400: {
                 headers: {
                     [name: string]: unknown;
