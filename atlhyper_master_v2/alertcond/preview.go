@@ -39,7 +39,7 @@ type sample struct {
 	value float64
 }
 
-// Preview 照这条条件回放过去 7 天：用历史（按桶的平均）逐点判，持续时间按连续过线的桶数算（G3：过线判断与实时同一个函数）
+// Preview 照这条条件回放过去 7 天：用历史（按桶的平均）逐格判；过没过线、持续多久、复发与实时同一套函数（只是粒度粗）
 func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.ConditionPreview, error) {
 	if err := in.Validate(); err != nil {
 		return nil, err
@@ -219,16 +219,9 @@ func rollingCounts(series *model.ErrorCountSeries, windowSeconds int) []sample {
 // nodeHistoryKey 条件指标 → 节点历史里的键
 var nodeHistoryKey = map[string]string{"node.cpu": "cpu", "node.memory": "memory", "node.disk": "disk", "node.temperature": "temp"}
 
+// serviceValue 回放：服务曲线上一个点的读数（门槛与实时同一个 serviceMetric）
 func serviceValue(pt apm.TimePoint, metric string) (float64, bool) {
-	switch metric {
-	case "service.error_rate":
-		return (1 - pt.SuccessRate) * 100, pt.RPS > 0
-	case "service.p95":
-		return pt.P95Ms, pt.RPS > 0
-	case "service.rps":
-		return pt.RPS, true
-	}
-	return 0, false
+	return serviceMetric(metric, pt.RPS, pt.SuccessRate, pt.P95Ms)
 }
 
 // nodesOf 要回放的节点：给了名字就是它，否则是快照里的全部节点（最多 20 个）
@@ -269,7 +262,9 @@ func (s *Service) query(ctx context.Context, clusterID, action string, params ma
 
 type stepInfo struct{ points, seconds int }
 
-// replay 把各对象的历史按时间对齐（同一桶里任一对象过线就算过线），连续过线够 forSeconds 记一次触发
+// replay 把各对象的历史按时间对齐（同一格里任一对象过线就算过线，有一个对象有读数就算有读数），
+// 逐格交给与实时同一个 tick 判持续与复发：开事件与复发各算一次触发。
+// 一格的平均过线算整格都过线；相邻两格之间缺了的格算没有读数（与实时没有读数一样：计时断开，不算回到线内）
 func replay(series [][]sample, op string, threshold float64, forSeconds int) (stepInfo, []model.ConditionFire) {
 	breachedAt := map[time.Time]bool{}
 	for _, one := range series {
@@ -293,21 +288,40 @@ func replay(series [][]sample, op string, threshold float64, forSeconds int) (st
 			step = min(step, int(times[i].Sub(times[i-1]).Seconds()))
 		}
 	}
+	width := time.Duration(max(step, 1)) * time.Second
+	hold := time.Duration(forSeconds) * time.Second
+
 	var fires []model.ConditionFire
-	for i := 0; i < len(times); {
-		if !breachedAt[times[i]] {
-			i++
-			continue
+	st := &condState{}
+	open := -1 // 还在累计持续时长的那次触发
+	for i, at := range times {
+		if i > 0 && at.Sub(times[i-1]) > width {
+			gapAt := times[i-1].Add(width)
+			if _, drop := st.tick(gapAt, gapAt, false, false, hold); drop {
+				st = &condState{}
+			}
+			open = -1
 		}
-		j := i
-		for j+1 < len(times) && breachedAt[times[j+1]] && int(times[j+1].Sub(times[j]).Seconds()) <= step {
-			j++
+		breached := breachedAt[at]
+		adv, drop := st.tick(at.Add(width), at, true, breached, hold)
+		switch adv {
+		case advHeld:
+			st.fire()
+			fallthrough
+		case advRecur:
+			fires = append(fires, model.ConditionFire{At: st.breachSince.UTC().Format(time.RFC3339)})
+			open = len(fires) - 1
 		}
-		dur := (j - i + 1) * max(step, 1)
-		if dur >= forSeconds {
-			fires = append(fires, model.ConditionFire{At: times[i].UTC().Format(time.RFC3339), DurationSeconds: dur})
+		if open >= 0 {
+			if breached {
+				fires[open].DurationSeconds = int(at.Add(width).Sub(st.breachSince).Seconds())
+			} else {
+				open = -1
+			}
 		}
-		i = j + 1
+		if drop {
+			st = &condState{}
+		}
 	}
 	return stepInfo{points: len(times), seconds: step}, fires
 }

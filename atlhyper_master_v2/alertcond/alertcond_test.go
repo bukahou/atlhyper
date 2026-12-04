@@ -289,7 +289,7 @@ func TestService_NoReadingHoldsState(t *testing.T) {
 	}
 
 	down := snapWith(0)
-	down.OTel.APMServices[0].SpanCount = 0 // 挂了：这段时间一个请求都没有
+	down.OTel.APMServices[0].SpanCount, down.OTel.APMServices[0].RPS = 0, 0 // 挂了：这段时间一个请求都没有
 	h.snaps.snap = down
 	h.advance(30 * time.Second)
 	h.advance(10 * time.Minute)
