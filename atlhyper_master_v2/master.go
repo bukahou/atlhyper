@@ -23,6 +23,7 @@ import (
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
@@ -291,6 +292,7 @@ func NewMaster() (*Master, error) {
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
+		ErrorGroups:        errorGroups,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,
@@ -439,10 +441,14 @@ func NewMaster() (*Master, error) {
 		Changes:   svc,
 		Chains:    svc,
 	}
+	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
+	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})
 	if ghClient != nil {
 		// GitHub 工具只读公开仓库 + 显式列入白名单的私有仓库
+		ghScope := aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
+		codeChanges = codechanges.NewCodeChangeService(codechanges.Deps{GitHub: ghClient, Scope: ghScope, Repos: svc, Changes: svc, Snapshots: store})
 		toolDeps.GitHub = ghClient
-		toolDeps.GitHubScope = aitools.NewGitHubRepoScope(ghClient, cfg.AI.GitHubPrivateRepos)
+		toolDeps.GitHubScope = ghScope
 		toolDeps.RepoServices = svc // 调查时按服务找对应的仓库
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
@@ -523,6 +529,7 @@ func NewMaster() (*Master, error) {
 		Conditions:     conditions,
 		Capacity:       capacitySvc,
 		ErrorGroups:    errorGroups,
+		CodeChanges:    codeChanges,
 		Profiles:       profileSvc,
 		Detectors:      detectors,
 		Probes:         probeSvc,

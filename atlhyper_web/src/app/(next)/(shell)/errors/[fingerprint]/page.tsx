@@ -31,6 +31,7 @@ import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 import { ErrorStackCard } from "./_parts/ErrorStackCard";
 import { EpisodesCard, LogsCard, SamplesCard } from "./_parts/ErrorSideCards";
+import { CodeChangesCard } from "@/ui/code/CodeChangesCard";
 import { AskButton } from "@/ui/ask/AskButton";
 
 export default function ErrorDetailPage() {
@@ -169,6 +170,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
 
       <div className="col c7">
         <ErrorStackCard d={d} />
+        <CodeChangesCard params={codeWindow(d)} />
         <EpisodesCard d={d} />
       </div>
       <div className="col c5">
@@ -177,4 +179,11 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
       </div>
     </>
   );
+}
+
+/** 代码改动看哪段：这一回（没有时第一次出现）开始的前后一小时；后端再往前多找 24 小时的发布 */
+function codeWindow(d: ErrorGroupDetail) {
+  const start = Date.parse(d.episodes[0]?.startedAt || d.group.firstSeen);
+  const to = Math.min(start + 3_600_000, Math.max(Date.now(), start + 60_000));
+  return { namespace: d.group.namespace, service: d.group.service, from: new Date(start).toISOString(), to: new Date(to).toISOString() };
 }

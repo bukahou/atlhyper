@@ -184,7 +184,7 @@ export const uiZh = {
     searchNone: "没有找到匹配的对象",
     searchTooLong: "搜索词太长了，缩短一些再搜",
     searchPartial: "{what}这一类暂时没搜到（读取失败），其余结果照常",
-    searchSources: { resources: "集群资源", incidents: "事件" } as Record<string, string>,
+    searchSources: { resources: "集群资源", incidents: "事件", errors: "错误" } as Record<string, string>,
     more: "还有更多，输入得更具体一些",
     subtitle: {
       service: "服务 · {namespace}",
@@ -194,6 +194,7 @@ export const uiZh = {
       workload: "{kind} · {namespace}",
       ingress: "入口域名",
       incident: "事件 · {state}",
+      error: "错误 · {service} · {operation}",
     },
   },
   notify: {
@@ -622,6 +623,24 @@ export const uiZh = {
     ],
     tokenTitle: "接入令牌",
     registeredNoToken: "集群已登记，但令牌没签发成功：请在卡片上点「签发令牌」",
+  },
+  code: {
+    title: "最近的代码改动",
+    aside: "按发布带进来的提交",
+    loading: "正在读代码改动……",
+    failed: "代码改动没读到",
+    release: "{time} 发布 · {container}：{from} → {to}",
+    byTime: "镜像标签里没有提交号，按时间列出 {repo} 在这段时间里的提交：",
+    noCommits: "没有提交",
+    truncated: "两版之间的提交太多，GitHub 只给了一部分。",
+    reasons: {
+      no_repo: "这个服务没有对应的仓库（在 GitHub 设置里配置仓库与服务的对应）。",
+      repo_not_readable: "对应的仓库是私有仓库，不在可读名单里。",
+      github_failed: "查 GitHub 没成功，稍后再看。",
+      github_not_connected: "还没有连接 GitHub。",
+      no_commit_in_tag: "这次发布的镜像标签里没有提交号，看不出带进来哪些提交。",
+    } as Record<string, string>,
+    showCommits: "看带进来的提交",
   },
   github: {
     callback: { connecting: "正在连上 GitHub……", failed: "GitHub 没连上。回到设置页再试一次。", back: "回到 GitHub 设置" },

@@ -12,6 +12,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Dot } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { changeText } from "./change-text";
+import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
 
 export function RecentChanges({ target, title = true }: { target: { kind: string; namespace: string; name: string }; title?: boolean }) {
   const { t } = useI18n();
@@ -35,6 +36,7 @@ export function RecentChanges({ target, title = true }: { target: { kind: string
                     {shortDateTime(c.at, now)} · {text.title}
                   </b>
                   {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
+                  {c.kind === "rollout" && <ReleaseCommits namespace={c.entity.namespace} name={c.entity.name} at={c.at} />}
                 </div>
               );
             })}

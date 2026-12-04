@@ -34,6 +34,13 @@ type Commit struct {
 	Author    string    `json:"author"`
 	AvatarURL string    `json:"avatarUrl"`
 	Date      time.Time `json:"date"`
+	URL       string    `json:"url,omitempty"` // 提交在 GitHub 上的页面（只由比较与按时间列的两个方法填）
+}
+
+// CommitRange 两个提交之间的提交（按时间从旧到新）；Truncated = GitHub 没全给
+type CommitRange struct {
+	Commits   []Commit
+	Truncated bool
 }
 
 // CodeSearchResult 代码搜索结果

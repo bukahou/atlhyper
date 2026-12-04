@@ -62,6 +62,7 @@ export const zh: Translations = {
       "clusters.manage": "集群登记与 Agent 令牌",
       "incident.manage": "认领、转交事件，写复盘",
       "profiles.read": "看代码剖析的结果",
+      "code.read": "看发布带进来的代码提交",
       "genai.content.read": "看 AI 应用的提示词和回答",
     },
   },

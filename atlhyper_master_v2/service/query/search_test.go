@@ -108,3 +108,40 @@ func TestSearch_PartialAndPodStatus(t *testing.T) {
 		t.Errorf("快照读失败：%+v %v", res, err)
 	}
 }
+
+type fakeErrorSource struct {
+	groups []model.ErrorGroupBrief
+	err    error
+}
+
+func (f fakeErrorSource) SearchCandidates(context.Context, string) ([]model.ErrorGroupBrief, error) {
+	return f.groups, f.err
+}
+
+// ⌘K 也搜错误：按服务、错误类型、出错的操作匹配，结果指向错误详情（指纹）；读失败只少这一类
+func TestSearch_ErrorGroups(t *testing.T) {
+	src := fakeErrorSource{groups: []model.ErrorGroupBrief{
+		{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "context.DeadlineExceeded", Operation: "POST /reserve"},
+		{Fingerprint: "fedcba9876543210", Service: "web", Namespace: "shop", Type: "", Operation: "GET /"},
+	}}
+	q := NewSearchQuery(searchStore{snap: &cluster.ClusterSnapshot{}}, nil)
+	q.SetErrorSource(src)
+	res, err := q.Search(context.Background(), "c1", "deadline", 10)
+	if err != nil || len(res.Hits) != 1 {
+		t.Fatalf("按错误类型：%+v %v", res, err)
+	}
+	h := res.Hits[0]
+	if h.Kind != model.SearchError || h.Entity.ID != "0123456789abcdef" || h.Label != "context.DeadlineExceeded" || h.Subtitle.Params["service"] != "checkout" || h.Subtitle.Params["operation"] != "POST /reserve" {
+		t.Errorf("错误的结果：%+v", h)
+	}
+	if res, _ := q.Search(context.Background(), "c1", "reserve", 10); len(res.Hits) != 1 {
+		t.Errorf("按出错的操作：%+v", res)
+	}
+	if res, _ := q.Search(context.Background(), "c1", "GET /", 10); len(res.Hits) != 1 || res.Hits[0].Label != "GET /" {
+		t.Errorf("没有错误类型时标题用出错的操作：%+v", res)
+	}
+	q.SetErrorSource(fakeErrorSource{err: errors.New("db down")})
+	if res, err := q.Search(context.Background(), "c1", "deadline", 10); err != nil || !slices.Equal(res.Unavailable, []string{model.SearchSourceErrors}) {
+		t.Errorf("读失败只少这一类：%+v %v", res, err)
+	}
+}

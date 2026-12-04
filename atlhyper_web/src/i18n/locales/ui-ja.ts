@@ -183,7 +183,7 @@ export const uiJa: UiTranslations = {
     searchNone: "一致するオブジェクトはありません",
     searchTooLong: "検索語が長すぎます。短くしてください",
     searchPartial: "{what}は一時的に検索できませんでした（読み込み失敗）。ほかの結果はそのまま表示しています",
-    searchSources: { resources: "クラスタのリソース", incidents: "インシデント" } as Record<string, string>,
+    searchSources: { resources: "クラスタのリソース", incidents: "インシデント", errors: "エラー" } as Record<string, string>,
     more: "ほかにもあります。もう少し具体的に入力してください",
     subtitle: {
       service: "サービス · {namespace}",
@@ -193,6 +193,7 @@ export const uiJa: UiTranslations = {
       workload: "{kind} · {namespace}",
       ingress: "入口ドメイン",
       incident: "インシデント · {state}",
+      error: "エラー · {service} · {operation}",
     },
   },
   notify: {
@@ -618,6 +619,24 @@ export const uiJa: UiTranslations = {
     ],
     tokenTitle: "接続トークン",
     registeredNoToken: "クラスターは登録しましたが、トークンを発行できませんでした。カードの「トークンを発行」を押してください",
+  },
+  code: {
+    title: "最近のコード変更",
+    aside: "リリースで入ったコミット",
+    loading: "コード変更を読み込み中……",
+    failed: "コード変更を読み込めませんでした",
+    release: "{time} リリース · {container}：{from} → {to}",
+    byTime: "イメージのタグにコミット番号がないため、{repo} のこの期間のコミットを時刻順に表示します：",
+    noCommits: "コミットはありません",
+    truncated: "2 つの版の間のコミットが多すぎて、GitHub は一部しか返していません。",
+    reasons: {
+      no_repo: "このサービスに対応するリポジトリがありません（GitHub 設定でリポジトリとサービスの対応を設定してください）。",
+      repo_not_readable: "対応するリポジトリは非公開で、読み取り可能な一覧に入っていません。",
+      github_failed: "GitHub の問い合わせに失敗しました。しばらくしてから確認してください。",
+      github_not_connected: "GitHub がまだ接続されていません。",
+      no_commit_in_tag: "このリリースのイメージのタグにコミット番号がないため、どのコミットが入ったか分かりません。",
+    } as Record<string, string>,
+    showCommits: "入ったコミットを見る",
   },
   github: {
     callback: { connecting: "GitHub に接続しています……", failed: "GitHub に接続できませんでした。設定ページに戻ってもう一度お試しください。", back: "GitHub の設定に戻る" },

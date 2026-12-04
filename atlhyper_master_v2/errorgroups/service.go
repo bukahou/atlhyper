@@ -431,3 +431,19 @@ func (s *Service) MarkKnown(ctx context.Context, clusterID, fingerprint, actor s
 }
 
 var _ ErrorGroups = (*Service)(nil)
+
+// maxSearchGroups ⌘K 搜索最多在多少种里找（最近出现的在前）
+const maxSearchGroups = 1000
+
+// SearchCandidates ⌘K 搜索用：库里记着的错误种类（只要名目，不查次数）
+func (s *Service) SearchCandidates(ctx context.Context, clusterID string) ([]model.ErrorGroupBrief, error) {
+	groups, err := s.repo.ListGroups(ctx, clusterID, maxSearchGroups)
+	if err != nil {
+		return nil, fmt.Errorf("读错误种类: %w", err)
+	}
+	out := make([]model.ErrorGroupBrief, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation})
+	}
+	return out, nil
+}

@@ -4,6 +4,7 @@
  * 这段时间的变更和作业：故障链时间轴内的变更（C5），加上后端给的结论（这段时间有没有变更、源头开始前不久有没有发布）。
  * 数据与故障链同一个接口、同一份缓存。
  */
+import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentChainQuery } from "@/queries/aiops";
@@ -42,6 +43,7 @@ export function ChainChangesCard({ id }: { id: string }) {
                     {ch.entity.name} · {text.title}
                   </b>
                   {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
+                  {ch.kind === "rollout" && <ReleaseCommits namespace={ch.entity.namespace} name={ch.entity.name} at={ch.at} />}
                 </div>
               );
             })}
