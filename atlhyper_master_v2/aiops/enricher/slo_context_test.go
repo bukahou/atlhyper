@@ -21,7 +21,7 @@ func TestBuildOTelContext_SLOForAffectedService(t *testing.T) {
 
 	_, sloCtx := buildOTelContext(otel, entities, time.UTC)
 
-	if !strings.Contains(sloCtx, "shop/api: SuccessRate=99.50% ErrorRate=0.5000%") {
+	if !strings.Contains(sloCtx, "shop/api：成功率 99.50% · 错误率 0.5000%") {
 		t.Errorf("应带上 shop/api 的 SLO 且单位不放大，实际:\n%s", sloCtx)
 	}
 	if strings.Contains(sloCtx, "other/web") {
