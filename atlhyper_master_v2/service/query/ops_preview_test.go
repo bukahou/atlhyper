@@ -33,6 +33,10 @@ func previewSnap() *cluster.ClusterSnapshot {
 	}
 }
 
+func preq(kind, action, namespace, name string) model.OpsPreviewRequest {
+	return model.OpsPreviewRequest{Kind: kind, Action: action, Namespace: namespace, Name: name}
+}
+
 func codes(ps []model.Phrase) []string {
 	out := []string{}
 	for _, p := range ps {
@@ -43,18 +47,18 @@ func codes(ps []model.Phrase) []string {
 
 func TestOpsPreview_Deployment(t *testing.T) {
 	snap := previewSnap()
-	scale, _ := opsPreview(snap, "deployment", "scale", "shop", "checkout")
+	scale, _ := opsPreview(snap, preq("deployment", "scale", "shop", "checkout"))
 	if got := codes(scale.Facts); len(got) != 1 || got[0] != model.PreviewReplicasNow || scale.Facts[0].Params["value"] != int32(3) || scale.Facts[0].Params["ready"] != int32(2) {
 		t.Fatalf("调副本的事实：%+v", scale.Facts)
 	}
 	if len(scale.Warnings) != 0 {
 		t.Errorf("调副本不提醒没就绪：%+v", scale.Warnings)
 	}
-	restart, _ := opsPreview(snap, "deployment", "restart", "shop", "checkout")
+	restart, _ := opsPreview(snap, preq("deployment", "restart", "shop", "checkout"))
 	if got := codes(restart.Warnings); len(got) != 1 || got[0] != model.PreviewNotReady {
 		t.Errorf("重启时现在就有没就绪的要提醒：%v", got)
 	}
-	image, _ := opsPreview(snap, "deployment", "image", "shop", "checkout")
+	image, _ := opsPreview(snap, preq("deployment", "image", "shop", "checkout"))
 	if len(image.Containers) != 2 || image.Containers[1] != (model.PreviewContainer{Name: "proxy", Image: "proxy:v2"}) {
 		t.Errorf("换镜像列出容器：%+v", image.Containers)
 	}
@@ -74,7 +78,7 @@ func TestOpsPreview_PodOwner(t *testing.T) {
 		"3 个副本的 StatefulSet 不提醒":              {"data", "db-0", "statefulset/db", []string{}},
 		"没有控制器":                               {"tmp", "bare", "", []string{model.PreviewNoOwner}},
 	} {
-		out, err := opsPreview(snap, "pod", "restart", c.ns, c.pod)
+		out, err := opsPreview(snap, preq("pod", "restart", c.ns, c.pod))
 		if err != nil {
 			t.Fatalf("%s：%v", name, err)
 		}
@@ -91,15 +95,15 @@ func TestOpsPreview_PodOwner(t *testing.T) {
 
 func TestOpsPreview_Node(t *testing.T) {
 	snap := previewSnap()
-	cordon, _ := opsPreview(snap, "node", "cordon", "", "n1")
+	cordon, _ := opsPreview(snap, preq("node", "cordon", "", "n1"))
 	if cordon.Facts[0].Code != model.PreviewPodsOnNode || cordon.Facts[0].Params["count"] != 3 || len(cordon.Warnings) != 0 {
 		t.Errorf("封锁 n1（已结束的 Pod 不算）：%+v %+v", cordon.Facts, cordon.Warnings)
 	}
-	again, _ := opsPreview(snap, "node", "cordon", "", "n2")
+	again, _ := opsPreview(snap, preq("node", "cordon", "", "n2"))
 	if got := codes(again.Warnings); len(got) != 1 || got[0] != model.PreviewAlreadyCordoned {
 		t.Errorf("已经封锁的再封锁：%v", got)
 	}
-	un, _ := opsPreview(snap, "node", "uncordon", "", "n1")
+	un, _ := opsPreview(snap, preq("node", "uncordon", "", "n1"))
 	if got := codes(un.Warnings); len(got) != 1 || got[0] != model.PreviewNotCordoned {
 		t.Errorf("没封锁的解除封锁：%v", got)
 	}
@@ -107,14 +111,14 @@ func TestOpsPreview_Node(t *testing.T) {
 
 func TestOpsPreview_Errors(t *testing.T) {
 	snap := previewSnap()
-	if _, err := opsPreview(snap, "deployment", "restart", "shop", "nope"); !errors.Is(err, model.ErrPreviewTargetNotFound) {
+	if _, err := opsPreview(snap, preq("deployment", "restart", "shop", "nope")); !errors.Is(err, model.ErrPreviewTargetNotFound) {
 		t.Errorf("找不到对象：%v", err)
 	}
 	q := &K8sQuery{store: &mockStoreForOverview{}}
-	if _, err := q.GetOpsPreview(t.Context(), "c1", "statefulset", "scale", "data", "db"); !errors.Is(err, model.ErrPreviewNotAllowed) {
+	if _, err := q.GetOpsPreview(t.Context(), "c1", preq("statefulset", "scale", "data", "db")); !errors.Is(err, model.ErrPreviewNotAllowed) {
 		t.Errorf("不在允许名单里：%v", err)
 	}
-	if out, err := q.GetOpsPreview(t.Context(), "c1", "node", "cordon", "", "n1"); out != nil || err != nil {
+	if out, err := q.GetOpsPreview(t.Context(), "c1", preq("node", "cordon", "", "n1")); out != nil || err != nil {
 		t.Errorf("没有快照时返回 nil, nil：%v %v", out, err)
 	}
 }

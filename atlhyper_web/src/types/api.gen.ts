@@ -7185,6 +7185,8 @@ export interface components {
                 name: string;
                 image: string;
             }[];
+            /** @description 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null */
+            argo: components["schemas"]["PlanArgo"] | null;
         };
         PlanImpact: {
             /** @description 会被替换的 Pod 个数（重启、换镜像、改资源、回滚） */
@@ -15297,6 +15299,8 @@ export interface operations {
                 /** @description node 不带，其余必带 */
                 namespace?: string;
                 name: string;
+                /** @description 只在 action = scale 时给：弹窗里填的副本数（范围与下发时相同）；还没填时不带 */
+                replicas?: number;
             };
             header?: never;
             path?: never;

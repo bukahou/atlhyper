@@ -45,6 +45,15 @@ var (
 	ErrPreviewTargetNotFound = errors.New("找不到这个对象")
 )
 
+// OpsPreviewRequest 预览哪个对象的哪个动作（node 的 Namespace 为空）；调副本数时 Replicas 是弹窗里填的数（还没填为 nil）
+type OpsPreviewRequest struct {
+	Kind      string
+	Action    string
+	Namespace string
+	Name      string
+	Replicas  *int32
+}
+
 // OpsPreview 一个操作弹窗要显示的事实与提醒
 type OpsPreview struct {
 	Kind     string   `json:"kind"`
@@ -53,6 +62,9 @@ type OpsPreview struct {
 	Warnings []Phrase `json:"warnings"`
 	// Containers 换镜像时可选的容器与现在的镜像；其余动作为空数组
 	Containers []PreviewContainer `json:"containers"`
+	// Argo 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断）；资源页只提醒、不拦。
+	// 动作要填的值（副本数、镜像）还没给时只有判断，GitEdits 为空；不归 Argo 管、或不是工作负载时为 null
+	Argo *PlanArgo `json:"argo"`
 }
 
 // PreviewContainer 一个容器与它现在的镜像

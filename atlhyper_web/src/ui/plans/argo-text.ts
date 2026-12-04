@@ -16,9 +16,11 @@ export interface ArgoLeadText {
   autoSync: string;
   /** 没开自动同步：照常生效，下次同步改回 */
   reverted: string;
+  /** 不改清单的动作（重启）：不受同步影响。没有这一句的（方案）不说 */
+  unaffected?: string;
 }
 
 export function argoLead(argo: Argo, s: ArgoLeadText): string {
-  const tpl = !argo.policyKnown ? s.unknown : argo.blocked ? (argo.selfHeal ? s.selfHeal : s.autoSync) : argo.reverted ? s.reverted : "";
+  const tpl = !argo.policyKnown ? s.unknown : argo.blocked ? (argo.selfHeal ? s.selfHeal : s.autoSync) : argo.reverted ? s.reverted : (s.unaffected ?? "");
   return tpl ? fill(tpl, { app: argo.app }) : "";
 }

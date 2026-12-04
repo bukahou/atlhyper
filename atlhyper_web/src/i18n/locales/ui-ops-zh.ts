@@ -37,6 +37,16 @@ export const opsZh = {
     agentRejected: "Agent 拒绝执行（来源或目标不在它允许的范围内）。",
     agentFailed: "Agent 执行失败。",
   },
+  // 对象归 Argo CD 管时（与方案同一个判断；这里只提醒，照样能执行）
+  argo: {
+    selfHeal: "它归 Argo 应用 {app} 管，开了自动纠偏：这里改了会马上被改回 git 里的样子。要留下来，请在 git 里改。",
+    autoSync: "它归 Argo 应用 {app} 管，开了自动同步：git 一有新提交就会同步，这里改的会被改回 git 里的样子。要留下来，请在 git 里改。",
+    reverted: "它归 Argo 应用 {app} 管，没开自动同步：这里改了照常生效，下次同步会改回 git 里的样子。",
+    unknown: "它归 Argo 应用 {app} 管，但读不到同步策略：这里改了可能被改回去。",
+    unaffected: "它归 Argo 应用 {app} 管；这个操作不改 git 里的清单，不会被改回。",
+    whereRepo: "git 里要改的（{repo} 的 {path} 下）：",
+    where: "git 里要改的：",
+  },
   previewLoading: "正在取现在的状态……",
   previewFailed: "取不到现在的状态，仍然可以执行。",
   fields: { replicas: "副本数", container: "容器", image: "新镜像", imageNow: "现在是 {image}", replicasHint: "填 0 或正整数" },

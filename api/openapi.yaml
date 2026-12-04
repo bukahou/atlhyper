@@ -5642,6 +5642,13 @@ paths:
         required: true
         schema:
           type: string
+      - name: replicas
+        in: query
+        description: 只在 action = scale 时给：弹窗里填的副本数（范围与下发时相同）；还没填时不带
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
       responses:
         '200':
           description: 成功
@@ -15537,7 +15544,7 @@ components:
     OpsPreview:
       type: object
       additionalProperties: false
-      required: [kind, action, facts, warnings, containers]
+      required: [kind, action, facts, warnings, containers, argo]
       properties:
         kind:
           type: string
@@ -15563,6 +15570,11 @@ components:
                 type: string
               image:
                 type: string
+        argo:
+          allOf:
+          - $ref: '#/components/schemas/PlanArgo'
+          nullable: true
+          description: 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null
     PlanImpact:
       type: object
       additionalProperties: false

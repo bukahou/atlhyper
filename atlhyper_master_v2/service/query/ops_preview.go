@@ -7,23 +7,25 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
 
 // GetOpsPreview 某个对象做某个动作之前要知道的事。还没有快照时返回 (nil, nil)
-func (q *K8sQuery) GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error) {
-	if !model.OpsPreviewAllowed(kind, action) {
-		return nil, fmt.Errorf("%w：%s %s", model.ErrPreviewNotAllowed, kind, action)
+func (q *K8sQuery) GetOpsPreview(ctx context.Context, clusterID string, req model.OpsPreviewRequest) (*model.OpsPreview, error) {
+	if !model.OpsPreviewAllowed(req.Kind, req.Action) {
+		return nil, fmt.Errorf("%w：%s %s", model.ErrPreviewNotAllowed, req.Kind, req.Action)
 	}
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
 	}
-	return opsPreview(snap, kind, action, namespace, name)
+	return opsPreview(snap, req)
 }
 
-func opsPreview(snap *cluster.ClusterSnapshot, kind, action, namespace, name string) (*model.OpsPreview, error) {
+func opsPreview(snap *cluster.ClusterSnapshot, req model.OpsPreviewRequest) (*model.OpsPreview, error) {
+	kind, action, namespace, name := req.Kind, req.Action, req.Namespace, req.Name
 	out := &model.OpsPreview{Kind: kind, Action: action, Facts: []model.Phrase{}, Warnings: []model.Phrase{}, Containers: []model.PreviewContainer{}}
 	switch kind {
 	case "deployment":
@@ -31,6 +33,7 @@ func opsPreview(snap *cluster.ClusterSnapshot, kind, action, namespace, name str
 		if d == nil {
 			return nil, model.ErrPreviewTargetNotFound
 		}
+		out.Argo = workloadArgo(snap, "Deployment", req, d.Summary.Replicas, d.Template.Containers)
 		counts := map[string]any{"value": d.Summary.Replicas, "ready": d.Summary.Ready}
 		out.Facts = append(out.Facts, model.NewPhrase(model.PreviewReplicasNow, counts))
 		if action != "scale" && d.Summary.Ready < d.Summary.Replicas {
@@ -62,6 +65,34 @@ func opsPreview(snap *cluster.ClusterSnapshot, kind, action, namespace, name str
 		}
 	}
 	return out, nil
+}
+
+// workloadArgo 工作负载归 Argo 管时，这个动作做了会不会被改回：按动作拼成同形状的改动交给 actions.ArgoFor（与方案同一个判断）。
+// 动作要填的值还没给（副本数、镜像）时用现在的值只为得出判断，git 里该改成什么不给
+func workloadArgo(snap *cluster.ClusterSnapshot, targetKind string, req model.OpsPreviewRequest, replicas int32, containers []cluster.ContainerDetail) *model.PlanArgo {
+	change := model.PlanChange{Target: model.PlanTarget{Kind: targetKind, Namespace: req.Namespace, Name: req.Name}}
+	valueGiven := false
+	switch req.Action {
+	case "scale":
+		change.Kind, change.Replicas, valueGiven = model.ChangeScale, &replicas, req.Replicas != nil
+		if req.Replicas != nil {
+			change.Replicas = req.Replicas
+		}
+	case "image":
+		change.Kind = model.ChangeUpdateImage
+		if len(containers) > 0 {
+			change.Container, change.Image = containers[0].Name, containers[0].Image
+		}
+	case "restart":
+		change.Kind, valueGiven = model.ChangeRestart, true
+	default:
+		return nil
+	}
+	a := actions.ArgoFor(snap, change)
+	if a != nil && !valueGiven {
+		a.GitEdits = []model.PlanGitEdit{}
+	}
+	return a
 }
 
 // podOwnerPreview Pod 属于谁；属于只有 1 个副本的 Deployment / StatefulSet 时提醒它是唯一的实例，没有控制器时提醒删掉不会再建

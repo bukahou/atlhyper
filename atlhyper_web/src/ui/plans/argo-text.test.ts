@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { opsZh } from "@/i18n/locales/ui-ops-zh";
 import { argoLead } from "./argo-text";
 
 type Argo = NonNullable<ActionPlan["argo"]>;
@@ -20,3 +21,16 @@ describe("argoLead", () => {
     expect(argoLead(argo({}), s)).toBe("");
   });
 });
+
+describe("argoLead · 资源页的操作弹窗", () => {
+  const s = opsZh.argo;
+  it("会被很快改回时说清楚（只提醒，不说不执行）", () => {
+    const t = argoLead(argo({ blocked: true, autoSync: true }), s);
+    expect(t).toContain("自动同步");
+    expect(t).not.toContain("不执行");
+  });
+  it("重启这类不改清单的：说不会被改回", () => {
+    expect(argoLead(argo({}), s)).toContain("不会被改回");
+  });
+});
+

@@ -28,7 +28,7 @@ type QueryK8s interface {
 	GetResourceCounts(ctx context.Context, clusterID string) (*model.ResourceCounts, error)
 	// GetOpsPreview 写操作弹窗里的事实与提醒；类型与动作不在允许名单里返回 model.ErrPreviewNotAllowed，
 	// 找不到对象返回 model.ErrPreviewTargetNotFound，还没有快照时返回 (nil, nil)
-	GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error)
+	GetOpsPreview(ctx context.Context, clusterID string, req model.OpsPreviewRequest) (*model.OpsPreview, error)
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
 	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)
 	GetServices(ctx context.Context, clusterID string, namespace string) ([]cluster.Service, error)
