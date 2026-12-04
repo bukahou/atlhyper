@@ -16,8 +16,8 @@ import (
 // probeRowLimit 每条查询的行数上限（dev / prod 共用 ClickHouse，查询一律带时间范围与 LIMIT）
 const probeRowLimit = 20000
 
-// probeCertLookback 判断证书有没有续期的回看期
-const probeCertLookback = 3 * 24 * time.Hour
+// probeCertLookback 判断证书有没有续期的回看期（天数与 Master 下发的同一份）
+const probeCertLookback = probe.CertRenewLookbackDays * 24 * time.Hour
 
 // probeRoundSkew 同一轮探测导出的各个指标之间的时间差上限。
 // OTel SDK 收集时每个指标各取一次当前时间，状态与耗时的时间戳差几微秒，不会完全相等；

@@ -34,10 +34,10 @@ const (
 
 // 判断用的参数（后端一处定义，随响应下发）
 const (
-	ProbeBarSeconds            = 1800 // 状态条一格半小时
-	ProbeBarCount              = 48   // 最近 24 小时
-	ProbeCertWarnDays          = 7    // 证书剩余不到几天算快到期
-	ProbeCertRenewLookbackDays = 3    // 回看几天判断有没有续期
+	ProbeBarSeconds            = 1800                        // 状态条一格半小时
+	ProbeBarCount              = 48                          // 最近 24 小时
+	ProbeCertWarnDays          = 7                           // 证书剩余不到几天算快到期
+	ProbeCertRenewLookbackDays = probe.CertRenewLookbackDays // 回看几天判断有没有续期（与 Agent 取数的回看期同一份）
 )
 
 // ProbeLast 最近一次探测
