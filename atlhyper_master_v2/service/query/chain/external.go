@@ -2,17 +2,41 @@ package chain
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/slo"
 )
 
 // ProbeSeriesReader 一个域名从外面探测的分桶结果（最近 since、每格 bucket）；probes.Service 满足
 type ProbeSeriesReader interface {
 	ProbeSeriesSince(ctx context.Context, clusterID, host string, since, bucket time.Duration) (*model.ProbeSeries, error)
+}
+
+// PreferHosts 入口一环画哪个域名：一个服务挂几个域名时默认取字母序第一个；hosts（开立或并入这起事件的探测条件盯的域名）
+// 里有这个入口背后服务的域名时改用它，最上面的外部一行跟着它画。须在 WithExternal 之前调用
+func PreferHosts(c *model.IncidentChain, snap *cluster.ClusterSnapshot, hosts []string) {
+	if snap == nil || len(hosts) == 0 {
+		return
+	}
+	for i := range c.Lanes {
+		l := &c.Lanes[i]
+		if l.Type != "ingress" {
+			continue
+		}
+		served := snap.HostsOf(slo.ServiceKey(l.Entity.Namespace, l.Entity.Name))
+		for _, h := range hosts {
+			if slices.Contains(served, h) {
+				l.Entity.Host = h
+				break
+			}
+		}
+	}
 }
 
 // WithExternal 链里带域名的入口，各在最上面加一行「外部」：画这个域名从外面打开的总耗时（S1 探测），

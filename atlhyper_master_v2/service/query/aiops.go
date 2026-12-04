@@ -9,6 +9,7 @@ import (
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"time"
@@ -312,13 +313,16 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 			snap = s
 		}
 	}
+	hosts := q.probeConditionHosts(ctx, detail)
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
+		chain.PreferHosts(c, snap, hosts)
 		chain.WithExternal(ctx, c, detail, nil, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		return c, snap, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
+	chain.PreferHosts(c, snap, hosts)
 	chain.WithExternal(ctx, c, detail, q.probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	q.withChainChanges(ctx, c, detail, signals)
@@ -326,6 +330,41 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 }
 
 var chainLog = logger.Module("Chain")
+
+// probeConditionHosts 开立或并入这起事件的「从外面探测」条件盯的域名（按域名排）；条件已删掉、或读不到条件表时没有
+func (q *AIOpsQuery) probeConditionHosts(ctx context.Context, detail *aiops.IncidentDetail) []string {
+	if q.conditions == nil {
+		return nil
+	}
+	ids := map[string]bool{}
+	if detail.Source == database.IncidentSourceCondition && detail.ConditionID != "" {
+		ids[detail.ConditionID] = true
+	}
+	for _, e := range detail.Timeline {
+		var d aiops.ConditionMatchDetail
+		if e != nil && e.EventType == aiops.TimelineConditionMatched && json.Unmarshal([]byte(e.Detail), &d) == nil && d.ConditionID != "" {
+			ids[d.ConditionID] = true
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := q.conditions.List(ctx, detail.ClusterID)
+	if err != nil {
+		chainLog.Warn("读告警条件失败，入口一环按字母序取域名", "incident", detail.ID, "err", err)
+		return nil
+	}
+	var hosts []string
+	for _, r := range rows {
+		var target model.ConditionTarget
+		if !ids[r.ID] || json.Unmarshal([]byte(r.TargetJSON), &target) != nil || target.Kind != model.ConditionTargetHost || target.Name == "" {
+			continue
+		}
+		hosts = append(hosts, target.Name)
+	}
+	sort.Strings(hosts)
+	return hosts
+}
 
 // changeLister 变更时间线（ChangeQuery 满足）
 type changeLister interface {
