@@ -258,3 +258,25 @@ func TestLatestLookbackCoversFailAfter(t *testing.T) {
 		t.Errorf("都是默认配置时回看 %v", d)
 	}
 }
+
+// 故障链外部一环的证据：最近几次（按这个域名的期望判打没打得开）、最近一次的耗时、证书；没有结果的域名只有空的几次
+func TestProbeHost(t *testing.T) {
+	s, _ := newTestService(&fakeCmds{})
+	got, err := s.ProbeHost(context.Background(), "c1", "shop.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Host != "shop.example.com" || len(got.Attempts) != 1 || !got.Attempts[0].OK || got.Attempts[0].StatusCode != 200 {
+		t.Errorf("最近几次：%+v", got.Attempts)
+	}
+	if got.Last == nil || got.Last.TotalMs != 180 || got.Last.PhasesMs.DNS != 12 {
+		t.Errorf("最近一次的耗时：%+v", got.Last)
+	}
+	none, err := s.ProbeHost(context.Background(), "c1", "api.example.com")
+	if err != nil || len(none.Attempts) != 0 || none.Last != nil || none.Cert != nil {
+		t.Errorf("没有结果：%+v %v", none, err)
+	}
+	if _, err := s.ProbeHost(context.Background(), "c1", "bad host"); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("域名不合格：%v", err)
+	}
+}

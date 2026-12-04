@@ -23,6 +23,7 @@ import (
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/capacity"
+	"AtlHyper/atlhyper_master_v2/chainsource"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
@@ -293,6 +294,10 @@ func NewMaster() (*Master, error) {
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
 		ActionPlanRepo:  db.ActionPlans,
+
+		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
+		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: chainsource.NewAgentEvidenceReader(agentQueries),
+			Profiles: profileSvc, Rightsizing: capacitySvc},
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,

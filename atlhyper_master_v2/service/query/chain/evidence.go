@@ -54,6 +54,29 @@ func kv(title string) model.EvidenceSection {
 	return model.EvidenceSection{Kind: model.EvidenceKindKV, Title: model.NewPhrase(title, nil), Items: []model.EvidenceItem{}, Rows: []model.EvidenceRow{}}
 }
 
+// withItem 在 list 节里加一条
+func withItem(sec model.EvidenceSection, tone model.Tone, code string, params map[string]any) model.EvidenceSection {
+	sec.Items = append(sec.Items, model.EvidenceItem{Tone: tone, Text: model.NewPhrase(code, params)})
+	return sec
+}
+
+// asList 原本是 kv 的节没有可列的值时改成 list（放一条说明）
+func asList(sec model.EvidenceSection) model.EvidenceSection {
+	sec.Kind, sec.Rows = model.EvidenceKindList, []model.EvidenceRow{}
+	return sec
+}
+
+func numRow(code string, params map[string]any, v float64, unit string, tone model.Tone) model.EvidenceRow {
+	return model.EvidenceRow{Label: model.NewPhrase(code, params), Value: &v, Unit: unit, Tone: tone}
+}
+
+// locked 调用人没有权限看的一节：只给标题与要的权限，不带内容
+func locked(kind, title, permission string) model.EvidenceSection {
+	sec := list(title)
+	sec.Kind, sec.Locked, sec.Permission = kind, true, permission
+	return sec
+}
+
 func findPod(snap *cluster.ClusterSnapshot, ns, name string) *cluster.Pod {
 	for i := range snap.Pods {
 		if p := &snap.Pods[i]; p.Summary.Namespace == ns && p.Summary.Name == name {

@@ -182,6 +182,31 @@ func (s *Service) ProbeStatuses(ctx context.Context, clusterID string) ([]model.
 	return out, nil
 }
 
+// ProbeHost 一个域名最近几次探测、最近一次的耗时与证书（故障链外部一环的证据；与探测页同一份查询与判断）
+func (s *Service) ProbeHost(ctx context.Context, clusterID, host string) (*model.ProbeHostEvidence, error) {
+	if !validHost(host) {
+		return nil, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
+	}
+	stored, err := s.stored(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	latest, err := s.latest(ctx, clusterID, stored)
+	if err != nil {
+		return nil, err
+	}
+	t := effectiveTarget(host, stored)
+	l := latest[host]
+	it := buildItem(t, l, nil, s.now())
+	out := &model.ProbeHostEvidence{Host: host, Attempts: []model.ProbeAttemptView{}, Last: it.Last, Cert: it.Cert}
+	if l != nil {
+		for _, a := range l.Attempts {
+			out.Attempts = append(out.Attempts, model.ProbeAttemptView{At: a.At, OK: succeeded(a.StatusCode, a.ErrorType, t.Expect), StatusCode: a.StatusCode, ErrorType: a.ErrorType})
+		}
+	}
+	return out, nil
+}
+
 // Series 见 Probes
 func (s *Service) Series(ctx context.Context, clusterID, host, window string) (*model.ProbeSeries, error) {
 	if window == "" {

@@ -156,3 +156,19 @@ type ProbeHostStatus struct {
 	CertDaysLeft        int
 	CertNotAfter        string
 }
+
+// ProbeAttemptView 一次探测：打没打得开（按这个域名的期望判）、状态码、失败类别
+type ProbeAttemptView struct {
+	At         string
+	OK         bool
+	StatusCode int    // 没收到回应为 0
+	ErrorType  string // 收到回应为空串；否则 dns / connect / tls / timeout / other
+}
+
+// ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据用，不直接对外）
+type ProbeHostEvidence struct {
+	Host     string
+	Attempts []ProbeAttemptView // 新 → 旧
+	Last     *ProbeLast         // 最近一次（耗时分段）；没探测过为 nil
+	Cert     *ProbeCert         // 没拿到证书为 nil
+}

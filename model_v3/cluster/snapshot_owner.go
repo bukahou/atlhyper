@@ -258,6 +258,17 @@ func (s *ClusterSnapshot) commonOwner(pods []*Pod) (kind, name string) {
 	return kind, name
 }
 
+// PodWorkload 一个 Pod 所属的 Deployment / StatefulSet / DaemonSet（ReplicaSet 换成它的 Deployment）；
+// 快照里没有这个 Pod 或不属于这三类时为空
+func (s *ClusterSnapshot) PodWorkload(namespace, name string) (kind, workload string) {
+	for i := range s.Pods {
+		if p := &s.Pods[i]; p.Summary.Namespace == namespace && p.Summary.Name == name {
+			return s.podWorkload(p)
+		}
+	}
+	return "", ""
+}
+
 // podWorkload Pod 所属的 Deployment / StatefulSet / DaemonSet；不属于这三类时为空
 func (s *ClusterSnapshot) podWorkload(p *Pod) (kind, name string) {
 	switch p.Summary.OwnerKind {

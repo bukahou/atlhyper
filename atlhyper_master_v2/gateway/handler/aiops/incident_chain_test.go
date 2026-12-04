@@ -23,8 +23,8 @@ type chainStub struct {
 	err  error
 	id   string
 	lane string
-	// withInvestigation 证据接口交下去的「可以用调查结论」
-	withInvestigation bool
+	// access 证据接口交下去的调用人权限
+	access model.EvidenceAccess
 }
 
 func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*model.IncidentInvestigation, error) {
@@ -32,8 +32,8 @@ func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*mod
 	return s.inv, s.err
 }
 
-func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
-	s.id, s.lane, s.withInvestigation = id, lane, withInvestigation
+func (s *chainStub) GetLaneEvidence(_ context.Context, id, lane string, _ time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error) {
+	s.id, s.lane, s.access = id, lane, access
 	return s.ev, s.err
 }
 
@@ -143,27 +143,43 @@ func TestInvestigation_Responses(t *testing.T) {
 	}
 }
 
-// 「为什么说是它」用调查结论只给有 ai.analyze 的人（调查是大模型写的话，与调查接口同一个权限）
-func TestLaneEvidence_InvestigationWhyNeedsAIAnalyze(t *testing.T) {
-	why := &model.EvidenceWhy{Tone: model.ToneCrit, Source: "investigation",
-		Phrase: model.NewPhrase("why.investigation_root", map[string]any{"statement": "内存上限太小"})}
-	ev := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{}, Why: why}
+// 证据按调用人的权限裁：调查结论要 ai.analyze（与调查接口同一个权限），日志正文要 logs.read，剖析要 profiles.read
+func TestLaneEvidence_AccessByLevel(t *testing.T) {
+	ev := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindList, Title: model.NewPhrase("evidence.logs_at_onset", nil),
+		Items: []model.EvidenceItem{}, Rows: []model.EvidenceRow{}, Locked: true, Permission: model.EvidencePermLogs}},
+		Why: &model.EvidenceWhy{Tone: model.ToneCrit, Source: "investigation", Phrase: model.NewPhrase("why.investigation_root", map[string]any{"statement": "内存上限太小"})}}
 	for _, c := range []struct {
-		level int
-		want  bool
-	}{{middleware.RoleViewer, false}, {middleware.RoleOperator, true}} {
+		principal                     middleware.Principal
+		investigation, logs, profiles bool
+	}{
+		{middleware.Principal{Level: middleware.RoleMember}, false, false, false},
+		{middleware.Principal{UserID: 1, Level: middleware.RoleViewer}, false, true, true},
+		{middleware.Principal{UserID: 1, Level: middleware.RoleOperator}, true, true, true},
+	} {
 		stub := &chainStub{ev: ev}
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/evidence", NewAIOpsIncidentHandler(stub).Evidence)
 		req := httptest.NewRequest(http.MethodGet, "/api/v2/aiops/incidents/inc-7/evidence?lane=data%2Fpod%2Fdb-0", nil)
-		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: c.level}))
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), c.principal))
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
-		if rec.Code != http.StatusOK || stub.withInvestigation != c.want {
-			t.Errorf("level %d：%d withInvestigation=%v", c.level, rec.Code, stub.withInvestigation)
+		got := []bool{stub.access.Allowed(model.EvidencePermInvestigation), stub.access.Allowed(model.EvidencePermLogs), stub.access.Allowed(model.EvidencePermProfiles)}
+		if rec.Code != http.StatusOK || got[0] != c.investigation || got[1] != c.logs || got[2] != c.profiles {
+			t.Errorf("level %d：%d %v", c.principal.Level, rec.Code, got)
 		}
-		if c.want {
-			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", rec.Code, rec.Body.Bytes())
+		contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/evidence", rec.Code, rec.Body.Bytes())
+	}
+}
+
+// 证据里裁剪用的权限名与网关的权限表是同一份
+func TestEvidencePermissions_MatchGateway(t *testing.T) {
+	for model, gw := range map[string]middleware.Permission{
+		model.EvidencePermInvestigation: middleware.PermAIAnalyze,
+		model.EvidencePermLogs:          middleware.PermLogsRead,
+		model.EvidencePermProfiles:      middleware.PermProfilesRead,
+	} {
+		if model != string(gw) {
+			t.Errorf("%q ≠ %q", model, gw)
 		}
 	}
 }

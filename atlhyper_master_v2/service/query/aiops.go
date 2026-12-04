@@ -260,15 +260,18 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 // GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
-	c, _, err := q.incidentChain(ctx, incidentID, now, true)
+	c, _, _, err := q.incidentChain(ctx, incidentID, now, true, true)
 	return c, err
 }
 
 // GetLaneEvidence 故障链一环（按实体键）的证据；事件没有返回 ErrIncidentNotFound，链里没有这一环返回 ErrLaneNotFound。
-// withInvestigation：调用方有权看调查结果时，「为什么说是它」优先用调查里关于这个实体的结论，对不上再用规则
-func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, withInvestigation bool) (*model.LaneEvidence, error) {
-	// 证据只用这一环的种类、实体、角色、标记与时延（来自信号与快照），不取 Pod 曲线与变更
-	c, snap, err := q.incidentChain(ctx, incidentID, now, false)
+// access 是调用人的权限：有 ai.analyze 时「为什么说是它」优先用调查里关于这个实体的结论，对不上再用规则；
+// 内容级的节（日志正文、剖析）没有对应权限时不取、只给锁住的标题
+func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error) {
+	// 证据只用这一环的种类、实体、角色、标记与时延（来自信号与快照），不取 Pod 曲线与变更；
+	// 外部一环的起点、角色来自探测，取它时连探测一起取（与整条链同一份查询）
+	_, typ, _ := aiops.SplitEntityKey(entityKey)
+	c, snap, clusterID, err := q.incidentChain(ctx, incidentID, now, false, typ == "external")
 	if err != nil {
 		return nil, err
 	}
@@ -276,8 +279,10 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		if c.Lanes[i].Entity.Key != entityKey {
 			continue
 		}
-		ev := chain.Evidence(&c.Lanes[i], snap)
-		if withInvestigation {
+		lane := &c.Lanes[i]
+		ev := chain.Evidence(lane, snap)
+		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
+		if access.Allowed(model.EvidencePermInvestigation) {
 			inv, err := q.GetIncidentInvestigation(ctx, incidentID)
 			if err != nil {
 				// 证据本身照给：「为什么」退回规则，读不到调查的原因记日志
@@ -293,19 +298,20 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 	return nil, model.ErrLaneNotFound
 }
 
-// incidentChain 组装故障链，连同用到的快照（读不到为 nil）。
-// full 为假时只排环、定角色与时延：不经 Agent 取 Pod 曲线、不取变更（取一环证据时用，点一环不再把整条链重算一遍）
-func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time, full bool) (*model.IncidentChain, *cluster.ClusterSnapshot, error) {
+// incidentChain 组装故障链，连同用到的快照（读不到为 nil）与事件所在的集群。
+// full 为假时只排环、定角色与时延：不经 Agent 取 Pod 曲线、不取变更（取一环证据时用，点一环不再把整条链重算一遍）；
+// probes 为假时外部一行不取探测（没有起点）
+func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now time.Time, full, probes bool) (*model.IncidentChain, *cluster.ClusterSnapshot, string, error) {
 	if q.aiopsEngine == nil {
-		return nil, nil, model.ErrIncidentNotFound
+		return nil, nil, "", model.ErrIncidentNotFound
 	}
 	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
 	if detail == nil {
-		return nil, nil, model.ErrIncidentNotFound
+		return nil, nil, "", model.ErrIncidentNotFound
 	}
 	signals, err := q.aiopsEngine.GetIncidentSignals(ctx, incidentID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, "", err
 	}
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
@@ -314,19 +320,23 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		}
 	}
 	hosts := q.probeConditionHosts(ctx, detail)
+	var probeSeries chain.ProbeSeriesReader
+	if probes {
+		probeSeries = q.probeSeries
+	}
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.PreferHosts(c, snap, hosts)
-		chain.WithExternal(ctx, c, detail, signals, nil, now)
+		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
-		return c, snap, nil
+		return c, snap, detail.ClusterID, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	chain.PreferHosts(c, snap, hosts)
-	chain.WithExternal(ctx, c, detail, signals, q.probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
+	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	q.withChainChanges(ctx, c, detail, signals)
-	return c, snap, nil
+	return c, snap, detail.ClusterID, nil
 }
 
 var chainLog = logger.Module("Chain")

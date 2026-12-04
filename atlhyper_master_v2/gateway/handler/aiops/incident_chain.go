@@ -36,9 +36,10 @@ func (h *AIOpsIncidentHandler) Evidence(w http.ResponseWriter, r *http.Request) 
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "要给事件编号与 lane（这一环的实体键）")
 		return
 	}
-	// 调查结论是大模型写的话，与调查接口同一个权限
-	withInvestigation := middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, middleware.PermAIAnalyze)
-	out, err := h.svc.GetLaneEvidence(r.Context(), id, lane, time.Now(), withInvestigation)
+	// 内容级的几节（调查结论、日志正文、剖析）按调用人的权限裁：查询层据此决定取不取、给不给
+	level := middleware.GetPrincipal(r.Context()).Level
+	access := model.EvidenceAccess{Can: func(p string) bool { return middleware.Allowed(level, middleware.Permission(p)) }}
+	out, err := h.svc.GetLaneEvidence(r.Context(), id, lane, time.Now(), access)
 	switch {
 	case errors.Is(err, model.ErrIncidentNotFound), errors.Is(err, model.ErrLaneNotFound):
 		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())

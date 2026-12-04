@@ -99,6 +99,8 @@ type AIOpsQuery struct {
 	probeSeries  chain.ProbeSeriesReader               // 可选：故障链「外部」一行的探测曲线
 	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
+	evidence     EvidenceSources                       // 可选：故障链证据在快照之外的几样数
+	hardware     hardwareReader                        // 节点一环的硬件检查（同一个 QueryService 的 OTelQuery）
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
@@ -264,6 +266,7 @@ type QueryServiceDeps struct {
 	RuntimeSeries      chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ErrorGroups        ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
 	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
+	Evidence           EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -300,6 +303,8 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.probeSeries = deps.ProbeSeries
 	q.AIOpsQuery.runtime = deps.RuntimeSeries
 	q.AIOpsQuery.changes = q.ChangeQuery
+	q.AIOpsQuery.evidence = deps.Evidence
+	q.AIOpsQuery.hardware = q.OTelQuery
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	return q
 }

@@ -111,3 +111,11 @@ var (
 	ErrProfileInvalid   = errors.New("剖析的参数不合格")
 	ErrProfileUnreached = errors.New("没抓到：连不上剖析端口或超时")
 )
+
+// 剖析那一句结论的代码（剖析页与故障链证据共用）
+const (
+	ProfileNoteBlockedOnDB = "profile.blocked_on_db" // {count, pct}
+	ProfileNoteBlockedMost = "profile.blocked_most"  // {function, count, pct}
+	ProfileNoteTopOwn      = "profile.top_own"       // {function, pct}
+	ProfileNoteTopLib      = "profile.top_lib"       // {function, pct}
+)

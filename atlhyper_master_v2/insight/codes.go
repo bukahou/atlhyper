@@ -1,5 +1,7 @@
 package insight
 
+import "AtlHyper/atlhyper_master_v2/model"
+
 // scope
 const (
 	ScopeInfra = "infra"
@@ -188,6 +190,56 @@ const (
 	CodeWhyBeforeRoot   = "why.before_root"        // {leadSeconds}：比源头还早开始出问题
 	CodeWhyExternalOK   = "why.external_reachable" // {count}：这段时间从外面探测一直打得开，排除外部
 	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
+	// 证据补全：各环新增的节（标题、条目、kv 名称）
+	CodeEvidenceQueryFailed      = "evidence.query_failed"       // {}：这一节的数没取到（查询出错）
+	CodeEvidenceNoData           = "evidence.no_data"            // {}：这段时间没有数据
+	CodeEvidenceAt               = "evidence.at"                 // {at}
+	CodeEvidenceProbeAttempts    = "evidence.probe_attempts"     // 外部：最近几次探测
+	CodeEvidenceProbeWindow      = "evidence.probe_window"       // {count, failed}：故障链这段时间探测几次、几次没打开
+	CodeEvidenceProbeOK          = "evidence.probe_ok"           // {status}
+	CodeEvidenceProbeBadStatus   = "evidence.probe_bad_status"   // {status}：收到了回应，但不算打得开
+	CodeEvidenceProbeError       = "evidence.probe_error"        // {errorType}：dns / connect / tls / timeout / other
+	CodeEvidenceProbeDNS         = "evidence.probe_dns"          // 外部：域名解析
+	CodeEvidenceDNSOK            = "evidence.dns_ok"             // {dnsMs}
+	CodeEvidenceDNSFailed        = "evidence.dns_failed"         // {count, total}
+	CodeEvidenceCert             = "evidence.cert"               // 外部：证书
+	CodeEvidenceCertDays         = "evidence.cert_days"          // {days, notAfterAt}
+	CodeEvidenceCertRenewing     = "evidence.cert_renewing"      // {}
+	CodeEvidenceCertNone         = "evidence.cert_none"          // {}
+	CodeEvidenceProbePhases      = "evidence.probe_phases"       // 外部：最近一次的耗时分段
+	CodeEvidenceStatusSplit      = "evidence.status_split"       // {span}：入口的响应状态分布
+	CodeEvidenceErrorOperations  = "evidence.error_operations"   // 入口：出错的请求是哪个接口
+	CodeEvidenceErrorOperation   = "evidence.error_operation"    // {operation, sharePct, errorPct}：只给比例
+	CodeEvidenceNoErrors         = "evidence.no_errors"          // {}
+	CodeEvidenceRuntimePeak      = "evidence.runtime_peak"       // 运行时：这段时间的最高值
+	CodeEvidenceProfileLatest    = "evidence.profile_latest"     // 运行时：最近一次剖析（profiles.read）
+	CodeEvidenceProfile          = "evidence.profile"            // {profileKind, at}；sub 是那次剖析的结论（profile.* 代码）
+	CodeEvidenceProfileNone      = "evidence.profile_none"       // {}
+	CodeEvidenceSlowCalls        = "evidence.slow_calls"         // 依赖：慢的调用（数据库按语句、服务按接口）
+	CodeEvidenceDBCall           = "evidence.db_call"            // {operation, table, p99Ms, errorPct}
+	CodeEvidenceOpCall           = "evidence.op_call"            // {operation, p99Ms, errorPct}
+	CodeEvidenceLogsAtOnset      = "evidence.logs_at_onset"      // 依赖：同一时刻的日志（logs.read）
+	CodeEvidenceLogLine          = "evidence.log_line"           // {body}：日志正文原样（截断）
+	CodeEvidenceLogAt            = "evidence.log_at"             // {at, level}
+	CodeEvidencePodMemory        = "evidence.pod_memory"         // Pod：内存够不够
+	CodeEvidenceMemoryAtKill     = "evidence.memory_at_kill"     // {atKillBytes, at}
+	CodeEvidenceMemoryUsage      = "evidence.memory_usage"       // {container, p95Bytes, maxBytes}
+	CodeEvidenceMemorySuggest    = "evidence.memory_suggest"     // {container, toBytes}
+	CodeEvidenceMemoryNoEstimate = "evidence.memory_no_estimate" // {}
+	CodeEvidenceMemoryNoSeries   = "evidence.memory_no_series"   // {}
+	CodeEvidenceHardware         = "evidence.hardware"           // 节点：硬件检查（条目用 node.hardware / node.hardware_ok）
+	CodeKVPhaseDNS               = "kv.phase_dns"
+	CodeKVPhaseConnect           = "kv.phase_connect"
+	CodeKVPhaseTLS               = "kv.phase_tls"
+	CodeKVPhaseTTFB              = "kv.phase_ttfb"
+	CodeKVPhaseTotal             = "kv.phase_total"
+	CodeKVStatus                 = "kv.status" // {code}：2xx / 3xx / 4xx / 5xx
+	CodeKVGoroutines             = "kv.goroutines"
+	CodeKVHeap                   = "kv.heap"
+	CodeKVPoolUsed               = "kv.pool_used"
+	CodeKVPoolMax                = "kv.pool_max"
+	CodeKVPoolPending            = "kv.pool_pending"
+	CodeKVGCPauseP99             = "kv.gc_pause_p99"
 	// 调查里对这个实体的结论（statement / basis 是大模型写的话，原样给；只给有 ai.analyze 的人）
 	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement}：调查定的根因就是它
 	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis}：调查证实的判断
@@ -327,6 +379,18 @@ func AllCodes() []string {
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
 		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone,
+		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
+		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeError,
+		CodeEvidenceProbeDNS, CodeEvidenceDNSOK, CodeEvidenceDNSFailed, CodeEvidenceCert, CodeEvidenceCertDays, CodeEvidenceCertRenewing,
+		CodeEvidenceCertNone, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
+		CodeEvidenceNoErrors, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,
+		CodeEvidenceSlowCalls, CodeEvidenceDBCall, CodeEvidenceOpCall, CodeEvidenceLogsAtOnset, CodeEvidenceLogLine, CodeEvidenceLogAt,
+		CodeEvidencePodMemory, CodeEvidenceMemoryAtKill, CodeEvidenceMemoryUsage, CodeEvidenceMemorySuggest, CodeEvidenceMemoryNoEstimate,
+		CodeEvidenceMemoryNoSeries, CodeEvidenceHardware,
+		CodeKVPhaseDNS, CodeKVPhaseConnect, CodeKVPhaseTLS, CodeKVPhaseTTFB, CodeKVPhaseTotal, CodeKVStatus,
+		CodeKVGoroutines, CodeKVHeap, CodeKVPoolUsed, CodeKVPoolMax, CodeKVPoolPending, CodeKVGCPauseP99,
+		// 证据里剖析那一条的结论与剖析页同一套代码
+		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,

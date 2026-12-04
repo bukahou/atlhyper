@@ -35,8 +35,8 @@ const (
 	WindowCustom  = "custom"  // 终点不在现在的时段：窗口都是「到现在为止」，用默认窗口
 )
 
-// windowDuration 一档窗口有多长（Windows 里的写法：小时 h、天 d）
-func windowDuration(w string) time.Duration {
+// WindowDuration 一档窗口有多长（Windows 里的写法：小时 h、天 d）
+func WindowDuration(w string) time.Duration {
 	n, err := strconv.Atoi(w[:len(w)-1])
 	if err != nil {
 		return 0
@@ -53,7 +53,7 @@ func WindowFor(span time.Duration, endsNow bool) (window, note string) {
 		return DefaultWindow, WindowCustom
 	}
 	for _, w := range Windows {
-		d := windowDuration(w)
+		d := WindowDuration(w)
 		if d == span {
 			return w, WindowExact
 		}

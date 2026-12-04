@@ -43,7 +43,7 @@ func TestLaneEvidence_DoesNotFetchPodSeries(t *testing.T) {
 	q := NewAIOpsQuery(nil, engine, nil, nil)
 	q.podSeries = pods
 
-	ev, err := q.GetLaneEvidence(context.Background(), "inc-1", pod.EntityKey, now, false)
+	ev, err := q.GetLaneEvidence(context.Background(), "inc-1", pod.EntityKey, now, model.EvidenceAccess{})
 	if err != nil || ev == nil {
 		t.Fatalf("证据：%v %v", ev, err)
 	}
