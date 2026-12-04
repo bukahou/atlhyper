@@ -7,11 +7,13 @@
 package enricher
 
 import (
+	"errors"
 	"slices"
 	"sync"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
 // 分析状态
@@ -34,8 +36,11 @@ type AnalysisJob struct {
 	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明
 	RequestedBy string `json:"requestedBy,omitempty"`
 	Note        string `json:"note,omitempty"`
-	// Steps 进行中已完成的各轮（结束后以报告里存的为准）
+	// Steps 已完成的各轮（成功后以报告里存的为准；失败时就是这一次的全部步骤）
 	Steps []ai.AnalyzeStep `json:"steps,omitempty"`
+	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时）；RejectedParts 最后一次不合格的栏（Section*）
+	ReportRejections int      `json:"reportRejections,omitempty"`
+	RejectedParts    []string `json:"rejectedParts,omitempty"`
 }
 
 type analysisJobs struct {
@@ -72,6 +77,10 @@ func (a *analysisJobs) finish(incidentID string, err error) {
 	j.FinishedAt = &t
 	if err != nil {
 		j.State, j.ErrorCode = JobFailed, ai.ErrorCode(err)
+		var rejected *ai.ReportRejectedError
+		if errors.As(err, &rejected) {
+			j.ReportRejections, j.RejectedParts = rejected.Rejections, rejectedParts(rejected.Issues)
+		}
 		return
 	}
 	j.State, j.ErrorCode = JobSucceeded, ""
@@ -96,7 +105,23 @@ func (a *analysisJobs) get(incidentID string) (AnalysisJob, bool) {
 	}
 	cp := *j
 	cp.Steps = slices.Clone(j.Steps)
+	cp.RejectedParts = slices.Clone(j.RejectedParts)
 	return cp, true
+}
+
+// rejectedParts 退回的各处属于哪几栏（去重、按出现的先后；分不出栏的算结构不合）
+func rejectedParts(issues []toolkit.ParamIssue) []string {
+	var parts []string
+	for _, is := range issues {
+		part := is.Section
+		if part == "" {
+			part = SectionStructure
+		}
+		if !slices.Contains(parts, part) {
+			parts = append(parts, part)
+		}
+	}
+	return parts
 }
 
 func (a *analysisJobs) pruneLocked() {

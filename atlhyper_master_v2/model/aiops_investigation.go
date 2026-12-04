@@ -67,6 +67,10 @@ type IncidentInvestigation struct {
 	NoteMaxLength int `json:"noteMaxLength"`
 	// History 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 InvestigationHistoryMax 份）
 	History []InvestigationHistoryItem `json:"history"`
+	// ReportRejections 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0）
+	ReportRejections int `json:"reportRejections"`
+	// RejectedParts 最后一次被退回时不合格的栏（summary / rootCause / confirmed / ruledOut / open / confidence / proposals / change / structure）；其余为空数组
+	RejectedParts []string `json:"rejectedParts"`
 }
 
 // InvestigationHistoryMax 调查结果里最多带几份以前的深度分析
@@ -91,4 +95,21 @@ type InvestigationStep struct {
 	// Target 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
 	Target  string `json:"target"`
 	Summary string `json:"summary"`
+	// Changes 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组
+	Changes []InvestigationSubmittedChange `json:"changes"`
+	// Rejections 这一步因参数不合格被退回的各处（交报告被退回时）；没退回为空数组
+	Rejections []InvestigationRejection `json:"rejections"`
+}
+
+// InvestigationSubmittedChange 交报告时一条建议里的改动
+type InvestigationSubmittedChange struct {
+	Proposal int    `json:"proposal"` // 第几条建议（从 0 数，与退回说明里 proposals[i] 的 i 相同）
+	Change   string `json:"change"`   // 交上去的改动，原样 JSON（压成一行、限长）
+}
+
+// InvestigationRejection 被退回的一处
+type InvestigationRejection struct {
+	Field    string `json:"field"`    // 在交上去的参数里的位置，如 proposals[0].change.limits.memory
+	Category string `json:"category"` // schema / too_long / empty / too_many / out_of_range / invalid_value
+	Detail   string `json:"detail"`   // 为什么不行（回给模型的那句话）
 }

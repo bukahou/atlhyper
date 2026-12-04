@@ -161,5 +161,8 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Model:        roleCfg.Config.Model,
 		Steps:        out.Steps,
 		Duration:     time.Since(start),
+
+		ReportRejections: out.ReportRejections,
+		LastReportIssues: out.LastReportIssues,
 	}, nil
 }

@@ -9938,14 +9938,14 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts]
       properties:
         status:
           type: string
           enum: [running, done, failed, none]
         errorCode:
           type: string
-          description: status = failed 时的错误分类，其余为空串
+          description: status = failed 时的错误分类（ai_report_rejected = 交了报告但每次都被退回；ai_no_report = 模型没调交报告的工具），其余为空串
         reportId:
           type: integer
           format: int64
@@ -9968,10 +9968,11 @@ components:
             $ref: '#/components/schemas/InvestigationProposal'
         steps:
           type: array
+          description: 调查的各步；查完时取报告里存的，正在查与失败时取这一次的记录
           items:
             type: object
             additionalProperties: false
-            required: [round, tool, target, summary]
+            required: [round, tool, target, summary, changes, rejections]
             properties:
               round:
                 type: integer
@@ -9982,6 +9983,37 @@ components:
                 description: 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
               summary:
                 type: string
+              changes:
+                type: array
+                description: 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [proposal, change]
+                  properties:
+                    proposal:
+                      type: integer
+                      description: 第几条建议（从 0 数，与退回说明里 proposals[i] 的 i 相同）
+                    change:
+                      type: string
+                      description: 交上去的改动，原样 JSON（压成一行、限长）
+              rejections:
+                type: array
+                description: 这一步因参数不合格被退回的各处；没退回为空数组
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [field, category, detail]
+                  properties:
+                    field:
+                      type: string
+                      description: 在交上去的参数里的位置，如 proposals[0].change.limits.memory
+                    category:
+                      type: string
+                      enum: [schema, too_long, empty, too_many, out_of_range, invalid_value]
+                    detail:
+                      type: string
+                      description: 为什么不行（回给模型的那句话）
         model:
           type: string
         tokensIn:
@@ -10002,6 +10034,15 @@ components:
           description: 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份）
           items:
             $ref: '#/components/schemas/InvestigationHistoryItem'
+        reportRejections:
+          type: integer
+          description: 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0）
+        rejectedParts:
+          type: array
+          description: 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组
+          items:
+            type: string
+            enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
     InvestigationHistoryItem:
       type: object
       additionalProperties: false

@@ -122,15 +122,27 @@ func TestInvestigation_Responses(t *testing.T) {
 			return &model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "data", Name: "db"}, Container: "postgres",
 				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
 		}()}},
-		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62"}}, Model: "m", TokensIn: 1, TokensOut: 1,
-		RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
-		History: []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true}}}
+		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62", Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 2, Tool: "submit_report", Summary: "执行失败", Changes: []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources"}`}},
+				Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.container", Category: "invalid_value", Detail: "没写"}}}},
+		Model: "m", TokensIn: 1, TokensOut: 1, RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,
+		History:       []model.InvestigationHistoryItem{{ReportID: 6, StartedAt: "2026-11-30T05:00:00Z", Trigger: "auto_escalation", RootCause: "内存上限不够", Confidence: 0.88, Structured: true}},
+		RejectedParts: []string{}}
+	// 交的报告都被退回：失败也带各步（交上去的改动与退回的各处）、退回次数与不合格的栏
+	rejected := &model.IncidentInvestigation{Status: model.InvestigationFailed, ErrorCode: "ai_report_rejected", StartedAt: "2026-12-04T13:21:00Z",
+		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
+		Proposals: []model.InvestigationProposal{}, History: []model.InvestigationHistoryItem{}, NoteMaxLength: 500,
+		Steps: []model.InvestigationStep{{Round: 7, Tool: "submit_report", Summary: "执行失败",
+			Changes:    []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources","limits":{"memory":"64MiB"}}`}},
+			Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.limits.memory", Category: "invalid_value", Detail: "写成 \"64MiB\"……"}}}},
+		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int
 	}{
-		"成功":   {&chainStub{inv: full}, http.StatusOK},
-		"读取失败": {&chainStub{err: errors.New("db")}, http.StatusInternalServerError},
+		"成功":    {&chainStub{inv: full}, http.StatusOK},
+		"报告被退回": {&chainStub{inv: rejected}, http.StatusOK},
+		"读取失败":  {&chainStub{err: errors.New("db")}, http.StatusInternalServerError},
 	} {
 		mux := http.NewServeMux()
 		mux.HandleFunc("GET /api/v2/aiops/incidents/{id}/investigation", NewAIOpsIncidentHandler(c.stub).Investigation)
@@ -139,8 +151,11 @@ func TestInvestigation_Responses(t *testing.T) {
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 		}
-		if name == "成功" {
+		switch name {
+		case "成功":
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
+		case "报告被退回":
+			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}
 	}
 }

@@ -4,6 +4,8 @@
 package enricher
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,8 +14,38 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/command"
 )
+
+// maxSubmittedChange 调查步骤里交上去的一条改动最多几个字符
+const maxSubmittedChange = 1000
+
+// SubmittedChanges 交报告的参数里各条建议的 change（原样 JSON 压成一行、限长；只取改动，⛔ 不带结论与依据的正文）。
+// 参数不是合法 JSON 时为空数组
+func SubmittedChanges(params string) []model.InvestigationSubmittedChange {
+	out := []model.InvestigationSubmittedChange{}
+	var p struct {
+		Proposals []struct {
+			Change json.RawMessage `json:"change"`
+		} `json:"proposals"`
+	}
+	if json.Unmarshal([]byte(params), &p) != nil {
+		return out
+	}
+	for i, pr := range p.Proposals {
+		raw := bytes.TrimSpace(pr.Change)
+		if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
+			continue
+		}
+		var compact bytes.Buffer
+		if json.Compact(&compact, raw) != nil {
+			continue
+		}
+		out = append(out, model.InvestigationSubmittedChange{Proposal: i, Change: truncate.Runes(compact.String(), maxSubmittedChange, "…")})
+	}
+	return out
+}
 
 // changeIssues 一条建议里的改动不合格的各处（prefix 是这条改动在报告里的位置，如 proposals[0].change）
 func changeIssues(prefix string, c *model.PlanChange) []toolkit.ParamIssue {

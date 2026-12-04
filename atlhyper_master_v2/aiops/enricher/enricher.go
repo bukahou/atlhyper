@@ -374,6 +374,10 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 	// 4. 保存分析报告：只认 submit_report 交的结构化报告；模型只输出文字也算没交（⛔ 不从文字里解析成「改版前的报告」）
 	rep := box.take()
+	if rep == nil && result.ReportRejections > 0 {
+		log.Warn("深度分析交的报告都被退回", "incident", incidentID, "rejections", result.ReportRejections, "toolCalls", result.ToolCalls)
+		return &ai.ReportRejectedError{Rejections: result.ReportRejections, Issues: result.LastReportIssues}
+	}
 	if rep == nil {
 		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
 		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)

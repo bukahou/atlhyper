@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -45,6 +46,8 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			case job.State == "failed" && (latest == nil || job.StartedAt.After(latest.CreatedAt)):
 				out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, job.ErrorCode, job.StartedAt.UTC().Format(time.RFC3339)
 				out.RequestedBy, out.Note = job.RequestedBy, job.Note
+				out.Steps = flattenSteps(runningRounds(job)) // 失败的那一次只有这份记录：照样给出各步与退回的各处
+				out.ReportRejections, out.RejectedParts = job.ReportRejections, slices.Clone(job.RejectedParts)
 				return withHistory(out, analyses)
 			}
 		}
@@ -62,6 +65,9 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 // withHistory 补上说明的上限与以前的几次深度分析（earlier 新的在前，不含正在显示的那份）
 func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport) (*model.IncidentInvestigation, error) {
 	out.NoteMaxLength = enricher.MaxAnalysisNote
+	if out.RejectedParts == nil {
+		out.RejectedParts = []string{}
+	}
 	out.History = []model.InvestigationHistoryItem{}
 	for _, r := range earlier {
 		if len(out.History) == model.InvestigationHistoryMax {
@@ -158,9 +164,10 @@ type stepRound struct {
 }
 
 type stepCall struct {
-	Tool          string `json:"tool"`
-	Params        string `json:"params"`
-	ResultSummary string `json:"resultSummary"`
+	Tool          string               `json:"tool"`
+	Params        string               `json:"params"`
+	ResultSummary string               `json:"resultSummary"`
+	Issues        []toolkit.ParamIssue `json:"issues"`
 }
 
 // runningRounds 进行中的分析已完成的各轮
@@ -169,7 +176,7 @@ func runningRounds(job enricher.AnalysisJob) []stepRound {
 	for _, st := range job.Steps {
 		r := stepRound{Round: st.Round}
 		for _, c := range st.ToolCalls {
-			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary})
+			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary, Issues: c.Issues})
 		}
 		rounds = append(rounds, r)
 	}
@@ -185,7 +192,15 @@ func flattenSteps(rounds []stepRound) []model.InvestigationStep {
 			if len(summary) > stepSummaryMax {
 				summary = append(summary[:stepSummaryMax], '…')
 			}
-			out = append(out, model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary)})
+			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary),
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}}
+			if c.Tool == enricher.ReportName {
+				step.Changes = enricher.SubmittedChanges(c.Params)
+			}
+			for _, is := range c.Issues {
+				step.Rejections = append(step.Rejections, model.InvestigationRejection{Field: is.Field, Category: is.Category, Detail: is.Detail})
+			}
+			out = append(out, step)
 		}
 	}
 	return out

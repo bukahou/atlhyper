@@ -5,7 +5,7 @@ const texts = {
   analysisFailed: "generic", errorRoleUnassigned: "role", errorBudgetExhausted: "budget", errorConfig: "config",
   errorAuth: "auth", errorRateLimited: "rate", errorUnreachable: "unreachable", errorInterrupted: "cut",
   errorRefused: "refused", errorUpstream: "upstream", errorBadRequest: "bad_request", errorTimeout: "timeout", analysisInterrupted: "interrupted",
-  errorNoReport: "no-report",
+  errorNoReport: "no-report", errorReportRejected: "rejected",
 };
 
 describe("aiCodeMessage", () => {
@@ -25,6 +25,7 @@ describe("aiKnownCodeMessage", () => {
     ["ai_refused", "refused"],
     ["ai_bad_request", "bad_request"],
     ["ai_no_report", "no-report"],
+    ["ai_report_rejected", "rejected"],
   ])("%s → %s", (code, want) => {
     expect(aiKnownCodeMessage(code, texts)).toBe(want);
   });

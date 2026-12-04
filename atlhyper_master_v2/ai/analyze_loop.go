@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
 // evidenceReminderMarker 取证提示的固定前缀（测试据此识别）
@@ -47,6 +48,9 @@ type loopOutcome struct {
 	InputTokens  int
 	OutputTokens int
 	Steps        []AnalyzeStep
+	// ReportRejections 交报告的工具因参数不合格被退回了几次；LastReportIssues 最后一次退回的各处
+	ReportRejections int
+	LastReportIssues []toolkit.ParamIssue
 }
 
 // closingRounds 有交报告的工具时留几轮只交报告：轮数够时留两轮（第一次交的被退回还能改一次），否则留一轮
@@ -142,11 +146,17 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				result, err = exec(ctx, &tc)
 			}
 			isError := err != nil
+			var issues []toolkit.ParamIssue
 			if isError {
 				result = fmt.Sprintf("执行失败: %v", err)
+				issues = toolkit.Issues(err)
+			}
+			if p.Finish != nil && tc.Name == p.Finish.Name && issues != nil {
+				out.ReportRejections++
+				out.LastReportIssues = issues
 			}
 			step.ToolCalls = append(step.ToolCalls, ToolCallRecord{
-				Tool: tc.Name, Params: tc.Params, ResultSummary: clipToolResult(result, 500),
+				Tool: tc.Name, Params: tc.Params, ResultSummary: clipToolResult(result, 500), Issues: issues,
 			})
 			if p.Finish != nil && tc.Name == p.Finish.Name && !isError {
 				out.Finished = true
