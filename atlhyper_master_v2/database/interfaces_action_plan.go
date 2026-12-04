@@ -59,6 +59,8 @@ type ActionPlanRepository interface {
 	Transition(ctx context.Context, p *ActionPlan, from string, step ActionPlanStep) (bool, error)
 	// CountActive 同一集群同一对象处在 statuses 里的方案数
 	CountActive(ctx context.Context, clusterID, targetKey string, statuses []string) (int, error)
+	// DeleteDetachedBefore 删不挂在事件上、状态不在 keep 里、最后一次改状态早于 before 的方案（连同步骤，一个事务），返回删了几个
+	DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error)
 }
 
 // ActionPlanDialect 方案的 SQL 方言
@@ -70,6 +72,8 @@ type ActionPlanDialect interface {
 	SelectSteps(planID string) (query string, args []any)
 	UpdateFrom(p *ActionPlan, from string) (query string, args []any)
 	CountActive(clusterID, targetKey string, statuses []string) (query string, args []any)
+	// DeleteDetachedBefore 依次执行的两条删除（先步骤、后方案），共用 args
+	DeleteDetachedBefore(before time.Time, keep []string) (steps, plans string, args []any)
 	ScanPlan(row interface{ Scan(...any) error }) (*ActionPlan, error)
 	ScanStep(rows *sql.Rows) (ActionPlanStep, error)
 	// IsTargetBusy 该错误是否由「同一对象只能有一个进行中的方案」这条约束引起

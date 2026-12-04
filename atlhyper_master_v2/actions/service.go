@@ -415,6 +415,12 @@ func (s *PlanService) Keep(ctx context.Context, id, actor string) (*model.Action
 	return s.Get(ctx, id)
 }
 
+// PurgeDetachedBefore 删不挂在事件上（容量页、手动建的）、在 before 之前就结束了的方案，连同步骤。
+// 挂在事件上的随事件的保留期删；还没结束的（待批准、执行、观察、改回去中）不删
+func (s *PlanService) PurgeDetachedBefore(ctx context.Context, before time.Time) (int64, error) {
+	return s.repo.DeleteDetachedBefore(ctx, before, model.PlanOpenStatuses)
+}
+
 // Get 见 Planner
 func (s *PlanService) Get(ctx context.Context, id string) (*model.ActionPlan, error) {
 	_, plan, err := s.load(ctx, id)
