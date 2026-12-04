@@ -763,6 +763,7 @@ export const uiJa: UiTranslations = {
       "about.llm_degraded": "{provider} に問題があります",
       "about.llm_not_configured": "モデルがまだ接続されていません",
       "about.llm_unknown": "モデルの設定を読み取れませんでした",
+      "about.llm_untested": "{provider} はまだ呼び出されていません",
     },
     duration: { minutes: "{n} 分", hours: "{n} 時間", days: "{n} 日" },
     openSource: "オープンソース",

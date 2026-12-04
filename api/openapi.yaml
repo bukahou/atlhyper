@@ -7315,6 +7315,7 @@ components:
               - about.llm_degraded
               - about.llm_not_configured
               - about.llm_unknown
+              - about.llm_untested
               description: 说明的代码，前端按它出中日文
             params:
               type: object

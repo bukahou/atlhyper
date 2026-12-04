@@ -165,23 +165,39 @@ func telemetryComponent(clusterID string, f *model.FreshnessResponse) model.Abou
 	return c
 }
 
-// llmComponent 大模型：有一家正常就算正常
+// llmComponent 大模型：按各家最近一次调用的结果。只看分了角色的（没分角色的不会被调用）：
+// 有一家最近一次失败就提示它；否则有成功的就正常；都还没调用过说还没调用过
 func llmComponent(providers []*database.AIProvider, readErr bool) model.AboutComponent {
 	c := model.AboutComponent{Key: "llm"}
-	switch {
-	case readErr:
+	if readErr {
 		c.State, c.Detail = model.ComponentUnknown, detail("about.llm_unknown", nil)
-	case len(providers) == 0:
+		return c
+	}
+	var inUse []*database.AIProvider
+	for _, p := range providers {
+		if len(p.Roles) > 0 {
+			inUse = append(inUse, p)
+		}
+	}
+	if len(inUse) == 0 {
 		c.State, c.Detail = model.ComponentUnknown, detail("about.llm_not_configured", nil)
-	default:
-		for _, p := range providers {
-			if p.Status == "healthy" {
-				c.State, c.Detail = model.ComponentOK, detail("about.llm_ok", map[string]any{"provider": p.Name})
-				return c
+		return c
+	}
+	first := func(status string) *database.AIProvider {
+		for _, p := range inUse {
+			if p.Status == status {
+				return p
 			}
 		}
-		p := providers[0]
-		c.State, c.Detail = model.ComponentWarn, detail("about.llm_degraded", map[string]any{"provider": p.Name, "status": p.Status})
+		return nil
+	}
+	switch {
+	case first(database.AIProviderStatusError) != nil:
+		c.State, c.Detail = model.ComponentWarn, detail("about.llm_degraded", map[string]any{"provider": first(database.AIProviderStatusError).Name})
+	case first(database.AIProviderStatusActive) != nil:
+		c.State, c.Detail = model.ComponentOK, detail("about.llm_ok", map[string]any{"provider": first(database.AIProviderStatusActive).Name})
+	default:
+		c.State, c.Detail = model.ComponentUnknown, detail("about.llm_untested", map[string]any{"provider": inUse[0].Name})
 	}
 	return c
 }
