@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"sort"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -80,12 +81,13 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 		ingressList = otel.SLOIngress
 	}
 
-	resp := latencyDistributionOf(domain, ingressList, serviceKeys)
+	resp := latencyDistributionOf(domain, ingressList, serviceKeys, func(ref string) string { return h.querySvc.ServicePageRef(ctx, clusterID, ref) })
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
-// latencyDistributionOf 合并这个域名背后各服务的入口统计；没有请求时各分布是空数组（不是 null）
-func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, serviceKeys map[string]bool) model.LatencyDistributionResponse {
+// latencyDistributionOf 合并这个域名背后各服务的入口统计；没有请求时各分布是空数组（不是 null）。
+// page 给后端服务的服务页名字（namespace/name，见 service.QueryServices.ServicePageRef）；nil 时就是服务自己的名字
+func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, serviceKeys map[string]bool, page func(ref string) string) model.LatencyDistributionResponse {
 	// 合并所有 service 的 IngressSLO 数据
 	var totalRequests int64
 	var totalRPS float64
@@ -132,7 +134,13 @@ func latencyDistributionOf(domain string, ingressList []slomodel.IngressSLO, ser
 		}
 		if ing.TotalRequests > 0 {
 			ns, svc := slomodel.SplitServiceKey(ing.ServiceKey)
-			backends = append(backends, model.SLOBackendErrors{Namespace: ns, Service: svc, Requests: ing.TotalRequests, Errors5xx: errors5xx})
+			pageService := svc
+			if page != nil {
+				if pns, pname, ok := strings.Cut(page(ns+"/"+svc), "/"); ok && pns == ns {
+					pageService = pname
+				}
+			}
+			backends = append(backends, model.SLOBackendErrors{Namespace: ns, Service: svc, PageService: pageService, Requests: ing.TotalRequests, Errors5xx: errors5xx})
 			total5xx += errors5xx
 		}
 

@@ -186,6 +186,16 @@ type APMService struct {
 	RPS           float64 `json:"rps"`
 }
 
+// ServiceWorkload 链路里的一个服务名与采集器给它标的 Deployment（k8s.deployment.name）。
+// Agent 记下最近 7 天见过的（启动时查一次 7 天，之后每轮从最近 15 分钟的服务列表补），随快照上报：
+// 服务闲下来、不在最近 15 分钟的服务列表里时，服务名对应规则照样认得出它的工作负载
+type ServiceWorkload struct {
+	Namespace string    `json:"namespace"`
+	Service   string    `json:"service"`
+	Workload  string    `json:"workload"`
+	LastSeen  time.Time `json:"lastSeen"` // 最近一次在链路里见到（UTC）
+}
+
 // ============================================================
 // OperationStats — 操作级聚合统计（GROUP BY ServiceName, SpanName）
 // ============================================================

@@ -286,6 +286,8 @@ type QueryServices interface {
 	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
 	// GetServiceMap 依赖图（入口 / 网关与前端 / 业务 / 数据 四层）；还没有快照时返回 (nil, nil)，没有拓扑数据时是空图
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
+	// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名，否则原样
+	ServicePageRef(ctx context.Context, clusterID, ref string) string
 }
 
 // QueryChanges 变更时间线

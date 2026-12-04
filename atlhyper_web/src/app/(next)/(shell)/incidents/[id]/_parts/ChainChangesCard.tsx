@@ -43,7 +43,7 @@ export function ChainChangesCard({ id }: { id: string }) {
                     {ch.entity.name} · {text.title}
                   </b>
                   {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
-                  {ch.kind === "rollout" && <ReleaseCommits namespace={ch.entity.namespace} name={ch.entity.name} at={ch.at} />}
+                  {ch.kind === "rollout" && <ReleaseCommits workload={ch.entity.key} at={ch.at} />}
                 </div>
               );
             })}

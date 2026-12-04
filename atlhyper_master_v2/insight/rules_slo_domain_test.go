@@ -13,6 +13,14 @@ type fakeSLO struct {
 	window string // 最近一次查的窗口
 	routes []*model.SLORouteMapping
 	err    error
+	pages  map[string]string // 服务页的名字（没列的原样）
+}
+
+func (f *fakeSLO) ServicePageRef(_ context.Context, _, ref string) string {
+	if p, ok := f.pages[ref]; ok {
+		return p
+	}
+	return ref
 }
 
 func (f *fakeSLO) GetSLORouteMappingsByDomain(context.Context, string, string) ([]*model.SLORouteMapping, error) {
@@ -160,5 +168,24 @@ func TestBuildSLO_UsesPageWindow(t *testing.T) {
 	}
 	if _, err := buildSLO(ctx, src, Request{Window: "2d"}); !errors.Is(err, ErrInvalidParams) {
 		t.Errorf("不认识的窗口报参数错：%v", err)
+	}
+}
+
+// 「看 <服务>」指向服务页认的名字：路由写的 K8s Service 名与链路名不同时，指向链路名那一页；指向同一页的只列一次
+func TestBuildSLODomain_ViewServiceByRule(t *testing.T) {
+	src := &fakeSLO{
+		resp: &model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{domainWith("healthy", 99.99, 100, 5000, nil)}},
+		routes: []*model.SLORouteMapping{
+			{Domain: "shop.example.com", PathPrefix: "/", Namespace: "shop", ServiceName: "gateway"},
+			{Domain: "shop.example.com", PathPrefix: "/ws", Namespace: "shop", ServiceName: "gateway-ws"},
+		},
+		pages: map[string]string{"shop/gateway": "shop/gateway-dev", "shop/gateway-ws": "shop/gateway-dev"},
+	}
+	x, err := buildSLODomain(context.Background(), src, Request{Key: "shop.example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.Actions) != 1 || x.Actions[0].Target.Ref != "shop/gateway-dev" {
+		t.Errorf("按钮指向链路名那一页、只列一次：%+v", x.Actions)
 	}
 }

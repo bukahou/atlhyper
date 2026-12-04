@@ -1702,21 +1702,26 @@ paths:
       - $ref: '#/components/parameters/ClusterId'
       - name: namespace
         in: query
-        required: true
         schema:
           type: string
+        description: 服务所在的命名空间（按服务问时必填）
       - name: service
         in: query
-        required: true
         schema:
           type: string
+        description: 服务名（链路名或 K8s Service 名，按服务名对应规则认工作负载与仓库）；与 workload 二选一
+      - name: workload
+        in: query
+        schema:
+          type: string
+        description: 按工作负载问：实体键 命名空间/deployment|statefulset|daemonset/名字（变更时间线里发布的 entity.key）；仓库按服务名对应规则反查。给了时不用 namespace、service
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - name: release_only
         in: query
         schema:
           type: boolean
-        description: 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列，reason 为 no_commit_in_tag）
+        description: 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列）；列不出来时 reason 分清 no_workload（认不出工作负载）、no_release（这段时间没有发布记录）、no_commit_in_tag（标签里没有提交号）
       responses:
         '200':
           description: 成功（列不出来时 method 为 none，reason 说明原因）
@@ -1725,7 +1730,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeChanges'
         '400':
-          description: 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值）
+          description: 参数不对（缺服务与工作负载、workload 写法不对、时间段超过 7 天、release_only 不是布尔值）
           content:
             application/json:
               schema:
@@ -4597,7 +4602,7 @@ paths:
   /api/v2/observe/services/{namespace}/{name}:
     get:
       operationId: getServiceDetail
-      summary: 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、同名工作负载的配置与它的 K8s 事件）
+      summary: 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -8749,12 +8754,15 @@ components:
     SLOV2BackendErrors:
       type: object
       additionalProperties: false
-      required: [namespace, service, requests, errors5xx, sharePct]
+      required: [namespace, service, pageService, requests, errors5xx, sharePct]
       properties:
         namespace:
           type: string
         service:
           type: string
+        pageService:
+          type: string
+          description: 服务页认的名字（同一命名空间）：路由写的 K8s Service 与链路里的服务按服务名对应规则是同一个时是链路名，否则同 service
         requests:
           type: integer
         errors5xx:
@@ -10584,7 +10592,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ErrorKill'
-          description: 同一个命名空间里，最近一次终止落在这段时间的容器
+          description: 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空
         dimensions:
           type: array
           items:
@@ -11564,7 +11572,7 @@ components:
           type: integer
         total:
           type: integer
-          description: 这个服务的 Pod（快照里同名工作负载的）；读不到快照时为 0
+          description: 这个服务的 Pod（按服务名对应规则认，服务闲下来时按 Agent 记下的最近 7 天的对应）；读不到快照时为 0
     ServiceRuntime:
       type: object
       additionalProperties: false
@@ -13750,7 +13758,7 @@ components:
             $ref: '#/components/schemas/ServiceRow'
         untraced:
           type: array
-          description: 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
+          description: 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序
           items:
             $ref: '#/components/schemas/ServiceRow'
         facets:
@@ -13800,7 +13808,7 @@ components:
         pods:
           type: object
           nullable: true
-          description: 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null
+          description: 服务的 Pod（按服务名对应规则认）；认不出时为 null
           additionalProperties: false
           required: [ready, total]
           properties:
@@ -13892,7 +13900,7 @@ components:
         workload:
           type: object
           nullable: true
-          description: 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null。环境变量只给个数
+          description: 服务的 Deployment / StatefulSet / DaemonSet（按服务名对应规则认，name 是 K8s 里的名字）；认不出时为 null。环境变量只给个数
           additionalProperties: false
           required: [kind, name, ready, desired, containers, configMaps, envCount]
           properties:
@@ -15558,7 +15566,7 @@ components:
           description: release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
         reason:
           type: string
-          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag]
+          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag, no_workload, no_release]
         from:
           type: string
         to:
@@ -15761,6 +15769,9 @@ components:
       - map.busiest
       - services.none
       - map.none
+      - services.root
+      - map.root
+      - map.root_path
       - logs.none
       - logs.ok
       - logs.errors

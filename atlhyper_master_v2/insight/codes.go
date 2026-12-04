@@ -89,6 +89,7 @@ const (
 	CodeServicesBusiest   = "services.busiest"   // {name}
 	CodeServicesSlowest   = "services.slowest"   // {name, p95Ms}
 	CodeServicesNone      = "services.none"      // {}：最近 15 分钟没有服务端的链路
+	CodeServicesRoot      = "services.root"      // {name}：有进行中的事件，源头是 name（状态都正常时做标题，否则补在第一句）
 	// 服务详情
 	CodeServiceSlow         = "service.slow"           // {p95Ms, errorPct}
 	CodeServiceAffected     = "service.affected"       // {}
@@ -99,10 +100,12 @@ const (
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
 	// 依赖图
-	CodeMapTrouble = "map.trouble" // {count, first}
-	CodeMapOK      = "map.ok"      // {calls}
-	CodeMapBusiest = "map.busiest" // {source, target, rps}
-	CodeMapNone    = "map.none"    // {}：最近 15 分钟没有拓扑数据
+	CodeMapTrouble  = "map.trouble"   // {count, first}
+	CodeMapOK       = "map.ok"        // {calls}
+	CodeMapBusiest  = "map.busiest"   // {source, target, rps}
+	CodeMapNone     = "map.none"      // {}：最近 15 分钟没有拓扑数据
+	CodeMapRoot     = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
+	CodeMapRootPath = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
 	// 日志
 	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
 	CodeLogsOK         = "logs.ok"          // {total}
@@ -242,7 +245,7 @@ const (
 	CodeErrorActive       = "error.active"        // {startedAt, count}：这一回从什么时候开始、这段时间几次
 	CodeErrorQuiet        = "error.quiet"         // {lastAt}：这段时间没有出现，最近一次是什么时候
 	CodeErrorWithIncident = "error.with_incident" // {incidentId}：和这起事件同时
-	CodeErrorKills        = "error.kills"         // {n, firstAt}：同一段时间同一个命名空间有几个容器被终止
+	CodeErrorKills        = "error.kills"         // {n, firstAt}：同一段时间这个服务有几个容器被终止
 	CodeErrorEpisodes     = "error.episodes"      // {n}：以前一共出现过几回（含这一回）
 	CodeErrorKnown        = "error.known"         // {}：有人标了已知
 )
@@ -306,7 +309,7 @@ func AllCodes() []string {
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
-		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
+		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,

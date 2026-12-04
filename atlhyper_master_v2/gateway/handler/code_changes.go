@@ -36,7 +36,7 @@ func (h *CodeChangesHandler) Changes(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
-	res, err := h.svc.Changes(r.Context(), codechanges.Query{ClusterID: q.Get("cluster_id"), Namespace: q.Get("namespace"), Service: q.Get("service"), From: from, To: to,
+	res, err := h.svc.Changes(r.Context(), codechanges.Query{ClusterID: q.Get("cluster_id"), Namespace: q.Get("namespace"), Service: q.Get("service"), Workload: q.Get("workload"), From: from, To: to,
 		ReleaseOnly: releaseOnly})
 	switch {
 	case errors.Is(err, codechanges.ErrInvalidQuery):

@@ -117,7 +117,8 @@ func New() (*Agent, error) {
 			snapshotOpts = append(snapshotOpts, snapshotsvc.WithVolumesNow(capacityQueryRepo))
 			sloQueryRepo = chquery.NewSLOQueryRepository(chClient)
 			runtimeRepo := chquery.NewRuntimeQueryRepository(chClient)
-			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo))
+			snapshotOpts = append(snapshotOpts, snapshotsvc.WithRuntimeNow(runtimeRepo),
+				snapshotsvc.WithServiceWorkloads(chquery.NewServiceWorkloadRepository(chClient)))
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo),

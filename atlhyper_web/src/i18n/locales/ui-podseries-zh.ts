@@ -9,6 +9,6 @@ export const podSeriesZh = {
   limit: "上限 {value}",
   noLimit: "没设上限",
   empty: "最近 1 小时没有 Pod 的资源数据（采集器的 kubelet 统计）。",
-  noWorkload: "找不到同名的工作负载，没法取 Pod 的资源。",
+  noWorkload: "认不出这个服务的工作负载，没法取 Pod 的资源。",
   cores: "核",
 };

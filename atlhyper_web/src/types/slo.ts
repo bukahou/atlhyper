@@ -177,6 +177,8 @@ export interface LatencyDistributionResponse {
 interface SLOBackendErrors {
   namespace: string;
   service: string;
+  /** 服务页认的名字（同一命名空间；与 service 不同时是链路里的名字，后端按服务名对应规则给） */
+  pageService: string;
   requests: number;
   errors5xx: number;
   sharePct: number;

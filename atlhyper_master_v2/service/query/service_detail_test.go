@@ -93,7 +93,8 @@ func TestServiceDetail_Untraced(t *testing.T) {
 			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "controller"}, Selector: map[string]string{"app": "controller"}},
 			{Summary: cluster.ServiceSummary{Namespace: "ops", Name: "external"}},
 		},
-		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops", Name: "controller-a"}, Labels: map[string]string{"app": "controller"},
+		ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "controller-1", OwnerKind: "Deployment", OwnerName: "controller"}}},
+		Pods: []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "ops", Name: "controller-1-a", OwnerKind: "ReplicaSet", OwnerName: "controller-1"}, Labels: map[string]string{"app": "controller"},
 			Status: cluster.PodStatus{Conditions: []cluster.PodCondition{{Type: "Ready", Status: "True"}}}}},
 		Deployments: []cluster.Deployment{
 			{Summary: cluster.DeploymentSummary{Namespace: "ops", Name: "controller", Replicas: 1, Ready: 1}, Spec: cluster.DeploymentSpec{Replicas: &replicas}},

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 概览的「Pod 资源」：同名工作负载所有 Pod 最近 1 小时的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
- * 平均值写在标题下。数据经 Agent 取 kubelet 统计；没有同名工作负载、没有数据时照样占位并写明原因。
+ * 概览的「Pod 资源」：服务的工作负载（后端按服务名对应规则认）所有 Pod 最近 1 小时的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
+ * 平均值写在标题下。数据经 Agent 取 kubelet 统计；认不出工作负载、没有数据时照样占位并写明原因。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { ServiceDetailView } from "@/api/observe-services";

@@ -1,38 +1,212 @@
 package cluster
 
-import model_v3 "AtlHyper/model_v3"
+import (
+	"sort"
 
-// ServicePods 一个服务（链路里的服务名，或 K8s Service 名）有哪些 Pod，依次：
-//  1. 链路里给这个服务标了 Deployment（采集器打的 k8s.deployment.name）时，认这个 Deployment 的 Pod——服务名与 K8s 对象名不同也对得上；
-//  2. 同名 K8s Service 有选择器时，认它选中的 Pod；
-//  3. 同名的 Deployment / StatefulSet / DaemonSet 拥有的 Pod。
+	model_v3 "AtlHyper/model_v3"
+)
+
+// ServiceTarget 一个服务按对应规则认到的 Pod 与工作负载
+type ServiceTarget struct {
+	// Pods 这个服务的 Pod；对不上、或工作负载在而 Pod 都没了（副本为 0）时为 nil
+	Pods []*Pod
+	// Kind 拥有这些 Pod 的工作负载类型（Deployment / StatefulSet / DaemonSet），Workload 是它在 K8s 里的名字；
+	// Pod 不全属于同一个工作负载、或认不出时都为空
+	Kind, Workload string
+}
+
+// WorkloadKey 「类型/名字」；认不出工作负载时为空串
+func (t ServiceTarget) WorkloadKey() string {
+	if t.Workload == "" {
+		return ""
+	}
+	return t.Kind + "/" + t.Workload
+}
+
+// serviceWorkloadKinds 服务背后可能是的工作负载类型，同名查找按这个顺序
+var serviceWorkloadKinds = []string{"Deployment", "StatefulSet", "DaemonSet"}
+
+// ResolveService 一个服务（链路里的服务名，或 K8s Service 名）按对应规则认到的 Pod 与工作负载，依次：
+//  1. 链路里给这个服务标了 Deployment（采集器打的 k8s.deployment.name）时，认这个 Deployment——服务名与 K8s 对象名不同也对得上；
+//  2. 同名 K8s Service 有选择器时，认它选中的 Pod（这些 Pod 同属一个工作负载时也认出这个工作负载）；
+//  3. 同名的 Deployment / StatefulSet / DaemonSet。
 //
-// 都对不上时为 nil（不知道）。服务列表、依赖图、运行时、剖析都按这一个规则认
-func (s *ClusterSnapshot) ServicePods(namespace, name string) []*Pod {
-	if s.OTel != nil {
-		for i := range s.OTel.APMServices {
-			a := &s.OTel.APMServices[i]
-			if a.Namespace == namespace && a.Name == name && a.Workload != "" {
-				if pods, _ := s.PodsOwnedBy(namespace, "Deployment", a.Workload); len(pods) > 0 {
-					return pods
-				}
-			}
+// 前面某一步认出的工作负载名下没有 Pod（副本为 0）时接着看后面几步；都没有 Pod 时给出最先认出的工作负载、Pods 为 nil。
+// 服务列表、依赖图、服务详情、运行时、剖析、错误、代码改动都按这一个规则认，不另写按同名找
+func (s *ClusterSnapshot) ResolveService(namespace, name string) ServiceTarget {
+	var idle ServiceTarget // 认出了工作负载、但名下没有 Pod
+	if w := s.tracedWorkload(namespace, name); w != "" {
+		if pods, _ := s.PodsOwnedBy(namespace, "Deployment", w); len(pods) > 0 {
+			return ServiceTarget{Pods: pods, Kind: "Deployment", Workload: w}
+		}
+		if s.hasWorkload(namespace, "Deployment", w) {
+			idle = ServiceTarget{Kind: "Deployment", Workload: w}
 		}
 	}
 	for i := range s.Services {
 		svc := &s.Services[i]
 		if svc.Summary.Namespace == namespace && svc.Summary.Name == name && len(svc.Selector) > 0 {
 			if pods := s.PodsSelectedBy(namespace, svc.Selector); len(pods) > 0 {
-				return pods
+				kind, w := s.commonOwner(pods)
+				return ServiceTarget{Pods: pods, Kind: kind, Workload: w}
 			}
 		}
 	}
-	for _, kind := range []string{"Deployment", "StatefulSet", "DaemonSet"} {
+	for _, kind := range serviceWorkloadKinds {
 		if pods, _ := s.PodsOwnedBy(namespace, kind, name); len(pods) > 0 {
-			return pods
+			return ServiceTarget{Pods: pods, Kind: kind, Workload: name}
+		}
+		if idle.Workload == "" && s.hasWorkload(namespace, kind, name) {
+			idle = ServiceTarget{Kind: kind, Workload: name}
 		}
 	}
-	return nil
+	return idle
+}
+
+// ServicePods 一个服务有哪些 Pod（按 ResolveService 的规则）；都对不上时为 nil（不知道）
+func (s *ClusterSnapshot) ServicePods(namespace, name string) []*Pod {
+	return s.ResolveService(namespace, name).Pods
+}
+
+// SameService 同一命名空间里两个服务名是不是同一个服务：名字相同，或按对应规则认到同一个工作负载
+func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
+	if a == b {
+		return true
+	}
+	ka := s.ResolveService(namespace, a).WorkloadKey()
+	return ka != "" && ka == s.ResolveService(namespace, b).WorkloadKey()
+}
+
+// TracedName 这个服务在链路里的名字：链路里有同名的、或都对不上时原样返回；
+// 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时取字母序第一个）。
+// 服务页、SLO「看 <服务>」按它指向带链路数据的那一页
+func (s *ClusterSnapshot) TracedName(namespace, name string) string {
+	traced := s.tracedNames(namespace)
+	if traced[name] {
+		return name
+	}
+	k := s.ResolveService(namespace, name).WorkloadKey()
+	if k == "" {
+		return name
+	}
+	best := ""
+	for t := range traced {
+		if (best == "" || t < best) && s.ResolveService(namespace, t).WorkloadKey() == k {
+			best = t
+		}
+	}
+	if best == "" {
+		return name
+	}
+	return best
+}
+
+// BackendKeysOf 路由里这个服务可能写成的后端（namespace/K8s Service 名，与 HostRoute.Backends 同一格式），排序：
+// 它自己的名字，加上按对应规则与它是同一个服务的 K8s Service
+func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
+	keys := []string{namespace + "/" + name}
+	k := s.ResolveService(namespace, name).WorkloadKey()
+	for i := range s.Services {
+		svc := &s.Services[i].Summary
+		if svc.Namespace != namespace || svc.Name == name || k == "" {
+			continue
+		}
+		if s.ResolveService(namespace, svc.Name).WorkloadKey() == k {
+			keys = append(keys, namespace+"/"+svc.Name)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// tracedNames 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 记下的最近 7 天见过的）
+func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
+	out := map[string]bool{}
+	if s.OTel == nil {
+		return out
+	}
+	for i := range s.OTel.APMServices {
+		if a := &s.OTel.APMServices[i]; a.Namespace == namespace {
+			out[a.Name] = true
+		}
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace {
+			out[w.Service] = true
+		}
+	}
+	return out
+}
+
+// tracedWorkload 链路里给这个服务标的 Deployment：先看最近的服务列表（顶栏选了时间段时是那一段的），
+// 没有再看 Agent 记下的最近 7 天的对应（服务闲下来、不在最近 15 分钟的列表里时）；都没标为空串
+func (s *ClusterSnapshot) tracedWorkload(namespace, name string) string {
+	if s.OTel == nil {
+		return ""
+	}
+	for i := range s.OTel.APMServices {
+		if a := &s.OTel.APMServices[i]; a.Namespace == namespace && a.Name == name && a.Workload != "" {
+			return a.Workload
+		}
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace && w.Service == name && w.Workload != "" {
+			return w.Workload
+		}
+	}
+	return ""
+}
+
+// hasWorkload 快照里有没有这个工作负载
+func (s *ClusterSnapshot) hasWorkload(namespace, kind, name string) bool {
+	switch kind {
+	case "Deployment":
+		for i := range s.Deployments {
+			if d := &s.Deployments[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	case "StatefulSet":
+		for i := range s.StatefulSets {
+			if d := &s.StatefulSets[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	case "DaemonSet":
+		for i := range s.DaemonSets {
+			if d := &s.DaemonSets[i].Summary; d.Namespace == namespace && d.Name == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// commonOwner 这些 Pod 同属的工作负载（ReplicaSet 换成它的 Deployment）；不全相同或认不出时为空
+func (s *ClusterSnapshot) commonOwner(pods []*Pod) (kind, name string) {
+	for i, p := range pods {
+		k, n := s.podWorkload(p)
+		if n == "" || (i > 0 && (k != kind || n != name)) {
+			return "", ""
+		}
+		kind, name = k, n
+	}
+	return kind, name
+}
+
+// podWorkload Pod 所属的 Deployment / StatefulSet / DaemonSet；不属于这三类时为空
+func (s *ClusterSnapshot) podWorkload(p *Pod) (kind, name string) {
+	switch p.Summary.OwnerKind {
+	case "ReplicaSet":
+		for i := range s.ReplicaSets {
+			if rs := &s.ReplicaSets[i]; rs.Namespace == p.Summary.Namespace && rs.Name == p.Summary.OwnerName && rs.OwnerKind == "Deployment" {
+				return "Deployment", rs.OwnerName
+			}
+		}
+	case "StatefulSet", "DaemonSet":
+		return p.Summary.OwnerKind, p.Summary.OwnerName
+	}
+	return "", ""
 }
 
 // PodsOwnedBy 工作负载名下的 Pod 与（Deployment 的）ReplicaSet 名字。

@@ -34,18 +34,34 @@ func servicesInsight(v *model.ServiceListView) *model.Insight {
 		return &model.Insight{Tone: model.ToneUnknown, Headline: model.NewPhrase(CodeServicesNone, nil)}
 	}
 	var badRows []model.ServiceRow
-	for _, r := range v.Items {
+	var root *model.ServiceRow // 进行中事件的源头（列表已按影响排序，取第一个）
+	for i, r := range v.Items {
 		if bad(r.Status) {
 			badRows = append(badRows, r)
 		}
+		if root == nil && r.IncidentID != "" {
+			root = &v.Items[i]
+		}
+	}
+	if root != nil {
+		out.Actions = append([]model.InsightAction{{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}}}, out.Actions...)
 	}
 	if len(badRows) > 0 {
 		worst := badRows[0] // 列表已按影响排序
 		out.Tone = worst.Status.Tone
 		out.Headline = model.NewPhrase(CodeServicesUnhealthy, map[string]any{"total": total, "bad": len(badRows), "worst": worst.Name, "status": worst.Status.Code})
+		if root != nil {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name}))
+		}
 		if n := total - len(badRows); n > 0 {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeServicesOthersOK, map[string]any{"count": n}))
 		}
+		return out
+	}
+	if root != nil {
+		// 状态都正常但有进行中的事件（如 Pod 反复重启而请求还正常）：不说「都正常」
+		out.Tone = model.ToneWarn
+		out.Headline = model.NewPhrase(CodeServicesRoot, map[string]any{"name": root.Name})
 		return out
 	}
 	out.Headline = model.NewPhrase(CodeServicesOK, map[string]any{"total": total})
@@ -133,10 +149,28 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK}
 	names := map[string]string{}
 	var trouble []model.ServiceMapNode
-	for _, n := range g.Nodes {
+	var root *model.ServiceMapNode // 进行中事件的源头
+	for i, n := range g.Nodes {
 		names[n.ID] = n.Name
 		if n.Kind != "entry" && n.Status.Code == model.ServiceSlow {
 			trouble = append(trouble, n)
+		}
+		if root == nil && n.IncidentID != "" {
+			root = &g.Nodes[i]
+		}
+	}
+	var rootPhrases []model.Phrase
+	if root != nil {
+		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: root.IncidentID}})
+		// 出事的那条路（入口一路调到源头）上，时间占比最大的一段
+		var heaviest *model.ServiceMapEdge
+		for i := range g.Edges {
+			if e := &g.Edges[i]; e.OnIncidentPath && e.TimeSharePct >= 1 && (heaviest == nil || e.TimeSharePct > heaviest.TimeSharePct) {
+				heaviest = e
+			}
+		}
+		if heaviest != nil {
+			rootPhrases = append(rootPhrases, model.NewPhrase(CodeMapRootPath, map[string]any{"source": names[heaviest.Source], "target": names[heaviest.Target], "pct": heaviest.TimeSharePct}))
 		}
 	}
 	calls := 0
@@ -158,9 +192,19 @@ func mapInsight(g *model.ServiceMapView) *model.Insight {
 			}
 		}
 		out.Headline = model.NewPhrase(CodeMapTrouble, map[string]any{"count": len(trouble), "first": trouble[0].Name})
+		if root != nil {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name}))
+			out.Detail = append(out.Detail, rootPhrases...)
+		}
 		if trouble[0].Kind == "service" && trouble[0].Namespace != "" {
 			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewService, Target: model.InsightTarget{Kind: "service", Ref: trouble[0].Namespace + "/" + trouble[0].Name}})
 		}
+		return out
+	}
+	if root != nil {
+		out.Tone = model.ToneWarn
+		out.Headline = model.NewPhrase(CodeMapRoot, map[string]any{"name": root.Name})
+		out.Detail = append(out.Detail, rootPhrases...)
 		return out
 	}
 	out.Headline = model.NewPhrase(CodeMapOK, map[string]any{"calls": calls})

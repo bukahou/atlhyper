@@ -244,8 +244,15 @@ func TestDetail(t *testing.T) {
 		logs: []logmodel.Entry{{Timestamp: from, ServiceName: "gateway", Severity: "ERROR", Body: "upstream timeout", TraceId: "t-checkout"}},
 	}
 	s, r := newTestService(t, agent, t0)
-	s.snaps = fakeSnaps{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{{Summary: cluster.PodSummary{Name: "inventory-db-0", Namespace: "shop"},
-		Containers: []cluster.PodContainerDetail{{Name: "db", LastTerminationTime: from.Add(5 * time.Minute).Format(time.RFC3339), LastTerminationReason: "OOMKilled"}}}}}}
+	// 被终止的容器只取这个服务（checkout）的 Pod：同命名空间别的服务（inventory-db）的不算
+	s.snaps = fakeSnaps{snap: &cluster.ClusterSnapshot{
+		Services: []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "checkout"}, Selector: map[string]string{"app": "checkout"}}},
+		Pods: []cluster.Pod{
+			{Summary: cluster.PodSummary{Name: "checkout-1", Namespace: "shop"}, Labels: map[string]string{"app": "checkout"},
+				Containers: []cluster.PodContainerDetail{{Name: "app", LastTerminationTime: from.Add(5 * time.Minute).Format(time.RFC3339), LastTerminationReason: "OOMKilled"}}},
+			{Summary: cluster.PodSummary{Name: "inventory-db-0", Namespace: "shop"}, Labels: map[string]string{"app": "inventory-db"},
+				Containers: []cluster.PodContainerDetail{{Name: "db", LastTerminationTime: from.Add(6 * time.Minute).Format(time.RFC3339), LastTerminationReason: "Error"}}},
+		}}}
 	ctx := context.Background()
 	fp := Fingerprint(keyTimeout)
 
@@ -257,8 +264,8 @@ func TestDetail(t *testing.T) {
 	if d.Group.Count != 20 || d.Stack != nil || len(d.Samples) != 0 || len(d.Logs) != 0 || !d.Locks.Content || !d.Locks.Logs {
 		t.Errorf("没有权限：不给堆栈、样例、日志：%+v", d)
 	}
-	if len(d.Dimensions) != 1 || d.Dimensions[0].Pct != 50 || len(d.Kills) != 1 || d.Kills[0].Reason != "OOMKilled" {
-		t.Errorf("分布与被终止的容器：%+v %+v", d.Dimensions, d.Kills)
+	if len(d.Dimensions) != 1 || d.Dimensions[0].Pct != 50 || len(d.Kills) != 1 || d.Kills[0].Pod != "checkout-1" || d.Kills[0].Reason != "OOMKilled" {
+		t.Errorf("分布与这个服务被终止的容器：%+v %+v", d.Dimensions, d.Kills)
 	}
 	// 还没有回合：代码改动从第一次出现（from+1 分钟）看起，到现在为止
 	if d.CodeWindow != (model.ErrorCodeWindowRange{From: "2026-12-01T02:01:00Z", To: "2026-12-01T03:00:00Z"}) {
@@ -463,5 +470,28 @@ func TestRefresh_CatchesUpLongOutage(t *testing.T) {
 	}
 	if at, _, _ := r.RefreshedUntil(context.Background(), "c1"); !at.Equal(t0.Add(38 * time.Minute)) {
 		t.Errorf("刷新到 03:38：%v", at)
+	}
+}
+
+// 错误回合挂事件：事件主体是工作负载、或是名字不同的 K8s Service 时，按服务名对应规则认出是不是这个服务
+func TestIncidentFor_ByServiceRule(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
+		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
+		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}}},
+	}
+	byWorkload := []*aiops.Incident{{ID: "inc-1", Subject: "shop/deployment/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
+	if got := incidentFor(snap, byWorkload, "shop", "gateway-dev"); got != "inc-1" {
+		t.Errorf("主体是这个服务的 Deployment：%q", got)
+	}
+	byK8sName := []*aiops.Incident{{ID: "inc-2", Subject: "shop/service/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
+	if got := incidentFor(snap, byK8sName, "shop", "gateway-dev"); got != "inc-2" {
+		t.Errorf("主体是同一个服务的 K8s Service：%q", got)
+	}
+	if got := incidentFor(snap, byWorkload, "shop", "user-dev"); got != "" {
+		t.Errorf("别的服务不挂：%q", got)
+	}
+	if got := incidentFor(nil, byK8sName, "shop", "gateway"); got != "inc-2" {
+		t.Errorf("没有快照时照旧按同名：%q", got)
 	}
 }

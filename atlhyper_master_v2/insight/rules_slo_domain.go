@@ -33,9 +33,10 @@ func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Ins
 			if err != nil {
 				return nil, fmt.Errorf("读入口的路由对应: %w", err)
 			}
-			out.Actions = backendServiceActions(routes)
+			page := func(ref string) string { return src.ServicePageRef(ctx, req.ClusterID, ref) }
+			out.Actions = backendServiceActions(routes, page)
 			if ref, _, ok := topErrorBackend(&resp.Domains[i]); ok {
-				out.Actions = errorBackendFirst(out.Actions, ref)
+				out.Actions = errorBackendFirst(out.Actions, page(ref))
 			}
 			return out, nil
 		}
@@ -46,15 +47,15 @@ func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Ins
 // maxBackendActions 一个入口最多列几个后端服务的按钮（按路由出现的顺序）
 const maxBackendActions = 3
 
-// backendServiceActions 「看 <服务>」：入口按路由转给的后端服务（同一个服务挂多条路径只列一次）
-func backendServiceActions(routes []*model.SLORouteMapping) []model.InsightAction {
+// backendServiceActions 「看 <服务>」：入口按路由转给的后端服务，指向 page 给的服务页（同一页只列一次）
+func backendServiceActions(routes []*model.SLORouteMapping, page func(ref string) string) []model.InsightAction {
 	out := []model.InsightAction{}
 	seen := map[string]bool{}
 	for _, r := range routes {
 		if r == nil || r.Namespace == "" || r.ServiceName == "" {
 			continue
 		}
-		ref := r.Namespace + "/" + r.ServiceName
+		ref := page(r.Namespace + "/" + r.ServiceName)
 		if seen[ref] {
 			continue
 		}

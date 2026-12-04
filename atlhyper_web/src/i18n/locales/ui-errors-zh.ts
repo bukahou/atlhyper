@@ -72,7 +72,7 @@ export const errorsZh = {
       episodesUnit: "回",
       episodesNote: "每一回之间至少停了 {hours} 小时",
     },
-    chart: { title: "每个时段出现几次", killed: "同一段时间被终止的容器", kill: "{at} · {pod}（{reason}）", empty: "这段时间没有出现。" },
+    chart: { title: "每个时段出现几次", killed: "同一段时间这个服务被终止的容器", kill: "{at} · {pod}（{reason}）", empty: "这段时间没有出现。" },
     dims: { title: "都出在哪", aside: "出错的请求有什么共同点", fields: { pod: "Pod", version: "版本", node: "节点" } as Record<string, string>, empty: "这段时间没有出错的请求。" },
     stack: {
       title: "出错的位置",

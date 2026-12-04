@@ -32,7 +32,7 @@ export const profilesZh = {
   units: { goroutines: "{n} 个", bytes: "{n}", nanoseconds: "{n}" } as Record<string, string>,
   notInstrumented: "这个服务不能抓剖析",
   reasons: {
-    no_pods: "找不到这个服务的 Pod：要有一个同名的 K8s Service，用它的选择器找 Pod。",
+    no_pods: "认不出这个服务的 Pod：最近 7 天的链路里没标它的 Deployment，也没有同名的 K8s Service 或工作负载。",
     no_pprof_port: "这个服务的 Pod 没有打开剖析端口。",
   } as Record<string, string>,
   howTo: "Go 服务引入 net/http/pprof，在单独的端口上提供 /debug/pprof/，并在容器上把这个端口命名为 {port}；目标命名空间有入站网络策略时，放开这个端口给 AtlHyper 的 Agent。",

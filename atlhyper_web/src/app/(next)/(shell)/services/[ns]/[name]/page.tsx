@@ -112,7 +112,7 @@ export default function ServiceDetailPage() {
   );
 }
 
-/** 页签下面的内容（数据都在详情接口里；最近的变更按同名工作负载另取） */
+/** 页签下面的内容（数据都在详情接口里；最近的变更按服务的工作负载另取，认不出工作负载时照样占位） */
 function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: ServiceTab }) {
   const { t } = useI18n();
   const d = t.ui.services.detail;
@@ -130,11 +130,13 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
       <ServiceCalls callers={v.callers} callees={v.callees} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
       <ServiceSlowTraces service={v.service.name} />
-      {v.workload && (
-        <Card title={d.changes} className="c5" pad>
+      <Card title={d.changes} className="c5" pad>
+        {v.workload ? (
           <RecentChanges target={{ kind: v.workload.kind, namespace: ns, name: v.workload.name }} title={false} />
-        </Card>
-      )}
+        ) : (
+          <Empty>{d.changesNoWorkload}</Empty>
+        )}
+      </Card>
     </>
   );
 }

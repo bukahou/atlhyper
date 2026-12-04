@@ -60,17 +60,28 @@ func shaOfImage(image string) string {
 	return ""
 }
 
+// workloadKinds 能按工作负载问的类型（实体键中间一段）→ K8s 类型
+var workloadKinds = map[string]string{"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet"}
+
 // Changes 见 CodeChanges
 func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, error) {
-	if q.ClusterID == "" || q.Namespace == "" || q.Service == "" || !q.From.Before(q.To) || q.To.Sub(q.From) > MaxWindow {
-		return nil, fmt.Errorf("%w：要给集群、命名空间、服务，起止最多 %s", ErrInvalidQuery, MaxWindow)
+	if q.Workload != "" {
+		parts := strings.SplitN(q.Workload, "/", 3)
+		if len(parts) != 3 || parts[0] == "" || parts[2] == "" || workloadKinds[parts[1]] == "" {
+			return nil, fmt.Errorf("%w：workload 要写成 命名空间/deployment|statefulset|daemonset/名字", ErrInvalidQuery)
+		}
+		q.Namespace = parts[0]
+	}
+	if q.ClusterID == "" || q.Namespace == "" || (q.Service == "" && q.Workload == "") || !q.From.Before(q.To) || q.To.Sub(q.From) > MaxWindow {
+		return nil, fmt.Errorf("%w：要给集群、命名空间与服务（或工作负载），起止最多 %s", ErrInvalidQuery, MaxWindow)
 	}
 	out := &model.CodeChanges{Method: model.CodeNone, From: stamp(q.From), To: stamp(q.To), Releases: []model.CodeRelease{}, Commits: []model.CodeCommit{}}
 	if s.github == nil {
 		out.Reason = model.CodeNoGitHub
 		return out, nil
 	}
-	repo, err := s.repoOf(ctx, q.Namespace, q.Service)
+	snap := s.snapshot(q.ClusterID)
+	repo, err := s.repoOf(ctx, snap, q)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +94,8 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 		out.Reason = model.CodeRepoNotAllowed
 		return out, nil
 	}
-	releases, err := s.releases(ctx, q)
+	workloads := workloadKeysOf(snap, q)
+	releases, err := s.releases(ctx, q, workloads)
 	if err != nil {
 		return nil, err
 	}
@@ -114,9 +126,15 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 		return out, nil
 	}
 	if q.ReleaseOnly {
-		out.Reason = model.CodeNoCommitInTag
-		if compareFailed {
+		switch {
+		case compareFailed:
 			out.Reason = model.CodeGitHubFailed
+		case len(workloads) == 0:
+			out.Reason = model.CodeNoWorkload
+		case len(releases) == 0:
+			out.Reason = model.CodeNoRelease
+		default:
+			out.Reason = model.CodeNoCommitInTag
 		}
 		return out, nil
 	}
@@ -130,28 +148,69 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 	return out, nil
 }
 
-// repoOf 服务对应的仓库（GitHub 设置里的映射）；没有为空串
-func (s *Service) repoOf(ctx context.Context, namespace, service string) (string, error) {
+// snapshot 集群的最新快照；没有或读不到时为 nil（认不出工作负载，只按名字对仓库）
+func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
+	snap, err := s.snapshots.GetSnapshot(clusterID)
+	if err != nil {
+		return nil
+	}
+	return snap
+}
+
+// repoOf 服务对应的仓库（GitHub 设置里按服务配的映射）；没有为空串。先找名字相同的映射，再按服务名对应规则
+// （ClusterSnapshot.ResolveService）找认到同一个工作负载的：映射写的链路名与页面上的 K8s 名、或反过来都对得上；
+// 按工作负载问时找认到这个工作负载的映射
+func (s *Service) repoOf(ctx context.Context, snap *cluster.ClusterSnapshot, q Query) (string, error) {
 	rows, err := s.repos.ListRepoServices(ctx)
 	if err != nil {
 		return "", fmt.Errorf("读仓库与服务的对应: %w", err)
 	}
+	want := ""
+	if q.Workload != "" {
+		parts := strings.SplitN(q.Workload, "/", 3)
+		want = workloadKinds[parts[1]] + "/" + parts[2]
+	}
 	for _, r := range rows {
-		if r.Namespace == namespace && r.Service == service {
+		if r.Namespace == q.Namespace && q.Service != "" && r.Service == q.Service {
+			return r.Repo, nil
+		}
+	}
+	if snap == nil {
+		return "", nil
+	}
+	if want == "" {
+		want = snap.ResolveService(q.Namespace, q.Service).WorkloadKey()
+	}
+	if want == "" {
+		return "", nil
+	}
+	for _, r := range rows {
+		if r.Namespace == q.Namespace && snap.ResolveService(q.Namespace, r.Service).WorkloadKey() == want {
 			return r.Repo, nil
 		}
 	}
 	return "", nil
 }
 
-// releases 服务的工作负载在 [From − Lookback, To] 里的发布（每个换了镜像的容器一条），新的在前，最多 maxReleases 条
-func (s *Service) releases(ctx context.Context, q Query) ([]model.CodeRelease, error) {
-	snap, err := s.snapshots.GetSnapshot(q.ClusterID)
-	if err != nil || snap == nil {
-		return nil, nil // 没有快照：认不出工作负载，退回按时间
+// workloadKeysOf 要找发布的工作负载（实体键）：按工作负载问时就是它；按服务问时按服务名对应规则认（副本为 0 也认得出），
+// Pod 不全属于同一个工作负载时取它们各自的；认不出或没有快照时为空
+func workloadKeysOf(snap *cluster.ClusterSnapshot, q Query) []string {
+	if q.Workload != "" {
+		return []string{q.Workload}
 	}
+	if snap == nil {
+		return nil
+	}
+	if t := snap.ResolveService(q.Namespace, q.Service); t.Workload != "" {
+		return []string{q.Namespace + "/" + strings.ToLower(t.Kind) + "/" + t.Workload}
+	}
+	return workloadsOf(snap, q.Namespace, q.Service)
+}
+
+// releases 这些工作负载在 [From − Lookback, To] 里的发布（每个换了镜像的容器一条），新的在前，最多 maxReleases 条
+func (s *Service) releases(ctx context.Context, q Query, workloads []string) ([]model.CodeRelease, error) {
 	var out []model.CodeRelease
-	for _, key := range workloadsOf(snap, q.Namespace, q.Service) {
+	for _, key := range workloads {
 		from := q.From.Add(-Lookback)
 		if q.ReleaseOnly {
 			from = q.From
@@ -181,7 +240,7 @@ func (s *Service) releases(ctx context.Context, q Query) ([]model.CodeRelease, e
 	return out, nil
 }
 
-// workloadsOf 服务的 Pod 所属的工作负载（实体键，ReplicaSet 换成它的 Deployment）
+// workloadsOf 服务的 Pod 各自所属的工作负载（实体键，ReplicaSet 换成它的 Deployment）
 func workloadsOf(snap *cluster.ClusterSnapshot, namespace, service string) []string {
 	rsOwner := map[string]string{}
 	for i := range snap.ReplicaSets {

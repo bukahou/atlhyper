@@ -31,7 +31,7 @@ type ServiceRow struct {
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
-	// Pods 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null
+	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveService 认）；认不出时为 null
 	Pods   *ServicePods  `json:"pods"`
 	Series ServiceSeries `json:"series"`
 	Status ViewStatus    `json:"status"`
@@ -59,7 +59,7 @@ type NamespaceFacet struct {
 // ServiceDetailView 一个服务的详情（GET /api/v2/observe/services/{namespace}/{name}）
 type ServiceDetailView struct {
 	Service ServiceRow `json:"service"`
-	// Workload 同名的 Deployment / StatefulSet / DaemonSet；没有时为 null
+	// Workload 服务的 Deployment / StatefulSet / DaemonSet（按 ClusterSnapshot.ResolveService 认，Name 是 K8s 里的名字）；认不出时为 null
 	Workload *ServiceWorkload    `json:"workload"`
 	Series   ServiceDetailSeries `json:"series"`
 	// Operations 接口，按 P95 从慢到快

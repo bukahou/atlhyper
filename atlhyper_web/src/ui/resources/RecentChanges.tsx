@@ -36,7 +36,7 @@ export function RecentChanges({ target, title = true }: { target: { kind: string
                     {shortDateTime(c.at, now)} · {text.title}
                   </b>
                   {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
-                  {c.kind === "rollout" && <ReleaseCommits namespace={c.entity.namespace} name={c.entity.name} at={c.at} />}
+                  {c.kind === "rollout" && <ReleaseCommits workload={c.entity.key} at={c.at} />}
                 </div>
               );
             })}

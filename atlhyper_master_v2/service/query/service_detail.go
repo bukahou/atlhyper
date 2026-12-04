@@ -1,5 +1,5 @@
 // atlhyper_master_v2/service/query/service_detail.go
-// 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、同名工作负载与它的 K8s 事件）；
+// 一个服务的详情：都从最新快照里取（链路统计、拓扑、接口、1 小时序列、按对应规则认到的工作负载与它的 K8s 事件）；
 // 没有链路数据的服务（带选择器的 K8s Service）也能取，链路那几部分为空
 package query
 
@@ -27,11 +27,13 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
+		risks := map[string]*aiops.EntityRisk{}
 		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
-			if r.EntityKey == aiops.EntityKey(namespace, "service", name) {
-				risk = r
+			if r.EntityType == "service" {
+				risks[r.EntityKey] = r
 			}
 		}
+		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk)
 	if out != nil && q.aiopsEngine != nil {
@@ -43,7 +45,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		if err != nil {
 			return nil, fmt.Errorf("读 SLO 目标: %w", err)
 		}
-		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, namespace+"/"+name); ok {
+		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, snap.BackendKeysOf(namespace, name)...); ok {
 			out.LatencyTarget = &model.ServiceLatencyTarget{Host: host, P95Ms: ms}
 		}
 	}
@@ -164,24 +166,32 @@ func serviceCalls(topo *apm.Topology, id string) (callers, callees []model.Servi
 	return
 }
 
-// serviceWorkload 同名的 Deployment / StatefulSet / DaemonSet，以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）
-func serviceWorkload(snap *cluster.ClusterSnapshot, ns, name string) (*model.ServiceWorkload, map[string]bool) {
-	var kind, k8sKind string
+// serviceWorkload 服务的工作负载（按 ClusterSnapshot.ResolveService 认，链路名与 K8s 名不同也对得上），
+// 以及它名下对象的名字（取事件用：自己、ReplicaSet、Pod）；认不出时都为 nil
+func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.ServiceWorkload, map[string]bool) {
+	target := snap.ResolveService(ns, service)
+	k8sKind, name := target.Kind, target.Workload
+	var kind string
 	var tpl *cluster.PodTemplate
 	var counts convert.WorkloadCounts
-	for i := range snap.Deployments {
-		if d := &snap.Deployments[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
-			kind, k8sKind, tpl, counts = "deployment", "Deployment", &d.Template, convert.DeploymentCounts(d)
+	switch k8sKind {
+	case "Deployment":
+		for i := range snap.Deployments {
+			if d := &snap.Deployments[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
+				kind, tpl, counts = "deployment", &d.Template, convert.DeploymentCounts(d)
+			}
 		}
-	}
-	for i := range snap.StatefulSets {
-		if s := &snap.StatefulSets[i]; kind == "" && s.Summary.Namespace == ns && s.Summary.Name == name {
-			kind, k8sKind, tpl, counts = "statefulset", "StatefulSet", &s.Template, convert.StatefulSetCounts(s)
+	case "StatefulSet":
+		for i := range snap.StatefulSets {
+			if s := &snap.StatefulSets[i]; s.Summary.Namespace == ns && s.Summary.Name == name {
+				kind, tpl, counts = "statefulset", &s.Template, convert.StatefulSetCounts(s)
+			}
 		}
-	}
-	for i := range snap.DaemonSets {
-		if d := &snap.DaemonSets[i]; kind == "" && d.Summary.Namespace == ns && d.Summary.Name == name {
-			kind, k8sKind, tpl, counts = "daemonset", "DaemonSet", &d.Template, convert.DaemonSetCounts(d)
+	case "DaemonSet":
+		for i := range snap.DaemonSets {
+			if d := &snap.DaemonSets[i]; d.Summary.Namespace == ns && d.Summary.Name == name {
+				kind, tpl, counts = "daemonset", &d.Template, convert.DaemonSetCounts(d)
+			}
 		}
 	}
 	if kind == "" {
