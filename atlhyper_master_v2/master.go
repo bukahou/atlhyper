@@ -456,6 +456,7 @@ func NewMaster() (*Master, error) {
 		Changes:   svc,
 		Chains:    svc,
 		Pods:      podMetrics,
+		SLORoutes: svc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})

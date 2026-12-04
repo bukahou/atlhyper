@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/command"
 	slomodel "AtlHyper/model_v3/slo"
@@ -105,7 +106,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
 			Name: "query_slo",
-			Description: "查询入口（ingress）的 SLO：可用性、错误率（百分数）、延迟分位数（P50 / P90 / P99）、RPS。" +
+			Description: "查询入口（ingress）的 SLO：可用性、错误率（百分数）、延迟分位数（P50 / P90 / P99）、RPS、状态码分布；" +
+				"给了域名时还有这个域名合起来的状态码分布，以及 5xx 按后端服务拆开各占多少（定位出错的是哪个后端）。" +
 				"看对外服务质量时用；服务之间的调用质量用 query_traces。",
 			Permission: toolkit.PermSLORead,
 			Refine: func(s *jsonschema.Schema) {
@@ -117,14 +119,14 @@ func observeTools(d Deps) []*toolkit.Tool {
 				}
 				return []toolkit.Ref{{Kind: toolkit.RefIngress, Name: p.Domain}}
 			},
-			Handler: func(_ context.Context, clusterID string, p querySLOParams) (string, error) {
-				return querySLO(d, clusterID, p)
+			Handler: func(ctx context.Context, clusterID string, p querySLOParams) (string, error) {
+				return querySLO(ctx, d, clusterID, p)
 			},
 		}),
 	}
 }
 
-func querySLO(d Deps, clusterID string, p querySLOParams) (string, error) {
+func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (string, error) {
 	window := orDefaultString(p.Window, slomodel.DefaultWindow)
 	snapshot, err := d.Snapshots.GetSnapshot(clusterID)
 	if err != nil {
@@ -138,14 +140,27 @@ func querySLO(d Deps, clusterID string, p querySLOParams) (string, error) {
 	// 窗口数据还没算好（如 Agent 刚启动）时用实时数据，并如实标成 realtime
 	source := otel.SLOIngress
 	label := "realtime（" + window + " 窗口的数据还没有算好）"
+	var windowed []slomodel.IngressSLO
 	if windowData, ok := otel.SLOWindows[window]; ok && windowData != nil {
-		source, label = windowData.Current, window
+		source, label, windowed = windowData.Current, window, windowData.Current
+	}
+
+	// 给了域名时按 SLO 页同一个规则认出背后的后端（路由映射，没有时按快照里的显示名）
+	var keys map[string]bool
+	if p.Domain != "" {
+		var mappings []*model.SLORouteMapping
+		if d.SLORoutes != nil {
+			if mappings, err = d.SLORoutes.GetSLORouteMappingsByDomain(ctx, clusterID, p.Domain); err != nil {
+				return "", fmt.Errorf("读取路由映射失败: %w", err)
+			}
+		}
+		keys = sloview.ServiceKeysForDomain(p.Domain, sloview.IngressForLookup(windowed, otel.SLOIngress), mappings)
 	}
 
 	services := make([]map[string]any, 0, len(source))
 	for i := range source {
 		s := &source[i]
-		if p.Domain != "" && !s.MatchesHost(p.Domain) {
+		if p.Domain != "" && !keys[s.ServiceKey] && !s.MatchesHost(p.Domain) {
 			continue
 		}
 		services = append(services, map[string]any{
@@ -157,12 +172,19 @@ func querySLO(d Deps, clusterID string, p querySLOParams) (string, error) {
 			"p50Ms":       s.P50Ms,
 			"p90Ms":       s.P90Ms,
 			"p99Ms":       s.P99Ms,
+			"statusCodes": s.StatusCodes,
 		})
 		if len(services) == maxSLOServices {
 			break
 		}
 	}
-	return marshal(map[string]any{"window": label, "services": services, "count": len(services)})
+	out := map[string]any{"window": label, "services": services, "count": len(services)}
+	if p.Domain != "" {
+		// 与 SLO 页同一个合并：这个域名合起来的状态码分布，以及 5xx 按后端拆开（各占多少）
+		dist := sloview.LatencyDistribution(p.Domain, source, keys, nil)
+		out["statusCodes"], out["backends"] = dist.StatusCodes, dist.Backends
+	}
+	return marshal(out)
 }
 
 // clipTraces 链路最多留 maxTraces 条
