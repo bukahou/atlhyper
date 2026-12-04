@@ -87,8 +87,8 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
         <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} />
       </ChartCard>
       <ChartCard className="c6" title={c.gc} sub={c.gcSub} value={d.gcPauseP99Ms === null ? undefined : ms(d.gcPauseP99Ms)}>
-        {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 没报才是「没数据」 */}
-        {d.gcPauseP99Ms === null && <div className="empty">{jvm ? c.empty : c.gcNone}</div>}
+        {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
+        {jvm || d.gcPauseP99Ms !== null ? <TimeChart points={pts(d.gcPauseSeries)} format={ms} label={c.gc} empty={c.empty} /> : <div className="empty">{c.gcNone}</div>}
       </ChartCard>
       <PoolsCard pools={d.pools} />
       <SourceCard data={d} />

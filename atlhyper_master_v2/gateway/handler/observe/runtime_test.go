@@ -59,7 +59,8 @@ func TestServiceRuntime_Response(t *testing.T) {
 			{Metric: apm.RuntimePoolUsed, Pool: "orders", Points: pt(10)}, {Metric: apm.RuntimePoolMax, Pool: "orders", Points: pt(10)},
 			{Metric: apm.RuntimePoolPending, Pool: "orders", Points: pt(3)},
 		},
-		Quantiles: []apm.RuntimeQuantile{{Metric: apm.RuntimeGCPause, P95: 3, P99: 8, Count: 5}, {Metric: apm.RuntimePoolWait, Pool: "orders", P95: 900, P99: 1200, Count: 9}},
+		Quantiles:      []apm.RuntimeQuantile{{Metric: apm.RuntimeGCPause, P95: 3, P99: 8, Count: 5}, {Metric: apm.RuntimePoolWait, Pool: "orders", P95: 900, P99: 1200, Count: 9}},
+		QuantileSeries: []apm.RuntimeSeries{{Metric: apm.RuntimeGCPause, Points: pt(8)}},
 	}}
 	rec := serveRuntime(ops, "/api/v2/observe/runtime/shop/checkout?cluster_id=c1&from=2026-12-01T02:00:07Z&to=2026-12-01T03:00:09Z")
 	if rec.Code != http.StatusOK {

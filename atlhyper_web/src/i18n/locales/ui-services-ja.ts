@@ -119,7 +119,7 @@ export const servicesJa: typeof servicesZh = {
       heapSubGo: "Go ランタイムが使用中のメモリ（スタックを除く）、全 Pod の合計",
       heapSubJvm: "JVM ヒープ、全 Pod の合計",
       gc: "ガベージコレクション",
-      gcSub: "1 回の回収でプログラムが止まる時間 · P99（期間全体）",
+      gcSub: "1 回の回収でプログラムが止まる時間 · 曲線は区間ごとの P99、右上は期間全体の P99",
       gcNone: "Go のメトリクス規約には回収停止時間の項目がありません。JVM のみです。",
       empty: "この期間のデータはありません。",
       unitCount: " 個",

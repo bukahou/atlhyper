@@ -5509,9 +5509,11 @@ export interface components {
             heapBytes: components["schemas"]["RuntimePoint"][];
             /**
              * Format: double
-             * @description 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
+             * @description 回收停顿在整段时间里的 P99（只有 JVM 报；Go 的约定没有这一项）
              */
             gcPauseP99Ms: number | null;
+            /** @description 每格回收停顿的 P99（毫秒）；没报时为空数组，这一格没有回收时不出点 */
+            gcPauseSeries: components["schemas"]["RuntimePoint"][];
             pools: components["schemas"]["ServiceRuntimePool"][];
             anomalies: components["schemas"]["RuntimeAnomaly"][];
             /** @description 报了哪些统一名 */

@@ -64,10 +64,12 @@ type ServiceRuntime struct {
 	Goroutines []RuntimePoint `json:"goroutines"`
 	// HeapBytes Go 运行时占用的内存（不含栈）/ JVM 堆
 	HeapBytes []RuntimePoint `json:"heapBytes"`
-	// GCPauseP99Ms 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
-	GCPauseP99Ms *float64             `json:"gcPauseP99Ms"`
-	Pools        []ServiceRuntimePool `json:"pools"`
-	Anomalies    []RuntimeAnomaly     `json:"anomalies"`
+	// GCPauseP99Ms 回收停顿在整段时间里的 P99（只有 JVM 报；Go 的约定没有这一项）
+	GCPauseP99Ms *float64 `json:"gcPauseP99Ms"`
+	// GCPauseSeries 每格回收停顿的 P99（毫秒）；没报时为空数组，这一格没有回收时不出点
+	GCPauseSeries []RuntimePoint       `json:"gcPauseSeries"`
+	Pools         []ServiceRuntimePool `json:"pools"`
+	Anomalies     []RuntimeAnomaly     `json:"anomalies"`
 	// Metrics 报了哪些统一名（「有哪些」）
 	Metrics []string `json:"metrics"`
 	// Insight 顶上那句结论（代码 + 参数）；没接入时为 null

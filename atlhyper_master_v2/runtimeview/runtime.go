@@ -53,7 +53,7 @@ func Build(data *apm.RuntimeData, totalPods int, from, to time.Time) *model.Serv
 	out := &model.ServiceRuntime{
 		From: from.UTC().Format(time.RFC3339), To: to.UTC().Format(time.RFC3339),
 		Pods: model.RuntimePods{Total: totalPods}, Goroutines: []model.RuntimePoint{}, HeapBytes: []model.RuntimePoint{},
-		Pools: []model.ServiceRuntimePool{}, Anomalies: []model.RuntimeAnomaly{}, Metrics: []string{},
+		GCPauseSeries: []model.RuntimePoint{}, Pools: []model.ServiceRuntimePool{}, Anomalies: []model.RuntimeAnomaly{}, Metrics: []string{},
 	}
 	if data == nil || (len(data.Series) == 0 && len(data.Quantiles) == 0) {
 		out.Reason = model.RuntimeNoMetrics
@@ -96,6 +96,11 @@ func Build(data *apm.RuntimeData, totalPods int, from, to time.Time) *model.Serv
 			if pools[q.Pool] == nil {
 				pools[q.Pool] = map[string]*apm.RuntimeSeries{}
 			}
+		}
+	}
+	for i := range data.QuantileSeries {
+		if s := &data.QuantileSeries[i]; s.Metric == apm.RuntimeGCPause {
+			out.GCPauseSeries = points(s)
 		}
 	}
 	for name, ser := range pools {

@@ -119,3 +119,24 @@ func TestBuild_Truncated(t *testing.T) {
 		t.Errorf("没截断时为 null：%v", *r.TruncatedFrom)
 	}
 }
+
+// JVM 的回收停顿：右上角是整段时间的 P99，卡片里画每格的 P99；Go 没有这一项，曲线是空数组
+func TestBuild_GCPauseSeries(t *testing.T) {
+	jvm := &apm.RuntimeData{
+		StepSeconds: 60, Language: apm.RuntimeLangJVM, Pods: []string{"p1"},
+		Series:         []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 40, 41)},
+		Quantiles:      []apm.RuntimeQuantile{{Metric: apm.RuntimeGCPause, P95: 8, P99: 12, Count: 300}},
+		QuantileSeries: []apm.RuntimeSeries{series(apm.RuntimeGCPause, "", 9, 12)},
+	}
+	r := Build(jvm, 1, t0, t0.Add(time.Hour))
+	if r.GCPauseP99Ms == nil || *r.GCPauseP99Ms != 12 {
+		t.Fatalf("整段时间的 P99：%v", r.GCPauseP99Ms)
+	}
+	if len(r.GCPauseSeries) != 2 || r.GCPauseSeries[1].Value != 12 || r.GCPauseSeries[0].At != t0.Format(time.RFC3339) {
+		t.Errorf("每格的 P99：%+v", r.GCPauseSeries)
+	}
+	goSvc := Build(&apm.RuntimeData{Language: apm.RuntimeLangGo, Series: []apm.RuntimeSeries{series(apm.RuntimeGoroutines, "", 40)}}, 1, t0, t0.Add(time.Hour))
+	if goSvc.GCPauseSeries == nil || len(goSvc.GCPauseSeries) != 0 {
+		t.Errorf("Go 没有这一项：%+v", goSvc.GCPauseSeries)
+	}
+}
