@@ -2,7 +2,12 @@
 // GitHub 集成模块 — 类型定义
 package github
 
-import "time"
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"time"
+)
 
 // ConnectionStatus GitHub 连接状态
 type ConnectionStatus struct {
@@ -41,6 +46,23 @@ type Commit struct {
 type CommitRange struct {
 	Commits   []Commit
 	Truncated bool
+}
+
+// APIError GitHub API 回了非 200（调用方按 StatusCode 判断，⛔ 不比较文案）
+type APIError struct {
+	Path       string
+	StatusCode int
+	Body       string
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("GitHub API %s: %d %s", e.Path, e.StatusCode, e.Body)
+}
+
+// IsNotFound GitHub 说没有这个东西（仓库、提交、分支）
+func IsNotFound(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && e.StatusCode == http.StatusNotFound
 }
 
 // CodeSearchResult 代码搜索结果

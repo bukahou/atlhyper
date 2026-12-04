@@ -32,15 +32,19 @@ func TestShaOfImage(t *testing.T) {
 }
 
 type fakeGitHub struct {
-	compared [][2]string
-	ranged   int
-	fail     bool
+	compared   [][2]string
+	ranged     int
+	fail       bool  // 比较与按时间列都失败
+	compareErr error // 只有比较失败
 }
 
 func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*github.CommitRange, error) {
 	f.compared = append(f.compared, [2]string{base, head})
 	if f.fail {
 		return nil, errors.New("boom")
+	}
+	if f.compareErr != nil {
+		return nil, f.compareErr
 	}
 	return &github.CommitRange{Commits: []github.Commit{
 		{SHA: "1111111aaaa", Message: "修 A\n\n细节", Author: "alice", Date: time.Date(2026, 12, 3, 1, 0, 0, 0, time.UTC), URL: "https://github.example/c/1"},
@@ -50,6 +54,9 @@ func (f *fakeGitHub) CompareCommits(_ context.Context, _, base, head string) (*g
 
 func (f *fakeGitHub) ListCommitsInRange(context.Context, string, string, time.Time, time.Time, int) ([]github.Commit, error) {
 	f.ranged++
+	if f.fail {
+		return nil, errors.New("boom")
+	}
 	return []github.Commit{{SHA: "3333333cccc", Message: "随手改", Author: "carol", Date: time.Date(2026, 12, 3, 3, 0, 0, 0, time.UTC)}}, nil
 }
 
@@ -160,5 +167,45 @@ func TestChanges_None(t *testing.T) {
 	}
 	if _, err := s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: window.From, To: window.From.Add(8 * 24 * time.Hour)}); !errors.Is(err, ErrInvalidQuery) {
 		t.Errorf("时间段太长要拒绝：%v", err)
+	}
+}
+
+// 标签末尾是日期这类纯数字：形状像提交号，仓库里却没有（GitHub 回 404）。按「标签里没有提交号」处理，退回按时间列
+func TestChanges_NumericTagFallsBackToTimeWindow(t *testing.T) {
+	s, gh, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:20261203", "team/web:20261204"))
+	gh.compareErr = &github.APIError{Path: "/repos/team/web/compare/20261203...20261204", StatusCode: 404}
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || got.Reason != "" || len(got.Commits) != 1 || gh.ranged != 1 || len(got.Releases) != 0 {
+		t.Errorf("退回按时间：%+v %v", got, err)
+	}
+
+	// 只看这一次发布：说清标签里没有提交号，不说 GitHub 出错
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:20261203", "team/web:20261204"))
+	gh.compareErr = &github.APIError{StatusCode: 404}
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	got, err = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if err != nil || got.Method != model.CodeNone || got.Reason != model.CodeNoCommitInTag || gh.ranged != 0 {
+		t.Errorf("只看这次发布：%+v %v", got, err)
+	}
+}
+
+// 比较出错（不是 404，如 GitHub 暂时 5xx）：不整张卡写「出错」，退回按时间列；按时间也失败才说 GitHub 出错
+func TestChanges_CompareErrorFallsBackToTimeWindow(t *testing.T) {
+	s, gh, _ := setup(
+		rollout("2026-12-03T05:00:00Z", "team/web:dev-bbbbbbb", "team/web:dev-ccccccc"),
+		rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"),
+	)
+	gh.compareErr = &github.APIError{StatusCode: 502}
+	got, err := s.Changes(context.Background(), window)
+	if err != nil || got.Method != model.CodeByTimeWindow || len(got.Releases) != 0 || len(got.Commits) != 1 {
+		t.Errorf("比较失败退回按时间：%+v %v", got, err)
+	}
+
+	s, gh, _ = setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
+	gh.compareErr = &github.APIError{StatusCode: 502}
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	got, _ = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if got.Method != model.CodeNone || got.Reason != model.CodeGitHubFailed {
+		t.Errorf("只看这次发布、GitHub 出错：%+v", got)
 	}
 }

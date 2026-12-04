@@ -43,7 +43,7 @@ func (c *clientImpl) apiGet(ctx context.Context, path string) ([]byte, error) {
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("GitHub API %s: %d %s", path, resp.StatusCode, string(body))
+		return nil, &APIError{Path: path, StatusCode: resp.StatusCode, Body: string(body)}
 	}
 
 	return body, nil
