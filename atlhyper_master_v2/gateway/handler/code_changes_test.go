@@ -1,15 +1,19 @@
 package handler
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 )
 
 type fakeCodeChanges struct{ q codechanges.Query }
@@ -102,5 +106,32 @@ func TestCodeChanges_ReleaseOnly(t *testing.T) {
 				t.Errorf("ReleaseOnly = %v，应为 %v", f.q.ReleaseOnly, tc.want)
 			}
 		})
+	}
+}
+
+type failingCodeChanges struct{ err error }
+
+func (f failingCodeChanges) Changes(context.Context, codechanges.Query) (*model.CodeChanges, error) {
+	return nil, f.err
+}
+
+// 内部出错：响应只给一句说明（带 internal），原因记进日志
+func TestCodeChanges_InternalErrorIsLogged(t *testing.T) {
+	var buf bytes.Buffer
+	logger.Init(logger.Config{Output: &buf})
+	t.Cleanup(func() { logger.Init(logger.Config{}) })
+
+	rec := httptest.NewRecorder()
+	h := NewCodeChangesHandler(failingCodeChanges{err: errors.New("读仓库对应关系: placeholder-db-locked")})
+	h.Changes(rec, httptest.NewRequest(http.MethodGet, "/api/v2/code/changes?cluster_id=c1&namespace=shop&service=web", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var body ViewError
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Code != CodeInternal || strings.Contains(rec.Body.String(), "placeholder-db-locked") {
+		t.Errorf("响应应只有说明与 internal：%s", rec.Body)
+	}
+	if !strings.Contains(buf.String(), "placeholder-db-locked") {
+		t.Errorf("原因应记进日志：%q", buf.String())
 	}
 }
