@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -234,6 +235,11 @@ func BuildTimelineView(timeline []*aiops.IncidentTimeline) []aiops.IncidentTimel
 	return items
 }
 
+// TimelineItemOf 库里的一条时间线 → 展示记录（与 BuildTimelineView 同一套读法；检测记录不合并，原文在 Detail）
+func TimelineItemOf(row *database.AIOpsIncidentTimeline) aiops.IncidentTimelineItem {
+	return timelineItem(toAIOpsTimeline([]*database.AIOpsIncidentTimeline{row})[0])
+}
+
 func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	item := aiops.IncidentTimelineItem{At: t.Timestamp, Risk: parseTimelineRisk(t.Detail)}
 	switch {
@@ -256,6 +262,19 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
+	case slices.Contains(aiops.TimelinePlanKinds, t.EventType):
+		var d aiops.PlanStepDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
+		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
+		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code,
+			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem}
+		if item.Plan.Auto {
+			item.Actor = "" // 不是人批准的：不当操作人
+		}
 	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
 		var d aiops.OwnerChangeDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
@@ -304,17 +323,15 @@ func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.Risk
 }
 
 // RecordActivity 事件进行中（两次状态变化之间）的一轮记录：
-// 成员表跟上当前成员与领头（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// 成员表跟上当前成员（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// rootCause 是状态机记下的源头（⛔ 不取本轮的领头：滚动出来的新 Pod 会成为领头，但它不是源头）。
 // 没有本地信号的成员（风险来自依赖传播）不记证据
-func (s *Store) RecordActivity(ctx context.Context, incidentID string, risk *aiops.SubjectRisk, at time.Time) {
+func (s *Store) RecordActivity(ctx context.Context, incidentID, rootCause string, risk *aiops.SubjectRisk, at time.Time) {
 	if risk == nil || len(risk.Members) == 0 {
 		return
 	}
-	lead := aiops.IncidentTransition{IncidentID: incidentID}
-	if risk.Lead != nil {
-		lead.RootCause = risk.Lead.EntityKey
-	}
-	writes := append(s.leadWrites(lead, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
+	source := aiops.IncidentTransition{IncidentID: incidentID, RootCause: rootCause}
+	writes := append(s.leadWrites(source, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
 	s.submit(ctx, writes...)
 }
 

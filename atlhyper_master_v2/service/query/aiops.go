@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -163,6 +164,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		return fmt.Errorf("读事件的处理人: %w", err)
 	}
 	now := time.Now()
+	var recovered []*aiops.Incident // 没人认领就恢复了的：再看有没有达标的方案
 	for _, inc := range list {
 		active := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 		if o, ok := owners[inc.ID]; ok {
@@ -172,6 +174,7 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		}
 		if !active {
 			inc.OwnerStatus = aiops.OwnerSelfRecovered
+			recovered = append(recovered, inc)
 			continue
 		}
 		inc.OwnerStatus = aiops.OwnerUnclaimed
@@ -185,6 +188,43 @@ func (q *AIOpsQuery) withOwners(ctx context.Context, list []*aiops.Incident) err
 		if !first.IsZero() {
 			w := int64(now.Sub(first).Seconds())
 			inc.WaitingSeconds = &w
+		}
+	}
+	return q.withPlanRecovery(ctx, recovered)
+}
+
+// withPlanRecovery 没人认领就恢复了的事件里，有达标的方案的改成「按方案恢复」，带上几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 自己执行的
+func (q *AIOpsQuery) withPlanRecovery(ctx context.Context, recovered []*aiops.Incident) error {
+	if q.plans == nil || len(recovered) == 0 {
+		return nil
+	}
+	ids := make([]string, len(recovered))
+	for i, inc := range recovered {
+		ids[i] = inc.ID
+	}
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: ids, Statuses: []string{model.PlanSucceeded}, Limit: 1000})
+	if err != nil {
+		return fmt.Errorf("读事件的方案: %w", err)
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].ApprovedAt.Before(rows[j].ApprovedAt) })
+	byIncident := map[string]*aiops.IncidentPlanRecovery{}
+	for _, r := range rows {
+		rec := byIncident[r.IncidentID]
+		if rec == nil {
+			rec = &aiops.IncidentPlanRecovery{ApprovedBy: []string{}}
+			byIncident[r.IncidentID] = rec
+		}
+		rec.Plans++
+		switch {
+		case r.ApprovedBy == model.PlanActorSystem:
+			rec.Auto = true
+		case r.ApprovedBy != "" && !slices.Contains(rec.ApprovedBy, r.ApprovedBy):
+			rec.ApprovedBy = append(rec.ApprovedBy, r.ApprovedBy)
+		}
+	}
+	for _, inc := range recovered {
+		if rec, ok := byIncident[inc.ID]; ok {
+			inc.OwnerStatus, inc.PlanRecovery = aiops.OwnerPlanRecovered, rec
 		}
 	}
 	return nil
@@ -313,6 +353,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if err != nil {
 		return nil, nil, "", err
 	}
+	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
+	detail, disagree := chain.SourceDetail(detail, signals)
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
@@ -329,9 +371,11 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.PreferHosts(c, snap, hosts)
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
+		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
+	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)

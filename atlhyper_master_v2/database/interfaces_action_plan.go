@@ -45,8 +45,10 @@ type ActionPlanStep struct {
 type ActionPlanQuery struct {
 	ClusterID  string
 	IncidentID string
-	Statuses   []string
-	Limit      int
+	// IncidentIDs 挂在这几起事件之一上（与 IncidentID 同时给时两条都要满足）
+	IncidentIDs []string
+	Statuses    []string
+	Limit       int
 }
 
 // ActionPlanStepQuery 按时间窗取方案步骤的条件（变更时间线用）；TargetKey 空 = 不限；时间窗左闭右开

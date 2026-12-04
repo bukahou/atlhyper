@@ -92,7 +92,7 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 	writes := []pendingWrite{
 		{"创建事件 " + id, func(ctx context.Context) error { return s.repo.CreateIncident(ctx, inc) }},
 	}
-	writes = append(writes, s.memberWrites(id, risk)...)
+	writes = append(writes, s.memberWrites(id, t.RootCause, risk)...)
 	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineStateChange, t.RootCause, "状态变更: healthy → warning"))
 	writes = append(writes, s.leadSignalWrites(id, t.At, risk)...)
 
@@ -234,7 +234,7 @@ func (s *Store) peakRiskWrite(t aiops.IncidentTransition) pendingWrite {
 	}}
 }
 
-// leadWrites 风险抬升类变化共有的两步：事件的根因跟到当前领头、成员写入实体表
+// leadWrites 风险抬升类变化共有的两步：事件的根因写成变化里的源头（由状态机定）、成员写入实体表
 func (s *Store) leadWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) []pendingWrite {
 	var writes []pendingWrite
 	if t.RootCause != "" {
@@ -242,7 +242,7 @@ func (s *Store) leadWrites(t aiops.IncidentTransition, risk *aiops.SubjectRisk) 
 			return s.repo.UpdateRootCause(ctx, t.IncidentID, t.RootCause)
 		}})
 	}
-	return append(writes, s.memberWrites(t.IncidentID, risk)...)
+	return append(writes, s.memberWrites(t.IncidentID, t.RootCause, risk)...)
 }
 
 // leadSignalWrites 一条「异常检测」时间线：写明领头实体由哪些信号推动
@@ -254,21 +254,18 @@ func (s *Store) leadSignalWrites(incidentID string, at time.Time, risk *aiops.Su
 	return append([]pendingWrite{s.signalTimelineWrite(incidentID, at, risk.Lead)}, s.memberSignalWrites(incidentID, risk.Members, at)...)
 }
 
-// memberWrites 把本轮有风险的成员写进事件实体表：领头为 root_cause，其余为 affected。
+// memberWrites 把本轮有风险的成员写进事件实体表：源头（rootCause，由状态机定）为 root_cause，其余为 affected。
 //
 // 已在表里的成员更新为本轮的风险值，新出现的成员补进去，不在本轮的成员保留原样；
-// 之前的领头若已不是领头（Pod 重建换了名字等），降为 affected，表里始终只有一个 root_cause。
+// 原来的 root_cause 若已不是源头，降为 affected，表里始终只有一个 root_cause。
 //
 // 成员的值在这里就拷贝下来：写入可能被推迟重试，届时评分器里的对象已是下一轮的了。
-func (s *Store) memberWrites(incidentID string, risk *aiops.SubjectRisk) []pendingWrite {
+func (s *Store) memberWrites(incidentID, rootCause string, risk *aiops.SubjectRisk) []pendingWrite {
 	if risk == nil || len(risk.Members) == 0 {
 		return nil
 	}
 
-	leadEntity := ""
-	if risk.Lead != nil && risk.Lead.RFinal > 0 {
-		leadEntity = risk.Lead.EntityKey
-	}
+	leadEntity := rootCause
 	members := make([]*database.AIOpsIncidentEntity, len(risk.Members))
 	for i, member := range risk.Members {
 		role := roleAffected

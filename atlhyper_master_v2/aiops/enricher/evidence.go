@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -32,6 +33,7 @@ type incidentEvidence struct {
 	events        []*database.ClusterEvent // 事件窗口内的持久化 event（已排序、已限量）
 	eventsFailed  bool
 	concurrent    []*database.AIOpsIncident // 同时段其他事件
+	plans         []*model.ActionPlan       // 挂在这起事件上的方案（谁批准、改了什么、结果）
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -52,6 +54,11 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	if err != nil {
 		return nil, fmt.Errorf("查询时间线失败: %w", err)
 	}
+	if signals, err := e.incidentRepo.GetSignals(ctx, incidentID); err != nil {
+		log.Warn("读事件证据失败，根因实体按库里记的写", "incident", incidentID, "err", err)
+	} else {
+		entities = withSourceRole(entities, incident.RootCause, signals)
+	}
 
 	ev := &incidentEvidence{incident: incident, entities: entities, timeline: timeline, location: e.location}
 
@@ -71,6 +78,13 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.events, ev.eventsFailed = collectWindowEvents(ctx, e.events, incident.ClusterID, entities, from, to)
 	}
 	ev.concurrent = e.collectConcurrent(ctx, incident)
+	if e.planSource != nil {
+		plans, err := e.planSource.List(ctx, incident.ClusterID, incidentID)
+		if err != nil {
+			log.Warn("读事件的方案失败，上下文里没有方案", "incident", incidentID, "err", err)
+		}
+		ev.plans = plans
+	}
 
 	if e.store != nil && incident.ClusterID != "" {
 		if snap, err := e.store.GetSnapshot(incident.ClusterID); err == nil {
@@ -138,6 +152,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
 
 	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
+	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {

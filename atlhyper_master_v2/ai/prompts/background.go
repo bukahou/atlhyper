@@ -26,6 +26,8 @@ type IncidentPromptContext struct {
 	K8sEvents string
 	// 开始时间前后 15 分钟内同集群的其他事件（用于识别共同依赖）
 	ConcurrentIncidents string
+	// 挂在这起事件上的方案：谁批准、改了什么、经过与结果
+	Plans string
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -107,6 +109,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.ConcurrentIncidents != "" {
 		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents
+	}
+	if ctx.Plans != "" {
+		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans
 	}
 	return content
 }

@@ -379,7 +379,10 @@ type StateMachineEntry struct {
 	PeakRisk        float64 `json:"peakRisk"`        // 事件至今的最高风险
 	Severity        string  `json:"severity"`        // 峰值严重度，只升不降
 	Recurrence      int     `json:"recurrence"`      // 复发次数
-	RootCause       string  `json:"rootCause"`       // 最近一次风险抬升时的领头实体
+	// RootCause 事件的根因实体（故障链的源头）：建事件时的领头；之后只有开始出问题更早的成员成了领头才换
+	RootCause string `json:"rootCause"`
+	// RootOnset 源头开始出问题的时刻（Unix 秒，取风险评分器记下的首次异常）；0 = 不知道（此时源头不换）
+	RootOnset int64 `json:"rootOnset,omitempty"`
 	// OccurrenceTimes 近 24 小时内每次「发生」的时刻（Unix 秒）：建事件 + 每次复发
 	OccurrenceTimes []int64 `json:"occurrenceTimes,omitempty"`
 	// GoneSince 主体从评估里消失（对象已删除）的起始时刻（Unix 秒），0 = 本轮还在。
@@ -422,7 +425,7 @@ type IncidentTransition struct {
 	IncidentID      string
 	ClusterID       string
 	SubjectKey      string
-	RootCause       string   // 领头实体
+	RootCause       string   // 根因实体（故障链的源头，由状态机定）
 	Members         []string // 本轮有风险的成员实体键
 	FromState       EntityState
 	ToState         EntityState
@@ -484,7 +487,7 @@ type Incident struct {
 	// SubjectNamespace / SubjectName 由 Subject 解析，页面直接显示；集群级对象（节点）的命名空间为空串
 	SubjectNamespace string  `json:"subjectNamespace"`
 	SubjectName      string  `json:"subjectName"`
-	RootCause        string  `json:"rootCause"` // 领头实体：主体的成员里风险最高的
+	RootCause        string  `json:"rootCause"` // 根因实体（故障链的源头）：建事件时风险最高的成员；之后只有开始出问题更早的成员才取代它
 	PeakRisk         float64 `json:"peakRisk"`
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
 	PeakRiskLevel string     `json:"peakRiskLevel"`
@@ -512,8 +515,11 @@ type Incident struct {
 
 	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
 	Owner *IncidentOwner `json:"owner"`
-	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了（查询层补；没接处理流程时不给）
+	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
+	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了（查询层补；没接处理流程时不给）
 	OwnerStatus string `json:"ownerStatus,omitempty"`
+	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
+	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 }
@@ -522,8 +528,16 @@ type Incident struct {
 const (
 	OwnerClaimed       = "claimed"
 	OwnerUnclaimed     = "unclaimed"
+	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
 )
+
+// IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的
+type IncidentPlanRecovery struct {
+	Plans      int      `json:"plans"`
+	ApprovedBy []string `json:"approvedBy"`
+	Auto       bool     `json:"auto"`
+}
 
 // IncidentOwner 事件的处理人
 type IncidentOwner struct {
@@ -582,7 +596,27 @@ const (
 	TimelineReleased  = "released"
 	// TimelineConditionMatched 告警条件并入；Detail 为 ConditionMatchDetail 的 JSON
 	TimelineConditionMatched = "condition_matched"
+	// 方案的几步（方案模块写；实体键是改动的对象，Detail 是 PlanStepDetail 的 JSON）
+	TimelinePlanApproved       = "plan_approved"        // 批准并开始执行（AtlHyper 按白名单自己执行的，批准人为 atlhyper）
+	TimelinePlanExecuted       = "plan_executed"        // 执行完成，开始观察
+	TimelinePlanSucceeded      = "plan_succeeded"       // 观察期满，达标，改动保留
+	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
+	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
+	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
 )
+
+// TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
+var TimelinePlanKinds = []string{
+	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
+}
+
+// PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）
+type PlanStepDetail struct {
+	PlanID string `json:"planId"`
+	Change string `json:"change"`          // 改动类型（scale / update_image / restart / set_resources / rollback_image）
+	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）
+	Code   string `json:"code,omitempty"`  // 结果的说明代码（如 criteria_met、command_failed）；没有为空
+}
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
 const (
@@ -678,7 +712,7 @@ type IncidentMember struct {
 	Name       string  `json:"name"`
 	Role       string  `json:"role"`
 	RFinal     float64 `json:"rFinal"`  // 0–100
-	IsLead     bool    `json:"isLead"`  // 风险最高的成员（事件的 root_cause）
+	IsLead     bool    `json:"isLead"`  // 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
 	Status     string  `json:"status"`
 	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串
@@ -736,6 +770,19 @@ type IncidentTimelineItem struct {
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
+	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
+	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
+}
+
+// IncidentTimelinePlan 方案那几条时间线展示记录的内容
+type IncidentTimelinePlan struct {
+	ID        string `json:"id"`
+	Change    string `json:"change"`    // 改动类型
+	Namespace string `json:"namespace"` // 改动的对象：命名空间与名字
+	Name      string `json:"name"`
+	Code      string `json:"code"` // 结果的说明代码；没有为空串
+	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
+	Auto bool `json:"auto"`
 }
 
 // IncidentStats 事件统计

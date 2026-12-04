@@ -45,6 +45,12 @@ func (d *actionPlanDialect) List(q database.ActionPlanQuery) (string, []any) {
 	if q.IncidentID != "" {
 		conds, args = append(conds, "incident_id = ?"), append(args, q.IncidentID)
 	}
+	if len(q.IncidentIDs) > 0 {
+		conds = append(conds, "incident_id IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.IncidentIDs)), ",")+")")
+		for _, id := range q.IncidentIDs {
+			args = append(args, id)
+		}
+	}
 	if len(q.Statuses) > 0 {
 		conds = append(conds, "status IN ("+strings.TrimSuffix(strings.Repeat("?,", len(q.Statuses)), ",")+")")
 		for _, s := range q.Statuses {

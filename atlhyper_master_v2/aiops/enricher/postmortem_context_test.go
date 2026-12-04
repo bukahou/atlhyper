@@ -1,0 +1,121 @@
+package enricher
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// recordingPostmortemAI 记下起草复盘时发给 Analyze 的请求，并交一份合格的稿
+type recordingPostmortemAI struct {
+	*mockAIService
+	req *ai.AnalyzeRequest
+}
+
+func (r *recordingPostmortemAI) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
+	r.req = req
+	good := `{"sections":{"summary":"s","impact":"i","rootCause":"r","recovery":"v","improvements":[]},"actionItems":[]}`
+	if _, err := req.Finish.Call(ctx, req.ClusterID, allowAll, []byte(good)); err != nil {
+		return nil, err
+	}
+	return &ai.AnalyzeResult{Finished: true, ProviderName: "p", Model: "m"}, nil
+}
+
+type staticPlans []*model.ActionPlan
+
+func (p staticPlans) List(context.Context, string, string) ([]*model.ActionPlan, error) {
+	return p, nil
+}
+
+const (
+	sandboxOld = "atlhyper-dev/pod/plan-sandbox-b56f49589-4lhhm"
+	sandboxNew = "atlhyper-dev/pod/plan-sandbox-5ff8866974-8w5dz"
+	sandboxDep = "atlhyper-dev/deployment/plan-sandbox"
+)
+
+// 方案链路真跑后的一起事件：库里的根因是滚动出来的新 Pod（改版前的旧数据），时间线里有方案的三步
+func sandboxIncident() *mockIncidentRepo {
+	t0 := time.Date(2026, 12, 4, 11, 39, 42, 0, time.UTC)
+	row := func(offset time.Duration, kind, entity, detail string) *database.AIOpsIncidentTimeline {
+		return &database.AIOpsIncidentTimeline{IncidentID: "inc-1", Timestamp: t0.Add(offset), EventType: kind, EntityKey: entity, Detail: detail}
+	}
+	return &mockIncidentRepo{
+		incident: &database.AIOpsIncident{ID: "inc-1", ClusterID: "c1", State: "recovery", Severity: "critical", Subject: sandboxDep,
+			RootCause: sandboxNew, PeakRisk: 0.9, StartedAt: t0, DurationS: 11000, CreatedAt: t0.Add(2 * time.Minute)},
+		entities: []*database.AIOpsIncidentEntity{
+			{IncidentID: "inc-1", EntityKey: sandboxNew, EntityType: "pod", RLocal: 0.85, RFinal: 0.6, Role: "root_cause"},
+			{IncidentID: "inc-1", EntityKey: sandboxOld, EntityType: "pod", RLocal: 0.95, RFinal: 0.83, Role: "affected"},
+		},
+		signals: []*database.AIOpsIncidentSignal{
+			{IncidentID: "inc-1", EntityKey: sandboxOld, Metric: "container_anomaly", FirstSeen: t0.Add(2 * time.Minute)},
+			{IncidentID: "inc-1", EntityKey: sandboxNew, Metric: "is_running", FirstSeen: t0.Add(3*time.Hour + 14*time.Minute)},
+		},
+		timeline: []*database.AIOpsIncidentTimeline{
+			row(2*time.Minute, aiops.TimelineStateChange, sandboxOld, "状态变更: healthy → warning"),
+			row(2*time.Minute, aiops.TimelineAnomalyDetected, sandboxOld, "容器异常: 容器 web: CrashLoopBackOff"),
+			row(7*time.Minute, aiops.TimelineStateChange, sandboxOld, "状态变更 → incident (风险 88)"),
+			row(9*time.Minute, aiops.TimelineSeverityRaised, sandboxOld, "严重度升高 → critical (风险 90)"),
+			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanApproved, sandboxDep, `{"planId":"plan-1","change":"set_resources","actor":"bukahou"}`),
+			row(2*time.Hour+53*time.Minute, aiops.TimelinePlanExecuted, sandboxDep, `{"planId":"plan-1","change":"set_resources"}`),
+			row(3*time.Hour+3*time.Minute, aiops.TimelineRecoveryStarted, sandboxOld, "状态变更 → recovery (风险 0)"),
+			row(3*time.Hour+3*time.Minute, aiops.TimelinePlanSucceeded, sandboxDep, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
+		},
+		listed: []*database.AIOpsIncident{
+			{ID: "inc-2", ClusterID: "c1", State: "incident", RootCause: "atlhyper-dev/pod/plan-sandbox-sts-0", PeakRisk: 0.94, StartedAt: t0},
+		},
+	}
+}
+
+func sandboxPlans() staticPlans {
+	return staticPlans{{
+		ID: "plan-1", IncidentID: "inc-1", Title: "把内存上限从 16Mi 调到 64Mi", Status: model.PlanSucceeded, ApprovedBy: "bukahou",
+		ApprovedAt: "2026-12-04T14:32:50Z", WatchSeconds: 600,
+		Change: model.PlanChange{Kind: model.ChangeSetResources, Target: model.PlanTarget{Kind: "Deployment", Namespace: "atlhyper-dev", Name: "plan-sandbox"},
+			Container: "web", Requests: map[string]string{"memory": "32Mi"}, Limits: map[string]string{"memory": "64Mi"}},
+		Steps: []model.PlanStep{
+			{At: "2026-12-04T14:32:50Z", Status: model.PlanExecuting, Actor: "bukahou"},
+			{At: "2026-12-04T14:32:51Z", Status: model.PlanWatching, Actor: "atlhyper"},
+			{At: "2026-12-04T14:42:51Z", Status: model.PlanSucceeded, Actor: "atlhyper", Code: model.PlanCodeCriteriaMet},
+		},
+	}}
+}
+
+// 起草复盘交给模型的上下文：方案的批准、执行、达标写成话；状态、严重度、同时段事件、调查结论都不带代码名、实体键与 JSON；
+// 根因实体按源头的判断（最早出问题的旧 Pod，不是滚动出来的新 Pod）
+func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
+	repo := sandboxIncident()
+	aiSvc := &recordingPostmortemAI{mockAIService: newMockAIService("")}
+	e := NewEnricher(repo, &historyReportRepo{earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
+	e.SetPlanSource(sandboxPlans())
+	e.SetTimeZone(time.FixedZone("JST", 9*3600))
+	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}); err != nil {
+		t.Fatal(err)
+	}
+	prompt := aiSvc.req.UserPrompt
+	for _, want := range []string{
+		"升级为事件中", "严重度升到 严重", "风险回落，进入恢复观察",
+		"bukahou 批准了方案", "执行完成，开始观察", "观察期满，达标，改动保留",
+		"Pod atlhyper-dev/plan-sandbox-b56f49589-4lhhm（角色：根因）",
+		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "12-04 23:32 bukahou 批准",
+		"根因：内存上限 16Mi 不够（把握 88%）", "还不确定：定时占内存的命令像是故意的（启动 20 秒后每 30 秒执行一次）",
+		"Pod atlhyper-dev/plan-sandbox-sts-0", "进行中",
+	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("上下文里应有 %q", want)
+		}
+	}
+	for _, bad := range []string{
+		"→ incident", "healthy", "critical", "(风险", `"confidence"`, `"statement"`, `"planId"`, "plan_approved", "set_resources",
+		"atlhyper-dev/pod/", "atlhyper-dev/deployment/", "| incident",
+	} {
+		if strings.Contains(prompt, bad) {
+			t.Errorf("上下文里不该有 %q", bad)
+		}
+	}
+}

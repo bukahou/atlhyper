@@ -56,6 +56,12 @@ func TestActionPlans(t *testing.T) {
 	if list, _ := db.ActionPlans.List(ctx, database.ActionPlanQuery{IncidentID: "inc-2"}); len(list) != 0 {
 		t.Errorf("别的事件：%d", len(list))
 	}
+	if list, _ := db.ActionPlans.List(ctx, database.ActionPlanQuery{IncidentIDs: []string{"inc-2", "inc-1"}, Statuses: []string{"executing"}}); len(list) != 1 {
+		t.Errorf("挂在几起事件之一上：%d", len(list))
+	}
+	if list, _ := db.ActionPlans.List(ctx, database.ActionPlanQuery{IncidentIDs: []string{"inc-2", "inc-3"}}); len(list) != 0 {
+		t.Errorf("几起都不是：%d", len(list))
+	}
 }
 
 // 两个方案同一对象：第一个迁到进行中后，第二个再迁到进行中由数据库约束挡下（并发批准的兜底）

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测。
+ * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测；认领转交与方案的几步写成谁做了什么。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -10,6 +10,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
+import { planTimelineText } from "@/ui/incidents/owner-text";
 
 export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -17,6 +18,9 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const sev = t.aiops.severityLevel as Record<string, string>;
   const now = useNow(60_000);
   const owner = t.ui.incidents.owner.timeline;
+  const planCopy = t.ui.incidents.owner.planTimeline;
+  const planCodes = t.ui.incidents.plans.codes;
+  const changeNames = t.ui.resources.change.planChange;
   const items = detail.timelineView;
   return (
     <Card title={d.timelineTitle} className="c12">
@@ -30,12 +34,16 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
             if (x.kind === "condition_matched" && x.severity) extra.push(fillTemplate(d.timelineSeverity, { severity: sev[x.severity] ?? x.severity }));
             if (x.risk !== null && x.risk !== undefined) extra.push(fillTemplate(d.timelineRisk, { risk: Math.round(x.risk) }));
             if (x.kind === "anomaly" && x.count) extra.push(fillTemplate(d.timelineAnomalyMerged, { count: x.count, first: shortDateTime(x.firstAt, now), last: shortDateTime(x.lastAt, now) }));
+            if (x.plan?.code && planCodes[x.plan.code]) extra.push(planCodes[x.plan.code]);
+            const planText = planTimelineText(x, planCopy, changeNames, t.ui.incidents.owner.someone);
             return (
               <li key={`${x.at}-${x.kind}-${i}`}>
                 <time>{shortDateTime(x.at, now)}</time>
-                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : ""}`} />
+                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : planText ? " acc" : ""}`} />
                 <span>
-                  {owner[x.kind]
+                  {planText
+                    ? planText
+                    : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "condition_matched" && x.condition
                       ? fill(d.timelineConditionMatched, { condition: x.condition })

@@ -100,7 +100,14 @@ export type IncidentTimelineKind =
   | "handed_off"
   | "released"
   /** 告警条件命中了这起事件的对象，并进来（条件名在 condition，严重度在 severity） */
-  | "condition_matched";
+  | "condition_matched"
+  /** 方案的几步（内容在 plan，批准人在 actor）：批准 / 执行完成 / 达标 / 没成功 / 已改回 / 改回也失败 */
+  | "plan_approved"
+  | "plan_executed"
+  | "plan_succeeded"
+  | "plan_failed"
+  | "plan_rolled_back"
+  | "plan_rollback_failed";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 interface IncidentTimelineItem {
@@ -126,6 +133,20 @@ interface IncidentTimelineItem {
   note?: string | null;
   /** condition_matched：哪条告警条件 */
   condition?: string | null;
+  /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
+  plan?: IncidentTimelinePlan | null;
+}
+
+/** 时间线里方案那几条的内容 */
+export interface IncidentTimelinePlan {
+  id: string;
+  change: string;
+  namespace: string;
+  name: string;
+  /** 结果的说明代码；没有为空串 */
+  code: string;
+  /** plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
+  auto: boolean;
 }
 
 /**

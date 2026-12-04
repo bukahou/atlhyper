@@ -60,6 +60,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	}
 	for i := range detail.TimelineView {
 		detail.TimelineView[i].Kind = "claimed"
+		if p := detail.TimelineView[i].Plan; p != nil {
+			p.Change = "set_resources"
+		}
 	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)

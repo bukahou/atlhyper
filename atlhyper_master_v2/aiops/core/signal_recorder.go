@@ -54,6 +54,6 @@ func (e *engine) recordActiveSignals(clusterID string, subjectRisks map[string]*
 		if !e.signalThrottle.due(entry.IncidentID, now) {
 			continue
 		}
-		e.incidentStore.RecordActivity(e.bgCtx, entry.IncidentID, risk, now)
+		e.incidentStore.RecordActivity(e.bgCtx, entry.IncidentID, entry.RootCause, risk, now)
 	}
 }

@@ -161,8 +161,9 @@ func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncid
 	namespaces := map[string]bool{namespaceOf(self.RootCause): true}
 	for _, inc := range others {
 		namespaces[namespaceOf(inc.RootCause)] = true
-		fmt.Fprintf(&b, "  - %s %s | 峰值风险 %s | %s\n",
-			inc.StartedAt.In(self.StartedAt.Location()).Format("15:04:05"), inc.RootCause, riskScore(inc.PeakRisk), inc.State)
+		local := *inc
+		local.StartedAt = inc.StartedAt.In(self.StartedAt.Location())
+		b.WriteString(concurrentLine(&local, "15:04:05"))
 	}
 	if n := len(namespaces); n >= 2 {
 		fmt.Fprintf(&b, "  同时段 %d 个不同命名空间出现事件\n", n)

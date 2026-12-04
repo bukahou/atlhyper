@@ -25,7 +25,7 @@ func TestDetailView_SignalsFromTransitionsAndRecording(t *testing.T) {
 	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, risk), risk)
 
 	later := transitionEpoch.Add(3 * time.Minute)
-	s.RecordActivity(ctx, "inc-1", workloadRisk(crashingPod(podA, 0.9), crashingPod(podB, 0.8), crashingPod(podC, 0.8)), later)
+	s.RecordActivity(ctx, "inc-1", podA, workloadRisk(crashingPod(podA, 0.9), crashingPod(podB, 0.8), crashingPod(podC, 0.8)), later)
 
 	detail := loadDetail(t, s)
 	if len(detail.Evidence) != 2 {
@@ -61,7 +61,7 @@ func TestRecordActivity_SkipsMembersWithoutLocalSignals(t *testing.T) {
 	ctx := context.Background()
 	risk := workloadRisk(podRisk(podA, 0.6))
 	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, risk), risk)
-	s.RecordActivity(ctx, "inc-1", workloadRisk(&aiops.EntityRisk{EntityKey: podB, RFinal: 0.4}), transitionEpoch.Add(time.Minute))
+	s.RecordActivity(ctx, "inc-1", podA, workloadRisk(&aiops.EntityRisk{EntityKey: podB, RFinal: 0.4}), transitionEpoch.Add(time.Minute))
 
 	detail := loadDetail(t, s)
 	if len(detail.Evidence) != 0 || detail.Headline != nil {

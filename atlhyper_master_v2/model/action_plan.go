@@ -52,6 +52,9 @@ const (
 	PlanCodeTooFewRequests = "too_few_requests"
 )
 
+// PlanActorSystem AtlHyper 自己做的那几步（下发、观察、改回去，以及 3 档按白名单自己执行的批准）在步骤里记的操作人
+const PlanActorSystem = "atlhyper"
+
 // PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
 type PlanActor struct {
 	UserID int64

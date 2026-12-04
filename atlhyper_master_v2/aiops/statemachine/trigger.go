@@ -124,6 +124,9 @@ func (sm *StateMachine) evaluateSubject(
 	if entry.IncidentID != "" && risk.RFinal > entry.PeakRisk {
 		entry.PeakRisk = risk.RFinal
 	}
+	if entry.IncidentID != "" && (entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident) {
+		followRoot(entry, risk, now)
+	}
 
 	cond := matchExitCondition(entry, risk.RFinal, clusterRisk)
 	if cond == nil {
@@ -142,7 +145,6 @@ func (sm *StateMachine) evaluateSubject(
 	// 严重度是峰值：警告 / 事件中时，本轮风险落入更高一档就升档
 	if entry.CurrentState == aiops.StateWarning || entry.CurrentState == aiops.StateIncident {
 		if raiseSeverity(entry, risk) {
-			entry.RootCause = leadKey(risk, entry.RootCause)
 			sm.emit(ctx, aiops.TransitionSeverityRaised, entry, entry.CurrentState, risk, now)
 		}
 	}
@@ -177,6 +179,7 @@ func (sm *StateMachine) transition(
 		entry.Recurrence = 0
 		entry.OccurrenceTimes = []int64{now.Unix()}
 		entry.EpisodeStartedAt = onset
+		entry.RootCause, entry.RootOnset = "", 0 // 新的一起事件：源头重新取
 
 	case to == aiops.StateIncident:
 		kind = aiops.TransitionEscalated
@@ -197,7 +200,7 @@ func (sm *StateMachine) transition(
 	if kind != aiops.TransitionRecoveryStarted {
 		// 风险抬升类的转换：严重度升档并在这条变化里带出，不另发 severity_raised
 		raiseSeverity(entry, risk)
-		entry.RootCause = leadKey(risk, entry.RootCause)
+		followRoot(entry, risk, now)
 	}
 
 	sm.emit(ctx, kind, entry, from, risk, now)
@@ -222,12 +225,36 @@ func raiseSeverity(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk) bool
 	return true
 }
 
-// leadKey 本轮的领头实体；本轮没有带风险的领头时沿用之前记下的
-func leadKey(risk *aiops.SubjectRisk, previous string) string {
-	if risk.Lead != nil && risk.Lead.RFinal > 0 {
-		return risk.Lead.EntityKey
+// followRoot 事件的根因实体（故障链的源头）跟着本轮的领头走，但只在领头「开始出问题更早」时才换：
+//   - 还没有源头：取本轮带风险的领头
+//   - 领头就是源头：源头开始出问题的时刻取更早的那个
+//   - 领头是别的成员：它开始出问题的时刻早于源头才换；源头的时刻不知道时不换
+//
+// 健康的成员（风险为 0）不当源头。滚动更新新起的 Pod 开始出问题一定晚于源头，所以取代不了它
+func followRoot(entry *aiops.StateMachineEntry, risk *aiops.SubjectRisk, now time.Time) {
+	lead := risk.Lead
+	if lead == nil || lead.RFinal <= 0 {
+		return
 	}
-	return previous
+	onset := onsetOf(lead, now)
+	switch {
+	case entry.RootCause == "":
+		entry.RootCause, entry.RootOnset = lead.EntityKey, onset
+	case lead.EntityKey == entry.RootCause:
+		if entry.RootOnset == 0 || onset < entry.RootOnset {
+			entry.RootOnset = onset
+		}
+	case entry.RootOnset != 0 && onset < entry.RootOnset:
+		entry.RootCause, entry.RootOnset = lead.EntityKey, onset
+	}
+}
+
+// onsetOf 成员开始出问题的时刻：风险评分器记下的首次异常；没有（风险只来自依赖传播）时算作现在
+func onsetOf(member *aiops.EntityRisk, now time.Time) int64 {
+	if member.FirstAnomaly > 0 {
+		return member.FirstAnomaly
+	}
+	return now.Unix()
 }
 
 // recentOccurrences 去掉滑出 24 小时窗口的发生时刻

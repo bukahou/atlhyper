@@ -23,7 +23,7 @@ import (
 var log = logger.Module("Actions")
 
 const (
-	actorSystem    = "atlhyper"
+	actorSystem    = model.PlanActorSystem
 	commandTimeout = 60 * time.Second
 	watchTick      = 30 * time.Second
 )
@@ -51,7 +51,13 @@ type PlanService struct {
 
 	// src 按事件推成功条件、期满时判服务指标要的数；只在装配时设
 	src CriteriaSources
+
+	// timeline 方案的几步记进事件时间线；没接上时不记。只在装配时设
+	timeline IncidentTimeline
 }
+
+// SetIncidentTimeline 接上事件时间线：挂在事件上的方案，批准、执行完成与结果各记一条。只在装配时调用（Start 之前）
+func (s *PlanService) SetIncidentTimeline(w IncidentTimeline) { s.timeline = w }
 
 // SetCriteriaSources 接上按事件推成功条件、判服务指标要的数。只在装配时调用（Start 之前）
 func (s *PlanService) SetCriteriaSources(src CriteriaSources) { s.src = src }
@@ -311,6 +317,7 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	if !ok {
 		return nil, model.ErrPlanState
 	}
+	s.recordTimeline(context.WithoutCancel(ctx), row, now, model.PlanExecuting, actor.Name, "")
 	if err := s.issue(context.WithoutCancel(ctx), planRef{row.ClusterID, id, row.ApprovedBy}, plan.Change, cmdID, actor.UserID); err != nil {
 		log.Warn("方案的指令没能入队", "plan", id, "err", err)
 		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
@@ -439,6 +446,9 @@ func (s *PlanService) transition(id, from, to, actor, cmdID, code string) {
 	if err != nil {
 		log.Error("改方案状态失败", "plan", id, "to", to, "err", err)
 		return
+	}
+	if ok {
+		s.recordTimeline(ctx, row, now, to, "", code)
 	}
 	if kind, notify := outcomeActivity[to]; ok && notify {
 		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: row.Title, Target: row.TargetKey, Code: code})

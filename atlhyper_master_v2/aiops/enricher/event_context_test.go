@@ -125,9 +125,14 @@ func TestBuildConcurrent(t *testing.T) {
 		{ID: "inc-3", RootCause: "app-b/pod/b-2", StartedAt: t0.Add(4 * time.Minute), PeakRisk: 0.47, State: "stable"},
 	}
 	got := buildConcurrent(self, excludeIncident(others, self.ID), 2)
-	for _, want := range []string{"app-b/pod/b-1", "18:21:44", "峰值风险 56", "recovery", "app-b/pod/b-2", "同时段 2 个不同命名空间出现事件"} {
+	for _, want := range []string{"Pod app-b/b-1", "18:21:44", "峰值风险 56", "恢复观察中", "Pod app-b/b-2", "已恢复", "同时段 2 个不同命名空间出现事件"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
+		}
+	}
+	for _, bad := range []string{"app-b/pod/", "recovery", "stable"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("对象与状态写叫法，不写实体键与状态码 %q：\n%s", bad, got)
 		}
 	}
 	if strings.Contains(got, "inc-self") {
@@ -168,7 +173,7 @@ func TestAssembleIncidentContext_EventsAndConcurrent(t *testing.T) {
 	if !strings.Contains(pc.K8sEvents, "Unhealthy") || strings.Contains(pc.K8sEvents, "Late") {
 		t.Errorf("event 窗口不对：\n%s", pc.K8sEvents)
 	}
-	if !strings.Contains(pc.ConcurrentIncidents, "other/pod/q") {
+	if !strings.Contains(pc.ConcurrentIncidents, "Pod other/q") {
 		t.Errorf("应列出同时段事件：\n%s", pc.ConcurrentIncidents)
 	}
 	if !repo.listOpts.From.Equal(t0.Add(-15*time.Minute)) || !repo.listOpts.To.Equal(t0.Add(15*time.Minute)) || repo.listOpts.ClusterID != "c" {

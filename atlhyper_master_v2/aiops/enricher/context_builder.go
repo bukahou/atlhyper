@@ -3,7 +3,6 @@
 package enricher
 
 import (
-	"AtlHyper/common/truncate"
 	slomodel "AtlHyper/model_v3/slo"
 	"fmt"
 	"math"
@@ -141,10 +140,7 @@ func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
 		b.WriteString(fmt.Sprintf("  ... 省略前 %d 条记录\n", total-MaxTimelineEntries))
 	}
 	for _, t := range entries {
-		ts := t.Timestamp.Format("15:04:05")
-		detail := truncate.Runes(t.Detail, 200, "...")
-		b.WriteString(fmt.Sprintf("  %s [%s] %s %s\n",
-			ts, aiops.TimelineLabel(t.EventType), aiops.DescribeEntity(t.EntityKey), detail))
+		b.WriteString(fmt.Sprintf("  %s %s：%s\n", t.Timestamp.Format("01-02 15:04:05"), aiops.DescribeEntity(t.EntityKey), timelineText(t)))
 	}
 	return b.String()
 }

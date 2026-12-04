@@ -48,3 +48,24 @@ func TestIncidentDetailWithoutOperators(t *testing.T) {
 		t.Error("不应改原对象")
 	}
 }
+
+// 方案的几步：批准人去掉（原文一起清），方案本身（改什么、改哪个对象、结果）照给；按方案恢复只留份数
+func TestIncidentDetailWithoutOperators_Plans(t *testing.T) {
+	src := &IncidentDetail{
+		Incident: Incident{ID: "inc-1", OwnerStatus: OwnerPlanRecovered, PlanRecovery: &IncidentPlanRecovery{Plans: 2, ApprovedBy: []string{"alice"}}},
+		Timeline: []*IncidentTimeline{{EventType: TimelinePlanApproved, Detail: `{"planId":"p","change":"scale","actor":"alice"}`}},
+		TimelineView: []IncidentTimelineItem{
+			{Kind: TimelinePlanApproved, Actor: "alice", Plan: &IncidentTimelinePlan{ID: "p", Change: "scale", Namespace: "shop", Name: "api"}},
+		},
+	}
+	got := src.WithoutOperators()
+	if got.Timeline[0].Detail != "" || got.TimelineView[0].Actor != "" || got.TimelineView[0].Plan == nil || got.TimelineView[0].Plan.Name != "api" {
+		t.Errorf("批准人去掉、方案照给：%q %+v", got.Timeline[0].Detail, got.TimelineView[0])
+	}
+	if got.PlanRecovery == nil || got.PlanRecovery.Plans != 2 || len(got.PlanRecovery.ApprovedBy) != 0 {
+		t.Errorf("按方案恢复只留份数：%+v", got.PlanRecovery)
+	}
+	if len(src.PlanRecovery.ApprovedBy) != 1 || src.Timeline[0].Detail == "" {
+		t.Error("不应改原对象")
+	}
+}

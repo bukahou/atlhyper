@@ -257,3 +257,27 @@ func TestParamIssues(t *testing.T) {
 		t.Errorf("不是参数问题：%+v", got)
 	}
 }
+
+// 只读视图：只留只读的工具（清单与执行同一份）；写与破坏性的工具不在清单里，调用按没注册拒绝
+func TestRegistry_ReadOnly(t *testing.T) {
+	read, _ := probeTool(t)
+	write := MustDefine(Spec[probeParams]{
+		Name: "writer", Description: "测试用", Permission: PermNone, Effect: EffectWrite,
+		Handler: func(context.Context, string, probeParams) (string, error) { return "写了", nil },
+	})
+	reg := NewRegistry()
+	reg.Register(write, read)
+	view := reg.ReadOnly()
+	if got := view.Names(); len(got) != 1 || got[0] != "probe" {
+		t.Errorf("只读视图的工具：%v", got)
+	}
+	if defs := view.Definitions(allowOnly(PermWorkloadEnvRead)); len(defs) != 1 || defs[0].Name != "probe" {
+		t.Errorf("清单：%+v", defs)
+	}
+	if _, err := view.Execute(context.Background(), "c1", allowOnly(), &llm.ToolCall{Name: "writer", Params: "{}"}); !errors.Is(err, ErrUnknownTool) {
+		t.Errorf("写工具按没注册拒绝：%v", err)
+	}
+	if len(reg.Names()) != 2 {
+		t.Error("不改原注册表")
+	}
+}

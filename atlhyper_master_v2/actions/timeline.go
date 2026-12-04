@@ -1,0 +1,47 @@
+package actions
+
+import (
+	"context"
+	"encoding/json"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// timelineKinds 方案的哪几步记进事件时间线（改回去的中间一步、作废、只要方案不记）
+var timelineKinds = map[string]string{
+	model.PlanExecuting:      aiops.TimelinePlanApproved,
+	model.PlanWatching:       aiops.TimelinePlanExecuted,
+	model.PlanSucceeded:      aiops.TimelinePlanSucceeded,
+	model.PlanFailed:         aiops.TimelinePlanFailed,
+	model.PlanRolledBack:     aiops.TimelinePlanRolledBack,
+	model.PlanRollbackFailed: aiops.TimelinePlanRollbackFailed,
+}
+
+// recordTimeline 方案在 at 到了 status 这一步（与步骤表同一个时刻）：挂在事件上时记一条时间线（actor 只在批准那一步给）。
+// 记不下只留日志、不影响方案本身：方案的步骤表才是这些事实的出处
+func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPlan, at time.Time, status, actor, code string) {
+	kind, ok := timelineKinds[status]
+	if !ok || s.timeline == nil || row.IncidentID == "" {
+		return
+	}
+	if status == model.PlanWatching && code == model.PlanCodeRolloutDone {
+		return // 滚动完成那一步只决定从哪起盯，不是一次新的执行
+	}
+	var change model.PlanChange
+	if err := json.Unmarshal([]byte(row.ChangeJSON), &change); err != nil {
+		log.Warn("方案的改动读不出来，时间线没记", "plan", row.ID, "err", err)
+		return
+	}
+	detail, err := json.Marshal(aiops.PlanStepDetail{PlanID: row.ID, Change: change.Kind, Actor: actor, Code: code})
+	if err != nil {
+		log.Warn("方案的时间线没记", "plan", row.ID, "err", err)
+		return
+	}
+	entry := &database.AIOpsIncidentTimeline{IncidentID: row.IncidentID, Timestamp: at, EventType: kind, EntityKey: row.TargetKey, Detail: string(detail)}
+	if err := s.timeline.AddTimeline(ctx, entry); err != nil {
+		log.Warn("方案的一步没记进事件时间线", "plan", row.ID, "incident", row.IncidentID, "kind", kind, "err", err)
+	}
+}
