@@ -13,6 +13,8 @@ import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 
 const TONE: Record<string, Tone> = { red: "crit", amber: "warn", gray: "" };
+/** 原因码按语言文件写成话的信号（工作负载不可用的取值只是补上 %，不算） */
+const translated = (signal: string) => signal === "container_crash" || signal === "k8s_event" || signal === "alert_condition";
 
 export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -32,7 +34,13 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
               <Dot tone={TONE[evidenceTone(e.signal)] ?? ""} />
               <b>
                 {d.signalName[e.signal] ?? e.signal}
-                {reason && <span className={reason === e.reason ? "mono" : undefined} title={e.reason}> · {reason}</span>}
+                {reason && (
+                  // 原因码写成了话时悬停看原值；照原值显示的（没列到的原因）用等宽
+                  <span className={reason === e.reason ? "mono" : undefined} title={translated(e.signal) && reason !== e.reason ? e.reason : undefined}>
+                    {" · "}
+                    {reason}
+                  </span>
+                )}
               </b>
               <span>
                 {fillTemplate(d.evidenceAffected, { affected: e.affectedMembers, total })} · {fillTemplate(d.evidenceFirstSeen, { time: shortDateTime(e.firstSeen, now) })} ·{" "}
