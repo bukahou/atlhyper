@@ -1855,7 +1855,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务的时序（≤60 分钟读预聚合，更长或预聚合里没有时经 Agent 查 ClickHouse） */
+        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求） */
         get: operations["getServiceSeries"];
         put?: never;
         post?: never;
@@ -2042,7 +2042,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 新界面的服务列表（链路数据里的服务，最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序） */
+        /** 新界面的服务列表（链路数据里的服务；数与迷你曲线按时间窗，默认最近 15 分钟；按影响排序） */
         get: operations["listServiceRows"];
         put?: never;
         post?: never;
@@ -2076,7 +2076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上） */
+        /** 一个服务的详情（这一行的数、同一时间窗的分桶曲线、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上） */
         get: operations["getServiceDetail"];
         put?: never;
         post?: never;
@@ -6376,6 +6376,8 @@ export interface components {
             services: string[];
         };
         ServiceListView: {
+            /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
+            seriesStepSeconds: number;
             /** @description 链路数据里的服务，按影响排序 */
             items: components["schemas"]["ServiceRow"][];
             /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
@@ -6407,7 +6409,7 @@ export interface components {
                 ready: number;
                 total: number;
             } | null;
-            /** @description 最近 1 小时、每分钟一点；没有时为空数组 */
+            /** @description 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 seriesStepSeconds）；没有时为空数组 */
             series: {
                 rps: number[];
                 p95Ms: number[];
@@ -6465,8 +6467,9 @@ export interface components {
                 configMaps: string[];
                 envCount: number;
             } | null;
-            /** @description 最近 1 小时、每分钟一点；at 是 UTC 的 RFC 3339 */
+            /** @description 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点） */
             series: {
+                stepSeconds: number;
                 at: string[];
                 rps: number[];
                 errorPct: number[];

@@ -12,6 +12,7 @@ import { insightQuery } from "@/queries/insight";
 import { serviceRowsQuery } from "@/queries/services";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { fill } from "@/ui/format/template";
+import { windowText } from "@/ui/format/time";
 import { Chip, UiLink } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { Card, PageHeader } from "@/ui/primitives/layout";
@@ -62,7 +63,11 @@ export default function ServicesPage() {
         }
       />
       <InsightLine query={insight} />
-      <Card title={s.tableTitle} aside={<span>{s.sortHint}</span>} className="c12">
+      <Card
+        title={s.tableTitle}
+        aside={<span>{s.sortHint}{query.data ? ` · ${fill(s.seriesStep, { step: windowText(query.data.seriesStepSeconds, t.ui.time.span) })}` : ""}</span>}
+        className="c12"
+      >
         <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.empty}>
           {(d) => {
             const rows = ns ? d.items.filter((r) => r.namespace === ns) : d.items;

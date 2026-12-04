@@ -7,12 +7,39 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// APMWindow 按顶栏时间窗查到的链路统计；为 nil 的项沿用快照（最近 15 分钟 / 1 小时）
+// APMWindow 按顶栏时间窗查到的链路统计；为 nil 的项沿用快照（最近 15 分钟）
 type APMWindow struct {
 	Services   []apm.APMService
 	Topology   *apm.Topology
-	Operations []apm.OperationStats          // 只在服务详情查（这个服务的接口）
-	Series     *cluster.APMServiceTimeSeries // 只在服务详情查（这个服务的曲线）
+	Operations []apm.OperationStats // 只在服务详情查（这个服务的接口）
+	// Series 按同一个时间窗分桶的曲线（列表查各服务的，详情只查这个服务的），每点是那一桶里的请求；
+	// 给了时整份换掉快照里最近 1 小时的滚动采样
+	Series []cluster.APMServiceTimeSeries
+}
+
+// ServiceSeriesOf 把 Agent 给的分桶曲线换成快照里的曲线形状（带上桶长）
+func ServiceSeriesOf(src []apm.ServiceTimeSeries) []cluster.APMServiceTimeSeries {
+	out := make([]cluster.APMServiceTimeSeries, 0, len(src))
+	for _, s := range src {
+		pts := make([]cluster.APMTimePoint, 0, len(s.Points))
+		for _, p := range s.Points {
+			pts = append(pts, cluster.APMTimePoint{Timestamp: p.Timestamp, RPS: p.RPS, SuccessRate: p.SuccessRate, AvgMs: p.AvgMs,
+				P50Ms: p.P50Ms, P95Ms: p.P95Ms, P99Ms: p.P99Ms, ErrorCount: p.ErrorCount})
+		}
+		out = append(out, cluster.APMServiceTimeSeries{ServiceName: s.Service, Namespace: s.Namespace, StepSeconds: s.StepSeconds, Points: pts})
+	}
+	return out
+}
+
+// SnapshotSeriesStepSeconds 快照里的曲线（Agent 汇聚）每分钟一点
+const SnapshotSeriesStepSeconds = 60
+
+// SeriesStepOf 一条曲线每点覆盖多长（秒）；快照的汇聚曲线为每分钟
+func SeriesStepOf(ts *cluster.APMServiceTimeSeries) int64 {
+	if ts == nil || ts.StepSeconds <= 0 {
+		return SnapshotSeriesStepSeconds
+	}
+	return ts.StepSeconds
 }
 
 // Apply 用按时间窗查到的链路统计覆盖快照里的那份（浅拷贝，不动快照本身）；win 为 nil 时原样返回
@@ -35,13 +62,7 @@ func (win *APMWindow) Apply(snap *cluster.ClusterSnapshot) *cluster.ClusterSnaps
 		otel.APMOperations = win.Operations
 	}
 	if win.Series != nil {
-		series := make([]cluster.APMServiceTimeSeries, 0, len(otel.APMTimeSeries))
-		for _, s := range otel.APMTimeSeries {
-			if s.Namespace != win.Series.Namespace || s.ServiceName != win.Series.ServiceName {
-				series = append(series, s)
-			}
-		}
-		otel.APMTimeSeries = append(series, *win.Series)
+		otel.APMTimeSeries = win.Series
 	}
 	out.OTel = &otel
 	return &out

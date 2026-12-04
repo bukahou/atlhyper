@@ -178,8 +178,10 @@ type TraceQueryRepository interface {
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
 	GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
 	GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
-	// GetServiceTimeSeries namespace 为空时不分命名空间
-	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration) ([]apm.TimePoint, error)
+	// GetServiceTimeSeries 一个服务按时间桶的统计（namespace 为空时不分命名空间）
+	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error)
+	// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）
+	ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
 	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)

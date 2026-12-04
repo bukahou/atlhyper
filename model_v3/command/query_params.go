@@ -30,7 +30,8 @@ const (
 	TraceHTTPStats      = "http_stats"
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
-	TraceErrorGroups    = "error_groups" // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	TraceServicesSeries = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
+	TraceErrorGroups    = "error_groups"    // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
 	// 调用大模型的链路（大模型约定的 span）
 	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
 	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
@@ -86,7 +87,7 @@ const (
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,

@@ -100,7 +100,12 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		return a.row.RPS > b.row.RPS
 	})
 
-	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}}}
+	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}},
+		SeriesStepSeconds: model.SnapshotSeriesStepSeconds}
+	for _, ts := range series {
+		out.SeriesStepSeconds = model.SeriesStepOf(ts) // 同一次查询的曲线桶长相同
+		break
+	}
 	for i := range rows {
 		out.Items[i] = rows[i].row
 		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name)

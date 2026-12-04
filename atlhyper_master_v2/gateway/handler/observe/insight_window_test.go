@@ -9,8 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -26,7 +29,7 @@ func (o *paramsOps) ExecuteCommandSync(_ context.Context, req *model.CreateComma
 func TestInsightWindow_SameParamsAsPage(t *testing.T) {
 	page := &paramsOps{}
 	h := NewObserveHandler(page, nil)
-	if _, err := h.FetchAPMWindow(httptest.NewRequest(http.MethodGet, "/x?time_range=7d", nil), "c1", true); err != nil {
+	if _, err := h.FetchAPMWindow(httptest.NewRequest(http.MethodGet, "/x?time_range=7d", nil), "c1", handler.APMRequest{Detail: true}); err != nil {
 		t.Fatal(err)
 	}
 	ins := &paramsOps{}
@@ -49,5 +52,63 @@ func TestInsightWindow_SameParamsAsPage(t *testing.T) {
 	ij, _ := json.Marshal(ins.sent)
 	if len(page.sent) != 1 || string(pj) != string(ij) {
 		t.Errorf("日志条数：页面 %s\n结论 %s", pj, ij)
+	}
+}
+
+// subActions 发出的查询的子动作与窗口
+func subActions(sent []map[string]any) []string {
+	var out []string
+	for _, p := range sent {
+		s, _ := p["sub_action"].(string)
+		if svc, _ := p["service"].(string); svc != "" {
+			s += ":" + svc
+		}
+		if since, _ := p["since"].(string); since != "" {
+			s += "@" + since
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// 服务列表与详情的曲线跟页面的时间窗：按窗口查分桶曲线（列表查各服务的，详情只查这个服务的）；最近 15 分钟（快照）时也查这 15 分钟的曲线
+func TestFetchAPMWindow_Series(t *testing.T) {
+	for name, c := range map[string]struct {
+		query string
+		want  handler.APMRequest
+		subs  []string
+	}{
+		"列表 7 天":      {"time_range=7d", handler.APMRequest{Series: true}, []string{"list_services@10080m", "get_topology@10080m", "services_series@10080m"}},
+		"列表最近 15 分钟":  {"time_range=15m", handler.APMRequest{Series: true}, []string{"services_series@15m"}},
+		"依赖图不要曲线":     {"time_range=7d", handler.APMRequest{}, []string{"list_services@10080m", "get_topology@10080m"}},
+		"详情只查这个服务的曲线": {"time_range=24h", handler.APMRequest{Detail: true, Series: true, Service: "api", Namespace: "shop"}, []string{"list_services@1440m", "get_topology@1440m", "list_operations@1440m", "service_series:api@1440m"}},
+	} {
+		ops := &paramsOps{}
+		if _, err := NewObserveHandler(ops, nil).FetchAPMWindow(httptest.NewRequest(http.MethodGet, "/x?"+c.query, nil), "c1", c.want); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if got := subActions(ops.sent); !reflect.DeepEqual(got, c.subs) {
+			t.Errorf("%s：发出 %v，want %v", name, got, c.subs)
+		}
+	}
+}
+
+// 日志页「对照」那条服务曲线（≤ 60 分钟也一样）按时间桶查，不读快照里每分钟采一次的 15 分钟滚动统计
+func TestAPMServiceSeries_AlwaysBucketed(t *testing.T) {
+	snap := &cluster.OTelSnapshot{
+		APMServices:   []apm.APMService{{Name: "shop", Namespace: "prod"}},
+		APMTimeSeries: []cluster.APMServiceTimeSeries{{ServiceName: "shop", Namespace: "prod", Points: []cluster.APMTimePoint{{Timestamp: time.Now().Add(-time.Minute), RPS: 1, SuccessRate: 1, P95Ms: 9}}}},
+	}
+	ops := &paramsOps{}
+	h := NewObserveHandler(ops, otelQueryStub{otel: snap})
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/observe/traces/services/{name}/series", h.APMServiceSeries)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/observe/traces/services/shop/series?cluster_id=c1&minutes=30", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if got := subActions(ops.sent); !reflect.DeepEqual(got, []string{"service_series:shop@30m"}) {
+		t.Errorf("发出 %v，want 按时间桶查 service_series", got)
 	}
 }

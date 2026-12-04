@@ -18,6 +18,8 @@ type ServiceListView struct {
 	Untraced []ServiceRow `json:"untraced"`
 	// Facets 只数 Items
 	Facets ServiceFacets `json:"facets"`
+	// SeriesStepSeconds 每行迷你曲线每点覆盖多长（秒）
+	SeriesStepSeconds int64 `json:"seriesStepSeconds"`
 }
 
 // ServiceRow 一个服务：链路数据里的服务，或带选择器的 K8s Service（最近 15 分钟的数）
@@ -39,7 +41,7 @@ type ServiceRow struct {
 	IncidentID string `json:"incidentId"`
 }
 
-// ServiceSeries 最近 1 小时、每分钟一点（来自 Agent 的汇聚；没有时为空数组）
+// ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）
 type ServiceSeries struct {
 	RPS   []float64 `json:"rps"`
 	P95Ms []float64 `json:"p95Ms"`
@@ -104,14 +106,15 @@ type ServiceLatencyTarget struct {
 	P95Ms float64 `json:"p95Ms"`
 }
 
-// ServiceDetailSeries 最近 1 小时、每分钟一点（At 是 UTC 的 RFC 3339）
+// ServiceDetailSeries 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求（At 是 UTC 的 RFC 3339，桶的起点；桶长 StepSeconds）
 type ServiceDetailSeries struct {
-	At       []string  `json:"at"`
-	RPS      []float64 `json:"rps"`
-	ErrorPct []float64 `json:"errorPct"`
-	P50Ms    []float64 `json:"p50Ms"`
-	P95Ms    []float64 `json:"p95Ms"`
-	P99Ms    []float64 `json:"p99Ms"`
+	StepSeconds int64     `json:"stepSeconds"`
+	At          []string  `json:"at"`
+	RPS         []float64 `json:"rps"`
+	ErrorPct    []float64 `json:"errorPct"`
+	P50Ms       []float64 `json:"p50Ms"`
+	P95Ms       []float64 `json:"p95Ms"`
+	P99Ms       []float64 `json:"p99Ms"`
 }
 
 // ServiceWorkload 服务背后的工作负载（配置页签用）

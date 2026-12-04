@@ -3957,7 +3957,7 @@ paths:
   /api/v2/observe/traces/services/{name}/series:
     get:
       operationId: getServiceSeries
-      summary: 一个服务的时序（≤60 分钟读预聚合，更长或预聚合里没有时经 Agent 查 ClickHouse）
+      summary: 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）
       x-permission: apm.summary.read
       parameters:
       - {name: name, in: path, required: true, description: 服务名, schema: {type: string}}
@@ -4544,7 +4544,7 @@ paths:
   /api/v2/observe/services:
     get:
       operationId: listServiceRows
-      summary: 新界面的服务列表（链路数据里的服务，最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序）
+      summary: 新界面的服务列表（链路数据里的服务；数与迷你曲线按时间窗，默认最近 15 分钟；按影响排序）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -4606,7 +4606,7 @@ paths:
   /api/v2/observe/services/{namespace}/{name}:
     get:
       operationId: getServiceDetail
-      summary: 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上）
+      summary: 一个服务的详情（这一行的数、同一时间窗的分桶曲线、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -13760,8 +13760,11 @@ components:
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, untraced, facets]
+      required: [items, untraced, facets, seriesStepSeconds]
       properties:
+        seriesStepSeconds:
+          type: integer
+          description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
         items:
           type: array
           description: 链路数据里的服务，按影响排序
@@ -13831,7 +13834,7 @@ components:
           type: object
           additionalProperties: false
           required: [rps, p95Ms]
-          description: 最近 1 小时、每分钟一点；没有时为空数组
+          description: 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 seriesStepSeconds）；没有时为空数组
           properties:
             rps:
               type: array
@@ -13958,9 +13961,11 @@ components:
         series:
           type: object
           additionalProperties: false
-          required: [at, rps, errorPct, p50Ms, p95Ms, p99Ms]
-          description: 最近 1 小时、每分钟一点；at 是 UTC 的 RFC 3339
+          required: [stepSeconds, at, rps, errorPct, p50Ms, p95Ms, p99Ms]
+          description: 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点）
           properties:
+            stepSeconds:
+              type: integer
             at:
               type: array
               items:

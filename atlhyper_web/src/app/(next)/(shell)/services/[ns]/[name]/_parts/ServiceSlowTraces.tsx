@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 最近的慢请求（快照里最近 15 分钟的链路，按耗时倒序取 5 条；单条链路要 traces.read）。点一条打开那条链路。
+ * 这段时间最慢的请求（顶栏的时间窗，按耗时倒序取 5 条；单条链路要 traces.read）。点一条打开那条链路。
  */
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
@@ -15,6 +15,7 @@ import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { TraceTable } from "@/ui/traces/TraceTable";
+import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 
 export function ServiceSlowTraces({ service }: { service: string }) {
   const { t } = useI18n();
@@ -22,7 +23,8 @@ export function ServiceSlowTraces({ service }: { service: string }) {
   const can = useCan();
   const ready = useSessionReady();
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 5 }, {}, ready && can("traces.read")));
+  const [range] = useUiRange();
+  const query = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 5 }, uiRangeParams(range), ready && can("traces.read")));
   return (
     <Card title={s.title} aside={<UiLink href={paths.traces(service)}>{s.all} →</UiLink>} className="c7">
       {!can("traces.read") ? (

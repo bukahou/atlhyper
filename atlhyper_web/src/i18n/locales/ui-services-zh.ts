@@ -10,6 +10,7 @@ export const servicesZh = {
   map: "依赖图",
   tableTitle: "全部服务",
   sortHint: "按影响排序",
+  seriesStep: "曲线每点 {step}",
   empty: "这段时间没有服务端的链路数据。",
   noMatch: "这个命名空间里没有服务。",
   untraced: {
@@ -70,7 +71,8 @@ export const servicesZh = {
       latency: "延迟",
       latencySub: "P95 为主线，P50 / P99 为细线",
       target: "目标 {ms}",
-      empty: "最近 1 小时没有数据。",
+      empty: "这段时间没有数据。",
+      step: "每点 {step}",
     },
     calls: {
       title: "调用关系",
@@ -83,7 +85,7 @@ export const servicesZh = {
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
     changesNoWorkload: "认不出这个服务的工作负载，没法列它的变更。",
-    slow: { title: "最近的慢请求", all: "全部链路", empty: "最近 15 分钟没有这个服务的请求。" },
+    slow: { title: "这段时间最慢的请求", all: "全部链路", empty: "这段时间没有这个服务的请求。" },
     config: {
       title: "配置",
       kind: "类型",

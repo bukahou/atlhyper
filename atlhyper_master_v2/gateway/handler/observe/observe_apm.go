@@ -242,7 +242,7 @@ func (h *ObserveHandler) TracesCorrelations(w http.ResponseWriter, r *http.Reque
 }
 
 // APMServiceSeries GET /api/v2/observe/traces/services/{name}/series
-// ≤60 分钟先读 Concentrator 预聚合；更长或预聚合里没有时经 Agent 查 ClickHouse。两条路给同一种形状
+// 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求）
 func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request) {
 	clusterID, ok := requireClusterID(r)
 	if !ok {
@@ -255,21 +255,9 @@ func (h *ObserveHandler) APMServiceSeries(w http.ResponseWriter, r *http.Request
 
 	otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
 	if err != nil {
-		// 快照读不到不挡查询：改走 ClickHouse，原因记日志
-		log.Warn("读观测快照失败，服务时序改查 ClickHouse", "cluster", clusterID, "err", err)
+		// 快照只用来补命名空间：读不到不挡查询，原因记日志
+		log.Warn("读观测快照失败，服务时序的命名空间留空", "cluster", clusterID, "err", err)
 		otel = nil
-	}
-	if minutes <= 60 && otel != nil {
-		for _, s := range otel.APMTimeSeries {
-			if s.ServiceName != serviceName || (namespace != "" && s.Namespace != namespace) {
-				continue
-			}
-			if points := filterAPMPointsByMinutes(s.Points, minutes); len(points) > 0 {
-				handler.WriteJSON(w, http.StatusOK, serviceSeriesResponse{Message: "获取成功",
-					Data: serviceSeries{Service: serviceName, Namespace: s.Namespace, Points: timePointsOf(points)}})
-				return
-			}
-		}
 	}
 
 	params := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: serviceName, Namespace: namespace, TimeWindow: command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}}
@@ -304,16 +292,6 @@ type serviceSeries struct {
 type serviceSeriesResponse struct {
 	Message string        `json:"message"`
 	Data    serviceSeries `json:"data"`
-}
-
-// timePointsOf 预聚合的点换成与 ClickHouse 查询同一种点
-func timePointsOf(points []cluster.APMTimePoint) []apm.TimePoint {
-	out := make([]apm.TimePoint, len(points))
-	for i, p := range points {
-		out[i] = apm.TimePoint{Timestamp: p.Timestamp, RPS: p.RPS, SuccessRate: p.SuccessRate, AvgMs: p.AvgMs,
-			P50Ms: p.P50Ms, P95Ms: p.P95Ms, P99Ms: p.P99Ms, ErrorCount: p.ErrorCount}
-	}
-	return out
 }
 
 // namespaceOfService 快照里这个服务名所在的命名空间；没有快照、对不上或同名服务不止一个命名空间时为空串

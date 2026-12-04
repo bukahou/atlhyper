@@ -12,6 +12,7 @@ export const servicesJa: typeof servicesZh = {
   map: "依存関係図",
   tableTitle: "すべてのサービス",
   sortHint: "影響の大きい順",
+  seriesStep: "グラフは 1 点 {step}",
   empty: "この期間にサーバー側のトレースデータはありません。",
   noMatch: "この名前空間にはサービスがありません。",
   untraced: {
@@ -72,7 +73,8 @@ export const servicesJa: typeof servicesZh = {
       latency: "レイテンシ",
       latencySub: "P95 が太線、P50 / P99 が細線",
       target: "目標 {ms}",
-      empty: "直近 1 時間のデータはありません。",
+      empty: "この期間のデータはありません。",
+      step: "1 点 {step}",
     },
     calls: {
       title: "呼び出し関係",
@@ -85,7 +87,7 @@ export const servicesJa: typeof servicesZh = {
     events: { title: "K8s イベント", all: "すべての K8s イベント", empty: "このサービスのイベントは今はありません。", noWorkload: "このサービスのワークロードを特定できないため、イベントを取得できません。" },
     changes: "最近の変更",
     changesNoWorkload: "このサービスのワークロードを特定できないため、変更を一覧できません。",
-    slow: { title: "最近の遅いリクエスト", all: "すべてのトレース", empty: "直近 15 分間にこのサービスのリクエストはありません。" },
+    slow: { title: "この期間で遅いリクエスト", all: "すべてのトレース", empty: "この期間にこのサービスのリクエストはありません。" },
     config: {
       title: "設定",
       kind: "種類",

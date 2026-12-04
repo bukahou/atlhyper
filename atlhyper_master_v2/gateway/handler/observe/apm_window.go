@@ -4,28 +4,72 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
 )
 
 // FetchAPMWindow 服务页跟顶栏的时间：选了别的时间窗（time_range / start_time+end_time）时，按窗口从 Agent 现查服务统计与拓扑
-// （与链路页同一套查询与缓存），detail 时另查接口统计；默认窗口（最近 15 分钟）返回 nil，沿用快照。
-// 曲线仍是最近 1 小时（Agent 的曲线查询不收起止时间）
-func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, detail bool) (*model.APMWindow, error) {
+// （与链路页同一套查询与缓存），Detail 时另查接口统计；默认窗口（最近 15 分钟）的统计沿用快照。
+// Series 时另查同一个时间窗的分桶曲线（默认窗口也查最近 15 分钟的），每点是那一桶里的请求
+func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want handler.APMRequest) (*model.APMWindow, error) {
 	q := r.URL.Query()
 	window, ttl, msg := traceWindow(q.Get("time_range"), q.Get("start_time"), q.Get("end_time"))
 	if msg != "" {
 		return nil, &handler.WindowError{Status: http.StatusBadRequest, Code: string(handler.CodeInvalidParams), Message: msg}
 	}
-	if window == nil {
-		return nil, nil
+	var win *model.APMWindow
+	if window != nil {
+		var err error
+		if win, err = h.apmWindow(r.Context(), clusterID, *window, ttl, want.Detail); err != nil {
+			return nil, err
+		}
 	}
-	return h.apmWindow(r.Context(), clusterID, *window, ttl, detail)
+	if !want.Series {
+		return win, nil
+	}
+	sw, sttl := window, ttl
+	if sw == nil {
+		minutes := int(apm.SnapshotWindow.Minutes())
+		sw, sttl = &command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}, cacheTTLForMinutes(minutes)
+	}
+	series, err := h.apmSeries(r.Context(), clusterID, *sw, sttl, want.Service, want.Namespace)
+	if err != nil {
+		return nil, err
+	}
+	if win == nil {
+		win = &model.APMWindow{}
+	}
+	win.Series = series
+	return win, nil
+}
+
+// apmSeries 一个时间窗的分桶曲线：给了服务时只查它（服务详情），否则查各服务的（服务列表）
+func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, service, namespace string) ([]cluster.APMServiceTimeSeries, error) {
+	if service != "" {
+		var one apm.ServiceTimeSeries
+		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: service, Namespace: namespace, TimeWindow: window}
+		if err := h.queryInto(ctx, clusterID, p, ttl, &one); err != nil {
+			return nil, err
+		}
+		one.Service, one.Namespace = service, namespace
+		return model.ServiceSeriesOf([]apm.ServiceTimeSeries{one}), nil
+	}
+	var all apm.ServicesTimeSeries
+	if err := h.queryInto(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceServicesSeries, TimeWindow: window}, ttl, &all); err != nil {
+		return nil, err
+	}
+	if all.Truncated {
+		log.Warn("各服务的曲线行数到了上限，后面的服务没有曲线", "cluster", clusterID, "services", len(all.Services))
+	}
+	return model.ServiceSeriesOf(all.Services), nil
 }
 
 // APMIn 结论接口用：按时间窗现查服务统计与拓扑（detail 时另查接口统计）。窗口与页面的 time_range / start_time / end_time
