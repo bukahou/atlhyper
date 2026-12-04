@@ -19,7 +19,7 @@ func (q *AIOpsQuery) GetIncidentsOverview(ctx context.Context, clusterID string,
 	if q.aiopsEngine == nil {
 		return nil, nil
 	}
-	// 最近 7 天按看的人的日历切：今天和往前 6 天。都按归并视图数：归并过的算在源头下、不单独算（裁决 ④A）
+	// 最近 7 天按看的人的日历切：今天和往前 6 天。都按归并视图数：归并过的算在源头下、不单独算
 	today := time.Date(now.In(loc).Year(), now.In(loc).Month(), now.In(loc).Day(), 0, 0, 0, 0, loc)
 	weekStart := today.AddDate(0, 0, -6)
 	thisWeek, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart, Grouped: true})

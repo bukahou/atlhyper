@@ -75,7 +75,7 @@ func TestLinks_ListAndDetail(t *testing.T) {
 		t.Errorf("源头的详情应带受影响事件与路径: root=%+v impacted=%+v", root.Root, root.Impacted)
 	}
 
-	// 解除后（恢复时）：归并过的一直算在源头下（裁决 ④A）—— 详情仍带源头、源头仍带它；只是不再是有效关联（启动恢复不接管）
+	// 解除后（恢复时）：归并过的一直算在源头下 —— 详情仍带源头、源头仍带它；只是不再是有效关联（启动恢复不接管）
 	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", At: transitionEpoch.Add(5 * time.Minute)}})
 	if detail := s.GetIncident(ctx, "inc-svc"); detail.Root == nil || detail.RootIncidentID != "inc-root" {
 		t.Errorf("解除后仍算在源头下: %+v", detail.Root)

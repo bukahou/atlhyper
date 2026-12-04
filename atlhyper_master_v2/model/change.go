@@ -46,7 +46,7 @@ type ChangeEntity struct {
 
 // 代码改动（S4 错误详情「最近的代码改动」、变更时间线里发布带进来的提交）
 const (
-	CodeByRelease    = "release"     // 按发布前后镜像标签里的提交号比较（12-03 裁决 ③B）
+	CodeByRelease    = "release"     // 按发布前后镜像标签里的提交号比较
 	CodeByTimeWindow = "time_window" // 标签里没有提交号：按时间列出仓库的提交
 	CodeNone         = "none"        // 列不出来，原因见 Reason
 

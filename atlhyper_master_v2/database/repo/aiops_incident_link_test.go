@@ -57,7 +57,7 @@ func TestIncidentLink_SaveUnlinkList(t *testing.T) {
 	}
 }
 
-// 曾经归并过（12-03 裁决 ④A）：解除后仍列在「曾经的关联」里；归并视图的列表把曾经归并过的都折叠掉（不单列、不单独计数）
+// 曾经归并过：解除后仍列在「曾经的关联」里；归并视图的列表把曾经归并过的都折叠掉（不单列、不单独计数）
 func TestIncidentLink_EverLinked(t *testing.T) {
 	db := openTestDB(t)
 	ctx := context.Background()

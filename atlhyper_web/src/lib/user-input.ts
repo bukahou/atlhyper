@@ -1,5 +1,5 @@
 /**
- * 用户管理的输入校验与失败归类（纯函数，新旧界面共用）。后端仍是唯一的裁决方。
+ * 用户管理的输入校验与失败归类（纯函数，新旧界面共用）。最终以后端校验为准。
  */
 import { isAxiosError } from "axios";
 import type { NewUser } from "@/queries/admin";
