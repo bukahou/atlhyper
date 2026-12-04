@@ -39,8 +39,10 @@ func (s *Service) Stop() {
 	s.wg.Wait()
 }
 
-// restore 先接着库里存的判断进度（过线计时、开的或并进的事件、恢复观察）；
-// 没存进度的、由条件开立且没关闭的事件（存进度之前开的）再按事件状态接着管，恢复观察从现在起计
+// restore 先接着库里存的判断进度（过线计时、开的或并进的事件、恢复观察），再与库里由条件开立、没关闭的事件对账：
+// 每轮是先写事件变化、后存进度，停机落在两步之间（或存进度失败）时进度会落后于事件——
+// 进度里不是这条条件自己那起没关闭的事件时，以库里的事件为准接着管，否则下一轮会再开一起、旧的没人管。
+// 没存进度的条件事件（存进度之前开的）同样按事件状态接着管；恢复观察从现在起计
 func (s *Service) restore() {
 	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
 	defer cancel()
@@ -59,30 +61,68 @@ func (s *Service) restore() {
 			open[inc.ID] = inc
 		}
 	}
+	// 每条条件自己开的、没关闭的事件：全部（对账用）与最新的那起（接管用）
+	ownOpen := map[string]map[string]bool{}
+	latestOwn := map[string]*aiops.Incident{}
+	for _, inc := range open {
+		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" {
+			continue
+		}
+		if ownOpen[inc.ConditionID] == nil {
+			ownOpen[inc.ConditionID] = map[string]bool{}
+		}
+		ownOpen[inc.ConditionID][inc.ID] = true
+		if prev := latestOwn[inc.ConditionID]; prev == nil || inc.StartedAt.After(prev.StartedAt) {
+			latestOwn[inc.ConditionID] = inc
+		}
+	}
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	behind := 0
 	for _, p := range progress {
-		if st, ok := stateFromProgress(p, now, open); ok {
-			s.states[p.ConditionID] = st
-		}
-	}
-	fromProgress := len(s.states)
-	for _, inc := range incidents {
-		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" || open[inc.ID] == nil {
+		st, ok := stateFromProgress(p, now, open)
+		if !ok {
 			continue
 		}
-		if _, ok := s.states[inc.ConditionID]; ok {
-			continue // 已按存的进度接上，或列表按开始时间倒序、同一条件只接最新的那起
+		if latestOwn[p.ConditionID] != nil && !ownOpen[p.ConditionID][st.incidentID] {
+			behind++ // 进度落后于库里的条件事件：下面按事件接
+			continue
+		}
+		if ownOpen[p.ConditionID][st.incidentID] && st.alignWithIncident(open[st.incidentID], now) {
+			behind++
+		}
+		s.states[p.ConditionID] = st
+	}
+	fromProgress := len(s.states)
+	for id, inc := range latestOwn {
+		if _, ok := s.states[id]; ok {
+			continue // 已按存的进度接上
 		}
 		st := &condState{clusterID: inc.ClusterID, phase: phaseFiring, incidentID: inc.ID, recurrence: inc.Recurrence,
 			occurrences: []time.Time{inc.StartedAt}, subject: inc.Subject, rootCause: inc.RootCause, clearSince: now, severity: inc.Severity}
 		if inc.State == aiops.StateRecovery {
 			st.phase, st.recovering = phaseRecovering, now
 		}
-		s.states[inc.ConditionID] = st
+		s.states[id] = st
 	}
-	log.Info("告警条件的进度已恢复", "fromProgress", fromProgress, "fromIncidents", len(s.states)-fromProgress)
+	log.Info("告警条件的进度已恢复", "fromProgress", fromProgress, "fromIncidents", len(s.states)-fromProgress, "progressBehindIncident", behind)
+}
+
+// alignWithIncident 进度里的阶段与库里自己那起事件的状态对不上（进入恢复观察或复发已写、进度没存上）：按事件的状态接着管，
+// 不再发一次同样的变化。返回是否改过；恢复观察从现在起计
+func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time) bool {
+	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
+	switch {
+	case inc.State == aiops.StateRecovery && st.phase == phaseFiring:
+		st.phase, st.recovering = phaseRecovering, now
+	case ongoing && st.phase == phaseRecovering:
+		st.phase, st.recovering = phaseFiring, time.Time{}
+		st.recurrence = max(st.recurrence, inc.Recurrence)
+	default:
+		return false
+	}
+	return true
 }
 
 // tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理）

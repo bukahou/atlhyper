@@ -29,7 +29,7 @@ const (
 // hostLookup 同一对象正在进行的事件编号（不含这条条件自己的）；没有为空串
 type hostLookup func(subject string) string
 
-// condState 一条条件的判断进度（只在内存；重启后由没关闭的事件恢复）
+// condState 一条条件的判断进度（每轮整体存进库，重启后按存的进度接着判，并与没关闭的条件事件对账）
 type condState struct {
 	clusterID   string
 	phase       phase
