@@ -87,7 +87,9 @@ type ToolDefinition struct {
 	Description string          // 描述
 	Parameters  json.RawMessage // JSON Schema
 	// Strict 参数必须合乎 Parameters 的结构（嵌套对象多的交报告工具用）：支持的厂商据此约束模型输出，
-	// 不支持的忽略；服务端照常按完整结构校验（长度、条数等约束只在服务端判）
+	// 不支持的忽略；服务端照常按完整结构校验。
+	// 适配层的契约：properties 按 Parameters 里的键顺序发（约束解码按这个顺序生成字段，写过的字段之前的回不去）；
+	// 厂商不支持而去掉的约束（长度、条数等）写进该字段的说明
 	Strict bool
 }
 

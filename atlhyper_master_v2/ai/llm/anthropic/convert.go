@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 
@@ -336,22 +337,28 @@ func toolsSeenIn(msgs []llm.Message) []llm.ToolDefinition {
 	return defs
 }
 
-// convertTools 转换工具定义（参数是 JSON Schema：properties / required 放进对应字段，其余原样带上）
+// convertTools 转换工具定义（参数是 JSON Schema：properties / required 放进对应字段，其余原样带上）。
+// 结构按定义里的键顺序发出去（见 orderedObject）
 func convertTools(tools []llm.ToolDefinition) ([]anthropicsdk.ToolUnionParam, error) {
 	converted := make([]anthropicsdk.ToolUnionParam, 0, len(tools))
 	for _, tool := range tools {
 		schema := anthropicsdk.ToolInputSchemaParam{}
 		if len(tool.Parameters) > 0 {
-			var fields map[string]any
-			if err := json.Unmarshal(tool.Parameters, &fields); err != nil {
+			parsed, err := decodeOrdered(tool.Parameters)
+			if err != nil {
 				return nil, fmt.Errorf("工具 %s 的参数定义不是合法 JSON: %w", tool.Name, err)
+			}
+			fields, ok := parsed.(*orderedObject)
+			if !ok {
+				return nil, fmt.Errorf("工具 %s 的参数定义不是 JSON 对象", tool.Name)
 			}
 			if tool.Strict {
 				if err := strictSchema(fields); err != nil {
 					return nil, fmt.Errorf("工具 %s 不能按 strict 发：%w", tool.Name, err)
 				}
 			}
-			for key, value := range fields {
+			for _, key := range fields.keys {
+				value := fields.values[key]
 				switch key {
 				case "type": // 固定是 object
 				case "properties":
@@ -387,48 +394,63 @@ func convertTools(tools []llm.ToolDefinition) ([]anthropicsdk.ToolUnionParam, er
 	return converted, nil
 }
 
-// strictUnsupported Claude 的 strict 工具不支持的约束：发出去之前去掉（服务端照常按完整结构校验）
+// strictUnsupported Claude 的 strict 工具不支持的约束：发出去之前去掉、写进说明（服务端照常按完整结构校验）
 var strictUnsupported = []string{"minLength", "maxLength", "pattern", "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum",
 	"multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"}
 
-// strictSchema 就地改成 strict 能用的结构：去掉不支持的约束，每个对象都要 additionalProperties: false。
+// strictSchema 就地改成 strict 能用的结构：去掉不支持的约束（写进说明，模型照样看得到上限），每个对象都要 additionalProperties: false。
 // 按 JSON Schema 的结构往下走（properties 里是字段名 → 子结构，不能当关键字处理）。
 // 任意键的对象（additionalProperties 是结构或 true）在 strict 下只能交 {}：报错，不悄悄改成空对象
-func strictSchema(node map[string]any) error {
+func strictSchema(node *orderedObject) error {
+	var dropped []string
 	for _, key := range strictUnsupported {
-		delete(node, key)
+		if value, ok := node.get(key); ok {
+			text, err := json.Marshal(value)
+			if err != nil {
+				return fmt.Errorf("%s: %w", key, err)
+			}
+			dropped = append(dropped, key+": "+string(text))
+			node.remove(key)
+		}
 	}
-	if ap, ok := node["additionalProperties"]; ok && ap != false {
+	if len(dropped) > 0 {
+		note := "{" + strings.Join(dropped, ", ") + "}"
+		if desc, _ := node.values["description"].(string); desc != "" {
+			note = desc + "\n\n" + note
+		}
+		node.set("description", note)
+	}
+	if ap, ok := node.get("additionalProperties"); ok && ap != false {
 		return fmt.Errorf("任意键的对象（additionalProperties = %v）strict 下只能为空，要把键列成 properties", ap)
 	}
-	var children []map[string]any
-	if props, ok := node["properties"].(map[string]any); ok {
-		node["additionalProperties"] = false
-		for _, p := range props {
-			if m, ok := p.(map[string]any); ok {
-				children = append(children, m)
+	var children []*orderedObject
+	if props, ok := node.values["properties"].(*orderedObject); ok {
+		node.set("additionalProperties", false)
+		for _, name := range props.keys {
+			if child, ok := props.values[name].(*orderedObject); ok {
+				children = append(children, child)
 			}
 		}
-	} else if node["type"] == "object" {
-		node["additionalProperties"] = false
+	} else if node.values["type"] == "object" {
+		node.set("additionalProperties", false)
 	}
-	if items, ok := node["items"].(map[string]any); ok {
+	if items, ok := node.values["items"].(*orderedObject); ok {
 		children = append(children, items)
 	}
 	for _, key := range []string{"anyOf", "allOf", "oneOf"} {
-		if list, ok := node[key].([]any); ok {
+		if list, ok := node.values[key].([]any); ok {
 			for _, item := range list {
-				if m, ok := item.(map[string]any); ok {
-					children = append(children, m)
+				if child, ok := item.(*orderedObject); ok {
+					children = append(children, child)
 				}
 			}
 		}
 	}
 	for _, key := range []string{"$defs", "definitions"} {
-		if defs, ok := node[key].(map[string]any); ok {
-			for _, d := range defs {
-				if m, ok := d.(map[string]any); ok {
-					children = append(children, m)
+		if defs, ok := node.values[key].(*orderedObject); ok {
+			for _, name := range defs.keys {
+				if child, ok := defs.values[name].(*orderedObject); ok {
+					children = append(children, child)
 				}
 			}
 		}
