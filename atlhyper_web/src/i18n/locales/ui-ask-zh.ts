@@ -59,8 +59,10 @@ export const askZh = {
   suggestions: [
     { icon: "alert", q: "现在有什么需要我注意的？", sub: "看风险最高的实体和进行中的事件" },
     { icon: "clock", q: "过去 24 小时出过什么事？", sub: "按时间列出事件和处理结果" },
+    { icon: "svc", q: "哪个服务最慢？慢在哪？", sub: "对比各服务的延迟和下游调用" },
     { icon: "server", q: "哪个节点最吃紧？", sub: "看 CPU、内存、磁盘和温度" },
     { icon: "gauge", q: "本周错误预算还剩多少？", sub: "逐个入口算可用性和余量" },
+    { icon: "logs", q: "最近有 Pod 重启过吗？为什么？", sub: "查 K8s 事件和容器退出原因" },
   ],
   figure: {
     chain: "故障链",
