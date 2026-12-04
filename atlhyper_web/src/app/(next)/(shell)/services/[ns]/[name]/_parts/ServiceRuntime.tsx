@@ -3,6 +3,7 @@
 /**
  * 服务详情「运行时」页签：服务自己上报的运行时指标（各 Pod 合计）。连接池的状态、从什么时候起占满、
  * 在上报的 Pod 数都由后端给；这里只按状态代码选句子、画图。没上报时写明怎么接入。时间范围跟顶栏。
+ * 协程与内存两张图上的带是平时的范围（服务的基线，后端算好上下沿）；还在学时不画，图头写还在学。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { RuntimePoint, ServiceRuntime, ServiceRuntimePool } from "@/api/runtime";
@@ -11,7 +12,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { formatBytes } from "@/lib/format";
 import { serviceRuntimeQuery } from "@/queries/runtime";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import type { TimePoint } from "@/ui/charts/timechart";
+import { drawableBand, type TimePoint } from "@/ui/charts/timechart";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime, spanText } from "@/ui/format/time";
@@ -52,8 +53,15 @@ function useRuntimeText() {
 }
 
 function RuntimeView({ data: d }: { data: ServiceRuntime }) {
-  const { r, count, poolName, ms } = useRuntimeText();
+  const { t, r, count, poolName, ms } = useRuntimeText();
   const c = r.charts;
+  // 平时的范围：能画时给带，还在学时在图头补一句
+  const bandOf = (range: ServiceRuntime["goroutinesBand"]) => {
+    const b = drawableBand(range);
+    return b ? { ...b, label: c.band } : undefined;
+  };
+  const learningOf = (range: ServiceRuntime["goroutinesBand"]) =>
+    range?.learning ? ` · ${fill(t.ui.services.detail.abnormal.learning, { n: range.samples, of: range.learnAfter })}` : "";
   // 顶上那句与要画的连接池都由后端定：占满的连接池排在最前
   const satPool = d.pools.find((p) => p.state === "saturated");
   const goroutinesNow = lastOf(d.goroutines);
@@ -80,11 +88,11 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
           />
         </ChartCard>
       )}
-      <ChartCard className="c6" title={jvm ? c.threads : c.goroutines} sub={c.goroutinesSub} value={goroutinesNow === undefined ? undefined : count(goroutinesNow)}>
-        <TimeChart points={pts(d.goroutines)} format={count} label={jvm ? c.threads : c.goroutines} empty={c.empty} />
+      <ChartCard className="c6" title={jvm ? c.threads : c.goroutines} sub={c.goroutinesSub + learningOf(d.goroutinesBand)} value={goroutinesNow === undefined ? undefined : count(goroutinesNow)}>
+        <TimeChart points={pts(d.goroutines)} format={count} label={jvm ? c.threads : c.goroutines} empty={c.empty} band={bandOf(d.goroutinesBand)} />
       </ChartCard>
-      <ChartCard className="c6" title={c.heap} sub={jvm ? c.heapSubJvm : c.heapSubGo} value={lastOf(d.heapBytes) === undefined ? undefined : formatBytes(lastOf(d.heapBytes) ?? 0, 1)}>
-        <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} />
+      <ChartCard className="c6" title={c.heap} sub={(jvm ? c.heapSubJvm : c.heapSubGo) + learningOf(d.heapBytesBand)} value={lastOf(d.heapBytes) === undefined ? undefined : formatBytes(lastOf(d.heapBytes) ?? 0, 1)}>
+        <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} band={bandOf(d.heapBytesBand)} />
       </ChartCard>
       {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
       {jvm || d.gcPauseP99Ms !== null ? (

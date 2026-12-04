@@ -3,11 +3,12 @@
 /**
  * 概览的三张图：请求量、错误率、延迟（P95 为主线，P50 / P99 为细线，目标为虚线）。数据是详情接口给的、与顶栏同一个时间窗的分桶曲线
  * （每点是那一桶里的请求，桶长后端给）；目标取转到这个服务的域名里最紧的 P95 目标（后端算）。
+ * 延迟图上的带是 P99 平时的范围（基线里只有 P99，后端算好上下沿）；还在学时不画，图头写还在学。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import type { TimePoint } from "@/ui/charts/timechart";
+import { drawableBand, type TimePoint } from "@/ui/charts/timechart";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
@@ -23,6 +24,8 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
   const pct = (v: number) => `${Number(v.toFixed(2))}%`;
   const ms = (v: number) => msText(v, s.units);
   const step = fill(c.step, { step: windowText(series.stepSeconds, t.ui.time.span) });
+  const p99Band = drawableBand(series.p99Band);
+  const learning = series.p99Band?.learning ? ` · ${fill(s.detail.abnormal.learning, { n: series.p99Band.samples, of: series.p99Band.learnAfter })}` : "";
   const card = (key: string, title: string, sub: string, values: number[], format: (v: number) => string, yMax?: number) => {
     const v = last(values);
     return (
@@ -35,7 +38,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
     <>
       {card("rps", c.rps, c.rpsSub, series.rps, rps)}
       {card("error", c.error, c.errorSub, series.errorPct, pct)}
-      <ChartCard key="latency" className="c4" signal="traces" title={c.latency} sub={`${c.latencySub} · ${step}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
+      <ChartCard key="latency" className="c4" signal="traces" title={c.latency} sub={`${c.latencySub} · ${step}${learning}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
         <TimeChart
           points={pts(series.p95Ms)}
           format={ms}
@@ -46,6 +49,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
             { label: "P99", points: pts(series.p99Ms) },
           ]}
           refLine={latencyTarget ? { value: latencyTarget.p95Ms, label: fill(c.target, { ms: ms(latencyTarget.p95Ms) }) } : undefined}
+          band={p99Band ? { ...p99Band, label: c.p99Band } : undefined}
         />
       </ChartCard>
     </>

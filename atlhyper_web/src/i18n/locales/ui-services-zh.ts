@@ -73,6 +73,7 @@ export const servicesZh = {
       target: "目标 {ms}",
       empty: "这段时间没有数据。",
       step: "每点 {step}",
+      p99Band: "P99 平时的范围",
     },
     calls: {
       title: "调用关系",
@@ -121,6 +122,7 @@ export const servicesZh = {
       gcSubNone: "每次回收让程序停多久",
       gcNone: "Go 的指标约定里没有回收停顿这一项；JVM 才有。",
       empty: "这段时间没有数据。",
+      band: "平时的范围",
       unitCount: " 个",
     },
     pools: {

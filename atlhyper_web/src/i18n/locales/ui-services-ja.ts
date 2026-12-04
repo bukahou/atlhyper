@@ -75,6 +75,7 @@ export const servicesJa: typeof servicesZh = {
       target: "目標 {ms}",
       empty: "この期間のデータはありません。",
       step: "1 点 {step}",
+      p99Band: "P99 の普段の範囲",
     },
     calls: {
       title: "呼び出し関係",
@@ -123,6 +124,7 @@ export const servicesJa: typeof servicesZh = {
       gcSubNone: "1 回の回収でプログラムが止まる時間",
       gcNone: "Go のメトリクス規約には回収停止時間の項目がありません。JVM のみです。",
       empty: "この期間のデータはありません。",
+      band: "普段の範囲",
       unitCount: " 個",
     },
     pools: {
