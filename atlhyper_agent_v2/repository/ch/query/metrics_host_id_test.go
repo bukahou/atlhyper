@@ -122,8 +122,9 @@ func TestGetNodeMetricsHistory_QueriesByHostIDInClickHouse(t *testing.T) {
 	}
 
 	args := client.recordedArgs()
-	if len(args) != 4 {
-		t.Fatalf("应查询 cpu / memory / disk / temp 四个指标，实际 %d 次: %v", len(args), args)
+	// cpu / memory / disk / temp / 内存压力 / 网络，加上找主磁盘的一次（假数据里没有文件系统，读写那条不发）
+	if len(args) != 7 {
+		t.Fatalf("应查询 7 次，实际 %d 次: %v", len(args), args)
 	}
 	for _, a := range args {
 		if a != "node-2" {

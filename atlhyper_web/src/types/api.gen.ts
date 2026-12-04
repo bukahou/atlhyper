@@ -1838,7 +1838,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个节点的指标历史（每项指标一条序列） */
+        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项） */
         get: operations["getNodeMetricsHistory"];
         put?: never;
         post?: never;

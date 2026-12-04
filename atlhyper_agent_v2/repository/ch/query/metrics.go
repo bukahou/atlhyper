@@ -1350,7 +1350,7 @@ func isCounterMetric(metric string) bool {
 	return counterMetrics[metric]
 }
 
-// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp）
+// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp/memPressure/diskIO/network，与 1 小时内的预聚合同一组）
 //
 // 时间粒度自动调整:
 //   - ≤6h  → 1min  (最多 360 点)
@@ -1379,6 +1379,9 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 		{"memory", r.queryMemoryHistory},
 		{"disk", r.queryDiskHistory},
 		{"temp", r.queryTempHistory},
+		{"memPressure", r.queryMemPressureHistory},
+		{"diskIO", r.queryDiskIOHistory},
+		{"network", r.queryNetworkHistory},
 	}
 
 	// 并行查询 4 个指标
@@ -1400,11 +1403,9 @@ func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName 
 	wg.Wait()
 	close(ch)
 
-	result := map[string][]metrics.Point{
-		"cpu":    {},
-		"memory": {},
-		"disk":   {},
-		"temp":   {},
+	result := make(map[string][]metrics.Point, len(historyQueries))
+	for _, q := range historyQueries {
+		result[q.key] = []metrics.Point{}
 	}
 	var failed []string
 	var errs []error

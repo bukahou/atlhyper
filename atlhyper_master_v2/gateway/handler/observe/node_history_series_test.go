@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/metrics"
 )
 
 func TestNodeHistoryFromConcentrator_PressureIOAndNetwork(t *testing.T) {
@@ -16,5 +17,19 @@ func TestNodeHistoryFromConcentrator_PressureIOAndNetwork(t *testing.T) {
 		if len(data[key]) != 1 || data[key][0].Value != want || data[key][0].Timestamp != "2026-11-30T05:00:00Z" {
 			t.Errorf("%s = %+v，want %v", key, data[key], want)
 		}
+	}
+}
+
+// 最近 15 分钟（快照时间线）也有网络：与预聚合同一个口径（所有在用、不是 lo 的网卡收 + 发）
+func TestNodeHistoryFromTimeline_Network(t *testing.T) {
+	at := time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
+	node := metrics.NodeMetrics{NodeName: "n1", Networks: []metrics.NodeNetwork{
+		{Interface: "eth0", Up: true, RxBytesPerSec: 10e6, TxBytesPerSec: 4e6},
+		{Interface: "lo", Up: true, RxBytesPerSec: 99e6, TxBytesPerSec: 99e6},
+		{Interface: "eth1", Up: false, RxBytesPerSec: 1, TxBytesPerSec: 1},
+	}}
+	data := buildNodeHistoryFromTimeline([]cluster.OTelEntry{{Timestamp: at, Snapshot: &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{node}}}}, "n1")
+	if len(data["network"]) != 1 || data["network"][0].Value != 14e6 {
+		t.Errorf("network = %+v，want 14e6", data["network"])
 	}
 }

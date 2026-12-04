@@ -3910,7 +3910,7 @@ paths:
   /api/v2/node-metrics/{name}/history:
     get:
       operationId: getNodeMetricsHistory
-      summary: 一个节点的指标历史（每项指标一条序列）
+      summary: 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项）
       x-permission: metrics.read
       parameters:
       - {name: name, in: path, required: true, schema: {type: string}}
