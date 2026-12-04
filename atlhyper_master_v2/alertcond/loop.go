@@ -39,25 +39,41 @@ func (s *Service) Stop() {
 	s.wg.Wait()
 }
 
-// restore 库里没关闭、由条件开立的事件：按状态接着管。
-// 恢复观察的起点只在内存里，重启后从现在起计（观察期最多多出重启前已过的那一段）
+// restore 先接着库里存的判断进度（过线计时、开的或并进的事件、恢复观察）；
+// 没存进度的、由条件开立且没关闭的事件（存进度之前开的）再按事件状态接着管，恢复观察从现在起计
 func (s *Service) restore() {
 	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
 	defer cancel()
+	progress, err := s.repo.ListProgress(ctx)
+	if err != nil {
+		log.Warn("读告警条件的判断进度失败，只按没关闭的事件恢复", "err", err)
+	}
 	incidents, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{})
 	if err != nil {
 		log.Warn("读没关闭的事件失败，条件事件没有恢复", "err", err)
 		return
 	}
+	open := make(map[string]*aiops.Incident, len(incidents))
+	for _, inc := range incidents {
+		if inc.ResolvedAt == nil && inc.State != aiops.StateStable {
+			open[inc.ID] = inc
+		}
+	}
 	now := s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, p := range progress {
+		if st, ok := stateFromProgress(p, now, open); ok {
+			s.states[p.ConditionID] = st
+		}
+	}
+	fromProgress := len(s.states)
 	for _, inc := range incidents {
-		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" || inc.ResolvedAt != nil || inc.State == aiops.StateStable {
+		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" || open[inc.ID] == nil {
 			continue
 		}
 		if _, ok := s.states[inc.ConditionID]; ok {
-			continue // 列表按开始时间倒序：同一条件只接最新的那起
+			continue // 已按存的进度接上，或列表按开始时间倒序、同一条件只接最新的那起
 		}
 		st := &condState{clusterID: inc.ClusterID, phase: phaseFiring, incidentID: inc.ID, recurrence: inc.Recurrence,
 			occurrences: []time.Time{inc.StartedAt}, subject: inc.Subject, rootCause: inc.RootCause, clearSince: now, severity: inc.Severity}
@@ -66,7 +82,7 @@ func (s *Service) restore() {
 		}
 		s.states[inc.ConditionID] = st
 	}
-	log.Info("告警条件的事件已恢复", "count", len(s.states))
+	log.Info("告警条件的进度已恢复", "fromProgress", fromProgress, "fromIncidents", len(s.states)-fromProgress)
 }
 
 // tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理）
@@ -92,6 +108,7 @@ func (s *Service) tick() {
 	now := s.now()
 
 	var out []emit
+	var progress []*database.AlertConditionProgress
 	s.mu.Lock()
 	ids := make(map[string]bool, len(conds)+len(s.states))
 	for id, c := range conds {
@@ -118,7 +135,9 @@ func (s *Service) tick() {
 		out = append(out, emits...)
 		if drop {
 			delete(s.states, id)
+			continue
 		}
+		progress = append(progress, st.toProgress(id, now))
 	}
 	s.mu.Unlock()
 
@@ -126,6 +145,7 @@ func (s *Service) tick() {
 	for _, e := range out {
 		s.sink.RecordExternalTransition(ctx, e.transition, e.risk)
 	}
+	s.saveProgress(ctx, progress)
 }
 
 // openHosts 进行中的事件按（集群, 对象）

@@ -25,7 +25,9 @@ type Service struct {
 	now   func() time.Time
 
 	mu     sync.Mutex
-	states map[string]*condState // 条件 ID → 判断进度
+	states map[string]*condState // 条件 ID → 判断进度（每轮之后存进库，重启时读回）
+
+	savedNone bool // 上一次存进库的是空的（都没有进度时不重复写）
 
 	cmds       CommandRunner // 回放用的历史查询；nil = 回放不了
 	cmdTimeout time.Duration

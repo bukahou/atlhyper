@@ -37,6 +37,28 @@ type AlertConditionRepository interface {
 	Update(ctx context.Context, c *AlertCondition) (bool, error)
 	// Delete 返回是否找到
 	Delete(ctx context.Context, id string) (bool, error)
+
+	// ListProgress 存着的判断进度（只有还有进度的条件）
+	ListProgress(ctx context.Context) ([]*AlertConditionProgress, error)
+	// ReplaceProgress 用这一轮的进度整体替换存着的（同一事务里先清空再写）
+	ReplaceProgress(ctx context.Context, list []*AlertConditionProgress) error
+}
+
+// AlertConditionProgress 一条条件的判断进度（Master 重启后接着算）。时间为 nil = 没有在计
+type AlertConditionProgress struct {
+	ConditionID  string
+	ClusterID    string
+	Phase        string // idle / firing / recovering / attached
+	BreachSince  *time.Time
+	ClearSince   *time.Time
+	RecoveringAt *time.Time
+	IncidentID   string // 自己开的事件，或并进的那起
+	Recurrence   int
+	Occurrences  []time.Time // 建事件与每次复发的时刻
+	Subject      string
+	RootCause    string
+	Severity     string
+	EvaluatedAt  time.Time // 最近一轮判断的时刻（算停机多久）
 }
 
 // AlertConditionDialect SQL 方言
@@ -48,4 +70,9 @@ type AlertConditionDialect interface {
 	Update(c *AlertCondition) (query string, args []any)
 	Delete(id string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AlertCondition, error)
+
+	SelectProgress() (query string, args []any)
+	DeleteAllProgress() (query string, args []any)
+	InsertProgress(p *AlertConditionProgress) (query string, args []any, err error)
+	ScanProgress(rows *sql.Rows) (*AlertConditionProgress, error)
 }
