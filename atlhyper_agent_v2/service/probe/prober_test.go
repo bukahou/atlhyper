@@ -68,6 +68,10 @@ func TestProbe_UntrustedCertificate(t *testing.T) {
 	if r.ErrorType != probe.ErrorTLS || r.StatusCode != 0 {
 		t.Errorf("证书不受信：%+v", r)
 	}
+	// 换上校验不过的证书时，记的是这次对方出示的证书（不记它，库里取到的就是以前那张校验过的）
+	if want := srv.Certificate().NotAfter; !r.CertNotAfter.Equal(want) {
+		t.Errorf("校验不过也要记下对方出示的证书到期时间：%v，应为 %v", r.CertNotAfter, want)
+	}
 }
 
 func TestProbe_ConnectionRefused(t *testing.T) {
