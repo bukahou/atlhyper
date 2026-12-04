@@ -79,4 +79,44 @@ func (r *alertConditionRepo) query(ctx context.Context, q string, args []any) ([
 	return out, rows.Err()
 }
 
+func (r *alertConditionRepo) ListProgress(ctx context.Context) ([]*database.AlertConditionProgress, error) {
+	q, args := r.dialect.SelectProgress()
+	rows, err := r.db.QueryContext(ctx, q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*database.AlertConditionProgress
+	for rows.Next() {
+		p, err := r.dialect.ScanProgress(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+func (r *alertConditionRepo) ReplaceProgress(ctx context.Context, list []*database.AlertConditionProgress) error {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // 提交后再回滚无效果
+	q, args := r.dialect.DeleteAllProgress()
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		return err
+	}
+	for _, p := range list {
+		q, args, err := r.dialect.InsertProgress(p)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 var _ database.AlertConditionRepository = (*alertConditionRepo)(nil)

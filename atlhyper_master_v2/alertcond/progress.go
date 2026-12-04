@@ -1,0 +1,90 @@
+package alertcond
+
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// outageTolerance 停机（两轮判断之间）超过这么久，重启后过线 / 回到线内的计时与恢复观察从现在起重新算：
+// 停机期间的读数不知道，不当作一直过线或一直在线内。短于它（如发版换 Pod）则接着算
+const outageTolerance = 10 * time.Minute
+
+// 进度表里的阶段名
+var phaseNames = map[phase]string{
+	phaseIdle:       "idle",
+	phaseFiring:     "firing",
+	phaseRecovering: "recovering",
+	phaseAttached:   "attached",
+}
+
+func phaseByName(name string) (phase, bool) {
+	for p, n := range phaseNames {
+		if n == name {
+			return p, true
+		}
+	}
+	return phaseIdle, false
+}
+
+func optionalTime(at time.Time) *time.Time {
+	if at.IsZero() {
+		return nil
+	}
+	return &at
+}
+
+func timeOrZero(at *time.Time) time.Time {
+	if at == nil {
+		return time.Time{}
+	}
+	return *at
+}
+
+// toProgress 一条条件的进度 → 进度表的一行
+func (st *condState) toProgress(conditionID string, evaluatedAt time.Time) *database.AlertConditionProgress {
+	return &database.AlertConditionProgress{
+		ConditionID: conditionID, ClusterID: st.clusterID, Phase: phaseNames[st.phase],
+		BreachSince: optionalTime(st.breachSince), ClearSince: optionalTime(st.clearSince), RecoveringAt: optionalTime(st.recovering),
+		IncidentID: st.incidentID, Recurrence: st.recurrence, Occurrences: append([]time.Time(nil), st.occurrences...),
+		Subject: st.subject, RootCause: st.rootCause, Severity: st.severity, EvaluatedAt: evaluatedAt,
+	}
+}
+
+// stateFromProgress 进度表的一行 → 进度；ok = false 表示不再接着管（阶段认不出，或自己开的事件已经不在进行）。
+// 停机超过 outageTolerance 时计时与恢复观察从 now 起重新算
+func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open map[string]*aiops.Incident) (*condState, bool) {
+	ph, ok := phaseByName(p.Phase)
+	if !ok {
+		return nil, false
+	}
+	if ph == phaseFiring || ph == phaseRecovering {
+		if inc := open[p.IncidentID]; inc == nil {
+			return nil, false
+		}
+	}
+	st := &condState{clusterID: p.ClusterID, phase: ph, breachSince: timeOrZero(p.BreachSince), clearSince: timeOrZero(p.ClearSince),
+		recovering: timeOrZero(p.RecoveringAt), incidentID: p.IncidentID, recurrence: p.Recurrence, occurrences: p.Occurrences,
+		subject: p.Subject, rootCause: p.RootCause, severity: p.Severity}
+	if now.Sub(p.EvaluatedAt) > outageTolerance {
+		st.breachSince, st.clearSince = time.Time{}, time.Time{}
+		if ph == phaseRecovering {
+			st.recovering = now
+		}
+	}
+	return st, true
+}
+
+// saveProgress 这一轮之后还有进度的条件整体存进库；上一轮和这一轮都没有时不写
+func (s *Service) saveProgress(ctx context.Context, list []*database.AlertConditionProgress) {
+	if len(list) == 0 && s.savedNone {
+		return
+	}
+	if err := s.repo.ReplaceProgress(ctx, list); err != nil {
+		log.Warn("存告警条件的判断进度失败，重启后这一轮的进度接不上", "err", err)
+		return
+	}
+	s.savedNone = len(list) == 0
+}
