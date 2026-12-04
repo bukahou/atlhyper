@@ -29,7 +29,7 @@ const RANGE_HOURS: Record<Range, number | null> = { day: 24, week: 24 * 7, month
 export default function AuditPage() {
   const { t } = useI18n();
   const a = t.ui.audit;
-  const mode = useSettingsMode("audit.read");
+  const mode = useSettingsMode("audit");
   const real = mode === "real";
   const [filter, setFilter] = useState<Filter>("all");
   const [range, setRange] = useState<Range>("week");

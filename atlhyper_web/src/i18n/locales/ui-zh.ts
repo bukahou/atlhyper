@@ -84,7 +84,8 @@ export const uiZh = {
     lockedNeedDo: "要「{level}」权限才能做",
     lockedLogin: "登录后，由管理员开通权限。",
     lockedAskAdmin: "请管理员给你开通。",
-    demoBanner: "这一页是演示数据。真实的设置要登录后由管理员开通才能看。",
+    // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
+    demoBanner: "这一页是演示数据：{need}。{hint}",
     stale: "数据旧了 · 最后是 {time}",
     staleNever: "数据旧了 · 这个来源还没有过数据",
     // 新接口出错时的原因（按 ViewError.code）；缺一个码类型检查不过

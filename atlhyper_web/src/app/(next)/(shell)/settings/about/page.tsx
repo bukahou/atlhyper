@@ -25,7 +25,7 @@ const TONE = { ok: "ok", warn: "warn", down: "crit", unknown: "" } as const;
 export default function AboutPage() {
   const { t } = useI18n();
   const a = t.ui.about;
-  const mode = useSettingsMode("audit.read");
+  const mode = useSettingsMode("about");
   const real = mode === "real";
   const about = useQuery(aboutQuery(real));
   return (

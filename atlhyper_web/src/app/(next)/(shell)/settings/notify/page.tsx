@@ -55,7 +55,7 @@ function NotifySettings() {
   const params = useSearchParams();
   const raw = params.get("tab");
   const tab: NotifyTab = NOTIFY_TABS.includes(raw as NotifyTab) ? (raw as NotifyTab) : "recv";
-  const mode = useSettingsMode("notify.manage");
+  const mode = useSettingsMode("notify");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
   const failure = (e: unknown) => toast(`${t.ui.common.failedPrefix}${notifyFailureText(e, n.errors)}`);

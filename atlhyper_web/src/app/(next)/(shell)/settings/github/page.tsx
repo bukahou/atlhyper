@@ -25,7 +25,7 @@ type Connection = typeof MOCK_GITHUB_CONNECTION;
 export default function GitHubSettingsPage() {
   const { t } = useI18n();
   const g = t.ui.github;
-  const mode = useSettingsMode("github.manage");
+  const mode = useSettingsMode("github");
   const real = mode === "real";
   const connection = useQuery(githubConnectionQuery(real));
   const configured = connection.data?.configured ?? false;

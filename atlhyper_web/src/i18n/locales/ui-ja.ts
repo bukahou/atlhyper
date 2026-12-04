@@ -84,7 +84,8 @@ export const uiJa: UiTranslations = {
     lockedNeedDo: "操作には「{level}」権限が必要です",
     lockedLogin: "ログイン後、管理者に権限を付与してもらってください。",
     lockedAskAdmin: "管理者に権限の付与を依頼してください。",
-    demoBanner: "このページはデモデータです。実際の設定はログインし、管理者が権限を付与すると表示されます。",
+    // {need}：要哪一级才能看（useLockText）；{hint}：登录 / 请管理员开通
+    demoBanner: "このページはデモデータです：{need}。{hint}",
     stale: "データが古くなっています · 最終 {time}",
     staleNever: "データが古くなっています · このデータ源にはまだデータがありません",
     viewErrors: {

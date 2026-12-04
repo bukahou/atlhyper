@@ -34,7 +34,7 @@ export default function ClustersPage() {
   const { t } = useI18n();
   const c = t.ui.clusters;
   const r = t.clusterRegistry;
-  const mode = useSettingsMode("clusters.manage");
+  const mode = useSettingsMode("clusters");
   const real = mode === "real";
   const registry = useQuery(clusterRegistryQuery(real));
   const issue = useMutation(issueClusterTokenMutation());
