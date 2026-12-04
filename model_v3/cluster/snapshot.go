@@ -225,6 +225,8 @@ type SignalFreshness struct {
 	MetricsAt time.Time `json:"metricsAt"`
 	TracesAt  time.Time `json:"tracesAt"`
 	LogsAt    time.Time `json:"logsAt"`
+	// EarliestAt 三个信号都还留着的最早时间（各表最早一条里取最晚的；更早的已过保留期）；查不到为零值
+	EarliestAt time.Time `json:"earliestAt"`
 }
 
 // NodeMetricsTimeSeries 单节点预聚合时序

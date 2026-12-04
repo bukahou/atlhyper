@@ -75,10 +75,13 @@ func TestLinks_ListAndDetail(t *testing.T) {
 		t.Errorf("源头的详情应带受影响事件与路径: root=%+v impacted=%+v", root.Root, root.Impacted)
 	}
 
-	// 解除后都不再出现
+	// 解除后（恢复时）：归并过的一直算在源头下（裁决 ④A）—— 详情仍带源头、源头仍带它；只是不再是有效关联（启动恢复不接管）
 	s.ApplyLinks(ctx, []aiops.IncidentLink{{ClusterID: "c1", IncidentID: "inc-svc", At: transitionEpoch.Add(5 * time.Minute)}})
-	if detail := s.GetIncident(ctx, "inc-svc"); detail.Root != nil || detail.RootIncidentID != "" {
-		t.Errorf("解除后不应再有源头: %+v", detail.Root)
+	if detail := s.GetIncident(ctx, "inc-svc"); detail.Root == nil || detail.RootIncidentID != "inc-root" {
+		t.Errorf("解除后仍算在源头下: %+v", detail.Root)
+	}
+	if root := s.GetIncident(ctx, "inc-root"); root.LinkedCount != 1 {
+		t.Errorf("源头仍带着它: %d", root.LinkedCount)
 	}
 	if active := s.ActiveLinks(ctx); len(active) != 0 {
 		t.Errorf("解除后不应有有效关联: %+v", active)

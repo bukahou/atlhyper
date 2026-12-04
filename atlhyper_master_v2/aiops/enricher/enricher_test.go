@@ -76,6 +76,10 @@ func (m *mockIncidentRepo) SaveLink(ctx context.Context, link *database.AIOpsInc
 func (m *mockIncidentRepo) UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error {
 	return nil
 }
+func (m *mockIncidentRepo) ListEverLinks(context.Context, string) ([]*database.AIOpsIncidentLink, error) {
+	return nil, nil
+}
+
 func (m *mockIncidentRepo) ListActiveLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
 	return nil, nil
 }

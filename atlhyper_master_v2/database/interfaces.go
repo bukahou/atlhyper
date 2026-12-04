@@ -331,6 +331,8 @@ type AIOpsIncidentRepository interface {
 	UnlinkIncident(ctx context.Context, incidentID string, at time.Time) error
 	// ListActiveLinks 某个集群当前有效的关联；clusterID 为空 = 全部集群
 	ListActiveLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
+	// ListEverLinks 某个集群曾经有过的关联（含已解除的）：归并过的事件一直算在源头下（列表、计数、详情）
+	ListEverLinks(ctx context.Context, clusterID string) ([]*AIOpsIncidentLink, error)
 	GetIncidentStats(ctx context.Context, clusterID string, since time.Time) (*AIOpsIncidentStatsRaw, error)
 	TopRootCauses(ctx context.Context, clusterID string, since time.Time, limit int) ([]AIOpsRootCauseCount, error)
 	// ListByEntity 某个集群里与指定实体相关的事件：主体是它，或成员实体里有它（键只在集群内唯一）
@@ -640,6 +642,7 @@ type AIOpsIncidentDialect interface {
 	SaveLink(link *AIOpsIncidentLink) (string, []any)
 	UnlinkIncident(incidentID string, at time.Time) (string, []any)
 	SelectActiveLinks(clusterID string) (string, []any)
+	SelectEverLinks(clusterID string) (string, []any)
 	ScanLink(rows *sql.Rows) (*AIOpsIncidentLink, error)
 	// IncidentColumns 事件表的列清单（逗号分隔），顺序与 ScanIncident 一致；prefix 为表别名（如 "i."），可为空
 	IncidentColumns(prefix string) string

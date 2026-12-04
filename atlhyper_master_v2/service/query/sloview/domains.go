@@ -212,7 +212,7 @@ func (v view) buildDomainFromIngress(ctx context.Context, clusterID string, ing 
 	if domain.Current != nil && ing.TotalRequests > 0 {
 		domain.Status = slo.DetermineStatus(domain.Current.Availability, domain.Target.Availability,
 			domain.Current.P95Latency, domain.Target.P95Latency)
-		domain.ErrorBudget = slo.CalculateErrorBudgetRemaining(domain.Current.Availability, domain.Target.Availability)
+		domain.ErrorBudget = slo.CalculateErrorBudget(domain.Current.TotalRequests, domain.Current.BadRequests, domain.Target.Availability).RemainingPct
 	}
 
 	return domain
@@ -403,7 +403,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 				t := serviceSLO.Target
 				serviceSLO.Status = slo.DetermineStatus(serviceSLO.Current.Availability, t.Availability,
 					serviceSLO.Current.P95Latency, t.P95Latency)
-				serviceSLO.ErrorBudget = slo.CalculateErrorBudgetRemaining(serviceSLO.Current.Availability, t.Availability)
+				serviceSLO.ErrorBudget = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, t.Availability).RemainingPct
 				serviceSLO.Budget = buildBudget(otel, serviceKey, serviceSLO.Current, t)
 			}
 
@@ -450,7 +450,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 
 		resp.Summary.GoodRequests = totalRequests - errorRequests
 		resp.Summary.BadRequests = errorRequests
-		resp.ErrorBudgetRemaining = slo.CalculateErrorBudgetRemaining(resp.Summary.Availability, resp.Target.Availability)
+		resp.ErrorBudgetRemaining = slo.CalculateErrorBudget(resp.Summary.TotalRequests, resp.Summary.BadRequests, resp.Target.Availability).RemainingPct
 
 		// 域名可能有多个后端服务：燃烧率取请求最多的那个有数据的服务（按请求数、再按名字排，结果固定；
 		// 原来取 map 遍历到的第一个，刷新时数字会跳）。域名级窗口聚合要 Agent 侧支持
@@ -536,7 +536,7 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 		t := serviceSLO.Target
 		serviceSLO.Status = slo.DetermineStatus(serviceSLO.Current.Availability, t.Availability,
 			serviceSLO.Current.P95Latency, t.P95Latency)
-		serviceSLO.ErrorBudget = slo.CalculateErrorBudgetRemaining(serviceSLO.Current.Availability, t.Availability)
+		serviceSLO.ErrorBudget = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, t.Availability).RemainingPct
 		serviceSLO.Budget = buildBudget(otel, ing.ServiceKey, serviceSLO.Current, t)
 	}
 
@@ -549,8 +549,7 @@ func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel
 
 	resp.ErrorBudgetRemaining = noRequestsBudget
 	if serviceSLO.Current != nil {
-		resp.ErrorBudgetRemaining = slo.CalculateErrorBudgetRemaining(
-			serviceSLO.Current.Availability, serviceSLO.Target.Availability)
+		resp.ErrorBudgetRemaining = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, serviceSLO.Target.Availability).RemainingPct
 	}
 
 	return resp

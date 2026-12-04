@@ -511,7 +511,7 @@ type AIOpsIncidentQueryOpts struct {
 	To        time.Time
 	Limit     int
 	Offset    int
-	// ExcludeLinked 不列出当前归到源头下的受影响事件（拓扑归并的折叠视图）
+	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算，12-03 裁决 ④A）
 	ExcludeLinked bool
 	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
 	Phase string

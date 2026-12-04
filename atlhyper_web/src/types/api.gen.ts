@@ -3473,6 +3473,8 @@ export interface components {
          */
         FreshnessStatus: "live" | "idle" | "stale" | "absent";
         FreshnessResponse: {
+            /** @description 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到为 null */
+            earliestAt: string | null;
             signals: {
                 /** @enum {string} */
                 signal: "metrics" | "traces" | "logs" | "slo" | "k8s";

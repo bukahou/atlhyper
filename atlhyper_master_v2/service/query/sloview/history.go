@@ -1,6 +1,7 @@
 package sloview
 
 import (
+	"math"
 	"sort"
 	"time"
 
@@ -52,7 +53,7 @@ func buildHistory(points []historyPoint, availTarget float64) []model.SLODomainH
 		cumBad += w * (100 - p.avail) / 100
 		budget := float64(noRequestsBudget)
 		if cumWeight > 0 {
-			budget = slo.CalculateErrorBudgetRemaining(100*(1-cumBad/cumWeight), availTarget)
+			budget = slo.CalculateErrorBudget(int64(math.Round(cumWeight)), int64(math.Round(cumBad)), availTarget).RemainingPct
 		}
 		out = append(out, model.SLODomainHistoryItem{
 			Timestamp:    p.at.UTC().Format(time.RFC3339),

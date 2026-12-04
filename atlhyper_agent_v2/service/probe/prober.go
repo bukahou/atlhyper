@@ -133,6 +133,11 @@ func (m *traceMarks) trace() *httptrace.ClientTrace {
 				if len(cs.PeerCertificates) > 0 {
 					v.certNotAfter = cs.PeerCertificates[0].NotAfter
 				}
+				// 校验不过时握手状态里没有证书：从错误里取这次对方出示的那张（否则库里取到的是以前那张校验过的）
+				var verifyErr *tls.CertificateVerificationError
+				if errors.As(err, &verifyErr) && len(verifyErr.UnverifiedCertificates) > 0 {
+					v.certNotAfter = verifyErr.UnverifiedCertificates[0].NotAfter
+				}
 			})
 		},
 		WroteRequest:         func(httptrace.WroteRequestInfo) { stamp(func(v *marks) *time.Time { return &v.wrote }) },

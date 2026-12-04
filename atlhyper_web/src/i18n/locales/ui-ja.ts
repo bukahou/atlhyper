@@ -154,6 +154,7 @@ export const uiJa: UiTranslations = {
     rangeAroundIncident: "発生時刻の前後 30 分",
     rangeYesterday: "昨日の同じ時間帯",
     rangeLastWeek: "先週の同じ時間帯",
+    rangeBeforeRetention: "データは {time} 以降しか残っていません。それより前は保存期間を過ぎているため、この期間の前半は空になります。",
     rangeApply: "適用",
     rangeApplied: "期間を更新しました。すべてのページに反映されます",
     bellTitle: "最近の通知",

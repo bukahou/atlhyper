@@ -230,6 +230,16 @@ func (r *aiopsIncidentRepo) UnlinkIncident(ctx context.Context, incidentID strin
 // ListActiveLinks 当前有效的关联
 func (r *aiopsIncidentRepo) ListActiveLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
 	query, args := r.dialect.SelectActiveLinks(clusterID)
+	return r.listLinks(ctx, query, args)
+}
+
+// ListEverLinks 曾经有过的关联（含已解除的）
+func (r *aiopsIncidentRepo) ListEverLinks(ctx context.Context, clusterID string) ([]*database.AIOpsIncidentLink, error) {
+	query, args := r.dialect.SelectEverLinks(clusterID)
+	return r.listLinks(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) listLinks(ctx context.Context, query string, args []any) ([]*database.AIOpsIncidentLink, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
@@ -422,7 +432,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		args = append(args, database.Stamp(opts.To))
 	}
 	if opts.ExcludeLinked {
-		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links WHERE unlinked_at IS NULL)")
+		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过（裁决 ④A）
 	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
 	switch opts.Phase {

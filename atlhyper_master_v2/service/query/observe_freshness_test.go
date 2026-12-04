@@ -189,3 +189,15 @@ func TestGetSignalFreshness_SLOAndK8s(t *testing.T) {
 		t.Errorf("顶栏跟 K8s 走：%+v", resp.Headline)
 	}
 }
+
+// 最早还留着的时间：有就带上（UTC 的 RFC 3339），查不到为 null（不编）
+func TestGetSignalFreshness_EarliestAt(t *testing.T) {
+	at := time.Date(2026, 11, 27, 3, 0, 0, 0, time.FixedZone("JST", 9*3600))
+	resp, err := freshnessSvc(t, &cluster.SignalFreshness{MetricsAt: time.Now(), EarliestAt: at}).GetSignalFreshness(context.Background(), "c1")
+	if err != nil || resp.EarliestAt == nil || *resp.EarliestAt != "2026-11-26T18:00:00Z" {
+		t.Errorf("最早时间：%v %v", resp.EarliestAt, err)
+	}
+	if resp, _ := freshnessSvc(t, &cluster.SignalFreshness{MetricsAt: time.Now()}).GetSignalFreshness(context.Background(), "c1"); resp.EarliestAt != nil {
+		t.Errorf("查不到时为 null：%v", *resp.EarliestAt)
+	}
+}
