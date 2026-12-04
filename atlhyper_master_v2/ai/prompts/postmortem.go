@@ -13,7 +13,7 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 - 发生了什么：按时间顺序两三句（什么时候开始、哪个对象、怎么发展的）
 - 影响：哪些服务或入口、持续多久、错误或延迟到了多少（只写证据里有的）
 - 根因：以调查结论为准；没有调查结论时根据证据给出最可能的原因，并说明依据
-- 怎么恢复的：时间线里有人的操作（认领、执行方案）就写谁做了什么；没有就写是自己恢复的
+- 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有才写是自己恢复的
 - 可以更好的：看四个时间里哪一段慢（发现、通知、接手、恢复），对应写改进
 - 后续要做的：具体到能交给一个人去做的事，最多 %d 条
 - 证据已经够用时不必再查；需要补查时每轮最多调用 %d 个工具
@@ -34,7 +34,7 @@ type PostmortemTimes struct {
 	Detect, Notify, Ack, Recover *int64
 }
 
-// BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 调查结论（JSON，没有为空串）
+// BuildPostmortemUserPrompt 复盘起草的用户消息：事件证据 + 四个时间 + 调查结论（已写成给人读的几行，没有为空串）
 func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes, findings string) string {
 	var b strings.Builder
 	b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
@@ -60,7 +60,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 	if findings == "" {
 		b.WriteString("这起事件没有调查结论。\n")
 	} else {
-		b.WriteString(findings + "\n")
+		b.WriteString(strings.TrimRight(findings, "\n") + "\n")
 	}
 	return b.String()
 }

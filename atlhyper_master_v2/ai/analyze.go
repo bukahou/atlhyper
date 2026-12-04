@@ -106,7 +106,9 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		"maxRounds", maxRounds,
 	)
 
-	tools := s.tools.Definitions(req.Allow)
+	// 只给只读工具：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
+	readOnly := s.tools.ReadOnly()
+	tools := readOnly.Definitions(req.Allow)
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
 		def := req.Finish.Definition()
@@ -123,7 +125,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 				}
 				return out, err
 			}
-			return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
+			return readOnly.Execute(ctx, req.ClusterID, req.Allow, tc)
 		})
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{

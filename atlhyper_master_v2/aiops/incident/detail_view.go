@@ -235,6 +235,11 @@ func BuildTimelineView(timeline []*aiops.IncidentTimeline) []aiops.IncidentTimel
 	return items
 }
 
+// TimelineItemOf 库里的一条时间线 → 展示记录（与 BuildTimelineView 同一套读法；检测记录不合并，原文在 Detail）
+func TimelineItemOf(row *database.AIOpsIncidentTimeline) aiops.IncidentTimelineItem {
+	return timelineItem(toAIOpsTimeline([]*database.AIOpsIncidentTimeline{row})[0])
+}
+
 func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 	item := aiops.IncidentTimelineItem{At: t.Timestamp, Risk: parseTimelineRisk(t.Detail)}
 	switch {

@@ -1,0 +1,170 @@
+// atlhyper_master_v2/aiops/enricher/plan_context.go
+// 事件里的方案写进调查与复盘起草的上下文：谁批准的、改了什么、经过与结果（模型据此写「怎么恢复的」）
+package enricher
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+const planActorSystem = model.PlanActorSystem
+
+// planChangeLabels 改动类型的叫法
+var planChangeLabels = map[string]string{
+	model.ChangeScale:         "调副本数",
+	model.ChangeUpdateImage:   "换镜像",
+	model.ChangeRestart:       "滚动重启",
+	model.ChangeSetResources:  "改 CPU / 内存",
+	model.ChangeRollbackImage: "回到上一次的镜像",
+}
+
+func planChangeLabel(kind string) string {
+	if l, ok := planChangeLabels[kind]; ok {
+		return l
+	}
+	return "改动"
+}
+
+// planCodeTexts 方案步骤说明代码的意思
+var planCodeTexts = map[string]string{
+	model.PlanCodeCriteriaMet:       "达标",
+	model.PlanCodeCriteriaNotMet:    "没达标",
+	model.PlanCodeCommandFailed:     "指令执行失败",
+	model.PlanCodeNotDelivered:      "指令没被 Agent 取走，什么都没改",
+	model.PlanCodeResultUnknown:     "指令的结果没回来，照常观察",
+	model.PlanCodeResumed:           "Master 重启后接着观察",
+	model.PlanCodeChangedElsewhere:  "观察期内对象被别处改过，没有自动改回",
+	model.PlanCodeNoData:            "观察期满后读不到数据，没法判断",
+	model.PlanCodeTargetMissing:     "对象不在了",
+	model.PlanCodeIncidentClosed:    "事件已关闭，没批准的方案作废",
+	model.PlanCodeNotApprovedInTime: "到期没人批准，作废",
+	model.PlanCodeSuperseded:        "有了新的调查结论，这份作废",
+	model.PlanCodeRolloutDone:       "滚动完成，从这时起盯",
+	model.PlanCodeTooFewRequests:    "判定窗口里请求太少，没法判断，没有改回",
+}
+
+func planCodeText(code string) string {
+	if t, ok := planCodeTexts[code]; ok {
+		return t
+	}
+	return "原因未登记"
+}
+
+// planStatusLabels 方案现在的状态
+var planStatusLabels = map[string]string{
+	model.PlanProposed:       "待批准（还没人批准）",
+	model.PlanExecuting:      "执行中",
+	model.PlanWatching:       "观察中",
+	model.PlanSucceeded:      "达标，改动保留",
+	model.PlanFailed:         "失败",
+	model.PlanRollingBack:    "没达标，正在改回",
+	model.PlanRolledBack:     "没达标，已改回原值",
+	model.PlanRollbackFailed: "没达标，改回原值也失败了",
+	model.PlanKept:           "只要方案，没有执行",
+	model.PlanExpired:        "已作废",
+}
+
+// resourceNames requests / limits 的键
+var resourceNames = map[string]string{"cpu": "CPU", "memory": "内存"}
+
+// describePlanChange 改动写成一句话：对象、容器、改成什么
+func describePlanChange(c model.PlanChange) string {
+	target := c.Target.Kind + " " + c.Target.Namespace + "/" + c.Target.Name
+	switch c.Kind {
+	case model.ChangeScale:
+		if c.Replicas != nil {
+			return fmt.Sprintf("%s 的副本数改成 %d", target, *c.Replicas)
+		}
+	case model.ChangeUpdateImage:
+		return fmt.Sprintf("%s 的容器 %s 换成镜像 %s", target, c.Container, c.Image)
+	case model.ChangeRollbackImage:
+		return fmt.Sprintf("%s 的容器 %s 回到上一次的镜像 %s", target, c.Container, c.Image)
+	case model.ChangeRestart:
+		return target + " 滚动重启"
+	case model.ChangeSetResources:
+		var parts []string
+		for _, side := range []struct {
+			label string
+			items map[string]string
+		}{{"请求", c.Requests}, {"上限", c.Limits}} {
+			keys := make([]string, 0, len(side.items))
+			for k := range side.items {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				name, ok := resourceNames[k]
+				if !ok {
+					name = k
+				}
+				parts = append(parts, fmt.Sprintf("%s%s改成 %s", side.label, name, side.items[k]))
+			}
+		}
+		return fmt.Sprintf("%s 的容器 %s：%s", target, c.Container, strings.Join(parts, "、"))
+	}
+	return target + " " + planChangeLabel(c.Kind)
+}
+
+// planStepText 方案的一步写成短句；不值得写的一步（如滚动完成）返回空串
+func planStepText(st model.PlanStep) string {
+	switch st.Status {
+	case model.PlanProposed:
+		if st.Actor == planActorSystem || st.Actor == "" {
+			return "AtlHyper 给出方案"
+		}
+		return st.Actor + " 建了方案"
+	case model.PlanExecuting:
+		if st.Actor == planActorSystem {
+			return "AtlHyper 按白名单自己执行"
+		}
+		return who(st.Actor) + " 批准"
+	case model.PlanWatching:
+		switch st.Code {
+		case "":
+			return "执行完成，开始观察"
+		case model.PlanCodeRolloutDone:
+			return ""
+		}
+		return "执行完成，开始观察（" + planCodeText(st.Code) + "）"
+	case model.PlanRollingBack:
+		return "没达标，开始改回"
+	}
+	text := planStatusLabels[st.Status]
+	if st.Code != "" && st.Status != model.PlanSucceeded {
+		text += "（" + planCodeText(st.Code) + "）"
+	}
+	return text
+}
+
+// buildPlans 「这起事件里的方案」一节；没有方案为空串
+func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
+	if len(plans) == 0 {
+		return ""
+	}
+	if loc == nil {
+		loc = time.UTC
+	}
+	var b strings.Builder
+	for _, p := range plans {
+		fmt.Fprintf(&b, "- 「%s」：%s\n  现在：%s\n", p.Title, describePlanChange(p.Change), planStatusLabels[p.Status])
+		var steps []string
+		for _, st := range p.Steps {
+			text := planStepText(st)
+			if text == "" {
+				continue
+			}
+			if at, err := time.Parse(time.RFC3339, st.At); err == nil {
+				text = at.In(loc).Format("01-02 15:04") + " " + text
+			}
+			steps = append(steps, text)
+		}
+		if len(steps) > 0 {
+			fmt.Fprintf(&b, "  经过：%s\n", strings.Join(steps, " → "))
+		}
+	}
+	return b.String()
+}

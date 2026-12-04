@@ -1,0 +1,103 @@
+// atlhyper_master_v2/aiops/enricher/timeline_text.go
+// 时间线、同时段事件写成给人读的话：库里的原文带状态码（incident、critical）与 JSON（认领、方案），
+// 原样给模型会被抄进调查与复盘的正文
+package enricher
+
+import (
+	"fmt"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/common/truncate"
+)
+
+// timelineText 时间线一条写成一句话（按结构化读回的种类写；检测记录的原文本来就是给人读的信号说明）
+func timelineText(row *database.AIOpsIncidentTimeline) string {
+	if row.EventType == aiops.TimelineAnomalyDetected {
+		return "发现异常：" + truncate.Runes(row.Detail, 200, "...")
+	}
+	it := incident.TimelineItemOf(row)
+	risk := ""
+	if it.Risk != nil {
+		risk = fmt.Sprintf("（风险分 %d）", *it.Risk)
+	}
+	switch it.Kind {
+	case aiops.TimelineItemCreated:
+		return "开立事件"
+	case aiops.TimelineItemEscalated:
+		return "升级为事件中" + risk
+	case aiops.TimelineItemSeverityRaised:
+		return "严重度升到 " + aiops.SeverityLabel(it.Severity) + risk
+	case aiops.TimelineItemRecoveryStarted:
+		if it.Reason == incident.TimelineReasonSubjectDeleted {
+			return "对象已删除，进入恢复观察"
+		}
+		return "风险回落，进入恢复观察" + risk
+	case aiops.TimelineItemRecurred:
+		return "复发" + risk
+	case aiops.TimelineItemClosed:
+		return "恢复观察期满，事件关闭"
+	case aiops.TimelineItemClosedStale:
+		return "主体长时间没有数据（对象已删除或 Agent 断连），事件关闭"
+	case aiops.TimelineItemClaimed:
+		return who(it.Actor) + " 认领了这起事件"
+	case aiops.TimelineItemHandedOff:
+		text := who(it.Actor) + " 把事件转给 " + who(it.Target)
+		if it.Note != "" {
+			text += "（留言：" + it.Note + "）"
+		}
+		return text
+	case aiops.TimelineItemReleased:
+		return who(it.Actor) + " 放手了这起事件"
+	case aiops.TimelineItemConditionMatched:
+		return fmt.Sprintf("告警条件「%s」命中，并进这起事件（严重度 %s）", it.Condition, aiops.SeverityLabel(it.Severity))
+	}
+	if it.Plan != nil {
+		return planTimelineText(it)
+	}
+	return truncate.Runes(it.Detail, 200, "...")
+}
+
+// planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
+func planTimelineText(it aiops.IncidentTimelineItem) string {
+	change := "（" + planChangeLabel(it.Plan.Change) + "）"
+	switch it.Kind {
+	case aiops.TimelinePlanApproved:
+		if it.Actor == planActorSystem {
+			return "AtlHyper 按白名单自己执行了方案" + change
+		}
+		return who(it.Actor) + " 批准了方案，开始执行" + change
+	case aiops.TimelinePlanExecuted:
+		text := "方案执行完成，开始观察" + change
+		if it.Plan.Code != "" {
+			text += "：" + planCodeText(it.Plan.Code)
+		}
+		return text
+	case aiops.TimelinePlanSucceeded:
+		return "方案观察期满，达标，改动保留" + change
+	case aiops.TimelinePlanRolledBack:
+		return "方案没达标，已改回原值" + change
+	case aiops.TimelinePlanRollbackFailed:
+		return "方案没达标，改回原值也失败了" + change
+	}
+	text := "方案失败" + change
+	if it.Plan.Code != "" {
+		text += "：" + planCodeText(it.Plan.Code)
+	}
+	return text
+}
+
+// who 操作人；记录里没有名字时写「有人」
+func who(name string) string {
+	if name == "" {
+		return "有人"
+	}
+	return name
+}
+
+// concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）
+func concurrentLine(inc *database.AIOpsIncident, layout string) string {
+	return fmt.Sprintf("  - %s %s | 峰值风险 %s | %s\n",
+		inc.StartedAt.Format(layout), aiops.DescribeEntity(inc.RootCause), riskScore(inc.PeakRisk), aiops.IncidentStateLabel(inc.State))
+}

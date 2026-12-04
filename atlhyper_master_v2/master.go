@@ -272,6 +272,7 @@ func NewMaster() (*Master, error) {
 	planner.SetCriteriaSources(actions.CriteriaSources{Signals: db.AIOpsIncident, Baselines: aiopsEngine, Services: agentEvidence})
 	planner.SetIncidentTimeline(db.AIOpsIncident) // 批准、执行完成与结果记进事件时间线
 	aiopsEnricher.SetPlanSink(planner)
+	aiopsEnricher.SetPlanSource(planner) // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)

@@ -4,7 +4,9 @@ package enricher
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -82,7 +84,7 @@ func (p *postmortemParams) items() []model.PostmortemActionItem {
 	return out
 }
 
-// DraftPostmortem 起草一份复盘（postmortem.Drafter）：证据 + 四个时间 + 最近一次深度分析的结论
+// DraftPostmortem 起草一份复盘（postmortem.Drafter）：证据（含方案的批准、执行与结果）+ 四个时间 + 最近一次深度分析的结论
 func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes) (*model.DraftedPostmortem, error) {
 	ev, err := e.assembleIncidentContext(ctx, incidentID)
 	if err != nil {
@@ -115,7 +117,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 	return &model.DraftedPostmortem{Sections: got.Sections, ActionItems: got.items(), Model: result.Model}, nil
 }
 
-// latestFindings 最近一次带结构化结论的深度分析（JSON 原样给模型）；没有为空串
+// latestFindings 最近一次带结构化结论的深度分析，写成给人读的几行（⛔ 不给 JSON：字段名会被抄进复盘正文）；没有为空串
 func (e *Enricher) latestFindings(ctx context.Context, incidentID string) (string, error) {
 	if e.reportRepo == nil {
 		return "", nil
@@ -125,9 +127,36 @@ func (e *Enricher) latestFindings(ctx context.Context, incidentID string) (strin
 		return "", fmt.Errorf("读分析报告: %w", err)
 	}
 	for _, r := range reports { // 按时间倒序：第一条就是最近的
-		if r.Role == ai.RoleAnalysis && r.Findings != "" {
-			return r.Findings, nil
+		if r.Role != ai.RoleAnalysis || r.Findings == "" {
+			continue
 		}
+		var f model.InvestigationFindings
+		if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
+			return "", fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
+		}
+		return findingsText(f), nil
 	}
 	return "", nil
+}
+
+// findingsText 调查结论写成几行：总结、根因与把握、证实 / 排除 / 还不确定（各带依据）
+func findingsText(f model.InvestigationFindings) string {
+	var b strings.Builder
+	if f.Summary != "" {
+		fmt.Fprintf(&b, "- 总结：%s\n", f.Summary)
+	}
+	fmt.Fprintf(&b, "- 根因：%s（把握 %.0f%%）\n", f.RootCause.Statement, f.Confidence*100)
+	for _, group := range []struct {
+		label  string
+		points []model.InvestigationPoint
+	}{{"证实了", f.Confirmed}, {"排除了", f.RuledOut}, {"还不确定", f.Open}} {
+		for _, p := range group.points {
+			if p.Basis == "" {
+				fmt.Fprintf(&b, "- %s：%s\n", group.label, p.Statement)
+				continue
+			}
+			fmt.Fprintf(&b, "- %s：%s（%s）\n", group.label, p.Statement, p.Basis)
+		}
+	}
+	return b.String()
 }

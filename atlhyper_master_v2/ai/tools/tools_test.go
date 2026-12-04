@@ -143,3 +143,16 @@ func TestRegister_OptionalToolsAndDefinitions(t *testing.T) {
 		}
 	}
 }
+
+// 调查与复盘起草（只读视图）里没有会再调大模型、写报告的 analyze_incident；其余工具都在
+func TestCatalog_ReadOnlyViewForAnalysis(t *testing.T) {
+	reg := toolkit.NewRegistry()
+	reg.Register(catalog()...)
+	view := reg.ReadOnly().Names()
+	if slices.Contains(view, "analyze_incident") {
+		t.Error("只读视图里不该有 analyze_incident")
+	}
+	if len(view) != len(reg.Names())-1 || !slices.Contains(view, "query_cluster") || !slices.Contains(view, "get_entity_detail") {
+		t.Errorf("只读视图：%v", view)
+	}
+}

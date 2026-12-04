@@ -259,6 +259,21 @@ func (r *Registry) Definitions(allow PermissionCheck) []llm.ToolDefinition {
 	return defs
 }
 
+// ReadOnly 只含只读工具的注册表（按注册顺序；不改原注册表）：非交互的分析与起草用它，
+// 清单与执行同一份，写与破坏性的工具（会调用大模型、写报告等）既不出现在清单里，调用也按没注册拒绝
+func (r *Registry) ReadOnly() *Registry {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	view := NewRegistry()
+	for _, name := range r.order {
+		if t := r.tools[name]; t.effect == EffectRead {
+			view.tools[name] = t
+			view.order = append(view.order, name)
+		}
+	}
+	return view
+}
+
 // Tools 已注册的工具（按注册顺序）
 func (r *Registry) Tools() []*Tool {
 	r.mu.RLock()

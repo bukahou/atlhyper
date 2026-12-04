@@ -110,8 +110,17 @@ type Enricher struct {
 
 	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）
 	analysisAllow ai.PermissionCheck
-	plans         PlanSink // 可选：分析建议 → 方案
+	plans         PlanSink   // 可选：分析建议 → 方案
+	planSource    PlanLister // 可选：事件里的方案（批准、执行与结果）进上下文
 }
+
+// PlanLister 挂在一起事件上的方案（actions.Planner 满足）
+type PlanLister interface {
+	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+}
+
+// SetPlanSource 接上方案：事件里的方案（谁批准、改了什么、结果）写进调查与复盘起草的上下文
+func (e *Enricher) SetPlanSource(src PlanLister) { e.planSource = src }
 
 // NewEnricher 创建 AIOps 事件 AI 增强编排服务
 func NewEnricher(

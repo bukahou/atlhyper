@@ -21,6 +21,7 @@ type mockIncidentRepo struct {
 	incident *database.AIOpsIncident
 	entities []*database.AIOpsIncidentEntity
 	timeline []*database.AIOpsIncidentTimeline
+	signals  []*database.AIOpsIncidentSignal
 	byEntity []*database.AIOpsIncident
 	listed   []*database.AIOpsIncident       // List 的返回
 	listOpts database.AIOpsIncidentQueryOpts // List 收到的条件
@@ -87,7 +88,7 @@ func (m *mockIncidentRepo) UpsertSignal(ctx context.Context, signal *database.AI
 	return nil
 }
 func (m *mockIncidentRepo) GetSignals(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentSignal, error) {
-	return nil, nil
+	return m.signals, nil
 }
 func (m *mockIncidentRepo) GetTimeline(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentTimeline, error) {
 	return m.timeline, nil
