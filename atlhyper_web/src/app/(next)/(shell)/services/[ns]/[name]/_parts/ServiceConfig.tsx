@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 配置页签：同名工作负载的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
+ * 配置页签：服务的工作负载（后端按服务名对应规则认）的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
  * 操作按钮（Deployment 的调副本 / 重启 / 换镜像）复用资源抽屉的弹窗。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
