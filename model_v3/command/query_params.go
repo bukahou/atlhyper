@@ -160,8 +160,10 @@ type QueryTracesParams struct {
 	Limit         int     `json:"limit,omitempty"`
 	Sort          string  `json:"sort,omitempty"` // 空 = 按时间倒序；duration_desc = 按耗时倒序
 	StatusCode    string  `json:"status_code,omitempty"`
-	Method        string  `json:"method,omitempty"`
-	Mode          string  `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
+	// StatusClass list_traces：按一类 HTTP 状态码查（1xx–5xx），与 StatusCode 二选一
+	StatusClass string `json:"status_class,omitempty"`
+	Method      string `json:"method,omitempty"`
+	Mode        string `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
 
 	// 以下只给 error_groups 用
 	// Group 为 true 时 Service + Operation + ErrorType 恰好指定一种错误（ErrorType 可以是空串 = 没有异常事件的那一种）
@@ -181,6 +183,9 @@ type QueryTracesParams struct {
 	Agent string `json:"agent,omitempty"`
 	Entry string `json:"entry,omitempty"`
 }
+
+// TraceStatusClasses 链路列表能按哪几类 HTTP 状态码查
+var TraceStatusClasses = map[string]bool{"1xx": true, "2xx": true, "3xx": true, "4xx": true, "5xx": true}
 
 // tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
 var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
@@ -228,6 +233,16 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
 		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
+	}
+	if p.StatusClass != "" {
+		switch {
+		case !TraceStatusClasses[p.StatusClass]:
+			return fmt.Errorf("status_class 只能是 1xx–5xx，收到 %q", p.StatusClass)
+		case p.StatusCode != "":
+			return errors.New("status_code 与 status_class 只能给一个")
+		case action != TraceListTraces:
+			return fmt.Errorf("status_class 只给 %s", TraceListTraces)
+		}
 	}
 	if p.Agent != "" || p.Entry != "" {
 		switch {

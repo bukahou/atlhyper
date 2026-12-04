@@ -156,3 +156,27 @@ func TestCatalog_ReadOnlyViewForAnalysis(t *testing.T) {
 		t.Errorf("只读视图：%v", view)
 	}
 }
+
+// 查链路可以按一类状态码（如 5xx）过滤：下发的参数是 status_class，不用模型把 500、502、503、504 一个个查
+func TestQueryTraces_StatusClass(t *testing.T) {
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: "[]"}}
+	reg := toolkit.NewRegistry()
+	for _, tool := range observeTools(Deps{Commands: runner, ToolTimeout: time.Second}) {
+		reg.Register(tool)
+	}
+	exec := func(params string) error {
+		_, err := reg.Execute(context.Background(), "c1", allowAll, &llm.ToolCall{Name: "query_traces", Params: params})
+		return err
+	}
+	if err := exec(`{"status_class":"5xx","service":"checkout"}`); err != nil {
+		t.Fatalf("按 5xx 查：%v", err)
+	}
+	if len(runner.reqs) != 1 || runner.reqs[0].Params["status_class"] != "5xx" || runner.reqs[0].Params["status_code"] != nil {
+		t.Fatalf("下发的参数：%+v", runner.reqs)
+	}
+	for _, bad := range []string{`{"status_class":"6xx"}`, `{"status_class":"5xx","status_code":"503"}`} {
+		if err := exec(bad); !errors.Is(err, toolkit.ErrInvalidParams) {
+			t.Errorf("%s：%v", bad, err)
+		}
+	}
+}

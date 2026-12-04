@@ -96,6 +96,26 @@ func TestExecute_QueryTraces_ListTraces(t *testing.T) {
 	}
 }
 
+// 按一类状态码查：交给仓库的是这一类（如 5xx），不是某个具体码
+func TestExecute_QueryTraces_StatusClass(t *testing.T) {
+	var gotStatus string
+	traceRepo := &mock.TraceQueryRepository{
+		ListTracesFn: func(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sort string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
+			gotStatus = statusCode
+			return []apm.TraceSummary{}, nil
+		},
+	}
+	svc := newTestService(traceRepo, nil, nil)
+	cmd := &command.Command{ID: "cmd-traces-5xx", Action: command.ActionQueryTraces, Source: command.SourceAI,
+		Params: map[string]any{"sub_action": "list_traces", "status_class": "5xx"}}
+	if result := svc.Execute(context.Background(), cmd); !result.Success {
+		t.Fatalf("expected success, got error: %s", result.Error)
+	}
+	if gotStatus != "5xx" {
+		t.Errorf("交给仓库的状态码条件 = %q，要 5xx", gotStatus)
+	}
+}
+
 func TestExecute_QueryTraces_ListServices(t *testing.T) {
 	traceRepo := &mock.TraceQueryRepository{
 		ListServicesFn: func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.APMService, error) {

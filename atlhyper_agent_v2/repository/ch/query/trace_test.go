@@ -76,3 +76,16 @@ func TestListTracesQuery_LimitClamp(t *testing.T) {
 		t.Errorf("排序参数未生效\nSQL:\n%s", q)
 	}
 }
+
+// 状态码条件：具体的码按原值比；一类（如 5xx）比首位且是三位数，不靠把 500、502、503、504 一个个列出来
+func TestTraceStatusCondition(t *testing.T) {
+	cond, args := traceStatusCondition("503")
+	if cond != "SpanAttributes['http.response.status_code'] = ?" || len(args) != 1 || args[0] != "503" {
+		t.Errorf("具体的码：%q %v", cond, args)
+	}
+	cond, args = traceStatusCondition("5xx")
+	if !strings.Contains(cond, "startsWith(SpanAttributes['http.response.status_code'], ?)") ||
+		!strings.Contains(cond, "length(SpanAttributes['http.response.status_code']) = 3") || len(args) != 1 || args[0] != "5" {
+		t.Errorf("一类：%q %v", cond, args)
+	}
+}

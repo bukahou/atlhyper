@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/sdk"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/command"
 )
 
 // traceRepository Trace 查询仓库
@@ -106,7 +107,17 @@ func buildListTracesQuery(where, orderBy string, limit int) string {
 	`, entrySpanRootExpr("ServiceName"), entrySpanRootExpr("SpanName"), where, orderBy, limit)
 }
 
-// ListTraces 查询 Trace 列表（按 TraceId 聚合）
+// traceStatusCondition 状态码条件：statusCode 是具体的码（如 503）时按原值比；
+// 是一类（如 5xx，见 command.TraceStatusClasses）时比首位、且是三位数
+func traceStatusCondition(statusCode string) (string, []any) {
+	const attr = "SpanAttributes['http.response.status_code']"
+	if command.TraceStatusClasses[statusCode] {
+		return "startsWith(" + attr + ", ?) AND length(" + attr + ") = 3", []any{statusCode[:1]}
+	}
+	return attr + " = ?", []any{statusCode}
+}
+
+// ListTraces 查询 Trace 列表（按 TraceId 聚合）。statusCode 可以是具体的码，也可以是一类（如 5xx）
 func (r *traceRepository) ListTraces(ctx context.Context, service, operation string, minDurationMs float64, limit int, since time.Duration, sortBy string, startTime, endTime string, statusCode, method string) ([]apm.TraceSummary, error) {
 	if limit <= 0 {
 		limit = 50
@@ -133,8 +144,9 @@ func (r *traceRepository) ListTraces(ctx context.Context, service, operation str
 		args = append(args, int64(minDurationMs*1e6)) // ms → ns
 	}
 	if statusCode != "" {
-		conditions = append(conditions, "SpanAttributes['http.response.status_code'] = ?")
-		args = append(args, statusCode)
+		cond, condArgs := traceStatusCondition(statusCode)
+		conditions = append(conditions, cond)
+		args = append(args, condArgs...)
 	}
 	if method != "" {
 		conditions = append(conditions, "SpanAttributes['http.request.method'] = ?")
