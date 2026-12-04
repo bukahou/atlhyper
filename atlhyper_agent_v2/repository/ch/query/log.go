@@ -324,9 +324,77 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 		buckets = []log.HistogramBucket{}
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query histogram: %w", err)
+	}
+
 	out := &log.HistogramResult{Buckets: buckets, IntervalMs: interval * 1000}
 	out.Points, out.Total, out.Levels = histogramPoints(buckets)
-	return out, rows.Err()
+	if out.Services, out.Namespaces, err = r.queryHistogramFacets(ctx, where, args); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// 柱图旁边的分布最多带几个服务、几个命名空间
+const (
+	maxHistogramServices   = 10
+	maxHistogramNamespaces = 20
+)
+
+// histogramFacetsQueries 按服务、按命名空间的条数：与柱图同一个 WHERE（时间窗与筛选条件），同数时按名字排
+func histogramFacetsQueries(where string) (services, namespaces string) {
+	services = fmt.Sprintf(`
+		SELECT ServiceName, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ServiceName
+		ORDER BY cnt DESC, ServiceName
+		LIMIT %d`, where, maxHistogramServices)
+	namespaces = fmt.Sprintf(`
+		SELECT `+serviceNamespaceExpr("")+` AS ns, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ns
+		ORDER BY cnt DESC, ns
+		LIMIT %d`, where, maxHistogramNamespaces)
+	return services, namespaces
+}
+
+// queryHistogramFacets 柱图那段时间、同样筛选条件下按服务、按命名空间的条数（日志页左侧的分布）
+func (r *logRepository) queryHistogramFacets(ctx context.Context, where string, args []any) ([]log.ServiceCount, []log.NamespaceCount, error) {
+	svcQ, nsQ := histogramFacetsQueries(where)
+	services := []log.ServiceCount{}
+	rows, err := r.client.Query(ctx, svcQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram services: %w", err)
+	}
+	for rows.Next() {
+		var c log.ServiceCount
+		if err := rows.Scan(&c.Service, &c.Count); err != nil {
+			rows.Close()
+			return nil, nil, fmt.Errorf("scan histogram services: %w", err)
+		}
+		services = append(services, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	namespaces := []log.NamespaceCount{}
+	nsRows, err := r.client.Query(ctx, nsQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram namespaces: %w", err)
+	}
+	defer nsRows.Close()
+	for nsRows.Next() {
+		var c log.NamespaceCount
+		if err := nsRows.Scan(&c.Namespace, &c.Count); err != nil {
+			return nil, nil, fmt.Errorf("scan histogram namespaces: %w", err)
+		}
+		namespaces = append(namespaces, c)
+	}
+	return services, namespaces, nsRows.Err()
 }
 
 // histogramPoints 把（时间, 级别, 条数）的桶按时间合成一点一行，并算出总数与各级别条数

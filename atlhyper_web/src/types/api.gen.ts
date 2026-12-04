@@ -7345,6 +7345,10 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
+            services: components["schemas"]["LogServiceCount"][];
+            /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
+            namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
             buckets: components["schemas"]["LogHistogramBucket"][];
             intervalMs: number;

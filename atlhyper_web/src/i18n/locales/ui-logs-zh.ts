@@ -17,7 +17,7 @@ export const logsZh = {
     empty: "{service} 这段时间没有请求",
     custom: "自定义时间段没有对照（只支持最近一段时间）",
   },
-  facets: { levels: "级别", services: "服务", namespaces: "命名空间", window5m: "最近 5 分钟", none: "没有。" },
+  facets: { levels: "级别", services: "服务", namespaces: "命名空间", none: "没有。" },
   list: {
     title: "日志",
     hint: "最新的在上面 · 点一行展开",

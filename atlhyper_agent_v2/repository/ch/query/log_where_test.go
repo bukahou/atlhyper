@@ -54,3 +54,21 @@ func TestBuildWhere_LevelExpandsToClass(t *testing.T) {
 		t.Errorf("where=%q args=%v", where, args)
 	}
 }
+
+// 日志页左侧「服务」「命名空间」的分布与柱图同一个 WHERE（时间窗与筛选条件），各带上限
+func TestHistogramFacetsQueries_SameWhereAsHistogram(t *testing.T) {
+	r := &logRepository{}
+	where, _, err := r.buildWhere(7*24*3600, repository.LogQueryOptions{Service: "api", Level: "error"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, ns := histogramFacetsQueries(where)
+	for name, q := range map[string]string{"服务": svc, "命名空间": ns} {
+		if !strings.Contains(q, where) || !strings.Contains(q, "Timestamp >= now() - INTERVAL 604800 SECOND") || !strings.Contains(q, "ServiceName = ?") || !strings.Contains(q, "LIMIT ") {
+			t.Errorf("%s的分布要带柱图的条件与上限：\n%s", name, q)
+		}
+	}
+	if !strings.Contains(ns, serviceNamespaceExpr("")) {
+		t.Errorf("命名空间与 APM 服务同一取法：\n%s", ns)
+	}
+}

@@ -11,7 +11,7 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { insightQuery } from "@/queries/insight";
-import { logHistogramQuery, logListQuery, logsSummaryQuery } from "@/queries/observe-logs";
+import { logHistogramQuery, logListQuery } from "@/queries/observe-logs";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
@@ -59,7 +59,6 @@ export default function LogsPage() {
   const rangeParams = uiRangeParams(range);
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
-  const summary = useQuery(logsSummaryQuery(clusterId));
   const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range)));
   const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
   const reset = (fn: () => void) => {
@@ -97,8 +96,7 @@ export default function LogsPage() {
       </section>
       <LogHistogram query={histogram} after={<CompareRow service={service} custom={!rangeParams.since} p95={compareOn ? compare.data?.map((p) => p.p95Ms) : undefined} />} />
       <LogFacets
-        levels={histogram.data?.levels}
-        summary={summary}
+        histogram={histogram.data}
         level={level}
         service={service}
         namespace={namespace}

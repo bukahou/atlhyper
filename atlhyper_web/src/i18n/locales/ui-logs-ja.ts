@@ -19,7 +19,7 @@ export const logsJa: typeof logsZh = {
     empty: "{service} はこの時間帯にリクエストがありません",
     custom: "カスタム期間では比較できません（直近の期間のみ対応）",
   },
-  facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", window5m: "直近 5 分", none: "ありません。" },
+  facets: { levels: "レベル", services: "サービス", namespaces: "名前空間", none: "ありません。" },
   list: {
     title: "ログ",
     hint: "新しいものが上 · 行をクリックで展開",
