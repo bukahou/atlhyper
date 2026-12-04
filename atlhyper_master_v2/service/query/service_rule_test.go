@@ -57,3 +57,16 @@ func TestServiceDetail_WorkloadByServiceRule(t *testing.T) {
 		t.Errorf("工作负载与名下 Pod 的事件：%+v", d.Events)
 	}
 }
+
+// 服务列表：链路里的服务与「没有链路数据的服务」按对应规则去重，同一个服务只出现一次
+func TestServiceListView_UntracedDedupByRule(t *testing.T) {
+	v := serviceListView(renamedSnap(), nil, nil)
+	for _, r := range v.Untraced {
+		if r.Namespace == "shop" && r.Name == "gateway" {
+			t.Errorf("K8s Service gateway 与链路里的 gateway-dev 是同一个服务，不再另列一行：%+v", v.Untraced)
+		}
+	}
+	if len(v.Items) != 2 {
+		t.Errorf("链路里的服务照旧：%+v", v.Items)
+	}
+}

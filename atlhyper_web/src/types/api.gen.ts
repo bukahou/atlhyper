@@ -6376,7 +6376,7 @@ export interface components {
         ServiceListView: {
             /** @description 链路数据里的服务，按影响排序 */
             items: components["schemas"]["ServiceRow"][];
-            /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序 */
+            /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
             untraced: components["schemas"]["ServiceRow"][];
             facets: {
                 /** @description 按服务个数从多到少（只数 items） */
@@ -6400,7 +6400,7 @@ export interface components {
             p50Ms: number;
             p95Ms: number;
             p99Ms: number;
-            /** @description 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null */
+            /** @description 服务的 Pod（按服务名对应规则认）；认不出时为 null */
             pods: {
                 ready: number;
                 total: number;

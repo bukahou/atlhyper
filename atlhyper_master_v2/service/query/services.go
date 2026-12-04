@@ -1,5 +1,5 @@
 // atlhyper_master_v2/service/query/services.go
-// 新界面的服务列表：链路数据里的服务 + 最近 1 小时的曲线 + 同名 Service 后面的 Pod + AIOps 风险给出的状态，按影响排序；
+// 新界面的服务列表：链路数据里的服务 + 最近 1 小时的曲线 + 按服务名对应规则认到的 Pod + AIOps 风险给出的状态，按影响排序；
 // 另列没有链路数据的服务（带选择器的 K8s Service）
 package query
 
@@ -167,20 +167,30 @@ func servicePods(snap *cluster.ClusterSnapshot, namespace, name string) *model.S
 // isK8sService 带选择器的 K8s Service 才算服务：没有选择器的（ExternalName、手配 Endpoints）不指向集群里的 Pod
 func isK8sService(s *cluster.Service) bool { return len(s.Selector) > 0 }
 
-// untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
+// untracedServices 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序。
+// 链路里的服务按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载的 K8s Service 算同一个服务，不另列
 func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 	traced := map[string]bool{}
+	tracedWorkloads := map[string]bool{} // 命名空间/类型/名字
 	if snap.OTel != nil {
 		for _, a := range snap.OTel.APMServices {
 			traced[a.Namespace+"/"+a.Name] = true
+			if k := snap.ResolveService(a.Namespace, a.Name).WorkloadKey(); k != "" {
+				tracedWorkloads[a.Namespace+"/"+k] = true
+			}
 		}
 	}
 	var out []*cluster.Service
 	for i := range snap.Services {
 		s := &snap.Services[i]
-		if isK8sService(s) && !traced[s.Summary.Namespace+"/"+s.Summary.Name] {
-			out = append(out, s)
+		ns, name := s.Summary.Namespace, s.Summary.Name
+		if !isK8sService(s) || traced[ns+"/"+name] {
+			continue
 		}
+		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" && tracedWorkloads[ns+"/"+k] {
+			continue
+		}
+		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Summary.Namespace != out[j].Summary.Namespace {

@@ -31,7 +31,7 @@ type ServiceRow struct {
 	P50Ms    float64 `json:"p50Ms"`
 	P95Ms    float64 `json:"p95Ms"`
 	P99Ms    float64 `json:"p99Ms"`
-	// Pods 同名 K8s Service 后面的 Pod；没有同名 Service 或没有后端信息时为 null
+	// Pods 服务的 Pod（按 ClusterSnapshot.ResolveService 认）；认不出时为 null
 	Pods   *ServicePods  `json:"pods"`
 	Series ServiceSeries `json:"series"`
 	Status ViewStatus    `json:"status"`
