@@ -37,7 +37,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk)
 	if out != nil && q.aiopsEngine != nil {
-		baseline := q.aiopsEngine.GetBaseline(clusterID, aiops.EntityKey(namespace, "service", name))
+		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
 	}
 	if out != nil && q.sloTargets != nil {

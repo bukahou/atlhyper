@@ -94,9 +94,11 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 			found = found || (p.Summary.Namespace == namespace && p.Summary.Name == name)
 		}
 	case "service":
+		// 服务实体以链路名为准：没有同名的 K8s Service 时，链路里见过（含 Agent 与 Master 记下的对应）也算还在
 		for _, s := range snap.Services {
 			found = found || (s.Summary.Namespace == namespace && s.Summary.Name == name)
 		}
+		found = found || snap.SeenInTraces(namespace, name)
 	case "node":
 		for _, n := range snap.Nodes {
 			found = found || n.Summary.Name == name

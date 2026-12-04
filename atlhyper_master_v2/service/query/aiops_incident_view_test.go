@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -118,5 +119,22 @@ func TestEnrichIncidentDetail_IngressHost(t *testing.T) {
 	}
 	if m := detail.Members[1]; m.Host != "" {
 		t.Errorf("K8s Ingress 名的入口不带域名：%+v", m)
+	}
+}
+
+// 主体是服务：同名 K8s Service 在，或链路里见过（链路名主体没有同名的 K8s Service）都算还在
+func TestSubjectPresent_Service(t *testing.T) {
+	snap := renamedSnap()
+	snap.OTel.APMServices = nil
+	snap.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}
+	for subject, want := range map[string]bool{
+		"shop/service/gateway-dev": true,  // 链路名，闲着但记着
+		"shop/service/gateway":     true,  // K8s Service
+		"shop/service/ghost-dev":   false, // 两边都没有
+	} {
+		got := subjectPresent(subject, snap)
+		if got == nil || *got != want {
+			t.Errorf("%s 还在不在 = %v, want %v", subject, got, want)
+		}
 	}
 }

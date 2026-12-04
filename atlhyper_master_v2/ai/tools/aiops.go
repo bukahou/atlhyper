@@ -100,6 +100,17 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			},
 			Handler: func(_ context.Context, clusterID string, p entityDetailParams) (string, error) {
 				entityKey := entityKeyFor(p.EntityType, p.Namespace, p.EntityName)
+				if p.EntityType == "service" && d.Snapshots != nil {
+					// 引擎里 K8s Service 并到了链路名的实体上：给 K8s 名时换成那个实体（规则同 ClusterSnapshot.TracedName）
+					snap, err := d.Snapshots.GetSnapshot(clusterID)
+					if err != nil {
+						return "", fmt.Errorf("读集群快照失败: %w", err)
+					}
+					if snap != nil {
+						ns, _, name := aiops.SplitEntityKey(entityKey)
+						entityKey = aiops.EntityKey(ns, "service", snap.TracedName(ns, name))
+					}
+				}
 				detail := d.AIOps.GetEntityRisk(clusterID, entityKey)
 				if detail == nil {
 					return fmt.Sprintf("未找到实体 %s（不在依赖图中，或没有异常数据）", entityKey), nil
