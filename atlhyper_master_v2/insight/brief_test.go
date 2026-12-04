@@ -28,7 +28,7 @@ func TestBrief_Incident(t *testing.T) {
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
 		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
 	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, briefNow)
-	if b.State != model.BriefStateIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
+	if b.State != model.BriefStateIncident || b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)
 	}
 	if b.Title.Code != CodeBriefIncidentRoot || b.Title.Params["root"] != "inventory-db-0" {
@@ -74,8 +74,15 @@ func TestBrief_Calm(t *testing.T) {
 		t.Errorf("建议：%+v", b.Suggestions)
 	}
 
+	if b.Pill != model.BriefPillAllClear {
+		t.Errorf("都正常时徽章说一切正常：%s", b.Pill)
+	}
+
+	// 有入口没达标：标题、色调、徽章都不说「一切正常」
 	sig.IngressHealthy = 4
-	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, briefNow); b.Tone != model.ToneWarn || b.Title.Code != CodeBriefCalmPlain || b.Body[1].Code != CodeBriefQuietWeek || b.Since != nil {
+	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, briefNow); b.Tone != model.ToneWarn || b.Pill != model.BriefPillWatch ||
+		b.Title.Code != CodeBriefCalmIngress || b.Title.Params["count"] != 1 || b.Title.Params["total"] != 5 ||
+		b.Body[1].Code != CodeBriefQuietWeek || b.Since != nil {
 		t.Errorf("有入口没达标 / 7 天没事件 / 没有风险数据：%+v", b)
 	}
 	// AIOps 没开（汇总为 nil）也照样给
@@ -140,6 +147,10 @@ func TestBrief_CalmWithAnomalies(t *testing.T) {
 	b := briefOf(&model.IncidentsOverview{}, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, briefNow)
 	if b.Title.Code != CodeBriefCalmAnomalies || b.Title.Params["count"] != 3 || b.Tone != model.ToneWarn {
 		t.Errorf("有异常还没成事件：%+v %s", b.Title, b.Tone)
+	}
+	// 徽章与标题同一个判断：不说「一切正常」
+	if b.Pill != model.BriefPillWatch {
+		t.Errorf("有异常还没成事件时徽章：%s", b.Pill)
 	}
 }
 

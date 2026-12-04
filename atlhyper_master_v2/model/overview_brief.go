@@ -10,10 +10,19 @@ const (
 	BriefStateCalm     = "calm"
 )
 
+// 左上徽章说什么（与标题、色调同一个判断）
+const (
+	BriefPillIncident = "incident"  // 事件进行中
+	BriefPillAllClear = "all_clear" // 没有事件，也没有异常信号、入口都达标：一切正常
+	BriefPillWatch    = "watch"     // 没有事件，但有异常信号或有入口没达标
+)
+
 // OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
 type OverviewBrief struct {
 	State string `json:"state"`
-	// Since 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件恢复的时刻（14 天内没有为 null）
+	// Pill 徽章说哪一种：incident / all_clear / watch
+	Pill string `json:"pill"`
+	// Since 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
 	Since       *string  `json:"since"`
 	GeneratedAt string   `json:"generatedAt"`
 	Basis       []string `json:"basis"` // 这份简报依据了哪些信号：traces / metrics / logs / k8s_events

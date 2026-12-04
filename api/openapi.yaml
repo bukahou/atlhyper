@@ -13407,16 +13407,20 @@ components:
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis]
       properties:
         state:
           type: string
           enum: [incident, calm]
+        pill:
+          type: string
+          enum: [incident, all_clear, watch]
+          description: 左上徽章说哪一种（与标题、色调同一个判断）：incident 事件进行中；all_clear 一切正常；watch 没有事件，但有异常信号或有入口没达标
         since:
           type: string
           format: date-time
           nullable: true
-          description: 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件恢复的时刻（14 天内没有为 null）
+          description: 有事件时 = 最早那起进行中事件开始的时刻；平静时 = 上一起事件异常结束的时刻（含恢复观察中的；14 天内没有为 null）
         generatedAt:
           type: string
           format: date-time
@@ -15781,6 +15785,7 @@ components:
       - brief.calm
       - brief.calm_plain
       - brief.calm_anomalies
+      - brief.calm_ingress
       - brief.incident_members
       - brief.incident_more
       - brief.incident_plain

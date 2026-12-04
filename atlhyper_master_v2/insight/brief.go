@@ -81,6 +81,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *ai
 func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail) {
 	first := ov.ActiveFirst
 	out.State = model.BriefStateIncident
+	out.Pill = model.BriefPillIncident
 	out.IncidentID = &first.ID
 	out.Tone = model.ToneWarn
 	if severity.Rank(first.Severity) >= severity.Rank(severity.High) {
@@ -112,21 +113,25 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 
 func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals) {
 	out.State = model.BriefStateCalm
-	out.Tone = model.ToneOK
-	out.Title = model.NewPhrase(CodeBriefCalmPlain, nil)
+	// 没有事件不等于一切正常：有异常信号（还没到开事件的程度）或有入口没达标时，标题、色调、徽章都不说「一切正常」
+	anomalies := risk != nil && risk.AnomalyCount > 0
+	ingressDown := sig.IngressTotal > 0 && sig.IngressHealthy < sig.IngressTotal
 	switch {
-	case risk != nil && risk.AnomalyCount > 0:
-		// 没有事件不等于一切正常：有异常信号、只是还没到开事件的程度
+	case anomalies:
 		out.Title = model.NewPhrase(CodeBriefCalmAnomalies, map[string]any{"count": risk.AnomalyCount})
-		out.Tone = model.ToneWarn
+	case ingressDown:
+		out.Title = model.NewPhrase(CodeBriefCalmIngress, map[string]any{"count": sig.IngressTotal - sig.IngressHealthy, "total": sig.IngressTotal})
 	case risk != nil && risk.TotalEntities > 0:
 		out.Title = model.NewPhrase(CodeBriefCalm, map[string]any{"entities": risk.TotalEntities})
+	default:
+		out.Title = model.NewPhrase(CodeBriefCalmPlain, nil)
+	}
+	out.Tone, out.Pill = model.ToneOK, model.BriefPillAllClear
+	if anomalies || ingressDown {
+		out.Tone, out.Pill = model.ToneWarn, model.BriefPillWatch
 	}
 	if sig.IngressTotal > 0 {
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefIngressStatus, map[string]any{"healthy": sig.IngressHealthy, "total": sig.IngressTotal}))
-		if sig.IngressHealthy < sig.IngressTotal {
-			out.Tone = model.ToneWarn
-		}
 	}
 	if ov != nil {
 		out.Since = ov.LastResolvedAt
