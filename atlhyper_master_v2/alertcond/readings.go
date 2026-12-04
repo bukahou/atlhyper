@@ -112,7 +112,22 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		}
 		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v})
 	}
+	if len(out) == 0 && metric == "service.rps" && recentlySeen(snap.OTel.APMTimeSeries, t.Namespace, t.Name) {
+		// 服务列表只含最近 15 分钟有请求的服务：流量全停后它会从列表消失。最近一小时的服务曲线里还有它，
+		// 说明是没有请求了，请求量按 0 算（否则「请求量低于 N」恰在流量归零时没有读数、计时断开）
+		out = append(out, reading{entityKey: aiops.EntityKey(t.Namespace, "service", t.Name), kind: "service", namespace: t.Namespace, name: t.Name})
+	}
 	return out
+}
+
+// recentlySeen 这个服务在最近一小时的服务曲线里（一小时内出现在服务列表里过）
+func recentlySeen(series []cluster.APMServiceTimeSeries, namespace, name string) bool {
+	for _, s := range series {
+		if s.Namespace == namespace && s.ServiceName == name && len(s.Points) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // podReadings 用量占上限的比例：每个容器都设了上限、且有用量时才算（缺一个上限，总上限就不是真的上限）
