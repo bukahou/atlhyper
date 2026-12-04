@@ -19,7 +19,7 @@ type RuntimeSeriesReader interface {
 var runtimeMetric = map[string]struct{ unified, unit string }{
 	aiops.MetricRuntimeGoroutines: {apm.RuntimeGoroutines, "count"},
 	aiops.MetricRuntimeHeapBytes:  {apm.RuntimeHeapBytes, "bytes"},
-	"db_pool_saturated":  {apm.RuntimePoolUsed, "count"},
+	"db_pool_saturated":           {apm.RuntimePoolUsed, "count"},
 }
 
 // WithRuntime 有运行时异常信号的服务，在它的服务行下面加一行「运行时」：画最早出问题的那一项，起点取那项信号的首次时间，

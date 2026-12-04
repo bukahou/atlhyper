@@ -140,7 +140,9 @@ func TestServiceInsight_UsualAndUsage(t *testing.T) {
 		}
 		return out
 	}
-	top := func(pod string, pct float64) *model.ServiceUsageTop { return &model.ServiceUsageTop{Pod: pod, Pct: pct} }
+	top := func(pod string, pct float64) *model.ServiceUsageTop {
+		return &model.ServiceUsageTop{Pod: pod, Pct: pct}
+	}
 
 	slow := serviceInsight(&model.ServiceDetailView{
 		Service:  model.ServiceRow{Traced: true, P95Ms: 1820, Status: stSlow, Pods: &model.ServicePods{Ready: 3, Total: 3}},
