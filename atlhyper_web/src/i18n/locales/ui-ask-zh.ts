@@ -51,7 +51,7 @@ export const askZh = {
     series: "{name} · {metric}",
     open: "打开 →",
     empty: "这段时间没有数据。",
-    metrics: { "node.memory": "内存使用率", "node.cpu": "CPU 使用率", "service.p95": "P95 延迟" } as Record<string, string>,
+    metrics: { "node.memory": "内存使用率", "node.cpu": "CPU 使用率", "service.p95": "P95 延迟", "pod.memory": "内存", "slo.error_rate": "错误率" } as Record<string, string>,
   },
   thread: {
     meta: "{time} · 查了 {n} 处数据",

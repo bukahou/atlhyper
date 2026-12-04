@@ -85,7 +85,7 @@ export interface AnswerFigure {
   trace?: import("@/types/model/apm").TraceDetail;
   series?: {
     metric: string;
-    unit: "percent" | "ms";
+    unit: "percent" | "ms" | "bytes";
     entity: { key: string; kind: string; namespace: string; name: string; host?: string };
     points: { at: string; value: number }[];
   };

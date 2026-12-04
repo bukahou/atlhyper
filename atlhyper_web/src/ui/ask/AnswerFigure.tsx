@@ -9,6 +9,7 @@ import type { AnswerFigure as Figure } from "@/types/ai-chat";
 import { useI18n } from "@/i18n/context";
 import { ChainChart } from "@/ui/charts/ChainChart";
 import { TimeChart } from "@/ui/charts/TimeChart";
+import { formatBytes } from "@/lib/format";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
@@ -51,7 +52,7 @@ export function AnswerFigure({ figure }: { figure: Figure }) {
     const x = figure.series;
     const name = s.metrics[x.metric] ?? x.metric;
     const href = memberHref(x.entity.kind, x.entity.namespace, x.entity.name, x.entity.host);
-    const format = (v: number) => (x.unit === "percent" ? `${Math.round(v)}%` : msText(v, t.ui.services.units));
+    const format = (v: number) => (x.unit === "percent" ? `${Math.round(v)}%` : x.unit === "bytes" ? formatBytes(v, 0) : msText(v, t.ui.services.units));
     return (
       <figure className="fig">
         <figcaption>

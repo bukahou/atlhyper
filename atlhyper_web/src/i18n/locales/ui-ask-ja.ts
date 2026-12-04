@@ -52,7 +52,7 @@ export const askJa: typeof askZh = {
     series: "{name} · {metric}",
     open: "開く →",
     empty: "この期間のデータはありません。",
-    metrics: { "node.memory": "メモリ使用率", "node.cpu": "CPU 使用率", "service.p95": "P95 レイテンシ" },
+    metrics: { "node.memory": "メモリ使用率", "node.cpu": "CPU 使用率", "service.p95": "P95 レイテンシ", "pod.memory": "メモリ", "slo.error_rate": "エラー率" },
   },
   thread: {
     meta: "{time} · {n} か所のデータを確認",

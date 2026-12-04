@@ -60,6 +60,8 @@ type Deps struct {
 	Changes           ChangesReader
 	// Chains 事件的故障链（回答里放图用）；为 nil 时不注册 show_figure
 	Chains ChainReader
+	// Pods Pod 的资源曲线（回答里画 Pod 内存用）；为 nil 时画不了这一种
+	Pods PodSeriesReader
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope

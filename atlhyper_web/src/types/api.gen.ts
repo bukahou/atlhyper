@@ -6008,10 +6008,10 @@ export interface components {
             trace?: components["schemas"]["APMTraceDetail"];
         };
         AIChatFigureSeries: {
-            /** @description node.memory / node.cpu / service.p95 */
+            /** @description node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate */
             metric: string;
             /** @enum {string} */
-            unit: "percent" | "ms";
+            unit: "percent" | "ms" | "bytes";
             entity: components["schemas"]["ChainEntity"];
             points: {
                 at: string;

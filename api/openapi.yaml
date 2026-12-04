@@ -13019,10 +13019,10 @@ components:
       properties:
         metric:
           type: string
-          description: node.memory / node.cpu / service.p95
+          description: node.memory / node.cpu / service.p95 / pod.memory / slo.error_rate
         unit:
           type: string
-          enum: [percent, ms]
+          enum: [percent, ms, bytes]
         entity:
           $ref: '#/components/schemas/ChainEntity'
         points:
