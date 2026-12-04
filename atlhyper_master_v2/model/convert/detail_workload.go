@@ -220,7 +220,7 @@ func PodDetail(src *cluster.Pod, snap *cluster.ClusterSnapshot) model.PodDetail 
 		Name: src.Summary.Name, Namespace: src.Summary.Namespace, Node: src.Summary.NodeName,
 		PodIP: src.Status.PodIP, HostIP: src.Status.HostIP, QoSClass: src.Status.QoSClass, Phase: src.Status.Phase,
 		StatusLevel: PodStatusLevel(src), StatusReason: failingContainerReason(src), Restarts: src.Status.Restarts,
-		CreatedAt: stamp(src.Summary.CreatedAt), Owner: podOwner(src, snap), Usage: podUsage(src), Containers: cs,
+		CreatedAt: stamp(src.Summary.CreatedAt), Owner: podOwner(src, snap), Usage: PodUsage(src), Containers: cs,
 	}
 }
 

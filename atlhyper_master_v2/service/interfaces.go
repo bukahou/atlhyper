@@ -288,6 +288,8 @@ type QueryServices interface {
 	GetServiceMap(ctx context.Context, clusterID string, win *model.APMWindow) (*model.ServiceMapView, error)
 	// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名，否则原样
 	ServicePageRef(ctx context.Context, clusterID, ref string) string
+	// ServiceUsualRanges 一个服务每项有基线的指标平时的范围（与服务详情的 ranges 同一份）；没有快照或没有基线时为空数组
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
 }
 
 // QueryChanges 变更时间线

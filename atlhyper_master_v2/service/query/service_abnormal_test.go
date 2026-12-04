@@ -47,3 +47,14 @@ func TestMetricRanges(t *testing.T) {
 		t.Error("没有基线时为空数组")
 	}
 }
+
+// 平时的范围与方案的成功条件同一个算法（aiops.UsualRangeOf）：σ 有下限，基线从没波动过时范围不收成一条线
+func TestMetricRanges_SigmaFloor(t *testing.T) {
+	b := &aiops.EntityBaseline{States: []*aiops.BaselineState{
+		{MetricName: "apm_p99_latency", EMA: 100, Variance: 0, Count: 500}, // σ 取 5 → 85–115
+	}}
+	got := metricRanges(b)
+	if len(got) != 1 || got[0].Low != 85 || got[0].High != 115 {
+		t.Errorf("σ 至少取平时值的 5%%：%+v", got)
+	}
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHART_PAD, nearestIndex, niceMax, timeChartGeometry } from "./timechart";
+import { CHART_PAD, drawableBand, nearestIndex, niceMax, timeChartGeometry } from "./timechart";
 
 describe("niceMax", () => {
   it("往上取到好看的数", () => {
@@ -63,5 +63,31 @@ describe("timeChartGeometry 的附加线", () => {
     const main = [{ t: 0, v: 1 }, { t: 1, v: 2 }];
     const g = timeChartGeometry(main, 400, 170, undefined, undefined, [[{ t: 0, v: 3 }]])!;
     expect(g.extraLines).toEqual([""]);
+  });
+});
+
+describe("timeChartGeometry 的平时范围带", () => {
+  const pts = [
+    { t: 0, v: 100 },
+    { t: 60_000, v: 120 },
+  ];
+  it("带的上下沿按同一纵轴换算，纵轴要放得下带的上沿", () => {
+    const g = timeChartGeometry(pts, 400, 170, undefined, undefined, [], { low: 140, high: 260 })!;
+    expect(g.yTicks[2].v).toBe(500);
+    const y = (v: number) => 170 - CHART_PAD.bottom - (v / 500) * (170 - CHART_PAD.bottom - CHART_PAD.top);
+    expect(g.band).not.toBeNull();
+    expect(g.band!.top).toBeCloseTo(y(260));
+    expect(g.band!.bottom).toBeCloseTo(y(140));
+  });
+  it("没给带时为 null", () => {
+    expect(timeChartGeometry(pts, 400, 170)!.band).toBeNull();
+  });
+});
+
+describe("drawableBand", () => {
+  it("还在学或没有基线时不画带", () => {
+    expect(drawableBand(null)).toBeUndefined();
+    expect(drawableBand({ low: 1, high: 2, learning: true })).toBeUndefined();
+    expect(drawableBand({ low: 1, high: 2, learning: false })).toEqual({ low: 1, high: 2 });
   });
 });

@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import type { FreshnessSignal } from "@/types/observe";
 import { StaleMark } from "@/ui/states/Stale";
-import { nearestIndex, timeChartGeometry, type TimePoint } from "./timechart";
+import { nearestIndex, timeChartGeometry, type TimePoint, type UsualBand } from "./timechart";
 
 const HEIGHT = 170;
 
@@ -15,8 +15,9 @@ const HEIGHT = 170;
 /**
  * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
  * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
+ * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
  */
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [] }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[] }) {
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string } }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -28,7 +29,7 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points));
+  const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points), band);
   // 跨天的范围（如 7 天）刻度与提示带日期
   const withDate = seriesCrossesDays(points.map((p) => p.t));
   const clock = (t: number) => clockText(t, withDate);
@@ -55,6 +56,14 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
             {g.xTicks.map((t, i) => (
               <text key={i} className="xl" x={t.x} y={HEIGHT - 4} textAnchor={i === 0 ? "start" : i === g.xTicks.length - 1 ? "end" : "middle"}>{clock(t.t)}</text>
             ))}
+            {band && g.band && (
+              <>
+                <rect className="bd" x={g.plot.left} y={g.band.top} width={g.plot.right - g.plot.left} height={Math.max(g.band.bottom - g.band.top, 1)} />
+                <text className="thl" x={g.plot.right - 4} y={g.band.top - 4} textAnchor="end">
+                  {band.label}
+                </text>
+              </>
+            )}
             {refLine && g.refY !== null && (
               <>
                 <line className="th" x1={g.plot.left} x2={g.plot.right} y1={g.refY} y2={g.refY} />

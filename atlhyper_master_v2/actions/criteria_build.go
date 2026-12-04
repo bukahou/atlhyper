@@ -16,10 +16,6 @@ import (
 const (
 	// minServiceSamples 判定窗口里至少要多少个请求才判延迟 / 错误率
 	minServiceSamples = 30
-	// p99SigmaFloor P99 的 σ 至少取平时值的这个比例：基线从没波动过（σ≈0）时任何一点抖动都会算没回到范围
-	p99SigmaFloor = 0.05
-	// errorRateSigmaFloor 错误率的 σ 至少这么多（错误率平时常是 0）
-	errorRateSigmaFloor = 0.005
 )
 
 // 事件里哪些信号算「延迟异常」「错误率异常」（AIOps 的指标名）
@@ -128,7 +124,8 @@ func (s *PlanService) criteriaFor(ctx context.Context, p *model.ActionPlan, snap
 	return out, note, nil
 }
 
-// usualUpper 一个服务指标的平时值与平时上沿（EMA + k·σ，k 与异常检测同一个；σ 有下限）；没有基线或还在冷启动时 ok = false
+// usualUpper 一个服务指标的平时值与平时上沿（aiops.UsualRangeOf：EMA + k·σ，k 与异常检测同一个，σ 有下限；
+// 与服务详情「平时的范围」同一个算法）；没有基线或还在冷启动时 ok = false
 func (s *PlanService) usualUpper(clusterID, entityKey, metric string) (base, upper float64, ok bool) {
 	if s.src.Baselines == nil {
 		return 0, 0, false
@@ -138,17 +135,18 @@ func (s *PlanService) usualUpper(clusterID, entityKey, metric string) (base, upp
 		return 0, 0, false
 	}
 	for _, st := range b.States {
-		if st.MetricName != metric || st.Count <= int64(aiops.ColdStartMinCount) {
+		if st == nil || st.MetricName != metric {
 			continue
 		}
-		sigma := math.Sqrt(st.Variance)
+		r := aiops.UsualRangeOf(st)
+		if r.Learning {
+			continue
+		}
 		switch metric {
 		case "apm_p99_latency":
-			sigma = math.Max(sigma, p99SigmaFloor*st.EMA)
-			return st.EMA, math.Ceil(st.EMA + aiops.AnomalyThreshold*sigma), true
+			return r.EMA, math.Ceil(r.High), true
 		default:
-			sigma = math.Max(sigma, errorRateSigmaFloor)
-			return st.EMA, math.Round((st.EMA+aiops.AnomalyThreshold*sigma)*1e4) / 1e4, true
+			return r.EMA, math.Round(r.High*1e4) / 1e4, true
 		}
 	}
 	return 0, 0, false

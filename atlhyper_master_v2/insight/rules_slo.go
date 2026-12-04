@@ -3,10 +3,14 @@ package insight
 import (
 	"context"
 	"fmt"
+	"math"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 	slomodel "AtlHyper/model_v3/slo"
 )
+
+var sloLog = logger.Module("SLOInsight")
 
 // SLOSource SLO 页的数据：就是 SLO 页自己显示的入口列表，加上入口转给哪些后端服务的路由对应（service.Query 满足）
 type SLOSource interface {
@@ -16,9 +20,15 @@ type SLOSource interface {
 	ServicePageRef(ctx context.Context, clusterID, ref string) string
 }
 
+// ProbeListSource SLO 页「从外面看」的探测列表（probes.Probes 满足）：证书快到期那句取它，与页面同一份、同一个缓存
+type ProbeListSource interface {
+	List(ctx context.Context, clusterID string) (*model.ProbeList, error)
+}
+
 // buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；
-// 补一句错误预算剩得最少的入口，和 P95 最慢的入口
-func buildSLO(ctx context.Context, src SLOSource, req Request) (*model.Insight, error) {
+// 补一句错误预算剩得最少的入口、按现在的速度最先用完预算的入口、P95 最慢的入口，和证书快到期的入口。
+// 探测列表取不到时证书那句不出（记日志），其余照说
+func buildSLO(ctx context.Context, src SLOSource, probes ProbeListSource, req Request) (*model.Insight, error) {
 	window, err := sloWindowOf(req)
 	if err != nil {
 		return nil, err
@@ -27,10 +37,17 @@ func buildSLO(ctx context.Context, src SLOSource, req Request) (*model.Insight, 
 	if err != nil {
 		return nil, err
 	}
-	return sloInsight(resp), nil
+	var list *model.ProbeList
+	if probes != nil {
+		if list, err = probes.List(ctx, req.ClusterID); err != nil {
+			sloLog.Warn("读探测列表失败，结论里不说证书", "cluster", req.ClusterID, "err", err)
+			list = nil
+		}
+	}
+	return sloInsight(resp, list), nil
 }
 
-func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
+func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	sum := resp.Summary
 	if len(resp.Domains) == 0 {
@@ -60,10 +77,49 @@ func sloInsight(resp *model.SLODomainsResponseV2) *model.Insight {
 			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewSLO, Target: model.InsightTarget{Kind: "domain", Ref: worst}})
 		}
 	}
+	if host, hours, ok := soonestExhaust(resp.Domains); ok {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOExhaust, map[string]any{"host": host, "exhaustSeconds": math.Round(hours * 3600)}))
+	}
 	if s := sum.Slowest; s != nil {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOSlowest, map[string]any{"host": s.Host, "p95Ms": s.Value}))
 	}
+	if p, ok := certExpiring(probes); ok {
+		out.Detail = append(out.Detail, p)
+	}
 	return out
+}
+
+// soonestExhaust 按现在的速度最先用完错误预算的入口（exhaustHours > 0 = 窗口内会用完）
+func soonestExhaust(domains []model.DomainSLOResponseV2) (host string, hours float64, ok bool) {
+	for _, d := range domains {
+		if b := d.Budget; b != nil && b.ExhaustHours > 0 && (!ok || b.ExhaustHours < hours) {
+			host, hours, ok = d.Domain, b.ExhaustHours, true
+		}
+	}
+	return host, hours, ok
+}
+
+// certExpiring 探测判出证书快到期的入口（与探测页「证书快到期」同一个判断）：几个、最早到期的那个
+func certExpiring(probes *model.ProbeList) (model.Phrase, bool) {
+	if probes == nil {
+		return model.Phrase{}, false
+	}
+	count := 0
+	var first *model.ProbeItem
+	for i := range probes.Items {
+		it := &probes.Items[i]
+		if it.Cert == nil || !it.Cert.Expiring {
+			continue
+		}
+		count++
+		if first == nil || it.Cert.DaysLeft < first.Cert.DaysLeft {
+			first = it
+		}
+	}
+	if first == nil {
+		return model.Phrase{}, false
+	}
+	return model.NewPhrase(CodeSLOCertExpiring, map[string]any{"host": first.Host, "daysLeft": first.Cert.DaysLeft, "count": count}), true
 }
 
 // worstDomain 状态最差的入口（critical 先于 warning，同级取剩余预算最少的）

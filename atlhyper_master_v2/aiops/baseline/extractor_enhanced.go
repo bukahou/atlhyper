@@ -34,7 +34,7 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 
 		points = append(points,
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_p99_latency", Value: svc.P99Ms},
+			aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms},
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS},
 		)
 	}
@@ -51,10 +51,10 @@ func extractRuntimeMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	for _, r := range otel.RuntimeNow {
 		key := aiops.EntityKey(r.Namespace, "service", r.Service)
 		if r.Goroutines != nil {
-			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "runtime_goroutines", Value: *r.Goroutines})
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeGoroutines, Value: *r.Goroutines})
 		}
 		if r.HeapBytes != nil {
-			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "runtime_heap_bytes", Value: *r.HeapBytes})
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricRuntimeHeapBytes, Value: *r.HeapBytes})
 		}
 		if len(r.Pools) > 0 {
 			saturated := 0

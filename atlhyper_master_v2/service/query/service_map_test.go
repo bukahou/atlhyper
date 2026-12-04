@@ -157,3 +157,39 @@ func TestServiceMap_HostsByTracedWorkload(t *testing.T) {
 		t.Errorf("按链路里标的 Deployment 找到节点：%+v", v.Nodes)
 	}
 }
+
+// 业务层按调用深度分列：没有别的业务服务调用它的在第 1 列，往后每被调一层右移一列（取最长的那条链）；成环的边不算；
+// 最多 4 列；入口、网关与前端、数据为 0
+func TestServiceMap_AppDepth(t *testing.T) {
+	node := func(id string) apm.TopologyNode {
+		return apm.TopologyNode{Id: "shop/" + id, Name: id, Namespace: "shop", Type: "service", SuccessRate: 1}
+	}
+	edge := func(a, b string) apm.TopologyEdge { return apm.TopologyEdge{Source: "shop/" + a, Target: "shop/" + b} }
+	snap := &cluster.ClusterSnapshot{
+		Ingresses: []cluster.Ingress{{Summary: cluster.IngressSummary{Namespace: "shop", Name: "web"}, Spec: cluster.IngressSpec{Rules: []cluster.IngressRule{
+			{Host: "shop.example.com", Paths: []cluster.IngressPath{{Path: "/", Backend: &cluster.IngressBackend{Service: &cluster.IngressServiceBackend{Name: "gateway"}}}}},
+		}}}},
+		OTel: &cluster.OTelSnapshot{APMTopology: &apm.Topology{
+			Nodes: []apm.TopologyNode{node("gateway"), node("checkout"), node("auth"), node("cart"), node("pricing"), node("tax"), node("rates"), node("fx"), node("worker"), node("ping"), node("pong"),
+				{Id: "postgresql:inv", Name: "postgresql:inv", Type: "database", SuccessRate: 1}},
+			Edges: []apm.TopologyEdge{
+				edge("gateway", "checkout"), edge("gateway", "auth"),
+				edge("checkout", "cart"), edge("checkout", "auth"), // auth 既被网关调、又被 checkout 调：取长的那条 → 第 2 列
+				edge("cart", "pricing"), edge("pricing", "tax"), edge("tax", "rates"), edge("rates", "fx"), // 第 3、4、5、6 → 4 封顶
+				edge("worker", "ping"), edge("ping", "pong"), edge("pong", "ping"), // 没人调的 worker 在第 1 列；ping ↔ pong 成环
+				{Source: "shop/cart", Target: "postgresql:inv"},
+			},
+		}},
+	}
+	depth := map[string]int{}
+	for _, n := range serviceMap(snap, nil).Nodes {
+		depth[n.Name] = n.Depth
+	}
+	want := map[string]int{"shop.example.com": 0, "gateway": 0, "checkout": 1, "auth": 2, "cart": 2, "pricing": 3, "tax": 4, "rates": 4, "fx": 4,
+		"worker": 1, "ping": 2, "pong": 3, "postgresql:inv": 0}
+	for name, d := range want {
+		if depth[name] != d {
+			t.Errorf("%s：第 %d 列，期望 %d（全部：%v）", name, depth[name], d, depth)
+		}
+	}
+}

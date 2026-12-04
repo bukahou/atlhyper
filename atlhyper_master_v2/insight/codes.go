@@ -102,6 +102,12 @@ const (
 	CodeServiceTimeIn       = "service.time_in"        // {callee, pct}
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
+	CodeServiceVsUsual      = "service.vs_usual"       // {times, usualMs}：引擎判出 P99 异常，现在是平时的几倍
+	CodeServiceCPUTight     = "service.cpu_tight"      // {pod, pct}：CPU 顶着上限的 Pod（占比最高的那个）
+	CodeServiceMemoryTight  = "service.memory_tight"   // {pod, pct}：内存顶着上限的 Pod
+	CodeServiceUsageOK      = "service.usage_ok"       // {cpuPct, memoryPct}：CPU 与内存都没顶着上限（各自最高的占比）
+	CodeServiceCPUOK        = "service.cpu_ok"         // {cpuPct}：只有 CPU 能判（内存没写上限或没有读数），没顶着
+	CodeServiceMemoryOK     = "service.memory_ok"      // {memoryPct}：只有内存能判，没顶着
 	// 依赖图
 	CodeMapTrouble  = "map.trouble"   // {count, first}
 	CodeMapOK       = "map.ok"        // {calls}
@@ -263,6 +269,8 @@ const (
 	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host}：告警几个、最差的入口
 	CodeSLOTightest     = "slo.tightest"      // {host, pct}：错误预算剩得最少的入口
 	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
+	CodeSLOExhaust      = "slo.exhaust"       // {host, exhaustSeconds}：按现在的速度最先用完错误预算的入口与多久
+	CodeSLOCertExpiring = "slo.cert_expiring" // {host, daysLeft, count}：证书快到期的入口个数与最早到期的那个
 
 	// SLO 的一个入口
 	CodeSLODomainNone       = "slo.domain_none"        // {}：这段时间没有请求
@@ -368,6 +376,7 @@ func AllCodes() []string {
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
+		CodeServiceVsUsual, CodeServiceCPUTight, CodeServiceMemoryTight, CodeServiceUsageOK, CodeServiceCPUOK, CodeServiceMemoryOK,
 		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
@@ -399,6 +408,7 @@ func AllCodes() []string {
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
+		CodeSLOExhaust, CodeSLOCertExpiring,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,

@@ -53,6 +53,22 @@ type DetailIngressTLS struct {
 	Secret string   `json:"secret"`
 }
 
+// TLS 里一个域名证书的状态
+const (
+	IngressCertOK          = "ok"           // 从外面看到的证书离到期还远（或在续期）
+	IngressCertExpiring    = "expiring"     // 剩不到 ProbeCertWarnDays 天且没有续期迹象（与探测页同一个判断）
+	IngressCertNone        = "none"         // 探测里没有这个域名的证书
+	IngressCertQueryFailed = "query_failed" // 探测结果没取到
+)
+
+// IngressCert TLS 里一个域名的证书：外部探测从外面看到的那张（经 CDN 时是 CDN 的证书，不一定是 TLS Secret 里的）
+type IngressCert struct {
+	Host     string `json:"host"`
+	State    string `json:"state"`
+	NotAfter string `json:"notAfter"` // RFC 3339；没有时为空串
+	DaysLeft *int   `json:"daysLeft"` // 没有时为 null
+}
+
 // IngressDetail Ingress 抽屉
 type IngressDetail struct {
 	Name         string              `json:"name"`
@@ -63,6 +79,10 @@ type IngressDetail struct {
 	TLS          []DetailIngressTLS  `json:"tls"`
 	LoadBalancer []string            `json:"loadBalancer"`
 	CreatedAt    string              `json:"createdAt"`
+	// Certs TLS 里每个域名的证书（去重、去通配，按出现顺序）
+	Certs []IngressCert `json:"certs"`
+	// SLOHosts 规则与 TLS 里在 SLO 页有入口的域名（链到 SLO 页的这个入口）
+	SLOHosts []string `json:"sloHosts"`
 }
 
 // DetailPolicyPeer 网络策略的一个对端：type 为 pods（同命名空间按标签）/ namespaces（按命名空间标签）/ ip_block / all

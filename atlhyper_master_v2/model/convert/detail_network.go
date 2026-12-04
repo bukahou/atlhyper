@@ -85,6 +85,8 @@ func IngressDetail(src *cluster.Ingress, services []cluster.Service) model.Ingre
 		IngressClass: firstNonEmpty(src.Spec.IngressClassName, src.Summary.IngressClass),
 		Rules:        rules, TLS: tls, LoadBalancer: nonNil(src.Status.LoadBalancer),
 		CreatedAt: stamp(src.Summary.CreatedAt),
+		// 证书与 SLO 入口要读快照以外的数据，由查询层填
+		Certs: []model.IngressCert{}, SLOHosts: []string{},
 	}
 }
 

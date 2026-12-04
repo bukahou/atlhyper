@@ -130,3 +130,58 @@ func TestServicesAndMapInsight_IncidentRoot(t *testing.T) {
 		t.Errorf("按钮先到事件：%+v", g.Actions)
 	}
 }
+
+// 服务详情：比平时慢几倍（引擎判出 P99 异常、且到平时的 1.5 倍以上）；自己的 CPU 与内存（顶着上限时总说，变慢或受波及时说没顶着）
+func TestServiceInsight_UsualAndUsage(t *testing.T) {
+	codesOf := func(in *model.Insight) []string {
+		out := []string{in.Headline.Code}
+		for _, p := range in.Detail {
+			out = append(out, p.Code)
+		}
+		return out
+	}
+	top := func(pod string, pct float64) *model.ServiceUsageTop {
+		return &model.ServiceUsageTop{Pod: pod, Pct: pct}
+	}
+
+	slow := serviceInsight(&model.ServiceDetailView{
+		Service:  model.ServiceRow{Traced: true, P95Ms: 1820, Status: stSlow, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Callees:  []model.ServiceCall{{Name: "inventory-db", TimeSharePct: 92}},
+		Abnormal: []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 3.4, Baseline: 0.04}, {Metric: "apm_p99_latency", Unit: "ms", Current: 2400, Baseline: 380}},
+		Usage:    model.ServiceUsage{CPU: top("checkout-0", 34), Memory: top("checkout-1", 48), TightPct: 95},
+	})
+	if got := codesOf(slow); len(got) != 4 || got[1] != CodeServiceVsUsual || got[2] != CodeServiceTimeIn || got[3] != CodeServiceUsageOK {
+		t.Fatalf("变慢：几倍、时间花在哪、自己的资源：%v", got)
+	}
+	if p := slow.Detail[0].Params; p["times"] != 6.3 || p["usualMs"] != 380.0 {
+		t.Errorf("P99 是平时的几倍（一位小数）：%v", p)
+	}
+	if p := slow.Detail[2].Params; p["cpuPct"] != 34.0 || p["memoryPct"] != 48.0 {
+		t.Errorf("没顶着上限时两项的最高占比：%v", p)
+	}
+
+	tight := serviceInsight(&model.ServiceDetailView{
+		Service: model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Usage:   model.ServiceUsage{Memory: top("checkout-1", 97.7), TightPct: 95},
+	})
+	if got := codesOf(tight); len(got) != 2 || got[1] != CodeServiceMemoryTight || tight.Tone != model.ToneWarn || tight.Detail[0].Params["pod"] != "checkout-1" {
+		t.Errorf("内存顶着上限：正常时也说，语气是注意：%v %s %+v", got, tight.Tone, tight.Detail)
+	}
+
+	onlyMem := serviceInsight(&model.ServiceDetailView{
+		Service: model.ServiceRow{Traced: true, P95Ms: 900, Status: stAff, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Usage:   model.ServiceUsage{Memory: top("checkout-1", 40), TightPct: 95},
+	})
+	if got := codesOf(onlyMem); len(got) != 2 || got[1] != CodeServiceMemoryOK {
+		t.Errorf("只有内存能判（没写 CPU 上限）：%v", got)
+	}
+
+	calm := serviceInsight(&model.ServiceDetailView{
+		Service:  model.ServiceRow{Traced: true, P95Ms: 286, Status: stOK, Pods: &model.ServicePods{Ready: 3, Total: 3}},
+		Abnormal: []model.ServiceAbnormalMetric{{Metric: "apm_p99_latency", Unit: "ms", Current: 420, Baseline: 380}},
+		Usage:    model.ServiceUsage{CPU: top("checkout-0", 30), Memory: top("checkout-1", 40), TightPct: 95},
+	})
+	if got := codesOf(calm); len(got) != 1 {
+		t.Errorf("正常时不说没顶着上限；不到平时 1.5 倍不说几倍：%v", got)
+	}
+}

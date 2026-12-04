@@ -105,6 +105,9 @@ func TestDetailHandlers_NetworkStorageConfig_MatchSpec(t *testing.T) {
 	contract.Fill(&svc, samples...)
 	var ing model.IngressDetail
 	contract.Fill(&ing, samples...)
+	for i := range ing.Certs {
+		ing.Certs[i].State = model.IngressCertExpiring
+	}
 	var np model.NetworkPolicyDetail
 	contract.Fill(&np, samples...)
 	np.Ingress, np.Egress = "listed", "deny_all"
