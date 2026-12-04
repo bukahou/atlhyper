@@ -7,20 +7,23 @@ import type { TraceSummary } from "@/types/model/apm";
 import { useI18n } from "@/i18n/context";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { rowTime, seriesCrossesDays } from "@/ui/format/time";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 
-export function TraceTable({ traces }: { traces: TraceSummary[] }) {
+/** withDate：每行时间带不带日期（页面按顶栏的时间窗跨不跨天给；不给时看这几行自己跨不跨天） */
+export function TraceTable({ traces, withDate }: { traces: TraceSummary[]; withDate?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.traces.list;
   const units = t.ui.services.units;
   const max = Math.max(1, ...traces.map((x) => x.durationMs));
+  const dated = withDate ?? seriesCrossesDays(traces.map((x) => Date.parse(x.timestamp)));
   return (
     <Table
       label={s.title}
       columns={[
-        { key: "time", header: s.time, width: "90px" },
+        { key: "time", header: s.time, width: dated ? "128px" : "90px" },
         { key: "operation", header: s.operation, width: "minmax(160px,1.3fr)" },
         { key: "through", header: s.through, width: "minmax(130px,1fr)" },
         { key: "duration", header: s.duration, width: "minmax(150px,1.5fr)" },
@@ -30,7 +33,7 @@ export function TraceTable({ traces }: { traces: TraceSummary[] }) {
         key: x.traceId,
         href: paths.trace(x.traceId),
         cells: {
-          time: <span className="num">{new Date(x.timestamp).toLocaleTimeString([], { hour12: false })}</span>,
+          time: <span className="num">{rowTime(x.timestamp, dated)}</span>,
           operation: <span className="mono">{x.rootOperation}</span>,
           through: <span className="mut2">{fill(s.throughText, { services: x.serviceCount, spans: x.spanCount })}</span>,
           duration: (

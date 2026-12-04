@@ -47,3 +47,31 @@ export function windowText(seconds: number, text: { minutes: string; hours: stri
   if (m % 60 === 0) return text.hours.replace("{n}", String(m / 60));
   return text.minutes.replace("{n}", String(m));
 }
+
+/** 两个时刻是不是落在不同的本地日期：跨天的时间轴与时间都要带日期，否则同一个「13:45」分不清是哪天 */
+export function crossesDays(fromMs: number, toMs: number): boolean {
+  const a = new Date(fromMs);
+  const b = new Date(toMs);
+  return a.getFullYear() !== b.getFullYear() || a.getMonth() !== b.getMonth() || a.getDate() !== b.getDate();
+}
+
+/** 时间轴刻度与悬停提示里的时刻：跨天时写「12-03 13:45」，否则「13:45」 */
+export function clockText(t: number, withDate: boolean): string {
+  const d = new Date(t);
+  const hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return withDate ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}` : hm;
+}
+
+/** 一串时刻（毫秒）的首尾跨不跨天；空数组为 false */
+export function seriesCrossesDays(times: number[]): boolean {
+  const ok = times.filter((t) => !Number.isNaN(t));
+  return ok.length > 1 && crossesDays(Math.min(...ok), Math.max(...ok));
+}
+
+/** 一行的时刻（日志、链路列表）：withDate 时前面带「月-日」，精确到秒（ms 时到毫秒） */
+export function rowTime(iso: string, withDate: boolean, ms = false): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const hms = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${ms ? `.${String(d.getMilliseconds()).padStart(3, "0")}` : ""}`;
+  return withDate ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hms}` : hms;
+}

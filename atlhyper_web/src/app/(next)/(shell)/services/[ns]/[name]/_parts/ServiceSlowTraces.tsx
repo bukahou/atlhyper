@@ -15,7 +15,7 @@ import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import { TraceTable } from "@/ui/traces/TraceTable";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 
 export function ServiceSlowTraces({ service }: { service: string }) {
   const { t } = useI18n();
@@ -24,6 +24,7 @@ export function ServiceSlowTraces({ service }: { service: string }) {
   const ready = useSessionReady();
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
+  const withDate = useRangeCrossesDays();
   const query = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 5 }, uiRangeParams(range), ready && can("traces.read")));
   return (
     <Card title={s.title} aside={<UiLink href={paths.traces(service)}>{s.all} →</UiLink>} className="c7">
@@ -33,7 +34,7 @@ export function ServiceSlowTraces({ service }: { service: string }) {
         </div>
       ) : (
         <QueryBlock query={query} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.empty}>
-          {(d) => <TraceTable traces={d.traces} />}
+          {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
         </QueryBlock>
       )}
     </Card>

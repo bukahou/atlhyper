@@ -16,7 +16,7 @@ import { apmCorrelationsQuery, apmTracesQuery, tracesOverviewQuery } from "@/que
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Scatter } from "@/ui/charts/Scatter";
 import { msText } from "@/ui/format/number";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -40,6 +40,7 @@ export default function TracesPage() {
   const ready = useSessionReady();
   const [range] = useUiRange();
   const params = uiRangeParams(range);
+  const withDate = useRangeCrossesDays();
   const [picked, setPicked] = useState("");
   // 从服务详情点「看链路」过来时（?service=）先选中那个服务
   useInitialParam("service", setPicked);
@@ -120,7 +121,7 @@ export default function TracesPage() {
           <TraceCompare query={compare} noService={noService} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
             {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
-              {(d) => <TraceTable traces={d.traces} />}
+              {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
             </QueryBlock>}
           </Card>
         </>

@@ -13,7 +13,7 @@ import { useSessionReady } from "@/hooks/useSessionReady";
 import { insightQuery } from "@/queries/insight";
 import { logHistogramQuery, logListQuery } from "@/queries/observe-logs";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader } from "@/ui/primitives/layout";
@@ -38,6 +38,7 @@ export default function LogsPage() {
   const can = useCan();
   const ready = useSessionReady();
   const [range] = useUiRange();
+  const withDate = useRangeCrossesDays();
   const [draft, setDraft] = useState("");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
@@ -104,7 +105,7 @@ export default function LogsPage() {
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
       />
-      <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} />
+      <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} withDate={withDate} />
     </main>
   );
 }

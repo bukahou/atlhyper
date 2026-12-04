@@ -4,14 +4,11 @@
  * 时间折线图（一条线 + 面积）：量出容器宽度后按像素画，文字不变形；悬停显示竖线、圆点和时间与数值。
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { nearestIndex, timeChartGeometry, type TimePoint } from "./timechart";
 
 const HEIGHT = 170;
 
-const clock = (t: number) => {
-  const d = new Date(t);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
 
 /**
  * refLine：一条虚线参考线（如上限、目标），标签写在线的右端上方。
@@ -30,6 +27,9 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
     return () => ro.disconnect();
   }, []);
   const g = timeChartGeometry(points, width, HEIGHT, yMax, refLine?.value, extra.map((e) => e.points));
+  // 跨天的范围（如 7 天）刻度与提示带日期
+  const withDate = seriesCrossesDays(points.map((p) => p.t));
+  const clock = (t: number) => clockText(t, withDate);
 
   return (
     <div className={`chart${hover !== null ? " hov" : ""}`} ref={box} role="img" aria-label={label}>

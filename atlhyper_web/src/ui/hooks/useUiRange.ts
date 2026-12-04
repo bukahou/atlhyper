@@ -4,6 +4,8 @@
  * 顶栏的时间范围（所有带时间的块共用）。固定的几档存描述，自定义存起止；取数那一刻再换算（查询键里放描述）。
  */
 import { useSyncExternalStore } from "react";
+import { crossesDays } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";
 import type { TimeRangeParams } from "@/lib/time-range";
 
@@ -62,4 +64,12 @@ export function startsBeforeRetention(range: UiRange, earliestAt: string | null 
   if (!earliestAt) return false;
   const earliest = Date.parse(earliestAt);
   return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest;
+}
+
+/** 顶栏的时间窗跨不跨天（列表的每行时间据此带不带日期） */
+export function useRangeCrossesDays(): boolean {
+  const [range] = useUiRange();
+  const now = useNow(60_000).getTime();
+  const [from, to] = uiRangeWindow(range, now);
+  return crossesDays(from, to);
 }
