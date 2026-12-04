@@ -32,7 +32,7 @@ func CallTarget(params string) string {
 			return join(ns, name)
 		}
 	}
-	for _, k := range []string{"service", "name", "involved_name"} {
+	for _, k := range []string{"service", "name", "entity_name", "involved_name"} {
 		if v := str(k); v != "" {
 			return join(str("namespace"), v)
 		}
