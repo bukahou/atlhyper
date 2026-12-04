@@ -40,6 +40,10 @@ const (
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"
+	// PlanCodeIncidentClosed 方案挂的事件已关闭，还没批准的方案作废
+	PlanCodeIncidentClosed = "incident_closed"
+	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
+	PlanCodeNotApprovedInTime = "not_approved_in_time"
 )
 
 // PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
@@ -102,8 +106,10 @@ var (
 	ErrPlanTargetBusy = errors.New("这个对象上已经有一个方案在执行或观察，等它结束再动")
 	// ErrPlanInvalid 改动不合格（对象类型、名字、参数）
 	ErrPlanInvalid = errors.New("改动不合格")
-	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
-	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动纠偏，改动会被改回去，请在 git 里改")
+	// ErrPlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
+	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
+	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
+	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 )
 
 // PlanTarget 改哪个对象
@@ -205,7 +211,14 @@ func (c PlanChange) validateRollback() error {
 	return nil
 }
 
-// Reversible 能不能改回去（重启做了就做了，只能观察）
+// 改不回去的原因（ActionPlan.IrreversibleReason）
+const (
+	PlanIrreversibleRestart       = "restart"        // 重启做了就做了，只能观察
+	PlanIrreversibleUnset         = "unset_before"   // 改的项里有原来没设值的，改回去没法把它删掉
+	PlanIrreversibleTargetMissing = "target_missing" // 对象或容器不在快照里，记不下原值
+)
+
+// Reversible 这种改动能不能改回去（重启做了就做了，只能观察）；具体到某个对象还要看原值，见 actions
 func (c PlanChange) Reversible() bool {
 	return c.Kind != ChangeRestart
 }
@@ -268,12 +281,16 @@ type ActionPlan struct {
 	Criteria     []PlanCriterion `json:"criteria"`
 	WatchSeconds int             `json:"watchSeconds"`
 	Reversible   bool            `json:"reversible"`
-	Status       string          `json:"status"`
-	CreatedAt    string          `json:"createdAt"`
-	UpdatedAt    string          `json:"updatedAt"`
-	ApprovedBy   string          `json:"approvedBy"`
-	ApprovedAt   string          `json:"approvedAt"`
-	Steps        []PlanStep      `json:"steps"`
+	// IrreversibleReason 待批准的方案为什么改不回去（PlanIrreversible*）；能改回去或不是待批准时为空串
+	IrreversibleReason string `json:"irreversibleReason"`
+	Status             string `json:"status"`
+	CreatedAt          string `json:"createdAt"`
+	UpdatedAt          string `json:"updatedAt"`
+	ApprovedBy         string `json:"approvedBy"`
+	ApprovedAt         string `json:"approvedAt"`
+	// ExpiresAt 待批准、不挂在事件上的方案在这个时刻之前没人批准就作废（挂在事件上的随事件关闭作废）；其余为空串
+	ExpiresAt string     `json:"expiresAt"`
+	Steps     []PlanStep `json:"steps"`
 	// ReasonHidden 看的人没有查看 AI 分析的权限：AI 写的标题与理由已清空
 	ReasonHidden bool `json:"reasonHidden"`
 }
@@ -344,9 +361,9 @@ type PlanArgo struct {
 	PolicyKnown bool `json:"policyKnown"`
 	AutoSync    bool `json:"autoSync"`
 	SelfHeal    bool `json:"selfHeal"`
-	// Blocked 开了自动纠偏、这个改动又会改清单：不执行（执行了也会被改回去），去 git 里改
+	// Blocked 开了自动同步或自动纠偏、这个改动又会改清单：很快会被改回（方案不执行，去 git 里改；资源页的操作只提醒）
 	Blocked bool `json:"blocked"`
-	// Reverted 没开自动纠偏、这个改动会改清单：照常执行，但下次同步会改回 git 里的样子
+	// Reverted 没开自动同步与自动纠偏、这个改动会改清单：照常生效，但下次同步会改回 git 里的样子
 	Reverted bool `json:"reverted"`
 	// GitEdits 要让改动留下来，git 里该改的字段；不改清单的改动（重启）为空
 	GitEdits []PlanGitEdit `json:"gitEdits"`

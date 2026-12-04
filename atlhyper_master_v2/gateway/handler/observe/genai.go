@@ -30,8 +30,8 @@ func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	loc := time.UTC
 	if tz := q.Get("tz"); tz != "" {
-		l, err := time.LoadLocation(tz)
-		if err != nil || len(tz) > 64 {
+		l, err := handler.ParseTimeZone(tz)
+		if err != nil {
 			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "tz 要用 IANA 时区名，如 Asia/Tokyo")
 			return
 		}

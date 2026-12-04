@@ -30,12 +30,13 @@ const (
 
 // PlanService Planner 的实现
 type PlanService struct {
-	repo   database.ActionPlanRepository
-	cmds   CommandRunner
-	snaps  SnapshotReader
-	policy PolicySource
-	audit  AuditWriter
-	now    func() time.Time
+	repo      database.ActionPlanRepository
+	cmds      CommandRunner
+	snaps     SnapshotReader
+	incidents IncidentReader
+	policy    PolicySource
+	audit     AuditWriter
+	now       func() time.Time
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -73,10 +74,11 @@ func (s *PlanService) publish(kind aiops.ActivityKind, incidentID, actor string,
 	}
 }
 
-// NewPlanService 创建方案服务；Start 之后才执行与观察。policy 决定建不建方案、哪些不等批准，audit 记自己执行的那几次
-func NewPlanService(repo database.ActionPlanRepository, cmds CommandRunner, snaps SnapshotReader, policy PolicySource, audit AuditWriter) *PlanService {
+// NewPlanService 创建方案服务；Start 之后才执行与观察。incidents 判方案挂的事件关没关（关了的待批准方案作废），
+// policy 决定建不建方案、哪些不等批准，audit 记自己执行的那几次
+func NewPlanService(repo database.ActionPlanRepository, cmds CommandRunner, snaps SnapshotReader, incidents IncidentReader, policy PolicySource, audit AuditWriter) *PlanService {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &PlanService{repo: repo, cmds: cmds, snaps: snaps, policy: policy, audit: audit, now: time.Now, ctx: ctx, cancel: cancel}
+	return &PlanService{repo: repo, cmds: cmds, snaps: snaps, incidents: incidents, policy: policy, audit: audit, now: time.Now, ctx: ctx, cancel: cancel}
 }
 
 // Start 开始观察循环（重启前没做完的方案由循环按现值接上）
@@ -172,9 +174,22 @@ func (s *PlanService) ProposeChange(ctx context.Context, clusterID, source strin
 		return nil, err
 	}
 	for _, r := range open {
-		if r.Source == source && r.TargetKey == change.EntityKey() {
-			return s.Get(ctx, r.ID)
+		if r.Source != source || r.TargetKey != change.EntityKey() {
+			continue
 		}
+		if r.Status == model.PlanProposed {
+			code, err := s.expiryCode(ctx, r)
+			if err != nil {
+				return nil, err
+			}
+			if code != "" { // 过了期限还没被观察循环标掉：现在标，另建一个
+				if err := s.expire(ctx, r, code); err != nil {
+					return nil, err
+				}
+				continue
+			}
+		}
+		return s.Get(ctx, r.ID)
 	}
 	return s.createBy(ctx, &model.ActionPlan{ClusterID: clusterID, Source: source, Change: change}, actor)
 }
@@ -213,6 +228,9 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	}
 	now := s.now().UTC()
 	p.ID, p.Status, p.Reversible = id, model.PlanProposed, p.Change.Reversible()
+	if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
+		p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值；读不到快照时先按类型，批准时再按原值定
+	}
 	p.Criteria, p.WatchSeconds = defaultCriteria(p.Change), int(defaultWatch.Seconds())
 	row, err := toRow(p, now)
 	if err != nil {
@@ -233,6 +251,16 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	if plan.Status != model.PlanProposed {
 		return nil, model.ErrPlanState
+	}
+	code, err := s.expiryCode(ctx, row)
+	if err != nil {
+		return nil, err
+	}
+	if code != "" {
+		if err := s.expire(ctx, row, code); err != nil {
+			return nil, err
+		}
+		return nil, model.ErrPlanExpired
 	}
 	busy, err := s.repo.CountActive(ctx, row.ClusterID, row.TargetKey, model.PlanInFlight)
 	if err != nil {
@@ -472,8 +500,14 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		return nil, err
 	}
 	if p.Status == model.PlanProposed {
-		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+		if deadline := detachedDeadline(row); !deadline.IsZero() {
+			p.ExpiresAt = deadline.UTC().Format(time.RFC3339)
+		}
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
 			p.Impact, p.Argo = impactOf(snap, p.Change), argoOf(snap, p.Change)
+			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
+		} else if !p.Reversible && !p.Change.Reversible() {
+			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
 	}
 	steps, err := s.repo.Steps(ctx, row.ID)

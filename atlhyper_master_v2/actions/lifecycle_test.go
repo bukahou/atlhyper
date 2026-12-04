@@ -256,7 +256,7 @@ func TestPlan_RollbackInterruptedAfterAgentApplied(t *testing.T) {
 	}
 
 	// 重启：Agent 已把内存上限改回 512Mi
-	restarted := NewPlanService(h.svc.repo, &fakeCmds{}, h.snaps, h.policy, h.audit)
+	restarted := NewPlanService(h.svc.repo, &fakeCmds{}, h.snaps, h.incidents, h.policy, h.audit)
 	restarted.now = func() time.Time { return h.clock.Add(time.Minute) }
 	t.Cleanup(restarted.Stop)
 	h.setSnap(deploySnap(1, "512Mi"))

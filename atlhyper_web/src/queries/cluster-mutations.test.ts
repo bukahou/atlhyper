@@ -8,12 +8,14 @@ const datasource = vi.hoisted(() => ({
   uncordonNode: vi.fn(),
   scaleDeployment: vi.fn(),
   updateDeploymentImage: vi.fn(),
+  restartWorkload: vi.fn(),
 }));
 vi.mock("./cluster-fetch", () => datasource);
 
 import {
   nodeSchedulingMutation,
   restartPodMutation,
+  restartWorkloadMutation,
   scaleDeploymentMutation,
   updateDeploymentImageMutation,
 } from "./cluster-mutations";
@@ -128,3 +130,22 @@ describe("scaleDeploymentMutation / updateDeploymentImageMutation", () => {
     expect(invalidatedKeys(client)).toEqual([deploymentList, deploymentDetail]);
   });
 });
+
+describe("restartWorkloadMutation", () => {
+  it("StatefulSet、DaemonSet 的重启：按类型下发，成功后让这一类的列表与详情失效", async () => {
+    const client = new QueryClient();
+    const stsList = clusterKeys.resourceList("statefulset", "c1");
+    const dsList = clusterKeys.resourceList("daemonset", "c1");
+    client.setQueryData(stsList, { cached: true });
+    client.setQueryData(dsList, { cached: true });
+
+    await runMutation(client, restartWorkloadMutation("c1", "statefulset"), { namespace: "data", name: "db" });
+    expect(datasource.restartWorkload).toHaveBeenCalledWith("statefulset", { ClusterID: "c1", Namespace: "data", Name: "db" });
+    expect(client.getQueryState(stsList)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(dsList)?.isInvalidated).toBe(false);
+
+    await runMutation(client, restartWorkloadMutation("c1", "daemonset"), { namespace: "ops", name: "agent" });
+    expect(datasource.restartWorkload).toHaveBeenLastCalledWith("daemonset", { ClusterID: "c1", Namespace: "ops", Name: "agent" });
+  });
+});
+

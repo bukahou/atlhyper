@@ -9,6 +9,7 @@ import { del, get, post, authErrorManager } from "./request";
 import { env } from "@/config/env";
 import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
+import { deviceTimeZone } from "@/ui/format/time";
 
 // ============================================================
 // CRUD 接口
@@ -90,7 +91,8 @@ export function streamChat(
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify(params),
+    // 设备的时区：后端只附在这一次发给模型的消息里，回答里的时间按它写
+    body: JSON.stringify({ ...params, timeZone: deviceTimeZone() }),
     signal,
   })
     .then(async (response) => {

@@ -128,20 +128,21 @@ func (l *activityLog) kinds() []string {
 }
 
 type harness struct {
-	activity *activityLog
-	svc      *PlanService
-	cmds     *fakeCmds
-	snaps    *fakeSnaps
-	policy   *fakePolicy
-	audit    *fakeAudit
-	clock    time.Time
+	activity  *activityLog
+	incidents *fakeIncidents
+	svc       *PlanService
+	cmds      *fakeCmds
+	snaps     *fakeSnaps
+	policy    *fakePolicy
+	audit     *fakeAudit
+	clock     time.Time
 }
 
 func newHarness(t *testing.T) *harness {
 	db := dbForTest(t)
 	h := &harness{cmds: &fakeCmds{}, snaps: &fakeSnaps{snap: deploySnap(2, "512Mi")}, policy: &fakePolicy{p: PlanPolicy{Propose: true}},
-		audit: &fakeAudit{}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
-	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps, h.policy, h.audit)
+		audit: &fakeAudit{}, incidents: &fakeIncidents{}, clock: time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)}
+	h.svc = NewPlanService(db.ActionPlans, h.cmds, h.snaps, h.incidents, h.policy, h.audit)
 	h.activity = &activityLog{}
 	h.svc.SubscribeActivity(h.activity.add)
 	h.svc.now = func() time.Time { return h.clock }

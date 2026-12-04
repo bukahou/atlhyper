@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"time"
 
 	aiPkg "AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -174,6 +175,8 @@ type chatRequest struct {
 	// Alerts 告警分析（与 message 二选一）：只传结构化的告警，提示词由后端按 language 拼
 	Alerts   []prompts.Alert `json:"alerts"`
 	Language string          `json:"language"`
+	// TimeZone 提问人设备的时区（IANA 名）：只附在这一次发给模型的消息里，回答里的时间按它写；不带时回答写明 UTC
+	TimeZone string `json:"timeZone"`
 }
 
 // Chat 处理 /api/v2/ai/chat (SSE 流式响应)
@@ -204,6 +207,16 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var asker *time.Location
+	if req.TimeZone != "" {
+		loc, err := handler.ParseTimeZone(req.TimeZone)
+		if err != nil {
+			handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "timeZone 要用 IANA 时区名，如 Asia/Tokyo")
+			return
+		}
+		asker = loc
+	}
+
 	// 调用 AIService.Chat
 	// 工具结果会出现在回复里，所以工具按调用者本人的权限过滤（与网关同名接口一致）
 	level := middleware.GetPrincipal(r.Context()).Level
@@ -214,6 +227,7 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 		Message:        req.Message,
 		Alerts:         req.Alerts,
 		Language:       req.Language,
+		TimeZone:       asker,
 		Allow: func(p string) bool {
 			return middleware.Allowed(level, middleware.Permission(p))
 		},

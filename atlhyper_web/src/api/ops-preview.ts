@@ -17,6 +17,8 @@ export interface OpsPreviewTarget {
   /** node 为空 */
   namespace: string;
   name: string;
+  /** 只在调副本数时给：弹窗里填的数（后端据此算节点放不放得下）；还没填时不给 */
+  replicas?: PreviewQuery["replicas"];
 }
 
 export function getOpsPreview(clusterId: string, target: OpsPreviewTarget, signal?: AbortSignal) {

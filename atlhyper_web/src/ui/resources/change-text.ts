@@ -43,7 +43,7 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       break;
     case "plan_executed":
     case "plan_rolled_back":
-      title = fill(c[item.kind], { change: (d.change && c.commandAction[d.change]) || d.change || "" });
+      title = fill(c[item.kind], { change: (d.change && c.planChange[d.change]) || d.change || "" });
       break;
     default:
       title = c[item.kind];

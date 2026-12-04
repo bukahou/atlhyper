@@ -2664,6 +2664,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ops/statefulsets/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** StatefulSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回 */
+        post: operations["restartStatefulSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/ops/daemonsets/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DaemonSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回 */
+        post: operations["restartDaemonSet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/ops/deployments/image": {
         parameters: {
             query?: never;
@@ -3198,7 +3232,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "deployment" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "command";
+        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3346,7 +3380,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "target_busy" | "argo_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -4597,7 +4631,13 @@ export interface components {
                 value: number;
             }[];
             watchSeconds: number;
+            /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
+            /**
+             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）；能改回去或不是待批准时为空串
+             * @enum {string}
+             */
+            irreversibleReason: "" | "restart" | "unset_before" | "target_missing";
             /** @enum {string} */
             status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
             /** Format: date-time */
@@ -4607,6 +4647,8 @@ export interface components {
             approvedBy: string;
             /** @description 没批准时为空串 */
             approvedAt: string;
+            /** @description 待批准、不挂在事件上的方案到这个时刻还没人批准就作废（RFC 3339，UTC）；挂在事件上的随事件关闭作废，其余状态为空串 */
+            expiresAt: string;
             steps: {
                 /** Format: date-time */
                 at: string;
@@ -4614,7 +4656,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -7177,6 +7219,10 @@ export interface components {
                 name: string;
                 image: string;
             }[];
+            /** @description 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null */
+            argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 动几个 Pod、各节点还空多少申请量、改完放不放得下（与方案批准前的预览同一个算法）；调副本数填了 replicas、重启时给，其余为 null */
+            impact: components["schemas"]["PlanImpact"] | null;
         };
         PlanImpact: {
             /** @description 会被替换的 Pod 个数（重启、换镜像、改资源、回滚） */
@@ -7258,9 +7304,9 @@ export interface components {
             policyKnown: boolean;
             autoSync: boolean;
             selfHeal: boolean;
-            /** @description 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改 */
+            /** @description 开了自动同步或自动纠偏、改动会改清单：很快会被改回 —— 方案批准会被拒绝（409 argo_managed），去 git 里改；资源页的操作弹窗只提醒 */
             blocked: boolean;
-            /** @description 没开自动纠偏、改动会改清单：照常执行，下次同步会改回 */
+            /** @description 没开自动同步与自动纠偏、改动会改清单：照常执行，下次同步会改回 */
             reverted: boolean;
             /** @description 要让改动留下来，git 里该改的字段（重启不改清单，为空） */
             gitEdits: {
@@ -8882,7 +8928,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed） */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed） */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15283,12 +15329,14 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                kind: "deployment" | "pod" | "node";
-                /** @description deployment 能 scale / restart / image；pod 能 restart；node 能 cordon / uncordon */
+                kind: "deployment" | "statefulset" | "daemonset" | "pod" | "node";
+                /** @description deployment 能 scale / restart / image；statefulset、daemonset、pod 能 restart；node 能 cordon / uncordon */
                 action: "scale" | "restart" | "image" | "cordon" | "uncordon";
                 /** @description node 不带，其余必带 */
                 namespace?: string;
                 name: string;
+                /** @description 只在 action = scale 时给：弹窗里填的副本数（范围与下发时相同）；还没填时不带 */
+                replicas?: number;
             };
             header?: never;
             path?: never;
@@ -15617,6 +15665,90 @@ export interface operations {
         };
     };
     restartDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCommandAccepted"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线，或指令没能入队 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    restartStatefulSet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpsTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpsCommandAccepted"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线，或指令没能入队 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    restartDaemonSet: {
         parameters: {
             query?: never;
             header?: never;

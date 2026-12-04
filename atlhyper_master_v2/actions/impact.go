@@ -37,6 +37,11 @@ func requestOf(m map[string]string) request {
 	return request{modelv3.ParseCPU(m["cpu"]), modelv3.ParseMemory(m["memory"])}
 }
 
+// ImpactFor 做这个改动之前看「会发生什么」（方案批准前与资源页的操作弹窗共用）；对象不在快照里时为 nil
+func ImpactFor(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanImpact {
+	return impactOf(snap, c)
+}
+
 // impactOf 批准前看「会发生什么」：会动几个 Pod、各节点空出多少、改完的 Pod 放不放得下、改完后上限是否低于申请。
 // 对象不在快照里时为 nil
 func impactOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanImpact {

@@ -103,6 +103,21 @@ func TestPlans_Responses(t *testing.T) {
 	}
 }
 
+// 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired，页面按码说原因
+func TestPlans_ApproveExpired(t *testing.T) {
+	h := NewPlansHandler(&fakePlanner{err: model.ErrPlanExpired})
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
+	var got ViewError
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != http.StatusConflict || got.Code != "plan_expired" {
+		t.Fatalf("已作废：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusConflict, rec.Body.Bytes())
+}
+
 // 1 级看得到谁批准的，看不到调查写的标题与理由；2 级都看得到
 func TestPlans_RedactedByLevel(t *testing.T) {
 	get := func(level int) map[string]any {

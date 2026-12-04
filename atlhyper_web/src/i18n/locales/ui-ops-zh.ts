@@ -8,6 +8,8 @@ export const opsZh = {
   what: {
     scale: "会发生什么：调多会新起 Pod，调少会停掉多出来的 Pod。还在运行的 Pod 不受影响。",
     restart: "会发生什么：Pod 按滚动更新的策略一个一个换成新的，期间服务不中断。",
+    restartStatefulSet: "会发生什么：Pod 按序号从大到小一个一个删掉重建，每个都起来了才动下一个；更新方式是 OnDelete 的不会自动换，要手动删 Pod。",
+    restartDaemonSet: "会发生什么：每个节点上的 Pod 按滚动更新的策略一个一个换成新的，换的那个节点上会短暂没有这个程序。",
     image: "会发生什么：按滚动更新的策略逐个替换 Pod。新版本起不来时旧的不会被删。",
     restartPod: "会发生什么：这个 Pod 被删除，有控制器的会马上建一个新的。",
     cordon: "会发生什么：新的 Pod 不会再调度到这个节点。上面已有的 Pod 不受影响，要手动迁走。随时可以解除。",
@@ -36,6 +38,16 @@ export const opsZh = {
     agentUnavailable: "Agent 暂时连不上要读的数据，请稍后重试。",
     agentRejected: "Agent 拒绝执行（来源或目标不在它允许的范围内）。",
     agentFailed: "Agent 执行失败。",
+  },
+  // 对象归 Argo CD 管时（与方案同一个判断；这里只提醒，照样能执行）
+  argo: {
+    selfHeal: "它归 Argo 应用 {app} 管，开了自动纠偏：这里改了会马上被改回 git 里的样子。要留下来，请在 git 里改。",
+    autoSync: "它归 Argo 应用 {app} 管，开了自动同步：git 一有新提交就会同步，这里改的会被改回 git 里的样子。要留下来，请在 git 里改。",
+    reverted: "它归 Argo 应用 {app} 管，没开自动同步：这里改了照常生效，下次同步会改回 git 里的样子。",
+    unknown: "它归 Argo 应用 {app} 管，但读不到同步策略：这里改了可能被改回去。",
+    unaffected: "它归 Argo 应用 {app} 管；这个操作不改 git 里的清单，不会被改回。",
+    whereRepo: "git 里要改的（{repo} 的 {path} 下）：",
+    where: "git 里要改的：",
   },
   previewLoading: "正在取现在的状态……",
   previewFailed: "取不到现在的状态，仍然可以执行。",

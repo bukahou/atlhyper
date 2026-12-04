@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // opsPreviewReader 只用这一个方法（service.Query 满足）
 type opsPreviewReader interface {
-	GetOpsPreview(ctx context.Context, clusterID, kind, action, namespace, name string) (*model.OpsPreview, error)
+	GetOpsPreview(ctx context.Context, clusterID string, req model.OpsPreviewRequest) (*model.OpsPreview, error)
 }
 
 // OpsPreviewHandler GET /api/v2/ops/preview
@@ -31,7 +33,17 @@ func (h *OpsPreviewHandler) Get(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、kind、action、name；node 以外还要带 namespace")
 		return
 	}
-	out, err := h.svc.GetOpsPreview(r.Context(), clusterID, kind, action, namespace, name)
+	req := model.OpsPreviewRequest{Kind: kind, Action: action, Namespace: namespace, Name: name}
+	if raw := q.Get("replicas"); raw != "" {
+		n, err := strconv.ParseInt(raw, 10, 32)
+		replicas := int32(n)
+		if err != nil || action != "scale" || (command.ScaleParams{Replicas: &replicas}).Validate() != nil {
+			WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "replicas 只在调副本数时给，且要是允许范围内的整数")
+			return
+		}
+		req.Replicas = &replicas
+	}
+	out, err := h.svc.GetOpsPreview(r.Context(), clusterID, req)
 	switch {
 	case errors.Is(err, model.ErrPreviewNotAllowed):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())

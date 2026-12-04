@@ -8,6 +8,7 @@ import type { UiTranslations } from "@/types/i18n-ui";
 import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
+import { planChangeKindsJa } from "./plan-change-kinds";
 import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
@@ -94,6 +95,7 @@ export const uiJa: UiTranslations = {
       upstream_unavailable: "Agent 側で一時的にこのデータを取得できません",
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
+      plan_expired: "このプランは無効になっています",
       target_busy: "この対象には別の操作が進行中です",
       argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
       postmortem_state: "現在のポストモーテムの状態ではこの操作はできません",
@@ -530,7 +532,7 @@ export const uiJa: UiTranslations = {
       remove: "削除",
       empty: "まだありません。「1 件追加」を押してください",
       saveAndUse: "保存して「自分で実行」に切り替え",
-      changes: { scale: "レプリカ数を変更", update_image: "イメージを変更", restart: "ローリング再起動", set_resources: "CPU / メモリを変更", rollback_image: "前回のイメージに戻す" },
+      changes: planChangeKindsJa,
       disallowed: "（許可されなくなったため無効です。削除してください）",
     },
   },
@@ -697,7 +699,7 @@ export const uiJa: UiTranslations = {
     what: "{resource}を{action}",
     actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
     resources: {
-      user: "ユーザー", deployment: "Deployment ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
+      user: "ユーザー", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
       cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
       ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",

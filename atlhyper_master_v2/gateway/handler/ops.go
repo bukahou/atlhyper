@@ -54,6 +54,21 @@ const (
 	podLogsMaxLines     = 1000
 )
 
+// opsMaxBody 写操作与读类操作的请求体上限（都只有几个短字段）
+const opsMaxBody = 16 << 10
+
+// decodeOpsRequest 读操作接口的请求体：先限大小，只认结构体里有的字段（拼错或多出的字段不当成没给，直接 400）。
+// 失败时已写好响应，返回 false
+func decodeOpsRequest(w http.ResponseWriter, r *http.Request, v any) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, opsMaxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+		return false
+	}
+	return true
+}
+
 // PodLogContainer 日志弹窗里可选的容器（主容器在前）；restarts 为 0 时没有「上一次运行」
 type PodLogContainer struct {
 	Name     string `json:"name"`
@@ -135,10 +150,7 @@ func (h *OpsHandler) PodLogs(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req PodLogsRequest
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {
@@ -240,8 +252,7 @@ func (h *OpsHandler) PodRestart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req PodRestartRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -278,8 +289,7 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req DeploymentScaleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -317,14 +327,30 @@ func (h *OpsHandler) DeploymentScale(w http.ResponseWriter, r *http.Request) {
 // DeploymentRestart 滚动重启 Deployment
 // POST /api/v2/ops/deployments/restart
 func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "Deployment")
+}
+
+// StatefulSetRestart 滚动重启 StatefulSet（与 Deployment 同一个重启指令）
+// POST /api/v2/ops/statefulsets/restart
+func (h *OpsHandler) StatefulSetRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "StatefulSet")
+}
+
+// DaemonSetRestart 滚动重启 DaemonSet（与 Deployment 同一个重启指令）
+// POST /api/v2/ops/daemonsets/restart
+func (h *OpsHandler) DaemonSetRestart(w http.ResponseWriter, r *http.Request) {
+	h.restartWorkload(w, r, "DaemonSet")
+}
+
+// restartWorkload 滚动重启一个工作负载：下发重启指令，Agent 按类型改 Pod 模板上的重启时刻注解
+func (h *OpsHandler) restartWorkload(w http.ResponseWriter, r *http.Request, kind string) {
 	if r.Method != http.MethodPost {
 		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
 	var req DeploymentRestartRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -337,7 +363,7 @@ func (h *OpsHandler) DeploymentRestart(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.svc.CreateCommand(r.Context(), &model.CreateCommandRequest{
 		ClusterID:       req.ClusterID,
 		Action:          command.ActionRestart,
-		TargetKind:      "Deployment",
+		TargetKind:      kind,
 		TargetNamespace: req.Namespace,
 		TargetName:      req.Name,
 		Source:          command.SourceWeb,
@@ -361,8 +387,7 @@ func (h *OpsHandler) DeploymentImage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req DeploymentImageRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -406,8 +431,7 @@ func (h *OpsHandler) NodeCordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req NodeCordonRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -443,8 +467,7 @@ func (h *OpsHandler) NodeUncordon(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req NodeCordonRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 
@@ -491,8 +514,7 @@ func (h *OpsHandler) readKeyValues(w http.ResponseWriter, r *http.Request, actio
 	}
 
 	var req KeyValuesRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求参数无效")
+	if !decodeOpsRequest(w, r, &req) {
 		return
 	}
 	if req.ClusterID == "" || req.Namespace == "" || req.Name == "" {

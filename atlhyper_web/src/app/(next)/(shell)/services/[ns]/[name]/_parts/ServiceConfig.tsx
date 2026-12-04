@@ -82,7 +82,7 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
         <ResourceActions
           kind={w.kind}
           target={{ namespace: ns, name: w.name }}
-          onSubmitted={(id) => void settle(id, [serviceKeys.all, changeKeys.all, ...(w.kind === "deployment" ? clusterKeys.resourceScope("deployment") : [])])}
+          onSubmitted={(id) => void settle(id, [serviceKeys.all, changeKeys.all, ...(w.kind === "deployment" || w.kind === "statefulset" || w.kind === "daemonset" ? clusterKeys.resourceScope(w.kind) : [])])}
         />
       </div>
     </Card>

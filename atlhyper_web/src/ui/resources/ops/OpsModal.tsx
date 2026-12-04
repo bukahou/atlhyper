@@ -13,6 +13,9 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { toast } from "@/lib/toast";
 import { opsPreviewQuery } from "@/queries/ops-preview";
+import { fill } from "@/ui/format/template";
+import { argoLead } from "@/ui/plans/argo-text";
+import { PlanImpact } from "@/ui/plans/PlanImpact";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Note } from "@/ui/primitives/layout";
 import { opsFailure, previewPhraseText, type OpsFailure } from "./ops-text";
@@ -30,6 +33,8 @@ function PreviewFacts({ query }: { query: UseQueryResult<OpsPreview> }) {
   if (!query.data) return <p className="sm mut2">{o.previewFailed}</p>;
   const facts = query.data.facts.map((p) => previewPhraseText(p, o.facts, kinds)).filter((x): x is string => x !== null);
   const warnings = query.data.warnings.map((p) => previewPhraseText(p, o.warnings, kinds)).filter((x): x is string => x !== null);
+  const argo = query.data.argo;
+  const argoText = argo ? argoLead(argo, o.argo) : "";
   return (
     <>
       {facts.length > 0 && <p className="sm">{facts.join("；")}</p>}
@@ -38,6 +43,24 @@ function PreviewFacts({ query }: { query: UseQueryResult<OpsPreview> }) {
           {w}
         </Note>
       ))}
+      {query.data.impact && <PlanImpact impact={query.data.impact} />}
+      {argo && argoText && (
+        <Note tone={argo.blocked || !argo.policyKnown ? "warn" : ""} icon={argo.blocked || !argo.policyKnown ? undefined : "info"}>
+          {argoText}
+          {argo.gitEdits.length > 0 && (argo.blocked || argo.reverted) && (
+            <>
+              <br />
+              {argo.path ? fill(o.argo.whereRepo, { repo: argo.repoUrl, path: argo.path }) : o.argo.where}
+              {argo.gitEdits.map((e) => (
+                <span key={e.field} className="mono xs">
+                  <br />
+                  {e.field}: {e.value}
+                </span>
+              ))}
+            </>
+          )}
+        </Note>
+      )}
     </>
   );
 }

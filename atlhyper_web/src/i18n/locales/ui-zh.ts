@@ -8,6 +8,7 @@ import type { AuditActionName, AuditResourceName } from "@/types/auth";
 import { capacityZh } from "./ui-capacity-zh";
 import { infraZh } from "./ui-infra-zh";
 import { insightZh } from "./ui-insight-zh";
+import { planChangeKindsZh } from "./plan-change-kinds";
 import { resourcesZh } from "./ui-resources-zh";
 import { opsZh } from "./ui-ops-zh";
 import { servicesZh } from "./ui-services-zh";
@@ -95,6 +96,7 @@ export const uiZh = {
       upstream_unavailable: "Agent 那边暂时取不到这项数据",
       forbidden_field: "这个筛选条件要更高的权限",
       plan_state: "方案现在的状态不允许这样做",
+      plan_expired: "方案已经作废",
       target_busy: "这个对象正有别的操作在进行",
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
       postmortem_state: "复盘现在的状态不允许这样做",
@@ -533,7 +535,7 @@ export const uiZh = {
       remove: "去掉",
       empty: "还没有。点「加一条」",
       saveAndUse: "保存并切到「自己动手」",
-      changes: { scale: "调副本数", update_image: "换镜像", restart: "滚动重启", set_resources: "改 CPU / 内存", rollback_image: "回到上一次的镜像" },
+      changes: planChangeKindsZh,
       disallowed: "（已不允许，不会生效，请去掉）",
     },
   },
@@ -701,7 +703,7 @@ export const uiZh = {
     what: "{action}{resource}",
     actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
     resources: {
-      user: "用户", deployment: " Deployment", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
+      user: "用户", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",
       cluster: "集群登记", cluster_token: "集群接入令牌", service_account: "服务账号", api_token: "访问令牌",
       ai_provider: " AI 模型", ai_budget: " AI 用途设置", ai_settings: " AI 设置", ai_conversation: " AI 对话",
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",

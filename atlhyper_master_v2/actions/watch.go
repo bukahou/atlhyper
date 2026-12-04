@@ -11,10 +11,12 @@ import (
 // noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
 const noDataGrace = 10 * time.Minute
 
-// tick 观察循环的一轮：观察中的逐轮判；改回去中的重试；没人接着跑的「执行中」（停机或重启前留下的）按现值接上
+// tick 观察循环的一轮：该作废的待批准方案标已过期；观察中的逐轮判；改回去中的重试；
+// 没人接着跑的「执行中」（停机或重启前留下的）按现值接上
 func (s *PlanService) tick() {
 	ctx, cancel := context.WithTimeout(s.ctx, watchTick)
 	defer cancel()
+	s.expireStale(ctx)
 	rows, err := s.repo.List(ctx, database.ActionPlanQuery{Statuses: []string{model.PlanWatching, model.PlanRollingBack, model.PlanExecuting}})
 	if err != nil {
 		log.Error("读观察中的方案失败", "err", err)

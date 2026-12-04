@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed）
+          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed）
           content:
             application/json:
               schema:
@@ -5624,11 +5624,11 @@ paths:
         required: true
         schema:
           type: string
-          enum: [deployment, pod, node]
+          enum: [deployment, statefulset, daemonset, pod, node]
       - name: action
         in: query
         required: true
-        description: deployment 能 scale / restart / image；pod 能 restart；node 能 cordon / uncordon
+        description: deployment 能 scale / restart / image；statefulset、daemonset、pod 能 restart；node 能 cordon / uncordon
         schema:
           type: string
           enum: [scale, restart, image, cordon, uncordon]
@@ -5642,6 +5642,13 @@ paths:
         required: true
         schema:
           type: string
+      - name: replicas
+        in: query
+        description: 只在 action = scale 时给：弹窗里填的副本数（范围与下发时相同）；还没填时不带
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
       responses:
         '200':
           description: 成功
@@ -5875,6 +5882,66 @@ paths:
     post:
       operationId: restartDeployment
       summary: Deployment 滚动重启；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/statefulsets/restart:
+    post:
+      operationId: restartStatefulSet
+      summary: StatefulSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回
+      x-permission: cluster.operate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OpsTargetRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OpsCommandAccepted'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线，或指令没能入队
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/ops/daemonsets/restart:
+    post:
+      operationId: restartDaemonSet
+      summary: DaemonSet 滚动重启（与 Deployment 同一个重启指令；Agent 没有这项 K8s 权限时指令失败、类别 forbidden）；指令入队即返回
       x-permission: cluster.operate
       requestBody:
         required: true
@@ -7034,7 +7101,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, deployment, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, command]
+      enum: [user, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -7391,6 +7458,7 @@ components:
       - upstream_unavailable
       - forbidden_field
       - plan_state
+      - plan_expired
       - target_busy
       - argo_managed
       - postmortem_state
@@ -10009,7 +10077,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, status, createdAt, updatedAt, approvedBy, approvedAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -10065,6 +10133,11 @@ components:
           type: integer
         reversible:
           type: boolean
+          description: 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的
+        irreversibleReason:
+          type: string
+          enum: ['', restart, unset_before, target_missing]
+          description: 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）；能改回去或不是待批准时为空串
         status:
           type: string
           enum: [proposed, executing, watching, succeeded, failed, rolling_back, rolled_back, rollback_failed, kept, expired]
@@ -10079,6 +10152,9 @@ components:
         approvedAt:
           type: string
           description: 没批准时为空串
+        expiresAt:
+          type: string
+          description: 待批准、不挂在事件上的方案到这个时刻还没人批准就作废（RFC 3339，UTC）；挂在事件上的随事件关闭作废，其余状态为空串
         steps:
           type: array
           items:
@@ -10097,7 +10173,7 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
@@ -15528,7 +15604,7 @@ components:
     OpsPreview:
       type: object
       additionalProperties: false
-      required: [kind, action, facts, warnings, containers]
+      required: [kind, action, facts, warnings, containers, argo, impact]
       properties:
         kind:
           type: string
@@ -15554,6 +15630,16 @@ components:
                 type: string
               image:
                 type: string
+        argo:
+          allOf:
+          - $ref: '#/components/schemas/PlanArgo'
+          nullable: true
+          description: 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断；资源页只提醒、不拦）。副本数、镜像还没填时只有判断，gitEdits 为空；不归 Argo 管、或不是工作负载时为 null
+        impact:
+          allOf:
+          - $ref: '#/components/schemas/PlanImpact'
+          nullable: true
+          description: 动几个 Pod、各节点还空多少申请量、改完放不放得下（与方案批准前的预览同一个算法）；调副本数填了 replicas、重启时给，其余为 null
     PlanImpact:
       type: object
       additionalProperties: false
@@ -15694,10 +15780,10 @@ components:
           type: boolean
         blocked:
           type: boolean
-          description: 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改
+          description: 开了自动同步或自动纠偏、改动会改清单：很快会被改回 —— 方案批准会被拒绝（409 argo_managed），去 git 里改；资源页的操作弹窗只提醒
         reverted:
           type: boolean
-          description: 没开自动纠偏、改动会改清单：照常执行，下次同步会改回
+          description: 没开自动同步与自动纠偏、改动会改清单：照常执行，下次同步会改回
         gitEdits:
           type: array
           description: 要让改动留下来，git 里该改的字段（重启不改清单，为空）

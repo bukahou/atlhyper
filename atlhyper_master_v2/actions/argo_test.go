@@ -10,9 +10,13 @@ import (
 )
 
 func argoSnap(selfHeal bool) *cluster.ClusterSnapshot {
+	return argoSnapWith(true, selfHeal)
+}
+
+func argoSnapWith(autoSync, selfHeal bool) *cluster.ClusterSnapshot {
 	snap := deploySnap(2, "512Mi")
 	snap.Deployments[0].Labels = map[string]string{cluster.ArgoInstanceLabel: "data-dev"}
-	snap.ArgoApps = []cluster.ArgoApp{{Namespace: "argocd", Name: "data-dev", AutoSync: true, SelfHeal: selfHeal, RepoURL: "https://git.example.com/infra.git", Path: "apps/data/dev"}}
+	snap.ArgoApps = []cluster.ArgoApp{{Namespace: "argocd", Name: "data-dev", AutoSync: autoSync, SelfHeal: selfHeal, RepoURL: "https://git.example.com/infra.git", Path: "apps/data/dev"}}
 	return snap
 }
 
@@ -42,11 +46,22 @@ func TestPlan_ArgoManaged(t *testing.T) {
 		t.Errorf("重启不改清单：照常 %+v", r.Argo)
 	}
 
+	// 开了自动同步、没开自动纠偏：git 一有新提交就同步，集群里的改动同样会被改回 —— 与自动纠偏一样拦下
+	h5 := newHarness(t)
+	h5.snaps.snap = argoSnapWith(true, false)
+	a5 := h5.propose(t, scaleChange(3))
+	if a5.Argo == nil || !a5.Argo.Blocked || a5.Argo.Reverted || !a5.Argo.AutoSync || a5.Argo.SelfHeal {
+		t.Errorf("开了自动同步：拦下，实际 %+v", a5.Argo)
+	}
+	if _, err := h5.svc.Approve(ctx, a5.ID, model.PlanActor{Name: "alice"}); !errors.Is(err, model.ErrPlanArgoManaged) {
+		t.Errorf("开了自动同步：批准要拒绝：%v", err)
+	}
+
 	h3 := newHarness(t)
-	h3.snaps.snap = argoSnap(false)
+	h3.snaps.snap = argoSnapWith(false, false)
 	s := h3.propose(t, scaleChange(3))
 	if s.Argo == nil || s.Argo.Blocked || !s.Argo.Reverted || len(s.Argo.GitEdits) != 1 || s.Argo.GitEdits[0].Field != "spec.replicas" || s.Argo.GitEdits[0].Value != "3" {
-		t.Errorf("没开自动纠偏：照常执行、提示下次同步会改回：%+v", s.Argo)
+		t.Errorf("没开自动同步：照常执行、提示下次同步会改回：%+v", s.Argo)
 	}
 	if got := h3.approveAndWait(t, s.ID); got.Status != model.PlanSucceeded && got.Status != model.PlanWatching {
 		t.Errorf("照常执行：%s", got.Status)

@@ -76,14 +76,21 @@ func TestDeploymentImage_RejectsInvalidReference(t *testing.T) {
 
 // 写操作下发后的响应用 camelCase：界面按 commandId 等指令到终态，再说成功还是失败的原因
 func TestOps_ResponseCarriesCommandID(t *testing.T) {
-	body := `{"clusterId":"c1","namespace":"default","name":"web","nodeName":"n1","replicas":2,"container":"app","image":"nginx:1.27","podName":"web-1"}`
+	target := `"clusterId":"c1","namespace":"default","name":"web"`
 	ops := &recordingOps{}
 	h := NewOpsHandler(ops, nil)
-	for name, fn := range map[string]http.HandlerFunc{
-		"pod restart": h.PodRestart, "deployment scale": h.DeploymentScale, "deployment restart": h.DeploymentRestart,
-		"deployment image": h.DeploymentImage, "node cordon": h.NodeCordon, "node uncordon": h.NodeUncordon,
+	for name, c := range map[string]struct {
+		fn   http.HandlerFunc
+		body string
+	}{
+		"pod restart":        {h.PodRestart, `{` + target + `}`},
+		"deployment scale":   {h.DeploymentScale, `{` + target + `,"replicas":2}`},
+		"deployment restart": {h.DeploymentRestart, `{` + target + `}`},
+		"deployment image":   {h.DeploymentImage, `{` + target + `,"container":"app","image":"nginx:1.27"}`},
+		"node cordon":        {h.NodeCordon, `{"clusterId":"c1","name":"n1"}`},
+		"node uncordon":      {h.NodeUncordon, `{"clusterId":"c1","name":"n1"}`},
 	} {
-		rec := postOps(t, fn, body)
+		rec := postOps(t, c.fn, c.body)
 		var got map[string]any
 		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", name, rec.Code, rec.Body.String())

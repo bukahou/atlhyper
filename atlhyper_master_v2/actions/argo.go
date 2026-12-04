@@ -9,9 +9,20 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// argoOf 方案改的对象归不归 Argo CD 管、按同步策略怎么处理：
-// 开了自动纠偏的，会改清单的改动拦下、只给 git 里该改的字段；没开的照常执行并提示下次同步会改回；
-// 重启只改 Pod 模板上的注解（不在 git 里），照常。不归 Argo 管或对象不在快照里时为 nil
+// ArgoFor 改动的对象归不归 Argo CD 管、按同步策略会怎样（方案与资源页的操作弹窗共用这一个判断）：
+// 开了自动同步或自动纠偏的，会改清单的改动很快会被改回（方案拦下、只给 git 里该改的字段；资源页提醒）；
+// 都没开的照常生效，下次同步会改回；重启只改 Pod 模板上的注解（不在 git 里），不受影响。
+// 不归 Argo 管或对象不在快照里时为 nil
+func ArgoFor(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
+	return argoOf(snap, c)
+}
+
+// revertsSoon 集群里对清单字段的改动会不会很快被改回 git 里的样子：自动纠偏马上拉回；
+// 自动同步在 git 有新提交时同步（应用处于不同步状态，任何新提交都会触发），改动随之被改回
+func revertsSoon(app *cluster.ArgoApp) bool {
+	return app.SelfHeal || app.AutoSync
+}
+
 func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
 	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
 	if w == nil {
@@ -38,8 +49,8 @@ func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
 		switch {
 		case ignored && app.RespectIgnoreDifferences:
 			continue // 同步时也不改写：改了留得住，不用去 git 改
-		case !ignored && app.SelfHeal:
-			out.Blocked = true // 自动纠偏会马上拉回
+		case !ignored && revertsSoon(app):
+			out.Blocked = true
 		}
 		out.GitEdits = append(out.GitEdits, e.PlanGitEdit)
 	}

@@ -6,9 +6,11 @@ import "errors"
 
 // 能预览的「类型 + 动作」（允许名单，与现有的写接口一一对应）
 var opsPreviewAllowed = map[string][]string{
-	"deployment": {"scale", "restart", "image"},
-	"pod":        {"restart"},
-	"node":       {"cordon", "uncordon"},
+	"deployment":  {"scale", "restart", "image"},
+	"statefulset": {"restart"},
+	"daemonset":   {"restart"},
+	"pod":         {"restart"},
+	"node":        {"cordon", "uncordon"},
 }
 
 // OpsPreviewAllowed 这个类型能不能预览这个动作
@@ -45,6 +47,15 @@ var (
 	ErrPreviewTargetNotFound = errors.New("找不到这个对象")
 )
 
+// OpsPreviewRequest 预览哪个对象的哪个动作（node 的 Namespace 为空）；调副本数时 Replicas 是弹窗里填的数（还没填为 nil）
+type OpsPreviewRequest struct {
+	Kind      string
+	Action    string
+	Namespace string
+	Name      string
+	Replicas  *int32
+}
+
 // OpsPreview 一个操作弹窗要显示的事实与提醒
 type OpsPreview struct {
 	Kind     string   `json:"kind"`
@@ -53,6 +64,12 @@ type OpsPreview struct {
 	Warnings []Phrase `json:"warnings"`
 	// Containers 换镜像时可选的容器与现在的镜像；其余动作为空数组
 	Containers []PreviewContainer `json:"containers"`
+	// Argo 工作负载归 Argo CD 管时，这个动作做了会不会被改回（与方案同一个判断）；资源页只提醒、不拦。
+	// 动作要填的值（副本数、镜像）还没给时只有判断，GitEdits 为空；不归 Argo 管、或不是工作负载时为 null
+	Argo *PlanArgo `json:"argo"`
+	// Impact 动几个 Pod、各节点还空多少申请量、改完放不放得下（与方案批准前的预览同一个算法）：
+	// 调副本数填了数、重启时给；其余为 null
+	Impact *PlanImpact `json:"impact"`
 }
 
 // PreviewContainer 一个容器与它现在的镜像
