@@ -32,7 +32,7 @@ const (
 	PermCodeRead         Permission = "code.read"          // 代码改动：发布带进来的提交（提交说明与作者）
 
 	// ---------- 2 级：凭据与写操作 ----------
-	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 内容、ConfigMap 详情 / 内容
+	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 详情 / 内容、ConfigMap 内容（ConfigMap 详情只有键名与谁在用，属 cluster.read）
 	PermPodLogsRead    Permission = "pod.logs.read"   // Pod 容器日志
 	PermClusterOperate Permission = "cluster.operate" // 指令下发、重启、扩缩容、改镜像、cordon
 	PermAuditRead      Permission = "audit.read"      // 审计日志
