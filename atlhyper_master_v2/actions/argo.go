@@ -21,31 +21,57 @@ func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {
 	if app == nil {
 		return nil
 	}
-	out := &model.PlanArgo{App: app.Name, PolicyKnown: known, GitEdits: gitEdits(c)}
+	out := &model.PlanArgo{App: app.Name, PolicyKnown: known, GitEdits: []model.PlanGitEdit{}}
 	if app.Namespace != "" {
 		out.App = app.Namespace + "/" + app.Name
 	}
-	if known {
-		out.AutoSync, out.SelfHeal, out.RepoURL, out.Path = app.AutoSync, app.SelfHeal, app.RepoURL, app.Path
-		edits := len(out.GitEdits) > 0
-		out.Blocked = edits && app.SelfHeal
-		out.Reverted = edits && !app.SelfHeal
+	edits := gitEdits(c, w)
+	if !known {
+		for _, e := range edits {
+			out.GitEdits = append(out.GitEdits, e.PlanGitEdit)
+		}
+		return out
 	}
+	out.AutoSync, out.SelfHeal, out.RepoURL, out.Path = app.AutoSync, app.SelfHeal, app.RepoURL, app.Path
+	for _, e := range edits {
+		ignored := app.Ignores("apps", w.kind, w.namespace, w.name, e.pointer)
+		switch {
+		case ignored && app.RespectIgnoreDifferences:
+			continue // 同步时也不改写：改了留得住，不用去 git 改
+		case !ignored && app.SelfHeal:
+			out.Blocked = true // 自动纠偏会马上拉回
+		}
+		out.GitEdits = append(out.GitEdits, e.PlanGitEdit)
+	}
+	out.Reverted = !out.Blocked && len(out.GitEdits) > 0
 	return out
 }
 
+// gitEdit git 里要改的一个字段，带它在对象里的 JSON Pointer（与 Argo 的忽略规则比对用）
+type gitEdit struct {
+	model.PlanGitEdit
+	pointer string
+}
+
 // gitEdits 这个改动对应 git 里要改的字段（重启不改清单，为空）
-func gitEdits(c model.PlanChange) []model.PlanGitEdit {
-	container := fmt.Sprintf("spec.template.spec.containers[name=%s]", c.Container)
+func gitEdits(c model.PlanChange, w *workload) []gitEdit {
+	idx := -1
+	for i, ct := range w.template.Containers {
+		if ct.Name == c.Container {
+			idx = i
+		}
+	}
+	field := fmt.Sprintf("spec.template.spec.containers[name=%s]", c.Container)
+	pointer := fmt.Sprintf("/spec/template/spec/containers/%d", idx)
 	switch c.Kind {
 	case model.ChangeScale:
 		if c.Replicas != nil {
-			return []model.PlanGitEdit{{Field: "spec.replicas", Value: strconv.Itoa(int(*c.Replicas))}}
+			return []gitEdit{{model.PlanGitEdit{Field: "spec.replicas", Value: strconv.Itoa(int(*c.Replicas))}, "/spec/replicas"}}
 		}
 	case model.ChangeUpdateImage, model.ChangeRollbackImage:
-		return []model.PlanGitEdit{{Field: container + ".image", Value: c.Image}}
+		return []gitEdit{{model.PlanGitEdit{Field: field + ".image", Value: c.Image}, pointer + "/image"}}
 	case model.ChangeSetResources:
-		var out []model.PlanGitEdit
+		var out []gitEdit
 		for _, part := range []struct {
 			name   string
 			values map[string]string
@@ -56,10 +82,11 @@ func gitEdits(c model.PlanChange) []model.PlanGitEdit {
 			}
 			sort.Strings(keys)
 			for _, k := range keys {
-				out = append(out, model.PlanGitEdit{Field: container + ".resources." + part.name + "." + k, Value: part.values[k]})
+				out = append(out, gitEdit{model.PlanGitEdit{Field: field + ".resources." + part.name + "." + k, Value: part.values[k]},
+					pointer + "/resources/" + part.name + "/" + k})
 			}
 		}
 		return out
 	}
-	return []model.PlanGitEdit{}
+	return nil
 }
