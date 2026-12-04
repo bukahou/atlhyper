@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -152,7 +153,7 @@ func (f *fakeCmds) ExecuteCommandSync(_ context.Context, req *model.CreateComman
 
 func newTestService(cmds CommandRunner) (*Service, *fakeRepo) {
 	repo := &fakeRepo{rows: map[string]*database.ProbeTarget{}}
-	s := NewProbeService(repo, fakeRoutes{"shop.example.com", "*.example.com", "api.example.com"}, cmds)
+	s := NewProbeService(repo, fakeRoutes{"shop.example.com", "*.example.com", "api.example.com"}, cmds, nil)
 	s.now = func() time.Time { return now }
 	return s, repo
 }
@@ -278,5 +279,32 @@ func TestProbeHost(t *testing.T) {
 	}
 	if _, err := s.ProbeHost(context.Background(), "c1", "bad host"); !errors.Is(err, ErrInvalidParams) {
 		t.Errorf("域名不合格：%v", err)
+	}
+}
+
+type fakeSnaps struct{ snap *cluster.ClusterSnapshot }
+
+func (f fakeSnaps) GetSnapshot(string) (*cluster.ClusterSnapshot, error) { return f.snap, nil }
+
+// Agent 没配 OTLP 出口：探测照跑、结果发不出去，列表带上原因（页面说缺什么，不只是每行「没有数据」）
+func TestList_ProbeExportReason(t *testing.T) {
+	for _, c := range []struct {
+		snap *cluster.ClusterSnapshot
+		want string
+	}{
+		{&cluster.ClusterSnapshot{ProbeExport: cluster.ProbeExportNone}, model.ProbeReasonNoOTLPEndpoint},
+		{&cluster.ClusterSnapshot{ProbeExport: cluster.ProbeExportOTLP}, ""},
+		{&cluster.ClusterSnapshot{}, ""}, // 旧版 Agent 不报：不下结论
+		{nil, ""},
+	} {
+		s, _ := newTestService(&fakeCmds{})
+		s.snaps = fakeSnaps{snap: c.snap}
+		l, err := s.List(context.Background(), "c1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if l.Reason != c.want {
+			t.Errorf("%+v：%q，want %q", c.snap, l.Reason, c.want)
+		}
 	}
 }

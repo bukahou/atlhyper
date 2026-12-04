@@ -16,6 +16,7 @@ import { useUiRange } from "@/ui/hooks/useUiRange";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Btn, Dot, Tag, type Tone } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -38,7 +39,18 @@ export function ProbesCard() {
   return (
     <Card title={p.title} aside={<span>{p.aside}</span>} className="c12">
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={p.empty}>
-        {(d) => <ProbesTable list={d} picked={picked} onPick={(h) => setPicked(picked === h ? "" : h)} />}
+        {(d) => (
+          <>
+            {/* 后端说了为什么没有结果时写明缺什么，不只是每行「还没有结果」 */}
+            {d.reason && (
+              <p className="mnote warn" style={{ margin: "0 16px 8px" }}>
+                <Icon name="alert" />
+                <span>{p.reasons[d.reason] ?? d.reason}</span>
+              </p>
+            )}
+            <ProbesTable list={d} picked={picked} onPick={(h) => setPicked(picked === h ? "" : h)} />
+          </>
+        )}
       </QueryBlock>
       {picked && <ProbeSeriesChart host={picked} />}
       <div className="chain-ft">

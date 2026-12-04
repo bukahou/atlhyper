@@ -83,7 +83,12 @@ type ProbeList struct {
 	Items        []ProbeItem `json:"items"`
 	BarSeconds   int         `json:"barSeconds"`
 	CertWarnDays int         `json:"certWarnDays"`
+	// Reason 探测结果为什么没有（ProbeReason*）；发得出去或不知道时为空串
+	Reason string `json:"reason"`
 }
+
+// ProbeReasonNoOTLPEndpoint Agent 没配 OTLP 出口：探测照跑，结果发不到采集器，页面上没有数据
+const ProbeReasonNoOTLPEndpoint = "no_otlp_endpoint"
 
 // ProbeSeriesPoint 一个域名按时间分格的次数与各段平均耗时
 type ProbeSeriesPoint struct {

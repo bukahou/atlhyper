@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -42,12 +43,14 @@ type Service struct {
 	routes RouteDomains
 	// cmds 经 Agent 的只读查询（缓存与合并用 agentquery 同一份实现）；nil = 没接 Agent
 	cmds *agentquery.Runner
-	now  func() time.Time
+	// snaps 最新快照（看探测结果发不发得出去）；nil = 不判断
+	snaps SnapshotReader
+	now   func() time.Time
 }
 
-// NewProbeService 创建外部探测服务；cmds 为 nil 时页面与检测都没有探测结果（只有配置）
-func NewProbeService(repo database.ProbeTargetRepository, routes RouteDomains, cmds CommandRunner) *Service {
-	s := &Service{repo: repo, routes: routes, now: time.Now}
+// NewProbeService 创建外部探测服务；cmds 为 nil 时页面与检测都没有探测结果（只有配置）；snaps 为 nil 时列表不带「为什么没有数据」
+func NewProbeService(repo database.ProbeTargetRepository, routes RouteDomains, cmds CommandRunner, snaps SnapshotReader) *Service {
+	s := &Service{repo: repo, routes: routes, snaps: snaps, now: time.Now}
 	if cmds != nil {
 		s.cmds = agentquery.NewAgentQueryRunner(cmds)
 	}
@@ -157,11 +160,23 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ProbeList,
 		hosts[h] = true
 	}
 	now := s.now()
-	out := &model.ProbeList{Items: []model.ProbeItem{}, BarSeconds: model.ProbeBarSeconds, CertWarnDays: model.ProbeCertWarnDays}
+	out := &model.ProbeList{Items: []model.ProbeItem{}, BarSeconds: model.ProbeBarSeconds, CertWarnDays: model.ProbeCertWarnDays, Reason: s.noDataReason(clusterID)}
 	for _, h := range sortedHosts(hosts) {
 		out.Items = append(out.Items, buildItem(effectiveTarget(h, stored), latest[h], bars[h], now))
 	}
 	return out, nil
+}
+
+// noDataReason Agent 自报探测结果发不出去时给原因；旧版 Agent 不报或读不到快照时不下结论
+func (s *Service) noDataReason(clusterID string) string {
+	if s.snaps == nil {
+		return ""
+	}
+	snap, err := s.snaps.GetSnapshot(clusterID)
+	if err != nil || snap == nil || snap.ProbeExport != cluster.ProbeExportNone {
+		return ""
+	}
+	return model.ProbeReasonNoOTLPEndpoint
 }
 
 // ProbeStatuses 见 StatusReader

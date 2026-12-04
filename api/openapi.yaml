@@ -11191,7 +11191,7 @@ components:
     ProbeList:
       type: object
       additionalProperties: false
-      required: [items, barSeconds, certWarnDays]
+      required: [items, barSeconds, certWarnDays, reason]
       properties:
         items:
           type: array
@@ -11201,6 +11201,10 @@ components:
           type: integer
         certWarnDays:
           type: integer
+        reason:
+          type: string
+          enum: ['', no_otlp_endpoint]
+          description: 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     ProbeSeriesPoint:
       type: object
       additionalProperties: false

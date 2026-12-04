@@ -73,6 +73,10 @@ export const sloJa: typeof sloZh = {
     title: "外部からの確認",
     aside: "定期的に外部からアクセスし、ドメイン・証明書・クラスターまでの経路が通じているかを確認します",
     empty: "確認できる外部向けの入口がまだありません。",
+    // 探測結果がない理由（バックエンドの理由コードで選ぶ）
+    reasons: {
+      no_otlp_endpoint: "Agent に OTLP の送信先（環境変数 OTEL_EXPORTER_OTLP_ENDPOINT）が設定されていません。探測は動いていますが結果をコレクターへ送れないため、下にデータがありません。設定して Agent を再起動すると数分で表示されます。",
+    } as Record<string, string>,
     colEntry: "入口",
     colPath: "アクセス先",
     colBars: "直近 24 時間",

@@ -5190,6 +5190,11 @@ export interface components {
             items: components["schemas"]["ProbeItem"][];
             barSeconds: number;
             certWarnDays: number;
+            /**
+             * @description 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_otlp_endpoint";
         };
         ProbeSeriesPoint: {
             at: string;

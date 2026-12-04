@@ -101,6 +101,8 @@ type snapshotService struct {
 
 	// probeCounter 外部探测收到回应的次数（可选；有它时 SLO 扣掉自己的探测）
 	probeCounter repository.ProbeCounter
+	// probeExport 外部探测的结果发不发得出去（cluster.ProbeExport*）；没给时为空串
+	probeExport string
 }
 
 // sloWindowCache SLO 窗口数据缓存
@@ -196,6 +198,16 @@ func WithServiceWorkloads(repo repository.ServiceWorkloadRepository) SnapshotOpt
 	return func(s *snapshotService) { s.serviceWorkloads = newServiceWorkloadMemory(repo) }
 }
 
+// WithProbeExport 每轮带上外部探测的结果发不发得出去（没配 OTLP 出口时页面说缺什么）
+func WithProbeExport(exporting bool) SnapshotOption {
+	return func(s *snapshotService) {
+		s.probeExport = cluster.ProbeExportNone
+		if exporting {
+			s.probeExport = cluster.ProbeExportOTLP
+		}
+	}
+}
+
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）
 func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 	return func(s *snapshotService) { s.volumesNow = repo }
@@ -214,8 +226,9 @@ func WithVolumesNow(repo repository.VolumeNowRepository) SnapshotOption {
 // 整份快照因一类资源失败而作废，会让全部资源一起停止更新，代价远大于某一类数据旧一轮。
 func (s *snapshotService) Collect(ctx context.Context) (*cluster.ClusterSnapshot, error) {
 	snapshot := &cluster.ClusterSnapshot{
-		ClusterID: s.clusterID,
-		FetchedAt: time.Now(),
+		ClusterID:   s.clusterID,
+		FetchedAt:   time.Now(),
+		ProbeExport: s.probeExport,
 	}
 
 	collectors := s.kindCollectors(ctx, snapshot)

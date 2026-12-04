@@ -99,7 +99,11 @@ func New() (*Agent, error) {
 	var capacityQueryRepo repository.CapacityQueryRepository
 	var commandOpts []commandsvc.Option // 可选的查询仓库
 	// Argo CD 应用的同步策略：没装 Argo 时为空，没有读权限时快照沿用上一次（方案按「读不到策略」处理）
-	snapshotOpts := []snapshotsvc.SnapshotOption{snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient))}
+	snapshotOpts := []snapshotsvc.SnapshotOption{
+		snapshotsvc.WithArgoApps(k8srepo.NewArgoAppRepository(k8sClient)),
+		// 外部探测的结果要经 OTLP 出口发给采集器；没配时探测照跑、结果发不出去（随快照告诉 Master）
+		snapshotsvc.WithProbeExport(cfg.Probe.OTLPEndpoint != ""),
+	}
 	var sloQueryRepo repository.SLOQueryRepository
 	var dashboardRepo repository.OTelDashboardRepository
 	var probeQueryRepo repository.ProbeQueryRepository
