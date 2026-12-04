@@ -17,6 +17,7 @@ import { Dot } from "@/ui/primitives/basic";
 import { Card, Kv } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { aboutDetailParams } from "@/ui/settings/about-text";
 
 const REPO_URL = "https://github.com/bukahou/atlhyper";
 const TONE = { ok: "ok", warn: "warn", down: "crit", unknown: "" } as const;
@@ -59,15 +60,8 @@ function AboutView({ about, webVersion }: { about: AboutResponse; webVersion: st
     const [kind, cluster = ""] = key.split(":");
     return fill((a.keys as Record<string, string>)[kind] ?? key, { cluster });
   };
-  const detailText = (c: AboutComponent) => {
-    const p = c.detail.params as Record<string, unknown>;
-    return fill(a.codes[c.detail.code], {
-      uptime: typeof p.uptimeSeconds === "number" ? uptime(p.uptimeSeconds) : "",
-      ago: typeof p.lastSeenSeconds === "number" ? since(p.lastSeenSeconds) : "",
-      signals: Array.isArray(p.signals) ? p.signals.join("、") : "",
-      provider: typeof p.provider === "string" ? p.provider : "",
-    });
-  };
+  const detailText = (c: AboutComponent) =>
+    fill(a.codes[c.detail.code], aboutDetailParams(c.detail.params as Record<string, unknown>, t.ui.pops.signals, { uptime, since }));
   return (
     <>
       <Card title={a.versions}>
