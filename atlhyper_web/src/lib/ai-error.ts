@@ -19,6 +19,7 @@ interface AIErrorTexts {
   errorBadRequest: string;
   errorTimeout: string;
   errorNoReport: string;
+  errorReportRejected: string;
   analysisInterrupted: string;
 }
 
@@ -54,6 +55,8 @@ export function aiKnownCodeMessage(code: string | undefined, texts: AIErrorTexts
       return texts.errorTimeout;
     case "ai_no_report":
       return texts.errorNoReport;
+    case "ai_report_rejected":
+      return texts.errorReportRejected;
     case "analysis_interrupted":
       return texts.analysisInterrupted;
     default:

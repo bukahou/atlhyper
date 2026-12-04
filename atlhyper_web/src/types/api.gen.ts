@@ -4539,7 +4539,7 @@ export interface components {
         IncidentInvestigation: {
             /** @enum {string} */
             status: "running" | "done" | "failed" | "none";
-            /** @description status = failed 时的错误分类，其余为空串 */
+            /** @description status = failed 时的错误分类（ai_report_rejected = 交了报告但每次都被退回；ai_no_report = 模型没调交报告的工具），其余为空串 */
             errorCode: string;
             /** Format: int64 */
             reportId: number;
@@ -4552,12 +4552,29 @@ export interface components {
             structured: boolean;
             findings: components["schemas"]["InvestigationFindings"];
             proposals: components["schemas"]["InvestigationProposal"][];
+            /** @description 调查的各步；查完时取报告里存的，正在查与失败时取这一次的记录 */
             steps: {
                 round: number;
                 tool: string;
                 /** @description 这一步看的是什么对象（命名空间/名字）；没有对象时为空串 */
                 target: string;
                 summary: string;
+                /** @description 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组 */
+                changes: {
+                    /** @description 第几条建议（从 0 数，与退回说明里 proposals[i] 的 i 相同） */
+                    proposal: number;
+                    /** @description 交上去的改动，原样 JSON（压成一行、限长） */
+                    change: string;
+                }[];
+                /** @description 这一步因参数不合格被退回的各处；没退回为空数组 */
+                rejections: {
+                    /** @description 在交上去的参数里的位置，如 proposals[0].change.limits.memory */
+                    field: string;
+                    /** @enum {string} */
+                    category: "schema" | "too_long" | "empty" | "too_many" | "out_of_range" | "invalid_value";
+                    /** @description 为什么不行（回给模型的那句话） */
+                    detail: string;
+                }[];
             }[];
             model: string;
             tokensIn: number;
@@ -4570,6 +4587,10 @@ export interface components {
             noteMaxLength: number;
             /** @description 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份） */
             history: components["schemas"]["InvestigationHistoryItem"][];
+            /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0，其余为 0） */
+            reportRejections: number;
+            /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
+            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
         };
         InvestigationHistoryItem: {
             /** Format: int64 */

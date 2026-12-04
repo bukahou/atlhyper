@@ -136,33 +136,10 @@ type PlanChange struct {
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
 }
 
-// Validate 按 kind 校验；参数校验与 Agent 执行前用的是同一套（model_v3/command）
+// Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model_v3/command）
 func (c PlanChange) Validate() error {
-	kindOK := false
-	for _, k := range PlanTargetKinds {
-		kindOK = kindOK || c.Target.Kind == k
-	}
-	if !kindOK {
-		return fmt.Errorf("target.kind 只能是 %v，收到 %q", PlanTargetKinds, c.Target.Kind)
-	}
-	if c.Target.Namespace == "" || c.Target.Name == "" {
-		return errors.New("target.namespace 与 target.name 都要给")
-	}
-	if err := command.ValidateTarget(c.Target.Namespace, c.Target.Name); err != nil {
-		return err
-	}
-	action, params, err := c.Command()
-	if err != nil {
-		return err
-	}
-	if err := command.CheckTargetKind(action, c.Target.Kind); err != nil {
-		return err
-	}
-	if c.Kind == ChangeRollbackImage {
-		return c.validateRollback()
-	}
-	if v, ok := params.(interface{ Validate() error }); ok {
-		return v.Validate()
+	if problems := c.Problems(); len(problems) > 0 {
+		return problems[0].Err
 	}
 	return nil
 }
@@ -201,20 +178,6 @@ func ChangeTargetKinds(change string) []string {
 		kinds = append(kinds, k)
 	}
 	return kinds
-}
-
-// validateRollback 回到上一次的镜像：只对有版本历史的对象、容器必填、请求里不给镜像（建方案时从历史里定，见 actions）
-func (c PlanChange) validateRollback() error {
-	if !slices.Contains(RollbackKinds, c.Target.Kind) {
-		return fmt.Errorf("rollback_image 只能对 %v 做（要有版本历史），收到 %q", RollbackKinds, c.Target.Kind)
-	}
-	if c.Container == "" {
-		return errors.New("rollback_image 要给 container")
-	}
-	if c.Image != "" || c.Replicas != nil || len(c.Requests) > 0 || len(c.Limits) > 0 {
-		return errors.New("rollback_image 只带 container（镜像由版本历史定）")
-	}
-	return nil
 }
 
 // 改不回去的原因（ActionPlan.IrreversibleReason）

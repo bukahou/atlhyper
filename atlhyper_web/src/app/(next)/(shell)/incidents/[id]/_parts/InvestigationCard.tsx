@@ -2,7 +2,8 @@
 
 /**
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
- * 没查过时可以开始调查；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。查完或失败时可以补充说明后重新调查，
+ * 没查过时可以开始调查；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。失败时按原因说明（交的报告被退回时写退回了几次、
+ * 哪几栏不合格），并展开这一次的各步（交上去的改动与退回的各处）。查完或失败时可以补充说明后重新调查，
  * 卡上写明这一次是谁、带了什么说明发起的，以前的几次收在「以前的调查」里。要 ai.analyze，没有时原地上锁。
  */
 import { aiCodeMessage } from "@/lib/ai-error";
@@ -18,6 +19,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/ui/incidents/format";
+import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -25,6 +27,7 @@ import { setAskDraft } from "@/ui/ask/pending";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { AskButton } from "@/ui/ask/AskButton";
 import { InvestigationHistory } from "./InvestigationHistory";
+import { InvestigationSteps } from "./InvestigationSteps";
 import { ReinvestigateButton } from "./ReinvestigateButton";
 
 /** 这一次是谁、带了什么说明发起的；自动发起的不写 */
@@ -34,32 +37,6 @@ function Requester({ x }: { x: IncidentInvestigation }) {
   if (x.note) return <p className="xs mut2">{x.requestedBy ? fill(s.byNote, { who: x.requestedBy, note: x.note }) : fill(s.byNoteNoWho, { note: x.note })}</p>;
   if (x.requestedBy) return <p className="xs mut2">{fill(s.by, { who: x.requestedBy })}</p>;
   return null;
-}
-
-/** 调查过程：每步的工具、对象与结果摘要。进行中时展开（已完成的几步会随刷新增加） */
-function Steps({ steps, open }: { steps: IncidentInvestigation["steps"]; open?: boolean }) {
-  const { t } = useI18n();
-  const s = t.ui.incidents.investigation;
-  if (steps.length === 0) return null;
-  return (
-    <details className="inv-steps" open={open}>
-      <summary>{fill(s.steps, { n: steps.length })}</summary>
-      <ol>
-        {steps.map((st, i) => (
-          <li key={i}>
-            <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
-            {st.target && <span className="mono"> · {st.target}</span>}
-            {st.summary && (
-              <details>
-                <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
-                <span className="xs">{st.summary}</span>
-              </details>
-            )}
-          </li>
-        ))}
-      </ol>
-    </details>
-  );
 }
 
 function Points({ points, empty }: { points: InvestigationPoint[]; empty: string }) {
@@ -119,7 +96,7 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
           </ol>
         </section>
       )}
-      <Steps steps={x.steps} />
+      <InvestigationSteps steps={x.steps} />
       <Requester x={x} />
       <p className="inv-meta">{fill(s.meta, { time: shortDateTime(x.startedAt, now), d: delayLabel(x.durationMs / 1000, t.ui.incidents.chain.delay), model: x.model })}</p>
       <InvestigationHistory history={x.history} />
@@ -162,7 +139,7 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
                   <div className="card-bd">
                     <p className="mut2">{fill(s.running, { time: shortDateTime(x.startedAt, now) })}</p>
                     {x.note && <p className="xs mut2">{fill(s.runningNote, { note: x.note })}</p>}
-                    <Steps steps={x.steps} open />
+                    <InvestigationSteps steps={x.steps} open />
                     <InvestigationHistory history={x.history} />
                   </div>
                 );
@@ -170,13 +147,16 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
                 return (
                   <div className="card-bd">
                     <div className="row wrap">
-                      <span className="mut2">{x.status === "failed" ? fill(s.failed, { reason: aiCodeMessage(x.errorCode || undefined, t.aiops.ai) }) : s.none}</span>
+                      <span className="mut2">
+                        {x.status === "failed" ? fill(s.failed, { reason: investigationFailureReason(x, s, (code) => aiCodeMessage(code, t.aiops.ai)) }) : s.none}
+                      </span>
                       <Btn small variant="primary" icon="spark" onClick={() => start.mutate(undefined, { onError: () => toast.error(s.startFailed) })} disabled={start.isPending}>
                         {x.status === "failed" ? s.retry : s.start}
                       </Btn>
                       {x.status === "failed" && <ReinvestigateButton id={id} maxLength={x.noteMaxLength} />}
                     </div>
                     {x.status === "failed" && <Requester x={x} />}
+                    {x.status === "failed" && <InvestigationSteps steps={x.steps} open />}
                     <InvestigationHistory history={x.history} />
                   </div>
                 );

@@ -440,6 +440,7 @@ export const zh: Translations = {
       errorUpstream: "调用 AI 模型失败：模型服务出错了，请稍后重试；一直这样请查看提供商的状态",
       errorBadRequest: "模型服务拒绝了这次请求（参数或上下文不对，多半是 AtlHyper 自己的问题，不是密钥），详情见控制器日志",
       errorNoReport: "模型查完了但没有交报告，可以再试一次；反复这样时考虑换一个模型",
+      errorReportRejected: "模型交了报告，但每次都因有一栏不合格被退回，最后没交上",
       errorTimeout: "AI 分析超时（超过 5 分钟）：可稍后重试，或换用响应更快的模型",
       analysisInterrupted: "分析已中断（服务重启），请重新发起",
       summary: "摘要",

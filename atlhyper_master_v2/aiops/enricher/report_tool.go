@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -48,8 +49,21 @@ func (b *reportBox) take() *report {
 	return b.got
 }
 
-// findingLists 结论里的三组判断（schema 说明与检查共用）
+// findingLists 结论里的三组判断（schema 说明与检查共用；字段名就是它所在的栏）
 var findingLists = []string{"confirmed", "ruledOut", "open"}
+
+// 报告的各栏（退回的每一处属于哪一栏；页面按它说哪一栏不合格）
+const (
+	SectionSummary    = "summary"
+	SectionRootCause  = "rootCause"
+	SectionConfirmed  = "confirmed"
+	SectionRuledOut   = "ruledOut"
+	SectionOpen       = "open"
+	SectionConfidence = "confidence"
+	SectionProposals  = "proposals" // 建议的条数、标题、理由
+	SectionChange     = "change"    // 建议里能直接执行的改动
+	SectionStructure  = "structure" // 结构不合（schema 校验没过，分不出哪一栏）
+)
 
 // newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box
 func newReportTool(box *reportBox) *toolkit.Tool {
@@ -124,47 +138,46 @@ func resourceListSchema(description string) *jsonschema.Schema {
 	return out
 }
 
-// checkReport 逐处检查字数、条数、范围与改动能不能执行，一次说清所有问题（模型改一次就能交上）
+// checkReport 逐处检查字数、条数、范围与改动能不能执行，一次说清所有问题（模型改一次就能交上）。
+// 被退回的值只记数值与改动这类短值；正文类的字段（结论、依据）只报字数，⛔ 不带原文
 func checkReport(r *report) error {
 	var issues []toolkit.ParamIssue
-	add := func(field, cat, detail string) {
-		issues = append(issues, toolkit.ParamIssue{Field: field, Category: cat, Detail: detail})
+	add := func(section, field, cat, detail, value string) {
+		issues = append(issues, toolkit.ParamIssue{Field: field, Category: cat, Section: section, Detail: detail, Value: value})
 	}
-	text := func(field, v string, n int) {
+	text := func(section, field, v string, n int) {
 		switch c := utf8.RuneCountInString(v); {
 		case strings.TrimSpace(v) == "":
-			add(field, toolkit.IssueEmpty, "不能为空")
+			add(section, field, toolkit.IssueEmpty, "不能为空", "")
 		case c > n:
 			// 给留了余量的目标：模型数不准字数，只说「改短」时常常改完还超
-			add(field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5))
+			add(section, field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5), "")
 		}
 	}
-	text("summary", r.Summary, maxBasis)
-	text("rootCause.statement", r.RootCause.Statement, maxStatement)
+	text(SectionSummary, "summary", r.Summary, maxBasis)
+	text(SectionRootCause, "rootCause.statement", r.RootCause.Statement, maxStatement)
 	for i, list := range [][]model.InvestigationPoint{r.Confirmed, r.RuledOut, r.Open} {
 		field := findingLists[i]
 		if len(list) > maxFindings {
-			add(field, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条），请合并或挑最要紧的", maxFindings, len(list)))
+			add(field, field, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条），请合并或挑最要紧的", maxFindings, len(list)), strconv.Itoa(len(list)))
 		}
 		for j, p := range list {
-			text(fmt.Sprintf("%s[%d].statement", field, j), p.Statement, maxStatement)
-			text(fmt.Sprintf("%s[%d].basis", field, j), p.Basis, maxBasis)
+			text(field, fmt.Sprintf("%s[%d].statement", field, j), p.Statement, maxStatement)
+			text(field, fmt.Sprintf("%s[%d].basis", field, j), p.Basis, maxBasis)
 		}
 	}
 	if r.Confidence < 0 || r.Confidence > 1 {
-		add("confidence", toolkit.IssueOutOfRange, "要在 0 到 1 之间")
+		add(SectionConfidence, "confidence", toolkit.IssueOutOfRange, "要在 0 到 1 之间", strconv.FormatFloat(r.Confidence, 'g', -1, 64))
 	}
 	if len(r.Proposals) > maxProposals {
-		add("proposals", toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条）", maxProposals, len(r.Proposals)))
+		add(SectionProposals, "proposals", toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条）", maxProposals, len(r.Proposals)), strconv.Itoa(len(r.Proposals)))
 	}
 	for i, p := range r.Proposals {
-		text(fmt.Sprintf("proposals[%d].title", i), p.Title, maxStatement)
-		text(fmt.Sprintf("proposals[%d].rationale", i), p.Rationale, maxBasis)
+		text(SectionProposals, fmt.Sprintf("proposals[%d].title", i), p.Title, maxStatement)
+		text(SectionProposals, fmt.Sprintf("proposals[%d].rationale", i), p.Rationale, maxBasis)
 		if p.Change != nil {
-			// 能执行的改动按执行前同一套规则校验
-			if err := p.Change.Validate(); err != nil {
-				add(fmt.Sprintf("proposals[%d].change", i), toolkit.IssueInvalidValue, err.Error())
-			}
+			// 能执行的改动按执行前同一套规则校验，各处一次列全
+			issues = append(issues, changeIssues(fmt.Sprintf("proposals[%d].change", i), p.Change)...)
 		}
 	}
 	if len(issues) > 0 {

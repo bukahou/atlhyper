@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -18,7 +19,15 @@ const (
 	defaultAnalyzeTimeout   = 5 * time.Minute // 默认分析超时
 )
 
-// logFinishRejected 交报告被退回：记下哪几处、哪一类（⛔ 不带报告内容；模型拿到的退回说明在工具结果里）
+// 交报告被退回时日志里每次最多记几处、说明最多几个字符
+const (
+	maxLoggedIssues   = 20
+	maxLoggedReasonLn = 300
+)
+
+// logFinishRejected 交报告被退回：先记一行哪几处、哪一类，再逐处记字段、被退回的值、为什么不行。
+// 值只有改动、数值这类短值（处理函数只给这些填 Value，已限长）；正文类字段只有字数，⛔ 不带报告原文。
+// schema 没过的说明是校验库的原文，类型不对时会带上交的值（可能是正文），⛔ 不进日志（模型与调查步骤里有）
 func logFinishRejected(incidentID, tool string, err error) {
 	issues := toolkit.Issues(err)
 	if issues == nil {
@@ -29,7 +38,24 @@ func logFinishRejected(incidentID, tool string, err error) {
 	for i, is := range issues {
 		categories[i], fields[i] = is.Category, is.Field
 	}
-	log.Warn("交报告被退回", "incident", incidentID, "tool", tool, "categories", categories, "fields", fields)
+	log.Warn("交报告被退回", "incident", incidentID, "tool", tool, "count", len(issues), "categories", categories, "fields", fields)
+	for i, is := range issues {
+		if i == maxLoggedIssues {
+			log.Warn("交报告被退回的其余各处不再逐条记", "incident", incidentID, "tool", tool, "more", len(issues)-maxLoggedIssues)
+			break
+		}
+		attrs := []any{"incident", incidentID, "tool", tool, "field", is.Field, "category", is.Category}
+		if is.Section != "" {
+			attrs = append(attrs, "section", is.Section)
+		}
+		if is.Value != "" {
+			attrs = append(attrs, "value", toolkit.ClipValue(is.Value))
+		}
+		if is.Category != toolkit.IssueSchema && is.Detail != "" {
+			attrs = append(attrs, "reason", truncate.Runes(is.Detail, maxLoggedReasonLn, "…"))
+		}
+		log.Warn("交报告被退回的一处", attrs...)
+	}
 }
 
 // Analyze 执行非交互式多轮 Tool Calling 分析
@@ -135,5 +161,8 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Model:        roleCfg.Config.Model,
 		Steps:        out.Steps,
 		Duration:     time.Since(start),
+
+		ReportRejections: out.ReportRejections,
+		LastReportIssues: out.LastReportIssues,
 	}, nil
 }

@@ -4,8 +4,11 @@ package ai
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
 var (
@@ -19,7 +22,27 @@ var (
 	ErrEmptyMessage = errors.New("消息为空")
 	// ErrNoReport 深度分析结束时模型没有用交报告的工具交报告（只输出了文字或什么都没给）
 	ErrNoReport = errors.New("模型没有交报告")
+	// ErrReportRejected 模型交了报告，但每次都因参数不合格被退回，到收尾也没交上（也算 ErrNoReport）
+	ErrReportRejected = errors.New("交的报告都被退回了")
 )
+
+// ReportRejectedError 交了报告但每次都被退回：退回了几次、最后一次退回的各处（errors.Is 对 ErrReportRejected 与 ErrNoReport 都为真）
+type ReportRejectedError struct {
+	Rejections int
+	Issues     []toolkit.ParamIssue
+}
+
+func (e *ReportRejectedError) Error() string {
+	fields := make([]string, len(e.Issues))
+	for i, is := range e.Issues {
+		fields[i] = is.Field
+	}
+	return fmt.Sprintf("%v：退回了 %d 次，最后一次不合格的是 %s", ErrReportRejected, e.Rejections, strings.Join(fields, "、"))
+}
+
+func (e *ReportRejectedError) Is(target error) bool {
+	return target == ErrReportRejected || target == ErrNoReport
+}
 
 // 错误码（网关响应、深度分析状态、对话流的错误分段共用；前端 i18n 按码给出可操作提示）
 const (
@@ -34,7 +57,8 @@ const (
 	CodeRefused         = "ai_refused"          // 模型拒绝回答（安全审核）
 	CodeBadRequest      = "ai_bad_request"      // 提供商拒绝了这次请求（其余 4xx：参数不对、上下文过长、模型不存在；多半是程序的问题，不是密钥）
 	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败（提供商自身出错等）
-	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告
+	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告（模型没调交报告的工具）
+	CodeReportRejected  = "ai_report_rejected"  // 交了报告但每次都被退回，没交上
 )
 
 // ErrorCode 把错误归为稳定的错误码；nil → ""。
@@ -47,6 +71,8 @@ func ErrorCode(err error) string {
 		return CodeRoleUnassigned
 	case errors.Is(err, ErrBudgetExhausted):
 		return CodeBudgetExhausted
+	case errors.Is(err, ErrReportRejected):
+		return CodeReportRejected
 	case errors.Is(err, ErrNoReport):
 		return CodeNoReport
 	}

@@ -182,6 +182,9 @@ type AnalyzeResult struct {
 	Model        string        // 模型名称
 	Steps        []AnalyzeStep // 调查步骤记录
 	Duration     time.Duration // 分析总耗时（含各轮 LLM 调用与工具执行）
+	// ReportRejections 交报告的工具因参数不合格被退回了几次；LastReportIssues 最后一次退回的各处
+	ReportRejections int
+	LastReportIssues []toolkit.ParamIssue
 }
 
 // AnalyzeStep 单轮调查步骤
@@ -196,6 +199,8 @@ type ToolCallRecord struct {
 	Tool          string `json:"tool"`
 	Params        string `json:"params"`
 	ResultSummary string `json:"resultSummary"`
+	// Issues 参数不合格被退回的各处（没退回为空）
+	Issues []toolkit.ParamIssue `json:"issues,omitempty"`
 }
 
 // ==================== Complete（单轮 LLM 调用）====================

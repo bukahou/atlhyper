@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/distribution/reference"
@@ -105,11 +106,17 @@ func (p ScaleParams) ToParams() map[string]any {
 
 // Validate 发送前与执行前各调一次
 func (p ScaleParams) Validate() error {
+	return firstErr(p.Problems())
+}
+
+// Problems 副本数缺了或超出范围
+func (p ScaleParams) Problems() []Problem {
 	if p.Replicas == nil {
-		return fmt.Errorf("replicas is required")
+		return []Problem{{Field: "replicas", Code: ProblemRequired, Err: fmt.Errorf("replicas is required")}}
 	}
 	if *p.Replicas < 0 || *p.Replicas > MaxScaleReplicas {
-		return fmt.Errorf("replicas must be between 0 and %d, got %d", MaxScaleReplicas, *p.Replicas)
+		return []Problem{{Field: "replicas", Code: ProblemOutOfRange, Value: strconv.Itoa(int(*p.Replicas)),
+			Err: fmt.Errorf("replicas must be between 0 and %d, got %d", MaxScaleReplicas, *p.Replicas)}}
 	}
 	return nil
 }
@@ -127,17 +134,31 @@ func (p UpdateImageParams) ToParams() map[string]any {
 
 // Validate 容器名按 K8s 规则、镜像按 OCI 引用规则解析，不合格的不发也不执行
 func (p UpdateImageParams) Validate() error {
-	if p.Container == "" {
-		return fmt.Errorf("container is required")
+	return firstErr(p.Problems())
+}
+
+// Problems 容器名与镜像各报各的
+func (p UpdateImageParams) Problems() []Problem {
+	problems := containerProblems(p.Container)
+	switch {
+	case p.Image == "":
+		problems = append(problems, Problem{Field: "image", Code: ProblemRequired, Err: fmt.Errorf("image is required")})
+	default:
+		if _, err := reference.ParseNormalizedNamed(p.Image); err != nil {
+			problems = append(problems, Problem{Field: "image", Code: ProblemInvalidImage, Value: p.Image, Err: fmt.Errorf("invalid image reference %q: %w", p.Image, err)})
+		}
 	}
-	if errs := validation.IsDNS1123Label(p.Container); len(errs) > 0 {
-		return fmt.Errorf("invalid container name %q: %s", p.Container, strings.Join(errs, "; "))
+	return problems
+}
+
+// containerProblems 容器名必填、按 K8s 规则（换镜像与改资源同一套）
+func containerProblems(container string) []Problem {
+	if container == "" {
+		return []Problem{{Field: "container", Code: ProblemRequired, Err: fmt.Errorf("container is required")}}
 	}
-	if p.Image == "" {
-		return fmt.Errorf("image is required")
-	}
-	if _, err := reference.ParseNormalizedNamed(p.Image); err != nil {
-		return fmt.Errorf("invalid image reference %q: %w", p.Image, err)
+	if errs := validation.IsDNS1123Label(container); len(errs) > 0 {
+		return []Problem{{Field: "container", Code: ProblemInvalidName, Value: container,
+			Err: fmt.Errorf("invalid container name %q: %s", container, strings.Join(errs, "; "))}}
 	}
 	return nil
 }
@@ -159,30 +180,56 @@ var ResourceKeys = map[string]bool{"cpu": true, "memory": true}
 
 // Validate 容器名按 K8s 规则；只许 cpu / memory，取值按 K8s 的数量写法解析；至少改一项
 func (p SetResourcesParams) Validate() error {
-	if p.Container == "" {
-		return fmt.Errorf("container is required")
-	}
-	if errs := validation.IsDNS1123Label(p.Container); len(errs) > 0 {
-		return fmt.Errorf("invalid container name %q: %s", p.Container, strings.Join(errs, "; "))
-	}
+	return firstErr(p.Problems())
+}
+
+// Problems 容器名、每个资源项、上限低于申请的项各报各的（requests 在前、limits 在后，项按名字排）
+func (p SetResourcesParams) Problems() []Problem {
+	problems := containerProblems(p.Container)
 	if len(p.Requests)+len(p.Limits) == 0 {
-		return fmt.Errorf("requests or limits is required")
+		return append(problems, Problem{Code: ProblemNothingToChange, Err: fmt.Errorf("requests or limits is required")})
 	}
-	for part, m := range map[string]map[string]string{"requests": p.Requests, "limits": p.Limits} {
-		for k, v := range m {
-			if !ResourceKeys[k] {
-				return fmt.Errorf("%s.%s: only cpu and memory can be set", part, k)
-			}
-			q, err := resource.ParseQuantity(v)
-			if err != nil {
-				return fmt.Errorf("%s.%s: invalid quantity %q: %w", part, k, v, err)
-			}
-			if q.Sign() <= 0 {
-				return fmt.Errorf("%s.%s must be positive, got %q", part, k, v)
+	for _, part := range []struct {
+		name string
+		m    map[string]string
+	}{{"requests", p.Requests}, {"limits", p.Limits}} {
+		keys := make([]string, 0, len(part.m))
+		for k := range part.m {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			if pr, bad := quantityProblem(part.name, k, part.m[k]); bad {
+				problems = append(problems, pr)
 			}
 		}
 	}
-	return CheckLimitsCoverRequests(p.Requests, p.Limits)
+	if below := LimitsBelowRequests(p.Requests, p.Limits); len(below) > 0 {
+		err := CheckLimitsCoverRequests(p.Requests, p.Limits)
+		for _, k := range below {
+			problems = append(problems, Problem{Field: "limits." + k, Code: ProblemLimitBelowRequest, Key: k, Value: p.Limits[k], Err: err})
+		}
+	}
+	return problems
+}
+
+// quantityProblem 一个资源项：只许 cpu / memory，按 K8s 的数量写法解析，要大于 0
+func quantityProblem(part, key, value string) (Problem, bool) {
+	pr := Problem{Field: part + "." + key, Key: key, Value: value}
+	if !ResourceKeys[key] {
+		pr.Code, pr.Err = ProblemUnknownResource, fmt.Errorf("%s.%s: only cpu and memory can be set", part, key)
+		return pr, true
+	}
+	q, err := resource.ParseQuantity(value)
+	if err != nil {
+		pr.Code, pr.Err = ProblemInvalidQuantity, fmt.Errorf("%s.%s: invalid quantity %q: %w", part, key, value, err)
+		return pr, true
+	}
+	if q.Sign() <= 0 {
+		pr.Code, pr.Err = ProblemNotPositive, fmt.Errorf("%s.%s must be positive, got %q", part, key, value)
+		return pr, true
+	}
+	return pr, false
 }
 
 // LimitsBelowRequests 同一项既有申请又有上限、而上限低于申请的那些项（按名字排；K8s 不接受这样的容器）。
