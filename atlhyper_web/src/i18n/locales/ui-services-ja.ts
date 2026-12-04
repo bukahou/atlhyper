@@ -58,7 +58,7 @@ export const servicesJa: typeof servicesZh = {
         log_warn_count: "警告ログ件数",
       } as Record<string, string>,
     },
-    notFound: "このサービスは見つかりません。トレースデータになく、同じ名前でセレクター付きの Service もクラスターにありません。",
+    notFound: "このサービスは見つかりません。直近 7 日間のトレースデータになく、同じ名前でセレクター付きの Service もクラスターにありません。",
     workloadTag: "{kind} · {ready} / {desired} 個が準備完了",
     traces: "トレースを見る",
     logs: "ログを見る",

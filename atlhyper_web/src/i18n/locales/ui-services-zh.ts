@@ -56,7 +56,7 @@ export const servicesZh = {
         log_warn_count: "警告日志条数",
       } as Record<string, string>,
     },
-    notFound: "找不到这个服务：链路数据里没有它，集群里也没有同名、带选择器的 Service。",
+    notFound: "找不到这个服务：最近 7 天的链路数据里没有它，集群里也没有同名、带选择器的 Service。",
     workloadTag: "{kind} · {ready} / {desired} 个就绪",
     traces: "看链路",
     logs: "看日志",

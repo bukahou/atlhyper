@@ -177,3 +177,20 @@ func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
 		t.Errorf("目标线按对应规则找到域名：%+v", d.LatencyTarget)
 	}
 }
+
+// 链路名的服务在所选时段里没有请求：最近 7 天见过（Agent 记下的对应里有）就照样能打开详情（没有链路数据的样子），
+// 运行时、剖析页签才有地方显示
+func TestServiceDetail_IdleTracedService(t *testing.T) {
+	snap := renamedSnap()
+	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}}
+	d := serviceDetail(snap, "c1", "shop", "gateway-dev", nil)
+	if d == nil {
+		t.Fatal("最近 7 天见过的链路名应当能打开")
+	}
+	if d.Service.Traced || d.Workload == nil || d.Workload.Name != "gateway" || d.Service.Pods == nil || d.Service.Pods.Total != 1 {
+		t.Errorf("没有链路数据的样子，工作负载与 Pod 照样认：%+v %+v", d.Service, d.Workload)
+	}
+	if serviceDetail(snap, "c1", "shop", "never-seen", nil) != nil {
+		t.Error("没见过的名字照旧找不到")
+	}
+}

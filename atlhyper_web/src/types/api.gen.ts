@@ -14224,7 +14224,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 链路数据里没有这个服务，或这个集群还没有链路数据 */
+            /** @description 链路数据里（含最近 7 天见过的）没有这个服务、也没有同名带选择器的 K8s Service，或这个集群还没有数据 */
             404: {
                 headers: {
                     [name: string]: unknown;

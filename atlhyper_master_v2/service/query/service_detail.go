@@ -18,7 +18,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// GetServiceDetail 一个服务的详情；没有快照，或链路里没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
+// GetServiceDetail 一个服务的详情；没有快照，或链路里（含最近 7 天见过的）没有、也没有同名带选择器的 K8s Service 时返回 (nil, nil)
 func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil || snap == nil {
@@ -69,7 +69,8 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 			svc = &snap.Services[i]
 		}
 	}
-	if a == nil && (svc == nil || !isK8sService(svc)) {
+	// 所选时段里没有请求的链路名：最近 7 天见过就照样打开（没有链路数据的样子），运行时、剖析页签才有地方显示
+	if a == nil && (svc == nil || !isK8sService(svc)) && !snap.SeenInTraces(ns, name) {
 		return nil
 	}
 	var ts *cluster.APMServiceTimeSeries
