@@ -133,3 +133,16 @@ func ranksBefore(a, b *aiops.EntityRisk) bool {
 	}
 	return a.EntityKey < b.EntityKey
 }
+
+// k8sKinds 主体类型 → K8s 的工作负载类型（只有这三类是服务背后的工作负载）
+var k8sKinds = map[string]string{TypeDeployment: "Deployment", TypeStatefulSet: "StatefulSet", TypeDaemonSet: "DaemonSet"}
+
+// WorkloadKey 主体是 Deployment / StatefulSet / DaemonSet 时它的「K8s 类型/名字」（与 cluster.ServiceTarget.WorkloadKey 同一格式，
+// 用来按服务名对应规则认出主体是哪个服务的）；不是时为空串
+func WorkloadKey(subjectKey string) string {
+	_, kind, name := aiops.SplitEntityKey(subjectKey)
+	if k, ok := k8sKinds[kind]; ok && name != "" {
+		return k + "/" + name
+	}
+	return ""
+}

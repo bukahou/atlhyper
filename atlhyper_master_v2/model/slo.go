@@ -184,8 +184,10 @@ type LatencyDistributionResponse struct {
 type SLOBackendErrors struct {
 	Namespace string `json:"namespace"`
 	Service   string `json:"service"`
-	Requests  int64  `json:"requests"`
-	Errors5xx int64  `json:"errors5xx"`
+	// PageService 服务页认的名字（同一命名空间）：路由写的 K8s Service 与链路里的服务按对应规则是同一个时是链路名，否则同 Service
+	PageService string `json:"pageService"`
+	Requests    int64  `json:"requests"`
+	Errors5xx   int64  `json:"errors5xx"`
 	// SharePct 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0
 	SharePct float64 `json:"sharePct"`
 }

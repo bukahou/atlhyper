@@ -1,6 +1,7 @@
 package query
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -104,5 +105,75 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 	risks[traceKey] = &aiops.EntityRisk{EntityKey: traceKey, EntityType: "service", RFinal: 0.7, RiskLevel: "high", Signals: []aiops.RiskSignal{{Metric: "apm_error_rate"}}}
 	if got := newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"); got != risks[traceKey] {
 		t.Errorf("取风险最高的那个实体：%+v", got)
+	}
+}
+
+// 依赖图入口层：路由的后端是 K8s Service 名，按对应规则连到链路里的服务，它排在「网关与前端」层
+func TestServiceMap_EntryByServiceRule(t *testing.T) {
+	m := serviceMap(renamedSnap(), nil)
+	entry, linked := false, false
+	for _, n := range m.Nodes {
+		if n.ID == "entry:api.example.com" {
+			entry = true
+		}
+		if n.ID == "shop/gateway-dev" && n.Tier != model.MapTierEdge {
+			t.Errorf("入口直接转给的服务在「网关与前端」层：%+v", n)
+		}
+	}
+	for _, e := range m.Edges {
+		if e.Source == "entry:api.example.com" && e.Target == "shop/gateway-dev" {
+			linked = true
+		}
+	}
+	if !entry || !linked {
+		t.Errorf("入口 api.example.com 连到 gateway-dev：%+v %+v", m.Nodes, m.Edges)
+	}
+}
+
+// 源头：事件的主体是工作负载、或源头是 K8s Service 名时，按对应规则落到链路名那一行 / 那个节点
+func TestIncidentRoots_ByServiceRule(t *testing.T) {
+	snap := renamedSnap()
+	byWorkload := rootsOf([]*aiops.Incident{{ID: "inc-1", RootCause: "shop/pod/gateway-7d-a", Subject: "shop/deployment/gateway"}})
+	if id := byWorkload.idOf(snap, "shop", "gateway-dev"); id != "inc-1" {
+		t.Errorf("主体是 Deployment gateway：落到 gateway-dev，得到 %q", id)
+	}
+	if id := byWorkload.idOf(snap, "shop", "user-dev"); id != "" {
+		t.Errorf("别的服务不算：%q", id)
+	}
+	byK8sName := rootsOf([]*aiops.Incident{{ID: "inc-2", RootCause: "shop/service/gateway", Subject: "shop/service/gateway"}})
+	if id := byK8sName.idOf(snap, "shop", "gateway-dev"); id != "inc-2" {
+		t.Errorf("源头是 K8s Service gateway：落到 gateway-dev，得到 %q", id)
+	}
+	v := serviceListView(snap, nil, byWorkload)
+	for _, r := range v.Items {
+		if r.Name == "gateway-dev" && r.IncidentID != "inc-1" {
+			t.Errorf("列表行标源头：%+v", r)
+		}
+	}
+	m := serviceMap(snap, nil)
+	markIncidentPath(m, byWorkload.byNode(snap, m))
+	for _, n := range m.Nodes {
+		if n.ID == "shop/gateway-dev" && n.IncidentID != "inc-1" {
+			t.Errorf("依赖图节点标源头：%+v", n)
+		}
+	}
+}
+
+type fakeSLOTargets []model.SLOTargetResponse
+
+func (f fakeSLOTargets) GetSLOTargets(context.Context, string) ([]model.SLOTargetResponse, error) {
+	return f, nil
+}
+
+// 延迟图的目标线：路由后端写的是 K8s Service 名，链路名那个服务照样取到所在域名的目标
+func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
+	q := NewServicesQuery(&mockStoreForOverview{snapshots: map[string]*cluster.ClusterSnapshot{"c1": renamedSnap()}}, nil)
+	q.sloTargets = fakeSLOTargets{{Host: "api.example.com", P95LatencyTarget: 300}}
+	d, err := q.GetServiceDetail(context.Background(), "c1", "shop", "gateway-dev", nil)
+	if err != nil || d == nil {
+		t.Fatalf("%v %v", d, err)
+	}
+	if d.LatencyTarget == nil || d.LatencyTarget.Host != "api.example.com" || d.LatencyTarget.P95Ms != 300 {
+		t.Errorf("目标线按对应规则找到域名：%+v", d.LatencyTarget)
 	}
 }

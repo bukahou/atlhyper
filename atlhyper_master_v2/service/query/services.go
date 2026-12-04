@@ -7,6 +7,7 @@ import (
 	"context"
 	"math"
 	"sort"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/datahub"
@@ -53,8 +54,8 @@ func (q *ServicesQuery) ListServiceRows(ctx context.Context, clusterID string, w
 	return serviceListView(snap, risks, activeIncidentRoots(ctx, q.aiopsEngine, clusterID)), nil
 }
 
-// serviceListView roots 为进行中事件的源头服务（namespace/name → 事件编号），列表上标「源头」
-func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots map[string]string) *model.ServiceListView {
+// serviceListView roots 为进行中事件的源头，按服务名对应规则落到行上，列表上标「源头」
+func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, roots incidentRoots) *model.ServiceListView {
 	series := map[string]*cluster.APMServiceTimeSeries{}
 	for i := range snap.OTel.APMTimeSeries {
 		ts := &snap.OTel.APMTimeSeries[i]
@@ -102,7 +103,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	out := &model.ServiceListView{Items: make([]model.ServiceRow, len(rows)), Untraced: []model.ServiceRow{}, Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{}}}
 	for i := range rows {
 		out.Items[i] = rows[i].row
-		out.Items[i].IncidentID = roots[rows[i].row.Namespace+"/"+rows[i].row.Name]
+		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name)
 	}
 	for _, s := range untracedServices(snap) {
 		ns, name := s.Summary.Namespace, s.Summary.Name
@@ -223,3 +224,17 @@ func ServiceStatus(risk *aiops.EntityRisk) model.ViewStatus {
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+// ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名
+// （ClusterSnapshot.TracedName），没有快照或对不上时原样
+func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string) string {
+	ns, name, ok := strings.Cut(ref, "/")
+	if !ok {
+		return ref
+	}
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return ref
+	}
+	return ns + "/" + snap.TracedName(ns, name)
+}

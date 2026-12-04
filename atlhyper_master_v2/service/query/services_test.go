@@ -50,7 +50,7 @@ func TestServiceListView(t *testing.T) {
 		aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", RFinal: 0.8, Signals: []aiops.RiskSignal{{}}},
 		aiops.EntityKey("shop", "service", "busy"):     {RiskLevel: "healthy", RFinal: 0.1},
 	}
-	got := serviceListView(snap, risks, map[string]string{"shop/checkout": "inc-9"})
+	got := serviceListView(snap, risks, incidentRoots{{id: "inc-9", namespace: "shop", service: "checkout"}})
 	order := []string{}
 	for _, r := range got.Items {
 		order = append(order, r.Name)

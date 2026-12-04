@@ -12,6 +12,8 @@ import (
 type SLOSource interface {
 	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)
+	// ServicePageRef 服务页认的名字（namespace/name）：路由写的 K8s Service 与链路里的服务按对应规则是同一个时给链路名
+	ServicePageRef(ctx context.Context, clusterID, ref string) string
 }
 
 // buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；

@@ -4018,6 +4018,8 @@ export interface components {
         SLOV2BackendErrors: {
             namespace: string;
             service: string;
+            /** @description 服务页认的名字（同一命名空间）：路由写的 K8s Service 与链路里的服务按服务名对应规则是同一个时是链路名，否则同 service */
+            pageService: string;
             requests: number;
             errors5xx: number;
             /** @description 占这个域名全部 5xx 的百分比（一位小数）；域名没有 5xx 时为 0 */

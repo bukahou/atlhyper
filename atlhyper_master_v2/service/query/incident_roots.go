@@ -4,34 +4,95 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/cluster"
 )
 
 var servicesLog = logger.Module("Services")
 
-// activeIncidentRoots 进行中事件的源头服务（namespace/name → 事件编号）：领头实体是 Service 的直接取；
-// 是 Pod 或工作负载的，取主体（工作负载）同名的服务（与服务详情按同名找工作负载同一个约定）
-func activeIncidentRoots(ctx context.Context, engine aiops.Engine, clusterID string) map[string]string {
-	out := map[string]string{}
+// incidentRoot 一起进行中事件的源头：领头实体是服务的记服务名；否则记主体（是工作负载时记工作负载）
+type incidentRoot struct {
+	id, namespace string
+	service       string // 领头实体是服务时它的名字（K8s Service 名或链路名）；主体不是工作负载时为主体的名字
+	workloadKey   string // 主体是工作负载时「类型/名字」（与 cluster.ServiceTarget.WorkloadKey 同一格式）
+}
+
+// incidentRoots 进行中事件的源头，按事件列表的顺序
+type incidentRoots []incidentRoot
+
+// activeIncidentRoots 进行中事件的源头；读失败时为空（不标源头）
+func activeIncidentRoots(ctx context.Context, engine aiops.Engine, clusterID string) incidentRoots {
 	if engine == nil {
-		return out
+		return nil
 	}
 	list, _, err := engine.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Phase: aiops.PhaseActive, Grouped: true, Limit: 50})
 	if err != nil {
 		servicesLog.Warn("读进行中的事件失败，不标源头", "cluster", clusterID, "err", err)
-		return out
+		return nil
 	}
+	return rootsOf(list)
+}
+
+func rootsOf(list []*aiops.Incident) incidentRoots {
+	var out incidentRoots
 	for _, inc := range list {
 		ns, kind, name := aiops.SplitEntityKey(inc.RootCause)
+		r := incidentRoot{id: inc.ID, namespace: ns, service: name}
 		if kind != "service" {
-			ns, _, name = aiops.SplitEntityKey(inc.Subject)
+			sns, _, sname := aiops.SplitEntityKey(inc.Subject)
+			r = incidentRoot{id: inc.ID, namespace: sns, workloadKey: subject.WorkloadKey(inc.Subject)}
+			if r.workloadKey == "" {
+				r.service = sname
+			}
 		}
-		if name == "" {
+		if r.service != "" || r.workloadKey != "" {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// idOf 源头落在这个服务上的第一起事件：名字相同，或按对应规则（ClusterSnapshot.ResolveService）认到同一个工作负载；没有为空串
+func (rs incidentRoots) idOf(snap *cluster.ClusterSnapshot, namespace, name string) string {
+	key, resolved := "", false
+	for _, r := range rs {
+		if r.namespace != namespace {
 			continue
 		}
-		if _, ok := out[ns+"/"+name]; !ok {
-			out[ns+"/"+name] = inc.ID
+		if r.service == name {
+			return r.id
+		}
+		if !resolved {
+			key, resolved = snap.ResolveService(namespace, name).WorkloadKey(), true
+		}
+		if key == "" {
+			continue
+		}
+		rootKey := r.workloadKey
+		if rootKey == "" {
+			rootKey = snap.ResolveService(namespace, r.service).WorkloadKey()
+		}
+		if rootKey == key {
+			return r.id
+		}
+	}
+	return ""
+}
+
+// byNode 依赖图上各服务节点的源头事件（节点 ID → 事件编号）
+func (rs incidentRoots) byNode(snap *cluster.ClusterSnapshot, m *model.ServiceMapView) map[string]string {
+	out := map[string]string{}
+	if len(rs) == 0 {
+		return out
+	}
+	for _, n := range m.Nodes {
+		if n.Kind != "service" {
+			continue
+		}
+		if id := rs.idOf(snap, n.Namespace, n.Name); id != "" {
+			out[n.ID] = id
 		}
 	}
 	return out

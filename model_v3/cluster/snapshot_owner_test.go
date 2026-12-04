@@ -150,3 +150,31 @@ func TestResolveService(t *testing.T) {
 		t.Error("同一个服务 = 名字相同，或认到同一个工作负载")
 	}
 }
+
+// 链路名与路由后端（K8s Service 名）互查：服务页、SLO「看 <服务>」、延迟目标线都按它
+func TestTracedNameAndBackendKeys(t *testing.T) {
+	s := &ClusterSnapshot{
+		Deployments: []Deployment{{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
+		ReplicaSets: []ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		Pods:        []Pod{{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}}},
+		Services: []Service{
+			{Summary: ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "gateway-headless"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "other"}, Selector: map[string]string{"app": "other"}},
+		},
+		OTel: &OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}}},
+	}
+	if got := s.TracedName("shop", "gateway"); got != "gateway-dev" {
+		t.Errorf("K8s Service 名 → 链路名：%q", got)
+	}
+	if got := s.TracedName("shop", "other"); got != "other" {
+		t.Errorf("对不上时原样：%q", got)
+	}
+	if got := s.TracedName("shop", "gateway-dev"); got != "gateway-dev" {
+		t.Errorf("本来就是链路名：%q", got)
+	}
+	got := s.BackendKeysOf("shop", "gateway-dev")
+	if len(got) != 3 || got[0] != "shop/gateway" || got[1] != "shop/gateway-dev" || got[2] != "shop/gateway-headless" {
+		t.Errorf("链路名的后端写法：自己 + 同一个服务的 K8s Service，排序：%v", got)
+	}
+}

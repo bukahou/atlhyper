@@ -45,7 +45,7 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		if err != nil {
 			return nil, fmt.Errorf("读 SLO 目标: %w", err)
 		}
-		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, namespace+"/"+name); ok {
+		if host, ms, ok := sloview.ServiceLatencyTarget(snap.EntryRoutes(), targets, snap.BackendKeysOf(namespace, name)...); ok {
 			out.LatencyTarget = &model.ServiceLatencyTarget{Host: host, P95Ms: ms}
 		}
 	}

@@ -1,6 +1,10 @@
 package cluster
 
-import model_v3 "AtlHyper/model_v3"
+import (
+	"sort"
+
+	model_v3 "AtlHyper/model_v3"
+)
 
 // ServiceTarget 一个服务按对应规则认到的 Pod 与工作负载
 type ServiceTarget struct {
@@ -71,6 +75,62 @@ func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
 	}
 	ka := s.ResolveService(namespace, a).WorkloadKey()
 	return ka != "" && ka == s.ResolveService(namespace, b).WorkloadKey()
+}
+
+// TracedName 这个服务在链路里的名字：链路里有同名的、或都对不上时原样返回；
+// 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时取字母序第一个）。
+// 服务页、SLO「看 <服务>」按它指向带链路数据的那一页
+func (s *ClusterSnapshot) TracedName(namespace, name string) string {
+	traced := s.tracedNames(namespace)
+	if traced[name] {
+		return name
+	}
+	k := s.ResolveService(namespace, name).WorkloadKey()
+	if k == "" {
+		return name
+	}
+	best := ""
+	for t := range traced {
+		if (best == "" || t < best) && s.ResolveService(namespace, t).WorkloadKey() == k {
+			best = t
+		}
+	}
+	if best == "" {
+		return name
+	}
+	return best
+}
+
+// BackendKeysOf 路由里这个服务可能写成的后端（namespace/K8s Service 名，与 HostRoute.Backends 同一格式），排序：
+// 它自己的名字，加上按对应规则与它是同一个服务的 K8s Service
+func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
+	keys := []string{namespace + "/" + name}
+	k := s.ResolveService(namespace, name).WorkloadKey()
+	for i := range s.Services {
+		svc := &s.Services[i].Summary
+		if svc.Namespace != namespace || svc.Name == name || k == "" {
+			continue
+		}
+		if s.ResolveService(namespace, svc.Name).WorkloadKey() == k {
+			keys = append(keys, namespace+"/"+svc.Name)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// tracedNames 这个命名空间里链路的服务名
+func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
+	out := map[string]bool{}
+	if s.OTel == nil {
+		return out
+	}
+	for i := range s.OTel.APMServices {
+		if a := &s.OTel.APMServices[i]; a.Namespace == namespace {
+			out[a.Name] = true
+		}
+	}
+	return out
 }
 
 // tracedWorkload 链路里给这个服务标的 Deployment；没标为空串

@@ -6,10 +6,12 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/subject"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
 
@@ -146,8 +148,10 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, gr
 		return fmt.Errorf("结束安静的回合: %w", err)
 	}
 	var active []*aiops.Incident
+	var snap *cluster.ClusterSnapshot
 	if len(groups) > 0 {
 		active = s.activeIncidents(ctx, clusterID)
+		snap = s.snapshot(clusterID)
 	}
 	for i := range groups {
 		g := &groups[i]
@@ -170,7 +174,7 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, gr
 		}
 		if err := s.repo.InsertEpisode(ctx, &database.ErrorGroupEpisode{
 			ClusterID: clusterID, Fingerprint: fp, StartedAt: g.FirstAt, Count: g.Count,
-			IncidentID: incidentFor(active, g.Namespace, g.Service),
+			IncidentID: incidentFor(snap, active, g.Namespace, g.Service),
 		}); err != nil {
 			return fmt.Errorf("开新的一回: %w", err)
 		}
@@ -191,10 +195,40 @@ func (s *Service) activeIncidents(ctx context.Context, clusterID string) []*aiop
 	return list
 }
 
-// incidentFor 主体就是这个服务（同一个命名空间、同名）的进行中事件；没有为空串
-func incidentFor(active []*aiops.Incident, namespace, service string) string {
+// snapshot 集群的最新快照；没有或读不到时为 nil（挂事件只按同名）
+func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
+	if s.snaps == nil {
+		return nil
+	}
+	snap, err := s.snaps.GetSnapshot(clusterID)
+	if err != nil {
+		return nil
+	}
+	return snap
+}
+
+// incidentFor 主体就是这个服务的进行中事件：同一个命名空间、同名，或按服务名对应规则（ClusterSnapshot.ResolveService）
+// 认到同一个工作负载（主体是它的工作负载，或是名字不同的 K8s Service）；没有快照时只按同名；没有为空串
+func incidentFor(snap *cluster.ClusterSnapshot, active []*aiops.Incident, namespace, service string) string {
+	key := ""
+	if snap != nil && namespace != "" {
+		key = snap.ResolveService(namespace, service).WorkloadKey()
+	}
 	for _, inc := range active {
-		if inc.SubjectName == service && (namespace == "" || inc.SubjectNamespace == namespace) {
+		if namespace != "" && inc.SubjectNamespace != namespace {
+			continue
+		}
+		if inc.SubjectName == service {
+			return inc.ID
+		}
+		if key == "" {
+			continue
+		}
+		subjectKey := subject.WorkloadKey(inc.Subject)
+		if _, kind, name := aiops.SplitEntityKey(inc.Subject); subjectKey == "" && kind == "service" {
+			subjectKey = snap.ResolveService(namespace, name).WorkloadKey()
+		}
+		if subjectKey == key {
 			return inc.ID
 		}
 	}

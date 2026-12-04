@@ -8749,12 +8749,15 @@ components:
     SLOV2BackendErrors:
       type: object
       additionalProperties: false
-      required: [namespace, service, requests, errors5xx, sharePct]
+      required: [namespace, service, pageService, requests, errors5xx, sharePct]
       properties:
         namespace:
           type: string
         service:
           type: string
+        pageService:
+          type: string
+          description: 服务页认的名字（同一命名空间）：路由写的 K8s Service 与链路里的服务按服务名对应规则是同一个时是链路名，否则同 service
         requests:
           type: integer
         errors5xx:

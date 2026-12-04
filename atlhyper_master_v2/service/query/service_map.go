@@ -5,6 +5,7 @@ package query
 import (
 	"context"
 	"sort"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -29,7 +30,7 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 		}
 	}
 	m := serviceMap(snap, risks)
-	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID))
+	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
 	return m, nil
 }
 
@@ -42,26 +43,50 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		apmByID[a.Namespace+"/"+a.Name] = i
 	}
 
-	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）
+	// 入口：对外域名 → 后端服务（HTTPRoute 与 Ingress 合并后的那份；只连到拓扑里有的服务）。
+	// 路由的后端是 K8s Service 名，拓扑节点是链路名：名字对不上时按服务名对应规则连到同一个服务
 	inTopo := map[string]bool{}
+	topoByWorkload := map[string][]string{} // 命名空间/类型/名字 → 拓扑里的服务节点
 	for _, n := range topo.Nodes {
 		inTopo[n.Id] = true
+		if n.Type == "" || n.Type == "service" {
+			if k := snap.ResolveService(n.Namespace, n.Name).WorkloadKey(); k != "" {
+				topoByWorkload[n.Namespace+"/"+k] = append(topoByWorkload[n.Namespace+"/"+k], n.Id)
+			}
+		}
+	}
+	topoTargets := func(backend string) []string {
+		if inTopo[backend] {
+			return []string{backend}
+		}
+		ns, name, ok := strings.Cut(backend, "/")
+		if !ok {
+			return nil
+		}
+		if k := snap.ResolveService(ns, name).WorkloadKey(); k != "" {
+			return topoByWorkload[ns+"/"+k]
+		}
+		return nil
 	}
 	edgeTier := map[string]bool{}
 	entries := map[string]bool{}
+	linked := map[string]bool{} // 入口 → 节点，去重（同一个服务的几个 K8s Service 都在路由里时）
 	for _, route := range snap.EntryRoutes() {
-		for _, target := range route.Backends {
-			if !inTopo[target] {
-				continue
+		for _, backend := range route.Backends {
+			for _, target := range topoTargets(backend) {
+				if linked[route.Host+"→"+target] {
+					continue
+				}
+				linked[route.Host+"→"+target] = true
+				entryID := "entry:" + route.Host
+				if !entries[entryID] {
+					entries[entryID] = true
+					out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host,
+						Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}})
+				}
+				edgeTier[target] = true
+				out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
 			}
-			entryID := "entry:" + route.Host
-			if !entries[entryID] {
-				entries[entryID] = true
-				out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host,
-					Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}})
-			}
-			edgeTier[target] = true
-			out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
 		}
 	}
 

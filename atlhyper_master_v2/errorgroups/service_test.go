@@ -465,3 +465,26 @@ func TestRefresh_CatchesUpLongOutage(t *testing.T) {
 		t.Errorf("刷新到 03:38：%v", at)
 	}
 }
+
+// 错误回合挂事件：事件主体是工作负载、或是名字不同的 K8s Service 时，按服务名对应规则认出是不是这个服务
+func TestIncidentFor_ByServiceRule(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
+		Services:    []cluster.Service{{Summary: cluster.ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
+		OTel:        &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}}},
+	}
+	byWorkload := []*aiops.Incident{{ID: "inc-1", Subject: "shop/deployment/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
+	if got := incidentFor(snap, byWorkload, "shop", "gateway-dev"); got != "inc-1" {
+		t.Errorf("主体是这个服务的 Deployment：%q", got)
+	}
+	byK8sName := []*aiops.Incident{{ID: "inc-2", Subject: "shop/service/gateway", SubjectNamespace: "shop", SubjectName: "gateway"}}
+	if got := incidentFor(snap, byK8sName, "shop", "gateway-dev"); got != "inc-2" {
+		t.Errorf("主体是同一个服务的 K8s Service：%q", got)
+	}
+	if got := incidentFor(snap, byWorkload, "shop", "user-dev"); got != "" {
+		t.Errorf("别的服务不挂：%q", got)
+	}
+	if got := incidentFor(nil, byK8sName, "shop", "gateway"); got != "inc-2" {
+		t.Errorf("没有快照时照旧按同名：%q", got)
+	}
+}
