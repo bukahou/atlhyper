@@ -178,3 +178,25 @@ func TestTracedNameAndBackendKeys(t *testing.T) {
 		t.Errorf("链路名的后端写法：自己 + 同一个服务的 K8s Service，排序：%v", got)
 	}
 }
+
+// 服务闲了、不在最近 15 分钟的服务列表里：按 Agent 记下的最近 7 天的对应照样认出工作负载与 Pod
+func TestResolveService_RemembersIdleTracedService(t *testing.T) {
+	s := &ClusterSnapshot{
+		Deployments: []Deployment{{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
+		ReplicaSets: []ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		Pods:        []Pod{{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}}},
+		OTel:        &OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}}},
+	}
+	if got := s.ResolveService("shop", "gateway-dev"); got.Workload != "gateway" || len(got.Pods) != 1 {
+		t.Errorf("按记下的对应认：%+v", got)
+	}
+	if got := s.TracedName("shop", "gateway"); got != "gateway-dev" {
+		t.Errorf("K8s 名 → 链路名同样认得出：%q", got)
+	}
+	// 最近 15 分钟的服务列表里标的与记下的不同时（刚改过 Deployment）以最近的为准
+	s.OTel.APMServices = []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway-v2"}}
+	s.Deployments = append(s.Deployments, Deployment{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway-v2"}})
+	if got := s.ResolveService("shop", "gateway-dev"); got.Workload != "gateway-v2" {
+		t.Errorf("最近的服务列表优先：%+v", got)
+	}
+}

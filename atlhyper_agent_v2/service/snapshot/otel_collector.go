@@ -336,6 +336,9 @@ func (s *snapshotService) getOTelSnapshot(rootCtx context.Context) *cluster.OTel
 	if s.otelCache != nil {
 		restored = restoreMissingFromPrev(snapshot, s.otelCache)
 	}
+	if s.serviceWorkloads != nil {
+		snapshot.ServiceWorkloads = s.serviceWorkloads.observe(rootCtx, now, snapshot.APMServices)
+	}
 	if hasError {
 		// 新鲜度必须反映本轮实测 —— 否则页面拿着旧数据却显示「数据正常」，自相矛盾。
 		log.Warn("OTel 概览查询有失败，相关信号已沿用上一份",

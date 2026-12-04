@@ -81,6 +81,8 @@ type snapshotService struct {
 	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
 	argoApps        repository.ArgoAppRepository    // 可选：Argo CD 应用的同步策略
 	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
+	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
+	serviceWorkloads *serviceWorkloadMemory
 
 	// OTel 缓存（分离 TTL：Summary 慢变化 5min / Dashboard 列表快变化 30s）
 	otelCache              *cluster.OTelSnapshot
@@ -187,6 +189,11 @@ func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
 // WithArgoApps 每轮带上 Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）
 func WithArgoApps(repo repository.ArgoAppRepository) SnapshotOption {
 	return func(s *snapshotService) { s.argoApps = repo }
+}
+
+// WithServiceWorkloads 每轮带上最近 7 天链路服务名 → Deployment 的对应（Master 的服务名对应规则用）
+func WithServiceWorkloads(repo repository.ServiceWorkloadRepository) SnapshotOption {
+	return func(s *snapshotService) { s.serviceWorkloads = newServiceWorkloadMemory(repo) }
 }
 
 // WithVolumesNow 每轮带上各 PVC 现在的用量（告警条件判存储卷用量）

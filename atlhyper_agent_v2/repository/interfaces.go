@@ -249,6 +249,12 @@ type RuntimeQueryRepository interface {
 	RuntimeNowRepository
 }
 
+// ServiceWorkloadRepository 链路里的服务名与采集器给它标的 Deployment（Master 的服务名对应规则用）
+type ServiceWorkloadRepository interface {
+	// ListServiceWorkloads since 之内服务端的段里，每个服务最近一次标的 Deployment 与最近一次见到的时刻；没标的不列
+	ListServiceWorkloads(ctx context.Context, since time.Duration) ([]apm.ServiceWorkload, error)
+}
+
 // RuntimeNowRepository 各服务运行时的最新值（协程、堆、连接池），每轮随快照上报
 type RuntimeNowRepository interface {
 	LatestRuntimeByService(ctx context.Context) ([]apm.ServiceRuntimeNow, error)

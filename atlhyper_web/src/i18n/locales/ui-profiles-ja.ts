@@ -34,7 +34,7 @@ export const profilesJa: UiTranslations["profiles"] = {
   units: { goroutines: "{n} 個", bytes: "{n}", nanoseconds: "{n}" },
   notInstrumented: "このサービスはプロファイルを取得できません",
   reasons: {
-    no_pods: "このサービスの Pod が見つかりません。同名の K8s Service が必要で、そのセレクターで Pod を探します。",
+    no_pods: "このサービスの Pod を特定できません。直近 7 日間のトレースに Deployment の記録がなく、同名の K8s Service やワークロードもありません。",
     no_pprof_port: "このサービスの Pod はプロファイル用ポートを開いていません。",
   },
   howTo: "Go のサービスで net/http/pprof を導入し、別ポートで /debug/pprof/ を提供して、コンテナのそのポートに {port} という名前を付けてください。対象の名前空間に受信のネットワークポリシーがある場合は、AtlHyper の Agent にこのポートを開放してください。",

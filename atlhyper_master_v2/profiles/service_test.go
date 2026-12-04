@@ -9,6 +9,8 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -79,6 +81,19 @@ func TestTargets(t *testing.T) {
 	}
 	if got, _ := s.Targets(ctx, "c1", "shop", "nope"); got.Instrumented || got.Reason != "no_pods" || got.Pods == nil {
 		t.Errorf("没有这个服务：%+v", got)
+	}
+}
+
+// 链路名与 K8s 名不同、服务 15 分钟没请求（不在最近的服务列表里）：按 Agent 记下的对应照样认出 Pod，不变成「没接入」
+func TestTargets_IdleRenamedService(t *testing.T) {
+	snap := shopSnapshot()
+	snap.ReplicaSets = []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-7d", OwnerKind: "Deployment", OwnerName: "checkout"}}}
+	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout"}}}
+	snap.Pods[0].Summary.OwnerKind, snap.Pods[0].Summary.OwnerName = "ReplicaSet", "checkout-7d"
+	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "checkout-dev", Workload: "checkout"}}}
+	s := NewProfileService(&memProfiles{}, &fakeCommands{}, fakeSnaps{snap}, testClassifier)
+	if got, _ := s.Targets(context.Background(), "c1", "shop", "checkout-dev"); !got.Instrumented || len(got.Pods) != 1 {
+		t.Errorf("认出 checkout-dev 的 Pod：%+v", got)
 	}
 }
 

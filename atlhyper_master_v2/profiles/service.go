@@ -66,7 +66,7 @@ func NewProfileService(repo database.ProfileRepository, commands CommandRunner, 
 
 var _ Profiles = (*Service)(nil)
 
-// Targets 一个服务的 Pod（按同名 K8s Service 的选择器）里，容器上有名为 pprof 的端口的
+// Targets 一个服务的 Pod（按服务名对应规则 ClusterSnapshot.ServicePods 认）里，容器上有名为 pprof 的端口的
 func (s *Service) Targets(_ context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error) {
 	out := &model.ProfileTargets{Pods: []model.ProfileTargetPod{}, Kinds: command.ProfileKinds, CPUSeconds: command.ProfileCPUSeconds, PortName: command.ProfilePortName}
 	snap, err := s.snaps.GetSnapshot(clusterID)

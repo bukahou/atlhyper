@@ -48,7 +48,7 @@ func poolState(used, max, pending float64, hasMax bool) string {
 	return model.RuntimePoolOK
 }
 
-// Build 组装运行时页签。data 为 nil 或一个指标都没有时为「没接入」；totalPods 是这个服务的 Pod 数（快照里同名工作负载的）
+// Build 组装运行时页签。data 为 nil 或一个指标都没有时为「没接入」；totalPods 是这个服务的 Pod 数（按服务名对应规则认，见 TotalPods）
 func Build(data *apm.RuntimeData, totalPods int, from, to time.Time) *model.ServiceRuntime {
 	out := &model.ServiceRuntime{
 		From: from.UTC().Format(time.RFC3339), To: to.UTC().Format(time.RFC3339),

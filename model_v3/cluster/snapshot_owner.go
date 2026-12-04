@@ -119,7 +119,7 @@ func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
 	return keys
 }
 
-// tracedNames 这个命名空间里链路的服务名
+// tracedNames 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 记下的最近 7 天见过的）
 func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
 	out := map[string]bool{}
 	if s.OTel == nil {
@@ -130,10 +130,16 @@ func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
 			out[a.Name] = true
 		}
 	}
+	for i := range s.OTel.ServiceWorkloads {
+		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace {
+			out[w.Service] = true
+		}
+	}
 	return out
 }
 
-// tracedWorkload 链路里给这个服务标的 Deployment；没标为空串
+// tracedWorkload 链路里给这个服务标的 Deployment：先看最近的服务列表（顶栏选了时间段时是那一段的），
+// 没有再看 Agent 记下的最近 7 天的对应（服务闲下来、不在最近 15 分钟的列表里时）；都没标为空串
 func (s *ClusterSnapshot) tracedWorkload(namespace, name string) string {
 	if s.OTel == nil {
 		return ""
@@ -141,6 +147,11 @@ func (s *ClusterSnapshot) tracedWorkload(namespace, name string) string {
 	for i := range s.OTel.APMServices {
 		if a := &s.OTel.APMServices[i]; a.Namespace == namespace && a.Name == name && a.Workload != "" {
 			return a.Workload
+		}
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace && w.Service == name && w.Workload != "" {
+			return w.Workload
 		}
 	}
 	return ""

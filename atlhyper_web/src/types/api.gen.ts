@@ -5357,7 +5357,7 @@ export interface components {
         };
         RuntimePods: {
             reporting: number;
-            /** @description 这个服务的 Pod（快照里同名工作负载的）；读不到快照时为 0 */
+            /** @description 这个服务的 Pod（按服务名对应规则认，服务闲下来时按 Agent 记下的最近 7 天的对应）；读不到快照时为 0 */
             total: number;
         };
         ServiceRuntime: {
