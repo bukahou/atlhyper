@@ -166,6 +166,14 @@ func (d *aIOpsIncidentDialect) SelectActiveLinks(clusterID string) (string, []an
 	return query + ` AND cluster_id = ? ORDER BY linked_at`, []any{clusterID}
 }
 
+func (d *aIOpsIncidentDialect) SelectEverLinks(clusterID string) (string, []any) {
+	query := `SELECT incident_id, cluster_id, root_incident_id, path, linked_at, unlinked_at FROM aiops_incident_links`
+	if clusterID == "" {
+		return query + ` ORDER BY linked_at`, nil
+	}
+	return query + ` WHERE cluster_id = ? ORDER BY linked_at`, []any{clusterID}
+}
+
 func (d *aIOpsIncidentDialect) ScanLink(rows *sql.Rows) (*database.AIOpsIncidentLink, error) {
 	link := &database.AIOpsIncidentLink{}
 	var linkedAt string

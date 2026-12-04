@@ -56,3 +56,28 @@ func TestIncidentLink_SaveUnlinkList(t *testing.T) {
 		t.Errorf("重新关联后应恢复有效；不传集群时列全部，期望 3 条，实际 %d", len(links))
 	}
 }
+
+// 曾经归并过（12-03 裁决 ④A）：解除后仍列在「曾经的关联」里；归并视图的列表把曾经归并过的都折叠掉（不单列、不单独计数）
+func TestIncidentLink_EverLinked(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	for _, id := range []string{"inc-root", "inc-a", "inc-b"} {
+		storeSubjectIncident(t, db, id, "c1", "shop/deployment/"+id, "high")
+	}
+	at := time.Date(2026, 11, 15, 7, 0, 0, 0, time.UTC)
+	for _, id := range []string{"inc-a", "inc-b"} {
+		if err := db.AIOpsIncident.SaveLink(ctx, &database.AIOpsIncidentLink{IncidentID: id, ClusterID: "c1", RootIncidentID: "inc-root", Path: `[]`, LinkedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.AIOpsIncident.UnlinkIncident(ctx, "inc-b", at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if links, _ := db.AIOpsIncident.ListEverLinks(ctx, "c1"); len(links) != 2 {
+		t.Errorf("解除了的也算曾经归并过：%+v", links)
+	}
+	list, err := db.AIOpsIncident.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: "c1", ExcludeLinked: true, Limit: 10})
+	if err != nil || len(list) != 1 || list[0].ID != "inc-root" {
+		t.Errorf("归并视图只列源头：%+v %v", list, err)
+	}
+}

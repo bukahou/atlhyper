@@ -53,6 +53,20 @@ func (s *Store) activeLinks(ctx context.Context, clusterID string) []aiops.Incid
 	return links
 }
 
+// everLinks 曾经有过的关联（含已解除的）；读不到时为空
+func (s *Store) everLinks(ctx context.Context, clusterID string) []aiops.IncidentLink {
+	rows, err := s.repo.ListEverLinks(ctx, clusterID)
+	if err != nil {
+		log.Warn("读取事件关联失败", "cluster", clusterID, "err", err)
+		return nil
+	}
+	links := make([]aiops.IncidentLink, 0, len(rows))
+	for _, row := range rows {
+		links = append(links, toAIOpsLink(row))
+	}
+	return links
+}
+
 // ActiveLinksWithSubjects 同 ActiveLinks，并补上受影响事件的主体（启动时发给订阅者：通知里列影响范围要用）
 func (s *Store) ActiveLinksWithSubjects(ctx context.Context) []aiops.IncidentLink {
 	links := s.activeLinks(ctx, "")
@@ -76,7 +90,7 @@ func toAIOpsLink(row *database.AIOpsIncidentLink) aiops.IncidentLink {
 
 // annotateLinks 列表里的每条事件带上关联：受影响的写源头、源头写受影响数；grouped 时源头再带上受影响事件的摘要
 func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents []*aiops.Incident, grouped bool) {
-	links := s.activeLinks(ctx, clusterID)
+	links := s.everLinks(ctx, clusterID) // 归并过的一直算在源头下（解除了也算，裁决 ④A）
 	if len(links) == 0 {
 		return
 	}
@@ -108,7 +122,7 @@ func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents [
 
 // annotateDetailLinks 详情：归到的源头（带路径），以及归到它下面的受影响事件（带路径）
 func (s *Store) annotateDetailLinks(ctx context.Context, detail *aiops.IncidentDetail) {
-	links := s.activeLinks(ctx, detail.ClusterID)
+	links := s.everLinks(ctx, detail.ClusterID)
 	var children []aiops.IncidentLink
 	for _, link := range links {
 		switch {
