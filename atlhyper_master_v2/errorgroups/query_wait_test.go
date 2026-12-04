@@ -21,7 +21,7 @@ func (a *slowAgent) ExecuteCommandSync(context.Context, *model.CreateCommandRequ
 // 调用方到期先返回；还在跑的查询照常进缓存，下一次直接用
 func TestAgentQuery_CallerStopsWaitingButResultIsCached(t *testing.T) {
 	agent := &slowAgent{release: make(chan struct{})}
-	q := newAgentQuery(agent, time.Now)
+	q := newAgentQuery(agent)
 	p := command.QueryLogsParams{TraceID: "0123456789abcdef0123456789abcdef", Limit: 10}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)

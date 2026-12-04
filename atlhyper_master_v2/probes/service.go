@@ -2,14 +2,12 @@ package probes
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
-	"sync"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -21,11 +19,10 @@ var log = logger.Module("Probes")
 
 // 查询的回看与缓存：页面访客也能打开，同一份结果在缓存期内共用（dev / prod 共用 ClickHouse）
 const (
-	latestSince    = 15 * time.Minute
-	latestTTL      = 20 * time.Second
-	barsTTL        = time.Minute
-	seriesTTL      = time.Minute
-	defaultTimeout = 30 * time.Second
+	latestSince = 15 * time.Minute
+	latestTTL   = 20 * time.Second
+	barsTTL     = time.Minute
+	seriesTTL   = time.Minute
 )
 
 // seriesWindows 曲线可选的窗口 → 回看与格宽（格数都在 Agent 的上限内）
@@ -41,25 +38,20 @@ const DefaultSeriesWindow = "24h"
 
 // Service 见 Probes / TargetSource / StatusReader
 type Service struct {
-	repo    database.ProbeTargetRepository
-	routes  RouteDomains
-	cmds    CommandRunner
-	timeout time.Duration
-	now     func() time.Time
-
-	mu    sync.Mutex
-	cache map[string]cached
-	group singleflight.Group
-}
-
-type cached struct {
-	data  json.RawMessage
-	until time.Time
+	repo   database.ProbeTargetRepository
+	routes RouteDomains
+	// cmds 经 Agent 的只读查询（缓存与合并用 agentquery 同一份实现）；nil = 没接 Agent
+	cmds *agentquery.Runner
+	now  func() time.Time
 }
 
 // NewProbeService 创建外部探测服务；cmds 为 nil 时页面与检测都没有探测结果（只有配置）
 func NewProbeService(repo database.ProbeTargetRepository, routes RouteDomains, cmds CommandRunner) *Service {
-	return &Service{repo: repo, routes: routes, cmds: cmds, timeout: defaultTimeout, now: time.Now, cache: map[string]cached{}}
+	s := &Service{repo: repo, routes: routes, now: time.Now}
+	if cmds != nil {
+		s.cmds = agentquery.NewAgentQueryRunner(cmds)
+	}
+	return s
 }
 
 // Targets 见 TargetSource：只给配置过的，其余 Agent 用默认值
@@ -245,55 +237,17 @@ func (s *Service) series(ctx context.Context, clusterID, host, window string, si
 	return out, nil
 }
 
-// query 经指令通道查 Agent；缓存期内相同的查询共用结果，同时到达的只发一条指令
+// query 经指令通道查 Agent；缓存期内相同的查询共用结果，同时到达的只发一条指令（agentquery）。错误换成本包的两类
 func (s *Service) query(ctx context.Context, clusterID string, p command.QueryProbesParams, ttl time.Duration, out any) error {
-	if err := p.Validate(); err != nil {
+	err := s.cmds.RunInto(ctx, clusterID, command.ActionQueryProbes, p, ttl, out)
+	var agentErr *agentquery.AgentError
+	switch {
+	case errors.Is(err, agentquery.ErrInvalidQuery):
 		return fmt.Errorf("%w：%v", ErrInvalidParams, err)
+	case errors.As(err, &agentErr):
+		return &AgentQueryError{Code: agentErr.Code}
 	}
-	params := p.ToParams()
-	keyJSON, _ := json.Marshal(params)
-	key := clusterID + "|" + string(keyJSON)
-	now := s.now()
-	s.mu.Lock()
-	if c, ok := s.cache[key]; ok && now.Before(c.until) {
-		s.mu.Unlock()
-		return json.Unmarshal(c.data, out)
-	}
-	s.mu.Unlock()
-
-	v, err, _ := s.group.Do(key, func() (any, error) {
-		res, err := s.cmds.ExecuteCommandSync(context.WithoutCancel(ctx), &model.CreateCommandRequest{
-			ClusterID: clusterID, Action: command.ActionQueryProbes, Params: params, Source: command.SourceWeb,
-		}, s.timeout)
-		if err != nil {
-			return nil, err
-		}
-		if !res.Success {
-			code := res.Code
-			if !command.IsKnownResultCode(code) {
-				code = command.CodeFailed
-			}
-			log.Warn("Agent 探测查询失败", "cluster", clusterID, "command", res.CommandID, "code", code, "err", res.Error)
-			return nil, &AgentQueryError{Code: code}
-		}
-		data := json.RawMessage(res.Output)
-		s.mu.Lock()
-		s.cache[key] = cached{data: data, until: s.now().Add(ttl)}
-		for k, c := range s.cache { // 顺手清掉过期的，缓存不随时间增长
-			if s.now().After(c.until) {
-				delete(s.cache, k)
-			}
-		}
-		s.mu.Unlock()
-		return data, nil
-	})
-	if err != nil {
-		return err
-	}
-	if err := json.Unmarshal(v.(json.RawMessage), out); err != nil {
-		return fmt.Errorf("解析 Agent 的探测结果: %w", err)
-	}
-	return nil
+	return err
 }
 
 func sortedHosts(set map[string]bool) []string {
