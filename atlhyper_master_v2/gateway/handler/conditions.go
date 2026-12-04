@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"AtlHyper/atlhyper_master_v2/alertcond"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -48,6 +49,10 @@ func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c, err := h.svc.Create(r.Context(), in, actorOf(r))
+	if err == nil && c != nil {
+		// 新条件的编号在响应里、不在路径上：交给审计当对象（与修改、删除同一种写法）
+		middleware.RecordAuditTarget(r.Context(), "", c.ID)
+	}
 	h.reply(w, http.StatusCreated, c, err)
 }
 
