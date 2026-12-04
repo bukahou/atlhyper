@@ -76,6 +76,13 @@ func NewStateMachine(handler TransitionHandler, newIncidentID func(now time.Time
 	}
 }
 
+// SetClock 换掉状态机的时钟（引擎一级的测试用它让持续时间走完）；须在评估开始之前调用
+func (sm *StateMachine) SetClock(now func() time.Time) {
+	sm.mu.Lock()
+	defer sm.mu.Unlock()
+	sm.now = now
+}
+
 // GetEntry 获取指定主体的状态机条目
 func (sm *StateMachine) GetEntry(clusterID, subjectKey string) *aiops.StateMachineEntry {
 	sm.mu.RLock()
