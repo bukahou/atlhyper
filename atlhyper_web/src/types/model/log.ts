@@ -15,6 +15,7 @@ export interface LogEntry {
   spanId: string;
   severity: string;               // "INFO" | "DEBUG" | "WARN" | "ERROR"
   severityNum: number;            // 9=INFO, 5=DEBUG, 13=WARN, 17=ERROR
+  level: "error" | "warn" | "info" | "other"; // 级别类别（后端按类别表归好），配色与级别名按它
   serviceName: string;
   body: string;                   // 日志正文
   scopeName: string;              // 日志来源类全名

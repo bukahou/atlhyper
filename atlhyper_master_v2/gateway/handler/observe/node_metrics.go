@@ -117,7 +117,7 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 
 	var data map[string][]model.TimeSeriesPoint
 	if err := json.Unmarshal(raw, &data); err != nil {
-		handler.WriteError(w, http.StatusBadGateway, "Agent 返回的历史数据无法解析")
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的历史数据无法解析")
 		return
 	}
 

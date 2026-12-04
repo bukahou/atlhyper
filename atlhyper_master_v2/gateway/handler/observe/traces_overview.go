@@ -47,7 +47,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 		if err := json.Unmarshal(raw, &services); err != nil {
-			handler.WriteError(w, http.StatusBadGateway, "Agent 返回的服务统计解析不了")
+			handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的服务统计解析不了")
 			return
 		}
 		// 拓扑取不到时四个数照给，只是没有「最慢的一段」；取不到要留痕

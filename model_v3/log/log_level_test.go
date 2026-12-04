@@ -24,3 +24,16 @@ func TestSeveritiesOf(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 }
+
+// 一条日志属于哪个级别类别（页面按它配色，不再各自认 severity）
+func TestLevelOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"ERROR": LevelError, "SEVERE": LevelError, "error": LevelError,
+		"WARN": LevelWarn, "WARNING": LevelWarn, "INFO": LevelInfo,
+		"DEBUG": LevelOther, "TRACE": LevelOther, "": LevelOther,
+	} {
+		if got := LevelOf(in); got != want {
+			t.Errorf("%q → %q，want %q", in, got, want)
+		}
+	}
+}

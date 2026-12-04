@@ -109,6 +109,8 @@ func (h *ProfilesHandler) Capture(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
 		return
 	}
+	// 抓的那个 Pod 在请求体里：交给审计当对象
+	middleware.RecordAuditTarget(r.Context(), req.Namespace, req.Pod)
 	userID, _ := middleware.GetUserID(r.Context())
 	p, err := h.svc.Capture(r.Context(), req, actorOf(r), userID)
 	switch {

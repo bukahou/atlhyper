@@ -16,13 +16,32 @@ export function fillTemplate(template: string, values: Record<string, string | n
   );
 }
 
+/** 原因码 → 话的几张表（都来自语言文件；没给的表按原样显示） */
+export interface ReasonTexts {
+  /** 告警条件的指标键 → 指标名 */
+  conditionMetrics?: Record<string, string>;
+  /** 容器 / Pod 状态原因（pod-reasons，与资源页同一份） */
+  podReasons?: Record<string, string>;
+  /** K8s 事件原因（与资源页的事件同一份） */
+  eventReasons?: Record<string, string>;
+}
+
 /**
- * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名（conditionMetrics）；其余原样
+ * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名；
+ * 容器异常与 K8s 事件的原因写成话；表里没有的原样
  */
-export function signalReasonText(signal: IncidentSignal, reason: string, conditionMetrics: Record<string, string> = {}): string {
+export function signalReasonText(signal: IncidentSignal, reason: string, texts: ReasonTexts = {}): string {
   if (reason === "") return "";
-  if (signal === "workload_unavailable") return `${reason}%`;
-  if (signal === "alert_condition") return conditionMetrics[reason] ?? reason;
+  switch (signal) {
+    case "workload_unavailable":
+      return `${reason}%`;
+    case "alert_condition":
+      return texts.conditionMetrics?.[reason] ?? reason;
+    case "container_crash":
+      return texts.podReasons?.[reason] ?? reason;
+    case "k8s_event":
+      return texts.eventReasons?.[reason] ?? reason;
+  }
   return reason;
 }
 
@@ -31,7 +50,7 @@ export type IncidentVerdict = components["schemas"]["AIOpsIncidentVerdict"];
 
 /** 结论的一句话：按后端给的模板代码取文案填空（选哪句、要不要补半句都由后端判） */
 export function headlineSentence(
-  input: { verdict: IncidentVerdict; subjectTypeLabel: string; conditionMetrics?: Record<string, string> },
+  input: { verdict: IncidentVerdict; subjectTypeLabel: string; reasonTexts?: ReasonTexts },
   texts: IncidentDetailTranslations,
 ): string {
   const { verdict: v, subjectTypeLabel } = input;
@@ -48,7 +67,7 @@ export function headlineSentence(
   }
   const signal = (v.signal ?? "other") as IncidentSignal;
   const phrase = texts.signalPhrase[signal] ?? texts.signalPhrase.other;
-  const reason = v.reason ? signalReasonText(signal, v.reason, input.conditionMetrics) : "";
+  const reason = v.reason ? signalReasonText(signal, v.reason, input.reasonTexts) : "";
   const what = reason ? fillTemplate(tpl.withReason, { what: phrase, reason }) : phrase;
   const noun = v.memberNoun === "pod" ? tpl.podNoun : tpl.memberNoun;
   let sentence =

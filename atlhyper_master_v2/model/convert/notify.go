@@ -61,7 +61,7 @@ func NotifyAlertItems(src []*database.NotifyAlert) []model.NotifyAlert {
 func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 	var title *model.NotifyTitle
 	if src.TitleCode != "" {
-		params := src.TitleParams
+		params := alert.UpgradeTitleParams(src.TitleCode, src.TitleParams)
 		if params == nil {
 			params = map[string]string{}
 		}

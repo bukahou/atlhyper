@@ -461,6 +461,7 @@ function CaptureModal({
         </Field>
       )}
       <p className="sm mut">{m.what}</p>
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

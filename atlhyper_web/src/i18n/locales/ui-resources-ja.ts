@@ -46,6 +46,8 @@ export const resourcesJa: typeof resourcesZh = {
   latest: "全 {total} 件のうち最新の {count} 件",
   empty: "この種類のオブジェクトはまだありません。",
   noMatch: "条件に合うものはありません。",
+  pageShown: "{total} 件中 {n} 件を表示",
+  pageMore: "さらに {n} 件を表示",
   notYet: "この種類の一覧は準備中です。",
   cols: {
     name: "名前", namespace: "名前空間", ready: "準備完了", image: "イメージ", updated: "最終更新", storage: "ストレージ", desired: "期待数",

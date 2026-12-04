@@ -57,6 +57,7 @@ export function RuleTestModal({ onClose }: { onClose: () => void }) {
           )}
         </AiLine>
       )}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

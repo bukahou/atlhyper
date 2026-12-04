@@ -12,10 +12,35 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite/schema"
 )
 
-// 迁移时有意删掉的表（下线的功能）：升级后不在了是对的
-var droppedByMigration = map[string]bool{}
+// droppedByMigration 迁移时有意删掉的表（下线的功能）→ 删它的那一版：升级后不在了是对的。
+// 新的迁移要删表时在这里登记，否则升级测试会把它当成误删报出来
+var droppedByMigration = map[string]int64{
+	"deploy_history": 5,
+	"deploy_config":  5,
+	"ai_settings":    29,
+}
 
-// 每个旧版本的库里「每张表都有一行」时再升级到最新：升级不出错，还在的表数据还在。
+// unexpectedlyDropped 种过数据、升级后不见了、又没登记为有意删掉的表
+func unexpectedlyDropped(seeded []string, exists func(table string) bool) []string {
+	var out []string
+	for _, table := range seeded {
+		if _, dropped := droppedByMigration[table]; !dropped && !exists(table) {
+			out = append(out, table)
+		}
+	}
+	return out
+}
+
+func tableExists(t *testing.T, db *sql.DB, table string) bool {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n > 0
+}
+
+// 每个旧版本的库里「每张表都有一行」时再升级到最新：升级不出错，还在的表数据还在，不见了的表只有登记过的那几张。
 // 种的行按列的类型填（文字 "x"、数字 1），只为证明「有数据时迁移跑得过」，不代表业务上合法的数据
 func TestMigrate_EveryVersionWithData(t *testing.T) {
 	latest := latestVersion(t)
@@ -40,13 +65,12 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 			if got := schemaVersion(t, db); got != latest {
 				t.Fatalf("版本 = %d, want %d", got, latest)
 			}
+			exists := func(table string) bool { return tableExists(t, db, table) }
+			if lost := unexpectedlyDropped(seeded, exists); len(lost) > 0 {
+				t.Errorf("从第 %d 版升级后这些表不见了（不是登记过的有意删除）：%v", v, lost)
+			}
 			for _, table := range seeded {
-				var exists int
-				if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&exists); err != nil {
-					t.Fatal(err)
-				}
-				if exists == 0 {
-					droppedByMigration[table] = true
+				if !exists(table) {
 					continue
 				}
 				var n int
@@ -59,7 +83,6 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 			}
 		})
 	}
-	t.Logf("升级中被删掉的表（下线的功能）：%v", droppedByMigration)
 }
 
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
@@ -100,8 +123,9 @@ func seedEveryTable(t *testing.T, db *sql.DB) []string {
 			if err := cols.Scan(&name, &typ, &notNull, &dflt, &pk); err != nil {
 				t.Fatal(err)
 			}
-			// INTEGER PRIMARY KEY 自增；有默认值或可空的列用默认值（带 CHECK 的枚举列多半有默认值）
-			if (pk == 1 && strings.EqualFold(typ, "INTEGER")) || dflt.Valid || (notNull == 0 && pk == 0) {
+			// INTEGER PRIMARY KEY 自增；有默认值的列用默认值（带 CHECK 的枚举列多半有默认值）；
+			// 可空的列也填上，好让改这些列的数据修正有数据可跑
+			if (pk == 1 && strings.EqualFold(typ, "INTEGER")) || dflt.Valid {
 				continue
 			}
 			if v, ok := seedOverrides[table+"."+name]; ok {

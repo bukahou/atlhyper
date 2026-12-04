@@ -50,7 +50,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 	}
 	timeRange, note, err := sloWindowParam(r)
 	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	clusterID, ok := requireCluster(w, r)
@@ -75,12 +75,12 @@ func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	host := r.URL.Query().Get("host")
 	if host == "" {
-		handler.WriteError(w, http.StatusBadRequest, "host required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "host required")
 		return
 	}
 	timeRange, _, err := sloWindowParam(r)
 	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	clusterID, ok := requireCluster(w, r)

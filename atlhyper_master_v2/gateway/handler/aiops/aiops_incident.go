@@ -123,7 +123,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 
 	id := r.PathValue("id")
 	if id == "" {
-		handler.WriteError(w, http.StatusBadRequest, "missing incident id")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing incident id")
 		return
 	}
 
@@ -133,7 +133,7 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if detail == nil {
-		handler.WriteError(w, http.StatusNotFound, "incident not found")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "incident not found")
 		return
 	}
 
@@ -154,7 +154,7 @@ func (h *AIOpsIncidentHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := handler.ClusterIDFromQuery(r)
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "missing cluster_id parameter")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "missing cluster_id parameter")
 		return
 	}
 

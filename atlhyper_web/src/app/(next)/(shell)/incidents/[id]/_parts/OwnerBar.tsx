@@ -95,6 +95,7 @@ export function OwnerBar({ incidentId, owner, ownerStatus, active, waitingSecond
           <Field label={s.handoffNote}>
             <textarea className="input" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} aria-label={s.handoffNote} />
           </Field>
+          <p className="sm mut">{t.ui.common.auditNote}</p>
         </Modal>
       )}
     </div>

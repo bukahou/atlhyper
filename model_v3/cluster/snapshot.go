@@ -35,6 +35,8 @@ type ClusterSnapshot struct {
 	Routes []HostRoute `json:"routes,omitempty"`
 	// ArgoApps Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）；Agent 读不到应用或集群没装 Argo 时为空
 	ArgoApps []ArgoApp `json:"argoApps,omitempty"`
+	// ProbeExport Agent 的外部探测结果发不发得出去（ProbeExportOTLP / ProbeExportNone）；旧版 Agent 不带为空串
+	ProbeExport string `json:"probeExport,omitempty"`
 
 	// 配置
 	Namespaces []Namespace `json:"namespaces"`
@@ -61,6 +63,14 @@ type ClusterSnapshot struct {
 	// 摘要
 	Summary ClusterSummary `json:"summary"`
 }
+
+// ProbeExport 的取值
+const (
+	// ProbeExportOTLP 结果以 OTLP 指标发给采集器
+	ProbeExportOTLP = "otlp"
+	// ProbeExportNone 没配 OTLP 出口：探测照跑，结果不发出（页面上没有数据）
+	ProbeExportNone = "none"
+)
 
 // ClusterSummary 集群摘要统计
 type ClusterSummary struct {

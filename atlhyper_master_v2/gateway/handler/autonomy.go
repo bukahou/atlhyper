@@ -25,7 +25,7 @@ func NewAutonomyHandler(svc actions.AutonomySettings) *AutonomyHandler {
 // Get GET /api/v2/ai/autonomy
 func (h *AutonomyHandler) Get(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteError(w, http.StatusNotFound, "档位没有接上")
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "档位没有接上")
 		return
 	}
 	a, err := h.svc.GetAutonomy(r.Context())
@@ -39,7 +39,7 @@ func (h *AutonomyHandler) Get(w http.ResponseWriter, r *http.Request) {
 // Put PUT /api/v2/ai/autonomy {"level": 2, "allowlist": []}（改的人取自登录主体）
 func (h *AutonomyHandler) Put(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
-		WriteError(w, http.StatusNotFound, "档位没有接上")
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, "档位没有接上")
 		return
 	}
 	var body model.AutonomyUpdate

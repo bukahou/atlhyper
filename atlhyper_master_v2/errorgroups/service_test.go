@@ -283,6 +283,9 @@ func TestDetail(t *testing.T) {
 	if full.Stack == nil || full.Stack.Frames[0].Line != 88 || len(full.Samples) != 1 || len(full.Logs) != 1 || full.Locks.Content {
 		t.Errorf("有权限：%+v", full)
 	}
+	if full.Logs[0].Level != logmodel.LevelError {
+		t.Errorf("日志行带级别类别（页面按它配色）：%+v", full.Logs[0])
+	}
 
 	// 这段时间一次都没有：用库里的补一个空的
 	if err := r.UpsertGroup(ctx, &database.ErrorGroup{ClusterID: "c1", Fingerprint: fp, Service: keyTimeout.Service, Namespace: "shop", ErrorType: keyTimeout.ErrorType, Operation: keyTimeout.Operation, FirstSeen: t0.Add(-72 * time.Hour), LastSeen: t0.Add(-70 * time.Hour)}); err != nil {

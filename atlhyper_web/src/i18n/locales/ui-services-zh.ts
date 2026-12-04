@@ -117,7 +117,7 @@ export const servicesZh = {
       heapSubGo: "Go 运行时占用的内存（不含栈），各 Pod 合计",
       heapSubJvm: "JVM 堆，各 Pod 合计",
       gc: "垃圾回收",
-      gcSub: "每次回收让程序停多久 · P99（整个时间范围）",
+      gcSub: "每次回收让程序停多久 · 曲线是每格的 P99，右上是整个时间范围的 P99",
       gcNone: "Go 的指标约定里没有回收停顿这一项；JVM 才有。",
       empty: "这段时间没有数据。",
       unitCount: " 个",

@@ -12,11 +12,13 @@ import "time"
 
 // Entry 单条日志记录
 type Entry struct {
-	Timestamp   time.Time         `json:"timestamp"`
-	TraceId     string            `json:"traceId"`
-	SpanId      string            `json:"spanId"`
-	Severity    string            `json:"severity"`
-	SeverityNum int32             `json:"severityNum"`
+	Timestamp   time.Time `json:"timestamp"`
+	TraceId     string    `json:"traceId"`
+	SpanId      string    `json:"spanId"`
+	Severity    string    `json:"severity"`
+	SeverityNum int32     `json:"severityNum"`
+	// Level 级别类别（LevelOf：error / warn / info / other）；页面按它配色与显示级别名
+	Level       string            `json:"level"`
 	ServiceName string            `json:"serviceName"`
 	Body        string            `json:"body"`
 	ScopeName   string            `json:"scopeName"`
@@ -84,9 +86,9 @@ type LevelCounts struct {
 
 // severityClasses 级别类别 → 属于它的 severity。日志页的「错误」筛选、各处的错误计数、结论都按这一张表
 var severityClasses = map[string][]string{
-	"error": {"ERROR", "SEVERE"},
-	"warn":  {"WARN", "WARNING"},
-	"info":  {"INFO"},
+	LevelError: {"ERROR", "SEVERE"},
+	LevelWarn:  {"WARN", "WARNING"},
+	LevelInfo:  {"INFO"},
 }
 
 // classOf severity（或类别名）属于哪个类别；不属于任何类别返回空串
@@ -102,6 +104,22 @@ func classOf(s string) string {
 	return ""
 }
 
+// 级别类别（LevelOf 的取值）
+const (
+	LevelError = "error"
+	LevelWarn  = "warn"
+	LevelInfo  = "info"
+	LevelOther = "other"
+)
+
+// LevelOf 一个 severity 属于哪个级别类别（按 severityClasses）；不属于任何类别为 LevelOther
+func LevelOf(severity string) string {
+	if class := classOf(severity); class != "" {
+		return class
+	}
+	return LevelOther
+}
+
 // SeveritiesOf 一个级别（类别名如 error，或其中任一 severity 如 SEVERE）对应的全部 severity；不属于任何类别的原样返回
 func SeveritiesOf(level string) []string {
 	if class := classOf(level); class != "" {
@@ -113,11 +131,11 @@ func SeveritiesOf(level string) []string {
 // Add 把一个级别的条数加进来（按 severityClasses 归类，其余算 other）
 func (c *LevelCounts) Add(severity string, n int64) {
 	switch classOf(severity) {
-	case "error":
+	case LevelError:
 		c.Error += n
-	case "warn":
+	case LevelWarn:
 		c.Warn += n
-	case "info":
+	case LevelInfo:
 		c.Info += n
 	default:
 		c.Other += n

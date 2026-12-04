@@ -78,6 +78,7 @@ export function SmtpModal({ saved, onClose }: { saved: NotifySMTP; onClose: () =
         <input className="input" value={draft.fromAddress} placeholder={n.fromAddressPlaceholder} onChange={(e) => setDraft({ ...draft, fromAddress: e.target.value })} />
       </Field>
       {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

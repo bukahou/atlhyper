@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/probe"
 )
@@ -34,6 +35,11 @@ type StatusReader interface {
 // CommandRunner 下发查询指令并等结果（operations.CommandService 满足）
 type CommandRunner interface {
 	ExecuteCommandSync(ctx context.Context, req *model.CreateCommandRequest, timeout time.Duration) (*command.Result, error)
+}
+
+// SnapshotReader 集群最新的快照（datahub.Store 满足）：看 Agent 的探测结果发不发得出去
+type SnapshotReader interface {
+	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
 // RouteDomains 集群的对外域名（SLO 路由映射，database.SLORepository 满足）

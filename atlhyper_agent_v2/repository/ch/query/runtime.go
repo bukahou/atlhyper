@@ -152,7 +152,27 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 		}
 		out.TruncatedFrom = &from
 	}
+	// 回收停顿画曲线：整段时间里有这一项时再按格查一次（Go 服务没有这一项，不多查）
+	if hasHistogram(hists, apm.RuntimeGCPause) {
+		ser, cut, err := r.quantileSeries(ctx, apm.RuntimeGCPause, service, namespace, step, since, start, end)
+		if err != nil {
+			return nil, err
+		}
+		out.QuantileSeries = []apm.RuntimeSeries{ser}
+		out.TruncatedFrom = laterOf(out.TruncatedFrom, cut)
+	}
 	return out, nil
+}
+
+// laterOf 两处各自截掉了更早的数据时，所有曲线都完整的起点取较晚的那个；没截的为 nil
+func laterOf(a, b *time.Time) *time.Time {
+	if a == nil {
+		return b
+	}
+	if b != nil && b.After(*a) {
+		return b
+	}
+	return a
 }
 
 type runtimeSample struct {

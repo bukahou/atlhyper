@@ -117,6 +117,8 @@ type RuntimeData struct {
 	Pods        []string          `json:"pods"`     // 时间窗终点时还在上报的 Pod
 	Series      []RuntimeSeries   `json:"series"`   // 每格合计这一格末尾同时在报的 Pod
 	Quantiles   []RuntimeQuantile `json:"quantiles"`
+	// QuantileSeries 直方图每格的 P99（毫秒；目前只有回收停顿，只有 JVM 报）；没报时不带，旧版 Agent 也不带
+	QuantileSeries []RuntimeSeries `json:"quantileSeries,omitempty"`
 	// TruncatedFrom 行数到了上限时截掉了更早的，曲线从这一格起；没截为 nil
 	TruncatedFrom *time.Time `json:"truncatedFrom,omitempty"`
 }

@@ -80,6 +80,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		inner = append(inner, "ServiceName = ?")
 		innerArgs = append(innerArgs, opts.Service)
 	}
+	having, havingArgs := genaiUseHaving(opts)
 	infer := "op IN " + inferenceOpsSQL()
 	tokens := func(key string) string {
 		return fmt.Sprintf("sumIf(toInt64OrZero(%s), %s)", spanAttr(key), infer)
@@ -109,7 +110,7 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 			  AND %[17]s
 		)
 		GROUP BY TraceId, ServiceName
-		HAVING rounds > 0
+		HAVING %[18]s
 		ORDER BY startedAt DESC`,
 		apm.GenAIOpInvokeAgent, infer, apm.GenAIOpExecuteTool,
 		tokens(apm.GenAIAttrInputTokens), tokens(apm.GenAIAttrOutputTokens),
@@ -119,9 +120,25 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		spanAttr(apm.AttrErrorType), spanAttr(apm.GenAIAttrFinishReasons),
 		serviceNamespaceExpr(""),
 		strings.Join(inner, " AND "), strings.Join(outer, " AND "),
+		strings.Join(having, " AND "),
 	)
-	args := append(innerArgs, outerArgs...)
+	args := append(append(innerArgs, outerArgs...), havingArgs...)
 	return q, args
+}
+
+// genaiUseHaving 按链路聚合之后的条件：同一条链路里问过模型；给了时只要这个命名空间、这种用途（与 Master 认用途的规则一致）
+func genaiUseHaving(opts repository.GenAIQueryOptions) ([]string, []any) {
+	having, args := []string{"rounds > 0"}, []any{}
+	if opts.Namespace != "" {
+		having, args = append(having, "namespace = ?"), append(args, opts.Namespace)
+	}
+	switch {
+	case opts.Agent != "":
+		having, args = append(having, "agentName = ?"), append(args, opts.Agent)
+	case opts.Entry != "":
+		having, args = append(having, "agentName = '' AND entrySpan = ?"), append(args, opts.Entry)
+	}
+	return having, args
 }
 
 // ListCalls 时间范围里的每次调用；多取一条用来判断有没有超出上限

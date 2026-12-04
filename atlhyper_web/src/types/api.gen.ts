@@ -3696,7 +3696,7 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
              * @enum {string}
              */
             code: "incident_risk" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
@@ -4962,6 +4962,7 @@ export interface components {
             at: string;
             service: string;
             severity: string;
+            level: components["schemas"]["LogLevel"];
             body: string;
             traceId: string;
         };
@@ -5189,6 +5190,11 @@ export interface components {
             items: components["schemas"]["ProbeItem"][];
             barSeconds: number;
             certWarnDays: number;
+            /**
+             * @description 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
+             * @enum {string}
+             */
+            reason: "" | "no_otlp_endpoint";
         };
         ProbeSeriesPoint: {
             at: string;
@@ -5509,9 +5515,11 @@ export interface components {
             heapBytes: components["schemas"]["RuntimePoint"][];
             /**
              * Format: double
-             * @description 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
+             * @description 回收停顿在整段时间里的 P99（只有 JVM 报；Go 的约定没有这一项）
              */
             gcPauseP99Ms: number | null;
+            /** @description 每格回收停顿的 P99（毫秒）；没报时为空数组，这一格没有回收时不出点 */
+            gcPauseSeries: components["schemas"]["RuntimePoint"][];
             pools: components["schemas"]["ServiceRuntimePool"][];
             anomalies: components["schemas"]["RuntimeAnomaly"][];
             /** @description 报了哪些统一名 */
@@ -7462,6 +7470,7 @@ export interface components {
             spanId: string;
             severity: string;
             severityNum: number;
+            level: components["schemas"]["LogLevel"];
             serviceName: string;
             body: string;
             scopeName: string;
@@ -7472,6 +7481,11 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /**
+         * @description 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
+         * @enum {string}
+         */
+        LogLevel: "error" | "warn" | "info" | "other";
         LogFacet: {
             value: string;
             count: number;
@@ -8357,7 +8371,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */
@@ -8398,7 +8412,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 数据尚未就绪 */
@@ -8407,7 +8421,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -8439,7 +8453,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 数据尚未就绪 */
@@ -8448,7 +8462,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */
@@ -8489,7 +8503,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 数据尚未就绪 */
@@ -8498,7 +8512,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */
@@ -8541,7 +8555,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 数据尚未就绪，或没有这个节点 */
@@ -8550,7 +8564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */
@@ -8591,7 +8605,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 数据尚未就绪 */
@@ -8600,7 +8614,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 服务端错误 */
@@ -10921,7 +10935,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 保存失败 */
@@ -10972,7 +10986,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -11004,7 +11018,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 没有这个对话 */
@@ -11013,7 +11027,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -11054,7 +11068,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 没有这个对话 */
@@ -11063,7 +11077,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 删除失败 */
@@ -12352,7 +12366,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -12383,7 +12397,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -12423,7 +12437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };
@@ -12458,7 +12472,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -12502,7 +12516,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ViewError"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -13424,7 +13438,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 读取失败 */
@@ -13469,7 +13483,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description Agent 没接入 ClickHouse（not_configured） */
@@ -13487,7 +13501,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 集群不在线、指令没能入队（ViewError），或暂时连不上数据源（ObserveFailureResponse unavailable） */

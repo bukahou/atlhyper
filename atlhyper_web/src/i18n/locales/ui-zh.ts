@@ -366,7 +366,7 @@ export const uiZh = {
     attempts: "试了 {n} 次",
     // 发送记录的标题（按后端给的代码与参数；改版前的旧记录照原文）
     titles: {
-      incident_risk: "{subject} 风险异常",
+      incident_risk: "{type} {target} 风险异常",
       agent_offline: "Agent 离线（{cluster}）",
       probe_unreachable: "{host} 从外面打不开",
       cert_expiring: "{host} 的证书快到期",

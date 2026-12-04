@@ -71,6 +71,10 @@ export const sloZh = {
     title: "从外面看",
     aside: "定时从外面打开一次，看域名、证书和进集群的这段路通不通",
     empty: "还没有对外入口可以探测。",
+    // 探测结果为什么没有（按后端给的原因代码）
+    reasons: {
+      no_otlp_endpoint: "Agent 没配 OTLP 出口（环境变量 OTEL_EXPORTER_OTLP_ENDPOINT）：探测照跑，结果发不到采集器，所以下面没有数据。配上后重启 Agent，几分钟内就有。",
+    } as Record<string, string>,
     colEntry: "入口",
     colPath: "打开哪个地址",
     colBars: "最近 24 小时",

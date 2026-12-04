@@ -12,6 +12,7 @@ import (
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
+	logmodel "AtlHyper/model_v3/log"
 )
 
 var log = logger.Module("ErrorGroups")
@@ -414,7 +415,7 @@ func (s *Service) sampleLogs(ctx context.Context, clusterID string, sm apm.Error
 		return out
 	}
 	for _, l := range res.Logs {
-		out = append(out, model.ErrorLogLine{At: stamp(l.Timestamp), Service: l.ServiceName, Severity: l.Severity, Body: l.Body, TraceID: l.TraceId})
+		out = append(out, model.ErrorLogLine{At: stamp(l.Timestamp), Service: l.ServiceName, Severity: l.Severity, Level: logmodel.LevelOf(l.Severity), Body: l.Body, TraceID: l.TraceId})
 	}
 	return out
 }

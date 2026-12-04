@@ -58,7 +58,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -84,13 +84,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/summary:
     get:
       operationId: getInfraSummary
@@ -110,13 +110,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -154,7 +154,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/nodes/{name}:
     get:
       operationId: getNodeDetail
@@ -179,13 +179,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪，或没有这个节点
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -211,7 +211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -223,7 +223,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/about:
     get:
       operationId: getAbout
@@ -2005,7 +2005,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 保存失败
           content:
@@ -2041,7 +2041,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/conversations/{id}/messages:
     get:
       operationId: listAIConversationMessages
@@ -2063,13 +2063,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 没有这个对话
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -2095,13 +2095,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 没有这个对话
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 删除失败
           content:
@@ -3054,7 +3054,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}:
     get:
       operationId: getAIOpsIncidentDetail
@@ -3074,7 +3074,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/v2:
     get:
       operationId: listSLODomainsV2
@@ -3098,9 +3098,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/history:
     get:
       operationId: getSLODomainHistory
@@ -3122,9 +3120,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3152,9 +3148,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3900,7 +3894,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3928,13 +3922,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '502':
           description: Agent 返回的历史数据无法解析
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '409':
           description: Agent 没接入 ClickHouse（not_configured）
           content:
@@ -8181,7 +8175,7 @@ components:
         code:
           type: string
           enum: [incident_risk, agent_offline, probe_unreachable, cert_expiring, k8s_event]
-          description: incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
         params:
           type: object
           additionalProperties:
@@ -10748,7 +10742,7 @@ components:
     ErrorLogLine:
       type: object
       additionalProperties: false
-      required: [at, service, severity, body, traceId]
+      required: [at, service, severity, level, body, traceId]
       properties:
         at:
           type: string
@@ -10757,6 +10751,8 @@ components:
           type: string
         severity:
           type: string
+        level:
+          $ref: '#/components/schemas/LogLevel'
         body:
           type: string
         traceId:
@@ -11189,7 +11185,7 @@ components:
     ProbeList:
       type: object
       additionalProperties: false
-      required: [items, barSeconds, certWarnDays]
+      required: [items, barSeconds, certWarnDays, reason]
       properties:
         items:
           type: array
@@ -11199,6 +11195,10 @@ components:
           type: integer
         certWarnDays:
           type: integer
+        reason:
+          type: string
+          enum: ['', no_otlp_endpoint]
+          description: 探测结果为什么没有：no_otlp_endpoint = Agent 没配 OTLP 出口，探测照跑、结果发不到采集器；发得出去或不知道时为空串
     ProbeSeriesPoint:
       type: object
       additionalProperties: false
@@ -11809,6 +11809,7 @@ components:
       - goroutines
       - heapBytes
       - gcPauseP99Ms
+      - gcPauseSeries
       - pools
       - anomalies
       - metrics
@@ -11862,7 +11863,12 @@ components:
           type: number
           format: double
           nullable: true
-          description: 回收停顿的 P99（只有 JVM 报；Go 的约定没有这一项）
+          description: 回收停顿在整段时间里的 P99（只有 JVM 报；Go 的约定没有这一项）
+        gcPauseSeries:
+          type: array
+          description: 每格回收停顿的 P99（毫秒）；没报时为空数组，这一格没有回收时不出点
+          items:
+            $ref: '#/components/schemas/RuntimePoint'
         pools:
           type: array
           items:
@@ -16337,7 +16343,7 @@ components:
     LogEntry:
       type: object
       additionalProperties: false
-      required: [timestamp, traceId, spanId, severity, severityNum, serviceName, body, scopeName, attributes, resource]
+      required: [timestamp, traceId, spanId, severity, severityNum, level, serviceName, body, scopeName, attributes, resource]
       properties:
         timestamp:
           type: string
@@ -16349,6 +16355,8 @@ components:
           type: string
         severityNum:
           type: integer
+        level:
+          $ref: '#/components/schemas/LogLevel'
         serviceName:
           type: string
         body:
@@ -16363,6 +16371,10 @@ components:
           type: object
           additionalProperties:
             type: string
+    LogLevel:
+      type: string
+      enum: [error, warn, info, other]
+      description: 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
     LogFacet:
       type: object
       additionalProperties: false

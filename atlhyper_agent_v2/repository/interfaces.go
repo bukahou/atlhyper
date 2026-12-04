@@ -233,6 +233,10 @@ type GenAIQueryOptions struct {
 	EndTime   string
 	Limit     int    // 最多几次调用（0 = 默认上限）
 	TZ        string // DailyUsage 按这个时区切天（IANA 名；空 = UTC）
+	// ListCalls 只要一种用途：Namespace 服务所在的命名空间；Agent 智能体名，或 Entry 没有智能体名时这个服务最早那一段的名字（二选一；空 = 不筛）
+	Namespace string
+	Agent     string
+	Entry     string
 }
 
 // GenAIQueryRepository 调用大模型的链路（按 OpenTelemetry 大模型约定的 span）

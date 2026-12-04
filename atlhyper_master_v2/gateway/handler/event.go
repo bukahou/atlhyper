@@ -39,7 +39,7 @@ func (h *EventHandler) List(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	clusterID := params.Get("cluster_id")
 	if clusterID == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id required")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id required")
 		return
 	}
 
@@ -177,7 +177,7 @@ func (h *EventHandler) ListByResource(w http.ResponseWriter, r *http.Request) {
 	name := params.Get("name")
 
 	if clusterID == "" || kind == "" || name == "" {
-		writeError(w, http.StatusBadRequest, "cluster_id, kind, name required")
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "cluster_id, kind, name required")
 		return
 	}
 

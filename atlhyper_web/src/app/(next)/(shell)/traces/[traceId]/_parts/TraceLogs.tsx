@@ -9,12 +9,11 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { traceLogsQuery } from "@/queries/observe-logs";
-import { Dot, type Tone } from "@/ui/primitives/basic";
+import { Dot } from "@/ui/primitives/basic";
+import { logLevelTone } from "@/ui/logs/log-level";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-
-const TONE: Record<string, Tone> = { ERROR: "crit", SEVERE: "crit", WARN: "warn", WARNING: "warn" };
 
 export function TraceLogs({ traceId }: { traceId: string }) {
   const { t } = useI18n();
@@ -34,7 +33,7 @@ export function TraceLogs({ traceId }: { traceId: string }) {
           {(logs) =>
             logs.map((e, i) => (
               <div key={`${e.timestamp}-${i}`} className="inc">
-                <Dot tone={TONE[e.severity] ?? ""} />
+                <Dot tone={logLevelTone(e.level)} />
                 <b className="mono sm">{e.body}</b>
                 <span>
                   {new Date(e.timestamp).toLocaleTimeString([], { hour12: false })} · {e.serviceName}

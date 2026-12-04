@@ -63,6 +63,7 @@ export function SilenceModal({ onClose }: { onClose: () => void }) {
       <p className="sm mut">{n.heartbeatHint}</p>
       {everything && <Note tone="warn">{n.allAlertsWarning}</Note>}
       {touched && problems.length > 0 && <Note tone="crit">{problems.map((p) => n.problems[p]).join("；")}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

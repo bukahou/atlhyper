@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"AtlHyper/atlhyper_master_v2/actions"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -63,6 +64,8 @@ func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
 		return
 	}
+	// 对象在请求体里：与容量页建方案（路径上的命名空间 + 类型/名字）同一种写法交给审计
+	middleware.RecordAuditTarget(r.Context(), in.Change.Target.Namespace, strings.ToLower(in.Change.Target.Kind)+"/"+in.Change.Target.Name)
 	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, actorOf(r))
 	if errors.Is(err, model.ErrPlanInvalid) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())

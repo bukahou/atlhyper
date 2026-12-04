@@ -10,6 +10,7 @@ import (
 	"regexp"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -55,6 +56,8 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 域名在请求体里、路径上没有：交给审计当对象
+	middleware.RecordAuditTarget(r.Context(), "", req.Host)
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
 		handler.WriteInternalError(w, "保存 SLO 目标失败", err)
 		return

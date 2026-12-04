@@ -235,7 +235,7 @@ func NewMaster() (*Master, error) {
 	log.Info("操作服务初始化完成")
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
-	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps)
+	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
 
 	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)

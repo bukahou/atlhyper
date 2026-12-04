@@ -778,3 +778,20 @@ func TestCollect_IncludesRoutes(t *testing.T) {
 		t.Errorf("快照里的路由：%+v", snap.Routes)
 	}
 }
+
+// 外部探测的结果发不发得出去随快照带上（没配 OTLP 出口时页面要说缺什么）
+func TestCollect_ProbeExport(t *testing.T) {
+	for _, c := range []struct {
+		exporting bool
+		want      string
+	}{{true, cluster.ProbeExportOTLP}, {false, cluster.ProbeExportNone}} {
+		svc := newTestService(WithProbeExport(c.exporting))
+		snap, err := svc.Collect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snap.ProbeExport != c.want {
+			t.Errorf("exporting=%v：%q，want %q", c.exporting, snap.ProbeExport, c.want)
+		}
+	}
+}

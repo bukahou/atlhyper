@@ -56,7 +56,7 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if h.trigger == nil {
-		handler.WriteError(w, http.StatusServiceUnavailable, "深度分析服务未启用")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeAnalysisNotConfigured, "深度分析服务未启用")
 		return
 	}
 
@@ -76,6 +76,8 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	// 事件编号在请求体里：交给审计当对象
+	middleware.RecordAuditTarget(r.Context(), "", req.IncidentID)
 	started := h.trigger.TriggerAnalysis(enricher.AnalysisRequest{
 		IncidentID: req.IncidentID, Trigger: enricher.TriggerManual,
 		RequestedBy: middleware.GetPrincipal(r.Context()).Username, Note: note,
