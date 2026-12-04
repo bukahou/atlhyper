@@ -18,7 +18,7 @@ const (
 	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
-	// CodeArgoManaged 对象归 Argo CD 管且开了自动纠偏，改动要去 git 里改
+	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
 	CodeArgoManaged ViewErrorCode = "argo_managed"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"

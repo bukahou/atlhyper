@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动纠偏、改动要去 git 里改（argo_managed）
+          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed）
           content:
             application/json:
               schema:
@@ -15703,10 +15703,10 @@ components:
           type: boolean
         blocked:
           type: boolean
-          description: 开了自动纠偏、改动会改清单：批准会被拒绝（409 argo_managed），去 git 里改
+          description: 开了自动同步或自动纠偏、改动会改清单：很快会被改回 —— 方案批准会被拒绝（409 argo_managed），去 git 里改；资源页的操作弹窗只提醒
         reverted:
           type: boolean
-          description: 没开自动纠偏、改动会改清单：照常执行，下次同步会改回
+          description: 没开自动同步与自动纠偏、改动会改清单：照常执行，下次同步会改回
         gitEdits:
           type: array
           description: 要让改动留下来，git 里该改的字段（重启不改清单，为空）

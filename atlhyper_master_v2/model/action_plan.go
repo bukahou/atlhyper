@@ -108,8 +108,8 @@ var (
 	ErrPlanInvalid = errors.New("改动不合格")
 	// ErrPlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
 	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
-	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
-	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动纠偏，改动会被改回去，请在 git 里改")
+	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
+	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 )
 
 // PlanTarget 改哪个对象
@@ -361,9 +361,9 @@ type PlanArgo struct {
 	PolicyKnown bool `json:"policyKnown"`
 	AutoSync    bool `json:"autoSync"`
 	SelfHeal    bool `json:"selfHeal"`
-	// Blocked 开了自动纠偏、这个改动又会改清单：不执行（执行了也会被改回去），去 git 里改
+	// Blocked 开了自动同步或自动纠偏、这个改动又会改清单：很快会被改回（方案不执行，去 git 里改；资源页的操作只提醒）
 	Blocked bool `json:"blocked"`
-	// Reverted 没开自动纠偏、这个改动会改清单：照常执行，但下次同步会改回 git 里的样子
+	// Reverted 没开自动同步与自动纠偏、这个改动会改清单：照常生效，但下次同步会改回 git 里的样子
 	Reverted bool `json:"reverted"`
 	// GitEdits 要让改动留下来，git 里该改的字段；不改清单的改动（重启）为空
 	GitEdits []PlanGitEdit `json:"gitEdits"`
