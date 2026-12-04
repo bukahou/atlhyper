@@ -20,6 +20,9 @@ type snapshotState struct {
 	// jobsUnseen 还没采到过 Job（基线那份就没采到，之后一直沿用）：第一次采到的那份只当 Job 的基线，不比对。
 	// Job 按「上一份里没有」判新开始 / 刚结束，拿空基线比会把已有的 Job 全记一遍
 	jobsUnseen bool
+	// envFromSeen 这一份里有工作负载带 envFrom（旧版 Agent 不报 envFrom）：两份都带时才比 envFrom，
+	// 免得 Agent 升级后第一份把每个用 envFrom 的工作负载都记成一次发布
+	envFromSeen bool
 }
 
 type workloadState struct {
@@ -28,7 +31,10 @@ type workloadState struct {
 	images    map[string]string // 容器名 → 镜像
 	resources map[string]string // 容器名 → requests/limits 的签名
 	envCount  int
-	template  string // 整个 Pod 模板的签名（环境变量的值只进签名，不留原文）
+	template  string // Pod 模板除 envFrom 外的签名（环境变量的值只进签名，不留原文）
+	envFrom   string // 各容器 envFrom 的签名
+	// hasEnvFrom 有容器带 envFrom
+	hasEnvFrom bool
 }
 
 type jobState struct {
@@ -64,6 +70,9 @@ func newSnapshotState(snap *cluster.ClusterSnapshot) snapshotState {
 		d := &snap.DaemonSets[i]
 		st.workloads[aiops.EntityKey(d.Summary.Namespace, "daemonset", d.Summary.Name)] = newWorkloadState(0, false, d.Template)
 	}
+	for _, ws := range st.workloads {
+		st.envFromSeen = st.envFromSeen || ws.hasEnvFrom
+	}
 	for _, c := range snap.ConfigMaps {
 		st.configs[aiops.EntityKey(c.Namespace, "configmap", c.Name)] = c.ResourceVersion
 	}
@@ -93,7 +102,8 @@ func desiredReplicas(spec *int32, observed int32) int32 {
 }
 
 func newWorkloadState(replicas int32, scalable bool, tpl cluster.PodTemplate) workloadState {
-	ws := workloadState{replicas: replicas, scalable: scalable, images: map[string]string{}, resources: map[string]string{}, template: signature(tpl)}
+	ws := workloadState{replicas: replicas, scalable: scalable, images: map[string]string{}, resources: map[string]string{}}
+	ws.template, ws.envFrom, ws.hasEnvFrom = templateSignatures(tpl)
 	for _, c := range tpl.Containers {
 		ws.images[c.Name] = c.Image
 		ws.resources[c.Name] = signature(struct {
@@ -103,6 +113,20 @@ func newWorkloadState(replicas int32, scalable bool, tpl cluster.PodTemplate) wo
 		ws.envCount += len(c.Envs)
 	}
 	return ws
+}
+
+// templateSignatures Pod 模板除 envFrom 外的签名、envFrom 的签名、有没有 envFrom（不改传进来的模板）
+func templateSignatures(tpl cluster.PodTemplate) (template, envFrom string, has bool) {
+	containers := make([]cluster.ContainerDetail, len(tpl.Containers))
+	froms := make([][]cluster.EnvFromSource, len(tpl.Containers))
+	for i, c := range tpl.Containers {
+		froms[i] = c.EnvFrom
+		has = has || len(c.EnvFrom) > 0
+		c.EnvFrom = nil
+		containers[i] = c
+	}
+	tpl.Containers = containers
+	return signature(tpl), signature(froms), has
 }
 
 // signature 结构的摘要：只用于判断前后是否相同，不落库、不外传

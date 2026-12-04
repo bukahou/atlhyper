@@ -122,3 +122,47 @@ func TestServiceDetail_Untraced(t *testing.T) {
 		t.Error("只有工作负载、没有同名 Service 的不算服务")
 	}
 }
+
+// 用 envFrom 整份引用的 ConfigMap：算进「配置来自」，它的每个键（带前缀）算一个环境变量、逐条列出，值来自这个 ConfigMap；
+// 快照里找不到这个 ConfigMap 时只算进「配置来自」
+func TestServiceDetail_EnvFromConfigMap(t *testing.T) {
+	replicas := int32(1)
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{
+			Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout", Replicas: 1, Ready: 1},
+			Spec:    cluster.DeploymentSpec{Replicas: &replicas},
+			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{{Name: "app", Image: "app:v2",
+				Envs: []cluster.EnvVar{{Name: "A", Value: "1"}},
+				EnvFrom: []cluster.EnvFromSource{
+					{Kind: cluster.EnvFromConfigMap, Name: "checkout-env"},
+					{Kind: cluster.EnvFromConfigMap, Name: "shared", Prefix: "S_"},
+					{Kind: cluster.EnvFromConfigMap, Name: "missing"},
+				}}}},
+		}},
+		ConfigMaps: []cluster.ConfigMap{
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "checkout-env"}, DataKeys: []string{"LOG_LEVEL", "PORT"}},
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "shared"}, DataKeys: []string{"REGION"}},
+			{CommonMeta: model_v3.CommonMeta{Namespace: "other", Name: "checkout-env"}, DataKeys: []string{"X", "Y", "Z"}},
+		},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
+	}
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	if d == nil || d.Workload == nil {
+		t.Fatal("应当认出工作负载")
+	}
+	w := d.Workload
+	if want := []string{"checkout-env", "missing", "shared"}; len(w.ConfigMaps) != 3 || w.ConfigMaps[0] != want[0] || w.ConfigMaps[1] != want[1] || w.ConfigMaps[2] != want[2] {
+		t.Errorf("配置来自：%v", w.ConfigMaps)
+	}
+	if w.EnvCount != 4 {
+		t.Errorf("环境变量个数 = %d，要 4（A + checkout-env 两个键 + shared 一个键）", w.EnvCount)
+	}
+	envs := w.Containers[0].Envs
+	got := map[string]string{}
+	for _, e := range envs {
+		got[e.Name] = e.ValueFrom
+	}
+	if len(envs) != 4 || got["LOG_LEVEL"] != "configmap:checkout-env" || got["PORT"] != "configmap:checkout-env" || got["S_REGION"] != "configmap:shared" {
+		t.Errorf("逐条：%+v", envs)
+	}
+}

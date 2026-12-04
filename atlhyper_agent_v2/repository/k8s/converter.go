@@ -706,6 +706,14 @@ func convertContainerDetail(c *corev1.Container) cluster.ContainerDetail {
 		}
 		cd.Envs = append(cd.Envs, ev)
 	}
+	for _, src := range c.EnvFrom {
+		switch {
+		case src.ConfigMapRef != nil:
+			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromConfigMap, Name: src.ConfigMapRef.Name, Prefix: src.Prefix})
+		case src.SecretRef != nil:
+			cd.EnvFrom = append(cd.EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromSecret, Name: src.SecretRef.Name, Prefix: src.Prefix})
+		}
+	}
 
 	// VolumeMounts
 	for _, vm := range c.VolumeMounts {
