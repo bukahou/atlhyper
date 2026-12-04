@@ -8,6 +8,7 @@ import type { UiTranslations } from "@/types/i18n-ui";
 import { capacityJa } from "./ui-capacity-ja";
 import { infraJa } from "./ui-infra-ja";
 import { insightJa } from "./ui-insight-ja";
+import { planChangeKindsJa } from "./plan-change-kinds";
 import { resourcesJa } from "./ui-resources-ja";
 import { opsJa } from "./ui-ops-ja";
 import { servicesJa } from "./ui-services-ja";
@@ -530,7 +531,7 @@ export const uiJa: UiTranslations = {
       remove: "削除",
       empty: "まだありません。「1 件追加」を押してください",
       saveAndUse: "保存して「自分で実行」に切り替え",
-      changes: { scale: "レプリカ数を変更", update_image: "イメージを変更", restart: "ローリング再起動", set_resources: "CPU / メモリを変更", rollback_image: "前回のイメージに戻す" },
+      changes: planChangeKindsJa,
       disallowed: "（許可されなくなったため無効です。削除してください）",
     },
   },

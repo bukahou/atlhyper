@@ -1,6 +1,8 @@
 /**
  * K8s 资源清单（基础设施 · 18 类）的中文文案。日文在 ui-resources-ja.ts。
  */
+import { planChangeKindsZh } from "./plan-change-kinds";
+
 export const resourcesZh = {
   title: "K8s 资源",
   kinds: {
@@ -277,6 +279,8 @@ export const resourcesZh = {
     plan_rolled_back: "方案没达标，已改回：{change}",
     commandStatus: { pending: "等待执行", running: "执行中", success: "成功", failed: "失败", timeout: "超时" } as Record<string, string>,
     commandAction: { scale: "调副本数", restart: "滚动重启", update_image: "换镜像", set_resources: "改 CPU / 内存", delete: "删除", cordon: "封锁节点", uncordon: "解封节点" } as Record<string, string>,
+    // 方案的改动类型：与设置 · AI 的白名单同一份
+    planChange: planChangeKindsZh as Record<string, string>,
   },
   durationS: "{n} 秒",
   durationM: "{n} 分钟",

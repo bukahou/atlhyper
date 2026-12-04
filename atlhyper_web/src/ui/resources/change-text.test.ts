@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeItem } from "@/api/changes";
+import { resourcesJa } from "@/i18n/locales/ui-resources-ja";
 import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { changeText, durationText } from "./change-text";
 
@@ -32,6 +33,16 @@ describe("changeText", () => {
   it("方案的执行与改回：改动类型写成话", () => {
     expect(changeText(item("plan_executed", { planId: "plan-1", change: "scale" }, { actor: "alice", source: "atlhyper" }), resourcesZh)).toEqual({ title: "方案执行：调副本数", sub: ["alice 操作"] });
     expect(changeText(item("plan_rolled_back", { planId: "plan-1", change: "set_resources" }, { source: "atlhyper" }), resourcesZh).title).toBe("方案没达标，已改回：改 CPU / 内存");
+  });
+
+  it("方案的每种改动类型都有中日文（回到上一次的镜像不显示内部名）", () => {
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "rollback_image" }, { source: "atlhyper" }), resourcesZh).title).toBe("方案执行：回到上一次的镜像");
+    expect(changeText(item("plan_executed", { planId: "plan-1", change: "rollback_image" }, { source: "atlhyper" }), resourcesJa).title).not.toContain("rollback_image");
+    for (const kind of ["scale", "update_image", "restart", "set_resources", "rollback_image"]) {
+      for (const text of [resourcesZh, resourcesJa]) {
+        expect(changeText(item("plan_executed", { planId: "plan-1", change: kind }, { source: "atlhyper" }), text).title).not.toContain(kind);
+      }
+    }
   });
 
   it("没有补充信息的种类只有标题", () => {
