@@ -94,7 +94,8 @@ function ObjectEvents({ target }: { target: DrawerTarget }) {
                 <time>{shortDateTime(e.eventTime, now)}</time>
                 <Dot tone={SEVERITY_TONE[e.severity] ?? ""} />
                 <span>
-                  <b className="mono">{e.reason}</b> {e.message}
+                  {/* 原因写成话（与 K8s 事件页签同一份），没列到的显示原值；悬停看原值 */}
+                  <b className={s.eventReason[e.reason] ? undefined : "mono"} title={e.reason}>{s.eventReason[e.reason] ?? e.reason}</b> {e.message}
                   {e.count > 1 && <em className="mut2"> × {e.count}</em>}
                 </span>
               </li>

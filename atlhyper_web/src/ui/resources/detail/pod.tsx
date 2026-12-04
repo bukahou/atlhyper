@@ -22,6 +22,8 @@ export function PodBody({ x }: { x: PodDetail }) {
   const d = s.detail;
   const now = useNow(60_000);
   const mem = x.usage.memoryLimitPct;
+  // 容器的等待 / 退出原因按同一份说法（pod-reasons）写成话，没列到的显示原值
+  const reason = (raw: string) => t.ui.infra.node.pods.reasons[raw] ?? raw;
   return (
     <>
       {x.owner && <OwnerLine owner={x.owner} text={d.belongsTo} />}
@@ -44,9 +46,9 @@ export function PodBody({ x }: { x: PodDetail }) {
             c={c}
             tone={STATE_TONE[c.state] ?? ""}
             extra={[
-              [s.cols.status, `${d.state[c.state] ?? c.state}${c.stateReason ? ` · ${c.stateReason}` : ""}`],
+              [s.cols.status, `${d.state[c.state] ?? c.state}${c.stateReason ? ` · ${reason(c.stateReason)}` : ""}`],
               [d.restarts, c.restarts > 0 ? fill(d.restartsN, { n: c.restarts }) : d.noRestart],
-              [d.lastExit, c.lastTermination ? `${c.lastTermination.reason}${c.lastTermination.at ? ` · ${shortDateTime(c.lastTermination.at, now)}` : ""}` : null],
+              [d.lastExit, c.lastTermination ? `${reason(c.lastTermination.reason)}${c.lastTermination.at ? ` · ${shortDateTime(c.lastTermination.at, now)}` : ""}` : null],
             ]}
           />
         ))}
