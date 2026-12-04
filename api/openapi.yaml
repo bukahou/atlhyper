@@ -1682,7 +1682,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ActionPlan'
         '400':
-          description: 参数不对，或这个对象现在不能生成方案（方案目前只能改 Deployment）
+          description: 参数不对，或这个对象不能生成方案（不是 Deployment、StatefulSet、DaemonSet）
           content:
             application/json:
               schema:
@@ -1725,7 +1725,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeChanges'
         '400':
-          description: 参数不对（缺服务、时间段超过 7 天）
+          description: 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值）
           content:
             application/json:
               schema:
@@ -10562,7 +10562,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
+      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -10607,6 +10607,20 @@ components:
             $ref: '#/components/schemas/ErrorEpisodeView'
         locks:
           $ref: '#/components/schemas/ErrorDetailLocks'
+        codeWindow:
+          $ref: '#/components/schemas/ErrorCodeWindowRange'
+    ErrorCodeWindowRange:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      description: 「这段代码最近的改动」查哪段时间：这一回（没有回合时取第一次出现）开始起一小时，不超过现在（至少 1 分钟）；页面原样拿去调代码改动接口
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
     ProfileKind:
       type: string
       enum: [cpu, heap, goroutine]
@@ -11351,7 +11365,7 @@ components:
           enum: [tight, under, over, fine, no_request, no_data]
         planable:
           type: boolean
-          description: 能不能直接生成方案（方案目前只能改 Deployment）
+          description: 能不能直接生成方案（对象是方案能改的类型：Deployment、StatefulSet、DaemonSet）
         planOpen:
           type: boolean
           description: 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false

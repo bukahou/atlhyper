@@ -30,6 +30,9 @@ const (
 // ErrorBaselineMaxWindow 超过一天的时间范围不比「同一时段」（几天前的同一段已经重叠），这时不判「变多」
 const ErrorBaselineMaxWindow = 24 * time.Hour
 
+// ErrorCodeWindow 错误详情「这段代码最近的改动」看这一回开始后的多长（查代码改动时再往前多找发布）
+const ErrorCodeWindow = time.Hour
+
 // 出错的请求的分布维度（与 Agent 给的一致）
 const (
 	ErrorDimPod     = "pod"
@@ -207,6 +210,14 @@ type ErrorGroupDetail struct {
 	Logs        []ErrorLogLine     `json:"logs"`
 	Episodes    []ErrorEpisodeView `json:"episodes"`
 	Locks       ErrorDetailLocks   `json:"locks"`
+	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
+	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
+}
+
+// ErrorCodeWindowRange 代码改动的查询时段：这一回（没有回合时取第一次出现）开始起 ErrorCodeWindow，不超过现在
+type ErrorCodeWindowRange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // ErrorFingerprintLen 一种错误的指纹：sha256 十六进制的前 16 位（errorgroups.Fingerprint 算出）

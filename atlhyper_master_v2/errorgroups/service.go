@@ -94,19 +94,44 @@ func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView
 	return v, nil
 }
 
-// item 一种错误这段时间的样子（状态、影响、第一次 / 最近一次取库里的与这段时间的较早 / 较晚者）
-func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[apm.ErrorGroupKey]int64, res *apm.ErrorGroupsResult, from time.Time, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
-	fp := Fingerprint(g.ErrorGroupKey)
-	first, last := g.FirstAt, g.LastAt
-	known, incident := false, ""
-	in := stateInput{windowFrom: from, count: g.Count, baselineCount: baseline[g.ErrorGroupKey], baselineDays: baselineDaysFor(rules)}
-	if st, ok := stored.groups[fp]; ok {
+// seenRange 第一次 / 最近一次出现：这段时间 Agent 看到的与库里存的，取较早 / 较晚者
+func seenRange(g *apm.ErrorGroupStat, stored *storedView) (first, last time.Time) {
+	first, last = g.FirstAt, g.LastAt
+	if st, ok := stored.groups[Fingerprint(g.ErrorGroupKey)]; ok {
 		if !st.FirstSeen.IsZero() && st.FirstSeen.Before(first) {
 			first = st.FirstSeen
 		}
 		if st.LastSeen.After(last) {
 			last = st.LastSeen
 		}
+	}
+	return first, last
+}
+
+// codeWindowFor 代码改动查哪段：从 start 起 ErrorCodeWindow，不超过现在；离现在不到 1 分钟时取 1 分钟
+// （查代码改动的一方再往前多找发布）。没有开始时间时取到现在为止的 ErrorCodeWindow
+func codeWindowFor(start, now time.Time) model.ErrorCodeWindowRange {
+	if start.IsZero() {
+		start = now.Add(-model.ErrorCodeWindow)
+	}
+	to := start.Add(model.ErrorCodeWindow)
+	latest := now
+	if minEnd := start.Add(time.Minute); minEnd.After(latest) {
+		latest = minEnd
+	}
+	if latest.Before(to) {
+		to = latest
+	}
+	return model.ErrorCodeWindowRange{From: stamp(start), To: stamp(to)}
+}
+
+// item 一种错误这段时间的样子（状态、影响、第一次 / 最近一次取库里的与这段时间的较早 / 较晚者）
+func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[apm.ErrorGroupKey]int64, res *apm.ErrorGroupsResult, from time.Time, rules model.ErrorGroupRules, canReadContent bool) model.ErrorGroupItem {
+	fp := Fingerprint(g.ErrorGroupKey)
+	first, last := seenRange(g, stored)
+	known, incident := false, ""
+	in := stateInput{windowFrom: from, count: g.Count, baselineCount: baseline[g.ErrorGroupKey], baselineDays: baselineDaysFor(rules)}
+	if st, ok := stored.groups[fp]; ok {
 		known = st.KnownBy != ""
 	}
 	if ep, ok := stored.episodes[fp]; ok {
@@ -351,6 +376,12 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		}
 		out.Episodes = append(out.Episodes, v)
 	}
+	// 代码改动从最近一回（各回按开始时间倒序）开始看；没有回合时从第一次出现看
+	codeStart, _ := seenRange(&stat, view)
+	if len(eps) > 0 {
+		codeStart = eps[0].StartedAt
+	}
+	out.CodeWindow = codeWindowFor(codeStart, s.now())
 	return out, nil
 }
 

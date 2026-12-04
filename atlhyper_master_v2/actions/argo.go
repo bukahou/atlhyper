@@ -9,7 +9,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// argoOf 方案改的对象归不归 Argo CD 管、按同步策略怎么处理（12-03 裁决 ①B）：
+// argoOf 方案改的对象归不归 Argo CD 管、按同步策略怎么处理：
 // 开了自动纠偏的，会改清单的改动拦下、只给 git 里该改的字段；没开的照常执行并提示下次同步会改回；
 // 重启只改 Pod 模板上的注解（不在 git 里），照常。不归 Argo 管或对象不在快照里时为 nil
 func argoOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanArgo {

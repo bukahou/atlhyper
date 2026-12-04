@@ -432,7 +432,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		args = append(args, database.Stamp(opts.To))
 	}
 	if opts.ExcludeLinked {
-		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过（裁决 ④A）
+		conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
 	}
 	const activeStates, resolvedStates = "state IN ('warning', 'incident')", "state IN ('recovery', 'stable')"
 	switch opts.Phase {

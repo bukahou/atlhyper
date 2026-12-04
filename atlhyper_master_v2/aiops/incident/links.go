@@ -90,7 +90,7 @@ func toAIOpsLink(row *database.AIOpsIncidentLink) aiops.IncidentLink {
 
 // annotateLinks 列表里的每条事件带上关联：受影响的写源头、源头写受影响数；grouped 时源头再带上受影响事件的摘要
 func (s *Store) annotateLinks(ctx context.Context, clusterID string, incidents []*aiops.Incident, grouped bool) {
-	links := s.everLinks(ctx, clusterID) // 归并过的一直算在源头下（解除了也算，裁决 ④A）
+	links := s.everLinks(ctx, clusterID) // 归并过的一直算在源头下（解除了也算）
 	if len(links) == 0 {
 		return
 	}

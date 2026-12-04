@@ -2,7 +2,7 @@
 
 /**
  * 申请的和实际用的：只列要处理的工作负载（判断、建议值、能省多少都由后端给）。量条的底是上限、蓝条是实际 P95、竖线是申请。
- * 「生成方案」要 cluster.operate，点了先确认；方案目前只能改 Deployment，其余对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen）时不再给按钮。
+ * 「生成方案」要 cluster.operate，点了先确认；后端判为不能生成方案（planable 为假）的对象不给按钮、写明原因。已有没结束的方案（后端给 planOpen）时不再给按钮。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";

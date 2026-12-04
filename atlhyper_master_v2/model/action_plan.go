@@ -336,7 +336,7 @@ type PlanNodeRoom struct {
 	Fits            int    `json:"fits"`
 }
 
-// PlanArgo 方案改的对象归 Argo CD 管（12-03 裁决 ①B：按同步策略分）
+// PlanArgo 方案改的对象归 Argo CD 管（按应用的同步策略决定照常执行还是只给出 git 里该改的字段）
 type PlanArgo struct {
 	// App 应用（命名空间/名字；读不到应用时只有名字）
 	App string `json:"app"`

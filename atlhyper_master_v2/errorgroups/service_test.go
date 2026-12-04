@@ -253,6 +253,10 @@ func TestDetail(t *testing.T) {
 	if len(d.Dimensions) != 1 || d.Dimensions[0].Pct != 50 || len(d.Kills) != 1 || d.Kills[0].Reason != "OOMKilled" {
 		t.Errorf("分布与被终止的容器：%+v %+v", d.Dimensions, d.Kills)
 	}
+	// 还没有回合：代码改动从第一次出现（from+1 分钟）看起，到现在为止
+	if d.CodeWindow != (model.ErrorCodeWindowRange{From: "2026-12-01T02:01:00Z", To: "2026-12-01T03:00:00Z"}) {
+		t.Errorf("代码改动看的时段（没有回合）：%+v", d.CodeWindow)
+	}
 	last := agent.calls[len(agent.calls)-1]
 	if !last.Group || last.Service != "checkout" || last.Operation != "POST /checkout" || last.ErrorType != "TimeoutError" || last.Samples != detailSamples {
 		t.Errorf("精确到这一种：%+v", last)
@@ -275,6 +279,20 @@ func TestDetail(t *testing.T) {
 	quiet, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: fp, From: from, To: to})
 	if err != nil || quiet.Group.Count != 0 || len(quiet.Group.Series) != 2 || quiet.Group.FirstSeen != "2026-11-28T03:00:00Z" {
 		t.Errorf("没有出现时：%+v %v", quiet, err)
+	}
+	if quiet.CodeWindow != (model.ErrorCodeWindowRange{From: "2026-11-28T03:00:00Z", To: "2026-11-28T04:00:00Z"}) {
+		t.Errorf("代码改动看的时段（库里的第一次出现）：%+v", quiet.CodeWindow)
+	}
+	// 有回合时从最近一回的开始看起
+	if err := r.InsertEpisode(ctx, &database.ErrorGroupEpisode{ClusterID: "c1", Fingerprint: fp, StartedAt: t0.Add(-71 * time.Hour), EndedAt: t0.Add(-70 * time.Hour), Count: 3}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.InsertEpisode(ctx, &database.ErrorGroupEpisode{ClusterID: "c1", Fingerprint: fp, StartedAt: t0.Add(-20 * time.Minute), Count: 1}); err != nil {
+		t.Fatal(err)
+	}
+	withEp, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: fp, From: from, To: to})
+	if err != nil || withEp.CodeWindow != (model.ErrorCodeWindowRange{From: "2026-12-01T02:40:00Z", To: "2026-12-01T03:00:00Z"}) {
+		t.Errorf("代码改动看的时段（最近一回）：%+v %v", withEp.CodeWindow, err)
 	}
 
 	if _, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: "0123456789abcdef", From: from, To: to}); !errors.Is(err, model.ErrErrorGroupNotFound) {
@@ -372,5 +390,27 @@ func TestRefresh_ResumesAfterRestart(t *testing.T) {
 	p := agent.calls[len(agent.calls)-1]
 	if p.StartTime != "2026-12-01T02:58:00Z" || p.EndTime != "2026-12-01T03:08:00Z" {
 		t.Errorf("应从库里记的进度接着查：%+v", p)
+	}
+}
+
+// 代码改动看哪段：从开始起一小时，不超过现在；离现在不到 1 分钟时取 1 分钟；没有开始时间时取到现在为止的一小时
+func TestCodeWindowFor(t *testing.T) {
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name     string
+		start    time.Time
+		from, to string
+	}{
+		{"早就开始", now.Add(-3 * time.Hour), "2026-12-01T09:00:00Z", "2026-12-01T10:00:00Z"},
+		{"不到一小时前", now.Add(-10 * time.Minute), "2026-12-01T11:50:00Z", "2026-12-01T12:00:00Z"},
+		{"刚开始", now.Add(-20 * time.Second), "2026-12-01T11:59:40Z", "2026-12-01T12:00:40Z"},
+		{"没有开始时间", time.Time{}, "2026-12-01T11:00:00Z", "2026-12-01T12:00:00Z"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := codeWindowFor(c.start, now); got != (model.ErrorCodeWindowRange{From: c.from, To: c.to}) {
+				t.Errorf("%+v，应为 %s ~ %s", got, c.from, c.to)
+			}
+		})
 	}
 }

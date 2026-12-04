@@ -8,7 +8,7 @@
 // 各功能域的实现文件:
 //
 //	K8sQuery              k8s.go
-//	OTelQuery             otel.go、metrics_compare.go、metrics_hardware.go、observe_freshness.go
+//	OTelQuery             otel.go、metrics_hardware.go、node_detail.go、node_levels.go、infra_summary.go、overview_signals.go、observe_freshness.go
 //	SLOQuery              slo.go
 //	AIOpsQuery            aiops.go、aiops_incident_view.go
 //	OverviewQuery         overview.go

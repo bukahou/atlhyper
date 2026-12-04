@@ -12,7 +12,7 @@ export const homeZh = {
   askPlaceholder: "问 AtlHyper，比如「checkout 为什么变慢了」，回车提问",
   askLocked: "提问要有和 AtlHyper 对话的权限",
   chain: { title: "故障是怎么传过来的", sub: "红点是每一环开始出问题的时刻", fromRoot: "从源头传到最后一环" },
-  p95: { title: "全站 · P95 延迟", sub: "最近 1 小时，按入口请求量加权", empty: "最近 1 小时没有入口的延迟数据。" },
+  p95: { title: "全站 · P95 延迟", sub: "最近 1 小时，各入口的延迟分布相加后取 P95", empty: "最近 1 小时没有入口的延迟数据。" },
   unavailable: "还生成不了简报：这个集群还没有数据。",
   kpi: { rps: "请求量", error_rate: "错误率", p95: "P95 延迟", risk: "风险分" } as Record<string, string>,
   units: { percent: "%", score: "/ 100" } as Record<string, string>,

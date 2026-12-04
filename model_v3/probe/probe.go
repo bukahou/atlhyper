@@ -28,6 +28,9 @@ const (
 	MaxPathLength   = 256
 )
 
+// CertRenewLookbackDays 判断证书有没有续期的回看天数：Agent 按它取证书剩余天数的历史，Master 随检测参数下发
+const CertRenewLookbackDays = 3
+
 // Target 一个入口的探测配置。没配置过的入口用默认值
 type Target struct {
 	Host            string `json:"host"`

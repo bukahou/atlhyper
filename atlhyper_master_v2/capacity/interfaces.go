@@ -22,7 +22,7 @@ type Capacity interface {
 	ForecastDetail(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error)
 	Rightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error)
 	// ProposePlan 按这个工作负载的建议建一个待批准的方案；没有建议返回 model.ErrCapacityNotFound，
-	// 现在还不能改的对象返回 model.ErrCapacityNotPlanable
+	// 不能生成方案的对象类型返回 model.ErrCapacityNotPlanable
 	ProposePlan(ctx context.Context, clusterID string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error)
 }
 
