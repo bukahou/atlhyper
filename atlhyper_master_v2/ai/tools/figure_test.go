@@ -144,3 +144,70 @@ func TestFigureTool_PodMemoryAndSLOErrorRate(t *testing.T) {
 		t.Errorf("Pod 内存要 metrics.read：%v", err)
 	}
 }
+
+// 放图后交回给模型的确认与没数据时的报错，用能直接写进正文的名称，不带 metric 的内部写法（如 slo.error_rate）
+func TestFigureTool_ConfirmationUsesDisplayNames(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{
+		Routes: cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web"}}),
+		OTel: &cluster.OTelSnapshot{
+			NodeMetricsSeries: []cluster.NodeMetricsTimeSeries{{NodeName: "worker-1", Points: []cluster.NodeMetricsPoint{{Timestamp: at, MemPct: 71, CPUPct: 12}}}},
+			SLOTimeSeries:     []cluster.SLOServiceTimeSeries{{ServiceName: "shop/web", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 3}}}},
+			APMTimeSeries:     []cluster.APMServiceTimeSeries{{ServiceName: "checkout", Namespace: "shop", Points: []cluster.APMTimePoint{{Timestamp: at, P95Ms: 120}}}},
+		}}
+	pods := &fakePodSeries{view: &model.PodSeriesView{Unit: "bytes", Points: []model.PodSeriesPoint{{At: "2026-12-01T03:00:00Z", Value: 3e8, Max: 3e8}}}}
+	tool := figureTool(fakeChains{}, fakeSnaps{snap}, Deps{Pods: pods})
+	all := func(string) bool { return true }
+	cases := []struct{ args, want string }{
+		{`{"kind":"series","metric":"slo.error_rate","entity_key":"shop.example.com"}`, "错误率"},
+		{`{"kind":"series","metric":"node.cpu","entity_key":"_cluster/node/worker-1"}`, "CPU 使用率"},
+		{`{"kind":"series","metric":"node.memory","entity_key":"_cluster/node/worker-1"}`, "内存使用率"},
+		{`{"kind":"series","metric":"service.p95","entity_key":"shop/service/checkout"}`, "P95 延迟"},
+		{`{"kind":"series","metric":"pod.memory","entity_key":"shop/pod/web-1"}`, "内存"},
+	}
+	for _, c := range cases {
+		res, err := tool.Call(context.Background(), "c1", all, []byte(c.args))
+		if err != nil {
+			t.Fatalf("%s：%v", c.args, err)
+		}
+		msg, _, _ := toolkit.SplitFigure(res)
+		if !strings.Contains(msg, c.want) || containsMetricName(msg) {
+			t.Errorf("%s 的确认：%q（要写「%s」，不带内部名字）", c.args, msg, c.want)
+		}
+	}
+	_, err := tool.Call(context.Background(), "c1", all, []byte(`{"kind":"series","metric":"node.cpu","entity_key":"_cluster/node/worker-9"}`))
+	if err == nil || containsMetricName(err.Error()) {
+		t.Errorf("没有数据时的报错也不带内部名字：%v", err)
+	}
+}
+
+// 每种曲线都有正文里的叫法与看的权限
+func TestFigureMetrics_NamesAndPermissionsCoverEnum(t *testing.T) {
+	tool := figureTool(fakeChains{}, fakeSnaps{}, Deps{})
+	var schema struct {
+		Properties map[string]struct {
+			Enum []string `json:"enum"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(tool.InputSchema(), &schema); err != nil {
+		t.Fatal(err)
+	}
+	metrics := schema.Properties["metric"].Enum
+	if len(metrics) == 0 {
+		t.Fatal("metric 没有枚举")
+	}
+	for _, m := range metrics {
+		if figureMetricNames[m] == "" || figurePermissions[m] == "" {
+			t.Errorf("%s 缺叫法或权限", m)
+		}
+	}
+}
+
+func containsMetricName(s string) bool {
+	for _, m := range []string{"node.memory", "node.cpu", "service.p95", "pod.memory", "slo.error_rate"} {
+		if strings.Contains(s, m) {
+			return true
+		}
+	}
+	return false
+}
