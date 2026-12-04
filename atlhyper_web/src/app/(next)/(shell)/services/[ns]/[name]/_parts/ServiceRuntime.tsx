@@ -86,10 +86,16 @@ function RuntimeView({ data: d }: { data: ServiceRuntime }) {
       <ChartCard className="c6" title={c.heap} sub={jvm ? c.heapSubJvm : c.heapSubGo} value={lastOf(d.heapBytes) === undefined ? undefined : formatBytes(lastOf(d.heapBytes) ?? 0, 1)}>
         <TimeChart points={pts(d.heapBytes)} format={(v) => formatBytes(v, 0)} label={c.heap} empty={c.empty} />
       </ChartCard>
-      <ChartCard className="c6" title={c.gc} sub={c.gcSub} value={d.gcPauseP99Ms === null ? undefined : ms(d.gcPauseP99Ms)}>
-        {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
-        {jvm || d.gcPauseP99Ms !== null ? <TimeChart points={pts(d.gcPauseSeries)} format={ms} label={c.gc} empty={c.empty} /> : <div className="empty">{c.gcNone}</div>}
-      </ChartCard>
+      {/* Go 的约定里没有回收停顿，写明而不画空图；JVM 画每格的 P99，没报才是「没数据」 */}
+      {jvm || d.gcPauseP99Ms !== null ? (
+        <ChartCard className="c6" title={c.gc} sub={c.gcSub} value={d.gcPauseP99Ms === null ? undefined : ms(d.gcPauseP99Ms)}>
+          <TimeChart points={pts(d.gcPauseSeries)} format={ms} label={c.gc} empty={c.empty} />
+        </ChartCard>
+      ) : (
+        <ChartCard className="c6" title={c.gc} sub={c.gcSubNone}>
+          <div className="empty">{c.gcNone}</div>
+        </ChartCard>
+      )}
       <PoolsCard pools={d.pools} />
       <SourceCard data={d} />
     </>
