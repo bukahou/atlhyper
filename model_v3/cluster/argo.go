@@ -13,6 +13,34 @@ type ArgoApp struct {
 	RepoURL        string `json:"repoUrl,omitempty"`
 	Path           string `json:"path,omitempty"`
 	TargetRevision string `json:"targetRevision,omitempty"`
+	// Ignored 比对时忽略的字段（spec.ignoreDifferences，只取 jsonPointers 写法）：自动纠偏不会因它们触发；
+	// RespectIgnoreDifferences 开着时，同步也不改写它们（改了留得住）
+	Ignored                  []ArgoIgnore `json:"ignored,omitempty"`
+	RespectIgnoreDifferences bool         `json:"respectIgnoreDifferences,omitempty"`
+}
+
+// ArgoIgnore 一条忽略规则：哪类对象（名字、命名空间为空 = 不限）的哪些字段
+type ArgoIgnore struct {
+	Group        string   `json:"group,omitempty"`
+	Kind         string   `json:"kind"`
+	Namespace    string   `json:"namespace,omitempty"`
+	Name         string   `json:"name,omitempty"`
+	JSONPointers []string `json:"jsonPointers"`
+}
+
+// Ignores 这个对象的这个字段（JSON Pointer）在不在忽略之列：规则的字段等于它或是它的上级都算
+func (a *ArgoApp) Ignores(group, kind, namespace, name, pointer string) bool {
+	for _, ig := range a.Ignored {
+		if ig.Group != group || ig.Kind != kind || (ig.Namespace != "" && ig.Namespace != namespace) || (ig.Name != "" && ig.Name != name) {
+			continue
+		}
+		for _, p := range ig.JSONPointers {
+			if p == pointer || strings.HasPrefix(pointer, strings.TrimSuffix(p, "/")+"/") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Argo CD 认对象归哪个应用的两种写法：注解（新版默认）与标签（旧版默认；Helm 也会打这个标签，只有真有同名应用时才算）

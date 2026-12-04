@@ -64,3 +64,32 @@ func TestPlan_ArgoManaged(t *testing.T) {
 		t.Errorf("不归 Argo 管：%+v", p.Argo)
 	}
 }
+
+// 应用里忽略了的字段（如 HPA 管副本数时忽略 /spec/replicas）：开了 RespectIgnoreDifferences 的，改它留得住，不拦、也不用去 git 改；
+// 没开的，自动纠偏不会因它触发，但下次同步会改回 —— 照常执行、提示会被改回
+func TestPlan_ArgoIgnoredFields(t *testing.T) {
+	snap := argoSnap(true)
+	snap.ArgoApps[0].RespectIgnoreDifferences = true
+	snap.ArgoApps[0].Ignored = []cluster.ArgoIgnore{{Group: "apps", Kind: "Deployment", JSONPointers: []string{"/spec/replicas"}}}
+
+	if a := argoOf(snap, *scaleChange(3)); a == nil || a.Blocked || a.Reverted || len(a.GitEdits) != 0 {
+		t.Errorf("副本数被忽略且保留：不拦、不用改 git：%+v", a)
+	}
+	if a := argoOf(snap, *memChange("1Gi")); a == nil || !a.Blocked {
+		t.Errorf("没被忽略的字段照样拦：%+v", a)
+	}
+	snap.ArgoApps[0].RespectIgnoreDifferences = false
+	if a := argoOf(snap, *scaleChange(3)); a == nil || a.Blocked || !a.Reverted || len(a.GitEdits) != 1 {
+		t.Errorf("忽略了但同步时不保留：照常执行、下次同步改回：%+v", a)
+	}
+	// 按容器下标忽略的：/spec/template/spec/containers/0/resources 盖住下面所有资源字段
+	snap.ArgoApps[0].RespectIgnoreDifferences = true
+	snap.ArgoApps[0].Ignored = []cluster.ArgoIgnore{{Group: "apps", Kind: "Deployment", Name: "db", JSONPointers: []string{"/spec/template/spec/containers/0/resources"}}}
+	if a := argoOf(snap, *memChange("1Gi")); a == nil || a.Blocked || len(a.GitEdits) != 0 {
+		t.Errorf("容器资源整段被忽略：%+v", a)
+	}
+	snap.ArgoApps[0].Ignored[0].Name = "other"
+	if a := argoOf(snap, *memChange("1Gi")); a == nil || !a.Blocked {
+		t.Errorf("忽略的是别的对象：照样拦 %+v", a)
+	}
+}

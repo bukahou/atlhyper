@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -85,6 +86,26 @@ func argoAppOf(u *unstructured.Unstructured) cluster.ArgoApp {
 	if automated, found, _ := unstructured.NestedMap(u.Object, "spec", "syncPolicy", "automated"); found && automated != nil {
 		a.AutoSync = true
 		a.SelfHeal, _, _ = unstructured.NestedBool(automated, "selfHeal")
+	}
+	if opts, ok, _ := unstructured.NestedStringSlice(u.Object, "spec", "syncPolicy", "syncOptions"); ok {
+		a.RespectIgnoreDifferences = slices.Contains(opts, "RespectIgnoreDifferences=true")
+	}
+	if ignores, ok, _ := unstructured.NestedSlice(u.Object, "spec", "ignoreDifferences"); ok {
+		for _, raw := range ignores {
+			m, _ := raw.(map[string]any)
+			if m == nil {
+				continue
+			}
+			ig := cluster.ArgoIgnore{}
+			ig.Group, _, _ = unstructured.NestedString(m, "group")
+			ig.Kind, _, _ = unstructured.NestedString(m, "kind")
+			ig.Namespace, _, _ = unstructured.NestedString(m, "namespace")
+			ig.Name, _, _ = unstructured.NestedString(m, "name")
+			ig.JSONPointers, _, _ = unstructured.NestedStringSlice(m, "jsonPointers")
+			if ig.Kind != "" && len(ig.JSONPointers) > 0 { // jqPathExpressions / managedFieldsManagers 写法不认，按没忽略算（偏保守）
+				a.Ignored = append(a.Ignored, ig)
+			}
+		}
 	}
 	source, found, _ := unstructured.NestedMap(u.Object, "spec", "source")
 	if !found {
