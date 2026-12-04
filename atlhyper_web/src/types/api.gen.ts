@@ -6722,8 +6722,10 @@ export interface components {
                 /** @description 其中状态不是正常（warn / crit）的个数 */
                 troubled: number;
             }[];
-            /** @description 按层（entry → edge → app → data）再按名字排 */
+            /** @description 按层（entry → edge → app → data）、业务层再按 depth、最后按名字排 */
             nodes: {
+                /** @description 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算；没有业务服务调用它的为 1），最多 4 列；其余层为 0 */
+                depth: number;
                 /** @description 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组 */
                 nodeNames: string[];
                 /** @description 它是某起进行中事件的源头时为那起事件的编号，否则为空串 */

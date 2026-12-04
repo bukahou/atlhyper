@@ -25,3 +25,31 @@ describe("mapLayout", () => {
     expect(mapEdgePath(l, "g", "nope")).toBeNull();
   });
 });
+
+describe("mapLayout 的业务层分列", () => {
+  it("业务层按 depth 分成几列（往右越靠后），数据层在最后一列；列头只在业务的第一列写", () => {
+    const l = mapLayout([
+      { id: "g", tier: "edge", depth: 0 },
+      { id: "a", tier: "app", depth: 1 },
+      { id: "b", tier: "app", depth: 2 },
+      { id: "c", tier: "app", depth: 3 },
+      { id: "c2", tier: "app", depth: 3 },
+      { id: "db", tier: "data", depth: 0 },
+    ]);
+    expect(l.pos.a.x).toBeLessThan(l.pos.b.x);
+    expect(l.pos.b.x).toBeLessThan(l.pos.c.x);
+    expect(l.pos.c.x).toBe(l.pos.c2.x);
+    expect(l.pos.c2.y).toBeGreaterThan(l.pos.c.y);
+    expect(l.pos.db.x).toBeGreaterThan(l.pos.c.x);
+    expect(l.cols.map((c) => c.tier)).toEqual(["entry", "edge", "app", "data"]);
+    expect(l.cols.find((c) => c.tier === "app")!.x).toBe(l.pos.a.x);
+    expect(l.width).toBeGreaterThan(l.pos.db.x);
+  });
+  it("没给 depth（旧接口）或没有业务服务时照旧四列", () => {
+    const l = mapLayout([
+      { id: "a", tier: "app" },
+      { id: "db", tier: "data" },
+    ]);
+    expect(l.pos.db.x - l.pos.a.x).toBe(280);
+  });
+});

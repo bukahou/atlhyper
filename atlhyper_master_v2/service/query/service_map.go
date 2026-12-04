@@ -1,5 +1,5 @@
 // atlhyper_master_v2/service/query/service_map.go
-// 依赖图：拓扑的服务与数据库 + Ingress 的域名作为入口，分成 入口 / 网关与前端 / 业务 / 数据 四层
+// 依赖图：拓扑的服务与数据库 + Ingress 的域名作为入口，分成 入口 / 网关与前端 / 业务 / 数据 四层，业务层再按调用深度分列
 package query
 
 import (
@@ -10,6 +10,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -120,15 +121,42 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 		out.Edges = append(out.Edges, model.ServiceMapEdge{Source: e.Source, Target: e.Target, RPS: e.RPS, TimeSharePct: e.TimeSharePct, Tone: tone})
 	}
 	out.Hosts = mapHosts(out.Nodes)
+	setAppDepths(out.Nodes, topo.Edges)
 	tierOrder := map[string]int{model.MapTierEntry: 0, model.MapTierEdge: 1, model.MapTierApp: 2, model.MapTierData: 3}
 	sort.SliceStable(out.Nodes, func(i, j int) bool {
 		a, b := out.Nodes[i], out.Nodes[j]
 		if tierOrder[a.Tier] != tierOrder[b.Tier] {
 			return tierOrder[a.Tier] < tierOrder[b.Tier]
 		}
+		if a.Depth != b.Depth {
+			return a.Depth < b.Depth
+		}
 		return a.Name < b.Name
 	})
 	return out
+}
+
+// setAppDepths 业务层的每个服务排在第几列（appDepths）；网关与前端直接调用的服务从入口一侧开始分
+func setAppDepths(nodes []model.ServiceMapNode, edges []apm.TopologyEdge) {
+	app, edgeTier := map[string]bool{}, map[string]bool{}
+	for _, n := range nodes {
+		switch n.Tier {
+		case model.MapTierApp:
+			app[n.ID] = true
+		case model.MapTierEdge:
+			edgeTier[n.ID] = true
+		}
+	}
+	fromEdge := map[string]bool{}
+	for _, e := range edges {
+		if edgeTier[e.Source] && app[e.Target] {
+			fromEdge[e.Target] = true
+		}
+	}
+	depth := appDepths(app, edges, fromEdge)
+	for i := range nodes {
+		nodes[i].Depth = depth[nodes[i].ID]
+	}
 }
 
 // serviceNodeNames 服务的 Pod 落在哪些节点（按 ClusterSnapshot.ServicePods 认，排序、去重）；对不上时为空数组

@@ -220,6 +220,9 @@ type ServiceMapNode struct {
 	IncidentID string `json:"incidentId"`
 	// NodeNames 服务的 Pod 落在哪些 K8s 节点（按 Service 选择器认 Pod，排序）；入口、数据库、对不上 Service 的为空数组
 	NodeNames []string `json:"nodeNames"`
+	// Depth 业务层（tier = app）排在第几列，从 1 起：按调用关系的最长链分层（只算业务服务之间的调用，成环的边不算），
+	// 最多 4 列；其余层为 0
+	Depth int `json:"depth"`
 }
 
 // ServiceMapEdge 一条调用（入口 → 服务的边只有 source / target）

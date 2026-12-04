@@ -1,11 +1,13 @@
 /**
- * 依赖图的排版（纯函数）：四层从左到右各一列，每层里按后端给的顺序从上往下排；线从左边方块的右侧连到右边方块的左侧。
+ * 依赖图的排版（纯函数）：入口、网关与前端、业务、数据从左到右；业务层按后端给的 depth（调用深度）再分成几列，
+ * 每列里按后端给的顺序从上往下排；线从左边方块的右侧连到右边方块的左侧。列头只写四层的名字（业务写在它的第一列上）。
  */
 export const MAP_TIERS = ["entry", "edge", "app", "data"] as const;
 export type MapTier = (typeof MAP_TIERS)[number];
 
 export const MAP_NODE = { width: 200, height: 46 };
-const COL_X = [20, 300, 580, 860];
+const LEFT = 20;
+const COL_STEP = 280;
 const TOP = 54;
 const GAP = 66;
 
@@ -13,27 +15,51 @@ export interface MapLayout {
   pos: Record<string, { x: number; y: number }>;
   width: number;
   height: number;
-  /** 每列的标题位置 */
+  /** 每层列头的位置（业务层在它的第一列） */
   cols: { tier: MapTier; x: number }[];
 }
 
-export function mapLayout(nodes: { id: string; tier: string }[]): MapLayout {
+export function mapLayout(nodes: { id: string; tier: string; depth?: number }[]): MapLayout {
+  // 业务层占几列：depth 从 1 起，没给（旧接口）当 1
+  const appCol = (n: { depth?: number }) => Math.max(1, n.depth ?? 1) - 1;
+  const appCols = Math.max(1, ...nodes.filter((n) => n.tier === "app").map((n) => appCol(n) + 1));
+  const colIndex = (n: { tier: string; depth?: number }): number => {
+    switch (n.tier as MapTier) {
+      case "entry":
+        return 0;
+      case "edge":
+        return 1;
+      case "app":
+        return 2 + appCol(n);
+      case "data":
+        return 2 + appCols;
+      default:
+        return -1;
+    }
+  };
+  const x = (col: number) => LEFT + col * COL_STEP;
   const pos: MapLayout["pos"] = {};
-  const count: Record<string, number> = {};
+  const count: Record<number, number> = {};
   let rows = 0;
   for (const n of nodes) {
-    const col = MAP_TIERS.indexOf(n.tier as MapTier);
+    const col = colIndex(n);
     if (col < 0) continue;
-    const i = count[n.tier] ?? 0;
-    count[n.tier] = i + 1;
+    const i = count[col] ?? 0;
+    count[col] = i + 1;
     rows = Math.max(rows, i + 1);
-    pos[n.id] = { x: COL_X[col], y: TOP + i * GAP };
+    pos[n.id] = { x: x(col), y: TOP + i * GAP };
   }
+  const lastCol = 2 + appCols;
   return {
     pos,
-    width: COL_X[3] + MAP_NODE.width + 20,
+    width: x(lastCol) + MAP_NODE.width + 20,
     height: TOP + Math.max(1, rows) * GAP,
-    cols: MAP_TIERS.map((tier, i) => ({ tier, x: COL_X[i] })),
+    cols: [
+      { tier: "entry", x: x(0) },
+      { tier: "edge", x: x(1) },
+      { tier: "app", x: x(2) },
+      { tier: "data", x: x(lastCol) },
+    ],
   };
 }
 
