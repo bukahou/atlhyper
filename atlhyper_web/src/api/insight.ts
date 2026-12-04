@@ -28,7 +28,7 @@ export type InsightScope =
   | "error";
 
 /** window 只有 slo.domain 用（与 SLO 页同一个统计窗口） */
-/** 顶栏的时间（日志 / 链路的结论用）：相对范围 since，或绝对范围 from / to */
+/** 顶栏的时间（日志、链路、服务、依赖图几页的结论用）：相对范围 since，或绝对范围 from / to */
 export interface InsightRange {
   since?: string;
   from?: string;

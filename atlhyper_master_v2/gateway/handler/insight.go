@@ -20,17 +20,17 @@ const insightDefaultWindow = time.Hour
 type InsightHandler struct {
 	builder insight.Builder
 	now     func() time.Time
-	window  InsightWindowFetcher // 可选：日志、链路两页的结论跟顶栏的时间；nil 时一律用快照
+	window  InsightWindowFetcher // 可选：日志、链路、服务三页的结论跟顶栏的时间；nil 时一律用快照
 }
 
-// InsightWindowFetcher 日志、链路两页那句结论：页面给了时间窗时，按窗口从 Agent 现查
+// InsightWindowFetcher 日志、链路、服务三页那句结论：页面给了时间窗时，按窗口从 Agent 现查
 // （与页面上的柱图、服务统计同一套查询；窗口写法与页面相同，落到同一份缓存）
 type InsightWindowFetcher interface {
 	APMIn(ctx context.Context, clusterID string, w command.TimeWindow, detail bool) (*model.APMWindow, error)
 	LogsIn(ctx context.Context, clusterID string, w command.TimeWindow) (*model.LogsWindow, error)
 }
 
-// NewInsightHandler 创建结论 Handler；window 为 nil 时日志、链路两页的结论一律用快照
+// NewInsightHandler 创建结论 Handler；window 为 nil 时日志、链路、服务三页的结论一律用快照
 func NewInsightHandler(builder insight.Builder, window InsightWindowFetcher) *InsightHandler {
 	return &InsightHandler{builder: builder, now: time.Now, window: window}
 }
@@ -69,7 +69,7 @@ func snapshotSpan(scope string) time.Duration {
 	switch scope {
 	case insight.ScopeLogs:
 		return logmodel.SummaryWindow
-	case insight.ScopeTraces:
+	case insight.ScopeTraces, insight.ScopeServices, insight.ScopeMap, insight.ScopeService:
 		return apm.SnapshotWindow
 	}
 	return 0

@@ -49,7 +49,7 @@ export default function ServiceDetailPage() {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(serviceDetailQuery(clusterId, ns, name, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`));
+  const insight = useQuery(insightQuery("service", clusterId, `${ns}/${name}`, true, uiRangeParams(range)));
   const detail = query.data;
   const status = detail?.service.status;
   const w = detail?.workload;

@@ -29,7 +29,7 @@ export default function ServicesPage() {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(serviceRowsQuery(clusterId, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("services", clusterId));
+  const insight = useQuery(insightQuery("services", clusterId, "", true, uiRangeParams(range)));
   const [ns, setNs] = useState("");
   const total = query.data?.items.length ?? 0;
   return (

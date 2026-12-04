@@ -6082,12 +6082,13 @@ paths:
   /api/v2/insights/services:
     get:
       operationId: getServicesInsight
-      summary: 服务列表顶上那句结论（几个不正常、最要紧的是谁；都正常时说最忙与最慢的）
+      summary: 服务列表顶上那句结论（几个不正常、最要紧的是谁；都正常时说最忙与最慢的；与列表同一个时间窗，标题带 span）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/InsightSince'
       responses:
         '200':
           description: 成功
@@ -6110,7 +6111,7 @@ paths:
   /api/v2/insights/service:
     get:
       operationId: getServiceInsight
-      summary: 服务详情顶上那句结论（自己慢还是被下游拖累、时间花在哪、Pod 有没有没就绪的）
+      summary: 服务详情顶上那句结论（自己慢还是被下游拖累、时间花在哪、Pod 有没有没就绪的；与详情同一个时间窗，标题带 span）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -6122,6 +6123,7 @@ paths:
         description: namespace/name（链路数据里的服务名）
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/InsightSince'
       responses:
         '200':
           description: 成功
@@ -6144,12 +6146,13 @@ paths:
   /api/v2/insights/map:
     get:
       operationId: getMapInsight
-      summary: 依赖图顶上那句结论（哪些服务自己出了问题；都正常时说最忙的一条调用）
+      summary: 依赖图顶上那句结论（哪些服务自己出了问题；都正常时说最忙的一条调用；与图同一个时间窗，标题带 span）
       x-permission: apm.summary.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/InsightSince'
       responses:
         '200':
           description: 成功
@@ -6944,7 +6947,7 @@ components:
     InsightSince:
       name: since
       in: query
-      description: 顶栏的相对时间窗（如 6h、7d）。日志与链路的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照。结论句说的那段时间在标题的 span 参数里（秒）
+      description: 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照。结论句说的那段时间在标题的 span 参数里（秒）
       schema:
         type: string
     ErrorFingerprint:
@@ -15707,7 +15710,7 @@ components:
         params:
           type: object
           additionalProperties: true
-          description: 字符串或数字；单位由代码的模板定。span 是这句话说的那段时间（秒），日志与链路两页在标题里给
+          description: 字符串或数字；单位由代码的模板定。span 是这句话说的那段时间（秒），跟顶栏时间的几页（日志、链路、服务、依赖图）在标题里给
     InsightCode:
       type: string
       enum:

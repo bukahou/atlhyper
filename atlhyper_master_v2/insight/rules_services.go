@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 )
 
 // ServicesSource 服务三页的数据：就是这三页自己显示的视图（结论与页面同一份数，不会说岔）
@@ -15,16 +16,17 @@ type ServicesSource interface {
 
 func bad(st model.ViewStatus) bool { return st.Tone == model.ToneCrit || st.Tone == model.ToneWarn }
 
-// buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的
+// buildServices 服务列表：几个不正常、最要紧的是谁；都正常时说最忙与最慢的。
+// 网关按页面的时间窗现查过时（req.APM）与页面同一份数，否则用快照（apm.SnapshotWindow）
 func buildServices(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
-	v, err := src.ListServiceRows(ctx, req.ClusterID, nil)
+	v, err := src.ListServiceRows(ctx, req.ClusterID, req.APM)
 	if err != nil {
 		return nil, err
 	}
 	if v == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return servicesInsight(v), nil
+	return withSpan(servicesInsight(v), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
 func servicesInsight(v *model.ServiceListView) *model.Insight {
@@ -90,14 +92,14 @@ func buildService(ctx context.Context, src ServicesSource, req Request) (*model.
 	if !ok || k.namespace == "" {
 		return nil, ErrNotFound
 	}
-	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, nil)
+	d, err := src.GetServiceDetail(ctx, req.ClusterID, k.namespace, k.name, req.APM)
 	if err != nil {
 		return nil, err
 	}
 	if d == nil {
 		return nil, ErrNotFound
 	}
-	return serviceInsight(d), nil
+	return withSpan(serviceInsight(d), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
 func serviceInsight(d *model.ServiceDetailView) *model.Insight {
@@ -130,16 +132,16 @@ func serviceInsight(d *model.ServiceDetailView) *model.Insight {
 	return out
 }
 
-// buildMap 依赖图：哪些服务自己出了问题；都正常时说有几条调用、最忙的一条
+// buildMap 依赖图：哪些服务自己出了问题；都正常时说有几条调用、最忙的一条（时间窗同 buildServices）
 func buildMap(ctx context.Context, src ServicesSource, req Request) (*model.Insight, error) {
-	g, err := src.GetServiceMap(ctx, req.ClusterID, nil)
+	g, err := src.GetServiceMap(ctx, req.ClusterID, req.APM)
 	if err != nil {
 		return nil, err
 	}
 	if g == nil {
 		return nil, model.ErrSnapshotNotReady
 	}
-	return mapInsight(g), nil
+	return withSpan(mapInsight(g), windowSpan(req, req.APM != nil, apm.SnapshotWindow)), nil
 }
 
 func mapInsight(g *model.ServiceMapView) *model.Insight {
