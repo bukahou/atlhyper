@@ -78,7 +78,7 @@ export const capacityJa: typeof capacityZh = {
     confirmTitle: "{workload} のプランを作成",
     confirmBody: "作成してもすぐにはクラスターを変更しません。下の「ここから作成したプラン」で承認すると実行し、しばらく監視して、基準を満たさなければ元に戻します。",
     confirm: "作成",
-    notPlanable: "プランで変更できるのは今のところ Deployment だけです",
+    notPlanable: "この種類のオブジェクトはプランにできません",
     rest: "残り {fine} 個は適正、{noData} 個はデータ不足か要求なし",
     empty: "まだ計算していません。",
     nothing: "対応が必要なものはありません。要求と実際の使用量はほぼ一致しています。",

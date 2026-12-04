@@ -5244,7 +5244,7 @@ export interface components {
             suggestion: components["schemas"]["RightsizingSuggestion"] | null;
             /** @enum {string} */
             verdict: "tight" | "under" | "over" | "fine" | "no_request" | "no_data";
-            /** @description 能不能直接生成方案（方案目前只能改 Deployment） */
+            /** @description 能不能直接生成方案（对象是方案能改的类型：Deployment、StatefulSet、DaemonSet） */
             planable: boolean;
             /** @description 已有从容量页生成、还没结束的方案（待批准、执行、观察、改回去中）；没有 commands.read 的一律 false */
             planOpen: boolean;
@@ -10283,7 +10283,7 @@ export interface operations {
                     "application/json": components["schemas"]["ActionPlan"];
                 };
             };
-            /** @description 参数不对，或这个对象现在不能生成方案（方案目前只能改 Deployment） */
+            /** @description 参数不对，或这个对象不能生成方案（不是 Deployment、StatefulSet、DaemonSet） */
             400: {
                 headers: {
                     [name: string]: unknown;

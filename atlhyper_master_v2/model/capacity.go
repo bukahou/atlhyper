@@ -39,7 +39,7 @@ const (
 var (
 	// ErrCapacityNotFound 没有这个预测对象 / 这个工作负载没有建议
 	ErrCapacityNotFound = errors.New("没有这一项")
-	// ErrCapacityNotPlanable 这个对象现在还不能生成方案（方案目前只能改 Deployment）
+	// ErrCapacityNotPlanable 这个对象不能生成方案（类型不在方案能改的类型里）
 	ErrCapacityNotPlanable = errors.New("这个对象现在不能生成方案")
 )
 
@@ -203,7 +203,7 @@ type RightsizingItem struct {
 	Containers []RightsizingContainer `json:"containers"`
 	Suggestion *RightsizingSuggestion `json:"suggestion"`
 	Verdict    string                 `json:"verdict"`
-	// Planable 能不能直接生成方案（方案目前只能改 Deployment）
+	// Planable 能不能直接生成方案（对象类型在方案能改的类型里，见 PlanTargetKinds）
 	Planable bool `json:"planable"`
 	// PlanOpen 这一项已有从容量页生成、还没结束的方案（看不到方案的人一律 false）
 	PlanOpen  bool    `json:"planOpen"`
