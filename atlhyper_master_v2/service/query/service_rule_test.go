@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -68,5 +70,39 @@ func TestServiceListView_UntracedDedupByRule(t *testing.T) {
 	}
 	if len(v.Items) != 2 {
 		t.Errorf("链路里的服务照旧：%+v", v.Items)
+	}
+}
+
+// AIOps 按两种来源建服务实体（K8s Service 名、链路服务名）：名字不同时，服务的状态按对应规则把两个实体一起看
+func TestServiceStatus_ByServiceRule(t *testing.T) {
+	k8sKey := aiops.EntityKey("shop", "service", "gateway")
+	risks := map[string]*aiops.EntityRisk{k8sKey: {EntityKey: k8sKey, EntityType: "service", RFinal: 0.5, RiskLevel: "medium"}}
+	snap := renamedSnap()
+
+	v := serviceListView(snap, risks, nil)
+	for _, r := range v.Items {
+		if r.Name == "gateway-dev" && (r.Status.Tone != model.ToneWarn || r.Status.Code != model.ServiceAffected) {
+			t.Errorf("链路名那一行取到 K8s Service 实体的风险：%+v", r.Status)
+		}
+		if r.Name == "user-dev" && r.Status.Code != model.ServiceUnknown {
+			t.Errorf("对不上的照旧是 unknown：%+v", r.Status)
+		}
+	}
+	m := serviceMap(snap, risks)
+	for _, n := range m.Nodes {
+		if n.ID == "shop/gateway-dev" && n.Status.Code != model.ServiceAffected {
+			t.Errorf("依赖图节点同样：%+v", n.Status)
+		}
+	}
+	d := serviceDetail(snap, "c1", "shop", "gateway-dev", newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"))
+	if d == nil || d.Service.Status.Code != model.ServiceAffected {
+		t.Errorf("服务详情同样：%+v", d)
+	}
+
+	// 链路名实体自己有异常信号、风险更高时取它
+	traceKey := aiops.EntityKey("shop", "service", "gateway-dev")
+	risks[traceKey] = &aiops.EntityRisk{EntityKey: traceKey, EntityType: "service", RFinal: 0.7, RiskLevel: "high", Signals: []aiops.RiskSignal{{Metric: "apm_error_rate"}}}
+	if got := newServiceRiskIndex(snap, risks).of("shop", "gateway-dev"); got != risks[traceKey] {
+		t.Errorf("取风险最高的那个实体：%+v", got)
 	}
 }

@@ -67,10 +67,11 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	rows := make([]ranked, 0, len(snap.OTel.APMServices))
 	nsCount := map[string]int{}
+	riskOf := newServiceRiskIndex(snap, risks)
 	for i := range snap.OTel.APMServices {
 		a := &snap.OTel.APMServices[i]
 		key := a.Namespace + "/" + a.Name
-		risk := risks[aiops.EntityKey(a.Namespace, "service", a.Name)]
+		risk := riskOf.of(a.Namespace, a.Name)
 		row := serviceRow(a.Namespace, a.Name, a, series[key], servicePods(snap, a.Namespace, a.Name), risk)
 		r := ranked{row: row}
 		if risk != nil {
@@ -105,7 +106,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 	}
 	for _, s := range untracedServices(snap) {
 		ns, name := s.Summary.Namespace, s.Summary.Name
-		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, ns, name), risks[aiops.EntityKey(ns, "service", name)]))
+		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, ns, name), riskOf.of(ns, name)))
 	}
 	for ns, n := range nsCount {
 		out.Facets.Namespaces = append(out.Facets.Namespaces, model.NamespaceFacet{Name: ns, Count: n})

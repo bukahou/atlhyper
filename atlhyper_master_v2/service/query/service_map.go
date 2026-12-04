@@ -66,6 +66,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	}
 
 	status := map[string]model.ViewStatus{}
+	riskOf := newServiceRiskIndex(snap, risks)
 	for _, n := range topo.Nodes {
 		node := model.ServiceMapNode{ID: n.Id, Name: n.Name, Namespace: n.Namespace, RPS: n.RPS, ErrorPct: round2((1 - n.SuccessRate) * 100), P95Ms: n.P95Ms,
 			NodeNames: []string{}}
@@ -77,7 +78,7 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 			if edgeTier[n.Id] {
 				node.Tier = model.MapTierEdge
 			}
-			node.Status = ServiceStatus(risks[aiops.EntityKey(n.Namespace, "service", n.Name)])
+			node.Status = ServiceStatus(riskOf.of(n.Namespace, n.Name))
 			if i, ok := apmByID[n.Id]; ok {
 				node.P95Ms = snap.OTel.APMServices[i].P95Ms // 与服务列表同一个口径（15 分钟窗口）
 			}

@@ -27,11 +27,13 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 	snap = withAPMWindow(snap, win)
 	var risk *aiops.EntityRisk
 	if q.aiopsEngine != nil {
+		risks := map[string]*aiops.EntityRisk{}
 		for _, r := range q.aiopsEngine.GetEntityRisks(clusterID, "", 0) {
-			if r.EntityKey == aiops.EntityKey(namespace, "service", name) {
-				risk = r
+			if r.EntityType == "service" {
+				risks[r.EntityKey] = r
 			}
 		}
+		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk)
 	if out != nil && q.aiopsEngine != nil {
