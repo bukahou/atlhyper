@@ -42,7 +42,7 @@ export default function SloPage() {
       <PageHeader
         className="c12"
         title={s.title}
-        desc={`${s.desc}${window ? ` ${fill(s.window, { window: windowName })}` : ""}${note ? ` ${fill(note, { window: windowName })}` : ""}`}
+        desc={`${s.desc}${window ? ` ${fill(s.window, { window: windowName })}${note}` : ""}`}
       />
       <InsightLine query={insight} />
       <SloStats summary={query.data?.summary} failed={query.isError} />
