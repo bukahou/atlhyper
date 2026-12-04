@@ -26,13 +26,15 @@ type snapshotState struct {
 }
 
 type workloadState struct {
-	replicas  int32             // 期望副本数；DaemonSet 不比
-	scalable  bool              // 有副本数可比
-	images    map[string]string // 容器名 → 镜像
-	resources map[string]string // 容器名 → requests/limits 的签名
-	envCount  int
-	template  string // Pod 模板除 envFrom 外的签名（环境变量的值只进签名，不留原文）
-	envFrom   string // 各容器 envFrom 的签名
+	replicas    int32             // 期望副本数；DaemonSet 不比
+	scalable    bool              // 有副本数可比
+	images      map[string]string // 容器名 → 镜像
+	resources   map[string]string // 容器名 → requests/limits 的签名
+	envCount    int
+	envs        string // 各容器环境变量（名字与值）的签名：个数没变、值改了时用（值不留原文）
+	restartedAt string // 滚动重启时 kubectl / AtlHyper 写进 Pod 模板注解的时刻
+	template    string // Pod 模板除 envFrom 外的签名（环境变量的值只进签名，不留原文）
+	envFrom     string // 各容器 envFrom 的签名
 	// hasEnvFrom 有容器带 envFrom
 	hasEnvFrom bool
 }
@@ -104,6 +106,12 @@ func desiredReplicas(spec *int32, observed int32) int32 {
 func newWorkloadState(replicas int32, scalable bool, tpl cluster.PodTemplate) workloadState {
 	ws := workloadState{replicas: replicas, scalable: scalable, images: map[string]string{}, resources: map[string]string{}}
 	ws.template, ws.envFrom, ws.hasEnvFrom = templateSignatures(tpl)
+	ws.restartedAt = tpl.Annotations[restartedAtAnnotation]
+	envs := make([][]cluster.EnvVar, 0, len(tpl.Containers))
+	for _, c := range tpl.Containers {
+		envs = append(envs, c.Envs)
+	}
+	ws.envs = signature(envs)
 	for _, c := range tpl.Containers {
 		ws.images[c.Name] = c.Image
 		ws.resources[c.Name] = signature(struct {
@@ -114,6 +122,9 @@ func newWorkloadState(replicas int32, scalable bool, tpl cluster.PodTemplate) wo
 	}
 	return ws
 }
+
+// restartedAtAnnotation 滚动重启写进 Pod 模板的注解（kubectl rollout restart 与 Agent 的重启是同一个键）
+const restartedAtAnnotation = "kubectl.kubernetes.io/restartedAt"
 
 // templateSignatures Pod 模板除 envFrom 外的签名、envFrom 的签名、有没有 envFrom（不改传进来的模板）
 func templateSignatures(tpl cluster.PodTemplate) (template, envFrom string, has bool) {

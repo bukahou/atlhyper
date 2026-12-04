@@ -14,6 +14,18 @@ describe("changeText", () => {
     expect(r.sub).toEqual(["app 的镜像从 app:v1 换成 app:v2", "改了资源申请或上限", "环境变量从 3 个变成 4 个"]);
   });
 
+  it("镜像没变的发布也有说明：滚动重启、环境变量的值改了；什么都没认出来（含更早的记录）写明镜像没变", () => {
+    expect(changeText(item("rollout", { restarted: true }), resourcesZh).sub).toEqual(["滚动重启"]);
+    expect(changeText(item("rollout", { envChanged: true }), resourcesZh).sub).toEqual(["改了环境变量（个数没变）"]);
+    for (const text of [resourcesZh, resourcesJa]) {
+      const r = changeText(item("rollout", {}), text);
+      expect(r.sub).toHaveLength(1);
+      expect(r.sub[0]).toBe(text.change.otherSettings);
+    }
+    // 有操作人时说明仍在
+    expect(changeText(item("rollout", {}, { actor: "ops-a" }), resourcesZh).sub).toEqual([resourcesZh.change.otherSettings, "ops-a 操作"]);
+  });
+
   it("调副本：前后的数写进标题", () => {
     expect(changeText(item("scale", { replicas: { from: 2, to: 3 } }), resourcesZh).title).toBe("副本数从 2 调到 3");
   });

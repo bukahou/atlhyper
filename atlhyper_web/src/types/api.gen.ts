@@ -3422,6 +3422,10 @@ export interface components {
             }[];
             /** @description rollout：requests / limits 改过 */
             resourcesChanged?: boolean;
+            /** @description rollout：环境变量个数没变、名字或值改过（值不进记录） */
+            envChanged?: boolean;
+            /** @description rollout：滚动重启（Pod 模板上的 restartedAt 注解变了） */
+            restarted?: boolean;
             envCount?: components["schemas"]["ChangeIntPair"];
             replicas?: components["schemas"]["ChangeIntPair"];
             /** @description config_changed：configmap / secret */
