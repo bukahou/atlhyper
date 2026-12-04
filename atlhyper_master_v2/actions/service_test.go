@@ -350,6 +350,22 @@ func TestPlan_Level3AllowlistedRunsWithoutApproval(t *testing.T) {
 	if got := h.activity.kinds(); strings.Join(got, ",") != "plan_auto_executed/" || h.activity.list[0].Actor != actorSystem {
 		t.Errorf("自己执行要通知：%v", got)
 	}
+	// 指令历史记来源 ai，审计带上这条指令：两边对得上；下发通道仍是 web（写操作只开放给 web）
+	if len(h.cmds.reqs) != 1 || h.cmds.reqs[0].HistorySource != command.SourceAI || h.cmds.reqs[0].Source != command.SourceWeb {
+		t.Errorf("自己执行的指令：历史来源 ai、通道 web：%+v", h.cmds.reqs)
+	}
+	if h.audit.logs[0].CommandID == "" || h.audit.logs[0].CommandID != h.cmds.reqs[0].CommandID {
+		t.Errorf("审计要带上自己执行的那条指令：%q vs %+v", h.audit.logs[0].CommandID, h.cmds.reqs)
+	}
+}
+
+// 人批准的方案：指令历史照旧记 web（批准的人在指令与审计里）；它没达标时自动改回去也记 web
+func TestPlan_HumanApprovedKeepsWebHistory(t *testing.T) {
+	h := newHarness(t)
+	p := h.approveAndWait(t, h.propose(t, scaleChange(3)).ID)
+	if p.Status != model.PlanWatching || len(h.cmds.reqs) != 1 || h.cmds.reqs[0].HistorySource != "" {
+		t.Errorf("人批准的：历史来源跟通道走（空 = web）：%+v %+v", p, h.cmds.reqs)
+	}
 }
 
 func TestPlan_Level3OutsideAllowlistWaits(t *testing.T) {
