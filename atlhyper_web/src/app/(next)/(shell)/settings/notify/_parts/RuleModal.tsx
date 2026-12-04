@@ -92,6 +92,7 @@ export function RuleModal({ editing, onClose }: { editing: NotifyRule | null; on
         <Seg label={n.rules.enabled} value={draft.enabled ? "on" : "off"} onChange={(v) => setDraft({ ...draft, enabled: v === "on" })} options={[{ value: "on", label: t.ui.common.enabled }, { value: "off", label: t.ui.common.disabled }]} />
       </Field>
       {touched && problemText.length > 0 && <Note tone="crit">{problemText.join("；")}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

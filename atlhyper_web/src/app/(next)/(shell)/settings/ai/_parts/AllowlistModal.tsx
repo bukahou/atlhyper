@@ -83,6 +83,7 @@ export function AllowlistModal({ autonomy, level, onClose }: { autonomy: AIAuton
       <div>
         <Btn small icon="plus" onClick={() => setRules([...rules, { change: "restart", targetKinds: ["Deployment"], namespaces: [] }])}>{m.add}</Btn>
       </div>
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

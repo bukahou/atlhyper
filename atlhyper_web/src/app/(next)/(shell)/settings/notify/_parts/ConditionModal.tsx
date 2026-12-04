@@ -127,6 +127,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
       </div>
       <ConditionPreviewLine input={{ ...draft, threshold: Number(thresholdText) }} />
       <Note>{m.note}</Note>
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

@@ -114,6 +114,7 @@ function ConfigForm({ list, clusterId, onClose }: { list: ProbeConfigList; clust
         <input className="input" type="number" min={o.failAfterMin} max={o.failAfterMax} step={1} inputMode="numeric" value={draft.failAfter} onChange={(e) => setDraft({ ...draft, failAfter: e.target.value })} aria-label={m.failAfter} />
       </Field>
       {failure && <Note tone="crit">{failure}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }

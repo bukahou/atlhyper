@@ -121,6 +121,7 @@ export function BudgetModal({ budget, providers, autonomy, onClose }: { budget: 
         </select>
       </Field>
       {touched && problemText.length > 0 && <Note tone="crit">{[...new Set(problemText)].join("；")}</Note>}
+      <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>
   );
 }
