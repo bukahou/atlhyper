@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -35,7 +36,7 @@ func (h *IncidentOwnerHandler) Claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, err := h.flow.Claim(r.Context(), id, user)
-	h.reply(w, owner, err)
+	h.reply(w, mineFor(owner, user), err)
 }
 
 // Handoff POST /api/v2/aiops/incidents/{id}/handoff {"toUserId": 3, "note": "…"}
@@ -55,7 +56,7 @@ func (h *IncidentOwnerHandler) Handoff(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	owner, err := h.flow.Handoff(r.Context(), id, user, *body.ToUserID, body.Note)
-	h.reply(w, owner, err)
+	h.reply(w, mineFor(owner, user), err)
 }
 
 // Release POST /api/v2/aiops/incidents/{id}/release
@@ -68,11 +69,12 @@ func (h *IncidentOwnerHandler) Release(w http.ResponseWriter, r *http.Request) {
 	h.reply(w, nil, err)
 }
 
-// Assignable GET /api/v2/users/assignable：能接手事件的人（只给 id 与显示名）
+// Assignable GET /api/v2/users/assignable：能接手事件的人（只给 id 与显示名；不含请求的人自己）
 func (h *IncidentOwnerHandler) Assignable(w http.ResponseWriter, r *http.Request) {
 	out := AssigneeList{Users: []incidentflow.Assignee{}}
 	if h.flow != nil {
-		users, err := h.flow.Assignable(r.Context())
+		self, _ := middleware.GetUserID(r.Context())
+		users, err := h.flow.Assignable(r.Context(), self)
 		if err != nil {
 			WriteError(w, http.StatusInternalServerError, "读取用户失败")
 			return
@@ -98,6 +100,16 @@ func (h *IncidentOwnerHandler) prepare(w http.ResponseWriter, r *http.Request) (
 		return "", 0, false
 	}
 	return id, user, true
+}
+
+// mineFor 处理人是不是这次操作的人（认领后是自己，转交后是别人）
+func mineFor(owner *aiops.IncidentOwner, user int64) *aiops.IncidentOwner {
+	if owner == nil {
+		return nil
+	}
+	o := *owner
+	o.Mine = o.UserID == user
+	return &o
 }
 
 // OwnerReply 认领 / 转交 / 放手后的处理人（放手后为 null）

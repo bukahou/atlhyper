@@ -6,7 +6,7 @@ package aiops
 func (inc *Incident) WithoutOperators() *Incident {
 	cp := *inc
 	if inc.Owner != nil {
-		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt}
+		cp.Owner = &IncidentOwner{ClaimedAt: inc.Owner.ClaimedAt, Mine: inc.Owner.Mine} // 「是不是你」不带别人的名字
 	}
 	if inc.PlanRecovery != nil {
 		cp.PlanRecovery = &IncidentPlanRecovery{Plans: inc.PlanRecovery.Plans, ApprovedBy: []string{}, Auto: inc.PlanRecovery.Auto}
@@ -39,5 +39,23 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 			cp.TimelineView[i] = it
 		}
 	}
+	return &cp
+}
+
+// ForViewer 按看的人填处理人的 Mine 的副本（处理人复制一份；不改原对象）
+func (inc *Incident) ForViewer(userID int64) *Incident {
+	cp := *inc
+	if inc.Owner != nil {
+		o := *inc.Owner
+		o.Mine = userID != 0 && o.UserID == userID
+		cp.Owner = &o
+	}
+	return &cp
+}
+
+// ForViewer 详情按看的人填处理人的 Mine 的副本
+func (d *IncidentDetail) ForViewer(userID int64) *IncidentDetail {
+	cp := *d
+	cp.Incident = *d.Incident.ForViewer(userID)
 	return &cp
 }

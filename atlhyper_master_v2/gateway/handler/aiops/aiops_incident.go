@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -137,7 +138,8 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	out := ScaleIncidentDetail(detail)
+	viewer, _ := middleware.GetUserID(r.Context())
+	out := ScaleIncidentDetail(detail).ForViewer(viewer)
 	if !handler.CanSeeOperators(r) {
 		out = out.WithoutOperators()
 	}
@@ -190,15 +192,18 @@ func parsePeriod(period string) time.Time {
 	return now.AddDate(0, 0, -7)
 }
 
-// withoutOperatorsUnless 看不到「谁做的」的人，列表里的处理人只留认领时间
+// withoutOperatorsUnless 按看的人填处理人是不是自己；看不到「谁做的」的人，列表里的处理人只留认领时间
 func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
-	if handler.CanSeeOperators(r) {
-		return list
-	}
+	viewer, _ := middleware.GetUserID(r.Context())
+	seeOperators := handler.CanSeeOperators(r)
 	out := make([]*aiops.Incident, len(list))
 	for i, inc := range list {
-		if inc != nil {
-			out[i] = inc.WithoutOperators()
+		if inc == nil {
+			continue
+		}
+		out[i] = inc.ForViewer(viewer)
+		if !seeOperators {
+			out[i] = out[i].WithoutOperators()
 		}
 	}
 	return out

@@ -2,7 +2,7 @@
 
 /**
  * 处理人：谁在处理（没人认领时写「没人认领」，恢复了的写按方案恢复或自己恢复的）；进行中的事件可以「我来处理」「转交」「放手」（要 incident.manage）。
- * 转交时从后端给的「能接手的人」里选，可留言。
+ * 转交时从后端给的「能接手的人」里选（不含自己），可留言；已经是自己在处理时不再给「我来处理」。
  */
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -61,7 +61,10 @@ export function OwnerBar({
       {/* 只有进行中的事件能认领、转交、放手；关闭后处理人保留。没有 incident.manage 时显示带锁的按钮 */}
       {active && manage && (
         <span className="row wrap owner-acts">
-          <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>
+          {/* 已经是自己在处理时不再给「我来处理」（后端按请求填 owner.mine） */}
+          {!owner?.mine && (
+            <Btn small variant={owner ? "" : "primary"} disabled={m.isPending} onClick={() => m.mutate({ kind: "claim" }, { onSuccess: () => toast(s.claimed), onError: fail })}>{s.claim}</Btn>
+          )}
           <Btn small disabled={m.isPending} onClick={() => setHanding(true)}>{s.handoff}</Btn>
           {owner && <Btn small disabled={m.isPending} onClick={() => m.mutate({ kind: "release" }, { onSuccess: () => toast(s.released), onError: fail })}>{s.release}</Btn>}
         </span>

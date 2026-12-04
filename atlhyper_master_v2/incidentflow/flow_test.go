@@ -112,8 +112,13 @@ func TestFlow(t *testing.T) {
 		t.Errorf("通知监听者：%+v", published)
 	}
 
-	list, err := s.Assignable(ctx)
+	list, err := s.Assignable(ctx, 0)
 	if err != nil || len(list) != 2 {
 		t.Errorf("能接手的人（有权限且在用）：%+v %v", list, err)
+	}
+	// 转交的人选里没有自己
+	list, err = s.Assignable(ctx, alice)
+	if err != nil || len(list) != 1 || list[0].ID == alice {
+		t.Errorf("不含自己：%+v %v", list, err)
 	}
 }

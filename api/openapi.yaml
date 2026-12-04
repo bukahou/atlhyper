@@ -3534,7 +3534,7 @@ paths:
   /api/v2/users/assignable:
     get:
       operationId: listAssignableUsers
-      summary: 能接手事件的人（只给 id 与显示名）
+      summary: 能接手事件的人（只给 id 与显示名；不含请求的人自己）
       x-permission: incident.manage
       responses:
         '200':
@@ -8676,7 +8676,7 @@ components:
     AIOpsIncidentOwner:
       type: object
       additionalProperties: false
-      required: [userId, name, claimedAt]
+      required: [userId, name, claimedAt, mine]
       properties:
         userId:
           type: integer
@@ -8684,6 +8684,9 @@ components:
           type: string
         claimedAt:
           type: string
+        mine:
+          type: boolean
+          description: 处理人是不是这次请求的人（是的话页面不再给「我来处理」）
     AIOpsIncidentStats:
       type: object
       additionalProperties: false
@@ -10178,7 +10181,7 @@ components:
           nullable: true
           description: 现在的处理人；放手后为 null
           additionalProperties: false
-          required: [userId, name, claimedAt]
+          required: [userId, name, claimedAt, mine]
           properties:
             userId:
               type: integer
@@ -10188,6 +10191,9 @@ components:
             claimedAt:
               type: string
               format: date-time
+            mine:
+              type: boolean
+              description: 处理人是不是这次操作的人
     AssigneeList:
       type: object
       additionalProperties: false

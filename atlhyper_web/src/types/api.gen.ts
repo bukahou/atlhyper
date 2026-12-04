@@ -1685,7 +1685,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 能接手事件的人（只给 id 与显示名） */
+        /** 能接手事件的人（只给 id 与显示名；不含请求的人自己） */
         get: operations["listAssignableUsers"];
         put?: never;
         post?: never;
@@ -3974,6 +3974,8 @@ export interface components {
             userId: number;
             name: string;
             claimedAt: string;
+            /** @description 处理人是不是这次请求的人（是的话页面不再给「我来处理」） */
+            mine: boolean;
         };
         AIOpsIncidentStats: {
             totalIncidents: number;
@@ -4663,6 +4665,8 @@ export interface components {
                 name: string;
                 /** Format: date-time */
                 claimedAt: string;
+                /** @description 处理人是不是这次操作的人 */
+                mine: boolean;
             } | null;
         };
         AssigneeList: {
