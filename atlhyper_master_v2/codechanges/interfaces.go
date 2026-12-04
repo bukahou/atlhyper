@@ -23,7 +23,9 @@ type CodeChanges interface {
 // Query 哪个服务、哪段时间（[From, To]，最长 MaxWindow；发布往前多找 Lookback）
 type Query struct {
 	ClusterID, Namespace, Service string
-	From, To                      time.Time
+	// Workload 按工作负载问（实体键 namespace/类型/名字，变更时间线里的发布给它）；给了时不用 Namespace、Service
+	Workload string
+	From, To time.Time
 	// ReleaseOnly 只看 [From, To] 里的发布（不往前多找、标签里没有提交号时不退回按时间）：变更时间线里看某一次发布带进来的提交
 	ReleaseOnly bool
 }

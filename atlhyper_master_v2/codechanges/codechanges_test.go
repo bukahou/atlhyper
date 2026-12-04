@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	modelv3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -207,5 +208,52 @@ func TestChanges_CompareErrorFallsBackToTimeWindow(t *testing.T) {
 	got, _ = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
 	if got.Method != model.CodeNone || got.Reason != model.CodeGitHubFailed {
 		t.Errorf("只看这次发布、GitHub 出错：%+v", got)
+	}
+}
+
+// 副本为 0（Pod 都没了）：按服务名对应规则照样认出工作负载，找得到这次发布，不说成「标签里没有提交号」
+func TestChanges_ReleaseOnlyScaledToZero(t *testing.T) {
+	s, _, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
+	snap := s.snapshots.(fakeSnaps).snap
+	snap.Pods = nil
+	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop"}}}
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	got, err := s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if err != nil || got.Method != model.CodeByRelease || len(got.Releases) != 1 {
+		t.Errorf("副本为 0 也按发布列：%+v %v", got, err)
+	}
+}
+
+// 变更时间线按工作负载问：仓库按服务名对应规则反查（映射里写的是链路名 web-dev），发布直接按这个工作负载找
+func TestChanges_ByWorkload(t *testing.T) {
+	s, _, _ := setup(rollout("2026-12-03T04:00:00Z", "team/web:dev-aaaaaaa", "team/web:dev-bbbbbbb"))
+	s.repos = fakeRepos{{Repo: "team/web", Namespace: "shop", Service: "web-dev"}}
+	snap := s.snapshots.(fakeSnaps).snap
+	snap.Deployments = []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop"}}}
+	snap.OTel = &cluster.OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "web-dev", Workload: "web"}}}
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	q := Query{ClusterID: "c1", Workload: "shop/deployment/web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true}
+	got, err := s.Changes(context.Background(), q)
+	if err != nil || got.Repo != "team/web" || got.Method != model.CodeByRelease || len(got.Releases) != 1 {
+		t.Errorf("按工作负载：%+v %v", got, err)
+	}
+	if _, err := s.Changes(context.Background(), Query{ClusterID: "c1", Workload: "shop/pod/web-1", From: q.From, To: q.To}); !errors.Is(err, ErrInvalidQuery) {
+		t.Errorf("工作负载只认 Deployment / StatefulSet / DaemonSet：%v", err)
+	}
+}
+
+// 只看某次发布时原因要说对：认不出工作负载、这段时间没有发布记录，与标签里没有提交号是三回事
+func TestChanges_ReleaseOnlyReasons(t *testing.T) {
+	at := time.Date(2026, 12, 3, 4, 0, 0, 0, time.UTC)
+	s, _, _ := setup()
+	s.snapshots = fakeSnaps{&cluster.ClusterSnapshot{}}
+	got, _ := s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if got.Method != model.CodeNone || got.Reason != model.CodeNoWorkload {
+		t.Errorf("认不出工作负载：%+v", got)
+	}
+	s, _, _ = setup()
+	got, _ = s.Changes(context.Background(), Query{ClusterID: "c1", Namespace: "shop", Service: "web", From: at.Add(-time.Second), To: at.Add(time.Second), ReleaseOnly: true})
+	if got.Method != model.CodeNone || got.Reason != model.CodeNoRelease {
+		t.Errorf("这段时间没有发布记录：%+v", got)
 	}
 }

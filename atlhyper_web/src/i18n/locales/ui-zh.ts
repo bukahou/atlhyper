@@ -640,6 +640,8 @@ export const uiZh = {
       github_failed: "查 GitHub 没成功，稍后再看。",
       github_not_connected: "还没有连接 GitHub。",
       no_commit_in_tag: "这次发布的镜像标签里没有提交号，看不出带进来哪些提交。",
+      no_workload: "认不出这个服务的工作负载，找不到它的发布。",
+      no_release: "这段时间里没有找到这个工作负载的发布记录。",
     } as Record<string, string>,
     showCommits: "看带进来的提交",
   },

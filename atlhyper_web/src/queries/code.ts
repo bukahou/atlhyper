@@ -10,6 +10,6 @@ export function codeChangesQuery(clusterId: string, p: CodeChangesParams, enable
     queryKey: ["code-changes", clusterId, p],
     queryFn: ({ signal }) => getCodeChanges(clusterId, p, signal),
     staleTime: REFRESH.slow,
-    enabled: enabled && clusterId !== "" && p.service !== "",
+    enabled: enabled && clusterId !== "" && (!!p.service || !!p.workload),
   });
 }

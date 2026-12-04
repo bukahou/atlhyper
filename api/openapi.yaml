@@ -1702,21 +1702,26 @@ paths:
       - $ref: '#/components/parameters/ClusterId'
       - name: namespace
         in: query
-        required: true
         schema:
           type: string
+        description: 服务所在的命名空间（按服务问时必填）
       - name: service
         in: query
-        required: true
         schema:
           type: string
+        description: 服务名（链路名或 K8s Service 名，按服务名对应规则认工作负载与仓库）；与 workload 二选一
+      - name: workload
+        in: query
+        schema:
+          type: string
+        description: 按工作负载问：实体键 命名空间/deployment|statefulset|daemonset/名字（变更时间线里发布的 entity.key）；仓库按服务名对应规则反查。给了时不用 namespace、service
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - name: release_only
         in: query
         schema:
           type: boolean
-        description: 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列，reason 为 no_commit_in_tag）
+        description: 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列）；列不出来时 reason 分清 no_workload（认不出工作负载）、no_release（这段时间没有发布记录）、no_commit_in_tag（标签里没有提交号）
       responses:
         '200':
           description: 成功（列不出来时 method 为 none，reason 说明原因）
@@ -1725,7 +1730,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CodeChanges'
         '400':
-          description: 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值）
+          description: 参数不对（缺服务与工作负载、workload 写法不对、时间段超过 7 天、release_only 不是布尔值）
           content:
             application/json:
               schema:
@@ -15561,7 +15566,7 @@ components:
           description: release = 按发布前后镜像的提交号；time_window = 标签里没有提交号，按时间列出；none = 列不出来
         reason:
           type: string
-          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag]
+          enum: ["", no_repo, repo_not_readable, github_failed, github_not_connected, no_commit_in_tag, no_workload, no_release]
         from:
           type: string
         to:

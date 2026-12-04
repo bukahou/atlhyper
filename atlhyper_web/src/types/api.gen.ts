@@ -7193,7 +7193,7 @@ export interface components {
              */
             method: "release" | "time_window" | "none";
             /** @enum {string} */
-            reason: "" | "no_repo" | "repo_not_readable" | "github_failed" | "github_not_connected" | "no_commit_in_tag";
+            reason: "" | "no_repo" | "repo_not_readable" | "github_failed" | "github_not_connected" | "no_commit_in_tag" | "no_workload" | "no_release";
             from: string;
             to: string;
             /** @description 这段时间（往前多找 24 小时）里的发布，新的在前 */
@@ -10323,13 +10323,17 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                namespace: string;
-                service: string;
+                /** @description 服务所在的命名空间（按服务问时必填） */
+                namespace?: string;
+                /** @description 服务名（链路名或 K8s Service 名，按服务名对应规则认工作负载与仓库）；与 workload 二选一 */
+                service?: string;
+                /** @description 按工作负载问：实体键 命名空间/deployment|statefulset|daemonset/名字（变更时间线里发布的 entity.key）；仓库按服务名对应规则反查。给了时不用 namespace、service */
+                workload?: string;
                 /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
-                /** @description 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列，reason 为 no_commit_in_tag） */
+                /** @description 只看这段时间里的发布（不往前多找，标签里没有提交号时不按时间列）；列不出来时 reason 分清 no_workload（认不出工作负载）、no_release（这段时间没有发布记录）、no_commit_in_tag（标签里没有提交号） */
                 release_only?: boolean;
             };
             header?: never;
@@ -10347,7 +10351,7 @@ export interface operations {
                     "application/json": components["schemas"]["CodeChanges"];
                 };
             };
-            /** @description 参数不对（缺服务、时间段超过 7 天、release_only 不是布尔值） */
+            /** @description 参数不对（缺服务与工作负载、workload 写法不对、时间段超过 7 天、release_only 不是布尔值） */
             400: {
                 headers: {
                     [name: string]: unknown;

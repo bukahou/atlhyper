@@ -636,6 +636,8 @@ export const uiJa: UiTranslations = {
       github_failed: "GitHub の問い合わせに失敗しました。しばらくしてから確認してください。",
       github_not_connected: "GitHub がまだ接続されていません。",
       no_commit_in_tag: "このリリースのイメージのタグにコミット番号がないため、どのコミットが入ったか分かりません。",
+      no_workload: "このサービスのワークロードを特定できないため、リリースが見つかりません。",
+      no_release: "この期間にこのワークロードのリリース記録は見つかりませんでした。",
     } as Record<string, string>,
     showCommits: "入ったコミットを見る",
   },

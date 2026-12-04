@@ -55,6 +55,8 @@ const (
 	CodeGitHubFailed   = "github_failed"     // 查 GitHub 失败
 	CodeNoGitHub       = "github_not_connected"
 	CodeNoCommitInTag  = "no_commit_in_tag" // 只看某次发布时：镜像标签里没有提交号
+	CodeNoWorkload     = "no_workload"      // 只看某次发布时：认不出这个服务的工作负载
+	CodeNoRelease      = "no_release"       // 只看某次发布时：这段时间里没有这个工作负载的发布记录
 )
 
 // CodeChanges 一个服务在一段时间前后的代码改动
