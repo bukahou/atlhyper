@@ -26,8 +26,6 @@ const (
 	historyTTL = 10 * time.Minute
 	// historyWindow 「平时」往回看多久
 	historyWindow = 30 * 24 * time.Hour
-	// historyLimit 「平时」最多取这个服务最近几次调用（再按用途挑）
-	historyLimit = 200
 	// defaultCallLimit / maxCallLimit 「最近的调用」默认与最多几条
 	defaultCallLimit = 50
 	maxCallLimit     = 500
@@ -137,9 +135,20 @@ func (s *Service) Call(ctx context.Context, clusterID, traceID, spanID, service 
 	if err := s.query(ctx, clusterID, p, callTTL, &spans); err != nil {
 		return nil, err
 	}
+	f, err := factsOf(&spans)
+	if err != nil {
+		return nil, err
+	}
+	// 「平时」只取同一用途的（服务、命名空间、用途都相同），由 Agent 筛好；多取一次，这一次本身可能在里面
 	var history apm.GenAICallList
 	now := time.Now()
-	hp := command.QueryTracesParams{SubAction: command.TraceGenAICalls, Service: service, TimeWindow: window(now.Add(-historyWindow), now.Truncate(time.Hour)), Limit: historyLimit}
+	hp := command.QueryTracesParams{SubAction: command.TraceGenAICalls, Service: service, Namespace: f.use.Namespace,
+		TimeWindow: window(now.Add(-historyWindow), now.Truncate(time.Hour)), Limit: usualBasis + 1}
+	if f.use.Agent != "" {
+		hp.Agent = f.use.Agent
+	} else {
+		hp.Entry = f.use.Entry
+	}
 	if err := s.query(ctx, clusterID, hp, historyTTL, &history); err != nil {
 		return nil, err
 	}

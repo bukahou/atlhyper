@@ -98,3 +98,18 @@ func TestGenAIDailyQuery_TimeZone(t *testing.T) {
 		t.Errorf("没给时区按 UTC：%v", args)
 	}
 }
+
+// 只要一种用途的调用（「平时」按同一用途取，不先取最近 N 次再筛）：条件在按链路聚合之后，参数排在最后
+func TestBuildGenAICallsQuery_UseFilter(t *testing.T) {
+	q, args := buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Namespace: "voice", Agent: "haro.reply", Since: time.Hour})
+	if !strings.Contains(q, "HAVING rounds > 0 AND namespace = ? AND agentName = ?") {
+		t.Errorf("按命名空间与智能体名筛：%s", q[strings.Index(q, "HAVING"):])
+	}
+	if !reflect.DeepEqual(args, []any{"haro", "voice", "haro.reply"}) {
+		t.Errorf("参数顺序：%v", args)
+	}
+	q, args = buildGenAICallsQuery(repository.GenAIQueryOptions{Service: "haro", Entry: "POST /chat", Since: time.Hour})
+	if !strings.Contains(q, "HAVING rounds > 0 AND agentName = '' AND entrySpan = ?") || !reflect.DeepEqual(args, []any{"haro", "POST /chat"}) {
+		t.Errorf("没有智能体名时按入口段：%s %v", q[strings.Index(q, "HAVING"):], args)
+	}
+}

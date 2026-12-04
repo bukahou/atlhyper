@@ -326,3 +326,24 @@ func TestBuildUses_Instrumented(t *testing.T) {
 		t.Errorf("这段时间有调用：%v %q", busy.Instrumented, busy.Reason)
 	}
 }
+
+// 「平时」只取同一用途的调用：这一次的段先认出用途，再按服务、命名空间、用途去查，最多取够算平时的那几次
+func TestCall_HistoryOfSameUse(t *testing.T) {
+	h1 := row("h1", "atlhyper-controller", apm.GenAIAgentIncidentAnalysis, "", t0.Add(-time.Hour), 4, 3000, 0, 100, 8000)
+	h1.Namespace = "atlhyper"
+	src := &fakeSource{out: map[string]any{
+		command.TraceGenAICall:  callSpans(),
+		command.TraceGenAICalls: apm.GenAICallList{Calls: []apm.GenAICallRow{h1}},
+	}}
+	c, err := NewGenAIService(src).Call(context.Background(), "c1", "tr", "a", "atlhyper-controller")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := src.got[len(src.got)-1]
+	if h.SubAction != command.TraceGenAICalls || h.Service != "atlhyper-controller" || h.Namespace != "atlhyper" || h.Agent != apm.GenAIAgentIncidentAnalysis || h.Entry != "" || h.Limit != usualBasis+1 {
+		t.Errorf("按同一用途查平时：%+v", h)
+	}
+	if c.Usual == nil || c.Usual.Basis != 1 {
+		t.Errorf("平时：%+v", c.Usual)
+	}
+}

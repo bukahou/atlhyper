@@ -2,6 +2,7 @@ package command
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -155,6 +156,26 @@ func TestQueryTracesParams_TZ(t *testing.T) {
 		{QueryTracesParams{SubAction: TraceGenAIUses, TZ: "America/Argentina/Buenos_Aires"}, true},
 		{QueryTracesParams{SubAction: TraceGenAIUses, TZ: "Asia/Tokyo'); DROP"}, false},
 		{QueryTracesParams{SubAction: TraceListServices, TZ: "Asia/Tokyo"}, false},
+	} {
+		if err := c.p.Validate(); (err == nil) != c.ok {
+			t.Errorf("%+v：%v", c.p, err)
+		}
+	}
+}
+
+// genai_calls 可以只要一种用途的调用（agent 与 entry 二选一；别的子动作不认）
+func TestQueryTracesParams_UseFilter(t *testing.T) {
+	long := strings.Repeat("a", maxIDLength*2+1)
+	for _, c := range []struct {
+		p  QueryTracesParams
+		ok bool
+	}{
+		{QueryTracesParams{SubAction: TraceGenAICalls, Service: "s", Agent: "atlhyper.investigate"}, true},
+		{QueryTracesParams{SubAction: TraceGenAICalls, Service: "s", Entry: "POST /chat"}, true},
+		{QueryTracesParams{SubAction: TraceGenAICalls, Service: "s", Agent: "a", Entry: "b"}, false},
+		{QueryTracesParams{SubAction: TraceGenAICalls, Service: "s", Entry: long}, false},
+		{QueryTracesParams{SubAction: TraceListServices, Agent: "a"}, false},
+		{QueryTracesParams{SubAction: TraceGenAIUses, Entry: "b"}, false},
 	} {
 		if err := c.p.Validate(); (err == nil) != c.ok {
 			t.Errorf("%+v：%v", c.p, err)

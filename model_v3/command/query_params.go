@@ -72,6 +72,8 @@ const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
 	maxIDLength   = 128
+	// maxUseNameLength 大模型调用的用途名（智能体名、入口段名）最多多少字节
+	maxUseNameLength = 256
 	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
 	MaxCapacitySince = 8 * 24 * time.Hour
 
@@ -174,6 +176,10 @@ type QueryTracesParams struct {
 	TraceID string `json:"trace_id,omitempty"`
 	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
 	TZ string `json:"tz,omitempty"`
+	// Agent / Entry genai_calls：只要一种用途的调用（二选一）。Agent = invoke_agent 段的智能体名；
+	// Entry = 没有智能体名的调用里这个服务最早那一段的名字
+	Agent string `json:"agent,omitempty"`
+	Entry string `json:"entry,omitempty"`
 }
 
 // tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
@@ -222,6 +228,16 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
 		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
+	}
+	if p.Agent != "" || p.Entry != "" {
+		switch {
+		case action != TraceGenAICalls:
+			return fmt.Errorf("agent / entry 只给 %s", TraceGenAICalls)
+		case p.Agent != "" && p.Entry != "":
+			return errors.New("agent 与 entry 只能给一个")
+		case len(p.Agent) > maxUseNameLength || len(p.Entry) > maxUseNameLength:
+			return fmt.Errorf("agent / entry 不超过 %d 个字节", maxUseNameLength)
+		}
 	}
 	if action == TraceErrorGroups {
 		return p.validateErrorGroups()
