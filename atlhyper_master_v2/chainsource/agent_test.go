@@ -50,3 +50,18 @@ func TestAgentEvidenceReader(t *testing.T) {
 		t.Errorf("日志：%+v %v %+v", logs, err, lp)
 	}
 }
+
+// 一个服务在一段时间里的统计（方案判服务指标用）：与服务列表同一个子动作，按命名空间 + 链路名挑；这段时间里没有它的请求时为 nil
+func TestAgentEvidenceReader_ServiceStats(t *testing.T) {
+	q := &fakeQuerier{out: []apm.APMService{{Name: "api", Namespace: "other", P99Ms: 1}, {Name: "api", Namespace: "shop", P99Ms: 280, SpanCount: 500, ErrorCount: 5}}}
+	r := NewAgentEvidenceReader(q)
+	got, err := r.ServiceStats(context.Background(), "c1", "shop", "api", from, to)
+	p, _ := q.params.(command.QueryTracesParams)
+	if err != nil || got == nil || got.P99Ms != 280 || got.SpanCount != 500 || p.SubAction != command.TraceListServices ||
+		p.StartTime != "2026-12-04T05:00:00Z" || p.EndTime != "2026-12-04T05:30:00Z" || p.Validate() != nil {
+		t.Errorf("服务统计：%+v %v %+v", got, err, p)
+	}
+	if got, err := r.ServiceStats(context.Background(), "c1", "shop", "nope", from, to); got != nil || err != nil {
+		t.Errorf("没有它的请求：%+v %v", got, err)
+	}
+}

@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 方案列表（事件的「下一步」与容量页共用）：每个方案一行——改动、理由、四步进度（方案已生成 → 等你批准 → 执行 → 盯 N 分钟），
- * 结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
+ * 方案列表（事件的「下一步」与容量页共用）：每个方案一行——改动、理由、怎么算达标（后端给的条件逐条写成话）、
+ * 四步进度（方案已生成 → 等你批准 → 执行 → 执行后 / 滚动完成后盯 N 分钟），结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
+import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
 import { PlanArgo } from "./PlanArgo";
 import { PlanImpact } from "./PlanImpact";
 import { confirmRevertText, planNote } from "./plan-note";
@@ -43,9 +44,8 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
   const operate = can("cluster.operate");
 
   const row = (p: ActionPlan) => {
-    const minutes = Math.round(p.watchSeconds / 60);
     const at = STEP_OF[p.status] ?? 4;
-    const steps = [s.steps.proposed, s.steps.approve, s.steps.execute, fill(s.steps.watch, { m: minutes })];
+    const steps = [s.steps.proposed, s.steps.approve, s.steps.execute, watchText(p, s)];
     return (
       <div key={p.id} className="plan">
         <div className="plan-hd">
@@ -57,6 +57,19 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
+        {p.status !== "kept" && p.status !== "expired" && (
+          <details className="xs mut2">
+            <summary>{fill(s.criteriaTitle, { watch: watchText(p, s) })}</summary>
+            <ul>
+              {criteriaLines(p, s).map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+            {criteriaNotes(p, s).map((note, i) => (
+              <p key={i}>{note}</p>
+            ))}
+          </details>
+        )}
         {(() => {
           const note = planNote(p, s, now);
           return note ? <p className="xs mut2">{note}</p> : null;
@@ -125,7 +138,12 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           </p>
           {confirming.argo && <PlanArgo argo={confirming.argo} />}
           {confirming.impact && <PlanImpact impact={confirming.impact} />}
-          <p>{fill(s.confirmWatch, { m: Math.round(confirming.watchSeconds / 60), criteria: confirming.criteria.map((c) => s.criteria[c.metric] ?? c.metric).join("、") })}</p>
+          <p>{fill(s.confirmWatch, { watch: watchText(confirming, s), criteria: criteriaLines(confirming, s).join("、") })}</p>
+          {criteriaNotes(confirming, s).map((note, i) => (
+            <p key={i} className="mut2">
+              {note}
+            </p>
+          ))}
           <p className="mut2">{confirmRevertText(confirming, s)}</p>
           <p className="mut2">{t.ui.common.auditNote}</p>
         </ConfirmModal>

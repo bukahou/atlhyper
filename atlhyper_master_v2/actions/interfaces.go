@@ -9,8 +9,10 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -78,4 +80,26 @@ type PolicySource interface {
 // AuditWriter 自己执行时记审计（database.AuditRepository 满足）
 type AuditWriter interface {
 	Create(ctx context.Context, log *database.AuditLog) error
+}
+
+// IncidentSignalReader 事件里出过的信号（database.AIOpsIncidentRepository 满足）
+type IncidentSignalReader interface {
+	GetSignals(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentSignal, error)
+}
+
+// BaselineReader 实体的基线（aiops.Engine 满足）；没有时为 nil
+type BaselineReader interface {
+	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
+}
+
+// ServiceMetricsReader 一个服务（命名空间 + 链路名）在一段时间里的统计（经 Agent 现查；chainsource 满足）；这段时间里没有它的请求时为 nil
+type ServiceMetricsReader interface {
+	ServiceStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) (*apm.APMService, error)
+}
+
+// CriteriaSources 按事件推成功条件、期满时判服务指标要的数。都没接上时每个方案只有默认的两条（改内存的另加「不再被 OOM 杀」）
+type CriteriaSources struct {
+	Signals   IncidentSignalReader
+	Baselines BaselineReader
+	Services  ServiceMetricsReader
 }

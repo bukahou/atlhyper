@@ -1,0 +1,129 @@
+package actions
+
+import (
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
+)
+
+// serviceHarness 一个改内存的方案，事件里服务 db-api 出过延迟异常（平时 200 毫秒，上沿 260）；批准、执行完，进入观察
+func serviceHarness(t *testing.T, stats *apm.APMService) (*harness, *fakeServiceStats, *model.ActionPlan) {
+	t.Helper()
+	h := newHarness(t)
+	h.incidents.started = h.clock.Add(-time.Hour)
+	h.setSnap(tracedSnap(2, "", time.Time{}))
+	svc := &fakeServiceStats{stats: stats}
+	h.svc.SetCriteriaSources(CriteriaSources{
+		Signals:   fakeSignals{"inc-1": {{IncidentID: "inc-1", EntityKey: svcKey, Metric: "apm_high_p99_latency"}}},
+		Baselines: fakeBaselines{svcKey: baseline("apm_p99_latency", 200, 400, 500)},
+		Services:  svc,
+	})
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	if p.Status != model.PlanWatching || p.WatchFrom != model.WatchFromRolloutDone {
+		t.Fatalf("进入观察、从滚动完成起盯：%s %s", p.Status, p.WatchFrom)
+	}
+	return h, svc, p
+}
+
+func (h *harness) tickAt(at time.Time) {
+	h.clock = at
+	h.svc.tick()
+	h.svc.wg.Wait()
+}
+
+func countCode(p *model.ActionPlan, code string) int {
+	n := 0
+	for _, st := range p.Steps {
+		if st.Code == code {
+			n++
+		}
+	}
+	return n
+}
+
+// 先等滚动完成（记一步），从那一刻起盯 10 分钟；期满时按「滚动完成到期满」现查一次服务指标，回到平时范围 → 达标
+func TestPlan_ServiceCriteriaWatchFromRolloutDone(t *testing.T) {
+	h, svc, p := serviceHarness(t, &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 240, SpanCount: 500})
+	t0 := h.clock
+	h.setSnap(tracedSnapWith(1, "1Gi", "", time.Time{})) // 滚动中：一个新 Pod 还没起来
+	h.tickAt(t0.Add(time.Minute))
+	if got := h.get(t, p.ID); countCode(got, model.PlanCodeRolloutDone) != 0 || got.Status != model.PlanWatching {
+		t.Fatalf("还没滚动完：%s %+v", got.Status, got.Steps)
+	}
+	h.setSnap(tracedSnapWith(2, "1Gi", "", time.Time{}))
+	t1 := t0.Add(2 * time.Minute)
+	h.tickAt(t1)
+	if got := h.get(t, p.ID); countCode(got, model.PlanCodeRolloutDone) != 1 || got.Status != model.PlanWatching {
+		t.Fatalf("滚动完成记一步：%s %+v", got.Status, got.Steps)
+	}
+	h.tickAt(t1.Add(9 * time.Minute)) // 执行完已 11 分钟，但滚动完成才 9 分钟
+	if got := h.get(t, p.ID); got.Status != model.PlanWatching || len(svc.windows) != 0 {
+		t.Fatalf("滚动完成后还没满 10 分钟：%s，现查了 %d 次", got.Status, len(svc.windows))
+	}
+	h.tickAt(t1.Add(10 * time.Minute))
+	got := h.get(t, p.ID)
+	if got.Status != model.PlanSucceeded || lastCode(got) != model.PlanCodeCriteriaMet {
+		t.Fatalf("P99 240 ≤ 260：%s %q", got.Status, lastCode(got))
+	}
+	if len(svc.windows) != 1 || !svc.windows[0][0].Equal(t1) || !svc.windows[0][1].Equal(t1.Add(10*time.Minute)) {
+		t.Errorf("判定窗口 = 滚动完成到期满，只查一次：%v", svc.windows)
+	}
+}
+
+// 判定窗口里请求太少：记「数据不够」，不改回
+func TestPlan_ServiceCriteriaTooFewRequests(t *testing.T) {
+	h, _, p := serviceHarness(t, &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 900, SpanCount: 12})
+	h.setSnap(tracedSnapWith(2, "1Gi", "", time.Time{}))
+	t1 := h.clock.Add(time.Minute)
+	h.tickAt(t1)
+	before := len(h.cmds.reqs)
+	h.tickAt(t1.Add(10 * time.Minute))
+	got := h.get(t, p.ID)
+	if got.Status != model.PlanFailed || lastCode(got) != model.PlanCodeTooFewRequests || len(h.cmds.reqs) != before {
+		t.Errorf("数据不够、不改回：%s %q，下发 %d 条", got.Status, lastCode(got), len(h.cmds.reqs)-before)
+	}
+}
+
+// 期满没回到平时范围：自动改回
+func TestPlan_ServiceCriteriaNotMetRollsBack(t *testing.T) {
+	h, _, p := serviceHarness(t, &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 450, SpanCount: 500})
+	h.setSnap(tracedSnapWith(2, "1Gi", "", time.Time{}))
+	t1 := h.clock.Add(time.Minute)
+	h.tickAt(t1)
+	h.tickAt(t1.Add(10 * time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
+		t.Errorf("P99 450 > 260 → 改回：%s %q", got.Status, lastCode(got))
+	}
+}
+
+// 执行完成后 10 分钟一直没滚动完：按期满判，可用副本没达标 → 改回；没查服务指标
+func TestPlan_RolloutNeverDone(t *testing.T) {
+	h, svc, p := serviceHarness(t, &apm.APMService{Name: "db-api", Namespace: "data", P99Ms: 100, SpanCount: 500})
+	h.setSnap(tracedSnapWith(1, "1Gi", "", time.Time{}))
+	t0 := h.clock
+	h.tickAt(t0.Add(5 * time.Minute))
+	h.tickAt(t0.Add(10 * time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack || len(svc.windows) != 0 {
+		t.Errorf("一直没滚动完 → 改回、不查服务：%s，查了 %d 次", got.Status, len(svc.windows))
+	}
+}
+
+// 内存超限随时可判：执行完成后有容器因内存超限被终止 → 立刻改回（不等期满）
+func TestPlan_OOMKillFailsEarly(t *testing.T) {
+	h := newHarness(t)
+	h.incidents.started = h.clock.Add(-time.Hour)
+	h.setSnap(tracedSnap(2, "OOMKilled", h.clock.Add(-time.Minute)))
+	h.svc.SetCriteriaSources(CriteriaSources{Signals: fakeSignals{}, Baselines: fakeBaselines{}, Services: &fakeServiceStats{}})
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	if findCriterion(p, model.CriterionOOMKills) == nil {
+		t.Fatalf("要有「不再被 OOM 杀」：%+v", p.Criteria)
+	}
+	t0 := h.clock
+	h.setSnap(tracedSnapWith(2, "1Gi", "OOMKilled", t0.Add(30*time.Second)))
+	h.tickAt(t0.Add(time.Minute))
+	if got := h.get(t, p.ID); got.Status != model.PlanRolledBack {
+		t.Errorf("观察期内又被 OOM 杀 → 立刻改回：%s %q", got.Status, lastCode(got))
+	}
+}

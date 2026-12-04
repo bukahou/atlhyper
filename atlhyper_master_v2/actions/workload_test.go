@@ -61,28 +61,31 @@ func TestWorkloadKinds(t *testing.T) {
 	watch := time.Date(2026, 12, 4, 1, 0, 0, 0, time.UTC)
 	crit := defaultCriteria(sc)
 	// StatefulSet：只有 2 个副本换到新模板 → 期满不达标；而且观察期内有容器被终止过 → 提前不达标
-	if v := evaluate(snap, sc, crit, watch, false); v != verdictNotMet {
+	eval := func(c model.PlanChange, crit []model.PlanCriterion, due bool) (Outcome, bool) {
+		return evaluate(snap, c, crit, watch, due, nil)
+	}
+	if v, _ := eval(sc, crit, false); v != OutcomeNotMet {
 		t.Errorf("观察期内被终止过：提前不达标，实际 %v", v)
 	}
 	snap.Pods = nil
-	if v := evaluate(snap, sc, crit, watch, true); v != verdictNotMet {
+	if v, _ := eval(sc, crit, true); v != OutcomeNotMet {
 		t.Errorf("还有副本没换到新模板：不达标，实际 %v", v)
 	}
 	snap.StatefulSets[0].Summary.Updated = 3
-	if v := evaluate(snap, sc, crit, watch, true); v != verdictMet {
+	if v, _ := eval(sc, crit, true); v != OutcomeMet {
 		t.Errorf("全部换到新模板且可用：达标，实际 %v", v)
 	}
 	// DaemonSet 按「应调度 / 可用」判
 	ds := change(model.ChangeRestart, "DaemonSet")
-	if v := evaluate(snap, ds, defaultCriteria(ds), watch, true); v != verdictMet {
+	if v, _ := eval(ds, defaultCriteria(ds), true); v != OutcomeMet {
 		t.Errorf("DaemonSet 4/4 可用：达标，实际 %v", v)
 	}
 	snap.DaemonSets[0].Summary.NumberUnavailable = 1
-	if v := evaluate(snap, ds, defaultCriteria(ds), watch, true); v != verdictNotMet {
+	if v, _ := eval(ds, defaultCriteria(ds), true); v != OutcomeNotMet {
 		t.Errorf("DaemonSet 有不可用的：不达标，实际 %v", v)
 	}
-	if v := evaluate(snap, change(model.ChangeRestart, "Deployment"), crit, watch, true); v != verdictMissing {
-		t.Errorf("对象不在：%v", v)
+	if _, missing := eval(change(model.ChangeRestart, "Deployment"), crit, true); !missing {
+		t.Error("对象不在")
 	}
 	_ = modelv3.ParseCPU
 }

@@ -48,7 +48,13 @@ type PlanService struct {
 
 	// listeners 方案有了结果、3 档自己执行时通知谁（通知模块）；只在装配时登记
 	listeners []aiops.ActivityListener
+
+	// src 按事件推成功条件、期满时判服务指标要的数；只在装配时设
+	src CriteriaSources
 }
+
+// SetCriteriaSources 接上按事件推成功条件、判服务指标要的数。只在装配时调用（Start 之前）
+func (s *PlanService) SetCriteriaSources(src CriteriaSources) { s.src = src }
 
 // SubscribeActivity 登记一个监听者。只在装配时调用（Start 之前）
 func (s *PlanService) SubscribeActivity(fn aiops.ActivityListener) {
@@ -228,10 +234,17 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	}
 	now := s.now().UTC()
 	p.ID, p.Status, p.Reversible = id, model.PlanProposed, p.Change.Reversible()
-	if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
-		p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值；读不到快照时先按类型，批准时再按原值定
+	snap, err := s.snaps.GetSnapshot(p.ClusterID)
+	if err != nil {
+		snap = nil // 读不到快照：能不能改回按类型、条件只按事件信号推，批准时再按原值定
 	}
-	p.Criteria, p.WatchSeconds = defaultCriteria(p.Change), int(defaultWatch.Seconds())
+	if snap != nil {
+		p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
+	}
+	if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
+		return nil, err
+	}
+	p.WatchSeconds, p.WatchFrom = int(defaultWatch.Seconds()), model.WatchFromOf(p.Criteria)
 	row, err := toRow(p, now)
 	if err != nil {
 		return nil, err

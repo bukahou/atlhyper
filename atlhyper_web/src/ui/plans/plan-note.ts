@@ -22,6 +22,8 @@ const STEP_CODES: Record<StepCode, boolean> = {
   incident_closed: true,
   not_approved_in_time: true,
   superseded: true,
+  rollout_done: true,
+  too_few_requests: true,
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 

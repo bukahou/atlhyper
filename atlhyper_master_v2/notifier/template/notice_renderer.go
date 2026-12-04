@@ -85,6 +85,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案「%s」观察期满后一直读不到集群快照，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
 			return fmt.Sprintf("方案「%s」要改的对象已经不在了", plan)
+		case model.PlanCodeTooFewRequests:
+			return fmt.Sprintf("方案「%s」观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
 		}
 		return fmt.Sprintf("方案「%s」观察期满没达标，这次改动改不回去，需要人看", plan)
 	case aiops.ActivityPlanRolledBack:

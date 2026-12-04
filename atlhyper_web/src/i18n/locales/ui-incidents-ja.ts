@@ -96,7 +96,7 @@ export const incidentsJa: typeof incidentsZh = {
     others: "その他の方法（調査が挙げた、直接実行できない提案）",
     hint: "AtlHyper が提案する具体的な変更です。承認すると AtlHyper が実行してしばらく監視し、目標に届かなければ自動で元に戻します",
     none: "すぐ実行できる変更はまだありません。調査で具体的な変更が提案されると、ここに表示されます。",
-    steps: { proposed: "プランを作成", approve: "承認待ち", execute: "実行", watch: "{m} 分間監視" },
+    steps: { proposed: "プランを作成", approve: "承認待ち", execute: "実行" },
     status: {
       proposed: "承認待ち",
       executing: "実行中",
@@ -120,6 +120,8 @@ export const incidentsJa: typeof incidentsZh = {
       incident_closed: "インシデントが閉じたため、承認されなかったこのプランは無効になりました。",
       not_approved_in_time: "期限までに承認されなかったため、このプランは無効になりました。",
       superseded: "このインシデントに新しい調査結論が出たため、承認されていなかった以前のプランは無効になりました。",
+      rollout_done: "ロールアウトが完了しました。ここから監視します。",
+      too_few_requests: "判定期間のリクエストが少なく、レイテンシ / エラー率を判定できませんでした。元に戻していません。確認してください。",
     },
     change: {
       scale: "{target} のレプリカ数を {n} にする",
@@ -136,8 +138,21 @@ export const incidentsJa: typeof incidentsZh = {
     keep: "プランだけ残す",
     confirmTitle: "この変更を承認して実行しますか？",
     confirmWhat: "実行内容",
-    confirmWatch: "実行後 {m} 分間監視します。{criteria}であれば達成です。",
-    criteria: { "workload.available": "レプリカがすべて利用可能", "workload.restarts": "その間にコンテナが強制終了されていない" },
+    confirmWatch: "{watch}します。{criteria}であれば達成です。",
+    criteriaTitle: "達成の判定（{watch}）",
+    criteria: {
+      "workload.available": "レプリカがすべて利用可能",
+      "workload.restarts": "その間にコンテナが強制終了されていない",
+      "workload.oom_kills": "その間にメモリ上限超過で強制終了されたコンテナがない",
+      "service.p99_ms": "{service} の P99 レイテンシが普段の範囲に戻る（≤ {v} ミリ秒、普段は約 {base} ミリ秒）",
+      "service.error_rate": "{service} のエラー率が普段の範囲に戻る（≤ {v}、普段は約 {base}）",
+    },
+    minSamples: "判定期間のリクエストが {n} 件未満なら「データ不足」とし、元に戻さない",
+    criteriaNote: {
+      baseline_cold: "このサービスにはまだ普段の値がないため、今回はレイテンシ / エラー率を判定せず、レプリカと再起動だけを見ます",
+      no_service: "この対象に対応するサービスを特定できないため、今回はレイテンシ / エラー率を判定せず、レプリカと再起動だけを見ます",
+    },
+    watchFrom: { executed: "実行後 {m} 分間監視", rollout_done: "ロールアウト完了後 {m} 分間監視" },
     confirmRevert: "未達なら、承認した時点の元の値へ自動で戻します。",
     confirmNoRevert: "この変更は元に戻せません。未達なら失敗として記録するだけです。",
     irreversible: {

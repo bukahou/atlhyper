@@ -94,7 +94,7 @@ export const incidentsZh = {
     others: "其它办法（调查给的、没法直接执行的建议）",
     hint: "AtlHyper 给出的具体改动：批准后由它执行，盯一段时间，没达标会自动改回去",
     none: "还没有能直接执行的改动。调查给出具体改动后会出现在这里。",
-    steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行", watch: "盯 {m} 分钟" },
+    steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行" },
     status: {
       proposed: "等你批准",
       executing: "正在执行",
@@ -119,6 +119,8 @@ export const incidentsZh = {
       incident_closed: "事件已经关闭，这个方案没批准就作废了。",
       not_approved_in_time: "过了期限一直没人批准，这个方案作废了。",
       superseded: "这起事件有了新的调查结论，这个之前给的方案没批准就作废了。",
+      rollout_done: "滚动已完成，从这时起盯。",
+      too_few_requests: "判定窗口里请求太少，没法判延迟 / 错误率；没有改回，请人看一眼。",
     } as Record<string, string>,
     change: {
       scale: "把 {target} 的副本数改成 {n}",
@@ -135,8 +137,21 @@ export const incidentsZh = {
     keep: "只要方案",
     confirmTitle: "批准并执行这个改动？",
     confirmWhat: "会做什么",
-    confirmWatch: "执行后盯 {m} 分钟：{criteria}，才算达标。",
-    criteria: { "workload.available": "副本全部可用", "workload.restarts": "期间没有容器被终止" } as Record<string, string>,
+    confirmWatch: "{watch}：{criteria}，才算达标。",
+    criteriaTitle: "怎么算达标（{watch}）",
+    criteria: {
+      "workload.available": "副本全部可用",
+      "workload.restarts": "期间没有容器被终止",
+      "workload.oom_kills": "期间没有容器因内存超限被终止",
+      "service.p99_ms": "{service} 的 P99 延迟回到平时范围以内（≤ {v} 毫秒，平时约 {base} 毫秒）",
+      "service.error_rate": "{service} 的错误率回到平时范围以内（≤ {v}，平时约 {base}）",
+    } as Record<string, string>,
+    minSamples: "判定窗口里请求少于 {n} 个时记「数据不够」，不改回",
+    criteriaNote: {
+      baseline_cold: "这个服务还没有平时的数，延迟 / 错误率这次不判，只看副本与重启",
+      no_service: "认不出这个对象对应哪个服务，延迟 / 错误率这次不判，只看副本与重启",
+    } as Record<string, string>,
+    watchFrom: { executed: "执行后盯 {m} 分钟", rollout_done: "滚动完成后盯 {m} 分钟" } as Record<string, string>,
     confirmRevert: "没达标会自动改回批准那一刻的原值。",
     confirmNoRevert: "这个改动做了就改不回去，没达标只会记下失败。",
     irreversible: {

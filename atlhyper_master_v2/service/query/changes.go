@@ -149,6 +149,9 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
+			if st.Code == model.PlanCodeRolloutDone {
+				continue // 滚动完成那一步状态也是观察中：方案执行按执行完成那一步记
+			}
 			item.ID, item.Kind = "plan:"+st.PlanID+":executed", changes.KindPlanExecuted
 			if in.WithActor {
 				item.Actor = st.ApprovedBy

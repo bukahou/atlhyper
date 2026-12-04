@@ -1,4 +1,4 @@
-// Package chainsource 故障链证据经 Agent 取的几样数：接口统计、数据库语句统计、一段时间里的日志。
+// Package chainsource 经 Agent 取的几样数：接口统计、数据库语句统计、一段时间里的日志（故障链证据），一个服务一段时间的统计（方案判服务指标）。
 // 子动作与页面用的同一套（缓存也在同一个 agentquery.Runner 里），时间段由调用方给（故障链的时间轴）。
 package chainsource
 
@@ -57,4 +57,19 @@ func (r *AgentEvidenceReader) Logs(ctx context.Context, clusterID, namespace, se
 		return nil, err
 	}
 	return out.Logs, nil
+}
+
+// ServiceStats 一个服务（命名空间 + 链路里的名字）在这段时间的统计（与服务列表同一个子动作）；这段时间里没有它的请求时为 nil
+func (r *AgentEvidenceReader) ServiceStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) (*apm.APMService, error) {
+	var out []apm.APMService
+	p := command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: window(from, to)}
+	if err := r.q.RunInto(ctx, clusterID, command.ActionQueryTraces, p, readerTTL, &out); err != nil {
+		return nil, err
+	}
+	for i := range out {
+		if out[i].Namespace == namespace && out[i].Name == service {
+			return &out[i], nil
+		}
+	}
+	return nil, nil
 }

@@ -4643,15 +4643,41 @@ export interface components {
             impact: components["schemas"]["PlanImpact"] | null;
             /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */
             criteria: {
                 /** @enum {string} */
-                metric: "workload.available" | "workload.restarts";
+                metric: "workload.available" | "workload.restarts" | "workload.oom_kills" | "service.p99_ms" | "service.error_rate";
                 entityKey: string;
                 /** @enum {string} */
                 op: "eq" | "lte" | "gte";
+                /** @description 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1 */
                 value: number;
+                /**
+                 * @description 条件是怎么来的：每个方案都有的 / 按事件里出过的信号加的 / 不挂事件、按改动加的
+                 * @enum {string}
+                 */
+                source: "default" | "incident" | "change";
+                /** @description 服务指标对的链路服务名；其余为空串 */
+                service: string;
+                /** @description 服务指标的平时值（AIOps 基线），value 是平时上沿；其余为 0 */
+                baseline: number;
+                /**
+                 * Format: int64
+                 * @description 服务指标的判定窗口里至少要多少个请求，少了记「数据不够」、不改回；其余为 0
+                 */
+                minSamples: number;
             }[];
             watchSeconds: number;
+            /**
+             * @description 观察从什么时候起算：执行完成，或（有服务指标条件时）滚动完成
+             * @enum {string}
+             */
+            watchFrom: "executed" | "rollout_done";
+            /**
+             * @description 为什么这次没有服务指标条件：事件里有延迟 / 错误率的信号，但服务还没有平时的数（baseline_cold）或认不出对应的服务（no_service）；没有说明为空串
+             * @enum {string}
+             */
+            criteriaNote: "" | "baseline_cold" | "no_service";
             /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
             /**
@@ -4677,7 +4703,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;

@@ -549,3 +549,39 @@ func TestMigrate_AIReportRequester(t *testing.T) {
 		}
 	}
 }
+
+// 第 33 版：方案记下条件的说明（为什么这次不判服务指标）。第 32 版的已有库（有一个方案）升级后为空串，新旧库都能写能读
+func TestMigrate_ActionPlanCriteriaNote(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 32); err != nil {
+		t.Fatalf("迁到第 32 版: %v", err)
+	}
+	insert := `INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+		VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, 'proposed', 'data/deployment/db', '2026-12-04T00:00:00Z', '2026-12-04T00:00:00Z')`
+	if _, err := existing.Exec(insert, "plan-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 32 版升级: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT criteria_note FROM action_plans WHERE id = 'plan-old'`); got != "" {
+		t.Errorf("旧方案应为空串：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 32 版的已有库": existing, "空库": fresh} {
+		if _, err := db.Exec(insert, "plan-new"); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if _, err := db.Exec(`UPDATE action_plans SET criteria_note = 'baseline_cold' WHERE id = 'plan-new'`); err != nil {
+			t.Errorf("%s：写不进：%v", name, err)
+		}
+	}
+}
