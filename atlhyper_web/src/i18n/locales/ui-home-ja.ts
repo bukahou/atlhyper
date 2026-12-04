@@ -14,7 +14,7 @@ export const homeJa: typeof homeZh = {
   askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
   askLocked: "質問するには AtlHyper との対話の権限が必要です",
   chain: { title: "障害はどう伝わったか", sub: "赤い点は各段で問題が始まった時刻", fromRoot: "発生源から最後の段まで" },
-  p95: { title: "全体 · P95 レイテンシ", sub: "直近 1 時間、入口のリクエスト数で加重", empty: "直近 1 時間の入口のレイテンシデータがありません。" },
+  p95: { title: "全体 · P95 レイテンシ", sub: "直近 1 時間、各入口のレイテンシ分布を合算して求めた P95", empty: "直近 1 時間の入口のレイテンシデータがありません。" },
   unavailable: "このクラスターにはまだデータがないため、ブリーフを作成できません。",
   kpi: { rps: "リクエスト数", error_rate: "エラー率", p95: "P95 レイテンシ", risk: "リスクスコア" },
   units: { percent: "%", score: "/ 100" },
