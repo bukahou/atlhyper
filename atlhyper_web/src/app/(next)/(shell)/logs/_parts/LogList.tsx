@@ -31,7 +31,7 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   const attrs = Object.entries(e.attributes ?? {});
   return (
     <>
-      <button type="button" className={`logrow${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
+      <button type="button" className={`logrow${open ? " open" : ""}${withDate ? " dated" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
         <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
         <Tag tone={lv.tone}>{s.levels[lv.key] ?? e.severity}</Tag>
         <span className="mono mut">{e.serviceName}</span>

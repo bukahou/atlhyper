@@ -9,7 +9,7 @@ export const sloJa: typeof sloZh = {
   desc: "外部向けの入口ごとに、ユーザーに約束したサービス品質と現在の達成度。",
   window: "集計ウィンドウ：{window}",
   windows: { "1h": "直近 1 時間", "6h": "直近 6 時間", "24h": "直近 24 時間", "3d": "直近 3 日", "7d": "直近 7 日" },
-  windowNote: { rounded: "SLO にはちょうどこの長さの集計ウィンドウがないため、{window}を表示しています。", custom: "選んだ期間はここでは使えません（SLO は現在までしか集計しません）。{window}を表示しています。" },
+  windowNote: { rounded: "（ちょうどこの長さの区分がないため、選んだ期間を含む最短の区分を使っています）", custom: "（選んだ期間はここでは使えません。SLO は現在までの区分でしか集計しません）" },
   stats: {
     passing: "達成",
     passingNote: "入口 {total} 個",

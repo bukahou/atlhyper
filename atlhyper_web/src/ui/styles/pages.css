@@ -221,6 +221,7 @@ button.facet{background:none;border:0;width:100%;text-align:left;font:inherit;co
 button.facet:hover span,.facet.on span{color:var(--fg)} .facet.on{background:var(--raised)}
 button.logrow{background:none;border:0;border-top:1px solid var(--line);color:inherit;font:inherit;cursor:pointer}
 .logrow{display:grid;grid-template-columns:104px 44px 104px minmax(0,1fr);align-items:center;gap:12px;padding:0 16px;min-height:36px;border-top:1px solid var(--line);font-size:12.5px}
+.logrow.dated{grid-template-columns:146px 44px 104px minmax(0,1fr)} /* 跨天的时间窗：时间前带月-日 */
 .logrow:hover,.logrow.open{background:var(--raised)}
 .logrow code{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg)}
 .logrow .tag{height:20px;padding:0 6px;font-size:11.5px}
@@ -230,7 +231,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .ruler{display:flex;justify-content:space-between;margin:0 80px 0 258px;padding:2px 16px 0 0;font:400 11px var(--f-mono);color:var(--fg3);border-bottom:1px solid var(--line)}
 .wfull{padding:8px 16px 16px;margin:0}
 .wfull > div{grid-template-columns:230px 1fr 64px;padding:3px 0}
-@media(max-width:900px){.logrow{grid-template-columns:76px 44px minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
+@media(max-width:900px){.logrow{grid-template-columns:76px 44px minmax(0,1fr)}.logrow.dated{grid-template-columns:130px 44px minmax(0,1fr)}.logrow > :nth-child(3){display:none}.logdetail{padding-left:16px}.ruler{display:none}}
 
 /* ---------- SLO ---------- */
 .subh{margin-top:14px;padding-top:22px;border-top:1px solid var(--line)}

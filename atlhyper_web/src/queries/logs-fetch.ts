@@ -75,6 +75,8 @@ export async function queryLogHistogram(
     points: histogram?.points,
     total: histogram?.total,
     levels: histogram?.levels,
+    services: histogram?.services,
+    namespaces: histogram?.namespaces,
   };
 }
 
