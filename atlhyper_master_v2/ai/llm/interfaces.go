@@ -24,6 +24,34 @@ type Request struct {
 	SystemPrompt string           // 系统提示词
 	Messages     []Message        // 历史消息
 	Tools        []ToolDefinition // Function Calling 定义
+	// ToolChoice 这一轮对调用工具的要求；零值 = 模型自己决定
+	ToolChoice ToolChoice
+}
+
+// ToolChoice 一轮对调用工具的要求。工具清单每轮照发（多轮工具往来中换清单会让之前各轮的思考块失效），只用它收窄这一轮能调什么。
+//
+// 契约：
+//   - ToolChoiceNone：这一轮不许调工具；
+//   - ToolChoiceRequired：这一轮只能调 Name（必须在 Tools 里），最多一次。厂商（或这个型号）能强制时适配层强制；
+//     不能强制时按「自动」发、尽量限成一次只调一个，由提示词说明要求；
+//   - 不论适配层能不能强制，调用方在这一轮都只执行 Name，别的调用不执行。
+type ToolChoice struct {
+	Mode ToolChoiceMode
+	Name string // Mode = ToolChoiceRequired 时：只能调的那个工具
+}
+
+// ToolChoiceMode 工具要求的种类
+type ToolChoiceMode string
+
+const (
+	ToolChoiceAuto     ToolChoiceMode = ""         // 模型自己决定调不调、调哪个
+	ToolChoiceNone     ToolChoiceMode = "none"     // 不许调工具
+	ToolChoiceRequired ToolChoiceMode = "required" // 只能调 Name 这一个
+)
+
+// RequireTool 这一轮只能调 name
+func RequireTool(name string) ToolChoice {
+	return ToolChoice{Mode: ToolChoiceRequired, Name: name}
 }
 
 // Message 消息

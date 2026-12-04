@@ -38,8 +38,48 @@ func TestEntityDetail_ServiceByK8sName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(out, `"entityKey":"shop/service/gateway-dev"`) {
+		if !strings.Contains(out, "shop/service/gateway-dev") {
 			t.Errorf("K8s 名应查到链路名实体：%s", out)
+		}
+		return
+	}
+	t.Fatal("没有 get_entity_detail 工具")
+}
+
+// 给模型看的实体风险：对象、指标、关系、等级都是能直接写进正文的说法；实体键只在注明「调工具时用」的那一处
+func TestEntityDetail_ReadableForModel(t *testing.T) {
+	pod := aiops.EntityKey("atlhyper-dev", "pod", "plan-sandbox-1")
+	node := aiops.EntityKey("", "node", "desk-zero")
+	risks := fakeEntityRisks{pod: {
+		EntityRisk: aiops.EntityRisk{EntityKey: pod, EntityType: "pod", Namespace: "atlhyper-dev", Name: "plan-sandbox-1", RFinal: 0.74, RiskLevel: "high"},
+		Metrics: []*aiops.AnomalyResult{
+			{EntityKey: pod, MetricName: "container_anomaly", IsAnomaly: true, Detail: "容器 web: CrashLoopBackOff"},
+			{EntityKey: pod, MetricName: "critical_event", IsAnomaly: true, Detail: "BackOff: Back-off restarting failed container"},
+			{EntityKey: pod, MetricName: "restart_count", IsAnomaly: true, CurrentValue: 13, Baseline: 0, Deviation: aiops.MaxDeviation},
+		},
+		CausalTree:  []*aiops.CausalTreeNode{{EntityKey: node, EntityType: "node", RFinal: 0.1, EdgeType: "runs_on", Direction: "upstream"}},
+		Propagation: []*aiops.PropagationPath{{From: node, To: pod, EdgeType: "runs_on", Contribution: 0.05}},
+	}}
+	for _, tl := range aiopsTools(Deps{AIOps: risks}) {
+		if tl.Name() != "get_entity_detail" {
+			continue
+		}
+		out, err := tl.Call(context.Background(), "c1", func(string) bool { return true }, []byte(`{"entity_type":"pod","entity_name":"plan-sandbox-1","namespace":"atlhyper-dev"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"Pod atlhyper-dev/plan-sandbox-1", "风险分 74", "高", "容器异常", "K8s 事件", "重启次数", "节点 desk-zero", "运行在", "上游"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("缺「%s」：\n%s", want, out)
+			}
+		}
+		for _, internal := range []string{"rFinal", "container_anomaly", "critical_event", "restart_count", "runs_on", "upstream", "_cluster/", "riskLevel", "\"high\""} {
+			if strings.Contains(out, internal) {
+				t.Errorf("给人读的部分出现内部写法「%s」：\n%s", internal, out)
+			}
+		}
+		if strings.Count(out, pod) != 1 {
+			t.Errorf("实体键只在「调工具时用」那一处出现：\n%s", out)
 		}
 		return
 	}

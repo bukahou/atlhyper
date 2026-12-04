@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"testing"
@@ -85,7 +86,7 @@ func TestRunAnalysis_TextWithoutReportFails(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	reports := &captureReportRepo{}
 	e := NewEnricher(repo, reports, &textOnlyAIService{newMockAIService(`{}`)})
-	err := e.runAnalysis(context.Background(), "inc-test-001", "manual")
+	err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: "manual"})
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
 		t.Errorf("应记没交报告：%v", err)
 	}
@@ -181,5 +182,15 @@ func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
 		if box.take() != nil {
 			t.Errorf("%s：不合格的报告不该收下", name)
 		}
+	}
+}
+
+// 字数超了：退回的话给出留了余量的目标字数（模型数不准字数，只说「改短」常常改完还超、反复重交）
+func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
+	raw := strings.Replace(goodReport, "比 checkout 早 1 分钟", strings.Repeat("长", maxBasis+40), 1)
+	_, err := newReportTool(&reportBox{}).Call(context.Background(), "c1", allowAll, []byte(raw))
+	issues := toolkit.Issues(err)
+	if len(issues) != 1 || !strings.Contains(issues[0].Detail, fmt.Sprintf("删到 %d 字以内", maxBasis*4/5)) {
+		t.Errorf("退回的话：%+v", issues)
 	}
 }

@@ -125,6 +125,20 @@ func (s *ClusterSnapshot) TracedServiceNames() map[string]string {
 	return out
 }
 
+// TracedNamesOf 这个工作负载在链路里的服务名（对应规则的反向：按 ResolveService 认到它的那些链路名，排好序）；认不出时为空。
+// 方案按它找改动对象的服务指标
+func (s *ClusterSnapshot) TracedNamesOf(namespace, kind, workload string) []string {
+	want := ServiceTarget{Kind: kind, Workload: workload}.WorkloadKey()
+	var out []string
+	for name, k := range s.indexTraced(namespace, s.tracedRecency(namespace)).workload {
+		if k == want {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // tracedIndex 一个命名空间里链路的服务名：最近见过没有，以及各自按对应规则认到的工作负载
 type tracedIndex struct {
 	recent   map[string]bool   // 链路名 → 最近 7 天见过没有（在最近的服务列表里的算见过）

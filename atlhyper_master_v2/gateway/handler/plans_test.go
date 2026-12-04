@@ -20,6 +20,7 @@ type fakePlanner struct {
 	actor string
 }
 
+func (f *fakePlanner) SupersedeProposals(context.Context, string, string, int64) error { return nil }
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
@@ -42,8 +43,11 @@ func fullPlan() *model.ActionPlan {
 		Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
 	before := c
 	return &model.ActionPlan{ID: "plan-1", ClusterID: "c1", IncidentID: "inc-1", Source: "investigation", ReportID: 7, Title: "调大内存", Rationale: "估算",
-		Change: c, Before: &before, Criteria: []model.PlanCriterion{{Metric: model.CriterionAvailable, EntityKey: "data/deployment/db", Op: "gte", Value: 1}},
-		WatchSeconds: 600, Reversible: true, Status: model.PlanWatching, CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:01:00Z",
+		Change: c, Before: &before, Criteria: []model.PlanCriterion{
+			{Metric: model.CriterionAvailable, EntityKey: "data/deployment/db", Op: "gte", Value: 1, Source: model.CriterionSourceDefault},
+			{Metric: model.CriterionServiceP99, EntityKey: "data/service/db-api", Op: "lte", Value: 260, Source: model.CriterionSourceIncident, Service: "db-api", Baseline: 200, MinSamples: 30},
+		},
+		WatchSeconds: 600, WatchFrom: model.WatchFromRolloutDone, Reversible: true, Status: model.PlanWatching, CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:01:00Z",
 		ApprovedBy: "alice", ApprovedAt: "2026-12-01T05:01:00Z",
 		Argo: &model.PlanArgo{App: "argocd/data-dev", PolicyKnown: true, AutoSync: true, SelfHeal: true, Blocked: true,
 			GitEdits: []model.PlanGitEdit{{Field: "spec.template.spec.containers[name=postgres].resources.limits.memory", Value: "1Gi"}},

@@ -29,7 +29,7 @@ func DescribeAnomaly(a *AnomalyResult) string {
 		return a.MetricName + ": " + a.Detail
 	}
 	if a.Deviation >= MaxDeviation {
-		return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（该指标此前从未波动）", a.MetricName, a.CurrentValue, a.Baseline)
+		return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（该指标此前从未波动）", MetricLabel(a.MetricName), a.CurrentValue, a.Baseline)
 	}
-	return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（偏离 %.1fσ）", a.MetricName, a.CurrentValue, a.Baseline, a.Deviation)
+	return fmt.Sprintf("%s 当前 %.2f，基线 %.2f（偏离 %.1fσ）", MetricLabel(a.MetricName), a.CurrentValue, a.Baseline, a.Deviation)
 }

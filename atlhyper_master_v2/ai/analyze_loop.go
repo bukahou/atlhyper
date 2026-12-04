@@ -32,7 +32,7 @@ type loopParams struct {
 	MaxRounds     int
 	Tools         []llm.ToolDefinition
 	MaxToolResult int
-	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；最后一轮只执行它。为 nil 时按「某轮不调工具」收尾
+	// Finish 交报告的工具（在 Tools 里）：调用成功即收尾；收尾的几轮只能调它。为 nil 时按「某轮不调工具」收尾
 	Finish *llm.ToolDefinition
 	// OnStep 每轮工具执行完通知一次；nil = 不通知
 	OnStep func(AnalyzeStep)
@@ -49,12 +49,29 @@ type loopOutcome struct {
 	Steps        []AnalyzeStep
 }
 
-// runToolLoop 多轮 Tool Calling：
+// closingRounds 有交报告的工具时留几轮只交报告：轮数够时留两轮（第一次交的被退回还能改一次），否则留一轮
+func closingRounds(maxRounds int) int {
+	if maxRounds >= 4 {
+		return 2
+	}
+	return 1
+}
+
+// closingFrom 从第几轮起进入收尾：有交报告的工具时只能调它；没有时最后一轮不许调工具
+func closingFrom(p loopParams) int {
+	if p.Finish == nil {
+		return p.MaxRounds
+	}
+	return p.MaxRounds - closingRounds(p.MaxRounds) + 1
+}
+
+// runToolLoop 多轮 Tool Calling，轮数不超过 MaxRounds：
 //   - 某轮零 tool call → 视为最终报告收尾
 //   - 例外：第 1 轮零 tool call 且仍有余轮 → 追加取证提示重试一次（至多一次）
 //   - 有交报告的工具时：它调用成功即收尾（同一轮里排在它之后的调用不执行）；参数不合法时把错误交回去，模型改了再交
-//   - 每一轮给的工具清单都一样：中途换清单会让之前各轮的思考块失效（Anthropic 直接 400），也让提示词缓存失效
-//   - 最后一轮起只执行交报告的工具，别的调用回「已是最后一轮」不执行；还没交就再给一轮（至多一轮），仍不交按轮次用尽收尾
+//   - 每一轮给的工具清单都一样：中途换清单会让之前各轮的思考块失效（Anthropic 直接 400），也让提示词缓存失效；
+//     收尾的几轮用 ToolChoice 要求只调交报告的工具（没有交报告的工具时最后一轮不许调工具），别的调用回「不再执行」
+//   - 剩余轮次的提示作为一条用户消息跟在工具结果后面（⛔ 不夹在工具结果里：模型会把工具结果里的指令当成数据）
 //   - LLM 流出错 → 返回错误（⛔ 不把半截文本当报告）
 func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p loopParams) (*loopOutcome, error) {
 	out := &loopOutcome{}
@@ -66,12 +83,19 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 	}
 	messages := []llm.Message{{Role: "user", Content: p.UserPrompt}}
 	reminded := false
+	closing := closingFrom(p)
 
-	// 系统提示词与工具清单逐字不变；剩余轮次附在每轮最后一条工具结果上（只在本次请求的记录里）
-	for round := 1; round <= p.MaxRounds+1; round++ {
-		final := round >= p.MaxRounds // 最后一轮，或它之后补的那一轮
+	for round := 1; round <= p.MaxRounds; round++ {
 		out.Rounds = round
+		final := round >= closing
 		req := &llm.Request{SystemPrompt: p.SystemPrompt, Messages: messages, Tools: p.Tools}
+		if final && len(p.Tools) > 0 {
+			if p.Finish != nil {
+				req.ToolChoice = llm.RequireTool(p.Finish.Name)
+			} else {
+				req.ToolChoice = llm.ToolChoice{Mode: llm.ToolChoiceNone}
+			}
+		}
 
 		stream, err := client.ChatStream(ctx, req)
 		if err != nil {
@@ -88,8 +112,8 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 		}
 
 		if len(toolCalls) == 0 {
-			// ③ 第 1 轮就直接下结论 → 提醒先取证，重试一次
-			if round == 1 && !reminded && round < p.MaxRounds && len(p.Tools) > 0 {
+			// 第 1 轮就直接下结论 → 提醒先取证，重试一次
+			if round == 1 && !reminded && round < p.MaxRounds && len(p.Tools) > 0 && !final {
 				reminded = true
 				if text != "" {
 					messages = append(messages, llm.Message{Role: "assistant", Content: text, ProviderTurn: providerTurn})
@@ -113,7 +137,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			var result string
 			var err error
 			if final && (p.Finish == nil || tc.Name != p.Finish.Name) {
-				err = errFinalRound // 最后一轮只执行交报告的工具
+				err = errFinalRound // 收尾的几轮只执行交报告的工具
 			} else {
 				result, err = exec(ctx, &tc)
 			}
@@ -130,36 +154,33 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				record(step)
 				return out, nil
 			}
-			content := clipToolResult(result, p.MaxToolResult)
-			if i == len(toolCalls)-1 {
-				content += analyzeBudgetHint(max(p.MaxRounds-round, 0), p.Finish)
-			}
 			messages = append(messages, llm.Message{
 				Role:       "tool",
-				ToolResult: &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: content, IsError: isError},
+				ToolResult: &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, p.MaxToolResult), IsError: isError},
 			})
 		}
 		record(step)
-		if round > p.MaxRounds {
-			break // 补的那一轮也没收尾
+		if round < p.MaxRounds {
+			messages = append(messages, llm.Message{Role: "user", Content: analyzeBudgetHint(p.MaxRounds-round, round+1 >= closing, p.MaxRounds-closing+1, p.Finish)})
 		}
 	}
 	return out, nil // 轮次用尽：Response 为空，由调用方判定
 }
 
-// errFinalRound 最后一轮里调了交报告以外的工具：不执行，告诉模型
-var errFinalRound = fmt.Errorf("已是最后一轮，这个工具不再执行")
+// errFinalRound 收尾的几轮里调了交报告以外的工具：不执行，告诉模型
+var errFinalRound = fmt.Errorf("已到收尾，只执行交报告的工具，这个工具不再执行")
 
-// analyzeBudgetHint 附在一轮最后一条工具结果上的剩余调查轮次；有交报告的工具时只说用它交（与系统提示词一致）
-func analyzeBudgetHint(remaining int, finish *llm.ToolDefinition) string {
+// analyzeBudgetHint 一轮工具结果之后的剩余轮次提示；有交报告的工具时只说用它交（与系统提示词一致）。
+// closingNext = 下一轮起进入收尾；closingCount = 收尾共几轮
+func analyzeBudgetHint(remaining int, closingNext bool, closingCount int, finish *llm.ToolDefinition) string {
 	if finish != nil {
-		if remaining <= 1 {
-			return fmt.Sprintf("\n\n[系统提示] 下一轮是最后一轮，只执行 %s，别的工具不再执行。请基于已有信息用它交报告。", finish.Name)
+		if closingNext {
+			return fmt.Sprintf("[系统提示] 还剩 %d 轮，接下来只能调用 %s 交报告，别的工具不再执行。请基于已有信息交报告；被退回时按退回的原因改了再交。", remaining, finish.Name)
 		}
-		return fmt.Sprintf("\n\n[系统提示] 剩余调查轮次: %d。如果信息已足够，请调用 %s 交报告。", remaining, finish.Name)
+		return fmt.Sprintf("[系统提示] 剩余调查轮次: %d（最后 %d 轮只能交报告）。如果信息已足够，请调用 %s 交报告。", remaining, closingCount, finish.Name)
 	}
-	if remaining <= 1 {
-		return "\n\n[系统提示] 下一轮是最后一轮，工具不再执行。请基于已有信息输出最终分析报告。"
+	if closingNext {
+		return "[系统提示] 下一轮是最后一轮，工具不再执行。请基于已有信息输出最终分析报告。"
 	}
-	return fmt.Sprintf("\n\n[系统提示] 剩余调查轮次: %d。如果信息已足够，请直接返回最终分析报告，不要调用工具。", remaining)
+	return fmt.Sprintf("[系统提示] 剩余调查轮次: %d。如果信息已足够，请直接返回最终分析报告，不要调用工具。", remaining)
 }

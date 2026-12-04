@@ -14,7 +14,7 @@ const (
 // InvestigationFindings 结构化结论
 type InvestigationFindings struct {
 	Summary    string               `json:"summary" jsonschema:"一两句话的事件总结"`
-	RootCause  InvestigationRoot    `json:"rootCause" jsonschema:"根因：一句话，能对到实体时给实体键"`
+	RootCause  InvestigationRoot    `json:"rootCause" jsonschema:"根因：一句话，能对到实体时另在 entityKey 给实体键（正文里写「类型 名字」）"`
 	Confirmed  []InvestigationPoint `json:"confirmed" jsonschema:"证实了的判断，每条带依据（查到的数据）"`
 	RuledOut   []InvestigationPoint `json:"ruledOut" jsonschema:"排除了的可能，每条带依据"`
 	Open       []InvestigationPoint `json:"open" jsonschema:"还不确定的，每条说明缺什么、怎么验证"`
@@ -24,14 +24,14 @@ type InvestigationFindings struct {
 // InvestigationRoot 根因
 type InvestigationRoot struct {
 	Statement string `json:"statement" jsonschema:"根因的一句话，区分直接原因与根本原因"`
-	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给）"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"根因实体的键 namespace/type/name（能对上时给；只填在这里，不写进 statement）"`
 }
 
 // InvestigationPoint 一条判断
 type InvestigationPoint struct {
 	Statement string `json:"statement" jsonschema:"判断本身"`
-	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据"`
-	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给）"`
+	Basis     string `json:"basis" jsonschema:"依据：查到了什么数据，写成读得懂的话（如「最近 1 小时重启了 13 次，都是内存超限被终止」），不写工具名、字段名、实体键"`
+	EntityKey string `json:"entityKey,omitempty" jsonschema:"涉及的实体键 namespace/type/name（有时给；只填在这里，不写进 statement 与 basis）"`
 }
 
 // InvestigationProposal 下一步的具体改动（还不执行，由人决定）
@@ -60,6 +60,28 @@ type IncidentInvestigation struct {
 	Model      string                  `json:"model"`
 	TokensIn   int                     `json:"tokensIn"`
 	TokensOut  int                     `json:"tokensOut"`
+	// RequestedBy 这一次是谁发起的（自动触发与还没查过为空串）；Note 这一次带的补充说明（没有为空串）
+	RequestedBy string `json:"requestedBy"`
+	Note        string `json:"note"`
+	// NoteMaxLength 补充说明最多几个字（页面的输入框按它限）
+	NoteMaxLength int `json:"noteMaxLength"`
+	// History 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 InvestigationHistoryMax 份）
+	History []InvestigationHistoryItem `json:"history"`
+}
+
+// InvestigationHistoryMax 调查结果里最多带几份以前的深度分析
+const InvestigationHistoryMax = 10
+
+// InvestigationHistoryItem 以前的一次深度分析（只给结论的概要）
+type InvestigationHistoryItem struct {
+	ReportID    int64   `json:"reportId"`
+	StartedAt   string  `json:"startedAt"` // 报告时刻（RFC 3339）
+	Trigger     string  `json:"trigger"`
+	RequestedBy string  `json:"requestedBy"`
+	Note        string  `json:"note"`
+	RootCause   string  `json:"rootCause"`
+	Confidence  float64 `json:"confidence"` // 0–1；旧的文字报告为 0
+	Structured  bool    `json:"structured"`
 }
 
 // InvestigationStep 调查的一步（调了哪个工具、看到了什么的摘要）

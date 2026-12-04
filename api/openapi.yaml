@@ -2015,7 +2015,7 @@ paths:
   /api/v2/aiops/ai/analyze:
     post:
       operationId: analyzeAIOpsIncident
-      summary: 对一个事件发起深度分析（异步；同一事件已在分析中时不再起）
+      summary: 对一个事件发起深度分析（异步；同一事件已在分析中时不再起，说明也不排队）；可带补充说明重新调查
       x-permission: ai.analyze
       requestBody:
         required: true
@@ -2031,11 +2031,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/AIAnalyzeAccepted'
         '400':
-          description: 缺 incidentId
+          description: 请求体不合格（缺 incidentId、多余字段、说明超长）
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '503':
           description: 深度分析服务没启用
           content:
@@ -9938,7 +9938,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history]
       properties:
         status:
           type: string
@@ -9988,6 +9988,44 @@ components:
           type: integer
         tokensOut:
           type: integer
+        requestedBy:
+          type: string
+          description: 这一次是谁发起的（正在查与失败时取进行中的状态）；自动触发与还没查过为空串
+        note:
+          type: string
+          description: 这一次发起时补充的说明；没有为空串
+        noteMaxLength:
+          type: integer
+          description: 补充说明最多几个字（输入框按它限）
+        history:
+          type: array
+          description: 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份）
+          items:
+            $ref: '#/components/schemas/InvestigationHistoryItem'
+    InvestigationHistoryItem:
+      type: object
+      additionalProperties: false
+      required: [reportId, startedAt, trigger, requestedBy, note, rootCause, confidence, structured]
+      properties:
+        reportId:
+          type: integer
+          format: int64
+        startedAt:
+          type: string
+          description: 报告时刻（RFC 3339）
+        trigger:
+          type: string
+        requestedBy:
+          type: string
+        note:
+          type: string
+        rootCause:
+          type: string
+        confidence:
+          type: number
+          description: 0–1；旧的文字报告为 0
+        structured:
+          type: boolean
     InvestigationFindings:
       type: object
       additionalProperties: false
@@ -10091,7 +10129,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
       properties:
         id:
           type: string
@@ -10128,14 +10166,15 @@ components:
           description: 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null
         criteria:
           type: array
+          description: 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿）
           items:
             type: object
             additionalProperties: false
-            required: [metric, entityKey, op, value]
+            required: [metric, entityKey, op, value, source, service, baseline, minSamples]
             properties:
               metric:
                 type: string
-                enum: [workload.available, workload.restarts]
+                enum: [workload.available, workload.restarts, workload.oom_kills, service.p99_ms, service.error_rate]
               entityKey:
                 type: string
               op:
@@ -10143,8 +10182,31 @@ components:
                 enum: [eq, lte, gte]
               value:
                 type: number
+                description: 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1
+              source:
+                type: string
+                enum: [default, incident, change]
+                description: 条件是怎么来的：每个方案都有的 / 按事件里出过的信号加的 / 不挂事件、按改动加的
+              service:
+                type: string
+                description: 服务指标对的链路服务名；其余为空串
+              baseline:
+                type: number
+                description: 服务指标的平时值（AIOps 基线），value 是平时上沿；其余为 0
+              minSamples:
+                type: integer
+                format: int64
+                description: 服务指标的判定窗口里至少要多少个请求，少了记「数据不够」、不改回；其余为 0
         watchSeconds:
           type: integer
+        watchFrom:
+          type: string
+          enum: [executed, rollout_done]
+          description: 观察从什么时候起算：执行完成，或（有服务指标条件时）滚动完成
+        criteriaNote:
+          type: string
+          enum: ['', baseline_cold, no_service]
+          description: 为什么这次没有服务指标条件：事件里有延迟 / 错误率的信号，但服务还没有平时的数（baseline_cold）或认不出对应的服务（no_service）；没有说明为空串
         reversible:
           type: boolean
           description: 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的
@@ -10187,7 +10249,7 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
@@ -12822,6 +12884,11 @@ components:
         incidentId:
           type: string
           minLength: 1
+          maxLength: 128
+        note:
+          type: string
+          maxLength: 500
+          description: 补充说明后重新调查：交给这一次分析的说明（去掉首尾空白后最多 500 字，上限随调查结果的 noteMaxLength 下发）；只附在发给模型的用户消息里，记进报告与审计
     AIAnalyzeAccepted:
       type: object
       additionalProperties: false

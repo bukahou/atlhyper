@@ -12,55 +12,113 @@ const (
 	defaultWatch = 10 * time.Minute
 )
 
-// defaultCriteria 改一个工作负载后的成功条件：副本全部可用（DaemonSet 按应调度的个数）、观察期内没有容器被终止过
-func defaultCriteria(c model.PlanChange) []model.PlanCriterion {
-	key := c.EntityKey()
-	return []model.PlanCriterion{
-		{Metric: model.CriterionAvailable, EntityKey: key, Op: "gte", Value: 1},
-		{Metric: model.CriterionRestarts, EntityKey: key, Op: "lte", Value: 0},
-	}
+// Reading 一个条件这一轮读到的数：Known = 读到了；Samples = 判定窗口里的请求数（服务指标用，其余为 -1）
+type Reading struct {
+	Value   float64
+	Known   bool
+	Samples int64
 }
 
-// verdict 一轮判断的结果
-type verdict int
+// Outcome 一个条件（或整个方案）这一轮的结果
+type Outcome int
 
 const (
-	verdictPending verdict = iota // 还没到期，也没有提前不达标的
-	verdictMet
-	verdictNotMet
-	verdictMissing // 对象不在了
+	OutcomePending Outcome = iota // 还没到期，也没有提前不达标
+	OutcomeMet                    // 达标
+	OutcomeNotMet                 // 没达标
+	OutcomeNoData                 // 期满了还读不到
+	OutcomeTooFew                 // 服务指标：判定窗口里请求太少，没法判
 )
 
 // earlyFail 这一项一旦不满足就不会再满足（只增不减）：观察期内随时可判没达标
-var earlyFail = map[string]bool{model.CriterionRestarts: true}
+var earlyFail = map[string]bool{model.CriterionRestarts: true, model.CriterionOOMKills: true}
 
-// evaluate 一轮判断：只增不减的那几项随时判，其余期满才判（滚动更新中途可用副本会掉）
-func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, watchStart time.Time, due bool) verdict {
-	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
-	if w == nil {
-		return verdictMissing
-	}
-	failed := false
-	for _, cr := range criteria {
-		v, ok := measure(snap, w, cr.Metric, watchStart)
-		if ok && compare(v, cr.Op, cr.Value) {
-			continue
-		}
-		if earlyFail[cr.Metric] {
-			return verdictNotMet
-		}
-		failed = true
-	}
-	switch {
-	case !due:
-		return verdictPending
-	case failed:
-		return verdictNotMet
-	}
-	return verdictMet
+// knownMetric 判得了的指标
+var knownMetric = map[string]bool{
+	model.CriterionAvailable: true, model.CriterionRestarts: true, model.CriterionOOMKills: true,
+	model.CriterionServiceP99: true, model.CriterionServiceErrorRate: true,
 }
 
-func measure(snap *cluster.ClusterSnapshot, w *workload, metric string, watchStart time.Time) (float64, bool) {
+// JudgeCriterion 判一个条件（纯函数）：只增不减的指标随时可判没达标，其余期满才判；
+// 服务指标样本少于 MinSamples → 数据不够；读不到 → 期满前等、期满后没数据（期满后顺延多久由调用方定）
+func JudgeCriterion(c model.PlanCriterion, r Reading, due bool) Outcome {
+	if !knownMetric[c.Metric] {
+		return OutcomeNotMet // 建方案时不会出现，这里兜底
+	}
+	if !r.Known {
+		if due {
+			return OutcomeNoData
+		}
+		return OutcomePending
+	}
+	if model.IsServiceCriterion(c.Metric) && r.Samples < c.MinSamples {
+		if due {
+			return OutcomeTooFew
+		}
+		return OutcomePending
+	}
+	met := compare(r.Value, c.Op, c.Value)
+	switch {
+	case !met && earlyFail[c.Metric]:
+		return OutcomeNotMet
+	case !due:
+		return OutcomePending
+	case met:
+		return OutcomeMet
+	}
+	return OutcomeNotMet
+}
+
+// combineOutcomes 方案整体：任一没达标 → 没达标；还有在等的 → 等；有读不到 → 没数据；有请求太少 → 数据不够；全部达标 → 达标
+func combineOutcomes(outcomes []Outcome) Outcome {
+	has := map[Outcome]bool{}
+	for _, o := range outcomes {
+		has[o] = true
+	}
+	switch {
+	case has[OutcomeNotMet]:
+		return OutcomeNotMet
+	case has[OutcomePending]:
+		return OutcomePending
+	case has[OutcomeNoData]:
+		return OutcomeNoData
+	case has[OutcomeTooFew]:
+		return OutcomeTooFew
+	}
+	return OutcomeMet
+}
+
+// evaluate 一轮判断：工作负载指标从快照读（重启与内存超限从 countFrom 起数），服务指标用期满时现查的读数（没查时为读不到）。
+// 对象不在快照里时 missing = true
+func evaluate(snap *cluster.ClusterSnapshot, c model.PlanChange, criteria []model.PlanCriterion, countFrom time.Time, due bool, service map[string]Reading) (Outcome, bool) {
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
+		return OutcomeNotMet, true
+	}
+	outcomes := make([]Outcome, 0, len(criteria))
+	for _, cr := range criteria {
+		var r Reading
+		if model.IsServiceCriterion(cr.Metric) {
+			r = service[cr.Metric] // 没现查（还没到期）时为读不到：期满前判「等」
+		} else if v, ok := measure(snap, w, c.Target, cr.Metric, countFrom); ok {
+			r = Reading{Value: v, Known: true, Samples: -1}
+		}
+		outcomes = append(outcomes, JudgeCriterion(cr, r, due))
+	}
+	return combineOutcomes(outcomes), false
+}
+
+// rolledOut 滚动完了没有：可用副本全部满足（与 workload.available 同一个判断）
+func rolledOut(snap *cluster.ClusterSnapshot, c model.PlanChange) bool {
+	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
+	if w == nil {
+		return false
+	}
+	v, ok := measure(snap, w, c.Target, model.CriterionAvailable, time.Time{})
+	return ok && v >= 1
+}
+
+func measure(snap *cluster.ClusterSnapshot, w *workload, t model.PlanTarget, metric string, countFrom time.Time) (float64, bool) {
 	switch metric {
 	case model.CriterionAvailable:
 		if w.want == 0 {
@@ -72,16 +130,9 @@ func measure(snap *cluster.ClusterSnapshot, w *workload, metric string, watchSta
 		}
 		return float64(min(w.available, w.updated)) / float64(w.want), true
 	case model.CriterionRestarts:
-		pods, _ := snap.PodsOwnedBy(w.namespace, w.kind, w.name)
-		n := 0
-		for _, p := range pods {
-			for _, c := range p.Containers {
-				if t, err := time.Parse(time.RFC3339, c.LastTerminationTime); err == nil && !t.Before(watchStart) {
-					n++
-				}
-			}
-		}
-		return float64(n), true
+		return float64(countTerminations(snap, t, countFrom, "")), true
+	case model.CriterionOOMKills:
+		return float64(countTerminations(snap, t, countFrom, oomKilledReason)), true
 	}
 	return 0, false
 }

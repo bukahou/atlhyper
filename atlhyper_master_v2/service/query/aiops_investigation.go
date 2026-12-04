@@ -18,36 +18,67 @@ const stepSummaryMax = 200
 // GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过
 func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error) {
 	out := &model.IncidentInvestigation{Status: model.InvestigationNone, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}}
-	var latest *database.AIReport
+	var analyses []*database.AIReport // 这起事件的深度分析，新的在前
 	if q.aiReportRepo != nil {
 		reports, err := q.aiReportRepo.ListByIncident(ctx, incidentID)
 		if err != nil {
 			return nil, fmt.Errorf("读事件 %s 的分析报告: %w", incidentID, err)
 		}
-		for _, r := range reports { // 新的在前
+		for _, r := range reports {
 			if r.Role == "analysis" {
-				latest = r
-				break
+				analyses = append(analyses, r)
 			}
 		}
+	}
+	var latest *database.AIReport
+	if len(analyses) > 0 {
+		latest = analyses[0]
 	}
 	if q.aiopsAI != nil {
 		if job, ok := q.aiopsAI.AnalysisStatus(incidentID); ok {
 			switch {
 			case job.State == "running":
 				out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
+				out.RequestedBy, out.Note = job.RequestedBy, job.Note
 				out.Steps = flattenSteps(runningRounds(job))
-				return out, nil
+				return withHistory(out, analyses)
 			case job.State == "failed" && (latest == nil || job.StartedAt.After(latest.CreatedAt)):
 				out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, job.ErrorCode, job.StartedAt.UTC().Format(time.RFC3339)
-				return out, nil
+				out.RequestedBy, out.Note = job.RequestedBy, job.Note
+				return withHistory(out, analyses)
 			}
 		}
 	}
 	if latest == nil {
-		return out, nil
+		return withHistory(out, nil)
 	}
-	return investigationOf(latest)
+	shown, err := investigationOf(latest)
+	if err != nil {
+		return nil, err
+	}
+	return withHistory(shown, analyses[1:])
+}
+
+// withHistory 补上说明的上限与以前的几次深度分析（earlier 新的在前，不含正在显示的那份）
+func withHistory(out *model.IncidentInvestigation, earlier []*database.AIReport) (*model.IncidentInvestigation, error) {
+	out.NoteMaxLength = enricher.MaxAnalysisNote
+	out.History = []model.InvestigationHistoryItem{}
+	for _, r := range earlier {
+		if len(out.History) == model.InvestigationHistoryMax {
+			break
+		}
+		item := model.InvestigationHistoryItem{ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
+			RequestedBy: r.RequestedBy, Note: r.Note, RootCause: r.RootCauseAnalysis}
+		if r.Findings != "" {
+			var f model.InvestigationFindings
+			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {
+				return nil, fmt.Errorf("报告 %d 的结论: %w", r.ID, err)
+			}
+			item.RootCause, item.Confidence, item.Structured = f.RootCause.Statement, f.Confidence, true
+		}
+		out.History = append(out.History, item)
+	}
+	return out, nil
 }
 
 func emptyFindings() model.InvestigationFindings {
@@ -59,7 +90,7 @@ func investigationOf(r *database.AIReport) (*model.IncidentInvestigation, error)
 	out := &model.IncidentInvestigation{
 		Status: model.InvestigationDone, ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
 		DurationMs: r.DurationMs, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{},
-		Model: r.Model, TokensIn: r.InputTokens, TokensOut: r.OutputTokens,
+		Model: r.Model, TokensIn: r.InputTokens, TokensOut: r.OutputTokens, RequestedBy: r.RequestedBy, Note: r.Note,
 	}
 	if r.Findings != "" {
 		if err := json.Unmarshal([]byte(r.Findings), &out.Findings); err != nil {

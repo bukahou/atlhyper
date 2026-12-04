@@ -9,8 +9,10 @@ import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -19,6 +21,8 @@ import (
 type Planner interface {
 	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格的跳过并记日志
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
+	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
+	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
 	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy）。
 	// 返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
@@ -76,4 +80,26 @@ type PolicySource interface {
 // AuditWriter 自己执行时记审计（database.AuditRepository 满足）
 type AuditWriter interface {
 	Create(ctx context.Context, log *database.AuditLog) error
+}
+
+// IncidentSignalReader 事件里出过的信号（database.AIOpsIncidentRepository 满足）
+type IncidentSignalReader interface {
+	GetSignals(ctx context.Context, incidentID string) ([]*database.AIOpsIncidentSignal, error)
+}
+
+// BaselineReader 实体的基线（aiops.Engine 满足）；没有时为 nil
+type BaselineReader interface {
+	GetBaseline(clusterID, entityKey string) *aiops.EntityBaseline
+}
+
+// ServiceMetricsReader 一个服务（命名空间 + 链路名）在一段时间里的统计（经 Agent 现查；chainsource 满足）；这段时间里没有它的请求时为 nil
+type ServiceMetricsReader interface {
+	ServiceStats(ctx context.Context, clusterID, namespace, service string, from, to time.Time) (*apm.APMService, error)
+}
+
+// CriteriaSources 按事件推成功条件、期满时判服务指标要的数。都没接上时每个方案只有默认的两条（改内存的另加「不再被 OOM 杀」）
+type CriteriaSources struct {
+	Signals   IncidentSignalReader
+	Baselines BaselineReader
+	Services  ServiceMetricsReader
 }

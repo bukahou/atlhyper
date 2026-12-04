@@ -19,6 +19,7 @@ type ActionPlan struct {
 	ChangeJSON   string
 	BeforeJSON   string // 空串 = 还没记原值
 	CriteriaJSON string
+	CriteriaNote string // 条件的说明（model.CriteriaNote*）；没有为空串
 	WatchSeconds int
 	Reversible   bool
 	Status       string

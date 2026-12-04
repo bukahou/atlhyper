@@ -135,7 +135,8 @@ func checkReport(r *report) error {
 		case strings.TrimSpace(v) == "":
 			add(field, toolkit.IssueEmpty, "不能为空")
 		case c > n:
-			add(field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字），请改短", n, c))
+			// 给留了余量的目标：模型数不准字数，只说「改短」时常常改完还超
+			add(field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5))
 		}
 	}
 	text("summary", r.Summary, maxBasis)

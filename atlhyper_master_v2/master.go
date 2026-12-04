@@ -266,7 +266,10 @@ func NewMaster() (*Master, error) {
 		MaxRounds: ai.DefaultAnalyzeMaxRounds, MaxToolsPerRound: ai.MaxToolCallsPerRound, ToolTimeoutSeconds: int(cfg.AI.ToolTimeout / time.Second),
 		ChatMinLevel: middleware.MinLevelFor(middleware.PermAIChat),
 	})
+	agentEvidence := chainsource.NewAgentEvidenceReader(agentQueries)
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, db.AIOpsIncident, autonomy, db.Audit)
+	// 成功条件按事件里出过的信号推（基线定平时上沿），期满时经 Agent 现查服务指标
+	planner.SetCriteriaSources(actions.CriteriaSources{Signals: db.AIOpsIncident, Baselines: aiopsEngine, Services: agentEvidence})
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
@@ -297,7 +300,7 @@ func NewMaster() (*Master, error) {
 		ActionPlanRepo:  db.ActionPlans,
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
-		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: chainsource.NewAgentEvidenceReader(agentQueries),
+		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence,
 			Profiles: profileSvc, Rightsizing: capacitySvc},
 
 		IncidentOwnerRepo:  db.IncidentOwners,

@@ -933,7 +933,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 对一个事件发起深度分析（异步；同一事件已在分析中时不再起） */
+        /** 对一个事件发起深度分析（异步；同一事件已在分析中时不再起，说明也不排队）；可带补充说明重新调查 */
         post: operations["analyzeAIOpsIncident"];
         delete?: never;
         options?: never;
@@ -4562,6 +4562,27 @@ export interface components {
             model: string;
             tokensIn: number;
             tokensOut: number;
+            /** @description 这一次是谁发起的（正在查与失败时取进行中的状态）；自动触发与还没查过为空串 */
+            requestedBy: string;
+            /** @description 这一次发起时补充的说明；没有为空串 */
+            note: string;
+            /** @description 补充说明最多几个字（输入框按它限） */
+            noteMaxLength: number;
+            /** @description 同一事件以前的几次深度分析（新的在前，不含正在显示的这一次；最多 10 份） */
+            history: components["schemas"]["InvestigationHistoryItem"][];
+        };
+        InvestigationHistoryItem: {
+            /** Format: int64 */
+            reportId: number;
+            /** @description 报告时刻（RFC 3339） */
+            startedAt: string;
+            trigger: string;
+            requestedBy: string;
+            note: string;
+            rootCause: string;
+            /** @description 0–1；旧的文字报告为 0 */
+            confidence: number;
+            structured: boolean;
         };
         InvestigationFindings: {
             summary: string;
@@ -4622,15 +4643,41 @@ export interface components {
             impact: components["schemas"]["PlanImpact"] | null;
             /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */
             criteria: {
                 /** @enum {string} */
-                metric: "workload.available" | "workload.restarts";
+                metric: "workload.available" | "workload.restarts" | "workload.oom_kills" | "service.p99_ms" | "service.error_rate";
                 entityKey: string;
                 /** @enum {string} */
                 op: "eq" | "lte" | "gte";
+                /** @description 阈值；service.p99_ms 是毫秒，service.error_rate 是 0–1 */
                 value: number;
+                /**
+                 * @description 条件是怎么来的：每个方案都有的 / 按事件里出过的信号加的 / 不挂事件、按改动加的
+                 * @enum {string}
+                 */
+                source: "default" | "incident" | "change";
+                /** @description 服务指标对的链路服务名；其余为空串 */
+                service: string;
+                /** @description 服务指标的平时值（AIOps 基线），value 是平时上沿；其余为 0 */
+                baseline: number;
+                /**
+                 * Format: int64
+                 * @description 服务指标的判定窗口里至少要多少个请求，少了记「数据不够」、不改回；其余为 0
+                 */
+                minSamples: number;
             }[];
             watchSeconds: number;
+            /**
+             * @description 观察从什么时候起算：执行完成，或（有服务指标条件时）滚动完成
+             * @enum {string}
+             */
+            watchFrom: "executed" | "rollout_done";
+            /**
+             * @description 为什么这次没有服务指标条件：事件里有延迟 / 错误率的信号，但服务还没有平时的数（baseline_cold）或认不出对应的服务（no_service）；没有说明为空串
+             * @enum {string}
+             */
+            criteriaNote: "" | "baseline_cold" | "no_service";
             /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
             /**
@@ -4656,7 +4703,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
@@ -5914,6 +5961,8 @@ export interface components {
         };
         AIAnalyzeRequest: {
             incidentId: string;
+            /** @description 补充说明后重新调查：交给这一次分析的说明（去掉首尾空白后最多 500 字，上限随调查结果的 noteMaxLength 下发）；只附在发给模型的用户消息里，记进报告与审计 */
+            note?: string;
         };
         /** @description 已提交（异步）；进展看事件的分析状态 */
         AIAnalyzeAccepted: {
@@ -10887,13 +10936,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIAnalyzeAccepted"];
                 };
             };
-            /** @description 缺 incidentId */
+            /** @description 请求体不合格（缺 incidentId、多余字段、说明超长） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
             /** @description 深度分析服务没启用 */

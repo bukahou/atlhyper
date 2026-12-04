@@ -122,10 +122,7 @@ func (c *Client) ChatStream(ctx context.Context, req *llm.Request) (<-chan *llm.
 	// 消息转换
 	apiReq.Messages = convertMessages(req.Messages, req.SystemPrompt)
 
-	// 工具转换
-	if len(req.Tools) > 0 {
-		apiReq.Tools = convertTools(req.Tools)
-	}
+	apiReq.Tools = toolsFor(req)
 
 	body, err := json.Marshal(apiReq)
 	if err != nil {
@@ -278,6 +275,24 @@ func convertMessages(msgs []llm.Message, systemPrompt string) []messageParam {
 	}
 
 	return result
+}
+
+// toolsFor 这一轮发哪些工具。Ollama 的接口没有 tool_choice：只能调某个工具时只发那一个，不许调时不发
+func toolsFor(req *llm.Request) []toolParam {
+	if len(req.Tools) == 0 {
+		return nil
+	}
+	switch req.ToolChoice.Mode {
+	case llm.ToolChoiceNone:
+		return nil
+	case llm.ToolChoiceRequired:
+		for _, t := range req.Tools {
+			if t.Name == req.ToolChoice.Name {
+				return convertTools([]llm.ToolDefinition{t})
+			}
+		}
+	}
+	return convertTools(req.Tools)
 }
 
 // convertTools 将 llm.ToolDefinition 转换为 Ollama 格式

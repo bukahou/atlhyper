@@ -19,13 +19,13 @@ func toRow(p *model.ActionPlan, now time.Time) (*database.ActionPlan, error) {
 		return nil, fmt.Errorf("序列化成功条件: %w", err)
 	}
 	return &database.ActionPlan{ID: p.ID, ClusterID: p.ClusterID, IncidentID: p.IncidentID, Source: p.Source, ReportID: p.ReportID,
-		Title: p.Title, Rationale: p.Rationale, ChangeJSON: string(change), CriteriaJSON: string(criteria), WatchSeconds: p.WatchSeconds,
+		Title: p.Title, Rationale: p.Rationale, ChangeJSON: string(change), CriteriaJSON: string(criteria), CriteriaNote: p.CriteriaNote, WatchSeconds: p.WatchSeconds,
 		Reversible: p.Reversible, Status: p.Status, TargetKey: p.Change.EntityKey(), CreatedAt: now, UpdatedAt: now}, nil
 }
 
 func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 	p := &model.ActionPlan{ID: r.ID, ClusterID: r.ClusterID, IncidentID: r.IncidentID, Source: r.Source, ReportID: r.ReportID,
-		Title: r.Title, Rationale: r.Rationale, WatchSeconds: r.WatchSeconds, Reversible: r.Reversible, Status: r.Status,
+		Title: r.Title, Rationale: r.Rationale, WatchSeconds: r.WatchSeconds, Reversible: r.Reversible, Status: r.Status, CriteriaNote: r.CriteriaNote,
 		CreatedAt: r.CreatedAt.UTC().Format(time.RFC3339), UpdatedAt: r.UpdatedAt.UTC().Format(time.RFC3339), ApprovedBy: r.ApprovedBy,
 		Criteria: []model.PlanCriterion{}, Steps: []model.PlanStep{}}
 	if !r.ApprovedAt.IsZero() {
@@ -37,6 +37,12 @@ func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 	if err := json.Unmarshal([]byte(r.CriteriaJSON), &p.Criteria); err != nil {
 		return nil, fmt.Errorf("方案 %s 的成功条件: %w", r.ID, err)
 	}
+	for i := range p.Criteria {
+		if p.Criteria[i].Source == "" { // 按事件推条件之前建的方案：只有默认的两条
+			p.Criteria[i].Source = model.CriterionSourceDefault
+		}
+	}
+	p.WatchFrom = model.WatchFromOf(p.Criteria)
 	if r.BeforeJSON != "" {
 		p.Before = &model.PlanChange{}
 		if err := json.Unmarshal([]byte(r.BeforeJSON), p.Before); err != nil {

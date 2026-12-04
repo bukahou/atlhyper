@@ -44,6 +44,12 @@ const (
 	PlanCodeIncidentClosed = "incident_closed"
 	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
 	PlanCodeNotApprovedInTime = "not_approved_in_time"
+	// PlanCodeSuperseded 同一事件有了新的调查结论：更早报告里还待批准的方案作废
+	PlanCodeSuperseded = "superseded"
+	// PlanCodeRolloutDone 滚动完成，从这一刻起盯（有服务指标条件时；状态仍是观察中）
+	PlanCodeRolloutDone = "rollout_done"
+	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
+	PlanCodeTooFewRequests = "too_few_requests"
 )
 
 // PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
@@ -242,14 +248,63 @@ func lowerKind(k string) string {
 const (
 	CriterionAvailable = "workload.available" // 可用副本数 / 期望副本数（1 = 全部可用）
 	CriterionRestarts  = "workload.restarts"  // 观察期内这个工作负载的 Pod 新增的重启次数
+	CriterionOOMKills  = "workload.oom_kills" // 观察期内因内存超限被终止的次数
+	// CriterionServiceP99 服务的 P99 延迟（毫秒），按判定窗口（滚动完成到期满）经 Agent 现查
+	CriterionServiceP99 = "service.p99_ms"
+	// CriterionServiceErrorRate 服务的错误率（0–1），同上
+	CriterionServiceErrorRate = "service.error_rate"
 )
 
-// PlanCriterion 一个成功条件：观察期结束时 metric op value 成立
+// IsServiceCriterion 这个指标是不是服务指标（期满时按判定窗口现查；有它时从滚动完成起盯）
+func IsServiceCriterion(metric string) bool {
+	return metric == CriterionServiceP99 || metric == CriterionServiceErrorRate
+}
+
+// 条件是怎么来的
+const (
+	CriterionSourceDefault  = "default"  // 每个方案都有的两条（副本全部可用、没有容器被终止）
+	CriterionSourceIncident = "incident" // 按方案挂的事件里出过的信号加的
+	CriterionSourceChange   = "change"   // 不挂事件的方案按改动加的（改内存 → 不再因内存超限被终止）
+)
+
+// PlanCriterion 一个成功条件：观察期结束时 metric op value 成立（只增不减的指标观察期内随时可判没达标）
 type PlanCriterion struct {
 	Metric    string  `json:"metric"`
 	EntityKey string  `json:"entityKey"`
 	Op        string  `json:"op"` // eq / lte / gte
 	Value     float64 `json:"value"`
+	// Source 条件是怎么来的（CriterionSource*）
+	Source string `json:"source"`
+	// Service 服务指标对的链路服务名（EntityKey 是它的服务实体键）；其余为空串
+	Service string `json:"service"`
+	// Baseline 服务指标的平时值（AIOps 基线 EMA，Value 是平时上沿）；其余为 0
+	Baseline float64 `json:"baseline"`
+	// MinSamples 服务指标的判定窗口里至少要多少个请求，少了记「数据不够」、不改回；其余为 0
+	MinSamples int64 `json:"minSamples"`
+}
+
+// 观察从什么时候起算
+const (
+	WatchFromExecuted    = "executed"     // 执行完成
+	WatchFromRolloutDone = "rollout_done" // 滚动完成（有服务指标条件时：滚动期间新旧 Pod 混着接请求，那段不算）
+)
+
+// 条件的说明（ActionPlan.CriteriaNote）
+const (
+	// CriteriaNoteBaselineCold 事件里有延迟 / 错误率的信号，但这个服务还没有平时的数（基线冷启动）：这次不判服务指标
+	CriteriaNoteBaselineCold = "baseline_cold"
+	// CriteriaNoteNoService 事件里有延迟 / 错误率的信号，但认不出这个对象对应哪个服务：这次不判服务指标
+	CriteriaNoteNoService = "no_service"
+)
+
+// WatchFromOf 按条件推出观察从什么时候起算：有服务指标条件时从滚动完成起
+func WatchFromOf(criteria []PlanCriterion) string {
+	for _, c := range criteria {
+		if IsServiceCriterion(c.Metric) {
+			return WatchFromRolloutDone
+		}
+	}
+	return WatchFromExecuted
 }
 
 // PlanStep 方案的一步（状态变化）
@@ -280,7 +335,11 @@ type ActionPlan struct {
 	Argo         *PlanArgo       `json:"argo"`
 	Criteria     []PlanCriterion `json:"criteria"`
 	WatchSeconds int             `json:"watchSeconds"`
-	Reversible   bool            `json:"reversible"`
+	// WatchFrom 观察从什么时候起算（WatchFrom*，由条件推出）
+	WatchFrom string `json:"watchFrom"`
+	// CriteriaNote 条件的说明（CriteriaNote*）：为什么这次没有服务指标条件；没有说明为空串
+	CriteriaNote string `json:"criteriaNote"`
+	Reversible   bool   `json:"reversible"`
 	// IrreversibleReason 待批准的方案为什么改不回去（PlanIrreversible*）；能改回去或不是待批准时为空串
 	IrreversibleReason string `json:"irreversibleReason"`
 	Status             string `json:"status"`

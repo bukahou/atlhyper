@@ -56,7 +56,7 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   %s
   峰值风险: %s（0-100） | 复发次数: %d`,
 		inc.ID,
-		inc.State, inc.Severity,
+		aiops.IncidentStateLabel(inc.State), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
 		inc.StartedAt.Format("2006-01-02 15:04:05"),
 		describeActivePeriod(inc, timeline),
@@ -90,9 +90,9 @@ func buildRootCause(entities []*database.AIOpsIncidentEntity) string {
 	for _, e := range entities {
 		if e.Role == "root_cause" {
 			return fmt.Sprintf(`根因实体:
-  %s (角色: root_cause)
-  R_local: %s | R_final: %s（0-100）`,
-				e.EntityKey, riskScore(e.RLocal), riskScore(e.RFinal))
+  %s（角色：%s）
+  自身风险分 %s | 传播后风险分 %s（0-100）`,
+				aiops.DescribeEntity(e.EntityKey), aiops.MemberRoleLabel(e.Role), riskScore(e.RLocal), riskScore(e.RFinal))
 		}
 	}
 	return "根因实体: 未识别"
@@ -113,8 +113,8 @@ func buildEntities(entities []*database.AIOpsIncidentEntity) string {
 	var b strings.Builder
 	b.WriteString(fmt.Sprintf("受影响实体 (%d 个):\n", total))
 	for i, e := range truncated {
-		b.WriteString(fmt.Sprintf("  %d. %-30s %-12s R=%s\n",
-			i+1, e.EntityKey, e.Role, riskScore(e.RFinal)))
+		b.WriteString(fmt.Sprintf("  %d. %s · %s · 风险分 %s\n",
+			i+1, aiops.DescribeEntity(e.EntityKey), aiops.MemberRoleLabel(e.Role), riskScore(e.RFinal)))
 	}
 	if total > MaxEntityEntries {
 		b.WriteString(fmt.Sprintf("  ... 省略 %d 个实体\n", total-MaxEntityEntries))
@@ -144,7 +144,7 @@ func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
 		ts := t.Timestamp.Format("15:04:05")
 		detail := truncate.Runes(t.Detail, 200, "...")
 		b.WriteString(fmt.Sprintf("  %s [%s] %s %s\n",
-			ts, t.EventType, t.EntityKey, detail))
+			ts, aiops.TimelineLabel(t.EventType), aiops.DescribeEntity(t.EntityKey), detail))
 	}
 	return b.String()
 }
@@ -166,7 +166,7 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 	for i, inc := range entries {
 		duration := formatDuration(inc.DurationS)
 		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, 持续 %s\n",
-			i+1, inc.ID, inc.StartedAt.Format("2006-01-02"), inc.RootCause, duration))
+			i+1, inc.ID, inc.StartedAt.Format("2006-01-02"), aiops.DescribeEntity(inc.RootCause), duration))
 	}
 	if total > MaxHistoricalEntries {
 		b.WriteString(fmt.Sprintf("  ... 省略 %d 个事件\n", total-MaxHistoricalEntries))
@@ -195,7 +195,7 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		}
 		if t.HasError && containsService(affectedServices, t.RootService) {
 			traceLines = append(traceLines, fmt.Sprintf(
-				"- [%s] %s %s 耗时=%.0fms Spans=%d 错误=%s",
+				"- [%s] %s %s · 耗时 %.0f 毫秒 · %d 段 · 错误：%s",
 				t.Timestamp.In(loc).Format("15:04:05"),
 				t.RootService, t.RootOperation,
 				t.DurationMs, t.SpanCount, t.ErrorMessage,
@@ -215,7 +215,7 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		if affectedEntrances[s.ServiceKey] {
 			// SuccessRate / ErrorRate 已是百分数（0-100）
 			sloLines = append(sloLines, fmt.Sprintf(
-				"- %s: SuccessRate=%.2f%% ErrorRate=%.4f%% P99=%.1fms RPS=%.1f",
+				"- %s：成功率 %.2f%% · 错误率 %.4f%% · P99 %.1f 毫秒 · 每秒 %.1f 个请求",
 				s.ServiceKey, s.SuccessRate, s.ErrorRate, s.P99Ms, s.RPS,
 			))
 		}

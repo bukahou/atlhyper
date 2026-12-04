@@ -80,3 +80,24 @@ func (s *PlanService) expireStale(ctx context.Context) {
 		log.Info("待批准的方案作废", "plan", row.ID, "incident", row.IncidentID, "code", code)
 	}
 }
+
+// SupersedeProposals 见 Planner：同一事件里来自更早报告（不是 reportID）、还待批准的调查方案标为已过期（superseded）
+func (s *PlanService) SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error {
+	if incidentID == "" {
+		return nil
+	}
+	rows, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Statuses: []string{model.PlanProposed}})
+	if err != nil {
+		return fmt.Errorf("读事件 %s 待批准的方案: %w", incidentID, err)
+	}
+	for _, row := range rows {
+		if row.Source != model.PlanSourceInvestigation || row.ReportID == reportID {
+			continue
+		}
+		if err := s.expire(ctx, row, model.PlanCodeSuperseded); err != nil {
+			return fmt.Errorf("标方案 %s 被取代: %w", row.ID, err)
+		}
+		log.Info("待批准的方案被新的调查取代", "plan", row.ID, "incident", incidentID, "report", reportID)
+	}
+	return nil
+}

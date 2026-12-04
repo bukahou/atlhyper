@@ -49,6 +49,8 @@ func buildInput(model string, req *llm.Request) (*bedrockruntime.ConverseStreamI
 				InputSchema: &types.ToolInputSchemaMemberJson{Value: document.NewLazyDocument(schema)},
 			}})
 		}
+		// 不带 toolChoice：这里跑的是 Claude，多数在用的型号对强制选工具直接 400，Converse 也没有「不许调」；
+		// 收尾轮的要求由提示词说明，调用方在那一轮照样只执行要求的工具
 		in.ToolConfig = &types.ToolConfiguration{Tools: tools}
 	}
 	return in, nil

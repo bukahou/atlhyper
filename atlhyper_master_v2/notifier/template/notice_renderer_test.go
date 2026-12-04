@@ -34,6 +34,10 @@ func TestNoticeSentencePlanFailed(t *testing.T) {
 	if got := NoticeSentence(n); !strings.Contains(got, "没达标") || !strings.Contains(got, "改不回去") {
 		t.Errorf("没达标: %s", got)
 	}
+	n.Details[alert.NoticeDetailPlanCode] = model.PlanCodeTooFewRequests
+	if got := NoticeSentence(n); !strings.Contains(got, "请求太少") || strings.Contains(got, "没达标") {
+		t.Errorf("数据不够不是没达标: %s", got)
+	}
 }
 
 // 发往 Slack 时人名与留言里的控制字符被转义；配了对外地址时带事件链接

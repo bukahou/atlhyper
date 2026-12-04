@@ -116,3 +116,18 @@ func TestIncidentEvidence_TimeZoneLine(t *testing.T) {
 		t.Error("没给时区时不写")
 	}
 }
+
+// 写法规则也管对象与指标的写法：对象写「类型 名字」、不写实体键；指标、关系写叫法、不写代码名；交上去的各段文字一样
+func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
+	for _, want := range []string{"实体键", "_cluster/node/", "container_anomaly", "runs_on", "节点 desk-zero", "依据"} {
+		if !strings.Contains(WritingRules, want) {
+			t.Errorf("WritingRules 缺 %q", want)
+		}
+	}
+	// 分析提示词自己也按这套说法写：方向用上游 / 下游，不用代码名
+	for _, internal := range []string{"upstream", "downstream"} {
+		if strings.Contains(BuildAnalysisPrompt(5), internal) {
+			t.Errorf("analysis 提示词里有 %q", internal)
+		}
+	}
+}

@@ -285,3 +285,24 @@ func TestTracedName_PrefersRecentlySeen(t *testing.T) {
 		t.Errorf("在最近的服务列表里的优先：%q", got)
 	}
 }
+
+// 工作负载 → 链路里的服务名（对应规则的反向）：认到这个工作负载的链路名都列出来，排好序；认不出时为空
+func TestTracedNamesOf(t *testing.T) {
+	s := &ClusterSnapshot{
+		Deployments:  []Deployment{{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}}, {Summary: DeploymentSummary{Namespace: "shop", Name: "web"}}},
+		StatefulSets: []StatefulSet{{Summary: StatefulSetSummary{Namespace: "shop", Name: "db"}}},
+		OTel: &OTelSnapshot{
+			APMServices:      []apm.APMService{{Name: "gateway-dev", Namespace: "shop", Workload: "gateway"}, {Name: "web", Namespace: "shop"}},
+			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-old", Workload: "gateway"}},
+		},
+	}
+	if got := s.TracedNamesOf("shop", "Deployment", "gateway"); len(got) != 2 || got[0] != "gateway-dev" || got[1] != "gateway-old" {
+		t.Errorf("gateway 的链路名：%v", got)
+	}
+	if got := s.TracedNamesOf("shop", "Deployment", "web"); len(got) != 1 || got[0] != "web" {
+		t.Errorf("同名的链路名：%v", got)
+	}
+	if got := s.TracedNamesOf("shop", "StatefulSet", "db"); len(got) != 0 {
+		t.Errorf("链路里没有的：%v", got)
+	}
+}

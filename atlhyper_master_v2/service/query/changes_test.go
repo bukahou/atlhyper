@@ -263,3 +263,25 @@ func TestListChanges_PlanKindsFilter(t *testing.T) {
 		}
 	}
 }
+
+// 「方案执行」按执行完成那一步记时间：滚动完成那一步（状态也是观察中）不算
+func TestListChanges_PlanExecutedSkipsRolloutDone(t *testing.T) {
+	events, commands, users := changeFixture()
+	plans := &fakePlans{
+		plans: []*database.ActionPlan{{ID: "plan-1", ClusterID: "c1", Status: "watching", TargetKey: "shop/deployment/checkout", ChangeJSON: `{"kind":"scale"}`, ApprovedBy: "alice"}},
+		steps: map[string][]database.ActionPlanStep{"plan-1": {
+			{Status: "executing", At: tq.Add(4 * time.Minute), Actor: "alice", CommandID: "plan-cmd"},
+			{Status: "watching", At: tq.Add(5 * time.Minute), Actor: "atlhyper", CommandID: "plan-cmd"},
+			{Status: "watching", At: tq.Add(7 * time.Minute), Actor: "atlhyper", Code: model.PlanCodeRolloutDone},
+		}},
+	}
+	q := NewChangeQuery(events, commands, users)
+	q.plans = plans
+	got, err := q.ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindPlanExecuted}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Items) != 1 || got.Items[0].At != database.Stamp(tq.Add(5*time.Minute)) {
+		t.Errorf("方案执行记在执行完成那一刻：%+v", got.Items)
+	}
+}

@@ -8,11 +8,12 @@ import { triggerAnalysis } from "@/api/aiops";
 import { aiopsKeys } from "./keys";
 
 /**
- * 触发深度分析。触发成功（包括「已在进行中」）就重取这起事件的调查结果（它会变成「正在查」，由调查结果的查询接着轮询）。
+ * 触发深度分析（变量是补充说明：重新调查时带，开始调查时不带）。
+ * 触发成功（包括「已在进行中」）就重取这起事件的调查结果（它会变成「正在查」，由调查结果的查询接着轮询）。
  */
 export function triggerAnalysisMutation(incidentId: string) {
   return mutationOptions({
-    mutationFn: () => triggerAnalysis(incidentId),
+    mutationFn: (note?: string) => triggerAnalysis(incidentId, note),
     onSuccess: (_accepted, _variables, _onMutateResult, context) => {
       void context.client.invalidateQueries({ queryKey: aiopsKeys.investigation(incidentId) });
     },
