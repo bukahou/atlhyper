@@ -5769,7 +5769,10 @@ export interface components {
             startedAt: string;
             /** Format: double */
             durationMs: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description 有问模型的段在进行的时长（并行的几段重叠处只算一次，不超过 durationMs）
+             */
             waitingModelMs: number;
             rounds: number;
             tools: number;

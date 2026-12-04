@@ -12466,6 +12466,7 @@ components:
         waitingModelMs:
           type: number
           format: double
+          description: 有问模型的段在进行的时长（并行的几段重叠处只算一次，不超过 durationMs）
         rounds:
           type: integer
         tools:

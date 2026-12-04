@@ -100,6 +100,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 	}
 	models := map[string]bool{}
 	var errorTypes, finishes []string
+	var waiting []interval
 	for _, s := range f.spans {
 		if s.IncidentID != "" && out.IncidentID == "" {
 			out.IncidentID = s.IncidentID
@@ -123,7 +124,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 				step.FinishReason = s.FinishReasons[0]
 			}
 			out.Rounds++
-			out.WaitingModelMs += s.DurationMs
+			waiting = append(waiting, interval{s.StartedAt, s.StartedAt.Add(time.Duration(s.DurationMs * float64(time.Millisecond)))})
 			addTokens(&out.Tokens, s.Tokens)
 			out.PerRound = append(out.PerRound, model.GenAIRoundTokens{Round: step.Round, Tokens: s.Tokens.Total(), CacheRead: s.Tokens.CacheRead})
 			if s.Model != "" {
@@ -155,7 +156,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 			out.StepsTruncated = true
 		}
 	}
-	out.WaitingModelMs = math.Round(out.WaitingModelMs)
+	out.WaitingModelMs = math.Round(float64(coveredDuration(waiting)) / float64(time.Millisecond))
 	out.Models = sortedKeys(models)
 	if reasons := callReasons(out.Failed, nonEmptyAll(errorTypes), finishes); len(reasons) > 0 {
 		out.Reason = reasons[0]
@@ -165,6 +166,34 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 		out.Usual.RoundsVs = roundsVs(out.Usual.RoundsDiff)
 	}
 	return out, nil
+}
+
+// interval 一段时间 [from, to)
+type interval struct{ from, to time.Time }
+
+// coveredDuration 几段时间合起来盖住多长：并行问模型时段会重叠，重叠的部分只算一次
+func coveredDuration(spans []interval) time.Duration {
+	sort.Slice(spans, func(i, j int) bool { return spans[i].from.Before(spans[j].from) })
+	var total time.Duration
+	var cur *interval
+	for i := range spans {
+		s := spans[i]
+		switch {
+		case cur == nil:
+			cur = &s
+		case !s.from.After(cur.to):
+			if s.to.After(cur.to) {
+				cur.to = s.to
+			}
+		default:
+			total += cur.to.Sub(cur.from)
+			cur = &s
+		}
+	}
+	if cur != nil {
+		total += cur.to.Sub(cur.from)
+	}
+	return total
 }
 
 // usualOf 同一用途最近 usualBasis 次的中间值；之前没有调用时为 nil
