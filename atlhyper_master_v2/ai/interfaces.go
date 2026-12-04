@@ -78,9 +78,11 @@ type ChatChunk struct {
 	// Code error：错误码（ErrorCodeConfig 或 llm.ErrorKind 的取值），前端按它出文案
 	Code string `json:"code,omitempty"`
 	// CallID 模型给的调用 ID：tool_call 与 tool_result 按它配对（同一轮可能并行调用同名工具）
-	CallID  string `json:"callId,omitempty"`
-	Tool    string `json:"tool,omitempty"`    // tool 名称
-	Params  string `json:"params,omitempty"`  // tool 参数 JSON
+	CallID string `json:"callId,omitempty"`
+	Tool   string `json:"tool,omitempty"`   // tool 名称
+	Params string `json:"params,omitempty"` // tool 参数 JSON
+	// Target tool_call：这次调用看的是什么对象（从参数取，与调查步骤同一个规则）；参数里没有对象时为空串
+	Target  string `json:"target,omitempty"`
 	IsError bool   `json:"isError,omitempty"` // tool_result：执行失败
 	Notice  string `json:"notice,omitempty"`  // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
 	// Figure figure：回答里的一张图（model.Figure 的 JSON），与同 CallID 的 tool_call 对应
@@ -125,14 +127,20 @@ type Message struct {
 	ConversationID int64  `json:"conversationId"`
 	Role           string `json:"role"` // user / assistant / tool
 	// Content user / assistant 的正文；tool 消息为空（结果在 ToolResult）
-	Content    string          `json:"content"`
-	ToolCalls  []llm.ToolCall  `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
-	ToolResult *llm.ToolResult `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
+	Content    string            `json:"content"`
+	ToolCalls  []MessageToolCall `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
+	ToolResult *llm.ToolResult   `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
 	Figure json.RawMessage `json:"figure,omitempty"`
 	// Refs 最终回答引用的对象与按钮（回答结束时取的值，回看时不重新取）
 	Refs      *model.ChatRefs `json:"refs,omitempty"`
 	CreatedAt time.Time       `json:"createdAt"`
+}
+
+// MessageToolCall 消息里的一次工具调用：模型给的调用，加上它看的对象（界面写「查了哪个对象」）
+type MessageToolCall struct {
+	llm.ToolCall
+	Target string `json:"target"`
 }
 
 // ==================== Analyze（多轮 Tool Calling）====================

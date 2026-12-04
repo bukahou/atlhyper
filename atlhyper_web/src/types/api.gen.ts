@@ -6034,6 +6034,8 @@ export interface components {
             id: string;
             name: string;
             params: string;
+            /** @description 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取）；参数里没有对象时为空串 */
+            target: string;
         };
         AIChatToolResult: {
             callId: string;

@@ -206,12 +206,16 @@ func toConversation(c *database.AIConversation) *Conversation {
 // toMessage 转换 DB 模型为 API 类型
 func toMessage(m *database.AIMessage) *Message {
 	decoded := decodeStoredMessage(m)
+	var calls []MessageToolCall
+	for _, c := range decoded.ToolCalls {
+		calls = append(calls, MessageToolCall{ToolCall: c, Target: toolkit.CallTarget(c.Params)})
+	}
 	return &Message{
 		ID:             m.ID,
 		ConversationID: m.ConversationID,
 		Role:           m.Role,
 		Content:        decoded.Content,
-		ToolCalls:      decoded.ToolCalls,
+		ToolCalls:      calls,
 		ToolResult:     decoded.ToolResult,
 		Figure:         storedFigure(m),
 		Refs:           storedRefs(m),

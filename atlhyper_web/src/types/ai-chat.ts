@@ -18,6 +18,8 @@ interface ToolCallRecord {
   id: string;
   name: string;
   params: string;
+  /** 这次调用看的是什么对象（后端从参数取）；没有对象为空串 */
+  target: string;
 }
 
 /** 一次工具调用的结果（对齐后端 llm.ToolResult），按 callId 对应到调用 */
@@ -58,6 +60,8 @@ export interface StreamSegment {
   callId?: string;
   tool?: string;
   params?: string;
+  /** tool_call：这次调用看的是什么对象（后端从参数取） */
+  target?: string;
   /** tool_result：执行失败 */
   isError?: boolean;
   notice?: StreamNotice;
