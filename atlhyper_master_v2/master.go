@@ -311,6 +311,7 @@ func NewMaster() (*Master, error) {
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
+		ProbeStatus:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
 		ErrorGroups:        errorGroups,
 		Store:              store,

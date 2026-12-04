@@ -3,12 +3,14 @@ package query
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/model/convert"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -17,11 +19,27 @@ type latestChanges interface {
 	LatestChangeAt(ctx context.Context, clusterID, kind string) (map[string]time.Time, error)
 }
 
+var resourceDetailLog = logger.Module("ResourceDetail")
+
+// ProbeStatusReader 外部探测各域名的状态（probes.Service 满足）：Ingress 抽屉的证书取它
+type ProbeStatusReader interface {
+	ProbeStatuses(ctx context.Context, clusterID string) ([]model.ProbeHostStatus, error)
+}
+
+// sloDomainLister SLO 页上有入口的域名（SLOQuery 满足）
+type sloDomainLister interface {
+	GetSLOAllDomains(ctx context.Context, clusterID string) ([]string, error)
+}
+
 // ResourceDetailQuery 资源抽屉：单个对象的详情（满足 service.QueryResourceDetail）。
 // 对象不在快照里（或还没有快照）时返回 (nil, nil)，由网关分开说
 type ResourceDetailQuery struct {
 	store   datahub.Store
 	changes latestChanges // 可选：nil 时 Deployment 的「上次更新」为空
+	// probes 可选：nil 时 Ingress 的证书都是「探测里没有」
+	probes ProbeStatusReader
+	// sloDomains 可选：nil 时 Ingress 不链到 SLO
+	sloDomains sloDomainLister
 }
 
 // NewResourceDetailQuery 创建 ResourceDetailQuery
@@ -169,8 +187,8 @@ func (q *ResourceDetailQuery) GetK8sServiceDetail(_ context.Context, clusterID, 
 	return nil, nil
 }
 
-// GetIngressDetail Ingress 抽屉
-func (q *ResourceDetailQuery) GetIngressDetail(_ context.Context, clusterID, namespace, name string) (*model.IngressDetail, error) {
+// GetIngressDetail Ingress 抽屉；证书取外部探测（取不到时这一栏写没取到，抽屉照出），SLO 入口取路由映射里的域名
+func (q *ResourceDetailQuery) GetIngressDetail(ctx context.Context, clusterID, namespace, name string) (*model.IngressDetail, error) {
 	snap, err := q.snapshot(clusterID)
 	if err != nil || snap == nil {
 		return nil, err
@@ -178,10 +196,94 @@ func (q *ResourceDetailQuery) GetIngressDetail(_ context.Context, clusterID, nam
 	for i := range snap.Ingresses {
 		if ing := &snap.Ingresses[i]; ing.Summary.Namespace == namespace && ing.Summary.Name == name {
 			out := convert.IngressDetail(ing, withBackends(snap, append([]cluster.Service(nil), snap.Services...)))
+			out.Certs = q.ingressCerts(ctx, clusterID, tlsHosts(out.TLS))
+			if out.SLOHosts, err = q.ingressSLOHosts(ctx, clusterID, &out); err != nil {
+				return nil, err
+			}
 			return &out, nil
 		}
 	}
 	return nil, nil
+}
+
+// tlsHosts TLS 里的域名：去重、去掉通配与空串，按出现顺序
+func tlsHosts(tls []model.DetailIngressTLS) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, t := range tls {
+		for _, h := range t.Hosts {
+			if h == "" || strings.Contains(h, "*") || seen[h] {
+				continue
+			}
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// ingressCerts 每个域名从外面看到的证书（与探测页同一份判断）
+func (q *ResourceDetailQuery) ingressCerts(ctx context.Context, clusterID string, hosts []string) []model.IngressCert {
+	out := make([]model.IngressCert, 0, len(hosts))
+	if len(hosts) == 0 {
+		return out
+	}
+	byHost := map[string]model.ProbeHostStatus{}
+	failed := false
+	if q.probes != nil {
+		rows, err := q.probes.ProbeStatuses(ctx, clusterID)
+		if err != nil {
+			resourceDetailLog.Warn("读探测结果失败，Ingress 抽屉的证书写没取到", "cluster", clusterID, "err", err)
+			failed = true
+		}
+		for _, r := range rows {
+			byHost[r.Host] = r
+		}
+	}
+	for _, h := range hosts {
+		c := model.IngressCert{Host: h, State: model.IngressCertNone}
+		st, ok := byHost[h]
+		switch {
+		case failed:
+			c.State = model.IngressCertQueryFailed
+		case ok && st.CertKnown:
+			days := st.CertDaysLeft
+			c.State, c.NotAfter, c.DaysLeft = model.IngressCertOK, st.CertNotAfter, &days
+			if st.CertExpiring {
+				c.State = model.IngressCertExpiring
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// ingressSLOHosts 规则与 TLS 里在 SLO 页有入口的域名（按规则在前、TLS 在后的出现顺序）
+func (q *ResourceDetailQuery) ingressSLOHosts(ctx context.Context, clusterID string, d *model.IngressDetail) ([]string, error) {
+	out := []string{}
+	if q.sloDomains == nil {
+		return out, nil
+	}
+	domains, err := q.sloDomains.GetSLOAllDomains(ctx, clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("读 SLO 的入口: %w", err)
+	}
+	inSLO := map[string]bool{}
+	for _, d := range domains {
+		inSLO[d] = true
+	}
+	seen := map[string]bool{}
+	hosts := []string{}
+	for _, r := range d.Rules {
+		hosts = append(hosts, r.Host)
+	}
+	for _, h := range append(hosts, tlsHosts(d.TLS)...) {
+		if inSLO[h] && !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	return out, nil
 }
 
 // GetNetworkPolicyDetail NetworkPolicy 抽屉

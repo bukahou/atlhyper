@@ -7139,6 +7139,21 @@ export interface components {
             tls: components["schemas"]["DetailIngressTLS"][];
             loadBalancer: string[];
             createdAt: string;
+            /** @description TLS 里每个域名的证书（去重、去通配，按出现顺序）：外部探测从外面看到的那张，经 CDN 时是 CDN 的证书 */
+            certs: components["schemas"]["IngressCert"][];
+            /** @description 规则与 TLS 里在 SLO 页有入口的域名 */
+            sloHosts: string[];
+        };
+        IngressCert: {
+            host: string;
+            /**
+             * @description ok 离到期还远或在续期；expiring 剩不到 7 天且没有续期迹象（与探测页同一个判断）；none 探测里没有这个域名的证书；query_failed 探测结果没取到
+             * @enum {string}
+             */
+            state: "ok" | "expiring" | "none" | "query_failed";
+            /** @description 到期时间（RFC 3339）；没有时为空串 */
+            notAfter: string;
+            daysLeft: number | null;
         };
         DetailPolicyPeer: {
             /** @enum {string} */

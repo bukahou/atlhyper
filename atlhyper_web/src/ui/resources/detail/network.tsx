@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Btn, Dot, UiLink } from "@/ui/primitives/basic";
+import { Btn, Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { statusTag } from "../lists/status";
 import { toneOf } from "../KindTable";
@@ -79,6 +79,15 @@ export function IngressBody({ x }: { x: IngressDetail }) {
   const { s, d, now } = useTexts();
   return (
     <>
+      {x.sloHosts.length > 0 && (
+        <div className="row wrap">
+          {x.sloHosts.map((h) => (
+            <Btn key={h} small href={paths.slo(h)}>
+              {fill(d.viewSlo, { host: h })}
+            </Btn>
+          ))}
+        </div>
+      )}
       <Section title={s.drawer.basics}>
         <Kv
           rows={[
@@ -103,7 +112,30 @@ export function IngressBody({ x }: { x: IngressDetail }) {
           ))}
         </div>
       </Section>
+      {x.certs.length > 0 && <IngressCerts certs={x.certs} />}
     </>
+  );
+}
+
+/** TLS 里每个域名从外面看到的证书：状态由后端判（与探测页同一个判断），这里只选句子 */
+function IngressCerts({ certs }: { certs: IngressDetail["certs"] }) {
+  const { d, now } = useTexts();
+  return (
+    <Section title={d.certs}>
+      <div>
+        {certs.map((c) => (
+          <div key={c.host} className="inc">
+            <Dot tone={c.state === "expiring" ? "warn" : c.state === "ok" ? "ok" : ""} />
+            <b className="mono">{c.host}</b>
+            <span>
+              {fill(d.cert[c.state] ?? c.state, { date: c.notAfter ? shortDateTime(c.notAfter, now) : "", days: c.daysLeft ?? "" })}
+              {c.state === "expiring" && <Tag tone="warn">{d.certExpiringTag}</Tag>}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="xs mut2">{d.certNote}</p>
+    </Section>
   );
 }
 

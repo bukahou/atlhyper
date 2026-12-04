@@ -15316,7 +15316,7 @@ components:
     IngressDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, status, ingressClass, rules, tls, loadBalancer, createdAt]
+      required: [name, namespace, status, ingressClass, rules, tls, loadBalancer, createdAt, certs, sloHosts]
       properties:
         name:
           type: string
@@ -15340,6 +15340,33 @@ components:
             type: string
         createdAt:
           type: string
+        certs:
+          type: array
+          description: TLS 里每个域名的证书（去重、去通配，按出现顺序）：外部探测从外面看到的那张，经 CDN 时是 CDN 的证书
+          items:
+            $ref: '#/components/schemas/IngressCert'
+        sloHosts:
+          type: array
+          description: 规则与 TLS 里在 SLO 页有入口的域名
+          items:
+            type: string
+    IngressCert:
+      type: object
+      additionalProperties: false
+      required: [host, state, notAfter, daysLeft]
+      properties:
+        host:
+          type: string
+        state:
+          type: string
+          enum: [ok, expiring, none, query_failed]
+          description: ok 离到期还远或在续期；expiring 剩不到 7 天且没有续期迹象（与探测页同一个判断）；none 探测里没有这个域名的证书；query_failed 探测结果没取到
+        notAfter:
+          type: string
+          description: 到期时间（RFC 3339）；没有时为空串
+        daysLeft:
+          type: integer
+          nullable: true
     DetailPolicyPeer:
       type: object
       additionalProperties: false
