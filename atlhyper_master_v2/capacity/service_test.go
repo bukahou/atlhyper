@@ -211,6 +211,27 @@ func TestRefresh_AgentDownKeepsHistory(t *testing.T) {
 	}
 }
 
+// 每天的最大用量到了行数上限（被截断）：没取到的对象不当成「没有新数据」，这一轮不删它们的预测
+func TestRefresh_TruncatedKeepsUnseen(t *testing.T) {
+	daily := &metrics.CapacityDaily{Truncated: true, Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{
+		{Namespace: "data", PVC: "seen", Day: today.Format(dayLayout), MaxUsedBytes: 1 << 29, CapacityBytes: 1 << 30},
+	}}
+	s, repo := newTestService(&fakeAgent{daily: daily}, nil)
+	ctx := context.Background()
+	_ = s.save(ctx, "c1", kindForecast, "volume:data:cut-off", today, model.CapacityForecastDetail{
+		Item:    model.CapacityForecast{Key: "volume:data:cut-off", Kind: model.CapacityKindVolume},
+		History: []model.CapacityPoint{{Day: today.AddDate(0, 0, -12).Format(dayLayout), Value: 40}}})
+	if err := s.Refresh(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := repo.rows["c1|forecast|volume:data:cut-off"]; !ok {
+		t.Error("被截断的那一轮不删没取到的对象")
+	}
+	if _, ok := repo.rows["c1|forecast|volume:data:seen"]; !ok {
+		t.Error("取到的照常算")
+	}
+}
+
 func TestProposePlan_WorkloadKinds(t *testing.T) {
 	s, _ := newTestService(&fakeAgent{daily: &metrics.CapacityDaily{}, usage: []metrics.ContainerUsage{use("data", "db-0", "db", 0.12, 498, "2026-11-24T00:00:00Z")}}, &fakePlans{})
 	if err := s.Refresh(context.Background(), "c1"); err != nil {
