@@ -59,6 +59,8 @@ type ChatRequest struct {
 	// Alerts 告警分析：用户在告警页选中的告警；用户消息由后端按 Language 拼（提示词属于后端）
 	Alerts   []prompts.Alert
 	Language string // 用户界面的语言（zh / ja）
+	// TimeZone 提问人设备的时区（网关已校验是 IANA 名）：只附在这一次发给模型的消息里，不落库、不进系统提示词；nil = 没给
+	TimeZone *time.Location
 
 	// Allow 调用者拥有的权限：工具清单与工具执行都按它过滤；nil = 一律拒绝
 	Allow PermissionCheck

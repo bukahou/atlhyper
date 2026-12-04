@@ -55,10 +55,14 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	// 4. 转换为 LLM 消息格式
 	messages := buildLLMMessages(dbMsgs)
 
-	// 5. 追加用户消息
+	// 5. 追加用户消息（设备时区只附在发给模型的这一条里，落库的是原话）
+	content := req.Message
+	if req.TimeZone != nil {
+		content += prompts.AskerTimeZone(req.TimeZone, time.Now())
+	}
 	messages = append(messages, llm.Message{
 		Role:    "user",
-		Content: req.Message,
+		Content: content,
 	})
 
 	// 6. 持久化用户消息
