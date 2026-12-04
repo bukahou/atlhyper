@@ -387,6 +387,7 @@ func NewMaster() (*Master, error) {
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
 		ProbeStatuses:          probeSvc,
+		Snapshots:              store,
 		ProbeEnabled:           detectors.Enabled,
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})

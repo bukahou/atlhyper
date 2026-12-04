@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	agentmodel "AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
 )
 
 type fakeProbeStatuses map[string][]model.ProbeHostStatus
@@ -20,7 +21,27 @@ func probeRow(clusterID, host, check string) *database.NotifyAlert {
 	return &database.NotifyAlert{Fingerprint: alert.ProbeFingerprint(clusterID, host, check), Source: string(alert.SourceProbe), ClusterID: clusterID, Status: "firing"}
 }
 
+// fakeSnapshots 集群 → 快照里的对外域名；不在表里的集群还没有快照
+type fakeSnapshots map[string][]string
+
+func (f fakeSnapshots) GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error) {
+	hosts, ok := f[clusterID]
+	if !ok {
+		return nil, nil
+	}
+	snap := &cluster.ClusterSnapshot{}
+	for _, h := range hosts {
+		snap.Routes = append(snap.Routes, cluster.HostRoute{Host: h, Backends: []string{"shop/web"}})
+	}
+	return snap, nil
+}
+
 func runProbeCheck(t *testing.T, statuses []model.ProbeHostStatus, firing []*database.NotifyAlert, enabled func(model.DetectorKey) bool) []alert.Alert {
+	t.Helper()
+	return runProbeCheckWithRoutes(t, statuses, fakeSnapshots{"prod": {"shop.example.com"}}, firing, enabled)
+}
+
+func runProbeCheckWithRoutes(t *testing.T, statuses []model.ProbeHostStatus, snaps fakeSnapshots, firing []*database.NotifyAlert, enabled func(model.DetectorKey) bool) []alert.Alert {
 	t.Helper()
 	sub := &fakeSubmitter{}
 	agents := &fakeAgents{agents: []agentmodel.AgentInfo{
@@ -28,7 +49,7 @@ func runProbeCheck(t *testing.T, statuses []model.ProbeHostStatus, firing []*dat
 		{ClusterID: "gone", Status: agentmodel.StatusOffline},
 	}}
 	src := NewProbeSource(agents, fakeProbeStatuses{"prod": statuses, "gone": {{Host: "x.example.com", Known: true, Down: true}}},
-		&fakeFiringAlerts{rows: firing}, sub, ProbeConfig{Enabled: enabled})
+		snaps, &fakeFiringAlerts{rows: firing}, sub, ProbeConfig{Enabled: enabled})
 	src.check()
 	return sub.alerts
 }
@@ -79,5 +100,29 @@ func TestProbeSource_ResolvesRemovedHost(t *testing.T) {
 	got := runProbeCheck(t, []model.ProbeHostStatus{{Host: "shop.example.com", Known: true, Down: true}}, []*database.NotifyAlert{removed, kept}, func(model.DetectorKey) bool { return true })
 	if len(got) != 1 || got[0].Fingerprint != removed.Fingerprint || got[0].Status != alert.StatusResolved {
 		t.Errorf("只结束删掉的那个域名的告警：%+v", got)
+	}
+}
+
+// 探测结果暂时一条都查不到（采集断、Agent 的出口失败）：域名还在路由里，持续中的告警不结束；
+// 不在路由里、也没有探测结果的才按删掉结束；还没有快照（不知道路由）时不判删除
+func TestProbeSource_NoResultsButStillRouted(t *testing.T) {
+	row := func(host, check string) *database.NotifyAlert {
+		r := probeRow("prod", host, check)
+		r.Details = map[string]string{alert.DetailProbeHost: host, alert.DetailProbeCheck: check}
+		return r
+	}
+	down, cert := row("shop.example.com", alert.ProbeCheckUnreachable), row("shop.example.com", alert.ProbeCheckCertExpiring)
+	gone := row("old.example.com", alert.ProbeCheckUnreachable)
+	all := func(model.DetectorKey) bool { return true }
+
+	if got := runProbeCheckWithRoutes(t, nil, fakeSnapshots{"prod": {"Shop.Example.com"}}, []*database.NotifyAlert{down, cert}, all); len(got) != 0 {
+		t.Errorf("没有探测结果、域名还在路由里：两条都不结束：%+v", got)
+	}
+	got := runProbeCheckWithRoutes(t, nil, fakeSnapshots{"prod": {"shop.example.com"}}, []*database.NotifyAlert{down, gone}, all)
+	if len(got) != 1 || got[0].Fingerprint != gone.Fingerprint || got[0].Status != alert.StatusResolved {
+		t.Errorf("只结束不在路由里的那个：%+v", got)
+	}
+	if got := runProbeCheckWithRoutes(t, nil, fakeSnapshots{}, []*database.NotifyAlert{down, gone}, all); len(got) != 0 {
+		t.Errorf("还没有快照：不判删除：%+v", got)
 	}
 }
