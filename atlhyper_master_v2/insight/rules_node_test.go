@@ -36,3 +36,21 @@ func TestNodeInsight_CalmWithHardware(t *testing.T) {
 		t.Errorf("detail %s", d)
 	}
 }
+
+// 重启最多的点名之后：另外也重启过的单独说几个，其余没重启过的再说几个；已结束的 Pod 不算（与节点表的 Pod 数同一口径）
+func TestNodeInsight_OthersRestartedCounted(t *testing.T) {
+	v := view("archangel", model.ToneOK, model.NodeStatusOK, 44)
+	done := nodePod("backup-job-x", "", 0)
+	done.Status.Phase = "Succeeded"
+	pods := []cluster.Pod{nodePod("cloudflared-1", "50Mi", 27), nodePod("cilium-1", "200Mi", 19), nodePod("rook-1", "100Mi", 10), nodePod("web-1", "80Mi", 0), nodePod("api-1", "70Mi", 0), done}
+	got := nodeInsight(&v, pods, &model.HardwareHealthResponse{})
+	if d := asJSON(t, got.Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":44}},{"code":"node.pod_restarting","params":{"pod":"cloudflared-1","restarts":27}},{"code":"node.others_restarted","params":{"count":2}},{"code":"node.others_ok","params":{"count":2}},{"code":"node.hardware_ok","params":{}}]` {
+		t.Errorf("detail %s", d)
+	}
+
+	// 都重启过：不说「其余没重启」
+	all := []cluster.Pod{nodePod("a", "1Gi", 3), nodePod("b", "1Gi", 1)}
+	if d := asJSON(t, nodeInsight(&v, all, &model.HardwareHealthResponse{}).Detail); d != `[{"code":"node.usage","params":{"cpuPct":0,"memoryPct":44}},{"code":"node.pod_restarting","params":{"pod":"a","restarts":3}},{"code":"node.others_restarted","params":{"count":1}},{"code":"node.hardware_ok","params":{}}]` {
+		t.Errorf("都重启过 %s", d)
+	}
+}

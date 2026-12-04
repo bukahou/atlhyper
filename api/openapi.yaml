@@ -15868,6 +15868,7 @@ components:
       - node.no_reading
       - node.usage
       - node.pod_restarting
+      - node.others_restarted
       - node.others_ok
       - node.hardware
       - node.hardware_ok
@@ -17536,6 +17537,9 @@ components:
         pods:
           type: integer
           description: 这个节点上还没结束的 Pod
+        finishedPods:
+          type: integer
+          description: 这个节点上已结束的 Pod（Succeeded / Failed，K8s 还没清掉）
         series:
           allOf:
           - $ref: '#/components/schemas/NodeUsageSeries'
@@ -17564,6 +17568,7 @@ components:
       - vmstat
       - role
       - pods
+      - finishedPods
       - series
       - status
       type: object

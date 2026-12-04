@@ -87,6 +87,7 @@ export const infraJa: typeof infraZh = {
     pods: {
       title: "このノード上の Pod",
       aside: "{count} 個 · メモリ順",
+      asideFinished: "稼働中 {count} 個 · ほかに終了済み {finished} 個 · メモリ順",
       cols: { pod: "Pod", ns: "名前空間", cpu: "CPU", memory: "メモリ", restarts: "再起動", status: "" },
       empty: "このノードに Pod はありません。",
       noLimit: "上限なし",

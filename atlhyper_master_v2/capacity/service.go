@@ -261,7 +261,7 @@ func memoryRequested(snap *cluster.ClusterSnapshot) (requested, allocatable int6
 	}
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
-		if p.Status.Phase == "Succeeded" || p.Status.Phase == "Failed" {
+		if p.IsFinished() {
 			continue
 		}
 		for _, c := range p.Containers {

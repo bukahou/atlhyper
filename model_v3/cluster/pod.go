@@ -101,6 +101,9 @@ func (p *Pod) IsFailed() bool       { return p.Status.Phase == "Failed" }
 func (p *Pod) IsSucceeded() bool    { return p.Status.Phase == "Succeeded" }
 func (p *Pod) HasRestarts() bool    { return p.Status.Restarts > 0 }
 
+// IsFinished 已结束（Succeeded / Failed）：不再占节点资源，节点的 Pod 数不算它
+func (p *Pod) IsFinished() bool { return p.IsSucceeded() || p.IsFailed() }
+
 func (p *Pod) IsReady() bool {
 	for _, c := range p.Status.Conditions {
 		if c.Type == "Ready" && c.Status == "True" {

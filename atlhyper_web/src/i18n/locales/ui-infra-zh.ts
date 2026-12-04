@@ -85,6 +85,8 @@ export const infraZh = {
     pods: {
       title: "这个节点上的 Pod",
       aside: "{count} 个 · 按内存排序",
+      // 已结束的（K8s 还没清掉）也列在表里，但不算进节点的 Pod 数
+      asideFinished: "{count} 个在跑 · 另有 {finished} 个已结束 · 按内存排序",
       cols: { pod: "Pod", ns: "命名空间", cpu: "CPU", memory: "内存", restarts: "重启", status: "" },
       empty: "这个节点上没有 Pod。",
       noLimit: "没设上限",

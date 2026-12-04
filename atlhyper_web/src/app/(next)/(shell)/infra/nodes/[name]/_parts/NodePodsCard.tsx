@@ -2,7 +2,7 @@
 
 /**
  * 这个节点上的 Pod：按内存用量从高到低（后端排）；内存显示占上限的比例，没设上限的说「没设上限」。
- * 状态文字按后端给的原因代码与阶段出中日文。
+ * 状态文字按后端给的原因代码与阶段出中日文。个数取节点详情给的（没结束的 / 已结束的，与节点表同一口径）。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { PodItem } from "@/types/cluster";
@@ -17,13 +17,17 @@ import { paths } from "@/ui/paths";
 
 const LEVEL_TONE: Record<string, Tone> = { error: "crit", warning: "warn", success: "ok" };
 
-export function NodePodsCard({ clusterId, name }: { clusterId: string; name: string }) {
+export function NodePodsCard({ clusterId, name, counts }: { clusterId: string; name: string; counts?: { pods: number; finishedPods: number } }) {
   const { t } = useI18n();
   const s = t.ui.infra.node.pods;
   const query = useQuery(nodePodsQuery(clusterId, name));
   const statusText = (p: PodItem) => (p.statusReason && s.reasons[p.statusReason]) || s.phases[p.phase] || p.phase;
   return (
-    <Card title={s.title} aside={<span>{query.data ? fill(s.aside, { count: query.data.length }) : ""}</span>} className="c8">
+    <Card
+      title={s.title}
+      aside={<span>{counts ? fill(counts.finishedPods > 0 ? s.asideFinished : s.aside, { count: counts.pods, finished: counts.finishedPods }) : ""}</span>}
+      className="c8"
+    >
       <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
         {(pods) => (
           <Table

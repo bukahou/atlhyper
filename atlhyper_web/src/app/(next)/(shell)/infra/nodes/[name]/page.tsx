@@ -49,7 +49,7 @@ export default function NodePage() {
       <NodeHeader name={name} detail={detail.data} />
       <InsightLine query={insight} />
       <NodeCharts clusterId={clusterId} name={name} system={detail.data?.system} />
-      <NodePodsCard clusterId={clusterId} name={name} />
+      <NodePodsCard clusterId={clusterId} name={name} counts={detail.data?.node} />
       <NodeSystemCard query={detail} />
     </main>
   );
