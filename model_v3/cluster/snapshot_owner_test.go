@@ -1,7 +1,10 @@
 package cluster
 
 import (
+	"reflect"
+	"strings"
 	"testing"
+	"time"
 
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
@@ -198,5 +201,87 @@ func TestResolveService_RemembersIdleTracedService(t *testing.T) {
 	s.Deployments = append(s.Deployments, Deployment{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway-v2"}})
 	if got := s.ResolveService("shop", "gateway-dev"); got.Workload != "gateway-v2" {
 		t.Errorf("最近的服务列表优先：%+v", got)
+	}
+}
+
+// K8s Service → 链路名的批量对应（AIOps 引擎据此把 K8s Service 的实体并到链路名的实体上）：只列两者不同的；
+// 同名的、认不出工作负载的、链路里没有认到同一个工作负载的名字的都不列
+func TestTracedServiceNames(t *testing.T) {
+	s := &ClusterSnapshot{
+		Deployments: []Deployment{
+			{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}},
+			{Summary: DeploymentSummary{Namespace: "shop", Name: "library"}},
+		},
+		ReplicaSets: []ReplicaSet{
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}},
+			{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "library-1", OwnerKind: "Deployment", OwnerName: "library"}},
+		},
+		Pods: []Pod{
+			{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}},
+			{Summary: PodSummary{Namespace: "shop", Name: "library-1-a", OwnerKind: "ReplicaSet", OwnerName: "library-1"}, Labels: map[string]string{"app": "library"}},
+		},
+		Services: []Service{
+			{Summary: ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "gateway-headless"}, Selector: map[string]string{"app": "gateway"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "library"}, Selector: map[string]string{"app": "library"}},
+			{Summary: ServiceSummary{Namespace: "shop", Name: "redis"}, Selector: map[string]string{"app": "redis"}},
+		},
+		OTel: &OTelSnapshot{
+			APMServices:      []apm.APMService{{Name: "library", Namespace: "shop", Workload: "library"}},
+			ServiceWorkloads: []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway-dev", Workload: "gateway"}},
+		},
+	}
+	want := map[string]string{"shop/gateway": "gateway-dev", "shop/gateway-headless": "gateway-dev"}
+	if got := s.TracedServiceNames(); !reflect.DeepEqual(got, want) {
+		t.Errorf("对应 = %v, want %v", got, want)
+	}
+	for k8s, traced := range want {
+		_, name, _ := strings.Cut(k8s, "/")
+		if got := s.TracedName("shop", name); got != traced {
+			t.Errorf("TracedName(%s) = %q，与批量对应不一致", name, got)
+		}
+	}
+
+	// 名字都相同（prod 的情形）：一个都不列
+	s.OTel.ServiceWorkloads = []apm.ServiceWorkload{{Namespace: "shop", Service: "gateway", Workload: "gateway"}}
+	s.Services = s.Services[:1]
+	if got := s.TracedServiceNames(); len(got) != 0 {
+		t.Errorf("同名时不列：%v", got)
+	}
+	if got := (&ClusterSnapshot{Services: s.Services}).TracedServiceNames(); len(got) != 0 {
+		t.Errorf("没有 OTel 时不列：%v", got)
+	}
+}
+
+// 一个工作负载有几个链路名（改过名）：最近 7 天见过的优先，旧名字不会一直占着；都见过时按字母序（稳定，不来回换）
+func TestTracedName_PrefersRecentlySeen(t *testing.T) {
+	now := time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
+	s := &ClusterSnapshot{
+		FetchedAt:   now,
+		Deployments: []Deployment{{Summary: DeploymentSummary{Namespace: "shop", Name: "gateway"}}},
+		ReplicaSets: []ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "gateway-1", OwnerKind: "Deployment", OwnerName: "gateway"}}},
+		Pods:        []Pod{{Summary: PodSummary{Namespace: "shop", Name: "gateway-1-a", OwnerKind: "ReplicaSet", OwnerName: "gateway-1"}, Labels: map[string]string{"app": "gateway"}}},
+		Services:    []Service{{Summary: ServiceSummary{Namespace: "shop", Name: "gateway"}, Selector: map[string]string{"app": "gateway"}}},
+		OTel: &OTelSnapshot{ServiceWorkloads: []apm.ServiceWorkload{
+			{Namespace: "shop", Service: "a-old", Workload: "gateway", LastSeen: now.Add(-10 * 24 * time.Hour)},
+			{Namespace: "shop", Service: "z-new", Workload: "gateway", LastSeen: now.Add(-time.Hour)},
+		}},
+	}
+	if got := s.TracedName("shop", "gateway"); got != "z-new" {
+		t.Errorf("改名前的旧名字超过 7 天没见过，取新名字：%q", got)
+	}
+	if got := s.TracedServiceNames()["shop/gateway"]; got != "z-new" {
+		t.Errorf("批量对应同样：%q", got)
+	}
+	s.OTel.ServiceWorkloads[0].LastSeen = now.Add(-2 * 24 * time.Hour)
+	if got := s.TracedName("shop", "gateway"); got != "a-old" {
+		t.Errorf("都在 7 天里见过时按字母序：%q", got)
+	}
+	// 最近的服务列表里的名字算刚见过
+	s.OTel.ServiceWorkloads[0].LastSeen = now.Add(-10 * 24 * time.Hour)
+	s.OTel.ServiceWorkloads[1].LastSeen = now.Add(-9 * 24 * time.Hour)
+	s.OTel.APMServices = []apm.APMService{{Namespace: "shop", Name: "z-new", Workload: "gateway"}}
+	if got := s.TracedName("shop", "gateway"); got != "z-new" {
+		t.Errorf("在最近的服务列表里的优先：%q", got)
 	}
 }

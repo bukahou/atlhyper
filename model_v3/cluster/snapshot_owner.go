@@ -4,6 +4,7 @@ import (
 	"sort"
 
 	model_v3 "AtlHyper/model_v3"
+	"AtlHyper/model_v3/apm"
 )
 
 // ServiceTarget 一个服务按对应规则认到的 Pod 与工作负载
@@ -78,25 +79,101 @@ func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
 }
 
 // TracedName 这个服务在链路里的名字：链路里有同名的、或都对不上时原样返回；
-// 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时取字母序第一个）。
-// 服务页、SLO「看 <服务>」按它指向带链路数据的那一页
+// 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时按 tracedIndex.pick 挑）。
+// 服务页、SLO「看 <服务>」按它指向带链路数据的那一页；AIOps 引擎按它把 K8s Service 的实体并到链路名的实体上
 func (s *ClusterSnapshot) TracedName(namespace, name string) string {
-	traced := s.tracedNames(namespace)
-	if traced[name] {
+	recent := s.tracedRecency(namespace)
+	if _, ok := recent[name]; ok {
 		return name
 	}
 	k := s.ResolveService(namespace, name).WorkloadKey()
 	if k == "" {
 		return name
 	}
-	best := ""
-	for t := range traced {
-		if (best == "" || t < best) && s.ResolveService(namespace, t).WorkloadKey() == k {
-			best = t
+	if best := s.indexTraced(namespace, recent).pick(k); best != "" {
+		return best
+	}
+	return name
+}
+
+// TracedServiceNames 每个 K8s Service（键「命名空间/名字」）在链路里的名字，只列两者不同的（规则同 TracedName）。
+// AIOps 引擎据此把 K8s Service 的实体（选中的 Pod、入口转给它）并到链路名的实体上；名字都相同时为空
+func (s *ClusterSnapshot) TracedServiceNames() map[string]string {
+	out := map[string]string{}
+	indexes := map[string]tracedIndex{}
+	for i := range s.Services {
+		svc := &s.Services[i].Summary
+		idx, ok := indexes[svc.Namespace]
+		if !ok {
+			idx = s.indexTraced(svc.Namespace, s.tracedRecency(svc.Namespace))
+			indexes[svc.Namespace] = idx
+		}
+		if len(idx.workload) == 0 {
+			continue
+		}
+		if _, traced := idx.recent[svc.Name]; traced {
+			continue
+		}
+		k := s.ResolveService(svc.Namespace, svc.Name).WorkloadKey()
+		if k == "" {
+			continue
+		}
+		if best := idx.pick(k); best != "" {
+			out[svc.Namespace+"/"+svc.Name] = best
 		}
 	}
-	if best == "" {
-		return name
+	return out
+}
+
+// tracedIndex 一个命名空间里链路的服务名：最近见过没有，以及各自按对应规则认到的工作负载
+type tracedIndex struct {
+	recent   map[string]bool   // 链路名 → 最近 7 天见过没有（在最近的服务列表里的算见过）
+	workload map[string]string // 链路名 → 认到的工作负载（类型/名字）；认不出的不列
+}
+
+// indexTraced 给 tracedRecency 列出的每个链路名认出工作负载
+func (s *ClusterSnapshot) indexTraced(namespace string, recent map[string]bool) tracedIndex {
+	idx := tracedIndex{recent: recent, workload: map[string]string{}}
+	for name := range recent {
+		if k := s.ResolveService(namespace, name).WorkloadKey(); k != "" {
+			idx.workload[name] = k
+		}
+	}
+	return idx
+}
+
+// tracedRecency 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 与 Master 记下的对应里的）→ 最近 7 天见过没有
+func (s *ClusterSnapshot) tracedRecency(namespace string) map[string]bool {
+	out := map[string]bool{}
+	if s.OTel == nil {
+		return out
+	}
+	for i := range s.OTel.ServiceWorkloads {
+		w := &s.OTel.ServiceWorkloads[i]
+		if w.Namespace == namespace {
+			seen := s.FetchedAt.IsZero() || s.FetchedAt.Sub(w.LastSeen) <= apm.ServiceWorkloadWindow
+			out[w.Service] = out[w.Service] || seen
+		}
+	}
+	for i := range s.OTel.APMServices {
+		if a := &s.OTel.APMServices[i]; a.Namespace == namespace {
+			out[a.Name] = true
+		}
+	}
+	return out
+}
+
+// pick 认到这个工作负载的链路名里挑一个：最近 7 天见过的优先（改名前的旧名字不会一直占着），再按字母序取第一个
+// （几个名字同时在用时结果稳定，不随谁更晚来回换）；没有为空串
+func (idx tracedIndex) pick(workloadKey string) string {
+	best := ""
+	for name, k := range idx.workload {
+		if k != workloadKey {
+			continue
+		}
+		if best == "" || idx.recent[name] && !idx.recent[best] || idx.recent[name] == idx.recent[best] && name < best {
+			best = name
+		}
 	}
 	return best
 }
@@ -119,32 +196,14 @@ func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
 	return keys
 }
 
-// SeenInTraces 链路里有没有这个服务：在最近的服务列表里，或在 Agent 记下的最近 7 天的对应里
+// SeenInTraces 链路里有没有这个服务：在最近的服务列表里，或在 Agent 与 Master 记下的对应里
 func (s *ClusterSnapshot) SeenInTraces(namespace, name string) bool {
-	return s.tracedNames(namespace)[name]
-}
-
-// tracedNames 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 记下的最近 7 天见过的）
-func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
-	out := map[string]bool{}
-	if s.OTel == nil {
-		return out
-	}
-	for i := range s.OTel.APMServices {
-		if a := &s.OTel.APMServices[i]; a.Namespace == namespace {
-			out[a.Name] = true
-		}
-	}
-	for i := range s.OTel.ServiceWorkloads {
-		if w := &s.OTel.ServiceWorkloads[i]; w.Namespace == namespace {
-			out[w.Service] = true
-		}
-	}
-	return out
+	_, ok := s.tracedRecency(namespace)[name]
+	return ok
 }
 
 // tracedWorkload 链路里给这个服务标的 Deployment：先看最近的服务列表（顶栏选了时间段时是那一段的），
-// 没有再看 Agent 记下的最近 7 天的对应（服务闲下来、不在最近 15 分钟的列表里时）；都没标为空串
+// 没有再看 Agent 与 Master 记下的对应（服务闲下来、不在最近 15 分钟的列表里时）；都没标为空串
 func (s *ClusterSnapshot) tracedWorkload(namespace, name string) string {
 	if s.OTel == nil {
 		return ""
