@@ -103,7 +103,7 @@ func (h *ObserveHandler) MetricsNodeDetail(w http.ResponseWriter, r *http.Reques
 	case err != nil:
 		handler.WriteError(w, http.StatusInternalServerError, "读取节点失败")
 	case detail == nil:
-		handler.WriteError(w, http.StatusNotFound, "节点未找到")
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, "节点未找到")
 	default:
 		handler.WriteJSON(w, http.StatusOK, map[string]interface{}{"message": "获取成功", "data": detail})
 	}

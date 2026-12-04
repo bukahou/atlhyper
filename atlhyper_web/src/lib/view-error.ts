@@ -11,7 +11,9 @@ const VIEW_ERROR_CODES = [
   "upstream_unavailable",
   "forbidden_field",
   "plan_state",
+  "plan_expired",
   "target_busy",
+  "argo_managed",
   "postmortem_state",
   "drafting",
   "internal",
@@ -20,6 +22,11 @@ const VIEW_ERROR_CODES = [
   "account_locked",
   "analysis_not_configured",
 ] as const satisfies readonly ViewErrorCode[];
+
+// 规格里新增的代码没加进上面的清单时编译不过（否则页面认不出它，出错时不说原因）
+type MissingViewErrorCode = Exclude<ViewErrorCode, (typeof VIEW_ERROR_CODES)[number]>;
+const viewErrorCodesComplete: [MissingViewErrorCode] extends [never] ? true : MissingViewErrorCode = true;
+void viewErrorCodesComplete;
 
 /** 从请求错误里取出原因代码；不是带代码的出错响应时返回 null */
 export function viewErrorCode(error: unknown): ViewErrorCode | null {

@@ -25,13 +25,13 @@ func (h *SLOHandler) LatencyDistribution(w http.ResponseWriter, r *http.Request)
 
 	domain := r.URL.Query().Get("domain")
 	if domain == "" {
-		handler.WriteError(w, http.StatusBadRequest, "domain required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "domain required")
 		return
 	}
 
 	timeRange, _, err := sloWindowParam(r)
 	if err != nil {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 

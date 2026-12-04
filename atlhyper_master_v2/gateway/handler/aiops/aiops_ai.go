@@ -56,7 +56,7 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if h.trigger == nil {
-		handler.WriteError(w, http.StatusServiceUnavailable, "深度分析服务未启用")
+		handler.WriteViewError(w, http.StatusServiceUnavailable, handler.CodeAnalysisNotConfigured, "深度分析服务未启用")
 		return
 	}
 

@@ -61,12 +61,12 @@ func (h *AIHandler) createConversation(w http.ResponseWriter, r *http.Request) {
 
 	var req createConversationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid request body")
 		return
 	}
 
 	if req.ClusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id required")
 		return
 	}
 
@@ -122,7 +122,7 @@ func (h *AIHandler) DeleteConversation(w http.ResponseWriter, r *http.Request) {
 func conversationIDOf(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	convID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || convID <= 0 {
-		handler.WriteError(w, http.StatusBadRequest, "invalid conversation id")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid conversation id")
 		return 0, false
 	}
 	return convID, true
@@ -194,16 +194,16 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 
 	var req chatRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		handler.WriteError(w, http.StatusBadRequest, "invalid request body")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "invalid request body")
 		return
 	}
 
 	if req.ConversationID == 0 || (req.Message == "" && len(req.Alerts) == 0) {
-		handler.WriteError(w, http.StatusBadRequest, "conversationId and message (or alerts) required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "conversationId and message (or alerts) required")
 		return
 	}
 	if len(req.Alerts) > prompts.MaxAlertsPerAnalysis {
-		handler.WriteError(w, http.StatusBadRequest, fmt.Sprintf("alerts 最多 %d 条", prompts.MaxAlertsPerAnalysis))
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, fmt.Sprintf("alerts 最多 %d 条", prompts.MaxAlertsPerAnalysis))
 		return
 	}
 
@@ -252,11 +252,11 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 // writeConversationError 会话不存在与不属于当前用户同样返回 404（不暴露别人的会话是否存在）
 func writeConversationError(w http.ResponseWriter, err error) {
 	if errors.Is(err, aiPkg.ErrConversationNotFound) {
-		handler.WriteError(w, http.StatusNotFound, err.Error())
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNotFound, err.Error())
 		return
 	}
 	if errors.Is(err, aiPkg.ErrEmptyMessage) {
-		handler.WriteError(w, http.StatusBadRequest, err.Error())
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
 		return
 	}
 	handler.WriteInternalError(w, "处理对话失败", err)

@@ -58,7 +58,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -84,13 +84,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/summary:
     get:
       operationId: getInfraSummary
@@ -110,13 +110,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -154,7 +154,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/observe/metrics/nodes/{name}:
     get:
       operationId: getNodeDetail
@@ -179,13 +179,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 数据尚未就绪，或没有这个节点
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -211,7 +211,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 服务端错误
           content:
@@ -223,7 +223,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/about:
     get:
       operationId: getAbout
@@ -2005,7 +2005,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 保存失败
           content:
@@ -2041,7 +2041,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/ai/conversations/{id}/messages:
     get:
       operationId: listAIConversationMessages
@@ -2063,13 +2063,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 没有这个对话
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -2095,13 +2095,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '404':
           description: 没有这个对话
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 删除失败
           content:
@@ -3054,7 +3054,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}:
     get:
       operationId: getAIOpsIncidentDetail
@@ -3074,7 +3074,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/v2:
     get:
       operationId: listSLODomainsV2
@@ -3098,9 +3098,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/history:
     get:
       operationId: getSLODomainHistory
@@ -3122,9 +3120,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3152,9 +3148,7 @@ paths:
           content:
             application/json:
               schema:
-                oneOf:
-                - $ref: '#/components/schemas/ErrorResponse'
-                - $ref: '#/components/schemas/ViewError'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3900,7 +3894,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '500':
           description: 读取失败
           content:
@@ -3928,13 +3922,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '502':
           description: Agent 返回的历史数据无法解析
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ErrorResponse'
+                $ref: '#/components/schemas/ViewError'
         '409':
           description: Agent 没接入 ClickHouse（not_configured）
           content:

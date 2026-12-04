@@ -30,7 +30,7 @@ func (h *LimitRangeHandler) List(w http.ResponseWriter, r *http.Request) {
 
 	clusterID := r.URL.Query().Get("cluster_id")
 	if clusterID == "" {
-		handler.WriteError(w, http.StatusBadRequest, "cluster_id is required")
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id is required")
 		return
 	}
 	if !requireSnapshot(w, r, h.svc, clusterID) {
