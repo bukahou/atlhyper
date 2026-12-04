@@ -3952,6 +3952,7 @@ export interface components {
             name: string;
             role: string;
             rFinal: number;
+            /** @description 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断） */
             isLead: boolean;
             present: boolean;
             /**
@@ -6396,6 +6397,8 @@ export interface components {
             series: (number | null)[];
         };
         IncidentChain: {
+            /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
+            rootDisagreement: boolean;
             /** @description 时间轴内的变更与作业（时间倒序，最多 30 条；不带操作人） */
             changes: components["schemas"]["ChangeItem"][];
             /** @description 关于变更的结论句 */

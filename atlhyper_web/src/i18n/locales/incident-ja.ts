@@ -84,8 +84,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   colStatus: "状態",
   colRestarts: "再起動",
   colRisk: "リスク",
-  leadBadge: "最高リスク",
-  leadBadgeHint: "メンバーの中で現在リスクが最も高いもの。リスクが同じ場合はその一つにすぎず、分析で特定した原因ではありません",
+  leadBadge: "発生源",
+  leadBadgeHint: "障害チェーンの発生源：メンバーの中で最も早く問題が出たもの（後から起動したメンバーには置き換わりません）。時間の前後だけで決めており、分析で特定した原因ではありません",
   memberGone: "既に存在しない",
   noMembers: "メンバーなし",
 

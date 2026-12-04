@@ -126,8 +126,9 @@ func TestEvaluateSubjects_PodsOfOneWorkloadShareOneIncident(t *testing.T) {
 	if got.Kind != aiops.TransitionRecurred || got.SubjectKey != apiSubject || got.IncidentID != "inc-1" {
 		t.Errorf("变化应落在主体 %s 的事件上: %+v", apiSubject, got)
 	}
-	if got.RootCause != podB || !reflect.DeepEqual(got.Members, []string{podB, podA}) || got.RFinal != 0.7 {
-		t.Errorf("领头是风险最高的 Pod、成员含两个 Pod: %+v", got)
+	// 源头沿用恢复的条目里记下的 api-a（复发时风险更高的 api-b 不是更早出问题的，不取代它）；成员含两个 Pod
+	if got.RootCause != podA || !reflect.DeepEqual(got.Members, []string{podB, podA}) || got.RFinal != 0.7 {
+		t.Errorf("源头沿用 api-a、成员含两个 Pod: %+v", got)
 	}
 	// Pod 自己不再有各自的状态机条目；service 的主体是它自己
 	if e.sm.GetEntry("c1", podA) != nil || e.sm.GetEntry("c1", podB) != nil {

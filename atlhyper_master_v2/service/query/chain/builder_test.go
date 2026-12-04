@@ -215,3 +215,34 @@ func TestBuild_IngressLaneErrorRate(t *testing.T) {
 		t.Errorf("没有时序的入口：%+v", u)
 	}
 }
+
+// 库里的根因是滚动后才出问题的新 Pod、旧 Pod 更早出问题：源头取最早的旧 Pod，并标出两者不一致
+func TestSourceDetail_EarliestMemberWins(t *testing.T) {
+	old, fresh := member("shop", "pod", "api-old"), member("shop", "pod", "api-new")
+	logs := member("shop", "logs", "api")
+	detail := detailOf(fresh.EntityKey, old, fresh, logs)
+	signals := []aiops.MemberSignal{
+		{EntityKey: logs.EntityKey, Metric: "log_error_count", FirstSeen: t0.Add(-time.Hour)}, // 不画成一环的成员不当源头
+		{EntityKey: old.EntityKey, Metric: "container_anomaly", FirstSeen: t0},
+		{EntityKey: fresh.EntityKey, Metric: "is_running", FirstSeen: t0.Add(3 * time.Hour)},
+	}
+	got, disagree := SourceDetail(detail, signals)
+	if got.RootCause != old.EntityKey || !disagree {
+		t.Fatalf("源头应是 api-old 且标出不一致：%s %v", got.RootCause, disagree)
+	}
+	if detail.RootCause != fresh.EntityKey {
+		t.Error("不改传进来的详情")
+	}
+	c := Build(context.Background(), got, signals, snapWithSeries(), nil, t0.Add(4*time.Hour))
+	if lane(c, "api-old").Role != model.ChainRoleRoot || lane(c, "api-new").Role != model.ChainRolePropagated {
+		t.Errorf("角色：old=%s new=%s", lane(c, "api-old").Role, lane(c, "api-new").Role)
+	}
+	if d := lane(c, "api-new").DelayFromRootSeconds; d == nil || *d != 3*3600 {
+		t.Errorf("新 Pod 比源头晚 3 小时：%v", d)
+	}
+
+	same, disagree := SourceDetail(detailOf(old.EntityKey, old, fresh), signals)
+	if same.RootCause != old.EntityKey || disagree {
+		t.Errorf("根因就是最早的：%s %v", same.RootCause, disagree)
+	}
+}

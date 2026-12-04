@@ -55,19 +55,28 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
 	detail.TimelineView = BuildTimelineView(detail.Timeline)
-	detail.Members = baseMembers(detail.Entities)
+	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
 	return detail
 }
 
-// baseMembers 成员的基础信息（来自实体表）；当前状态由查询层按快照补上
-func baseMembers(entities []*aiops.IncidentEntity) []aiops.IncidentMember {
+// sourceOf 事件的源头（见 Source）：候选是实体表里的成员
+func sourceOf(rootCause string, entities []*database.AIOpsIncidentEntity, signals []*database.AIOpsIncidentSignal) string {
+	members := make(map[string]bool, len(entities))
+	for _, e := range entities {
+		members[e.EntityKey] = true
+	}
+	return Source(rootCause, SignalOnsets(signals, members))
+}
+
+// baseMembers 成员的基础信息（来自实体表）；source 标为源头。当前状态由查询层按快照补上
+func baseMembers(entities []*aiops.IncidentEntity, source string) []aiops.IncidentMember {
 	members := make([]aiops.IncidentMember, 0, len(entities))
 	for _, e := range entities {
 		members = append(members, aiops.IncidentMember{
 			EntityKey: e.EntityKey, EntityType: e.EntityType, Namespace: e.Namespace, Name: e.Name,
 			// 风险按 0–100 给前端（契约「风险一律 0–100」）；实体表里存的是 0–1
-			Role: e.Role, RFinal: math.Round(e.RFinal * 100), IsLead: e.Role == roleRootCause,
+			Role: e.Role, RFinal: math.Round(e.RFinal * 100), IsLead: e.EntityKey == source,
 		})
 	}
 	return members

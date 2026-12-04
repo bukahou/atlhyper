@@ -661,6 +661,10 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 			RootCause:       inc.RootCause,
 			OccurrenceTimes: e.incidentStore.OccurrenceTimes(ctx, inc.ID, inc.StartedAt),
 		}
+		if inc.RootCause != "" {
+			// 源头开始出问题的时刻只在内存里：重启后取事件开始（不晚于源头出问题后开事件的时刻），之后新出现的成员不会早于它
+			entry.RootOnset = inc.StartedAt.Unix()
+		}
 		// 这一轮异常的起点 = 最近一次「发生」（建事件或复发）；时间线里取全量，不受 24 小时窗口影响
 		if n := len(entry.OccurrenceTimes); n > 0 {
 			entry.EpisodeStartedAt = entry.OccurrenceTimes[n-1]

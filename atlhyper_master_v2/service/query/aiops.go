@@ -313,6 +313,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if err != nil {
 		return nil, nil, "", err
 	}
+	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
+	detail, disagree := chain.SourceDetail(detail, signals)
 	var snap *cluster.ClusterSnapshot
 	if q.store != nil {
 		if s, err := q.store.GetSnapshot(detail.ClusterID); err == nil {
@@ -329,9 +331,11 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.PreferHosts(c, snap, hosts)
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
+		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
 	}
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
+	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)

@@ -732,23 +732,80 @@ func TestPeakRisk_TracksHighestSeen(t *testing.T) {
 	}
 }
 
-// 升级时领头实体换了：变化带上当前的领头
-func TestRootCause_FollowsCurrentLead(t *testing.T) {
+// onsetMember 带「开始出问题的时刻」的成员（风险评分器记下的首次异常时间）
+func onsetMember(entityKey string, rFinal float64, onset time.Time) *aiops.EntityRisk {
+	return &aiops.EntityRisk{EntityKey: entityKey, RFinal: rFinal, FirstAnomaly: onset.Unix()}
+}
+
+// 滚动更新后新起的 Pod：健康时、出问题时（出问题比源头晚）都不取代建事件时的源头；变化与条目都带着原来的源头
+func TestRootCause_NewPodDoesNotReplaceSource(t *testing.T) {
 	f := newFixture(t)
-	f.hold(2*time.Minute, subjectRisk(api, member("shop/pod/api-old", 0.6)))
+	old := onsetMember("shop/pod/api-old", 0.6, testEpoch)
+	f.hold(2*time.Minute, subjectRisk(api, old))
 	if got := f.handler.last(t).RootCause; got != "shop/pod/api-old" {
-		t.Fatalf("建事件时的领头应是 api-old，实际 %s", got)
+		t.Fatalf("建事件时的源头应是 api-old，实际 %s", got)
+	}
+	f.hold(5*time.Minute, subjectRisk(api, old))
+	if f.state(api) != aiops.StateIncident {
+		t.Fatalf("前置条件：应升级为事件中，实际 %s", f.state(api))
 	}
 
-	// 滚动更新后 Pod 换了名字
-	f.hold(5*time.Minute, subjectRisk(api, member("shop/pod/api-new", 0.6)))
+	// 方案滚动出新 Pod：旧 Pod 不在了，新 Pod 健康（风险 0）
+	f.hold(11*time.Minute, subjectRisk(api, member("shop/pod/api-new", 0)))
+	if f.state(api) != aiops.StateRecovery {
+		t.Fatalf("前置条件：应进入恢复观察，实际 %s", f.state(api))
+	}
+	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-old" {
+		t.Fatalf("健康的新 Pod 不当源头，实际 %s", entry.RootCause)
+	}
 
+	// 新 Pod 之后出了问题（复发）：它开始出问题的时刻比源头晚，源头不换
+	f.clock.Advance(10 * time.Minute)
+	f.evaluate(subjectRisk(api, onsetMember("shop/pod/api-new", 0.6, f.clock.Now())))
 	got := f.handler.last(t)
-	if got.Kind != aiops.TransitionEscalated || got.RootCause != "shop/pod/api-new" {
-		t.Errorf("升级时领头应换成 api-new: %+v", got)
+	if got.Kind != aiops.TransitionRecurred || got.RootCause != "shop/pod/api-old" {
+		t.Errorf("复发时源头仍应是 api-old: %+v", got)
 	}
-	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-new" {
-		t.Errorf("条目应记下当前领头，实际 %s", entry.RootCause)
+	if entry := f.sm.GetEntry(testCluster, api); entry.RootCause != "shop/pod/api-old" {
+		t.Errorf("条目的源头不换，实际 %s", entry.RootCause)
+	}
+}
+
+// 出问题更早的成员成了领头：源头换成它（升级、严重度升高时带出）
+func TestRootCause_EarlierMemberReplaces(t *testing.T) {
+	f := newFixture(t)
+	a := onsetMember("shop/pod/api-a", 0.3, testEpoch)
+	early := onsetMember("shop/pod/api-b", 0.1, testEpoch.Add(-5*time.Minute)) // 比 a 早 5 分钟出问题，但风险低
+	f.hold(2*time.Minute, subjectRisk(api, a, early))
+	if got := f.handler.last(t).RootCause; got != "shop/pod/api-a" {
+		t.Fatalf("建事件时取领头 api-a，实际 %s", got)
+	}
+
+	// b 的风险涨上来成了领头：它出问题更早，源头换成 b
+	f.hold(5*time.Minute, subjectRisk(api, a, onsetMember("shop/pod/api-b", 0.7, testEpoch.Add(-5*time.Minute))))
+	got := f.handler.last(t)
+	if got.Kind != aiops.TransitionEscalated || got.RootCause != "shop/pod/api-b" {
+		t.Errorf("升级时源头应换成出问题更早的 api-b: %+v", got)
+	}
+
+	// 一个后来才出问题的成员风险更高：源头不换
+	f.hold(time.Minute, subjectRisk(api, a, onsetMember("shop/pod/api-b", 0.7, testEpoch.Add(-5*time.Minute)), onsetMember("shop/pod/api-c", 0.95, f.clock.Now())))
+	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.RootCause != "shop/pod/api-b" {
+		t.Errorf("后出问题的成员风险再高也不当源头: %+v", got)
+	}
+}
+
+// 从库里恢复的条目（源头的时刻取事件开始）：之后新出现的成员不取代它
+func TestRootCause_RestoredEntryKeepsSource(t *testing.T) {
+	f := newFixture(t)
+	f.sm.RestoreEntry(&aiops.StateMachineEntry{
+		ClusterID: testCluster, SubjectKey: api, CurrentState: aiops.StateIncident, IncidentID: "inc-9",
+		ReachedIncident: true, Severity: "high", PeakRisk: 0.75, RootCause: "shop/pod/api-old",
+		RootOnset: testEpoch.Add(-time.Hour).Unix(),
+	})
+	f.hold(2*time.Minute, subjectRisk(api, onsetMember("shop/pod/api-new", 0.95, f.clock.Now())))
+	if got := f.handler.last(t); got.Kind != aiops.TransitionSeverityRaised || got.RootCause != "shop/pod/api-old" {
+		t.Errorf("恢复的条目源头不换: %+v", got)
 	}
 }
 

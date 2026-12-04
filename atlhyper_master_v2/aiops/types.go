@@ -379,7 +379,10 @@ type StateMachineEntry struct {
 	PeakRisk        float64 `json:"peakRisk"`        // 事件至今的最高风险
 	Severity        string  `json:"severity"`        // 峰值严重度，只升不降
 	Recurrence      int     `json:"recurrence"`      // 复发次数
-	RootCause       string  `json:"rootCause"`       // 最近一次风险抬升时的领头实体
+	// RootCause 事件的根因实体（故障链的源头）：建事件时的领头；之后只有开始出问题更早的成员成了领头才换
+	RootCause string `json:"rootCause"`
+	// RootOnset 源头开始出问题的时刻（Unix 秒，取风险评分器记下的首次异常）；0 = 不知道（此时源头不换）
+	RootOnset int64 `json:"rootOnset,omitempty"`
 	// OccurrenceTimes 近 24 小时内每次「发生」的时刻（Unix 秒）：建事件 + 每次复发
 	OccurrenceTimes []int64 `json:"occurrenceTimes,omitempty"`
 	// GoneSince 主体从评估里消失（对象已删除）的起始时刻（Unix 秒），0 = 本轮还在。
@@ -422,7 +425,7 @@ type IncidentTransition struct {
 	IncidentID      string
 	ClusterID       string
 	SubjectKey      string
-	RootCause       string   // 领头实体
+	RootCause       string   // 根因实体（故障链的源头，由状态机定）
 	Members         []string // 本轮有风险的成员实体键
 	FromState       EntityState
 	ToState         EntityState
@@ -484,7 +487,7 @@ type Incident struct {
 	// SubjectNamespace / SubjectName 由 Subject 解析，页面直接显示；集群级对象（节点）的命名空间为空串
 	SubjectNamespace string  `json:"subjectNamespace"`
 	SubjectName      string  `json:"subjectName"`
-	RootCause        string  `json:"rootCause"` // 领头实体：主体的成员里风险最高的
+	RootCause        string  `json:"rootCause"` // 根因实体（故障链的源头）：建事件时风险最高的成员；之后只有开始出问题更早的成员才取代它
 	PeakRisk         float64 `json:"peakRisk"`
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
 	PeakRiskLevel string     `json:"peakRiskLevel"`
@@ -678,7 +681,7 @@ type IncidentMember struct {
 	Name       string  `json:"name"`
 	Role       string  `json:"role"`
 	RFinal     float64 `json:"rFinal"`  // 0–100
-	IsLead     bool    `json:"isLead"`  // 风险最高的成员（事件的 root_cause）
+	IsLead     bool    `json:"isLead"`  // 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
 	Status     string  `json:"status"`
 	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串

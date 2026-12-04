@@ -19,6 +19,8 @@ type IncidentChain struct {
 	// Changes 时间轴内的变更与作业（C5），时间倒序；ChangeSummary 关于变更的结论句
 	Changes       []ChangeItem `json:"changes"`
 	ChangeSummary []Phrase     `json:"changeSummary"`
+	// RootDisagreement 源头不是事件记下的根因实体：另有成员开始出问题更早，以最早的为准（页面不显示）
+	RootDisagreement bool `json:"rootDisagreement"`
 }
 
 // ChainWindow 时间轴的范围与步长
@@ -30,7 +32,7 @@ type ChainWindow struct {
 
 // 环的角色
 const (
-	ChainRoleRoot       = "root"       // 源头（事件的根因实体）
+	ChainRoleRoot       = "root"       // 源头（事件的根因实体；另有成员开始出问题更早时取最早的）
 	ChainRolePropagated = "propagated" // 有异常信号、在源头之后出问题的
 	ChainRoleContext    = "context"    // 事件成员，但没有自己的异常信号
 )

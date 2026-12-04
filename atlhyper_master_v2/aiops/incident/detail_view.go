@@ -304,17 +304,15 @@ func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.Risk
 }
 
 // RecordActivity 事件进行中（两次状态变化之间）的一轮记录：
-// 成员表跟上当前成员与领头（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// 成员表跟上当前成员（Pod 重建换了名字的新成员也能进来），并累计成员的信号（关键证据）。
+// rootCause 是状态机记下的源头（⛔ 不取本轮的领头：滚动出来的新 Pod 会成为领头，但它不是源头）。
 // 没有本地信号的成员（风险来自依赖传播）不记证据
-func (s *Store) RecordActivity(ctx context.Context, incidentID string, risk *aiops.SubjectRisk, at time.Time) {
+func (s *Store) RecordActivity(ctx context.Context, incidentID, rootCause string, risk *aiops.SubjectRisk, at time.Time) {
 	if risk == nil || len(risk.Members) == 0 {
 		return
 	}
-	lead := aiops.IncidentTransition{IncidentID: incidentID}
-	if risk.Lead != nil {
-		lead.RootCause = risk.Lead.EntityKey
-	}
-	writes := append(s.leadWrites(lead, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
+	source := aiops.IncidentTransition{IncidentID: incidentID, RootCause: rootCause}
+	writes := append(s.leadWrites(source, risk), s.memberSignalWrites(incidentID, risk.Members, at)...)
 	s.submit(ctx, writes...)
 }
 
