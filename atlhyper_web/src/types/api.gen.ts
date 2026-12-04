@@ -3803,10 +3803,12 @@ export interface components {
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
             /**
-             * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
+             * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了）；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
+            ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered";
+            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
         };
@@ -3884,7 +3886,9 @@ export interface components {
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
              */
-            ownerStatus?: "claimed" | "unclaimed" | "self_recovered";
+            ownerStatus?: "claimed" | "unclaimed" | "plan_recovered" | "self_recovered";
+            /** @description ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null */
+            planRecovery: components["schemas"]["AIOpsIncidentPlanRecovery"] | null;
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
             entities: components["schemas"]["AIOpsIncidentEntity"][];
@@ -3992,10 +3996,31 @@ export interface components {
             entityKey: string;
             detail: string;
         };
+        AIOpsIncidentPlanRecovery: {
+            /** @description 达标的方案几份 */
+            plans: number;
+            /** @description 哪些人批准的（按批准先后去重）；看的人不能看操作人时为空 */
+            approvedBy: string[];
+            /** @description 其中有 AtlHyper 按白名单自己执行的 */
+            auto: boolean;
+        };
+        AIOpsIncidentTimelinePlan: {
+            id: string;
+            /** @enum {string} */
+            change: "scale" | "update_image" | "restart" | "set_resources" | "rollback_image";
+            /** @description 改动的对象的命名空间 */
+            namespace: string;
+            /** @description 改动的对象的名字 */
+            name: string;
+            /** @description 结果的说明代码（如 criteria_met、command_failed）；没有为空串 */
+            code: string;
+            /** @description plan_approved：AtlHyper 按白名单自己执行的（不是人批准的） */
+            auto: boolean;
+        };
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4008,6 +4033,8 @@ export interface components {
             note?: string;
             /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity） */
             condition?: string;
+            /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
+            plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
         };
         AIOpsLinkPathStep: {
             entityKey: string;

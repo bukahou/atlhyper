@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 处理人：谁在处理（没人认领时写「没人认领」）；进行中的事件可以「我来处理」「转交」「放手」（要 incident.manage）。
+ * 处理人：谁在处理（没人认领时写「没人认领」，恢复了的写按方案恢复或自己恢复的）；进行中的事件可以「我来处理」「转交」「放手」（要 incident.manage）。
  * 转交时从后端给的「能接手的人」里选，可留言。
  */
 import { useState } from "react";
@@ -21,8 +21,23 @@ import { Field } from "@/ui/primitives/layout";
 import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
 import { durationLabel } from "@/ui/incidents/format";
+import { recoveredText } from "@/ui/incidents/owner-text";
 
-export function OwnerBar({ incidentId, owner, ownerStatus, active, waitingSeconds }: { incidentId: string; owner?: IncidentOwner | null; ownerStatus?: Incident["ownerStatus"]; active: boolean; waitingSeconds?: number | null }) {
+export function OwnerBar({
+  incidentId,
+  owner,
+  ownerStatus,
+  planRecovery,
+  active,
+  waitingSeconds,
+}: {
+  incidentId: string;
+  owner?: IncidentOwner | null;
+  ownerStatus?: Incident["ownerStatus"];
+  planRecovery?: Incident["planRecovery"];
+  active: boolean;
+  waitingSeconds?: number | null;
+}) {
   const { t } = useI18n();
   const s = t.ui.incidents.owner;
   const can = useCan();
@@ -41,7 +56,7 @@ export function OwnerBar({ incidentId, owner, ownerStatus, active, waitingSecond
     <div className="owner-bar c12">
       <Icon name="user" />
       <span className="mut2">{s.label}</span>
-      <b>{owner ? fill(s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : ownerStatus === "self_recovered" ? s.selfRecovered : s.none}</b>
+      <b>{owner ? fill(s.current, { name: owner.name || s.someone, time: shortDateTime(owner.claimedAt, now) }) : recoveredText(ownerStatus, planRecovery, s)}</b>
       {!owner && waitingSeconds != null && <span className="hot">{fill(s.waiting, { d: durationLabel(waitingSeconds, t.ui.incidents.duration) })}</span>}
       {/* 只有进行中的事件能认领、转交、放手；关闭后处理人保留。没有 incident.manage 时显示带锁的按钮 */}
       {active && manage && (

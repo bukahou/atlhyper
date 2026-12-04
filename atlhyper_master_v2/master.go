@@ -270,6 +270,7 @@ func NewMaster() (*Master, error) {
 	planner := actions.NewPlanService(db.ActionPlans, cmdOps, store, db.AIOpsIncident, autonomy, db.Audit)
 	// 成功条件按事件里出过的信号推（基线定平时上沿），期满时经 Agent 现查服务指标
 	planner.SetCriteriaSources(actions.CriteriaSources{Signals: db.AIOpsIncident, Baselines: aiopsEngine, Services: agentEvidence})
+	planner.SetIncidentTimeline(db.AIOpsIncident) // 批准、执行完成与结果记进事件时间线
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）

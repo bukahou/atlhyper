@@ -100,11 +100,17 @@ type AIOpsQuery struct {
 	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	evidence     EvidenceSources                       // 可选：故障链证据在快照之外的几样数
+	plans        incidentPlanLister                    // 可选：没人认领就恢复的事件，看有没有达标的方案（按方案恢复）
 	hardware     hardwareReader                        // 节点一环的硬件检查（同一个 QueryService 的 OTelQuery）
 	store        datahub.Store
 	aiopsEngine  aiops.Engine
 	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
 	aiReportRepo database.AIReportRepository
+}
+
+// incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
+type incidentPlanLister interface {
+	List(ctx context.Context, q database.ActionPlanQuery) ([]*database.ActionPlan, error)
 }
 
 // incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：aiops/enricher.Enricher）
@@ -288,6 +294,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	q.AIOpsQuery.plans = deps.ActionPlanRepo
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ServicesQuery = NewServicesQuery(deps.Store, deps.AIOpsEngine)
 	q.ServicesQuery.sloTargets = q.SLOQuery

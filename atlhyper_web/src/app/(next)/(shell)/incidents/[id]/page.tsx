@@ -79,7 +79,7 @@ export default function IncidentDetailPage() {
         }
         desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
       />
-      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} active={live} waitingSeconds={x.waitingSeconds} />
+      <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
       {x.source === "condition" && (
         <div className="owner-bar c12">
           <Icon name="bell" />

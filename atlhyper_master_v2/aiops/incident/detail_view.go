@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -256,6 +257,19 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
+	case slices.Contains(aiops.TimelinePlanKinds, t.EventType):
+		var d aiops.PlanStepDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.Actor = t.EventType, nil, d.Actor
+		ns, _, name := aiops.SplitEntityKey(t.EntityKey)
+		item.Plan = &aiops.IncidentTimelinePlan{ID: d.PlanID, Change: d.Change, Namespace: ns, Name: name, Code: d.Code,
+			Auto: t.EventType == aiops.TimelinePlanApproved && d.Actor == model.PlanActorSystem}
+		if item.Plan.Auto {
+			item.Actor = "" // 不是人批准的：不当操作人
+		}
 	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
 		var d aiops.OwnerChangeDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

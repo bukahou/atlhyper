@@ -237,3 +237,42 @@ func TestBuildHeadline_CauseWithImpact(t *testing.T) {
 		t.Errorf("只有不可用时照旧: %+v", onlyUnavailable)
 	}
 }
+
+// 方案的几步：结构化读回（谁批准的、哪个方案、改什么、改哪个对象、结果的说明代码），不带风险；详情读不出来的按原文
+func TestBuildTimelineView_PlanSteps(t *testing.T) {
+	obj := "shop/deployment/api"
+	plan := func(offset time.Duration, kind, detail string) *aiops.IncidentTimeline {
+		e := entry(offset, kind, detail)
+		e.EntityKey = obj
+		return e
+	}
+	view := BuildTimelineView([]*aiops.IncidentTimeline{
+		entry(0, aiops.TimelineStateChange, "状态变更: healthy → warning"),
+		plan(time.Minute, aiops.TimelinePlanApproved, `{"planId":"plan-1","change":"set_resources","actor":"alice"}`),
+		plan(2*time.Minute, aiops.TimelinePlanExecuted, `{"planId":"plan-1","change":"set_resources"}`),
+		plan(12*time.Minute, aiops.TimelinePlanSucceeded, `{"planId":"plan-1","change":"set_resources","code":"criteria_met"}`),
+		plan(13*time.Minute, aiops.TimelinePlanFailed, `不是 JSON`),
+		plan(14*time.Minute, aiops.TimelinePlanApproved, `{"planId":"plan-2","change":"restart","actor":"atlhyper"}`),
+	})
+	if auto := view[5]; auto.Plan == nil || !auto.Plan.Auto || auto.Actor != "" {
+		t.Errorf("AtlHyper 自己执行的：%+v %+v", auto, auto.Plan)
+	}
+	view = view[:5]
+	if len(view) != 5 {
+		t.Fatalf("应有 5 条：%+v", view)
+	}
+	approved, executed, succeeded, broken := view[1], view[2], view[3], view[4]
+	if approved.Kind != aiops.TimelinePlanApproved || approved.Actor != "alice" || approved.Risk != nil || approved.Plan == nil ||
+		*approved.Plan != (aiops.IncidentTimelinePlan{ID: "plan-1", Change: "set_resources", Namespace: "shop", Name: "api"}) {
+		t.Errorf("批准：%+v %+v", approved, approved.Plan)
+	}
+	if executed.Kind != aiops.TimelinePlanExecuted || executed.Actor != "" || executed.Plan == nil {
+		t.Errorf("执行完成：%+v", executed)
+	}
+	if succeeded.Kind != aiops.TimelinePlanSucceeded || succeeded.Plan == nil || succeeded.Plan.Code != "criteria_met" {
+		t.Errorf("达标：%+v %+v", succeeded, succeeded.Plan)
+	}
+	if broken.Kind != aiops.TimelineItemNote || broken.Detail != "不是 JSON" || broken.Plan != nil {
+		t.Errorf("读不出来的按原文：%+v", broken)
+	}
+}

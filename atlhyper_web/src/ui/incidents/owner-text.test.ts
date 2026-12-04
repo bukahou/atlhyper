@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { planTimelineText, recoveredText } from "./owner-text";
+
+const owner = {
+  none: "没人认领",
+  selfRecovered: "自己恢复的（没人认领）",
+  planRecovered: "按方案恢复：{names} 批准了 {n} 份方案",
+  planRecoveredHidden: "按方案恢复：{n} 份方案达标",
+  atlhyper: "AtlHyper",
+  namesSep: "、",
+};
+const planCopy = {
+  plan_approved: "{actor} 批准了方案：{change} · {object}",
+  plan_approved_auto: "AtlHyper 按白名单自己执行了方案：{change} · {object}",
+  plan_succeeded: "观察期满，达标，改动保留：{change} · {object}",
+};
+const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
+const plan = { id: "p1", change: "set_resources", namespace: "atlhyper-dev", name: "plan-sandbox", code: "", auto: false };
+
+describe("recoveredText", () => {
+  it("按方案恢复：写批准的人与份数；AtlHyper 自己执行的也算一个；看不到操作人时只写份数", () => {
+    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: ["bukahou"], auto: false }, owner)).toBe("按方案恢复：bukahou 批准了 2 份方案");
+    expect(recoveredText("plan_recovered", { plans: 3, approvedBy: ["alice", "bob"], auto: true }, owner)).toBe("按方案恢复：alice、bob、AtlHyper 批准了 3 份方案");
+    expect(recoveredText("plan_recovered", { plans: 2, approvedBy: [], auto: false }, owner)).toBe("按方案恢复：2 份方案达标");
+  });
+  it("其余照旧", () => {
+    expect(recoveredText("self_recovered", null, owner)).toBe("自己恢复的（没人认领）");
+    expect(recoveredText("unclaimed", null, owner)).toBe("没人认领");
+    expect(recoveredText(undefined, undefined, owner)).toBe("没人认领");
+  });
+});
+
+describe("planTimelineText", () => {
+  it("按种类套模板；AtlHyper 自己执行的用另一句；没有方案内容时不管", () => {
+    expect(planTimelineText({ kind: "plan_approved", actor: "bukahou", plan }, planCopy, changes, "有人")).toBe("bukahou 批准了方案：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "plan_approved", actor: "", plan }, planCopy, changes, "有人")).toBe("有人 批准了方案：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "plan_approved", plan: { ...plan, change: "restart", auto: true } }, planCopy, changes, "有人")).toBe(
+      "AtlHyper 按白名单自己执行了方案：滚动重启 · atlhyper-dev/plan-sandbox",
+    );
+    expect(planTimelineText({ kind: "plan_succeeded", plan }, planCopy, changes, "有人")).toBe("观察期满，达标，改动保留：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
+    expect(planTimelineText({ kind: "claimed", actor: "x" }, planCopy, changes, "有人")).toBeNull();
+  });
+});

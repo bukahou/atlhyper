@@ -515,8 +515,11 @@ type Incident struct {
 
 	// Owner 处理人（查询层从处理流程模块补上）；没人认领为 null
 	Owner *IncidentOwner `json:"owner"`
-	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了（查询层补；没接处理流程时不给）
+	// OwnerStatus 处理人一栏显示哪种：claimed 有人认领 / unclaimed 进行中没人认领 /
+	// plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了（查询层补；没接处理流程时不给）
 	OwnerStatus string `json:"ownerStatus,omitempty"`
+	// PlanRecovery ownerStatus = plan_recovered 时：几份方案达标、谁批准的（查询层补）；其余为 null
+	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 }
@@ -525,8 +528,16 @@ type Incident struct {
 const (
 	OwnerClaimed       = "claimed"
 	OwnerUnclaimed     = "unclaimed"
+	OwnerPlanRecovered = "plan_recovered"
 	OwnerSelfRecovered = "self_recovered"
 )
+
+// IncidentPlanRecovery 没人认领、按方案恢复的事件：达标的方案几份、哪些人批准的（按批准先后去重）、有没有 AtlHyper 按白名单自己执行的
+type IncidentPlanRecovery struct {
+	Plans      int      `json:"plans"`
+	ApprovedBy []string `json:"approvedBy"`
+	Auto       bool     `json:"auto"`
+}
 
 // IncidentOwner 事件的处理人
 type IncidentOwner struct {
@@ -585,7 +596,27 @@ const (
 	TimelineReleased  = "released"
 	// TimelineConditionMatched 告警条件并入；Detail 为 ConditionMatchDetail 的 JSON
 	TimelineConditionMatched = "condition_matched"
+	// 方案的几步（方案模块写；实体键是改动的对象，Detail 是 PlanStepDetail 的 JSON）
+	TimelinePlanApproved       = "plan_approved"        // 批准并开始执行（AtlHyper 按白名单自己执行的，批准人为 atlhyper）
+	TimelinePlanExecuted       = "plan_executed"        // 执行完成，开始观察
+	TimelinePlanSucceeded      = "plan_succeeded"       // 观察期满，达标，改动保留
+	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
+	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
+	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
 )
+
+// TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
+var TimelinePlanKinds = []string{
+	TimelinePlanApproved, TimelinePlanExecuted, TimelinePlanSucceeded, TimelinePlanFailed, TimelinePlanRolledBack, TimelinePlanRollbackFailed,
+}
+
+// PlanStepDetail 方案那几条时间线的内容（结构化，读回时不解析文字）
+type PlanStepDetail struct {
+	PlanID string `json:"planId"`
+	Change string `json:"change"`          // 改动类型（scale / update_image / restart / set_resources / rollback_image）
+	Actor  string `json:"actor,omitempty"` // plan_approved：谁批准的（atlhyper = AtlHyper 按白名单自己执行）
+	Code   string `json:"code,omitempty"`  // 结果的说明代码（如 criteria_met、command_failed）；没有为空
+}
 
 // 事件的关闭原因（aiops_incidents.close_reason）；未关闭为空串
 const (
@@ -739,6 +770,19 @@ type IncidentTimelineItem struct {
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
+	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
+	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
+}
+
+// IncidentTimelinePlan 方案那几条时间线展示记录的内容
+type IncidentTimelinePlan struct {
+	ID        string `json:"id"`
+	Change    string `json:"change"`    // 改动类型
+	Namespace string `json:"namespace"` // 改动的对象：命名空间与名字
+	Name      string `json:"name"`
+	Code      string `json:"code"` // 结果的说明代码；没有为空串
+	// Auto plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
+	Auto bool `json:"auto"`
 }
 
 // IncidentStats 事件统计

@@ -8254,7 +8254,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
       properties:
         id:
           type: string
@@ -8328,8 +8328,13 @@ components:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, self_recovered]
-          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / self_recovered 没人认领就恢复了）；没接处理流程时不给
+          enum: [claimed, unclaimed, plan_recovered, self_recovered]
+          description: 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了）；没接处理流程时不给
+        planRecovery:
+          nullable: true
+          description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentPlanRecovery'
         owner:
           nullable: true
           allOf:
@@ -8381,7 +8386,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
       properties:
         similar:
           type: object
@@ -8484,8 +8489,13 @@ components:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
         ownerStatus:
           type: string
-          enum: [claimed, unclaimed, self_recovered]
+          enum: [claimed, unclaimed, plan_recovered, self_recovered]
           description: 处理人一栏显示哪种；没接处理流程时不给
+        planRecovery:
+          nullable: true
+          description: ownerStatus = plan_recovered 时：几份方案达标、谁批准的；其余为 null
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentPlanRecovery'
         owner:
           nullable: true
           allOf:
@@ -8716,6 +8726,44 @@ components:
           type: string
         detail:
           type: string
+    AIOpsIncidentPlanRecovery:
+      type: object
+      additionalProperties: false
+      required: [plans, approvedBy, auto]
+      properties:
+        plans:
+          type: integer
+          description: 达标的方案几份
+        approvedBy:
+          type: array
+          description: 哪些人批准的（按批准先后去重）；看的人不能看操作人时为空
+          items:
+            type: string
+        auto:
+          type: boolean
+          description: 其中有 AtlHyper 按白名单自己执行的
+    AIOpsIncidentTimelinePlan:
+      type: object
+      additionalProperties: false
+      required: [id, change, namespace, name, code, auto]
+      properties:
+        id:
+          type: string
+        change:
+          type: string
+          enum: [scale, update_image, restart, set_resources, rollback_image]
+        namespace:
+          type: string
+          description: 改动的对象的命名空间
+        name:
+          type: string
+          description: 改动的对象的名字
+        code:
+          type: string
+          description: 结果的说明代码（如 criteria_met、command_failed）；没有为空串
+        auto:
+          type: boolean
+          description: plan_approved：AtlHyper 按白名单自己执行的（不是人批准的）
     AIOpsIncidentTimelineItem:
       type: object
       additionalProperties: false
@@ -8725,7 +8773,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched]
+          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed]
         risk:
           type: integer
           nullable: true
@@ -8752,6 +8800,10 @@ components:
         condition:
           type: string
           description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）
+        plan:
+          description: plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor）
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentTimelinePlan'
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false

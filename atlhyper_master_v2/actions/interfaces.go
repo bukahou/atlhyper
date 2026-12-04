@@ -50,6 +50,11 @@ type IncidentReader interface {
 	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
 }
 
+// IncidentTimeline 方案的批准、执行与结果记进挂的那起事件的时间线（database.AIOpsIncidentRepository 满足）
+type IncidentTimeline interface {
+	AddTimeline(ctx context.Context, entry *database.AIOpsIncidentTimeline) error
+}
+
 // PlanPolicy 档位决定的两件事：要不要把分析的改动建议建成方案、哪些方案不等批准直接执行
 type PlanPolicy struct {
 	Propose     bool                 // 2 档以上
