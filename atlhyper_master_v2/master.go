@@ -89,8 +89,9 @@ type Master struct {
 	selfProfile  *selfprofile.Server // 自己的剖析端口；MASTER_PPROF_PORT 为 0 时不开
 	eventPersist *sync.EventPersistService
 	alertManager notifier.AlertManager
-	// AIOps 引擎
-	aiopsEngine aiops.Engine
+	// AIOps 引擎与它的分析（事件变化触发的后台分析）
+	aiopsEngine   aiops.Engine
+	aiopsEnricher *enricher.Enricher
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	planner       *actions.PlanService
@@ -542,24 +543,25 @@ func NewMaster() (*Master, error) {
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
 	return &Master{
-		store:        store,
-		bus:          bus,
-		database:     db,
-		processor:    proc,
-		service:      svc,
-		agentSDK:     agentServer,
-		gateway:      gw,
-		mcpEntry:     mcpEntry,
-		selfProfile:  selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
-		eventPersist: eventPersist,
-		alertManager: alertMgr,
-		aiopsEngine:  aiopsEngine,
-		planner:      planner,
-		conditions:   conditions,
-		postmortems:  postmortems,
-		capacity:     capacitySvc,
-		errorGroups:  errorGroups,
-		telemetry:    tel,
+		store:         store,
+		bus:           bus,
+		database:      db,
+		processor:     proc,
+		service:       svc,
+		agentSDK:      agentServer,
+		gateway:       gw,
+		mcpEntry:      mcpEntry,
+		selfProfile:   selfprofile.NewSelfProfileServer(cfg.Server.PprofPort),
+		eventPersist:  eventPersist,
+		alertManager:  alertMgr,
+		aiopsEngine:   aiopsEngine,
+		aiopsEnricher: aiopsEnricher,
+		planner:       planner,
+		conditions:    conditions,
+		postmortems:   postmortems,
+		capacity:      capacitySvc,
+		errorGroups:   errorGroups,
+		telemetry:     tel,
 
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
@@ -676,19 +678,20 @@ func (m *Master) Stop() error {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
 
-	// 停止告警条件的判断与方案的观察循环（等进行中的那一轮结束）
+	// 按事件变化的流向从上游停到下游（各自等进行中的那一轮结束）：
+	// 告警条件、错误合并往引擎送事件变化 → 引擎 → 引擎的订阅者（后台分析、复盘）与方案。
+	// 下游先停的话，停机那几秒里进入恢复的事件补不上复盘记录、分析交回的建议落到已停的方案服务上
 	m.conditions.Stop()
 	m.capacity.Stop()
 	m.errorGroups.Stop()
-	m.postmortems.Stop()
-	m.planner.Stop()
-
-	// 停止 AIOps 引擎
 	if m.aiopsEngine != nil {
 		if err := m.aiopsEngine.Stop(); err != nil {
 			log.Error("停止 AIOps 引擎失败", "err", err)
 		}
 	}
+	m.aiopsEnricher.Stop() // 不再接排队中的后台分析（已开始的分析不等）
+	m.postmortems.Stop()
+	m.planner.Stop()
 
 	// 停止通知模块（两个轮询来源与管道）
 	m.alertManager.Stop()
