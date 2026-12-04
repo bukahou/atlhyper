@@ -66,6 +66,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/service/operations"
 	"AtlHyper/atlhyper_master_v2/service/query"
 	"AtlHyper/atlhyper_master_v2/service/sync"
+	"AtlHyper/atlhyper_master_v2/serviceworkload"
 	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/atlhyper_master_v2/telemetry"
 	"AtlHyper/common/logger"
@@ -100,6 +101,9 @@ type Master struct {
 	capacity      *capacity.Service
 	errorGroups   *errorgroups.Service
 	telemetry     *telemetry.Provider
+
+	// 链路服务名与 Deployment 的对应（Master 记下并存库），快照进 DataHub 之前补进去
+	serviceWorkloads serviceworkload.Memory
 }
 
 // NewMaster 创建并初始化 Master 实例
@@ -200,9 +204,13 @@ func NewMaster() (*Master, error) {
 	// 4.5 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点）
 	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents)
 
+	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
+	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
+
 	// 5. 初始化 Processor（写入路径）
 	proc := processor.NewProcessor(processor.Config{
-		Store: store,
+		Store:    store,
+		Enricher: serviceWorkloads,
 		OnSnapshotReceived: func(clusterID string) {
 			// 同步事件到数据库
 			if err := eventPersist.Sync(clusterID); err != nil {
@@ -563,6 +571,8 @@ func NewMaster() (*Master, error) {
 		errorGroups:   errorGroups,
 		telemetry:     tel,
 
+		serviceWorkloads: serviceWorkloads,
+
 		retentionJobs: []retentionJob{
 			{name: "指令历史", keep: cfg.Database.CommandHistoryRetention, purge: cmdOps.PurgeHistoryBefore},
 			{name: "审计记录", keep: cfg.Database.AuditRetention, purge: db.Audit.DeleteBefore},
@@ -616,6 +626,9 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 只增不减的数据按保留期定期清理（随 ctx 结束）
 	go runRetention(ctx, m.retentionJobs)
+
+	// 读回记下的服务名对应：须在开始收快照之前
+	m.serviceWorkloads.Start(ctx)
 
 	// 启动 AgentSDK
 	if err := m.agentSDK.Start(); err != nil {
@@ -677,6 +690,8 @@ func (m *Master) Stop() error {
 	if err := m.agentSDK.Stop(); err != nil {
 		log.Error("停止 AgentSDK 失败", "err", err)
 	}
+	// 不再收快照之后，把服务名对应最后写一次库
+	m.serviceWorkloads.Stop()
 
 	// 按事件变化的流向从上游停到下游（各自等进行中的那一轮结束）：
 	// 告警条件、错误合并往引擎送事件变化 → 引擎 → 引擎的订阅者（后台分析、复盘）与方案。
