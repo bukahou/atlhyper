@@ -26,7 +26,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
   const card = (key: string, title: string, sub: string, values: number[], format: (v: number) => string, yMax?: number) => {
     const v = last(values);
     return (
-      <ChartCard key={key} className="c4" title={title} sub={`${sub} · ${step}`} value={v === undefined ? undefined : format(v)}>
+      <ChartCard key={key} className="c4" signal="traces" title={title} sub={`${sub} · ${step}`} value={v === undefined ? undefined : format(v)}>
         <TimeChart points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} />
       </ChartCard>
     );
@@ -35,7 +35,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
     <>
       {card("rps", c.rps, c.rpsSub, series.rps, rps)}
       {card("error", c.error, c.errorSub, series.errorPct, pct)}
-      <ChartCard key="latency" className="c4" title={c.latency} sub={`${c.latencySub} · ${step}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
+      <ChartCard key="latency" className="c4" signal="traces" title={c.latency} sub={`${c.latencySub} · ${step}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
         <TimeChart
           points={pts(series.p95Ms)}
           format={ms}

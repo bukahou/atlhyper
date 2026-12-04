@@ -49,7 +49,7 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
   const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number) => {
     const v = last(key);
     return (
-      <ChartCard key={key} title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
+      <ChartCard key={key} signal="metrics" title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
         <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
       </ChartCard>
     );

@@ -67,7 +67,7 @@ export default function ErrorsPage() {
         }
       />
       <InsightLine query={insight} />
-      <QueryBlock query={list} requireCluster>
+      <QueryBlock signal="traces" query={list} requireCluster>
         {(l) => <ErrorsBody list={l} filtered={state !== ""} />}
       </QueryBlock>
     </main>

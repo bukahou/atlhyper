@@ -56,7 +56,7 @@ export function LogHistogram({
           )}
         </div>
       </div>
-      <QueryBlock query={query} requireCluster>
+      <QueryBlock signal="logs" query={query} requireCluster>
         {(d) =>
           d.points === undefined ? (
             <div className="empty">{s.chart.oldAgent}</div>
