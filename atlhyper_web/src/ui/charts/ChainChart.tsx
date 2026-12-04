@@ -5,6 +5,7 @@
  * 每条带在起点之后改成红色；各环起点按时间连成虚线，起点旁写比源头晚多久。悬停显示那一刻各环的值与 K8s 事件。
  */
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { chainGeometry } from "./chain";
 
 export interface ChainChartLane {
@@ -24,10 +25,6 @@ export interface ChainChartLane {
   format: (v: number) => string;
 }
 
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
 
 export function ChainChart({
   lanes,
@@ -60,6 +57,9 @@ export function ChainChart({
     return () => ro.disconnect();
   }, []);
   const n = times.length;
+  // 跨天的事件（如持续一天以上）刻度与提示带日期
+  const withDate = seriesCrossesDays(times.map((x) => Date.parse(x)));
+  const clock = (iso: string) => clockText(Date.parse(iso), withDate);
   const g = chainGeometry(
     lanes.map((l) => ({ values: l.values, yMax: l.yMax, onsetIndex: l.onsetIndex, marks: l.marks.map((m) => m.index) })),
     n,

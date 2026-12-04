@@ -324,9 +324,77 @@ func (r *logRepository) QueryHistogram(ctx context.Context, opts repository.LogQ
 		buckets = []log.HistogramBucket{}
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query histogram: %w", err)
+	}
+
 	out := &log.HistogramResult{Buckets: buckets, IntervalMs: interval * 1000}
 	out.Points, out.Total, out.Levels = histogramPoints(buckets)
-	return out, rows.Err()
+	if out.Services, out.Namespaces, err = r.queryHistogramFacets(ctx, where, args); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// 柱图旁边的分布最多带几个服务、几个命名空间
+const (
+	maxHistogramServices   = 10
+	maxHistogramNamespaces = 20
+)
+
+// histogramFacetsQueries 按服务、按命名空间的条数：与柱图同一个 WHERE（时间窗与筛选条件），同数时按名字排
+func histogramFacetsQueries(where string) (services, namespaces string) {
+	services = fmt.Sprintf(`
+		SELECT ServiceName, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ServiceName
+		ORDER BY cnt DESC, ServiceName
+		LIMIT %d`, where, maxHistogramServices)
+	namespaces = fmt.Sprintf(`
+		SELECT `+serviceNamespaceExpr("")+` AS ns, count() AS cnt
+		FROM otel_logs
+		%s
+		GROUP BY ns
+		ORDER BY cnt DESC, ns
+		LIMIT %d`, where, maxHistogramNamespaces)
+	return services, namespaces
+}
+
+// queryHistogramFacets 柱图那段时间、同样筛选条件下按服务、按命名空间的条数（日志页左侧的分布）
+func (r *logRepository) queryHistogramFacets(ctx context.Context, where string, args []any) ([]log.ServiceCount, []log.NamespaceCount, error) {
+	svcQ, nsQ := histogramFacetsQueries(where)
+	services := []log.ServiceCount{}
+	rows, err := r.client.Query(ctx, svcQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram services: %w", err)
+	}
+	for rows.Next() {
+		var c log.ServiceCount
+		if err := rows.Scan(&c.Service, &c.Count); err != nil {
+			rows.Close()
+			return nil, nil, fmt.Errorf("scan histogram services: %w", err)
+		}
+		services = append(services, c)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	namespaces := []log.NamespaceCount{}
+	nsRows, err := r.client.Query(ctx, nsQ, args...)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query histogram namespaces: %w", err)
+	}
+	defer nsRows.Close()
+	for nsRows.Next() {
+		var c log.NamespaceCount
+		if err := nsRows.Scan(&c.Namespace, &c.Count); err != nil {
+			return nil, nil, fmt.Errorf("scan histogram namespaces: %w", err)
+		}
+		namespaces = append(namespaces, c)
+	}
+	return services, namespaces, nsRows.Err()
 }
 
 // histogramPoints 把（时间, 级别, 条数）的桶按时间合成一点一行，并算出总数与各级别条数
@@ -362,7 +430,7 @@ func histogramBucketSeconds(sinceSeconds int64) int64 {
 
 // 日志概要的统计口径：时间窗与「什么算 ERROR」。总的 ERROR 计数（SeverityCounts["ERROR"]）与按服务的
 // 错误数都由这两段拼出，同一批日志在两处的数才对得上
-const logSummaryWindow = "Timestamp >= now() - INTERVAL 5 MINUTE"
+var logSummaryWindow = fmt.Sprintf("Timestamp >= now() - INTERVAL %d SECOND", int64(log.SummaryWindow.Seconds()))
 
 // logErrorCondition 什么算错误：取自 model_v3/log 的级别类别表（与筛选、计数同一份）
 var logErrorCondition = severityInSQL("error")
@@ -390,7 +458,7 @@ var logSummaryAggQuery = `
 	`
 
 // logTopServicesQuery 日志量最多的 10 个服务
-const logTopServicesQuery = `
+var logTopServicesQuery = `
 		SELECT ServiceName, count() AS cnt
 		FROM otel_logs
 		WHERE ` + logSummaryWindow + `
@@ -426,7 +494,7 @@ var serviceErrorsQuery = `
 		LIMIT ` + strconv.Itoa(maxServiceErrors) + `
 	`
 
-// GetSummary 获取日志统计摘要（5 分钟窗口）
+// GetSummary 获取日志统计摘要（log.SummaryWindow 窗口）
 func (r *logRepository) GetSummary(ctx context.Context) (*log.Summary, error) {
 	summary := &log.Summary{
 		SeverityCounts: make(map[string]int64),

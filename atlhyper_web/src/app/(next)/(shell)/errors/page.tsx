@@ -35,7 +35,7 @@ export default function ErrorsPage() {
   const service = useSearchParams().get("service") ?? "";
   const [state, setState] = useState<ErrorGroupState | "">("");
   const list = useQuery(errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}) }));
-  const insight = useQuery(insightQuery("errors", clusterId));
+  const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range)));
   const byState = list.data?.summary.byState;
 
   return (

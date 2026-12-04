@@ -28,7 +28,7 @@ func TestBuildUses(t *testing.T) {
 		row("t2", "atlhyper-controller", apm.GenAIAgentInvestigate, "", t0.Add(2*time.Hour), 2, 3000, 2000, 200, 10000),
 		failed,
 	}}
-	u := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{})
+	u := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 
 	if u.BucketSeconds != 3600 || len(u.Buckets) != 6 {
 		t.Fatalf("6 小时按小时分桶：%d %d", u.BucketSeconds, len(u.Buckets))
@@ -66,15 +66,15 @@ func TestBuildUses(t *testing.T) {
 	if len(u.Services) != 2 || u.Services[0].Name != "atlhyper-controller" || u.Services[0].Calls != 2 {
 		t.Errorf("服务下拉：%+v", u.Services)
 	}
-	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "haro"})
+	only := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Service: "haro"}, time.UTC)
 	if only.Summary.Calls != 1 || len(only.Services) != 2 || only.Insight.Headline.Params["service"] != "haro" {
 		t.Errorf("按服务筛：%+v %+v", only.Summary, only.Services)
 	}
-	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
+	if none := BuildUses(list, nil, t0, t0.Add(6*time.Hour), model.GenAIUsesFilter{Model: "no-such-model"}, time.UTC); none.Summary.Calls != 0 || none.Insight.Headline.Code != "aiapps.none" {
 		t.Errorf("按模型筛到没有：%+v", none.Insight)
 	}
 
-	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour), model.GenAIUsesFilter{})
+	long := BuildUses(&apm.GenAICallList{}, nil, t0, t0.Add(7*24*time.Hour), model.GenAIUsesFilter{}, time.UTC)
 	if long.BucketSeconds != 86400 || len(long.Buckets) != 7 {
 		t.Errorf("超过 48 小时按天：%d %d", long.BucketSeconds, len(long.Buckets))
 	}
@@ -86,7 +86,7 @@ func TestBuildDaily(t *testing.T) {
 		rows = append(rows, apm.GenAIDailyUsage{Day: t0, Service: "svc", Namespace: "ns", Agent: string(rune('a' + i)), Tokens: int64(100 - i)})
 	}
 	rows = append(rows, apm.GenAIDailyUsage{Day: t0.AddDate(0, 0, -30), Service: "svc", Agent: "old", Tokens: 9999})
-	d := buildDaily(rows, t0.Add(5*time.Hour))
+	d := buildDaily(rows, t0.Add(5*time.Hour), time.UTC)
 	if len(d.Days) != 7 || d.Days[6] != "2026-12-01" || d.Days[0] != "2026-11-25" {
 		t.Fatalf("到当天为止 7 天：%v", d.Days)
 	}
@@ -222,7 +222,7 @@ func TestService(t *testing.T) {
 	}}
 	s := NewGenAIService(src)
 	ctx := context.Background()
-	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
+	if _, err := s.Uses(ctx, "c1", t0, t0.Add(time.Hour), model.GenAIUsesFilter{}, nil); err != nil || len(src.got) != 2 || src.got[1].StartTime != "2026-11-25T00:00:00Z" {
 		t.Fatalf("汇总查两样，7 天从 6 天前零点起：%v %+v", err, src.got)
 	}
 	list, err := s.Calls(ctx, "c1", t0, t0.Add(time.Hour), "svc", "POST /b", 0)
@@ -234,5 +234,33 @@ func TestService(t *testing.T) {
 	}
 	if _, err := s.Content(ctx, "c1", "tr", "atlhyper-controller"); err == nil && src.ttl[len(src.ttl)-1] != 0 {
 		t.Error("内容不缓存")
+	}
+}
+
+// 「最近 7 天每天」按看的人的时区切天：7 天从那个时区 6 天前的零点起，Agent 按同一时区切，日期标签也是那个时区的
+func TestUses_DailyByViewerTimeZone(t *testing.T) {
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Skip("没有时区库")
+	}
+	src := &fakeSource{out: map[string]any{
+		command.TraceGenAICalls: apm.GenAICallList{},
+		command.TraceGenAIUses:  []apm.GenAIDailyUsage{{Day: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), Service: "svc", Namespace: "ns", Tokens: 5}},
+	}}
+	// 东京 12-01 08:30 = UTC 11-30 23:30：UTC 还在 11-30，东京已是 12-01
+	to := time.Date(2026, 11, 30, 23, 30, 0, 0, time.UTC)
+	out, err := NewGenAIService(src).Uses(context.Background(), "c1", to.Add(-time.Hour), to, model.GenAIUsesFilter{}, tokyo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	daily := src.got[1]
+	if daily.StartTime != "2026-11-24T15:00:00Z" || daily.TZ != "Asia/Tokyo" {
+		t.Errorf("7 天从东京 11-25 零点起、按东京切天：%+v", daily)
+	}
+	if out.Daily.Days[6] != "2026-12-01" || out.Daily.Days[0] != "2026-11-25" || out.Daily.TZ != "Asia/Tokyo" {
+		t.Errorf("日期标签按东京：%v %q", out.Daily.Days, out.Daily.TZ)
+	}
+	if len(out.Daily.Series) != 1 || out.Daily.Series[0].Tokens[6] != 5 {
+		t.Errorf("东京 12-01 那一天：%+v", out.Daily.Series)
 	}
 }

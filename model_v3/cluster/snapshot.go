@@ -309,8 +309,10 @@ type SLOTimePoint struct {
 
 // APMServiceTimeSeries 单服务 APM 预聚合时序
 type APMServiceTimeSeries struct {
-	ServiceName string         `json:"serviceName"`
-	Namespace   string         `json:"namespace"`
+	ServiceName string `json:"serviceName"`
+	Namespace   string `json:"namespace"`
+	// StepSeconds 每点覆盖多长；0 = Agent 汇聚的每分钟一点（最近 1 小时的滚动采样）
+	StepSeconds int64          `json:"stepSeconds,omitempty"`
 	Points      []APMTimePoint `json:"points"`
 }
 

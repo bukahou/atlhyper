@@ -144,7 +144,7 @@ type fakeWindow struct {
 	err error
 }
 
-func (f fakeWindow) FetchAPMWindow(*http.Request, string, bool) (*model.APMWindow, error) {
+func (f fakeWindow) FetchAPMWindow(*http.Request, string, APMRequest) (*model.APMWindow, error) {
 	return f.win, f.err
 }
 

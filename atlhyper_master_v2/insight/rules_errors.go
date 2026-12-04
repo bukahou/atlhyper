@@ -39,7 +39,7 @@ func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Ins
 	if err != nil {
 		return nil, err
 	}
-	return errorsInsight(l), nil
+	return withSpan(errorsInsight(l), to.Sub(from)), nil
 }
 
 func errorsInsight(l *model.ErrorGroupList) *model.Insight {
@@ -96,7 +96,7 @@ func buildError(ctx context.Context, src ErrorsSource, req Request) (*model.Insi
 	if err != nil {
 		return nil, err
 	}
-	return errorInsight(d), nil
+	return withSpan(errorInsight(d), to.Sub(from)), nil
 }
 
 func errorInsight(d *model.ErrorGroupDetail) *model.Insight {

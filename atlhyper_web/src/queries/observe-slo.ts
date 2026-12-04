@@ -4,6 +4,7 @@
  * window 是 SLO 的预聚合窗口（1h / 6h / 24h / 3d / 7d），由页面把全局时间范围贴合后传进来
  * （见 hooks/useObserveTimeRange 的 sloWindows）。集群由调用方用 useCurrentCluster 得到。
  */
+import type { TimeRangeParams } from "@/lib/time-range";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import {
   getSLODomainHistory,
@@ -20,6 +21,18 @@ export function sloDomainsQuery(clusterId: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.domains(clusterId, window),
     queryFn: ({ signal }) => getSLODomains({ clusterId, timeRange: window }, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "",
+  });
+}
+
+/** SLO 页：按顶栏的时间范围取，后端换成预先算好的一档（响应里 window、windowNote 说用了哪档、怎么换的） */
+export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParams) {
+  return queryOptions({
+    queryKey: sloKeys.domainsForRange(clusterId, range),
+    queryFn: ({ signal }) =>
+      getSLODomains({ clusterId, ...(range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) }, signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "",

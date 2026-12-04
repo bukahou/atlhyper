@@ -320,6 +320,7 @@ func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*mod
 	withBars(domainResponses, otel, time.Now())
 
 	resp := model.SLODomainsResponseV2{
+		Window:        timeRange,
 		WindowOptions: model.SLOWindowOptions,
 		Domains:       domainResponses,
 		Summary: model.SLOSummary{
@@ -679,13 +680,9 @@ func History(ctx context.Context, src Source, clusterID, host, timeRange string)
 // ingressToSLOMetrics 将 IngressSLO 转换为 SLOMetrics
 // IngressSLO 的 SuccessRate/ErrorRate 已经是 0-100 百分比（ClickHouse 聚合结果）
 func ingressToSLOMetrics(ing slomodel.IngressSLO) *model.SLOMetrics {
-	p95 := int(ing.P95Ms)
-	if p95 == 0 {
-		p95 = int(ing.P90Ms) // 回退兼容
-	}
 	return &model.SLOMetrics{
 		Availability:   ing.SuccessRate,
-		P95Latency:     p95,
+		P95Latency:     int(ing.P95Ms),
 		P99Latency:     int(ing.P99Ms),
 		ErrorRate:      ing.ErrorRate,
 		RequestsPerSec: ing.RPS,

@@ -78,15 +78,10 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		})
 
 	case command.TraceServiceSeries:
-		points, err := s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute))
-		if err != nil {
-			return nil, err
-		}
-		// 包装为与 Concentrator 路径一致的格式: { service, points }
-		return map[string]interface{}{
-			"service": p.Service,
-			"points":  points,
-		}, nil
+		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute), start, end)
+
+	case command.TraceServicesSeries:
+		return s.traceQueryRepo.ListServicesTimeSeries(ctx, p.SinceOr(apm.SnapshotWindow), start, end)
 	}
 	return nil, fmt.Errorf("unknown trace sub_action: %s", p.SubAction) // Validate 已拦下，走不到
 }
@@ -97,7 +92,7 @@ func (s *commandService) handleGenAIQuery(ctx context.Context, p command.QueryTr
 		return nil, errClickHouseNotConfigured
 	}
 	opts := repository.GenAIQueryOptions{
-		Service: p.Service, Since: p.SinceOr(24 * time.Hour), StartTime: p.StartTime, EndTime: p.EndTime, Limit: p.Limit,
+		Service: p.Service, Since: p.SinceOr(24 * time.Hour), StartTime: p.StartTime, EndTime: p.EndTime, Limit: p.Limit, TZ: p.TZ,
 	}
 	switch p.Action() {
 	case command.TraceGenAIUses:

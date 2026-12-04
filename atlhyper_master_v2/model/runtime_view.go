@@ -42,7 +42,7 @@ type RuntimeAnomaly struct {
 	Since string `json:"since"`
 }
 
-// RuntimePods 在上报的 Pod / 这个服务的 Pod
+// RuntimePods 时间窗终点时还在上报的 Pod / 这个服务的 Pod
 type RuntimePods struct {
 	Reporting int `json:"reporting"`
 	Total     int `json:"total"`
@@ -58,6 +58,8 @@ type ServiceRuntime struct {
 	StepSeconds int         `json:"stepSeconds"`
 	From        string      `json:"from"`
 	To          string      `json:"to"`
+	// TruncatedFrom 数据太多截掉了更早的：曲线从这一刻（UTC 的 RFC 3339）起；没截为 null
+	TruncatedFrom *string `json:"truncatedFrom"`
 	// Goroutines Go 协程数 / JVM 线程数（各 Pod 合计）；没报时为空数组
 	Goroutines []RuntimePoint `json:"goroutines"`
 	// HeapBytes Go 运行时占用的内存（不含栈）/ JVM 堆

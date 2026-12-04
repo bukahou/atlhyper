@@ -26,10 +26,17 @@ func NewServicesHandler(svc serviceListReader, window APMWindowFetcher) *Service
 	return &ServicesHandler{svc: svc, window: window}
 }
 
-// APMWindowFetcher 顶栏选了别的时间窗时，按窗口从 Agent 现查链路统计；默认窗口返回 (nil, nil)（沿用快照）。
-// 失败返回 *WindowError（已归好类）
+// APMWindowFetcher 按顶栏的时间窗从 Agent 现查链路统计；默认窗口（最近 15 分钟）的统计沿用快照，只查要的曲线；
+// 什么都不用查时返回 (nil, nil)。失败返回 *WindowError（已归好类）
 type APMWindowFetcher interface {
-	FetchAPMWindow(r *http.Request, clusterID string, detail bool) (*model.APMWindow, error)
+	FetchAPMWindow(r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, error)
+}
+
+// APMRequest 这一页要哪些：Detail 另查接口统计；Series 查同一个时间窗的分桶曲线（Service 非空时只查这个服务的）
+type APMRequest struct {
+	Detail             bool
+	Series             bool
+	Service, Namespace string
 }
 
 // WindowError 按时间窗查询失败：状态码、原因代码与一句说明（不含 Agent 原文）
@@ -42,11 +49,11 @@ type WindowError struct {
 func (e *WindowError) Error() string { return e.Message }
 
 // apmWindow 这次请求的时间窗统计；失败时已写好响应并返回 false
-func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, detail bool) (*model.APMWindow, bool) {
+func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clusterID string, want APMRequest) (*model.APMWindow, bool) {
 	if h.window == nil {
 		return nil, true
 	}
-	win, err := h.window.FetchAPMWindow(r, clusterID, detail)
+	win, err := h.window.FetchAPMWindow(r, clusterID, want)
 	if err != nil {
 		var we *WindowError
 		if errors.As(err, &we) {
@@ -59,14 +66,14 @@ func (h *ServicesHandler) apmWindow(w http.ResponseWriter, r *http.Request, clus
 	return win, true
 }
 
-// List 服务列表（数按顶栏的时间窗，默认最近 15 分钟；曲线为最近 1 小时；按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
+// List 服务列表（数与迷你曲线按顶栏的时间窗，默认最近 15 分钟；按影响排序）；集群还没有快照时 404 not_found，没有链路数据时 200 + 空列表
 func (h *ServicesHandler) List(w http.ResponseWriter, r *http.Request) {
 	clusterID := ClusterIDFromQuery(r)
 	if clusterID == "" {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, false)
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Series: true})
 	if !ok {
 		return
 	}
@@ -89,7 +96,7 @@ func (h *ServicesHandler) Detail(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "要带 cluster_id、命名空间与服务名")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, true)
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{Detail: true, Series: true, Service: name, Namespace: ns})
 	if !ok {
 		return
 	}
@@ -112,7 +119,7 @@ func (h *ServicesHandler) Map(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "缺少 cluster_id")
 		return
 	}
-	win, ok := h.apmWindow(w, r, clusterID, false)
+	win, ok := h.apmWindow(w, r, clusterID, APMRequest{})
 	if !ok {
 		return
 	}

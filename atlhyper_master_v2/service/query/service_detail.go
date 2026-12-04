@@ -102,13 +102,14 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 	return out
 }
 
+// detailSeries 三张图的曲线：按窗口查的分桶曲线整段给（点数由 Agent 随范围定）；快照的汇聚曲线取最近 60 个点
 func detailSeries(ts *cluster.APMServiceTimeSeries) model.ServiceDetailSeries {
-	s := model.ServiceDetailSeries{At: []string{}, RPS: []float64{}, ErrorPct: []float64{}, P50Ms: []float64{}, P95Ms: []float64{}, P99Ms: []float64{}}
+	s := model.ServiceDetailSeries{StepSeconds: model.SeriesStepOf(ts), At: []string{}, RPS: []float64{}, ErrorPct: []float64{}, P50Ms: []float64{}, P95Ms: []float64{}, P99Ms: []float64{}}
 	if ts == nil {
 		return s
 	}
 	pts := ts.Points
-	if len(pts) > 60 {
+	if ts.StepSeconds <= 0 && len(pts) > 60 {
 		pts = pts[len(pts)-60:]
 	}
 	for _, p := range pts {

@@ -4,6 +4,8 @@
  * 顶栏的时间范围（所有带时间的块共用）。固定的几档存描述，自定义存起止；取数那一刻再换算（查询键里放描述）。
  */
 import { useSyncExternalStore } from "react";
+import { crossesDays } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { createLocalPreferenceStore } from "@/lib/local-preference-store";
 import type { TimeRangeParams } from "@/lib/time-range";
 
@@ -47,4 +49,27 @@ export function useUiRange(): [UiRange, (raw: string) => void] {
 /** 顶栏的时间范围 → 查询参数（预设传描述，查询键稳定；自定义传起止） */
 export function uiRangeParams(range: UiRange): TimeRangeParams {
   return range.kind === "preset" ? { since: range.preset } : { startTime: range.from, endTime: range.to };
+}
+
+const PRESET_MS: Record<UiRangePreset, number> = { "15m": 900_000, "1h": 3600_000, "24h": 86400_000, "7d": 7 * 86400_000 };
+
+/** 顶栏现在的时间窗（起止，毫秒） */
+export function uiRangeWindow(range: UiRange, now: number): [number, number] {
+  if (range.kind === "custom") return [Date.parse(range.from), Date.parse(range.to)];
+  return [now - (PRESET_MS[range.preset] ?? 3600_000), now];
+}
+
+/** 时间窗的开始早于数据还留着的最早时间（后端给）：前面一截会是空的 */
+export function startsBeforeRetention(range: UiRange, earliestAt: string | null | undefined, now: number): boolean {
+  if (!earliestAt) return false;
+  const earliest = Date.parse(earliestAt);
+  return !Number.isNaN(earliest) && uiRangeWindow(range, now)[0] < earliest;
+}
+
+/** 顶栏的时间窗跨不跨天（列表的每行时间据此带不带日期） */
+export function useRangeCrossesDays(): boolean {
+  const [range] = useUiRange();
+  const now = useNow(60_000).getTime();
+  const [from, to] = uiRangeWindow(range, now);
+  return crossesDays(from, to);
 }

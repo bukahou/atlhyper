@@ -122,6 +122,9 @@ type SLODomainsResponseV2 struct {
 	Summary SLOSummary            `json:"summary"`
 	// WindowOptions 改目标时可选的滚动窗口天数（与保存时的校验同一份）
 	WindowOptions []int `json:"windowOptions"`
+	// Window 这次统计用的那一档窗口；WindowNote 顶栏的时间范围对不上时怎么换的（slo.WindowRounded / WindowCustom，对得上为空串）
+	Window     string `json:"window"`
+	WindowNote string `json:"windowNote"`
 }
 
 // SLOWindowOptions 允许的滚动窗口天数

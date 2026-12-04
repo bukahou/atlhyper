@@ -10,6 +10,10 @@ import (
 	model_v3 "AtlHyper/model_v3"
 )
 
+// SnapshotWindow 快照里的服务统计、拓扑、接口与最近链路覆盖的时间：Agent 按它查，
+// Master 据此判断快照能不能当作某段时间的数
+const SnapshotWindow = 15 * time.Minute
+
 // ============================================================
 // Span — otel_traces 行的领域模型
 // ============================================================
@@ -286,4 +290,21 @@ type TimePoint struct {
 	P95Ms       float64   `json:"p95Ms"`
 	P99Ms       float64   `json:"p99Ms"`
 	ErrorCount  int64     `json:"errorCount"`
+}
+
+// ServiceTimeSeries 一个服务按时间桶的统计：每个点是那一桶里的请求（不是滚动窗口），桶长 StepSeconds；
+// 每秒请求数按桶在时间窗里实际覆盖的秒数算（头尾两个桶只覆盖一部分）
+type ServiceTimeSeries struct {
+	Service     string      `json:"service"`
+	Namespace   string      `json:"namespace"`
+	StepSeconds int64       `json:"stepSeconds"`
+	Points      []TimePoint `json:"points"`
+}
+
+// ServicesTimeSeries 各服务的按桶统计（服务列表的迷你曲线；每个点只有 RPS、SuccessRate、P95Ms）。
+// Truncated = 行数到了上限，排在后面的服务没有曲线
+type ServicesTimeSeries struct {
+	StepSeconds int64               `json:"stepSeconds"`
+	Truncated   bool                `json:"truncated"`
+	Services    []ServiceTimeSeries `json:"services"`
 }

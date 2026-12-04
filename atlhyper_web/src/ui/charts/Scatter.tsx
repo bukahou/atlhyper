@@ -4,6 +4,7 @@
  * 散点图（链路页：每个点是一条请求）。出错的点用红色；点可以点击；悬停显示时间与数。
  */
 import { useState } from "react";
+import { clockText, crossesDays, rowTime } from "@/ui/format/time";
 import { scatterGeometry } from "./scatter";
 
 const W = 600;
@@ -23,7 +24,9 @@ export function Scatter({ points, label, empty, format, onPick }: { points: Scat
   const plotH = H - PAD.bottom - PAD.top;
   const g = scatterGeometry(points, plotW, plotH);
   if (!g) return <div className="empty">{empty}</div>;
-  const time = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  // 跨天的范围刻度与提示带日期
+  const withDate = g ? crossesDays(g.t0, g.t1) : false;
+  const time = (t: number) => clockText(t, withDate);
   const hp = hover === null ? null : points[hover];
   return (
     <div className="chart" style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
@@ -52,7 +55,7 @@ export function Scatter({ points, label, empty, format, onPick }: { points: Scat
       </svg>
       {hp && hover !== null && (
         <div className="tt" style={{ top: 4, left: `${Math.min(78, (g.xy[hover].x / plotW) * 100)}%` }}>
-          <b>{new Date(hp.t).toLocaleTimeString()}</b>
+          <b>{rowTime(new Date(hp.t).toISOString(), withDate)}</b>
           <span>
             <em>{format(hp.v)}</em>
           </span>

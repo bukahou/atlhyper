@@ -5,6 +5,7 @@
  * 层的颜色由调用方给（CSS 变量），数的写法也由调用方给。
  */
 import { useState } from "react";
+import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { barsGeometry } from "./bars";
 
 const H = 120;
@@ -16,7 +17,7 @@ export interface BarLayer {
   color: string;
 }
 
-export function StackedBars({ points, layers, times, label, empty, format, tickLabel }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分） */ tickLabel?: (time: string) => string }) {
+export function StackedBars({ points, layers, times, label, empty, format, tickLabel }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string }) {
   const [hover, setHover] = useState<number | null>(null);
   const g = barsGeometry(
     points,
@@ -26,7 +27,9 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
   );
   if (!g) return <div className="empty">{empty}</div>;
   const color = new Map(layers.map((l) => [l.key, l.color]));
-  const tick = (i: number) => (!times[i] ? "" : tickLabel ? tickLabel(times[i]) : new Date(times[i]).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  // 跨天的范围（如 7 天）刻度带日期
+  const withDate = seriesCrossesDays(times.map((x) => Date.parse(x)));
+  const tick = (i: number) => (!times[i] ? "" : tickLabel ? tickLabel(times[i]) : clockText(Date.parse(times[i]), withDate));
   const ticks = [0, Math.floor(points.length / 2), points.length - 1].filter((v, i, a) => a.indexOf(v) === i);
   const h = hover === null ? null : points[hover];
   return (

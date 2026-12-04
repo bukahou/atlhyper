@@ -61,6 +61,10 @@ func Build(data *apm.RuntimeData, totalPods int, from, to time.Time) *model.Serv
 	}
 	out.Instrumented, out.Language, out.StepSeconds = true, data.Language, data.StepSeconds
 	out.Pods.Reporting = len(data.Pods)
+	if data.TruncatedFrom != nil {
+		at := data.TruncatedFrom.UTC().Format(time.RFC3339)
+		out.TruncatedFrom = &at
+	}
 
 	type poolKey = string
 	pools := map[poolKey]map[string]*apm.RuntimeSeries{}

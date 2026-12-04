@@ -7,10 +7,11 @@ import { REFRESH } from "./refresh";
 import { genaiKeys } from "./keys";
 import type { WindowRange } from "./window-range";
 
-export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: { service: string; model: string } = { service: "", model: "" }) {
+/** tz 是看的人的设备时区（后端只用它把「最近 7 天每天」按看的人的日历切） */
+export function genaiUsesQuery(clusterId: string, range: WindowRange, filter: { service: string; model: string }, tz: string) {
   return queryOptions({
-    queryKey: genaiKeys.uses(clusterId, range.key, filter.service, filter.model),
-    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), { service: filter.service, model: filter.model }, signal),
+    queryKey: genaiKeys.uses(clusterId, range.key, filter.service, filter.model, tz),
+    queryFn: ({ signal }) => getGenAIUses(clusterId, range.resolve(), { service: filter.service, model: filter.model }, tz, signal),
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "",

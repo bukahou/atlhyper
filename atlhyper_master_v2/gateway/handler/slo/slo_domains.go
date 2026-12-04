@@ -3,22 +3,43 @@
 package slo
 
 import (
+	"errors"
 	"net/http"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/model_v3/command"
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// sloWindowParam 读 time_range：没给用默认窗口，不是预先算好的窗口返回错误（⛔ 不悄悄换成实时数据）
-func sloWindowParam(r *http.Request) (string, error) {
-	window := r.URL.Query().Get("time_range")
-	if window == "" {
-		return slomodel.DefaultWindow, nil
+// sloWindowParam 统计窗口：time_range 直接指定一档（不是预先算好的窗口返回错误，⛔ 不悄悄换成实时数据）；
+// 给的是顶栏的时间范围（since 或 from / to）时换成预先算好的一档，note 说明怎么换的；都没给用默认窗口
+func sloWindowParam(r *http.Request) (window, note string, err error) {
+	q := r.URL.Query()
+	if window = q.Get("time_range"); window != "" {
+		if err := slomodel.CheckWindow(window); err != nil {
+			return "", "", err
+		}
+		return window, slomodel.WindowExact, nil
 	}
-	if err := slomodel.CheckWindow(window); err != nil {
-		return "", err
+	if s := q.Get("since"); s != "" {
+		d, err := command.ParseSince(s)
+		if err != nil || d <= 0 {
+			return "", "", errors.New("since 写法不对（如 1h、7d）")
+		}
+		window, note = slomodel.WindowFor(d, true)
+		return window, note, nil
 	}
-	return window, nil
+	if q.Get("from") != "" || q.Get("to") != "" {
+		now := time.Now()
+		from, to, err := handler.ParseTimeWindow(r, time.Hour, now)
+		if err != nil {
+			return "", "", err
+		}
+		window, note = slomodel.WindowFor(to.Sub(from), now.Sub(to) <= time.Minute)
+		return window, note, nil
+	}
+	return slomodel.DefaultWindow, slomodel.WindowExact, nil
 }
 
 // DomainsV2 GET /api/v2/slo/domains/v2
@@ -27,7 +48,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	timeRange, err := sloWindowParam(r)
+	timeRange, note, err := sloWindowParam(r)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -42,6 +63,7 @@ func (h *SLOHandler) DomainsV2(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 入口失败")
 		return
 	}
+	resp.WindowNote = note
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
 
@@ -56,7 +78,7 @@ func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 		handler.WriteError(w, http.StatusBadRequest, "host required")
 		return
 	}
-	timeRange, err := sloWindowParam(r)
+	timeRange, _, err := sloWindowParam(r)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
 		return

@@ -21,7 +21,7 @@ export const tracesZh = {
     noSlowest: "没有下游",
     window: "{service} · 这个时间范围",
   },
-  scatter: { title: "每个点是一条请求", sub: "越靠上越慢。点一个点打开那条链路", ok: "成功", error: "出错" },
+  scatter: { title: "每个点是一条请求", sub: "越靠上越慢。点一个点打开那条链路", subSlowest: "只画了这段时间耗时最长的 {count} 条，越靠上越慢。点一个点打开那条链路", ok: "成功", error: "出错" },
   list: {
     title: "请求",
     hint: "慢的排在前面",

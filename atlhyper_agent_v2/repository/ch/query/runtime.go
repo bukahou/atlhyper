@@ -23,6 +23,8 @@ const (
 	// maxRuntimeRows / maxRuntimeHistRows 两条查询各最多读多少行（dev / prod 共用 ClickHouse）
 	maxRuntimeRows     = 20000
 	maxRuntimeHistRows = 2000
+	// runtimePodStale 一个 Pod 最后一次上报离时刻多近才算那时还在报（应用一般 15–60 秒报一次）
+	runtimePodStale = 2 * time.Minute
 	// 直方图的累计方式（OTLP 的 AggregationTemporality）
 	temporalityDelta = 1
 )
@@ -85,14 +87,15 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	}
 	step := runtimeStep(since, start, end)
 	where, args := runtimeWhere(service, namespace, metricNames(apm.RuntimeSumSources), since, start, end)
+	// 每格每个 Pod 每条序列取这一格里最后一次上报的值与时刻；按时间倒序取，到了上限截掉的是最早的
 	q := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS b, MetricName,
-		       ResourceAttributes['k8s.pod.name'] AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v
+		       ResourceAttributes['k8s.pod.name'] AS pod, any(Attributes) AS attrs, argMax(Value, TimeUnix) AS v, max(TimeUnix) AS t
 		FROM otel_metrics_sum
 		WHERE %s
 		GROUP BY b, MetricName, pod, %s
-		ORDER BY b
-		LIMIT %d`, step, where, runtimeSeriesKey, maxRuntimeRows)
+		ORDER BY b DESC
+		LIMIT %d`, step, where, runtimeSeriesKey, maxRuntimeRows+1)
 	rows, err := r.client.Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("查运行时指标: %w", err)
@@ -100,7 +103,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	var samples []runtimeSample
 	for rows.Next() {
 		var s runtimeSample
-		if err := rows.Scan(&s.at, &s.name, &s.pod, &s.attrs, &s.value); err != nil {
+		if err := rows.Scan(&s.at, &s.name, &s.pod, &s.attrs, &s.value, &s.last); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("读运行时指标: %w", err)
 		}
@@ -110,6 +113,7 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	samples, truncated := trimTruncatedRuntime(samples, maxRuntimeRows)
 
 	hWhere, hArgs := runtimeWhere(service, namespace, metricNames(apm.RuntimeHistogramSources), since, start, end)
 	hq := fmt.Sprintf(`
@@ -136,17 +140,48 @@ func (r *runtimeRepository) GetRuntime(ctx context.Context, service, namespace s
 	if err := hrows.Err(); err != nil {
 		return nil, err
 	}
-	out := aggregateRuntime(samples, hists)
+	_, until := seriesBounds(since, start, end, time.Now())
+	out := aggregateRuntimeAt(samples, hists, step, until)
 	out.StepSeconds = step
+	if truncated && len(out.Series) > 0 {
+		from := time.Time{}
+		for _, ser := range out.Series {
+			if len(ser.Points) > 0 && (from.IsZero() || ser.Points[0].At.Before(from)) {
+				from = ser.Points[0].At
+			}
+		}
+		out.TruncatedFrom = &from
+	}
 	return out, nil
 }
 
 type runtimeSample struct {
-	at    time.Time
+	at    time.Time // 所在的格
+	last  time.Time // 这一格里这个 Pod 这条序列最后一次上报的时刻（为零时当作 at）
 	name  string
 	pod   string
 	attrs map[string]string
 	value float64
+}
+
+func (s runtimeSample) lastAt() time.Time {
+	if s.last.IsZero() {
+		return s.at
+	}
+	return s.last
+}
+
+// trimTruncatedRuntime 行按格从新到旧；多于 limit 行时只留前 limit 行，被截在中间的那一格不全，整格去掉
+func trimTruncatedRuntime(newestFirst []runtimeSample, limit int) ([]runtimeSample, bool) {
+	if len(newestFirst) <= limit {
+		return newestFirst, false
+	}
+	cut := newestFirst[limit].at
+	kept := newestFirst[:limit]
+	for len(kept) > 0 && kept[len(kept)-1].at.Equal(cut) {
+		kept = kept[:len(kept)-1]
+	}
+	return kept, true
 }
 
 type runtimeHist struct {
@@ -169,12 +204,29 @@ func sourceOf(sources []apm.RuntimeSource, name string, attrs map[string]string)
 	return nil
 }
 
-// aggregateRuntime 按统一名（连接池按池）合计各 Pod 的值，直方图合并后算分位数；语言看出现了哪一组
+// aggregateRuntime 同 aggregateRuntimeAt，时间窗终点取最后一次上报的时刻、格长取最短的一格
 func aggregateRuntime(samples []runtimeSample, hists []runtimeHist) *apm.RuntimeData {
+	var end time.Time
+	for _, s := range samples {
+		if t := s.lastAt(); t.After(end) {
+			end = t
+		}
+	}
+	return aggregateRuntimeAt(samples, hists, minRuntimeStep, end)
+}
+
+// aggregateRuntimeAt 按统一名（连接池按池）合计各 Pod 的值：每格只合计这一格末尾同时在报的 Pod（最后一次上报离这一格里
+// 最晚的一次不超过 min(格长, runtimePodStale)），一格里先后存在的 Pod（发版、重启换了 Pod）不相加；
+// 在上报的 Pod 只数时间窗终点 end 时还在报的。直方图合并后算分位数；语言看出现了哪一组
+func aggregateRuntimeAt(samples []runtimeSample, hists []runtimeHist, step int, end time.Time) *apm.RuntimeData {
 	out := &apm.RuntimeData{Pods: []string{}, Series: []apm.RuntimeSeries{}, Quantiles: []apm.RuntimeQuantile{}}
 	type seriesKey struct{ metric, pool string }
-	sums := map[seriesKey]map[time.Time]float64{}
-	pods := map[string]bool{}
+	type podValue struct {
+		value float64
+		last  time.Time
+	}
+	perPod := map[seriesKey]map[time.Time]map[string]*podValue{}
+	podLast := map[string]time.Time{}
 	langs := map[string]bool{}
 	for _, s := range samples {
 		src := sourceOf(apm.RuntimeSumSources, s.name, s.attrs)
@@ -185,15 +237,55 @@ func aggregateRuntime(samples []runtimeSample, hists []runtimeHist) *apm.Runtime
 		if src.PoolAttr != "" {
 			k.pool = s.attrs[src.PoolAttr]
 		}
-		if sums[k] == nil {
-			sums[k] = map[time.Time]float64{}
+		at := s.at.UTC()
+		if perPod[k] == nil {
+			perPod[k] = map[time.Time]map[string]*podValue{}
 		}
-		sums[k][s.at.UTC()] += s.value * src.Scale
-		if s.pod != "" {
-			pods[s.pod] = true
+		if perPod[k][at] == nil {
+			perPod[k][at] = map[string]*podValue{}
+		}
+		pv := perPod[k][at][s.pod]
+		if pv == nil {
+			pv = &podValue{}
+			perPod[k][at][s.pod] = pv
+		}
+		// 同一个 Pod 映到同一个统一名的几条序列（如 JVM 堆的几个内存池）相加
+		pv.value += s.value * src.Scale
+		if t := s.lastAt(); t.After(pv.last) {
+			pv.last = t
+		}
+		if t := s.lastAt(); s.pod != "" && t.After(podLast[s.pod]) {
+			podLast[s.pod] = t
 		}
 		if src.Lang != "" {
 			langs[src.Lang] = true
+		}
+	}
+	tol := time.Duration(step) * time.Second
+	if tol > runtimePodStale {
+		tol = runtimePodStale
+	}
+	sums := map[seriesKey]map[time.Time]float64{}
+	for k, byTime := range perPod {
+		sums[k] = map[time.Time]float64{}
+		for at, pods := range byTime {
+			var latest time.Time
+			for _, pv := range pods {
+				if pv.last.After(latest) {
+					latest = pv.last
+				}
+			}
+			for _, pv := range pods {
+				if !pv.last.Before(latest.Add(-tol)) {
+					sums[k][at] += pv.value
+				}
+			}
+		}
+	}
+	pods := map[string]bool{}
+	for p, last := range podLast {
+		if !last.Before(end.Add(-runtimePodStale)) {
+			pods[p] = true
 		}
 	}
 	for k, byTime := range sums {

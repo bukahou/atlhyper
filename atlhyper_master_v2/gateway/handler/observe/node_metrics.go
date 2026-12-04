@@ -43,7 +43,7 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 	h.getHistory(w, r, r.PathValue("name"))
 }
 
-// getHistory 获取节点历史数据，按时间范围分 3 层取:
+// getHistory 获取节点历史数据，按时间范围分 3 层取（三层给同一组七项：cpu / memory / disk / temp / memPressure / diskIO / network）:
 //   - ≤15min: Ring Buffer（10s 精度）
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse
@@ -140,7 +140,7 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 		"temp":        {},
 		"memPressure": {},
 		"diskIO":      {},
-		"network":     {}, // 时间线里没有「主网卡」的判定，这一路只在预聚合时序里有
+		"network":     {}, // 在用网卡收 + 发（与预聚合同一口径，NodeMetrics.ActiveBytesPerSec）
 	}
 
 	for _, e := range entries {
@@ -158,6 +158,8 @@ func buildNodeHistoryFromTimeline(entries []cluster.OTelEntry, nodeName string) 
 				}
 				data["temp"] = append(data["temp"], model.TimeSeriesPoint{Timestamp: ts, Value: node.Temperature.CPUTempC})
 				data["memPressure"] = append(data["memPressure"], model.TimeSeriesPoint{Timestamp: ts, Value: node.PSI.MemSomePct})
+				rx, tx := node.ActiveBytesPerSec()
+				data["network"] = append(data["network"], model.TimeSeriesPoint{Timestamp: ts, Value: rx + tx})
 				break
 			}
 		}

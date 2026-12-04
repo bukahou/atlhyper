@@ -52,11 +52,11 @@ func (r *dashboardRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics
 }
 
 func (r *dashboardRepository) ListAPMServices(ctx context.Context) ([]apm.APMService, error) {
-	return r.trace.ListServices(ctx, 15*time.Minute, "", "")
+	return r.trace.ListServices(ctx, apm.SnapshotWindow, "", "")
 }
 
 func (r *dashboardRepository) GetAPMTopology(ctx context.Context) (*apm.Topology, error) {
-	return r.trace.GetTopology(ctx, 15*time.Minute, "", "")
+	return r.trace.GetTopology(ctx, apm.SnapshotWindow, "", "")
 }
 func (r *dashboardRepository) ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error) {
 	return r.slo.ListIngressSLO(ctx, since)
@@ -74,14 +74,14 @@ func (r *dashboardRepository) ListAPMOperations(ctx context.Context) ([]apm.Oper
 	if r.trace == nil {
 		return nil, nil
 	}
-	return r.trace.ListOperations(ctx, 15*time.Minute, "", "")
+	return r.trace.ListOperations(ctx, apm.SnapshotWindow, "", "")
 }
 
 func (r *dashboardRepository) ListRecentTraces(ctx context.Context, limit int) ([]apm.TraceSummary, error) {
 	if r.trace == nil {
 		return nil, nil
 	}
-	return r.trace.ListTraces(ctx, "", "", 0, limit, 15*time.Minute, "", "", "", "", "")
+	return r.trace.ListTraces(ctx, "", "", 0, limit, apm.SnapshotWindow, "", "", "", "", "")
 }
 
 func (r *dashboardRepository) GetLogsSummary(ctx context.Context) (*log.Summary, error) {

@@ -57,14 +57,14 @@ func bucketSize(from, to time.Time) time.Duration {
 	return 24 * time.Hour
 }
 
-// BuildUses 组装「AI 应用」页：汇总、每个时间桶的 token、最近 7 天每天的 token、按用途、出错原因
-func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter) model.GenAIUses {
-	out := buildUses(list, daily, from, to, filter)
+// BuildUses 组装「AI 应用」页：汇总、每个时间桶的 token、最近 7 天每天的 token（按 loc 的日历）、按用途、出错原因
+func BuildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter, loc *time.Location) model.GenAIUses {
+	out := buildUses(list, daily, from, to, filter, loc)
 	out.Insight = usesInsight(&out)
 	return out
 }
 
-func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter) model.GenAIUses {
+func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to time.Time, filter model.GenAIUsesFilter, loc *time.Location) model.GenAIUses {
 	from, to = from.UTC(), to.UTC()
 	size := bucketSize(from, to)
 	start := from.Truncate(size)
@@ -75,7 +75,7 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	out := model.GenAIUses{
 		From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(size.Seconds()),
 		Buckets: make([]model.GenAIBucket, n), Items: []model.GenAIUseItem{}, ErrorReasons: []model.GenAIReasonCount{},
-		Daily:    buildDaily(filterDaily(daily, filter.Service), to),
+		Daily:    buildDaily(filterDaily(daily, filter.Service), to, loc),
 		Services: []model.GenAIFilterOption{}, Models: []model.GenAIFilterOption{},
 	}
 	for i := range out.Buckets {
@@ -176,10 +176,11 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	return out
 }
 
-// buildDaily 到 to 那天为止最近 dailyDays 天（UTC），每种用途一串；用途按总量排，超过 maxDailySeries 的合成一种
-func buildDaily(rows []apm.GenAIDailyUsage, to time.Time) model.GenAIDaily {
-	last := to.UTC().Truncate(24 * time.Hour)
-	out := model.GenAIDaily{Days: make([]string, dailyDays), Series: []model.GenAIDailySeries{}}
+// buildDaily 到 to 那天为止最近 dailyDays 天（按 loc 的日历；行里的 Day 是 Agent 按同一时区切出的日期），每种用途一串；
+// 用途按总量排，超过 maxDailySeries 的合成一种
+func buildDaily(rows []apm.GenAIDailyUsage, to time.Time, loc *time.Location) model.GenAIDaily {
+	last := startOfDay(to, loc)
+	out := model.GenAIDaily{Days: make([]string, dailyDays), TZ: loc.String(), Series: []model.GenAIDailySeries{}}
 	index := map[string]int{}
 	for i := 0; i < dailyDays; i++ {
 		day := last.AddDate(0, 0, i-dailyDays+1).Format("2006-01-02")

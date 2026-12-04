@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * 概览的三张图：请求量、错误率、延迟（P95 为主线，P50 / P99 为细线，目标为虚线）。数据是详情接口给的最近 1 小时、每分钟一点；
- * 目标取转到这个服务的域名里最紧的 P95 目标（后端算）。
+ * 概览的三张图：请求量、错误率、延迟（P95 为主线，P50 / P99 为细线，目标为虚线）。数据是详情接口给的、与顶栏同一个时间窗的分桶曲线
+ * （每点是那一桶里的请求，桶长后端给）；目标取转到这个服务的域名里最紧的 P95 目标（后端算）。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
@@ -10,6 +10,7 @@ import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { windowText } from "@/ui/format/time";
 
 export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetailView["series"]; latencyTarget: ServiceDetailView["latencyTarget"] }) {
   const { t } = useI18n();
@@ -21,10 +22,11 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
   const rps = (v: number) => rpsText(v, s.units.perSec);
   const pct = (v: number) => `${Number(v.toFixed(2))}%`;
   const ms = (v: number) => msText(v, s.units);
+  const step = fill(c.step, { step: windowText(series.stepSeconds, t.ui.time.span) });
   const card = (key: string, title: string, sub: string, values: number[], format: (v: number) => string, yMax?: number) => {
     const v = last(values);
     return (
-      <ChartCard key={key} className="c4" title={title} sub={sub} value={v === undefined ? undefined : format(v)}>
+      <ChartCard key={key} className="c4" title={title} sub={`${sub} · ${step}`} value={v === undefined ? undefined : format(v)}>
         <TimeChart points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} />
       </ChartCard>
     );
@@ -33,7 +35,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
     <>
       {card("rps", c.rps, c.rpsSub, series.rps, rps)}
       {card("error", c.error, c.errorSub, series.errorPct, pct)}
-      <ChartCard key="latency" className="c4" title={c.latency} sub={c.latencySub} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
+      <ChartCard key="latency" className="c4" title={c.latency} sub={`${c.latencySub} · ${step}`} value={last(series.p95Ms) === undefined ? undefined : ms(last(series.p95Ms) ?? 0)}>
         <TimeChart
           points={pts(series.p95Ms)}
           format={ms}

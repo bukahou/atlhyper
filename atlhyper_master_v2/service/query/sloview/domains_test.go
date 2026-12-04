@@ -138,3 +138,13 @@ func TestIngressForLookup_PrefersWindow(t *testing.T) {
 		}
 	})
 }
+
+// P95 由 Agent 与 P90 从同一份分布算出（P90 ≤ P95）：P95 为 0 就是没有请求，不拿 P90 顶替
+func TestIngressToSLOMetrics_P95NotReplacedByP90(t *testing.T) {
+	if got := ingressToSLOMetrics(slomodel.IngressSLO{P95Ms: 0, P90Ms: 120}).P95Latency; got != 0 {
+		t.Errorf("P95 为 0 时 = %d，want 0（不用 P90 顶替）", got)
+	}
+	if got := ingressToSLOMetrics(slomodel.IngressSLO{P95Ms: 180, P90Ms: 120}).P95Latency; got != 180 {
+		t.Errorf("P95 = %d，want 180", got)
+	}
+}

@@ -21,7 +21,7 @@ import type {
 export const getSLODomainsV2 = (params?: SLODomainsParams, signal?: AbortSignal) => {
   return get<DomainSLOListResponseV2>(
     "/api/v2/slo/domains/v2",
-    { cluster_id: params?.clusterId, time_range: params?.timeRange },
+    { cluster_id: params?.clusterId, time_range: params?.timeRange, since: params?.since, from: params?.from, to: params?.to },
     signal,
   );
 };

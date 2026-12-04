@@ -5,6 +5,7 @@
  * 汇总与按用途是聚合（访客可看）；最近的调用要 traces.read；AtlHyper 自己的预算要 ai.settings.read。时间范围跟顶栏。
  */
 import { useState } from "react";
+import { deviceTimeZone } from "@/ui/format/time";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
@@ -32,7 +33,8 @@ export default function AIAppsPage() {
   // 筛选：服务、模型（可选项随接口给，不受筛选影响）；「最近的调用」跟着服务筛
   const [service, setService] = useState("");
   const [model, setModel] = useState("");
-  const uses = useQuery(genaiUsesQuery(clusterId, win, { service, model }));
+  const [tz] = useState(deviceTimeZone);
+  const uses = useQuery(genaiUsesQuery(clusterId, win, { service, model }, tz));
   const calls = useQuery(genaiCallsQuery(clusterId, win, service, "", ready && can("traces.read")));
   const budgets = useQuery(aiBudgetsQuery(ready && can("ai.settings.read")));
   return (

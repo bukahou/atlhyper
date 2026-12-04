@@ -30,7 +30,7 @@ export default function ServiceMapPage() {
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(serviceMapQuery(clusterId, uiRangeParams(range)));
-  const insight = useQuery(insightQuery("map", clusterId));
+  const insight = useQuery(insightQuery("map", clusterId, "", true, uiRangeParams(range)));
   const [picked, setPicked] = useState("");
   const nodes = query.data?.nodes ?? [];
   const fallback = (nodes.find((n) => n.kind === "service" && (n.status.tone === "crit" || n.status.tone === "warn")) ?? nodes.find((n) => n.kind === "service"))?.id ?? "";

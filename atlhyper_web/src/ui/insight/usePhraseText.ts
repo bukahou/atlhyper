@@ -9,7 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
 import { compactNumber, msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime, windowText } from "@/ui/format/time";
 import { delayLabel } from "@/ui/incidents/format";
 
 type Params = Record<string, string | number>;
@@ -33,6 +33,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
     }
+    // 句子说的那段时间（后端给秒数）
+    if (typeof params.span === "number") params.span = windowText(params.span, ti.span);
     // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长、…Bytes 是字节数
     for (const [k, v] of Object.entries(params)) {
       if (typeof v !== "number") continue;

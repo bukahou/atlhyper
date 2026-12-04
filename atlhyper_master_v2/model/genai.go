@@ -80,7 +80,8 @@ type GenAIDailySeries struct {
 
 // GenAIDaily 最近几天每天的 token，按用途分
 type GenAIDaily struct {
-	Days   []string           `json:"days"` // YYYY-MM-DD（UTC）
+	Days   []string           `json:"days"` // YYYY-MM-DD（按 TZ 的日历）
+	TZ     string             `json:"tz"`   // 按哪个时区切的天（请求带的 tz；缺省 UTC）
 	Series []GenAIDailySeries `json:"series"`
 }
 

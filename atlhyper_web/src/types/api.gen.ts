@@ -1838,7 +1838,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个节点的指标历史（每项指标一条序列） */
+        /** 一个节点的指标历史（每项指标一条序列：cpu、memory、disk、temp、memPressure、diskIO、network，长短时间范围都是这七项） */
         get: operations["getNodeMetricsHistory"];
         put?: never;
         post?: never;
@@ -1855,7 +1855,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务的时序（≤60 分钟读预聚合，更长或预聚合里没有时经 Agent 查 ClickHouse） */
+        /** 一个服务按时间桶的曲线（经 Agent 查 ClickHouse，桶长随范围变粗；每点是那一桶里的请求） */
         get: operations["getServiceSeries"];
         put?: never;
         post?: never;
@@ -2042,7 +2042,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 新界面的服务列表（链路数据里的服务，最近 15 分钟的数 + 最近 1 小时的曲线，按影响排序） */
+        /** 新界面的服务列表（链路数据里的服务；数与迷你曲线按时间窗，默认最近 15 分钟；按影响排序） */
         get: operations["listServiceRows"];
         put?: never;
         post?: never;
@@ -2076,7 +2076,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 一个服务的详情（这一行的数、最近 1 小时序列、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上） */
+        /** 一个服务的详情（这一行的数、同一时间窗的分桶曲线、接口、调用关系、工作负载的配置与它的 K8s 事件；工作负载按服务名对应规则认，链路名与 K8s 名不同也对得上） */
         get: operations["getServiceDetail"];
         put?: never;
         post?: never;
@@ -2773,7 +2773,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 服务列表顶上那句结论（几个不正常、最要紧的是谁；都正常时说最忙与最慢的） */
+        /** 服务列表顶上那句结论（几个不正常、最要紧的是谁；都正常时说最忙与最慢的；与列表同一个时间窗，标题带 span） */
         get: operations["getServicesInsight"];
         put?: never;
         post?: never;
@@ -2790,7 +2790,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 服务详情顶上那句结论（自己慢还是被下游拖累、时间花在哪、Pod 有没有没就绪的） */
+        /** 服务详情顶上那句结论（自己慢还是被下游拖累、时间花在哪、Pod 有没有没就绪的；与详情同一个时间窗，标题带 span） */
         get: operations["getServiceInsight"];
         put?: never;
         post?: never;
@@ -2807,7 +2807,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 依赖图顶上那句结论（哪些服务自己出了问题；都正常时说最忙的一条调用） */
+        /** 依赖图顶上那句结论（哪些服务自己出了问题；都正常时说最忙的一条调用；与图同一个时间窗，标题带 span） */
         get: operations["getMapInsight"];
         put?: never;
         post?: never;
@@ -2824,7 +2824,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 日志页顶上那句结论（有没有错误、哪个服务最多；默认快照的最近 5 分钟，给了时间窗时按窗口统计、不点名服务） */
+        /** 日志页顶上那句结论（有没有错误、哪个服务最多；不给时间窗时用快照的日志摘要，给了时按窗口统计、不点名服务；标题带 span） */
         get: operations["getLogsInsight"];
         put?: never;
         post?: never;
@@ -2909,7 +2909,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 错误页顶上那句结论（几种、新出现 / 又出现 / 变多各几种、出现最多的服务） */
+        /** 错误页顶上那句结论（几种、新出现 / 又出现 / 变多各几种、出现最多的服务；与错误页同一个时间窗，标题带 span） */
         get: operations["getErrorsInsight"];
         put?: never;
         post?: never;
@@ -2926,7 +2926,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 错误详情顶上那句结论（这一回何时开始、和哪个事件同时、同一段时间有没有容器被终止、以前出现过几回） */
+        /** 错误详情顶上那句结论（这一回何时开始、和哪个事件同时、同一段时间有没有容器被终止、以前出现过几回；标题带 span） */
         get: operations["getErrorInsight"];
         put?: never;
         post?: never;
@@ -2960,7 +2960,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；快照的 15 分钟窗口） */
+        /** 链路页顶上那句结论（这个服务的请求有没有出错、P95、时间主要花在哪；不给时间窗时用快照，给了时按窗口现查；标题带 span） */
         get: operations["getTracesInsight"];
         put?: never;
         post?: never;
@@ -4095,6 +4095,16 @@ export interface components {
             exhaustHours: number;
         };
         SLOV2SLODomainsResponseV2: {
+            /**
+             * @description 这次统计用的那一档窗口（页面其余 SLO 查询都用它）
+             * @enum {string}
+             */
+            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            /**
+             * @description 顶栏的时间范围对不上时怎么换的：rounded = 没有这一档，用了能盖住它的最短一档；custom = 终点不在现在的时段用不了，用默认窗口；对得上为空串
+             * @enum {string}
+             */
+            windowNote: "" | "rounded" | "custom";
             domains: components["schemas"]["SLOV2DomainSLOResponseV2"][];
             summary: components["schemas"]["SLOV2SLOSummary"];
             windowOptions: number[];
@@ -5356,11 +5366,17 @@ export interface components {
             since: string;
         };
         RuntimePods: {
+            /** @description 时间窗终点时还在上报的 Pod（先后出现过、已经不在了的不算） */
             reporting: number;
             /** @description 这个服务的 Pod（按服务名对应规则认，服务闲下来时按 Agent 记下的最近 7 天的对应）；读不到快照时为 0 */
             total: number;
         };
         ServiceRuntime: {
+            /**
+             * Format: date-time
+             * @description 数据太多截掉了更早的：曲线从这一刻起（截的是最早的，最新的点都在）；没截为 null
+             */
+            truncatedFrom: string | null;
             /** @description 顶上那句结论（代码 + 参数）；没接入时为 null */
             insight: components["schemas"]["Insight"] | null;
             instrumented: boolean;
@@ -5458,9 +5474,11 @@ export interface components {
             use: components["schemas"]["GenAIUse"];
             tokens: number[];
         };
-        /** @description 最近 7 天（UTC）每天的 token；用途超过 8 种时其余合成 key 为 _other 的一种 */
+        /** @description 最近 7 天每天的 token（按请求带的 tz 的日历切天，缺省 UTC）；用途超过 8 种时其余合成 key 为 _other 的一种 */
         GenAIDaily: {
             days: string[];
+            /** @description 按哪个时区切的天（IANA 名） */
+            tz: string;
             series: components["schemas"]["GenAIDailySeries"][];
         };
         GenAICallRef: {
@@ -6376,6 +6394,8 @@ export interface components {
             services: string[];
         };
         ServiceListView: {
+            /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
+            seriesStepSeconds: number;
             /** @description 链路数据里的服务，按影响排序 */
             items: components["schemas"]["ServiceRow"][];
             /** @description 没有链路数据的服务：带选择器、链路里没有的 K8s Service（按服务名对应规则与链路里的服务认成同一个的不另列），按命名空间、名字排序 */
@@ -6407,7 +6427,7 @@ export interface components {
                 ready: number;
                 total: number;
             } | null;
-            /** @description 最近 1 小时、每分钟一点；没有时为空数组 */
+            /** @description 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 seriesStepSeconds）；没有时为空数组 */
             series: {
                 rps: number[];
                 p95Ms: number[];
@@ -6465,8 +6485,9 @@ export interface components {
                 configMaps: string[];
                 envCount: number;
             } | null;
-            /** @description 最近 1 小时、每分钟一点；at 是 UTC 的 RFC 3339 */
+            /** @description 与详情同一个时间窗的分桶曲线，每点是那一桶里的请求；at 是桶的起点（UTC 的 RFC 3339），桶长 stepSeconds 随范围变粗（60–180 点） */
             series: {
+                stepSeconds: number;
                 at: string[];
                 rps: number[];
                 errorPct: number[];
@@ -7257,7 +7278,7 @@ export interface components {
         OpsPreviewCode: "preview.replicas_now" | "preview.pods_on_node" | "preview.owner" | "preview.only_instance" | "preview.no_owner" | "preview.not_ready" | "preview.already_cordoned" | "preview.not_cordoned";
         InsightPhrase: {
             code: components["schemas"]["InsightCode"];
-            /** @description 字符串或数字；单位由代码的模板定 */
+            /** @description 字符串或数字；单位由代码的模板定。span 是这句话说的那段时间（秒），跟顶栏时间的几页（日志、链路、服务、依赖图、错误）在标题里给 */
             params: {
                 [key: string]: unknown;
             };
@@ -7342,6 +7363,10 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
+            services: components["schemas"]["LogServiceCount"][];
+            /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
+            namespaces: components["schemas"]["LogNamespaceCount"][];
             /** @description 按级别的原始桶（points 已按桶分好级别，页面画 points） */
             buckets: components["schemas"]["LogHistogramBucket"][];
             intervalMs: number;
@@ -8144,7 +8169,7 @@ export interface components {
         TraceStartTime: string;
         /** @description 绝对时间窗的终点（RFC 3339） */
         TraceEndTime: string;
-        /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+        /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
         InsightSince: string;
         /** @description 一种错误的指纹（服务 + 错误类型 + 出错的操作） */
         ErrorFingerprint: string;
@@ -12230,8 +12255,14 @@ export interface operations {
             query: {
                 /** @description 集群 ID */
                 cluster_id: components["parameters"]["ClusterId"];
-                /** @description SLO 窗口（不给 = 24h） */
+                /** @description SLO 窗口（直接指定一档；优先于 since / from / to；都不给 = 24h） */
                 time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+                /** @description 顶栏的相对时间范围（如 15m、7d）：换成能盖住它的最短一档（响应里 window、windowNote 说明用了哪档、怎么换的） */
+                since?: string;
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;
@@ -13818,6 +13849,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 只看这个服务（每天的图也按它筛） */
                 service?: string;
+                /** @description 看的人的时区（IANA 名，如 Asia/Tokyo），只用来把「最近 7 天每天」按看的人的日历切；缺省 UTC */
+                tz?: string;
                 /** @description 只看用到这个模型的调用（每天的图没有模型维度，不按它筛） */
                 model?: string;
             };
@@ -14101,6 +14134,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;
@@ -14148,6 +14185,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path?: never;
@@ -14195,6 +14236,10 @@ export interface operations {
                 start_time?: components["parameters"]["TraceStartTime"];
                 /** @description 绝对时间窗的终点（RFC 3339） */
                 end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
             };
             header?: never;
             path: {
@@ -15876,6 +15921,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -15923,6 +15970,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -15968,6 +16017,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -16013,7 +16064,7 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
-                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
                 since?: components["parameters"]["InsightSince"];
             };
             header?: never;
@@ -16236,6 +16287,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -16283,6 +16336,8 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
+                since?: components["parameters"]["InsightSince"];
             };
             header?: never;
             path?: never;
@@ -16377,7 +16432,7 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
-                /** @description 顶栏的相对时间窗（如 6h、7d）；日志与链路的结论在它超过最近 15 分钟时按窗口现查，否则用快照 */
+                /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
                 since?: components["parameters"]["InsightSince"];
             };
             header?: never;

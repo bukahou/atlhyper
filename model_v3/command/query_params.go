@@ -3,6 +3,7 @@ package command
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"time"
 
 	"AtlHyper/model_v3/metrics"
@@ -30,7 +31,8 @@ const (
 	TraceHTTPStats      = "http_stats"
 	TraceDBStats        = "db_stats"
 	TraceServiceSeries  = "service_series"
-	TraceErrorGroups    = "error_groups" // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
+	TraceServicesSeries = "services_series" // 各服务按时间桶的统计（服务列表的迷你曲线）
+	TraceErrorGroups    = "error_groups"    // 错误合并：按服务 + 错误类型 + 出错的操作分组计数
 	// 调用大模型的链路（大模型约定的 span）
 	TraceGenAIUses    = "genai_uses"    // 每天每个用途的用量
 	TraceGenAICalls   = "genai_calls"   // 时间范围里的每次调用
@@ -86,7 +88,7 @@ const (
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
@@ -170,7 +172,12 @@ type QueryTracesParams struct {
 	StepSeconds int `json:"step_seconds,omitempty"`
 	// TraceID genai_call / genai_content：哪一条链路
 	TraceID string `json:"trace_id,omitempty"`
+	// TZ genai_uses：按这个时区切天（IANA 名，如 Asia/Tokyo；空 = UTC）
+	TZ string `json:"tz,omitempty"`
 }
+
+// tzName IANA 时区名的写法（字母、数字、_ + - /，最多 64 个字符）：执行方把它作为参数交给 ClickHouse 的 toDate
+var tzName = regexp.MustCompile(`^[A-Za-z0-9_+\-/]{1,64}$`)
 
 // Action 子动作（空按默认）
 func (p QueryTracesParams) Action() string {
@@ -212,6 +219,9 @@ func (p QueryTracesParams) Validate() error {
 	}
 	if err := p.TimeWindow.validate(); err != nil {
 		return err
+	}
+	if p.TZ != "" && (action != TraceGenAIUses || !tzName.MatchString(p.TZ)) {
+		return fmt.Errorf("tz 只给 %s、要是 IANA 时区名，收到 %q", TraceGenAIUses, p.TZ)
 	}
 	if action == TraceErrorGroups {
 		return p.validateErrorGroups()

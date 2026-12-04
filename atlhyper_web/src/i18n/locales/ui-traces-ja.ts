@@ -23,7 +23,7 @@ export const tracesJa: typeof tracesZh = {
     noSlowest: "呼び出し先なし",
     window: "{service} · この時間範囲",
   },
-  scatter: { title: "点 1 つが 1 リクエスト", sub: "上にあるほど遅い。点をクリックするとそのトレースを開きます", ok: "成功", error: "エラー" },
+  scatter: { title: "点 1 つが 1 リクエスト", sub: "上にあるほど遅い。点をクリックするとそのトレースを開きます", subSlowest: "この期間で時間のかかった上位 {count} 件だけを描いています。上にあるほど遅い。点をクリックするとそのトレースを開きます", ok: "成功", error: "エラー" },
   list: {
     title: "リクエスト",
     hint: "遅いものが上",

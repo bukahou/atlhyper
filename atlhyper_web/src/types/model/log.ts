@@ -67,6 +67,9 @@ export interface LogHistogramResult {
   /** 这个时间窗的总数与各级别条数（新版 Agent 才有） */
   total?: number;
   levels?: LogLevelCounts;
+  /** 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少；旧版 Agent 没有） */
+  services?: { service: string; count: number }[] | null;
+  namespaces?: { namespace: string; count: number }[] | null;
 }
 
 // ============================================================

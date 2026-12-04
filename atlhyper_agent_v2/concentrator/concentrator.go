@@ -93,7 +93,7 @@ func (c *Concentrator) Ingest(
 
 		// Network（聚合所有活跃非 lo 接口）
 		for _, n := range node.Networks {
-			if n.Up && n.Interface != "lo" {
+			if n.Active() {
 				pt.NetRxBps += n.RxBytesPerSec
 				pt.NetTxBps += n.TxBytesPerSec
 				pt.NetRxPktSec += n.RxPktPerSec

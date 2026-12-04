@@ -62,6 +62,10 @@ type HistogramResult struct {
 	// Total 与 Levels：这个时间窗里的总条数与各级别条数（与 Points 同一批数据）
 	Total  int64       `json:"total"`
 	Levels LevelCounts `json:"levels"`
+	// Services / Namespaces 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少，各有条数上限）；
+	// 旧版 Agent 不带，解出来是 nil
+	Services   []ServiceCount   `json:"services"`
+	Namespaces []NamespaceCount `json:"namespaces"`
 }
 
 // HistogramPoint 一个桶里各级别的条数

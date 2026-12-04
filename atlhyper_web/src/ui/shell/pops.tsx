@@ -17,7 +17,7 @@ import { notifyDeliveriesQuery } from "@/queries/notify";
 import { fill } from "@/ui/format/template";
 import { ago, shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { customRangeValue, uiRangeStore, useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { customRangeValue, uiRangeStore, uiRangeWindow, useUiRange } from "@/ui/hooks/useUiRange";
 import { usePathname } from "next/navigation";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { useUiTheme } from "@/ui/theme";
@@ -107,13 +107,6 @@ const toLocalInput = (d: Date) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 
-const PRESET_MS: Record<string, number> = { "15m": 900_000, "1h": 3600_000, "24h": 86400_000, "7d": 7 * 86400_000 };
-
-/** 顶栏现在的时间窗（起止） */
-function rangeWindow(range: UiRange, now: number): [number, number] {
-  if (range.kind === "custom") return [Date.parse(range.from), Date.parse(range.to)];
-  return [now - (PRESET_MS[range.preset] ?? 3600_000), now];
-}
 
 /** 在事件页时取这个事件（地址 /incidents/{id}；其它页为空串） */
 function useCurrentIncidentId(): string {
@@ -127,11 +120,11 @@ export function RangePop({ anchor, onClose }: PopProps) {
   const s = t.ui.pops;
   const [range] = useUiRange();
   // 打开时先填顶栏现在的时间窗
-  const [to, setTo] = useState(() => toLocalInput(new Date(rangeWindow(range, Date.now())[1])));
-  const [from, setFrom] = useState(() => toLocalInput(new Date(rangeWindow(range, Date.now())[0])));
+  const [to, setTo] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[1])));
+  const [from, setFrom] = useState(() => toLocalInput(new Date(uiRangeWindow(range, Date.now())[0])));
   // 「昨天 / 上周同一时段」：把顶栏现在的时间窗整段往前挪
   const shift = (days: number) => {
-    const [a, b] = rangeWindow(range, Date.now());
+    const [a, b] = uiRangeWindow(range, Date.now());
     setFrom(toLocalInput(new Date(a - days * 86400_000)));
     setTo(toLocalInput(new Date(b - days * 86400_000)));
   };

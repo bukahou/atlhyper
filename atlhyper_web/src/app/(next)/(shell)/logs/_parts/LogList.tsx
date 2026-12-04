@@ -4,6 +4,7 @@
  * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」一次多取 50 条。
  */
 import { useState } from "react";
+import { rowTime } from "@/ui/format/time";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { LogEntry, LogQueryResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
@@ -22,12 +23,8 @@ const LEVEL_OF: Record<string, { key: string; tone: Tone }> = {
   INFO: { key: "info", tone: "" },
 };
 
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : `${d.toLocaleTimeString([], { hour12: false })}.${String(d.getMilliseconds()).padStart(3, "0")}`;
-};
 
-function Row({ e, open, onToggle }: { e: LogEntry; open: boolean; onToggle: () => void }) {
+function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
   const s = t.ui.logs;
   const lv = LEVEL_OF[e.severity] ?? { key: "other", tone: "" as Tone };
@@ -35,7 +32,7 @@ function Row({ e, open, onToggle }: { e: LogEntry; open: boolean; onToggle: () =
   return (
     <>
       <button type="button" className={`logrow${open ? " open" : ""}`} onClick={onToggle} aria-expanded={open} style={{ width: "100%", textAlign: "left" }}>
-        <span className="num">{clock(e.timestamp)}</span>
+        <span className="num">{rowTime(e.timestamp, withDate, true)}</span>
         <Tag tone={lv.tone}>{s.levels[lv.key] ?? e.severity}</Tag>
         <span className="mono mut">{e.serviceName}</span>
         <code>{e.body}</code>
@@ -58,7 +55,8 @@ function Row({ e, open, onToggle }: { e: LogEntry; open: boolean; onToggle: () =
   );
 }
 
-export function LogList({ query, onMore, canMore }: { query: UseQueryResult<LogQueryResult>; onMore: () => void; canMore: boolean }) {
+/** withDate：顶栏的时间窗跨天时每行带日期 */
+export function LogList({ query, onMore, canMore, withDate }: { query: UseQueryResult<LogQueryResult>; onMore: () => void; canMore: boolean; withDate: boolean }) {
   const { t } = useI18n();
   const s = t.ui.logs;
   const can = useCan();
@@ -84,7 +82,7 @@ export function LogList({ query, onMore, canMore }: { query: UseQueryResult<LogQ
           <>
             {x.logs.map((e, i) => {
               const key = `${e.timestamp}-${e.spanId}-${i}`;
-              return <Row key={key} e={e} open={open === key} onToggle={() => setOpen(open === key ? null : key)} />;
+              return <Row key={key} e={e} open={open === key} onToggle={() => setOpen(open === key ? null : key)} withDate={withDate} />;
             })}
             {canMore && x.total > x.logs.length && (
               <div className="card-bd">

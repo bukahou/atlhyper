@@ -178,8 +178,10 @@ type TraceQueryRepository interface {
 	ListOperations(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
 	GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
 	GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
-	// GetServiceTimeSeries namespace 为空时不分命名空间
-	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration) ([]apm.TimePoint, error)
+	// GetServiceTimeSeries 一个服务按时间桶的统计（namespace 为空时不分命名空间）
+	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error)
+	// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）
+	ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
 	// 哪些属性值显著超标（mode = latency / failure）
 	GetTraceCorrelations(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
@@ -229,7 +231,8 @@ type GenAIQueryOptions struct {
 	Since     time.Duration // 时间范围（相对）
 	StartTime string        // 绝对开始时间（RFC3339，与 EndTime 成对，优先于 Since）
 	EndTime   string
-	Limit     int // 最多几次调用（0 = 默认上限）
+	Limit     int    // 最多几次调用（0 = 默认上限）
+	TZ        string // DailyUsage 按这个时区切天（IANA 名；空 = UTC）
 }
 
 // GenAIQueryRepository 调用大模型的链路（按 OpenTelemetry 大模型约定的 span）

@@ -16,7 +16,8 @@ import { apmCorrelationsQuery, apmTracesQuery, tracesOverviewQuery } from "@/que
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { Scatter } from "@/ui/charts/Scatter";
 import { msText } from "@/ui/format/number";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { fill } from "@/ui/format/template";
+import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -29,6 +30,8 @@ import { useInitialParam } from "@/ui/hooks/useInitialParam";
 import { TraceTable } from "@/ui/traces/TraceTable";
 
 const DURATIONS = ["", "100", "500", "1000"] as const;
+/** 散点与清单最多取几条（按耗时倒序，取满时散点上写明只画了最慢的这些） */
+const SLOWEST = 200;
 
 export default function TracesPage() {
   const { t } = useI18n();
@@ -40,6 +43,7 @@ export default function TracesPage() {
   const ready = useSessionReady();
   const [range] = useUiRange();
   const params = uiRangeParams(range);
+  const withDate = useRangeCrossesDays();
   const [picked, setPicked] = useState("");
   // 从服务详情点「看链路」过来时（?service=）先选中那个服务
   useInitialParam("service", setPicked);
@@ -47,7 +51,7 @@ export default function TracesPage() {
   const overview = useQuery(tracesOverviewQuery(clusterId, picked, params));
   const service = picked || overview.data?.service || "";
   const insight = useQuery(insightQuery("traces", clusterId, picked, true, params));
-  const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: 200, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
+  const traces = useQuery(apmTracesQuery(clusterId, { service, sort: "duration_desc", limit: SLOWEST, ...(minMs ? { minDurationMs: Number(minMs) } : {}) }, params, ready && can("traces.read") && service !== ""));
   const compare = useQuery(apmCorrelationsQuery(clusterId, { serviceName: service, correlationMode: "latency" }, params, ready && can("traces.read") && service !== ""));
   // 这段时间没有带链路的服务：下面几块的查询都不发，直接显示空状态（否则一直停在加载）
   const noService = overview.data !== undefined && service === "";
@@ -98,7 +102,7 @@ export default function TracesPage() {
             <div className="cc-hd">
               <div>
                 <b>{s.scatter.title}</b>
-                <span>{s.scatter.sub}</span>
+                <span>{traces.data && traces.data.traces.length >= SLOWEST ? fill(s.scatter.subSlowest, { count: traces.data.traces.length }) : s.scatter.sub}</span>
               </div>
               <div className="legend">
                 <span><i className="s1" />{s.scatter.ok}</span>
@@ -120,7 +124,7 @@ export default function TracesPage() {
           <TraceCompare query={compare} noService={noService} />
           <Card title={s.list.title} aside={<span>{s.list.hint}</span>} className="c12">
             {noService ? <Empty>{s.list.empty}</Empty> : <QueryBlock signal="traces" query={traces} requireCluster isEmpty={(d) => d.traces.length === 0} empty={s.list.empty}>
-              {(d) => <TraceTable traces={d.traces} />}
+              {(d) => <TraceTable traces={d.traces} withDate={withDate} />}
             </QueryBlock>}
           </Card>
         </>
