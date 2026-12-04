@@ -119,6 +119,11 @@ func (s *ClusterSnapshot) BackendKeysOf(namespace, name string) []string {
 	return keys
 }
 
+// SeenInTraces 链路里有没有这个服务：在最近的服务列表里，或在 Agent 记下的最近 7 天的对应里
+func (s *ClusterSnapshot) SeenInTraces(namespace, name string) bool {
+	return s.tracedNames(namespace)[name]
+}
+
 // tracedNames 这个命名空间里链路的服务名（最近的服务列表，加上 Agent 记下的最近 7 天见过的）
 func (s *ClusterSnapshot) tracedNames(namespace string) map[string]bool {
 	out := map[string]bool{}
