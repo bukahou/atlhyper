@@ -15764,6 +15764,9 @@ components:
       - map.busiest
       - services.none
       - map.none
+      - services.root
+      - map.root
+      - map.root_path
       - logs.none
       - logs.ok
       - logs.errors

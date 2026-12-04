@@ -87,3 +87,46 @@ func TestServicesAndMapInsight_NoData(t *testing.T) {
 		t.Errorf("没有拓扑时不说「都正常」：%+v", got)
 	}
 }
+
+// 有进行中的事件时，服务列表与依赖图的结论句点出源头，按钮先到事件
+func TestServicesAndMapInsight_IncidentRoot(t *testing.T) {
+	calm := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+		{Name: "gateway-dev", Namespace: "shop", RPS: 9, Status: stOK, IncidentID: "inc-1"}, {Name: "auth", Status: stOK},
+	}})
+	if calm.Headline.Code != CodeServicesRoot || calm.Headline.Params["name"] != "gateway-dev" || calm.Tone != model.ToneWarn {
+		t.Errorf("状态都正常、但有进行中事件：标题点出源头：%+v %s", calm.Headline, calm.Tone)
+	}
+	if len(calm.Actions) == 0 || calm.Actions[0].Code != ActionViewIncident || calm.Actions[0].Target.Ref != "inc-1" {
+		t.Errorf("按钮先到事件：%+v", calm.Actions)
+	}
+	bad := servicesInsight(&model.ServiceListView{Items: []model.ServiceRow{
+		{Name: "checkout", Status: stSlow}, {Name: "gateway-dev", Status: stOK, IncidentID: "inc-2"},
+	}})
+	if bad.Headline.Code != CodeServicesUnhealthy || len(bad.Detail) == 0 || bad.Detail[0].Code != CodeServicesRoot || bad.Detail[0].Params["name"] != "gateway-dev" {
+		t.Errorf("有不正常的：标题照旧，第一句补源头：%+v %+v", bad.Headline, bad.Detail)
+	}
+	if bad.Actions[0].Target.Ref != "inc-2" {
+		t.Errorf("按钮先到事件：%+v", bad.Actions)
+	}
+
+	g := mapInsight(&model.ServiceMapView{
+		Nodes: []model.ServiceMapNode{
+			{ID: "entry:a.example.com", Kind: "entry", Name: "a.example.com", Status: stOK},
+			{ID: "shop/gateway-dev", Kind: "service", Name: "gateway-dev", Namespace: "shop", Status: stOK},
+			{ID: "shop/user-dev", Kind: "service", Name: "user-dev", Namespace: "shop", Status: stOK, IncidentID: "inc-3"},
+		},
+		Edges: []model.ServiceMapEdge{
+			{Source: "entry:a.example.com", Target: "shop/gateway-dev", OnIncidentPath: true},
+			{Source: "shop/gateway-dev", Target: "shop/user-dev", RPS: 2, TimeSharePct: 64, OnIncidentPath: true},
+		},
+	})
+	if g.Headline.Code != CodeMapRoot || g.Headline.Params["name"] != "user-dev" || g.Tone != model.ToneWarn {
+		t.Errorf("依赖图点出源头：%+v", g.Headline)
+	}
+	if len(g.Detail) == 0 || g.Detail[0].Code != CodeMapRootPath || g.Detail[0].Params["source"] != "gateway-dev" || g.Detail[0].Params["target"] != "user-dev" || g.Detail[0].Params["pct"] != 64.0 {
+		t.Errorf("出事路径上时间花在哪一段：%+v", g.Detail)
+	}
+	if len(g.Actions) == 0 || g.Actions[0].Code != ActionViewIncident || g.Actions[0].Target.Ref != "inc-3" {
+		t.Errorf("按钮先到事件：%+v", g.Actions)
+	}
+}

@@ -89,6 +89,7 @@ const (
 	CodeServicesBusiest   = "services.busiest"   // {name}
 	CodeServicesSlowest   = "services.slowest"   // {name, p95Ms}
 	CodeServicesNone      = "services.none"      // {}：最近 15 分钟没有服务端的链路
+	CodeServicesRoot      = "services.root"      // {name}：有进行中的事件，源头是 name（状态都正常时做标题，否则补在第一句）
 	// 服务详情
 	CodeServiceSlow         = "service.slow"           // {p95Ms, errorPct}
 	CodeServiceAffected     = "service.affected"       // {}
@@ -99,10 +100,12 @@ const (
 	CodeServicePodsNotReady = "service.pods_not_ready" // {ready, total}
 	CodeServiceSlowestOp    = "service.slowest_op"     // {operation, p95Ms}
 	// 依赖图
-	CodeMapTrouble = "map.trouble" // {count, first}
-	CodeMapOK      = "map.ok"      // {calls}
-	CodeMapBusiest = "map.busiest" // {source, target, rps}
-	CodeMapNone    = "map.none"    // {}：最近 15 分钟没有拓扑数据
+	CodeMapTrouble  = "map.trouble"   // {count, first}
+	CodeMapOK       = "map.ok"        // {calls}
+	CodeMapBusiest  = "map.busiest"   // {source, target, rps}
+	CodeMapNone     = "map.none"      // {}：最近 15 分钟没有拓扑数据
+	CodeMapRoot     = "map.root"      // {name}：有进行中的事件，源头是 name，从入口到它的调用已标出
+	CodeMapRootPath = "map.root_path" // {source, target, pct}：出事的那条路上时间花得最多的一段
 	// 日志
 	CodeLogsNone       = "logs.none"        // {}：最近 5 分钟没有日志
 	CodeLogsOK         = "logs.ok"          // {total}
@@ -306,7 +309,7 @@ func AllCodes() []string {
 		CodeResourceLastExit, CodeResourceBadPod,
 		CodeServicesUnhealthy, CodeServicesOthersOK, CodeServicesOK, CodeServicesBusiest, CodeServicesSlowest,
 		CodeServiceSlow, CodeServiceAffected, CodeServiceOK, CodeServiceUnknown, CodeServiceUntraced, CodeServiceTimeIn, CodeServicePodsNotReady, CodeServiceSlowestOp,
-		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone,
+		CodeMapTrouble, CodeMapOK, CodeMapBusiest, CodeServicesNone, CodeMapNone, CodeServicesRoot, CodeMapRoot, CodeMapRootPath,
 		CodeLogsNone, CodeLogsOK, CodeLogsErrors, CodeLogsTopService, CodeTracesNone, CodeTracesOK, CodeTracesErrors,
 		CodeTraceFailed, CodeTraceMessage, CodeTraceSlowest, CodeTraceShape,
 		CodeIncidentsActive, CodeIncidentsCalm, CodeIncidentsQuietWeek, CodeIncidentsMTTR, CodeIncidentsRecurring,
