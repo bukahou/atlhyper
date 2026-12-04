@@ -35,8 +35,13 @@ func (q *AIOpsQuery) GetIncidentsOverview(ctx context.Context, clusterID string,
 	if err != nil {
 		return nil, err
 	}
+	// 「最后一起结束的时刻」不按归并视图：并进源头的事件可能比源头结束得晚
+	ended, err := q.allIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, From: weekStart.AddDate(0, 0, -7), Phase: aiops.PhaseResolved})
+	if err != nil {
+		return nil, err
+	}
 	stats := q.aiopsEngine.GetIncidentStats(ctx, clusterID, now.AddDate(0, 0, -30))
-	return incidentsOverview(thisWeek, prevWeek, active, stats, weekStart, loc), nil
+	return incidentsOverview(thisWeek, prevWeek, active, ended, stats, weekStart, loc), nil
 }
 
 // allIncidents 按页取完（事件页的汇总要全量计数，不能只数第一页）
@@ -58,7 +63,8 @@ func (q *AIOpsQuery) allIncidents(ctx context.Context, opts aiops.IncidentQueryO
 
 func severe(s string) bool { return severity.Rank(s) >= severity.Rank(severity.High) }
 
-func incidentsOverview(thisWeek, prevWeek, active []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
+// ended 是最近 14 天里异常已结束的事件（不归并），只用来算最后一起结束的时刻
+func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
 	out := &model.IncidentsOverview{TZ: loc.String(), Recurring: []model.SubjectCount{}, Daily: make([]model.IncidentDay, 7)}
 	for i := range out.Daily {
 		out.Daily[i].Day = weekStart.AddDate(0, 0, i).Format("2006-01-02")
@@ -86,7 +92,7 @@ func incidentsOverview(thisWeek, prevWeek, active []*aiops.Incident, stats *aiop
 			firstAt = inc.StartedAt
 		}
 	}
-	out.LastResolvedAt = lastResolved(thisWeek, prevWeek)
+	out.LastResolvedAt = lastResolved(ended)
 	out.MTTRSeconds = meanRecovery(thisWeek)
 	out.MTTRPrevWeekSeconds = meanRecovery(prevWeek)
 	if stats != nil {
@@ -119,17 +125,16 @@ func meanRecovery(list []*aiops.Incident) *float64 {
 }
 
 // lastResolved 这些事件里最后一起结束的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，
-// 比异常结束晚一两天，拿它算「已经连续多久没事」会少算）；都没恢复时为 nil
-func lastResolved(lists ...[]*aiops.Incident) *string {
+// 比异常结束晚一两天，拿它算「已经连续多久没事」会少算）；都没恢复时为 nil。
+// 恢复观察中的事件异常已经结束（持续时长是进入观察期时记下的），同样算；还在异常中的没有结束时刻，不算
+func lastResolved(list []*aiops.Incident) *string {
 	var last time.Time
-	for _, list := range lists {
-		for _, inc := range list {
-			if inc.ResolvedAt == nil {
-				continue
-			}
-			if end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second); end.After(last) {
-				last = end
-			}
+	for _, inc := range list {
+		if inc.ResolvedAt == nil && inc.State != aiops.StateRecovery {
+			continue
+		}
+		if end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second); end.After(last) {
+			last = end
 		}
 	}
 	if last.IsZero() {
