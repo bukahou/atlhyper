@@ -10562,7 +10562,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks]
+      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -10607,6 +10607,20 @@ components:
             $ref: '#/components/schemas/ErrorEpisodeView'
         locks:
           $ref: '#/components/schemas/ErrorDetailLocks'
+        codeWindow:
+          $ref: '#/components/schemas/ErrorCodeWindowRange'
+    ErrorCodeWindowRange:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      description: 「这段代码最近的改动」查哪段时间：这一回（没有回合时取第一次出现）开始起一小时，不超过现在（至少 1 分钟）；页面原样拿去调代码改动接口
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
     ProfileKind:
       type: string
       enum: [cpu, heap, goroutine]

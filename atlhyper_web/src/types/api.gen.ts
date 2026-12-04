@@ -4877,6 +4877,14 @@ export interface components {
             logs: components["schemas"]["ErrorLogLine"][];
             episodes: components["schemas"]["ErrorEpisodeView"][];
             locks: components["schemas"]["ErrorDetailLocks"];
+            codeWindow: components["schemas"]["ErrorCodeWindowRange"];
+        };
+        /** @description 「这段代码最近的改动」查哪段时间：这一回（没有回合时取第一次出现）开始起一小时，不超过现在（至少 1 分钟）；页面原样拿去调代码改动接口 */
+        ErrorCodeWindowRange: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
         };
         /** @enum {string} */
         ProfileKind: "cpu" | "heap" | "goroutine";
