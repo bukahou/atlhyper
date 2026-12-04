@@ -14,7 +14,7 @@ import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import type { Mode } from "./mode";
-import { deliveryTitleText } from "@/lib/notify-title";
+import { useDeliveryTitle } from "@/ui/settings/delivery-title";
 
 const PAGE = 20;
 
@@ -58,6 +58,7 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
 
 function List({ items }: { items: NotifyDelivery[] }) {
   const { t } = useI18n();
+  const titleOf = useDeliveryTitle();
   const n = t.notifications;
   const u = t.ui.notify;
   const now = useNow(60_000);
@@ -71,7 +72,7 @@ function List({ items }: { items: NotifyDelivery[] }) {
         return (
           <div className={`inc${bad ? "" : " done"}`} key={d.id}>
             <Dot tone={bad ? "warn" : ""} />
-            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${deliveryTitleText(d, u.titles)} → ${d.receiverName}`}</UiLink> : `${deliveryTitleText(d, u.titles)} → ${d.receiverName}`}</b>
+            <b>{d.incidentId ? <UiLink href={paths.incident(d.incidentId)}>{`${titleOf(d)} → ${d.receiverName}`}</UiLink> : `${titleOf(d)} → ${d.receiverName}`}</b>
             <span>
               {parts.join(" · ")}
               {d.lastError && (

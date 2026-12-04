@@ -364,7 +364,7 @@ export const uiJa: UiTranslations = {
     sentAside: "失敗したものは自動で再試行します。30 日間保持",
     attempts: "{n} 回試行",
     titles: {
-      incident_risk: "{subject} のリスク異常",
+      incident_risk: "{type} {target} のリスク異常",
       agent_offline: "Agent オフライン（{cluster}）",
       probe_unreachable: "{host} に外部から接続できません",
       cert_expiring: "{host} の証明書の期限が近づいています",

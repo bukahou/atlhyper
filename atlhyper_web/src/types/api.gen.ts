@@ -3696,7 +3696,7 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {subject} / agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
              * @enum {string}
              */
             code: "incident_risk" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";

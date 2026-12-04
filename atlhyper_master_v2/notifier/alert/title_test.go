@@ -13,7 +13,9 @@ func TestTitlePhraseOf(t *testing.T) {
 		code   string
 		params map[string]string
 	}{
-		{Alert{Source: SourceIncident, Labels: map[string]string{LabelSubject: "shop/service/checkout"}}, TitleIncidentRisk, map[string]string{"subject": "shop/service/checkout"}},
+		// 主体键拆成类型与「命名空间/名字」，页面按类型写成话（不显示主体键这种内部写法）；集群级的只有名字
+		{Alert{Source: SourceIncident, Labels: map[string]string{LabelSubject: "shop/service/checkout"}}, TitleIncidentRisk, map[string]string{"type": "service", "target": "shop/checkout"}},
+		{Alert{Source: SourceIncident, Labels: map[string]string{LabelSubject: "_cluster/node/n1"}}, TitleIncidentRisk, map[string]string{"type": "node", "target": "n1"}},
 		{Alert{Source: SourceHeartbeat, ClusterID: "c1"}, TitleAgentOffline, map[string]string{"cluster": "c1"}},
 		{Alert{Source: SourceProbe, Details: map[string]string{DetailProbeCheck: ProbeCheckUnreachable, DetailProbeHost: "shop.example.com"}}, TitleProbeUnreachable, map[string]string{"host": "shop.example.com"}},
 		{Alert{Source: SourceProbe, Details: map[string]string{DetailProbeCheck: ProbeCheckCertExpiring, DetailProbeHost: "shop.example.com"}}, TitleCertExpiring, map[string]string{"host": "shop.example.com"}},
@@ -53,5 +55,20 @@ func TestTitleCodes_MatchSpec(t *testing.T) {
 	slices.Sort(inCode)
 	if !slices.Equal(inSpec, inCode) {
 		t.Fatalf("规格 %v\n代码 %v", inSpec, inCode)
+	}
+}
+
+// 改版前存下的事件标题参数只有主体键：读出时拆成类型与对象，页面同一个模板
+func TestUpgradeTitleParams(t *testing.T) {
+	got := UpgradeTitleParams(TitleIncidentRisk, map[string]string{"subject": "atlhyper-dev/deployment/plan-sandbox"})
+	if got["type"] != "deployment" || got["target"] != "atlhyper-dev/plan-sandbox" {
+		t.Errorf("旧参数：%v", got)
+	}
+	fresh := map[string]string{"type": "pod", "target": "shop/api-1"}
+	if got := UpgradeTitleParams(TitleIncidentRisk, fresh); got["type"] != "pod" || got["target"] != "shop/api-1" {
+		t.Errorf("新参数原样：%v", got)
+	}
+	if got := UpgradeTitleParams(TitleProbeUnreachable, map[string]string{"host": "h"}); got["host"] != "h" || len(got) != 1 {
+		t.Errorf("别的代码原样：%v", got)
 	}
 }
