@@ -227,3 +227,45 @@ func TestPlan_MetButRevertedElsewhere(t *testing.T) {
 		t.Errorf("改动已不在：%s %q", got.Status, lastCode(got))
 	}
 }
+
+// 改回去的指令已下发、Agent 已执行，Master 正在等结果时停机：重启后对象现值就是原值——记已改回，不按「被别处改过」记失败，也不再下发一次
+func TestPlan_RollbackInterruptedAfterAgentApplied(t *testing.T) {
+	h := newHarness(t)
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	h.setSnap(deploySnap(1, "1Gi")) // 没达标：要改回 512Mi
+	h.clock = h.clock.Add(11 * time.Minute)
+	h.cmds.mu.Lock()
+	h.cmds.block = true // 改回去的指令发出后一直等结果
+	issued := len(h.cmds.reqs)
+	h.cmds.mu.Unlock()
+	done := make(chan struct{})
+	go func() { h.svc.tick(); close(done) }()
+	for {
+		h.cmds.mu.Lock()
+		n := len(h.cmds.reqs)
+		h.cmds.mu.Unlock()
+		if n > issued {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	h.svc.Stop() // 停机：等结果被打断
+	<-done
+	if got := h.get(t, p.ID); got.Status != model.PlanRollingBack {
+		t.Fatalf("停机打断了改回去，留在改回去中：%s", got.Status)
+	}
+
+	// 重启：Agent 已把内存上限改回 512Mi
+	restarted := NewPlanService(h.svc.repo, &fakeCmds{}, h.snaps, h.policy, h.audit)
+	restarted.now = func() time.Time { return h.clock.Add(time.Minute) }
+	t.Cleanup(restarted.Stop)
+	h.setSnap(deploySnap(1, "512Mi"))
+	restarted.tick()
+	got, err := restarted.Get(context.Background(), p.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Status != model.PlanRolledBack {
+		t.Errorf("现值已是原值：记已改回，实际 %s %q", got.Status, lastCode(got))
+	}
+}
