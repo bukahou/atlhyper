@@ -155,6 +155,7 @@ export const uiZh = {
     rangeAroundIncident: "事发前后 30 分钟",
     rangeYesterday: "昨天同一时段",
     rangeLastWeek: "上周同一时段",
+    rangeBeforeRetention: "数据最早只留到 {time}，再往前的已过保留期：这段时间前面一截会是空的。",
     rangeApply: "应用",
     rangeApplied: "时间范围已更新，所有页面一起变",
     bellTitle: "最近的通知",

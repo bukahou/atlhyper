@@ -41,6 +41,12 @@ func freshnessQuery(table string) string {
 		" WHERE database = currentDatabase() AND table = '" + table + "' AND active"
 }
 
+// earliestQuery 一张表还留着的最早时间（同样只读 system.parts 的元数据）
+func earliestQuery(table string) string {
+	return "SELECT min(min_time) FROM system.parts" +
+		" WHERE database = currentDatabase() AND table = '" + table + "' AND active"
+}
+
 // normalizeFreshnessTime 把「无 part」的 1970 归为零值。
 //
 // 空表上 max(max_time) 返回 1970-01-01 而不是 Go 零值；Master 只把零值判为 absent，
@@ -69,5 +75,26 @@ func (r *freshnessRepository) GetSignalFreshness(ctx context.Context) (*cluster.
 		}
 		*targets[i] = normalizeFreshnessTime(ts)
 	}
+	out.EarliestAt = r.earliest(ctx)
 	return out, nil
+}
+
+// earliest 三个信号都还留着的最早时间：各表最早一条里取最晚的；有一张查不到或是空表时为零值（不编）
+func (r *freshnessRepository) earliest(ctx context.Context) time.Time {
+	var latest time.Time
+	for _, table := range freshnessSources {
+		var ts time.Time
+		if err := r.client.QueryRow(ctx, earliestQuery(table)).Scan(&ts); err != nil {
+			logger.Warn("数据保留的最早时间查询失败", "table", table, "err", err)
+			return time.Time{}
+		}
+		ts = normalizeFreshnessTime(ts)
+		if ts.IsZero() {
+			return time.Time{}
+		}
+		if ts.After(latest) {
+			latest = ts
+		}
+	}
+	return latest
 }

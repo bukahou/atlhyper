@@ -145,6 +145,10 @@ export function RangePop({ anchor, onClose }: PopProps) {
     setTo(toLocalInput(new Date(at + 1800_000)));
   };
   const valid = from !== "" && to !== "" && new Date(from) < new Date(to);
+  // 开始早于数据还留着的最早时间（后端给）：说清楚前面一截会是空的
+  const { clusterId } = useCurrentCluster();
+  const earliestAt = useQuery(signalFreshnessQuery(clusterId)).data?.earliestAt;
+  const beforeRetention = valid && earliestAt != null && new Date(from).getTime() < Date.parse(earliestAt);
   return (
     <Popover anchor={anchor} onClose={onClose}>
       <h3>{s.rangeTitle}</h3>
@@ -157,6 +161,7 @@ export function RangePop({ anchor, onClose }: PopProps) {
         <button type="button" className="chip" onClick={() => shift(1)}>{s.rangeYesterday}</button>
         <button type="button" className="chip" onClick={() => shift(7)}>{s.rangeLastWeek}</button>
       </div>
+      {beforeRetention && earliestAt && <p className="xs mut2">{fill(s.rangeBeforeRetention, { time: shortDateTime(earliestAt, new Date()) })}</p>}
       <button
         type="button"
         className="btn sm primary"

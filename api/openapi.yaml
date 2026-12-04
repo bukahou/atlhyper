@@ -7678,8 +7678,12 @@ components:
     FreshnessResponse:
       type: object
       additionalProperties: false
-      required: [signals, collectorHealthy, headline]
+      required: [signals, collectorHealthy, headline, earliestAt]
       properties:
+        earliestAt:
+          type: string
+          nullable: true
+          description: 指标、链路、日志都还留着的最早时间（RFC 3339）；更早的已过保留期。查不到为 null
         signals:
           type: array
           items:

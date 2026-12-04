@@ -60,7 +60,13 @@ func (q *OTelQuery) GetSignalFreshness(ctx context.Context, clusterID string) (*
 		at := k8s.LastDataAt
 		headline.At = &at
 	}
+	var earliest *string
+	if !f.EarliestAt.IsZero() {
+		e := f.EarliestAt.UTC().Format(time.RFC3339)
+		earliest = &e
+	}
 	return &model.FreshnessResponse{
+		EarliestAt: earliest,
 		Signals: []model.SignalFreshnessItem{
 			metrics,
 			buildFreshnessItem("traces", f.TracesAt, now, eventStaleAfter, collectorHealthy),
