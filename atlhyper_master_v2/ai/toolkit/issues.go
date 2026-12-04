@@ -3,6 +3,8 @@ package toolkit
 import (
 	"errors"
 	"strings"
+
+	"AtlHyper/common/truncate"
 )
 
 // 参数被退回的类别（日志按它统计；⛔ 不从错误文案里判断）
@@ -32,11 +34,7 @@ const MaxIssueValue = 120
 
 // ClipValue 把要写进退回说明、日志的值限长（超出的截断加「…」）
 func ClipValue(v string) string {
-	r := []rune(v)
-	if len(r) <= MaxIssueValue {
-		return v
-	}
-	return string(r[:MaxIssueValue]) + "…"
+	return truncate.Runes(v, MaxIssueValue, "…")
 }
 
 // ParamIssuesError 处理函数逐处检查参数发现的问题（errors.Is(err, ErrInvalidParams) 为真）
@@ -54,14 +52,15 @@ func (e *ParamIssuesError) Error() string {
 
 func (e *ParamIssuesError) Unwrap() error { return ErrInvalidParams }
 
-// Issues 参数被退回的各处：处理函数逐处报的按它给的；schema 校验没过算一处 IssueSchema；不是参数问题为 nil
+// Issues 参数被退回的各处：处理函数逐处报的按它给的；schema 校验没过算一处 IssueSchema，说明是校验的原文
+// （与回给模型的相同，类型不对时会带上交的值）；不是参数问题为 nil
 func Issues(err error) []ParamIssue {
 	var pe *ParamIssuesError
 	if errors.As(err, &pe) {
 		return pe.Issues
 	}
 	if errors.Is(err, ErrInvalidParams) {
-		return []ParamIssue{{Category: IssueSchema}}
+		return []ParamIssue{{Category: IssueSchema, Detail: err.Error()}}
 	}
 	return nil
 }
