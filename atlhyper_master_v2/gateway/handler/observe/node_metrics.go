@@ -43,14 +43,7 @@ func (h *NodeMetricsHandler) History(w http.ResponseWriter, r *http.Request) {
 	h.getHistory(w, r, r.PathValue("name"))
 }
 
-// List 获取集群所有节点指标
-// GET /api/v2/node-metrics?cluster_id=xxx
-//
-// getDetail 获取单节点详情
-//
-// getHistory 获取节点历史数据
-//
-// 3 层路由:
+// getHistory 获取节点历史数据，按时间范围分 3 层取:
 //   - ≤15min: Ring Buffer（10s 精度）
 //   - ≤60min: Concentrator 预聚合（1min 精度）
 //   - >60min: Command → Agent → ClickHouse

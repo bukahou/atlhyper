@@ -30,7 +30,7 @@ func CritWhen(cond bool) HardwareStatus {
 }
 
 // 使用率类读数（CPU / 内存 / swap / 磁盘容量与 inode / 磁盘繁忙度 / 文件句柄 / 连接跟踪表）的告警线：
-// 全项目只有这一份，硬件矩阵、对比表、节点详情、概览的节点用量都用它
+// 全项目只有这一份，硬件矩阵、节点列表与详情、概览的节点用量都用它
 const (
 	ResourceWarnPct = 80.0
 	ResourceCritPct = 90.0
