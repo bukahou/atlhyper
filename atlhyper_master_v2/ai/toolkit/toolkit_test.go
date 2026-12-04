@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -227,5 +229,31 @@ func TestRegistry_ToolsAndLookup(t *testing.T) {
 	var schema map[string]any
 	if err := json.Unmarshal(tool.InputSchema(), &schema); err != nil || schema["type"] != "object" {
 		t.Errorf("InputSchema 应是对象 schema 的 JSON: %v %v", schema["type"], err)
+	}
+}
+
+// 参数被退回时说清哪一处、哪一类（给日志用，不带参数原文）：处理函数报的按它给的；schema 校验没过算 schema 一类；不是参数问题没有
+func TestParamIssues(t *testing.T) {
+	tool, _ := probeTool(t)
+	_, err := tool.Call(context.Background(), "c1", allowOnly(PermWorkloadEnvRead), []byte(`{"kind":"cat"}`))
+	if got := Issues(err); len(got) != 1 || got[0].Category != IssueSchema {
+		t.Errorf("schema 没过：%+v（%v）", got, err)
+	}
+	issues := &ParamIssuesError{Issues: []ParamIssue{
+		{Field: "confirmed[0].basis", Category: IssueTooLong, Detail: "超过 500 字（有 734 字）"},
+		{Field: "proposals[1].change", Category: IssueInvalidValue, Detail: "requests or limits is required"},
+	}}
+	wrapped := fmt.Errorf("交报告：%w", issues)
+	if !errors.Is(wrapped, ErrInvalidParams) {
+		t.Error("参数问题要能按 ErrInvalidParams 判断")
+	}
+	if got := Issues(wrapped); len(got) != 2 || got[0].Field != "confirmed[0].basis" || got[1].Category != IssueInvalidValue {
+		t.Errorf("处理函数报的：%+v", got)
+	}
+	if msg := wrapped.Error(); !strings.Contains(msg, "confirmed[0].basis") || !strings.Contains(msg, "超过 500 字") || !strings.Contains(msg, "proposals[1].change") {
+		t.Errorf("退回给模型的话要逐处说清：%s", msg)
+	}
+	if got := Issues(errors.New("timeout")); got != nil {
+		t.Errorf("不是参数问题：%+v", got)
 	}
 }

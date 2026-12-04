@@ -142,6 +142,25 @@ func TestBuildParams_StrictTool(t *testing.T) {
 	}
 }
 
+// strict 的工具里有任意键的对象（map）：strict 要求每个对象 additionalProperties: false，改过去就只能交 {}，
+// 模型怎么交都过不了服务端的校验。发之前报错，不悄悄改成空对象；没标 strict 的照常发
+func TestBuildParams_StrictToolRejectsOpenObject(t *testing.T) {
+	schema := `{"type":"object","properties":{"limits":{"type":"object","additionalProperties":{"type":"string"}}}}`
+	_, err := buildParams("claude-haiku-5-5", &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema), Strict: true}},
+	})
+	if err == nil {
+		t.Fatal("strict 工具里任意键的对象要报错")
+	}
+	if _, err := buildParams("claude-haiku-5-5", &llm.Request{
+		Messages: []llm.Message{{Role: "user", Content: "交"}},
+		Tools:    []llm.ToolDefinition{{Name: "submit", Parameters: json.RawMessage(schema)}},
+	}); err != nil {
+		t.Errorf("没标 strict 的照常发：%v", err)
+	}
+}
+
 func TestBuildParams_RejectsInvalidToolSchema(t *testing.T) {
 	_, err := buildParams("claude-haiku-5-5", &llm.Request{
 		Messages: []llm.Message{{Role: "user", Content: "hi"}},

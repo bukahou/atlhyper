@@ -234,3 +234,33 @@ func TestRunToolLoop_OnStepPerRound(t *testing.T) {
 		t.Errorf("返回 %d 轮，通知 %d 轮", len(out.Steps), len(seen))
 	}
 }
+
+// 有交报告的工具时，第 1 轮没调工具追加的取证提示叫它「说明原因后用交报告的工具交」，不再叫它直接输出报告（输出文字就算没交）
+func TestRunToolLoop_EvidenceReminderAsksForFinishTool(t *testing.T) {
+	finish := &llm.ToolDefinition{Name: "submit_report"}
+	llmc := &scriptedLLM{rounds: [][]*llm.Chunk{
+		{text("看起来是内存不够"), done(1, 1)},
+		{&llm.Chunk{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "c1", Name: "submit_report", Params: "{}"}}, done(1, 1)},
+	}}
+	exec := func(_ context.Context, tc *llm.ToolCall) (string, error) { return "ok", nil }
+	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{
+		SystemPrompt: "sys", UserPrompt: "analyze", MaxRounds: 8,
+		Tools: []llm.ToolDefinition{{Name: "get_events"}, *finish}, MaxToolResult: 1000, Finish: finish,
+	})
+	if err != nil || !out.Finished {
+		t.Fatalf("out=%+v err=%v", out, err)
+	}
+	msgs := llmc.requests[1].Messages
+	reminder := msgs[len(msgs)-1].Content
+	if !strings.Contains(reminder, evidenceReminderMarker) || !strings.Contains(reminder, "submit_report") || strings.Contains(reminder, "直接输出最终报告") {
+		t.Errorf("取证提示要叫它用 submit_report 交：%q", reminder)
+	}
+	// 没有交报告工具的循环照旧
+	llmc = &scriptedLLM{rounds: [][]*llm.Chunk{{text("first"), done(1, 1)}, {text("final"), done(1, 1)}}}
+	if _, err := runLoop(t, llmc, 8); err != nil {
+		t.Fatal(err)
+	}
+	if m := llmc.requests[1].Messages; !strings.Contains(m[len(m)-1].Content, "直接输出最终报告") {
+		t.Errorf("没有交报告工具时仍叫它输出报告：%q", m[len(m)-1].Content)
+	}
+}
