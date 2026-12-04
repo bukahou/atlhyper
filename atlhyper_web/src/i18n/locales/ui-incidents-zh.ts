@@ -88,7 +88,7 @@ export const incidentsZh = {
       rolled_back: "没达标，已经改回去了",
       rollback_failed: "没达标，改回去也失败了，需要人工处理",
       kept: "只保留了方案，没有执行",
-      expired: "事件已关闭，方案作废",
+      expired: "已作废",
     } as Record<string, string>,
     // 最后一步的说明代码（后端给的码，前端只翻成话）
     codes: {
@@ -99,6 +99,8 @@ export const incidentsZh = {
       no_data: "观察期满后一直读不到集群快照，没法判断，没有改回，需要人看。",
       target_missing: "要改的对象已经不在了。",
       resumed: "Master 重启过，按对象现在的值接着观察。",
+      incident_closed: "事件已经关闭，这个方案没批准就作废了。",
+      not_approved_in_time: "过了期限一直没人批准，这个方案作废了。",
     } as Record<string, string>,
     change: {
       scale: "把 {target} 的副本数改成 {n}",
@@ -121,6 +123,7 @@ export const incidentsZh = {
     confirmNoRevert: "这个改动做了就改不回去，没达标只会记下失败。",
     approvedBy: "{who} 于 {time} 批准",
     approvedAt: "{time} 已批准",
+    expiresAt: "{time} 前没人批准就作废。",
     reasonHidden: "AtlHyper 写的理由要有查看 AI 分析的权限",
     impact: {
       fits: { yes: "放得下", no: "放不下", unknown: "说不准" } as Record<string, string>,
@@ -140,7 +143,7 @@ export const incidentsZh = {
     },
     approved: "已批准，开始执行",
     kept: "已保留方案",
-    errors: { plan_state: "方案的状态已经变了，刷新看看", target_busy: "这个对象上已经有方案在执行或观察，等它结束再批准", argo_managed: "这个对象归 Argo CD 管且开了自动纠偏，改动会被改回去，请在 git 里改" } as Record<string, string>,
+    errors: { plan_state: "方案的状态已经变了，刷新看看", plan_expired: "这个方案已经作废（事件已关闭，或过了批准期限），不能再批准", target_busy: "这个对象上已经有方案在执行或观察，等它结束再批准", argo_managed: "这个对象归 Argo CD 管且开了自动纠偏，改动会被改回去，请在 git 里改" } as Record<string, string>,
     argo: {
       blocked: "归 Argo 应用 {app} 管，开了自动纠偏：在集群里改会被改回去，所以不执行。要改请在 git 里改：",
       reverted: "归 Argo 应用 {app} 管，没开自动纠偏：会照常执行，但下次同步会改回 git 里的样子。要留下来，在 git 里也改：",

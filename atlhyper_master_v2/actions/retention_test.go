@@ -13,7 +13,7 @@ import (
 // 还没结束的（待批准、执行、观察、改回去中）不删；挂在事件上的随事件删，这里不动
 func TestPlan_PurgeDetachedBefore(t *testing.T) {
 	db := dbForTest(t)
-	svc := NewPlanService(db.ActionPlans, &fakeCmds{}, &fakeSnaps{}, &fakePolicy{}, &fakeAudit{})
+	svc := NewPlanService(db.ActionPlans, &fakeCmds{}, &fakeSnaps{}, &fakeIncidents{}, &fakePolicy{}, &fakeAudit{})
 	t.Cleanup(svc.Stop)
 	now := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
 	old, recent := database.Stamp(now.Add(-200*24*time.Hour)), database.Stamp(now.Add(-time.Hour))

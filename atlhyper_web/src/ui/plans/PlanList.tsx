@@ -18,6 +18,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
 import { PlanArgo } from "./PlanArgo";
 import { PlanImpact } from "./PlanImpact";
+import { planNote } from "./plan-note";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
 import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -57,8 +58,8 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
         {(() => {
-          const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
-          return code && s.codes[code] ? <p className="xs mut2">{s.codes[code]}</p> : null;
+          const note = planNote(p, s, now);
+          return note ? <p className="xs mut2">{note}</p> : null;
         })()}
         {p.status !== "kept" && p.status !== "expired" && (
           <ol className="flow4">

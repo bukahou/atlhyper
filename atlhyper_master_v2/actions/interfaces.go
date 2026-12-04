@@ -41,6 +41,11 @@ type SnapshotReader interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
+// IncidentReader 方案挂的事件（database.AIOpsIncidentRepository 满足）：判它关没关；没有这起事件时 (nil, nil)
+type IncidentReader interface {
+	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
+}
+
 // PlanPolicy 档位决定的两件事：要不要把分析的改动建议建成方案、哪些方案不等批准直接执行
 type PlanPolicy struct {
 	Propose     bool                 // 2 档以上

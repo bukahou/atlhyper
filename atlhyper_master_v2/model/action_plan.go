@@ -40,6 +40,10 @@ const (
 	PlanCodeNoData = "no_data"
 	// PlanCodeTargetMissing 对象不在了
 	PlanCodeTargetMissing = "target_missing"
+	// PlanCodeIncidentClosed 方案挂的事件已关闭，还没批准的方案作废
+	PlanCodeIncidentClosed = "incident_closed"
+	// PlanCodeNotApprovedInTime 不挂在事件上的方案到期没人批准，作废
+	PlanCodeNotApprovedInTime = "not_approved_in_time"
 )
 
 // PlanActor 批准方案的人：UserID 记进指令历史（0 = atlhyper 自己），Name 记进方案的步骤
@@ -102,6 +106,8 @@ var (
 	ErrPlanTargetBusy = errors.New("这个对象上已经有一个方案在执行或观察，等它结束再动")
 	// ErrPlanInvalid 改动不合格（对象类型、名字、参数）
 	ErrPlanInvalid = errors.New("改动不合格")
+	// ErrPlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
+	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动纠偏，改动会被改回去，请在 git 里改")
 )
@@ -273,7 +279,9 @@ type ActionPlan struct {
 	UpdatedAt    string          `json:"updatedAt"`
 	ApprovedBy   string          `json:"approvedBy"`
 	ApprovedAt   string          `json:"approvedAt"`
-	Steps        []PlanStep      `json:"steps"`
+	// ExpiresAt 待批准、不挂在事件上的方案在这个时刻之前没人批准就作废（挂在事件上的随事件关闭作废）；其余为空串
+	ExpiresAt string     `json:"expiresAt"`
+	Steps     []PlanStep `json:"steps"`
 	// ReasonHidden 看的人没有查看 AI 分析的权限：AI 写的标题与理由已清空
 	ReasonHidden bool `json:"reasonHidden"`
 }

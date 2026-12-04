@@ -90,7 +90,7 @@ export const incidentsJa: typeof incidentsZh = {
       rolled_back: "目標未達のため元に戻しました",
       rollback_failed: "目標未達で、元に戻すのも失敗しました。手動対応が必要です",
       kept: "プランだけ残し、実行していません",
-      expired: "インシデントが閉じたため無効",
+      expired: "無効",
     },
     codes: {
       command_failed: "コマンドを送りましたが Agent が失敗を報告しました。クラスターは変更されていません。",
@@ -100,6 +100,8 @@ export const incidentsJa: typeof incidentsZh = {
       no_data: "監視期間終了後もクラスターのスナップショットが読めず判定できないため、元に戻していません。確認が必要です。",
       target_missing: "変更対象のオブジェクトがもうありません。",
       resumed: "Master が再起動したため、オブジェクトの現在の値をもとに監視を続けています。",
+      incident_closed: "インシデントが閉じたため、承認されなかったこのプランは無効になりました。",
+      not_approved_in_time: "期限までに承認されなかったため、このプランは無効になりました。",
     },
     change: {
       scale: "{target} のレプリカ数を {n} にする",
@@ -122,6 +124,7 @@ export const incidentsJa: typeof incidentsZh = {
     confirmNoRevert: "この変更は元に戻せません。未達なら失敗として記録するだけです。",
     approvedBy: "{who} が {time} に承認",
     approvedAt: "{time} に承認済み",
+    expiresAt: "{time} までに承認されなければ無効になります。",
     reasonHidden: "AtlHyper が書いた理由を見るには AI 分析の閲覧権限が必要です",
     impact: {
       fits: { yes: "収まる", no: "収まらない", unknown: "判断できない" } as Record<string, string>,
@@ -141,7 +144,7 @@ export const incidentsJa: typeof incidentsZh = {
     },
     approved: "承認しました。実行を始めます",
     kept: "プランを残しました",
-    errors: { plan_state: "プランの状態が変わりました。再読み込みして確認してください", target_busy: "この対象では別のプランが実行中か監視中です。終わってから承認してください", argo_managed: "この対象は Argo CD が管理しており自動修復が有効です。変更は元に戻されるため、git で変更してください" },
+    errors: { plan_state: "プランの状態が変わりました。再読み込みして確認してください", plan_expired: "このプランは無効です（インシデントが閉じたか、承認の期限を過ぎました）。承認できません", target_busy: "この対象では別のプランが実行中か監視中です。終わってから承認してください", argo_managed: "この対象は Argo CD が管理しており自動修復が有効です。変更は元に戻されるため、git で変更してください" },
     argo: {
       blocked: "Argo アプリ {app} の管理対象で、自動修復が有効です。クラスタで変えても戻されるため実行しません。git で次のように変更してください：",
       reverted: "Argo アプリ {app} の管理対象で、自動修復は無効です。実行はしますが、次の同期で git の内容に戻ります。残すには git でも変更してください：",

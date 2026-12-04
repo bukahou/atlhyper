@@ -14,6 +14,8 @@ const (
 	CodeForbiddenField      ViewErrorCode = "forbidden_field"
 	// CodePlanState 方案当前的状态不允许这样做（如已经批准过）
 	CodePlanState ViewErrorCode = "plan_state"
+	// CodePlanExpired 方案已作废：挂的事件已关闭，或不挂事件的方案过了批准期限
+	CodePlanExpired ViewErrorCode = "plan_expired"
 	// CodeTargetBusy 同一个对象上已经有方案在执行或观察
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动纠偏，改动要去 git 里改

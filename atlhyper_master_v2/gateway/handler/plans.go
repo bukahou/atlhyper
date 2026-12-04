@@ -125,6 +125,8 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
 	case errors.Is(err, model.ErrPlanState):
 		WriteViewError(w, http.StatusConflict, CodePlanState, err.Error())
+	case errors.Is(err, model.ErrPlanExpired):
+		WriteViewError(w, http.StatusConflict, CodePlanExpired, err.Error())
 	case errors.Is(err, model.ErrPlanTargetBusy):
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):

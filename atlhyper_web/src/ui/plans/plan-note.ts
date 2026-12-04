@@ -1,0 +1,31 @@
+/**
+ * 方案行下面那一句说明（纯函数，只做展示映射）：待批准且有期限的写到期时刻；其余按最后一步的说明代码出话。
+ */
+import type { ActionPlan } from "@/api/plans";
+import type { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+
+type StepCode = Exclude<ActionPlan["steps"][number]["code"], "">;
+
+// 规格里的全部步骤说明代码与要不要另写一句（达标 / 没达标由状态本身说清）：漏了一个编译不过，测试再核对要写的中日文都有
+const STEP_CODES: Record<StepCode, boolean> = {
+  criteria_met: false,
+  criteria_not_met: false,
+  command_failed: true,
+  resumed: true,
+  not_delivered: true,
+  result_unknown: true,
+  changed_elsewhere: true,
+  no_data: true,
+  target_missing: true,
+  incident_closed: true,
+  not_approved_in_time: true,
+};
+export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
+
+export function planNote(p: ActionPlan, s: (typeof incidentsZh)["plans"], now: Date): string {
+  if (p.status === "proposed" && p.expiresAt) return fill(s.expiresAt, { time: shortDateTime(p.expiresAt, now) });
+  const code = p.steps.length > 0 ? p.steps[p.steps.length - 1].code : "";
+  return (code && s.codes[code]) || "";
+}

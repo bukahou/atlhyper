@@ -95,6 +95,7 @@ export const uiJa: UiTranslations = {
       upstream_unavailable: "Agent 側で一時的にこのデータを取得できません",
       forbidden_field: "この絞り込みには上位の権限が必要です",
       plan_state: "現在のプランの状態ではこの操作はできません",
+      plan_expired: "このプランは無効になっています",
       target_busy: "この対象には別の操作が進行中です",
       argo_managed: "この対象は Argo CD が管理しています。git で変更してください",
       postmortem_state: "現在のポストモーテムの状態ではこの操作はできません",
