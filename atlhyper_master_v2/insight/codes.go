@@ -344,11 +344,12 @@ const (
 	CodeRuntimePoolsOK        = "runtime.pools_ok"        // {}
 	CodeRuntimePoolsNone      = "runtime.pools_none"      // {}
 
-	CodeAIAppsNone      = "aiapps.none"      // {}
-	CodeAIAppsTotal     = "aiapps.total"     // {calls, tokens, service, useKey, heavyTokens}
-	CodeAIAppsErrors    = "aiapps.errors"    // {count, reasonCode}
-	CodeAIAppsOK        = "aiapps.ok"        // {}
-	CodeAIAppsTruncated = "aiapps.truncated" // {calls}
+	CodeAIAppsNone            = "aiapps.none"             // {}
+	CodeAIAppsNotInstrumented = "aiapps.not_instrumented" // {}：最近 7 天集群里没有服务上报大模型段
+	CodeAIAppsTotal           = "aiapps.total"            // {calls, tokens, service, useKey, heavyTokens}
+	CodeAIAppsErrors          = "aiapps.errors"           // {count, reasonCode}
+	CodeAIAppsOK              = "aiapps.ok"               // {}
+	CodeAIAppsTruncated       = "aiapps.truncated"        // {calls}
 )
 
 // AllCodes 全部句子代码（核对规格用）
@@ -406,6 +407,6 @@ func AllCodes() []string {
 		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
-		CodeAIAppsNone, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
+		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
 	}
 }

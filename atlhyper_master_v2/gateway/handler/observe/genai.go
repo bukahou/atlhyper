@@ -21,7 +21,7 @@ const genaiDefaultWindow = 24 * time.Hour
 // maxIDParam 链路与段编号的长度上限（与指令参数一致）
 const maxIDParam = 128
 
-// GenAIUses GET /api/v2/genai/uses?cluster_id&from&to&tz：tz 是看的人的时区（IANA 名；缺省 UTC），只用来把「最近 7 天每天」按看的人的日历切
+// GenAIUses GET /api/v2/genai/uses?cluster_id&from&to&namespace&service&model&tz：tz 是看的人的时区（IANA 名；缺省 UTC），只用来把「最近 7 天每天」按看的人的日历切
 func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 	clusterID, from, to, ok := genaiWindowParams(w, r)
 	if !ok {
@@ -37,7 +37,7 @@ func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 		}
 		loc = l
 	}
-	out, err := h.genai.Uses(r.Context(), clusterID, from, to, model.GenAIUsesFilter{Service: q.Get("service"), Model: q.Get("model")}, loc)
+	out, err := h.genai.Uses(r.Context(), clusterID, from, to, model.GenAIUsesFilter{Namespace: q.Get("namespace"), Service: q.Get("service"), Model: q.Get("model")}, loc)
 	if err != nil {
 		writeViewQueryError(w, err)
 		return
@@ -45,7 +45,7 @@ func (h *ObserveHandler) GenAIUses(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, out)
 }
 
-// GenAICalls GET /api/v2/genai/calls?cluster_id&from&to&service&use&limit
+// GenAICalls GET /api/v2/genai/calls?cluster_id&from&to&namespace&service&model&use&limit
 func (h *ObserveHandler) GenAICalls(w http.ResponseWriter, r *http.Request) {
 	clusterID, from, to, ok := genaiWindowParams(w, r)
 	if !ok {
@@ -61,7 +61,8 @@ func (h *ObserveHandler) GenAICalls(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	out, err := h.genai.Calls(r.Context(), clusterID, from, to, q.Get("service"), q.Get("use"), limit)
+	filter := model.GenAICallsFilter{Namespace: q.Get("namespace"), Service: q.Get("service"), Model: q.Get("model"), Use: q.Get("use")}
+	out, err := h.genai.Calls(r.Context(), clusterID, from, to, filter, limit)
 	if err != nil {
 		writeViewQueryError(w, err)
 		return

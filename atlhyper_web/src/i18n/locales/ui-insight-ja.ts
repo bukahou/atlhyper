@@ -14,6 +14,7 @@ export const insightJa: typeof insightZh = {
     "runtime.pools_ok": "コネクションプールには余裕があります。",
     "runtime.pools_none": "コネクションプールの報告はありません。",
     "aiapps.none": "この期間に LLM を呼び出したサービスはありません。",
+    "aiapps.not_instrumented": "クラスター内で大規模言語モデル規約に沿ってトレースを送っているサービスがまだないため、このページにはデータがありません。",
     "aiapps.total": "この期間に計 {calls} 回呼び出し、{tokens} トークンを使用。最も重い 1 回は {service} · {useKey} で {heavyTokens} トークン。",
     "aiapps.errors": "{count} 回エラーがあり、最も多い原因は「{reasonCode}」です。",
     "aiapps.ok": "エラーはありません。",

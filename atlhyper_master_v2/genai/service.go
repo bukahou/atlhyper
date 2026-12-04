@@ -86,8 +86,8 @@ func startOfDay(t time.Time, loc *time.Location) time.Time {
 	return time.Date(y, m, d, 0, 0, 0, 0, loc)
 }
 
-// Calls 「最近的调用」：可按服务与用途键筛，新的在前
-func (s *Service) Calls(ctx context.Context, clusterID string, from, to time.Time, service, use string, limit int) (*model.GenAICallList, error) {
+// Calls 「最近的调用」：可按命名空间、服务、模型与用途键筛，新的在前
+func (s *Service) Calls(ctx context.Context, clusterID string, from, to time.Time, filter model.GenAICallsFilter, limit int) (*model.GenAICallList, error) {
 	if limit <= 0 {
 		limit = defaultCallLimit
 	}
@@ -95,19 +95,20 @@ func (s *Service) Calls(ctx context.Context, clusterID string, from, to time.Tim
 		limit = maxCallLimit
 	}
 	var rows apm.GenAICallList
-	p := command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Service: service, Limit: summaryLimit}
+	p := command.QueryTracesParams{SubAction: command.TraceGenAICalls, TimeWindow: window(from, to), Service: filter.Service, Limit: summaryLimit}
 	if err := s.query(ctx, clusterID, p, usesTTL, &rows); err != nil {
 		return nil, err
 	}
-	return BuildCallList(&rows, use, limit), nil
+	return BuildCallList(&rows, filter, limit), nil
 }
 
-// BuildCallList 按用途键筛、取前 limit 条
-func BuildCallList(rows *apm.GenAICallList, use string, limit int) *model.GenAICallList {
+// BuildCallList 按命名空间、服务、模型（与汇总同一个 matchesFilter）与用途键筛、取前 limit 条
+func BuildCallList(rows *apm.GenAICallList, filter model.GenAICallsFilter, limit int) *model.GenAICallList {
 	out := &model.GenAICallList{Items: []model.GenAICallItem{}, Truncated: rows.Truncated}
+	same := model.GenAIUsesFilter{Namespace: filter.Namespace, Service: filter.Service, Model: filter.Model}
 	for _, r := range rows.Calls {
 		u := rowUse(r)
-		if use != "" && u.Key != use {
+		if !matchesFilter(r, same) || (filter.Use != "" && u.Key != filter.Use) {
 			continue
 		}
 		if len(out.Items) == limit {

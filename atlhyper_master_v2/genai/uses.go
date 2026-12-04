@@ -75,8 +75,13 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 	out := model.GenAIUses{
 		From: from.Format(time.RFC3339), To: to.Format(time.RFC3339), BucketSeconds: int(size.Seconds()),
 		Buckets: make([]model.GenAIBucket, n), Items: []model.GenAIUseItem{}, ErrorReasons: []model.GenAIReasonCount{},
-		Daily:    buildDaily(filterDaily(daily, filter.Service), to, loc),
+		Daily:    buildDaily(filterDaily(daily, filter.Namespace, filter.Service), to, loc),
 		Services: []model.GenAIFilterOption{}, Models: []model.GenAIFilterOption{},
+		// 判没接入看整个集群（不受筛选影响）：这段时间有调用，或最近 7 天每天的用量里有
+		Instrumented: len(daily) > 0 || (list != nil && len(list.Calls) > 0),
+	}
+	if !out.Instrumented {
+		out.Reason = model.GenAINoSpans
 	}
 	for i := range out.Buckets {
 		out.Buckets[i].At = start.Add(time.Duration(i) * size).Format(time.RFC3339)
@@ -277,41 +282,46 @@ func median(values []float64) float64 {
 func round1(v float64) float64 { return math.Round(v*10) / 10 }
 
 func matchesFilter(c apm.GenAICallRow, f model.GenAIUsesFilter) bool {
-	return (f.Service == "" || c.Service == f.Service) && (f.Model == "" || slices.Contains(c.Models, f.Model))
+	return (f.Namespace == "" || c.Namespace == f.Namespace) && (f.Service == "" || c.Service == f.Service) &&
+		(f.Model == "" || slices.Contains(c.Models, f.Model))
 }
 
-func filterDaily(daily []apm.GenAIDailyUsage, service string) []apm.GenAIDailyUsage {
-	if service == "" {
+func filterDaily(daily []apm.GenAIDailyUsage, namespace, service string) []apm.GenAIDailyUsage {
+	if namespace == "" && service == "" {
 		return daily
 	}
 	out := make([]apm.GenAIDailyUsage, 0, len(daily))
 	for _, d := range daily {
-		if d.Service == service {
+		if (namespace == "" || d.Namespace == namespace) && (service == "" || d.Service == service) {
 			out = append(out, d)
 		}
 	}
 	return out
 }
 
-// filterOptions 筛选下拉：调过的服务与用到的模型，次数多的在前（同次数按名字）
+// filterOptions 筛选下拉：调过的服务（按命名空间 + 服务分）与用到的模型，次数多的在前（同次数按名字、命名空间）
 func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilterOption) {
-	bySvc, byModel := map[string]int{}, map[string]int{}
+	bySvc, byModel := map[model.GenAIFilterOption]int{}, map[model.GenAIFilterOption]int{}
 	for _, c := range calls {
-		bySvc[c.Service]++
+		bySvc[model.GenAIFilterOption{Name: c.Service, Namespace: c.Namespace}]++
 		for _, m := range c.Models {
-			byModel[m]++
+			byModel[model.GenAIFilterOption{Name: m}]++
 		}
 	}
-	toList := func(m map[string]int) []model.GenAIFilterOption {
+	toList := func(m map[model.GenAIFilterOption]int) []model.GenAIFilterOption {
 		out := make([]model.GenAIFilterOption, 0, len(m))
-		for name, n := range m {
-			out = append(out, model.GenAIFilterOption{Name: name, Calls: n})
+		for opt, n := range m {
+			opt.Calls = n
+			out = append(out, opt)
 		}
 		sort.Slice(out, func(i, j int) bool {
 			if out[i].Calls != out[j].Calls {
 				return out[i].Calls > out[j].Calls
 			}
-			return out[i].Name < out[j].Name
+			if out[i].Name != out[j].Name {
+				return out[i].Name < out[j].Name
+			}
+			return out[i].Namespace < out[j].Namespace
 		})
 		return out
 	}
@@ -322,6 +332,11 @@ func filterOptions(calls []apm.GenAICallRow) (services, models []model.GenAIFilt
 func usesInsight(u *model.GenAIUses) model.Insight {
 	out := model.Insight{Scope: insight.ScopeAIApps, Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	s := u.Summary
+	if !u.Instrumented {
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(insight.CodeAIAppsNotInstrumented, nil)
+		return out
+	}
 	if s.Calls == 0 {
 		out.Tone = model.ToneUnknown
 		out.Headline = model.NewPhrase(insight.CodeAIAppsNone, nil)

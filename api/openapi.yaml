@@ -4322,6 +4322,11 @@ paths:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - name: namespace
+        in: query
+        description: 只看这个命名空间（与 service 一起用来区分同名服务；每天的图也按它筛）
+        schema:
+          type: string
       - name: service
         in: query
         description: 只看这个服务（每天的图也按它筛）
@@ -4371,14 +4376,23 @@ paths:
   /api/v2/genai/calls:
     get:
       operationId: listGenAICalls
-      summary: 最近的大模型调用（可按服务与用途筛，新的在前）
+      summary: 最近的大模型调用（可按命名空间、服务、模型与用途筛，与汇总同一套条件，新的在前）
       x-permission: traces.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
+      - name: namespace
+        in: query
+        schema:
+          type: string
       - name: service
         in: query
+        schema:
+          type: string
+      - name: model
+        in: query
+        description: 只看用到这个模型的调用
         schema:
           type: string
       - name: use
@@ -12003,10 +12017,13 @@ components:
     GenAIFilterOption:
       type: object
       additionalProperties: false
-      required: [name, calls]
+      required: [name, namespace, calls]
       properties:
         name:
           type: string
+        namespace:
+          type: string
+          description: 服务所在的命名空间；模型那一组为空串
         calls:
           type: integer
     GenAIUses:
@@ -12025,10 +12042,12 @@ components:
       - items
       - errorReasons
       - truncated
+      - instrumented
+      - reason
       properties:
         services:
           type: array
-          description: 筛选下拉：这段时间调过的服务（次数多的在前，不受筛选影响）
+          description: 筛选下拉：这段时间调过的服务（按命名空间 + 服务分，次数多的在前，不受筛选影响）
           items:
             $ref: '#/components/schemas/GenAIFilterOption'
         models:
@@ -12065,6 +12084,15 @@ components:
         truncated:
           type: boolean
           description: 调用太多，只统计了最新的一批
+        instrumented:
+          type: boolean
+          description: 最近 7 天集群里有没有服务上报大模型段（不受筛选影响）
+        reason:
+          type: string
+          enum:
+          - ''
+          - no_genai_spans
+          description: 没接入的原因；接入时为空串
     GenAICallItem:
       type: object
       additionalProperties: false
@@ -15989,6 +16017,7 @@ components:
       - runtime.pools_ok
       - runtime.pools_none
       - aiapps.none
+      - aiapps.not_instrumented
       - aiapps.total
       - aiapps.errors
       - aiapps.ok

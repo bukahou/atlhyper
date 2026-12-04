@@ -12,10 +12,11 @@ import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { aiBudgetsQuery } from "@/queries/ai-settings";
+import type { GenAIFilter } from "@/api/genai";
 import { genaiCallsQuery, genaiUsesQuery } from "@/queries/genai";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { UsesOverview } from "@/ui/ai-apps/UsesOverview";
-import { BudgetCard, CallsCard, UsesTable } from "@/ui/ai-apps/UsesTables";
+import { BudgetCard, CallsCard, NotInstrumented, UsesTable } from "@/ui/ai-apps/UsesTables";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { PageHeader } from "@/ui/primitives/layout";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -30,12 +31,12 @@ export default function AIAppsPage() {
   const ready = useSessionReady();
   const [range] = useUiRange();
   const win = windowRangeOf(range);
-  // 筛选：服务、模型（可选项随接口给，不受筛选影响）；「最近的调用」跟着服务筛
-  const [service, setService] = useState("");
-  const [model, setModel] = useState("");
+  // 筛选：服务（命名空间 + 服务）、模型（可选项随接口给，不受筛选影响）；「最近的调用」与汇总同一套筛选
+  const [filter, setFilter] = useState<GenAIFilter>({ namespace: "", service: "", model: "" });
   const [tz] = useState(deviceTimeZone);
-  const uses = useQuery(genaiUsesQuery(clusterId, win, { service, model }, tz));
-  const calls = useQuery(genaiCallsQuery(clusterId, win, service, "", ready && can("traces.read")));
+  const uses = useQuery(genaiUsesQuery(clusterId, win, filter, tz));
+  const calls = useQuery(genaiCallsQuery(clusterId, win, filter, "", ready && can("traces.read")));
+  const serviceKey = filter.service ? `${filter.namespace}/${filter.service}` : "";
   const budgets = useQuery(aiBudgetsQuery(ready && can("ai.settings.read")));
   return (
     <main className="content">
@@ -45,13 +46,23 @@ export default function AIAppsPage() {
         desc={a.desc}
         actions={
           <div className="row wrap">
-            <select className="input sel" value={service} onChange={(e) => setService(e.target.value)} aria-label={a.filterService}>
+            <select
+              className="input sel"
+              value={serviceKey}
+              onChange={(e) => {
+                const v = e.target.value;
+                const cut = v.indexOf("/");
+                setFilter((f) => ({ ...f, namespace: cut < 0 ? "" : v.slice(0, cut), service: cut < 0 ? "" : v.slice(cut + 1) }));
+              }}
+              aria-label={a.filterService}
+            >
               <option value="">{a.allServices}</option>
-              {(uses.data?.services ?? []).map((o) => (
-                <option key={o.name} value={o.name}>{`${o.name}（${o.calls}）`}</option>
+              {/* 当前筛的服务这段时间可能没调用，也留在下拉里 */}
+              {[...(uses.data?.services ?? []), ...(filter.service && !uses.data?.services.some((x) => `${x.namespace}/${x.name}` === serviceKey) ? [{ namespace: filter.namespace, name: filter.service, calls: 0 }] : [])].map((o) => (
+                <option key={`${o.namespace}/${o.name}`} value={`${o.namespace}/${o.name}`}>{`${o.namespace}/${o.name}（${o.calls}）`}</option>
               ))}
             </select>
-            <select className="input sel" value={model} onChange={(e) => setModel(e.target.value)} aria-label={a.filterModel}>
+            <select className="input sel" value={filter.model} onChange={(e) => setFilter((f) => ({ ...f, model: e.target.value }))} aria-label={a.filterModel}>
               <option value="">{a.allModels}</option>
               {(uses.data?.models ?? []).map((o) => (
                 <option key={o.name} value={o.name}>{`${o.name}（${o.calls}）`}</option>
@@ -63,7 +74,7 @@ export default function AIAppsPage() {
       {uses.data ? (
         <>
           <UsesOverview uses={uses.data} />
-          <UsesTable uses={uses.data} />
+          {uses.data.instrumented ? <UsesTable uses={uses.data} /> : <NotInstrumented />}
         </>
       ) : (
         <section className="card c12">

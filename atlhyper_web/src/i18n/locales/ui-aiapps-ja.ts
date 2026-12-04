@@ -25,6 +25,15 @@ export const aiAppsJa: typeof aiAppsZh = {
   },
   buckets: { title: "時間帯ごとの token", sub: "入力はキャッシュ由来と新規に分けて表示", cacheRead: "入力 · キャッシュ由来", inputNew: "入力 · 新規", output: "出力", empty: "この期間の呼び出しはありません。" },
   daily: { title: "直近 7 日間の日ごとの token", sub: "用途別", empty: "直近 7 日間の呼び出しはありません。" },
+  notInstrumented: {
+    title: "クラスター内でまだ計装されたサービスがありません",
+    body: "このページの数値は、OpenTelemetry の大規模言語モデル規約に沿って記録されたスパン（gen_ai.* 属性付き）から集計しています。直近 7 日間、クラスター全体でこの種のスパンがありません。計装の方法：",
+    spansLabel: "各ラウンド",
+    spans: "モデルへの問い合わせごとに chat スパンを記録し、gen_ai.operation.name・gen_ai.request.model と使用量 gen_ai.usage.* を書きます。各言語に既製の大規模言語モデル向け計装ライブラリがあり、モデルを呼ぶ箇所で自前で記録することもできます。",
+    agentLabel: "1 回の呼び出し",
+    agent: "1 回の呼び出しで複数ラウンドの問い合わせやツール呼び出しがある場合は、外側に invoke_agent スパンを記録して gen_ai.agent.name を書きます。このページはそれで用途を分け、ない場合はこのサービスの最も外側のスパン名で分けます。",
+    name: "トレースはクラスターのコレクターへ送ります（ほかのトレースと同じ送り先）。service.name はサービス名と一致させてください。",
+  },
   uses: {
     title: "用途別",
     aside: "1 つのサービスに複数の用途があり得ます · 行をクリックすると直近 1 回の各ステップを表示",

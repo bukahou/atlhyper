@@ -15,6 +15,7 @@ export const insightZh = {
     "runtime.pools_ok": "连接池都有余量。",
     "runtime.pools_none": "没有报连接池。",
     "aiapps.none": "这段时间没有服务调用大模型。",
+    "aiapps.not_instrumented": "集群里还没有服务按大模型约定上报链路，这一页还没有数据。",
     "aiapps.total": "这段时间一共调了 {calls} 次、用了 {tokens} token；单次最重的是 {service} · {useKey}，用了 {heavyTokens} token。",
     "aiapps.errors": "有 {count} 次出错，最多的原因是「{reasonCode}」。",
     "aiapps.ok": "都没有出错。",
