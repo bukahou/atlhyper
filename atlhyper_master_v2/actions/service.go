@@ -140,13 +140,14 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	start := s.now().UTC()
 	approved, err := s.Approve(ctx, plan.ID, model.PlanActor{Name: actorSystem})
-	if err == nil {
-		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
-			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey()})
-	}
 	entry := &database.AuditLog{
 		Timestamp: start, Username: actorSystem, Source: command.SourceAI, Action: "execute", Resource: "action_plan",
 		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
+	}
+	if err == nil {
+		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
+			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey()})
+		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
 	}
 	if err != nil {
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
@@ -269,7 +270,7 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	if !ok {
 		return nil, model.ErrPlanState
 	}
-	if err := s.issue(context.WithoutCancel(ctx), row.ClusterID, id, plan.Change, cmdID, actor.UserID); err != nil {
+	if err := s.issue(context.WithoutCancel(ctx), planRef{row.ClusterID, id, row.ApprovedBy}, plan.Change, cmdID, actor.UserID); err != nil {
 		log.Warn("方案的指令没能入队", "plan", id, "err", err)
 		s.transition(id, model.PlanExecuting, model.PlanFailed, actorSystem, cmdID, model.PlanCodeCommandFailed)
 		return s.Get(ctx, id)
@@ -278,15 +279,24 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	return s.Get(ctx, id)
 }
 
-// issue 把改动变成指令入队（不等结果）。指令带上方案编号作下发者说明，人批准的带上这个人
-func (s *PlanService) issue(ctx context.Context, clusterID, planID string, c model.PlanChange, cmdID string, userID int64) error {
+// planRef 下发指令时要的方案信息：哪个集群、哪个方案、谁批准的
+type planRef struct{ clusterID, id, approvedBy string }
+
+func refOf(p *model.ActionPlan) planRef { return planRef{p.ClusterID, p.ID, p.ApprovedBy} }
+
+// issue 把改动变成指令入队（不等结果）。指令带上方案编号作下发者说明，人批准的带上这个人。
+// 写操作只开放给 web 通道；AtlHyper 自己批准的方案（3 档）在指令历史里记来源 ai，执行、重发、改回去都是
+func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChange, cmdID string, userID int64) error {
 	action, params, err := c.Command()
 	if err != nil {
 		return err
 	}
-	req := &model.CreateCommandRequest{ClusterID: clusterID, Action: action, Source: command.SourceWeb, UserID: userID,
-		CommandID: cmdID, Issuer: "plan:" + planID,
+	req := &model.CreateCommandRequest{ClusterID: plan.clusterID, Action: action, Source: command.SourceWeb, UserID: userID,
+		CommandID: cmdID, Issuer: "plan:" + plan.id,
 		TargetKind: c.Target.Kind, TargetNamespace: c.Target.Namespace, TargetName: c.Target.Name}
+	if plan.approvedBy == actorSystem {
+		req.HistorySource = command.SourceAI
+	}
 	if params != nil {
 		req.Params = params.ToParams()
 	}
@@ -348,7 +358,7 @@ func (s *PlanService) settle(id, cmdID string, err error) {
 // relaunch 重启前没做完、对象还是原值的方案：用新的指令编号重新下发（以 atlhyper 的名义）
 func (s *PlanService) relaunch(plan *model.ActionPlan) {
 	cmdID := uuid.NewString()
-	if err := s.issue(s.ctx, plan.ClusterID, plan.ID, plan.Change, cmdID, 0); err != nil {
+	if err := s.issue(s.ctx, refOf(plan), plan.Change, cmdID, 0); err != nil {
 		if s.ctx.Err() == nil {
 			log.Warn("重新下发没能入队，下一轮再试", "plan", plan.ID, "err", err)
 		}
@@ -360,7 +370,7 @@ func (s *PlanService) relaunch(plan *model.ActionPlan) {
 // runSync 下发并等结果（改回去用：在观察循环里同步做）
 func (s *PlanService) runSync(ctx context.Context, plan *model.ActionPlan, c model.PlanChange) (string, error) {
 	cmdID := uuid.NewString()
-	if err := s.issue(ctx, plan.ClusterID, plan.ID, c, cmdID, 0); err != nil {
+	if err := s.issue(ctx, refOf(plan), c, cmdID, 0); err != nil {
 		return "", err
 	}
 	res, err := s.cmds.WaitCommandResult(ctx, cmdID, commandTimeout)
@@ -413,6 +423,12 @@ func (s *PlanService) Keep(ctx context.Context, id, actor string) (*model.Action
 		return nil, model.ErrPlanState
 	}
 	return s.Get(ctx, id)
+}
+
+// PurgeDetachedBefore 删不挂在事件上（容量页、手动建的）、在 before 之前就结束了的方案，连同步骤。
+// 挂在事件上的随事件的保留期删；还没结束的（待批准、执行、观察、改回去中）不删
+func (s *PlanService) PurgeDetachedBefore(ctx context.Context, before time.Time) (int64, error) {
+	return s.repo.DeleteDetachedBefore(ctx, before, model.PlanOpenStatuses)
 }
 
 // Get 见 Planner
@@ -469,6 +485,16 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
 	}
 	return p, nil
+}
+
+// executingCommand 方案「执行中」那一步下发的指令编号；没有时为空
+func executingCommand(p *model.ActionPlan) string {
+	for _, st := range p.Steps {
+		if st.Status == model.PlanExecuting && st.CommandID != "" {
+			return st.CommandID
+		}
+	}
+	return ""
 }
 
 func newPlanID() (string, error) {

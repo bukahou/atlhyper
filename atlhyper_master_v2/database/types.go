@@ -263,6 +263,13 @@ type AIMessage struct {
 }
 
 // AIProvider AI 提供商配置
+// AI 提供商的状态：最近一次调用的结果
+const (
+	AIProviderStatusUnknown = "unknown" // 建好后还没调用过
+	AIProviderStatusActive  = "active"  // 最近一次调用成功
+	AIProviderStatusError   = "error"   // 最近一次调用失败
+)
+
 type AIProvider struct {
 	ID          int64
 	Name        string // 显示名称 (例: "Gemini本番", "OpenAI予備")
@@ -284,8 +291,8 @@ type AIProvider struct {
 	LastError     string
 	LastErrorAt   *time.Time
 
-	// 状态
-	Status          string // unknown（建好后还没调用过）/ active / error
+	// 状态：最近一次调用的结果（AIProviderStatus*）
+	Status          string
 	StatusCheckedAt *time.Time
 
 	// 审计

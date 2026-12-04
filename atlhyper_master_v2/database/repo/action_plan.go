@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -118,6 +119,27 @@ func (r *actionPlanRepo) CountActive(ctx context.Context, clusterID, targetKey s
 	var n int
 	err := r.db.QueryRowContext(ctx, q, args...).Scan(&n)
 	return n, err
+}
+
+func (r *actionPlanRepo) DeleteDetachedBefore(ctx context.Context, before time.Time, keep []string) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback() //nolint:errcheck // 提交成功后回滚是空操作
+	steps, plans, args := r.dialect.DeleteDetachedBefore(before, keep)
+	if _, err := tx.ExecContext(ctx, steps, args...); err != nil {
+		return 0, fmt.Errorf("删方案的步骤: %w", err)
+	}
+	res, err := tx.ExecContext(ctx, plans, args...)
+	if err != nil {
+		return 0, fmt.Errorf("删方案: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }
 
 var _ database.ActionPlanRepository = (*actionPlanRepo)(nil)

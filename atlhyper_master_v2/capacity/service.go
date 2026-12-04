@@ -133,7 +133,7 @@ type freshEntry struct {
 }
 
 // Refresh 算一个集群：每天的最大值并进历史 → 预测；实际用量 + 快照 → 申请的和实际用的。
-// 取不到 Agent 的数据时已有的历史照旧，不删任何预测（宁可旧，不丢）
+// 取不到 Agent 的数据、或取到的被截断时，已有的历史照旧，不删任何预测（宁可旧，不丢）
 func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	now := s.now().UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
@@ -146,7 +146,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		log.Warn("取每天的最大用量失败，沿用已有的历史", "cluster", clusterID, "err", dailyErr)
 	} else {
 		if daily.Truncated {
-			log.Warn("每天的最大用量到了 Agent 的行数上限，后面的节点 / PVC 这一轮没有预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
+			log.Warn("每天的最大用量到了 Agent 的行数上限，后面的节点 / PVC 这一轮没有新数据，也不删它们的预测", "cluster", clusterID, "nodes", len(daily.Nodes), "volumes", len(daily.Volumes))
 		}
 		collectDaily(fresh, &daily)
 	}
@@ -176,6 +176,8 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		keys[k] = true
 	}
 	stale := today.AddDate(0, 0, -staleDays).Format(dayLayout)
+	// 只有这一轮完整取到了每天的最大用量，「没有新数据」才说明对象真的不在了（取失败、被截断时没取到的不算）
+	complete := dailyErr == nil && !daily.Truncated
 	for key := range keys {
 		f, hasFresh := fresh[key]
 		prev, hasOld := old[key]
@@ -184,7 +186,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 			item = prev.Item
 		}
 		history := mergeHistory(prev.History, f.points, today, s.cfg.Params.HistoryDays)
-		if !hasFresh && dailyErr == nil && (len(history) == 0 || history[len(history)-1].Day < stale) {
+		if !hasFresh && complete && (len(history) == 0 || history[len(history)-1].Day < stale) {
 			if err := s.repo.Delete(ctx, clusterID, kindForecast, key); err != nil {
 				return fmt.Errorf("删过期的预测 %s: %w", key, err)
 			}

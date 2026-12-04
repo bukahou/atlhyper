@@ -23,7 +23,7 @@ var actionSources = map[string][]string{
 	ActionRestart:     {SourceWeb},
 	ActionDelete:      {SourceWeb},
 	ActionUpdateImage: {SourceWeb},
-	// 方案经人批准后由 Master 代为下发，来源记为 web（批准的人在方案与审计里）
+	// 方案经批准后由 Master 代为下发，通道是 web（批准的人在方案与审计里）；3 档里 AtlHyper 自己批准的，指令历史另记来源 ai
 	ActionSetResources: {SourceWeb},
 	ActionCordon:       {SourceWeb},
 	ActionUncordon:     {SourceWeb},

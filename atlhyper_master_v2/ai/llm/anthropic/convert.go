@@ -319,7 +319,9 @@ func convertTools(tools []llm.ToolDefinition) ([]anthropicsdk.ToolUnionParam, er
 				return nil, fmt.Errorf("工具 %s 的参数定义不是合法 JSON: %w", tool.Name, err)
 			}
 			if tool.Strict {
-				strictSchema(fields)
+				if err := strictSchema(fields); err != nil {
+					return nil, fmt.Errorf("工具 %s 不能按 strict 发：%w", tool.Name, err)
+				}
 			}
 			for key, value := range fields {
 				switch key {
@@ -362,29 +364,34 @@ var strictUnsupported = []string{"minLength", "maxLength", "pattern", "minimum",
 	"multipleOf", "minItems", "maxItems", "uniqueItems", "minProperties", "maxProperties"}
 
 // strictSchema 就地改成 strict 能用的结构：去掉不支持的约束，每个对象都要 additionalProperties: false。
-// 按 JSON Schema 的结构往下走（properties 里是字段名 → 子结构，不能当关键字处理）
-func strictSchema(node map[string]any) {
+// 按 JSON Schema 的结构往下走（properties 里是字段名 → 子结构，不能当关键字处理）。
+// 任意键的对象（additionalProperties 是结构或 true）在 strict 下只能交 {}：报错，不悄悄改成空对象
+func strictSchema(node map[string]any) error {
 	for _, key := range strictUnsupported {
 		delete(node, key)
 	}
+	if ap, ok := node["additionalProperties"]; ok && ap != false {
+		return fmt.Errorf("任意键的对象（additionalProperties = %v）strict 下只能为空，要把键列成 properties", ap)
+	}
+	var children []map[string]any
 	if props, ok := node["properties"].(map[string]any); ok {
 		node["additionalProperties"] = false
 		for _, p := range props {
 			if m, ok := p.(map[string]any); ok {
-				strictSchema(m)
+				children = append(children, m)
 			}
 		}
 	} else if node["type"] == "object" {
 		node["additionalProperties"] = false
 	}
 	if items, ok := node["items"].(map[string]any); ok {
-		strictSchema(items)
+		children = append(children, items)
 	}
 	for _, key := range []string{"anyOf", "allOf", "oneOf"} {
 		if list, ok := node[key].([]any); ok {
 			for _, item := range list {
 				if m, ok := item.(map[string]any); ok {
-					strictSchema(m)
+					children = append(children, m)
 				}
 			}
 		}
@@ -393,9 +400,15 @@ func strictSchema(node map[string]any) {
 		if defs, ok := node[key].(map[string]any); ok {
 			for _, d := range defs {
 				if m, ok := d.(map[string]any); ok {
-					strictSchema(m)
+					children = append(children, m)
 				}
 			}
 		}
 	}
+	for _, c := range children {
+		if err := strictSchema(c); err != nil {
+			return err
+		}
+	}
+	return nil
 }

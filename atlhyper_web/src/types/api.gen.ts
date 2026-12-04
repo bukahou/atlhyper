@@ -3319,7 +3319,7 @@ export interface components {
                  * @description 说明的代码，前端按它出中日文
                  * @enum {string}
                  */
-                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown";
+                code: "about.master_running" | "about.agent_online" | "about.agent_offline" | "about.telemetry_ok" | "about.telemetry_stale" | "about.telemetry_down" | "about.telemetry_unknown" | "about.llm_ok" | "about.llm_degraded" | "about.llm_not_configured" | "about.llm_unknown" | "about.llm_untested";
                 params: {
                     [key: string]: unknown;
                 };

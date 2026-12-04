@@ -82,6 +82,25 @@ func (d *actionPlanDialect) CountActive(clusterID, targetKey string, statuses []
 		strings.TrimSuffix(strings.Repeat("?,", len(statuses)), ",") + `)`, args
 }
 
+// detachedBefore 不挂在事件上、已结束（状态不在 keep 里）、updated_at（结束那一步的时刻）早于截止的方案
+func detachedBefore(before time.Time, keep []string) (string, []any) {
+	args := []any{utcStamp(before)}
+	for _, s := range keep {
+		args = append(args, s)
+	}
+	cond := "incident_id = '' AND updated_at < ?"
+	if len(keep) > 0 {
+		cond += " AND status NOT IN (" + strings.TrimSuffix(strings.Repeat("?,", len(keep)), ",") + ")"
+	}
+	return cond, args
+}
+
+func (d *actionPlanDialect) DeleteDetachedBefore(before time.Time, keep []string) (string, string, []any) {
+	cond, args := detachedBefore(before, keep)
+	return "DELETE FROM action_plan_steps WHERE plan_id IN (SELECT id FROM action_plans WHERE " + cond + ")",
+		"DELETE FROM action_plans WHERE " + cond, args
+}
+
 func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*database.ActionPlan, error) {
 	p := &database.ActionPlan{}
 	var reversible int

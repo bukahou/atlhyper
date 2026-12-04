@@ -3,12 +3,15 @@ package alertcond
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/metrics"
 )
@@ -37,6 +40,78 @@ func TestReplay(t *testing.T) {
 	}
 	if _, fires := replay([][]sample{series(t0, time.Hour, 50, 20, 10)}, "lt", 30, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
 		t.Errorf("低于线：%+v", fires)
+	}
+}
+
+// realtimeStarts 把按格的历史还原成实时每 30 秒一次的判断（格里每一刻都是这一格的值，没有点的格没有读数），
+// 返回开事件与复发的时刻（= 实时会触发的次数）
+func realtimeStarts(samples []sample, step time.Duration, op string, threshold float64, forSeconds int) []string {
+	cond := &model.AlertCondition{ID: "c", Enabled: true, Op: op, Threshold: model.ConditionThreshold{Value: threshold}, ForSeconds: forSeconds}
+	byAt := map[time.Time]float64{}
+	for _, sm := range samples {
+		byAt[sm.at] = sm.value
+	}
+	st := &condState{}
+	var out []string
+	last := samples[len(samples)-1].at.Add(step)
+	for now := samples[0].at; now.Before(last); now = now.Add(30 * time.Second) {
+		var rs []reading
+		if v, ok := byAt[now.Truncate(step)]; ok {
+			rs = []reading{{entityKey: "ns/service/a", value: v}}
+		}
+		ems, drop := st.step(now, cond, judge(op, threshold, rs), nil, func(string) string { return "" })
+		for _, e := range ems {
+			if e.transition.Kind == aiops.TransitionCreated || e.transition.Kind == aiops.TransitionRecurred {
+				out = append(out, e.transition.EpisodeStartedAt.UTC().Format(time.RFC3339))
+			}
+		}
+		if drop {
+			st = &condState{}
+		}
+	}
+	return out
+}
+
+// 回放与实时同一套持续、复发：中间一段没有读数（如服务没有请求，错误率无从说起）不算回到线内，事件还在进行，
+// 之后再过线不算新的一次；回到线内满了才进入恢复观察，观察期里再过线够久算复发（也是一次触发）
+func TestReplay_SameLifecycleAsRealtime(t *testing.T) {
+	t0 := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	gap := []sample{{at: t0, value: 9}, {at: t0.Add(time.Hour), value: 9}, {at: t0.Add(4 * time.Hour), value: 9}}
+	if _, fires := replay([][]sample{gap}, "gt", 5, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
+		t.Errorf("没有读数的那段不算回到线内：%+v", fires)
+	}
+	for name, one := range map[string][]sample{
+		"中间没有读数":  gap,
+		"回到线内后复发": series(t0, time.Hour, 9, 9, 1, 9, 1, 1),
+		"短的过线":    series(t0, time.Hour, 1, 9, 1, 9, 9, 9, 1),
+	} {
+		for _, forSeconds := range []int{0, 1800, 5400, 9000} {
+			_, fires := replay([][]sample{one}, "gt", 5, forSeconds)
+			var got []string
+			for _, f := range fires {
+				got = append(got, f.At)
+			}
+			want := realtimeStarts(one, time.Hour, "gt", 5, forSeconds)
+			if strings.Join(got, ",") != strings.Join(want, ",") {
+				t.Errorf("%s，持续 %d 秒：回放 %v，实时 %v", name, forSeconds, got, want)
+			}
+		}
+	}
+}
+
+// 服务的读数：错误率、P95 只在有请求时有；请求量总有。实时（服务列表）与回放（服务曲线）同一个门槛
+func TestServiceMetricThreshold(t *testing.T) {
+	for _, metric := range []string{"service.error_rate", "service.p95"} {
+		if _, ok := serviceValue(apm.TimePoint{RPS: 0, SuccessRate: 0}, metric); ok {
+			t.Errorf("%s：回放里没有请求的点不该有读数", metric)
+		}
+		snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "a", Namespace: "ns", RPS: 0, SpanCount: 0}}}}
+		if rs := serviceReadings(snap, model.ConditionTarget{Kind: "service", Namespace: "ns", Name: "a"}, metric); len(rs) != 0 {
+			t.Errorf("%s：实时没有请求时不该有读数：%+v", metric, rs)
+		}
+	}
+	if v, ok := serviceValue(apm.TimePoint{RPS: 0}, "service.rps"); !ok || v != 0 {
+		t.Error("请求量为 0 也是读数")
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/model_v3/apm"
 )
 
@@ -16,6 +17,20 @@ const (
 	DefaultAnalyzeMaxRounds = 8               // 默认最大调查轮次（设置 · AI「限制」卡片显示它）
 	defaultAnalyzeTimeout   = 5 * time.Minute // 默认分析超时
 )
+
+// logFinishRejected 交报告被退回：记下哪几处、哪一类（⛔ 不带报告内容；模型拿到的退回说明在工具结果里）
+func logFinishRejected(incidentID, tool string, err error) {
+	issues := toolkit.Issues(err)
+	if issues == nil {
+		log.Warn("交报告失败", "incident", incidentID, "tool", tool, "kind", toolErrorType(err))
+		return
+	}
+	categories, fields := make([]string, len(issues)), make([]string, len(issues))
+	for i, is := range issues {
+		categories[i], fields[i] = is.Category, is.Field
+	}
+	log.Warn("交报告被退回", "incident", incidentID, "tool", tool, "categories", categories, "fields", fields)
+}
 
 // Analyze 执行非交互式多轮 Tool Calling 分析
 func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error) {
@@ -76,7 +91,11 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	exec := func(ctx context.Context, tc *llm.ToolCall) (string, error) {
 		return runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
 			if req.Finish != nil && tc.Name == req.Finish.Name() {
-				return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+				out, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+				if err != nil {
+					logFinishRejected(req.IncidentID, tc.Name, err)
+				}
+				return out, err
 			}
 			return s.tools.Execute(ctx, req.ClusterID, req.Allow, tc)
 		})

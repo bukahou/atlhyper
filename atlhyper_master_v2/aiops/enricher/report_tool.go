@@ -6,18 +6,23 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
+	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // ReportName 交报告工具的名字
 const ReportName = "submit_report"
 
-// 交报告的上限（防止模型写出超长内容；超了 schema 校验就退回，让模型改短）
+// 交报告的上限（防止模型写出超长内容）。写进字段说明给模型看，交上来后由 checkReport 逐处检查；
+// ⛔ 不放进 schema 的 maxLength / maxItems：strict 的厂商会把这些约束去掉，模型看不到却会被退回
 const (
 	maxStatement = 300
 	maxBasis     = 500
@@ -43,39 +48,36 @@ func (b *reportBox) take() *report {
 	return b.got
 }
 
+// findingLists 结论里的三组判断（schema 说明与检查共用）
+var findingLists = []string{"confirmed", "ruledOut", "open"}
+
 // newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box
 func newReportTool(box *reportBox) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[report]{
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
-			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。" +
+			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。各字段的字数、条数上限写在字段说明里，超了会退回。" +
 			"能直接执行的建议在 proposals[].change 里写成具体改动（会生成待批准的方案，人批准后执行并观察，没达标自动改回去）；拿不准的不要写 change。",
 		Permission: toolkit.PermNone,
 		Refine: func(s *jsonschema.Schema) {
-			limitText := func(obj *jsonschema.Schema, field string, n int) {
+			text := func(obj *jsonschema.Schema, field string, n int) {
 				if p := obj.Properties[field]; p != nil {
-					p.MaxLength = &n
-					min := 1
-					p.MinLength = &min
+					p.Description += fmt.Sprintf("（必填，不超过 %d 字）", n)
 				}
 			}
-			limitText(s, "summary", maxBasis)
-			limitText(s.Properties["rootCause"], "statement", maxStatement)
-			for _, field := range []string{"confirmed", "ruledOut", "open"} {
+			text(s, "summary", maxBasis)
+			text(s.Properties["rootCause"], "statement", maxStatement)
+			for _, field := range findingLists {
 				arr := s.Properties[field]
-				n := maxFindings
-				arr.MaxItems = &n
-				limitText(arr.Items, "statement", maxStatement)
-				limitText(arr.Items, "basis", maxBasis)
+				arr.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxFindings)
+				text(arr.Items, "statement", maxStatement)
+				text(arr.Items, "basis", maxBasis)
 			}
 			props := s.Properties["proposals"]
-			n := maxProposals
-			props.MaxItems = &n
-			limitText(props.Items, "title", maxStatement)
-			limitText(props.Items, "rationale", maxBasis)
-			zero, one := 0.0, 1.0
-			s.Properties["confidence"].Minimum = &zero
-			s.Properties["confidence"].Maximum = &one
+			props.Description += fmt.Sprintf("（最多 %d 条；没有就交空数组）", maxProposals)
+			text(props.Items, "title", maxStatement)
+			text(props.Items, "rationale", maxBasis)
+			s.Properties["confidence"].Description += "（0 到 1 之间的小数）"
 			if change := props.Items.Properties["change"]; change != nil {
 				changeKinds := make([]any, len(model.PlanChangeKinds))
 				for i, k := range model.PlanChangeKinds {
@@ -87,16 +89,17 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 					kinds[i] = k
 				}
 				change.Properties["target"].Properties["kind"].Enum = kinds
+				// int32 推出来的取值范围 strict 下会被去掉；副本数的范围由解码进 int32 与执行前的校验管
+				change.Properties["replicas"].Minimum, change.Properties["replicas"].Maximum = nil, nil
+				// requests / limits 在模型里是 map；交报告时把能改的资源项列成字段（任意键的对象 strict 下只能交 {}）
+				for _, part := range []string{"requests", "limits"} {
+					change.Properties[part] = resourceListSchema(change.Properties[part].Description)
+				}
 			}
 		},
 		Handler: func(_ context.Context, _ string, r report) (string, error) {
-			// 能执行的改动按执行前同一套规则校验；不合格就退回，让模型改了再交（⛔ 不悄悄丢掉）
-			for i, p := range r.Proposals {
-				if p.Change != nil {
-					if err := p.Change.Validate(); err != nil {
-						return "", fmt.Errorf("%w：proposals[%d].change：%v", toolkit.ErrInvalidParams, i, err)
-					}
-				}
+			if err := checkReport(&r); err != nil {
+				return "", err // 逐处说清哪里不合格，让模型改了再交（⛔ 不悄悄丢掉或截断）
 			}
 			box.mu.Lock()
 			defer box.mu.Unlock()
@@ -104,6 +107,69 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 			return "报告已收到，调查结束。", nil
 		},
 	})
+}
+
+// resourceListSchema 能改的资源项（command.ResourceKeys）各一个字段，值是 K8s 数量写法
+func resourceListSchema(description string) *jsonschema.Schema {
+	keys := make([]string, 0, len(command.ResourceKeys))
+	for k := range command.ResourceKeys {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := &jsonschema.Schema{Type: "object", Description: description, Properties: map[string]*jsonschema.Schema{},
+		AdditionalProperties: &jsonschema.Schema{Not: &jsonschema.Schema{}}}
+	for _, k := range keys {
+		out.Properties[k] = &jsonschema.Schema{Type: "string", Description: "K8s 数量写法，如 cpu 500m、memory 512Mi"}
+	}
+	return out
+}
+
+// checkReport 逐处检查字数、条数、范围与改动能不能执行，一次说清所有问题（模型改一次就能交上）
+func checkReport(r *report) error {
+	var issues []toolkit.ParamIssue
+	add := func(field, cat, detail string) {
+		issues = append(issues, toolkit.ParamIssue{Field: field, Category: cat, Detail: detail})
+	}
+	text := func(field, v string, n int) {
+		switch c := utf8.RuneCountInString(v); {
+		case strings.TrimSpace(v) == "":
+			add(field, toolkit.IssueEmpty, "不能为空")
+		case c > n:
+			add(field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字），请改短", n, c))
+		}
+	}
+	text("summary", r.Summary, maxBasis)
+	text("rootCause.statement", r.RootCause.Statement, maxStatement)
+	for i, list := range [][]model.InvestigationPoint{r.Confirmed, r.RuledOut, r.Open} {
+		field := findingLists[i]
+		if len(list) > maxFindings {
+			add(field, toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条），请合并或挑最要紧的", maxFindings, len(list)))
+		}
+		for j, p := range list {
+			text(fmt.Sprintf("%s[%d].statement", field, j), p.Statement, maxStatement)
+			text(fmt.Sprintf("%s[%d].basis", field, j), p.Basis, maxBasis)
+		}
+	}
+	if r.Confidence < 0 || r.Confidence > 1 {
+		add("confidence", toolkit.IssueOutOfRange, "要在 0 到 1 之间")
+	}
+	if len(r.Proposals) > maxProposals {
+		add("proposals", toolkit.IssueTooMany, fmt.Sprintf("最多 %d 条（有 %d 条）", maxProposals, len(r.Proposals)))
+	}
+	for i, p := range r.Proposals {
+		text(fmt.Sprintf("proposals[%d].title", i), p.Title, maxStatement)
+		text(fmt.Sprintf("proposals[%d].rationale", i), p.Rationale, maxBasis)
+		if p.Change != nil {
+			// 能执行的改动按执行前同一套规则校验
+			if err := p.Change.Validate(); err != nil {
+				add(fmt.Sprintf("proposals[%d].change", i), toolkit.IssueInvalidValue, err.Error())
+			}
+		}
+	}
+	if len(issues) > 0 {
+		return &toolkit.ParamIssuesError{Issues: issues}
+	}
+	return nil
 }
 
 // storedReport 交上来的报告存库的形态：结论与建议各一段 JSON

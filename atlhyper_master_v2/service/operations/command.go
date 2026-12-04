@@ -83,7 +83,7 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 		history = &database.CommandHistory{
 			CommandID:       commandID,
 			ClusterID:       req.ClusterID,
-			Source:          req.Source,
+			Source:          historySource(req),
 			UserID:          req.UserID,
 			Action:          req.Action,
 			TargetKind:      req.TargetKind,
@@ -224,6 +224,14 @@ func (s *CommandService) WaitCommandResult(ctx context.Context, cmdID string, ti
 		return nil, fmt.Errorf("wait command %s: %w", cmdID, mq.ErrWaitTimeout)
 	}
 	return result, nil
+}
+
+// historySource 指令历史里记的来源：调用方另给了就用它（如 3 档自己执行的方案记 ai），否则同下发通道
+func historySource(req *model.CreateCommandRequest) string {
+	if req.HistorySource != "" {
+		return req.HistorySource
+	}
+	return req.Source
 }
 
 // issuer 指令的下发者，随指令带给 Agent 写进执行记录："user:<id>" 或来源（ai / web）

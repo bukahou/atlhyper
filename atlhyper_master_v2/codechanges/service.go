@@ -87,26 +87,37 @@ func (s *Service) Changes(ctx context.Context, q Query) (*model.CodeChanges, err
 	if err != nil {
 		return nil, err
 	}
+	compareFailed := false
 	for _, r := range releases {
 		from, to := shaOfImage(r.FromImage), shaOfImage(r.ToImage)
 		if from == "" || to == "" || from == to {
 			continue
 		}
 		rng, err := s.github.CompareCommits(ctx, repo, from, to)
+		if github.IsNotFound(err) {
+			// 标签末尾形状像提交号、仓库里却没有（日期、构建号这类纯数字）：同「标签里没有提交号」
+			log.Info("镜像标签末尾不是仓库里的提交，这次发布不按提交号比较", "repo", repo, "from", from, "to", to)
+			continue
+		}
 		if err != nil {
-			log.Warn("比较两版的提交失败", "repo", repo, "from", from, "to", to, "err", err)
-			out.Reason, out.Releases = model.CodeGitHubFailed, []model.CodeRelease{}
-			return out, nil
+			log.Warn("比较两版的提交失败，退回按时间列", "repo", repo, "from", from, "to", to, "err", err)
+			compareFailed = true
+			break
 		}
 		r.Commits, r.Truncated = commitsOf(rng.Commits, true), rng.Truncated
 		out.Releases = append(out.Releases, r)
 	}
-	if len(out.Releases) > 0 {
+	if compareFailed {
+		out.Releases = []model.CodeRelease{} // 只列出一部分发布会让没列出的那几次看着像没有改动：整张改成按时间列
+	} else if len(out.Releases) > 0 {
 		out.Method = model.CodeByRelease
 		return out, nil
 	}
 	if q.ReleaseOnly {
 		out.Reason = model.CodeNoCommitInTag
+		if compareFailed {
+			out.Reason = model.CodeGitHubFailed
+		}
 		return out, nil
 	}
 	commits, err := s.github.ListCommitsInRange(ctx, repo, "", q.From.Add(-Lookback), q.To, maxWindowCommits)

@@ -41,7 +41,7 @@ func SeedAIProvider(ctx context.Context, db *DB, seed *config.AISeed) error {
 		Model:       seed.Model,
 		BaseURL:     seed.BaseURL,
 		Description: "环境变量种子配置自动创建",
-		Status:      "unknown",
+		Status:      AIProviderStatusUnknown,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}

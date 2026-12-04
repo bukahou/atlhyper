@@ -24,7 +24,7 @@ func TestBuildAbout(t *testing.T) {
 		freshness: map[string]*model.FreshnessResponse{
 			"demo-east": {CollectorHealthy: true, Signals: []model.SignalFreshnessItem{{Signal: "metrics", Status: model.FreshnessLive}, {Signal: "logs", Status: model.FreshnessStale}}},
 		},
-		providers: []*database.AIProvider{{Name: "Claude", Provider: "anthropic", Status: "healthy"}},
+		providers: []*database.AIProvider{{Name: "Claude", Provider: "anthropic", Roles: []string{"chat"}, Status: database.AIProviderStatusActive}},
 	}
 	got := buildAbout(in)
 
@@ -64,6 +64,30 @@ func TestBuildAbout_NothingConfigured(t *testing.T) {
 	for _, c := range got.Components {
 		if c.Key == "llm" && (c.State != "unknown" || c.Detail.Code != "about.llm_not_configured") {
 			t.Errorf("没配模型：%+v", c)
+		}
+	}
+}
+
+// 「大模型」一行按各家最近一次调用的结果（调用成功记 active、失败记 error、建好还没调用过是 unknown）：
+// 只看分了角色的（没分角色的不会被调用）；有一家最近失败了就提示它，否则有成功的就正常，都还没调用过说还没调用过
+func TestBuildAbout_LLMFollowsLastCall(t *testing.T) {
+	p := func(name, status string, roles ...string) *database.AIProvider {
+		return &database.AIProvider{Name: name, Status: status, Roles: roles}
+	}
+	for name, c := range map[string]struct {
+		providers         []*database.AIProvider
+		state, code, prov string
+	}{
+		"最近一次成功":     {[]*database.AIProvider{p("claude", database.AIProviderStatusActive, "chat", "analysis")}, "ok", "about.llm_ok", "claude"},
+		"最近一次失败":     {[]*database.AIProvider{p("claude", database.AIProviderStatusError, "chat")}, "warn", "about.llm_degraded", "claude"},
+		"在用的有一家失败":   {[]*database.AIProvider{p("a", database.AIProviderStatusActive, "chat"), p("b", database.AIProviderStatusError, "analysis")}, "warn", "about.llm_degraded", "b"},
+		"失败的那家没分角色":  {[]*database.AIProvider{p("old", database.AIProviderStatusError), p("claude", database.AIProviderStatusActive, "chat")}, "ok", "about.llm_ok", "claude"},
+		"还没调用过":      {[]*database.AIProvider{p("claude", database.AIProviderStatusUnknown, "chat")}, "unknown", "about.llm_untested", "claude"},
+		"都没分角色":      {[]*database.AIProvider{p("claude", database.AIProviderStatusActive)}, "unknown", "about.llm_not_configured", ""},
+	} {
+		got := llmComponent(c.providers, false)
+		if string(got.State) != c.state || got.Detail.Code != c.code || (c.prov != "" && got.Detail.Params["provider"] != c.prov) {
+			t.Errorf("%s：%+v", name, got)
 		}
 	}
 }

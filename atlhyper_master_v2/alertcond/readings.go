@@ -93,21 +93,8 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		if s.Namespace != t.Namespace || s.Name != t.Name {
 			continue
 		}
-		var v float64
-		switch metric {
-		case "service.error_rate":
-			if s.SpanCount == 0 {
-				continue // 没有请求：错误率无从说起
-			}
-			v = (1 - s.SuccessRate) * 100
-		case "service.p95":
-			if s.SpanCount == 0 {
-				continue
-			}
-			v = s.P95Ms
-		case "service.rps":
-			v = s.RPS
-		default:
+		v, ok := serviceMetric(metric, s.RPS, s.SuccessRate, s.P95Ms)
+		if !ok {
 			continue
 		}
 		out = append(out, reading{entityKey: aiops.EntityKey(s.Namespace, "service", s.Name), kind: "service", namespace: s.Namespace, name: s.Name, value: v})
@@ -118,6 +105,20 @@ func serviceReadings(snap *cluster.ClusterSnapshot, t model.ConditionTarget, met
 		out = append(out, reading{entityKey: aiops.EntityKey(t.Namespace, "service", t.Name), kind: "service", namespace: t.Namespace, name: t.Name})
 	}
 	return out
+}
+
+// serviceMetric 服务指标的读数（实时的服务列表与回放的服务曲线共用）：错误率、P95 只在有请求时有读数
+// （没有请求时无从说起）；请求量总有读数
+func serviceMetric(metric string, rps, successRate, p95Ms float64) (float64, bool) {
+	switch metric {
+	case "service.error_rate":
+		return (1 - successRate) * 100, rps > 0
+	case "service.p95":
+		return p95Ms, rps > 0
+	case "service.rps":
+		return rps, true
+	}
+	return 0, false
 }
 
 // recentlySeen 这个服务在最近一小时的服务曲线里（一小时内出现在服务列表里过）

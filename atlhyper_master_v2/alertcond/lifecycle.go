@@ -45,73 +45,114 @@ type condState struct {
 	severity    string                  // 最近一次的严重度（条件删掉后关闭时沿用）
 }
 
-// step 推进一步，返回要发出的事件变化（按顺序）；第二个返回值为真表示这条状态可以丢掉了。
-// host 查同一对象有没有正在进行的事件：条件刚满足时有就并进去，不另开（同一对象只有一起事件）
-func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, host hostLookup) ([]emit, bool) {
-	// 条件还在、但这一轮没有任何读数（如服务没有请求，错误率无从说起）：既不算过线也不算回到线内。
+// advance 一次推进的结果
+type advance int
+
+const (
+	advNone    advance = iota
+	advHeld            // 没有事件时连续过线够了「持续多久」：该开事件（或并进同一对象已有的），阶段由调用方定
+	advRecover         // 事件进行中回到线内满 clearHold：进入恢复观察
+	advRecur           // 恢复观察中又连续过线够了：复发
+	advClose           // 观察期满：关闭
+)
+
+// tick 持续与复发的判断（实时与回放共用这一个函数）：按这一刻有没有读数、过没过线推进计时与阶段。
+// since 是这次读数代表的那段时间的起点：实时 = now（一刻的读数）；回放 = 这一格的开头（一格的平均过线，算整格都过线）。
+// 第二个返回值为真表示这条状态可以丢掉了
+func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Duration) (advance, bool) {
+	// 没有任何读数（如服务没有请求，错误率无从说起）：既不算过线也不算回到线内。
 	// 连续过线与回到线内的计时都断开，等下一次有读数重新算；已在恢复观察的，观察期满照常关闭（进入恢复时已有读数为证，不会卡住）
-	if c != nil && c.Enabled && !v.has {
+	if !has {
 		st.breachSince, st.clearSince = time.Time{}, time.Time{}
 		if st.phase == phaseRecovering && now.Sub(st.recovering) >= observation {
-			return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
+			return advClose, true
 		}
-		return nil, st.phase == phaseIdle
+		return advNone, st.phase == phaseIdle
 	}
-	breached := c != nil && c.Enabled && len(v.breached) > 0
 	if breached {
 		if st.breachSince.IsZero() {
-			st.breachSince = now
+			st.breachSince = since
 		}
 		st.clearSince = time.Time{}
 	} else {
 		st.breachSince = time.Time{}
 		if st.clearSince.IsZero() {
-			st.clearSince = now
+			st.clearSince = since
 		}
 	}
-	held := breached && now.Sub(st.breachSince) >= time.Duration(c.ForSeconds)*time.Second
+	held := breached && now.Sub(st.breachSince) >= hold
+	cleared := !breached && now.Sub(st.clearSince) >= clearHold
 
 	switch st.phase {
 	case phaseIdle:
-		if !held {
-			return nil, !breached
+		if held {
+			return advHeld, false
 		}
-		if id := host(v.subjectKey); id != "" {
-			st.phase, st.incidentID, st.subject, st.rootCause = phaseAttached, id, v.subjectKey, v.worst.entityKey
-			return []emit{st.emit(aiops.TransitionConditionMatched, now, c, v, trigger)}, false
-		}
-		st.phase, st.incidentID, st.occurrences = phaseFiring, incident.NewIncidentID(now), []time.Time{st.breachSince}
-		st.subject, st.rootCause = v.subjectKey, v.worst.entityKey
-		return []emit{st.emit(aiops.TransitionCreated, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+		return advNone, !breached
 	case phaseFiring:
-		if breached {
-			st.rootCause = v.worst.entityKey
-		}
-		if !breached && now.Sub(st.clearSince) >= clearHold {
+		if cleared {
 			st.phase, st.recovering = phaseRecovering, now
-			return []emit{st.emit(aiops.TransitionRecoveryStarted, now, c, v, trigger)}, false
+			return advRecover, false
 		}
 	case phaseRecovering:
 		if held {
 			st.phase, st.recurrence = phaseFiring, st.recurrence+1
 			st.occurrences = append(st.occurrences, st.breachSince)
-			st.rootCause = v.worst.entityKey
-			return []emit{st.emit(aiops.TransitionRecurred, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+			return advRecur, false
 		}
 		if now.Sub(st.recovering) >= observation {
-			return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
+			return advClose, true
 		}
 	case phaseAttached:
-		if host(st.subject) != st.incidentID {
-			// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
-			st.phase, st.incidentID = phaseIdle, ""
-			return st.step(now, c, v, trigger, host)
-		}
-		if !breached && now.Sub(st.clearSince) >= clearHold {
-			return nil, true // 回到线内：不再挂着
+		if cleared {
+			return advNone, true // 回到线内：不再挂着
 		}
 	}
-	return nil, false
+	return advNone, false
+}
+
+// fire 没有事件时过线够久、自己开一起：进入事件进行中，从连续过线的起点算第一次
+func (st *condState) fire() {
+	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
+}
+
+// step 实时推进一步，返回要发出的事件变化（按顺序）；第二个返回值为真表示这条状态可以丢掉了。
+// host 查同一对象有没有正在进行的事件：条件刚满足时有就并进去，不另开（同一对象只有一起事件）
+func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger, host hostLookup) ([]emit, bool) {
+	// 条件删了或停用：当作回到线内（照常走恢复观察与关闭）；条件还在时以这一轮有没有读数为准
+	enabled := c != nil && c.Enabled
+	has, breached := !enabled || v.has, enabled && len(v.breached) > 0
+	var hold time.Duration
+	if c != nil {
+		hold = time.Duration(c.ForSeconds) * time.Second
+	}
+	if st.phase == phaseAttached && has && host(st.subject) != st.incidentID {
+		// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
+		st.phase, st.incidentID = phaseIdle, ""
+	}
+	adv, drop := st.tick(now, now, has, breached, hold)
+	switch adv {
+	case advHeld:
+		st.subject, st.rootCause = v.subjectKey, v.worst.entityKey
+		if id := host(v.subjectKey); id != "" {
+			st.phase, st.incidentID = phaseAttached, id
+			return []emit{st.emit(aiops.TransitionConditionMatched, now, c, v, trigger)}, false
+		}
+		st.fire()
+		st.incidentID = incident.NewIncidentID(now)
+		return []emit{st.emit(aiops.TransitionCreated, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+	case advRecover:
+		return []emit{st.emit(aiops.TransitionRecoveryStarted, now, c, v, trigger)}, false
+	case advRecur:
+		st.rootCause = v.worst.entityKey
+		return []emit{st.emit(aiops.TransitionRecurred, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+	case advClose:
+		return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
+	}
+	if st.phase == phaseFiring && breached {
+		st.rootCause = v.worst.entityKey
+	}
+	return nil, drop
 }
 
 // emit 一次要发出的变化与对应的主体风险（关闭类没有风险）

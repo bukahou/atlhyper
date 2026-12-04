@@ -767,6 +767,7 @@ export const uiZh = {
       "about.llm_degraded": "{provider} 出了问题",
       "about.llm_not_configured": "还没接入模型",
       "about.llm_unknown": "没读到模型设置",
+      "about.llm_untested": "{provider} 还没调用过",
     },
     duration: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
     openSource: "开源",

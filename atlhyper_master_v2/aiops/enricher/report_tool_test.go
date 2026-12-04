@@ -1,13 +1,16 @@
 package enricher
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai"
 	"context"
+	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/model_v3/command"
 )
 
 func allowAll(string) bool { return true }
@@ -95,4 +98,88 @@ type textOnlyAIService struct{ *mockAIService }
 
 func (s *textOnlyAIService) Analyze(context.Context, *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	return &ai.AnalyzeResult{Response: `{"summary":"s","rootCauseAnalysis":"r"}`, ProviderName: "p", Model: "m"}, nil
+}
+
+// 交报告的参数结构要能原样交给 strict 的厂商（Claude 的 strict 工具只认结构）：
+// 每个对象都不许有任意键（任意键的对象在 strict 下只能交 {}，改资源的建议就怎么也交不对）；
+// 长度、条数、取值范围这些 strict 会去掉的约束不放在结构里，写进说明（模型看得到）、由服务端逐处检查
+func TestReportTool_SchemaSurvivesStrict(t *testing.T) {
+	var schema map[string]any
+	if err := json.Unmarshal(newReportTool(&reportBox{}).InputSchema(), &schema); err != nil {
+		t.Fatal(err)
+	}
+	var walk func(path string, node map[string]any)
+	walk = func(path string, node map[string]any) {
+		for _, kw := range []string{"maxLength", "minLength", "maxItems", "minItems", "minimum", "maximum"} {
+			if _, ok := node[kw]; ok {
+				t.Errorf("%s 带 %s：strict 下模型看不到，改写进说明", path, kw)
+			}
+		}
+		if ap, ok := node["additionalProperties"]; ok && ap != false {
+			t.Errorf("%s 是任意键的对象（additionalProperties = %v）：strict 下只能交空对象", path, ap)
+		}
+		if props, ok := node["properties"].(map[string]any); ok {
+			for name, p := range props {
+				if m, ok := p.(map[string]any); ok {
+					walk(path+"."+name, m)
+				}
+			}
+		}
+		if items, ok := node["items"].(map[string]any); ok {
+			walk(path+"[]", items)
+		}
+	}
+	walk("$", schema)
+
+	change := schema["properties"].(map[string]any)["proposals"].(map[string]any)["items"].(map[string]any)["properties"].(map[string]any)["change"].(map[string]any)
+	for _, part := range []string{"requests", "limits"} {
+		props, _ := change["properties"].(map[string]any)[part].(map[string]any)["properties"].(map[string]any)
+		if props["cpu"] == nil || props["memory"] == nil || len(props) != len(command.ResourceKeys) {
+			t.Errorf("%s 要把能改的资源项列成字段：%v", part, props)
+		}
+	}
+	desc := func(path ...string) string {
+		node := schema
+		for _, p := range path {
+			node = node[p].(map[string]any)
+		}
+		d, _ := node["description"].(string)
+		return d
+	}
+	if d := desc("properties", "summary"); !strings.Contains(d, strconv.Itoa(maxBasis)) {
+		t.Errorf("说明里要写上限：%q", d)
+	}
+	if d := desc("properties", "confirmed"); !strings.Contains(d, strconv.Itoa(maxFindings)) {
+		t.Errorf("说明里要写条数上限：%q", d)
+	}
+}
+
+// 模型常见的几种交法：超长、空的依据、条数太多、改资源却没写改成多少。都退回，逐处说清哪里、哪一类；退回的话里不带报告原文
+func TestReportTool_RejectionsSayWhereAndWhy(t *testing.T) {
+	long := strings.Repeat("长", maxBasis+1)
+	nine := strings.TrimSuffix(strings.Repeat(`{"statement": "s", "basis": "b"},`, maxFindings+1), ",")
+	for name, c := range map[string]struct {
+		raw        string
+		field, cat string
+	}{
+		"依据太长":      {strings.Replace(goodReport, "比 checkout 早 1 分钟", long, 1), "confirmed[0].basis", toolkit.IssueTooLong},
+		"不确定的没写依据":  {strings.Replace(goodReport, `"open": []`, `"open": [{"statement": "是否还有别的原因", "basis": ""}]`, 1), "open[0].basis", toolkit.IssueEmpty},
+		"证实了的太多":    {strings.Replace(goodReport, `"confirmed": [{"statement": "它最早出问题", "basis": "比 checkout 早 1 分钟"}]`, `"confirmed": [`+nine+`]`, 1), "confirmed", toolkit.IssueTooMany},
+		"把握超出范围":    {strings.Replace(goodReport, `"confidence": 0.8`, `"confidence": 3`, 1), "confidence", toolkit.IssueOutOfRange},
+		"改资源没写改成多少": {strings.Replace(goodReport, `"command": "kubectl set resources ..."`, `"change": {"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "data", "name": "db"}, "container": "postgres", "limits": {}}`, 1), "proposals[0].change", toolkit.IssueInvalidValue},
+	} {
+		box := &reportBox{}
+		_, err := newReportTool(box).Call(context.Background(), "c1", allowAll, []byte(c.raw))
+		issues := toolkit.Issues(err)
+		if !errors.Is(err, toolkit.ErrInvalidParams) || len(issues) != 1 || issues[0].Field != c.field || issues[0].Category != c.cat {
+			t.Errorf("%s：应退回 %s / %s，得到 %+v（%v）", name, c.field, c.cat, issues, err)
+			continue
+		}
+		if strings.Contains(err.Error(), long) {
+			t.Errorf("%s：退回的话不带报告原文", name)
+		}
+		if box.take() != nil {
+			t.Errorf("%s：不合格的报告不该收下", name)
+		}
+	}
 }

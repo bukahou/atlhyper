@@ -229,14 +229,14 @@ func (s *aiServiceImpl) recordProviderError(ctx context.Context, providerID int6
 // 只记错误码对应的通用说明，⛔ 不暴露内部 URL / IP / 响应体。
 // 用不随请求取消的 ctx：请求被取消、超时之后状态照样要写进库
 func (s *aiServiceImpl) markProviderError(ctx context.Context, providerID int64, code string) {
-	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, "error", errorSummary(code)); err != nil {
+	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusError, errorSummary(code)); err != nil {
 		log.Warn("更新 Provider 错误状态失败", "provider", providerID, "err", err)
 	}
 }
 
 // clearProviderError 成功调用后清除错误状态（连同上一次的错误说明与时间）
 func (s *aiServiceImpl) clearProviderError(ctx context.Context, providerID int64) {
-	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, "active", ""); err != nil {
+	if err := s.providerRepo.UpdateStatus(context.WithoutCancel(ctx), providerID, database.AIProviderStatusActive, ""); err != nil {
 		log.Warn("清除 Provider 错误状态失败", "provider", providerID, "err", err)
 	}
 }

@@ -12,10 +12,15 @@ import (
 // evidenceReminderMarker 取证提示的固定前缀（测试据此识别）
 const evidenceReminderMarker = "[系统提示] 你还没有调用任何工具取证"
 
-// evidenceReminder 第 1 轮零 tool call 时追加的提示（用户 2026-10-12 裁定 ③）
-// 只提醒、不禁止：模型给出理由后仍可直接收尾
-const evidenceReminder = evidenceReminderMarker + "。请先调用工具收集证据（事件、Pod / 节点状态、日志、指标等），" +
-	"再基于证据给出结论。若确实无需取证，请说明原因后直接输出最终报告。"
+// evidenceReminder 第 1 轮零 tool call 时追加的提示。只提醒、不禁止：模型给出理由后仍可收尾。
+// 有交报告的工具时叫它用这个工具交（只输出文字算没交报告），与系统提示词、剩余轮次提示一致
+func evidenceReminder(finish *llm.ToolDefinition) string {
+	head := evidenceReminderMarker + "。请先调用工具收集证据（事件、Pod / 节点状态、日志、指标等），再基于证据给出结论。"
+	if finish != nil {
+		return head + fmt.Sprintf("若确实无需取证，请说明原因后调用 %s 交报告。", finish.Name)
+	}
+	return head + "若确实无需取证，请说明原因后直接输出最终报告。"
+}
 
 // toolExecFunc 执行一次工具调用
 type toolExecFunc func(ctx context.Context, tc *llm.ToolCall) (string, error)
@@ -89,7 +94,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 				if text != "" {
 					messages = append(messages, llm.Message{Role: "assistant", Content: text, ProviderTurn: providerTurn})
 				}
-				messages = append(messages, llm.Message{Role: "user", Content: evidenceReminder})
+				messages = append(messages, llm.Message{Role: "user", Content: evidenceReminder(p.Finish)})
 				continue
 			}
 			out.Response = text

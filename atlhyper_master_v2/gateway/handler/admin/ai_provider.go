@@ -235,7 +235,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		Model:       req.Model,
 		BaseURL:     req.BaseURL,
 		Description: req.Description,
-		Status:      "unknown",
+		Status:      database.AIProviderStatusUnknown,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
