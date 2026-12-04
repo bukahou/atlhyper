@@ -7,14 +7,13 @@
 import type { ActionPlan } from "@/api/plans";
 import { useI18n } from "@/i18n/context";
 import { formatBytes } from "@/lib/format";
+import { coresFromMilli } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Tag, type Tone } from "@/ui/primitives/basic";
 
 type Impact = NonNullable<ActionPlan["impact"]>;
 
 const FITS_TONE: Record<Impact["fits"], Tone> = { yes: "ok", no: "crit", unknown: "" };
-
-const cpuText = (milli: number) => (milli % 1000 === 0 ? `${milli / 1000}` : `${milli}m`);
 
 export function PlanImpact({ impact }: { impact: Impact }) {
   const { t } = useI18n();
@@ -32,10 +31,10 @@ export function PlanImpact({ impact }: { impact: Impact }) {
         <span>{moves.join(s.sep) || s.nothing}</span>
       </p>
       <p className="xs mut2">
-        {fill(s.podRequest, { cpu: cpuText(impact.podCpuMilli), memory: formatBytes(impact.podMemoryBytes, 0) })}
+        {fill(s.podRequest, { cpu: coresFromMilli(impact.podCpuMilli), memory: formatBytes(impact.podMemoryBytes, 0) })}
         {impact.room.length > 0 &&
           ` ${s.roomLead}${impact.room
-            .map((r) => fill(s.room, { node: r.node, cpu: cpuText(r.cpuFreeMilli), memory: formatBytes(r.memoryFreeBytes, 0), n: r.fits < 0 ? s.unlimited : r.fits }))
+            .map((r) => fill(s.room, { node: r.node, cpu: coresFromMilli(r.cpuFreeMilli), memory: formatBytes(r.memoryFreeBytes, 0), n: r.fits < 0 ? s.unlimited : r.fits }))
             .join(s.sep)}`}
       </p>
       {impact.short.length > 0 && <p className="xs">{fill(s.short, { nodes: impact.short.join(s.sep) })}</p>}

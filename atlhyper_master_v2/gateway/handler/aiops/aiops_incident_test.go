@@ -188,6 +188,40 @@ func TestIncidentDetail_OperatorsByLevel(t *testing.T) {
 	}
 }
 
+// 处理人是不是看的人自己（页面据此不再显示「我来处理」）：详情与列表都按请求的人填
+func TestIncidentDetail_OwnerMine(t *testing.T) {
+	inc := closedWorkloadIncident()
+	inc.Owner = &aiops.IncidentOwner{UserID: 7, Name: "alice"}
+	detail := &aiops.IncidentDetail{Incident: inc}
+	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detail: detail, incidents: []*aiops.Incident{&inc}})
+	serve := func(user int64, path string, handle http.HandlerFunc, pattern string) string {
+		mux := http.NewServeMux()
+		mux.HandleFunc(pattern, handle)
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: user, Username: "u", Level: middleware.RoleOperator}))
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+	for _, c := range []struct {
+		path, pattern string
+		handle        http.HandlerFunc
+	}{
+		{"/api/v2/aiops/incidents/inc-1", "GET /api/v2/aiops/incidents/{id}", h.Detail},
+		{"/api/v2/aiops/incidents?cluster_id=c1", "GET /api/v2/aiops/incidents", h.List},
+	} {
+		if body := serve(7, c.path, c.handle, c.pattern); !strings.Contains(body, `"mine":true`) {
+			t.Errorf("%s 处理人自己看：%s", c.path, body)
+		}
+		if body := serve(8, c.path, c.handle, c.pattern); !strings.Contains(body, `"mine":false`) {
+			t.Errorf("%s 别人看：%s", c.path, body)
+		}
+	}
+	if inc.Owner.Mine || detail.Owner.Mine {
+		t.Error("不应改查询给的原对象")
+	}
+}
+
 // 0 级可调的接口出错时不把内部错误原文（库路径、SQL 等）返回给看的人
 func TestIncidentDetail_InternalErrorNotLeaked(t *testing.T) {
 	h := NewAIOpsIncidentHandler(&stubIncidentQuery{detailErr: errors.New("sqlite: no such column: secret_col in /var/lib/atlhyper/db")})

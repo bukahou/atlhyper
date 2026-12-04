@@ -69,3 +69,27 @@ func TestIncidentDetailWithoutOperators_Plans(t *testing.T) {
 		t.Error("不应改原对象")
 	}
 }
+
+// 处理人是不是这次请求的人：按请求填进副本（不改原对象）；去掉操作人时这一项保留（只说「是不是你」，不带别人的名字）
+func TestIncidentForViewer(t *testing.T) {
+	src := &Incident{ID: "inc-1", Owner: &IncidentOwner{UserID: 7, Name: "alice"}}
+	if got := src.ForViewer(7); got.Owner == nil || !got.Owner.Mine || got.Owner.Name != "alice" {
+		t.Errorf("处理人是自己：%+v", got.Owner)
+	}
+	if got := src.ForViewer(8); got.Owner.Mine {
+		t.Errorf("处理人是别人：%+v", got.Owner)
+	}
+	if src.Owner.Mine {
+		t.Error("不应改原对象（可能来自共享缓存）")
+	}
+	if got := src.ForViewer(7).WithoutOperators(); !got.Owner.Mine || got.Owner.Name != "" {
+		t.Errorf("去掉操作人后仍知道是不是自己：%+v", got.Owner)
+	}
+	if (&Incident{ID: "inc-2"}).ForViewer(7).Owner != nil {
+		t.Error("没人认领仍为 null")
+	}
+	d := &IncidentDetail{Incident: *src}
+	if got := d.ForViewer(7); !got.Owner.Mine || d.Owner.Mine {
+		t.Errorf("详情：%+v（原对象 %+v）", got.Owner, d.Owner)
+	}
+}

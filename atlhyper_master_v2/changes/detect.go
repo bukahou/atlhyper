@@ -52,7 +52,8 @@ func diffStates(prev, curr snapshotState) []change {
 		if !ok {
 			continue
 		}
-		if before.template != now.template {
+		envFromChanged := prev.envFromSeen && curr.envFromSeen && before.envFrom != now.envFrom
+		if before.template != now.template || envFromChanged {
 			out = append(out, change{kind: KindRollout, entityKey: key, detail: rolloutDetail(before, now)})
 		}
 		if now.scalable && before.replicas != now.replicas {
@@ -144,6 +145,11 @@ func rolloutDetail(before, now workloadState) map[string]any {
 	}
 	if before.envCount != now.envCount {
 		detail["envCount"] = intChange{int64(before.envCount), int64(now.envCount)}
+	} else if before.envs != now.envs {
+		detail["envChanged"] = true // 个数没变、值或名字改了（值不进记录）
+	}
+	if before.restartedAt != now.restartedAt && now.restartedAt != "" {
+		detail["restarted"] = true
 	}
 	return detail
 }

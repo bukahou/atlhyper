@@ -222,3 +222,47 @@ func TestRecorder_WriteFailureDoesNotRepeat(t *testing.T) {
 		t.Errorf("不该重复记录：%+v", repo.events)
 	}
 }
+
+// Agent 升级后第一次报 envFrom：模板的样子（签名）跟着变了，但 K8s 里没有发布，不能记成发布；
+// 之后两份都报了 envFrom，再改 envFrom 才算发布
+func TestRecorder_EnvFromFirstReportedIsNotARollout(t *testing.T) {
+	plain := deployment("checkout", "checkout:v1", 3)
+	withFrom := func(names ...string) cluster.Deployment {
+		d := deployment("checkout", "checkout:v1", 3)
+		for _, n := range names {
+			d.Template.Containers[0].EnvFrom = append(d.Template.Containers[0].EnvFrom, cluster.EnvFromSource{Kind: cluster.EnvFromConfigMap, Name: n})
+		}
+		return d
+	}
+	rounds := feed(t,
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{plain}},                              // 旧 Agent：不报 envFrom
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{withFrom("checkout-env")}},           // 新 Agent 第一次报
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{withFrom("checkout-env")}},           // 没变
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{withFrom("checkout-env", "shared")}}, // 真改了 envFrom
+	)
+	expectRound(t, rounds[1])
+	expectRound(t, rounds[2])
+	if len(rounds[3]) != 1 || rounds[3][0][:len("rollout shop/deployment/checkout")] != "rollout shop/deployment/checkout" {
+		t.Errorf("改了 envFrom 要记一次发布：%v", rounds[3])
+	}
+}
+
+// 镜像、资源、环境变量个数都没变的发布也说清改了什么：滚动重启（restartedAt 注解变了）、环境变量的值改了（个数没变；值不进记录）
+func TestRecorder_RolloutDetailRestartAndEnvValues(t *testing.T) {
+	before := deployment("checkout", "checkout:v1", 3)
+	before.Template.Annotations = map[string]string{"kubectl.kubernetes.io/restartedAt": "2026-12-04T00:00:00Z"}
+	before.Template.Containers[0].Envs = []cluster.EnvVar{{Name: "A", Value: "1"}}
+	restarted := deployment("checkout", "checkout:v1", 3)
+	restarted.Template.Annotations = map[string]string{"kubectl.kubernetes.io/restartedAt": "2026-12-04T00:53:00Z"}
+	restarted.Template.Containers[0].Envs = []cluster.EnvVar{{Name: "A", Value: "1"}}
+	envValue := deployment("checkout", "checkout:v1", 3)
+	envValue.Template.Annotations = restarted.Template.Annotations
+	envValue.Template.Containers[0].Envs = []cluster.EnvVar{{Name: "A", Value: "2"}}
+	rounds := feed(t,
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{before}},
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{restarted}},
+		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{envValue}},
+	)
+	expectRound(t, rounds[1], `rollout shop/deployment/checkout {"restarted":true}`)
+	expectRound(t, rounds[2], `rollout shop/deployment/checkout {"envChanged":true}`)
+}

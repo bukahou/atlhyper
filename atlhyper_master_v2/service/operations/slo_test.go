@@ -45,7 +45,7 @@ func (m *mockSLORepo) GetAllRouteMappings(ctx context.Context, clusterID string)
 func (m *mockSLORepo) GetAllDomains(ctx context.Context, clusterID string) ([]string, error) {
 	return nil, nil
 }
-func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, serviceKey string) error {
+func (m *mockSLORepo) DeleteRouteMapping(ctx context.Context, clusterID, domain, pathPrefix string) error {
 	return nil
 }
 

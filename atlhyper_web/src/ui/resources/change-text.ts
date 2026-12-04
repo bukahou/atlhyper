@@ -23,9 +23,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
   switch (item.kind) {
     case "rollout":
       title = c.rollout;
+      if (d.restarted) sub.push(c.restarted);
       for (const img of d.images ?? []) sub.push(fill(c.image, { container: img.container, from: img.from, to: img.to }));
       if (d.resourcesChanged) sub.push(c.resources);
       if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
+      if (d.envChanged) sub.push(c.envChanged);
+      // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
+      if (sub.length === 0) sub.push(c.otherSettings);
       break;
     case "scale":
       title = d.replicas ? fill(c.scale, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;

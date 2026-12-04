@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -31,7 +33,8 @@ type queryTracesParams struct {
 	Service       string  `json:"service,omitempty" jsonschema:"服务名"`
 	Operation     string  `json:"operation,omitempty" jsonschema:"操作名，如 GET /api/v1/users"`
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
-	StatusCode    string  `json:"status_code,omitempty" jsonschema:"HTTP 状态码，如 500"`
+	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
+	StatusClass   string  `json:"status_class,omitempty" jsonschema:"一类 HTTP 状态码，如 5xx（所有服务端错误）、4xx；与 status_code 只给一个"`
 	Since         string  `json:"since,omitempty" jsonschema:"时间范围，如 5m、1h、24h（不填为 1h）"`
 }
 
@@ -50,19 +53,27 @@ type querySLOParams struct {
 
 func observeTools(d Deps) []*toolkit.Tool {
 	since := func(s *jsonschema.Schema) { s.Properties["since"].Pattern = sincePattern }
+	statusClasses := make([]any, 0, len(command.TraceStatusClasses))
+	for c := range command.TraceStatusClasses {
+		statusClasses = append(statusClasses, c)
+	}
+	slices.SortFunc(statusClasses, func(a, b any) int { return strings.Compare(a.(string), b.(string)) })
 	return []*toolkit.Tool{
 		toolkit.MustDefine(toolkit.Spec[queryTracesParams]{
 			Name: "query_traces",
 			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
-			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
+			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
 				"服务之间的调用、慢请求、报错的请求用它查。", maxTraces),
 			Permission: toolkit.PermTracesRead,
-			Refine:     since,
+			Refine: func(s *jsonschema.Schema) {
+				since(s)
+				s.Properties["status_class"].Enum = statusClasses
+			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
 				query := command.QueryTracesParams{
 					SubAction: command.TraceListTraces, Limit: maxTraces,
 					TimeWindow: command.TimeWindow{Since: orDefaultString(p.Since, defaultSince)},
-					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, MinDurationMs: p.MinDurationMs,
+					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)

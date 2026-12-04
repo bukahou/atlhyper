@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
@@ -101,6 +102,8 @@ func (h *ClusterRegistryHandler) Register(w http.ResponseWriter, r *http.Request
 		h.writeOpsError(w, "登记集群失败", err)
 		return
 	}
+	// 集群 ID 在请求体里、不在路径上：交给审计当对象（与修改、注销时路径上的 {clusterId} 同一种写法）
+	middleware.RecordAuditTarget(r.Context(), "", req.ClusterID)
 
 	handler.WriteJSON(w, http.StatusCreated, h.withCurrentRow(r.Context(), "已登记", req.ClusterID))
 }

@@ -20,6 +20,7 @@ type fakeFlow struct {
 	to       int64
 	note     string
 	released bool
+	except   int64
 }
 
 func (f *fakeFlow) owner(id int64) *aiops.IncidentOwner {
@@ -36,8 +37,9 @@ func (f *fakeFlow) Release(context.Context, string, int64) error {
 	f.released = true
 	return f.err
 }
-func (f *fakeFlow) Assignable(context.Context) ([]incidentflow.Assignee, error) {
-	return []incidentflow.Assignee{{ID: 3, Name: "alice"}}, f.err
+func (f *fakeFlow) Assignable(_ context.Context, except int64) ([]incidentflow.Assignee, error) {
+	f.except = except
+	return []incidentflow.Assignee{{ID: 4, Name: "bob"}}, f.err
 }
 
 func TestIncidentOwner_Responses(t *testing.T) {
@@ -62,11 +64,17 @@ func TestIncidentOwner_Responses(t *testing.T) {
 		t.Fatalf("认领：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodPost, "/api/v2/aiops/incidents/{id}/claim", http.StatusOK, rec.Body.Bytes())
+	if !strings.Contains(rec.Body.String(), `"mine":true`) {
+		t.Errorf("认领后处理人是自己：%s", rec.Body)
+	}
 	if rec := serve(f, http.MethodPost, "/api/v2/aiops/incidents/inc-1/handoff", `{"toUserId": 4, "note": "我去开会"}`, true); rec.Code != http.StatusOK || f.to != 4 || f.note != "我去开会" {
 		t.Errorf("转交：%d %s", rec.Code, rec.Body)
 	}
 	rec = serve(f, http.MethodGet, "/api/v2/users/assignable", "", true)
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/users/assignable", http.StatusOK, rec.Body.Bytes())
+	if f.except != 3 {
+		t.Errorf("能接手的人要去掉请求的人自己：except = %d", f.except)
+	}
 	for name, c := range map[string]struct {
 		f      *fakeFlow
 		path   string

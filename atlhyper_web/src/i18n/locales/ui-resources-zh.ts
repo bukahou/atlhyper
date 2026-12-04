@@ -269,6 +269,10 @@ export const resourcesZh = {
     image: "{container} 的镜像从 {from} 换成 {to}",
     resources: "改了资源申请或上限",
     env: "环境变量从 {from} 个变成 {to} 个",
+    envChanged: "改了环境变量（个数没变）",
+    restarted: "滚动重启",
+    // 发布里镜像、资源、环境变量与重启都没认出来时（包括更早记下的）
+    otherSettings: "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
     scale: "副本数从 {from} 调到 {to}",
     config_changed: "内容改了",
     cronjob_started: "起了一个 Job：{job}",

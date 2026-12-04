@@ -42,6 +42,7 @@ func (h *NotifyHandler) CreateReceiver(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, "创建接收人失败", err)
 		return
 	}
+	recordCreatedID(r.Context(), id)
 	writeNotifyData(w, http.StatusCreated, "已创建", h.currentReceiver(r.Context(), id))
 }
 

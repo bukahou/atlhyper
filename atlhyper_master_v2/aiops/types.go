@@ -544,6 +544,8 @@ type IncidentOwner struct {
 	UserID    int64     `json:"userId"`
 	Name      string    `json:"name"`
 	ClaimedAt time.Time `json:"claimedAt"`
+	// Mine 处理人是不是这次请求的人（网关按请求填，不存库）
+	Mine bool `json:"mine"`
 }
 
 // IncidentLinkRef 关联另一端的事件摘要

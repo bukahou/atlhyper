@@ -35,6 +35,7 @@ import { Btn, MeterValue, Skeleton } from "@/ui/primitives/basic";
 import { AiLine, Card, CardBody, Field, Note } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { Locked, LockedAction } from "@/ui/states/Locked";
+import { useLockText } from "@/ui/hooks/useLockText";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 type Unit = Profile["total"]["unit"];
@@ -79,6 +80,7 @@ export function ServiceProfiles({
   const { clusterId } = useCurrentCluster();
   const svc = { clusterId, namespace, service };
   const canRead = can("profiles.read");
+  const lockText = useLockText("profiles.read", "see");
   const targets = useQuery(profileTargetsQuery(svc));
   const list = useQuery(profileListQuery(svc, canRead));
   const [picked, setPicked] = useState<string | null>(null);
@@ -126,7 +128,9 @@ export function ServiceProfiles({
           )
         }
       >
-        {!canRead ? null : list.isError ? (
+        {!canRead ? (
+          <span>{fill(p.lockedLine, { lock: lockText.title })}</span>
+        ) : list.isError ? (
           <span>{t.ui.states.loadFailed}</span>
         ) : items.length > 0 ? (
           <b>{noteText(items.find((x) => x.id === current) ?? items[0])}</b>

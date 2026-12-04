@@ -47,6 +47,15 @@ var figurePermissions = map[string]string{
 	"slo.error_rate": toolkit.PermSLORead,
 }
 
+// figureMetricNames 曲线交回给模型时的叫法：能直接写进回答正文（metric 是参数的内部写法，正文里不写）
+var figureMetricNames = map[string]string{
+	"node.memory":    "内存使用率",
+	"node.cpu":       "CPU 使用率",
+	"service.p95":    "P95 延迟",
+	"pod.memory":     "内存",
+	"slo.error_rate": "错误率",
+}
+
 // figureWindow 曲线画多长（与快照里每分钟一点的预聚合同样长）
 const figureWindow = time.Hour
 
@@ -104,7 +113,7 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 				if err != nil {
 					return "", err
 				}
-				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了 %s 的 %s 曲线（%d 个点）", s.Entity.Name, p.Metric, len(s.Points)), model.Figure{Kind: model.FigureKindSeries, Series: s})
+				return toolkit.WithFigure(fmt.Sprintf("已在回答里放了 %s 最近 1 小时的%s曲线（%d 个点）", s.Entity.Name, figureMetricNames[p.Metric], len(s.Points)), model.Figure{Kind: model.FigureKindSeries, Series: s})
 			case model.FigureKindTrace:
 				if p.TraceID == "" {
 					return "", fmt.Errorf("%w：kind = trace 要给 trace_id", toolkit.ErrInvalidParams)
@@ -128,6 +137,9 @@ func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReade
 	if metric == "" || entityKey == "" {
 		return nil, fmt.Errorf("%w：kind = series 要给 metric 与 entity_key", toolkit.ErrInvalidParams)
 	}
+	if _, ok := figureMetricNames[metric]; !ok {
+		return nil, fmt.Errorf("%w：不认识的 metric %q", toolkit.ErrInvalidParams, metric)
+	}
 	ns, typ, name := aiops.SplitEntityKey(entityKey)
 	out := &model.FigureSeries{Metric: metric, Entity: model.ChainEntity{Key: entityKey, Kind: typ, Namespace: ns, Name: name}, Points: []model.FigurePoint{}}
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
@@ -147,7 +159,7 @@ func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReade
 			}
 		}
 		if len(out.Points) == 0 {
-			return nil, fmt.Errorf("最近 1 小时没有 %s 的内存数据（没采到 kubelet 统计）", entityKey)
+			return nil, fmt.Errorf("最近 1 小时没有 %s 的内存数据（没采到 kubelet 统计）", name)
 		}
 		return out, nil
 	}
@@ -199,7 +211,7 @@ func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReade
 		out.Points = weightedErrorRate(snap.OTel.SLOTimeSeries, backends)
 	}
 	if len(out.Points) == 0 {
-		return nil, fmt.Errorf("快照里没有 %s 的 %s（最近 1 小时）", entityKey, metric)
+		return nil, fmt.Errorf("最近 1 小时没有 %s 的%s数据", out.Entity.Name, figureMetricNames[metric])
 	}
 	return out, nil
 }

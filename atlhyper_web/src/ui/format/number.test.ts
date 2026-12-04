@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactNumber, grouped, msText, rpsText } from "./number";
+import { compactNumber, coresFromMilli, grouped, msText, rpsText } from "./number";
 
 describe("数字写法", () => {
   it("大数用 K / M / B，保留一位小数，去掉多余的 0", () => {
@@ -29,5 +29,17 @@ describe("msText / rpsText", () => {
     expect(rpsText(1240, "{n}/秒")).toBe("1.2K/秒");
     expect(rpsText(0.0054, "{n}/秒")).toBe("<0.1/秒");
     expect(rpsText(0, "{n}/秒")).toBe("0/秒");
+  });
+});
+
+describe("coresFromMilli", () => {
+  it("毫核换成核数（文案里的单位是「核」，不再写成 10m 核）", () => {
+    expect(coresFromMilli(10)).toBe("0.01");
+    expect(coresFromMilli(5)).toBe("0.005");
+    expect(coresFromMilli(250)).toBe("0.25");
+    expect(coresFromMilli(1000)).toBe("1");
+    expect(coresFromMilli(8825)).toBe("8.83");
+    expect(coresFromMilli(1500)).toBe("1.5");
+    expect(coresFromMilli(0)).toBe("0");
   });
 });

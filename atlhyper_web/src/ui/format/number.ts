@@ -34,3 +34,9 @@ export function rpsText(rps: number, perSec: string): string {
   const n = rps > 0 && rps < 0.05 ? "<0.1" : rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
   return perSec.replace("{n}", n);
 }
+
+/** 毫核 → 核数（文案里带「核」）：不到 1 核保留三位，否则两位，去掉多余的 0 */
+export function coresFromMilli(milli: number): string {
+  const cores = milli < 1000 ? Math.round(milli) / 1000 : Math.round(milli / 10) / 100;
+  return String(cores);
+}

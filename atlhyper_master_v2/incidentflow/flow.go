@@ -30,8 +30,8 @@ type Owners interface {
 	Claim(ctx context.Context, incidentID string, userID int64) (*aiops.IncidentOwner, error)
 	Handoff(ctx context.Context, incidentID string, actorID, toUserID int64, note string) (*aiops.IncidentOwner, error)
 	Release(ctx context.Context, incidentID string, actorID int64) error
-	// Assignable 能接手事件的人（id 与显示名）
-	Assignable(ctx context.Context) ([]Assignee, error)
+	// Assignable 能接手事件的人（id 与显示名），不含 except（转交的人自己；0 = 不去掉谁）
+	Assignable(ctx context.Context, except int64) ([]Assignee, error)
 }
 
 // Assignee 能接手事件的一个人
@@ -132,14 +132,14 @@ func (s *Service) Release(ctx context.Context, incidentID string, actorID int64)
 }
 
 // Assignable 见 Owners
-func (s *Service) Assignable(ctx context.Context) ([]Assignee, error) {
+func (s *Service) Assignable(ctx context.Context, except int64) ([]Assignee, error) {
 	users, err := s.users.ListHumans(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := []Assignee{}
 	for _, u := range users {
-		if u.Status == 1 && s.canManage(u.Role) {
+		if u.Status == 1 && s.canManage(u.Role) && u.ID != except {
 			out = append(out, Assignee{ID: u.ID, Name: displayName(u)})
 		}
 	}

@@ -6,6 +6,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -206,15 +207,26 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.
 		for _, e := range c.Envs {
 			envs = append(envs, model.DetailEnv{Name: e.Name, Value: e.Value, ValueFrom: e.ValueFrom})
 		}
-		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
-			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs})
-		wl.EnvCount += len(c.Envs)
 		for _, e := range c.Envs {
 			// Agent 把引用写成「configmap:<名字>」
 			if cm, ok := strings.CutPrefix(e.ValueFrom, "configmap:"); ok {
 				cms[cm] = true
 			}
 		}
+		// envFrom 整份引用的 ConfigMap：每个键（加上前缀）一个环境变量，值来自它（键取快照里的 ConfigMap；找不到时只记来源）。
+		// Secret 的键名只给能看 Secret 的人，这里不展开
+		for _, src := range c.EnvFrom {
+			if src.Kind != cluster.EnvFromConfigMap {
+				continue
+			}
+			cms[src.Name] = true
+			for _, key := range configMapKeys(snap, ns, src.Name) {
+				envs = append(envs, model.DetailEnv{Name: src.Prefix + key, ValueFrom: "configmap:" + src.Name})
+			}
+		}
+		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
+			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs})
+		wl.EnvCount += len(envs)
 	}
 	for _, v := range tpl.Volumes {
 		if v.Type == "ConfigMap" && v.Source != "" {
@@ -235,6 +247,18 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.
 		refs["Pod/"+p.Summary.Name] = true
 	}
 	return wl, refs
+}
+
+// configMapKeys 快照里这个 ConfigMap 的键（按名字排）；找不到时为 nil
+func configMapKeys(snap *cluster.ClusterSnapshot, ns, name string) []string {
+	for i := range snap.ConfigMaps {
+		if c := &snap.ConfigMaps[i]; c.Namespace == ns && c.Name == name {
+			keys := slices.Clone(c.DataKeys)
+			sort.Strings(keys)
+			return keys
+		}
+	}
+	return nil
 }
 
 // eventsAbout 涉及这些对象的事件，新的在前

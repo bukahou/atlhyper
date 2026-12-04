@@ -12,6 +12,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 // =============================================================================
@@ -2605,5 +2607,18 @@ func TestConvertReplicaSet_RevisionAndImage(t *testing.T) {
 	got := ConvertReplicaSet(rs)
 	if got.Revision != "12" || got.Image != "api:v12" {
 		t.Errorf("%+v", got)
+	}
+}
+
+// 用 envFrom 整份引用的 ConfigMap / Secret 也采下来（名字与前缀；键由 Master 按快照里的 ConfigMap 展开）
+func TestConvertContainerDetail_EnvFrom(t *testing.T) {
+	c := &corev1.Container{Name: "app", EnvFrom: []corev1.EnvFromSource{
+		{ConfigMapRef: &corev1.ConfigMapEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "app-config"}}},
+		{Prefix: "DB_", SecretRef: &corev1.SecretEnvSource{LocalObjectReference: corev1.LocalObjectReference{Name: "app-secret"}}},
+	}}
+	got := convertContainerDetail(c).EnvFrom
+	want := []cluster.EnvFromSource{{Kind: cluster.EnvFromConfigMap, Name: "app-config"}, {Kind: cluster.EnvFromSecret, Name: "app-secret", Prefix: "DB_"}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Errorf("envFrom：%+v", got)
 	}
 }

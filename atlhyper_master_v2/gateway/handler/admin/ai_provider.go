@@ -246,6 +246,7 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	provider.APIKey = plainKey
+	recordCreatedID(r.Context(), provider.ID)
 
 	handler.WriteJSON(w, http.StatusCreated, toProviderResponse(provider))
 }

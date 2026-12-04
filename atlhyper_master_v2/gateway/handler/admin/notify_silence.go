@@ -44,6 +44,7 @@ func (h *NotifyHandler) CreateSilence(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, "创建静默失败", err)
 		return
 	}
+	recordCreatedID(r.Context(), id)
 	writeNotifyData(w, http.StatusCreated, "已创建", h.currentSilence(r.Context(), id))
 }
 

@@ -44,8 +44,12 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		if limit == 0 {
 			limit = 50
 		}
+		status := p.StatusCode
+		if p.StatusClass != "" { // 与 StatusCode 二选一（Validate 已核对）
+			status = p.StatusClass
+		}
 		return s.traceQueryRepo.ListTraces(ctx, p.Service, p.Operation, p.MinDurationMs, limit,
-			p.SinceOr(5*time.Minute), p.Sort, start, end, p.StatusCode, p.Method)
+			p.SinceOr(5*time.Minute), p.Sort, start, end, status, p.Method)
 
 	case command.TraceListServices:
 		return s.traceQueryRepo.ListServices(ctx, p.SinceOr(15*time.Minute), start, end)

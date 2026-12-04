@@ -347,3 +347,31 @@ func TestCall_HistoryOfSameUse(t *testing.T) {
 		t.Errorf("平时：%+v", c.Usual)
 	}
 }
+
+// 并行问模型（几段时间重叠）时，「等模型」按墙上时间算：重叠的那段只算一次，不会比整次调用还长
+func TestBuildCall_WaitingModelIsWallClock(t *testing.T) {
+	agent := span("a", "", apm.GenAIOpInvokeAgent, "invoke_agent x", 0, 6750)
+	c1 := span("c1", "a", apm.GenAIOpChat, "chat m", 0, 6700)
+	c2 := span("c2", "a", apm.GenAIOpChat, "chat m", 50, 6700)
+	c3 := span("c3", "a", apm.GenAIOpChat, "chat m", 100, 100) // 落在前两段里面
+	cs := &apm.GenAICallSpans{TraceID: "tr", Service: "svc", Namespace: "ns", Spans: []apm.GenAISpan{agent, c1, c2, c3}}
+	c, err := BuildCall(cs, "a", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DurationMs != 6750 || c.WaitingModelMs != 6750 {
+		t.Errorf("耗时 %v、等模型 %v：重叠的段只算一次", c.DurationMs, c.WaitingModelMs)
+	}
+	if c.WaitingModelMs > c.DurationMs {
+		t.Errorf("等模型 %v 不能比整次调用 %v 长", c.WaitingModelMs, c.DurationMs)
+	}
+	// 两段之间有空当时，空当不算
+	gap := &apm.GenAICallSpans{TraceID: "tr", Service: "svc", Namespace: "ns", Spans: []apm.GenAISpan{
+		span("a", "", apm.GenAIOpInvokeAgent, "invoke_agent x", 0, 5000),
+		span("c1", "a", apm.GenAIOpChat, "chat m", 0, 1000),
+		span("c2", "a", apm.GenAIOpChat, "chat m", 3000, 1500),
+	}}
+	if c, err := BuildCall(gap, "a", nil); err != nil || c.WaitingModelMs != 2500 {
+		t.Errorf("有空当：%v %v", c, err)
+	}
+}
