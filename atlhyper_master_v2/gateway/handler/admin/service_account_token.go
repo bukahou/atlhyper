@@ -92,6 +92,7 @@ func (h *ServiceAccountHandler) Create(w http.ResponseWriter, r *http.Request) {
 		writeServiceAccountError(w, "新建服务账号失败", err)
 		return
 	}
+	recordCreatedID(r.Context(), id)
 	handler.WriteJSON(w, http.StatusCreated, h.withCurrentRow(r.Context(), "已新建", id))
 }
 

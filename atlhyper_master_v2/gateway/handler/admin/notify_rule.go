@@ -35,6 +35,7 @@ func (h *NotifyHandler) CreateRule(w http.ResponseWriter, r *http.Request) {
 		h.writeError(w, "创建路由规则失败", err)
 		return
 	}
+	recordCreatedID(r.Context(), id)
 	writeNotifyData(w, http.StatusCreated, "已创建", h.currentRule(r.Context(), id))
 }
 
