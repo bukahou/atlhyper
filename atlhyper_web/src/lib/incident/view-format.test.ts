@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
+import { podReasonsZh } from "@/i18n/locales/pod-reasons";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import {
   evidenceTone,
@@ -35,13 +36,30 @@ describe("signalReasonText", () => {
   });
 
   it("告警条件的取值是指标键，换成指标名；没有对应的名字时原样", () => {
-    expect(signalReasonText("alert_condition", "pod.memory_limit_pct", { "pod.memory_limit_pct": "内存占上限的比例" })).toBe("内存占上限的比例");
+    expect(signalReasonText("alert_condition", "pod.memory_limit_pct", { conditionMetrics: { "pod.memory_limit_pct": "内存占上限的比例" } })).toBe("内存占上限的比例");
     expect(signalReasonText("alert_condition", "pod.new_metric", {})).toBe("pod.new_metric");
   });
 
   it("其余信号原样；空串仍是空串", () => {
     expect(signalReasonText("container_crash", "OOMKilled")).toBe("OOMKilled");
     expect(signalReasonText("workload_unavailable", "")).toBe("");
+  });
+
+  it("容器异常的原因与 K8s 事件的原因写成话（与资源页同一份），没列到的原样", () => {
+    const texts = { podReasons: podReasonsZh, eventReasons: { BackOff: "等待重启（退避）" } };
+    expect(signalReasonText("container_crash", "CrashLoopBackOff", texts)).toBe("反复被终止");
+    expect(signalReasonText("container_crash", "OOMKilled", texts)).toBe("内存超限被终止");
+    expect(signalReasonText("k8s_event", "BackOff", texts)).toBe("等待重启（退避）");
+    expect(signalReasonText("k8s_event", "SomethingNew", texts)).toBe("SomethingNew");
+    // 别的信号不拿这两张表翻
+    expect(signalReasonText("workload_unavailable", "67", texts)).toBe("67%");
+  });
+});
+
+describe("headlineSentence：原因写成话", () => {
+  it("结论里的容器原因不出现 K8s 原值", () => {
+    const verdict: IncidentVerdict = { template: "all_members", affected: 3, total: 3, percent: null, signal: "container_crash", reason: "CrashLoopBackOff", memberNoun: "pod" };
+    expect(headlineSentence({ verdict, subjectTypeLabel: "Deployment", reasonTexts: { podReasons: podReasonsZh } }, zhIncidentDetail)).toBe("3 个 Pod 全部容器异常（反复被终止）。");
   });
 });
 

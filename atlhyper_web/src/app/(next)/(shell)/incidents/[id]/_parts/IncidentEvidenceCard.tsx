@@ -8,6 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { evidenceTone, signalReasonText, fillTemplate } from "@/lib/incident/view-format";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
+import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { Dot, type Tone } from "@/ui/primitives/basic";
 import { Card, Empty } from "@/ui/primitives/layout";
 
@@ -17,6 +18,7 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
   const d = t.aiops.detail;
   const now = useNow(60_000);
+  const reasonTexts = useReasonTexts();
   const total = detail.members.length;
   return (
     <Card title={d.evidenceTitle} className="c7">
@@ -24,13 +26,13 @@ export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
         <Empty>{detail.evidenceStatus === "not_recorded" ? d.evidenceLegacy : d.evidenceNone}</Empty>
       ) : (
         detail.evidence.map((e) => {
-          const reason = signalReasonText(e.signal, e.reason, t.ui.notify.cond.metrics);
+          const reason = signalReasonText(e.signal, e.reason, reasonTexts);
           return (
             <div key={`${e.signal}-${e.reason}`} className="inc">
               <Dot tone={TONE[evidenceTone(e.signal)] ?? ""} />
               <b>
                 {d.signalName[e.signal] ?? e.signal}
-                {reason && <span className="mono"> · {reason}</span>}
+                {reason && <span className={reason === e.reason ? "mono" : undefined} title={e.reason}> · {reason}</span>}
               </b>
               <span>
                 {fillTemplate(d.evidenceAffected, { affected: e.affectedMembers, total })} · {fillTemplate(d.evidenceFirstSeen, { time: shortDateTime(e.firstSeen, now) })} ·{" "}

@@ -29,11 +29,13 @@ import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
+import { useReasonTexts } from "@/ui/incidents/reason-texts";
 
 export default function IncidentDetailPage() {
   const { t } = useI18n();
   const s = t.ui.incidents;
   const d = t.aiops.detail;
+  const reasonTexts = useReasonTexts();
   const id = decodeURIComponent(useParams<{ id: string }>().id ?? "");
   const query = useQuery(incidentDetailQuery(id));
   const x = query.data;
@@ -63,7 +65,7 @@ export default function IncidentDetailPage() {
   }
   const live = isActive(x.state);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
-  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, conditionMetrics: t.ui.notify.cond.metrics }, d);
+  const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, reasonTexts }, d);
   return (
     <main className="content">
       <PageHeader
