@@ -30,8 +30,8 @@ var planCodeTexts = map[string]string{
 	model.PlanCodeRolloutDone:       "滚动完成，从这时起盯",
 	model.PlanCodeTooFewRequests:    "判定窗口里请求太少，没法判断，没有改回",
 	model.PlanCodeProfileCaptured:   "抓到了剖析",
-	model.PlanCodeProfileUnreached:  "没抓到剖析：连不上剖析端口或超时",
-	model.PlanCodeNoProfileTarget:   "没抓到剖析：这个服务已经没有能抓的 Pod",
+	model.PlanCodeProfileUnreached:  "连不上剖析端口或超时",
+	model.PlanCodeNoProfileTarget:   "这个服务已经没有能抓的 Pod",
 }
 
 func planCodeText(code string) string {

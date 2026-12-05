@@ -65,6 +65,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 
 // planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
 func planTimelineText(it aiops.IncidentTimelineItem) string {
+	if it.Plan.Change == model.ChangeCaptureProfile {
+		return captureTimelineText(it)
+	}
 	change := "（" + model.PlanChangeLabel(it.Plan.Change) + "）"
 	switch it.Kind {
 	case aiops.TimelinePlanApproved:
@@ -86,6 +89,25 @@ func planTimelineText(it aiops.IncidentTimelineItem) string {
 		return "方案没达标，改回原值也失败了" + change
 	}
 	text := "方案失败" + change
+	if it.Plan.Code != "" {
+		text += "：" + planCodeText(it.Plan.Code)
+	}
+	return text
+}
+
+// captureTimelineText 抓剖析的方案（只读：没有观察、没有达标与改回）
+func captureTimelineText(it aiops.IncidentTimelineItem) string {
+	target := it.Plan.Namespace + "/" + it.Plan.Name
+	switch it.Kind {
+	case aiops.TimelinePlanApproved:
+		if it.Actor == planActorSystem {
+			return "AtlHyper 按白名单自己抓了一次协程剖析（" + target + "）"
+		}
+		return who(it.Actor) + " 批准抓一次协程剖析（" + target + "）"
+	case aiops.TimelinePlanSucceeded:
+		return "抓到了协程剖析（" + target + "）"
+	}
+	text := "没抓到协程剖析（" + target + "）"
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
 	}

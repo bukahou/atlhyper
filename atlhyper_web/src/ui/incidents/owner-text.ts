@@ -32,7 +32,8 @@ export function planTimelineText(
 ): string | null {
   if (!x.plan) return null;
   const key = x.kind === "plan_approved" && x.plan.auto ? "plan_approved_auto" : x.kind;
-  const template = copy[key];
+  // 抓剖析（只读）没有观察、没有达标：有它自己的说法时用它
+  const template = (x.plan.change === "capture_profile" && copy[`${key}_capture`]) || copy[key];
   if (!template) return null;
   return fill(template, { actor: x.actor || someone, change: changes[x.plan.change] ?? x.plan.change, object: `${x.plan.namespace}/${x.plan.name}` });
 }
