@@ -137,8 +137,9 @@ type trend struct {
 	base float64
 }
 
-// trendOf 见 trend 与 model.CapacityParams.JumpMinPct
-func trendOf(history []model.CapacityPoint, live *liveReading, p model.CapacityParams) trend {
+// trendOf 见 trend 与 model.CapacityParams.JumpMinPct。cumulative：用量是累积的（系统盘、存储卷），
+// 今天的最大值与现在的读数差出一次跳变才说明搬走或删掉了数据；内存与申请量的日内高峰本来就比此刻高，不拿现在的读数判跳变
+func trendOf(history []model.CapacityPoint, live *liveReading, p model.CapacityParams, cumulative bool) trend {
 	tr := trend{jumps: []model.CapacityJump{}}
 	n := len(history)
 	if n == 0 {
@@ -173,7 +174,7 @@ func trendOf(history []model.CapacityPoint, live *liveReading, p model.CapacityP
 	tr.segments = append(tr.segments, history[start:])
 	tr.unsettled = lastUp
 
-	if live != nil {
+	if live != nil && cumulative {
 		d := live.pct - history[n-1].Value
 		if big(d) {
 			// 今天的最大值之后，现在的读数又差出一次跳变：往后推从现在起算。降下来的说明那次上跳已经过去；又往上的还看不出来
@@ -213,7 +214,7 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			item.UsedBytes, item.CapacityBytes = live.usedBytes, live.capacityBytes
 		}
 	}
-	tr := trendOf(history, live, p)
+	tr := trendOf(history, live, p, item.Kind == model.CapacityKindNodeDisk || item.Kind == model.CapacityKindVolume)
 	item.Jumps = tr.jumps
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""

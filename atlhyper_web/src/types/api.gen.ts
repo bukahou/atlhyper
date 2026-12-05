@@ -5469,7 +5469,7 @@ export interface components {
             /** Format: int64 */
             memStepBytes: number;
             cpuStepCores: number;
-            /** @description 一次性的跳变：相邻两天（或今天的最大值与现在）至少差这么多个百分点 */
+            /** @description 一次性的跳变：相邻两天（系统盘与存储卷另看今天的最大值与现在）至少差这么多个百分点 */
             jumpMinPct: number;
             /** @description 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变 */
             jumpFactor: number;
@@ -5527,7 +5527,7 @@ export interface components {
             day: string;
             /** @description 百分点，正数是涨、负数是降 */
             deltaPct: number;
-            /** @description 现在的实时读数比今天的最大值差了这么多（今天之内降下来或又涨上去），不是两天之间 */
+            /** @description 现在的实时读数比今天的最大值差了这么多（今天之内降下来或又涨上去，只看系统盘与存储卷），不是两天之间 */
             live: boolean;
         };
         CapacityPoint: {

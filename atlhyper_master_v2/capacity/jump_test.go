@@ -187,3 +187,17 @@ func TestForecasts_NowIsLiveReading(t *testing.T) {
 		t.Errorf("没有实时读数：%+v", d.Item)
 	}
 }
+
+// 内存每天的最大值与此刻的读数本来就差几个百分点（日内的高峰与现在）：不算跳变，往后推仍从每天的最大值起算。
+// 只有存储（系统盘、存储卷）的用量是累积的，今天的最大值与现在差出一大截才说明搬走或删掉了数据
+func TestForecastOf_MemoryLiveBelowDailyMaxIsNotAJump(t *testing.T) {
+	p := model.DefaultCapacityParams()
+	mem := model.CapacityForecast{Key: "node_memory:node-a", Kind: model.CapacityKindNodeMemory, Subject: model.CapacitySubject{Name: "node-a"}}
+	d := forecastOf(mem, days(46.1, 46.3, 46.2, 46.5, 46.4, 46.6, 46.5, 46.7), today, p, &liveReading{pct: 40.2})
+	if len(d.Item.Jumps) != 0 || d.Item.NowPct != 40.2 || d.Item.NowSource != model.CapacityNowLive {
+		t.Errorf("内存：现在取实时读数，但不算跳变：%+v", d.Item)
+	}
+	if len(d.Projection) > 0 && d.Projection[0].Value < 46.5 {
+		t.Errorf("往后推仍从每天的最大值起算：%+v", d.Projection[0])
+	}
+}
