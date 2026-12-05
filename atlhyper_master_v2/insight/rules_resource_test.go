@@ -83,7 +83,7 @@ func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 }
 
 func TestResourceInsight_OtherKindsAndMissing(t *testing.T) {
-	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}, Failed: 1}}}
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}, Failed: 1, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}}}
 	if got, _ := resourceInsight(snap, resourceKey{"job", "ops", "backup"}, nil, time.Now()); got.Headline.Code != CodeResourceJobFailed || got.Tone != model.ToneCrit {
 		t.Errorf("Job 失败：%+v", got)
 	}
@@ -132,7 +132,7 @@ func TestResourceInsight_CronJobAndStatusKinds(t *testing.T) {
 	start := now.Add(-time.Hour)
 	snap := &cluster.ClusterSnapshot{
 		CronJobs:               []cluster.CronJob{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup"}}, {CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "paused"}, Suspend: true}},
-		Jobs:                   []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup-1", OwnerKind: "CronJob", OwnerName: "backup"}, Failed: 2, StartTime: &start}},
+		Jobs:                   []cluster.Job{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "backup-1", OwnerKind: "CronJob", OwnerName: "backup"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}, StartTime: &start}},
 		PersistentVolumeClaims: []cluster.PersistentVolumeClaim{{CommonMeta: model_v3.CommonMeta{Namespace: "ops", Name: "data"}, Phase: "Pending"}},
 	}
 	if got, _ := resourceInsight(snap, resourceKey{"cronjob", "ops", "backup"}, nil, now); got.Headline.Code != CodeResourceCronJobLastFailed || got.Tone != model.ToneCrit {

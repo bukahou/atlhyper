@@ -26,7 +26,7 @@ func TestJobItem_ResultAndDuration(t *testing.T) {
 	if got := JobItem(&cluster.Job{}); got.DurationSeconds != nil {
 		t.Errorf("没开始：%+v", got)
 	}
-	if got := JobItem(&cluster.Job{Failed: 2}); got.Result.Code != model.JobFailed {
+	if got := JobItem(&cluster.Job{Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}); got.Result.Code != model.JobFailed {
 		t.Errorf("失败：%+v", got)
 	}
 }
@@ -40,6 +40,7 @@ func TestCronJobItemsWithJobs_LastRun(t *testing.T) {
 			j.Complete = true
 		} else {
 			j.Failed = 1
+			j.Conditions = []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}
 		}
 		return j
 	}
