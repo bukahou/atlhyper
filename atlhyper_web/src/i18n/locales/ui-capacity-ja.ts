@@ -37,6 +37,15 @@ export const capacityJa: typeof capacityZh = {
     noProjection: "データがまだ足りないか満杯にならないため、実際の値だけを表示します。",
     empty: "この項目にはまだ日ごとのデータがありません。",
     aria: "{name} の日ごとの最大使用量と、今の増え方のままの予測",
+    refresh: "再計算",
+    refreshHint: "最新のデータでこの項目を再計算します（この項目だけ。1 分以内にもう一度押すと同じデータを使います）",
+    refreshed: "最新のデータで再計算しました",
+    refreshFailed: {
+      cluster_offline: "再計算できませんでした：クラスタがオフラインです",
+      upstream_timeout: "再計算できませんでした：Agent の応答待ちがタイムアウトしました。しばらくしてから再試行してください",
+      upstream_unavailable: "再計算できませんでした：日ごとの最大使用量を取得できません",
+      other: "再計算できませんでした",
+    },
   },
   forecasts: {
     title: "いつ使い切るか",

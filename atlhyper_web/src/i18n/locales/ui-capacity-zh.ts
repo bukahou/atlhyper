@@ -35,6 +35,15 @@ export const capacityZh = {
     noProjection: "数据还不够或不会满，只画实际的。",
     empty: "这一项还没有每天的数据。",
     aria: "{name} 每天的最大用量与照现在的涨法往后推",
+    refresh: "重算",
+    refreshHint: "按最新的数据重算这一项（只改这一项；一分钟内再点用同一份数据）",
+    refreshed: "已按最新的数据重算",
+    refreshFailed: {
+      cluster_offline: "重算没做成：集群不在线",
+      upstream_timeout: "重算没做成：等 Agent 超时，稍后再试",
+      upstream_unavailable: "重算没做成：暂时取不到每天的最大用量",
+      other: "重算没做成",
+    } as Record<string, string>,
   },
   forecasts: {
     title: "多久会用完",

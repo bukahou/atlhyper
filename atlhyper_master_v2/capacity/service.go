@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -33,6 +34,8 @@ const (
 	staleDays = 7
 	// dailySince 每次取最近 8 天每天的最大值（ClickHouse 只留 7 天，多一天把跨零点的那天取全）
 	dailySince = 8 * 24 * time.Hour
+	// manualReuse 手动重算时，同一集群经 Agent 取到的每天最大值在这段时间里重复用（限流：每个集群每分钟最多查一次 ClickHouse）
+	manualReuse = time.Minute
 )
 
 // Config 运行参数
@@ -52,6 +55,8 @@ type Service struct {
 	plans    PlanProposer
 	cfg      Config
 	now      func() time.Time
+	// manual 手动重算一项时经 Agent 查询：短缓存 + 合并同时到达的相同查询
+	manual *agentquery.Runner
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -70,7 +75,8 @@ func NewCapacityService(repo database.CapacityResultRepository, cmds CommandRunn
 		cfg.CmdTimeout = 60 * time.Second
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel}
+	return &Service{repo: repo, cmds: cmds, snaps: snaps, clusters: clusters, plans: plans, cfg: cfg, now: time.Now, ctx: ctx, cancel: cancel,
+		manual: agentquery.NewAgentQueryRunner(cmds)}
 }
 
 // Start 启动后等一会儿算第一次，之后每 RefreshEvery 算一次
@@ -181,11 +187,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	for key := range keys {
 		f, hasFresh := fresh[key]
 		prev, hasOld := old[key]
-		item := f.item
-		if !hasFresh {
-			item = prev.Item
-		}
-		history := mergeHistory(prev.History, f.points, today, s.cfg.Params.HistoryDays)
+		item, history := s.merged(f, hasFresh, prev, today)
 		if !hasFresh && complete && (len(history) == 0 || history[len(history)-1].Day < stale) {
 			if err := s.repo.Delete(ctx, clusterID, kindForecast, key); err != nil {
 				return fmt.Errorf("删过期的预测 %s: %w", key, err)
@@ -213,6 +215,63 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 	rs := rightsize(indexWorkloads(snap), usage, s.cfg.Params, planable)
 	rs.ComputedAt = now.Format(time.RFC3339)
 	return s.save(ctx, clusterID, kindRightsizing, rightsizingKey, now, rs)
+}
+
+// merged 一项预测的对象与历史：这一轮取到了新数就并进已有的历史（对象的容量、用量取新的），没取到只有已有的
+func (s *Service) merged(f freshEntry, hasFresh bool, prev model.CapacityForecastDetail, today time.Time) (model.CapacityForecast, []model.CapacityPoint) {
+	item := f.item
+	if !hasFresh {
+		item = prev.Item
+	}
+	return item, mergeHistory(prev.History, f.points, today, s.cfg.Params.HistoryDays)
+}
+
+// RefreshForecast 见 Capacity：只重算、改写这一项（别的项与「申请的和实际用的」不动，也不删任何项）。
+// 集群申请量看快照；节点内存、存储卷经 Agent 取每天的最大值 —— 同一集群 manualReuse 内的几次重算共用一次查询结果，
+// 同时来的只发一条（挡住反复触发 ClickHouse 查询）；取不到时返回错误，已有的结果不动
+func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error) {
+	r, err := s.repo.Get(ctx, clusterID, kindForecast, key)
+	if err != nil {
+		return nil, err
+	}
+	if r == nil {
+		return nil, model.ErrCapacityNotFound
+	}
+	var prev model.CapacityForecastDetail
+	if err := json.Unmarshal([]byte(r.ResultJSON), &prev); err != nil {
+		return nil, fmt.Errorf("解析预测 %s: %w", key, err)
+	}
+	now := s.now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	f, hasFresh, err := s.freshOf(ctx, clusterID, prev.Item.Kind, key, today)
+	if err != nil {
+		return nil, err
+	}
+	item, history := s.merged(f, hasFresh, prev, today)
+	detail := forecastOf(item, history, today, s.cfg.Params)
+	detail.ComputedAt = now.Format(time.RFC3339)
+	if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
+		return nil, err
+	}
+	return &detail, nil
+}
+
+// freshOf 手动重算一项要的新数；第二个返回值为假表示这次没有它的新数（对象不在了，或 Agent 的结果被截断）
+func (s *Service) freshOf(ctx context.Context, clusterID, kind, key string, today time.Time) (freshEntry, bool, error) {
+	if kind == model.CapacityKindPodSlots {
+		snap, _ := s.snaps.GetSnapshot(clusterID)
+		e, ok := podSlotsToday(snap, today)
+		return e, ok, nil
+	}
+	var daily metrics.CapacityDaily
+	params := command.QueryMetricsParams{SubAction: command.MetricsCapacityDaily, Since: dailySince.String()}
+	if err := s.manual.RunInto(ctx, clusterID, command.ActionQueryMetrics, params, manualReuse, &daily); err != nil {
+		return freshEntry{}, false, err
+	}
+	fresh := map[string]freshEntry{}
+	collectDaily(fresh, &daily)
+	f, ok := fresh[key]
+	return f, ok, nil
 }
 
 // collectDaily 节点内存与 PVC 的每天最大值 → 各自一项

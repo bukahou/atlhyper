@@ -752,6 +752,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/capacity/forecasts/{key}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 手动重算一项预测（只改写这一项）；节点内存、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计 */
+        post: operations["refreshCapacityForecast"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/capacity/rightsizing": {
         parameters: {
             query?: never;
@@ -3534,7 +3551,7 @@ export interface components {
          * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
          * @enum {string}
          */
-        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
         /**
          * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
          * @enum {integer}
@@ -10483,6 +10500,77 @@ export interface operations {
             };
             /** @description 没有这一项 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    refreshCapacityForecast: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+            };
+            header?: never;
+            path: {
+                /** @description 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots） */
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 重算后的这一项 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityForecastDetail"];
+                };
+            };
+            /** @description 缺 cluster_id */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没有这一项（还没算过） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description Agent 查询失败（upstream_unavailable）；已有的结果不动 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 集群不在线（cluster_offline） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 等 Agent 超时（upstream_timeout） */
+            504: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -9,16 +9,19 @@ import (
 	"testing"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 type fakeCapacity struct {
-	key   string
-	wl    model.CapacityWorkload
-	actor string
-	err   error
+	key       string
+	refreshed string
+	wl        model.CapacityWorkload
+	actor     string
+	err       error
 }
 
 func fptr(v float64) *float64 { return &v }
@@ -52,6 +55,14 @@ func (f *fakeCapacity) Rightsizing(context.Context, string) (*model.CapacityRigh
 			Containers: []model.RightsizingContainer{{Name: "app", CPU: use, Memory: use}},
 			Suggestion: &model.RightsizingSuggestion{Code: model.SuggestLowerRequest, Container: "app", Resource: "memory", From: fptr(1 << 30), To: 448 << 20, Savings: 1.6e9}}},
 		Plans: []model.ActionPlan{*fullPlan()}}, f.err
+}
+
+func (f *fakeCapacity) RefreshForecast(_ context.Context, _, key string) (*model.CapacityForecastDetail, error) {
+	f.refreshed = key
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.ForecastDetail(context.Background(), "", key)
 }
 
 func (f *fakeCapacity) ProposePlan(_ context.Context, _ string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error) {
@@ -138,5 +149,42 @@ func TestCapacity_Responses(t *testing.T) {
 		if rec := serve(nil, http.MethodGet, p); rec.Code != http.StatusNotFound {
 			t.Errorf("没接上：%s %d", p, rec.Code)
 		}
+	}
+}
+
+// 手动重算一项：返回重算后的详情；Agent 那边的失败按类别给状态码与错误码（⛔ 不比较文案）
+func TestCapacity_RefreshForecast(t *testing.T) {
+	spec := "/api/v2/capacity/forecasts/{key}/refresh"
+	serve := func(svc capacity.Capacity, path string) *httptest.ResponseRecorder {
+		h := NewCapacityHandler(svc)
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST "+spec, h.RefreshForecast)
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(""))
+		mux.ServeHTTP(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer})))
+		return rec
+	}
+	f := &fakeCapacity{}
+	rec := serve(f, "/api/v2/capacity/forecasts/volume:data:db/refresh?cluster_id=c1")
+	if rec.Code != http.StatusOK || f.refreshed != "volume:data:db" {
+		t.Fatalf("%d %s %q", rec.Code, rec.Body, f.refreshed)
+	}
+	contract.AssertResponse(t, http.MethodPost, spec, http.StatusOK, rec.Body.Bytes())
+	for _, c := range []struct {
+		name, path string
+		err        error
+		code       int
+	}{
+		{"缺 cluster_id", "/api/v2/capacity/forecasts/volume:x:y/refresh", nil, http.StatusBadRequest},
+		{"没有这一项", "/api/v2/capacity/forecasts/volume:x:y/refresh?cluster_id=c1", model.ErrCapacityNotFound, http.StatusNotFound},
+		{"集群不在线", "/api/v2/capacity/forecasts/volume:x:y/refresh?cluster_id=c1", model.ErrClusterOffline, http.StatusServiceUnavailable},
+		{"Agent 超时", "/api/v2/capacity/forecasts/volume:x:y/refresh?cluster_id=c1", &agentquery.AgentError{Code: command.CodeTimeout}, http.StatusGatewayTimeout},
+		{"Agent 失败", "/api/v2/capacity/forecasts/volume:x:y/refresh?cluster_id=c1", &agentquery.AgentError{Code: command.CodeFailed}, http.StatusBadGateway},
+	} {
+		rec := serve(&fakeCapacity{err: c.err}, c.path)
+		if rec.Code != c.code {
+			t.Errorf("%s：期望 %d，实际 %d %s", c.name, c.code, rec.Code, rec.Body)
+		}
+		contract.AssertResponse(t, http.MethodPost, spec, c.code, rec.Body.Bytes())
 	}
 }
