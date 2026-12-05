@@ -204,6 +204,35 @@ func TestLoadFromDB_RestoresPerCluster(t *testing.T) {
 	}
 }
 
+// 一项指标这一轮没出点（如请求太少不出错误率）：它上一轮的异常不再挂在实体上（服务详情的「不正常的指标」读这里），
+// 这一轮出了点的照常
+func TestUpdate_AnomalyOfMetricWithoutPointDropped(t *testing.T) {
+	m := NewStateManager(newFakeBaselineRepo())
+	const svc = "shop/service/api"
+	pts := func(errorRate float64, withErrorRate bool) []aiops.MetricDataPoint {
+		out := []aiops.MetricDataPoint{{EntityKey: svc, MetricName: "apm_rps", Value: 5}}
+		if withErrorRate {
+			out = append(out, aiops.MetricDataPoint{EntityKey: svc, MetricName: "apm_error_rate", Value: errorRate})
+		}
+		return out
+	}
+	for i := 0; i < aiops.ColdStartMinCount+10; i++ {
+		m.Update(clusterA, pts(0.01*float64(i%2), true))
+	}
+	m.Update(clusterA, pts(0.3, true))
+	if got := m.GetStates(clusterA, svc).Anomalies; len(got) != 1 || got[0].MetricName != "apm_error_rate" {
+		t.Fatalf("前置条件：错误率 30%% 应判异常，实际 %+v", got)
+	}
+	m.Update(clusterB, pts(0, false)) // 别的集群这一轮不影响本集群
+	if got := m.GetStates(clusterA, svc).Anomalies; len(got) != 1 {
+		t.Fatalf("别的集群的一轮清掉了本集群的异常：%+v", got)
+	}
+	m.Update(clusterA, pts(0, false))
+	if got := m.GetStates(clusterA, svc).Anomalies; len(got) != 0 {
+		t.Errorf("错误率这一轮没出点，上一轮的异常仍挂着：%+v", got[0])
+	}
+}
+
 // 只判一部分实体（快照没带 OTel 时只判 Pod、节点）：不在判的范围里的实体，不在活跃集合里也不清
 func TestCleanupStaleEntities_OnlyJudgedEntities(t *testing.T) {
 	m := NewStateManager(newFakeBaselineRepo())
