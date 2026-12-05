@@ -16,7 +16,43 @@ export function bucketTimes(from: string, stepSeconds: number, n: number): strin
   return Array.from({ length: n }, (_, i) => new Date(start + i * stepSeconds * 1000).toISOString());
 }
 
-/** 错误详情「问 AtlHyper」带进提问页的那句（服务、类型、接口；没有类型时用 noType） */
-export function errorAskDraft(g: { service: string; type: string; operation: string }, template: string, noType: string): string {
-  return fill(template, { service: g.service, type: g.type || noType, operation: g.operation });
+/** 一种错误里用来起名的几项（后端给） */
+export interface ErrorNameParts {
+  type: string;
+  operation: string;
+  call: boolean;
+  peer: string;
+  statusCode: number;
+}
+
+/** 起名用的几句文案 */
+export interface ErrorNameWords {
+  /** 调用别人出的错：「调用 {peer}：{operation}」 */
+  call: string;
+  /** 同上，对端隐去时：「调用别人：{operation}」 */
+  callHidden: string;
+  /** 「状态码 {code}」 */
+  status: string;
+}
+
+/** 出错的地方：调用别人出的错写成「调用 对端：操作」（对端隐去时不写对端），其余就是操作 */
+export function errorWhere(g: ErrorNameParts, w: ErrorNameWords): string {
+  if (!g.call) return g.operation;
+  return g.peer ? fill(w.call, { peer: g.peer, operation: g.operation }) : fill(w.callHidden, { operation: g.operation });
+}
+
+/** 标题：有错误类型时是类型，没有时是出错的地方（不再写「未标类型」） */
+export function errorTitle(g: ErrorNameParts, w: ErrorNameWords): string {
+  return g.type || errorWhere(g, w);
+}
+
+/** 标题下面那一行：标题是类型时补上出错的地方；再接状态码与一句错误信息（有的才写） */
+export function errorSubline(g: ErrorNameParts, w: ErrorNameWords, message = ""): string {
+  return [g.type ? errorWhere(g, w) : "", g.statusCode ? fill(w.status, { code: g.statusCode }) : "", message].filter(Boolean).join(" · ");
+}
+
+/** 错误详情「问 AtlHyper」带进提问页的那句：有类型时用 template（服务、类型、接口），没有时用 noTypeTemplate（服务、出错的地方） */
+export function errorAskDraft(g: ErrorNameParts & { service: string }, template: string, noTypeTemplate: string, w: ErrorNameWords): string {
+  if (!g.type) return fill(noTypeTemplate, { service: g.service, operation: errorWhere(g, w) });
+  return fill(template, { service: g.service, type: g.type, operation: errorWhere(g, w) });
 }

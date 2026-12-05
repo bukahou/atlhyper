@@ -53,7 +53,7 @@ export const tracesJa: typeof tracesZh = {
     waterfallSub: "インデントは呼び出し関係。スパンをクリックすると詳細を表示",
     oldAgent: "このクラスターの Agent は古いバージョンのため階層がなく、時刻順に並べています。",
     selected: "選択したスパン",
-    fields: { operation: "操作", kind: "種類", service: "サービス", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", db: "データベース", statement: "クエリ", http: "HTTP", error: "エラー" },
+    fields: { operation: "操作", spanName: "スパン名", kind: "種類", service: "サービス", peer: "呼び出し先", rpc: "RPC", start: "開始", startText: "リクエスト開始から {ms}", duration: "所要時間", status: "結果", statusCode: "ステータスコード {code}", db: "データベース", statement: "クエリ", http: "HTTP", error: "エラー", statusMessage: "ステータスメッセージ" },
     kinds: { Server: "リクエスト処理", Client: "外部呼び出し", Internal: "内部処理", Producer: "メッセージ送信", Consumer: "メッセージ受信" },
     ok: "成功",
     failed: "エラー",

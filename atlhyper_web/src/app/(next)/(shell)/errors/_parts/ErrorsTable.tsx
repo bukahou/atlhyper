@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * 全部错误：类型与样例信息、服务、这段时间的次数（迷你曲线）、影响的请求、第一次 / 最近一次、状态。点一行去这一种的详情。
+ * 全部错误：类型（没有类型时是出错的地方）、状态码与样例信息、服务、这段时间的次数（迷你曲线）、影响的请求、第一次 / 最近一次、状态。点一行去这一种的详情。
  */
 import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { Sparkline } from "@/ui/charts/Sparkline";
-import { ERROR_STATE_TONE } from "@/ui/errors/format";
+import { ERROR_STATE_TONE, errorSubline, errorTitle } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -43,8 +43,8 @@ export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered
             cells: {
               error: (
                 <span className="two">
-                  <b className="mono">{it.type || c.noType}</b>
-                  <small>{it.sampleMessage ? `${it.operation} · ${it.sampleMessage}` : it.operation}</small>
+                  <b className="mono">{errorTitle(it, c)}</b>
+                  <small>{errorSubline(it, c, it.sampleMessage)}</small>
                 </span>
               ),
               service: <span className="mono mut">{it.service}</span>,
