@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/truncate"
 )
 
@@ -61,7 +62,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 
 // planTimelineText 方案那几条时间线（改什么写叫法，结果写说明代码的意思）
 func planTimelineText(it aiops.IncidentTimelineItem) string {
-	change := "（" + planChangeLabel(it.Plan.Change) + "）"
+	change := "（" + model.PlanChangeLabel(it.Plan.Change) + "）"
 	switch it.Kind {
 	case aiops.TimelinePlanApproved:
 		if it.Actor == planActorSystem {

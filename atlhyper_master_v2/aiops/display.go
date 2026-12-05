@@ -14,6 +14,8 @@ var entityTypeLabel = map[string]string{
 	"daemonset":   "DaemonSet",
 	"job":         "Job",
 	"cronjob":     "CronJob",
+	"configmap":   "ConfigMap",
+	"secret":      "Secret",
 }
 
 // DescribeEntity 实体键 → 「类型 命名空间/名字」（节点等集群级对象不带命名空间）；不是实体键时原样返回

@@ -13,22 +13,6 @@ import (
 
 const planActorSystem = model.PlanActorSystem
 
-// planChangeLabels 改动类型的叫法
-var planChangeLabels = map[string]string{
-	model.ChangeScale:         "调副本数",
-	model.ChangeUpdateImage:   "换镜像",
-	model.ChangeRestart:       "滚动重启",
-	model.ChangeSetResources:  "改 CPU / 内存",
-	model.ChangeRollbackImage: "回到上一次的镜像",
-}
-
-func planChangeLabel(kind string) string {
-	if l, ok := planChangeLabels[kind]; ok {
-		return l
-	}
-	return "改动"
-}
-
 // planCodeTexts 方案步骤说明代码的意思
 var planCodeTexts = map[string]string{
 	model.PlanCodeCriteriaMet:       "达标",
@@ -106,7 +90,7 @@ func describePlanChange(c model.PlanChange) string {
 		}
 		return fmt.Sprintf("%s 的容器 %s：%s", target, c.Container, strings.Join(parts, "、"))
 	}
-	return target + " " + planChangeLabel(c.Kind)
+	return target + " " + model.PlanChangeLabel(c.Kind)
 }
 
 // planStepText 方案的一步写成短句；不值得写的一步（如滚动完成）返回空串

@@ -5,13 +5,15 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -34,16 +36,7 @@ type changesParams struct {
 	Limit        int      `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 }
 
-// changeLine 返回给模型的单行
-type changeLine struct {
-	At     string          `json:"at"`
-	Kind   string          `json:"kind"`
-	Entity string          `json:"entity"`
-	Detail json.RawMessage `json:"detail"`
-	Source string          `json:"source"`
-}
-
-func changesTool(changes ChangesReader) *toolkit.Tool {
+func changesTool(reader ChangesReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[changesParams]{
 		Name: "list_changes",
 		Refs: func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
@@ -57,12 +50,12 @@ func changesTool(changes ChangesReader) *toolkit.Tool {
 			s.Properties["limit"].Maximum = ptr(float64(maxChangesLimit))
 		},
 		Handler: func(ctx context.Context, clusterID string, p changesParams) (string, error) {
-			return listChanges(ctx, changes, clusterID, p, time.Now())
+			return listChanges(ctx, reader, clusterID, p, time.Now())
 		},
 	})
 }
 
-func listChanges(ctx context.Context, changes ChangesReader, clusterID string, p changesParams, now time.Time) (string, error) {
+func listChanges(ctx context.Context, reader ChangesReader, clusterID string, p changesParams, now time.Time) (string, error) {
 	minutes := orDefault(p.SinceMinutes, defaultChangesMinutes)
 	q := model.ChangeListQuery{
 		ClusterID: clusterID,
@@ -72,17 +65,37 @@ func listChanges(ctx context.Context, changes ChangesReader, clusterID string, p
 		Kinds:     p.Kinds,
 		Limit:     orDefault(p.Limit, defaultChangesLimit),
 	}
-	out, err := changes.ListChanges(ctx, q)
+	out, err := reader.ListChanges(ctx, q)
 	if err != nil {
 		return "", fmt.Errorf("查询变更失败: %w", err)
 	}
-	lines := make([]changeLine, 0, len(out.Items))
+	return changesText(p.Entity, minutes, out), nil
+}
+
+// changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（changes.Describe）。
+// 不给种类代码、详情的字段名与来源代码 —— 给了会被原样写进调查与复盘的正文（如「变更记录标注 resourcesChanged」）；
+// 对象写「类型 命名空间/名字」，调别的工具时按类型、命名空间、名字传
+func changesText(entity string, minutes int, out *model.ChangeListResponse) string {
+	scope := ""
+	if entity != "" {
+		scope = aiops.DescribeEntity(entity) + " "
+	}
+	if len(out.Items) == 0 {
+		return fmt.Sprintf("%s最近 %d 分钟没有变更", scope, minutes)
+	}
+	var b strings.Builder
+	if out.Total > int64(len(out.Items)) {
+		fmt.Fprintf(&b, "%s最近 %d 分钟的变更共 %d 条，下面是最近的 %d 条（新的在前）：\n", scope, minutes, out.Total, len(out.Items))
+	} else {
+		fmt.Fprintf(&b, "%s最近 %d 分钟的变更共 %d 条（新的在前）：\n", scope, minutes, len(out.Items))
+	}
 	for _, it := range out.Items {
-		lines = append(lines, changeLine{At: it.At, Kind: it.Kind, Entity: it.Entity.Key, Detail: it.Detail, Source: it.Source})
+		title, sub := changes.Describe(it.Kind, it.Detail)
+		what := title
+		if len(sub) > 0 {
+			what += "（" + strings.Join(sub, "；") + "）"
+		}
+		fmt.Fprintf(&b, "- %s · %s · %s\n", it.At, aiops.DescribeEntity(it.Entity.Key), what)
 	}
-	b, err := json.Marshal(map[string]any{"changes": lines, "total": out.Total})
-	if err != nil {
-		return "", err
-	}
-	return string(b), nil
+	return strings.TrimRight(b.String(), "\n")
 }
