@@ -205,3 +205,22 @@ func TestShortRevisionAndLegacy(t *testing.T) {
 		t.Error("LegacyOrigin")
 	}
 }
+
+// Master 重启后补记的发布（按 ReplicaSet 的创建时间）也判来源：那时归属的 Argo 应用在同步
+func TestOrigin_BackfilledRolloutFromArgoSync(t *testing.T) {
+	created := t0.Add(-10 * time.Minute)
+	app := cluster.ArgoApp{Namespace: "argocd", Name: "shop-dev", Syncs: []cluster.ArgoSync{{StartedAt: created.Add(-2 * time.Second), FinishedAt: &created, Revision: "main", Automated: true}}}
+	d := deployment("api", "api:v2", 1)
+	d.Summary.CreatedAt = t0.Add(-24 * time.Hour)
+	d.Labels = map[string]string{cluster.ArgoInstanceLabel: "shop-dev"}
+	snap := &cluster.ClusterSnapshot{Deployments: []cluster.Deployment{d}, ArgoApps: []cluster.ArgoApp{app},
+		ReplicaSets: []cluster.ReplicaSet{rs("1", "api:v1", d.Summary.CreatedAt), rs("2", "api:v2", created)}}
+	src := &fakeSource{snap: snap}
+	repo := &fakeRepo{}
+	r := NewChangeRecorder(src, repo)
+	r.now = func() time.Time { return t0 }
+	r.OnSnapshot("c1")
+	if len(repo.events) != 1 || repo.events[0].Origin != OriginArgoCD || repo.events[0].Detail != `{"argoApp":"shop-dev","argoAutomated":true,"argoRevision":"main","images":[{"container":"app","from":"api:v1","to":"api:v2"}]}` {
+		t.Errorf("%+v", repo.events)
+	}
+}

@@ -2,6 +2,7 @@ package changes
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -82,6 +83,9 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	if !seen {
 		// 第一份只当基线；停机期间的发布按 ReplicaSet 补记
 		if missed := r.baselineRollouts(ctx, clusterID, snap, curr.stale); len(missed) > 0 {
+			for i := range missed {
+				r.originOfMissed(ctx, clusterID, &missed[i], curr.traceOf(missed[i].EntityKey))
+			}
 			if err := r.repo.InsertBatch(ctx, missed); err != nil {
 				log.Error("补记停机期间的发布失败", "cluster", clusterID, "count", len(missed), "err", err)
 			} else {
@@ -108,6 +112,14 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	if err := r.repo.InsertBatch(ctx, events); err != nil {
 		log.Error("变更写库失败，这一批没有记下", "cluster", clusterID, "count", len(events), "err", err)
 	}
+}
+
+// originOfMissed 补记的发布也判来源：时刻是 ReplicaSet 的创建时间，前后各放余量（与快照比对同一套判据）
+func (r *ChangeRecorder) originOfMissed(ctx context.Context, clusterID string, e *database.ChangeEvent, trace objectTrace) {
+	detail := map[string]any{}
+	_ = json.Unmarshal([]byte(e.Detail), &detail)
+	c := r.origin(ctx, clusterID, originInput{change: change{kind: e.Kind, entityKey: e.EntityKey, detail: detail}, since: e.At, until: e.At, trace: trace})
+	e.Detail, e.Origin, e.Actor, e.CommandID = encodeDetail(c.detail), c.origin, c.actor, c.commandID
 }
 
 func entityType(key string) string {
