@@ -93,6 +93,15 @@ func (r *aiReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int6
 	return result.RowsAffected()
 }
 
+func (r *aiReportRepo) ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error) {
+	query, args := r.dialect.ClearStepContentBefore(before)
+	result, err := r.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 func (r *aiReportRepo) UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error {
 	query, args := r.dialect.UpdateInvestigationSteps(id, steps)
 	_, err := r.db.ExecContext(ctx, query, args...)

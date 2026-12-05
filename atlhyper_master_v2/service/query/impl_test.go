@@ -242,6 +242,9 @@ func (m *mockAIReportRepo) ListRecent(ctx context.Context, role string, limit, o
 func (m *mockAIReportRepo) CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error) {
 	return 0, nil
 }
+func (m *mockAIReportRepo) ClearStepContentBefore(context.Context, time.Time) (int64, error) {
+	return 0, nil
+}
 func (m *mockAIReportRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	return 0, nil
 }
