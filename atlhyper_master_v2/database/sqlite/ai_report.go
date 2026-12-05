@@ -69,8 +69,9 @@ const (
 	stepRounds = `json_each(CASE WHEN json_valid(investigation_steps) AND json_type(investigation_steps) = 'array' THEN investigation_steps ELSE '[]' END)`
 	stepCalls  = `json_each(CASE WHEN rd.type = 'object' AND json_type(rd.value, '$.toolCalls') = 'array' THEN json_extract(rd.value, '$.toolCalls') ELSE '[]' END)`
 	// expiredStepCall 内容档、摘要还在、没标占位的一次调用
-	expiredStepCall = `c.type = 'object' AND json_extract(c.value, '$.access.sensitivity') = 'S1'
-		AND COALESCE(json_extract(c.value, '$.resultSummary'), '') <> '' AND json_type(c.value, '$.withheld') IS NULL`
+	expiredStepCall = `c.type = 'object' AND json_extract(CASE WHEN c.type = 'object' THEN c.value END, '$.access.sensitivity') = 'S1'
+		AND COALESCE(json_extract(CASE WHEN c.type = 'object' THEN c.value END, '$.resultSummary'), '') <> ''
+		AND json_type(CASE WHEN c.type = 'object' THEN c.value END, '$.withheld') IS NULL`
 )
 
 // ClearStepContentBefore 早于 before 的报告：调查步骤里内容档的结果摘要清空、加「已过保留期」的占位，其余原样（按原顺序重建数组）

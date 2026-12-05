@@ -36,7 +36,8 @@ FROM (
 			FROM ai_messages a,
 				json_each(CASE WHEN json_valid(a.tool_calls) AND json_type(a.tool_calls) = 'array' THEN a.tool_calls ELSE '[]' END) tc
 			WHERE a.conversation_id = m.conversation_id AND a.role = 'assistant' AND a.id < m.id AND tc.type = 'object'
-				AND COALESCE(json_extract(tc.value, '$.id'), json_extract(tc.value, '$.ID')) =
+				AND COALESCE(json_extract(CASE WHEN tc.type = 'object' THEN tc.value END, '$.id'),
+					json_extract(CASE WHEN tc.type = 'object' THEN tc.value END, '$.ID')) =
 					CASE WHEN json_valid(m.content) AND json_type(m.content) = 'object'
 						THEN COALESCE(json_extract(m.content, '$.callId'), json_extract(m.content, '$.CallID')) END
 			ORDER BY a.id DESC LIMIT 1) AS params

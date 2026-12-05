@@ -48,7 +48,7 @@ func TestMigrate_AIMessageAccess(t *testing.T) {
 		`{"id":"c6","name":"show_figure","params":"{\"kind\":\"trace\",\"trace_id\":\"0123456789abcdef\"}"},` +
 		`{"id":"c7","name":"query_cluster","params":"{\"action\":\"list\",\"kind\":\"ConfigMap\"}"},` +
 		`{"id":"c8","name":"query_cluster","params":"{\"action\":\"describe\",\"kind\":\"Pod\",\"namespace\":\"shop\",\"name\":\"web-1\"}"}]`
-	legacyCalls := `[{"ID":"d1","Name":"query_cluster","Params":"{\"action\":\"get_configmap\",\"kind\":\"ConfigMap\",\"namespace\":\"shop\",\"name\":\"cfg\"}"}]`
+	legacyCalls := `["不是对象", 7, {"ID":"d1","Name":"query_cluster","Params":"{\"action\":\"get_configmap\",\"kind\":\"ConfigMap\",\"namespace\":\"shop\",\"name\":\"cfg\"}"}]`
 	execAll(t, existing,
 		`INSERT INTO ai_conversations (id, user_id, cluster_id, title, created_at, updated_at) VALUES (1, 7, 'c1', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`,
 		`INSERT INTO ai_messages (id, conversation_id, role, content, tool_calls, created_at) VALUES
@@ -180,7 +180,8 @@ func TestMigrate_AIReportStepsWithheld(t *testing.T) {
 		`{"round":2,"thinking":"","toolCalls":[{"tool":"retired_tool","params":"x","resultSummary":"旧"},` +
 		`{"tool":"submit_report","params":"{}","resultSummary":"执行失败","issues":[{"field":"summary","category":"schema"}]}]}]`
 	insert := `INSERT INTO ai_reports (id, incident_id, cluster_id, role, trigger, investigation_steps, created_at) VALUES (?, 'inc-1', 'c1', 'analysis', 'manual', ?, '2026-12-01T00:00:00Z')`
-	for id, s := range map[int]any{1: steps, 2: "", 3: "x", 4: "[]", 5: nil, 6: `[{"round":1,"toolCalls":null}]`} {
+	mixed := `["不是对象",{"round":1,"toolCalls":["x",{"tool":"query_logs","params":"{}","resultSummary":"r"}]}]`
+	for id, s := range map[int]any{1: steps, 2: "", 3: "x", 4: "[]", 5: nil, 6: `[{"round":1,"toolCalls":null}]`, 7: mixed} {
 		if _, err := existing.Exec(insert, id, s); err != nil {
 			t.Fatal(err)
 		}
@@ -227,6 +228,11 @@ func TestMigrate_AIReportStepsWithheld(t *testing.T) {
 		if g := scalar(t, existing, `SELECT investigation_steps FROM ai_reports WHERE id = ?`, id); g != wantRaw {
 			t.Errorf("报告 %d 不该动：%q", id, g)
 		}
+	}
+	// 数组里混着不是对象的元素：原样留下，对象照样补
+	if got := scalar(t, existing, `SELECT investigation_steps FROM ai_reports WHERE id = 7`); got !=
+		`["不是对象",{"round":1,"toolCalls":["x",{"tool":"query_logs","params":"{}","resultSummary":"r","access":{"permission":"logs.read","sensitivity":"S1"},"label":"logs"}]}]` {
+		t.Errorf("混着非对象的：%s", got)
 	}
 	fresh := openTestDB(t)
 	if err := migrate(fresh); err != nil {
