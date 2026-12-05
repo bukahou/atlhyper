@@ -16431,12 +16431,14 @@ components:
       - slo.slowest
       - slo.exhaust
       - slo.cert_expiring
+      - slo.budget_exhausted
       - slo.domain_none
       - slo.domain_ok
       - slo.domain_below
       - slo.domain_slow
       - slo.domain_burning
       - slo.domain_budget_left
+      - slo.domain_budget_exhausted
       - slo.domain_exhaust
       - slo.domain_low_traffic
       - slo.domain_errors_from

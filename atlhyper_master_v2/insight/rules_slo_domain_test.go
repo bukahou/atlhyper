@@ -60,6 +60,10 @@ func TestSLODomainInsight(t *testing.T) {
 			model.ToneOK, CodeSLODomainOK, []string{CodeSLODomainLowTraffic}},
 		{"没有请求", domainWith("healthy", 0, 0, 0, nil),
 			model.ToneUnknown, CodeSLODomainNone, nil},
+		{"预算已经用完（超支时剩余是负数）：说用完了，不说还剩负数", domainWith("critical", 92.83, 5012, 5000, &model.SLOBudget{RemainingPct: -100}),
+			model.ToneCrit, CodeSLODomainBelow, []string{CodeSLODomainSlow, CodeSLODomainBudgetExhausted}},
+		{"预算正好用完", domainWith("critical", 99.9, 120, 5000, &model.SLOBudget{RemainingPct: 0}),
+			model.ToneCrit, CodeSLODomainBurning, []string{CodeSLODomainBudgetExhausted}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

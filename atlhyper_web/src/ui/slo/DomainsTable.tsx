@@ -9,6 +9,7 @@ import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
+import { budgetLeftText } from "@/ui/slo/budget";
 
 const TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
 
@@ -70,7 +71,7 @@ export function DomainsTable({
             p95: <span className="num">{d.summary ? msText(d.summary.p95Latency, units) : "—"}</span>,
             budget: (
               <MeterValue value={Math.max(0, d.errorBudgetRemaining)} tone={budgetTone}>
-                {Math.round(d.errorBudgetRemaining)}%
+                {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
               </MeterValue>
             ),
             status: <Tag tone={d.status === "healthy" ? "" : tone}>{s.status[d.status] ?? d.status}</Tag>,

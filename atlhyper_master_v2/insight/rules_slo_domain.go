@@ -12,7 +12,7 @@ import (
 const lowTrafficRequests = 100
 
 // buildSLODomain SLO 页选中的一个入口（key = 域名，窗口与页面相同）：
-// 没达标时说哪一项没达标（可用性 / P95），达标时把两项与目标并列；再说错误预算还剩多少或按现在的速度多久用完；请求太少时提醒百分比失真。
+// 没达标时说哪一项没达标（可用性 / P95），达标时把两项与目标并列；再说错误预算还剩多少、按现在的速度多久用完或已经用完；请求太少时提醒百分比失真。
 // 数据就是 SLO 页的入口列表（同一个窗口、同一份数）；按钮是入口按路由转给的后端服务
 func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Insight, error) {
 	window, err := sloWindowOf(req)
@@ -112,11 +112,14 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainErrorsFrom, map[string]any{"service": svc.ServiceName, "pct": svc.share}))
 	}
 	if b := d.Budget; b != nil {
-		if b.ExhaustHours > 0 {
+		switch {
+		case b.RemainingPct <= 0:
+			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainBudgetExhausted, nil))
+		case b.ExhaustHours > 0:
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainExhaust, map[string]any{
 				"pct": math.Round(b.RemainingPct*10) / 10, "exhaustSeconds": math.Round(b.ExhaustHours * 3600),
 			}))
-		} else {
+		default:
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainBudgetLeft, map[string]any{"pct": math.Round(b.RemainingPct*10) / 10}))
 		}
 	}

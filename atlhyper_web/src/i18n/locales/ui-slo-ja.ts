@@ -31,6 +31,7 @@ export const sloJa: typeof sloZh = {
     budget: "エラーバジェット残り",
     empty: "外部向けの入口のデータはまだありません。",
   },
+  budgetExhausted: "使い切り",
   status: { healthy: "達成", warning: "未達成", critical: "未達成", unknown: "データなし" },
   barsAria: "{host} の直近 7 日間、6 時間ごとの状態",
   detail: {
