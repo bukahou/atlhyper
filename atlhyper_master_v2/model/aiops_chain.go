@@ -39,11 +39,14 @@ const (
 
 // 取不到曲线的原因（status = unavailable 时）
 const (
-	ChainReasonNoPodMetrics = "no_pod_metrics" // 这段时间里没有这个 Pod 的资源数据（采集器没采到，或超过保留期）
-	ChainReasonNoSeries     = "no_series"      // 这类实体还没有对应的序列
-	ChainReasonOutOfWindow  = "out_of_window"  // 事件早于快照里保留的 1 小时，历史要另取
-	ChainReasonTooLong      = "too_long"       // Pod：事件持续太久，时间轴超过一次能取的格数（约 5 天）
-	ChainReasonQueryFailed  = "query_failed"   // 取曲线失败（经 Agent 查询出错），不是没有数据
+	ChainReasonNoPodMetrics    = "no_pod_metrics"   // 这段时间里没有这个 Pod 的资源数据（采集器没采到，或超过保留期）
+	ChainReasonNoSeries        = "no_series"        // 查到了，但这段时间里没有它的数据（没有请求，或没采到）
+	ChainReasonNoHistory       = "no_history"       // 这一类只有快照里最近 1 小时的曲线（节点），事件那一段已经不在了
+	ChainReasonTooLong         = "too_long"         // 时间轴超过一次能取的格数（约 5 天）
+	ChainReasonBeyondRetention = "beyond_retention" // 事件那一段早于遥测数据的保留期（约 7 天）
+	ChainReasonQueryFailed     = "query_failed"     // 取曲线失败（经 Agent 查询出错），不是没有数据
+	ChainReasonTimeout         = "timeout"          // 等 Agent 的结果超时
+	ChainReasonAgentOffline    = "agent_offline"    // 集群的 Agent 不在线，取不了
 )
 
 // 环画的指标（ChainMetric.Key）

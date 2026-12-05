@@ -6740,10 +6740,10 @@ export interface components {
             /** @enum {string} */
             status: "ok" | "unavailable";
             /**
-             * @description status = unavailable 时的原因（query_failed：取曲线失败，不是没有数据）
+             * @description status = unavailable 时的原因：no_series 查到了但这段时间没有数据；no_history 只有快照里最近 1 小时（节点）； too_long 时间轴超过一次能取的格数；beyond_retention 早于遥测的保留期；query_failed 查询出错（不是没有数据）； timeout 等 Agent 超时；agent_offline Agent 不在线
              * @enum {string}
              */
-            reason: "" | "no_pod_metrics" | "no_series" | "out_of_window" | "too_long" | "query_failed";
+            reason: "" | "no_pod_metrics" | "no_series" | "no_history" | "too_long" | "beyond_retention" | "query_failed" | "timeout" | "agent_offline";
         };
         ChainEntity: {
             key: string;

@@ -57,7 +57,7 @@ func fillPodLane(lane *model.ChainLane, got podLane, fetched bool, index func(ti
 		lane.Status, lane.Reason = "unavailable", model.ChainReasonNoPodMetrics
 		return
 	case got.err != nil:
-		lane.Status, lane.Reason = "unavailable", model.ChainReasonQueryFailed
+		lane.Status, lane.Reason = "unavailable", reasonOf(got.err)
 		return
 	case got.view == nil || len(got.view.Points) == 0:
 		lane.Status, lane.Reason = "unavailable", model.ChainReasonNoPodMetrics

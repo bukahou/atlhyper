@@ -20,10 +20,15 @@ type Querier interface {
 }
 
 // AgentEvidenceReader 经 Agent 取证据用的统计与日志
-type AgentEvidenceReader struct{ q Querier }
+type AgentEvidenceReader struct {
+	q   Querier
+	now func() time.Time
+}
 
 // NewAgentEvidenceReader 创建读取器
-func NewAgentEvidenceReader(q Querier) *AgentEvidenceReader { return &AgentEvidenceReader{q: q} }
+func NewAgentEvidenceReader(q Querier) *AgentEvidenceReader {
+	return &AgentEvidenceReader{q: q, now: time.Now}
+}
 
 func window(from, to time.Time) command.TimeWindow {
 	return command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339), EndTime: to.UTC().Format(time.RFC3339)}

@@ -44,7 +44,7 @@ export const incidentsJa: typeof incidentsZh = {
     calledBy: "{via} から呼び出される下流",
     onsetAt: "{time} 開始",
     metric: { "runtime.goroutines": "ゴルーチン / スレッド数", "runtime.heap_bytes": "ヒープメモリ", "db.pool.used": "使用中の接続", "external.total_ms": "外部からのアクセス", "ingress.error_rate": "エラー率", "dependency.p95": "呼び出し P95", "service.p95": "P95 レイテンシ", "node.memory": "メモリ使用率", "pod.memory_limit": "メモリ（上限比）", "pod.memory": "メモリ" },
-    reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました", no_series: "この種類のメンバーには描ける系列がまだありません", out_of_window: "直近 1 時間より前のインシデントのため、系列は別途取得が必要です", too_long: "インシデントが長すぎる（約 5 日以上）ため、Pod の系列を一度に取得できません" },
+    reason: { no_pod_metrics: "この期間の Pod のリソースデータはありません", query_failed: "系列の取得に失敗しました（照会エラー）", no_series: "この期間のデータはありません", no_history: "直近 1 時間分の系列しか保持しておらず、インシデントの期間はもう残っていません", too_long: "時間軸が長すぎる（約 5 日以上）ため、系列を一度に取得できません", beyond_retention: "インシデントの期間がデータの保持期間（約 7 日）より前のため、系列を取得できません", timeout: "系列の取得がタイムアウトしました。しばらくしてから見てください", agent_offline: "クラスタの Agent がオフラインのため、系列を取得できません" },
     legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
     empty: "このインシデントにはチェーンに並べられるメンバー（サービス・Pod・ノード）がありません。",

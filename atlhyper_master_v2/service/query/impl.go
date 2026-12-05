@@ -99,6 +99,7 @@ type AIOpsQuery struct {
 	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
 	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
 	probeSeries  chain.ProbeSeriesReader               // 可选：故障链「外部」一行的探测曲线
+	history      chain.HistoryReader                   // 可选：快照盖不住时间轴时，服务、入口、依赖行的历史曲线
 	runtime      chain.RuntimeSeriesReader             // 可选：故障链「运行时」一行的曲线
 	changes      changeLister                          // 可选：故障链底部「这段时间的变更和作业」
 	evidence     EvidenceSources                       // 可选：故障链证据在快照之外的几样数
@@ -274,6 +275,7 @@ type QueryServiceDeps struct {
 	DeliveryRepo     database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
 	PodSeries        chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
 	ProbeSeries      chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
+	History          chain.HistoryReader                   // 可选（快照盖不住时间轴时的历史曲线），nil = 这些行只写「只有最近 1 小时」
 	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
 	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
@@ -318,6 +320,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	q.AIOpsQuery.podSeries = deps.PodSeries
 	q.AIOpsQuery.probeSeries = deps.ProbeSeries
+	q.AIOpsQuery.history = deps.History
 	q.AIOpsQuery.runtime = deps.RuntimeSeries
 	q.AIOpsQuery.changes = q.ChangeQuery
 	q.AIOpsQuery.evidence = deps.Evidence

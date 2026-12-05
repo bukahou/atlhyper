@@ -87,7 +87,7 @@ func fillRuntime(ctx context.Context, lane *model.ChainLane, clusterID, signalMe
 	m := runtimeMetric[signalMetric]
 	data, err := reader.ServiceRuntime(ctx, clusterID, lane.Entity.Namespace, lane.Entity.Name, from, to)
 	if err != nil {
-		lane.Status, lane.Reason = "unavailable", model.ChainReasonQueryFailed
+		lane.Status, lane.Reason = "unavailable", reasonOf(err)
 		return
 	}
 	found := false

@@ -14,11 +14,12 @@ import (
 type fakeQuerier struct {
 	action string
 	params command.QueryParams
+	ttl    time.Duration
 	out    any
 }
 
-func (f *fakeQuerier) RunInto(_ context.Context, _, action string, q command.QueryParams, _ time.Duration, out any) error {
-	f.action, f.params = action, q
+func (f *fakeQuerier) RunInto(_ context.Context, _, action string, q command.QueryParams, ttl time.Duration, out any) error {
+	f.action, f.params, f.ttl = action, q, ttl
 	b, _ := json.Marshal(f.out)
 	return json.Unmarshal(b, out)
 }

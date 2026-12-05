@@ -12,9 +12,9 @@ import (
 	"AtlHyper/model_v3/slo"
 )
 
-// ProbeSeriesReader 一个域名从外面探测的分桶结果（最近 since、每格 bucket）；probes.Service 满足
+// ProbeSeriesReader 一个域名从外面探测的分桶结果（[from, to)、每格 bucket）；probes.Service 满足
 type ProbeSeriesReader interface {
-	ProbeSeriesSince(ctx context.Context, clusterID, host string, since, bucket time.Duration) (*model.ProbeSeries, error)
+	ProbeSeriesBetween(ctx context.Context, clusterID, host string, from, to time.Time, bucket time.Duration) (*model.ProbeSeries, error)
 }
 
 // PreferHosts 入口一环画哪个域名：一个服务挂几个域名时默认取字母序第一个；hosts（开立或并入这起事件的探测条件盯的域名）
@@ -44,18 +44,7 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 	if len(c.Timestamps) == 0 {
 		return
 	}
-	times := make([]time.Time, len(c.Timestamps))
-	for i, s := range c.Timestamps {
-		times[i], _ = time.Parse(time.RFC3339, s)
-	}
-	step := time.Duration(c.Window.StepSeconds) * time.Second
-	index := func(t time.Time) *int {
-		if step <= 0 || t.Before(times[0]) || !t.Before(times[len(times)-1].Add(step)) {
-			return nil
-		}
-		i := int(t.Sub(times[0]) / step)
-		return &i
-	}
+	times, _, index := axisOf(c)
 
 	seen := map[string]bool{}
 	var lanes []model.ChainLane
@@ -72,7 +61,7 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 			Values: make([]*float64, len(times)), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "ok",
 		}
 		if probes != nil {
-			fillExternal(ctx, &lane, detail.ClusterID, host, probes, times[0], step, now, index)
+			fillExternal(ctx, &lane, detail.ClusterID, host, probes, c, now, index)
 		}
 		if lane.OnsetIndex != nil { // 起点按第一格失败的那一格的起点算
 			rootAt, ok := rootOnset(signals, detail.RootCause)
@@ -89,16 +78,16 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 	c.Lanes = append(lanes, c.Lanes...)
 }
 
-// fillExternal 按时间轴的步长取探测分桶（参数见 externalQuery）；超出探测能取的范围时标 too_long
-func fillExternal(ctx context.Context, lane *model.ChainLane, clusterID, host string, probes ProbeSeriesReader, from time.Time, step time.Duration, now time.Time, index func(time.Time) *int) {
-	since, bucket, ok := externalQuery(from, step, now)
-	if !ok {
-		lane.Status, lane.Reason = "unavailable", model.ChainReasonTooLong
+// fillExternal 只取时间轴那一段的探测分桶（参数见 externalQuery）；早于保留期时不取、写明原因
+func fillExternal(ctx context.Context, lane *model.ChainLane, clusterID, host string, probes ProbeSeriesReader, c *model.IncidentChain, now time.Time, index func(time.Time) *int) {
+	q, reason := externalQuery(c, now)
+	if reason != "" {
+		lane.Status, lane.Reason = "unavailable", reason
 		return
 	}
-	series, err := probes.ProbeSeriesSince(ctx, clusterID, host, since, bucket)
+	series, err := probes.ProbeSeriesBetween(ctx, clusterID, host, q.from, q.to, q.bucket)
 	if err != nil {
-		lane.Status, lane.Reason = "unavailable", model.ChainReasonQueryFailed
+		lane.Status, lane.Reason = "unavailable", reasonOf(err)
 		return
 	}
 	if series == nil || len(series.Points) == 0 {

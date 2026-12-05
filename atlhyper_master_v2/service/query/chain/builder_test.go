@@ -97,12 +97,12 @@ func TestBuild_RolesOnsetsAndDelays(t *testing.T) {
 	}
 }
 
-func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
+func TestBuild_NotCoveredBySnapshot(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	old := detailOf(svc.EntityKey, svc)
 	old.StartedAt = t0.Add(-3 * time.Hour)
 	c := Build(context.Background(), old, nil, snapWithSeries(), nil, t0)
-	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || l.Metric != nil {
+	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoHistory || l.Metric != nil {
 		t.Errorf("早于快照保留窗口的事件：%+v", l)
 	}
 	if c.PropagationSeconds != nil {
@@ -110,7 +110,8 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 	}
 
 	c = Build(context.Background(), detailOf("", svc), nil, nil, nil, t0.Add(time.Hour))
-	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoSeries || len(l.Values) != len(c.Timestamps) || l.Marks == nil {
+	// 没有快照：服务一行交给 WithHistory 按时间轴另取
+	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoHistory || len(l.Values) != len(c.Timestamps) || l.Marks == nil {
 		t.Errorf("没有快照：%+v", l)
 	}
 }

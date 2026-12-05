@@ -299,7 +299,7 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 	return out
 }
 
-// GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
+// GetIncidentChain 一起事件的故障链：成员一环一行，配上各自的曲线（快照盖得住时间轴时用快照，否则按时间轴经 Agent 另取）与开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
 	c, _, _, err := q.incidentChain(ctx, incidentID, now, true, true)
@@ -371,6 +371,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.PreferHosts(c, snap, hosts)
+		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		c.RootDisagreement = disagree
@@ -379,6 +380,9 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
+	if st := chain.WithHistory(ctx, c, detail, q.history, now); st.Asks > 0 {
+		chainLog.Info("故障链按时间轴取历史曲线", "incident", detail.ID, "asks", st.Asks, "elapsed", st.Elapsed, "window", c.Window.From+"/"+c.Window.To)
+	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	q.withChainChanges(ctx, c, detail, signals)

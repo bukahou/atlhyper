@@ -98,7 +98,7 @@ func edgeSeries(snap *cluster.ClusterSnapshot, source, target string) ([]point, 
 }
 
 // dependencyLanes 依赖各一行：画调用这个下游的 P95。下游不是事件成员、没有异常信号，所以没有起点，曲线只供对照
-func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapshot, n int, index func(time.Time) *int, times []time.Time, oldest, to time.Time) []model.ChainLane {
+func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapshot, n int, index func(time.Time) *int, times []time.Time, covered bool) []model.ChainLane {
 	if snap == nil || snap.OTel == nil {
 		return nil
 	}
@@ -111,10 +111,10 @@ func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapsh
 		}
 		points, ok := edgeSeries(snap, t.edge.Source, t.edge.Target)
 		switch {
+		case !covered:
+			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoHistory
 		case !ok:
 			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoSeries
-		case oldest.IsZero() || to.Before(oldest):
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonOutOfWindow
 		default:
 			lane.Metric = &model.ChainMetric{Key: model.ChainMetricDependencyP95, Unit: "ms"}
 			for _, p := range points {

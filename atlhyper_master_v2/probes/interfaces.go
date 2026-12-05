@@ -56,3 +56,6 @@ var (
 type AgentQueryError struct{ Code string }
 
 func (e *AgentQueryError) Error() string { return "agent probe query failed: " + e.Code }
+
+// ResultCode Agent 给的失败类别（agentquery.FailureOf 按它判超时）
+func (e *AgentQueryError) ResultCode() string { return e.Code }
