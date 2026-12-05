@@ -652,3 +652,38 @@ func TestMigrate_PlanStepsIntoIncidentTimeline(t *testing.T) {
 		t.Fatalf("空库: %v", err)
 	}
 }
+
+// 第 35 版：清掉服务 P99 的基线（此前每轮都学，请求很少的窗口里只有极快的健康检查，平时的范围被压到远低于真实请求），
+// 让它按「请求够数的窗口才学」重新学；同一服务的其他指标、别的实体不动。第 34 版的已有库升级，空库照常
+func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 34); err != nil {
+		t.Fatalf("迁到第 34 版: %v", err)
+	}
+	if _, err := existing.Exec(`INSERT INTO aiops_baseline_states (cluster_id, entity_key, metric_name, ema, variance, count, updated_at) VALUES
+		('c1', 'web/service/gw', 'apm_p99_latency', 0.25, 0.001, 742, 1764896000),
+		('c2', 'api/service/orders', 'apm_p99_latency', 180, 400, 90000, 1764896000),
+		('c1', 'web/service/gw', 'apm_error_rate', 0, 0, 742, 1764896000),
+		('c1', 'web/service/gw', 'apm_rps', 0.002, 0, 742, 1764896000),
+		('c1', '_cluster/node/n1', 'cpu_usage', 30, 4, 900, 1764896000)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 34 版升级: %v", err)
+	}
+	if n := scalar(t, existing, `SELECT COUNT(*) FROM aiops_baseline_states WHERE metric_name = 'apm_p99_latency'`); n != "0" {
+		t.Errorf("服务 P99 的基线应全部清掉，还剩 %s 条", n)
+	}
+	if got := scalar(t, existing, `SELECT group_concat(entity_key || ':' || metric_name, ',') FROM (SELECT entity_key, metric_name FROM aiops_baseline_states ORDER BY entity_key, metric_name)`); got != "_cluster/node/n1:cpu_usage,web/service/gw:apm_error_rate,web/service/gw:apm_rps" {
+		t.Errorf("其他指标不动：%s", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+}

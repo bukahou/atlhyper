@@ -58,3 +58,19 @@ func TestMetricRanges_SigmaFloor(t *testing.T) {
 		t.Errorf("σ 至少取平时值的 5%%：%+v", got)
 	}
 }
+
+// 请求量常常远小于 1 次/秒（几分钟一个请求），按两位小数会写成 0、读成「没有流量」：按有效数字留
+func TestMetricRanges_SmallRPS(t *testing.T) {
+	b := &aiops.EntityBaseline{
+		States:    []*aiops.BaselineState{{MetricName: "apm_rps", EMA: 0.00222, Variance: 0, Count: 742}}, // σ 取 5% → 0.00189–0.00255
+		Anomalies: []*aiops.AnomalyResult{{MetricName: "apm_rps", CurrentValue: 0.0311, Baseline: 0.00222, Score: 0.9, IsAnomaly: true}},
+	}
+	r := metricRanges(b)
+	if len(r) != 1 || r[0].Baseline != 0.00222 || r[0].Low != 0.00189 || r[0].High != 0.00255 {
+		t.Errorf("请求量按三位有效数字：%+v", r)
+	}
+	a := abnormalMetrics(b)
+	if len(a) != 1 || a[0].Current != 0.0311 || a[0].Baseline != 0.00222 {
+		t.Errorf("异常里的请求量同样按有效数字：%+v", a)
+	}
+}

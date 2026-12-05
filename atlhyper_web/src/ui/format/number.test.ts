@@ -23,6 +23,11 @@ describe("msText / rpsText", () => {
     expect(msText(1820, u)).toBe("1.82 秒");
     expect(msText(12500, u)).toBe("12.5 秒");
   });
+  it("有但不到 1 毫秒写「<1」，不写成 0", () => {
+    expect(msText(0.28, u)).toBe("<1 毫秒");
+    expect(msText(0.6, u)).toBe("1 毫秒");
+    expect(msText(0, u)).toBe("0 毫秒");
+  });
   it("每秒请求数", () => {
     expect(rpsText(0.25, "{n}/秒")).toBe("0.3/秒");
     expect(rpsText(91.4, "{n}/秒")).toBe("91/秒");
