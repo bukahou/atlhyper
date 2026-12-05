@@ -171,6 +171,7 @@ type QueryTracesParams struct {
 	Group        bool   `json:"group,omitempty"`
 	ErrorType    string `json:"error_type,omitempty"`
 	Peer         string `json:"peer,omitempty"`
+	Class        string `json:"class,omitempty"`         // Group 时：错误的类别（apm.ErrorGroupKey.Class；空串 = 服务端的）
 	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
 	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）

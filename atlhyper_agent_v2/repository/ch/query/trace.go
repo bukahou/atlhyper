@@ -351,8 +351,8 @@ func (r *traceRepository) ListServices(ctx context.Context, since time.Duration,
 		       anyLast(ResourceAttributes['deployment.environment']) AS env,
 		       anyLast(ResourceAttributes['k8s.deployment.name']) AS workload,
 		       count() AS spanCount,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p50Ms,
@@ -411,8 +411,8 @@ func (r *traceRepository) ListOperations(ctx context.Context, since time.Duratio
 		SELECT ServiceName,
 		       `+operationExpr()+` AS operation,
 		       count() AS spanCount,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       countIf(`+serverFailureCond()+`) AS errorCount,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantiles(0.50, 0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p50Ms,
@@ -473,7 +473,7 @@ func (r *traceRepository) GetTopology(ctx context.Context, since time.Duration, 
 		SELECT ServiceName,
 		       `+serviceNamespaceExpr("")+` AS ns,
 		       count() / %d AS rps,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantiles(0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p95Ms,
 		       qs[2] / 1e6 AS p99Ms,
@@ -841,13 +841,13 @@ func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service, nam
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
 		       count() AS n,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       avg(Duration) / 1e6 AS avgMs,
 		       quantiles(0.5, 0.95, 0.99)(Duration) AS qs,
 		       qs[1] / 1e6 AS p50Ms,
 		       qs[2] / 1e6 AS p95Ms,
 		       qs[3] / 1e6 AS p99Ms,
-		       countIf(StatusCode = `+apm.SQLStatusCodeError+`) AS errorCount
+		       countIf(`+serverFailureCond()+`) AS errorCount
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`
 		  AND ServiceName = ?
@@ -893,7 +893,7 @@ func servicesSeriesQuery(step int64, timeConds []string) string {
 		SELECT ServiceName, `+serviceNamespaceExpr("")+` AS ns,
 		       toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket,
 		       count() AS n,
-		       1 - countIf(StatusCode = `+apm.SQLStatusCodeError+`) / count() AS successRate,
+		       1 - countIf(`+serverFailureCond()+`) / count() AS successRate,
 		       quantile(0.95)(Duration) / 1e6 AS p95Ms
 		FROM otel_traces
 		WHERE SpanKind = `+apm.SQLSpanKindServer+`

@@ -17,7 +17,7 @@ import { errorDetailQuery, markErrorKnownMutation } from "@/queries/errors";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
-import { ERROR_STATE_TONE, bucketTimes, errorAskDraft, errorSubline, errorTitle } from "@/ui/errors/format";
+import { errorStateTone, bucketTimes, errorAskDraft, errorSubline, errorTitle } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -77,7 +77,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
     known.mutate({ clusterId, fingerprint: g.fingerprint }, { onSuccess: () => toast(x.actions.knownToast), onError: () => toast.error(x.actions.failed) });
   const open = d.episodes[0] && d.episodes[0].endedAt === "" ? d.episodes[0] : null;
   const times = bucketTimes(d.from, d.stepSeconds, g.series.length);
-  const tone = d.quiet ? "" : ERROR_STATE_TONE[g.state];
+  const tone = d.quiet ? "" : errorStateTone(g.state, g.class);
 
   return (
     <>
@@ -90,6 +90,7 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
               {d.quiet ? x.quiet : s.states[g.state]}
             </Pill>
             <Tag line>{g.service}</Tag>
+            {g.class === "client" && <Tag line>{s.classes.client}</Tag>}
           </span>
         }
         desc={errorSubline(g, s.table, g.sampleMessage) ? <span className="mono">{errorSubline(g, s.table, g.sampleMessage)}</span> : undefined}

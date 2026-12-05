@@ -77,7 +77,7 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		from, _ := time.Parse(time.RFC3339Nano, start) // Validate 已核对：error_groups 必有起止
 		to, _ := time.Parse(time.RFC3339Nano, end)
 		return s.traceQueryRepo.GetErrorGroups(ctx, repository.ErrorGroupsQuery{
-			From: from, To: to, Service: p.Service, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Group: p.Group,
+			From: from, To: to, Service: p.Service, Operation: p.Operation, ErrorType: p.ErrorType, Peer: p.Peer, Class: p.Class, Group: p.Group,
 			Series: p.Series, BaselineDays: p.BaselineDays, Samples: p.Samples, Limit: p.Limit, StepSeconds: p.StepSeconds,
 		})
 

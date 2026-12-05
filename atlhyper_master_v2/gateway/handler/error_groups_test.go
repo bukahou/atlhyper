@@ -20,7 +20,7 @@ type fakeErrorGroups struct {
 }
 
 func fullErrorItem() model.ErrorGroupItem {
-	return model.ErrorGroupItem{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /checkout",
+	return model.ErrorGroupItem{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /checkout", Class: model.ErrorClassServer,
 		SampleMessage: "context deadline exceeded", Count: 40, Series: []int64{0, 40}, Affected: model.ErrorAffected{Count: 38, Pct: 9.5},
 		FirstSeen: "2026-12-01T02:10:00Z", LastSeen: "2026-12-01T02:59:00Z", State: model.ErrorStateBack, Known: true, IncidentID: "inc-1"}
 }

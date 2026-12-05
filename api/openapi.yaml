@@ -1816,6 +1816,11 @@ paths:
         schema:
           $ref: '#/components/schemas/ErrorGroupState'
         description: 只留这一种状态的（概况仍是全部）
+      - name: class
+        in: query
+        schema:
+          $ref: '#/components/schemas/ErrorGroupClass'
+        description: 只要这一类（概况与每格次数也只算这一类；summary.byClass 不随它变）
       responses:
         '200':
           description: 成功
@@ -10811,7 +10816,7 @@ components:
     ErrorGroupItem:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, operationHidden, method, call, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
+      required: [fingerprint, service, namespace, type, operation, operationHidden, method, call, class, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
       properties:
         fingerprint:
           type: string
@@ -10834,6 +10839,8 @@ components:
         call:
           type: boolean
           description: 出错的是调用别人的那一段（页面标题写成「调用 对端：操作」）
+        class:
+          $ref: '#/components/schemas/ErrorGroupClass'
         peer:
           type: string
           description: 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串
@@ -10888,7 +10895,7 @@ components:
     ErrorGroupSummary:
       type: object
       additionalProperties: false
-      required: [kinds, occurrences, errorRequestPct, topService, topServiceCount, topServicePct, byState]
+      required: [kinds, occurrences, errorRequestPct, topService, topServiceCount, topServicePct, byState, byClass]
       properties:
         kinds:
           type: integer
@@ -10908,6 +10915,34 @@ components:
           description: 出现最多的服务占这段时间全部次数的百分比
         byState:
           $ref: '#/components/schemas/ErrorStateCounts'
+        byClass:
+          $ref: '#/components/schemas/ErrorClassCounts'
+    ErrorGroupClass:
+      type: string
+      enum: [server, client]
+      description: 错误的类别。server = 服务端的（5xx、超时、连不上、异常）；client = 调用方的问题（HTTP 4xx、gRPC 里调用方的那几种状态、AI 调工具时被退回给模型的），按约定对调用方而言没成功，但不等于被调的服务坏了
+    ErrorClassCount:
+      type: object
+      additionalProperties: false
+      required: [kinds, occurrences, byState]
+      properties:
+        kinds:
+          type: integer
+        occurrences:
+          type: integer
+          format: int64
+        byState:
+          $ref: '#/components/schemas/ErrorStateCounts'
+    ErrorClassCounts:
+      type: object
+      additionalProperties: false
+      required: [server, client]
+      description: 两类各几种、共几次（不随类别筛选变）
+      properties:
+        server:
+          $ref: '#/components/schemas/ErrorClassCount'
+        client:
+          $ref: '#/components/schemas/ErrorClassCount'
     ErrorStepCounts:
       type: object
       additionalProperties: false
@@ -16794,6 +16829,7 @@ components:
       - errors.rising
       - errors.calm
       - errors.top
+      - errors.client
       - error.active
       - error.quiet
       - error.with_incident

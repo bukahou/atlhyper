@@ -15,7 +15,31 @@ type ErrorGroupKey struct {
 	Operation string `json:"operation"` // 出错的操作（OperationOf）
 	// Peer 出错的是调用别人的那一段时：调的是谁（PeerOf，被调方的主机等）；收请求一侧的段为空串
 	Peer string `json:"peer,omitempty"`
+	// Class 错误的类别：ErrorClassClient = 调用方的问题；空串 = 服务端的（5xx、超时、连不上、异常等）
+	Class string `json:"class,omitempty"`
 }
+
+// ErrorClassClient 调用方的问题：按 OpenTelemetry 的约定，调用一侧把对方回的 4xx 标成出错（对调用方而言没成功），
+// 这不等于被调的服务坏了。归到这一类的：
+//   - HTTP 状态码 400–499
+//   - gRPC 状态码是调用方的问题的那几种（ClientGRPCStatusCodes）
+//   - AtlHyper 的 AI 调工具时被退回给模型重来的（ToolReturnedErrorTypes，按 error.type）
+const ErrorClassClient = "client"
+
+// ClientGRPCStatusCodes 调用方的问题的 gRPC 状态码：参数不对、找不到、已存在、没权限、前提不满足、越界、没认证
+var ClientGRPCStatusCodes = []int{3, 5, 6, 7, 9, 11, 16}
+
+// 工具调用失败的类别（execute_tool 段的 error.type；AtlHyper 自己记链路时写的值）
+const (
+	ToolErrorUnknownTool      = "unknown_tool"
+	ToolErrorPermissionDenied = "permission_denied"
+	ToolErrorInvalidParams    = "invalid_params"
+	ToolErrorNotFound         = "not_found"
+	ToolErrorOther            = "tool_error"
+)
+
+// ToolReturnedErrorTypes 工具没有执行、把原因退回给模型让它改了再来的几种：设计里的一步，不是工具坏了
+var ToolReturnedErrorTypes = []string{ToolErrorUnknownTool, ToolErrorPermissionDenied, ToolErrorInvalidParams, ToolErrorNotFound}
 
 // ErrorSample 一次出错（样例）
 type ErrorSample struct {

@@ -55,7 +55,7 @@ func callerCan(r *http.Request, perm middleware.Permission) bool {
 	return middleware.Allowed(middleware.GetPrincipal(r.Context()).Level, perm)
 }
 
-// List GET /api/v2/errors?cluster_id&since|from&to&service&state
+// List GET /api/v2/errors?cluster_id&since|from&to&service&state&class
 func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "错误合并没有接上")
@@ -72,13 +72,18 @@ func (h *ErrorGroupsHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "不认识的 state")
 		return
 	}
+	class := q.Get("class")
+	if class != "" && class != model.ErrorClassServer && class != model.ErrorClassClient {
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "class 只能是 server 或 client")
+		return
+	}
 	from, to, err := h.errorsWindow(r)
 	if err != nil {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())
 		return
 	}
 	list, err := h.svc.List(r.Context(), errorgroups.ListQuery{
-		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state,
+		ClusterID: clusterID, From: from, To: to, Service: q.Get("service"), State: state, Class: class,
 		CanReadContent: callerCan(r, middleware.PermTracesRead),
 	})
 	if err != nil {

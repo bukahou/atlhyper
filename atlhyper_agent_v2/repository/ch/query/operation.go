@@ -1,6 +1,7 @@
 package query
 
 import (
+	"strconv"
 	"strings"
 
 	"AtlHyper/model_v3/apm"
@@ -72,3 +73,26 @@ func peerExpr() string {
 
 // httpStatusExpr HTTP 状态码（字符串；没有为空串）
 func httpStatusExpr() string { return spanAttrExpr(apm.AttrHTTPStatus) }
+
+// errorClassExpr 出错的一段属于哪一类：apm.ErrorClassClient（调用方的问题：4xx、gRPC 里调用方的那几种状态、
+// AI 调工具时被退回给模型的）或空串（服务端的）。只看状态码与 error.type 这些枚举值，⛔ 不看错误文字
+func errorClassExpr() string {
+	codes := make([]string, len(apm.ClientGRPCStatusCodes))
+	for i, c := range apm.ClientGRPCStatusCodes {
+		codes[i] = strconv.Itoa(c)
+	}
+	returned := make([]string, len(apm.ToolReturnedErrorTypes))
+	for i, t := range apm.ToolReturnedErrorTypes {
+		returned[i] = sqlString(t)
+	}
+	return "if(toInt32OrZero(" + httpStatusExpr() + ") BETWEEN 400 AND 499" +
+		" OR toInt32OrZero(" + spanAttrExpr(apm.AttrGRPCStatus) + ") IN (" + strings.Join(codes, ", ") + ")" +
+		" OR (" + spanAttr(apm.GenAIAttrOperationName) + " = " + sqlString(apm.GenAIOpExecuteTool) +
+		" AND " + spanAttr(apm.AttrErrorType) + " IN (" + strings.Join(returned, ", ") + "))" +
+		", " + sqlString(apm.ErrorClassClient) + ", '')"
+}
+
+// serverFailureCond 一段算「失败」：标了出错且不是调用方的问题。服务的错误率、成功率按它数（与 SLO 不算 4xx 一致）
+func serverFailureCond() string {
+	return "StatusCode = " + apm.SQLStatusCodeError + " AND " + errorClassExpr() + " = ''"
+}

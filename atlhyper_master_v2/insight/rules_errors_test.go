@@ -37,7 +37,8 @@ func codesOf(x *model.Insight) []string {
 
 func TestErrorsInsight(t *testing.T) {
 	rules := model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true}
-	calm := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 2, Occurrences: 5, TopService: "catalog", TopServiceCount: 4, TopServicePct: 80, ByState: model.ErrorStateCounts{Ongoing: 2}},
+	calm := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 2, Occurrences: 5, TopService: "catalog", TopServiceCount: 4, TopServicePct: 80, ByState: model.ErrorStateCounts{Ongoing: 2},
+		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 2, Occurrences: 5, ByState: model.ErrorStateCounts{Ongoing: 2}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "aaaaaaaaaaaaaaaa", State: model.ErrorStateOngoing}}}
 	x := errorsInsight(calm)
 	if got := codesOf(x); len(got) != 3 || got[0] != CodeErrorsSome || got[1] != CodeErrorsCalm || got[2] != CodeErrorsTop || x.Tone != model.ToneOK {
@@ -47,7 +48,8 @@ func TestErrorsInsight(t *testing.T) {
 		t.Errorf("出现最多的服务占比与按钮：%+v %+v", x.Detail[1], x.Actions)
 	}
 
-	hot := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 5, Occurrences: 186, TopService: "checkout", TopServiceCount: 173, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1}},
+	hot := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 5, Occurrences: 186, TopService: "checkout", TopServiceCount: 173, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1},
+		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 5, Occurrences: 186, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "bbbbbbbbbbbbbbbb", State: model.ErrorStateBack, IncidentID: "inc-9"}}}
 	x = errorsInsight(hot)
 	if got := codesOf(x); len(got) != 4 || got[1] != CodeErrorsBack || got[2] != CodeErrorsRising || x.Tone != model.ToneWarn {
@@ -59,6 +61,30 @@ func TestErrorsInsight(t *testing.T) {
 
 	if x := errorsInsight(&model.ErrorGroupList{}); x.Headline.Code != CodeErrorsNone || len(x.Actions) != 0 {
 		t.Errorf("没有错误：%+v", x)
+	}
+
+	// 调用方的问题（4xx、被退回）新出现、变多都不算出事：语气不变、不说「新出现」，另起一句说明有几种、几次；按钮去服务端的那一种
+	clientOnly := &model.ErrorGroupList{Rules: rules,
+		Summary: model.ErrorGroupSummary{Kinds: 3, Occurrences: 940, TopService: "gateway", TopServiceCount: 930, TopServicePct: 98.9,
+			ByState: model.ErrorStateCounts{New: 1, Rising: 1, Ongoing: 1},
+			ByClass: model.ErrorClassCounts{
+				Server: model.ErrorClassCount{Kinds: 1, Occurrences: 10, ByState: model.ErrorStateCounts{Ongoing: 1}},
+				Client: model.ErrorClassCount{Kinds: 2, Occurrences: 930, ByState: model.ErrorStateCounts{New: 1, Rising: 1}},
+			}},
+		Items: []model.ErrorGroupItem{
+			{Fingerprint: "cccccccccccccccc", Class: model.ErrorClassClient, State: model.ErrorStateNew, IncidentID: "inc-4xx"},
+			{Fingerprint: "dddddddddddddddd", Class: model.ErrorClassServer, State: model.ErrorStateOngoing},
+		}}
+	x = errorsInsight(clientOnly)
+	got := codesOf(x)
+	if x.Tone != model.ToneOK || len(got) != 4 || got[1] != CodeErrorsCalm || got[2] != CodeErrorsClient || got[3] != CodeErrorsTop {
+		t.Errorf("只有调用方的问题在变：%v %s", got, x.Tone)
+	}
+	if x.Detail[1].Params["kinds"] != 2 || x.Detail[1].Params["occurrences"] != int64(930) {
+		t.Errorf("调用方的问题几种、几次：%+v", x.Detail[1].Params)
+	}
+	if len(x.Actions) != 1 || x.Actions[0].Target.Ref != "dddddddddddddddd" {
+		t.Errorf("按钮去服务端的那一种：%+v", x.Actions)
 	}
 }
 

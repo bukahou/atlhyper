@@ -7,13 +7,13 @@
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import type { ErrorGroupList, ErrorGroupState } from "@/api/errors";
+import type { ErrorGroupClass, ErrorGroupList, ErrorGroupState } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { errorListQuery } from "@/queries/errors";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
-import { ERROR_STATES } from "@/ui/errors/format";
+import { ERROR_CLASSES, ERROR_STATES } from "@/ui/errors/format";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
@@ -34,9 +34,13 @@ export default function ErrorsPage() {
   const [range] = useUiRange();
   const service = useSearchParams().get("service") ?? "";
   const [state, setState] = useState<ErrorGroupState | "">("");
-  const list = useQuery(errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}) }));
+  const [cls, setCls] = useState<ErrorGroupClass | "">("");
+  const list = useQuery(
+    errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }),
+  );
   const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range)));
   const byState = list.data?.summary.byState;
+  const byClass = list.data?.summary.byClass;
 
   return (
     <main className="content">
@@ -54,6 +58,11 @@ export default function ErrorsPage() {
                 {s.states[st]} <b>{byState ? byState[st] : "—"}</b>
               </Chip>
             ))}
+            {ERROR_CLASSES.map((c) => (
+              <Chip key={c} on={cls === c} onClick={() => setCls(cls === c ? "" : c)}>
+                {s.classes[c]} <b>{byClass ? byClass[c].kinds : "—"}</b>
+              </Chip>
+            ))}
             <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined))} aria-label={s.service}>
               <option value="">{s.allServices}</option>
               {/* 当前筛的服务这段时间可能没出错，也留在下拉里 */}
@@ -68,7 +77,7 @@ export default function ErrorsPage() {
       />
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={list} requireCluster>
-        {(l) => <ErrorsBody list={l} filtered={state !== ""} />}
+        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} />}
       </QueryBlock>
     </main>
   );
@@ -79,6 +88,9 @@ function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolea
   const s = t.ui.errors;
   const sm = list.summary;
   const changed = sm.byState.new + sm.byState.back + sm.byState.rising > 0;
+  // 标红只看服务端的：调用方的问题（4xx、被退回）新出现、变多不算出事
+  const srv = sm.byClass.server.byState;
+  const serverChanged = srv.new + srv.back + srv.rising > 0;
   return (
     <>
       <Stat
@@ -86,7 +98,7 @@ function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolea
         value={grouped(sm.kinds)}
         unit={s.stats.kindsUnit}
         note={sm.kinds === 0 ? "" : changed ? fill(s.stats.kindsChanged, { fresh: sm.byState.new, back: sm.byState.back, rising: sm.byState.rising }) : s.stats.kindsCalm}
-        tone={changed ? "crit" : ""}
+        tone={serverChanged ? "crit" : ""}
       />
       <Stat label={s.stats.occurrences} value={grouped(sm.occurrences)} unit={s.stats.occurrencesUnit} note={s.stats.occurrencesNote} />
       <Stat label={s.stats.requests} value={sm.errorRequestPct} unit="%" note={s.stats.requestsNote} />
@@ -99,6 +111,7 @@ function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolea
       <ErrorsTable list={list} filtered={filtered} />
       <div className="c12 xs mut2 stack">
         <p>{s.howSame}</p>
+        <p>{s.howClass}</p>
         <p>
           {fill(s.rules.back, { hours: list.rules.quietHours })}
           {list.rules.risingApplies ? fill(s.rules.rising, { days: list.rules.baselineDays, factor: list.rules.risingFactor }) : s.rules.noRising}

@@ -68,6 +68,8 @@ type ErrorGroupItem struct {
 	Operation string `json:"operation"`
 	// Call 出错的是调用别人的那一段（标题写成「调用 对端：操作」）
 	Call bool `json:"call"`
+	// Class 类别：ErrorClassServer（服务端的：5xx、超时、连不上、异常）/ ErrorClassClient（调用方的问题：4xx、AI 调工具被退回等）
+	Class string `json:"class"`
 	// OperationHidden 调用别人的那一段，被调的路径是内容级：没有 traces.read 时 Operation 置空、只留 Method（ErrorCallView）
 	OperationHidden bool `json:"operationHidden"`
 	// Method 出错那一段的 HTTP 方法；没有为空串
@@ -109,6 +111,27 @@ type ErrorGroupSummary struct {
 	TopServiceCount int64            `json:"topServiceCount"`
 	TopServicePct   float64          `json:"topServicePct"` // 占这段时间全部次数的百分比
 	ByState         ErrorStateCounts `json:"byState"`
+	// ByClass 两类各几种、共几次（不随类别筛选变：给切换的标签用）
+	ByClass ErrorClassCounts `json:"byClass"`
+}
+
+// 错误的类别（ErrorGroupItem.Class、列表按类别筛）
+const (
+	ErrorClassServer = "server"
+	ErrorClassClient = "client"
+)
+
+// ErrorClassCount 一类错误的种数与次数
+type ErrorClassCount struct {
+	Kinds       int              `json:"kinds"`
+	Occurrences int64            `json:"occurrences"`
+	ByState     ErrorStateCounts `json:"byState"`
+}
+
+// ErrorClassCounts 两类各自的种数与次数
+type ErrorClassCounts struct {
+	Server ErrorClassCount `json:"server"`
+	Client ErrorClassCount `json:"client"`
 }
 
 // ErrorStepCounts 每个桶的次数：新出现或又出现的那几种 / 其余

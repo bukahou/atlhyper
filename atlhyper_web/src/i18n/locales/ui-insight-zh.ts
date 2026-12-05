@@ -274,6 +274,7 @@ export const insightZh = {
     "errors.rising": "{n} 种比过去 {days} 天同一时段多了 {factor} 倍以上。",
     "errors.calm": "都是老问题，次数和平时差不多。",
     "errors.top": "出现最多的是 {service}，占 {pct}%。",
+    "errors.client": "其中 {kinds} 种、{occurrences} 次是调用方的问题（4xx、被退回重来），不算服务出错。",
     "error.active": "这一回从 {startedAt} 开始，这 {span}出现了 {count} 次。",
     "error.quiet": "这 {span}没有出现，最近一次是 {lastAt}。",
     "error.with_incident": "和事件 {incidentId} 同时。",

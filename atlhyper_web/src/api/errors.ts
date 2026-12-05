@@ -8,6 +8,7 @@ import { get, post } from "./request";
 export type ErrorGroupList = components["schemas"]["ErrorGroupList"];
 export type ErrorGroupItem = components["schemas"]["ErrorGroupItem"];
 export type ErrorGroupState = components["schemas"]["ErrorGroupState"];
+export type ErrorGroupClass = components["schemas"]["ErrorGroupClass"];
 export type ErrorGroupDetail = components["schemas"]["ErrorGroupDetail"];
 export type ErrorStackFrame = components["schemas"]["ErrorStackFrame"];
 export type ErrorDimension = components["schemas"]["ErrorDimension"];
@@ -15,6 +16,8 @@ export type ErrorDimension = components["schemas"]["ErrorDimension"];
 export interface ErrorListFilter {
   service?: string;
   state?: ErrorGroupState;
+  /** 只要这一类：服务端的 / 调用方的问题 */
+  class?: ErrorGroupClass;
 }
 
 /** 顶栏的时间范围 → 接口参数：预设传 since，自定义传 from / to */
@@ -24,7 +27,7 @@ function windowParams(range: TimeRangeParams): Record<string, string> {
 }
 
 export async function listErrorGroups(clusterId: string, range: TimeRangeParams, filter: ErrorListFilter, signal?: AbortSignal): Promise<ErrorGroupList> {
-  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}) };
+  const params = { cluster_id: clusterId, ...windowParams(range), ...(filter.service ? { service: filter.service } : {}), ...(filter.state ? { state: filter.state } : {}), ...(filter.class ? { class: filter.class } : {}) };
   return (await get<ErrorGroupList>("/api/v2/errors", params, signal)).data;
 }
 

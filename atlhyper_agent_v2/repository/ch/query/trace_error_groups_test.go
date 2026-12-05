@@ -13,12 +13,12 @@ func TestErrorGroupQueries_Bounded(t *testing.T) {
 	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "checkout", Operation: "POST /checkout", Group: true}
 	where, args := errorGroupsWhere(q, q.From, q.To)
-	if len(args) != 6 {
-		t.Fatalf("起止 + 服务 + 操作 + 类型 + 对端 共 6 个参数：%v", args)
+	if len(args) != 7 {
+		t.Fatalf("起止 + 服务 + 操作 + 类型 + 对端 + 类别 共 7 个参数：%v", args)
 	}
 	baseline, bargs := errorBaselineSQL(q, q.From, q.To, 7)
-	if len(bargs) != 7*2+4 {
-		t.Errorf("过去 7 天每天一段起止 + 4 个筛选：%d", len(bargs))
+	if len(bargs) != 7*2+5 {
+		t.Errorf("过去 7 天每天一段起止 + 5 个筛选：%d", len(bargs))
 	}
 	queries := map[string]string{
 		"分组":   errorGroupsSQL(where),
@@ -68,5 +68,26 @@ func TestSampleRootsSQL_Bounded(t *testing.T) {
 		if !strings.Contains(q, want) {
 			t.Errorf("缺 %q\n%s", want, q)
 		}
+	}
+}
+
+// 错误的类别是分组键的一部分；归到「调用方的问题」只看状态码与 error.type 这些枚举（4xx、gRPC 调用方的那几种、工具被退回），
+// 服务的错误率、成功率不数它们
+func TestErrorClassExpr(t *testing.T) {
+	cls := errorClassExpr()
+	for _, want := range []string{"BETWEEN 400 AND 499", "rpc.grpc.status_code", "IN (3, 5, 6, 7, 9, 11, 16)",
+		"'execute_tool'", "'invalid_params'", "'unknown_tool'", "'permission_denied'", "'not_found'", "'client'"} {
+		if !strings.Contains(cls, want) {
+			t.Errorf("类别的写法缺 %q：%s", want, cls)
+		}
+	}
+	if strings.Contains(cls, "tool_error'") {
+		t.Errorf("工具真的出错（tool_error）不算调用方的问题：%s", cls)
+	}
+	if !strings.Contains(errorKeyCols, cls+" AS cls") || !strings.HasSuffix(errorGroupByCol, ", cls") {
+		t.Errorf("类别要进分组键：%s / %s", errorKeyCols, errorGroupByCol)
+	}
+	if !strings.Contains(serverFailureCond(), "StatusCode = 'Error' AND "+cls+" = ''") {
+		t.Errorf("服务的失败 = 标了出错且不是调用方的问题：%s", serverFailureCond())
 	}
 }
