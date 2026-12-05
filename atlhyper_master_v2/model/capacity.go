@@ -69,7 +69,7 @@ type CapacityParams struct {
 	LimitFactor     float64 `json:"limitFactor"`     // 建议的上限 = 实际最大值 × 它
 	MemStepBytes    int64   `json:"memStepBytes"`    // 内存建议值向上取整到它的倍数
 	CPUStepCores    float64 `json:"cpuStepCores"`    // CPU 建议值向上取整到它的倍数
-	// JumpMinPct / JumpFactor 一次性的跳变：相邻两天（或今天的最大值与现在）差了至少 JumpMinPct 个百分点，
+	// JumpMinPct / JumpFactor 一次性的跳变：相邻两天（系统盘与存储卷另看今天的最大值与现在）差了至少 JumpMinPct 个百分点，
 	// 且是平常每天变化（中位数）的 JumpFactor 倍以上。跳变不算进涨速；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
 	JumpMinPct float64 `json:"jumpMinPct"`
 	JumpFactor float64 `json:"jumpFactor"`
