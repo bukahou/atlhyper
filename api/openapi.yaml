@@ -10496,6 +10496,7 @@ components:
             ackSeconds:
               type: integer
               nullable: true
+              description: 接手：第一次发出通知 → 第一次认领；没人认领时取第一次有人批准方案（AtlHyper 按白名单自己执行的不算）
             recoverSeconds:
               type: integer
               nullable: true

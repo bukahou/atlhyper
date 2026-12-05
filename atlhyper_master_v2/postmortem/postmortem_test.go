@@ -2,6 +2,7 @@ package postmortem
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -109,6 +110,27 @@ func TestComputeTimes(t *testing.T) {
 	active := detail(aiops.StateIncident, "critical")
 	if tm := computeTimes(active, time.Time{}); tm.NotifySeconds != nil || tm.AckSeconds != nil || tm.RecoverSeconds != nil {
 		t.Errorf("没发通知、没恢复：只有发现 %+v", tm)
+	}
+}
+
+// 没人认领时，以第一次批准方案（人批准的；AtlHyper 按白名单自己执行的不算有人接手）的时刻算接手；有认领时仍按认领
+func TestComputeTimes_AckByFirstPlanApproval(t *testing.T) {
+	approved := func(at time.Duration, actor string) *aiops.IncidentTimeline {
+		detail, _ := json.Marshal(aiops.PlanStepDetail{PlanID: "p", Change: "set_resources", Actor: actor})
+		return &aiops.IncidentTimeline{EventType: aiops.TimelinePlanApproved, Timestamp: t0.Add(at), Detail: string(detail)}
+	}
+	d := detail(aiops.StateRecovery, "critical")
+	d.Timeline = []*aiops.IncidentTimeline{approved(6*time.Minute, model.PlanActorSystem), approved(11*time.Minute, "bob"), approved(8*time.Minute, "alice")}
+	if tm := computeTimes(d, t0.Add(5*time.Minute)); secs(tm.AckSeconds) != 180 {
+		t.Errorf("没人认领：按第一次（人）批准方案算接手，要 180 秒（5 分钟通知 → 8 分钟 alice 批准），实际 %d", secs(tm.AckSeconds))
+	}
+	d.Timeline = append(d.Timeline, &aiops.IncidentTimeline{EventType: aiops.TimelineClaimed, Timestamp: t0.Add(10 * time.Minute)})
+	if tm := computeTimes(d, t0.Add(5*time.Minute)); secs(tm.AckSeconds) != 300 {
+		t.Errorf("有人认领时按认领：要 300 秒，实际 %d", secs(tm.AckSeconds))
+	}
+	d.Timeline = []*aiops.IncidentTimeline{approved(6*time.Minute, model.PlanActorSystem)}
+	if tm := computeTimes(d, t0.Add(5*time.Minute)); tm.AckSeconds != nil {
+		t.Errorf("只有 AtlHyper 自己执行的方案：没人接手，实际 %d", secs(tm.AckSeconds))
 	}
 }
 

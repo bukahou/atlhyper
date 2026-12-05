@@ -4816,6 +4816,7 @@ export interface components {
             times: {
                 detectSeconds: number | null;
                 notifySeconds: number | null;
+                /** @description 接手：第一次发出通知 → 第一次认领；没人认领时取第一次有人批准方案（AtlHyper 按白名单自己执行的不算） */
                 ackSeconds: number | null;
                 recoverSeconds: number | null;
             };

@@ -222,7 +222,7 @@ export const incidentsZh = {
     empty: "还没有稿。可以让 AtlHyper 起草，或自己写。",
     skippedNote: "已标为这次不需要复盘。",
     times: { detect: "发现", notify: "通知到人", ack: "有人接手", recover: "恢复" },
-    timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领", recover: "开立 → 恢复" },
+    timesHint: { detect: "第一条异常 → 开立", notify: "开立 → 第一次发出通知", ack: "通知 → 有人认领（没人认领时：有人批准方案）", recover: "开立 → 恢复" },
     unknown: "—",
     sections: { summary: "发生了什么", impact: "影响", rootCause: "根因", recovery: "怎么恢复的", improvements: "可以更好的" },
     actionItems: "后续要做的",

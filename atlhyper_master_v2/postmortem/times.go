@@ -1,6 +1,7 @@
 package postmortem
 
 import (
+	"encoding/json"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -8,13 +9,17 @@ import (
 )
 
 // computeTimes 四个时间：发现 = 第一条异常 → 开立；通知 = 开立 → 第一次发出通知；
-// 接手 = 第一次发出通知 → 第一次认领；恢复 = 开立 → 进入恢复观察。算不出的为 nil
+// 接手 = 第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）；恢复 = 开立 → 进入恢复观察。算不出的为 nil
 func computeTimes(d *aiops.IncidentDetail, firstNotified time.Time) model.PostmortemTimes {
 	var t model.PostmortemTimes
 	t.DetectSeconds = span(d.StartedAt, d.CreatedAt)
 	if !firstNotified.IsZero() {
 		t.NotifySeconds = span(d.CreatedAt, firstNotified)
-		if claimed := firstClaim(d.Timeline); !claimed.IsZero() {
+		claimed := firstClaim(d.Timeline)
+		if claimed.IsZero() {
+			claimed = firstHumanApproval(d.Timeline)
+		}
+		if !claimed.IsZero() {
 			t.AckSeconds = span(firstNotified, claimed)
 		}
 	}
@@ -35,6 +40,22 @@ func firstClaim(items []*aiops.IncidentTimeline) time.Time {
 		if it.EventType == aiops.TimelineClaimed && (at.IsZero() || it.Timestamp.Before(at)) {
 			at = it.Timestamp
 		}
+	}
+	return at
+}
+
+// firstHumanApproval 第一次有人批准方案的时刻（AtlHyper 按白名单自己执行的不算有人接手）；没有为零值
+func firstHumanApproval(items []*aiops.IncidentTimeline) time.Time {
+	var at time.Time
+	for _, it := range items {
+		if it.EventType != aiops.TimelinePlanApproved || (!at.IsZero() && !it.Timestamp.Before(at)) {
+			continue
+		}
+		var step aiops.PlanStepDetail
+		if json.Unmarshal([]byte(it.Detail), &step) != nil || step.Actor == "" || step.Actor == model.PlanActorSystem {
+			continue
+		}
+		at = it.Timestamp
 	}
 	return at
 }

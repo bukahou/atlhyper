@@ -69,7 +69,7 @@ type PostmortemTimes struct {
 	DetectSeconds *int64 `json:"detectSeconds"`
 	// NotifySeconds 通知：开立 → 第一次发出通知
 	NotifySeconds *int64 `json:"notifySeconds"`
-	// AckSeconds 接手：第一次发出通知 → 第一次认领
+	// AckSeconds 接手：第一次发出通知 → 第一次认领（没人认领时取第一次有人批准方案）
 	AckSeconds *int64 `json:"ackSeconds"`
 	// RecoverSeconds 恢复：开立 → 进入恢复观察
 	RecoverSeconds *int64 `json:"recoverSeconds"`

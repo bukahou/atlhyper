@@ -47,7 +47,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 	}{
 		{"发现（第一条异常 → 开立事件）", times.Detect, "算不出"},
 		{"通知（开立 → 第一次发出通知）", times.Notify, "没有发出过通知"},
-		{"接手（第一次通知 → 有人认领）", times.Ack, "没有人认领，或没有发出过通知"},
+		{"接手（第一次通知 → 有人认领；没人认领时取第一次有人批准方案）", times.Ack, "没有人认领、也没有人批准方案，或没有发出过通知"},
 		{"恢复（开立 → 进入恢复观察）", times.Recover, "算不出"},
 	} {
 		if row.v == nil {
