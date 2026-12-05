@@ -87,6 +87,13 @@ export default function IncidentDetailPage() {
           <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>
         </div>
       )}
+      {x.source === "detector" && x.detector && (
+        <div className="owner-bar c12">
+          <Icon name="bell" />
+          <span className="grow">{fill(s.fromDetector, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key, host: x.detector.target })}</span>
+          <Btn small href={paths.notify("cond")}>{s.viewDetectors}</Btn>
+        </div>
+      )}
       <AiLine className="c12">
         <b>{sentence}</b>
         <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>

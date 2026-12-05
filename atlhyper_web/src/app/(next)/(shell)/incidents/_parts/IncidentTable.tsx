@@ -46,6 +46,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 <small>
                   {s.subjectType[x.subjectType] ?? x.subjectType}
                   {x.subjectNamespace && ` · ${x.subjectNamespace}`}
+                  {x.source === "detector" && x.detector && ` · ${fill(s.fromDetectorShort, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key })}`}
                 </small>
               </span>
             ),

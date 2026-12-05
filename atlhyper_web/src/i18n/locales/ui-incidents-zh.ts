@@ -212,6 +212,9 @@ export const incidentsZh = {
   fromCondition: "这起事件来自你定的告警条件「{name}」：过了线就开立，不看和平时比。",
   fromDeletedCondition: "这起事件来自一条已经删除的告警条件。",
   viewConditions: "看告警条件",
+  fromDetector: "这起事件来自自带检测「{name}」（{host}）：过了线就开立，不看和平时比。",
+  viewDetectors: "看自带检测",
+  fromDetectorShort: "自带检测 · {name}",
   postmortem: {
     title: "复盘",
     aside: "事件恢复后起草，处理人改完确认",

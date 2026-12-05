@@ -212,6 +212,9 @@ export const incidentsJa: typeof incidentsZh = {
   fromCondition: "このインシデントは設定したアラート条件「{name}」から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",
   fromDeletedCondition: "このインシデントは削除済みのアラート条件から起票されました。",
   viewConditions: "アラート条件を見る",
+  fromDetector: "このインシデントはシステム組み込みの検出「{name}」（{host}）から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",
+  viewDetectors: "組み込みの検出を見る",
+  fromDetectorShort: "組み込み · {name}",
   postmortem: {
     title: "ポストモーテム",
     aside: "インシデント回復後に下書きし、担当者が修正して確定",

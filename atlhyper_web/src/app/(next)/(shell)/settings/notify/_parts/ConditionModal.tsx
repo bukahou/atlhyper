@@ -12,6 +12,7 @@ import type { AlertCondition, ConditionInput, ConditionMetric, ConditionTarget }
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { conditionsQuery, saveConditionMutation } from "@/queries/conditions";
+import { fill } from "@/ui/format/template";
 import { spanText } from "@/ui/format/time";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
@@ -126,6 +127,9 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
         </label>
       </div>
       <ConditionPreviewLine input={{ ...draft, threshold: Number(thresholdText) }} />
+      {editing?.overlap && (
+        <Note>{fill(m.overlap, { name: c.builtin.names[editing.overlap.detector], state: editing.overlap.enabled ? m.overlapState.on : m.overlapState.off })}</Note>
+      )}
       <Note>{m.note}</Note>
       <p className="sm mut">{t.ui.common.auditNote}</p>
     </Modal>

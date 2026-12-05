@@ -5,14 +5,15 @@ import type { DetectorList } from "@/api/detectors";
 
 export const MOCK_DETECTORS: DetectorList = {
   detectors: [
-    { key: "baseline", enabled: true, params: { sigma: 3, windowSamples: 60, warmupSamples: 100 } },
+    { key: "baseline", enabled: true, opens: "incident", params: { sigma: 3, windowSamples: 60, warmupSamples: 100 } },
     {
       key: "container",
       enabled: true,
+      opens: "incident",
       params: { reasons: ["CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady"], recentCrashSeconds: 600 },
     },
-    { key: "agent_offline", enabled: true, params: { offlineSeconds: 45 } },
-    { key: "probe_unreachable", enabled: true, params: { failAfter: 3, probeIntervalSeconds: 30 } },
-    { key: "cert_expiring", enabled: true, params: { certWarnDays: 7, certRenewLookbackDays: 3 } },
+    { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },
+    { key: "probe_unreachable", enabled: true, opens: "incident", params: { failAfter: 3, probeIntervalSeconds: 30 } },
+    { key: "cert_expiring", enabled: true, opens: "incident", params: { certWarnDays: 7, certRenewLookbackDays: 3 } },
   ],
 };
