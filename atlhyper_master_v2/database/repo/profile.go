@@ -51,6 +51,15 @@ func (r *profileRepo) ListByService(ctx context.Context, clusterID, namespace, s
 	return out, rows.Err()
 }
 
+func (r *profileRepo) GetByRequester(ctx context.Context, requestedBy string) (*database.Profile, error) {
+	q, args := r.dialect.SelectByRequester(requestedBy)
+	p, err := r.dialect.ScanSummary(r.db.QueryRowContext(ctx, q, args...))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return p, err
+}
+
 func (r *profileRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
 	q, args := r.dialect.DeleteBefore(before)
 	res, err := r.db.ExecContext(ctx, q, args...)

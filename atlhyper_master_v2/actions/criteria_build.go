@@ -18,9 +18,9 @@ const (
 	minServiceSamples = aiops.MinServiceRequests
 )
 
-// 事件里哪些信号算「延迟异常」「错误率异常」（AIOps 的指标名）
+// 事件里哪些信号算「延迟异常」「错误率异常」（AIOps 的指标名与告警条件的指标名）：成功条件与「慢而 CPU 不高」的抓剖析建议共用
 var (
-	latencySignals   = []string{"apm_high_p99_latency", "apm_p99_latency", "avg_latency"}
+	latencySignals   = []string{"apm_high_p99_latency", "apm_p99_latency", "avg_latency", "service.p95"}
 	errorRateSignals = []string{"apm_high_error_rate", "apm_error_rate", "error_rate"}
 )
 

@@ -108,6 +108,20 @@ func hasProfilePort(p *cluster.Pod) bool {
 
 // Capture 抓一次：核对 Pod 能抓 → 经 Agent 取回 → 解析 → 存下
 func (s *Service) Capture(ctx context.Context, req model.ProfileCaptureRequest, actor string, userID int64) (*model.Profile, error) {
+	return s.CaptureFor(ctx, req, model.ProfileCaptureBy{Requester: actor, UserID: userID})
+}
+
+// ByRequester 某个要求者（如 plan:<方案编号>）最近一次的剖析（带「占得最多的」、不带树）；没有（没抓到或过了保留期已删）时为 nil
+func (s *Service) ByRequester(ctx context.Context, requestedBy string) (*model.Profile, error) {
+	row, err := s.repo.GetByRequester(ctx, requestedBy)
+	if err != nil || row == nil {
+		return nil, err
+	}
+	return toSummary(row)
+}
+
+// CaptureFor 替谁抓一次（与 Capture 同一套核对与守门）：方案批准后用，指令编号与历史来源由方案给
+func (s *Service) CaptureFor(ctx context.Context, req model.ProfileCaptureRequest, by model.ProfileCaptureBy) (*model.Profile, error) {
 	params := command.CaptureProfileParams{Kind: req.Kind, Seconds: req.Seconds}
 	if err := params.Validate(); err != nil {
 		return nil, fmt.Errorf("%w：%v", model.ErrProfileInvalid, err)
@@ -125,7 +139,7 @@ func (s *Service) Capture(ctx context.Context, req model.ProfileCaptureRequest, 
 	res, err := s.commands.ExecuteCommandSync(ctx, &model.CreateCommandRequest{
 		ClusterID: req.ClusterID, Action: command.ActionCaptureProfile, TargetKind: "Pod",
 		TargetNamespace: req.Namespace, TargetName: req.Pod, Params: params.ToParams(),
-		Source: command.SourceWeb, UserID: userID,
+		Source: command.SourceWeb, UserID: by.UserID, CommandID: by.CommandID, Issuer: by.Issuer, HistorySource: by.HistorySource,
 	}, time.Duration(req.Seconds)*time.Second+captureMargin)
 	if err != nil {
 		return nil, fmt.Errorf("%w：%v", model.ErrProfileUnreached, err)
@@ -152,7 +166,7 @@ func (s *Service) Capture(ctx context.Context, req model.ProfileCaptureRequest, 
 	}
 	row := &database.Profile{
 		ID: id, ClusterID: req.ClusterID, Namespace: req.Namespace, Service: req.Service, Pod: req.Pod,
-		Kind: req.Kind, Seconds: req.Seconds, RequestedBy: actor, CapturedAt: s.now().UTC(),
+		Kind: req.Kind, Seconds: req.Seconds, RequestedBy: by.Requester, CapturedAt: s.now().UTC(),
 		TreeGz: parsed.TreeGz, TopJSON: string(topJSON), SizeBytes: len(parsed.TreeGz),
 	}
 	if err := s.repo.Create(ctx, row); err != nil {

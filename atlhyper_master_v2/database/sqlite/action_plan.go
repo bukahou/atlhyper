@@ -12,7 +12,7 @@ import (
 type actionPlanDialect struct{}
 
 const actionPlanColumns = `id, cluster_id, incident_id, source, report_id, title, rationale, change_json, before_json, criteria_json, criteria_note,
-	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at`
+	watch_seconds, reversible, status, target_key, created_at, updated_at, approved_by, approved_at, reason_json`
 
 func optStamp(t time.Time) string {
 	if t.IsZero() {
@@ -22,9 +22,9 @@ func optStamp(t time.Time) string {
 }
 
 func (d *actionPlanDialect) Insert(p *database.ActionPlan) (string, []any) {
-	return `INSERT INTO action_plans (` + actionPlanColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return `INSERT INTO action_plans (` + actionPlanColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{p.ID, p.ClusterID, p.IncidentID, p.Source, p.ReportID, p.Title, p.Rationale, p.ChangeJSON, p.BeforeJSON, p.CriteriaJSON, p.CriteriaNote,
-			p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt)}
+			p.WatchSeconds, boolToInt(p.Reversible), p.Status, p.TargetKey, utcStamp(p.CreatedAt), utcStamp(p.UpdatedAt), p.ApprovedBy, optStamp(p.ApprovedAt), p.ReasonJSON}
 }
 
 func (d *actionPlanDialect) InsertStep(s database.ActionPlanStep) (string, []any) {
@@ -153,7 +153,7 @@ func (d *actionPlanDialect) ScanPlan(row interface{ Scan(...any) error }) (*data
 	var reversible int
 	var created, updated, approved string
 	if err := row.Scan(&p.ID, &p.ClusterID, &p.IncidentID, &p.Source, &p.ReportID, &p.Title, &p.Rationale, &p.ChangeJSON, &p.BeforeJSON, &p.CriteriaJSON, &p.CriteriaNote,
-		&p.WatchSeconds, &reversible, &p.Status, &p.TargetKey, &created, &updated, &p.ApprovedBy, &approved); err != nil {
+		&p.WatchSeconds, &reversible, &p.Status, &p.TargetKey, &created, &updated, &p.ApprovedBy, &approved, &p.ReasonJSON); err != nil {
 		return nil, err
 	}
 	p.Reversible = reversible != 0

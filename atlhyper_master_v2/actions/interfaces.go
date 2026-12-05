@@ -30,8 +30,21 @@ type Planner interface {
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
 	// ProposeChange 按给定的改动建一个待批准的方案（同一对象上已有同一来源、还没结束的时返回它）
 	ProposeChange(ctx context.Context, clusterID, source string, change model.PlanChange, actor string) (*model.ActionPlan, error)
+	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
+	// 3 档且在白名单里时不等批准直接抓）
+	ProposeProfile(ctx context.Context, clusterID, incidentID string, change model.PlanChange, reason model.Phrase) (*model.ActionPlan, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
+}
+
+// ProfileCapturer 抓剖析的方案用的剖析服务（profiles.Service 满足）
+type ProfileCapturer interface {
+	// Targets 一个服务里能抓的 Pod（按名字排）
+	Targets(ctx context.Context, clusterID, namespace, service string) (*model.ProfileTargets, error)
+	// CaptureFor 替方案抓一次（指令编号、下发者说明、历史来源由方案给）
+	CaptureFor(ctx context.Context, req model.ProfileCaptureRequest, by model.ProfileCaptureBy) (*model.Profile, error)
+	// ByRequester 方案抓到的那次；没有（没抓到或过了保留期）为 nil
+	ByRequester(ctx context.Context, requestedBy string) (*model.Profile, error)
 }
 
 // CommandRunner 指令入队与等结果分开（operations.CommandService 满足）：方案要先拿到指令编号再等

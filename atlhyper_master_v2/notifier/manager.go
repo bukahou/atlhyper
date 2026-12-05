@@ -36,7 +36,7 @@ type Config struct {
 	HeartbeatCheckInterval time.Duration // 心跳检测间隔；0 = 30 秒
 	HeartbeatOfflineAfter  time.Duration // 心跳多久没更新算离线；0 = 60 秒
 	// HeartbeatEnabled 「Agent 失联」这项自带检测此刻开没开；nil = 开着
-	HeartbeatEnabled func() bool
+	HeartbeatEnabled      func() bool
 	K8sEventCheckInterval time.Duration // K8s 事件轮询间隔；0 = 30 秒
 
 	// 以下两项只在测试里设置

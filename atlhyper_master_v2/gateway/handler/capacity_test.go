@@ -97,7 +97,7 @@ func TestCapacity_Responses(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s：%d %s", c.path, rec.Code, rec.Body)
 		}
-		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes())
+		contract.AssertResponse(t, c.method, c.spec, http.StatusOK, rec.Body.Bytes(), captureOnly("plans[].", true)...) // 容量页的方案不是抓剖析
 	}
 	// 表 0 级可看，附带的方案要 1 级（与 /plans 同一条）
 	level = middleware.RoleMember
@@ -121,7 +121,7 @@ func TestCapacity_Responses(t *testing.T) {
 	if rec.Code != http.StatusCreated || f.wl.Kind != "Deployment" || f.wl.Namespace != "shop" || f.wl.Name != "catalog" || f.actor != "unknown" {
 		t.Fatalf("生成方案：%d %s %+v %q", rec.Code, rec.Body, f.wl, f.actor)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", http.StatusCreated, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", http.StatusCreated, rec.Body.Bytes(), captureOnly("", true)...)
 
 	plan := "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan"
 	for _, c := range []struct {

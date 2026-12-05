@@ -104,6 +104,16 @@ type ProfileCaptureRequest struct {
 	Seconds   int    `json:"seconds"`
 }
 
+// ProfileCaptureBy 替谁抓（方案用）：要求者写进剖析（plan:<方案编号>），指令带上方案先定好的编号与下发者说明，
+// 指令历史的来源另记（3 档自己执行的记 ai）
+type ProfileCaptureBy struct {
+	Requester     string
+	UserID        int64
+	CommandID     string
+	Issuer        string
+	HistorySource string
+}
+
 // 剖析的错误（网关按类型映射状态码）
 var (
 	ErrProfileNotFound  = errors.New("没有这次剖析")

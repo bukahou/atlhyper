@@ -2,8 +2,10 @@ package query
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service/query/chain"
 	"AtlHyper/model_v3/apm"
@@ -32,6 +34,11 @@ type ProfileLister interface {
 	List(ctx context.Context, clusterID, namespace, service string) (*model.ProfileList, error)
 }
 
+// PlanProfileReader 方案抓到的剖析（按要求者 plan:<方案编号>；profiles.Service 满足）；没有时为 nil
+type PlanProfileReader interface {
+	ByRequester(ctx context.Context, requestedBy string) (*model.Profile, error)
+}
+
 // RightsizingReader 容量页「申请的和实际用的」（capacity.Service 满足）
 type RightsizingReader interface {
 	Rightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error)
@@ -48,6 +55,8 @@ type EvidenceSources struct {
 	Agent       EvidenceAgentReader
 	Profiles    ProfileLister
 	Rightsizing RightsizingReader
+	// PlanProfiles 这起事件抓剖析的方案抓到的剖析（服务 / 运行时一环「这起事件抓的剖析」）
+	PlanProfiles PlanProfileReader
 }
 
 // chainSpan 故障链时间轴的起止（终点含最后一格）
@@ -135,6 +144,13 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 			warn("runtime", err)
 		}
 		ev.Sections = append(ev.Sections, chain.RuntimeSection(data, err), q.latestProfile(ctx, clusterID, lane, access))
+		if sec, ok := q.incidentProfile(ctx, c.IncidentID, lane, access); ok {
+			ev.Sections = append(ev.Sections, sec)
+		}
+	case "service":
+		if sec, ok := q.incidentProfile(ctx, c.IncidentID, lane, access); ok {
+			ev.Sections = append(ev.Sections, sec)
+		}
 	case "dependency":
 		ev.Sections = append(ev.Sections, q.dependencyEvidence(ctx, c, lane, snap, clusterID, from, to, access, warn)...)
 	case "pod":
@@ -173,6 +189,41 @@ func (q *AIOpsQuery) latestProfile(ctx context.Context, clusterID string, lane *
 		return chain.ProfileSection(nil, nil, true)
 	}
 	return chain.ProfileSection(&list.Items[0], nil, true)
+}
+
+// incidentProfile 服务 / 运行时一环：这起事件为这个服务抓的剖析（抓剖析的方案抓到的最近一次）；没有这样的方案时不出这一节。
+// 函数名属内容级：没有 profiles.read 时只给锁住的标题
+func (q *AIOpsQuery) incidentProfile(ctx context.Context, incidentID string, lane *model.ChainLane, access model.EvidenceAccess) (model.EvidenceSection, bool) {
+	if q.plans == nil || q.evidence.PlanProfiles == nil {
+		return model.EvidenceSection{}, false
+	}
+	rows, err := q.plans.List(ctx, database.ActionPlanQuery{IncidentIDs: []string{incidentID}, Statuses: []string{model.PlanSucceeded}})
+	if err != nil {
+		chainLog.Warn("取证据失败，这一节写查询出错", "what", "incident_profile_plans", "lane", lane.Entity.Key, "err", err)
+		return chain.IncidentProfileSection(nil, err, true), true
+	}
+	var latest *database.ActionPlan // 同一服务抓过几次（复发后另建不了，但保险起见）取最近完成的
+	for _, r := range rows {
+		var change model.PlanChange
+		if r.Source != model.PlanSourceProfileSuggestion || json.Unmarshal([]byte(r.ChangeJSON), &change) != nil {
+			continue
+		}
+		if change.Target.Namespace == lane.Entity.Namespace && change.Service == lane.Entity.Name && (latest == nil || r.UpdatedAt.After(latest.UpdatedAt)) {
+			latest = r
+		}
+	}
+	if latest == nil {
+		return model.EvidenceSection{}, false
+	}
+	planID := latest.ID
+	if !access.Allowed(model.EvidencePermProfiles) {
+		return chain.IncidentProfileSection(nil, nil, false), true
+	}
+	p, err := q.evidence.PlanProfiles.ByRequester(ctx, "plan:"+planID)
+	if err != nil {
+		chainLog.Warn("取证据失败，这一节写查询出错", "what", "incident_profile", "lane", lane.Entity.Key, "err", err)
+	}
+	return chain.IncidentProfileSection(p, err, true), true
 }
 
 // dependencyEvidence 依赖一环：慢的调用（数据库语句按调用方取、服务接口按下游取）、调用方在最早起点前后的日志（要 logs.read）

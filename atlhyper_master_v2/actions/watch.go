@@ -191,6 +191,10 @@ func (s *PlanService) rollback(plan *model.ActionPlan, resumed bool) {
 // adopt 没人接着跑的「执行中」（停机打断、或重启前留下的）：看对象现值。
 // 已是目标值、或是重启这类不能重复的 → 进观察；还是原值且能重复下发 → 重新下发；读不到快照 → 下一轮再看
 func (s *PlanService) adopt(plan *model.ActionPlan) {
+	if plan.Change.IsReadOnly() {
+		s.adoptCapture(plan) // 只读，重抓一次
+		return
+	}
 	snap, err := s.snaps.GetSnapshot(plan.ClusterID)
 	if err != nil || snap == nil {
 		return

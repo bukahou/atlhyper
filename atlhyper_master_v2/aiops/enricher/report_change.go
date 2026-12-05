@@ -130,9 +130,14 @@ func describeChangeProblem(c *model.PlanChange, p command.Problem) string {
 		}
 		return fmt.Sprintf("写成 %q：%s 只能对 %s 做", v, c.Kind, strings.Join(model.ChangeTargetKinds(c.Kind), "、"))
 	case model.ChangeProblemUnknownKind:
-		return fmt.Sprintf("写成 %q，只能是 %s", v, strings.Join(model.PlanChangeKinds, "、"))
+		return fmt.Sprintf("写成 %q，只能是 %s", v, strings.Join(model.ReportChangeKinds, "、"))
 	case model.ChangeProblemNotForKind:
-		return "rollback_image 只写 container，不写 image、replicas、requests、limits（镜像按版本历史定）"
+		if c.Kind == model.ChangeRollbackImage {
+			return "rollback_image 只写 container，不写 image、replicas、requests、limits（镜像按版本历史定）"
+		}
+		return "不写 service、pod、profileKind、seconds"
+	case model.ChangeProblemProfileKind:
+		return fmt.Sprintf("写成 %q，只能是 %s", v, strings.Join(command.ProfileKinds, "、"))
 	}
 	if p.Err != nil {
 		return p.Err.Error()

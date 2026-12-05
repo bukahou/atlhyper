@@ -97,6 +97,7 @@ type Master struct {
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	planner       *actions.PlanService
+	profileHints  *actions.ProfileSuggester // 服务慢而 CPU 不高时建议抓一次协程剖析
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
@@ -292,6 +293,11 @@ func NewMaster() (*Master, error) {
 		ClassOf: func(function, file string) string { return string(codeframe.ClassOf(function, file)) },
 		IsWait:  codeframe.IsWaitFunction,
 	})
+	planner.SetProfiles(profileSvc) // 抓剖析的方案批准后经它抓，结果按 plan:<编号> 挂回方案
+	// 事件升级、复发时判「服务慢而 CPU 不高」，满足就建议抓一次协程剖析（建方案；回调只入队）
+	profileHints := actions.NewProfileSuggester(planner, actions.ProfileSuggestDeps{Policy: autonomy, Signals: db.AIOpsIncident,
+		Snapshots: store, Targets: profileSvc, Baselines: aiopsEngine})
+	aiopsEngine.SubscribeTransitions(profileHints.OnTransition)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
@@ -306,7 +312,7 @@ func NewMaster() (*Master, error) {
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
 		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence,
-			Profiles: profileSvc, Rightsizing: capacitySvc},
+			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc},
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
@@ -579,6 +585,7 @@ func NewMaster() (*Master, error) {
 		aiopsEngine:   aiopsEngine,
 		aiopsEnricher: aiopsEnricher,
 		planner:       planner,
+		profileHints:  profileHints,
 		conditions:    conditions,
 		postmortems:   postmortems,
 		capacity:      capacitySvc,
@@ -631,6 +638,7 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 方案：接着处理重启前没做完的，开始观察循环
 	m.planner.Start()
+	m.profileHints.Start()
 	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
 	m.conditions.Start()
 	// 容量：启动后等一会儿算第一次
@@ -720,6 +728,7 @@ func (m *Master) Stop() error {
 	}
 	m.aiopsEnricher.Stop() // 不再接排队中的后台分析（已开始的分析不等）
 	m.postmortems.Stop()
+	m.profileHints.Stop() // 先停建议，再停方案服务（建议落到方案服务上）
 	m.planner.Stop()
 
 	// 停止通知模块（两个轮询来源与管道）

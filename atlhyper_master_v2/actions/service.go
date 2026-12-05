@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"time"
 
@@ -56,6 +57,8 @@ type PlanService struct {
 	timeline IncidentTimeline
 	// routing 调查给的方案挂哪起事件、新结论作废哪些；只在装配时设
 	routing IncidentRouting
+	// profiles 抓剖析的方案用的剖析服务；只在装配时设
+	profiles ProfileCapturer
 }
 
 // SetIncidentRouting 接上「方案按改动的对象挂到它自己的事件」要的两样。只在装配时调用（Start 之前）
@@ -136,6 +139,10 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		if p.Change == nil {
 			continue
 		}
+		if !slices.Contains(model.ReportChangeKinds, p.Change.Kind) {
+			log.Warn("分析建议里的改动类型调查不能提，不建方案", "incident", incidentID, "kind", p.Change.Kind)
+			continue
+		}
 		if err := p.Change.Validate(); err != nil {
 			log.Warn("分析建议里的改动不合格，不建方案", "incident", incidentID, "title", p.Title, "err", err)
 			continue
@@ -184,8 +191,12 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 		Path: "/api/v2/plans/" + plan.ID, StatusCode: 200, Success: err == nil,
 	}
 	if err == nil {
+		title := approved.Title
+		if title == "" {
+			title = model.PlanChangeLabel(approved.Change.Kind)
+		}
 		s.publish(aiops.ActivityPlanAuto, approved.IncidentID, actorSystem,
-			aiops.PlanActivity{ID: approved.ID, Title: approved.Title, Target: approved.Change.EntityKey()})
+			aiops.PlanActivity{ID: approved.ID, Title: title, Target: approved.Change.EntityKey(), Change: approved.Change.Kind})
 		entry.CommandID = executingCommand(approved) // 与人批准时网关记的一样：审计带上下发的指令
 	}
 	if err != nil {
@@ -265,17 +276,21 @@ func (s *PlanService) createBy(ctx context.Context, p *model.ActionPlan, actor s
 	}
 	now := s.now().UTC()
 	p.ID, p.Status, p.Reversible = id, model.PlanProposed, p.Change.Reversible()
-	snap, err := s.snaps.GetSnapshot(p.ClusterID)
-	if err != nil {
-		snap = nil // 读不到快照：能不能改回按类型、条件只按事件信号推，批准时再按原值定
+	if p.Change.IsReadOnly() { // 抓剖析：没有成功条件、不观察
+		p.Criteria, p.WatchSeconds, p.WatchFrom = []model.PlanCriterion{}, 0, model.WatchFromExecuted
+	} else {
+		snap, err := s.snaps.GetSnapshot(p.ClusterID)
+		if err != nil {
+			snap = nil // 读不到快照：能不能改回按类型、条件只按事件信号推，批准时再按原值定
+		}
+		if snap != nil {
+			p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
+		}
+		if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
+			return nil, err
+		}
+		p.WatchSeconds, p.WatchFrom = int(defaultWatch.Seconds()), model.WatchFromOf(p.Criteria)
 	}
-	if snap != nil {
-		p.Reversible, _ = reversibility(snap, p.Change) // 按对象现在的值
-	}
-	if p.Criteria, p.CriteriaNote, err = s.criteriaFor(ctx, p, snap); err != nil {
-		return nil, err
-	}
-	p.WatchSeconds, p.WatchFrom = int(defaultWatch.Seconds()), model.WatchFromOf(p.Criteria)
 	row, err := toRow(p, now)
 	if err != nil {
 		return nil, err
@@ -312,6 +327,9 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	if busy > 0 {
 		return nil, model.ErrPlanTargetBusy
+	}
+	if plan.Change.IsReadOnly() {
+		return s.approveCapture(ctx, row, plan, actor)
 	}
 	snap, err := s.snaps.GetSnapshot(row.ClusterID)
 	if err != nil {
@@ -379,26 +397,37 @@ func (s *PlanService) issue(ctx context.Context, plan planRef, c model.PlanChang
 
 // await 在后台等这条指令的结果并迁状态；等的期间观察循环不碰这个方案
 func (s *PlanService) await(id, cmdID string) {
-	s.runningMu.Lock()
-	if s.running == nil {
-		s.running = map[string]bool{}
-	}
-	s.running[id] = true
-	s.runningMu.Unlock()
+	s.markRunning(id)
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
-		defer func() {
-			s.runningMu.Lock()
-			delete(s.running, id)
-			s.runningMu.Unlock()
-		}()
+		defer s.unmarkRunning(id)
 		res, err := s.cmds.WaitCommandResult(s.ctx, cmdID, commandTimeout)
 		if err == nil && !res.Success {
 			err = fmt.Errorf("Agent 执行失败: %s", res.Error)
 		}
 		s.settle(id, cmdID, err)
 	}()
+}
+
+// markRunning 记下本进程正在后台处理这个方案；已经在处理时返回 false
+func (s *PlanService) markRunning(id string) bool {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if s.running == nil {
+		s.running = map[string]bool{}
+	}
+	if s.running[id] {
+		return false
+	}
+	s.running[id] = true
+	return true
+}
+
+func (s *PlanService) unmarkRunning(id string) {
+	s.runningMu.Lock()
+	delete(s.running, id)
+	s.runningMu.Unlock()
 }
 
 func (s *PlanService) isRunning(id string) bool {
@@ -476,7 +505,8 @@ func (s *PlanService) transition(id, from, to, actor, cmdID, code string) {
 		s.recordTimeline(ctx, row, now, to, "", code)
 	}
 	if kind, notify := outcomeActivity[to]; ok && notify {
-		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: row.Title, Target: row.TargetKey, Code: code})
+		change := changeKindOf(row)
+		s.publish(kind, row.IncidentID, actor, aiops.PlanActivity{ID: row.ID, Title: planNoticeTitle(row, change), Target: row.TargetKey, Code: code, Change: change})
 	}
 }
 
@@ -551,7 +581,9 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if deadline := detachedDeadline(row); !deadline.IsZero() {
 			p.ExpiresAt = deadline.UTC().Format(time.RFC3339)
 		}
-		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
+		if p.Change.IsReadOnly() {
+			p.Reversible, p.IrreversibleReason = false, model.PlanIrreversibleReadOnly
+		} else if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
 			p.Impact, p.Argo = impactOf(snap, p.Change), argoOf(snap, p.Change)
 			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
 		} else if !p.Reversible && !p.Change.Reversible() {
@@ -566,7 +598,19 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 	for i, st := range steps {
 		p.Steps[i] = model.PlanStep{At: st.At.UTC().Format(time.RFC3339), Status: st.Status, Actor: st.Actor, CommandID: st.CommandID, Code: st.Code}
 	}
+	if p.Result, err = s.captureResult(ctx, p); err != nil {
+		return nil, err
+	}
 	return p, nil
+}
+
+// changeKindOf 方案的改动类型（读不出来为空串：只影响通知的叫法）
+func changeKindOf(row *database.ActionPlan) string {
+	var c struct {
+		Kind string `json:"kind"`
+	}
+	_ = json.Unmarshal([]byte(row.ChangeJSON), &c) // 读不出时为空串：通知照样发，只是不按改动类型写
+	return c.Kind
 }
 
 // executingCommand 方案「执行中」那一步下发的指令编号；没有时为空

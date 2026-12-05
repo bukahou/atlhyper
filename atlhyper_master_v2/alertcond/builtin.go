@@ -58,7 +58,9 @@ type AgentLister interface {
 }
 
 // SetDetectors 接上两项自带检测的开关与集群清单；没接上时自带检测不开事件（用户条件照常）
-func (s *Service) SetDetectors(gate DetectorGate, agents AgentLister) { s.gate, s.agents = gate, agents }
+func (s *Service) SetDetectors(gate DetectorGate, agents AgentLister) {
+	s.gate, s.agents = gate, agents
+}
 
 // builtinID 进度表与内存里的键（只当主键用，⛔ 不从里面解析；哪一项、哪个域名另有字段）
 func builtinID(key, clusterID, host string) string {

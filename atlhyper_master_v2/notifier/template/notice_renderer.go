@@ -72,11 +72,21 @@ func NoticeSentence(n *alert.Notice) string {
 	case aiops.ActivityReleased:
 		return actor + " 放手了，这起事件现在没人处理"
 	case aiops.ActivityPlanAuto:
+		if n.Detail(alert.NoticeDetailPlanChange) == model.ChangeCaptureProfile {
+			return fmt.Sprintf("AtlHyper 按白名单自己执行了方案「%s」（只读，不改任何东西）", plan)
+		}
 		return fmt.Sprintf("AtlHyper 按白名单自己执行了方案「%s」，观察期满后判断是否达标", plan)
 	case aiops.ActivityPlanSucceeded:
+		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeProfileCaptured {
+			return fmt.Sprintf("方案「%s」抓到了剖析，结果挂在事件里", plan)
+		}
 		return fmt.Sprintf("方案「%s」观察期满，已达标", plan)
 	case aiops.ActivityPlanFailed:
 		switch n.Detail(alert.NoticeDetailPlanCode) {
+		case model.PlanCodeProfileUnreached:
+			return fmt.Sprintf("方案「%s」没抓到剖析：连不上剖析端口或超时", plan)
+		case model.PlanCodeNoProfileTarget:
+			return fmt.Sprintf("方案「%s」没抓到剖析：这个服务已经没有能抓的 Pod", plan)
 		case model.PlanCodeCommandFailed:
 			return fmt.Sprintf("方案「%s」下发失败", plan)
 		case model.PlanCodeNotDelivered:

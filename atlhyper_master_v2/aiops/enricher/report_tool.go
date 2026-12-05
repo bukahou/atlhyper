@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -93,11 +94,16 @@ func newReportTool(box *reportBox) *toolkit.Tool {
 			text(props.Items, "rationale", maxBasis)
 			s.Properties["confidence"].Description += "（0 到 1 之间的小数）"
 			if change := props.Items.Properties["change"]; change != nil {
-				changeKinds := make([]any, len(model.PlanChangeKinds))
-				for i, k := range model.PlanChangeKinds {
+				changeKinds := make([]any, len(model.ReportChangeKinds))
+				for i, k := range model.ReportChangeKinds {
 					changeKinds[i] = k
 				}
 				change.Properties["kind"].Enum = changeKinds
+				// 抓剖析只由规则提：它用的四项不给模型
+				for _, field := range []string{"service", "pod", "profileKind", "seconds"} {
+					delete(change.Properties, field)
+					change.Required = slices.DeleteFunc(change.Required, func(r string) bool { return r == field })
+				}
 				kinds := make([]any, len(model.PlanTargetKinds))
 				for i, k := range model.PlanTargetKinds {
 					kinds[i] = k

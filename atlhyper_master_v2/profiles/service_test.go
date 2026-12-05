@@ -40,6 +40,17 @@ func (m *memProfiles) Create(_ context.Context, p *database.Profile) error {
 func (m *memProfiles) Get(_ context.Context, id string) (*database.Profile, error) {
 	return m.rows[id], nil
 }
+func (m *memProfiles) GetByRequester(_ context.Context, requestedBy string) (*database.Profile, error) {
+	var out *database.Profile
+	for _, r := range m.rows {
+		if r.RequestedBy == requestedBy && (out == nil || r.CapturedAt.After(out.CapturedAt)) {
+			cp := *r
+			cp.TreeGz = nil
+			out = &cp
+		}
+	}
+	return out, nil
+}
 func (m *memProfiles) ListByService(_ context.Context, _, _, service string, _ int) ([]*database.Profile, error) {
 	out := []*database.Profile{}
 	for _, r := range m.rows {

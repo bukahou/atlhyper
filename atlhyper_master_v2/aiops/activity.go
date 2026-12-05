@@ -40,6 +40,7 @@ type PlanActivity struct {
 	Title  string
 	Target string // 对象，如 shop/deployment/api
 	Code   string // 结果的说明代码（如 criteria_not_met、command_failed）；没有为空
+	Change string // 改动类型（model.Change*；抓剖析的通知按它写）；没有为空
 }
 
 // ActivityListener 订阅事件处理的每一步（通知模块）。回调只入队、立即返回

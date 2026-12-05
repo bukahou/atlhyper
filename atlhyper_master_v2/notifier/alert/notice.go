@@ -37,6 +37,7 @@ const (
 	NoticeDetailPlanTitle  = "planTitle"  // 方案标题
 	NoticeDetailPlanTarget = "planTarget" // 方案改的对象
 	NoticeDetailPlanCode   = "planCode"   // 方案结果的说明代码
+	NoticeDetailPlanChange = "planChange" // 方案的改动类型（抓剖析的按它写）
 )
 
 // Detail 取详情值；没有时返回空串

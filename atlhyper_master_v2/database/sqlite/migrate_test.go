@@ -749,3 +749,42 @@ func TestMigrate_IncidentDetector(t *testing.T) {
 		}
 	}
 }
+
+// 第 37 版：方案记下规则建的理由（reason_json），剖析按要求者查有索引。第 36 版的已有库升级后旧方案为空串，新旧库都能写能读
+func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 36); err != nil {
+		t.Fatalf("迁到第 36 版: %v", err)
+	}
+	insert := `INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+		VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, 'proposed', 'data/deployment/db', '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z')`
+	if _, err := existing.Exec(insert, "plan-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 36 版升级: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT reason_json FROM action_plans WHERE id = 'plan-old'`); got != "" {
+		t.Errorf("旧方案应为空串：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 36 版的已有库": existing, "空库": fresh} {
+		if _, err := db.Exec(insert, "plan-new"); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if _, err := db.Exec(`UPDATE action_plans SET reason_json = '{"code":"plan.reason.slow_cpu_low"}' WHERE id = 'plan-new'`); err != nil {
+			t.Errorf("%s：写不进：%v", name, err)
+		}
+		if got := scalar(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_profiles_requested_by'`); got != "1" {
+			t.Errorf("%s：没有要求者索引", name)
+		}
+	}
+}

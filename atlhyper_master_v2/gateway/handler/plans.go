@@ -64,6 +64,11 @@ func (h *PlansHandler) Create(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格（要 clusterId 与 change）")
 		return
 	}
+	if in.Change.Kind == model.ChangeCaptureProfile {
+		// 抓剖析只由规则建（服务慢而 CPU 不高时）；人想抓去服务详情的剖析页签
+		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "capture_profile 不能手动建方案，请在服务详情的剖析页签里抓")
+		return
+	}
 	// 对象在请求体里：与容量页建方案（路径上的命名空间 + 类型/名字）同一种写法交给审计
 	middleware.RecordAuditTarget(r.Context(), in.Change.Target.Namespace, strings.ToLower(in.Change.Target.Kind)+"/"+in.Change.Target.Name)
 	plan, err := h.planner.ProposeChange(r.Context(), in.ClusterID, model.PlanSourceManual, in.Change, actorOf(r))
@@ -141,7 +146,7 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 	}
 }
 
-// redactPlan 按看的人的权限裁掉操作人与 AI 写的标题、理由
+// redactPlan 按看的人的权限裁掉操作人、AI 写的标题与理由、抓剖析的结论（含函数名）
 func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
-	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r))
+	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r), callerCan(r, middleware.PermProfilesRead))
 }

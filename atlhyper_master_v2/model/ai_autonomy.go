@@ -34,8 +34,9 @@ type AutonomyRule struct {
 }
 
 // AutonomyChanges 允许进 3 档白名单（不经人批准就执行）的改动，只在这里定。
-// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准；回到上一次的镜像（镜像取自对象的版本历史）可以
-var AutonomyChanges = []string{ChangeRestart, ChangeScale, ChangeRollbackImage}
+// 换镜像（镜像名由模型给出）、改资源（没有容量检查）一律要人批准；回到上一次的镜像（镜像取自对象的版本历史）可以；
+// 抓协程剖析（只读：进程短暂停一下，函数名存 30 天）是可选项，默认不在白名单里
+var AutonomyChanges = []string{ChangeRestart, ChangeScale, ChangeRollbackImage, ChangeCaptureProfile}
 
 // AutonomyTarget 一种改动能对哪些对象类型做
 type AutonomyTarget struct {

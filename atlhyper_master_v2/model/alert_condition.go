@@ -149,8 +149,8 @@ type AlertCondition struct {
 	// Overlap 这个域名同时有同类的自带检测（探测条件才有；其余为 null）：同一个域名两边谁先过线谁开事件，另一边并进去
 	Overlap   *ConditionOverlap `json:"overlap"`
 	CreatedBy string            `json:"createdBy"`
-	CreatedAt  string `json:"createdAt"`
-	UpdatedAt  string `json:"updatedAt"`
+	CreatedAt string            `json:"createdAt"`
+	UpdatedAt string            `json:"updatedAt"`
 }
 
 // ConditionOverlap 与条件同类的自带检测：哪一项、此刻开没开
