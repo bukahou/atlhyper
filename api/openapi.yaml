@@ -2371,6 +2371,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/ai/writing-language:
+    get:
+      operationId: getAIWritingLanguage
+      summary: 后台调查、复盘起草、后台摘要用哪种语言写（全局一项，不分集群；对话跟提问人的界面语言）
+      x-permission: ai.settings.read
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIWritingLanguage'
+    put:
+      operationId: setAIWritingLanguage
+      summary: 改写作语言（之后开始的调查与复盘按新的写；已经写好的报告不变）
+      x-permission: ai.settings.write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIWritingLanguageUpdate'
+      responses:
+        '200':
+          description: 成功（改后的样子）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIWritingLanguage'
+        '400':
+          description: 语言不在可选项里，或请求体不合格
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents/{id}/postmortem:
     get:
       operationId: getPostmortem
@@ -7231,7 +7266,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -7819,7 +7854,7 @@ components:
           description: origin 为 argocd：自动同步（false = 有人点的同步）
         setting:
           type: string
-          enum: [probe, slo_target, alert_condition, detector, ai_autonomy]
+          enum: [probe, slo_target, alert_condition, detector, ai_autonomy, ai_writing_language]
           description: setting_changed：哪一类设置
         op:
           type: string
@@ -14271,6 +14306,29 @@ components:
         status:
           type: string
           enum: [ok, deleted]
+    AIWritingLanguage:
+      type: object
+      additionalProperties: false
+      required: [language, default, options]
+      properties:
+        language:
+          type: string
+          description: 现在的语言代码（zh、ja）
+        default:
+          type: string
+          description: 没设过时用的语言
+        options:
+          type: array
+          description: 可选的语言代码（后端给，页面按代码出名字）
+          items:
+            type: string
+    AIWritingLanguageUpdate:
+      type: object
+      additionalProperties: false
+      required: [language]
+      properties:
+        language:
+          type: string
     AIAutonomy:
       type: object
       additionalProperties: false

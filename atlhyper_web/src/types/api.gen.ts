@@ -1062,6 +1062,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/ai/writing-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 后台调查、复盘起草、后台摘要用哪种语言写（全局一项，不分集群；对话跟提问人的界面语言） */
+        get: operations["getAIWritingLanguage"];
+        /** 改写作语言（之后开始的调查与复盘按新的写；已经写好的报告不变） */
+        put: operations["setAIWritingLanguage"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/aiops/incidents/{id}/postmortem": {
         parameters: {
             query?: never;
@@ -3269,7 +3287,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3528,7 +3546,7 @@ export interface components {
              * @description setting_changed：哪一类设置
              * @enum {string}
              */
-            setting?: "probe" | "slo_target" | "alert_condition" | "detector" | "ai_autonomy";
+            setting?: "probe" | "slo_target" | "alert_condition" | "detector" | "ai_autonomy" | "ai_writing_language";
             /**
              * @description setting_changed：新建 / 修改 / 删除 / 启用 / 停用（告警条件只改了启停时写启停）
              * @enum {string}
@@ -6685,6 +6703,17 @@ export interface components {
         StatusOK: {
             /** @enum {string} */
             status: "ok" | "deleted";
+        };
+        AIWritingLanguage: {
+            /** @description 现在的语言代码（zh、ja） */
+            language: string;
+            /** @description 没设过时用的语言 */
+            default: string;
+            /** @description 可选的语言代码（后端给，页面按代码出名字） */
+            options: string[];
+        };
+        AIWritingLanguageUpdate: {
+            language: string;
         };
         AIAutonomy: {
             /** @description 0 只看 / 1 调查 / 2 批准后动手 / 3 白名单里的自己动手 */
@@ -11958,6 +11987,59 @@ export interface operations {
             };
             /** @description 深度分析还没有分配模型（analysis_not_configured），先在设置 · AI 里分配 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getAIWritingLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIWritingLanguage"];
+                };
+            };
+        };
+    };
+    setAIWritingLanguage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AIWritingLanguageUpdate"];
+            };
+        };
+        responses: {
+            /** @description 成功（改后的样子） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AIWritingLanguage"];
+                };
+            };
+            /** @description 语言不在可选项里，或请求体不合格 */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

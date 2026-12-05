@@ -300,7 +300,7 @@ export const resourcesZh = {
     argoRevision: "{sync}（提交 {revision}）",
     // AtlHyper 自己的设置改了（谁改的、前后的值与告警条件的名字只有有审计权限的人才有）
     setting_changed: "{op}了{setting}",
-    setting: { probe: "外部探测的配置", slo_target: "SLO 目标", alert_condition: "告警条件", detector: "自带检测", ai_autonomy: "AI 能做到哪一步（档位）" } as Record<string, string>,
+    setting: { probe: "外部探测的配置", slo_target: "SLO 目标", alert_condition: "告警条件", detector: "自带检测", ai_autonomy: "AI 能做到哪一步（档位）", ai_writing_language: "AI 用什么语言写" } as Record<string, string>,
     settingOp: { create: "新建", update: "修改", delete: "删除", enable: "启用", disable: "停用" } as Record<string, string>,
     conditionName: "条件：{name}",
     settingField: "{key}：{from} → {to}",

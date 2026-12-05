@@ -293,7 +293,7 @@ export const resourcesJa: typeof resourcesZh = {
     argoManual: "Argo CD で {app} を手動同期",
     argoRevision: "{sync}（コミット {revision}）",
     setting_changed: "{setting}を{op}",
-    setting: { probe: "外形監視の設定", slo_target: "SLO 目標", alert_condition: "アラート条件", detector: "組み込み検知", ai_autonomy: "AI の権限レベル" },
+    setting: { probe: "外形監視の設定", slo_target: "SLO 目標", alert_condition: "アラート条件", detector: "組み込み検知", ai_autonomy: "AI の権限レベル", ai_writing_language: "AI が書く言語" },
     settingOp: { create: "作成", update: "変更", delete: "削除", enable: "有効化", disable: "無効化" },
     conditionName: "条件：{name}",
     settingField: "{key}：{from} → {to}",

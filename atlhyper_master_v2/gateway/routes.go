@@ -114,6 +114,7 @@ type Router struct {
 	notifyTester   adminHandler.NotifyTester // 可选，nil = 接收人测试发送不可用
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
+	writing        handler.WritingLanguageSettings
 	conditions     alertcond.Conditions
 	detectors      detector.Switches
 	profiles       profiles.Profiles
@@ -141,6 +142,9 @@ func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
 
 // SetAutonomy 注入档位设置（A2）；nil = 档位接口返回 404
 func (r *Router) SetAutonomy(a actions.AutonomySettings) { r.autonomy = a }
+
+// SetWritingLanguage 注入后台调查与复盘的写作语言；nil = 接口返回 404
+func (r *Router) SetWritingLanguage(w handler.WritingLanguageSettings) { r.writing = w }
 
 // SetConditions 注入告警条件（A5）；nil = 列表为空、写操作 404
 func (r *Router) SetConditions(c alertcond.Conditions) { r.conditions = c }
@@ -536,6 +540,8 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/budgets", aiProviderH.BudgetsHandler)
 	autonomyH := handler.NewAutonomyHandler(r.autonomy)
 	r.route(mGet, pAISettingsRead, "/api/v2/ai/autonomy", autonomyH.Get)
+	writingH := handler.NewWritingLanguageHandler(r.writing)
+	r.route(mGet, pAISettingsRead, "/api/v2/ai/writing-language", writingH.Get)
 
 	// ================================================================
 	// 3 级：系统配置（写一律审计）
@@ -557,6 +563,7 @@ func (r *Router) registerRoutes() {
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", database.AuditResourceAIAutonomy, autonomyH.Put)
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/writing-language", "update", database.AuditResourceAIWritingLanguage, writingH.Put)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)

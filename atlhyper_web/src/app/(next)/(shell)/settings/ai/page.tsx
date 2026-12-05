@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · AI：模型卡片、「用在哪、用了多少」、「AtlHyper 能做到哪一步」、「限制」。
+ * 设置 · AI：模型卡片、「用在哪、用了多少」、「AtlHyper 能做到哪一步」、「限制」、「AI 用什么语言写」。
  * 看：ai.settings.read；改：ai.settings.write。没有看的权限时整页演示数据 + 横幅。
  */
 import { useState } from "react";
@@ -11,8 +11,8 @@ import type { AIProvider, RoleBudget } from "@/api/ai-provider";
 import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
-import { aiAutonomyQuery, aiBudgetsQuery, aiProvidersQuery, deleteAIProviderMutation, updateAIAutonomyMutation } from "@/queries/ai-settings";
-import { mockAutonomy, mockBudgets, mockProviderList } from "@/mock/ai-settings";
+import { aiAutonomyQuery, aiBudgetsQuery, aiProvidersQuery, aiWritingLanguageQuery, deleteAIProviderMutation, updateAIAutonomyMutation, updateAIWritingLanguageMutation } from "@/queries/ai-settings";
+import { mockAutonomy, mockBudgets, mockProviderList, mockWritingLanguage } from "@/mock/ai-settings";
 import { fill } from "@/ui/format/template";
 import { Btn } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -26,6 +26,8 @@ import { UsageTable } from "./_parts/UsageTable";
 import { BudgetModal } from "./_parts/BudgetModal";
 import { AutonomyCard, type Level } from "./_parts/AutonomyCard";
 import { LimitsCard } from "./_parts/LimitsCard";
+import { WritingLanguageCard } from "./_parts/WritingLanguageCard";
+import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import { AllowlistModal } from "./_parts/AllowlistModal";
 import { autonomyFailureKey } from "@/lib/autonomy-failure";
 
@@ -46,8 +48,10 @@ export default function AISettingsPage() {
   const providers = useQuery(aiProvidersQuery(real));
   const budgets = useQuery(aiBudgetsQuery(real));
   const autonomy = useQuery(aiAutonomyQuery(real));
+  const writing = useQuery(aiWritingLanguageQuery(real));
   const del = useMutation(deleteAIProviderMutation());
   const setLevel = useMutation(updateAIAutonomyMutation());
+  const setWriting = useMutation(updateAIWritingLanguageMutation());
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const close = () => setDialog(null);
 
@@ -67,6 +71,20 @@ export default function AISettingsPage() {
     </>
   );
 
+  const writingCard = (current: AIWritingLanguage) => (
+    <WritingLanguageCard
+      setting={current}
+      canWrite={canWrite}
+      pending={setWriting.isPending}
+      onPick={(language) =>
+        setWriting.mutate(language, {
+          onSuccess: () => toast(a.writing.savedToast),
+          onError: () => toast.error(a.writing.failed),
+        })
+      }
+    />
+  );
+
   const body = (list: typeof mockProviderList, rows: RoleBudget[]) => (
     <>
       <Card title={a.models} aside={<span>{a.modelsAside}</span>}>
@@ -76,6 +94,7 @@ export default function AISettingsPage() {
       </Card>
       <UsageTable budgets={rows} canWrite={canWrite} onEdit={(b) => setDialog({ kind: "budget", budget: b })} />
       {real ? <QueryBlock query={autonomy}>{autonomyCards}</QueryBlock> : autonomyCards(mockAutonomy)}
+      {real ? <QueryBlock query={writing}>{writingCard}</QueryBlock> : writingCard(mockWritingLanguage)}
       {dialog?.kind === "provider" && <ProviderModal editing={dialog.editing} models={list.models} onClose={close} />}
       {dialog?.kind === "budget" && <BudgetModal budget={dialog.budget} providers={list.providers} autonomy={real ? autonomy.data : mockAutonomy} onClose={close} />}
     </>

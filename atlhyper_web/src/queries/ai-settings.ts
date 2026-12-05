@@ -7,6 +7,7 @@
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
 import { createProvider, deleteProvider, getBudgets, listProviders, updateBudget, updateProvider, updateProviderRoles, type AIProvider, type AIRole, type BudgetUpdateRequest, type ProviderCreateRequest, type ProviderUpdateRequest } from "@/api/ai-provider";
 import { getAutonomy, setAutonomy, type AutonomyUpdate } from "@/api/ai-autonomy";
+import { getWritingLanguage, setWritingLanguage } from "@/api/ai-writing-language";
 import { aiSettingsKeys } from "./keys";
 
 // ============================================================
@@ -125,6 +126,25 @@ export function updateAIAutonomyMutation() {
     onSuccess: (saved, _update, _onMutateResult, context) => {
       context.client.setQueryData(aiSettingsKeys.autonomy(), saved);
       return context.client.invalidateQueries({ queryKey: aiSettingsKeys.budgets() });
+    },
+  });
+}
+
+/** 后台调查与复盘的写作语言（现在的、可选项） */
+export function aiWritingLanguageQuery(canViewAISettings: boolean) {
+  return queryOptions({
+    queryKey: aiSettingsKeys.writingLanguage(),
+    queryFn: ({ signal }) => getWritingLanguage(signal),
+    enabled: canViewAISettings,
+  });
+}
+
+/** 改写作语言：成功后用返回的样子替换缓存 */
+export function updateAIWritingLanguageMutation() {
+  return mutationOptions({
+    mutationFn: (language: string) => setWritingLanguage(language),
+    onSuccess: (saved, _language, _onMutateResult, context) => {
+      context.client.setQueryData(aiSettingsKeys.writingLanguage(), saved);
     },
   });
 }

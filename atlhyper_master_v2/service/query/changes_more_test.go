@@ -223,3 +223,31 @@ func itemIDs(r *model.ChangeListResponse) string {
 	}
 	return joinIDs(ids)
 }
+
+// 后台写作语言的修改也进时间线（不分集群，每个集群都列）：访客只看到哪一类、修改；有审计权限的看到前后的语言
+func TestListChanges_WritingLanguageSetting(t *testing.T) {
+	events, commands, users := changeFixture()
+	q := NewChangeQuery(events, commands, users)
+	q.audit = &fakeAudit{rows: []*database.AuditLog{
+		auditRow(1, -time.Hour, database.AuditResourceAIWritingLanguage, "update", "", "", `{"language":"zh"}`),
+		auditRow(2, 5*time.Minute, database.AuditResourceAIWritingLanguage, "update", "", "", `{"language":"ja"}`),
+	}}
+	in := model.ChangeListQuery{ClusterID: "c1", From: tq, To: tq.Add(time.Hour), Limit: 20, Kinds: []string{changes.KindSettingChanged}}
+	got, err := q.ListChanges(context.Background(), in)
+	if err != nil || len(got.Items) != 1 {
+		t.Fatalf("时间窗里一条：%v %s", err, itemIDs(got))
+	}
+	it := got.Items[0]
+	if it.Entity.Key != "_cluster/setting/ai_writing_language" || string(it.Detail) != `{"op":"update","setting":"ai_writing_language"}` || it.Actor != "" {
+		t.Errorf("访客：%+v %s", it.Entity, it.Detail)
+	}
+	in.WithAudit = true
+	got, _ = q.ListChanges(context.Background(), in)
+	if d := string(got.Items[0].Detail); d != `{"fields":[{"key":"language","from":"zh","to":"ja"}],"op":"update","setting":"ai_writing_language"}` || got.Items[0].Actor != "alice" {
+		t.Errorf("有审计权限：%s", d)
+	}
+	in.WithAudit, in.EntityKey = false, "_cluster/setting/ai_writing_language"
+	if got, _ = q.ListChanges(context.Background(), in); itemIDs(got) != "audit:2" {
+		t.Errorf("按对象筛：%s", itemIDs(got))
+	}
+}

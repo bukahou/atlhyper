@@ -37,6 +37,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/agentsdk"
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/writinglang"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
@@ -262,6 +263,9 @@ func NewMaster() (*Master, error) {
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
 	aiopsEnricher.SetTimeZone(opsLocation) // 调查与复盘正文里的时间按运维时区写（与页面、通知一致）
+	// 后台调查、复盘起草、后台摘要用哪种语言写（设置 · AI；对话跟提问人的界面语言）
+	writingLanguage := writinglang.NewWritingLanguageSettings(db.Settings)
+	aiopsEnricher.SetWritingLanguage(writingLanguage)
 	// 7.2 方案（A1）：分析报告里带类型化改动的建议建成待批准方案；批准后由 Master 下发、观察、没达标改回去。
 	// 建不建方案、哪些不等批准由档位（A2）决定；「限制」卡片的几项从各自的出处取
 	autonomy := actions.NewAutonomyService(db.AIAutonomy, db.AIRoleBudget, model.AutonomyLimits{
@@ -570,27 +574,28 @@ func NewMaster() (*Master, error) {
 		log.Warn("未配置 MASTER_GATEWAY_CLIENT_IP_HEADER：审计记录的地址与按地址限流只能看到入口代理，所有客户端共用一个限流额度")
 	}
 	gw := gateway.NewServer(gateway.Config{
-		Port:           cfg.Server.GatewayPort,
-		Service:        svc,
-		Database:       db,
-		AIService:      aiService,
-		AnalyzeTrigger: aiopsEnricher,
-		GitHubClient:   ghClient,
-		OIDC:           oidcModule,
-		NotifyTester:   alertMgr, // 接收人测试发送走网关（同一套权限与审计）
-		Planner:        planner,
-		Autonomy:       autonomy,
-		Conditions:     conditions,
-		Capacity:       capacitySvc,
-		ErrorGroups:    errorGroups,
-		CodeChanges:    codeChanges,
-		Profiles:       profileSvc,
-		Detectors:      detectors,
-		Probes:         probeSvc,
-		Postmortems:    postmortems,
-		IncidentFlow:   incidentFlow,
-		PodMetrics:     podMetrics,
-		AuditRetention: cfg.Database.AuditRetention,
+		Port:            cfg.Server.GatewayPort,
+		Service:         svc,
+		Database:        db,
+		AIService:       aiService,
+		AnalyzeTrigger:  aiopsEnricher,
+		GitHubClient:    ghClient,
+		OIDC:            oidcModule,
+		NotifyTester:    alertMgr, // 接收人测试发送走网关（同一套权限与审计）
+		Planner:         planner,
+		Autonomy:        autonomy,
+		WritingLanguage: writingLanguage,
+		Conditions:      conditions,
+		Capacity:        capacitySvc,
+		ErrorGroups:     errorGroups,
+		CodeChanges:     codeChanges,
+		Profiles:        profileSvc,
+		Detectors:       detectors,
+		Probes:          probeSvc,
+		Postmortems:     postmortems,
+		IncidentFlow:    incidentFlow,
+		PodMetrics:      podMetrics,
+		AuditRetention:  cfg.Database.AuditRetention,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

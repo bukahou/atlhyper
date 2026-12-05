@@ -26,6 +26,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	adminHandler "AtlHyper/atlhyper_master_v2/gateway/handler/admin"
 	aiopsHandler "AtlHyper/atlhyper_master_v2/gateway/handler/aiops"
 	"AtlHyper/atlhyper_master_v2/github"
@@ -48,6 +49,7 @@ type Server struct {
 	notifyTester   adminHandler.NotifyTester
 	planner        actions.Planner
 	autonomy       actions.AutonomySettings
+	writing        handler.WritingLanguageSettings
 	conditions     alertcond.Conditions
 	detectors      detector.Switches
 	profiles       profiles.Profiles
@@ -74,17 +76,19 @@ type Config struct {
 	NotifyTester   adminHandler.NotifyTester   // 可选，nil 表示接收人测试发送不可用
 	Planner        actions.Planner             // 可选，nil 表示方案功能没有接上
 	Autonomy       actions.AutonomySettings    // 可选，nil 表示档位设置没有接上
-	Conditions     alertcond.Conditions        // 可选，nil 表示告警条件没有接上
-	Detectors      detector.Switches           // 可选，nil 表示自带检测的开关没有接上
-	Profiles       profiles.Profiles           // 可选，nil 表示按需剖析没有接上
-	Capacity       capacity.Capacity           // 可选，nil 表示容量没有接上
-	ErrorGroups    errorgroups.ErrorGroups     // 可选，nil 表示错误合并没有接上
-	CodeChanges    codechanges.CodeChanges     // 可选，nil 表示代码改动没有接上
-	Probes         probes.Probes               // 可选，nil 表示外部探测没有接上
-	Postmortems    postmortem.Postmortems      // 可选，nil 表示复盘没有接上
-	IncidentFlow   incidentflow.Owners         // 可选，nil 表示事件处理流程没有接上
-	PodMetrics     podmetrics.PodMetrics       // 可选，nil 表示 Pod 的资源曲线没有接上
-	AuditRetention time.Duration               // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
+	// WritingLanguage 后台调查与复盘的写作语言；nil 表示没有接上
+	WritingLanguage handler.WritingLanguageSettings
+	Conditions      alertcond.Conditions    // 可选，nil 表示告警条件没有接上
+	Detectors       detector.Switches       // 可选，nil 表示自带检测的开关没有接上
+	Profiles        profiles.Profiles       // 可选，nil 表示按需剖析没有接上
+	Capacity        capacity.Capacity       // 可选，nil 表示容量没有接上
+	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
+	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
+	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
+	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
+	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
+	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
+	AuditRetention  time.Duration           // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
 }
 
 // NewServer 创建 Server
@@ -100,6 +104,7 @@ func NewServer(cfg Config) *Server {
 		notifyTester:   cfg.NotifyTester,
 		planner:        cfg.Planner,
 		autonomy:       cfg.Autonomy,
+		writing:        cfg.WritingLanguage,
 		conditions:     cfg.Conditions,
 		detectors:      cfg.Detectors,
 		profiles:       cfg.Profiles,
@@ -122,6 +127,7 @@ func (s *Server) Start() error {
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
 	router.SetAutonomy(s.autonomy)
+	router.SetWritingLanguage(s.writing)
 	router.SetConditions(s.conditions)
 	router.SetDetectors(s.detectors)
 	router.SetProfiles(s.profiles)

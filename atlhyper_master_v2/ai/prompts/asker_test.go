@@ -31,3 +31,19 @@ func TestAskerLineLanguage(t *testing.T) {
 		t.Errorf("认不出的语言不写：%q", line)
 	}
 }
+
+// 后台写作语言：一张表管可选项与给模型的写法；认不出的按默认语言；对话的语言行用同一张表
+func TestWritingLanguageLine(t *testing.T) {
+	if got := WritingLanguages(); len(got) != 2 || got[0] != "zh" || got[1] != "ja" {
+		t.Fatalf("可选项：%v", got)
+	}
+	if line := WritingLanguageLine("ja"); !strings.Contains(line, "用日本語写") || !strings.HasPrefix(line, "\n\n[写作语言]") {
+		t.Errorf("日文：%q", line)
+	}
+	if WritingLanguageLine("fr") != WritingLanguageLine(DefaultWritingLanguage) || !strings.Contains(WritingLanguageLine("zh"), "用中文写") {
+		t.Error("认不出的按默认语言")
+	}
+	if !strings.Contains(AskerLine(nil, time.Now(), "ja"), "回答用日本語写") {
+		t.Error("对话的语言行同一张表")
+	}
+}

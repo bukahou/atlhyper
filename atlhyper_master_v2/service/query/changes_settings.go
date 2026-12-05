@@ -27,6 +27,8 @@ const (
 	SettingAlertCondition = "alert_condition"
 	SettingDetector       = "detector"
 	SettingAIAutonomy     = "ai_autonomy"
+	// SettingAIWritingLanguage 后台调查与复盘的写作语言
+	SettingAIWritingLanguage = "ai_writing_language"
 )
 
 // 设置的修改是什么（详情的 op）
@@ -40,15 +42,16 @@ const (
 
 // settingKinds 审计资源 → 设置的种类、关联对象的类型（实体键 _cluster/<类型>/<名字>）
 var settingKinds = map[string]struct{ setting, entityKind string }{
-	database.AuditResourceProbeTarget:    {SettingProbe, "host"},
-	database.AuditResourceSLOTarget:      {SettingSLOTarget, "host"},
-	database.AuditResourceAlertCondition: {SettingAlertCondition, "alert_condition"},
-	database.AuditResourceDetector:       {SettingDetector, "detector"},
-	database.AuditResourceAIAutonomy:     {SettingAIAutonomy, "setting"},
+	database.AuditResourceProbeTarget:       {SettingProbe, "host"},
+	database.AuditResourceSLOTarget:         {SettingSLOTarget, "host"},
+	database.AuditResourceAlertCondition:    {SettingAlertCondition, "alert_condition"},
+	database.AuditResourceDetector:          {SettingDetector, "detector"},
+	database.AuditResourceAIAutonomy:        {SettingAIAutonomy, "setting"},
+	database.AuditResourceAIWritingLanguage: {SettingAIWritingLanguage, "setting"},
 }
 
 // globalSettingResources 不分集群的设置（审计里没有集群），每个集群的时间线都列
-var globalSettingResources = []string{database.AuditResourceDetector, database.AuditResourceAIAutonomy}
+var globalSettingResources = []string{database.AuditResourceDetector, database.AuditResourceAIAutonomy, database.AuditResourceAIWritingLanguage}
 
 // isSettingEntity 对象是不是设置关联的那几种（入口的域名、告警条件、自带检测、不分对象的设置）
 func isSettingEntity(entityKey string) bool {
@@ -182,7 +185,7 @@ func (q *ChangeQuery) settingItem(ctx context.Context, row *database.AuditLog, w
 // previousSetting 同一个对象在这条之前最近一次成功修改的请求体；没有或解析不了时为 nil
 func (q *ChangeQuery) previousSetting(ctx context.Context, row *database.AuditLog) (map[string]json.RawMessage, error) {
 	if row.Target == nil || row.Target.Name == "" {
-		if row.Resource != database.AuditResourceAIAutonomy { // 不分对象的设置按资源找
+		if settingKinds[row.Resource].entityKind != "setting" { // 不分对象的设置按资源找
 			return nil, nil
 		}
 	}
