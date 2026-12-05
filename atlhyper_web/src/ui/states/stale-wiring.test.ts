@@ -35,9 +35,9 @@ describe("数据旧了接到各块", () => {
     expect(signalAttrs("x.tsx", `<ChartCard title="a" />`, "ChartCard")).toEqual([0, 1]);
   });
 
-  it("总览：服务、对外入口、节点三块与四个数（事件那块不属于某一个信号）", () => {
+  it("总览：服务、对外入口、节点三块与四个数（事件、变更两块不属于某一个信号）", () => {
     const f = path.join(SHELL, "_home", "HomeCards.tsx");
-    expect(signalAttrs(f, read(f), "QueryBlock")).toEqual([3, 1]);
+    expect(signalAttrs(f, read(f), "QueryBlock")).toEqual([3, 2]);
     expect(read(path.join(SHELL, "_home", "KpiCards.tsx"))).toContain("useSignalStale(");
   });
 

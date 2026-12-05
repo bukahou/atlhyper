@@ -19,13 +19,6 @@ const (
 	changesMaxLimit      = 200
 )
 
-// changeKinds 可以筛选的种类
-var changeKinds = map[string]bool{
-	changes.KindRollout: true, changes.KindScale: true, changes.KindConfigChanged: true,
-	changes.KindCronJobStarted: true, changes.KindJobFinished: true,
-	changes.KindNodeCordoned: true, changes.KindNodeUncordoned: true, changes.KindCommand: true,
-	changes.KindPlanExecuted: true, changes.KindPlanRolledBack: true, changes.KindSettingChanged: true,
-}
 
 // maxChangesOffset 翻页最多往前翻到第几条（保留期 30 天内够用；每个来源要取 offset+limit 条）
 const maxChangesOffset = 5000
@@ -106,7 +99,7 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 	if s := q.Get("kinds"); s != "" {
 		in.Kinds = []string{}
 		for _, k := range strings.Split(s, ",") {
-			if !changeKinds[k] {
+			if !slices.Contains(changes.Kinds, k) {
 				return in, "kinds 里有不认识的种类：" + k
 			}
 			in.Kinds = append(in.Kinds, k)

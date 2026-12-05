@@ -7,12 +7,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { changesQuery } from "@/queries/changes";
-import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { Dot } from "@/ui/primitives/basic";
+import { UiLink } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-import { changeText } from "./change-text";
-import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
+import { paths } from "@/ui/paths";
+import { ChangeRow } from "./ChangeRow";
 
 export function RecentChanges({ target, title = true }: { target: { kind: string; namespace: string; name: string }; title?: boolean }) {
   const { t } = useI18n();
@@ -27,22 +26,15 @@ export function RecentChanges({ target, title = true }: { target: { kind: string
       <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={s.drawer.noChanges}>
         {(d) => (
           <div>
-            {d.items.map((c) => {
-              const text = changeText(c, s);
-              return (
-                <div key={c.id} className="inc done">
-                  <Dot tone="" />
-                  <b>
-                    {shortDateTime(c.at, now)} · {text.title}
-                  </b>
-                  {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
-                  {c.kind === "rollout" && <ReleaseCommits workload={c.entity.key} at={c.at} />}
-                </div>
-              );
-            })}
+            {d.items.map((c) => (
+              <ChangeRow key={c.id} item={c} now={now} />
+            ))}
           </div>
         )}
       </QueryBlock>
+      <p className="sm">
+        <UiLink href={paths.changes({ entity })}>{s.changesPage.allOf}</UiLink>
+      </p>
     </div>
   );
 }

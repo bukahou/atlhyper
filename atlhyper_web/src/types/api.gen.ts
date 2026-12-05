@@ -3406,6 +3406,11 @@ export interface components {
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown";
         ChangeListResponse: {
+            /** @description 可以筛的种类与来源（页面的可选项） */
+            filters: {
+                kinds: components["schemas"]["ChangeKind"][];
+                origins: components["schemas"]["ChangeOrigin"][];
+            };
             items: components["schemas"]["ChangeItem"][];
             /**
              * Format: int64

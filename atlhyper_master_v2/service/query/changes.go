@@ -50,7 +50,7 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 // ListChanges 几个来源（快照比对的记录、方案的步骤、AtlHyper 下发的写指令、设置的修改）各取最多 offset+limit 条，
 // 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
-	out := &model.ChangeListResponse{Items: []model.ChangeItem{}}
+	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
 	fetch := in.Offset + in.Limit
 	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
 	names := map[int64]string{}

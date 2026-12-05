@@ -5,18 +5,17 @@
  * 数据与故障链同一个接口、同一份缓存。
  */
 import { useState } from "react";
-import { ReleaseCommits } from "@/ui/code/ReleaseCommits";
 import { useQuery } from "@tanstack/react-query";
 import type { ChangeItem } from "@/api/changes";
 import { useI18n } from "@/i18n/context";
 import { incidentChainQuery } from "@/queries/aiops";
-import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
-import { Btn, Dot } from "@/ui/primitives/basic";
+import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
-import { changeText } from "@/ui/resources/change-text";
+import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { fill } from "@/ui/format/template";
+import { paths } from "@/ui/paths";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
 export function ChainChangesCard({ id }: { id: string }) {
@@ -27,20 +26,7 @@ export function ChainChangesCard({ id }: { id: string }) {
   const phrase = usePhraseText();
   const query = useQuery(incidentChainQuery(id));
   const [showOthers, setShowOthers] = useState(false);
-  const row = (ch: ChangeItem) => {
-    const text = changeText(ch, r);
-    return (
-      <div key={ch.id} className="inc done">
-        <Dot tone="" />
-        <b>
-          {shortDateTime(ch.at, now)} · {ch.entity.namespace ? `${ch.entity.namespace}/` : ""}
-          {ch.entity.name} · {text.title}
-        </b>
-        {text.sub.length > 0 && <span>{text.sub.join("；")}</span>}
-        {ch.kind === "rollout" && <ReleaseCommits workload={ch.entity.key} at={ch.at} />}
-      </div>
-    );
-  };
+  const row = (ch: ChangeItem) => <ChangeRow key={ch.id} item={ch} now={now} showEntity />;
   return (
     <Card title={c.changesTitle} aside={<span>{c.changesAside}</span>} className="c12">
       <QueryBlock query={query}>
@@ -59,6 +45,10 @@ export function ChainChangesCard({ id }: { id: string }) {
               </Btn>
             )}
             {showOthers && x.otherChanges.map(row)}
+            {/* 全集群这段时间的变更（同一个时间轴） */}
+            <p className="sm">
+              <UiLink href={paths.changes({ from: x.window.from, to: x.window.to })}>{r.changesPage.allOf}</UiLink>
+            </p>
           </div>
         )}
       </QueryBlock>

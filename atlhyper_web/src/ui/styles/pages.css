@@ -55,6 +55,8 @@
 .inc .dot{margin-top:7px}
 .inc b{font-weight:500}
 .inc span{grid-column:2;font-size:12px;color:var(--fg3)}
+/* 行里额外的块（看带进来的提交等）放在文字那一列，不另占圆点那一列（否则圆点那一列被撑宽、文字整体右移） */
+.inc .inc-x{grid-column:2;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
 .inc.done b{color:var(--fg2);font-weight:400}
 @media(max-width:1080px){.hero{grid-template-columns:minmax(0,1fr)}.hero-l{padding:22px 20px 8px}.hero-r{padding:8px 16px 6px 4px}}
 @media(max-width:640px){.node-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { incidentPageQuery } from "@/queries/aiops";
+import { changesQuery } from "@/queries/changes";
 import { infraNodesQuery } from "@/queries/infra";
 import { errorListQuery } from "@/queries/errors";
 import { logHistogramQuery, logsSummaryQuery } from "@/queries/observe-logs";
@@ -18,6 +19,7 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
 import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { Dot, Meter, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
@@ -158,6 +160,30 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
             );
           })
         }
+      </QueryBlock>
+    </Card>
+  );
+}
+
+/** 总览：最近 24 小时的几条变更（后端默认的时间窗），全部在变更页 */
+const HOME_CHANGES = 5;
+
+export function HomeChanges({ clusterId }: { clusterId: string }) {
+  const { t } = useI18n();
+  const h = t.ui.home.changes;
+  const now = useNow(60_000);
+  const query = useQuery(changesQuery(clusterId, { limit: HOME_CHANGES }));
+  const total = query.data?.total ?? 0;
+  return (
+    <Card title={h.title} aside={<UiLink href={paths.changes()}>{total > 0 ? fill(h.asideCount, { n: total }) : h.aside}</UiLink>} className="c12">
+      <QueryBlock query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>
+        {(d) => (
+          <div>
+            {d.items.map((c) => (
+              <ChangeRow key={c.id} item={c} now={now} showEntity />
+            ))}
+          </div>
+        )}
       </QueryBlock>
     </Card>
   );

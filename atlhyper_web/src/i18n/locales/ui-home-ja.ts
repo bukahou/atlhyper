@@ -25,4 +25,5 @@ export const homeJa: typeof homeZh = {
   nodes: { title: "ノード", aside: "{n} 台 · インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", temp: "CPU {n} °C", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
   logs: { title: "ログ", aside: "ログ →", total: "{n} 件", errors: "直近 5 分間、うちエラー {n} 件", topError: "最も多いエラー · {service} · {n} 回", noErrors: "直近 1 時間、エラーはありません。", empty: "最近のログはありません。" },
   incidents: { title: "インシデント", aside: "すべて →", empty: "最近のインシデントはありません。", ongoing: "{d} 継続中", recovered: "{d} 後に回復" },
+  changes: { title: "最近の変更", aside: "すべて →", asideCount: "直近 24 時間で {n} 件 · すべて →", empty: "直近 24 時間に変更はありません。" },
 };

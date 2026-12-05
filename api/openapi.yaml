@@ -7590,7 +7590,22 @@ components:
       - items
       - total
       - nextOffset
+      - filters
       properties:
+        filters:
+          type: object
+          additionalProperties: false
+          description: 可以筛的种类与来源（页面的可选项）
+          required: [kinds, origins]
+          properties:
+            kinds:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChangeKind'
+            origins:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChangeOrigin'
         items:
           type: array
           items:

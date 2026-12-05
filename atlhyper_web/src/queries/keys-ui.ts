@@ -42,6 +42,7 @@ export const opsKeys = {
 export const changeKeys = {
   all: ["changes"] as const,
   list: (clusterId: string, params: ChangeListParams) => ["changes", "list", { clusterId, ...params }] as const,
+  pages: (clusterId: string, params: ChangeListParams) => ["changes", "pages", { clusterId, ...params }] as const,
 };
 
 export const searchKeys = {

@@ -23,7 +23,7 @@ func (f *fakeChangesSvc) ListChanges(_ context.Context, q model.ChangeListQuery)
 	if f.items == nil {
 		f.items = []model.ChangeItem{}
 	}
-	return &model.ChangeListResponse{Items: f.items}, nil
+	return &model.ChangeListResponse{Items: f.items, Filters: model.ChangeFilters{Kinds: []string{"rollout"}, Origins: []string{"argocd"}}}, nil
 }
 
 func (f *fakeChangesSvc) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {

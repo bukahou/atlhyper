@@ -33,6 +33,14 @@ type ChangeListResponse struct {
 	Total int64        `json:"total"` // 时间窗内满足条件的总条数（可能多于 items）
 	// NextOffset 还有更早的：用同一个时间窗与这个 offset 取下一页；没有了为 null
 	NextOffset *int `json:"nextOffset"`
+	// Filters 可以筛的种类与来源（页面的可选项）
+	Filters ChangeFilters `json:"filters"`
+}
+
+// ChangeFilters 变更时间线可以筛的种类与来源
+type ChangeFilters struct {
+	Kinds   []string `json:"kinds"`
+	Origins []string `json:"origins"`
 }
 
 // ChangeItem 一条变更

@@ -29,6 +29,10 @@ const (
 	KindSettingChanged = "setting_changed"  // AtlHyper 自己的设置改了（来自审计记录）
 )
 
+// Kinds 全部种类（筛选校验与页面的可选项）
+var Kinds = []string{KindRollout, KindScale, KindConfigChanged, KindCronJobStarted, KindJobFinished, KindNodeCordoned, KindNodeUncordoned,
+	KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged}
+
 // 变更的来源
 const (
 	SourceK8s      = "k8s"
