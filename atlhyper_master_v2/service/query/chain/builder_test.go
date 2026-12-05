@@ -247,3 +247,19 @@ func TestSourceDetail_EarliestMemberWins(t *testing.T) {
 		t.Errorf("根因就是最早的：%s %v", same.RootCause, disagree)
 	}
 }
+
+// 一环的对象还在不在集群里（按快照）：不在的名字不做成链接、删掉的 Pod 不给看日志；没有快照时说不准，照旧当在
+func TestBuild_EntityPresent(t *testing.T) {
+	gone, here, node := member("shop", "pod", "web-gone"), member("shop", "pod", "checkout-7d9"), member("", "node", "worker-1")
+	snap := snapWithSeries()
+	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-7d9"}}}
+	snap.Nodes = []cluster.Node{{Summary: cluster.NodeSummary{Name: "worker-1"}}}
+	c := Build(context.Background(), detailOf(here.EntityKey, gone, here, node), nil, snap, nil, t0.Add(time.Hour))
+	if lane(c, "web-gone").Entity.Present || !lane(c, "checkout-7d9").Entity.Present || !lane(c, "worker-1").Entity.Present {
+		t.Errorf("在不在：%+v / %+v / %+v", lane(c, "web-gone").Entity, lane(c, "checkout-7d9").Entity, lane(c, "worker-1").Entity)
+	}
+	c = Build(context.Background(), detailOf(here.EntityKey, gone), nil, nil, nil, t0.Add(time.Hour))
+	if !lane(c, "web-gone").Entity.Present {
+		t.Errorf("没有快照时当在：%+v", lane(c, "web-gone").Entity)
+	}
+}

@@ -102,6 +102,7 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
         })}
       </div>
       {p.drafting && <p className="pm-note">{s.drafting}</p>}
+      {!p.drafting && p.draftStale && <p className="pm-note warn">{s.draftStale}</p>}
       {!p.drafting && p.draftError && <p className="pm-note crit">{fill(s.draftFailed, { reason: aiCodeMessage(p.draftError, t.aiops.ai) })}</p>}
       {editing ? (
         <PostmortemEditor p={p} onDone={() => setEditing(false)} />

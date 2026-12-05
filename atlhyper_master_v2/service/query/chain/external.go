@@ -57,7 +57,7 @@ func WithExternal(ctx context.Context, c *model.IncidentChain, detail *aiops.Inc
 		key := aiops.EntityKey("", "external", host)
 		lane := model.ChainLane{
 			Key: "lane-" + key, Type: "external",
-			Entity: model.ChainEntity{Key: key, Kind: "external", Name: host, Host: host},
+			Entity: model.ChainEntity{Key: key, Kind: "external", Name: host, Host: host, Present: true},
 			Values: make([]*float64, len(times)), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "ok",
 		}
 		if probes != nil {

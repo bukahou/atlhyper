@@ -17,7 +17,7 @@ const p: Postmortem = {
   times: { detectSeconds: 120, notifySeconds: null, ackSeconds: null, recoverSeconds: 780 },
   sections: { summary: "库内存超限", impact: "", rootCause: "上限太小", recovery: "调大", improvements: ["早点告警"] },
   actionItems: [{ text: "加条件", ownerUserId: 7, ownerName: "王", link: null }],
-  draftedBy: { model: "m1", at: "2026-12-01T05:00:00Z" }, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
+  draftedBy: { model: "m1", at: "2026-12-01T05:00:00Z" }, draftStale: false, drafting: false, draftError: "", confirmedBy: "", confirmedAt: "", updatedAt: "",
 };
 
 describe("postmortemMarkdown", () => {

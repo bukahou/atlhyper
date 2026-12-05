@@ -17,14 +17,14 @@ import (
 
 // fakeHistory 按格给历史曲线，记下被问了什么
 type fakeHistory struct {
-	err                error
-	services, ingress  int
-	edgeNamespaces     []string
-	from, to           time.Time
-	step               time.Duration
-	servicePoints      []apm.TimePoint
-	ingressPoints      []slo.SLOHistoryPoint
-	edges              []apm.EdgeTimeSeries
+	err               error
+	services, ingress int
+	edgeNamespaces    []string
+	from, to          time.Time
+	step              time.Duration
+	servicePoints     []apm.TimePoint
+	ingressPoints     []slo.SLOHistoryPoint
+	edges             []apm.EdgeTimeSeries
 }
 
 func (f *fakeHistory) ServiceSeries(_ context.Context, _, ns, svc string, from, to time.Time, step time.Duration) (*apm.ServiceTimeSeries, error) {

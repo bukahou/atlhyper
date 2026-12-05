@@ -16,8 +16,10 @@ type IncidentChain struct {
 	// PropagationSeconds 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
 	PropagationSeconds *int        `json:"propagationSeconds"`
 	Lanes              []ChainLane `json:"lanes"`
-	// Changes 时间轴内的变更与作业（C5），时间倒序；ChangeSummary 关于变更的结论句
+	// Changes 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载），时间倒序；
+	// OtherChanges 时间轴内其余的（页面默认折叠）；同一个对象一次同步出的几次发布已合成一行。ChangeSummary 关于变更的结论句（按全部变更判）
 	Changes       []ChangeItem `json:"changes"`
+	OtherChanges  []ChangeItem `json:"otherChanges"`
 	ChangeSummary []Phrase     `json:"changeSummary"`
 	// RootDisagreement 源头不是事件记下的根因实体：另有成员开始出问题更早，以最早的为准（页面不显示）
 	RootDisagreement bool `json:"rootDisagreement"`
@@ -93,6 +95,9 @@ type ChainEntity struct {
 	Name      string `json:"name"`
 	// Host 入口行：经过它的对外域名（字母序第一个）；对不上域名时为空
 	Host string `json:"host,omitempty"`
+	// Present 这个对象现在还在集群里（按快照：Pod、节点、K8s Service）；不在时页面不把名字做成链接、不给看日志。
+	// 没有快照时说不准，为 true；不是 K8s 对象的环（外部、依赖、运行时）总为 true
+	Present bool `json:"present"`
 }
 
 // ChainMetric 画的指标与单位

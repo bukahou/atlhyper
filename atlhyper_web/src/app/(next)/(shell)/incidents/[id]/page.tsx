@@ -8,7 +8,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
-import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/view-format";
+import { headlineSentence, impactLine, verdictMetaParts } from "@/lib/incident/view-format";
 import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
@@ -106,8 +106,8 @@ export default function IncidentDetailPage() {
         </div>
       )}
       <AiLine className="c12">
-        <b>{sentence}</b>
-        <span>{impactItems(x.impact, x.peakRisk, d).join("，")}</span>
+        <b>{d.impact.then}{sentence}</b>
+        <span>{impactLine(x.impact, x.peakRisk, d)}</span>
       </AiLine>
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />

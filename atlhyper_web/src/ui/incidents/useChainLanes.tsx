@@ -24,7 +24,8 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
   const s = t.ui.incidents;
   const c = s.chain;
   const toLane = (l: ChainLane, times: string[]): ChainChartLane => {
-    const href = memberHref(l.entity.kind, l.entity.namespace, l.entity.name, l.entity.host);
+    // 对象已经不在集群里时名字不做成链接：点这一行只有「看这一环的证据」一种结果
+    const href = l.entity.present !== false ? memberHref(l.entity.kind, l.entity.namespace, l.entity.name, l.entity.host) : null;
     const unit = l.metric?.unit;
     const percent = unit === "percent";
     const delay = l.delayFromRootSeconds;

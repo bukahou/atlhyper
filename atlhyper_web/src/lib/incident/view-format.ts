@@ -100,6 +100,17 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
   return items;
 }
 
+/**
+ * 顶上那句后面的一段：现在的状态（副本、重启，标明「现在」）与峰值风险分开写，
+ * 不与「出事时」的结论接成一句（结论说的是出事时，副本数是现在的）
+ */
+export function impactLine(impact: IncidentImpact, peakRisk: number, texts: IncidentDetailTranslations): string {
+  const items = impactItems(impact, peakRisk, texts);
+  const peak = items.pop() ?? "";
+  const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join("，") }) : "";
+  return [now, peak].filter(Boolean).join(" · ");
+}
+
 /** 结论第一行用到的事件字段 */
 interface VerdictMetaSource {
   state: string;

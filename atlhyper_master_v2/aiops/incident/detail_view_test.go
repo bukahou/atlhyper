@@ -276,3 +276,11 @@ func TestBuildTimelineView_PlanSteps(t *testing.T) {
 		t.Errorf("读不出来的按原文：%+v", broken)
 	}
 }
+
+// 「风险回落，进入恢复观察」不带风险数：记下的是回落前的值（峰值），与「回落」对不上
+func TestBuildTimelineView_RecoveryWithoutRisk(t *testing.T) {
+	view := BuildTimelineView([]*aiops.IncidentTimeline{{Timestamp: time.Now(), EventType: aiops.TimelineRecoveryStarted, Detail: "状态变更 → recovery (风险 70)"}})
+	if len(view) != 1 || view[0].Kind != aiops.TimelineItemRecoveryStarted || view[0].Risk != nil {
+		t.Errorf("恢复观察不带风险数：%+v", view)
+	}
+}

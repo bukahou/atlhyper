@@ -271,3 +271,28 @@ func TestPostmortem_DraftOnDefaultSkipped(t *testing.T) {
 		t.Errorf("稿子存下、状态成稿：%+v", p)
 	}
 }
+
+type fakeReports struct{ list []*database.AIReport }
+
+func (f fakeReports) ListByIncident(context.Context, string) ([]*database.AIReport, error) {
+	return f.list, nil
+}
+
+// 起草之后又有了新的调查结论：草稿标「可能过时」；之前的调查不算，没交结论的调查不算
+func TestPostmortem_DraftStaleAfterNewInvestigation(t *testing.T) {
+	s, _ := newService(t, detail(aiops.StateRecovery, "critical"), &fakeDrafter{}, 1)
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s.wg.Wait()
+	drafted := s.now()
+	s.reports = fakeReports{list: []*database.AIReport{
+		{Role: "analysis", Findings: `{"rootCause":{}}`, CreatedAt: drafted.Add(-time.Hour)},
+		{Role: "analysis", CreatedAt: drafted.Add(time.Hour)},
+	}}
+	if p, _ := s.Get(context.Background(), "inc-1"); p.DraftStale {
+		t.Errorf("没有更新的结论：%+v", p.DraftedBy)
+	}
+	s.reports = fakeReports{list: append(s.reports.(fakeReports).list, &database.AIReport{Role: "analysis", Findings: `{"rootCause":{}}`, CreatedAt: drafted.Add(time.Minute)})}
+	if p, _ := s.Get(context.Background(), "inc-1"); !p.DraftStale {
+		t.Errorf("起草之后有了新结论：%+v", p.DraftedBy)
+	}
+}

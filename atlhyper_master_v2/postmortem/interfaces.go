@@ -47,3 +47,11 @@ type Drafter interface {
 type LevelSource interface {
 	GetAutonomy(ctx context.Context) (*model.AIAutonomy, error)
 }
+
+// ReportLister 一起事件的 AI 报告（database.AIReportRepository 满足）：判草稿起草之后有没有新的调查结论
+type ReportLister interface {
+	ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error)
+}
+
+// reportRoleAnalysis 深度分析（调查）的报告
+const reportRoleAnalysis = "analysis"

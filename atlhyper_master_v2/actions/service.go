@@ -613,6 +613,12 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 			p.IrreversibleReason = model.PlanIrreversibleRestart
 		}
 	}
+	if p.Status == model.PlanSucceeded && !p.Change.IsReadOnly() {
+		if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+			match, known := currentMatches(snap, p.Change)
+			p.ChangeGone = known && !match
+		}
+	}
 	steps, err := s.repo.Steps(ctx, row.ID)
 	if err != nil {
 		return nil, err

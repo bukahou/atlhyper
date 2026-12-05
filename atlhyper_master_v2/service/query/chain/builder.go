@@ -56,7 +56,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	n := int(to.Sub(from)/step) + 1
 	times := make([]time.Time, n)
 	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{},
-		Changes: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
+		Changes: []model.ChangeItem{}, OtherChanges: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
 	for i := range times {
 		times[i] = from.Add(time.Duration(i) * step)
 		out.Timestamps[i] = utc(times[i])
@@ -92,7 +92,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		lane := model.ChainLane{
 			Key:    "lane-" + m.EntityKey,
 			Type:   m.EntityType,
-			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name},
+			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name, Present: presentIn(snap, m)},
 			Values: make([]*float64, n),
 			Role:   model.ChainRoleContext,
 			Marks:  []model.ChainMark{},
@@ -259,3 +259,24 @@ func podMarks(events []cluster.Event, ns, name string, index func(time.Time) *in
 }
 
 func utc(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// presentIn 成员的对象现在还在不在集群里：Pod、节点、K8s Service 按快照判；没有快照、或不是这几类时为 true
+func presentIn(snap *cluster.ClusterSnapshot, m aiops.IncidentMember) bool {
+	if snap == nil {
+		return true
+	}
+	switch m.EntityType {
+	case "pod":
+		return findPod(snap, m.Namespace, m.Name) != nil
+	case "node":
+		return findNode(snap, m.Name) != nil
+	case "service":
+		for i := range snap.Services {
+			if s := &snap.Services[i].Summary; s.Namespace == m.Namespace && s.Name == m.Name {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}

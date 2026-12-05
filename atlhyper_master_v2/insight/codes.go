@@ -259,10 +259,10 @@ const (
 	CodeKVPoolPending               = "kv.pool_pending"
 	CodeKVGCPauseP99                = "kv.gc_pause_p99"
 	// 调查里对这个实体的结论（statement / basis 是大模型写的话，原样给；只给有 ai.analyze 的人）
-	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement}：调查定的根因就是它
-	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis}：调查证实的判断
-	CodeWhyInvestigationRuledOut  = "why.investigation_ruled_out" // {statement, basis}：调查排除了它
-	CodeWhyInvestigationOpen      = "why.investigation_open"      // {statement, basis}：调查还不确定
+	CodeWhyInvestigationRoot      = "why.investigation_root"      // {statement, pct}：调查认为根因就是它（pct 调查的把握）
+	CodeWhyInvestigationConfirmed = "why.investigation_confirmed" // {statement, basis, pct}：调查认为成立的判断
+	CodeWhyInvestigationRuledOut  = "why.investigation_ruled_out" // {statement, basis, pct}：调查认为可以排除它
+	CodeWhyInvestigationOpen      = "why.investigation_open"      // {statement, basis, pct}：调查还不确定
 
 	// 故障链底部「这段时间的变更和作业」的结论
 	CodeChangesNoneInWindow      = "changes.none_in_window"      // {}：这段时间里没有变更

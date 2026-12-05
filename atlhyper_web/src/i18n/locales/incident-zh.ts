@@ -31,6 +31,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     replicas: "可用副本 {available} / {desired}",
     restarts: "容器重启共 {count} 次",
     peakRisk: "峰值风险 {risk}（满分 100）",
+    then: "出事时：",
+    now: "现在：{items}",
   },
 
   evidenceTitle: "关键证据",

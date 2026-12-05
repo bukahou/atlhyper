@@ -46,6 +46,10 @@ export interface IncidentDetailTranslations {
     replicas: string;
     restarts: string;
     peakRisk: string;
+    /** 顶上那句结论前的「出事时：」（结论说的是出事时的样子） */
+    then: string;
+    /** 现在的状态那一段：{items} */
+    now: string;
   };
 
   // 关键证据

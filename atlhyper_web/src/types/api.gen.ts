@@ -4779,6 +4779,8 @@ export interface components {
             plans: components["schemas"]["ActionPlan"][];
         };
         ActionPlan: {
+            /** @description 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false */
+            changeGone: boolean;
             id: string;
             clusterId: string;
             incidentId: string;
@@ -4900,6 +4902,8 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
         };
         Postmortem: {
+            /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
+            draftStale: boolean;
             incidentId: string;
             clusterId: string;
             /** @enum {string} */
@@ -6593,6 +6597,13 @@ export interface components {
             seconds?: number;
         };
         LaneEvidence: {
+            /**
+             * @description 服务一环的链路证据看什么（按事件的来源定）：latency 这段时间最慢的请求；error_group 告警条件盯的那一种错误（样例与次数走势）；不是服务一环为空串
+             * @enum {string}
+             */
+            traceFocus: "" | "latency" | "error_group";
+            /** @description traceFocus = error_group 时那一种错误的指纹；其余为空串 */
+            errorGroup: string;
             laneKey: string;
             sections: components["schemas"]["EvidenceSection"][];
             /** @description 没有可说的为 null */
@@ -6685,8 +6696,10 @@ export interface components {
         IncidentChain: {
             /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
             rootDisagreement: boolean;
-            /** @description 时间轴内的变更与作业（时间倒序，最多 30 条；不带操作人） */
+            /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
+            /** @description 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条） */
+            otherChanges: components["schemas"]["ChangeItem"][];
             /** @description 关于变更的结论句 */
             changeSummary: components["schemas"]["InsightPhrase"][];
             incidentId: string;
@@ -6746,6 +6759,8 @@ export interface components {
             reason: "" | "no_pod_metrics" | "no_series" | "no_history" | "too_long" | "beyond_retention" | "query_failed" | "timeout" | "agent_offline";
         };
         ChainEntity: {
+            /** @description 这个对象现在还在集群里（Pod、节点、K8s Service 按快照判；没有快照时为 true；不是 K8s 对象的环总为 true）；不在时页面不把名字做成链接、不给看日志。故障链总带它；对话里存下的旧图没有，当作 true */
+            present?: boolean;
             key: string;
             kind: string;
             namespace: string;

@@ -30,7 +30,7 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
             { key: "risk", header: d.colRisk, width: "minmax(90px,1fr)" },
           ]}
           rows={detail.members.map((m) => {
-            const href = memberHref(m.entityType, m.namespace, m.name, m.host);
+            const href = m.present ? memberHref(m.entityType, m.namespace, m.name, m.host) : null;
             const name = (
               <span className="two">
                 <b className="mono">{m.name}</b>

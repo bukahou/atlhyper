@@ -26,8 +26,9 @@ type Service struct {
 	incidents  IncidentReader
 	deliveries DeliveryReader
 	users      UserReader
-	drafter    Drafter     // nil = 起草没有接上
-	level      LevelSource // nil = 不自动起草
+	drafter    Drafter      // nil = 起草没有接上
+	level      LevelSource  // nil = 不自动起草
+	reports    ReportLister // nil = 不判草稿是否过时
 	now        func() time.Time
 
 	mu       sync.Mutex
@@ -39,8 +40,9 @@ type Service struct {
 	wg     sync.WaitGroup
 }
 
-// Deps 复盘服务的依赖；Drafter、Level 可选
+// Deps 复盘服务的依赖；Drafter、Level、Reports 可选
 type Deps struct {
+	Reports    ReportLister
 	Repo       database.IncidentPostmortemRepository
 	Incidents  IncidentReader
 	Deliveries DeliveryReader
@@ -52,7 +54,7 @@ type Deps struct {
 // NewPostmortemService 创建复盘服务
 func NewPostmortemService(d Deps) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{repo: d.Repo, incidents: d.Incidents, deliveries: d.Deliveries, users: d.Users, drafter: d.Drafter, level: d.Level,
+	return &Service{repo: d.Repo, incidents: d.Incidents, deliveries: d.Deliveries, users: d.Users, drafter: d.Drafter, level: d.Level, reports: d.Reports,
 		now: time.Now, drafting: map[string]bool{}, sem: make(chan struct{}, 1), ctx: ctx, cancel: cancel}
 }
 
@@ -185,6 +187,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 	}
 	if !row.DraftedAt.IsZero() {
 		out.DraftedBy = &model.PostmortemDraftSource{Model: row.DraftModel, At: row.DraftedAt.UTC().Format(time.RFC3339)}
+		if row.Status == model.PostmortemDraft {
+			out.DraftStale = s.newerFindings(ctx, d.ID, row.DraftedAt)
+		}
 	}
 	if !row.ConfirmedAt.IsZero() {
 		out.ConfirmedAt = row.ConfirmedAt.UTC().Format(time.RFC3339)
@@ -262,3 +267,21 @@ func draftErrorCode(err error) string {
 }
 
 var _ Postmortems = (*Service)(nil)
+
+// newerFindings 起草之后有没有交了结论的调查（深度分析）：有则草稿可能过时。读不到报告时当没有（只少一个提示，记日志）
+func (s *Service) newerFindings(ctx context.Context, incidentID string, draftedAt time.Time) bool {
+	if s.reports == nil {
+		return false
+	}
+	reports, err := s.reports.ListByIncident(ctx, incidentID)
+	if err != nil {
+		log.Warn("读调查报告失败，不判草稿是否过时", "incident", incidentID, "err", err)
+		return false
+	}
+	for _, r := range reports {
+		if r.Role == reportRoleAnalysis && r.Findings != "" && r.CreatedAt.After(draftedAt) {
+			return true
+		}
+	}
+	return false
+}

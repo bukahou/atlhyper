@@ -293,7 +293,7 @@ button.logrow{background:none;border:0;border-top:1px solid var(--line);color:in
 .aicard h3,.hop h3{font:500 11.5px/1 var(--f-ui);color:var(--fg3);letter-spacing:.04em;margin-top:4px}
 .plan{padding:2px 16px 12px;display:grid;gap:8px}
 .plan b{font-weight:600;font-size:14px}
-.plan p{font-size:12.5px;color:var(--fg2)}
+.plan p{font-size:12.5px;color:var(--fg2)} .plan p.warn{color:var(--warn)}
 .codeblk.diff{line-height:1.7}
 .flow4{display:flex;gap:4px;counter-reset:f;font-size:11.5px;color:var(--fg3)}
 .flow4 li{flex:1;counter-increment:f;padding:7px 4px 6px;border-top:2px solid var(--line2);text-align:center;white-space:nowrap}
@@ -522,7 +522,7 @@ button.lvl:focus-visible{outline:2px solid rgba(127,162,255,.7);outline-offset:2
 .pm-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
 .pm-time{display:grid;gap:2px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px 12px;font-size:12.5px}
 .pm-time b{font-size:18px;font-weight:600}
-.pm-note{font-size:13px;color:var(--fg2)} .pm-note.crit{color:var(--crit)}
+.pm-note{font-size:13px;color:var(--fg2)} .pm-note.crit{color:var(--crit)} .pm-note.warn{color:var(--warn)}
 .pm-body{display:grid;gap:10px}
 .pm-body h3{font-size:12.5px;font-weight:600;color:var(--fg2);margin-bottom:2px}
 .pm-body p,.pm-body li{font-size:13.5px;line-height:1.6}

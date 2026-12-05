@@ -304,7 +304,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SubscribeTransitions(profileHints.OnTransition)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
-		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
+		Users: db.User, Drafter: aiopsEnricher, Level: autonomy, Reports: db.AIReport})
 	aiopsEngine.SubscribeTransitions(postmortems.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 

@@ -44,7 +44,7 @@ export function IncidentChainCard({ id }: { id: string }) {
                 </span>
                 <span>{c.pickHint}</span>
               </div>
-              <EvidencePanel incidentId={id} lane={lane.entity.key} name={lane.entity.name} kind={lane.entity.kind} namespace={lane.entity.namespace} window={x.window} />
+              <EvidencePanel incidentId={id} lane={lane.entity.key} name={lane.entity.name} kind={lane.entity.kind} namespace={lane.entity.namespace} present={lane.entity.present !== false} window={x.window} />
             </>
           );
         }}

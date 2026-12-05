@@ -131,7 +131,7 @@ func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReade
 		return nil, fmt.Errorf("%w：不认识的 metric %q", toolkit.ErrInvalidParams, metric)
 	}
 	ns, typ, name := aiops.SplitEntityKey(entityKey)
-	out := &model.FigureSeries{Metric: metric, Entity: model.ChainEntity{Key: entityKey, Kind: typ, Namespace: ns, Name: name}, Points: []model.FigurePoint{}}
+	out := &model.FigureSeries{Metric: metric, Entity: model.ChainEntity{Key: entityKey, Kind: typ, Namespace: ns, Name: name, Present: true}, Points: []model.FigurePoint{}}
 	at := func(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 	if metric == "pod.memory" {
 		if pods == nil {
@@ -191,7 +191,7 @@ func figureSeries(ctx context.Context, snaps SnapshotReader, pods PodSeriesReade
 		if typ == "ingress" {
 			backends[slomodel.ServiceKey(ns, name)] = true
 		} else { // 直接给了域名：这个域名背后的各后端，同一分钟按请求量加权
-			out.Entity = model.ChainEntity{Key: entityKey, Kind: "ingress", Name: entityKey, Host: entityKey}
+			out.Entity = model.ChainEntity{Key: entityKey, Kind: "ingress", Name: entityKey, Host: entityKey, Present: true}
 			for _, ts := range snap.OTel.SLOTimeSeries {
 				if slices.Contains(snap.HostsOf(ts.ServiceName), entityKey) {
 					backends[ts.ServiceName] = true

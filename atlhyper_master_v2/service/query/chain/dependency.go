@@ -74,9 +74,9 @@ func dependencyEntity(t dependencyTarget) model.ChainEntity {
 		if !ok {
 			ns, name = "", t.edge.Target
 		}
-		return model.ChainEntity{Key: aiops.EntityKey(ns, "service", name), Kind: "service", Namespace: ns, Name: name}
+		return model.ChainEntity{Key: aiops.EntityKey(ns, "service", name), Kind: "service", Namespace: ns, Name: name, Present: true}
 	}
-	return model.ChainEntity{Key: aiops.EntityKey("", t.kind, t.edge.Target), Kind: t.kind, Name: t.edge.Target}
+	return model.ChainEntity{Key: aiops.EntityKey("", t.kind, t.edge.Target), Kind: t.kind, Name: t.edge.Target, Present: true}
 }
 
 // edgeSeries 快照里一条调用关系的每分钟 P95
