@@ -8,18 +8,35 @@ type IncidentsOverview struct {
 	// Active 仍在异常中的（warning / incident）；ActiveFirst 其中开始得最早的一起，没有时为 null
 	Active      int                 `json:"active"`
 	ActiveFirst *IncidentRefSummary `json:"activeFirst"`
-	// Last7d 最近 7 天开始的事件数，其中严重（critical / high）几起
-	Last7d       int `json:"last7d"`
-	Last7dSevere int `json:"last7dSevere"`
-	// MTTRSeconds 最近 7 天已恢复事件的平均持续；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null
-	MTTRSeconds         *float64 `json:"mttrSeconds"`
-	MTTRPrevWeekSeconds *float64 `json:"mttrPrevWeekSeconds"`
+	// Last7d 最近 7 天开始的事件数，其中严重度在 SevereFrom 及以上的几起（Daily 的 critical 同一口径）
+	Last7d       int    `json:"last7d"`
+	Last7dSevere int    `json:"last7dSevere"`
+	SevereFrom   string `json:"severeFrom"`
+	// MTTRSeconds 最近 7 天开始、已经恢复的事件从开始到进入恢复观察的平均时长；MTTRPrevWeekSeconds 再往前 7 天的；没有已恢复的为 null。
+	// 口径（算了几起、几起没算）在 MTTR / MTTRPrevWeek
+	MTTRSeconds         *float64      `json:"mttrSeconds"`
+	MTTRPrevWeekSeconds *float64      `json:"mttrPrevWeekSeconds"`
+	MTTR                RecoveryBasis `json:"mttr"`
+	MTTRPrevWeek        RecoveryBasis `json:"mttrPrevWeek"`
 	// LastResolvedAt 最近 14 天里最后一起事件恢复的时刻（UTC 的 RFC 3339）；没有时为 null
 	LastResolvedAt *string `json:"lastResolvedAt"`
 	// Recurring 30 天内出事最多的主体（根因实体），最多 3 个
 	Recurring []SubjectCount `json:"recurring"`
 	// Daily 最近 7 天每天的事件数（按开始时间），从早到晚
 	Daily []IncidentDay `json:"daily"`
+}
+
+// 平均恢复时间量的是哪一段（RecoveryBasis.Measure）
+const RecoveryMeasureToRecovery = "started_to_recovery" // 从开始到风险回落、进入恢复观察（不含之后的观察期）
+
+// RecoveryBasis 平均恢复时间的口径：哪几天开始的事件、量哪一段、算了几起
+type RecoveryBasis struct {
+	WindowDays int    `json:"windowDays"`
+	Measure    string `json:"measure"`
+	// Closed / Recovering 算进去的：已关闭的、还在恢复观察中的；Ongoing 没算的：还在异常中的
+	Closed     int `json:"closed"`
+	Recovering int `json:"recovering"`
+	Ongoing    int `json:"ongoing"`
 }
 
 // IncidentRefSummary 一起事件的编号与主体名
@@ -36,7 +53,7 @@ type SubjectCount struct {
 	Count     int    `json:"count"`
 }
 
-// IncidentDay 一天的事件数：critical / high 记作严重，其余记作警告
+// IncidentDay 一天的事件数：严重度在 IncidentsOverview.SevereFrom 及以上的记作 critical，其余记作 warning
 type IncidentDay struct {
 	Day      string `json:"day"` // YYYY-MM-DD（请求的时区）
 	Warning  int    `json:"warning"`

@@ -14477,10 +14477,32 @@ components:
         kind:
           type: string
           enum: [oom_killed, killed, backoff, unhealthy]
+    RecoveryBasis:
+      type: object
+      additionalProperties: false
+      description: 平均恢复时间的口径
+      required: [windowDays, measure, closed, recovering, ongoing]
+      properties:
+        windowDays:
+          type: integer
+          description: 最近几天开始的事件（按看的人的日历）
+        measure:
+          type: string
+          enum: [started_to_recovery]
+          description: started_to_recovery = 从开始到风险回落、进入恢复观察（不含之后的观察期）
+        closed:
+          type: integer
+          description: 算进去的：已关闭的
+        recovering:
+          type: integer
+          description: 算进去的：还在恢复观察中的
+        ongoing:
+          type: integer
+          description: 没算的：还在异常中的
     IncidentsOverview:
       type: object
       additionalProperties: false
-      required: [tz, active, activeFirst, last7d, last7dSevere, mttrSeconds, mttrPrevWeekSeconds, lastResolvedAt, recurring, daily]
+      required: [tz, active, activeFirst, last7d, last7dSevere, severeFrom, mttrSeconds, mttrPrevWeekSeconds, mttr, mttrPrevWeek, lastResolvedAt, recurring, daily]
       properties:
         tz:
           type: string
@@ -14505,14 +14527,21 @@ components:
           type: integer
         last7dSevere:
           type: integer
-          description: 其中 critical / high 的
+          description: 其中严重度在 severeFrom 及以上的（daily 的 critical 同一口径）
+        severeFrom:
+          type: string
+          enum: [critical, high, medium, low]
         mttrSeconds:
           type: number
           nullable: true
-          description: 最近 7 天已恢复事件的平均持续；没有已恢复的为 null
+          description: 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中）从开始到进入恢复观察的平均秒数；没有已恢复的为 null。口径见 mttr
         mttrPrevWeekSeconds:
           type: number
           nullable: true
+        mttr:
+          $ref: '#/components/schemas/RecoveryBasis'
+        mttrPrevWeek:
+          $ref: '#/components/schemas/RecoveryBasis'
         lastResolvedAt:
           type: string
           format: date-time
@@ -14534,7 +14563,7 @@ components:
                 type: integer
         daily:
           type: array
-          description: 最近 7 天每天的事件数，从早到晚；critical / high 记作严重
+          description: 最近 7 天每天的事件数，从早到晚；严重度在 severeFrom 及以上的记作 critical
           items:
             type: object
             additionalProperties: false

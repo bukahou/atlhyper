@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 func TestIncidentsOverview(t *testing.T) {
@@ -46,6 +47,34 @@ func TestIncidentsOverview(t *testing.T) {
 	}
 	if empty := incidentsOverview(nil, nil, nil, nil, nil, weekStart, tokyo); empty.MTTRSeconds != nil || empty.ActiveFirst != nil || empty.Recurring == nil || len(empty.Daily) != 7 {
 		t.Errorf("没有事件时：平均恢复为 null，天数照样 7 个：%+v", empty)
+	}
+}
+
+// 平均恢复时间：已经恢复的都算（已关闭的 + 恢复观察中的，量开始 → 进入恢复观察），还在异常中的不算；口径随数下发
+func TestIncidentsOverview_RecoveryBasis(t *testing.T) {
+	tokyo, _ := time.LoadLocation("Asia/Tokyo")
+	weekStart := time.Date(2026, 11, 24, 0, 0, 0, 0, tokyo)
+	closedAt := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	start := time.Date(2026, 11, 25, 1, 0, 0, 0, time.UTC)
+	thisWeek := []*aiops.Incident{
+		{ID: "closed", Severity: "low", State: aiops.StateStable, StartedAt: start, ResolvedAt: &closedAt, DurationS: 600},
+		{ID: "watching", Severity: "high", State: aiops.StateRecovery, StartedAt: start, DurationS: 3 * 3600},
+		{ID: "live", Severity: "critical", State: aiops.StateIncident, StartedAt: start, DurationS: 5 * 3600},
+		{ID: "warn", Severity: "medium", State: aiops.StateWarning, StartedAt: start, DurationS: 7200},
+	}
+	o := incidentsOverview(thisWeek, nil, nil, nil, nil, weekStart, tokyo)
+	if o.MTTRSeconds == nil || *o.MTTRSeconds != (600+3*3600)/2 {
+		t.Errorf("已关闭的 10 分钟 + 恢复观察中的 3 小时，平均 %v", o.MTTRSeconds)
+	}
+	want := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery, Closed: 1, Recovering: 1, Ongoing: 2}
+	if o.MTTR != want {
+		t.Errorf("口径：%+v", o.MTTR)
+	}
+	if o.MTTRPrevWeekSeconds != nil || o.MTTRPrevWeek.Closed+o.MTTRPrevWeek.Recovering != 0 || o.MTTRPrevWeek.WindowDays != 7 {
+		t.Errorf("上一周没有：%v %+v", o.MTTRPrevWeekSeconds, o.MTTRPrevWeek)
+	}
+	if o.Last7dSevere != 2 || o.SevereFrom != "high" {
+		t.Errorf("高及以上 2 起：%d %s", o.Last7dSevere, o.SevereFrom)
 	}
 }
 

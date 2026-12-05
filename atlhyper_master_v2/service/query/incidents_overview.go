@@ -61,11 +61,14 @@ func (q *AIOpsQuery) allIncidents(ctx context.Context, opts aiops.IncidentQueryO
 	}
 }
 
-func severe(s string) bool { return severity.Rank(s) >= severity.Rank(severity.High) }
+// severeFrom 「严重 N 起」与每天的 critical 一栏数的是这一级及以上
+const severeFrom = severity.High
+
+func severe(s string) bool { return severity.Rank(s) >= severity.Rank(severeFrom) }
 
 // ended 是最近 14 天里异常已结束的事件（不归并），只用来算最后一起结束的时刻
 func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stats *aiops.IncidentStats, weekStart time.Time, loc *time.Location) *model.IncidentsOverview {
-	out := &model.IncidentsOverview{TZ: loc.String(), Recurring: []model.SubjectCount{}, Daily: make([]model.IncidentDay, 7)}
+	out := &model.IncidentsOverview{TZ: loc.String(), SevereFrom: severeFrom, Recurring: []model.SubjectCount{}, Daily: make([]model.IncidentDay, 7)}
 	for i := range out.Daily {
 		out.Daily[i].Day = weekStart.AddDate(0, 0, i).Format("2006-01-02")
 	}
@@ -93,8 +96,8 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 		}
 	}
 	out.LastResolvedAt = lastResolved(ended)
-	out.MTTRSeconds = meanRecovery(thisWeek)
-	out.MTTRPrevWeekSeconds = meanRecovery(prevWeek)
+	out.MTTRSeconds, out.MTTR = meanRecovery(thisWeek)
+	out.MTTRPrevWeekSeconds, out.MTTRPrevWeek = meanRecovery(prevWeek)
 	if stats != nil {
 		for i, rc := range stats.TopRootCauses {
 			if i == 3 {
@@ -107,21 +110,31 @@ func incidentsOverview(thisWeek, prevWeek, active, ended []*aiops.Incident, stat
 	return out
 }
 
-// meanRecovery 已恢复（有恢复时间、持续 > 0）的事件的平均持续秒数；没有时为 nil
-func meanRecovery(list []*aiops.Incident) *float64 {
+// meanRecovery 已经恢复的事件（已关闭的 + 恢复观察中的）从开始到进入恢复观察的平均秒数（DurationS：恢复观察中的是进入观察期时记下的，
+// 观察期满关闭的沿用它，不含观察期）；还在异常中的不算。没有已恢复的为 nil。口径一并返回
+func meanRecovery(list []*aiops.Incident) (*float64, model.RecoveryBasis) {
+	basis := model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery}
 	var sum float64
-	n := 0
 	for _, inc := range list {
-		if inc.ResolvedAt != nil && inc.DurationS > 0 {
-			sum += float64(inc.DurationS)
-			n++
+		switch {
+		case inc.ResolvedAt != nil && inc.DurationS > 0:
+			basis.Closed++
+		case inc.State == aiops.StateRecovery && inc.DurationS > 0:
+			basis.Recovering++
+		case inc.ResolvedAt == nil && inc.State != aiops.StateRecovery:
+			basis.Ongoing++
+			continue
+		default:
+			continue
 		}
+		sum += float64(inc.DurationS)
 	}
+	n := basis.Closed + basis.Recovering
 	if n == 0 {
-		return nil
+		return nil, basis
 	}
 	v := math.Round(sum / float64(n))
-	return &v
+	return &v, basis
 }
 
 // lastResolved 这些事件里最后一起结束的时刻（异常结束 = 开始 + 持续；不用 ResolvedAt：那是观察期满关闭的时刻，

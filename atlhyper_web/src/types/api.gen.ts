@@ -6811,6 +6811,22 @@ export interface components {
             /** @enum {string} */
             kind: "oom_killed" | "killed" | "backoff" | "unhealthy";
         };
+        /** @description 平均恢复时间的口径 */
+        RecoveryBasis: {
+            /** @description 最近几天开始的事件（按看的人的日历） */
+            windowDays: number;
+            /**
+             * @description started_to_recovery = 从开始到风险回落、进入恢复观察（不含之后的观察期）
+             * @enum {string}
+             */
+            measure: "started_to_recovery";
+            /** @description 算进去的：已关闭的 */
+            closed: number;
+            /** @description 算进去的：还在恢复观察中的 */
+            recovering: number;
+            /** @description 没算的：还在异常中的 */
+            ongoing: number;
+        };
         IncidentsOverview: {
             tz: string;
             /** @description 仍在异常中的（warning / incident） */
@@ -6823,11 +6839,15 @@ export interface components {
                 severity: "critical" | "high" | "medium" | "low";
             } | null;
             last7d: number;
-            /** @description 其中 critical / high 的 */
+            /** @description 其中严重度在 severeFrom 及以上的（daily 的 critical 同一口径） */
             last7dSevere: number;
-            /** @description 最近 7 天已恢复事件的平均持续；没有已恢复的为 null */
+            /** @enum {string} */
+            severeFrom: "critical" | "high" | "medium" | "low";
+            /** @description 最近 7 天开始、已经恢复的事件（已关闭 + 恢复观察中）从开始到进入恢复观察的平均秒数；没有已恢复的为 null。口径见 mttr */
             mttrSeconds: number | null;
             mttrPrevWeekSeconds: number | null;
+            mttr: components["schemas"]["RecoveryBasis"];
+            mttrPrevWeek: components["schemas"]["RecoveryBasis"];
             /**
              * Format: date-time
              * @description 最近 14 天里最后一起事件恢复的时刻；没有时为 null
@@ -6839,7 +6859,7 @@ export interface components {
                 name: string;
                 count: number;
             }[];
-            /** @description 最近 7 天每天的事件数，从早到晚；critical / high 记作严重 */
+            /** @description 最近 7 天每天的事件数，从早到晚；严重度在 severeFrom 及以上的记作 critical */
             daily: {
                 /** Format: date */
                 day: string;
