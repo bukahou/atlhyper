@@ -38,6 +38,9 @@ const (
 	PermLogsRead        = "logs.read"         // OTel 日志正文
 	PermSLORead         = "slo.read"          // SLO
 	PermCodeRead        = "code.read"         // 已授权仓库的代码、提交
+	PermMetricsRead     = "metrics.read"      // 节点指标、容量预测
+	PermAPMSummaryRead  = "apm.summary.read"  // APM 聚合：服务、错误分组的形状
+	PermCommandsRead    = "commands.read"     // 方案（谁批准、改了什么、结果）
 )
 
 // Effect 工具对外界的影响。只在工具定义上标这一处：对外入口的只读 / 破坏性标注、确认闸都从它取

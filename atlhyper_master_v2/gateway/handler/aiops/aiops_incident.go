@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -143,7 +144,15 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !handler.CanSeeOperators(r) {
 		out = out.WithoutOperators()
 	}
-	handler.WriteJSON(w, http.StatusOK, out)
+	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
+	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
+	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})
+}
+
+// incidentDetailResponse 事件详情 + 条件盯的对象（不是条件开的为 null）
+type incidentDetailResponse struct {
+	*aiops.IncidentDetail
+	ConditionTarget *model.ConditionTargetView `json:"conditionTarget"`
 }
 
 // Stats 事件统计

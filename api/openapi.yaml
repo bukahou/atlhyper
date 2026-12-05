@@ -8416,6 +8416,54 @@ components:
         waitingSeconds:
           type: integer
           nullable: true
+    ConditionTargetView:
+      type: object
+      additionalProperties: false
+      required: [kind, namespace, name, deleted, unavailable, errorGroup]
+      description: 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份）
+      properties:
+        kind:
+          type: string
+          enum: ["", service, pod, node, host, error_group, pvc]
+          description: 条件已删除或没读到时为空串
+        namespace:
+          type: string
+        name:
+          type: string
+          description: 对象的名字；error_group 时是错误的指纹
+        deleted:
+          type: boolean
+          description: 开这起事件的条件已经删除
+        unavailable:
+          type: boolean
+          description: 这一次没读到条件（不知道，不是没有）
+        errorGroup:
+          nullable: true
+          description: 盯的是一种错误时：库里记着的那一种；不是错误、或库里已没有这一种时为 null
+          allOf:
+          - $ref: '#/components/schemas/ConditionTargetError'
+    ConditionTargetError:
+      type: object
+      additionalProperties: false
+      required: [fingerprint, service, namespace, type, operation, call, operationHidden]
+      properties:
+        fingerprint:
+          type: string
+        service:
+          type: string
+        namespace:
+          type: string
+        type:
+          type: string
+          description: 错误类型；没有异常事件时为空串
+        operation:
+          type: string
+          description: 出错的操作；调用别人出的错，没有 traces.read 时为空串（operationHidden = true）
+        call:
+          type: boolean
+          description: 出错的是调用别人的那一段
+        operationHidden:
+          type: boolean
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
@@ -8460,8 +8508,13 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar, conditionTarget]
       properties:
+        conditionTarget:
+          nullable: true
+          description: 告警条件开的事件：条件盯的对象；不是条件开的为 null
+          allOf:
+          - $ref: '#/components/schemas/ConditionTargetView'
         similar:
           type: object
           nullable: true

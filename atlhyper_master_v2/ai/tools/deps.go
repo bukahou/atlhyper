@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/agent"
@@ -65,6 +66,15 @@ type Deps struct {
 	// SLORoutes 域名对应哪些后端（与 SLO 页同一份路由映射）；为 nil 时按快照里的显示名认
 	SLORoutes SLORouteReader
 
+	// 以下是页面已有结论的同一个出处（页面接口调的就是这些函数）；为 nil 时对应工具不注册
+	SLOView   SLOViewReader       // SLO 页：目标、目标窗口的可用性与 P95、错误预算、达标与否
+	Errors    ErrorGroupReader    // 错误页：错误分组的列表与详情
+	Capacity  CapacityReader      // 容量页：什么多久会满
+	Nodes     NodeMetricsReader   // 基础设施页：节点的 CPU、内存、磁盘、温度
+	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
+	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
+	Plans     PlanReader          // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
+
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope
 	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
@@ -79,4 +89,44 @@ type SLORouteReader interface {
 // RepoServiceLister 仓库与服务的全部对应（service.Query 满足）
 type RepoServiceLister interface {
 	ListRepoServices(ctx context.Context) ([]database.RepoService, error)
+}
+
+// SLOViewReader SLO 页的入口列表（service.Query 满足；页面 GET /api/v2/slo/domains/v2 调的同一个函数）
+type SLOViewReader interface {
+	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
+}
+
+// ErrorGroupReader 错误页的两个读接口（errorgroups.ErrorGroups 满足）
+type ErrorGroupReader interface {
+	List(ctx context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error)
+	Detail(ctx context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error)
+}
+
+// CapacityReader 容量页的预测列表（capacity.Capacity 满足）
+type CapacityReader interface {
+	Forecasts(ctx context.Context, clusterID string) (*model.CapacityForecastList, error)
+}
+
+// NodeMetricsReader 基础设施页的节点表与顶上的汇总（service.Query 满足）
+type NodeMetricsReader interface {
+	ListNodeMetricsViews(ctx context.Context, clusterID string) ([]model.NodeMetricsView, error)
+	GetInfraSummary(ctx context.Context, clusterID string) (*model.InfraSummary, error)
+}
+
+// ServiceDetailReader 服务详情页（service.Query 满足）；win 为 nil = 快照覆盖的默认窗口
+type ServiceDetailReader interface {
+	GetServiceDetail(ctx context.Context, clusterID, namespace, name string, win *model.APMWindow) (*model.ServiceDetailView, error)
+}
+
+// IncidentReader 事件页的读接口（service.Query 满足：列表与详情带查询层补的条件名、处理人、复盘状态）
+type IncidentReader interface {
+	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
+	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
+	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
+	GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView
+}
+
+// PlanReader 一起事件上的方案（actions.Planner 满足）
+type PlanReader interface {
+	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
 }

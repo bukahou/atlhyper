@@ -28,6 +28,8 @@ type IncidentPromptContext struct {
 	ConcurrentIncidents string
 	// 挂在这起事件上的方案：谁批准、改了什么、经过与结果
 	Plans string
+	// ConditionTarget 告警条件开的事件：条件盯的对象（一种错误时是哪一种），调查先看它
+	ConditionTarget string
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -87,6 +89,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	content := ""
 	if ctx.TimeZone != "" {
 		content = "时区：下面的时间都是 " + ctx.TimeZone + "；工具返回的时间是 UTC（带 Z），写进正文前换算成这个时区。\n\n"
+	}
+	if ctx.ConditionTarget != "" {
+		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
 	}
 	content += ctx.IncidentSummary + "\n\n" +
 		ctx.RootCauseEntity + "\n\n" +

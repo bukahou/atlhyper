@@ -1,0 +1,165 @@
+package tools
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/metrics"
+)
+
+type queryNodesParams struct {
+	Name string `json:"name,omitempty" jsonschema:"只看这个节点；不填为全部节点"`
+}
+
+type queryCapacityParams struct{}
+
+// infraTools 节点指标（基础设施页同一份）与容量预测（容量页同一份）
+func infraTools(d Deps) []*toolkit.Tool {
+	return []*toolkit.Tool{
+		toolkit.MustDefine(toolkit.Spec[queryNodesParams]{
+			Name: "query_nodes",
+			Description: "各节点的 CPU、内存、磁盘、温度，与基础设施页、总览同一份（节点上采集的读数）：" +
+				"CPU 使用率与每核负载、内存使用率、主磁盘与其余分区的使用率、CPU 温度、Pod 数、页面给的状态（内存吃紧 / 磁盘 / 正常 / 没有读数）；" +
+				"节点按内存使用率从高到低排，mostMemoryUsed 是内存用得最多的那个（总览「最吃紧的节点」同一个取法）；summary 是整个集群的平均与合计。" +
+				"问「哪个节点最吃紧」「节点的磁盘、温度」时用它。磁盘多久会满用 query_capacity。",
+			Permission:  toolkit.PermMetricsRead,
+			Sensitivity: toolkit.S0Shape,
+			Refs: func(p queryNodesParams) []toolkit.Ref {
+				if p.Name == "" {
+					return nil
+				}
+				return []toolkit.Ref{{Kind: toolkit.RefNode, Name: p.Name}}
+			},
+			Handler: func(ctx context.Context, clusterID string, p queryNodesParams) (string, error) {
+				if d.Nodes == nil {
+					return "", errNotWired("节点指标")
+				}
+				return queryNodes(ctx, d.Nodes, clusterID, p.Name)
+			},
+		}),
+		toolkit.MustDefine(toolkit.Spec[queryCapacityParams]{
+			Name: "query_capacity",
+			Description: "容量预测，与容量页同一份：存储卷、节点内存、节点系统盘、集群按内存申请量还能放多少，各自现在用了多少、每周涨几个百分点、" +
+				"照现在的涨法多久用满（eta：days 若干天后满 / already 已经满 / never 不涨或在降 / insufficient_data 数据不够、不预测）以及依据几天的数据（dataDays）；" +
+				"first 是最先用满的那一项。问「哪个节点的磁盘最快满」「还剩几天」时用它；数据不够的如实说没法预测，不要自己推算。",
+			Permission:  toolkit.PermMetricsRead,
+			Sensitivity: toolkit.S0Shape,
+			Handler: func(ctx context.Context, clusterID string, _ queryCapacityParams) (string, error) {
+				if d.Capacity == nil {
+					return "", errNotWired("容量预测")
+				}
+				return queryCapacity(ctx, d.Capacity, clusterID)
+			},
+		}),
+	}
+}
+
+type nodeDisk struct {
+	Mount      string  `json:"mount"`
+	UsagePct   float64 `json:"usagePct"`
+	TotalBytes int64   `json:"totalBytes"`
+	AvailBytes int64   `json:"availBytes"`
+}
+
+type nodeForModel struct {
+	Name             string     `json:"name"`
+	Role             string     `json:"role"`
+	Status           string     `json:"status"`
+	CPUPct           float64    `json:"cpuPct"`
+	CPULoadPerCore   *float64   `json:"cpuLoadPerCore"`
+	MemoryPct        float64    `json:"memoryPct"`
+	MemoryTotalBytes int64      `json:"memoryTotalBytes"`
+	PrimaryDisk      *nodeDisk  `json:"primaryDisk"`
+	OtherDisks       []nodeDisk `json:"otherDisks,omitempty"`
+	CPUTempC         float64    `json:"cpuTempC"`
+	Pods             int        `json:"pods"`
+	// Unavailable 这一轮没采到的部分（cpu / memory / disk …）：对应的数不是真实读数
+	Unavailable []string `json:"unavailable,omitempty"`
+}
+
+func queryNodes(ctx context.Context, src NodeMetricsReader, clusterID, name string) (string, error) {
+	views, err := src.ListNodeMetricsViews(ctx, clusterID)
+	if errors.Is(err, model.ErrSnapshotNotReady) {
+		return "", fmt.Errorf("%w：%s", ErrNoClusterData, clusterID)
+	}
+	if err != nil {
+		return "", fmt.Errorf("读节点指标失败: %w", err)
+	}
+	raw := make([]metrics.NodeMetrics, len(views))
+	for i := range views {
+		raw[i] = views[i].NodeMetrics
+	}
+	out := map[string]any{}
+	if i := metrics.MostMemoryUsed(raw); i >= 0 {
+		out["mostMemoryUsed"] = map[string]any{"name": raw[i].NodeName, "memoryPct": raw[i].Memory.UsagePct}
+	}
+	nodes := make([]nodeForModel, 0, len(views))
+	for i := range views {
+		if name != "" && views[i].NodeName != name {
+			continue
+		}
+		nodes = append(nodes, nodeOf(&views[i]))
+	}
+	if name != "" && len(nodes) == 0 {
+		return "", fmt.Errorf("%w：没有节点 %s", toolkit.ErrInvalidParams, name)
+	}
+	sort.SliceStable(nodes, func(i, j int) bool { return nodes[i].MemoryPct > nodes[j].MemoryPct })
+	out["nodes"] = nodes
+	if sum, err := src.GetInfraSummary(ctx, clusterID); err == nil && sum != nil {
+		out["summary"] = map[string]any{"totalNodes": sum.TotalNodes, "onlineNodes": sum.OnlineNodes, "avgCpuPct": sum.AvgCPUPct,
+			"avgMemPct": sum.AvgMemPct, "diskPct": sum.DiskPct, "maxCpuTemp": sum.MaxCPUTemp}
+	}
+	return marshal(out)
+}
+
+func nodeOf(v *model.NodeMetricsView) nodeForModel {
+	n := nodeForModel{Name: v.NodeName, Role: v.Role, Status: v.Status.Code, CPUPct: v.CPU.UsagePct, CPULoadPerCore: v.CPULoadPerCore,
+		MemoryPct: v.Memory.UsagePct, MemoryTotalBytes: v.Memory.TotalBytes, CPUTempC: v.Temperature.CPUTempC, Pods: v.Pods, Unavailable: v.Unavailable}
+	for i, d := range v.Disks {
+		disk := nodeDisk{Mount: d.MountPoint, UsagePct: d.UsagePct, TotalBytes: d.TotalBytes, AvailBytes: d.AvailBytes}
+		if v.PrimaryDiskIndex != nil && *v.PrimaryDiskIndex == i {
+			n.PrimaryDisk = &disk
+			continue
+		}
+		n.OtherDisks = append(n.OtherDisks, disk)
+	}
+	return n
+}
+
+type capacityItem struct {
+	Key             string            `json:"key"`
+	Kind            string            `json:"kind"`
+	Subject         string            `json:"subject"`
+	Mount           string            `json:"mount,omitempty"`
+	NowPct          float64           `json:"nowPct"`
+	FullPct         float64           `json:"fullPct"`
+	WeeklyGrowthPct *float64          `json:"weeklyGrowthPct"`
+	DataDays        int               `json:"dataDays"`
+	Eta             model.CapacityEta `json:"eta"`
+}
+
+func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (string, error) {
+	page, err := src.Forecasts(ctx, clusterID)
+	if err != nil {
+		return "", fmt.Errorf("读容量预测失败: %w", err)
+	}
+	items := make([]capacityItem, 0, len(page.Items))
+	for _, it := range page.Items {
+		subject := it.Subject.Name
+		if it.Subject.Namespace != "" {
+			subject = it.Subject.Namespace + "/" + it.Subject.Name
+		}
+		items = append(items, capacityItem{Key: it.Key, Kind: it.Kind, Subject: subject, Mount: it.Mount, NowPct: it.NowPct, FullPct: it.FullPct,
+			WeeklyGrowthPct: it.WeeklyGrowthPct, DataDays: it.Days, Eta: it.Eta})
+	}
+	p := page.Params
+	return marshal(map[string]any{
+		"computedAt": page.ComputedAt, "first": page.Summary.First, "items": items,
+		"basis":              map[string]any{"historyDays": p.HistoryDays, "minDays": p.MinDays, "horizonDays": p.HorizonDays, "diskFullPct": p.DiskFullPct},
+		"requestedMemoryPct": page.Summary.RequestedPct,
+	})
+}

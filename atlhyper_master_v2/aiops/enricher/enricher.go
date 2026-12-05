@@ -112,8 +112,9 @@ type Enricher struct {
 	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）；analysisLevel 是这一级（自动触发时审计里记它）
 	analysisAllow ai.PermissionCheck
 	analysisLevel int
-	plans         PlanSink   // 可选：分析建议 → 方案
-	planSource    PlanLister // 可选：事件里的方案（批准、执行与结果）进上下文
+	plans         PlanSink                 // 可选：分析建议 → 方案
+	planSource    PlanLister               // 可选：事件里的方案（批准、执行与结果）进上下文
+	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）

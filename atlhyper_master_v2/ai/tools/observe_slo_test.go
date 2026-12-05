@@ -16,7 +16,7 @@ func (f fakeSLORoutes) GetSLORouteMappingsByDomain(context.Context, string, stri
 	return f, nil
 }
 
-// 入口 SLO 的结果带上 SLO 页已有的两项：状态码分布、出错的请求来自哪个后端（与页面同一个合并函数）
+// 给了域名时另带 SLO 页入口详情已有的两项：状态码分布、5xx 来自哪个后端（与页面同一个合并函数）
 func TestQuerySLO_StatusCodesAndBackends(t *testing.T) {
 	ing := []slomodel.IngressSLO{
 		{ServiceKey: "shop/web", DisplayName: "shop.example.com", TotalRequests: 100, ErrorRate: 6.5,
@@ -25,23 +25,21 @@ func TestQuerySLO_StatusCodesAndBackends(t *testing.T) {
 			StatusCodes: []slomodel.StatusCodeCount{{Code: "2xx", Count: 100}}},
 	}
 	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{SLOIngress: ing, SLOWindows: map[string]*slomodel.SLOWindowData{"24h": {Current: ing}}}}
-	out, err := querySLO(context.Background(), Deps{Snapshots: fakeSnaps{snap}, SLORoutes: fakeSLORoutes{}}, "c1", querySLOParams{Domain: "shop.example.com"})
+	page := fixturePages{&questionFixture{slo: &model.SLODomainsResponseV2{Domains: []model.DomainSLOResponseV2{{Domain: "shop.example.com", Status: "critical"}}}}}
+	out, err := querySLO(context.Background(), Deps{Snapshots: fakeSnaps{snap}, SLORoutes: fakeSLORoutes{}, SLOView: page}, "c1", querySLOParams{Domain: "shop.example.com"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got struct {
-		Services []struct {
-			Service     string                     `json:"service"`
-			StatusCodes []slomodel.StatusCodeCount `json:"statusCodes"`
-		} `json:"services"`
+		Domains     []struct{ Domain string }   `json:"domains"`
 		StatusCodes []model.StatusCodeBreakdown `json:"statusCodes"`
-		Backends    []model.SLOBackendErrors    `json:"backends"`
+		Backends    []model.SLOBackendErrors    `json:"errors5xxByBackend"`
 	}
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v：%s", err, out)
 	}
-	if len(got.Services) != 2 || len(got.Services[0].StatusCodes) == 0 {
-		t.Errorf("每个后端带状态码：%+v", got.Services)
+	if len(got.Domains) != 1 || got.Domains[0].Domain != "shop.example.com" {
+		t.Errorf("只给这个域名：%+v", got.Domains)
 	}
 	if len(got.StatusCodes) != 2 || got.StatusCodes[1].Code != "5xx" || got.StatusCodes[1].Count != 65 {
 		t.Errorf("这个域名合起来的状态码：%+v", got.StatusCodes)

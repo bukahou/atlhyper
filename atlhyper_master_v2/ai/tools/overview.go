@@ -7,10 +7,16 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/model_v3/agent"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ErrNoClusterData 这个集群还没有上报过数据（或已离线、快照过期）
 var ErrNoClusterData = errors.New("该集群还没有数据")
+
+// ErrNotWired 工具要读的那一页的数据源没有接上（装配缺了一项）
+var ErrNotWired = errors.New("数据源没有接上")
+
+func errNotWired(what string) error { return fmt.Errorf("%w：%s", ErrNotWired, what) }
 
 type listClustersParams struct{}
 
@@ -38,8 +44,8 @@ func overviewTools(d Deps) []*toolkit.Tool {
 		}),
 		toolkit.MustDefine(toolkit.Spec[clusterOverviewParams]{
 			Name: "get_cluster_overview",
-			Description: "集群概览：健康状态与原因、节点与 Pod 的就绪情况、各类工作负载数量、最近的告警、各节点的资源用量。" +
-				"想知道「集群现在整体怎么样」时先用它；要找出最可疑的实体用 get_cluster_risk。",
+			Description: "集群概览：健康状态与原因、节点与 Pod 的就绪情况、各类工作负载数量、最近的告警。" +
+				"想知道「集群现在整体怎么样」时先用它；要找出最可疑的实体用 get_cluster_risk；节点的 CPU、内存、磁盘、温度用 query_nodes（与基础设施页同一份）。",
 			Permission:  toolkit.PermClusterRead,
 			Sensitivity: toolkit.S0Shape,
 			Handler: func(ctx context.Context, clusterID string, _ clusterOverviewParams) (string, error) {
@@ -50,8 +56,19 @@ func overviewTools(d Deps) []*toolkit.Tool {
 				if overview == nil {
 					return "", fmt.Errorf("%w：%s", ErrNoClusterData, clusterID)
 				}
-				return marshal(overview)
+				return marshal(overviewForModel(overview))
 			},
 		}),
+	}
+}
+
+// overviewForModel 概览去掉节点用量（概览里的是 K8s 的资源用量，与基础设施页、总览的节点读数不是一个出处；节点读数只由 query_nodes 给）。
+// 去掉的项不留零值（零值会被当成「用量 0%」）
+func overviewForModel(o *cluster.ClusterOverview) map[string]any {
+	return map[string]any{
+		"clusterId": o.ClusterID,
+		"cards":     map[string]any{"clusterHealth": o.Cards.ClusterHealth, "nodeReady": o.Cards.NodeReady, "events24h": o.Cards.Events24h},
+		"workloads": map[string]any{"summary": o.Workloads.Summary, "podStatus": o.Workloads.PodStatus},
+		"alerts":    o.Alerts,
 	}
 }

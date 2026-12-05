@@ -480,3 +480,16 @@ func (s *Service) SearchCandidates(ctx context.Context, clusterID string) ([]mod
 	}
 	return out, nil
 }
+
+// GroupBrief 库里记着的一种错误的名目（告警条件盯的对象要写出它是哪一种）；库里没有这一种时 found = false
+func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string) (*model.ErrorGroupBrief, bool, error) {
+	g, found, err := s.repo.GetGroup(ctx, clusterID, fingerprint)
+	if err != nil {
+		return nil, false, fmt.Errorf("读错误种类: %w", err)
+	}
+	if !found {
+		return nil, false, nil
+	}
+	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
+		Operation: g.Operation, Call: g.Peer != ""}, true, nil
+}

@@ -12,6 +12,9 @@ type Invocation struct {
 	UserID        int64  // 下发者：用户或服务账号的 id；AtlHyper 自己为 0
 	Issuer        string // 随指令给 Agent、存进指令历史的下发者说明（toolbase 按固定格式拼好）
 	HistorySource string // 指令历史里记的来源（ai / mcp）
+	// Allow 调用者当前的权限、Ceiling 通道的敏感上限：字段级的内容（如错误样例）给不给按它俩判（FieldAllowed）
+	Allow   PermissionCheck
+	Ceiling Sensitivity
 
 	mu         sync.Mutex
 	commandIDs []string
@@ -42,4 +45,14 @@ func (i *Invocation) CommandIDs() []string {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return slices.Clone(i.commandIDs)
+}
+
+// FieldAllowed 结果里某一部分（字段级）能不能交出：调用者有这项权限，且它的档不超过通道的上限。
+// ctx 里没有 Invocation 时一律不给（失败即关）
+func FieldAllowed(ctx context.Context, a Access) bool {
+	inv, ok := InvocationFrom(ctx)
+	if !ok || inv.Allow == nil || !a.Sensitivity.Valid() || a.Sensitivity > inv.Ceiling {
+		return false
+	}
+	return a.Permission == PermNone || inv.Allow(a.Permission)
 }
