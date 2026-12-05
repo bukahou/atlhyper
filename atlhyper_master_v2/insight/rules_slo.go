@@ -26,7 +26,7 @@ type ProbeListSource interface {
 }
 
 // buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；
-// 补一句错误预算剩得最少的入口、按现在的速度最先用完预算的入口、P95 最慢的入口，和证书快到期的入口。
+// 补一句错误预算剩得最少的入口（已经用完时说用完了、一共几个，不说负数）、按现在的速度最先用完预算的入口、P95 最慢的入口，和证书快到期的入口。
 // 探测列表取不到时证书那句不出（记日志），其余照说
 func buildSLO(ctx context.Context, src SLOSource, probes ProbeListSource, req Request) (*model.Insight, error) {
 	window, err := sloWindowOf(req)
@@ -72,7 +72,11 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData}))
 	}
 	if t := sum.TightestBudget; t != nil {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOTightest, map[string]any{"host": t.Host, "pct": t.Value}))
+		if t.Value <= 0 {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeSLOBudgetExhausted, map[string]any{"host": t.Host, "count": exhaustedCount(resp.Domains)}))
+		} else {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeSLOTightest, map[string]any{"host": t.Host, "pct": t.Value}))
+		}
 		if out.Tone != model.ToneOK {
 			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewSLO, Target: model.InsightTarget{Kind: "domain", Ref: worst}})
 		}
@@ -87,6 +91,17 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 		out.Detail = append(out.Detail, p)
 	}
 	return out
+}
+
+// exhaustedCount 错误预算已经用完（剩余 ≤ 0，超支时是负数）的入口个数
+func exhaustedCount(domains []model.DomainSLOResponseV2) int {
+	n := 0
+	for _, d := range domains {
+		if d.ErrorBudgetRemaining <= 0 {
+			n++
+		}
+	}
+	return n
 }
 
 // soonestExhaust 按现在的速度最先用完错误预算的入口（exhaustHours > 0 = 窗口内会用完）

@@ -14,8 +14,8 @@ import (
 
 // 服务指标条件的业务参数（后端定，随条件下发）
 const (
-	// minServiceSamples 判定窗口里至少要多少个请求才判延迟 / 错误率
-	minServiceSamples = 30
+	// minServiceSamples 判定窗口里至少要多少个请求才判延迟 / 错误率（与基线学 P99 的门槛同一个）
+	minServiceSamples = aiops.MinServiceRequests
 )
 
 // 事件里哪些信号算「延迟异常」「错误率异常」（AIOps 的指标名）

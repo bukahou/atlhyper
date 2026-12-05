@@ -23,6 +23,7 @@ import { fill } from "@/ui/format/template";
 import { Meter, type Tone } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { budgetLeft, budgetLeftText } from "@/ui/slo/budget";
 
 const CODE_TONE: Record<string, Tone> = { "5xx": "crit", "4xx": "warn" };
 
@@ -65,6 +66,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
   const insight = useQuery(sloDomainInsightQuery(clusterId, domain.domain, window));
   const points = (history.data ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
   const last = points.length > 0 ? points[points.length - 1].v : undefined;
+  const lastLeft = last === undefined ? undefined : budgetLeft(last, t.ui.slo.budgetExhausted);
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
   return (
     <>
@@ -82,9 +84,10 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
       />
       <InsightLine query={insight} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
-      <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={last === undefined ? undefined : `${Math.round(last)}`} unit="%">
+      <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={lastLeft?.value} unit={lastLeft?.unit}>
         <QueryBlock signal="slo" query={history} requireCluster>
-          {() => <TimeChart points={points} yMax={100} format={(v) => `${Math.round(v)}%`} label={s.budget} empty={s.empty} />}
+          {/* 刻度（0 / 50 / 100）照写百分数；超支时的读数（负数）写「已用完」 */}
+          {() => <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={s.empty} />}
         </QueryBlock>
       </ChartCard>
       <Card title={s.latency} aside={<span>{s.latencySub}</span>} className="c4" pad>

@@ -271,6 +271,8 @@ const (
 	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
 	CodeSLOExhaust      = "slo.exhaust"       // {host, exhaustSeconds}：按现在的速度最先用完错误预算的入口与多久
 	CodeSLOCertExpiring = "slo.cert_expiring" // {host, daysLeft, count}：证书快到期的入口个数与最早到期的那个
+	// CodeSLOBudgetExhausted {host, count}：错误预算剩得最少的入口已经用完（剩余 ≤ 0），与用完的一共几个；此时不说 slo.tightest
+	CodeSLOBudgetExhausted = "slo.budget_exhausted"
 
 	// SLO 的一个入口
 	CodeSLODomainNone       = "slo.domain_none"        // {}：这段时间没有请求
@@ -279,9 +281,11 @@ const (
 	CodeSLODomainSlow       = "slo.domain_slow"        // {p95Ms, targetMs}：P95 超过目标
 	CodeSLODomainBurning    = "slo.domain_burning"     // {}：两项都在目标内，但错误预算烧得快
 	CodeSLODomainBudgetLeft = "slo.domain_budget_left" // {pct}：错误预算还剩多少
-	CodeSLODomainExhaust    = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
-	CodeSLODomainLowTraffic = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
-	CodeSLODomainErrorsFrom = "slo.domain_errors_from" // {service, pct}：出错的请求大半来自一个后端服务（有两个以上后端时）
+	// CodeSLODomainBudgetExhausted {}：错误预算已经用完（剩余 ≤ 0，超支时是负数）；此时不说还剩多少
+	CodeSLODomainBudgetExhausted = "slo.domain_budget_exhausted"
+	CodeSLODomainExhaust         = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
+	CodeSLODomainLowTraffic      = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
+	CodeSLODomainErrorsFrom      = "slo.domain_errors_from" // {service, pct}：出错的请求大半来自一个后端服务（有两个以上后端时）
 )
 
 // 容量页（scope capacity）
@@ -408,9 +412,9 @@ func AllCodes() []string {
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
-		CodeSLOExhaust, CodeSLOCertExpiring,
+		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted,
 		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
-		CodeSLODomainBudgetLeft, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
+		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop,

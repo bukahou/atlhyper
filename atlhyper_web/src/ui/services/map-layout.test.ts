@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapEdgePath, mapLayout } from "./map-layout";
+import { MAP_NODE, mapEdgePath, mapLayout } from "./map-layout";
 
 describe("mapLayout", () => {
   const nodes = [
@@ -44,6 +44,16 @@ describe("mapLayout 的业务层分列", () => {
     expect(l.cols.map((c) => c.tier)).toEqual(["entry", "edge", "app", "data"]);
     expect(l.cols.find((c) => c.tier === "app")!.x).toBe(l.pos.a.x);
     expect(l.width).toBeGreaterThan(l.pos.db.x);
+  });
+  it("没有数据层的方块时不出「数据」列头，也不空出那一列", () => {
+    const l = mapLayout([
+      { id: "e", tier: "entry", depth: 0 },
+      { id: "g", tier: "edge", depth: 0 },
+      { id: "a", tier: "app", depth: 1 },
+      { id: "c", tier: "app", depth: 3 },
+    ]);
+    expect(l.cols.map((c) => c.tier)).toEqual(["entry", "edge", "app"]);
+    expect(l.width).toBe(l.pos.c.x + MAP_NODE.width + 20);
   });
   it("没给 depth（旧接口）或没有业务服务时照旧四列", () => {
     const l = mapLayout([

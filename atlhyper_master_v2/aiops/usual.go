@@ -9,6 +9,11 @@ const (
 	MetricRuntimeHeapBytes  = "runtime_heap_bytes"
 )
 
+// MinServiceRequests 一个窗口里至少这么多请求，服务的 P99 才算数：请求太少时 P99 只是最慢的那一两个请求，
+// 低流量服务的窗口里常常只有几个极快的健康检查，学进基线会把平时的范围压到远低于真实请求。
+// 方案成功条件判 P99 / 错误率用同一个门槛（上沿学自哪种窗口，就拿同一种窗口来判）
+const MinServiceRequests = 30
+
 // 平时范围的 σ 下限：基线从没波动过（σ≈0）时范围会收成一条线，任何一点抖动都算出了范围
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例

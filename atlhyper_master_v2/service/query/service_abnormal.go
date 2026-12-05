@@ -1,6 +1,7 @@
 package query
 
 import (
+	"math"
 	"sort"
 	"strings"
 
@@ -24,7 +25,7 @@ func abnormalMetrics(b *aiops.EntityBaseline) []model.ServiceAbnormalMetric {
 	sort.SliceStable(list, func(i, j int) bool { return list[i].Score > list[j].Score })
 	for _, a := range list {
 		unit, scale := metricUnit(a.MetricName)
-		out = append(out, model.ServiceAbnormalMetric{Metric: a.MetricName, Unit: unit, Current: round2(a.CurrentValue * scale), Baseline: round2(a.Baseline * scale)})
+		out = append(out, model.ServiceAbnormalMetric{Metric: a.MetricName, Unit: unit, Current: shown(unit, a.CurrentValue*scale), Baseline: shown(unit, a.Baseline*scale)})
 	}
 	return out
 }
@@ -52,7 +53,7 @@ func metricRange(s *aiops.BaselineState) model.ServiceMetricRange {
 	r := aiops.UsualRangeOf(s)
 	return model.ServiceMetricRange{
 		Metric: s.MetricName, Unit: unit,
-		Baseline: round2(r.EMA * scale), Low: round2(r.Low * scale), High: round2(r.High * scale),
+		Baseline: shown(unit, r.EMA*scale), Low: shown(unit, r.Low*scale), High: shown(unit, r.High*scale),
 		Learning: r.Learning, Samples: r.Samples, LearnAfter: aiops.ColdStartMinCount,
 	}
 }
@@ -69,6 +70,15 @@ func metricBand(b *aiops.EntityBaseline, metric string) *model.ServiceMetricRang
 		}
 	}
 	return nil
+}
+
+// shown 显示单位下的值留几位：请求量常常远小于 1 次/秒（几分钟一个请求），按两位小数会变成 0，不到 1 时留三位有效数字；其余两位小数
+func shown(unit string, v float64) float64 {
+	if unit != "rps" || v == 0 || math.Abs(v) >= 1 {
+		return round2(v)
+	}
+	scale := math.Pow(10, 2-math.Floor(math.Log10(math.Abs(v))))
+	return math.Round(v*scale) / scale
 }
 
 func metricUnit(name string) (unit string, scale float64) {

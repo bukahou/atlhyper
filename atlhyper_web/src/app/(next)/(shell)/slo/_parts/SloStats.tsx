@@ -9,6 +9,7 @@ import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Stat } from "@/ui/primitives/layout";
 import { PendingStats } from "@/ui/states/PendingStats";
+import { budgetLeft } from "@/ui/slo/budget";
 
 export function SloStats({ summary, failed = false }: { summary?: SLOSummary; failed?: boolean }) {
   const { t } = useI18n();
@@ -20,6 +21,7 @@ export function SloStats({ summary, failed = false }: { summary?: SLOSummary; fa
   const judged = total - (summary.noData ?? 0);
   const passing = summary?.passing;
   const slowest = summary?.slowest ? msText(summary.slowest.value, units).split(" ") : null;
+  const tightest = summary.tightestBudget ? budgetLeft(summary.tightestBudget.value, t.ui.slo.budgetExhausted) : null;
   return (
     <>
       <Stat
@@ -30,7 +32,7 @@ export function SloStats({ summary, failed = false }: { summary?: SLOSummary; fa
         tone={passing !== undefined && passing < judged ? "warn" : undefined}
       />
       <Stat label={s.avg} value={summary.avgAvailability === null ? s.none : String(Number(summary.avgAvailability.toFixed(2)))} unit={summary.avgAvailability === null ? "" : "%"} />
-      <Stat label={s.tightest} value={summary?.tightestBudget ? String(Math.round(summary.tightestBudget.value)) : s.none} unit={summary?.tightestBudget ? "%" : ""} note={summary?.tightestBudget?.host ?? ""} />
+      <Stat label={s.tightest} value={tightest ? tightest.value : s.none} unit={tightest ? tightest.unit : ""} note={summary?.tightestBudget?.host ?? ""} />
       <Stat label={s.slowest} value={slowest ? slowest[0] : s.none} unit={slowest ? slowest.slice(1).join(" ") : ""} note={summary?.slowest ? fill(s.p95Of, { host: summary.slowest.host }) : ""} />
     </>
   );

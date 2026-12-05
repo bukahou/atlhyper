@@ -29,6 +29,7 @@ export const sloZh = {
     budget: "错误预算还剩",
     empty: "还没有对外入口的数据。",
   },
+  budgetExhausted: "已用完",
   status: { healthy: "达标", warning: "没达标", critical: "没达标", unknown: "没有数据" } as Record<string, string>,
   barsAria: "{host} 最近 7 天每 6 小时一格的状态",
   detail: {

@@ -122,3 +122,33 @@ func TestBuildSLO_ProbesUnavailable(t *testing.T) {
 		t.Errorf("取得到时说证书：%+v", x.Detail)
 	}
 }
+
+// 预算剩得最少的那个已经用完（超支时剩余是负数）：说「已经用完」与用完的一共几个，不说「还剩 -100%」
+func TestSLOInsight_BudgetExhausted(t *testing.T) {
+	domains := []model.DomainSLOResponseV2{
+		{Domain: "a.example.com", Status: "critical", ErrorBudgetRemaining: -100},
+		{Domain: "b.example.com", Status: "critical", ErrorBudgetRemaining: 0},
+		{Domain: "c.example.com", Status: "healthy", ErrorBudgetRemaining: 40},
+	}
+	resp := &model.SLODomainsResponseV2{Domains: domains, Summary: model.SLOSummary{CriticalCount: 2,
+		TightestBudget: &model.SLOHostValue{Host: "a.example.com", Value: -100}}}
+	x := sloInsight(resp, nil)
+	var exhausted *model.Phrase
+	for i := range x.Detail {
+		switch x.Detail[i].Code {
+		case CodeSLOTightest:
+			t.Errorf("用完了不再说还剩多少：%+v", x.Detail[i])
+		case CodeSLOBudgetExhausted:
+			exhausted = &x.Detail[i]
+		}
+	}
+	if exhausted == nil || exhausted.Params["host"] != "a.example.com" || exhausted.Params["count"] != 2 {
+		t.Errorf("用完的入口与一共几个：%+v", x.Detail)
+	}
+
+	resp.Summary.TightestBudget = &model.SLOHostValue{Host: "c.example.com", Value: 40}
+	x = sloInsight(&model.SLODomainsResponseV2{Domains: domains[2:], Summary: resp.Summary}, nil)
+	if len(x.Detail) == 0 || x.Detail[0].Code != CodeSLOTightest || x.Detail[0].Params["pct"] != 40.0 {
+		t.Errorf("没用完时照旧说还剩多少：%+v", x.Detail)
+	}
+}

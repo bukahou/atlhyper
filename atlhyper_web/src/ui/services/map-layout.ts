@@ -1,6 +1,7 @@
 /**
  * 依赖图的排版（纯函数）：入口、网关与前端、业务、数据从左到右；业务层按后端给的 depth（调用深度）再分成几列，
- * 每列里按后端给的顺序从上往下排；线从左边方块的右侧连到右边方块的左侧。列头只写四层的名字（业务写在它的第一列上）。
+ * 每列里按后端给的顺序从上往下排；线从左边方块的右侧连到右边方块的左侧。列头只写四层的名字（业务写在它的第一列上）；
+ * 没有数据层的方块时不留数据那一列、也不写它的列头。
  */
 export const MAP_TIERS = ["entry", "edge", "app", "data"] as const;
 export type MapTier = (typeof MAP_TIERS)[number];
@@ -49,17 +50,19 @@ export function mapLayout(nodes: { id: string; tier: string; depth?: number }[])
     rows = Math.max(rows, i + 1);
     pos[n.id] = { x: x(col), y: TOP + i * GAP };
   }
-  const lastCol = 2 + appCols;
+  const hasData = nodes.some((n) => n.tier === "data");
+  const lastCol = hasData ? 2 + appCols : 1 + appCols;
+  const cols: MapLayout["cols"] = [
+    { tier: "entry", x: x(0) },
+    { tier: "edge", x: x(1) },
+    { tier: "app", x: x(2) },
+  ];
+  if (hasData) cols.push({ tier: "data", x: x(lastCol) });
   return {
     pos,
     width: x(lastCol) + MAP_NODE.width + 20,
     height: TOP + Math.max(1, rows) * GAP,
-    cols: [
-      { tier: "entry", x: x(0) },
-      { tier: "edge", x: x(1) },
-      { tier: "app", x: x(2) },
-      { tier: "data", x: x(lastCol) },
-    ],
+    cols,
   };
 }
 

@@ -23,8 +23,9 @@ export function grouped(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** 毫秒：不到 1 秒写「286 毫秒」，否则「1.82 秒」（单位文字由调用方按语言给） */
+/** 毫秒：不到 1 秒写「286 毫秒」，有但不到 1 毫秒写「<1 毫秒」（不写成 0），否则「1.82 秒」（单位文字由调用方按语言给） */
 export function msText(ms: number, u: { ms: string; s: string }): string {
+  if (ms > 0 && ms < 0.5) return u.ms.replace("{n}", "<1");
   if (ms < 1000) return u.ms.replace("{n}", String(Math.round(ms)));
   return u.s.replace("{n}", String(Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1))));
 }

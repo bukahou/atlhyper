@@ -21,7 +21,8 @@ const (
 
 // ==================== 指标提取 ====================
 
-// extractAPMMetrics 从 APMServices 提取 APM 指标
+// extractAPMMetrics 从 APMServices 提取 APM 指标：错误率、请求量每轮都出；
+// P99 只在窗口里的请求够 aiops.MinServiceRequests 个时出（不够时这一轮没有 P99，不当成一个值学进基线、也不拿它判异常）
 func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	if otel == nil || len(otel.APMServices) == 0 {
 		return nil
@@ -34,9 +35,11 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 
 		points = append(points,
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms},
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS},
 		)
+		if svc.SpanCount >= aiops.MinServiceRequests {
+			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms})
+		}
 	}
 	return points
 }

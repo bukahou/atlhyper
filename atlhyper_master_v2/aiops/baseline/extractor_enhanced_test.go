@@ -23,9 +23,9 @@ func makeOTelSnapshot() *cluster.OTelSnapshot {
 		// APM 服务指标
 		APMServices: []apm.APMService{
 			// 异常：error_rate = 1-0.82 = 0.18 > 15%, P99 = 6000 > 5000ms
-			{Name: "api-gateway", Namespace: "default", SuccessRate: 0.82, P99Ms: 6000, RPS: 150},
+			{Name: "api-gateway", Namespace: "default", SpanCount: 135000, SuccessRate: 0.82, P99Ms: 6000, RPS: 150},
 			// 正常
-			{Name: "user-svc", Namespace: "default", SuccessRate: 0.99, P99Ms: 200, RPS: 80},
+			{Name: "user-svc", Namespace: "default", SpanCount: 72000, SuccessRate: 0.99, P99Ms: 200, RPS: 80},
 		},
 		// APM 拓扑
 		APMTopology: &apm.Topology{
@@ -81,6 +81,29 @@ func TestExtractAPMMetrics(t *testing.T) {
 	assertMetricApprox(t, usMetrics, "apm_error_rate", 0.01)
 	assertMetric(t, usMetrics, "apm_p99_latency", 200)
 	assertMetric(t, usMetrics, "apm_rps", 80)
+}
+
+// 窗口里请求太少（几个健康检查）时 P99 只是最慢那一两个请求，不出 P99 的点；请求量与错误率照出
+func TestExtractAPMMetrics_FewRequestsNoP99(t *testing.T) {
+	otel := &cluster.OTelSnapshot{APMServices: []apm.APMService{
+		{Name: "gw", Namespace: "web", SpanCount: 2, SuccessRate: 1, P99Ms: 0.28, RPS: 0.00222},
+		{Name: "api", Namespace: "web", SpanCount: aiops.MinServiceRequests - 1, SuccessRate: 1, P99Ms: 150, RPS: 0.03},
+		{Name: "busy", Namespace: "web", SpanCount: aiops.MinServiceRequests, SuccessRate: 1, P99Ms: 160, RPS: 0.04},
+	}}
+	points := extractAPMMetrics(otel)
+	for _, name := range []string{"gw", "api"} {
+		m := indexPoints(points, "web/service/"+name)
+		if _, ok := m[aiops.MetricAPMP99Latency]; ok {
+			t.Errorf("%s 请求不到 %d 个，不该出 P99：%v", name, aiops.MinServiceRequests, m)
+		}
+		if _, ok := m["apm_rps"]; !ok {
+			t.Errorf("%s 请求量照出：%v", name, m)
+		}
+		if _, ok := m["apm_error_rate"]; !ok {
+			t.Errorf("%s 错误率照出：%v", name, m)
+		}
+	}
+	assertMetric(t, indexPoints(points, "web/service/busy"), aiops.MetricAPMP99Latency, 160)
 }
 
 func TestExtractAPMMetrics_NilOTel(t *testing.T) {
