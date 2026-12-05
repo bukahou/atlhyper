@@ -24,6 +24,9 @@ const (
 	latestTTL   = 20 * time.Second
 	barsTTL     = time.Minute
 	seriesTTL   = time.Minute
+	// settledTTL 已经过去的一段（终点早于现在 settledAfter 以上）结果不再变，缓存久一些
+	settledTTL   = 10 * time.Minute
+	settledAfter = 2 * time.Minute
 )
 
 // seriesWindows 曲线可选的窗口 → 回看与格宽（格数都在 Agent 的上限内）
@@ -245,8 +248,26 @@ func (s *Service) ProbeSeriesSince(ctx context.Context, clusterID, host string, 
 	return s.series(ctx, clusterID, host, "", since, bucket)
 }
 
+// ProbeSeriesBetween 一个域名在 [from, to) 里、每格 bucket 的探测结果（故障链的「外部」一行只取事件那一段）。
+// 这一段已经过去（终点早于现在）时缓存久一些：结果不会再变
+func (s *Service) ProbeSeriesBetween(ctx context.Context, clusterID, host string, from, to time.Time, bucket time.Duration) (*model.ProbeSeries, error) {
+	if !validHost(host) {
+		return nil, fmt.Errorf("%w：域名不合格", ErrInvalidParams)
+	}
+	ttl := seriesTTL
+	if to.Before(time.Now().Add(-settledAfter)) {
+		ttl = settledTTL
+	}
+	w := command.TimeWindow{StartTime: from.UTC().Format(time.RFC3339), EndTime: to.UTC().Format(time.RFC3339)}
+	return s.seriesIn(ctx, clusterID, host, "", w, bucket, ttl)
+}
+
 // series 按 since / bucket 取一个域名的分桶结果，失败次数按这个域名的期望（是否把 3xx 算打得开）
 func (s *Service) series(ctx context.Context, clusterID, host, window string, since, bucket time.Duration) (*model.ProbeSeries, error) {
+	return s.seriesIn(ctx, clusterID, host, window, command.TimeWindow{Since: since.String()}, bucket, seriesTTL)
+}
+
+func (s *Service) seriesIn(ctx context.Context, clusterID, host, window string, tw command.TimeWindow, bucket, ttl time.Duration) (*model.ProbeSeries, error) {
 	stored, err := s.stored(ctx, clusterID)
 	if err != nil {
 		return nil, err
@@ -256,10 +277,9 @@ func (s *Service) series(ctx context.Context, clusterID, host, window string, si
 	if s.cmds == nil {
 		return out, nil
 	}
-	p := command.QueryProbesParams{SubAction: command.ProbesSeries, Host: host, BucketSeconds: out.BucketSeconds,
-		TimeWindow: command.TimeWindow{Since: since.String()}}
+	p := command.QueryProbesParams{SubAction: command.ProbesSeries, Host: host, BucketSeconds: out.BucketSeconds, TimeWindow: tw}
 	var rows []probe.HostBuckets
-	if err := s.query(ctx, clusterID, p, seriesTTL, &rows); err != nil {
+	if err := s.query(ctx, clusterID, p, ttl, &rows); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {

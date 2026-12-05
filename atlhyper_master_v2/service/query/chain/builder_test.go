@@ -97,12 +97,12 @@ func TestBuild_RolesOnsetsAndDelays(t *testing.T) {
 	}
 }
 
-func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
+func TestBuild_NotCoveredBySnapshot(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	old := detailOf(svc.EntityKey, svc)
 	old.StartedAt = t0.Add(-3 * time.Hour)
 	c := Build(context.Background(), old, nil, snapWithSeries(), nil, t0)
-	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonOutOfWindow || l.Metric != nil {
+	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoHistory || l.Metric != nil {
 		t.Errorf("早于快照保留窗口的事件：%+v", l)
 	}
 	if c.PropagationSeconds != nil {
@@ -110,7 +110,8 @@ func TestBuild_OutOfWindowAndNoSnapshot(t *testing.T) {
 	}
 
 	c = Build(context.Background(), detailOf("", svc), nil, nil, nil, t0.Add(time.Hour))
-	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoSeries || len(l.Values) != len(c.Timestamps) || l.Marks == nil {
+	// 没有快照：服务一行交给 WithHistory 按时间轴另取
+	if l := lane(c, "checkout"); l.Status != "unavailable" || l.Reason != model.ChainReasonNoHistory || len(l.Values) != len(c.Timestamps) || l.Marks == nil {
 		t.Errorf("没有快照：%+v", l)
 	}
 }
@@ -244,5 +245,21 @@ func TestSourceDetail_EarliestMemberWins(t *testing.T) {
 	same, disagree := SourceDetail(detailOf(old.EntityKey, old, fresh), signals)
 	if same.RootCause != old.EntityKey || disagree {
 		t.Errorf("根因就是最早的：%s %v", same.RootCause, disagree)
+	}
+}
+
+// 一环的对象还在不在集群里（按快照）：不在的名字不做成链接、删掉的 Pod 不给看日志；没有快照时说不准，照旧当在
+func TestBuild_EntityPresent(t *testing.T) {
+	gone, here, node := member("shop", "pod", "web-gone"), member("shop", "pod", "checkout-7d9"), member("", "node", "worker-1")
+	snap := snapWithSeries()
+	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Namespace: "shop", Name: "checkout-7d9"}}}
+	snap.Nodes = []cluster.Node{{Summary: cluster.NodeSummary{Name: "worker-1"}}}
+	c := Build(context.Background(), detailOf(here.EntityKey, gone, here, node), nil, snap, nil, t0.Add(time.Hour))
+	if lane(c, "web-gone").Entity.Present || !lane(c, "checkout-7d9").Entity.Present || !lane(c, "worker-1").Entity.Present {
+		t.Errorf("在不在：%+v / %+v / %+v", lane(c, "web-gone").Entity, lane(c, "checkout-7d9").Entity, lane(c, "worker-1").Entity)
+	}
+	c = Build(context.Background(), detailOf(here.EntityKey, gone), nil, nil, nil, t0.Add(time.Hour))
+	if !lane(c, "web-gone").Entity.Present {
+		t.Errorf("没有快照时当在：%+v", lane(c, "web-gone").Entity)
 	}
 }

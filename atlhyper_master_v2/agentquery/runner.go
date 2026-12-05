@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/command"
 )
@@ -148,4 +149,29 @@ func (r *Runner) store(key string, data json.RawMessage, ttl time.Duration) {
 		}
 	}
 	r.cache[key] = cacheEntry{data: data, expiresAt: now.Add(ttl)}
+}
+
+// ResultCode Agent 给的失败类别（command 的结果代码）
+func (e *AgentError) ResultCode() string { return e.Code }
+
+// 一次查询为什么没拿到结果（调用方按它写给人看的原因）
+const (
+	FailureOffline = "offline" // 集群的 Agent 不在线：指令发不出去
+	FailureTimeout = "timeout" // 等 Agent 超时，或 Agent 那边的查询超时
+	FailureOther   = "failed"  // 其余：Agent 执行了但失败、参数不合格等
+)
+
+// FailureOf 查询错误的类别。认得出 Agent 的结果代码的错误（实现 ResultCode）按代码判超时；
+// 集群不在线、等结果超时、调用方的期限到了各自成类
+func FailureOf(err error) string {
+	var coded interface{ ResultCode() string }
+	switch {
+	case errors.Is(err, model.ErrClusterOffline):
+		return FailureOffline
+	case errors.Is(err, mq.ErrWaitTimeout), errors.Is(err, mq.ErrNotDelivered), errors.Is(err, context.DeadlineExceeded):
+		return FailureTimeout
+	case errors.As(err, &coded) && coded.ResultCode() == command.CodeTimeout:
+		return FailureTimeout
+	}
+	return FailureOther
 }

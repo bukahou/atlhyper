@@ -53,6 +53,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	lane.Note, lane.Current.At = model.ChainNoteOnset, "2026-11-30T05:00:00Z"
 	ch := &full.Changes[0]
 	ch.Kind, ch.At, ch.Detail, ch.Source, ch.Entity.Kind = "rollout", "2026-11-30T05:00:00Z", json.RawMessage(`{"images":[{"container":"app","from":"a:1","to":"a:2"}],"resourcesChanged":true,"envChanged":true,"restarted":true,"envCount":{"from":1,"to":2},"replicas":{"from":1,"to":2},"scaledBy":"manual","hpa":"web-hpa","kind":"configmap","job":"j-1","result":"succeeded","durationSeconds":30,"action":"scale","status":"success","commandId":"cmd-1","planId":"plan-1","change":"scale"}`), "k8s", "deployment"
+	full.OtherChanges = []model.ChangeItem{*ch} // 与这起事件无关的一组，形状相同
 	full.ChangeSummary = []model.Phrase{model.NewPhrase("changes.no_deploy_24h", nil)}
 	full.Timestamps = []string{"2026-11-30T05:00:00Z"}
 	full.Window.From, full.Window.To = "2026-11-30T05:00:00Z", "2026-11-30T05:00:00Z"

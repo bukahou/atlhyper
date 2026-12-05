@@ -66,3 +66,17 @@ func TestWhyOf_SameAsChain(t *testing.T) {
 		t.Errorf("比源头晚 90 秒：%+v", got)
 	}
 }
+
+// 调查的结论引到证据栏时总带上把握（百分数），说法不写「证实」：把握不高的结论不当成定论
+func TestWhyFromInvestigation_CarriesConfidence(t *testing.T) {
+	const svc = "shop/service/web"
+	f := model.InvestigationFindings{Confidence: 0.6, Confirmed: []model.InvestigationPoint{{Statement: "错误集中在某个接口", Basis: "链路", EntityKey: svc}}}
+	got := WhyFromInvestigation(svc, f)
+	if got == nil || got.Phrase.Params["pct"] != 60 {
+		t.Fatalf("要带把握：%+v", got)
+	}
+	f.RootCause = model.InvestigationRoot{Statement: "x", EntityKey: svc}
+	if got := WhyFromInvestigation(svc, f); got == nil || got.Phrase.Params["pct"] != 60 {
+		t.Errorf("根因也带把握：%+v", got)
+	}
+}

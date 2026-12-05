@@ -3,12 +3,14 @@ package agentquery
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/model_v3/command"
 )
 
@@ -111,5 +113,25 @@ func TestRun_Unmarshal(t *testing.T) {
 	cmds.res = &command.Result{Success: true, Output: `not json`}
 	if err := r.RunInto(context.Background(), "c1", command.ActionQueryMetrics, okQuery(), 0, &out); err == nil {
 		t.Error("解析失败要报错")
+	}
+}
+
+// 查询错误分成三类：Agent 不在线、超时（等结果超时、调用方期限、Agent 那边的查询超时）、其余
+func TestFailureOf(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("建指令: %w", model.ErrClusterOffline), FailureOffline},
+		{fmt.Errorf("wait: %w", mq.ErrWaitTimeout), FailureTimeout},
+		{fmt.Errorf("wait: %w", mq.ErrNotDelivered), FailureTimeout},
+		{context.DeadlineExceeded, FailureTimeout},
+		{&AgentError{Code: command.CodeTimeout}, FailureTimeout},
+		{fmt.Errorf("x: %w", &AgentError{Code: command.CodeUnavailable}), FailureOther},
+		{errors.New("解析失败"), FailureOther},
+	} {
+		if got := FailureOf(c.err); got != c.want {
+			t.Errorf("%v：%s，want %s", c.err, got, c.want)
+		}
 	}
 }

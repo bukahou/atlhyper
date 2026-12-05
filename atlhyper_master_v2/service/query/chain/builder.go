@@ -1,6 +1,7 @@
 // Package chain 故障链的组装（查询层，只读）：把一起事件的成员排成一环一行，配上各自的序列、起点与角色。
 //
 // 入口错误率、服务 P95 与节点内存取快照里最近 1 小时、每分钟一点的预聚合（入口实体按后端服务命名，对上 SLO 的服务键）；
+// 快照盖不住时间轴时，入口、服务、依赖由 WithHistory 按时间轴经 Agent 另取，节点没有历史；
 // Pod 的内存经 Agent 按链的时间轴取（kubelet 统计）。
 package chain
 
@@ -55,7 +56,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	n := int(to.Sub(from)/step) + 1
 	times := make([]time.Time, n)
 	out := &model.IncidentChain{IncidentID: detail.ID, Window: model.ChainWindow{From: utc(from), To: utc(to), StepSeconds: int(step.Seconds())}, Timestamps: make([]string, n), Lanes: []model.ChainLane{},
-		Changes: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
+		Changes: []model.ChangeItem{}, OtherChanges: []model.ChangeItem{}, ChangeSummary: []model.Phrase{}}
 	for i := range times {
 		times[i] = from.Add(time.Duration(i) * step)
 		out.Timestamps[i] = utc(times[i])
@@ -79,6 +80,8 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	}
 	series := seriesSource(snap)
 	oldest := series.oldest()
+	// 快照只留最近 1 小时：盖不住整条时间轴时，服务、入口、依赖由 WithHistory 按时间轴另取，节点没有历史
+	covered := !oldest.IsZero() && !from.Before(oldest)
 	podLanes := fetchPodLanes(ctx, pods, detail.ClusterID, detail.Members, from, to, step)
 	podsTooLong := pods != nil && podLanes == nil
 
@@ -89,7 +92,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		lane := model.ChainLane{
 			Key:    "lane-" + m.EntityKey,
 			Type:   m.EntityType,
-			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name},
+			Entity: model.ChainEntity{Key: m.EntityKey, Kind: m.EntityType, Namespace: m.Namespace, Name: m.Name, Present: presentIn(snap, m)},
 			Values: make([]*float64, n),
 			Role:   model.ChainRoleContext,
 			Marks:  []model.ChainMark{},
@@ -114,10 +117,10 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		case m.EntityType == "pod":
 			got, fetched := podLanes[m.EntityKey]
 			fillPodLane(&lane, got, fetched, index)
+		case !covered:
+			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoHistory
 		case metric == nil:
 			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoSeries
-		case oldest.IsZero() || to.Before(oldest):
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonOutOfWindow
 		default:
 			lane.Metric = metric
 			for _, p := range points {
@@ -137,11 +140,16 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		out.Lanes = append(out.Lanes, lane)
 	}
 
-	out.Lanes = append(out.Lanes, dependencyLanes(detail.Members, snap, n, index, times, oldest, to)...)
+	out.Lanes = append(out.Lanes, dependencyLanes(detail.Members, snap, n, index, times, covered)...)
 	withDelays(out, onset, detail.RootCause)
-	// 同类按开始出问题的先后排，没有起点的排在后面、再按名字
-	sort.SliceStable(out.Lanes, func(i, j int) bool {
-		a, b := out.Lanes[i], out.Lanes[j]
+	sortLanes(out.Lanes)
+	return out
+}
+
+// sortLanes 按类型排（入口 → 服务 → 依赖 → Pod → 节点）；同类按开始出问题的先后，没有起点的排在后面、再按名字
+func sortLanes(lanes []model.ChainLane) {
+	sort.SliceStable(lanes, func(i, j int) bool {
+		a, b := lanes[i], lanes[j]
 		if typeRank[a.Type] != typeRank[b.Type] {
 			return typeRank[a.Type] < typeRank[b.Type]
 		}
@@ -153,7 +161,6 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		}
 		return a.Entity.Name < b.Entity.Name
 	})
-	return out
 }
 
 // currentOf 这一环最后一个有值的点（每行右侧的「现在的值」）；没有曲线时为 nil
@@ -252,3 +259,24 @@ func podMarks(events []cluster.Event, ns, name string, index func(time.Time) *in
 }
 
 func utc(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// presentIn 成员的对象现在还在不在集群里：Pod、节点、K8s Service 按快照判；没有快照、或不是这几类时为 true
+func presentIn(snap *cluster.ClusterSnapshot, m aiops.IncidentMember) bool {
+	if snap == nil {
+		return true
+	}
+	switch m.EntityType {
+	case "pod":
+		return findPod(snap, m.Namespace, m.Name) != nil
+	case "node":
+		return findNode(snap, m.Name) != nil
+	case "service":
+		for i := range snap.Services {
+			if s := &snap.Services[i].Summary; s.Namespace == m.Namespace && s.Name == m.Name {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}

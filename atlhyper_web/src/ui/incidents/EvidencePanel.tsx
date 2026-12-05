@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCan } from "@/hooks/useCan";
 import { PodLogsModal } from "@/ui/resources/ops/PodOps";
+import { ErrorGroupEvidence } from "./ErrorGroupEvidence";
 import { ServiceTraceEvidence } from "./ServiceTraceEvidence";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import type { EvidenceRow } from "@/api/aiops";
@@ -22,12 +23,14 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const tone = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
-export function EvidencePanel({ incidentId, lane, name, kind, namespace, window }: {
+export function EvidencePanel({ incidentId, lane, name, kind, namespace, present, window }: {
   incidentId: string;
   lane: string;
   name: string;
   kind: string;
   namespace: string;
+  /** 对象还在集群里（后端按快照判）；删掉的 Pod 不给看日志 */
+  present: boolean;
   window: { from: string; to: string };
 }) {
   const { t } = useI18n();
@@ -103,8 +106,10 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, window 
                   )}
                 </section>
               ))}
-              {kind === "service" && <ServiceTraceEvidence service={name} from={window.from} to={window.to} />}
-              {kind === "pod" && namespace && (
+              {/* 链路证据看什么由后端按事件来源定：条件盯的是一种错误时看那一种错误，其余看最慢的请求 */}
+              {kind === "service" && x.traceFocus === "error_group" && <ErrorGroupEvidence fingerprint={x.errorGroup} from={window.from} to={window.to} />}
+              {kind === "service" && x.traceFocus !== "error_group" && <ServiceTraceEvidence service={name} from={window.from} to={window.to} />}
+              {kind === "pod" && namespace && present && (
                 // 容器日志要 pod.logs.read，经已有的带审计的日志接口按需取（不随证据一起取、不落库）
                 <section>
                   <h3>{e.logs.title}</h3>

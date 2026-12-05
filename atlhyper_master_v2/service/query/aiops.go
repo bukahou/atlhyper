@@ -299,7 +299,7 @@ func (q *AIOpsQuery) similarIncidents(ctx context.Context, detail *aiops.Inciden
 	return out
 }
 
-// GetIncidentChain 一起事件的故障链：成员一环一行，配上快照里最近 1 小时的序列与各自开始出问题的时刻。
+// GetIncidentChain 一起事件的故障链：成员一环一行，配上各自的曲线（快照盖得住时间轴时用快照，否则按时间轴经 Agent 另取）与开始出问题的时刻。
 // 没有这起事件返回 ErrIncidentNotFound；快照读不到时照样给出各环，只是都没有曲线
 func (q *AIOpsQuery) GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error) {
 	c, _, _, err := q.incidentChain(ctx, incidentID, now, true, true)
@@ -324,6 +324,9 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		lane := &c.Lanes[i]
 		ev := chain.Evidence(lane, snap)
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
+		if lane.Type == "service" {
+			ev.TraceFocus, ev.ErrorGroup = q.traceFocus(ctx, incidentID, lane)
+		}
 		if access.Allowed(model.EvidencePermInvestigation) {
 			inv, err := q.GetIncidentInvestigation(ctx, incidentID, nil) // 只用结论，不用步骤
 			if err != nil {
@@ -338,6 +341,25 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		return ev, nil
 	}
 	return nil, model.ErrLaneNotFound
+}
+
+// traceFocus 服务一环的链路证据看什么：条件开的事件盯的是这个服务的一种错误时看那一种错误，其余看最慢的请求
+func (q *AIOpsQuery) traceFocus(ctx context.Context, incidentID string, lane *model.ChainLane) (focus, fingerprint string) {
+	if q.aiopsEngine == nil {
+		return model.TraceFocusLatency, ""
+	}
+	detail := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if detail == nil {
+		return model.TraceFocusLatency, ""
+	}
+	t := q.GetIncidentConditionTarget(ctx, &detail.Incident)
+	if t == nil || t.Kind != model.ConditionTargetErrorGroup || t.ErrorGroup == nil {
+		return model.TraceFocusLatency, ""
+	}
+	if t.ErrorGroup.Namespace != lane.Entity.Namespace || t.ErrorGroup.Service != lane.Entity.Name {
+		return model.TraceFocusLatency, ""
+	}
+	return model.TraceFocusErrorGroup, t.ErrorGroup.Fingerprint
 }
 
 // incidentChain 组装故障链，连同用到的快照（读不到为 nil）与事件所在的集群。
@@ -371,6 +393,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if !full {
 		c := chain.Build(ctx, detail, signals, snap, nil, now)
 		chain.PreferHosts(c, snap, hosts)
+		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
 		c.RootDisagreement = disagree
@@ -379,9 +402,12 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	c := chain.Build(ctx, detail, signals, snap, q.podSeries, now)
 	c.RootDisagreement = disagree
 	chain.PreferHosts(c, snap, hosts)
+	if st := chain.WithHistory(ctx, c, detail, q.history, now); st.Asks > 0 {
+		chainLog.Info("故障链按时间轴取历史曲线", "incident", detail.ID, "asks", st.Asks, "elapsed", st.Elapsed, "window", c.Window.From+"/"+c.Window.To)
+	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
-	q.withChainChanges(ctx, c, detail, signals)
+	q.withChainChanges(ctx, c, detail, signals, snap)
 	return c, snap, detail.ClusterID, nil
 }
 
@@ -438,7 +464,7 @@ type changeLister interface {
 }
 
 // withChainChanges 取事件开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）
-func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal) {
+func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot) {
 	if q.changes == nil {
 		return
 	}
@@ -459,7 +485,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 		}
 	}
 	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
-	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt)
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, chain.RelatedKeys(c, detail.Subject, snap))
 }
 
 // GetAIOpsIncidentStats 获取事件统计

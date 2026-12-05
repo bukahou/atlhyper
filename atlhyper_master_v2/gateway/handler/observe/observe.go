@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/genai"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -104,28 +105,13 @@ func requireClusterID(r *http.Request) (string, bool) {
 	return clusterID, clusterID != ""
 }
 
-// maxWindowMinutes 观测查询的时间窗上限，与前端最长的预设（30d）一致。
-// ClickHouse 由 dev / prod 共用：不设上限时一个请求就能拖慢所有环境
-const maxWindowMinutes = 30 * 24 * 60
+// maxWindowMinutes 观测查询的时间窗上限（规则在 apmwindow）
+const maxWindowMinutes = apmwindow.MaxWindowMinutes
 
-func clampWindowMinutes(m int) int {
-	if m > maxWindowMinutes {
-		return maxWindowMinutes
-	}
-	return m
-}
+func clampWindowMinutes(m int) int { return apmwindow.ClampMinutes(m) }
 
 // parseTimeRangeMinutes 解析时间范围字符串（15m、1h、720h、7d）为分钟数，超过上限按上限
-func parseTimeRangeMinutes(s string) (int, bool) {
-	if s == "" {
-		return 0, false
-	}
-	d, err := command.ParseSince(s)
-	if err != nil || d < time.Minute {
-		return 0, false
-	}
-	return clampWindowMinutes(int(d.Minutes())), true
-}
+func parseTimeRangeMinutes(s string) (int, bool) { return apmwindow.ParseMinutes(s) }
 
 // windowMinutesParam 读整数分钟参数：缺省或不合法用 def，超过上限按上限
 func windowMinutesParam(r *http.Request, key string, def int) int {
@@ -149,15 +135,4 @@ func windowHoursParamMinutes(r *http.Request, key string, defHours int) int {
 }
 
 // cacheTTLForMinutes 根据查询时间范围返回合适的缓存 TTL
-func cacheTTLForMinutes(minutes int) time.Duration {
-	switch {
-	case minutes <= 60:
-		return 30 * time.Second
-	case minutes <= 360:
-		return 2 * time.Minute
-	case minutes <= 1440:
-		return 5 * time.Minute
-	default:
-		return 10 * time.Minute
-	}
-}
+func cacheTTLForMinutes(minutes int) time.Duration { return apmwindow.CacheTTL(minutes) }

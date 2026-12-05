@@ -186,3 +186,35 @@ func TestIncidentChain_ExternalFollowsDetectorHost(t *testing.T) {
 		t.Errorf("自带检测并进来的：%v", h)
 	}
 }
+
+type fixedTargets struct{ v *model.ConditionTargetView }
+
+func (f fixedTargets) DescribeTarget(context.Context, string) (*model.ConditionTargetView, error) {
+	return f.v, nil
+}
+
+// 告警条件盯的是一种错误时，这个服务一环的链路证据看那一种错误（样例与次数走势），不看「最慢的请求」；别的服务、别的来源照旧
+func TestLaneEvidence_ErrorGroupFocus(t *testing.T) {
+	now := time.Date(2026, 12, 3, 5, 0, 0, 0, time.UTC)
+	svc := aiops.IncidentMember{EntityKey: "shop/service/gateway", EntityType: "service", Namespace: "shop", Name: "gateway"}
+	other := aiops.IncidentMember{EntityKey: "shop/service/web", EntityType: "service", Namespace: "shop", Name: "web"}
+	engine := &chainEngine{detail: &aiops.IncidentDetail{
+		Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateIncident, StartedAt: now.Add(-10 * time.Minute), RootCause: svc.EntityKey,
+			Source: database.IncidentSourceCondition, ConditionID: "cond-1"},
+		Members: []aiops.IncidentMember{svc, other},
+	}}
+	q := NewAIOpsQuery(nil, engine, nil, nil)
+	q.targets = fixedTargets{&model.ConditionTargetView{Kind: model.ConditionTargetErrorGroup, Name: "0123456789abcdef",
+		ErrorGroup: &model.ConditionTargetError{Fingerprint: "0123456789abcdef", Service: "gateway", Namespace: "shop"}}}
+	ev, err := q.GetLaneEvidence(context.Background(), "inc-1", svc.EntityKey, now, model.EvidenceAccess{})
+	if err != nil || ev.TraceFocus != model.TraceFocusErrorGroup || ev.ErrorGroup != "0123456789abcdef" {
+		t.Errorf("盯的那个服务：%+v %v", ev, err)
+	}
+	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", other.EntityKey, now, model.EvidenceAccess{}); ev.TraceFocus != model.TraceFocusLatency || ev.ErrorGroup != "" {
+		t.Errorf("别的服务照旧看慢请求：%+v", ev)
+	}
+	engine.detail.Source = database.IncidentSourceDetected
+	if ev, _ = q.GetLaneEvidence(context.Background(), "inc-1", svc.EntityKey, now, model.EvidenceAccess{}); ev.TraceFocus != model.TraceFocusLatency {
+		t.Errorf("不是条件开的照旧：%+v", ev)
+	}
+}

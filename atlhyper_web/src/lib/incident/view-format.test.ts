@@ -11,6 +11,7 @@ import {
   impactItems,
   signalReasonText,
   verdictMetaParts,
+  impactLine,
 } from "./view-format";
 
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
@@ -177,5 +178,12 @@ describe("headlineSentence：不可用比例的补充句", () => {
         zhIncidentDetail,
       ),
     ).toBe("3 个 Pod 全部容器异常（CrashLoopBackOff），Deployment 不可用 67%。");
+  });
+});
+
+describe("impactLine", () => {
+  it("现在的状态标明「现在」，与峰值风险分开", () => {
+    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, 70, zhIncidentDetail)).toBe("现在：可用副本 1 / 1，容器重启共 3 次 · 峰值风险 70（满分 100）");
+    expect(impactLine({ desiredReplicas: null, availableReplicas: null, restartsTotal: null }, 40, zhIncidentDetail)).toBe("峰值风险 40（满分 100）");
   });
 });

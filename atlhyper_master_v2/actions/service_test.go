@@ -434,3 +434,23 @@ func TestPlan_Level3IgnoresDisallowedRules(t *testing.T) {
 		t.Errorf("改资源要人批准：%s，指令 %d", p.Status, len(h.cmds.reqs))
 	}
 }
+
+// 达标、改动保留之后对象又被改回（常见是同步回 git 里的值）：方案卡上要看得出来改动已经不在了
+func TestPlan_SucceededThenChangedBack(t *testing.T) {
+	h := newHarness(t)
+	p := h.approveAndWait(t, h.propose(t, memChange("1Gi")).ID)
+	h.snaps.mu.Lock()
+	h.snaps.snap = deploySnap(2, "1Gi")
+	h.snaps.mu.Unlock()
+	h.clock = h.clock.Add(11 * time.Minute)
+	h.svc.tick()
+	if p, _ = h.svc.Get(context.Background(), p.ID); p.Status != model.PlanSucceeded || p.ChangeGone {
+		t.Fatalf("达标且改动还在：%s gone=%v", p.Status, p.ChangeGone)
+	}
+	h.snaps.mu.Lock()
+	h.snaps.snap = deploySnap(2, "512Mi")
+	h.snaps.mu.Unlock()
+	if p, _ = h.svc.Get(context.Background(), p.ID); !p.ChangeGone {
+		t.Errorf("改动被改回了要标出来：%+v", p)
+	}
+}

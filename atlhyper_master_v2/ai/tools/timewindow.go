@@ -11,7 +11,7 @@ import (
 // 绝对时间段（「看 17:30 到 17:45 的报错」）的边界：一段最长多久、最早到多久以前（ClickHouse 只留 7 天）、结束最晚超过现在多少
 const (
 	maxAbsoluteSpan    = 24 * time.Hour
-	absoluteRetention  = 7 * 24 * time.Hour
+	absoluteRetention  = command.TelemetryRetention
 	absoluteFutureSkew = time.Minute
 )
 

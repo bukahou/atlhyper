@@ -50,6 +50,20 @@ func probeWhere(metric, clusterID string, since time.Duration) (string, []any) {
 	return where, args
 }
 
+// probeRangeWhere 同 probeWhere，给了起止时按这一段（左闭右开）取
+func probeRangeWhere(metric, clusterID string, rng repository.ProbeRange) (string, []any) {
+	if rng.From.IsZero() || rng.To.IsZero() {
+		return probeWhere(metric, clusterID, rng.Since)
+	}
+	where := "ServiceName = ? AND MetricName = ? AND TimeUnix >= ? AND TimeUnix < ?"
+	args := []any{ProbeServiceName, metric, rng.From.UTC(), rng.To.UTC()}
+	if clusterID != "" {
+		where += fmt.Sprintf(" AND ResourceAttributes['%s'] = ?", ProbeResourceCluster)
+		args = append(args, clusterID)
+	}
+	return where, args
+}
+
 func buildProbeAttemptsQuery(where string, attempts int) string {
 	return fmt.Sprintf(`
 		SELECT Attributes['%s'] AS host, TimeUnix, Attributes['%s'], Attributes['%s'], Attributes['%s']
@@ -228,7 +242,7 @@ func buildProbeBucketPhaseQuery(where string, bucketSec int64) string {
 }
 
 // Buckets 见 ProbeQueryRepository
-func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, since, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error) {
+func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, rng repository.ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error) {
 	skips := newScanSkips("probeBuckets")
 	defer skips.report()
 	bucketSec := int64(bucket / time.Second)
@@ -248,7 +262,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, s
 	}
 	cells := map[key]*probe.Bucket{}
 	var order []key
-	where, args := hostFilter(probeWhere(ProbeMetricStatus, clusterID, since))
+	where, args := hostFilter(probeRangeWhere(ProbeMetricStatus, clusterID, rng))
 	rows, err := r.client.Query(ctx, buildProbeBucketCountQuery(where, bucketSec), args...)
 	if err != nil {
 		return nil, fmt.Errorf("query probe buckets: %w", err)
@@ -272,7 +286,7 @@ func (r *probeRepository) Buckets(ctx context.Context, clusterID, host string, s
 	}
 
 	if withPhases {
-		where, args = hostFilter(probeWhere(ProbeMetricDuration, clusterID, since))
+		where, args = hostFilter(probeRangeWhere(ProbeMetricDuration, clusterID, rng))
 		rows, err = r.client.Query(ctx, buildProbeBucketPhaseQuery(where, bucketSec), args...)
 		if err != nil {
 			return nil, fmt.Errorf("query probe bucket phases: %w", err)

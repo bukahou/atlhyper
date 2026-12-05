@@ -66,6 +66,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {p.rationale && <p className="mut2">{p.rationale}</p>}
         {p.reason && <p className="mut2">{phrase(p.reason)}</p>}
         {p.reasonHidden && <p className="xs mut2">{s.reasonHidden}</p>}
+        {p.changeGone && <p className="sm warn">{s.changeGone}</p>}
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}

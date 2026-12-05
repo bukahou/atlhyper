@@ -381,6 +381,8 @@ type ActionPlan struct {
 	Reason *Phrase `json:"reason"`
 	// Result 抓剖析的方案抓到了什么；其余（与还没抓到的）为 null
 	Result *PlanProfileResult `json:"result"`
+	// ChangeGone 达标、改动保留之后，对象现在的值已经不是方案改成的了（常见是被同步回 git 里的值）；快照里看不到对象时为 false
+	ChangeGone bool `json:"changeGone"`
 }
 
 // PlanProfileResult 抓剖析的方案的结果（按剖析的 requested_by = plan:<方案编号> 现查）

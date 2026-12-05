@@ -1,13 +1,18 @@
 package chain
 
 import (
+	"math"
+
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil
+// WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil。
+// 每条都带调查的把握（pct，百分数）：模型写的结论只是这次调查的判断，页面按把握写，不当成定论
 func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *model.EvidenceWhy {
+	pct := int(math.Round(f.Confidence * 100))
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
+		params["pct"] = pct
 		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "investigation"}
 	}
 	if entityKey == "" {

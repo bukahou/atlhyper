@@ -12,16 +12,16 @@ import (
 )
 
 type fakeProbes struct {
-	series map[string]*model.ProbeSeries
-	err    error
-	asked  []string
-	since  time.Duration
-	bucket time.Duration
+	series   map[string]*model.ProbeSeries
+	err      error
+	asked    []string
+	from, to time.Time
+	bucket   time.Duration
 }
 
-func (f *fakeProbes) ProbeSeriesSince(_ context.Context, _, host string, since, bucket time.Duration) (*model.ProbeSeries, error) {
+func (f *fakeProbes) ProbeSeriesBetween(_ context.Context, _, host string, from, to time.Time, bucket time.Duration) (*model.ProbeSeries, error) {
 	f.asked = append(f.asked, host)
-	f.since, f.bucket = since, bucket
+	f.from, f.to, f.bucket = from, to, bucket
 	return f.series[host], f.err
 }
 
@@ -55,8 +55,8 @@ func TestWithExternal(t *testing.T) {
 	if ext.Current == nil || ext.Current.Value != 3000 || ext.Note != model.ChainNoteOnset {
 		t.Errorf("现在的值与右侧那句：%+v %s", ext.Current, ext.Note)
 	}
-	if probes.bucket != time.Minute || probes.since < now.Sub(t0) {
-		t.Errorf("按时间轴的步长、从时间轴起点取：%v %v", probes.bucket, probes.since)
+	if probes.bucket != time.Minute || probes.from.Format(time.RFC3339) != c.Window.From {
+		t.Errorf("按时间轴的步长、从时间轴起点取：%v %v", probes.bucket, probes.from)
 	}
 }
 
@@ -106,5 +106,31 @@ func TestWithExternal_DelayFromRoot(t *testing.T) {
 	ext := c.Lanes[0]
 	if ext.Type != "external" || ext.DelayFromRootSeconds == nil || *ext.DelayFromRootSeconds != 120 {
 		t.Errorf("外部比源头晚 2 分钟：%+v", ext)
+	}
+}
+
+// 外部一行只取事件那一段（时间轴的起止），与现在隔多久无关：9 分钟的事件过了一天照样取得到
+func TestWithExternal_OnlyTheIncidentWindow(t *testing.T) {
+	ing := member("shop", "ingress", "web")
+	detail := detailOf(ing.EntityKey, ing)
+	snap := snapWithSeries()
+	snap.Routes = cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/web"}})
+	now := t0.Add(25 * time.Hour)
+	c := Build(context.Background(), detail, nil, snap, nil, now)
+	series := &model.ProbeSeries{Host: "shop.example.com", Points: []model.ProbeSeriesPoint{{At: "2026-11-30T05:01:00Z", Count: 2, TotalMs: 80}}}
+	probes := &fakeProbes{series: map[string]*model.ProbeSeries{"shop.example.com": series}}
+	WithExternal(context.Background(), c, detail, nil, probes, now)
+	ext := c.Lanes[0]
+	from, _ := time.Parse(time.RFC3339, c.Window.From)
+	last, _ := time.Parse(time.RFC3339, c.Window.To)
+	if ext.Status != "ok" || !probes.from.Equal(from) || !probes.to.Equal(last.Add(time.Minute)) || probes.bucket != time.Minute {
+		t.Errorf("只取事件那一段：%s %s，问的是 %v – %v 每格 %v", ext.Status, ext.Reason, probes.from, probes.to, probes.bucket)
+	}
+	// 早于保留期：不问，写明原因
+	old := &fakeProbes{}
+	c = Build(context.Background(), detail, nil, snap, nil, t0.Add(9*24*time.Hour))
+	WithExternal(context.Background(), c, detail, nil, old, t0.Add(9*24*time.Hour))
+	if l := c.Lanes[0]; l.Reason != model.ChainReasonBeyondRetention || len(old.asked) != 0 {
+		t.Errorf("早于保留期：%s，问了 %v", l.Reason, old.asked)
 	}
 }

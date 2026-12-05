@@ -19,7 +19,18 @@ type LaneEvidence struct {
 	Sections []EvidenceSection `json:"sections"`
 	// Why 为什么说是它 / 为什么排除它；没有可说的为 null
 	Why *EvidenceWhy `json:"why"`
+	// TraceFocus 服务一环的链路证据看什么（按事件的来源定）：latency = 这段时间最慢的请求；
+	// error_group = 告警条件盯的那一种错误（样例与次数走势，样例要 traces.read）；不是服务一环为空串
+	TraceFocus string `json:"traceFocus"`
+	// ErrorGroup TraceFocus = error_group 时那一种错误的指纹；其余为空串
+	ErrorGroup string `json:"errorGroup"`
 }
+
+// 服务一环的链路证据看什么（LaneEvidence.TraceFocus）
+const (
+	TraceFocusLatency    = "latency"
+	TraceFocusErrorGroup = "error_group"
+)
 
 // EvidenceSection 一节证据：list 用 Items，kv 用 Rows，另一个为空数组
 type EvidenceSection struct {

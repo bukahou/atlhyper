@@ -258,7 +258,8 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			item.Severity = match[1]
 		}
 	case t.EventType == aiops.TimelineRecoveryStarted || (t.EventType == aiops.TimelineStateChange && strings.HasPrefix(t.Detail, legacyRecoveryPrefix)):
-		item.Kind = aiops.TimelineItemRecoveryStarted
+		// 不带风险数：记下的是进入恢复观察前最后一次的值（常是峰值），与「回落」对不上
+		item.Kind, item.Risk = aiops.TimelineItemRecoveryStarted, nil
 		if strings.Contains(t.Detail, subjectGoneNote) {
 			item.Reason = TimelineReasonSubjectDeleted
 		}

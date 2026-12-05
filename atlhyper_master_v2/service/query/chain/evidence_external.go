@@ -16,33 +16,37 @@ type ProbeWindow struct {
 	Count, Failed int64
 }
 
-// externalQuery 外部一行的探测按什么参数取：不细于探测的最小一格，从时间轴起点取到现在，取整到格（同一时段的查询共用缓存）。
-// 超出探测能取的范围时 ok 为假
-func externalQuery(from time.Time, step time.Duration, now time.Time) (since, bucket time.Duration, ok bool) {
-	bucket = max(step, time.Duration(command.MinProbeBucket)*time.Second)
-	since = (now.Sub(from)/bucket + 2) * bucket // 多取一格让起点那一格不缺
-	if since > command.MaxProbeSince || int64(since/bucket) > command.MaxProbeBucketCount {
-		return 0, 0, false
+// probeRange 外部一行的探测按什么参数取
+type probeRange struct {
+	from, to time.Time
+	bucket   time.Duration
+}
+
+// externalQuery 外部一行的探测按什么参数取：只取时间轴那一段（起点到最后一格的终点）；格宽是时间轴格宽的整数倍、不细于探测的最小一格，
+// 格数超过探测一次能取的上限时放宽到几格并一格（点落在各自那一格上）。早于保留期时给原因码
+func externalQuery(c *model.IncidentChain, now time.Time) (probeRange, string) {
+	times, step, _ := axisOf(c)
+	if len(times) == 0 || step <= 0 {
+		return probeRange{}, model.ChainReasonNoSeries
 	}
-	return since, bucket, true
+	from, to := times[0], times[len(times)-1].Add(step)
+	if to.Before(now.Add(-command.TelemetryRetention)) {
+		return probeRange{}, model.ChainReasonBeyondRetention
+	}
+	bucket := max(step, time.Duration(command.MinProbeBucket)*time.Second)
+	if cells := int64(to.Sub(from) / bucket); cells > command.MaxProbeBucketCount {
+		bucket *= time.Duration((cells + command.MaxProbeBucketCount - 1) / command.MaxProbeBucketCount)
+	}
+	return probeRange{from: from, to: to, bucket: bucket}, ""
 }
 
 // ExternalWindow 故障链时间轴里这个域名探测了几次、几次没打开（与外部一行同一次查询）
 func ExternalWindow(ctx context.Context, probes ProbeSeriesReader, clusterID, host string, c *model.IncidentChain, now time.Time) (ProbeWindow, error) {
-	from, err := time.Parse(time.RFC3339, c.Window.From)
-	if err != nil {
-		return ProbeWindow{}, err
-	}
-	to, err := time.Parse(time.RFC3339, c.Window.To)
-	if err != nil {
-		return ProbeWindow{}, err
-	}
-	step := time.Duration(c.Window.StepSeconds) * time.Second
-	since, bucket, ok := externalQuery(from, step, now)
-	if !ok {
+	q, reason := externalQuery(c, now)
+	if reason != "" {
 		return ProbeWindow{}, nil
 	}
-	series, err := probes.ProbeSeriesSince(ctx, clusterID, host, since, bucket)
+	series, err := probes.ProbeSeriesBetween(ctx, clusterID, host, q.from, q.to, q.bucket)
 	if err != nil {
 		return ProbeWindow{}, err
 	}
@@ -50,10 +54,9 @@ func ExternalWindow(ctx context.Context, probes ProbeSeriesReader, clusterID, ho
 	if series == nil {
 		return out, nil
 	}
-	end := to.Add(step)
 	for _, p := range series.Points {
 		at, err := time.Parse(time.RFC3339, p.At)
-		if err != nil || at.Before(from) || !at.Before(end) {
+		if err != nil || at.Before(q.from) || !at.Before(q.to) {
 			continue
 		}
 		out.Count += p.Count
