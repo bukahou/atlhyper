@@ -28,10 +28,14 @@ func spanAttrExpr(a apm.SpanAttr) string {
 	return expr
 }
 
+// queryStringPattern 查询串（apm.URLQuerySep 起到末尾）。用十六进制写 ?：clickhouse-go 带参数绑定时把
+// 查询文本里每一个 ?（包括字符串字面量里的）都当成占位符，生成的 SQL 里 ⛔ 不能出现字面的 ?
+const queryStringPattern = `\x3F.*`
+
 // targetPathExpr 请求的路径（不带查询串）：url.path（旧 http.target），没有时从 url.full 里取（apm.TargetPathOf）
 func targetPathExpr() string {
 	p := spanAttrExpr(apm.AttrURLPath)
-	return "if(" + p + " != '', splitByChar(" + sqlString(apm.URLQuerySep) + ", " + p + ")[1], path(" + spanAttrExpr(apm.AttrURLFull) + "))"
+	return "if(" + p + " != '', replaceRegexpOne(" + p + ", " + sqlString(queryStringPattern) + ", ''), path(" + spanAttrExpr(apm.AttrURLFull) + "))"
 }
 
 // foldPathExpr 按段折叠纯数字与 UUID（apm.FoldPath）
