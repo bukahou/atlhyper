@@ -80,6 +80,7 @@ export const servicesZh = {
       title: "调用关系",
       callers: "谁调用它",
       callees: "它调用谁 · 时间花在哪",
+      calleesNote: "每一项是调这个下游的时间占它处理时间的比例；同时发出的调用会重叠，各项相加可能超过 100%。",
       none: "没有看到。",
       mapLink: "依赖图",
     },

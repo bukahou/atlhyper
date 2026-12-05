@@ -133,7 +133,7 @@ const (
 	CodeIncidentsActive    = "incidents.active"     // {count, subject}：进行中几起、最早的那起的主体
 	CodeIncidentsCalm      = "incidents.calm"       // {count}：没有进行中的，最近 7 天几起
 	CodeIncidentsQuietWeek = "incidents.quiet_week" // {}：最近 7 天没有事件
-	CodeIncidentsMTTR      = "incidents.mttr"       // {minutes}
+	CodeIncidentsMTTR      = "incidents.mttr"       // {count, mttrSeconds}：已恢复的几起、从开始到进入恢复观察的平均秒数
 	CodeIncidentsRecurring = "incidents.recurring"  // {name, count}：30 天内出事最多的主体（≥ 2 次才提）
 	// 总览简报：标题
 	CodeBriefIncidentRoot   = "brief.incident_root"   // {subject, root}：源头与主体不同
@@ -160,6 +160,8 @@ const (
 	CodeKPIPulledBy = "kpi.pulled_by" // {service}：P95 被哪个入口拉高
 	CodeKPIRiskTop  = "kpi.risk_top"  // {name}：风险最高的实体
 	CodeKPINoData   = "kpi.no_data"   // {}
+	CodeKPIRiskUp   = "kpi.risk_up"   // {points}：风险分最近 5 分钟比 1 小时平均高几分
+	CodeKPIRiskDown = "kpi.risk_down" // {points}
 	// 建议的问题（点了等于在提问框里问这句）
 	CodeAskHowToFix        = "ask.how_to_fix"
 	CodeAskWhoElseAffected = "ask.who_else_affected"
@@ -404,7 +406,7 @@ func AllCodes() []string {
 		CodeBriefIncidentMembers, CodeBriefIncidentRestarts, CodeBriefIncidentMore, CodeBriefIngressStatus,
 		CodeBriefIncidentInvestigation, CodeBriefIncidentsUnknown,
 		CodeBriefRecentIncidents, CodeBriefQuietWeek, CodeBriefTightestNode,
-		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData,
+		CodeKPISteady, CodeKPIUp, CodeKPIDown, CodeKPIPulledBy, CodeKPIRiskTop, CodeKPINoData, CodeKPIRiskUp, CodeKPIRiskDown,
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,

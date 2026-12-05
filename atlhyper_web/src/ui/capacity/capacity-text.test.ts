@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CapacityForecast } from "@/api/capacity";
 import { capacityZh } from "@/i18n/locales/ui-capacity-zh";
-import { amountText, etaText, forecastLabel, forecastSub, forecastTag, resourceBar, weeklyText } from "./capacity-text";
+import { amountText, etaReason, etaText, forecastLabel, forecastSub, forecastTag, jumpsText, resourceBar, weeklyText } from "./capacity-text";
 
 const base: CapacityForecast = {
   key: "volume:data:db", kind: "volume", subject: { namespace: "data", name: "db" }, mount: "", capacityBytes: 20 * 1024 ** 3, usedBytes: 0,
   nowPct: 78, fullPct: 100, weeklyGrowthPct: 8.9, days: 30, eta: { state: "days", days: 17.3, earliest: "", latest: "" }, tone: "warn",
+  nowSource: "live", jumps: [],
 };
 const s = capacityZh;
 
@@ -23,6 +24,21 @@ describe("容量的显示格式", () => {
     expect(etaText({ ...base, eta: { ...base.eta, days: 184 } }, s)).toBe("约 6 个月");
     expect(etaText({ ...base, eta: { state: "insufficient_data", days: null, earliest: "", latest: "" } }, s)).toBe("数据还不够");
     expect(etaText({ ...base, eta: { state: "already", days: null, earliest: "", latest: "" } }, s)).toBe("已经满了");
+  });
+  it("数据不够、刚跳上去：一句原因，标签同为待观察", () => {
+    const insufficient = { ...base, tone: "", days: 5, weeklyGrowthPct: null, eta: { state: "insufficient_data", days: null, earliest: "", latest: "" } } as CapacityForecast;
+    expect(etaReason(insufficient, 7, s)).toBe("有 5 天的数据，满 7 天才估多久用满");
+    const jumped = { ...base, tone: "", weeklyGrowthPct: null, eta: { state: "after_jump", days: null, earliest: "", latest: "" } } as CapacityForecast;
+    expect(etaReason(jumped, 7, s)).toBe("跳变后数据还不够，先不估多久用满");
+    expect(etaText(jumped, s)).toBe("先不估");
+    expect(forecastTag(jumped).key).toBe("insufficient");
+    expect(etaReason(base, 7, s)).toBeNull();
+  });
+  it("跳变单独说，不算进涨速", () => {
+    const f = { ...base, jumps: [{ day: "2026-12-05", deltaPct: 37.4, live: false }, { day: "2026-12-05", deltaPct: -36.4, live: true }] } as CapacityForecast;
+    expect(jumpsText(f, s)).toBe("12-05 涨了 37.4 个百分点，之后又降了 36.4 个百分点（现在的读数） · 一次性的跳变，不算进涨速");
+    expect(jumpsText({ ...base, jumps: [{ day: "2026-11-30", deltaPct: -12, live: false }] } as CapacityForecast, s)).toBe("11-30 降了 12 个百分点 · 一次性的跳变，不算进涨速");
+    expect(jumpsText(base, s)).toBeNull();
   });
   it("标签跟着后端给的 tone", () => {
     expect(forecastTag(base)).toEqual({ tone: "warn", key: "warn" });

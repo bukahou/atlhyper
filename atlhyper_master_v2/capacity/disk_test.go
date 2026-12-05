@@ -22,7 +22,7 @@ func TestForecastOf_DiskFullLine(t *testing.T) {
 	for i, v := range []float64{15.70, 18.10, 19.11, 19.84, 21.44, 23.43, 24.02, 25.15} {
 		h = append(h, model.CapacityPoint{Day: today.AddDate(0, 0, i-7).Format(dayLayout), Value: v})
 	}
-	d := forecastOf(disk, h, today, p)
+	d := forecastOf(disk, h, today, p, nil)
 	if d.Item.FullPct != 90 || d.Item.Eta.State != model.CapacityEtaDays || *d.Item.Eta.Days < 45 || *d.Item.Eta.Days > 53 {
 		t.Fatalf("按 90%% 算：%+v %+v", d.Item.FullPct, d.Item.Eta)
 	}
@@ -34,11 +34,11 @@ func TestForecastOf_DiskFullLine(t *testing.T) {
 	if d.Item.Mount != "/" {
 		t.Errorf("挂载点照带：%q", d.Item.Mount)
 	}
-	if d := forecastOf(disk, series(10, 90.5, 0, 0), today, p); d.Item.Eta.State != model.CapacityEtaAlready || d.Item.Tone != "crit" {
+	if d := forecastOf(disk, series(10, 90.5, 0, 0), today, p, nil); d.Item.Eta.State != model.CapacityEtaAlready || d.Item.Tone != "crit" {
 		t.Errorf("过了 90%% 就算满：%+v", d.Item)
 	}
 	vol := model.CapacityForecast{Key: "volume:data:db", Kind: model.CapacityKindVolume}
-	if d := forecastOf(vol, series(10, 90.5, 0.01, 0.1), today, p); d.Item.FullPct != 100 || d.Item.Eta.State == model.CapacityEtaAlready {
+	if d := forecastOf(vol, series(10, 90.5, 0.01, 0.1), today, p, nil); d.Item.FullPct != 100 || d.Item.Eta.State == model.CapacityEtaAlready {
 		t.Errorf("存储卷仍按 100%%：%+v", d.Item)
 	}
 }

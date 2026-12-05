@@ -42,45 +42,63 @@ type fit struct {
 	slope, low, high float64
 }
 
-// regress 点数不到 3 个或日期解析不了时 ok = false
-func regress(history []model.CapacityPoint) (fit, bool) {
-	n := len(history)
-	if n < 3 {
-		return fit{}, false
-	}
-	first, err := time.Parse(dayLayout, history[0].Day)
-	if err != nil {
-		return fit{}, false
-	}
-	xs := make([]float64, n)
-	var sx, sy float64
-	for i, p := range history {
-		d, err := time.Parse(dayLayout, p.Day)
-		if err != nil {
-			return fit{}, false
+// regress 各段共用一个斜率、各自一个截距的最小二乘（一段时就是普通的直线拟合）：段与段之间的落差不算进涨速。
+// 能用来估斜率的点不够（自由度 < 1）、各段都只有一天或日期解析不了时 ok = false
+func regress(segments ...[]model.CapacityPoint) (fit, bool) {
+	var first time.Time
+	type seg struct{ xs, ys []float64 }
+	segs := make([]seg, 0, len(segments))
+	n := 0
+	for _, points := range segments {
+		var sg seg
+		for _, p := range points {
+			d, err := time.Parse(dayLayout, p.Day)
+			if err != nil {
+				return fit{}, false
+			}
+			if first.IsZero() {
+				first = d
+			}
+			sg.xs = append(sg.xs, d.Sub(first).Hours()/24)
+			sg.ys = append(sg.ys, p.Value)
 		}
-		xs[i] = d.Sub(first).Hours() / 24
-		sx += xs[i]
-		sy += p.Value
+		if len(sg.xs) > 0 {
+			segs = append(segs, sg)
+			n += len(sg.xs)
+		}
 	}
-	mx, my := sx/float64(n), sy/float64(n)
+	df := n - len(segs) - 1
+	if df < 1 {
+		return fit{}, false
+	}
 	var sxx, sxy float64
-	for i, p := range history {
-		sxx += (xs[i] - mx) * (xs[i] - mx)
-		sxy += (xs[i] - mx) * (p.Value - my)
+	means := make([][2]float64, len(segs))
+	for i, sg := range segs {
+		var sx, sy float64
+		for j := range sg.xs {
+			sx += sg.xs[j]
+			sy += sg.ys[j]
+		}
+		mx, my := sx/float64(len(sg.xs)), sy/float64(len(sg.xs))
+		means[i] = [2]float64{mx, my}
+		for j := range sg.xs {
+			sxx += (sg.xs[j] - mx) * (sg.xs[j] - mx)
+			sxy += (sg.xs[j] - mx) * (sg.ys[j] - my)
+		}
 	}
 	if sxx == 0 {
 		return fit{}, false
 	}
 	b := sxy / sxx
-	a := my - b*mx
 	var sse float64
-	for i, p := range history {
-		r := p.Value - (a + b*xs[i])
-		sse += r * r
+	for i, sg := range segs {
+		for j := range sg.xs {
+			r := sg.ys[j] - (means[i][1] + b*(sg.xs[j]-means[i][0]))
+			sse += r * r
+		}
 	}
-	se := math.Sqrt(sse/float64(n-2)) / math.Sqrt(sxx)
-	t := tQuantile90(n - 2)
+	se := math.Sqrt(sse/float64(df)) / math.Sqrt(sxx)
+	t := tQuantile90(df)
 	return fit{slope: b, low: b - t*se, high: b + t*se}, true
 }
 
@@ -102,25 +120,118 @@ func tQuantile90(df int) float64 {
 // maxEtaDays 预计用完的天数超过这个就算「不会满」：十年后的线性外推没有意义，换算日期也会溢出
 const maxEtaDays = 3650
 
-// forecastOf 由每天的最大值（百分比）算一行预测与往后推的曲线；today 是计算当天（UTC）
-func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, today time.Time, p model.CapacityParams) model.CapacityForecastDetail {
+// liveReading 现在的实时读数（出处见 model.CapacityNowLive）
+type liveReading struct {
+	pct                      float64
+	usedBytes, capacityBytes int64
+}
+
+// trend 每天的最大值按一次性的跳变分段之后
+type trend struct {
+	jumps []model.CapacityJump
+	// segments 两次跳变之间的各段（涨速只在段内算）
+	segments [][]model.CapacityPoint
+	// unsettled 最后一次是往上跳、之后还没有数据：看不出是一次性的还是开始持续地涨
+	unsettled bool
+	// base 往后推的起点：最后一天的最大值；现在的实时读数与它差出一次跳变时取实时读数
+	base float64
+}
+
+// trendOf 见 trend 与 model.CapacityParams.JumpMinPct
+func trendOf(history []model.CapacityPoint, live *liveReading, p model.CapacityParams) trend {
+	tr := trend{jumps: []model.CapacityJump{}}
+	n := len(history)
+	if n == 0 {
+		if live != nil {
+			tr.base = live.pct
+		}
+		return tr
+	}
+	tr.base = history[n-1].Value
+	diffs := make([]float64, n) // diffs[i] = 第 i 天比前一天；diffs[0] 不用
+	abs := make([]float64, 0, n)
+	for i := 1; i < n; i++ {
+		diffs[i] = history[i].Value - history[i-1].Value
+		abs = append(abs, math.Abs(diffs[i]))
+	}
+	threshold := math.Max(p.JumpMinPct, p.JumpFactor*median(abs))
+	big := func(d float64) bool { return p.JumpMinPct > 0 && math.Abs(d) >= threshold }
+	sameBig := func(i int, d float64) bool { return i >= 1 && i < n && big(diffs[i]) && (diffs[i] > 0) == (d > 0) }
+
+	start := 0
+	lastUp := false // 最后一天是一次往上的跳变
+	for i := 1; i < n; i++ {
+		// 连着两天往同一个方向大涨（大降）是持续的涨跌，不是一次性的跳变
+		if !big(diffs[i]) || sameBig(i-1, diffs[i]) || sameBig(i+1, diffs[i]) {
+			continue
+		}
+		tr.jumps = append(tr.jumps, model.CapacityJump{Day: history[i].Day, DeltaPct: round1(diffs[i])})
+		tr.segments = append(tr.segments, history[start:i])
+		start = i
+		lastUp = i == n-1 && diffs[i] > 0
+	}
+	tr.segments = append(tr.segments, history[start:])
+	tr.unsettled = lastUp
+
+	if live != nil {
+		d := live.pct - history[n-1].Value
+		if big(d) {
+			// 今天的最大值之后，现在的读数又差出一次跳变：往后推从现在起算。降下来的说明那次上跳已经过去；又往上的还看不出来
+			tr.jumps = append(tr.jumps, model.CapacityJump{Day: history[n-1].Day, DeltaPct: round1(d), Live: true})
+			tr.base = live.pct
+			tr.unsettled = d > 0
+		}
+	}
+	return tr
+}
+
+// median 中位数；空的为 0
+func median(values []float64) float64 {
+	if len(values) == 0 {
+		return 0
+	}
+	v := append([]float64(nil), values...)
+	sort.Float64s(v)
+	if len(v)%2 == 1 {
+		return v[len(v)/2]
+	}
+	return (v[len(v)/2-1] + v[len(v)/2]) / 2
+}
+
+// forecastOf 由每天的最大值（百分比）算一行预测与往后推的曲线；today 是计算当天（UTC）；
+// live 是现在的实时读数（没有为 nil，「现在」取最后一天的最大值）
+func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, today time.Time, p model.CapacityParams, live *liveReading) model.CapacityForecastDetail {
 	detail := model.CapacityForecastDetail{History: history, Projection: []model.CapacityProjectionPoint{}, AlertLine: p.AlertPct}
 	item.Days = len(history)
+	item.NowSource = model.CapacityNowDailyMax
 	if len(history) > 0 {
 		item.NowPct = round1(history[len(history)-1].Value)
 	}
+	if live != nil {
+		item.NowPct, item.NowSource = round1(live.pct), model.CapacityNowLive
+		if live.capacityBytes > 0 {
+			item.UsedBytes, item.CapacityBytes = live.usedBytes, live.capacityBytes
+		}
+	}
+	tr := trendOf(history, live, p)
+	item.Jumps = tr.jumps
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""
 	full := fullLine(item.Kind, p)
 	item.FullPct = full
+	base := round1(tr.base)
 
-	f, ok := regress(history)
+	f, ok := regress(tr.segments...)
 	switch {
 	case item.NowPct >= full:
 		item.Eta = model.CapacityEta{State: model.CapacityEtaAlready}
-	case len(history) < p.MinDays || !ok:
+	case len(history) < p.MinDays:
 		// 数据不够：不预测（也不给每周涨多少）
-	case round1(f.slope*7) <= 0 || (full-item.NowPct)/f.slope > maxEtaDays:
+	case tr.unsettled:
+		item.Eta = model.CapacityEta{State: model.CapacityEtaAfterJump}
+	case !ok:
+		// 跳变把数据切得太碎，段内的天数不够估涨速：同样算数据不够
+	case round1(f.slope*7) <= 0 || (full-base)/f.slope > maxEtaDays:
 		// 在降、持平（用量不变时浮点误差会给出极小的正斜率），或要很多年才满：都算不会满
 		weekly := round1(f.slope * 7)
 		item.WeeklyGrowthPct = &weekly
@@ -128,7 +239,7 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 	default:
 		weekly := round1(f.slope * 7)
 		item.WeeklyGrowthPct = &weekly
-		left := full - item.NowPct
+		left := math.Max(full-base, 0)
 		days := round1(left / f.slope)
 		item.Eta = model.CapacityEta{State: model.CapacityEtaDays, Days: &days, Earliest: dayAfter(today, left/f.high)}
 		if f.low > 0 && left/f.low <= maxEtaDays {
@@ -139,9 +250,9 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			x := float64(d)
 			detail.Projection = append(detail.Projection, model.CapacityProjectionPoint{
 				Day:   today.AddDate(0, 0, d).Format(dayLayout),
-				Value: clampPct(item.NowPct+f.slope*x, full),
-				Low:   clampPct(item.NowPct+math.Max(f.low, 0)*x, full),
-				High:  clampPct(item.NowPct+f.high*x, full),
+				Value: clampPct(base+f.slope*x, full),
+				Low:   clampPct(base+math.Max(f.low, 0)*x, full),
+				High:  clampPct(base+f.high*x, full),
 			})
 		}
 	}
@@ -163,7 +274,7 @@ func toneOf(item model.CapacityForecast, p model.CapacityParams) string {
 	return ""
 }
 
-// etaRank 列表的顺序：已经满了 → 天数少的 → 不会满 → 数据不够
+// etaRank 列表的顺序：已经满了 → 天数少的 → 不会满 → 数据不够 / 刚跳上去
 func etaRank(f model.CapacityForecast) (int, float64) {
 	switch f.Eta.State {
 	case model.CapacityEtaAlready:

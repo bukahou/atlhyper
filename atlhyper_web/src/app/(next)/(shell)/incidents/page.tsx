@@ -49,6 +49,9 @@ export default function IncidentsPage() {
     setLimit(PAGE);
   };
   const d = overview.data;
+  // 每天的 critical 一栏数的是 severeFrom 及以上（后端给），图例按它写
+  const sev = d ? (s.severity[d.severeFrom] ?? d.severeFrom) : "";
+  const legendCritical = fill(s.daily.critical, { sev });
   return (
     <main className="content">
       <PageHeader
@@ -75,7 +78,7 @@ export default function IncidentsPage() {
           </div>
           <div className="legend">
             <span><i className="warn" />{s.daily.warning}</span>
-            <span><i className="crit" />{s.daily.critical}</span>
+            <span><i className="crit" />{legendCritical}</span>
           </div>
         </div>
         <QueryBlock query={overview} requireCluster>
@@ -88,7 +91,7 @@ export default function IncidentsPage() {
                 times={o.daily.map((x) => x.day)}
                 layers={[
                   { key: "warning", label: s.daily.warning, color: "var(--warn)" },
-                  { key: "critical", label: s.daily.critical, color: "var(--crit)" },
+                  { key: "critical", label: legendCritical, color: "var(--crit)" },
                 ]}
                 label={s.daily.title}
                 empty={s.daily.empty}

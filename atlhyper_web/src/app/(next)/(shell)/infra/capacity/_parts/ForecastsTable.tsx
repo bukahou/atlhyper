@@ -5,8 +5,7 @@
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
-import { fill } from "@/ui/format/template";
-import { etaText, forecastLabel, forecastSub, forecastTag, weeklyText } from "@/ui/capacity/capacity-text";
+import { etaReason, etaText, forecastLabel, forecastSub, forecastTag, jumpsText, weeklyText } from "@/ui/capacity/capacity-text";
 import { MeterValue, Tag } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 
@@ -32,6 +31,9 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
           rows={list.items.map((it) => {
             const tag = forecastTag(it);
             const hot = tag.tone === "crit" || tag.tone === "warn";
+            // 先不估的（数据不够 / 刚跳上去）只写一句原因，后面几列留空
+            const reason = etaReason(it, list.params.minDays, s);
+            const jumps = jumpsText(it, s);
             return {
               key: it.key,
               open: it.key === picked,
@@ -41,6 +43,8 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
                   <span className="two">
                     <b>{forecastLabel(it, s)}</b>
                     <small className="mono">{forecastSub(it, s)}</small>
+                    {jumps && <small>{jumps}</small>}
+                    {reason && <small>{reason}</small>}
                   </span>
                 ),
                 now: (
@@ -48,13 +52,9 @@ export function ForecastsTable({ list, picked, onPick }: { list: CapacityForecas
                     {Math.round(it.nowPct)}%
                   </MeterValue>
                 ),
-                weekly: <span className="num">{weeklyText(it, s)}</span>,
-                eta: (
-                  <span className={`num${hot ? " hot" : ""}`} title={it.eta.state === "insufficient_data" ? fill(f.insufficientNote, { n: it.days, min: list.params.minDays }) : undefined}>
-                    {etaText(it, s)}
-                  </span>
-                ),
-                tag: <Tag tone={tag.tone}>{f.tags[tag.key]}</Tag>,
+                weekly: reason ? null : <span className="num">{weeklyText(it, s)}</span>,
+                eta: reason ? null : <span className={`num${hot ? " hot" : ""}`}>{etaText(it, s)}</span>,
+                tag: reason && !hot ? null : <Tag tone={tag.tone}>{f.tags[tag.key]}</Tag>,
               },
             };
           })}

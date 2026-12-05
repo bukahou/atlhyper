@@ -68,7 +68,7 @@ export default function CapacityPage() {
       <InfraTabs on="capacity" />
       <CapacityStats list={list} failed={real && forecasts.isError} />
       <ForecastChartCard item={item} detail={detail.data} loading={!ready || forecasts.isPending} pending={picked !== "" && detail.isPending} failed={forecasts.isError && !forecasts.data} detailFailed={detail.isError} />
-      <Card title={s.forecasts.title} aside={params && <span>{fill(s.forecasts.aside, { days: params.historyDays })}</span>} className="c5">
+      <Card title={s.forecasts.title} aside={list && list.dataDays > 0 && <span>{fill(s.forecasts.aside, { days: list.dataDays })}</span>} className="c5">
         <QueryBlock query={forecasts} requireCluster>
           {(l) => <ForecastsTable list={l} picked={picked} onPick={setPickedKey} />}
         </QueryBlock>
@@ -89,7 +89,7 @@ export default function CapacityPage() {
       </Card>
       {params && (
         <p className="c12 xs mut2">
-          {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, min: params.minDays })}
+          {fill(s.note, { usage: params.usageWindowDays, history: params.historyDays, days: list?.dataDays ?? 0, min: params.minDays, jumpPct: params.jumpMinPct, jumpFactor: params.jumpFactor })}
           {list?.computedAt && ` ${fill(s.computedAt, { time: shortDateTime(list.computedAt, now) })}`}
         </p>
       )}

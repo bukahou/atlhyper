@@ -47,6 +47,7 @@ export function ServiceCalls({ callers, callees }: { callers: ServiceCall[]; cal
             <em>{Math.round(c.timeSharePct)}%</em>
           </div>
         ))}
+        {callees.length > 1 && <p className="xs mut2">{k.calleesNote}</p>}
       </div>
     </Card>
   );

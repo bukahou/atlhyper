@@ -13,7 +13,7 @@ import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { viewErrorCode } from "@/lib/view-error";
 import { refreshCapacityForecastMutation } from "@/queries/capacity";
 import { fill } from "@/ui/format/template";
-import { forecastLabel, forecastSub } from "@/ui/capacity/capacity-text";
+import { forecastLabel, forecastSub, jumpsText } from "@/ui/capacity/capacity-text";
 import { ForecastChart } from "@/ui/charts/ForecastChart";
 import { Btn, Skeleton } from "@/ui/primitives/basic";
 import { LockedAction } from "@/ui/states/Locked";
@@ -76,6 +76,10 @@ export function ForecastChartCard({
         </strong>
       </div>
       <div className="row">
+        <span className="xs mut2 grow">
+          {fill(c.nowSource[item.nowSource] ?? c.nowSource.daily_max, { pct: Math.round(item.nowPct) })}
+          {jumpsText(item, s) && ` · ${jumpsText(item, s)}`}
+        </span>
         {can("capacity.refresh") ? (
           <Btn
             small

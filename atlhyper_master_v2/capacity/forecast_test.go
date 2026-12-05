@@ -38,7 +38,7 @@ func TestForecastOf(t *testing.T) {
 	item := model.CapacityForecast{Key: "volume:data:db", Kind: model.CapacityKindVolume}
 
 	// 每天涨 1.27 个百分点，今天 78%：约 17 天后满
-	d := forecastOf(item, series(30, 41.2, 1.27, 0.4), today, p)
+	d := forecastOf(item, series(30, 41.2, 1.27, 0.4), today, p, nil)
 	if d.Item.Eta.State != model.CapacityEtaDays || *d.Item.Eta.Days < 16 || *d.Item.Eta.Days > 19 {
 		t.Fatalf("多久用完：%+v", d.Item.Eta)
 	}
@@ -60,19 +60,19 @@ func TestForecastOf(t *testing.T) {
 		}
 	}
 
-	if d := forecastOf(item, series(6, 40, 2, 0.2), today, p); d.Item.Eta.State != model.CapacityEtaInsufficient || d.Item.WeeklyGrowthPct != nil || len(d.Projection) != 0 {
+	if d := forecastOf(item, series(6, 40, 2, 0.2), today, p, nil); d.Item.Eta.State != model.CapacityEtaInsufficient || d.Item.WeeklyGrowthPct != nil || len(d.Projection) != 0 {
 		t.Errorf("不到 7 天不预测：%+v", d.Item)
 	}
-	if d := forecastOf(item, series(10, 60, -0.5, 0.2), today, p); d.Item.Eta.State != model.CapacityEtaNever || d.Item.Tone != "" {
+	if d := forecastOf(item, series(10, 60, -0.5, 0.2), today, p, nil); d.Item.Eta.State != model.CapacityEtaNever || d.Item.Tone != "" {
 		t.Errorf("在降：不会满：%+v", d.Item)
 	}
-	if d := forecastOf(item, series(10, 100, 0, 0), today, p); d.Item.Eta.State != model.CapacityEtaAlready || d.Item.Tone != "crit" {
+	if d := forecastOf(item, series(10, 100, 0, 0), today, p, nil); d.Item.Eta.State != model.CapacityEtaAlready || d.Item.Tone != "crit" {
 		t.Errorf("已经满了：%+v", d.Item)
 	}
-	if d := forecastOf(item, series(10, 90, 0.01, 0.1), today, p); d.Item.Tone != "warn" {
+	if d := forecastOf(item, series(10, 90, 0.01, 0.1), today, p, nil); d.Item.Tone != "warn" {
 		t.Errorf("用到告警线以上就算慢也要提醒：%+v", d.Item)
 	}
-	if d := forecastOf(item, nil, today, p); d.Item.Eta.State != model.CapacityEtaInsufficient || d.Item.NowPct != 0 {
+	if d := forecastOf(item, nil, today, p, nil); d.Item.Eta.State != model.CapacityEtaInsufficient || d.Item.NowPct != 0 {
 		t.Errorf("没有数据：%+v", d.Item)
 	}
 }
@@ -108,13 +108,13 @@ func TestForecastOf_FlatWithGapIsNever(t *testing.T) {
 			}
 			h = append(h, model.CapacityPoint{Day: today.AddDate(0, 0, i-9).Format(dayLayout), Value: 37.3})
 		}
-		d := forecastOf(item, h, today, p)
+		d := forecastOf(item, h, today, p, nil)
 		if d.Item.Eta.State != model.CapacityEtaNever || d.Item.Eta.Days != nil || len(d.Projection) != 0 {
 			t.Errorf("缺第 %d 天：%+v", gap, d.Item.Eta)
 		}
 	}
 	// 涨得极慢（十年以上才满）：也算不会满，不给日期
-	if d := forecastOf(item, series(10, 20, 0.001, 0), today, p); d.Item.Eta.State != model.CapacityEtaNever {
+	if d := forecastOf(item, series(10, 20, 0.001, 0), today, p, nil); d.Item.Eta.State != model.CapacityEtaNever {
 		t.Errorf("十年以上才满：%+v", d.Item.Eta)
 	}
 }

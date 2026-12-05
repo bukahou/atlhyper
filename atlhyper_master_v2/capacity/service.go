@@ -197,7 +197,7 @@ func (s *Service) Refresh(ctx context.Context, clusterID string) error {
 		if !hasOld && len(history) == 0 {
 			continue
 		}
-		detail := forecastOf(item, history, today, s.cfg.Params)
+		detail := forecastOf(item, history, today, s.cfg.Params, nil)
 		detail.ComputedAt = now.Format(time.RFC3339)
 		if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
 			return err
@@ -248,11 +248,13 @@ func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*
 		return nil, err
 	}
 	item, history := s.merged(f, hasFresh, prev, today)
-	detail := forecastOf(item, history, today, s.cfg.Params)
+	detail := forecastOf(item, history, today, s.cfg.Params, nil)
 	detail.ComputedAt = now.Format(time.RFC3339)
 	if err := s.save(ctx, clusterID, kindForecast, key, now, detail); err != nil {
 		return nil, err
 	}
+	snap, _ := s.snaps.GetSnapshot(clusterID)
+	detail = s.withLive(detail, snap)
 	return &detail, nil
 }
 
@@ -423,13 +425,15 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 	out := &model.CapacityForecastList{Items: []model.CapacityForecast{}, Params: s.cfg.Params,
 		Summary: model.CapacitySummary{UnderRequested: model.CapacityUnderRequested{Items: []model.CapacityWorkload{}}}}
 	var latest time.Time
+	snap, _ := s.snaps.GetSnapshot(clusterID)
 	for _, r := range rows {
 		var d model.CapacityForecastDetail
 		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 			return nil, fmt.Errorf("解析预测 %s: %w", r.Key, err)
 		}
-		s.fillFullLine(&d.Item)
+		d = s.withLive(d, snap)
 		out.Items = append(out.Items, d.Item)
+		out.DataDays = max(out.DataDays, d.Item.Days)
 		if r.ComputedAt.After(latest) {
 			latest = r.ComputedAt
 		}
@@ -458,6 +462,8 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 	if err != nil {
 		return nil, err
 	}
+	// 列出的都是有实际用量、判过的（合适的与数据不够的不列）
+	out.Summary.Compared = rs.Rest.Fine + len(rs.Items)
 	for _, it := range rs.Items {
 		if sg := it.Suggestion; sg != nil && sg.Code == model.SuggestLowerRequest && sg.Resource == resourceMemory {
 			out.Summary.OverRequested.Bytes += int64(sg.Savings)
@@ -484,15 +490,67 @@ func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*m
 	if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 		return nil, fmt.Errorf("解析预测 %s: %w", key, err)
 	}
-	s.fillFullLine(&d.Item)
+	snap, _ := s.snaps.GetSnapshot(clusterID)
+	d = s.withLive(d, snap)
 	return &d, nil
 }
 
-// fillFullLine 加满线之前存下的结果没有 fullPct：按种类补上（下一次计算会照新算法重算整项）
-func (s *Service) fillFullLine(item *model.CapacityForecast) {
-	if item.FullPct <= 0 {
-		item.FullPct = fullLine(item.Kind, s.cfg.Params)
+// withLive 读的时候按存下的每天最大值与现在的实时读数现算一遍（「现在」、跳变、多久用满、往后推的曲线），
+// 不停在上次重算的值；每天的最大值仍是定时重算时取的，上次算的时刻照旧
+func (s *Service) withLive(d model.CapacityForecastDetail, snap *cluster.ClusterSnapshot) model.CapacityForecastDetail {
+	now := s.now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	out := forecastOf(d.Item, d.History, today, s.cfg.Params, liveOf(snap, d.Item))
+	out.ComputedAt = d.ComputedAt
+	return out
+}
+
+// liveOf 一项的实时读数：节点的内存与系统盘取指标快照里同一个节点（系统盘按同一个挂载点，与节点页同一块），
+// 存储卷取 kubelet 统计（VolumesNow），集群申请量取 K8s 快照。没有快照、这一节没采到、对象不在时为 nil
+func liveOf(snap *cluster.ClusterSnapshot, item model.CapacityForecast) *liveReading {
+	if snap == nil {
+		return nil
 	}
+	if item.Kind == model.CapacityKindPodSlots {
+		requested, allocatable := memoryRequested(snap)
+		if allocatable <= 0 {
+			return nil
+		}
+		return &liveReading{pct: float64(requested) / float64(allocatable) * 100, usedBytes: requested, capacityBytes: allocatable}
+	}
+	if snap.OTel == nil {
+		return nil
+	}
+	switch item.Kind {
+	case model.CapacityKindVolume:
+		for _, v := range snap.OTel.VolumesNow {
+			if v.Namespace == item.Subject.Namespace && v.PVC == item.Subject.Name && v.CapacityBytes > 0 {
+				return &liveReading{pct: float64(v.UsedBytes) / float64(v.CapacityBytes) * 100, usedBytes: v.UsedBytes, capacityBytes: v.CapacityBytes}
+			}
+		}
+	case model.CapacityKindNodeMemory, model.CapacityKindNodeDisk:
+		for i := range snap.OTel.MetricsNodes {
+			nm := &snap.OTel.MetricsNodes[i]
+			if nm.NodeName != item.Subject.Name {
+				continue
+			}
+			if item.Kind == model.CapacityKindNodeMemory {
+				if slices.Contains(nm.Unavailable, metrics.SectionMemory) || nm.Memory.TotalBytes <= 0 {
+					return nil
+				}
+				return &liveReading{pct: nm.Memory.UsagePct, usedBytes: nm.Memory.TotalBytes - nm.Memory.AvailableBytes, capacityBytes: nm.Memory.TotalBytes}
+			}
+			if slices.Contains(nm.Unavailable, metrics.SectionDisks) {
+				return nil
+			}
+			for _, disk := range nm.Disks {
+				if disk.MountPoint == item.Mount && disk.TotalBytes > 0 {
+					return &liveReading{pct: disk.UsagePct, usedBytes: disk.TotalBytes - disk.AvailBytes, capacityBytes: disk.TotalBytes}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // Rightsizing 见 Capacity（从容量页生成的方案现取，状态随时在变）

@@ -18,6 +18,14 @@ const (
 	CapacityEtaNever        = "never"             // 不涨或在降
 	CapacityEtaInsufficient = "insufficient_data" // 数据不到 MinDays 天，不预测
 	CapacityEtaAlready      = "already"           // 已经满了
+	// CapacityEtaAfterJump 最后一天刚跳上去、之后还没有数据：看不出是一次性的还是开始持续地涨，先不估
+	CapacityEtaAfterJump = "after_jump"
+)
+
+// 「现在用了多少」的出处（CapacityForecast.NowSource）
+const (
+	CapacityNowLive     = "live"      // 实时读数：节点的与节点页同一个（指标快照），存储卷取 kubelet 统计，集群申请量取 K8s 快照
+	CapacityNowDailyMax = "daily_max" // 没有实时读数：最近一次计算时当天的最大值
 )
 
 // 申请的和实际用的：一项资源的判断
@@ -61,6 +69,10 @@ type CapacityParams struct {
 	LimitFactor     float64 `json:"limitFactor"`     // 建议的上限 = 实际最大值 × 它
 	MemStepBytes    int64   `json:"memStepBytes"`    // 内存建议值向上取整到它的倍数
 	CPUStepCores    float64 `json:"cpuStepCores"`    // CPU 建议值向上取整到它的倍数
+	// JumpMinPct / JumpFactor 一次性的跳变：相邻两天（或今天的最大值与现在）差了至少 JumpMinPct 个百分点，
+	// 且是平常每天变化（中位数）的 JumpFactor 倍以上。跳变不算进涨速；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
+	JumpMinPct float64 `json:"jumpMinPct"`
+	JumpFactor float64 `json:"jumpFactor"`
 }
 
 // DefaultCapacityParams 设计文档的取值；实际用量的窗口受 ClickHouse 保留期（7 天）限制
@@ -70,6 +82,7 @@ func DefaultCapacityParams() CapacityParams {
 		UsageWindowDays: 7, MinUsageHours: 24,
 		OverRatio: 0.5, TightRatio: 0.95, SuggestFactor: 1.3, LimitFactor: 1.2,
 		MemStepBytes: 64 << 20, CPUStepCores: 0.05,
+		JumpMinPct: 5, JumpFactor: 5,
 	}
 }
 
@@ -100,11 +113,24 @@ type CapacityForecast struct {
 	NowPct        float64 `json:"nowPct"`
 	// FullPct 用到多少算满（预测与图上的满线都按它）：节点系统盘是 CapacityParams.DiskFullPct，其余 100
 	FullPct float64 `json:"fullPct"`
-	// WeeklyGrowthPct 每周涨几个百分点；数据不够时为 null
+	// NowSource 「现在」（nowPct、usedBytes）的出处：live / daily_max
+	NowSource string `json:"nowSource"`
+	// WeeklyGrowthPct 每周涨几个百分点（不含一次性的跳变）；数据不够、刚跳上去时为 null
 	WeeklyGrowthPct *float64    `json:"weeklyGrowthPct"`
-	Days            int         `json:"days"` // 有几天的数据
+	Days            int         `json:"days"` // 有几天的数据（每天一个最大值）
 	Eta             CapacityEta `json:"eta"`
 	Tone            string      `json:"tone"` // "" / warn / crit
+	// Jumps 一次性的跳变（不算进涨速），从早到晚；没有为空数组
+	Jumps []CapacityJump `json:"jumps"`
+}
+
+// CapacityJump 一次性的跳变
+type CapacityJump struct {
+	// Day 跳到的那一天（UTC 的日历日）：这一天的最大值比前一天差了 DeltaPct；Live 时是今天（今天的最大值之后到现在）
+	Day      string  `json:"day"`
+	DeltaPct float64 `json:"deltaPct"` // 百分点，正数是涨、负数是降
+	// Live 是现在的实时读数比今天的最大值差了这么多（今天之内降下来了），不是两天之间
+	Live bool `json:"live"`
 }
 
 // CapacityPoint 一天的最大用量
@@ -158,6 +184,8 @@ type CapacitySummary struct {
 	AllocatableBytes int64                  `json:"allocatableBytes"`
 	OverRequested    CapacityOverRequested  `json:"overRequested"`
 	UnderRequested   CapacityUnderRequested `json:"underRequested"`
+	// Compared 有足够的实际用量、比得了「申请的和实际用的」的工作负载个数；0 时上面两项是「还比不了」，不是「没有」
+	Compared int `json:"compared"`
 }
 
 // CapacityForecastList GET /capacity/forecasts
@@ -165,7 +193,9 @@ type CapacityForecastList struct {
 	Items      []CapacityForecast `json:"items"`
 	Summary    CapacitySummary    `json:"summary"`
 	ComputedAt string             `json:"computedAt"` // 最近一次算的时刻；还没算过为空串
-	Params     CapacityParams     `json:"params"`
+	// DataDays 各项里最长有几天每天的最大值（预测最多看 Params.HistoryDays 天）；还没算过为 0
+	DataDays int            `json:"dataDays"`
+	Params   CapacityParams `json:"params"`
 }
 
 // CapacityWorkload 一个工作负载

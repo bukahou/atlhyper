@@ -1567,15 +1567,18 @@ func (r *metricsRepository) queryDiskHistory(ctx context.Context, ip string, sin
 func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
 	skips := newScanSkips("queryTempHistory")
 	defer skips.report()
+	// 按 chip 分开取每格的最大值，在这里按 CPU 类筛（chip 的可读名来自 node_hwmon_chip_names）：
+	// 与节点表、快照的 CPUTempC 同一个口径，不把主板、硬盘等传感器算成 CPU 温度
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
+		       Attributes['chip'] AS chip,
 		       max(Value) AS temp_c
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_hwmon_temp_celsius'
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL %d SECOND
-		GROUP BY ts
-		ORDER BY ts
+		GROUP BY ts, chip
+		ORDER BY ts, chip
 	`, intervalSec, sinceSec)
 
 	rows, err := r.client.Query(ctx, query, ip)
@@ -1584,18 +1587,43 @@ func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sin
 	}
 	defer rows.Close()
 
-	var points []metrics.Point
+	var temps []tempRow
 	for rows.Next() {
-		var p metrics.Point
-		if err := rows.Scan(&p.Timestamp, &p.Value); err != nil {
+		var row tempRow
+		if err := rows.Scan(&row.ts, &row.chip, &row.value); err != nil {
 			skips.add(err)
 			continue
 		}
-		p.Value = roundTo(p.Value, 1)
-		points = append(points, p)
+		temps = append(temps, row)
 	}
-	if points == nil {
-		points = []metrics.Point{}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
-	return points, rows.Err()
+	return cpuTempPoints(temps, r.queryChipNames(ctx, ip)), nil
+}
+
+// tempRow 温度曲线一格里一个 chip 的最大值
+type tempRow struct {
+	ts    time.Time
+	chip  string
+	value float64
+}
+
+// cpuTempPoints 每格取 CPU 类传感器（metrics.TempSensor.Class，与 fillTemperature 的 CPUTempC 同一个分类）里最热的一个；
+// 没有 CPU 类传感器的格不出点。rows 须按时间排好
+func cpuTempPoints(rows []tempRow, chipNames map[string]string) []metrics.Point {
+	points := []metrics.Point{}
+	for _, row := range rows {
+		s := metrics.TempSensor{Chip: row.chip, ChipName: chipNames[row.chip]}
+		if s.Class() != metrics.TempClassCPU {
+			continue
+		}
+		v := roundTo(row.value, 1)
+		if n := len(points); n > 0 && points[n-1].Timestamp.Equal(row.ts) {
+			points[n-1].Value = max(points[n-1].Value, v)
+			continue
+		}
+		points = append(points, metrics.Point{Timestamp: row.ts, Value: v})
+	}
+	return points
 }

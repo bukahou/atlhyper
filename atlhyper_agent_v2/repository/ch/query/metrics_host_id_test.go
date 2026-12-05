@@ -122,9 +122,10 @@ func TestGetNodeMetricsHistory_QueriesByHostIDInClickHouse(t *testing.T) {
 	}
 
 	args := client.recordedArgs()
-	// cpu / memory / disk / temp / 内存压力 / 网络，加上找主磁盘的一次（假数据里没有文件系统，读写那条不发）
-	if len(args) != 7 {
-		t.Fatalf("应查询 7 次，实际 %d 次: %v", len(args), args)
+	// cpu / memory / disk / temp / 内存压力 / 网络，加上找主磁盘的一次（假数据里没有文件系统，读写那条不发）、
+	// 温度按 CPU 类筛要的 chip 可读名一次
+	if len(args) != 8 {
+		t.Fatalf("应查询 8 次，实际 %d 次: %v", len(args), args)
 	}
 	for _, a := range args {
 		if a != "node-2" {

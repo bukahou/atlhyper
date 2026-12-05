@@ -29,14 +29,16 @@ func fptr(v float64) *float64 { return &v }
 func capacityItem() model.CapacityForecast {
 	return model.CapacityForecast{Key: "volume:data:db", Kind: model.CapacityKindVolume, Subject: model.CapacitySubject{Namespace: "data", Name: "db"},
 		CapacityBytes: 20 << 30, UsedBytes: 15 << 30, NowPct: 78, FullPct: 100, WeeklyGrowthPct: fptr(8.9), Days: 30,
-		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(17.3), Earliest: "2026-12-15", Latest: "2026-12-21"}, Tone: "warn"}
+		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(17.3), Earliest: "2026-12-15", Latest: "2026-12-21"}, Tone: "warn",
+		NowSource: model.CapacityNowDailyMax, Jumps: []model.CapacityJump{{Day: "2026-11-20", DeltaPct: -12.5, Live: false}}}
 }
 
 func (f *fakeCapacity) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
 	disk := model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
 		CapacityBytes: 487900000000, UsedBytes: 122700000000, NowPct: 25.2, FullPct: 90, WeeklyGrowthPct: fptr(9.2), Days: 8,
-		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"}}
-	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem(), disk}, ComputedAt: "2026-12-01T10:00:00Z", Params: model.DefaultCapacityParams(),
+		Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: fptr(49.5), Earliest: "2027-01-14", Latest: "2027-02-06"},
+		NowSource: model.CapacityNowLive, Jumps: []model.CapacityJump{{Day: "2026-11-28", DeltaPct: 37.4}}}
+	return &model.CapacityForecastList{Items: []model.CapacityForecast{capacityItem(), disk}, ComputedAt: "2026-12-01T10:00:00Z", DataDays: 30, Params: model.DefaultCapacityParams(),
 		Summary: model.CapacitySummary{First: &model.CapacityFirst{Key: "volume:data:db", Days: 17.3}, RequestedPct: fptr(71), RequestedBytes: 136 << 30, AllocatableBytes: 192 << 30,
 			OverRequested:  model.CapacityOverRequested{Bytes: 5 << 30, Services: 3},
 			UnderRequested: model.CapacityUnderRequested{Count: 1, Items: []model.CapacityWorkload{{Kind: "StatefulSet", Namespace: "data", Name: "db"}}}}}, f.err

@@ -2,7 +2,6 @@ package insight
 
 import (
 	"context"
-	"math"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -37,7 +36,7 @@ func incidentsInsight(o *model.IncidentsOverview) *model.Insight {
 	default:
 		out.Headline = model.NewPhrase(CodeIncidentsCalm, map[string]any{"count": o.Last7d})
 		if o.MTTRSeconds != nil {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeIncidentsMTTR, map[string]any{"minutes": math.Round(*o.MTTRSeconds / 60)}))
+			out.Detail = append(out.Detail, model.NewPhrase(CodeIncidentsMTTR, map[string]any{"count": o.MTTR.Closed + o.MTTR.Recovering, "mttrSeconds": *o.MTTRSeconds}))
 		}
 	}
 	if len(o.Recurring) > 0 && o.Recurring[0].Count >= 2 {

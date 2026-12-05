@@ -27,9 +27,11 @@ func TestIncidentsOverview_Responses(t *testing.T) {
 	mttr, prev := 540.0, 720.0
 	full := &model.IncidentsOverview{TZ: "Asia/Tokyo", Active: 1,
 		ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "critical"},
-		Last7d:      6, Last7dSevere: 1, MTTRSeconds: &mttr, MTTRPrevWeekSeconds: &prev,
-		Recurring: []model.SubjectCount{{EntityKey: "data/pod/inventory-db-0", Name: "inventory-db-0", Count: 3}},
-		Daily:     []model.IncidentDay{{Day: "2026-11-30", Warning: 1, Critical: 1}}}
+		Last7d:      6, Last7dSevere: 1, SevereFrom: "high", MTTRSeconds: &mttr, MTTRPrevWeekSeconds: &prev,
+		MTTR:         model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery, Closed: 2, Recovering: 3, Ongoing: 1},
+		MTTRPrevWeek: model.RecoveryBasis{WindowDays: 7, Measure: model.RecoveryMeasureToRecovery, Closed: 4},
+		Recurring:    []model.SubjectCount{{EntityKey: "data/pod/inventory-db-0", Name: "inventory-db-0", Count: 3}},
+		Daily:        []model.IncidentDay{{Day: "2026-11-30", Warning: 1, Critical: 1}}}
 	for name, c := range map[string]struct {
 		query string
 		out   *model.IncidentsOverview
