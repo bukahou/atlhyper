@@ -11,7 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
-// 提问时带上设备的时区：只附在这一次发给模型的用户消息里；⛔ 不落库，⛔ 不进系统提示词（提示词逐字稳定）
+// 提问时带上现在的时刻与设备的时区：只附在这一次发给模型的用户消息里；⛔ 不落库，⛔ 不进系统提示词（提示词逐字稳定）
 func TestChat_DeviceTimeZoneOnlyInModelMessage(t *testing.T) {
 	tokyo, err := time.LoadLocation("Asia/Tokyo")
 	if err != nil {
@@ -49,7 +49,7 @@ func TestChat_DeviceTimeZoneOnlyInModelMessage(t *testing.T) {
 	}
 
 	plain, _ := ask(nil)
-	if got := plain.requests[0].Messages[len(plain.requests[0].Messages)-1].Content; got != "最近一小时有事件吗" {
-		t.Errorf("没带时区时消息原样（回答按提示词写明 UTC）：%q", got)
+	if got := plain.requests[0].Messages[len(plain.requests[0].Messages)-1].Content; !strings.HasPrefix(got, "最近一小时有事件吗") || !strings.Contains(got, "（UTC+00:00）") {
+		t.Errorf("没带时区时也给现在的时刻，按 UTC 写明：%q", got)
 	}
 }

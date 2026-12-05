@@ -62,3 +62,8 @@ type IncidentReader interface {
 type SnapshotReader interface {
 	GetSnapshot(clusterID string) (*cluster.ClusterSnapshot, error)
 }
+
+// ConditionWatchers 盯着某种错误的告警条件开的、还没关闭的事件（alertcond.Service 满足）：指纹 → 事件编号
+type ConditionWatchers interface {
+	WatchingIncidents(ctx context.Context, clusterID string) (map[string]string, error)
+}

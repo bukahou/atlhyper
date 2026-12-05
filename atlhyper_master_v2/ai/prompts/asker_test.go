@@ -20,3 +20,14 @@ func TestAskerLineHasCurrentTime(t *testing.T) {
 		}
 	}
 }
+
+// 回答跟提问人的界面语言；没有设备时区时按 UTC 写明现在的时刻
+func TestAskerLineLanguage(t *testing.T) {
+	now := time.Date(2026, 12, 5, 13, 36, 0, 0, time.UTC)
+	if line := AskerLine(nil, now, "ja"); !strings.Contains(line, "日本語") || !strings.Contains(line, "2026-12-05 13:36") || !strings.Contains(line, "UTC") {
+		t.Errorf("日文界面：%q", line)
+	}
+	if line := AskerLine(nil, now, "fr"); strings.Contains(line, "回答用") {
+		t.Errorf("认不出的语言不写：%q", line)
+	}
+}

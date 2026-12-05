@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -41,5 +42,20 @@ func TestDescribeTargetErrorGroup(t *testing.T) {
 	}
 	if got := DescribeIncidentTarget(ctx, h.svc, database.IncidentSourceCondition, c.ID); got == nil || !got.Deleted {
 		t.Errorf("条件已删除：%+v", got)
+	}
+}
+
+// 错误分组反查「哪起事件在盯它」：盯这个指纹的条件开的、还没关闭的事件
+func TestWatchingIncidents(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	c, err := h.svc.Create(ctx, errorInput("error_group.count_15m", 3), "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.sink.open = append(h.sink.open, &aiops.Incident{ID: "inc-0000000000000009", ClusterID: "c1", Source: database.IncidentSourceCondition, ConditionID: c.ID, State: aiops.StateIncident})
+	got, err := h.svc.WatchingIncidents(ctx, "c1")
+	if err != nil || got[fpTimeout] != "inc-0000000000000009" {
+		t.Errorf("反查：%v %v", got, err)
 	}
 }

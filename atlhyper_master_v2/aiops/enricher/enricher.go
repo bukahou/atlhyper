@@ -386,7 +386,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Role:         ai.RoleAnalysis,
 		Agent:        apm.GenAIAgentIncidentAnalysis,
 		IncidentID:   incident.ID,
-		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
+		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName),
 		UserPrompt:   userPrompt,
 		Allow:        e.analysisAllow,
 		Channel:      toolbase.ChannelAnalysis,

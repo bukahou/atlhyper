@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -63,3 +64,42 @@ func DescribeIncidentTarget(ctx context.Context, d interface {
 	}
 	return v
 }
+
+// WatchingIncidents 盯着某种错误的条件开的、还没关闭的事件：指纹 → 事件编号（错误分组反查「哪起事件在盯它」）
+func (s *Service) WatchingIncidents(ctx context.Context, clusterID string) (map[string]string, error) {
+	rows, err := s.repo.List(ctx, clusterID)
+	if err != nil {
+		return nil, fmt.Errorf("读告警条件: %w", err)
+	}
+	byCondition := map[string]string{}
+	for _, r := range rows {
+		c, err := toModel(r)
+		if err != nil {
+			return nil, err
+		}
+		if c.Target.Kind == model.ConditionTargetErrorGroup {
+			byCondition[c.ID] = c.Target.Name
+		}
+	}
+	out := map[string]string{}
+	if len(byCondition) == 0 {
+		return out, nil
+	}
+	incidents, _, err := s.sink.GetIncidents(ctx, aiops.IncidentQueryOpts{ClusterID: clusterID, Limit: maxWatchedIncidents})
+	if err != nil {
+		return nil, fmt.Errorf("读事件: %w", err)
+	}
+	for _, inc := range incidents {
+		fp, ok := byCondition[inc.ConditionID]
+		if !ok || inc.Source != database.IncidentSourceCondition || inc.State == aiops.StateStable {
+			continue
+		}
+		if _, seen := out[fp]; !seen { // 新的在前：取最近开的那一起
+			out[fp] = inc.ID
+		}
+	}
+	return out, nil
+}
+
+// maxWatchedIncidents 反查时最多看最近多少起事件
+const maxWatchedIncidents = 200

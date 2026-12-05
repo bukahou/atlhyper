@@ -58,7 +58,7 @@ export interface StreamChatParams {
   /** 用户消息；告警分析时不传，改传 alerts */
   message?: string;
   alerts?: ChatAlert[];
-  /** 界面语言：后端按它拼告警分析的提示词 */
+  /** 界面语言：后端按它拼告警分析的提示词，回答也用它 */
   language?: string;
 }
 

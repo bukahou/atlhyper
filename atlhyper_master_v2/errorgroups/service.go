@@ -33,8 +33,9 @@ type Service struct {
 	repo      database.ErrorGroupRepository
 	query     *agentQuery
 	agents    AgentLister
-	incidents IncidentReader // nil = 一回开始时不记事件
-	snaps     SnapshotReader // nil = 详情不列被终止的容器
+	incidents IncidentReader    // nil = 一回开始时不记事件
+	watchers  ConditionWatchers // nil = 不反查盯着这一种的条件开的事件
+	snaps     SnapshotReader    // nil = 详情不列被终止的容器
 	now       func() time.Time
 
 	mu        sync.Mutex
@@ -74,6 +75,8 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 type storedView struct {
 	groups   map[string]*database.ErrorGroup
 	episodes map[string]*database.ErrorEpisodeSummary
+	// watching 指纹 → 盯着它的告警条件开的、还没关闭的事件（这一回开始时还没有那起事件时，也能反查到）
+	watching map[string]string
 }
 
 func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView, error) {
@@ -91,6 +94,12 @@ func (s *Service) loadStored(ctx context.Context, clusterID string) (*storedView
 	}
 	for _, e := range sums {
 		v.episodes[e.Fingerprint] = e
+	}
+	if s.watchers != nil {
+		if v.watching, err = s.watchers.WatchingIncidents(ctx, clusterID); err != nil {
+			// 读不到只是少了反查，列表照给（关联的事件仍按这一回开始时记下的）
+			log.Warn("读盯着错误的事件失败", "cluster", clusterID, "err", err)
+		}
 	}
 	return v, nil
 }
@@ -140,6 +149,9 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 		if ep.LatestOpen {
 			incident = ep.LatestIncidentID
 		}
+	}
+	if incident == "" {
+		incident = stored.watching[fp]
 	}
 	in.firstSeen, in.known = first, known
 	it := model.ErrorGroupItem{
@@ -493,3 +505,6 @@ func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string)
 	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
 		Operation: g.Operation, Call: g.Peer != ""}, true, nil
 }
+
+// SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）
+func (s *Service) SetWatchers(w ConditionWatchers) { s.watchers = w }
