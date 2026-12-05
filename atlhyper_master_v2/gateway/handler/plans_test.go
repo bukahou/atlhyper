@@ -150,6 +150,24 @@ func TestPlans_Responses(t *testing.T) {
 
 // 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired；调副本数而对象归 HPA 管：409 hpa_managed；
 // 集群最新快照里找不到改动的对象或容器：409 target_missing。页面按码说原因
+// 待批准的方案改不回去的每一种原因都在规格的枚举里（前端按枚举认得每一种、各有一句说明）
+func TestPlans_IrreversibleReasonsInSpec(t *testing.T) {
+	for _, reason := range []string{model.PlanIrreversibleRestart, model.PlanIrreversibleUnset, model.PlanIrreversibleTargetMissing,
+		model.PlanIrreversibleTargetUnverified, model.PlanIrreversibleReadOnly} {
+		p := fullPlan()
+		p.Status, p.Reversible, p.IrreversibleReason, p.ApprovedBy, p.ApprovedAt = model.PlanProposed, false, reason, "", ""
+		h := NewPlansHandler(&fakePlanner{plan: p})
+		mux := http.NewServeMux()
+		mux.HandleFunc("GET /api/v2/plans/{id}", h.Get)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/plans/plan-1", nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"irreversibleReason":"`+reason+`"`) {
+			t.Fatalf("%s：%d %s", reason, rec.Code, rec.Body)
+		}
+		contract.AssertValid(t, http.MethodGet, "/api/v2/plans/{id}", http.StatusOK, rec.Body.Bytes())
+	}
+}
+
 func TestPlans_ApproveExpired(t *testing.T) {
 	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed", model.ErrPlanTargetMissing: "target_missing"} {
 		h := NewPlansHandler(&fakePlanner{err: err})

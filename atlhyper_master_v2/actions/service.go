@@ -603,8 +603,11 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		}
 		if p.Change.IsReadOnly() {
 			p.Reversible, p.IrreversibleReason = false, model.PlanIrreversibleReadOnly
-		} else if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
-			p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
+		} else if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil {
+			if snap != nil {
+				p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
+			}
+			// 还没有快照时批准照样执行、记不下原值，与这一类没采到同样说核对不了
 			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
 		} else if !p.Reversible && !p.Change.Reversible() {
 			p.IrreversibleReason = model.PlanIrreversibleRestart

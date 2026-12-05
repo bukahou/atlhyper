@@ -4775,10 +4775,10 @@ export interface components {
             /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
             /**
-             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing；批准时还找不到就 409 target_missing、不执行）、只读不改任何东西（read_only，抓剖析）；能改回去或不是待批准时为空串
+             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing：这一类工作负载这一轮采到了，批准时还找不到就 409 target_missing、不执行）、对象或容器不在快照的列表里而这一类这一轮没采到或集群还没有快照（target_unverified：批准时核对不了，照样执行，记不下原值、没达标不会自动改回）、只读不改任何东西（read_only，抓剖析）；能改回去或不是待批准时为空串。target_missing 与 target_unverified 按批准时同一套核对分
              * @enum {string}
              */
-            irreversibleReason: "" | "restart" | "unset_before" | "target_missing" | "read_only";
+            irreversibleReason: "" | "restart" | "unset_before" | "target_missing" | "target_unverified" | "read_only";
             /** @enum {string} */
             status: "proposed" | "executing" | "watching" | "succeeded" | "failed" | "rolling_back" | "rolled_back" | "rollback_failed" | "kept" | "expired";
             /** Format: date-time */

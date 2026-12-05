@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ActionPlan } from "@/api/plans";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
-import { PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
+import { PLAN_IRREVERSIBLE_REASONS, PLAN_STEP_CODES, confirmRevertText, planNote } from "./plan-note";
 
 const now = new Date("2026-12-04T03:00:00Z");
 const plan = (over: Partial<ActionPlan>): ActionPlan =>
@@ -50,6 +50,25 @@ describe("confirmRevertText", () => {
     expect(missingJa).toContain("実行しません");
     expect(missingJa).not.toContain("未達");
     expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "" }), s)).toBe(s.confirmNoRevert);
+  });
+
+  it("这一类这一轮没采到、核对不了时说照样执行、不会自动改回，不说找不到就不执行", () => {
+    const zh = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_unverified" }), incidentsZh.plans);
+    expect(zh).toContain("核对不了");
+    expect(zh).toContain("照样执行");
+    expect(zh).toContain("不会自动改回");
+    expect(zh).not.toContain("不执行");
+    const ja = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_unverified" }), incidentsJa.plans);
+    expect(ja).toContain("確認できません");
+    expect(ja).toContain("そのまま実行");
+    expect(ja).not.toContain("実行しません");
+  });
+
+  it("规格里改不回去的每一种原因都有中日文", () => {
+    for (const reason of PLAN_IRREVERSIBLE_REASONS) {
+      expect(incidentsZh.plans.irreversible[reason], reason).toBeTruthy();
+      expect(incidentsJa.plans.irreversible[reason], reason).toBeTruthy();
+    }
   });
 });
 

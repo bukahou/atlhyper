@@ -233,8 +233,11 @@ func ChangeTargetKinds(change string) []string {
 const (
 	PlanIrreversibleRestart       = "restart"        // 重启做了就做了，只能观察
 	PlanIrreversibleUnset         = "unset_before"   // 改的项里有原来没设值的，改回去没法把它删掉
-	PlanIrreversibleTargetMissing = "target_missing" // 对象或容器不在快照里，记不下原值
-	PlanIrreversibleReadOnly      = "read_only"      // 只读（抓剖析），不改任何东西，用不着改回
+	PlanIrreversibleTargetMissing = "target_missing" // 对象或容器不在快照里（这一类这一轮采到了）：批准时同一核对会拦下
+	// PlanIrreversibleTargetUnverified 对象或容器不在快照的列表里，而这一类这一轮没采到或还没有快照：
+	// 批准时核对不了，照样执行，记不下原值
+	PlanIrreversibleTargetUnverified = "target_unverified"
+	PlanIrreversibleReadOnly         = "read_only" // 只读（抓剖析），不改任何东西，用不着改回
 )
 
 // Reversible 这种改动能不能改回去（重启做了就做了，只能观察；抓剖析只读）；具体到某个对象还要看原值，见 actions
