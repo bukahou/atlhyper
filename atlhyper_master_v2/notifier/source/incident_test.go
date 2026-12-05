@@ -123,6 +123,9 @@ func TestIncidentAlert_Content(t *testing.T) {
 	if got.Severity != alert.SeverityHigh || !got.StartsAt.Equal(sourceNow) || got.Title == "" || got.Summary == "" {
 		t.Errorf("基本字段不对: %+v", got)
 	}
+	if got.Title != "Deployment shop/api 风险异常" {
+		t.Errorf("标题与页面同一种说法（类型 命名空间/名字 风险异常），实际 %q", got.Title)
+	}
 	wantLabels := map[string]string{alert.LabelNamespace: "shop", alert.LabelSubject: "shop/deployment/api", alert.LabelSubjectType: "deployment"}
 	for key, want := range wantLabels {
 		if got.Labels[key] != want {

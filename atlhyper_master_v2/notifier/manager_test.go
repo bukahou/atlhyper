@@ -113,7 +113,7 @@ func TestIncidentTransitionReachesReceiver(t *testing.T) {
 	sender.mu.Lock()
 	message := sender.messages[0]
 	sender.mu.Unlock()
-	if !strings.Contains(message.Subject, "[prod] 高 · shop/deployment/api") || !strings.Contains(message.Body, "触发") ||
+	if !strings.Contains(message.Subject, "[prod] 高 · Deployment shop/api") || !strings.Contains(message.Body, "触发") ||
 		!strings.Contains(message.Body, "https://atlhyper.example.com/incidents/inc-123") {
 		t.Errorf("通知内容不对:\n%s\n%s", message.Subject, message.Body)
 	}

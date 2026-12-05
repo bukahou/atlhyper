@@ -142,7 +142,8 @@ func closingAlert(transition aiops.IncidentTransition, summary string, quiet boo
 }
 
 // incidentAlertBase 各种变化共用的部分。
-// 指纹用事件号（一个事件一条告警）；标题与标签用主体键 —— 领头实体会随 Pod 重建变化，主体不会
+// 指纹用事件号（一个事件一条告警）；标题与标签用主体 —— 领头实体会随 Pod 重建变化，主体不会。
+// 标题写成「类型 命名空间/名字 风险异常」（aiops.DescribeEntity，与页面上的送达记录同一种说法）
 func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 	namespace, subjectType, _ := aiops.SplitEntityKey(transition.SubjectKey)
 	details := map[string]string{
@@ -164,7 +165,7 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		Source:      alert.SourceIncident,
 		ClusterID:   transition.ClusterID,
 		Severity:    incidentSeverity(transition.Severity),
-		Title:       transition.SubjectKey + " 风险异常",
+		Title:       aiops.DescribeEntity(transition.SubjectKey) + " 风险异常",
 		Labels: map[string]string{
 			alert.LabelNamespace:   namespace,
 			alert.LabelSubject:     transition.SubjectKey,

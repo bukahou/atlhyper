@@ -11,6 +11,7 @@ import (
 	"text/template"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 	"AtlHyper/atlhyper_master_v2/notifier/channel"
@@ -157,9 +158,10 @@ func messageTitle(items []Item) string {
 	return fmt.Sprintf("[%s] %d 条告警（最高%s）", first.ClusterID, len(items), SeverityText(highest))
 }
 
-// itemHead 严重度 · 主体 · 摘要。没有主体的告警（如心跳）用告警标题占位
+// itemHead 严重度 · 主体 · 摘要。主体写成「类型 命名空间/名字」（aiops.DescribeEntity，与页面同一种说法；
+// 不是实体键的如域名原样）；没有主体的告警（如心跳）用告警标题占位
 func itemHead(a *alert.Alert) string {
-	subject := a.Label(alert.LabelSubject)
+	subject := aiops.DescribeEntity(a.Label(alert.LabelSubject))
 	if subject == "" {
 		subject = a.Title
 	}

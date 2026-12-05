@@ -40,6 +40,8 @@ func TestDisplayNames(t *testing.T) {
 		DescribeEntity("shop/service/checkout"):           "服务 shop/checkout",
 		DescribeEntity("shop/ingress/checkout"):           "入口 shop/checkout",
 		DescribeEntity("odd-key"):                         "odd-key",
+		DescribeEntity("batch/job/nightly"):               "Job batch/nightly",
+		DescribeEntity("batch/cronjob/nightly"):           "CronJob batch/nightly",
 		MetricLabel("container_anomaly"):                  "容器异常",
 		MetricLabel("apm_p99_latency"):                    "P99 延迟（毫秒）",
 		MetricLabel("brand_new"):                          "brand_new",
