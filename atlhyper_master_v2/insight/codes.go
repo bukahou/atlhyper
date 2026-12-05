@@ -304,9 +304,11 @@ const (
 	CodeCapacityFirstVolume    = "capacity.first_volume"    // {namespace, name, pct, days}：最先用完的是这个存储卷
 	CodeCapacityFirstNode      = "capacity.first_node"      // {name, pct, days}：最先用完的是这个节点的内存
 	CodeCapacityFirstPods      = "capacity.first_pods"      // {pct, days}：最先用完的是集群可分配的内存（按申请量）
+	CodeCapacityFirstDisk      = "capacity.first_disk"      // {name, mount, pct, days}：最先用完的是这个节点的系统盘
 	CodeCapacityFullVolume     = "capacity.full_volume"     // {namespace, name}：这个存储卷已经满了
 	CodeCapacityFullNode       = "capacity.full_node"       // {name}：这个节点的内存已经满了
 	CodeCapacityFullPods       = "capacity.full_pods"       // {}：集群可分配的内存已经被申请满了
+	CodeCapacityFullDisk       = "capacity.full_disk"       // {name, mount}：这个节点的系统盘已经用到满线
 	CodeCapacityOverRequested  = "capacity.over_requested"  // {services, memBytes}：几个服务申请的内存比实际用的多出一倍以上、合计多占多少
 	CodeCapacityUnderRequested = "capacity.under_requested" // {count}：几个工作负载申请不够或顶着上限
 )
@@ -427,6 +429,7 @@ func AllCodes() []string {
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
+		CodeCapacityFirstDisk, CodeCapacityFullDisk,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop,
 		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,

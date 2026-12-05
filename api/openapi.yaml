@@ -1600,7 +1600,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -1626,14 +1626,14 @@ paths:
   /api/v2/capacity/forecasts/{key}/refresh:
     post:
       operationId: refreshCapacityForecast
-      summary: 手动重算一项预测（只改写这一项）；节点内存、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计
+      summary: 手动重算一项预测（只改写这一项）；节点内存、节点系统盘、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计
       x-permission: capacity.refresh
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -11478,7 +11478,7 @@ components:
       type: object
       additionalProperties: false
       description: 容量的参数（后端定，页面上的说明按它写）
-      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
       properties:
         historyDays:
           type: integer
@@ -11492,6 +11492,9 @@ components:
           type: integer
         alertPct:
           type: number
+        diskFullPct:
+          type: number
+          description: 节点系统盘用到这个比例算满（kubelet 默认剩 10% 时驱逐 Pod）；其余种类按 100
         usageWindowDays:
           type: integer
         minUsageHours:
@@ -11540,15 +11543,18 @@ components:
     CapacityForecast:
       type: object
       additionalProperties: false
-      required: [key, kind, subject, capacityBytes, usedBytes, nowPct, weeklyGrowthPct, days, eta, tone]
+      required: [key, kind, subject, mount, capacityBytes, usedBytes, nowPct, fullPct, weeklyGrowthPct, days, eta, tone]
       properties:
         key:
           type: string
         kind:
           type: string
-          enum: [volume, node_memory, pod_slots]
+          enum: [volume, node_memory, node_disk, pod_slots]
         subject:
           $ref: '#/components/schemas/CapacitySubject'
+        mount:
+          type: string
+          description: 节点系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
         capacityBytes:
           type: integer
           format: int64
@@ -11557,6 +11563,9 @@ components:
           format: int64
         nowPct:
           type: number
+        fullPct:
+          type: number
+          description: 用到多少算满（预测与图上的满线都按它）：节点系统盘是 params.diskFullPct，其余 100
         weeklyGrowthPct:
           type: number
           nullable: true
@@ -16539,6 +16548,8 @@ components:
       - capacity.full_volume
       - capacity.full_node
       - capacity.full_pods
+      - capacity.first_disk
+      - capacity.full_disk
       - capacity.over_requested
       - capacity.under_requested
       - errors.none

@@ -8,6 +8,7 @@ import "errors"
 const (
 	CapacityKindVolume     = "volume"      // 一个 PVC
 	CapacityKindNodeMemory = "node_memory" // 一个节点的内存
+	CapacityKindNodeDisk   = "node_disk"   // 一个节点的系统盘（主磁盘：根分区，没有时取最大的已挂载分区）
 	CapacityKindPodSlots   = "pod_slots"   // 整个集群按内存申请量还能放多少
 )
 
@@ -51,6 +52,7 @@ type CapacityParams struct {
 	WarnDays        int     `json:"warnDays"`        // 这么多天内会满：要处理
 	CritDays        int     `json:"critDays"`        // 这么多天内会满：紧急
 	AlertPct        float64 `json:"alertPct"`        // 用到这个比例就算吃紧（图上的告警线）
+	DiskFullPct     float64 `json:"diskFullPct"`     // 节点系统盘用到这个比例算满（kubelet 默认剩 10% 时驱逐 Pod）；其余种类按 100
 	UsageWindowDays int     `json:"usageWindowDays"` // 实际用量取最近多少天
 	MinUsageHours   int     `json:"minUsageHours"`   // 实际用量少于这么多小时不判
 	OverRatio       float64 `json:"overRatio"`       // 实际 P95 < 申请 × 它 → 申请多了
@@ -64,7 +66,7 @@ type CapacityParams struct {
 // DefaultCapacityParams 设计文档的取值；实际用量的窗口受 ClickHouse 保留期（7 天）限制
 func DefaultCapacityParams() CapacityParams {
 	return CapacityParams{
-		HistoryDays: 30, MinDays: 7, HorizonDays: 30, WarnDays: 30, CritDays: 7, AlertPct: 85,
+		HistoryDays: 30, MinDays: 7, HorizonDays: 30, WarnDays: 30, CritDays: 7, AlertPct: 85, DiskFullPct: 90,
 		UsageWindowDays: 7, MinUsageHours: 24,
 		OverRatio: 0.5, TightRatio: 0.95, SuggestFactor: 1.3, LimitFactor: 1.2,
 		MemStepBytes: 64 << 20, CPUStepCores: 0.05,
@@ -88,12 +90,16 @@ type CapacityEta struct {
 
 // CapacityForecast 列表里的一行
 type CapacityForecast struct {
-	Key           string          `json:"key"`
-	Kind          string          `json:"kind"`
-	Subject       CapacitySubject `json:"subject"`
-	CapacityBytes int64           `json:"capacityBytes"` // 卷的容量 / 节点的内存 / 集群可分配的内存
-	UsedBytes     int64           `json:"usedBytes"`     // 现在用了（或申请了）多少
-	NowPct        float64         `json:"nowPct"`
+	Key     string          `json:"key"`
+	Kind    string          `json:"kind"`
+	Subject CapacitySubject `json:"subject"`
+	// Mount 节点系统盘的挂载点；其余种类为空串
+	Mount         string  `json:"mount"`
+	CapacityBytes int64   `json:"capacityBytes"` // 卷的容量 / 节点的内存或系统盘 / 集群可分配的内存
+	UsedBytes     int64   `json:"usedBytes"`     // 现在用了（或申请了）多少
+	NowPct        float64 `json:"nowPct"`
+	// FullPct 用到多少算满（预测与图上的满线都按它）：节点系统盘是 CapacityParams.DiskFullPct，其余 100
+	FullPct float64 `json:"fullPct"`
 	// WeeklyGrowthPct 每周涨几个百分点；数据不够时为 null
 	WeeklyGrowthPct *float64    `json:"weeklyGrowthPct"`
 	Days            int         `json:"days"` // 有几天的数据

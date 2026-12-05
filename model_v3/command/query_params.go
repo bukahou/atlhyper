@@ -53,7 +53,7 @@ const (
 	MetricsGetNode    = "get_node"
 	MetricsGetSeries  = "get_series"
 	MetricsGetHistory = "get_history"
-	// MetricsCapacityDaily 容量：节点内存与 PVC 每天的最大用量（since 为回看多久）
+	// MetricsCapacityDaily 容量：节点内存、节点各分区与 PVC 每天的最大用量（since 为回看多久）
 	MetricsCapacityDaily = "capacity_daily"
 	// MetricsCapacityUsage 容量：各容器在窗口内 CPU 与内存的 P95 和最大值（since 为窗口）
 	MetricsCapacityUsage = "capacity_usage"

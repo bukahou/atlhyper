@@ -290,7 +290,7 @@ type MetricsQueryRepository interface {
 // CapacityQueryRepository 容量（S6）的两份原料：每天的最大用量、各容器的实际用量
 type CapacityQueryRepository interface {
 	VolumeNowRepository
-	// CapacityDaily 节点内存与 PVC 每天的最大用量（回看 since）
+	// CapacityDaily 节点内存、节点各分区与 PVC 每天的最大用量（回看 since）
 	CapacityDaily(ctx context.Context, since time.Duration) (*metrics.CapacityDaily, error)
 	// CapacityUsage 各容器在窗口 since 内 CPU 与内存的 P95 和最大值
 	CapacityUsage(ctx context.Context, since time.Duration) ([]metrics.ContainerUsage, error)

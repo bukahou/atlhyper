@@ -9,6 +9,8 @@ import "time"
 type CapacityDaily struct {
 	Nodes   []NodeMemoryDay `json:"nodes"`
 	Volumes []VolumeDay     `json:"volumes"`
+	// Disks 各节点每个已挂载的真实文件系统每天已用比例的最大值（挑哪一块由 Master 按主磁盘的规则定）；旧版 Agent 不带
+	Disks []NodeDiskDay `json:"disks,omitempty"`
 	// Truncated 行数到了上限、后面的没取（Master 记警告；正常集群远到不了）
 	Truncated bool `json:"truncated,omitempty"`
 }
@@ -16,6 +18,18 @@ type CapacityDaily struct {
 // NodeMemoryDay 一个节点一天里内存用量的最大值（5 分钟平均后取最大，避免单个采样点的毛刺）
 type NodeMemoryDay struct {
 	Node       string  `json:"node"`
+	Day        string  `json:"day"`
+	MaxPct     float64 `json:"maxPct"`
+	TotalBytes int64   `json:"totalBytes"`
+}
+
+// NodeDiskDay 一个节点上一个挂载点一天里已用比例的最大值（5 分钟平均后取最大，与节点内存同一做法）。
+// 同一块设备挂在几个挂载点时各一行
+type NodeDiskDay struct {
+	Node       string  `json:"node"`
+	Mount      string  `json:"mount"`
+	Device     string  `json:"device"`
+	FSType     string  `json:"fsType"`
 	Day        string  `json:"day"`
 	MaxPct     float64 `json:"maxPct"`
 	TotalBytes int64   `json:"totalBytes"`

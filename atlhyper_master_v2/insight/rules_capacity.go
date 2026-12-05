@@ -43,7 +43,7 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 		out.Headline = model.NewPhrase(CodeCapacityNothingSoon, nil)
 	case first.Eta.State == model.CapacityEtaAlready:
 		out.Tone = model.ToneCrit
-		out.Headline = capacityPhrase(first, CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, nil)
+		out.Headline = capacityPhrase(first, false, nil)
 	default:
 		switch first.Tone {
 		case "crit":
@@ -51,7 +51,7 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 		case "warn":
 			out.Tone = model.ToneWarn
 		}
-		out.Headline = capacityPhrase(first, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
+		out.Headline = capacityPhrase(first, true,
 			map[string]any{"pct": math.Round(first.NowPct), "days": math.Max(1, math.Round(*first.Eta.Days))})
 	}
 
@@ -64,18 +64,34 @@ func buildCapacity(ctx context.Context, src CapacitySource, req Request) (*model
 	return out, nil
 }
 
-// capacityPhrase 按种类选句子；存储卷带命名空间与名字，节点带名字，集群不带
-func capacityPhrase(f *model.CapacityForecast, volume, node, pods string, params map[string]any) model.Phrase {
+// capacityCodes 各种类「最先用完」与「已经满了」的句子
+var capacityCodes = map[string][2]string{
+	model.CapacityKindVolume:     {CodeCapacityFirstVolume, CodeCapacityFullVolume},
+	model.CapacityKindNodeMemory: {CodeCapacityFirstNode, CodeCapacityFullNode},
+	model.CapacityKindNodeDisk:   {CodeCapacityFirstDisk, CodeCapacityFullDisk},
+	model.CapacityKindPodSlots:   {CodeCapacityFirstPods, CodeCapacityFullPods},
+}
+
+// capacityPhrase 按种类选句子（first：最先用完；否则已经满了）；存储卷带命名空间与名字，节点带名字（系统盘再带挂载点），集群不带
+func capacityPhrase(f *model.CapacityForecast, first bool, params map[string]any) model.Phrase {
 	if params == nil {
 		params = map[string]any{}
+	}
+	codes, ok := capacityCodes[f.Kind]
+	if !ok {
+		codes = capacityCodes[model.CapacityKindPodSlots]
+	}
+	code := codes[1]
+	if first {
+		code = codes[0]
 	}
 	switch f.Kind {
 	case model.CapacityKindVolume:
 		params["namespace"], params["name"] = f.Subject.Namespace, f.Subject.Name
-		return model.NewPhrase(volume, params)
 	case model.CapacityKindNodeMemory:
 		params["name"] = f.Subject.Name
-		return model.NewPhrase(node, params)
+	case model.CapacityKindNodeDisk:
+		params["name"], params["mount"] = f.Subject.Name, f.Mount
 	}
-	return model.NewPhrase(pods, params)
+	return model.NewPhrase(code, params)
 }
