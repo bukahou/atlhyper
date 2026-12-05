@@ -1,6 +1,9 @@
 package apm
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 // Agent 按大模型约定从链路里查出来的原始数（Master 组装成页面要的样子）
 
@@ -43,11 +46,30 @@ type GenAICallRow struct {
 	Tools          int         `json:"tools"`          // 调了几次工具
 	Tokens         GenAITokens `json:"tokens"`
 	Models         []string    `json:"models"`
-	// ErrorTypes 出错的段上的 error.type（去重）
+	// ErrorTypes 出错的段（工具调用除外）上的 error.type（去重）
 	ErrorTypes []string `json:"errorTypes"`
 	// FinishReasons 各轮的停止原因（去重）
 	FinishReasons []string `json:"finishReasons"`
-	Failed        bool     `json:"failed"`
+	// Failed 这次调用最终没完成：有 invoke_agent 段时看它，没有时看最后一轮问模型的那一段（见 CallFailed）。
+	// 中途某次工具调用失败、模型改了再来而最终完成的，不算
+	Failed bool `json:"failed"`
+	// ToolReturned 工具没执行、把原因退回给模型的次数（ToolReturnedErrorTypes：设计里的一步）
+	ToolReturned int `json:"toolReturned"`
+	// ToolErrors 工具真的出错的次数（其余 error.type）
+	ToolErrors int `json:"toolErrors"`
+}
+
+// CallFailed 一次调用最终有没有完成：有 invoke_agent 段时按它（这次调用本身）的结果；没有时按最后一轮问模型的结果
+func CallFailed(agents, agentsFailed int, lastInferenceFailed bool) bool {
+	if agents > 0 {
+		return agentsFailed > 0
+	}
+	return lastInferenceFailed
+}
+
+// IsToolReturned 工具调用失败的类别是不是「退回给模型」（ToolReturnedErrorTypes）
+func IsToolReturned(errorType string) bool {
+	return slices.Contains(ToolReturnedErrorTypes, errorType)
 }
 
 // GenAICallList 时间范围里的调用（新的在前）

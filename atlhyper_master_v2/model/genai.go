@@ -91,12 +91,16 @@ type GenAIUseItem struct {
 	Models []string `json:"models"`
 	Calls  int      `json:"calls"`
 	// CallsSeries 每个时间桶的次数（与 Buckets 对齐）
-	CallsSeries   []int              `json:"callsSeries"`
-	RoundsAvg     float64            `json:"roundsAvg"`
-	TokensPerCall int64              `json:"tokensPerCall"`
-	P95Ms         float64            `json:"p95Ms"`
-	ErrorPct      float64            `json:"errorPct"`
-	Reasons       []GenAIReasonCount `json:"reasons"` // 出错原因（多的在前）
+	CallsSeries   []int   `json:"callsSeries"`
+	RoundsAvg     float64 `json:"roundsAvg"`
+	TokensPerCall int64   `json:"tokensPerCall"`
+	P95Ms         float64 `json:"p95Ms"`
+	// ErrorPct 最终没完成的调用占几成（中途工具失败、模型改了再来而完成的不算）
+	ErrorPct float64            `json:"errorPct"`
+	Reasons  []GenAIReasonCount `json:"reasons"` // 出错原因（多的在前）
+	// ToolReturned / ToolErrors 这段时间工具退回给模型的次数、工具真的出错的次数（不算进出错率）
+	ToolReturned int `json:"toolReturned"`
+	ToolErrors   int `json:"toolErrors"`
 	// Last 最近一次调用（点一行去看它的每一步）
 	Last GenAICallRef `json:"last"`
 }
@@ -203,6 +207,10 @@ type GenAIStep struct {
 	FinishReason string   `json:"finishReason"`
 	Failed       bool     `json:"failed"`
 	Reason       string   `json:"reason"`
+	// ErrorType 这一步失败时段上的 error.type（低基数的枚举，如 invalid_params、tool_error、timeout）；没失败为空串
+	ErrorType string `json:"errorType"`
+	// Returned 工具那一步没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了）
+	Returned bool `json:"returned"`
 }
 
 // GenAIRoundTokens 每一轮用了多少 token
@@ -226,20 +234,24 @@ type GenAIUsual struct {
 
 // GenAICall GET /api/v2/genai/calls/{traceId}/{spanId}
 type GenAICall struct {
-	TraceID        string             `json:"traceId"`
-	SpanID         string             `json:"spanId"`
-	Use            GenAIUse           `json:"use"`
-	StartedAt      string             `json:"startedAt"`
-	DurationMs     float64            `json:"durationMs"`
-	WaitingModelMs float64            `json:"waitingModelMs"`
-	Rounds         int                `json:"rounds"`
-	Tools          int                `json:"tools"`
-	Tokens         GenAITokenSum      `json:"tokens"`
-	Models         []string           `json:"models"`
-	Failed         bool               `json:"failed"`
-	Reason         string             `json:"reason"`
-	Steps          []GenAIStep        `json:"steps"`
-	PerRound       []GenAIRoundTokens `json:"perRound"`
+	TraceID        string        `json:"traceId"`
+	SpanID         string        `json:"spanId"`
+	Use            GenAIUse      `json:"use"`
+	StartedAt      string        `json:"startedAt"`
+	DurationMs     float64       `json:"durationMs"`
+	WaitingModelMs float64       `json:"waitingModelMs"`
+	Rounds         int           `json:"rounds"`
+	Tools          int           `json:"tools"`
+	Tokens         GenAITokenSum `json:"tokens"`
+	Models         []string      `json:"models"`
+	// Failed 这次调用最终没完成（invoke_agent 段出错；没有时最后一轮问模型出错）；中途工具失败、最终完成的不算
+	Failed bool   `json:"failed"`
+	Reason string `json:"reason"`
+	// ToolReturned / ToolErrors 工具退回给模型的次数、工具真的出错的次数（标在各自那一步上）
+	ToolReturned int                `json:"toolReturned"`
+	ToolErrors   int                `json:"toolErrors"`
+	Steps        []GenAIStep        `json:"steps"`
+	PerRound     []GenAIRoundTokens `json:"perRound"`
 	// LongestRound 耗时最长的那一轮；没有问模型时为 null
 	LongestRound *GenAIStep `json:"longestRound"`
 	// Usual 同一用途的平时；之前没有调用时为 null

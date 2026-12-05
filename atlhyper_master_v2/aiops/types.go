@@ -142,6 +142,8 @@ type AnomalyResult struct {
 	// Detail 人可读的证据（确定性异常由提取器填写，如 event 原文 / 容器原因）；
 	// 统计异常留空，由 DescribeAnomaly 按当前值 / 基线 / 偏离渲染
 	Detail string `json:"detail,omitempty"`
+	// Reason 原因码（K8s 的枚举等），与 Detail 分开给：要按原因显示、归类的地方读它，⛔ 不从 Detail 的文字里取
+	Reason string `json:"reason,omitempty"`
 }
 
 // EntityBaseline 实体基线汇总（API 响应）
@@ -181,7 +183,8 @@ type EntityRisk struct {
 type RiskSignal struct {
 	Metric string  `json:"metric"`
 	Score  float64 `json:"score"`
-	Detail string  `json:"detail"` // 已渲染好的人可读文本
+	Detail string  `json:"detail"`           // 已渲染好的人可读文本
+	Reason string  `json:"reason,omitempty"` // 原因码（AnomalyResult.Reason）；没有为空
 }
 
 // ClusterRisk 集群整体风险
@@ -691,7 +694,9 @@ const (
 	SignalAlertCondition = "alert_condition"
 	// SignalRuntime 服务自己上报的运行时异常（协程、堆、连接池占满）
 	SignalRuntime = "runtime"
-	SignalOther   = "other"
+	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
+	SignalJobFailed = "job_failed"
+	SignalOther     = "other"
 )
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）

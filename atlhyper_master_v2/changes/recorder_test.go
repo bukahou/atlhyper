@@ -165,7 +165,7 @@ func TestRecorder_Jobs(t *testing.T) {
 	running := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "report-1", OwnerKind: "CronJob", OwnerName: "report"}, Active: 1, StartTime: &start}
 	done := running
 	done.Active, done.Succeeded, done.Complete, done.FinishTime = 0, 1, true, &finish
-	failedAtOnce := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "migrate"}, Failed: 2}
+	failedAtOnce := cluster.Job{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "migrate"}, Failed: 2, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}
 	rounds := feed(t,
 		&cluster.ClusterSnapshot{},
 		&cluster.ClusterSnapshot{Jobs: []cluster.Job{running}},

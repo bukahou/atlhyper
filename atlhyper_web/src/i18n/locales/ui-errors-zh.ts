@@ -9,6 +9,7 @@ export const errorsZh = {
   service: "服务",
   allServices: "全部服务",
   states: { new: "新出现", back: "又出现", rising: "变多", ongoing: "持续", known: "已知" } as Record<string, string>,
+  classes: { server: "服务端的", client: "调用方的问题" } as Record<string, string>,
   stats: {
     kinds: "错误种类",
     kindsUnit: "种",
@@ -52,6 +53,8 @@ export const errorsZh = {
     contentHidden: "登录后能看到错误信息原文、调的是谁与被调的路径。",
     truncated: "种类太多，只算了次数最多的那些。",
   },
+  howClass:
+    "怎么分两类：调用别人时对方回了 4xx（如查不到记录的 404、没登录的 401），按 OpenTelemetry 的约定在调用的那一段记成出错 —— 对调用方而言没成功，但不等于被调的服务坏了，归到「调用方的问题」；AtlHyper 的 AI 调工具时参数不对、查不到对象被退回给模型重来的，也归这一类。其余（5xx、超时、连不上、异常）是「服务端的」。服务的错误率、SLO 与这一页「需要注意」的判断只看服务端的。",
   howSame:
     "怎么算「同一种」：同一个服务里，错误类型相同、出错的操作相同，就合成一条；调用别人时出的错，再按调的是谁分开。操作有路由模板时按模板算，没有时路径里的编号折成 {id}（/tracks/1 与 /tracks/1892 算同一个）。错误信息里的编号、地址这些会变的部分不参与比较。没有带错误类型的，按服务和操作分开。",
   rules: {

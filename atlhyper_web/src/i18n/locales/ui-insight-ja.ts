@@ -273,6 +273,7 @@ export const insightJa: typeof insightZh = {
     "errors.rising": "{n} 種類は過去 {days} 日の同じ時間帯の {factor} 倍以上に増えています。",
     "errors.calm": "どれも以前からあるもので、回数は普段とほぼ同じです。",
     "errors.top": "最も多いのは {service} で、全体の {pct}% です。",
+    "errors.client": "うち {kinds} 種類・{occurrences} 回は呼び出し側の問題（4xx、差し戻し）で、サービスの障害には数えていません。",
     "error.active": "今回は {startedAt} から始まり、この {span}に {count} 回発生しています。",
     "error.quiet": "この {span}には発生していません。最後は {lastAt} です。",
     "error.with_incident": "インシデント {incidentId} と同じ時間帯です。",

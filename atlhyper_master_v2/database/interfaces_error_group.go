@@ -14,6 +14,7 @@ type ErrorGroup struct {
 	ErrorType   string // 空串 = 没有异常事件
 	Operation   string
 	Peer        string // 出错的是调用别人的那一段时：调的是谁；收请求一侧为空串
+	Class       string // 类别（apm.ErrorGroupKey.Class）：空串 = 服务端的
 	FirstSeen   time.Time
 	LastSeen    time.Time
 	KnownBy     string    // 标为已知的人；没标为空串

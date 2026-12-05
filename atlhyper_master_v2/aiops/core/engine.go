@@ -681,10 +681,14 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 	log.Info("活跃事件恢复到状态机", "count", count)
 }
 
-// isK8sOnlyEntity 只由 K8s 资源决定在不在的实体（Pod、节点）
+// isK8sOnlyEntity 只由 K8s 资源决定在不在的实体（Pod、节点、Job、定时任务）
 func isK8sOnlyEntity(entityKey string) bool {
 	_, entityType, _ := aiops.SplitEntityKey(entityKey)
-	return entityType == "pod" || entityType == "node"
+	switch entityType {
+	case "pod", "node", "job", "cronjob":
+		return true
+	}
+	return false
 }
 
 // extractActiveEntityKeys 从快照中提取当前所有活跃实体的 entityKey 集合；
@@ -707,6 +711,12 @@ func extractActiveEntityKeys(snap *cluster.ClusterSnapshot, otel *cluster.OTelSn
 	for i := range snap.Ingresses {
 		ing := &snap.Ingresses[i]
 		keys[aiops.EntityKey(ing.Summary.Namespace, "ingress", ing.Summary.Name)] = true
+	}
+	for i := range snap.Jobs {
+		keys[aiops.EntityKey(snap.Jobs[i].Namespace, "job", snap.Jobs[i].Name)] = true
+	}
+	for i := range snap.CronJobs {
+		keys[aiops.EntityKey(snap.CronJobs[i].Namespace, "cronjob", snap.CronJobs[i].Name)] = true
 	}
 	if otel != nil {
 		for _, ing := range otel.SLOIngress {

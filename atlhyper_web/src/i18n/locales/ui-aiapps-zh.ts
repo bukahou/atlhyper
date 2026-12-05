@@ -46,6 +46,8 @@ export const aiAppsZh = {
     ok: "正常",
     rounds: "{n} 轮",
     times: "{n} 次",
+    toolReturned: "工具退回 {n} 次",
+    toolErrors: "工具出错 {n} 次",
   },
   kinds: {
     "atlhyper.investigate": "调查（提问）",
@@ -137,7 +139,18 @@ export const aiAppsZh = {
       firstToken: "首个 token",
       finish: "为什么停",
       reason: "出错原因",
+      returned: "退回给模型",
+      returnedNote: "没执行，把原因退回给模型改了再来（设计里的一步，不是工具坏了）",
     },
+    toolError: {
+      invalid_params: "参数不对",
+      unknown_tool: "没有这个工具",
+      permission_denied: "没有权限",
+      not_found: "查不到对象",
+      tool_error: "工具出错",
+      timeout: "超时",
+      canceled: "被中止",
+    } as Record<string, string>,
     finish: { stop: "说完了", tool_calls: "要调工具", length: "到了输出上限", content_filter: "被安全审核拦下" } as Record<string, string>,
     kinds: { agent: "这次调用", chat: "问模型", tool: "工具", call: "其它" } as Record<string, string>,
     content: {

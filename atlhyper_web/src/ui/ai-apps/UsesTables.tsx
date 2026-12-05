@@ -76,7 +76,17 @@ export function UsesTable({ uses }: { uses: GenAIUses }) {
               tokens: <span className="num">{grouped(it.tokensPerCall)}</span>,
               p95: <span className="num">{duration(it.p95Ms)}</span>,
               errors: <span className="num">{`${it.errorPct}%`}</span>,
-              tag: it.reasons.length > 0 ? <Tag tone="warn">{`${reason(it.reasons[0].code)} ${it.reasons[0].count}`}</Tag> : <Tag>{u.ok}</Tag>,
+              // 出错只看最终没完成的调用；工具退回给模型（设计里的一步）不上色，工具真的出错标黄，都不算进出错率
+              tag:
+                it.reasons.length > 0 ? (
+                  <Tag tone="warn">{`${reason(it.reasons[0].code)} ${it.reasons[0].count}`}</Tag>
+                ) : it.toolErrors > 0 ? (
+                  <Tag tone="warn">{fill(u.toolErrors, { n: it.toolErrors })}</Tag>
+                ) : it.toolReturned > 0 ? (
+                  <Tag>{fill(u.toolReturned, { n: it.toolReturned })}</Tag>
+                ) : (
+                  <Tag>{u.ok}</Tag>
+                ),
             },
           }))}
         />

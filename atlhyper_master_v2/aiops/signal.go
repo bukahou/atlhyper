@@ -15,6 +15,7 @@ var signalCategory = map[string]string{
 	"apm_high_error_rate":  "APM 高错误率",
 	"apm_high_p99_latency": "APM 高延迟",
 	"log_error_spike":      "日志错误尖峰",
+	"job_failed":           "Job 失败",
 }
 
 // DescribeAnomaly 把一条异常渲染为一行文本

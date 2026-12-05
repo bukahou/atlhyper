@@ -57,6 +57,8 @@ var (
 	ErrUnknownTool      = errors.New("工具未注册")
 	ErrPermissionDenied = errors.New("权限不足")
 	ErrInvalidParams    = errors.New("参数不合法")
+	// ErrNotFound 按给的编号、名字查不到对象（与参数不合法同属调用方能改的，单独一类便于统计）
+	ErrNotFound = errors.New("查不到对象")
 )
 
 // Spec 定义一个工具。P 是参数结构体：字段的 json 标签是参数名，没有 omitempty 的字段是必填，

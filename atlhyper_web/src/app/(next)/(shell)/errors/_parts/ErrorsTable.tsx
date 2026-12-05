@@ -6,7 +6,7 @@
 import type { ErrorGroupList } from "@/api/errors";
 import { useI18n } from "@/i18n/context";
 import { Sparkline } from "@/ui/charts/Sparkline";
-import { ERROR_STATE_TONE, errorSubline, errorTitle } from "@/ui/errors/format";
+import { errorStateTone, errorSubline, errorTitle } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -43,21 +43,29 @@ export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered
             cells: {
               error: (
                 <span className="two">
-                  <b className="mono">{errorTitle(it, c)}</b>
+                  <b className="mono">
+                    {errorTitle(it, c)}
+                    {it.class === "client" && (
+                      <>
+                        {" "}
+                        <Tag line>{s.classes.client}</Tag>
+                      </>
+                    )}
+                  </b>
                   <small>{errorSubline(it, c, it.sampleMessage)}</small>
                 </span>
               ),
               service: <span className="mono mut">{it.service}</span>,
               count: (
                 <span className="sp">
-                  <Sparkline values={it.series} tone={ERROR_STATE_TONE[it.state]} />
+                  <Sparkline values={it.series} tone={errorStateTone(it.state, it.class)} />
                   <em>{fill(c.count, { n: grouped(it.count) })}</em>
                 </span>
               ),
               affected: <span className="num">{fill(c.affected, { n: grouped(it.affectedRequests.count), pct: it.affectedRequests.pct })}</span>,
               first: <span className="num">{shortDateTime(it.firstSeen, now)}</span>,
               last: <span className="num">{shortDateTime(it.lastSeen, now)}</span>,
-              state: <Tag tone={ERROR_STATE_TONE[it.state]}>{s.states[it.state]}</Tag>,
+              state: <Tag tone={errorStateTone(it.state, it.class)}>{s.states[it.state]}</Tag>,
             },
           }))}
         />

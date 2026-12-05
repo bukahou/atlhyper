@@ -27,6 +27,8 @@ func TestVerdictOf(t *testing.T) {
 			IncidentImpact{DesiredReplicas: ip(3), AvailableReplicas: ip(0)}), VerdictAllMembers, VerdictSuffixNoAvailableReplicas, "pod"},
 		{"部分 Pod、证据里记的不可用比例", base(&IncidentHeadline{Signal: SignalNotReady, AffectedMembers: 1, TotalMembers: 3, UnavailablePercent: ip(33)}, "statefulset",
 			IncidentImpact{DesiredReplicas: ip(3), AvailableReplicas: ip(2)}), VerdictSomeMembers, VerdictSuffixUnavailablePercent, "pod"},
+		{"定时任务的两个 Job 里一个失败：成员是 Job 不是 Pod", base(&IncidentHeadline{Signal: SignalJobFailed, Reason: "BackoffLimitExceeded", AffectedMembers: 1, TotalMembers: 2}, "cronjob",
+			IncidentImpact{}), VerdictSomeMembers, "", "member"},
 		{"对象已删除、比例 100%", base(&IncidentHeadline{Signal: SignalContainerCrash, AffectedMembers: 2, TotalMembers: 2, UnavailablePercent: ip(100)}, "deployment",
 			IncidentImpact{}), VerdictAllMembers, VerdictSuffixNoAvailableReplicas, "pod"},
 	}

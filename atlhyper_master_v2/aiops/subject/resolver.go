@@ -26,10 +26,11 @@ type namespacedName struct {
 
 // ResolveSubjects 从快照得出「实体键 → 主体键」；不在返回值里的实体，主体就是它自己。
 //
-// 只有 Pod 会归到别的主体：
+// Pod 与 Job 会归到别的主体：
 //   - 上级是 ReplicaSet 且该 ReplicaSet 属于某个 Deployment → Deployment
 //   - 上级是 StatefulSet / DaemonSet → 该工作负载
 //   - 上级是 Job → 所属 CronJob；Job 没有 CronJob 上级时归到 Job
+//   - Job 自己：属于 CronJob 时归到 CronJob；否则主体是它自己
 //
 // 没有上级、上级在快照里找不到的 Pod 不归并。
 func ResolveSubjects(snap *cluster.ClusterSnapshot) map[string]string {
@@ -54,6 +55,13 @@ func ResolveSubjects(snap *cluster.ClusterSnapshot) map[string]string {
 			owner = job.OwnerName
 		}
 		cronJobOfJob[namespacedName{job.Namespace, job.Name}] = owner
+	}
+
+	// Job 自己（确定性信号「Job 失败」落在 Job 上）：有定时任务的归到定时任务
+	for job, cronJob := range cronJobOfJob {
+		if cronJob != "" {
+			subjects[aiops.EntityKey(job.namespace, TypeJob, job.name)] = aiops.EntityKey(job.namespace, TypeCronJob, cronJob)
+		}
 	}
 
 	for i := range snap.Pods {

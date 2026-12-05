@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERROR_STATES, ERROR_STATE_TONE, bucketTimes, errorAskDraft, errorSubline, errorTitle } from "./format";
+import { ERROR_STATES, ERROR_STATE_TONE, errorStateTone, bucketTimes, errorAskDraft, errorSubline, errorTitle } from "./format";
 
 describe("错误页的展示映射", () => {
   it("分桶的起点：后端给的起点加 i 个桶宽", () => {
@@ -41,5 +41,14 @@ describe("错误详情「问 AtlHyper」带上这个错误", () => {
     const noType = "{service} 在 {operation} 出的错是怎么回事？";
     expect(errorAskDraft({ ...own, service: "checkout", type: "TimeoutError", operation: "POST /pay" }, tpl, noType, words)).toBe("checkout 的「TimeoutError」错误（POST /pay）是怎么回事？");
     expect(errorAskDraft({ ...call, service: "gateway" }, tpl, noType, words)).toBe("gateway 在 调用 media.shop.svc：POST /media.v1.AlbumService/GetByID 出的错是怎么回事？");
+  });
+});
+
+describe("errorStateTone", () => {
+  it("调用方的问题新出现、变多也不上色；服务端的照旧", () => {
+    expect(errorStateTone("new", "client")).toBe("");
+    expect(errorStateTone("rising", "client")).toBe("");
+    expect(errorStateTone("new", "server")).toBe("crit");
+    expect(errorStateTone("rising", "server")).toBe("warn");
   });
 });

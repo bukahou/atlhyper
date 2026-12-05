@@ -62,6 +62,8 @@ var (
 	AttrRPCSystem  = SpanAttr{Name: "rpc.system"}
 	AttrRPCService = SpanAttr{Name: "rpc.service"}
 	AttrRPCMethod  = SpanAttr{Name: "rpc.method"}
+	// AttrGRPCStatus gRPC 状态码（数字）
+	AttrGRPCStatus = SpanAttr{Name: "rpc.grpc.status_code"}
 )
 
 // URLQuerySep 路径与查询串的分隔符（旧约定 http.target 里带查询串）

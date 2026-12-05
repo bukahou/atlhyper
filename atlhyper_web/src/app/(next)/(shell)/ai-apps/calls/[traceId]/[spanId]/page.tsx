@@ -82,6 +82,8 @@ export default function AICallPage() {
             <Pill tone={d.failed ? "warn" : "ok"}>
               {d.failed ? `${c.failed} · ${text.reason(d.reason || "other")}` : c.ok}
             </Pill>
+            {d.toolErrors > 0 && <Tag tone="warn">{fill(text.a.uses.toolErrors, { n: d.toolErrors })}</Tag>}
+            {d.toolReturned > 0 && <Tag>{fill(text.a.uses.toolReturned, { n: d.toolReturned })}</Tag>}
             <Tag line>
               <span className="mono">{d.use.service}</span>
             </Tag>

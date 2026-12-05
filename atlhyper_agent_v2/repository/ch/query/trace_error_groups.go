@@ -38,9 +38,9 @@ var (
 	errorTypeExpr  = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
 	errorMsgExpr   = "if(" + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'] != '', " + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'], StatusMessage)"
 	errorStackExpr = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
-	// errorKeyCols 分组键的四列（与 apm.ErrorGroupKey 同序）
-	errorKeyCols    = "ServiceName, " + errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer"
-	errorGroupByCol = "ServiceName, err_type, op, peer"
+	// errorKeyCols 分组键的五列（与 apm.ErrorGroupKey 同序）：类别也是「同一种」的一部分（同一个操作的 404 与 500 是两种错误）
+	errorKeyCols    = "ServiceName, " + errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer, " + errorClassExpr() + " AS cls"
+	errorGroupByCol = "ServiceName, err_type, op, peer, cls"
 )
 
 // errorGroupStep 分桶的宽度：一个窗口大约 60 个桶
@@ -76,8 +76,8 @@ func errorKeyConds(q repository.ErrorGroupsQuery, conds []string, args []any) ([
 		args = append(args, q.Operation)
 	}
 	if q.Group {
-		conds = append(conds, errorTypeExpr+" = ?", peerExpr()+" = ?")
-		args = append(args, q.ErrorType, q.Peer)
+		conds = append(conds, errorTypeExpr+" = ?", peerExpr()+" = ?", errorClassExpr()+" = ?")
+		args = append(args, q.ErrorType, q.Peer, q.Class)
 	}
 	return conds, args
 }
@@ -262,7 +262,7 @@ func (r *traceRepository) scanErrorGroups(ctx context.Context, where string, arg
 		var g apm.ErrorGroupStat
 		var n, traces uint64
 		var status int32
-		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method); err != nil {
+		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -290,7 +290,7 @@ func (r *traceRepository) scanErrorSeries(ctx context.Context, query string, arg
 		var k apm.ErrorGroupKey
 		var bucket time.Time
 		var n uint64
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &bucket, &n); err != nil {
+		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &bucket, &n); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -319,7 +319,7 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var s apm.ErrorSample
 		var duration int64
 		var status int32
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
+		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &k.Class, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -343,7 +343,7 @@ func (r *traceRepository) scanErrorBaseline(ctx context.Context, query string, a
 	for rows.Next() {
 		var b apm.ErrorGroupBaseline
 		var n uint64
-		if err := rows.Scan(&b.Service, &b.ErrorType, &b.Operation, &b.Peer, &n); err != nil {
+		if err := rows.Scan(&b.Service, &b.ErrorType, &b.Operation, &b.Peer, &b.Class, &n); err != nil {
 			skips.add(err)
 			continue
 		}

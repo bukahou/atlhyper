@@ -125,6 +125,9 @@ func ExtractDeterministicAnomalies(snap *cluster.ClusterSnapshot) []*aiops.Anoma
 	// 路径 B4: Node 压力确定性异常（来自 K8s Node Conditions，不依赖 OTel）
 	results = append(results, extractNodePressure(snap, now)...)
 
+	// 路径 B5: Job 判定失败（来自 Job 的状态条件）
+	results = append(results, extractJobFailures(snap, now)...)
+
 	return results
 }
 

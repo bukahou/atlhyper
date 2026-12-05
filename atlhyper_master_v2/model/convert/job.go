@@ -78,7 +78,7 @@ func jobStatus(src *cluster.Job) string {
 	if src.Active > 0 {
 		return "Running"
 	}
-	if src.Failed > 0 {
+	if src.IsFailed() {
 		return "Failed"
 	}
 	return "Complete"

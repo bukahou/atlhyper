@@ -64,7 +64,9 @@ func startToolSpan(ctx context.Context, tc *llm.ToolCall) (context.Context, trac
 	))
 }
 
-// endToolSpan 失败时记失败类别（工具的分类错误，其余为 tool_error），⛔ 不记错误原文
+// endToolSpan 失败时记失败类别（工具的分类错误，其余为 tool_error），⛔ 不记错误原文。
+// 退回给模型改了再来的几类（apm.ToolReturnedErrorTypes）也照约定标出错：错误页按 error.type 把它们归到「调用方的问题」，
+// AI 应用页按整次调用最终是否完成算出错
 func endToolSpan(span trace.Span, err error) {
 	if err != nil {
 		kind := toolErrorType(err)
@@ -77,17 +79,19 @@ func endToolSpan(span trace.Span, err error) {
 func toolErrorType(err error) string {
 	switch {
 	case errors.Is(err, toolkit.ErrUnknownTool):
-		return "unknown_tool"
+		return apm.ToolErrorUnknownTool
 	case errors.Is(err, toolkit.ErrPermissionDenied):
-		return "permission_denied"
+		return apm.ToolErrorPermissionDenied
 	case errors.Is(err, toolkit.ErrInvalidParams):
-		return "invalid_params"
+		return apm.ToolErrorInvalidParams
+	case errors.Is(err, toolkit.ErrNotFound):
+		return apm.ToolErrorNotFound
 	case errors.Is(err, context.DeadlineExceeded):
 		return string(llm.ErrKindTimeout)
 	case errors.Is(err, context.Canceled):
 		return string(llm.ErrKindCanceled)
 	}
-	return "tool_error"
+	return apm.ToolErrorOther
 }
 
 // runTracedTool 执行一次工具调用并记一段

@@ -339,7 +339,7 @@ func (q *OverviewQuery) GetOverview(ctx context.Context, clusterID string) (*clu
 		if j.Complete && j.Succeeded > 0 {
 			jobSucceeded++
 		}
-		if j.Failed > 0 {
+		if j.IsFailed() {
 			jobFailed++
 		}
 	}

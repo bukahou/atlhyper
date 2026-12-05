@@ -83,6 +83,7 @@ func TestChatLoop_AgentAndToolSpans(t *testing.T) {
 func TestToolErrorType(t *testing.T) {
 	cases := map[error]string{
 		toolkit.ErrInvalidParams:    "invalid_params",
+		toolkit.ErrNotFound:         "not_found",
 		toolkit.ErrPermissionDenied: "permission_denied",
 		context.DeadlineExceeded:    "timeout",
 		context.Canceled:            "canceled",

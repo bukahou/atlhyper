@@ -49,7 +49,8 @@ func errorsInsight(l *model.ErrorGroupList) *model.Insight {
 		return out
 	}
 	out.Headline = model.NewPhrase(CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
-	c := l.Summary.ByState
+	// 新出现 / 又出现 / 变多与语气只看服务端的：调用方的问题（4xx、被退回）对调用方而言没成功，但不等于服务坏了
+	c := l.Summary.ByClass.Server.ByState
 	if c.New > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFresh, map[string]any{"n": c.New}))
 	}
@@ -61,8 +62,11 @@ func errorsInsight(l *model.ErrorGroupList) *model.Insight {
 	}
 	if c.New+c.Back+c.Rising > 0 {
 		out.Tone = model.ToneWarn
-	} else {
+	} else if l.Summary.ByClass.Server.Kinds > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsCalm, nil))
+	}
+	if cl := l.Summary.ByClass.Client; cl.Kinds > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsClient, map[string]any{"kinds": cl.Kinds, "occurrences": cl.Occurrences}))
 	}
 	if l.Summary.TopService != "" && l.Summary.Occurrences > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsTop, map[string]any{
@@ -71,13 +75,20 @@ func errorsInsight(l *model.ErrorGroupList) *model.Insight {
 	}
 	// 按钮：新出现 / 又出现里最多的那一种同时有事件就去事件，否则去次数最多的那一种
 	for _, it := range l.Items {
-		if (it.State == model.ErrorStateNew || it.State == model.ErrorStateBack) && it.IncidentID != "" {
+		if it.Class != model.ErrorClassClient && (it.State == model.ErrorStateNew || it.State == model.ErrorStateBack) && it.IncidentID != "" {
 			out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewIncident, Target: model.InsightTarget{Kind: "incident", Ref: it.IncidentID}})
 			return out
 		}
 	}
 	if len(l.Items) >= errorsTopActionsN {
-		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewError, Target: model.InsightTarget{Kind: "error", Ref: l.Items[0].Fingerprint}})
+		top := l.Items[0]
+		for _, it := range l.Items { // 次数最多的服务端那一种；全是调用方的问题时取次数最多的
+			if it.Class != model.ErrorClassClient {
+				top = it
+				break
+			}
+		}
+		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewError, Target: model.InsightTarget{Kind: "error", Ref: top.Fingerprint}})
 	}
 	return out
 }

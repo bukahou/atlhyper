@@ -201,7 +201,7 @@ func classifyFailure(err error) (code, message string) {
 		return entryErr.code, entryErr.message
 	case errors.Is(err, toolkit.ErrPermissionDenied):
 		return CodePermissionDenied, err.Error()
-	case errors.Is(err, toolkit.ErrInvalidParams):
+	case errors.Is(err, toolkit.ErrInvalidParams), errors.Is(err, toolkit.ErrNotFound):
 		return CodeInvalidParams, err.Error()
 	case errors.Is(err, context.DeadlineExceeded):
 		return CodeTimeout, "工具执行超时，请缩小查询范围后重试"

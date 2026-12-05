@@ -146,6 +146,8 @@ func buildUses(list *apm.GenAICallList, daily []apm.GenAIDailyUsage, from, to ti
 		if c.Failed {
 			agg.failed++
 		}
+		agg.item.ToolReturned += c.ToolReturned
+		agg.item.ToolErrors += c.ToolErrors
 		for _, r := range callReasons(c.Failed, c.ErrorTypes, c.FinishReasons) {
 			agg.reasons[r]++
 			reasons[r]++

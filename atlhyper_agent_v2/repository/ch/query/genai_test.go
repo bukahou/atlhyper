@@ -113,3 +113,23 @@ func TestBuildGenAICallsQuery_UseFilter(t *testing.T) {
 		t.Errorf("没有智能体名时按入口段：%s %v", q[strings.Index(q, "HAVING"):], args)
 	}
 }
+
+// 一次调用的结果按最终是否完成：查出 invoke_agent 段的个数与失败数、最后一轮问模型的结果；
+// 工具的失败单独数（退回给模型的与真的出错分开），不进调用的出错原因
+func TestBuildGenAICallsQuery_FinalOutcome(t *testing.T) {
+	q, _ := buildGenAICallsQuery(repository.GenAIQueryOptions{Since: time.Hour})
+	for _, want := range []string{
+		"countIf(op = 'invoke_agent') AS agents",
+		"countIf(op = 'invoke_agent' AND StatusCode = 'Error') AS agentsFailed",
+		"AS lastInferStatus",
+		"op != 'execute_tool' AND errType != '') AS errorTypes",
+		"'invalid_params'", "AS toolReturned", "AS toolErrors",
+	} {
+		if !strings.Contains(q, want) {
+			t.Errorf("查询缺 %q", want)
+		}
+	}
+	if strings.Contains(q, "failedSpans") {
+		t.Error("不再按「有一段出错」算整次调用出错")
+	}
+}

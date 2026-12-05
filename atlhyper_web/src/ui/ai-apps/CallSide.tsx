@@ -36,7 +36,8 @@ export function SelectedStepCard({ call, step }: { call: GenAICall; step: GenAIS
     // 首个 token 时间：服务在段上记了第一块回答的时刻才有
     if (step.firstTokenMs !== null) rows.push([s.firstToken, text.duration(step.firstTokenMs)]);
     if (step.finishReason) rows.push([s.finish, c.finish[step.finishReason] ?? step.finishReason]);
-    if (step.failed) rows.push([s.reason, text.reason(step.reason || "other")]);
+    if (step.failed && step.returned) rows.push([s.returned, `${c.toolError[step.errorType] ?? step.errorType} · ${s.returnedNote}`]);
+    else if (step.failed) rows.push([s.reason, step.errorType ? (c.toolError[step.errorType] ?? text.reason(step.reason || "other")) : text.reason(step.reason || "other")]);
   }
   return (
     <Card title={s.title} aside={step && <span>{stepLabel(step, text)}</span>}>

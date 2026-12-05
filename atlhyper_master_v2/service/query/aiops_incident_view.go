@@ -19,6 +19,11 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		pod := &snap.Pods[i]
 		pods[aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)] = pod
 	}
+	jobs := make(map[string]*cluster.Job, len(snap.Jobs))
+	for i := range snap.Jobs {
+		job := &snap.Jobs[i]
+		jobs[aiops.EntityKey(job.Namespace, "job", job.Name)] = job
+	}
 	nodes := make(map[string]*cluster.Node, len(snap.Nodes))
 	for i := range snap.Nodes {
 		node := &snap.Nodes[i]
@@ -38,6 +43,10 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 			member.Present, member.Status, member.Restarts, member.Ready = true, pod.DisplayStatus(), &restarts, pod.Status.Ready
 			restartsTotal += restarts
 			anyPod = true
+		case "job":
+			if job, ok := jobs[member.EntityKey]; ok {
+				member.Present, member.Status = true, jobMemberStatus(job)
+			}
 		case "node":
 			if node, ok := nodes[member.EntityKey]; ok {
 				member.Present, member.Status = true, node.Summary.Ready
@@ -72,6 +81,19 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 	detail.SubjectPresent = subjectPresent(detail.Subject, snap)
 }
 
+// jobMemberStatus Job 成员的状态（K8s 的叫法）：失败 / 完成 / 在跑 / 还没开始
+func jobMemberStatus(j *cluster.Job) string {
+	switch {
+	case j.IsFailed():
+		return "Failed"
+	case j.IsComplete():
+		return "Complete"
+	case j.IsRunning():
+		return "Running"
+	}
+	return "Pending"
+}
+
 // subjectPresent 主体的对象在快照里还在不在；类型不在快照里（如 logs）时为 nil（不知道）
 func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 	namespace, subjectType, name := aiops.SplitEntityKey(subjectKey)
@@ -88,6 +110,14 @@ func subjectPresent(subjectKey string, snap *cluster.ClusterSnapshot) *bool {
 	case "daemonset":
 		for _, d := range snap.DaemonSets {
 			found = found || (d.Summary.Namespace == namespace && d.Summary.Name == name)
+		}
+	case "job":
+		for _, j := range snap.Jobs {
+			found = found || (j.Namespace == namespace && j.Name == name)
+		}
+	case "cronjob":
+		for _, c := range snap.CronJobs {
+			found = found || (c.Namespace == namespace && c.Name == name)
 		}
 	case "pod":
 		for _, p := range snap.Pods {

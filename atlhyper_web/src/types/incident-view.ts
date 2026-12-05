@@ -21,6 +21,8 @@ export type IncidentSignal =
   | "alert_condition"
   /** 服务自己上报的运行时异常（协程、堆、连接池占满） */
   | "runtime"
+  /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
+  | "job_failed"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */

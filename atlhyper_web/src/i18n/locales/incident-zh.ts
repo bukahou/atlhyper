@@ -47,6 +47,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     log_errors: "错误日志激增",
     alert_condition: "告警条件",
     runtime: "运行时异常",
+    job_failed: "Job 失败",
     other: "其他指标异常",
   },
   signalPhrase: {
@@ -62,7 +63,14 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     log_errors: "错误日志激增",
     alert_condition: "满足告警条件",
     runtime: "运行时异常",
+    job_failed: "Job 失败",
     other: "指标异常",
+  },
+  jobFailureReasons: {
+    BackoffLimitExceeded: "重试次数用完",
+    DeadlineExceeded: "超过运行期限",
+    PodFailurePolicy: "按失败策略判为失败",
+    MaxFailedIndexesExceeded: "失败的分片超过上限",
   },
   evidenceAffected: "{affected} / {total} 个成员",
   evidenceFirstSeen: "首次 {time}",
