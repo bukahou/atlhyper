@@ -20,3 +20,17 @@ func TestCheckWindow(t *testing.T) {
 		t.Error("默认窗口必须是合法窗口")
 	}
 }
+
+// 目标窗口按天数对上正好一样长的一档；对不上的不顶替
+func TestTargetWindow(t *testing.T) {
+	for days, want := range map[int]string{1: "24h", 3: "3d", 7: "7d"} {
+		if got, ok := TargetWindow(days); !ok || got != want {
+			t.Errorf("%d 天 → %q %v，want %q", days, got, ok, want)
+		}
+	}
+	for _, days := range []int{0, -1, 2, 30} {
+		if got, ok := TargetWindow(days); ok {
+			t.Errorf("%d 天没有对应的一档，却给了 %q", days, got)
+		}
+	}
+}

@@ -16,3 +16,8 @@ func (q *QueryService) GetSLODomains(ctx context.Context, clusterID, timeRange s
 func (q *QueryService) GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error) {
 	return sloview.History(ctx, q, clusterID, host, timeRange)
 }
+
+// GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页同一份）
+func (q *QueryService) GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error) {
+	return sloview.Summary(ctx, q, clusterID)
+}

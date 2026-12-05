@@ -32,13 +32,16 @@ func (f *fakeSLO) GetSLODomains(_ context.Context, _, window string) (*model.SLO
 	return f.resp, nil
 }
 
+// domainWith 一个入口：目标窗口（7 天）里的读数；查看窗口（这段时间）里一个请求都没有，结论不看它
 func domainWith(status string, availability float64, p95 int, total int64, budget *model.SLOBudget) model.DomainSLOResponseV2 {
 	return model.DomainSLOResponseV2{
-		Domain: "shop.example.com", Status: status, Budget: budget,
-		Summary: &model.SLOMetrics{Availability: availability, P95Latency: p95, TotalRequests: total, BadRequests: total / 100},
-		Target:  &model.SLOTargetSpec{Availability: 99.9, P95Latency: 300, WindowDays: 7},
+		Domain: "shop.example.com", Status: status, Budget: budget, TargetWindowCollected: true,
+		TargetSummary: &model.SLOMetrics{Availability: availability, P95Latency: p95, TotalRequests: total, BadRequests: total / 100},
+		Target:        &model.SLOTargetSpec{Availability: 99.9, P95Latency: 300, WindowDays: 7},
 	}
 }
+
+func f64ptr(v float64) *float64 { return &v }
 
 func TestSLODomainInsight(t *testing.T) {
 	cases := []struct {
@@ -50,11 +53,11 @@ func TestSLODomainInsight(t *testing.T) {
 	}{
 		{"平静：两项与目标并列、预算还剩多少", domainWith("healthy", 99.987, 120, 5000, &model.SLOBudget{RemainingPct: 87.04}),
 			model.ToneOK, CodeSLODomainOK, []string{CodeSLODomainBudgetLeft}},
-		{"可用性没达标，P95 也超了；预算按现在的速度会用完", domainWith("critical", 99.895, 450, 5000, &model.SLOBudget{RemainingPct: 12.3, ExhaustHours: 5.5}),
+		{"可用性没达标，P95 也超了；预算按现在的速度会用完", domainWith("critical", 99.895, 450, 5000, &model.SLOBudget{RemainingPct: 12.3, ExhaustHours: f64ptr(5.5)}),
 			model.ToneCrit, CodeSLODomainBelow, []string{CodeSLODomainSlow, CodeSLODomainExhaust}},
 		{"只是慢", domainWith("warning", 99.99, 450, 5000, nil),
 			model.ToneWarn, CodeSLODomainSlow, nil},
-		{"两项都在目标内但预算烧得快", domainWith("warning", 99.95, 200, 5000, &model.SLOBudget{RemainingPct: 40, ExhaustHours: 20}),
+		{"两项都在目标内但预算烧得快", domainWith("warning", 99.95, 200, 5000, &model.SLOBudget{RemainingPct: 40, ExhaustHours: f64ptr(20)}),
 			model.ToneWarn, CodeSLODomainBurning, []string{CodeSLODomainExhaust}},
 		{"请求太少时提醒", domainWith("healthy", 100, 80, 35, nil),
 			model.ToneOK, CodeSLODomainOK, []string{CodeSLODomainLowTraffic}},
@@ -86,14 +89,14 @@ func TestSLODomainInsight(t *testing.T) {
 	// 出错的请求大半来自一个后端：紧跟在结论后面说是哪个；只有一个后端或分得散时不说
 	split := domainWith("critical", 99.5, 120, 5000, nil)
 	split.Services = []model.ServiceSLO{
-		{Namespace: "shop", ServiceName: "web", Current: &model.SLOMetrics{BadRequests: 4}},
-		{Namespace: "shop", ServiceName: "api", Current: &model.SLOMetrics{BadRequests: 46}},
+		{Namespace: "shop", ServiceName: "web", TargetSummary: &model.SLOMetrics{BadRequests: 4}},
+		{Namespace: "shop", ServiceName: "api", TargetSummary: &model.SLOMetrics{BadRequests: 46}},
 	}
 	if x := sloDomainInsight(&split); len(x.Detail) != 1 || x.Detail[0].Code != CodeSLODomainErrorsFrom ||
 		x.Detail[0].Params["service"] != "api" || x.Detail[0].Params["pct"] != 92.0 {
 		t.Errorf("出错来自哪个后端：%+v", x.Detail)
 	}
-	split.Services[0].Current.BadRequests = 46
+	split.Services[0].TargetSummary.BadRequests = 46
 	if x := sloDomainInsight(&split); len(x.Detail) != 0 {
 		t.Errorf("没有过半（各一半）时不说：%+v", x.Detail)
 	}
@@ -105,6 +108,18 @@ func TestSLODomainInsight(t *testing.T) {
 	}
 	if p := x.Detail[1].Params; p["exhaustSeconds"] != 19800.0 || p["pct"] != 12.3 {
 		t.Errorf("预算多久用完：%+v", p)
+	}
+	// 和目标比的句子带上目标窗口（7 天）
+	if x.Headline.Params[ParamSpan] != int64(7*24*3600) || x.Detail[0].Params[ParamSpan] != int64(7*24*3600) {
+		t.Errorf("句子里的窗口：%+v %+v", x.Headline.Params, x.Detail[0].Params)
+	}
+
+	// 目标窗口这一轮没读到：不判，说没读到（不拿查看窗口顶替）
+	missing := domainWith("unknown", 0, 0, 0, nil)
+	missing.TargetWindowCollected, missing.TargetSummary = false, nil
+	missing.Summary = &model.SLOMetrics{Availability: 100, P95Latency: 80, TotalRequests: 500}
+	if x := sloDomainInsight(&missing); x.Tone != model.ToneUnknown || x.Headline.Code != CodeSLODomainNotCollected || len(x.Detail) != 0 {
+		t.Errorf("目标窗口没读到：%+v", x)
 	}
 }
 

@@ -3129,7 +3129,7 @@ paths:
   /api/v2/slo/domains/v2:
     get:
       operationId: listSLODomainsV2
-      summary: SLO 入口列表（按真实域名）：每个域名的指标、目标、错误预算、状态条与汇总
+      summary: SLO 入口列表（按真实域名）：每个域名的指标、目标、错误预算、状态条与汇总。达标与否、错误预算、汇总按各入口目标的窗口算，不随查看窗口变；查看窗口只决定「这段时间」的读数（summary、previous、各后端的 current）
       x-permission: slo.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -9111,7 +9111,7 @@ components:
     SLOV2DomainSLOResponseV2:
       type: object
       additionalProperties: false
-      required: [domain, tls, services, summary, target, status, errorBudgetRemaining, bars24h, bars7d]
+      required: [domain, tls, services, summary, targetSummary, targetWindowCollected, target, status, errorBudgetRemaining, bars24h, bars7d]
       properties:
         domain:
           type: string
@@ -9122,24 +9122,39 @@ components:
           items:
             $ref: '#/components/schemas/SLOV2ServiceSLO'
         summary:
+          description: 查看窗口（这段时间）里的汇总；这段时间没有请求时为 null
           nullable: true
           allOf:
           - $ref: '#/components/schemas/SLOV2SLOMetrics'
         previous:
+          description: 查看窗口的上一周期
           nullable: true
           allOf:
           - $ref: '#/components/schemas/SLOV2SLOMetrics'
+        targetSummary:
+          description: 目标窗口（target.windowDays）里的汇总，和目标比的可用性、P95 就是它；目标窗口里没有请求、或这一轮没采到时为 null
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOV2SLOMetrics'
+        targetWindowCollected:
+          type: boolean
+          description: 这一轮快照里有没有目标窗口的数据；没有时状态为 unknown、预算为 null（不拿查看窗口顶替）
         target:
           description: 这个域名的目标；没单独配时为默认目标
           allOf:
           - $ref: '#/components/schemas/SLOV2SLOTargetSpec'
         budget:
-          $ref: '#/components/schemas/SLOV2SLOBudget'
+          description: 错误预算与燃烧率（按目标窗口）；targetSummary 为 null 时没有
+          allOf:
+          - $ref: '#/components/schemas/SLOV2SLOBudget'
         status:
           type: string
           enum: [healthy, warning, critical, unknown]
+          description: 按目标窗口判；目标窗口里没有请求或没采到时为 unknown
         errorBudgetRemaining:
           type: number
+          nullable: true
+          description: 目标窗口里剩余的错误预算（百分比，超支时为负、下限 -100）；targetSummary 为 null 时为 null
         bars24h:
           type: array
           items:
@@ -9151,6 +9166,7 @@ components:
     SLOV2SLOBudget:
       type: object
       additionalProperties: false
+      description: 剩余、允许、已用都按目标窗口的请求算，与查看窗口无关
       required: [remainingPct, allowedEvents, consumedEvents, burnRates, exhaustHours]
       properties:
         remainingPct:
@@ -9165,6 +9181,8 @@ components:
             $ref: '#/components/schemas/SLOV2BurnRateWindow'
         exhaustHours:
           type: number
+          nullable: true
+          description: 按现在的燃烧率（不长于目标窗口的最长一档，7 天目标用 3d）还能撑多少小时；只有在烧（燃烧率 > 1）且还有剩余时才有，已用完、没在烧、那一档没采到时为 null
     SLOV2SLODomainsResponseV2:
       type: object
       additionalProperties: false
@@ -9221,7 +9239,8 @@ components:
     SLOV2SLOSummary:
       type: object
       additionalProperties: false
-      required: [totalServices, totalDomains, healthyCount, warningCount, criticalCount, avgAvailability, avgErrorBudget, totalRps, passing, total, noData, tightestBudget, slowest]
+      description: 各入口按自己的目标窗口达标与否的汇总（不随查看窗口变）；总览的「N 个入口里 N 个达标」是同一份
+      required: [totalServices, totalDomains, healthyCount, warningCount, criticalCount, avgAvailability, avgErrorBudget, totalRps, passing, total, judged, noData, notCollected, windowDays, tightestBudget, slowest]
       properties:
         totalServices:
           type: integer
@@ -9243,10 +9262,21 @@ components:
           type: number
         passing:
           type: integer
+          description: 达标的入口（状态 healthy）
         total:
           type: integer
+        judged:
+          type: integer
+          description: 判得出达没达标的入口（目标窗口里有请求）= total − noData − notCollected
         noData:
           type: integer
+          description: 目标窗口里没有请求的入口
+        notCollected:
+          type: integer
+          description: 这一轮快照里没有目标窗口数据的入口
+        windowDays:
+          type: integer
+          description: 各入口的目标窗口（天）都一样时是那个天数；各不相同或没有入口时为 0
         tightestBudget:
           nullable: true
           allOf:
@@ -9269,7 +9299,7 @@ components:
     SLOV2ServiceSLO:
       type: object
       additionalProperties: false
-      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, current, target, status, errorBudgetRemaining]
+      required: [serviceKey, serviceName, servicePort, namespace, paths, ingressName, current, targetSummary, target, status, errorBudgetRemaining]
       properties:
         serviceKey:
           type: string
@@ -9286,10 +9316,16 @@ components:
         ingressName:
           type: string
         current:
+          description: 查看窗口里的指标；这段时间没有请求时为 null
           nullable: true
           allOf:
           - $ref: '#/components/schemas/SLOV2SLOMetrics'
         previous:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/SLOV2SLOMetrics'
+        targetSummary:
+          description: 目标窗口里的指标（达标与否、预算按它算）；没有请求或没采到时为 null
           nullable: true
           allOf:
           - $ref: '#/components/schemas/SLOV2SLOMetrics'
@@ -9304,6 +9340,8 @@ components:
           enum: [healthy, warning, critical, unknown]
         errorBudgetRemaining:
           type: number
+          nullable: true
+          description: 目标窗口里剩余的错误预算；targetSummary 为 null 时为 null
     AgentClusterInfo:
       type: object
       additionalProperties: false
@@ -13982,10 +14020,10 @@ components:
             $ref: '#/components/schemas/BriefKPI'
         unavailable:
           type: array
-          description: 这份简报里读不到的部分（其余照出）；都读到为空数组
+          description: 这份简报里读不到的部分（其余照出）；都读到为空数组。slo = 入口达标情况（与 SLO 页同一份汇总）
           items:
             type: string
-            enum: [signals, incidents, risk, incident_detail, investigation]
+            enum: [signals, incidents, risk, incident_detail, investigation, slo]
     BriefKPI:
       type: object
       additionalProperties: false
@@ -16563,6 +16601,7 @@ components:
       - slo.ok
       - slo.no_traffic
       - slo.quiet_domains
+      - slo.not_collected
       - slo.breaching
       - slo.at_risk
       - slo.tightest
@@ -16571,6 +16610,7 @@ components:
       - slo.cert_expiring
       - slo.budget_exhausted
       - slo.domain_none
+      - slo.domain_not_collected
       - slo.domain_ok
       - slo.domain_below
       - slo.domain_slow

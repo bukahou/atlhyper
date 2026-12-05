@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/slo"
 	"AtlHyper/common/logger"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
@@ -54,14 +53,10 @@ func buildTargetMap(targets []model.SLOTargetResponse) map[string]model.SLOTarge
 	return result
 }
 
-// ==================== 域名列表 ====================
-
 // ──────────────────────────────────────────────────────────────
-// SLO 目标与燃烧率
+// SLO 目标
 // ──────────────────────────────────────────────────────────────
 
-// defaultTarget 未配置目标时的兜底。
-// 99% / 300ms / 7 天窗口 —— 7 天对齐 ClickHouse 的 TTL，更长的窗口没有数据。
 // loadTargetMap 读取集群的 SLO 目标；读失败要报错，⛔ 不能悄悄按默认目标判定
 func (v view) loadTargetMap(ctx context.Context, clusterID string) (map[string]model.SLOTargetResponse, error) {
 	targets, err := v.src.GetSLOTargets(ctx, clusterID)
@@ -72,9 +67,8 @@ func (v view) loadTargetMap(ctx context.Context, clusterID string) (map[string]m
 	return buildTargetMap(targets), nil
 }
 
-// noRequestsBudget 这段时间没有请求的入口：没有失败的请求，预算没有消耗
-const noRequestsBudget = 100
-
+// defaultTarget 未配置目标时的兜底。
+// 99% / 300ms / 7 天窗口 —— 7 天对齐 ClickHouse 的 TTL，更长的窗口没有数据。
 func defaultTarget() *model.SLOTargetSpec {
 	return &model.SLOTargetSpec{Availability: 99.0, P95Latency: 300, WindowDays: 7}
 }
@@ -93,49 +87,6 @@ func resolveTarget(targetMap map[string]model.SLOTargetResponse, key string) *mo
 		return spec
 	}
 	return defaultTarget()
-}
-
-// burnRateWindows 计算燃烧率的四个窗口，顺序即展示顺序（短窗口在前，越靠前越紧急）。
-var burnRateWindows = []string{"1h", "6h", "24h", "3d"}
-
-// buildBudget 组装错误预算与多窗口燃烧率。
-//
-// 每个窗口的错误率取自 Agent 预聚合的同名窗口 —— Master 不连 ClickHouse，
-// 窗口数据必须由 Agent 提供。缺某个窗口时那一档不出现，而不是填 0
-// （填 0 会让"没数据"看起来像"很健康"）。
-func buildBudget(otel *cluster.OTelSnapshot, serviceKey string, cur *model.SLOMetrics, target *model.SLOTargetSpec) *model.SLOBudget {
-	if cur == nil || target == nil {
-		return nil
-	}
-
-	budget := slo.CalculateErrorBudget(cur.TotalRequests, cur.BadRequests, target.Availability)
-	out := &model.SLOBudget{
-		RemainingPct:   budget.RemainingPct,
-		AllowedEvents:  budget.AllowedEvents,
-		ConsumedEvents: budget.ConsumedEvents,
-	}
-
-	if otel != nil && otel.SLOWindows != nil {
-		for _, w := range burnRateWindows {
-			win, ok := otel.SLOWindows[w]
-			if !ok || win == nil {
-				continue
-			}
-			for _, ing := range win.Current {
-				if ing.ServiceKey != serviceKey {
-					continue
-				}
-				out.BurnRates = append(out.BurnRates, slo.BuildBurnRateWindow(w, ing.ErrorRate, target.Availability))
-				break
-			}
-		}
-	}
-
-	// ETA 用最长窗口的燃烧率 —— 短窗口的尖刺不代表趋势
-	if n := len(out.BurnRates); n > 0 {
-		out.ExhaustHours = slo.EstimateExhaustHours(out.RemainingPct, out.BurnRates[n-1].Rate, target.WindowDays)
-	}
-	return out
 }
 
 // IngressForLookup 选反查用的服务列表：优先当前查询窗口，其次 5 分钟列表。
@@ -184,289 +135,66 @@ func ServiceKeysForDomain(host string, ingress []slomodel.IngressSLO, mappings [
 	return keys
 }
 
-// buildDomainFromIngress 从 IngressSLO 构建 DomainSLO
-func (v view) buildDomainFromIngress(ctx context.Context, clusterID string, ing slomodel.IngressSLO, timeRange string, targetMap map[string]model.SLOTargetResponse) model.DomainSLO {
-	host := fallbackDomainName(ing)
-	domain := model.DomainSLO{
-		Host:   host,
-		Target: resolveTarget(targetMap, host),
-		Status: statusUnknown,
-		Trend:  "stable",
-	}
+// ==================== 域名列表 ====================
 
-	// 获取路由映射元信息
-	mapping, err := v.src.GetSLORouteMappingByServiceKey(ctx, clusterID, ing.ServiceKey)
-	if err != nil {
-		sloLog.Warn("读取路由映射失败，域名缺少 Ingress 元信息", "serviceKey", ing.ServiceKey, "err", err)
-	}
-	if mapping != nil {
-		domain.IngressName = mapping.IngressName
-		domain.Namespace = mapping.Namespace
-		domain.TLS = mapping.TLS
-	}
-
-	// 转换 IngressSLO → SLOMetrics
-	domain.Current = ingressToSLOMetrics(ing)
-
-	// 计算状态（无请求时视为 unknown，避免 availability=0 误判为 critical）
-	if domain.Current != nil && ing.TotalRequests > 0 {
-		domain.Status = slo.DetermineStatus(domain.Current.Availability, domain.Target.Availability,
-			domain.Current.P95Latency, domain.Target.P95Latency)
-		domain.ErrorBudget = slo.CalculateErrorBudget(domain.Current.TotalRequests, domain.Current.BadRequests, domain.Target.Availability).RemainingPct
-	}
-
-	return domain
-}
-
-// ==================== V2: 按真实域名分组 ====================
-
-// DomainsV2 GET /api/v2/slo/domains/v2
-// Domains 入口列表：每个域名的现状、目标、预算、燃烧率、状态格，与汇总。timeRange 须是预先算好的窗口（网关已校验）
+// Domains GET /api/v2/slo/domains/v2 的入口列表：达标与否、错误预算、和目标比的读数按各入口的目标窗口（见 assess，与汇总同一份）；
+// 查看窗口 timeRange（预先算好的一档，网关已校验）只决定「这段时间」的读数（Summary / Previous / 各后端的 Current）。状态条固定是最近 24 小时与 7 天
 func Domains(ctx context.Context, src Source, clusterID, timeRange string) (*model.SLODomainsResponseV2, error) {
-	v := view{src: src}
-
-	// 从 OTelSnapshot 获取当前 SLO 数据
-	otel, err := v.src.GetOTelSnapshot(ctx, clusterID)
+	a, err := assess(ctx, src, clusterID)
 	if err != nil {
-		return nil, fmt.Errorf("读 OTel 快照: %w", err)
+		return nil, err
 	}
-
-	// 优先从 SLOWindows[timeRange] 获取数据
-	var currentIngress, previousIngress []slomodel.IngressSLO
-	if otel != nil && otel.SLOWindows != nil {
-		if w, ok := otel.SLOWindows[timeRange]; ok {
-			currentIngress = w.Current
-			previousIngress = w.Previous
-		}
+	current, previous := viewIngress(a.otel, timeRange)
+	for i := range a.domains {
+		withViewReadings(&a.domains[i], current, previous)
 	}
-	// 回退: 无窗口数据时使用 5min SLOIngress
-	if len(currentIngress) == 0 && otel != nil {
-		currentIngress = otel.SLOIngress
-	}
-
-	// 构建 ServiceKey → IngressSLO 映射
-	ingressMap := make(map[string]slomodel.IngressSLO)
-	for _, ing := range currentIngress {
-		ingressMap[ing.ServiceKey] = ing
-	}
-
-	// 构建上期映射
-	previousMap := make(map[string]slomodel.IngressSLO)
-	for _, ing := range previousIngress {
-		previousMap[ing.ServiceKey] = ing
-	}
-
-	// 获取所有真实域名
-	domainNames, err := v.src.GetSLOAllDomains(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读域名列表: %w", err)
-	}
-
-	targetMap, err := v.loadTargetMap(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 SLO 目标: %w", err)
-	}
-
-	var domainResponses []model.DomainSLOResponseV2
-
-	if len(domainNames) == 0 && len(currentIngress) > 0 {
-		// 路由映射为空，回退到按 ServiceKey 分组（与 V1 Domains 一致）
-		for _, ing := range currentIngress {
-			prev := previousMap[ing.ServiceKey]
-			domainResponses = append(domainResponses, v.buildDomainSLOV2Fallback(ing, prev, timeRange, targetMap, otel))
-		}
-	} else {
-		for _, domainName := range domainNames {
-			domainResponses = append(domainResponses, v.buildDomainSLOV2(ctx, clusterID, domainName, timeRange, targetMap, ingressMap, previousMap, otel))
-		}
-	}
-
-	// 平均只算这段时间有请求的入口：没有数据的入口既不是 0% 也不是 100%
-	var totalAvail, totalBudget, totalRPS float64
-	var healthyCount, warningCount, criticalCount, withData int
-	for _, domainResp := range domainResponses {
-		if domainResp.Summary != nil {
-			totalAvail += domainResp.Summary.Availability
-			totalRPS += domainResp.Summary.RequestsPerSec
-			totalBudget += domainResp.ErrorBudgetRemaining
-			withData++
-		}
-
-		switch domainResp.Status {
-		case statusHealthy:
-			healthyCount++
-		case statusWarning:
-			warningCount++
-		case statusCritical:
-			criticalCount++
-		}
-	}
-
-	var avgAvail, avgBudget *float64
-	if withData > 0 {
-		a, b := totalAvail/float64(withData), totalBudget/float64(withData)
-		avgAvail, avgBudget = &a, &b
-	}
-
-	// Ingress 后端服务总数（SLO 只做入口视角，服务网格已移除）
-	var totalServices int
-	if otel != nil {
-		totalServices = len(otel.SLOIngress)
-	}
-
-	if domainResponses == nil {
-		domainResponses = []model.DomainSLOResponseV2{}
-	}
-	withBars(domainResponses, otel, time.Now())
-
-	resp := model.SLODomainsResponseV2{
+	withBars(a.domains, a.otel, time.Now())
+	return &model.SLODomainsResponseV2{
 		Window:        timeRange,
 		WindowOptions: model.SLOWindowOptions,
-		Domains:       domainResponses,
-		Summary: model.SLOSummary{
-			TotalServices:   totalServices,
-			TotalDomains:    len(domainResponses),
-			HealthyCount:    healthyCount,
-			WarningCount:    warningCount,
-			CriticalCount:   criticalCount,
-			AvgAvailability: avgAvail,
-			AvgErrorBudget:  avgBudget,
-			TotalRPS:        totalRPS,
-		},
-	}
-	withSummaryExtras(&resp.Summary, domainResponses)
-	return &resp, nil
+		Domains:       a.domains,
+		Summary:       a.summary,
+	}, nil
 }
 
-// buildDomainSLOV2 构建单个域名的 V2 SLO 信息
-func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange string, targetMap map[string]model.SLOTargetResponse, ingressMap, previousMap map[string]slomodel.IngressSLO, otel *cluster.OTelSnapshot) model.DomainSLOResponseV2 {
-	resp := model.DomainSLOResponseV2{
-		Domain: domain,
-		TLS:    true,
-		Status: statusUnknown,
-	}
-
-	// 获取该域名下的所有路由映射
-	mappings, err := v.src.GetSLORouteMappingsByDomain(ctx, clusterID, domain)
-	if err != nil {
-		sloLog.Error("获取路由映射失败", "domain", domain, "err", err)
-		return resp
-	}
-
-	if len(mappings) > 0 {
-		resp.TLS = mappings[0].TLS
-	}
-
-	// 按 service_key 分组
-	serviceKeyGroups := make(map[string][]*model.SLORouteMapping)
-	for _, mapping := range mappings {
-		serviceKeyGroups[mapping.ServiceKey] = append(serviceKeyGroups[mapping.ServiceKey], mapping)
-	}
-
-	var domainItems []slomodel.IngressSLO // 域名下各服务的数：合起来是域名的汇总（mergeIngress）
-
-	for serviceKey, groupMappings := range serviceKeyGroups {
-		primaryMapping := groupMappings[0]
-
-		var paths []string
-		for _, m := range groupMappings {
-			paths = append(paths, m.PathPrefix)
-		}
-
-		// 从 OTelSnapshot 获取该 service 的指标
-		ing, hasData := ingressMap[serviceKey]
-
-		serviceSLO := model.ServiceSLO{
-			ServiceKey:  serviceKey,
-			ServiceName: primaryMapping.ServiceName,
-			ServicePort: primaryMapping.ServicePort,
-			Namespace:   primaryMapping.Namespace,
-			Paths:       paths,
-			IngressName: primaryMapping.IngressName,
-			Target:      resolveTarget(targetMap, domain), // 目标按域名存：入口下每个服务按这个入口的目标判
-			Status:      statusUnknown,
-		}
-
-		if hasData {
-			serviceSLO.Current = ingressToSLOMetrics(ing)
-
-			// 上期数据
-			if prevIng, hasPrev := previousMap[serviceKey]; hasPrev {
-				serviceSLO.Previous = ingressToSLOMetrics(prevIng)
-			}
-
-			// 计算状态（无请求时视为 unknown，避免 availability=0 误判为 critical）
-			if ing.TotalRequests > 0 {
-				t := serviceSLO.Target
-				serviceSLO.Status = slo.DetermineStatus(serviceSLO.Current.Availability, t.Availability,
-					serviceSLO.Current.P95Latency, t.P95Latency)
-				serviceSLO.ErrorBudget = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, t.Availability).RemainingPct
-				serviceSLO.Budget = buildBudget(otel, serviceKey, serviceSLO.Current, t)
-			}
-
-			domainItems = append(domainItems, ing)
-		}
-
-		resp.Services = append(resp.Services, serviceSLO)
-
-		// 统计最差状态
-		if serviceSLO.Status == statusCritical && resp.Status != statusCritical {
-			resp.Status = statusCritical
-		} else if serviceSLO.Status == statusWarning && resp.Status != statusCritical && resp.Status != statusWarning {
-			resp.Status = statusWarning
-		} else if serviceSLO.Status == statusHealthy && resp.Status == statusUnknown {
-			resp.Status = statusHealthy
+// viewIngress 查看窗口的入口数据（按后端）：这一档没有数据时退回最近 5 分钟（SLOIngress）
+func viewIngress(otel *cluster.OTelSnapshot, timeRange string) (current, previous map[string]slomodel.IngressSLO) {
+	var cur, prev []slomodel.IngressSLO
+	if otel != nil && otel.SLOWindows != nil {
+		if w, ok := otel.SLOWindows[timeRange]; ok && w != nil {
+			cur, prev = w.Current, w.Previous
 		}
 	}
+	if len(cur) == 0 && otel != nil {
+		cur = otel.SLOIngress
+	}
+	current = make(map[string]slomodel.IngressSLO, len(cur))
+	for _, ing := range cur {
+		current[ing.ServiceKey] = ing
+	}
+	previous = make(map[string]slomodel.IngressSLO, len(prev))
+	for _, ing := range prev {
+		previous[ing.ServiceKey] = ing
+	}
+	return current, previous
+}
 
-	// 域名级别目标
-	resp.Target = resolveTarget(targetMap, domain)
-
-	// 域名级别汇总：这段时间没有请求时没有现状数据（可用性不是 0），预算没有消耗
-	resp.ErrorBudgetRemaining = noRequestsBudget
-	if summary := mergeIngress(domainItems); summary != nil {
-		resp.Summary = summary
-		resp.ErrorBudgetRemaining = slo.CalculateErrorBudget(resp.Summary.TotalRequests, resp.Summary.BadRequests, resp.Target.Availability).RemainingPct
-
-		// 域名可能有多个后端服务：燃烧率取请求最多的那个有数据的服务（按请求数、再按名字排，结果固定；
-		// 原来取 map 遍历到的第一个，刷新时数字会跳）。域名级窗口聚合要 Agent 侧支持
-		for _, serviceKey := range keysByRequests(serviceKeyGroups, ingressMap) {
-			if b := buildBudget(otel, serviceKey, resp.Summary, resp.Target); b != nil {
-				resp.Budget = b
-				break
-			}
+// withViewReadings 填上查看窗口（这段时间）的读数：各后端的 Current / Previous 与入口合起来的 Summary / Previous；没有请求的为 null
+func withViewReadings(d *model.DomainSLOResponseV2, current, previous map[string]slomodel.IngressSLO) {
+	var cur, prev []slomodel.IngressSLO
+	for i := range d.Services {
+		s := &d.Services[i]
+		if ing, ok := current[s.ServiceKey]; ok && ing.TotalRequests > 0 {
+			s.Current = ingressToSLOMetrics(ing)
+			cur = append(cur, ing)
+		}
+		if ing, ok := previous[s.ServiceKey]; ok && ing.TotalRequests > 0 {
+			s.Previous = ingressToSLOMetrics(ing)
+			prev = append(prev, ing)
 		}
 	}
-
-	// 域名级别上期汇总
-	if len(previousMap) > 0 {
-		var prevTotal, prevErrors int64
-		var prevRPS, prevWP95, prevWP99 float64
-		for serviceKey := range serviceKeyGroups {
-			if prevIng, ok := previousMap[serviceKey]; ok {
-				prevTotal += prevIng.TotalRequests
-				prevErrors += prevIng.TotalErrors
-				prevRPS += prevIng.RPS
-				prevWP95 += prevIng.P95Ms * float64(prevIng.TotalRequests)
-				prevWP99 += prevIng.P99Ms * float64(prevIng.TotalRequests)
-			}
-		}
-		if prevTotal > 0 {
-			var pp95, pp99 int
-			pp95 = int(prevWP95 / float64(prevTotal))
-			pp99 = int(prevWP99 / float64(prevTotal))
-			resp.Previous = &model.SLOMetrics{
-				Availability:   slo.CalculateAvailability(prevTotal, prevErrors),
-				P95Latency:     pp95,
-				P99Latency:     pp99,
-				ErrorRate:      slo.CalculateErrorRate(prevTotal, prevErrors),
-				RequestsPerSec: prevRPS,
-				TotalRequests:  prevTotal,
-			}
-		}
-	}
-
-	return resp
+	d.Summary = mergeIngress(cur)
+	d.Previous = mergeIngress(prev)
 }
 
 // fallbackDomainName 路由映射表为空时的域名来源。
@@ -479,92 +207,6 @@ func fallbackDomainName(ing slomodel.IngressSLO) string {
 		return ing.DisplayName
 	}
 	return ing.ServiceKey
-}
-
-// buildDomainSLOV2Fallback 当路由映射为空时，从单个 IngressSLO 直接构建 V2 响应
-// 一个服务一个条目，域名取 DisplayName
-func (v view) buildDomainSLOV2Fallback(ing slomodel.IngressSLO, prevIng slomodel.IngressSLO, timeRange string, targetMap map[string]model.SLOTargetResponse, otel *cluster.OTelSnapshot) model.DomainSLOResponseV2 {
-	resp := model.DomainSLOResponseV2{
-		Domain: fallbackDomainName(ing),
-		TLS:    true,
-		Status: statusUnknown,
-	}
-
-	serviceSLO := model.ServiceSLO{
-		ServiceKey:  ing.ServiceKey,
-		ServiceName: ing.DisplayName,
-		// 目标按页面上的域名存（改目标时传的是它），⛔ 不按服务键找
-		Target: resolveTarget(targetMap, resp.Domain),
-		Status: statusUnknown,
-	}
-
-	if ing.TotalRequests > 0 {
-		serviceSLO.Current = ingressToSLOMetrics(ing)
-	}
-
-	// 上期数据
-	if prevIng.TotalRequests > 0 {
-		serviceSLO.Previous = ingressToSLOMetrics(prevIng)
-	}
-
-	// 计算状态（无请求时视为 unknown，避免 availability=0 误判为 critical）
-	if serviceSLO.Current != nil && ing.TotalRequests > 0 {
-		t := serviceSLO.Target
-		serviceSLO.Status = slo.DetermineStatus(serviceSLO.Current.Availability, t.Availability,
-			serviceSLO.Current.P95Latency, t.P95Latency)
-		serviceSLO.ErrorBudget = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, t.Availability).RemainingPct
-		serviceSLO.Budget = buildBudget(otel, ing.ServiceKey, serviceSLO.Current, t)
-	}
-
-	resp.Services = []model.ServiceSLO{serviceSLO}
-	resp.Status = serviceSLO.Status
-	resp.Summary = serviceSLO.Current
-	resp.Previous = serviceSLO.Previous
-	resp.Target = serviceSLO.Target
-	resp.Budget = serviceSLO.Budget
-
-	resp.ErrorBudgetRemaining = noRequestsBudget
-	if serviceSLO.Current != nil {
-		resp.ErrorBudgetRemaining = slo.CalculateErrorBudget(serviceSLO.Current.TotalRequests, serviceSLO.Current.BadRequests, serviceSLO.Target.Availability).RemainingPct
-	}
-
-	return resp
-}
-
-// ==================== 域名详情 ====================
-
-// DomainDetail GET /api/v2/slo/domains/detail
-// Detail 单个入口（按服务键找实时入口 SLO）；没有时给一个状态未知的空入口
-func Detail(ctx context.Context, src Source, clusterID, host, timeRange string) (*model.DomainSLO, error) {
-	v := view{src: src}
-
-	otel, err := v.src.GetOTelSnapshot(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 OTel 快照: %w", err)
-	}
-
-	targetMap, err := v.loadTargetMap(ctx, clusterID)
-	if err != nil {
-		return nil, fmt.Errorf("读 SLO 目标: %w", err)
-	}
-
-	// 查找匹配的 IngressSLO
-	if otel != nil {
-		for _, ing := range otel.SLOIngress {
-			if ing.ServiceKey == host {
-				domain := v.buildDomainFromIngress(ctx, clusterID, ing, timeRange, targetMap)
-				return &domain, nil
-			}
-		}
-	}
-
-	// 未找到，返回空数据
-	return &model.DomainSLO{
-		Host:   host,
-		Target: defaultTarget(),
-		Status: statusUnknown,
-		Trend:  "stable",
-	}, nil
 }
 
 // ==================== 域名历史 ====================
@@ -681,11 +323,11 @@ func ServiceLatencyTarget(routes []cluster.HostRoute, targets []model.SLOTargetR
 	return host, p95Ms, ok
 }
 
-// keysByRequests 域名下的后端，按这个窗口的请求数从多到少（一样多按名字）
-func keysByRequests[V any](groups map[string]V, ingress map[string]slomodel.IngressSLO) []string {
-	keys := make([]string, 0, len(groups))
-	for k := range groups {
-		keys = append(keys, k)
+// keysByRequests 域名下的后端，按 ingress（目标窗口）里的请求数从多到少（一样多按名字）
+func keysByRequests(services []model.ServiceSLO, ingress map[string]slomodel.IngressSLO) []string {
+	keys := make([]string, 0, len(services))
+	for _, s := range services {
+		keys = append(keys, s.ServiceKey)
 	}
 	sort.Slice(keys, func(i, j int) bool {
 		a, b := ingress[keys[i]].TotalRequests, ingress[keys[j]].TotalRequests

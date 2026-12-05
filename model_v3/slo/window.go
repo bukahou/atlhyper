@@ -47,6 +47,20 @@ func WindowDuration(w string) time.Duration {
 	return time.Duration(n) * time.Hour
 }
 
+// TargetWindow SLO 目标的滚动窗口（天）对应的那一档预先算好的窗口（1 天 → 24h、3 天 → 3d、7 天 → 7d）；
+// 没有正好这么长的一档时 ok = false（不拿别的窗口顶替）
+func TargetWindow(days int) (window string, ok bool) {
+	if days <= 0 {
+		return "", false
+	}
+	for _, w := range Windows {
+		if WindowDuration(w) == time.Duration(days)*24*time.Hour {
+			return w, true
+		}
+	}
+	return "", false
+}
+
 // WindowFor 顶栏的时间范围（长度、终点是不是现在）→ 用哪一档窗口、怎么换的
 func WindowFor(span time.Duration, endsNow bool) (window, note string) {
 	if !endsNow {

@@ -142,14 +142,14 @@ const (
 	CodeBriefCalm           = "brief.calm"            // {entities}：AIOps 看着的实体数
 	CodeBriefCalmPlain      = "brief.calm_plain"      // {}
 	CodeBriefCalmAnomalies  = "brief.calm_anomalies"  // {count}：没有事件，但有几个实体有异常信号（还没到开事件）
-	CodeBriefCalmIngress    = "brief.calm_ingress"    // {count, total}：没有事件，但有几个入口没达标
+	CodeBriefCalmIngress    = "brief.calm_ingress"    // {count, total}：没有事件，但判得出的入口里有几个没达标（与 SLO 页同一份汇总）
 	// 总览简报：正文
 	CodeBriefIncidentMembers       = "brief.incident_members"       // {affected, total}
 	CodeBriefIncidentRestarts      = "brief.incident_restarts"      // {count}：成员 Pod 的重启次数之和
 	CodeBriefIncidentMore          = "brief.incident_more"          // {count}：另外还有几起在进行
 	CodeBriefIncidentInvestigation = "brief.incident_investigation" // {statement}：调查定的根因（大模型写的话，只给有 ai.analyze 的人）
 	CodeBriefIncidentsUnknown      = "brief.incidents_unknown"      // {}：读不到事件汇总，不知道有没有事件
-	CodeBriefIngressStatus         = "brief.ingress_status"         // {healthy, total}
+	CodeBriefIngressStatus         = "brief.ingress_status"         // {healthy, total, span}：按目标窗口（span，各入口不同时为 mixed）判得出的入口里几个达标
 	CodeBriefRecentIncidents       = "brief.recent_incidents"       // {count}：最近 7 天几起（都已恢复）
 	CodeBriefQuietWeek             = "brief.quiet_week"             // {}
 	CodeBriefTightestNode          = "brief.tightest_node"          // {node, pct}：内存用得最多的节点
@@ -271,11 +271,12 @@ const (
 	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
 	// SLO 页
 	CodeSLONone         = "slo.none"          // {}：还没有入口
-	CodeSLOOK           = "slo.ok"            // {total}：有请求的入口都达标
-	CodeSLONoTraffic    = "slo.no_traffic"    // {total}：这段时间所有入口都没有请求
-	CodeSLOQuietDomains = "slo.quiet_domains" // {count}：另有几个入口这段时间没有请求
-	CodeSLOBreaching    = "slo.breaching"     // {count, total, host}：没达标几个、最差的入口
-	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host}：告警几个、最差的入口
+	CodeSLOOK           = "slo.ok"            // {total, span}：目标窗口里有请求的入口都达标（span 是目标窗口，各入口不同时为 mixed）
+	CodeSLONoTraffic    = "slo.no_traffic"    // {total, span}：所有读到的入口在目标窗口里都没有请求
+	CodeSLOQuietDomains = "slo.quiet_domains" // {count, span}：另有几个入口在目标窗口里没有请求
+	CodeSLONotCollected = "slo.not_collected" // {count}：几个入口这一轮没读到目标窗口的数据，判断不了达没达标
+	CodeSLOBreaching    = "slo.breaching"     // {count, total, host, span}：没达标几个、最差的入口
+	CodeSLOAtRisk       = "slo.at_risk"       // {count, total, host, span}：告警几个、最差的入口
 	CodeSLOTightest     = "slo.tightest"      // {host, pct}：错误预算剩得最少的入口
 	CodeSLOSlowest      = "slo.slowest"       // {host, p95Ms}：P95 最慢的入口
 	CodeSLOExhaust      = "slo.exhaust"       // {host, exhaustSeconds}：按现在的速度最先用完错误预算的入口与多久
@@ -284,17 +285,19 @@ const (
 	CodeSLOBudgetExhausted = "slo.budget_exhausted"
 
 	// SLO 的一个入口
-	CodeSLODomainNone       = "slo.domain_none"        // {}：这段时间没有请求
-	CodeSLODomainOK         = "slo.domain_ok"          // {availability, target, p95Ms, targetMs}：两项都在目标内
-	CodeSLODomainBelow      = "slo.domain_below"       // {availability, target}：可用性低于目标
-	CodeSLODomainSlow       = "slo.domain_slow"        // {p95Ms, targetMs}：P95 超过目标
-	CodeSLODomainBurning    = "slo.domain_burning"     // {}：两项都在目标内，但错误预算烧得快
-	CodeSLODomainBudgetLeft = "slo.domain_budget_left" // {pct}：错误预算还剩多少
+	// 入口的句子都按它的目标窗口（span，秒），与页面的查看窗口无关
+	CodeSLODomainNone         = "slo.domain_none"          // {span}：目标窗口里没有请求
+	CodeSLODomainNotCollected = "slo.domain_not_collected" // {span}：这一轮没读到目标窗口的数据
+	CodeSLODomainOK           = "slo.domain_ok"            // {availability, target, p95Ms, targetMs, span}：两项都在目标内
+	CodeSLODomainBelow        = "slo.domain_below"         // {availability, target, span}：可用性低于目标
+	CodeSLODomainSlow         = "slo.domain_slow"          // {p95Ms, targetMs, span}：P95 超过目标
+	CodeSLODomainBurning      = "slo.domain_burning"       // {}：两项都在目标内，但错误预算烧得快
+	CodeSLODomainBudgetLeft   = "slo.domain_budget_left"   // {pct}：错误预算还剩多少
 	// CodeSLODomainBudgetExhausted {}：错误预算已经用完（剩余 ≤ 0，超支时是负数）；此时不说还剩多少
 	CodeSLODomainBudgetExhausted = "slo.domain_budget_exhausted"
 	CodeSLODomainExhaust         = "slo.domain_exhaust"     // {pct, exhaustSeconds}：还剩多少、按现在的速度多久用完
-	CodeSLODomainLowTraffic      = "slo.domain_low_traffic" // {total, bad}：请求太少，百分比容易失真
-	CodeSLODomainErrorsFrom      = "slo.domain_errors_from" // {service, pct}：出错的请求大半来自一个后端服务（有两个以上后端时）
+	CodeSLODomainLowTraffic      = "slo.domain_low_traffic" // {total, bad, span}：目标窗口里请求太少，百分比容易失真
+	CodeSLODomainErrorsFrom      = "slo.domain_errors_from" // {service, pct}：目标窗口里出错的请求大半来自一个后端服务（有两个以上后端时）
 )
 
 // 容量页（scope capacity）
@@ -423,9 +426,9 @@ func AllCodes() []string {
 		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
-		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
+		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted,
-		CodeSLODomainNone, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
+		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,
 		CodeSLODomainBudgetLeft, CodeSLODomainBudgetExhausted, CodeSLODomainExhaust, CodeSLODomainLowTraffic, CodeSLODomainErrorsFrom,
 		CodeCapacityNone, CodeCapacityNothingSoon, CodeCapacityFirstVolume, CodeCapacityFirstNode, CodeCapacityFirstPods,
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,

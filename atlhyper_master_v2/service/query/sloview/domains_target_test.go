@@ -34,10 +34,14 @@ func (f *fakeSource) GetSLOTargets(context.Context, string) ([]model.SLOTargetRe
 }
 
 func fallbackSource() *fakeSource {
+	ingress := []slomodel.IngressSLO{
+		{ServiceKey: "shop/web", DisplayName: "shop.example.com", TotalRequests: 1000, TotalErrors: 0, SuccessRate: 100, P95Ms: 350},
+		{ServiceKey: "quiet/web", DisplayName: "quiet.example.com", TotalRequests: 0},
+	}
 	return &fakeSource{
-		otel: &cluster.OTelSnapshot{SLOIngress: []slomodel.IngressSLO{
-			{ServiceKey: "shop/web", DisplayName: "shop.example.com", TotalRequests: 1000, TotalErrors: 0, SuccessRate: 100, P95Ms: 350},
-			{ServiceKey: "quiet/web", DisplayName: "quiet.example.com", TotalRequests: 0},
+		// 查看窗口（24h）与目标窗口（7d）用同一份数
+		otel: &cluster.OTelSnapshot{SLOIngress: ingress, SLOWindows: map[string]*slomodel.SLOWindowData{
+			"24h": {Current: ingress}, "7d": {Current: ingress},
 		}},
 		// 目标按域名存（改目标弹窗传的是页面上的域名）
 		targets: []model.SLOTargetResponse{{Host: "shop.example.com", AvailabilityTarget: 99.5, P95LatencyTarget: 400, WindowDays: 7}},
@@ -70,14 +74,14 @@ func TestDomains_FallbackUsesTargetByDomain(t *testing.T) {
 	}
 }
 
-// 这段时间没有请求的入口：没有现状数据（不是可用性 0%），不进汇总的平均、预算最紧与最慢
+// 没有请求的入口：没有现状数据（不是可用性 0%）、没有预算（不是 100%），不进汇总的平均、预算最紧与最慢
 func TestDomains_NoRequestsNotCounted(t *testing.T) {
 	resp, err := Domains(context.Background(), fallbackSource(), "c1", slomodel.DefaultWindow)
 	if err != nil {
 		t.Fatal(err)
 	}
 	quiet := domainOf(t, resp, "quiet.example.com")
-	if quiet.Summary != nil || quiet.ErrorBudgetRemaining < 0 || quiet.Status != statusUnknown {
+	if quiet.Summary != nil || quiet.TargetSummary != nil || quiet.ErrorBudgetRemaining != nil || quiet.Status != statusUnknown {
 		t.Errorf("没有请求的入口：summary=%+v budget=%v status=%s", quiet.Summary, quiet.ErrorBudgetRemaining, quiet.Status)
 	}
 	if resp.Summary.AvgAvailability == nil || *resp.Summary.AvgAvailability != 100 {

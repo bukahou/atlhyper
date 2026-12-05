@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -25,7 +26,7 @@ type ProbeListSource interface {
 	List(ctx context.Context, clusterID string) (*model.ProbeList, error)
 }
 
-// buildSLO SLO 页（默认窗口）：有没达标的说几个、最差的是谁；都达标时说一共几个；
+// buildSLO SLO 页：有没达标的说几个、最差的是谁；都达标时说一共几个（都按各入口的目标窗口，句子里带上窗口）；
 // 补一句错误预算剩得最少的入口（已经用完时说用完了、一共几个，不说负数）、按现在的速度最先用完预算的入口、P95 最慢的入口，和证书快到期的入口。
 // 探测列表取不到时证书那句不出（记日志），其余照说
 func buildSLO(ctx context.Context, src SLOSource, probes ProbeListSource, req Request) (*model.Insight, error) {
@@ -54,22 +55,33 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 		out.Headline = model.NewPhrase(CodeSLONone, nil)
 		return out
 	}
+	// 达标与否按各入口的目标窗口（与查看窗口无关），句子里带上是哪个窗口
+	span := TargetSpanParam(sum.WindowDays)
 	worst := worstDomain(resp.Domains)
+	notCollectedSaid := false
 	switch {
 	case sum.CriticalCount > 0:
 		out.Tone = model.ToneCrit
-		out.Headline = model.NewPhrase(CodeSLOBreaching, map[string]any{"count": sum.CriticalCount, "total": len(resp.Domains), "host": worst})
+		out.Headline = model.NewPhrase(CodeSLOBreaching, map[string]any{"count": sum.CriticalCount, "total": len(resp.Domains), "host": worst, ParamSpan: span})
 	case sum.WarningCount > 0:
 		out.Tone = model.ToneWarn
-		out.Headline = model.NewPhrase(CodeSLOAtRisk, map[string]any{"count": sum.WarningCount, "total": len(resp.Domains), "host": worst})
-	case sum.NoData >= len(resp.Domains):
+		out.Headline = model.NewPhrase(CodeSLOAtRisk, map[string]any{"count": sum.WarningCount, "total": len(resp.Domains), "host": worst, ParamSpan: span})
+	case sum.Judged == 0 && sum.NoData == 0:
+		// 一个入口的目标窗口都没读到
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeSLONoTraffic, map[string]any{"total": len(resp.Domains)})
+		out.Headline = model.NewPhrase(CodeSLONotCollected, map[string]any{"count": sum.NotCollected})
+		notCollectedSaid = true
+	case sum.Judged == 0:
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeSLONoTraffic, map[string]any{"total": sum.NoData, ParamSpan: span})
 	default:
-		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": len(resp.Domains) - sum.NoData})
+		out.Headline = model.NewPhrase(CodeSLOOK, map[string]any{"total": sum.Judged, ParamSpan: span})
 	}
-	if sum.NoData > 0 && sum.NoData < len(resp.Domains) {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData}))
+	if sum.NoData > 0 && sum.Judged > 0 {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLOQuietDomains, map[string]any{"count": sum.NoData, ParamSpan: span}))
+	}
+	if sum.NotCollected > 0 && !notCollectedSaid {
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLONotCollected, map[string]any{"count": sum.NotCollected}))
 	}
 	if t := sum.TightestBudget; t != nil {
 		if t.Value <= 0 {
@@ -93,22 +105,33 @@ func sloInsight(resp *model.SLODomainsResponseV2, probes *model.ProbeList) *mode
 	return out
 }
 
-// exhaustedCount 错误预算已经用完（剩余 ≤ 0，超支时是负数）的入口个数
+// SpanMixed 各入口的目标窗口不一样时 {span} 的值（页面写「各入口不同」）
+const SpanMixed = "mixed"
+
+// TargetSpanParam 汇总句说的目标窗口：各入口一样时是它的长度（秒），不一样时为 SpanMixed
+func TargetSpanParam(windowDays int) any {
+	if windowDays > 0 {
+		return int64(time.Duration(windowDays) * 24 * time.Hour / time.Second)
+	}
+	return SpanMixed
+}
+
+// exhaustedCount 错误预算已经用完（剩余 ≤ 0，超支时是负数）的入口个数（没有预算的不算）
 func exhaustedCount(domains []model.DomainSLOResponseV2) int {
 	n := 0
 	for _, d := range domains {
-		if d.ErrorBudgetRemaining <= 0 {
+		if d.ErrorBudgetRemaining != nil && *d.ErrorBudgetRemaining <= 0 {
 			n++
 		}
 	}
 	return n
 }
 
-// soonestExhaust 按现在的速度最先用完错误预算的入口（exhaustHours > 0 = 窗口内会用完）
+// soonestExhaust 按现在的速度最先用完错误预算的入口（只有在烧、还有剩余的入口才有多久用完）
 func soonestExhaust(domains []model.DomainSLOResponseV2) (host string, hours float64, ok bool) {
 	for _, d := range domains {
-		if b := d.Budget; b != nil && b.ExhaustHours > 0 && (!ok || b.ExhaustHours < hours) {
-			host, hours, ok = d.Domain, b.ExhaustHours, true
+		if b := d.Budget; b != nil && b.ExhaustHours != nil && (!ok || *b.ExhaustHours < hours) {
+			host, hours, ok = d.Domain, *b.ExhaustHours, true
 		}
 	}
 	return host, hours, ok
@@ -137,16 +160,20 @@ func certExpiring(probes *model.ProbeList) (model.Phrase, bool) {
 	return model.NewPhrase(CodeSLOCertExpiring, map[string]any{"host": first.Host, "daysLeft": first.Cert.DaysLeft, "count": count}), true
 }
 
-// worstDomain 状态最差的入口（critical 先于 warning，同级取剩余预算最少的）
+// worstDomain 状态最差的入口（critical 先于 warning，同级取剩余预算最少的；没有预算的排在有预算的后面）
 func worstDomain(domains []model.DomainSLOResponseV2) string {
 	rank := map[string]int{"critical": 2, "warning": 1}
 	best := -1
 	host := ""
-	budget := 0.0
+	budget := math.Inf(1)
 	for _, d := range domains {
 		r := rank[d.Status]
-		if r > best || (r == best && d.ErrorBudgetRemaining < budget) {
-			best, host, budget = r, d.Domain, d.ErrorBudgetRemaining
+		left := math.Inf(1)
+		if d.ErrorBudgetRemaining != nil {
+			left = *d.ErrorBudgetRemaining
+		}
+		if r > best || (r == best && left < budget) {
+			best, host, budget = r, d.Domain, left
 		}
 	}
 	return host

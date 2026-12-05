@@ -25,6 +25,7 @@ const (
 	BriefPartRisk           = "risk"            // 集群风险
 	BriefPartIncidentDetail = "incident_detail" // 进行中那起事件的详情
 	BriefPartInvestigation  = "investigation"   // 进行中那起事件的调查结论（只对有 ai.analyze 的人取）
+	BriefPartSLO            = "slo"             // 入口达标情况（与 SLO 页同一份汇总）
 )
 
 // OverviewBrief 总览顶上的简报：状态、一句标题、几句正文、建议的问题、四个数。都按规则生成，后端只给代码和参数
@@ -72,9 +73,7 @@ type OverviewSignals struct {
 	ErrorPct []*float64
 	P95Ms    []*float64
 	// Ingresses 各入口最近的请求量与 P95
-	Ingresses      []IngressNow
-	IngressTotal   int
-	IngressHealthy int
+	Ingresses []IngressNow
 	// Tightest 内存用得最多的节点；没有节点指标为 nil
 	Tightest *NodeUsage
 	Basis    []string

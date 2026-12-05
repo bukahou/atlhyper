@@ -27,7 +27,7 @@ func TestBrief_Incident(t *testing.T) {
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
 		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
-	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, briefNow)
+	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, nil, briefNow)
 	if b.State != model.BriefStateIncident || b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)
 	}
@@ -47,11 +47,11 @@ func TestBrief_Incident(t *testing.T) {
 
 	// 源头就是主体自己：用主证据说
 	detail.RootCause = "shop/deployment/checkout"
-	if b := briefOf(ov, detail, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
+	if b := briefOf(ov, detail, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
 		t.Errorf("源头是主体自己：%+v", b.Title)
 	}
 	// 详情取不到：只说主体
-	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
+	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
 		t.Errorf("没有详情：%+v", b)
 	}
 }
@@ -59,8 +59,9 @@ func TestBrief_Incident(t *testing.T) {
 func TestBrief_Calm(t *testing.T) {
 	resolved := "2026-11-29T21:15:00Z"
 	ov := &model.IncidentsOverview{Last7d: 2, LastResolvedAt: &resolved}
-	sig := &model.OverviewSignals{IngressTotal: 5, IngressHealthy: 5, Tightest: &model.NodeUsage{Name: "node-06", MemPct: 71}}
-	b := briefOf(ov, nil, &aiops.ClusterRisk{TotalEntities: 121}, sig, briefNow)
+	sig := &model.OverviewSignals{Tightest: &model.NodeUsage{Name: "node-06", MemPct: 71}}
+	sloSum := &model.SLOSummary{Total: 6, Judged: 5, Passing: 5, NoData: 1, WindowDays: 7}
+	b := briefOf(ov, nil, &aiops.ClusterRisk{TotalEntities: 121}, sig, sloSum, briefNow)
 	if b.State != model.BriefStateCalm || b.Tone != model.ToneOK || b.IncidentID != nil || b.Since == nil || *b.Since != resolved {
 		t.Fatalf("状态：%+v", b)
 	}
@@ -79,14 +80,14 @@ func TestBrief_Calm(t *testing.T) {
 	}
 
 	// 有入口没达标：标题、色调、徽章都不说「一切正常」
-	sig.IngressHealthy = 4
-	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, briefNow); b.Tone != model.ToneWarn || b.Pill != model.BriefPillWatch ||
+	sloSum.Passing = 4
+	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, sloSum, briefNow); b.Tone != model.ToneWarn || b.Pill != model.BriefPillWatch ||
 		b.Title.Code != CodeBriefCalmIngress || b.Title.Params["count"] != 1 || b.Title.Params["total"] != 5 ||
 		b.Body[1].Code != CodeBriefQuietWeek || b.Since != nil {
 		t.Errorf("有入口没达标 / 7 天没事件 / 没有风险数据：%+v", b)
 	}
 	// AIOps 没开（汇总为 nil）也照样给
-	if b := briefOf(nil, nil, nil, &model.OverviewSignals{}, briefNow); b.State != model.BriefStateCalm || len(b.Body) != 0 {
+	if b := briefOf(nil, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.State != model.BriefStateCalm || len(b.Body) != 0 {
 		t.Errorf("AIOps 没开：%+v", b)
 	}
 }
@@ -131,7 +132,7 @@ func TestBriefKPIs(t *testing.T) {
 }
 
 func TestBrief_SharedAxis(t *testing.T) {
-	b := briefOf(nil, nil, nil, &model.OverviewSignals{}, briefNow)
+	b := briefOf(nil, nil, nil, &model.OverviewSignals{}, nil, briefNow)
 	if len(b.Minutes) != 60 || b.Minutes[59] != "2026-11-30T05:32:00Z" || b.Minutes[0] != "2026-11-30T04:33:00Z" {
 		t.Errorf("没有入口数据时轴到现在为止：%v … %v", b.Minutes[0], b.Minutes[59])
 	}
@@ -144,7 +145,7 @@ func TestBrief_SharedAxis(t *testing.T) {
 
 // 没有事件但有异常实体（还没到开事件）：标题不能说「一切正常」，语气是提醒
 func TestBrief_CalmWithAnomalies(t *testing.T) {
-	b := briefOf(&model.IncidentsOverview{}, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, briefNow)
+	b := briefOf(&model.IncidentsOverview{}, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, nil, briefNow)
 	if b.Title.Code != CodeBriefCalmAnomalies || b.Title.Params["count"] != 3 || b.Tone != model.ToneWarn {
 		t.Errorf("有异常还没成事件：%+v %s", b.Title, b.Tone)
 	}
@@ -184,6 +185,9 @@ func (s briefSourceStub) GetAIOpsClusterRisk(context.Context, string) (*aiops.Cl
 }
 func (s briefSourceStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
 	return nil, s.detailErr
+}
+func (s briefSourceStub) GetSLOSummary(context.Context, string) (*model.SLOSummary, error) {
+	return &model.SLOSummary{}, nil
 }
 
 // 风险读不到、事件详情读不到：简报照出（少了那部分），不整个失败

@@ -353,6 +353,8 @@ type QuerySLOView interface {
 	// GetSLODomains 入口列表；timeRange 须是预先算好的窗口（网关校验）
 	GetSLODomains(ctx context.Context, clusterID, timeRange string) (*model.SLODomainsResponseV2, error)
 	GetSLODomainHistory(ctx context.Context, clusterID, host, timeRange string) (*model.SLODomainHistoryResponse, error)
+	// GetSLOSummary 各入口按自己的目标窗口达标与否的汇总（与 GetSLODomains 的 summary 同一份，不随查看窗口变）：总览、AI 工具取它
+	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
 
 // OpsSLO SLO 写入操作
