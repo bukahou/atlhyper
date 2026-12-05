@@ -103,6 +103,23 @@ const (
 // PlanChangeKinds 所有改动类型（规格的枚举、交报告工具的枚举都与它一致）
 var PlanChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage}
 
+// planChangeLabels 改动类型的叫法（给模型读的上下文与工具结果用）；与前端 plan-change-kinds.ts 一字不差，由 changes 的测试核对
+var planChangeLabels = map[string]string{
+	ChangeScale:         "调副本数",
+	ChangeUpdateImage:   "换镜像",
+	ChangeRestart:       "滚动重启",
+	ChangeSetResources:  "改 CPU / 内存",
+	ChangeRollbackImage: "回到上一次的镜像",
+}
+
+// PlanChangeLabel 改动类型的叫法；没登记的写「改动」
+func PlanChangeLabel(kind string) string {
+	if l, ok := planChangeLabels[kind]; ok {
+		return l
+	}
+	return "改动"
+}
+
 // PlanTargetKinds 能改的对象类型（与 Agent 的写动作同一份；DaemonSet 不能 scale，见 command.CheckTargetKind）
 var PlanTargetKinds = command.WorkloadKinds
 

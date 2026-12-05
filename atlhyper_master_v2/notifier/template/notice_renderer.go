@@ -32,7 +32,7 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	if subject == "" {
 		subject = n.Title
 	}
-	// 标题里的主体与告警同一种说法（类型 命名空间/名字）；正文的「主体」一栏仍写原样
+	// 主体与方案改的对象写成与告警同一种说法（类型 命名空间/名字）
 	head := aiops.DescribeEntity(subject)
 	fields := []fieldView{{"变化", NoticeKindText(n.Kind)}}
 	add := func(label, value string) {
@@ -40,10 +40,10 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 			fields = append(fields, fieldView{label, escape(value)})
 		}
 	}
-	add("主体", subject)
+	add("主体", head)
 	add("留言", n.Detail(alert.NoticeDetailNote))
 	add("方案", n.Detail(alert.NoticeDetailPlanTitle))
-	add("对象", n.Detail(alert.NoticeDetailPlanTarget))
+	add("对象", aiops.DescribeEntity(n.Detail(alert.NoticeDetailPlanTarget)))
 	add("时间", r.formatTime(n.CreatedAt))
 
 	view := messageView{

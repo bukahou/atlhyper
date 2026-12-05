@@ -135,7 +135,7 @@ func TestNoticeAfterIncidentResolved(t *testing.T) {
 		alert.NoticeDetailActor: "Alice", alert.NoticeDetailTo: "Bob", alert.NoticeDetailNote: "我去开会"}})
 	h.advance(time.Second)
 	messages := h.wantSent(4)
-	if !strings.Contains(messages[2].subject, "方案「调大内存」观察期满没达标，已改回原值") || !strings.Contains(messages[2].body, "shop/deployment/api") {
+	if !strings.Contains(messages[2].subject, "方案「调大内存」观察期满没达标，已改回原值") || !strings.Contains(messages[2].body, "*对象:* Deployment shop/api") {
 		t.Errorf("方案改回去的说明: %+v", messages[2])
 	}
 	if !strings.Contains(messages[3].subject, "Alice 把这起事件转交给 Bob") || !strings.Contains(messages[3].body, "我去开会") {

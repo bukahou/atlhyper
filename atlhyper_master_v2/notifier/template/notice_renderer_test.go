@@ -61,3 +61,28 @@ func TestRenderNoticeSlack(t *testing.T) {
 		t.Errorf("消息: %s\n%s", msg.Subject, msg.Body)
 	}
 }
+
+// 说明类消息正文里的主体与方案改的对象写成「类型 命名空间/名字」，不出实体键
+func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
+	r, err := NewAlertRenderer("", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &alert.Notice{Kind: aiops.ActivityPlanRolledBack, IncidentID: "inc-1", ClusterID: "prod", Subject: "shop/deployment/api",
+		Details: map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanTarget: "shop/statefulset/db"},
+		CreatedAt: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)}
+	msg, err := r.RenderNotice(database.NotifyReceiverEmail, n, n.CreatedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"主体: Deployment shop/api", "对象: StatefulSet shop/db"} {
+		if !strings.Contains(msg.Body, want) {
+			t.Errorf("缺少 %q：\n%s", want, msg.Body)
+		}
+	}
+	for _, key := range []string{"shop/deployment/api", "shop/statefulset/db"} {
+		if strings.Contains(msg.Body, key) {
+			t.Errorf("正文里还有实体键 %q：\n%s", key, msg.Body)
+		}
+	}
+}

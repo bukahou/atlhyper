@@ -65,7 +65,7 @@ func TestRender_SingleSlack(t *testing.T) {
 		t.Errorf("Slack 消息格式应为 markdown，实际 %q", msg.Format)
 	}
 	assertContains(t, msg.Body,
-		"*变化:* 触发", "*主体:* shop/deployment/api", "*根因实体:* shop/pod/api-7d9f", "*成员数:* 3",
+		"*变化:* 触发", "*主体:* Deployment shop/api", "*根因实体:* Pod shop/api-7d9f", "*成员数:* 3",
 		"*峰值风险:* 72", "*持续时间:* 1 小时 5 分钟", "*复发次数:* 2",
 		"<https://atlhyper.example.com/incidents/inc-123|查看事件详情>")
 }
@@ -78,11 +78,46 @@ func TestRender_SingleEmail(t *testing.T) {
 	if msg.Format != "text" {
 		t.Errorf("邮件格式应为 text，实际 %q", msg.Format)
 	}
-	assertContains(t, msg.Body, "变化: 升级", "主体: shop/deployment/api", "峰值风险: 72",
+	assertContains(t, msg.Body, "变化: 升级", "主体: Deployment shop/api", "峰值风险: 72",
 		"事件详情: https://atlhyper.example.com/incidents/inc-123")
 	if strings.Contains(msg.Body, "*") || strings.Contains(msg.Body, "<https") {
 		t.Errorf("邮件正文不应带 Slack 标记：\n%s", msg.Body)
 	}
+}
+
+// 正文里的主体、根因实体、影响范围与标题同一种说法（类型 命名空间/名字），不出实体键；不是实体键的（域名）原样
+func TestRender_BodyEntitiesDescribed(t *testing.T) {
+	item := incidentItem(alert.KindFiring)
+	item.Impacted = []string{"shop/service/api", "_cluster/node/n1"}
+	single, err := mustRenderer(t, "").Render("email", []Item{item}, renderNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, single.Body, "主体: Deployment shop/api", "根因实体: Pod shop/api-7d9f", "影响范围: 2 个对象：服务 shop/api、节点 n1")
+
+	group, err := mustRenderer(t, "").Render("slack", []Item{item, heartbeatItem()}, renderNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, group.Body, "根因实体: Pod shop/api-7d9f")
+	for _, msg := range []string{single.Body, group.Body} {
+		for _, key := range []string{"shop/deployment/api", "shop/pod/api-7d9f", "shop/service/api", "_cluster"} {
+			if strings.Contains(msg, key) {
+				t.Errorf("正文里还有实体键 %q：\n%s", key, msg)
+			}
+		}
+	}
+
+	probe := Item{Kind: alert.KindFiring, Alert: alert.Alert{
+		Fingerprint: "probe:api.example.com", Source: alert.SourceProbe, ClusterID: "prod", Severity: alert.SeverityHigh,
+		Status: alert.StatusFiring, Title: "api.example.com 打不开", StartsAt: renderNow.Add(-time.Minute),
+		Labels: map[string]string{alert.LabelSubject: "api.example.com", alert.LabelSubjectType: "domain"},
+	}}
+	msg, err := mustRenderer(t, "").Render("email", []Item{probe}, renderNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, msg.Body, "主体: api.example.com")
 }
 
 func TestRender_KindTexts(t *testing.T) {
