@@ -211,7 +211,11 @@ export interface IncidentDetail extends Omit<Incident, "root" | "impacted">, Inc
   impacted: IncidentDetailGrouping["impacted"];
   entities: IncidentEntity[];
   timeline: IncidentTimeline[];
+  /** 告警条件开的事件：条件盯的对象（调用别人出的错，被调的路径按权限由后端裁）；不是条件开的为 null。旧版主控不给 */
+  conditionTarget?: ConditionTargetView | null;
 }
+
+export type ConditionTargetView = import("@/types/api.gen").components["schemas"]["ConditionTargetView"];
 
 export interface IncidentEntity {
   incidentId: string;

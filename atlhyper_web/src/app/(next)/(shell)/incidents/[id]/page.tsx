@@ -9,6 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
 import { headlineSentence, impactItems, verdictMetaParts } from "@/lib/incident/view-format";
+import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { Btn, Pill, Tag } from "@/ui/primitives/basic";
@@ -87,6 +88,13 @@ export default function IncidentDetailPage() {
           <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>
         </div>
       )}
+      {x.conditionTarget?.kind === "error_group" && (
+        <div className="owner-bar c12">
+          <Icon name="err" />
+          <span className="grow">{watchingText(x.conditionTarget, s)}</span>
+          <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>
+        </div>
+      )}
       {x.source === "detector" && x.detector && (
         <div className="owner-bar c12">
           <Icon name="bell" />
@@ -110,4 +118,13 @@ export default function IncidentDetailPage() {
       <IncidentTimelineCard detail={x} />
     </main>
   );
+}
+
+/** 条件盯的那一种错误写成一句（类型 · 出错的操作；调用别人出的错且没有权限看路径时写「调用别人出的错」） */
+function watchingText(target: ConditionTargetView, s: { watching: string; watchingCallHidden: string; watchingUnknownError: string }): string {
+  const g = target.errorGroup;
+  if (!g) return fill(s.watchingUnknownError, { fingerprint: target.name });
+  const op = g.operationHidden ? s.watchingCallHidden : g.operation;
+  const what = [g.type, op].filter(Boolean).join(" · ") || target.name;
+  return fill(s.watching, { what, service: [g.namespace, g.service].filter(Boolean).join("/") });
 }
