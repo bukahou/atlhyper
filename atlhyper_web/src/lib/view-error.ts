@@ -15,6 +15,7 @@ const VIEW_ERROR_CODES = [
   "target_busy",
   "argo_managed",
   "hpa_managed",
+  "target_missing",
   "postmortem_state",
   "drafting",
   "internal",

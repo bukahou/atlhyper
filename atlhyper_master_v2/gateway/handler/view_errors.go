@@ -22,6 +22,8 @@ const (
 	CodeArgoManaged ViewErrorCode = "argo_managed"
 	// CodeHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 改回，要改 HPA 的最少 / 最多副本数
 	CodeHPAManaged ViewErrorCode = "hpa_managed"
+	// CodeTargetMissing 批准时集群最新快照里找不到改动的对象或容器：没有执行，方案留在待批准
+	CodeTargetMissing ViewErrorCode = "target_missing"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
 	// CodeDrafting 这起事件的复盘正在起草

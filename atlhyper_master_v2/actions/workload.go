@@ -1,11 +1,18 @@
 package actions
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
 
 	"AtlHyper/model_v3/cluster"
+)
+
+// 回到上一次的镜像定不出镜像的两种原因（建方案与交报告时的核对按 errors.Is 认）
+var (
+	errRollbackNotFirst  = errors.New("只能回滚第一个容器（版本历史里只记了它的镜像）")
+	errRollbackNoHistory = errors.New("名下的 ReplicaSet 里没有别的镜像")
 )
 
 // workload 方案改的对象在快照里的样子：三种工作负载统一成同一组口径（改前的值、现在的值、达标判断都按它）
@@ -81,7 +88,7 @@ func previousImage(snap *cluster.ClusterSnapshot, ns, name, container string) (s
 		return "", fmt.Errorf("快照里没有 Deployment %s/%s", ns, name)
 	}
 	if len(w.template.Containers) == 0 || w.template.Containers[0].Name != container {
-		return "", fmt.Errorf("只能回滚第一个容器（版本历史里只记了它的镜像），收到 %q", container)
+		return "", fmt.Errorf("%w，收到 %q", errRollbackNotFirst, container)
 	}
 	current := w.template.Containers[0].Image
 	type version struct {
@@ -104,5 +111,5 @@ func previousImage(snap *cluster.ClusterSnapshot, ns, name, container string) (s
 			return v.image, nil
 		}
 	}
-	return "", fmt.Errorf("名下的 ReplicaSet 里没有别的镜像（现在是 %s）", current)
+	return "", fmt.Errorf("%w（现在是 %s）", errRollbackNoHistory, current)
 }

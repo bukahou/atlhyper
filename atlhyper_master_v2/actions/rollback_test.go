@@ -1,11 +1,16 @@
 package actions
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/common/logger"
 	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
@@ -60,5 +65,56 @@ func TestPlan_RollbackImage(t *testing.T) {
 	given.Image = "evil:latest"
 	if err := given.Validate(); err == nil {
 		t.Error("回滚的镜像由历史定，请求里给了要拒绝")
+	}
+}
+
+// logLines 把 JSON 日志按行解开，只留 msg 等于 msg 的
+func logLines(buf *bytes.Buffer, msg string) []map[string]any {
+	var out []map[string]any
+	for _, l := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		var m map[string]any
+		if json.Unmarshal([]byte(l), &m) == nil && m["msg"] == msg {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	logger.Init(logger.Config{Format: "json", Output: &buf})
+	t.Cleanup(func() { logger.Init(logger.Config{}) })
+	return &buf
+}
+
+// 一份报告里有一条建不出方案（回到上一次的镜像写成第二个容器 exporter）：只跳过这一条并记日志，同一份报告里别的照建
+func TestPlan_ProposeFromReportSkipsUnbuildable(t *testing.T) {
+	buf := captureLogs(t)
+	ctx := context.Background()
+	h := newHarness(t)
+	snap := targetSnap()
+	snap.ReplicaSets = []cluster.ReplicaSet{rs("db-1", "1", "postgres:15"), rs("db-2", "2", "postgres:16")}
+	h.setSnap(snap)
+	back := rollback()
+	back.Container = "exporter"
+	if err := h.svc.ProposeFromReport(ctx, "c1", "inc-1", 7, []model.InvestigationProposal{
+		{Title: "回滚 exporter", Change: back},
+		{Title: "重启 db", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "db")}},
+	}); err != nil {
+		t.Fatalf("一条建不出不影响整份报告：%v", err)
+	}
+	list, err := h.svc.List(ctx, "c1", "inc-1")
+	if err != nil || len(list) != 1 || list[0].Change.Kind != model.ChangeRestart || list[0].Title != "重启 db" {
+		t.Fatalf("回滚 exporter 跳过、重启 db 照建：%+v %v", list, err)
+	}
+	lines := logLines(buf, "分析建议没能建成方案，跳过这一条")
+	if len(lines) != 1 {
+		t.Fatalf("跳过的那条记一笔日志：%s", buf.String())
+	}
+	m := lines[0]
+	if m["incident"] != "inc-1" || m["title"] != "回滚 exporter" || m["kind"] != model.ChangeRollbackImage || m["target"] != "data/deployment/db" ||
+		!strings.Contains(fmt.Sprint(m["err"]), "只能回滚第一个容器") {
+		t.Errorf("日志带事件、标题、改动类型、对象与原因：%v", m)
 	}
 }

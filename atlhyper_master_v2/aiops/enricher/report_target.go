@@ -1,6 +1,7 @@
 // atlhyper_master_v2/aiops/enricher/report_target.go
 // 交报告时改动的对象与容器对照集群最新快照（由方案模块核对，与建方案、执行看的是同一份快照）：
 // 名字合法但集群里没有时退回，说明里写清交上来的值与集群里实际有的（容器名、同类的对象名），让模型改一次就能交上；
+// 回到上一次的镜像定不出镜像（不是第一个容器、名下没有别的镜像）时也退回，不等到建方案时才跳过；
 // 核对不了（没有快照、这一类这一轮没采到、快照读不到）时放行并记日志
 package enricher
 
@@ -63,6 +64,16 @@ func (t reportTargets) withTargetIssues(clusterID, prefix string, c *model.PlanC
 	case check.ContainerMissing:
 		return append(issues, toolkit.ParamIssue{Field: prefix + ".container", Category: toolkit.IssueInvalidValue, Section: SectionChange,
 			Value: toolkit.ClipValue(c.Container), Detail: describeContainerMissing(object, c.Container, check.Containers)})
+	case check.Rollback == model.TargetRollbackNotFirst && len(check.Containers) > 0:
+		return append(issues, toolkit.ParamIssue{Field: prefix + ".container", Category: toolkit.IssueInvalidValue, Section: SectionChange,
+			Value: toolkit.ClipValue(c.Container), Detail: fmt.Sprintf(
+				"写成 %q：回到上一次的镜像只能回滚第一个容器（版本历史里只记了它的镜像），%s 的第一个容器是 %s；别的容器回不到上一次的镜像，换别的改动或不写 change",
+				toolkit.ClipValue(c.Container), object, check.Containers[0])})
+	case check.Rollback == model.TargetRollbackNoHistory:
+		return append(issues, toolkit.ParamIssue{Field: prefix + ".kind", Category: toolkit.IssueInvalidValue, Section: SectionChange,
+			Value: c.Kind, Detail: fmt.Sprintf(
+				"%s 名下的 ReplicaSet 里没有别的镜像（现在是 %s），回不到上一次的镜像；换别的改动或不写 change",
+				object, toolkit.ClipValue(check.CurrentImage))})
 	}
 	return issues
 }

@@ -19,12 +19,13 @@ import (
 
 // Planner 方案的对外入口（网关与分析模块只认它）
 type Planner interface {
-	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格的跳过并记日志
+	// ProposeFromReport 把分析报告里带类型化改动的建议建成待批准的方案；改动不合格或建不出的（如回到上一次的镜像定不出镜像）
+	// 只跳过那一条并记日志，别的照建
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论（reportID）：更早报告里还待批准的方案作废（superseded）；已批准的不动
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
-	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy）。
-	// 返回的方案里「执行中」那一步带着下发的指令编号
+	// Approve 批准并执行（同一对象上已有方案在执行或观察时返回 model.ErrPlanTargetBusy；集群最新快照里找不到改动的对象或容器时
+	// 返回 model.ErrPlanTargetMissing，核对不了时照旧执行）。返回的方案里「执行中」那一步带着下发的指令编号
 	Approve(ctx context.Context, id string, actor model.PlanActor) (*model.ActionPlan, error)
 	// Keep 只要方案，不执行
 	Keep(ctx context.Context, id, actor string) (*model.ActionPlan, error)
@@ -33,7 +34,8 @@ type Planner interface {
 	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
 	// 3 档且在白名单里时不等批准直接抓）
 	ProposeProfile(ctx context.Context, clusterID, incidentID string, change model.PlanChange, reason model.Phrase) (*model.ActionPlan, error)
-	// CheckTarget 改动的对象与容器在不在这个集群的最新快照里（交报告时核对）；核对不了时 Skipped 不为空，快照读不到时返回错误
+	// CheckTarget 改动的对象与容器在不在这个集群的最新快照里、回到上一次的镜像定不定得出镜像（交报告时核对）；
+	// 核对不了时 Skipped 不为空，快照读不到时返回错误
 	CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)

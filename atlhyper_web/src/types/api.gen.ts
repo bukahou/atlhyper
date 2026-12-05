@@ -3397,7 +3397,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -4775,7 +4775,7 @@ export interface components {
             /** @description 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的 */
             reversible: boolean;
             /**
-             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）、只读不改任何东西（read_only，抓剖析）；能改回去或不是待批准时为空串
+             * @description 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing；批准时还找不到就 409 target_missing、不执行）、只读不改任何东西（read_only，抓剖析）；能改回去或不是待批准时为空串
              * @enum {string}
              */
             irreversibleReason: "" | "restart" | "unset_before" | "target_missing" | "read_only";
@@ -9200,7 +9200,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed） */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed），或集群最新快照里找不到改动的对象或容器、没有执行（target_missing：与交报告时同一套核对；这一类工作负载这一轮没采到、集群还没有快照时核对不了，照旧执行）；方案都留在待批准 */
             409: {
                 headers: {
                     [name: string]: unknown;

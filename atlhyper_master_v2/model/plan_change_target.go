@@ -8,6 +8,12 @@ const (
 	TargetCheckNotCollected = "not_collected" // 这一类工作负载这一轮没采到（列表是沿用上一轮的或空的）
 )
 
+// 回到上一次的镜像定不出镜像的原因（ChangeTargetCheck.Rollback）
+const (
+	TargetRollbackNotFirst  = "not_first_container" // 要回滚的不是第一个容器（版本历史里只记了第一个容器的镜像）
+	TargetRollbackNoHistory = "no_history"          // 名下的 ReplicaSet 里没有与现在不同的镜像
+)
+
 // ChangeTargetCheck 改动的对象与容器对照集群最新快照的结果
 type ChangeTargetCheck struct {
 	// Skipped 没核对的原因（TargetCheck*）；核对了为空串
@@ -22,6 +28,11 @@ type ChangeTargetCheck struct {
 	SameNameKinds []string
 	// Siblings 对象不在时：同一命名空间里这一类的对象名（按名字排）
 	Siblings []string
+	// Rollback 回到上一次的镜像：对象与容器都在、却定不出镜像的原因（TargetRollback*）；定得出、不是回滚、
+	// 或 ReplicaSet 这一轮没采到而判不了有没有别的镜像时为空串。不算进 Missing
+	Rollback string
+	// CurrentImage Rollback 为 no_history 时第一个容器现在的镜像
+	CurrentImage string
 }
 
 // Missing 核对了且对象或容器不在

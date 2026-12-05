@@ -152,7 +152,9 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			Title: p.Title, Rationale: p.Rationale, Change: *p.Change}
 		created, err := s.create(ctx, plan)
 		if err != nil {
-			return err
+			// 只跳过这一条（如回到上一次的镜像定不出镜像），同一份报告里别的建议照建
+			log.Warn("分析建议没能建成方案，跳过这一条", "incident", incidentID, "title", p.Title, "kind", p.Change.Kind, "target", p.Change.EntityKey(), "err", err)
+			continue
 		}
 		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）
 		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
@@ -203,13 +205,20 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	if err != nil {
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
-		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) && !errors.Is(err, model.ErrPlanArgoManaged) && !errors.Is(err, model.ErrPlanHPAManaged) {
+		if !isApproveConflict(err) {
 			entry.StatusCode = 500
 		}
 	}
 	if aerr := s.audit.Create(context.WithoutCancel(ctx), entry); aerr != nil {
 		log.Error("写自己执行的审计失败", "plan", plan.ID, "err", aerr)
 	}
+}
+
+// approveConflicts 批准被拦下、方案留在待批准的几种原因（网关回 409；自己执行时审计记 409，不当成执行失败）
+var approveConflicts = []error{model.ErrPlanTargetBusy, model.ErrPlanState, model.ErrPlanArgoManaged, model.ErrPlanHPAManaged, model.ErrPlanTargetMissing}
+
+func isApproveConflict(err error) bool {
+	return slices.ContainsFunc(approveConflicts, func(target error) bool { return errors.Is(err, target) })
 }
 
 // ProposeChange 按给定的改动建一个待批准的方案（容量页等不来自事件分析的入口）。
@@ -335,6 +344,13 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	snap, err := s.snaps.GetSnapshot(row.ClusterID)
 	if err != nil {
 		return nil, fmt.Errorf("读快照: %w", err)
+	}
+	// 与交报告时同一套核对：对象或容器不在时不执行；没有快照、这一类这一轮没采到时核对不了，照旧执行
+	switch check := TargetInSnapshot(snap, plan.Change); {
+	case check.Missing():
+		return nil, model.ErrPlanTargetMissing
+	case check.Skipped != "":
+		log.Info("批准时没核对改动的对象与容器", "plan", id, "target", row.TargetKey, "reason", check.Skipped)
 	}
 	if a := argoOf(snap, plan.Change); a != nil && a.Blocked {
 		return nil, model.ErrPlanArgoManaged
