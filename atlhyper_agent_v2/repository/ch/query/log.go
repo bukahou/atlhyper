@@ -136,7 +136,7 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		args = append(args, opts.Namespace)
 	}
 	if opts.Level != "" {
-		// 级别按类别展开（选「错误」= ERROR 与 SEVERE），与各处的错误计数同一张表
+		// 级别按类别展开（选「错误」= ERROR、SEVERE 与 FATAL），与各处的错误计数同一张表
 		sevs := log.SeveritiesOf(opts.Level)
 		conditions = append(conditions, "SeverityText IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(sevs)), ", ")+")")
 		for _, s := range sevs {

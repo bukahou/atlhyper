@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
@@ -30,12 +31,26 @@ func (q *ServicesQuery) GetServiceMap(ctx context.Context, clusterID string, win
 			risks[r.EntityKey] = r
 		}
 	}
-	m := serviceMap(snap, risks)
+	m := serviceMap(snap, risks, q.entryJudge(ctx, clusterID, snap))
 	markIncidentPath(m, activeIncidentRoots(ctx, q.aiopsEngine, clusterID).byNode(snap, m))
 	return m, nil
 }
 
-func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk) *model.ServiceMapView {
+// entryJudge 入口节点按 SLO 目标判状态用（快照里最近 5 分钟的入口数据 + 集群的 SLO 目标）；目标没读到时为 nil（入口一律未知）
+func (q *ServicesQuery) entryJudge(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot) *sloview.EntryJudge {
+	if q.sloTargets == nil || snap.OTel == nil {
+		return nil
+	}
+	targets, err := q.sloTargets.GetSLOTargets(ctx, clusterID)
+	if err != nil {
+		servicesLog.Warn("读 SLO 目标失败，依赖图入口的状态写未知", "cluster", clusterID, "err", err)
+		return nil
+	}
+	return sloview.NewEntryJudge(snap.OTel.SLOIngress, targets)
+}
+
+// serviceMap judge 为 nil 时入口的状态都是未知
+func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRisk, judge *sloview.EntryJudge) *model.ServiceMapView {
 	topo := snap.OTel.APMTopology
 	out := &model.ServiceMapView{Nodes: []model.ServiceMapNode{}, Edges: []model.ServiceMapEdge{}, Hosts: []model.ServiceMapHost{}}
 	apmByID := map[string]int{}
@@ -71,8 +86,10 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 	}
 	edgeTier := map[string]bool{}
 	entries := map[string]bool{}
-	linked := map[string]bool{} // 入口 → 节点，去重（同一个服务的几个 K8s Service 都在路由里时）
+	entryBackends := map[string][]string{} // 入口 → 路由里它的全部后端（判状态用，不只拓扑里有的）
+	linked := map[string]bool{}            // 入口 → 节点，去重（同一个服务的几个 K8s Service 都在路由里时）
 	for _, route := range snap.EntryRoutes() {
+		entryBackends[route.Host] = append(entryBackends[route.Host], route.Backends...)
 		for _, backend := range route.Backends {
 			for _, target := range topoTargets(backend) {
 				if linked[route.Host+"→"+target] {
@@ -82,12 +99,17 @@ func serviceMap(snap *cluster.ClusterSnapshot, risks map[string]*aiops.EntityRis
 				entryID := "entry:" + route.Host
 				if !entries[entryID] {
 					entries[entryID] = true
-					out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host,
-						Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, NodeNames: []string{}})
+					out.Nodes = append(out.Nodes, model.ServiceMapNode{ID: entryID, Kind: "entry", Tier: model.MapTierEntry, Name: route.Host, NodeNames: []string{}})
 				}
 				edgeTier[target] = true
 				out.Edges = append(out.Edges, model.ServiceMapEdge{Source: entryID, Target: target, Tone: model.ToneOK})
 			}
+		}
+	}
+
+	for i := range out.Nodes {
+		if n := &out.Nodes[i]; n.Kind == "entry" {
+			n.Status = entryStatus(judge.Status(n.Name, entryBackends[n.Name]))
 		}
 	}
 
@@ -202,6 +224,19 @@ func mapHosts(nodes []model.ServiceMapNode) []model.ServiceMapHost {
 		return out[i].Node < out[j].Node
 	})
 	return out
+}
+
+// entryStatus 入口按 SLO 目标判出的状态（sloview.EntryJudge）→ 界面状态
+func entryStatus(sloStatus string) model.ViewStatus {
+	switch model_v3.HealthStatus(sloStatus) {
+	case model_v3.HealthStatusCritical:
+		return model.ViewStatus{Tone: model.ToneCrit, Code: model.EntryErrorsOverTarget}
+	case model_v3.HealthStatusWarning:
+		return model.ViewStatus{Tone: model.ToneWarn, Code: model.EntrySlowOverTarget}
+	case model_v3.HealthStatusHealthy:
+		return model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}
+	}
+	return model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}
 }
 
 // healthStatus 拓扑里数据库节点的健康（Agent 按成功率给）→ 界面状态

@@ -21,6 +21,9 @@ type Capacity interface {
 	// ForecastDetail 没有这一项时返回 model.ErrCapacityNotFound
 	ForecastDetail(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error)
 	Rightsizing(ctx context.Context, clusterID string) (*model.CapacityRightsizing, error)
+	// RefreshForecast 手动重算一项预测（只改写这一项），返回重算后的详情；没有这一项时返回 model.ErrCapacityNotFound，
+	// 经 Agent 取数失败时返回 agentquery 的错误（model.ErrClusterOffline、*agentquery.AgentError 等）
+	RefreshForecast(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error)
 	// ProposePlan 按这个工作负载的建议建一个待批准的方案；没有建议返回 model.ErrCapacityNotFound，
 	// 不能生成方案的对象类型返回 model.ErrCapacityNotPlanable
 	ProposePlan(ctx context.Context, clusterID string, w model.CapacityWorkload, actor string) (*model.ActionPlan, error)

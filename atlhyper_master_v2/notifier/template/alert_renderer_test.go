@@ -58,8 +58,8 @@ func TestRender_SingleSlack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.Subject != "[prod] 高 · shop/deployment/api · 风险持续偏高，已升级为事件" {
-		t.Errorf("标题应为「[集群] 严重度 · 主体 · 摘要」，实际 %q", msg.Subject)
+	if msg.Subject != "[prod] 高 · Deployment shop/api · 风险持续偏高，已升级为事件" {
+		t.Errorf("标题应为「[集群] 严重度 · 类型 命名空间/名字 · 摘要」（与页面同一种说法），实际 %q", msg.Subject)
 	}
 	if msg.Format != "markdown" {
 		t.Errorf("Slack 消息格式应为 markdown，实际 %q", msg.Format)
@@ -139,7 +139,7 @@ func TestRender_Group(t *testing.T) {
 		if msg.Subject != "[prod] 3 条告警（最高严重）" {
 			t.Errorf("%s：分组标题应为「[集群] N 条告警（最高严重度）」，实际 %q", receiverType, msg.Subject)
 		}
-		assertContains(t, msg.Body, "shop/deployment/api", "shop/statefulset/db", "Agent 离线", "触发", "恢复", "1 小时")
+		assertContains(t, msg.Body, "Deployment shop/api", "StatefulSet shop/db", "Agent 离线", "触发", "恢复", "1 小时")
 	}
 }
 

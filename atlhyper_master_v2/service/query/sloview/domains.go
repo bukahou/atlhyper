@@ -363,12 +363,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 		serviceKeyGroups[mapping.ServiceKey] = append(serviceKeyGroups[mapping.ServiceKey], mapping)
 	}
 
-	// 汇总变量
-	var totalRequests, errorRequests int64
-	var totalRPS float64
-	var weightedP95Sum, weightedP99Sum float64
-	var domainItems []slomodel.IngressSLO // 域名下各服务的数：分位数按它们的延迟桶相加后取
-	serviceCount := 0
+	var domainItems []slomodel.IngressSLO // 域名下各服务的数：合起来是域名的汇总（mergeIngress）
 
 	for serviceKey, groupMappings := range serviceKeyGroups {
 		primaryMapping := groupMappings[0]
@@ -409,14 +404,7 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 				serviceSLO.Budget = buildBudget(otel, serviceKey, serviceSLO.Current, t)
 			}
 
-			// 汇总
-			totalRequests += ing.TotalRequests
-			errorRequests += ing.TotalErrors
-			totalRPS += ing.RPS
-			weightedP95Sum += ing.P95Ms * float64(ing.TotalRequests)
-			weightedP99Sum += ing.P99Ms * float64(ing.TotalRequests)
 			domainItems = append(domainItems, ing)
-			serviceCount++
 		}
 
 		resp.Services = append(resp.Services, serviceSLO)
@@ -436,23 +424,8 @@ func (v view) buildDomainSLOV2(ctx context.Context, clusterID, domain, timeRange
 
 	// 域名级别汇总：这段时间没有请求时没有现状数据（可用性不是 0），预算没有消耗
 	resp.ErrorBudgetRemaining = noRequestsBudget
-	if serviceCount > 0 && totalRequests > 0 {
-		// 各服务的延迟桶相加后取分位；桶边界不一样（相加不了）时退回按请求量加权（只是近似）
-		p95, p99 := int(weightedP95Sum/float64(totalRequests)), int(weightedP99Sum/float64(totalRequests))
-		if q, ok := slomodel.MergedPercentiles(domainItems, 0.95, 0.99); ok {
-			p95, p99 = int(q[0]), int(q[1])
-		}
-		resp.Summary = &model.SLOMetrics{
-			Availability:   slo.CalculateAvailability(totalRequests, errorRequests),
-			P95Latency:     p95,
-			P99Latency:     p99,
-			ErrorRate:      slo.CalculateErrorRate(totalRequests, errorRequests),
-			RequestsPerSec: totalRPS,
-			TotalRequests:  totalRequests,
-		}
-
-		resp.Summary.GoodRequests = totalRequests - errorRequests
-		resp.Summary.BadRequests = errorRequests
+	if summary := mergeIngress(domainItems); summary != nil {
+		resp.Summary = summary
 		resp.ErrorBudgetRemaining = slo.CalculateErrorBudget(resp.Summary.TotalRequests, resp.Summary.BadRequests, resp.Target.Availability).RemainingPct
 
 		// 域名可能有多个后端服务：燃烧率取请求最多的那个有数据的服务（按请求数、再按名字排，结果固定；

@@ -222,7 +222,7 @@ export const incidentsJa: typeof incidentsZh = {
     empty: "まだ下書きがありません。AtlHyper に下書きさせるか、自分で書けます。",
     skippedNote: "今回はポストモーテム不要としました。",
     times: { detect: "検知", notify: "通知", ack: "対応開始", recover: "回復" },
-    timesHint: { detect: "最初の異常 → 起票", notify: "起票 → 最初の通知送信", ack: "通知 → 担当者が決まる", recover: "起票 → 回復" },
+    timesHint: { detect: "最初の異常 → 起票", notify: "起票 → 最初の通知送信", ack: "通知 → 担当者が決まる（担当者なしの場合：誰かがプランを承認）", recover: "起票 → 回復" },
     unknown: "—",
     sections: { summary: "何が起きたか", impact: "影響", rootCause: "根本原因", recovery: "どう回復したか", improvements: "改善できること" },
     actionItems: "今後の対応",

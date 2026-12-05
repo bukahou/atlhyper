@@ -1,9 +1,9 @@
 /**
- * 容量页的取数与「生成方案」。结果几小时才算一次，页面慢档刷新；有从这里生成的方案在执行或观察时快档刷新。
+ * 容量页的取数、「重算」一项与「生成方案」。结果几小时才算一次，页面慢档刷新；有从这里生成的方案在执行或观察时快档刷新。
  * 要 metrics.read —— 有没有由调用方传进来；没有时页面用演示数据（不经过这里）。
  */
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
-import { getCapacityForecast, getCapacityRightsizing, listCapacityForecasts, proposeCapacityPlan, type CapacityRightsizing, type CapacityWorkload } from "@/api/capacity";
+import { getCapacityForecast, getCapacityRightsizing, listCapacityForecasts, proposeCapacityPlan, refreshCapacityForecast, type CapacityRightsizing, type CapacityWorkload } from "@/api/capacity";
 import { capacityKeys, planKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -44,6 +44,16 @@ export function proposeCapacityPlanMutation(clusterId: string) {
     mutationFn: (w: CapacityWorkload) => proposeCapacityPlan(clusterId, w),
     onSuccess: async (_plan, _w, _r, context) => {
       await Promise.all([context.client.invalidateQueries({ queryKey: capacityKeys.all }), context.client.invalidateQueries({ queryKey: planKeys.all })]);
+    },
+  });
+}
+
+/** 手动重算一项预测；成功后重取容量（列表与这一项的详情） */
+export function refreshCapacityForecastMutation(clusterId: string) {
+  return mutationOptions({
+    mutationFn: (key: string) => refreshCapacityForecast(clusterId, key),
+    onSuccess: async (_detail, _key, _r, context) => {
+      await context.client.invalidateQueries({ queryKey: capacityKeys.all });
     },
   });
 }

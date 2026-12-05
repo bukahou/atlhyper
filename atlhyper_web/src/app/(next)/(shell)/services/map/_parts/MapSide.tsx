@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 依赖图右侧：选中的方块的数、谁调用它、它调用谁 · 时间花在哪；服务可以打开详情。
+ * 依赖图右侧：选中的方块的数、谁调用它、它调用谁 · 时间花在哪；服务可以打开详情。入口没有链路的数，写明它的状态按什么判（后端给）。
  * 调用关系是从已加载的这张图里挑出跟它相连的线（不另取数）。
  */
 import type { ServiceMapView } from "@/api/observe-services";
@@ -35,6 +35,7 @@ export function MapSide({ graph, selected }: { graph: ServiceMapView; selected: 
           <Tag tone={n.status.code === "ok" ? "" : tone}>{s.status[n.status.code] ?? n.status.code}</Tag>
         </span>
       </div>
+      {n.kind === "entry" && <p className="sm mut2">{s.graph.side.entryNote}</p>}
       {n.kind !== "entry" && (
         <Kv
           rows={[

@@ -90,7 +90,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 			t.Errorf("没有实体的照旧是 unknown：%+v", r.Status)
 		}
 	}
-	m := serviceMap(snap, risks)
+	m := serviceMap(snap, risks, nil)
 	for _, n := range m.Nodes {
 		if n.ID == "shop/gateway-dev" && n.Status.Code != model.ServiceAffected {
 			t.Errorf("依赖图节点同样：%+v", n.Status)
@@ -128,7 +128,7 @@ func TestServiceStatus_ByServiceRule(t *testing.T) {
 
 // 依赖图入口层：路由的后端是 K8s Service 名，按对应规则连到链路里的服务，它排在「网关与前端」层
 func TestServiceMap_EntryByServiceRule(t *testing.T) {
-	m := serviceMap(renamedSnap(), nil)
+	m := serviceMap(renamedSnap(), nil, nil)
 	entry, linked := false, false
 	for _, n := range m.Nodes {
 		if n.ID == "entry:api.example.com" {
@@ -168,7 +168,7 @@ func TestIncidentRoots_ByServiceRule(t *testing.T) {
 			t.Errorf("列表行标源头：%+v", r)
 		}
 	}
-	m := serviceMap(snap, nil)
+	m := serviceMap(snap, nil, nil)
 	markIncidentPath(m, byWorkload.byNode(snap, m))
 	for _, n := range m.Nodes {
 		if n.ID == "shop/gateway-dev" && n.IncidentID != "inc-1" {

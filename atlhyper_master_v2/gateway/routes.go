@@ -57,6 +57,7 @@ const (
 	pLogsRead             = middleware.PermLogsRead
 	pTracesRead           = middleware.PermTracesRead
 	pCodeRead             = middleware.PermCodeRead
+	pCapacityRefresh      = middleware.PermCapacityRefresh
 	pCommandsRead         = middleware.PermCommandsRead
 	pGitHubStatusRead     = middleware.PermGitHubStatusRead
 	pAIChat               = middleware.PermAIChat
@@ -334,6 +335,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts", capacityH.Forecasts)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/forecasts/{key}", capacityH.ForecastDetail)
 	r.route(mGet, pMetricsRead, "/api/v2/capacity/rightsizing", capacityH.Rightsizing)
+	r.route(mPost, pCapacityRefresh, "/api/v2/capacity/forecasts/{key}/refresh", capacityH.RefreshForecast)
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/capacity/rightsizing/{namespace}/{kind}/{name}/plan", "create", "action_plan", capacityH.ProposePlan)
 	r.route(mGet, pMetricsRead, "/api/v2/node-metrics/{name}/history", nodeMetricsH.History)
 	r.route(mGet, pMetricsRead, "/api/v2/observe/freshness", observeH.Freshness)

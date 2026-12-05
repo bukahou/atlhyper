@@ -2,6 +2,7 @@
 
 /**
  * 配置页签：服务的工作负载（后端按服务名对应规则认）的类型、副本、各容器的镜像与资源、配置来自哪些 ConfigMap、环境变量（字面值由后端按权限裁剪）；
+ * envFrom 整份引用的 Secret 只写一行名字（键名要能看 Secret 才给，后端不展开）；
  * 操作按钮（Deployment 的调副本 / 重启 / 换镜像）复用资源抽屉的弹窗。
  */
 import type { ServiceDetailView } from "@/api/observe-services";
@@ -69,13 +70,21 @@ export function ServiceConfig({ detail }: { detail: ServiceDetailView }) {
       ),
     ]),
   );
+  const secretLines = w.containers.flatMap((ct) =>
+    ct.envFromSecrets.map((name) => ({ key: `${ct.name}/${name}`, text: fill(c.envFromSecret, { name }) + (w.containers.length > 1 ? ` · ${ct.name}` : "") })),
+  );
   return (
     <Card title={c.title} aside={<UiLink href={paths.resources(w.kind, { namespace: ns, name: w.name })}>{c.openResource} →</UiLink>} className="c12" pad>
       <Kv rows={rows} />
-      {envRows.length > 0 && (
+      {(envRows.length > 0 || secretLines.length > 0) && (
         <div style={{ marginTop: 14 }}>
           <h3 className="sm">{d.envs}</h3>
-          <Kv rows={envRows} />
+          {envRows.length > 0 && <Kv rows={envRows} />}
+          {secretLines.map((l) => (
+            <p key={l.key} className="sm mut2">
+              {l.text}
+            </p>
+          ))}
         </div>
       )}
       <div style={{ marginTop: 14 }}>

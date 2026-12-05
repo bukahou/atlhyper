@@ -32,6 +32,8 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	if subject == "" {
 		subject = n.Title
 	}
+	// 标题里的主体与告警同一种说法（类型 命名空间/名字）；正文的「主体」一栏仍写原样
+	head := aiops.DescribeEntity(subject)
 	fields := []fieldView{{"变化", NoticeKindText(n.Kind)}}
 	add := func(label, value string) {
 		if value != "" {
@@ -45,7 +47,7 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 	add("时间", r.formatTime(n.CreatedAt))
 
 	view := messageView{
-		Title: escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, subject, NoticeSentence(n))),
+		Title: escape(fmt.Sprintf("[%s] %s · %s", n.ClusterID, head, NoticeSentence(n))),
 		Items: []itemView{{Fields: fields, Link: r.incidentLinkByID(n.IncidentID)}},
 	}
 	var buf bytes.Buffer

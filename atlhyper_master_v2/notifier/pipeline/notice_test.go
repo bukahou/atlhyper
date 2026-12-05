@@ -62,7 +62,7 @@ func TestNoticeFollowsIncidentAlert(t *testing.T) {
 	h.notice(claimed("api", "Alice"))
 	h.advance(time.Second)
 	messages := h.wantSent(2)
-	if messages[1].receiverID != receiverID || !strings.Contains(messages[1].subject, "[prod] shop/deployment/api · Alice 认领了这起事件") ||
+	if messages[1].receiverID != receiverID || !strings.Contains(messages[1].subject, "[prod] Deployment shop/api · Alice 认领了这起事件") ||
 		!strings.Contains(messages[1].body, "认领") {
 		t.Errorf("认领的说明: %+v", messages[1])
 	}

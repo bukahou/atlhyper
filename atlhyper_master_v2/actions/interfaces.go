@@ -50,6 +50,24 @@ type IncidentReader interface {
 	GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error)
 }
 
+// EntityIncidentLister 与某个对象相关的事件，按开始时间从新到旧（database.AIOpsIncidentRepository 满足）
+type EntityIncidentLister interface {
+	ListByEntity(ctx context.Context, clusterID, entityKey string, since time.Time) ([]*database.AIOpsIncident, error)
+}
+
+// ReportLister 一起事件的调查报告（database.AIReportRepository 满足）
+type ReportLister interface {
+	ListByIncident(ctx context.Context, incidentID string) ([]*database.AIReport, error)
+}
+
+// IncidentRouting 调查给的方案挂哪起事件：Entities 找改动的对象自己的那起事件（没接上时一律挂调查所在的事件）；
+// Reports 认一份方案是哪起事件的调查给的 —— 新结论作废的是这起事件的调查更早给的方案，不论挂在哪起事件上
+// （没接上时只作废挂在这起事件上的）
+type IncidentRouting struct {
+	Entities EntityIncidentLister
+	Reports  ReportLister
+}
+
 // IncidentTimeline 方案的批准、执行与结果记进挂的那起事件的时间线（database.AIOpsIncidentRepository 满足）
 type IncidentTimeline interface {
 	AddTimeline(ctx context.Context, entry *database.AIOpsIncidentTimeline) error

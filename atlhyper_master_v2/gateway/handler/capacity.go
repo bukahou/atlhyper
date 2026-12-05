@@ -1,11 +1,14 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/agentquery"
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // CapacityHandler 基础设施 · 容量（S6）
@@ -62,6 +65,30 @@ func (h *CapacityHandler) ForecastDetail(w http.ResponseWriter, r *http.Request)
 		WriteError(w, http.StatusInternalServerError, "读容量预测失败")
 	default:
 		WriteJSON(w, http.StatusOK, out)
+	}
+}
+
+// RefreshForecast POST /api/v2/capacity/forecasts/{key}/refresh?cluster_id=：手动重算这一项（capacity.refresh，不记审计）
+func (h *CapacityHandler) RefreshForecast(w http.ResponseWriter, r *http.Request) {
+	clusterID, ok := h.ready(w, r)
+	if !ok {
+		return
+	}
+	out, err := h.svc.RefreshForecast(r.Context(), clusterID, r.PathValue("key"))
+	var agentErr *agentquery.AgentError
+	switch {
+	case err == nil:
+		WriteJSON(w, http.StatusOK, out)
+	case errors.Is(err, model.ErrCapacityNotFound):
+		WriteViewError(w, http.StatusNotFound, CodeNotFound, err.Error())
+	case errors.Is(err, model.ErrClusterOffline):
+		WriteViewError(w, http.StatusServiceUnavailable, CodeClusterOffline, "集群不在线")
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &agentErr) && agentErr.Code == command.CodeTimeout:
+		WriteViewError(w, http.StatusGatewayTimeout, CodeUpstreamTimeout, "等待 Agent 结果超时")
+	case errors.As(err, &agentErr):
+		WriteViewError(w, http.StatusBadGateway, CodeUpstreamUnavailable, "暂时取不到每天的最大用量")
+	default:
+		WriteError(w, http.StatusInternalServerError, "重算容量预测失败")
 	}
 }
 

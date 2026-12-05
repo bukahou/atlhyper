@@ -141,7 +141,7 @@ func TestBelowMinSeverityIsNotSent(t *testing.T) {
 	h.advance(groupWait)
 
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "shop/deployment/db") {
+	if !strings.Contains(messages[0].subject, "Deployment shop/db") {
 		t.Errorf("只有达到门槛的会发出: %+v", messages[0])
 	}
 	h.wantDeliveries("incident:api")

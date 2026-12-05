@@ -2,13 +2,21 @@
 
 /**
  * 选中那一项的预测图：每天的最大用量 + 照现在的涨法往后推（虚线）+ 可能的范围。数据（含往后推的每一天）由后端给。
+ * 「重算」按最新的数据重算这一项（capacity.refresh，1 级；后端只改这一项，同一集群一分钟内共用一次查询）。
  */
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { CapacityForecast, CapacityForecastDetail } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
+import { useCan } from "@/hooks/useCan";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { viewErrorCode } from "@/lib/view-error";
+import { refreshCapacityForecastMutation } from "@/queries/capacity";
 import { fill } from "@/ui/format/template";
 import { forecastLabel, forecastSub } from "@/ui/capacity/capacity-text";
 import { ForecastChart } from "@/ui/charts/ForecastChart";
-import { Skeleton } from "@/ui/primitives/basic";
+import { Btn, Skeleton } from "@/ui/primitives/basic";
+import { LockedAction } from "@/ui/states/Locked";
 
 /** loading：列表还没取到；pending：这一项的详情还在取；failed / detailFailed：列表 / 详情没取到 */
 export function ForecastChartCard({
@@ -29,6 +37,9 @@ export function ForecastChartCard({
   const { t } = useI18n();
   const s = t.ui.capacity;
   const c = s.chart;
+  const can = useCan();
+  const { clusterId } = useCurrentCluster();
+  const refresh = useMutation(refreshCapacityForecastMutation(clusterId));
   if (failed) {
     return (
       <section className="card cc c7">
@@ -63,6 +74,25 @@ export function ForecastChartCard({
           {Math.round(item.nowPct)}
           <small>{c.used}</small>
         </strong>
+      </div>
+      <div className="row">
+        {can("capacity.refresh") ? (
+          <Btn
+            small
+            title={c.refreshHint}
+            disabled={refresh.isPending}
+            onClick={() =>
+              refresh.mutate(item.key, {
+                onSuccess: () => toast(c.refreshed),
+                onError: (e) => toast.error(c.refreshFailed[viewErrorCode(e) ?? "other"] ?? c.refreshFailed.other),
+              })
+            }
+          >
+            {c.refresh}
+          </Btn>
+        ) : (
+          <LockedAction need="capacity.refresh">{c.refresh}</LockedAction>
+        )}
       </div>
       {pending ? (
         <div className="chart" style={{ height: 230 }}>

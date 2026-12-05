@@ -26,6 +26,12 @@ export async function getCapacityRightsizing(clusterId: string, signal?: AbortSi
   return (await get<CapacityRightsizing>("/api/v2/capacity/rightsizing", { cluster_id: clusterId }, signal)).data;
 }
 
+/** 手动重算一项预测（capacity.refresh）；经 Agent 取数，最多等 45 秒 */
+export async function refreshCapacityForecast(clusterId: string, key: string): Promise<CapacityForecastDetail> {
+  const path = `/api/v2/capacity/forecasts/${encodeURIComponent(key)}/refresh?cluster_id=${encodeURIComponent(clusterId)}`;
+  return (await post<CapacityForecastDetail>(path, undefined, undefined, 45_000)).data;
+}
+
 /** 按这个工作负载的建议生成待批准的方案（cluster_id 放查询参数，与其它接口一致） */
 export async function proposeCapacityPlan(clusterId: string, w: CapacityWorkload): Promise<ActionPlan> {
   const path = `/api/v2/capacity/rightsizing/${encodeURIComponent(w.namespace)}/${encodeURIComponent(w.kind.toLowerCase())}/${encodeURIComponent(w.name)}/plan?cluster_id=${encodeURIComponent(clusterId)}`;

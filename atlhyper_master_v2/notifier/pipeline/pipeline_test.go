@@ -26,7 +26,7 @@ func TestFiringIsSentAfterGroupWait(t *testing.T) {
 
 	h.advance(time.Second)
 	messages := h.wantSent(1)
-	if messages[0].receiverID != receiverID || !strings.Contains(messages[0].subject, "[prod] 高 · shop/deployment/api") ||
+	if messages[0].receiverID != receiverID || !strings.Contains(messages[0].subject, "[prod] 高 · Deployment shop/api") ||
 		!strings.Contains(messages[0].body, "触发") {
 		t.Errorf("消息不对: %+v", messages[0])
 	}
@@ -56,7 +56,7 @@ func TestGroupWaitMergesSameCluster(t *testing.T) {
 	h.advance(20 * time.Second) // 第一条满 30 秒：prod 组发出，带上晚到的那条
 	messages := h.wantSent(1)
 	if !strings.Contains(messages[0].subject, "[prod] 2 条告警（最高严重）") ||
-		!strings.Contains(messages[0].body, "shop/deployment/api") || !strings.Contains(messages[0].body, "shop/deployment/db") {
+		!strings.Contains(messages[0].body, "Deployment shop/api") || !strings.Contains(messages[0].body, "Deployment shop/db") {
 		t.Errorf("prod 的两条应合并成一条: %+v", messages[0])
 	}
 	apiBatch, dbBatch := h.deliveries("incident:api")[0].BatchID, h.deliveries("incident:db")[0].BatchID
@@ -66,7 +66,7 @@ func TestGroupWaitMergesSameCluster(t *testing.T) {
 
 	h.advance(10 * time.Second) // test 集群的那条自己满 30 秒
 	messages = h.wantSent(2)
-	if !strings.Contains(messages[1].subject, "[test] 低 · shop/deployment/web") {
+	if !strings.Contains(messages[1].subject, "[test] 低 · Deployment shop/web") {
 		t.Errorf("test 集群应单独发一条: %+v", messages[1])
 	}
 }

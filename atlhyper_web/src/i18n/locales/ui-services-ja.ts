@@ -23,7 +23,7 @@ export const servicesJa: typeof servicesZh = {
     tag: "トレースデータなし",
   },
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
-  status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明" },
+  status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明", errors_over_target: "エラー率が目標超え", slow_over_target: "P95 が目標超え" },
   root: "発生源",
   units: { perSec: "{n}/秒", ms: "{n} ms", s: "{n} 秒" },
   graph: {
@@ -33,7 +33,7 @@ export const servicesJa: typeof servicesZh = {
     legend: { ok: "正常", warn: "影響あり", crit: "問題あり", hint: "ブロックをクリックすると詳細を表示します" },
     empty: "この期間にトポロジーのデータはありません。",
     aria: "サービスの依存関係図",
-    side: { open: "サービスの詳細を開く", none: "ありません。" },
+    side: { open: "サービスの詳細を開く", none: "ありません。", entryNote: "入口の状態：直近 5 分間のこのドメインのエラー率と P95 を SLO 目標と比べたものです。" },
     hosts: { show: "配置ノードを表示", hide: "配置ノードを隠す", hint: "K8s ノードごとにまとめています。ノード名をクリックすると、図上でそのノードのサービスを示します", none: "K8s Service と対応しないサービスにはノード情報がありません。", troubled: "{n} 件に異常", open: "ノード詳細" },
   },
   detail: {
@@ -102,6 +102,7 @@ export const servicesJa: typeof servicesZh = {
       configMaps: "設定の参照元",
       env: "環境変数",
       envCount: "{count} 個（値は K8s リソースの Pod 詳細で確認できます）",
+      envFromSecret: "ほかに Secret {name} の全キー",
       noWorkload: "このサービスの Deployment・StatefulSet・DaemonSet を特定できません。トレースに記録がなく、同名の Service やワークロードもありません。",
       openResource: "K8s リソースで見る",
     },

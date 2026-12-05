@@ -29,7 +29,7 @@ func TestRootIncidentSuppressesLinked(t *testing.T) {
 	h.advance(groupWait)
 
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "shop/deployment/deploy") {
+	if !strings.Contains(messages[0].subject, "Deployment shop/deploy") {
 		t.Errorf("应只发源头: %+v", messages[0])
 	}
 	if !strings.Contains(messages[0].body, "影响范围") || !strings.Contains(messages[0].body, "shop/service/api") ||

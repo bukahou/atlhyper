@@ -1623,6 +1623,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/capacity/forecasts/{key}/refresh:
+    post:
+      operationId: refreshCapacityForecast
+      summary: 手动重算一项预测（只改写这一项）；节点内存、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计
+      x-permission: capacity.refresh
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: key
+        in: path
+        required: true
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        schema:
+          type: string
+          maxLength: 300
+      responses:
+        '200':
+          description: 重算后的这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapacityForecastDetail'
+        '400':
+          description: 缺 cluster_id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 没有这一项（还没算过）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '502':
+          description: Agent 查询失败（upstream_unavailable）；已有的结果不动
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '503':
+          description: 集群不在线（cluster_offline）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '504':
+          description: 等 Agent 超时（upstream_timeout）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/capacity/rightsizing:
     get:
       operationId: getCapacityRightsizing
@@ -7826,7 +7877,7 @@ components:
     Permission:
       type: string
       description: 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
-      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, ai.conversation.delete, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
+      enum: [cluster.read, events.read, metrics.read, slo.read, apm.summary.read, logs.stats.read, aiops.read, workload.env.read, logs.read, traces.read, commands.read, github.status.read, ai.chat, profiles.read, code.read, capacity.refresh, secret.read, pod.logs.read, cluster.operate, audit.read, notify.manage, slo.manage, ai.analyze, ai.settings.read, ai.conversation.delete, incident.manage, genai.content.read, user.manage, ai.settings.write, github.manage, clusters.manage]
     UserLevel:
       type: integer
       enum: [0, 1, 2, 3]
@@ -10445,6 +10496,7 @@ components:
             ackSeconds:
               type: integer
               nullable: true
+              description: 接手：第一次发出通知 → 第一次认领；没人认领时取第一次有人批准方案（AtlHyper 按白名单自己执行的不算）
             recoverSeconds:
               type: integer
               nullable: true
@@ -14306,7 +14358,7 @@ components:
               items:
                 type: object
                 additionalProperties: false
-                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs]
+                required: [name, image, cpuRequest, cpuLimit, memoryRequest, memoryLimit, envs, envFromSecrets]
                 description: 资源用 K8s 的写法（200m、512Mi），没写为空串
                 properties:
                   envs:
@@ -14314,6 +14366,11 @@ components:
                     description: 环境变量；没有 workload.env.read 时字面值被剥掉并标 valueHidden
                     items:
                       $ref: '#/components/schemas/DetailEnv'
+                  envFromSecrets:
+                    type: array
+                    description: 用 envFrom 整份引用的 Secret 的名字（去重，按出现顺序）：键名就是环境变量名、只给能看 Secret 的人，这里不展开、不算进 envCount；页面每个写一行「另有来自 Secret <名字> 的全部键」
+                    items:
+                      type: string
                   name:
                     type: string
                   image:
@@ -14469,7 +14526,9 @@ components:
                 type: number
                 description: 入口没有链路统计，三个数为 0
               status:
-                $ref: '#/components/schemas/ViewStatus'
+                allOf:
+                - $ref: '#/components/schemas/ViewStatus'
+                description: 服务按 AIOps 的「现在」（slow / affected / ok / unknown）；数据库按拓扑的健康；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到）
         edges:
           type: array
           items:
@@ -16532,7 +16591,7 @@ components:
     LogLevel:
       type: string
       enum: [error, warn, info, other]
-      description: 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
+      description: 日志的级别类别（ERROR / SEVERE / FATAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
     LogFacet:
       type: object
       additionalProperties: false

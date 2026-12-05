@@ -1,0 +1,101 @@
+package tools
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"AtlHyper/model_v3/command"
+)
+
+func rawPod(t *testing.T) string {
+	t.Helper()
+	started := metav1.NewTime(time.Date(2026, 12, 4, 23, 32, 10, 0, time.UTC))
+	finished := metav1.NewTime(time.Date(2026, 12, 4, 23, 31, 58, 0, time.UTC))
+	pod := corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "api-7d9f", ManagedFields: []metav1.ManagedFieldsEntry{{Manager: "kubelet"}}},
+		Spec: corev1.PodSpec{NodeName: "desk-one", Containers: []corev1.Container{
+			{Name: "app", Resources: corev1.ResourceRequirements{
+				Requests: corev1.ResourceList{corev1.ResourceCPU: resource.MustParse("100m"), corev1.ResourceMemory: resource.MustParse("128Mi")},
+				Limits:   corev1.ResourceList{corev1.ResourceMemory: resource.MustParse("256Mi")},
+			}},
+			{Name: "sidecar"},
+		}},
+		Status: corev1.PodStatus{Phase: corev1.PodRunning, ContainerStatuses: []corev1.ContainerStatus{
+			{Name: "app", Ready: true, RestartCount: 3, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: started}},
+				LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "OOMKilled", ExitCode: 137, FinishedAt: finished}}},
+			{Name: "sidecar", RestartCount: 5, State: corev1.ContainerState{Waiting: &corev1.ContainerStateWaiting{Reason: "CrashLoopBackOff"}},
+				LastTerminationState: corev1.ContainerState{Terminated: &corev1.ContainerStateTerminated{Reason: "Error", ExitCode: 1, FinishedAt: finished}}},
+		}},
+	}
+	b, err := json.Marshal(pod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// describe Pod 给整理好的要点（状态、重启次数、上次被终止的原因、资源上下限），⛔ 不给原始对象：字段名会被模型抄进正文
+func TestQueryCluster_DescribePodGivesBrief(t *testing.T) {
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: rawPod(t)}}
+	reg := clusterRegistry(runner)
+	out, err := call(reg, allowAll, `{"action":"describe","kind":"Pod","namespace":"shop","name":"api-7d9f"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"Pod shop/api-7d9f", "节点 desk-one", "Running", "就绪 1/2",
+		"容器 app", "运行中（2026-12-04T23:32:10Z 起）", "重启 3 次", "上次被终止：OOMKilled（退出码 137，2026-12-04T23:31:58Z）",
+		"CPU 申请 100m、上限 没写", "内存 申请 128Mi、上限 256Mi",
+		"容器 sidecar", "等待中（CrashLoopBackOff）", "没就绪", "重启 5 次", "上次被终止：Error（退出码 1",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("缺少 %q：\n%s", want, out)
+		}
+	}
+	for _, field := range []string{"restartCount", "containerStatuses", "lastState", "managedFields", "{"} {
+		if strings.Contains(out, field) {
+			t.Errorf("要点里不该有原始对象的字段 %q：\n%s", field, out)
+		}
+	}
+	if req := runner.reqs[0]; req.Action != command.ActionDynamic || req.Params["command"] != "describe" || req.TargetName != "api-7d9f" {
+		t.Errorf("照旧经 Agent 读这个 Pod：%+v", req)
+	}
+}
+
+// get 照旧给原始对象；别的类型的 describe 也照旧
+func TestQueryCluster_GetKeepsRawObject(t *testing.T) {
+	raw := rawPod(t)
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: raw}}
+	reg := clusterRegistry(runner)
+	for _, params := range []string{
+		`{"action":"get","kind":"Pod","namespace":"shop","name":"api-7d9f"}`,
+		`{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`,
+	} {
+		if out, err := call(reg, allowAll, params); err != nil || out != raw {
+			t.Errorf("%s 原样返回：%v", params, err)
+		}
+	}
+}
+
+// Agent 给的不是 Pod 对象时报错（⛔ 不把半截结果当成要点）
+func TestQueryCluster_DescribePodUnparsable(t *testing.T) {
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: "not json"}}
+	if _, err := call(clusterRegistry(runner), allowAll, `{"action":"describe","kind":"Pod","namespace":"shop","name":"x"}`); err == nil {
+		t.Error("应报错")
+	}
+}
+
+// 工具说明让「看 Pod 状态」优先用 describe（说明与参数 schema 同一份定义）
+func TestQueryCluster_DescriptionPrefersDescribeForPods(t *testing.T) {
+	tool := queryClusterTool(Deps{Commands: &recordingRunner{}, ToolTimeout: time.Second})
+	schema := string(tool.InputSchema())
+	if !strings.Contains(tool.Description(), "看 Pod 的状态") || !strings.Contains(schema, "看 Pod 状态优先用它") {
+		t.Errorf("说明：%s\nschema：%s", tool.Description(), schema)
+	}
+}

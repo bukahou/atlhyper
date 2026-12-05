@@ -48,7 +48,7 @@ interface LogHistogramBucket {
   count: number;              // 该桶内的日志计数
 }
 
-/** 按级别分组的条数（ERROR / SEVERE → error，WARN / WARNING → warn，INFO → info，其余 → other；后端归组） */
+/** 按级别分组的条数（ERROR / SEVERE / FATAL → error，WARN / WARNING → warn，INFO → info，其余 → other；后端归组） */
 export interface LogLevelCounts {
   error: number;
   warn: number;
