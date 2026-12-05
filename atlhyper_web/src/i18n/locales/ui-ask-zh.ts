@@ -45,6 +45,21 @@ export const askZh = {
     show_figure: "图",
   } as Record<string, string>,
   stepResult: "返回的内容",
+  // 一步的结果没给出来（原因与数据类别由后端给）
+  withheld: {
+    sensitivity: "{what}属于凭据类内容，不保存",
+    permission: "你现在的权限看不到{what}",
+    expired: "{what}已过保留期（{days} 天），只留下查了什么",
+    dataLabel: {
+      "": "这一步的结果",
+      container_logs: "容器日志",
+      configmap_data: "ConfigMap 内容",
+      logs: "日志正文",
+      traces: "链路",
+      workload_object: "资源的原始对象",
+      code: "代码与提交",
+    } as Record<string, string>,
+  },
   createFailed: "没能开始这次提问，请稍后重试",
   desc: "直接用一句话问。我会去查指标、链路、日志和 K8s 事件，把结论和依据一起给你。",
   placeholder: "比如「checkout 为什么变慢了？」",

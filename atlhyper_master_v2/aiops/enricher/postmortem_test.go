@@ -53,7 +53,7 @@ func TestPostmortemUserPrompt_Times(t *testing.T) {
 func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
 	repo := &mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}
 	e := NewEnricher(repo, nil, &textOnlyAIService{newMockAIService(`{}`)})
-	_, err := e.DraftPostmortem(context.Background(), "inc-test-001", model.PostmortemTimes{})
+	_, err := e.DraftPostmortem(context.Background(), "inc-test-001", model.PostmortemTimes{}, nil)
 	if !errors.Is(err, ai.ErrNoReport) || ai.ErrorCode(err) != ai.CodeNoReport {
 		t.Errorf("没交稿应归为没交报告：%v（%s）", err, ai.ErrorCode(err))
 	}

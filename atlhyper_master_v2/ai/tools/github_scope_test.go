@@ -1,7 +1,6 @@
 package tools
 
 import (
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"context"
@@ -95,12 +94,12 @@ func TestGitHubReadFile_ScopeAndRedaction(t *testing.T) {
 	ctx := context.Background()
 	allow := func(string) bool { return true }
 
-	_, err := reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_read_file", Params: `{"repo":"owner/private-repo","path":"secret.yaml"}`})
+	_, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/private-repo","path":"secret.yaml"}`)
 	if gh.reads != 0 || err == nil || !strings.Contains(err.Error(), "私有") {
 		t.Errorf("私有仓库不应读取：reads=%d err=%v", gh.reads, err)
 	}
 
-	out, err := reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_read_file", Params: `{"repo":"owner/public-repo","path":"secret.yaml"}`})
+	out, err := execTool(ctx, reg, "c1", allow, "github_read_file", `{"repo":"owner/public-repo","path":"secret.yaml"}`)
 	if err != nil || gh.reads != 1 || strings.Contains(out, "aHVudGVyMg==") || !strings.Contains(out, "<redacted>") {
 		t.Errorf("公开仓库可读但 Secret 值要脱敏：reads=%d err=%v out=%q", gh.reads, err, out)
 	}
@@ -124,11 +123,11 @@ func TestGitHubReposForService(t *testing.T) {
 	ctx := context.Background()
 	allow := func(string) bool { return true }
 
-	out, err := reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_repos_for_service", Params: `{"namespace":"shop","service":"api"}`})
+	out, err := execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"shop","service":"api"}`)
 	if err != nil || !strings.Contains(out, "owner/public-repo") || strings.Contains(out, "owner/private-repo") {
 		t.Errorf("只列可读的仓库：%q %v", out, err)
 	}
-	out, err = reg.Execute(ctx, "c1", allow, &llm.ToolCall{Name: "github_repos_for_service", Params: `{"namespace":"shop","service":"cart"}`})
+	out, err = execTool(ctx, reg, "c1", allow, "github_repos_for_service", `{"namespace":"shop","service":"cart"}`)
 	if err != nil || !strings.Contains(out, "没有登记") {
 		t.Errorf("没有登记时应说明：%q %v", out, err)
 	}

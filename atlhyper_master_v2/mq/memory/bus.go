@@ -125,6 +125,7 @@ func (b *MemoryBus) EnqueueCommand(clusterID, topic string, cmd *command.Command
 		CommandID: cmd.ID,
 		ClusterID: clusterID,
 		Status:    command.StatusPending,
+		Issuer:    cmd.CreatedBy,
 		CreatedAt: cmd.CreatedAt,
 	}
 	b.commandsMu.Unlock()

@@ -174,7 +174,7 @@ func (s briefSourceStub) GetIncidentsOverview(context.Context, string, *time.Loc
 	}
 	return &model.IncidentsOverview{Active: 1, ActiveFirst: &model.IncidentRefSummary{ID: "inc-1", SubjectName: "checkout", Severity: "high"}}, nil
 }
-func (s briefSourceStub) GetIncidentInvestigation(context.Context, string) (*model.IncidentInvestigation, error) {
+func (s briefSourceStub) GetIncidentInvestigation(context.Context, string, func(string) bool) (*model.IncidentInvestigation, error) {
 	if s.invAsked != nil {
 		*s.invAsked++
 	}

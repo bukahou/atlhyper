@@ -25,6 +25,7 @@
 package query
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 	"time"
 
@@ -106,6 +107,7 @@ type AIOpsQuery struct {
 	aiopsEngine  aiops.Engine
 	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
 	aiReportRepo database.AIReportRepository
+	toolView     toolbase.ViewPolicy // 调查步骤读回的规则（与对话消息同一份；零值 = 不过期，权限与占位照裁）
 }
 
 // incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
@@ -274,6 +276,7 @@ type QueryServiceDeps struct {
 	ErrorGroups        ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
 	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 	Evidence           EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
+	AIToolView         toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -316,5 +319,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.evidence = deps.Evidence
 	q.AIOpsQuery.hardware = q.OTelQuery
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
+	q.AIOpsQuery.toolView = deps.AIToolView
 	return q
 }

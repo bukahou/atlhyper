@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -140,7 +139,12 @@ func TestToolRefs(t *testing.T) {
 		{"query_cluster", `{"action":"get","kind":"Deployment","bogus":1}`, nil}, // 参数不合格：不算引用
 	}
 	for _, c := range cases {
-		got := reg.RefsOf(&llm.ToolCall{Name: c.tool, Params: c.params})
+		var got []toolkit.Ref
+		if tool, ok := reg.Lookup(c.tool); ok {
+			if r, err := tool.Resolve([]byte(c.params)); err == nil {
+				got = r.Refs
+			}
+		}
 		if len(got) != len(c.want) {
 			t.Errorf("%s %s：%+v，期望 %+v", c.tool, c.params, got, c.want)
 			continue

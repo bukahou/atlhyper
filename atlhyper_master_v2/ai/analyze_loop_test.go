@@ -45,7 +45,7 @@ func done(in, out int) *llm.Chunk {
 func runLoop(t *testing.T, client llm.LLMClient, maxRounds int) (*loopOutcome, error) {
 	t.Helper()
 	exec := func(_ context.Context, tc *llm.ToolCall) (string, error) { return "result of " + tc.Name, nil }
-	return runToolLoop(context.Background(), client, exec, loopParams{
+	return runToolLoop(context.Background(), client, textExec(exec), loopParams{
 		SystemPrompt: "sys", UserPrompt: "analyze incident", MaxRounds: maxRounds,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}}, MaxToolResult: 1000,
 	})
@@ -162,7 +162,7 @@ func TestRunToolLoop_FinishTool(t *testing.T) {
 		}
 		return "ok", nil
 	}
-	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{
+	out, err := runToolLoop(context.Background(), llmc, textExec(exec), loopParams{
 		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000,
 	})
@@ -184,7 +184,7 @@ func TestRunToolLoop_FinishTool(t *testing.T) {
 		{call("c1", "get_events"), done(1, 1)},
 		{call("c2", "get_events"), done(1, 1)}, // 收尾那一轮还想取证：不执行
 	}}
-	out, _ = runToolLoop(context.Background(), llmc, execOK, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: tools, MaxToolResult: 1000})
+	out, _ = runToolLoop(context.Background(), llmc, textExec(execOK), loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 2, Finish: &finish, Tools: tools, MaxToolResult: 1000})
 	for i, req := range llmc.requests {
 		if len(req.Tools) != 2 {
 			t.Errorf("第 %d 轮的工具清单变了：%+v", i+1, req.Tools)
@@ -249,7 +249,7 @@ func TestRunToolLoop_NeverExceedsMaxRounds(t *testing.T) {
 		executed = append(executed, tc.Name)
 		return "ok", nil
 	}
-	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish, Tools: tools, MaxToolResult: 1000})
+	out, err := runToolLoop(context.Background(), llmc, textExec(exec), loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish, Tools: tools, MaxToolResult: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestRunToolLoop_ClosingRoundsSubmitReport(t *testing.T) {
 		}
 		return "已收到", nil
 	}
-	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
+	out, err := runToolLoop(context.Background(), llmc, textExec(exec), loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000})
 	if err != nil || !out.Finished || out.Rounds != 8 || submits != 2 {
 		t.Fatalf("finished=%v rounds=%d submits=%d err=%v", out.Finished, out.Rounds, submits, err)
@@ -303,7 +303,7 @@ func TestRunToolLoop_BudgetHintIsSeparateUserMessage(t *testing.T) {
 	finish := llm.ToolDefinition{Name: "submit_report"}
 	llmc := &obedientLLM{}
 	exec := func(_ context.Context, tc *llm.ToolCall) (string, error) { return "ok", nil }
-	_, _ = runToolLoop(context.Background(), llmc, exec, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
+	_, _ = runToolLoop(context.Background(), llmc, textExec(exec), loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000})
 	msgs := llmc.requests[1].Messages
 	last := msgs[len(msgs)-1]
@@ -345,7 +345,7 @@ func TestRunToolLoop_OnStepPerRound(t *testing.T) {
 		{call("c3", "submit_report"), done(1, 1)},
 	}}
 	var seen []AnalyzeStep
-	out, err := runToolLoop(context.Background(), llmc, func(context.Context, *llm.ToolCall) (string, error) { return "ok", nil }, loopParams{
+	out, err := runToolLoop(context.Background(), llmc, textExec(func(context.Context, *llm.ToolCall) (string, error) { return "ok", nil }), loopParams{
 		SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 8, Finish: &finish,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, {Name: "get_logs"}, finish}, MaxToolResult: 1000,
 		OnStep: func(st AnalyzeStep) { seen = append(seen, st) },
@@ -369,7 +369,7 @@ func TestRunToolLoop_EvidenceReminderAsksForFinishTool(t *testing.T) {
 		{&llm.Chunk{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "c1", Name: "submit_report", Params: "{}"}}, done(1, 1)},
 	}}
 	exec := func(_ context.Context, tc *llm.ToolCall) (string, error) { return "ok", nil }
-	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{
+	out, err := runToolLoop(context.Background(), llmc, textExec(exec), loopParams{
 		SystemPrompt: "sys", UserPrompt: "analyze", MaxRounds: 8,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, *finish}, MaxToolResult: 1000, Finish: finish,
 	})
@@ -388,5 +388,16 @@ func TestRunToolLoop_EvidenceReminderAsksForFinishTool(t *testing.T) {
 	}
 	if m := llmc.requests[1].Messages; !strings.Contains(m[len(m)-1].Content, "直接输出最终报告") {
 		t.Errorf("没有交报告工具时仍叫它输出报告：%q", m[len(m)-1].Content)
+	}
+}
+
+// textExec 只给文字的执行函数（测试用）：形状档、照存
+func textExec(f func(context.Context, *llm.ToolCall) (string, error)) toolExecFunc {
+	return func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error) {
+		text, err := f(ctx, tc)
+		if err != nil {
+			return toolOutput{}, err
+		}
+		return finishOutput(text), nil
 	}
 }

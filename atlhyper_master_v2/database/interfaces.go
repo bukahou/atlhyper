@@ -204,6 +204,8 @@ type AIMessageRepository interface {
 	Create(ctx context.Context, msg *AIMessage) error
 	ListByConversation(ctx context.Context, convID int64) ([]*AIMessage, error)
 	DeleteByConversation(ctx context.Context, convID int64) error
+	// ClearToolContentBefore 早于 before 的内容档工具结果清原文（行保留），返回清了几行
+	ClearToolContentBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
 // AIProviderRepository AI 提供商配置接口
@@ -274,6 +276,8 @@ type AIReportRepository interface {
 	ListByCluster(ctx context.Context, clusterID, role string, limit int) ([]*AIReport, error)
 	CountByClusterAndRole(ctx context.Context, clusterID, role string, since time.Time) (int, error)
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
+	// ClearStepContentBefore 早于 before 的深度分析报告：调查步骤里内容档的结果摘要清空（标「已过保留期」），返回改了几份报告
+	ClearStepContentBefore(ctx context.Context, before time.Time) (int64, error)
 	UpdateInvestigationSteps(ctx context.Context, id int64, steps string) error
 	UpdateResult(ctx context.Context, id int64, report *AIReport) error
 }
@@ -530,6 +534,7 @@ type AIMessageDialect interface {
 	Insert(msg *AIMessage) (query string, args []any)
 	SelectByConversation(convID int64) (query string, args []any)
 	DeleteByConversation(convID int64) (query string, args []any)
+	ClearToolContentBefore(before time.Time) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIMessage, error)
 }
 
@@ -576,6 +581,7 @@ type AIReportDialect interface {
 	SelectByCluster(clusterID, role string, limit int) (query string, args []any)
 	CountByClusterAndRole(clusterID, role string, since time.Time) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
+	ClearStepContentBefore(before time.Time) (query string, args []any)
 	UpdateInvestigationSteps(id int64, steps string) (query string, args []any)
 	UpdateResult(id int64, r *AIReport) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIReport, error)

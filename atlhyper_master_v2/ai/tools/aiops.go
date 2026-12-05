@@ -48,6 +48,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Refs:        func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。",
 			Permission:  toolkit.PermAIAnalyze,
+			Sensitivity: toolkit.S0Shape,     // 输出是模型写的摘要
 			Effect:      toolkit.EffectWrite, // 会调用大模型（有费用）并写入分析报告
 			Handler: func(ctx context.Context, _ string, p analyzeIncidentParams) (string, error) {
 				result, err := d.SummarizeIncident(ctx, p.IncidentID)
@@ -61,6 +62,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Name:        "get_cluster_risk",
 			Description: "集群当前的风险评分（0–100）与风险最高的实体。想知道「现在整体健康吗、哪里最可疑」时先用它。",
 			Permission:  toolkit.PermAIOpsRead,
+			Sensitivity: toolkit.S0Shape,
 			Refine:      listLimit("top_n"),
 			Handler: func(_ context.Context, clusterID string, p clusterRiskParams) (string, error) {
 				topN := orDefault(p.TopN, 10)
@@ -71,6 +73,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Name:        "get_recent_incidents",
 			Description: "最近的事件列表（AIOps 检测到的异常），可按状态过滤。了解近期发生过什么时用。",
 			Permission:  toolkit.PermAIOpsRead,
+			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["state"].Enum = []any{"warning", "incident", "recovery", "stable"}
 				listLimit("limit")(s)
@@ -90,7 +93,8 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Refs: func(p entityDetailParams) []toolkit.Ref { return kindRef(p.EntityType, p.Namespace, p.EntityName) },
 			Description: "某个实体（Pod / Service / Node / Ingress）的风险详情：风险分数、异常指标、因果树（上下游的异常实体）、传播路径。" +
 				"深挖某个实体为什么异常时用。",
-			Permission: toolkit.PermAIOpsRead,
+			Permission:  toolkit.PermAIOpsRead,
+			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["entity_type"].Enum = []any{"pod", "service", "node", "ingress"}
 			},

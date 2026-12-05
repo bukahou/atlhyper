@@ -41,7 +41,7 @@ func (h *PostmortemHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 // Draft POST /api/v2/aiops/incidents/{id}/postmortem/draft：后台起草，立即返回（drafting = true）
 func (h *PostmortemHandler) Draft(w http.ResponseWriter, r *http.Request) {
-	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Draft(r.Context(), id) })
+	h.do(w, r, func(id string) (*model.Postmortem, error) { return h.svc.Draft(r.Context(), id, RequesterOf(r)) })
 }
 
 // Confirm POST /api/v2/aiops/incidents/{id}/postmortem/confirm（确认人取自登录主体）

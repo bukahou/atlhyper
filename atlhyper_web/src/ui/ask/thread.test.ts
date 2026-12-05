@@ -26,6 +26,19 @@ describe("turnsOf", () => {
   });
 });
 
+describe("turnsOf · 没给出来的一步", () => {
+  it("带 withheld 的结果：不显示内容（后端已给空串），记下原因", () => {
+    const turns = turnsOf([
+      msg({ id: 1, role: "user", content: "web-1 为什么起不来？" }),
+      msg({ id: 2, role: "assistant", content: "", toolCalls: [{ id: "c1", name: "query_cluster", params: "{}", target: "shop/web-1" }, { id: "c2", name: "query_logs", params: "{}", target: "" }] }),
+      msg({ id: 3, role: "tool", toolResult: { callId: "c1", name: "query_cluster", content: "", withheld: { reason: "sensitivity", label: "container_logs" } } }),
+      msg({ id: 4, role: "tool", toolResult: { callId: "c2", name: "query_logs", content: "日志" } }),
+    ]);
+    expect(turns[0].steps[0]).toMatchObject({ result: "", withheld: { reason: "sensitivity", label: "container_logs" } });
+    expect(turns[0].steps[1]).toMatchObject({ result: "日志", withheld: null });
+  });
+});
+
 describe("liveTurn", () => {
   it("调了工具的那几轮的文字不算回答；最后一轮的文字才是", () => {
     const segs: StreamSegment[] = [
@@ -37,7 +50,7 @@ describe("liveTurn", () => {
       { type: "text", round: 2, content: "内存不够" },
     ];
     const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
-    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true }]);
+    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null }]);
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");

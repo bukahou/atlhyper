@@ -141,7 +141,11 @@ func (h *AIHandler) getMessages(w http.ResponseWriter, r *http.Request, convID i
 		return
 	}
 
-	msgs, err := h.aiService.GetMessages(r.Context(), userID, convID)
+	// 工具结果按看的人现在的权限裁剪（降级后旧对话里看不到的那几步显示原因）
+	level := middleware.GetPrincipal(r.Context()).Level
+	msgs, err := h.aiService.GetMessages(r.Context(), userID, convID, func(p string) bool {
+		return middleware.Allowed(level, middleware.Permission(p))
+	})
 	if err != nil {
 		writeConversationError(w, err)
 		return
@@ -219,11 +223,14 @@ func (h *AIHandler) Chat(w http.ResponseWriter, r *http.Request) {
 
 	// 调用 AIService.Chat
 	// 工具结果会出现在回复里，所以工具按调用者本人的权限过滤（与网关同名接口一致）
-	level := middleware.GetPrincipal(r.Context()).Level
+	principal := middleware.GetPrincipal(r.Context())
+	level := principal.Level
 	ch, err := h.aiService.Chat(r.Context(), &aiPkg.ChatRequest{
 		ConversationID: req.ConversationID,
 		ClusterID:      req.ClusterID,
 		UserID:         userID,
+		Username:       principal.Username,
+		Level:          level,
 		Message:        req.Message,
 		Alerts:         req.Alerts,
 		Language:       req.Language,

@@ -1,0 +1,81 @@
+package ai
+
+import (
+	"encoding/json"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// toolMessageRow 一次工具调用的结果 → 库里的一行 tool 消息。
+// stored 是底座按留存策略交回的样子（凭据档只有占位）；为 nil 时是失败或没有执行的说明（我们自己写的话，形状档）
+func toolMessageRow(convID int64, tr llm.ToolResult, stored *toolbase.Stored, now time.Time) (*database.AIMessage, error) {
+	msg := &database.AIMessage{ConversationID: convID, Role: "tool", CreatedAt: now, Sensitivity: toolkit.S0Shape.String()}
+	var figure json.RawMessage
+	if stored != nil {
+		tr.Content, figure = stored.Content, stored.Figure
+		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel = stored.Access.Permission, stored.Access.Sensitivity.String(), stored.Label
+		if stored.Withheld != nil {
+			msg.WithheldReason = string(stored.Withheld.Reason)
+		}
+	}
+	// 带图时图存在同一行（回放给模型时按 llm.ToolResult 解，图被忽略）
+	b, err := json.Marshal(storedToolResult{ToolResult: &tr, Figure: figure})
+	if err != nil {
+		return nil, err
+	}
+	msg.Content = string(b)
+	return msg, nil
+}
+
+// storedOfMessage 库里一条 tool 消息 → 底座读回的形状。档认不出（不该出现：迁移已回填）时按没存处理（失败即关）
+func storedOfMessage(m *database.AIMessage, content string, figure json.RawMessage) toolbase.Stored {
+	sens, ok := toolkit.ParseSensitivity(m.Sensitivity)
+	st := toolbase.Stored{Content: content, Figure: figure, Access: toolkit.Access{Permission: m.ViewPermission, Sensitivity: sens},
+		Label: m.AccessLabel, CreatedAt: m.CreatedAt}
+	switch {
+	case m.WithheldReason != "":
+		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldReason(m.WithheldReason), Label: m.AccessLabel}
+	case !ok:
+		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: m.AccessLabel}
+	}
+	return st
+}
+
+// viewStored 读回裁剪：底座没接上时按不过期的规则（权限与占位照样裁）
+func (s *aiServiceImpl) viewStored(st toolbase.Stored, allow PermissionCheck, now time.Time) toolbase.Stored {
+	if s.base != nil {
+		return s.base.View(st, allow, now)
+	}
+	return toolbase.ViewPolicy{}.View(st, allow, now)
+}
+
+// viewedToolResult 库里一条 tool 消息按看的人现在的权限裁剪后的结果与图
+func (s *aiServiceImpl) viewedToolResult(m *database.AIMessage, tr *llm.ToolResult, allow PermissionCheck, now time.Time) (*MessageToolResult, json.RawMessage) {
+	viewed := s.viewStored(storedOfMessage(m, tr.Content, storedFigure(m)), allow, now)
+	out := &MessageToolResult{ToolResult: *tr, Withheld: viewed.Withheld}
+	out.Content = viewed.Content
+	return out, viewed.Figure
+}
+
+// replayMessages 库里的历史 → 发给模型的消息：工具结果按这一次提问人的权限与保留期裁剪；
+// 被裁的一步仍成对回放（调用编号不变、不算失败），内容是一句原因
+func (s *aiServiceImpl) replayMessages(dbMsgs []*database.AIMessage, allow PermissionCheck, now time.Time) []llm.Message {
+	messages := make([]llm.Message, 0, len(dbMsgs))
+	for _, m := range dbMsgs {
+		msg := decodeStoredMessage(m)
+		if msg.ToolResult != nil {
+			viewed, _ := s.viewedToolResult(m, msg.ToolResult, allow, now)
+			tr := viewed.ToolResult
+			if viewed.Withheld != nil {
+				tr.Content, tr.IsError = toolbase.ReplayText(*viewed.Withheld), false
+			}
+			msg.ToolResult = &tr
+		}
+		messages = append(messages, msg)
+	}
+	return messages
+}

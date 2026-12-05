@@ -89,3 +89,13 @@ func TestClustersManage_IsAdminOnly(t *testing.T) {
 		t.Errorf("权限名 = %q, want clusters.manage", PermClustersManage)
 	}
 }
+
+// 1 级能删自己的对话（与能对话同一级）：删的只能是自己的，由服务层核对归属；0 级不能
+func TestViewerCanDeleteOwnConversation(t *testing.T) {
+	if MinLevelFor(PermAIConversationDelete) != RoleViewer || MinLevelFor(PermAIConversationDelete) != MinLevelFor(PermAIChat) {
+		t.Errorf("删对话要 %d 级，能对话要 %d 级：应同为 1 级", MinLevelFor(PermAIConversationDelete), MinLevelFor(PermAIChat))
+	}
+	if Allowed(RoleMember, PermAIConversationDelete) {
+		t.Error("0 级不能删对话")
+	}
+}

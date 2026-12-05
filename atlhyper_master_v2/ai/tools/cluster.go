@@ -2,8 +2,11 @@ package tools
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/google/uuid"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
@@ -44,21 +47,19 @@ type queryClusterParams struct {
 	InvolvedName  string `json:"involved_name,omitempty" jsonschema:"关联资源名称（get_events 时过滤）"`
 }
 
-// queryClusterPermission 按动作与资源类型细分权限
-func queryClusterPermission(p queryClusterParams) string {
-	switch p.Action {
-	case "get_logs":
-		return toolkit.PermPodLogsRead
-	case "get_configmap":
-		return toolkit.PermSecretRead
-	case "get_events":
-		return toolkit.PermEventsRead
-	default: // get / list / describe：返回原始对象；ConfigMap 的对象就是它的内容
-		if p.Kind == "ConfigMap" {
-			return toolkit.PermSecretRead
-		}
-		return toolkit.PermWorkloadEnvRead
-	}
+// queryClusterCases query_cluster 每种用法要的权限与数据档（有序，命中第一条）
+var queryClusterCases = []toolkit.AccessCase{
+	{When: map[string]string{"action": "get_logs"}, Access: toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelContainerLogs},
+	{When: map[string]string{"action": "get_configmap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData},
+	// ConfigMap 的原始对象就是它的内容
+	{When: map[string]string{"action": "get", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData},
+	{When: map[string]string{"action": "describe", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData},
+	{When: map[string]string{"action": "list", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"action": "get_events"}, Access: toolkit.Access{Permission: toolkit.PermEventsRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"action": "list"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S0Shape}},
+	// 原始对象（含 env 字面值）
+	{When: map[string]string{"action": "get"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelWorkloadObject},
+	{When: map[string]string{"action": "describe"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelWorkloadObject},
 }
 
 func queryClusterTool(d Deps) *toolkit.Tool {
@@ -77,9 +78,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		Description: "直连 API Server 读取 Kubernetes 集群的实时数据（只读）：资源对象、容器日志、最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
 			"看 Pod 的状态、重启次数、上次被终止的原因、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。",
-		Permission:    toolkit.PermWorkloadEnvRead,
-		PermissionFor: queryClusterPermission,
-		Permissions:   []string{toolkit.PermWorkloadEnvRead, toolkit.PermPodLogsRead, toolkit.PermSecretRead, toolkit.PermEventsRead},
+		Permission: toolkit.PermWorkloadEnvRead,
+		Cases:      queryClusterCases,
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["action"].Enum = anySlice(queryClusterActions)
 			s.Properties["kind"].Enum = anySlice(queryClusterKinds)
@@ -143,8 +143,19 @@ func queryClusterCommand(p queryClusterParams) (string, map[string]any, error) {
 	}
 }
 
-// runCommand 下发指令并等结果；Agent 报告失败时返回错误（⛔ 不当作正常结果）
+// ErrNoIssuer ctx 里没有「这次调用替谁做」：不下发（⛔ 不按无主的指令下发）
+var ErrNoIssuer = errors.New("没有下发者，拒绝下发指令")
+
+// runCommand 下发指令并等结果；下发者取自 ctx 里的 toolkit.Invocation（由 ai/toolbase 放进去），指令编号记回它。
+// Agent 报告失败时返回错误（⛔ 不当作正常结果）
 func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (string, error) {
+	inv, ok := toolkit.InvocationFrom(ctx)
+	if !ok {
+		return "", ErrNoIssuer
+	}
+	req.UserID, req.Issuer, req.HistorySource = inv.UserID, inv.Issuer, inv.HistorySource
+	req.CommandID = uuid.NewString()
+	inv.RecordCommand(req.CommandID)
 	result, err := d.Commands.ExecuteCommandSync(ctx, req, d.ToolTimeout)
 	if err != nil {
 		return "", fmt.Errorf("执行指令失败: %w", err)

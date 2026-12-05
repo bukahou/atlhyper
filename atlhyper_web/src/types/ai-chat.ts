@@ -1,4 +1,8 @@
 // AI Chat 类型定义 (前端)
+import type { components } from "./api.gen";
+
+/** 一步工具结果没给出来的原因（后端按留存、权限、保留期判定后给出；前端只按 reason / label 出文案） */
+export type ToolWithheld = components["schemas"]["AIToolWithheld"];
 
 export interface Conversation {
   id: number;
@@ -26,8 +30,10 @@ interface ToolCallRecord {
 interface ToolResultRecord {
   callId: string;
   name: string;
+  /** withheld 存在时为空串 */
   content: string;
   isError?: boolean;
+  withheld?: ToolWithheld;
 }
 
 export interface Message {

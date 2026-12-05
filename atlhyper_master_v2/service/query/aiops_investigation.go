@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -16,8 +17,10 @@ import (
 // 步骤摘要的长度上限（详情留在报告里）
 const stepSummaryMax = 200
 
-// GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过
-func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error) {
+// GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过。
+// 各步的结果摘要按看的人现在的权限（allow）与保留期裁剪；allow 为 nil 时一律裁（只读结论的调用方不用步骤）
+func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error) {
+	view := stepView{policy: q.toolView, allow: allow, now: time.Now()}
 	out := &model.IncidentInvestigation{Status: model.InvestigationNone, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}}
 	var analyses []*database.AIReport // 这起事件的深度分析，新的在前
 	if q.aiReportRepo != nil {
@@ -41,12 +44,12 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			case job.State == "running":
 				out.Status, out.StartedAt = model.InvestigationRunning, job.StartedAt.UTC().Format(time.RFC3339)
 				out.RequestedBy, out.Note = job.RequestedBy, job.Note
-				out.Steps = flattenSteps(runningRounds(job))
+				out.Steps = view.flatten(runningRounds(job), job.StartedAt)
 				return withHistory(out, analyses)
 			case job.State == "failed" && (latest == nil || job.StartedAt.After(latest.CreatedAt)):
 				out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, job.ErrorCode, job.StartedAt.UTC().Format(time.RFC3339)
 				out.RequestedBy, out.Note = job.RequestedBy, job.Note
-				out.Steps = flattenSteps(runningRounds(job)) // 失败的那一次只有这份记录：照样给出各步与退回的各处
+				out.Steps = view.flatten(runningRounds(job), job.StartedAt) // 失败的那一次只有这份记录：照样给出各步与退回的各处
 				out.ReportRejections, out.RejectedParts = job.ReportRejections, slices.Clone(job.RejectedParts)
 				return withHistory(out, analyses)
 			}
@@ -55,7 +58,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if latest == nil {
 		return withHistory(out, nil)
 	}
-	shown, err := investigationOf(latest)
+	shown, err := investigationOf(latest, view)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +95,7 @@ func emptyFindings() model.InvestigationFindings {
 }
 
 // investigationOf 一份分析报告 → 调查结果：交了结构化报告就用它，否则用旧的总结与根因文字、旧的建议
-func investigationOf(r *database.AIReport) (*model.IncidentInvestigation, error) {
+func investigationOf(r *database.AIReport, view stepView) (*model.IncidentInvestigation, error) {
 	out := &model.IncidentInvestigation{
 		Status: model.InvestigationDone, ReportID: r.ID, StartedAt: r.CreatedAt.UTC().Format(time.RFC3339), Trigger: r.Trigger,
 		DurationMs: r.DurationMs, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{},
@@ -124,7 +127,7 @@ func investigationOf(r *database.AIReport) (*model.IncidentInvestigation, error)
 			out.Proposals = append(out.Proposals, model.InvestigationProposal{Title: x.Action, Rationale: x.Reason})
 		}
 	}
-	steps, err := investigationSteps(r.InvestigationSteps)
+	steps, err := investigationSteps(r.InvestigationSteps, r.CreatedAt, view)
 	if err != nil {
 		return nil, fmt.Errorf("报告 %d 的调查步骤: %w", r.ID, err)
 	}
@@ -145,7 +148,7 @@ func fillEmpty(f *model.InvestigationFindings) {
 }
 
 // investigationSteps 报告里存的调查步骤（每轮几次工具调用）摊平成一步一个工具
-func investigationSteps(raw string) ([]model.InvestigationStep, error) {
+func investigationSteps(raw string, createdAt time.Time, view stepView) ([]model.InvestigationStep, error) {
 	out := []model.InvestigationStep{}
 	if raw == "" {
 		return out, nil
@@ -154,7 +157,7 @@ func investigationSteps(raw string) ([]model.InvestigationStep, error) {
 	if err := json.Unmarshal([]byte(raw), &rounds); err != nil {
 		return nil, err
 	}
-	return flattenSteps(rounds), nil
+	return view.flatten(rounds, createdAt), nil
 }
 
 // stepRound 一轮调查（报告里存的 JSON 与进行中的记录同一形状）
@@ -164,10 +167,13 @@ type stepRound struct {
 }
 
 type stepCall struct {
-	Tool          string               `json:"tool"`
-	Params        string               `json:"params"`
-	ResultSummary string               `json:"resultSummary"`
-	Issues        []toolkit.ParamIssue `json:"issues"`
+	Tool          string                `json:"tool"`
+	Params        string                `json:"params"`
+	ResultSummary string                `json:"resultSummary"`
+	Issues        []toolkit.ParamIssue  `json:"issues"`
+	Access        *toolkit.Access       `json:"access"`
+	Label         string                `json:"label"`
+	Withheld      *model.AIToolWithheld `json:"withheld"`
 }
 
 // runningRounds 进行中的分析已完成的各轮
@@ -176,23 +182,45 @@ func runningRounds(job enricher.AnalysisJob) []stepRound {
 	for _, st := range job.Steps {
 		r := stepRound{Round: st.Round}
 		for _, c := range st.ToolCalls {
-			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary, Issues: c.Issues})
+			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary, Issues: c.Issues,
+				Access: c.Access, Label: c.Label, Withheld: c.Withheld})
 		}
 		rounds = append(rounds, r)
 	}
 	return rounds
 }
 
-// flattenSteps 每轮几次工具调用摊平成一步一个工具
-func flattenSteps(rounds []stepRound) []model.InvestigationStep {
+// stepView 读回调查步骤的规则：与对话消息同一份（ai/toolbase.ViewPolicy），按看的人现在的权限与保留期裁
+type stepView struct {
+	policy toolbase.ViewPolicy
+	allow  toolkit.PermissionCheck
+	now    time.Time
+}
+
+// summaryOf 一步的结果摘要按规则裁剪后的样子（被裁时摘要为空、带原因）。
+// 没有 access 的旧记录（迁移前进行中的那一份）按没存处理（失败即关）
+func (v stepView) summaryOf(c stepCall, createdAt time.Time) (string, *model.AIToolWithheld) {
+	st := toolbase.Stored{Content: c.ResultSummary, Label: c.Label, Withheld: c.Withheld, CreatedAt: createdAt}
+	if c.Access != nil {
+		st.Access = *c.Access
+	} else if st.Withheld == nil {
+		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: c.Label}
+	}
+	viewed := v.policy.View(st, v.allow, v.now)
+	return viewed.Content, viewed.Withheld
+}
+
+// flatten 每轮几次工具调用摊平成一步一个工具
+func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.InvestigationStep {
 	out := []model.InvestigationStep{}
 	for _, r := range rounds {
 		for _, c := range r.ToolCalls {
-			summary := []rune(c.ResultSummary)
+			text, withheld := v.summaryOf(c, createdAt)
+			summary := []rune(text)
 			if len(summary) > stepSummaryMax {
 				summary = append(summary[:stepSummaryMax], '…')
 			}
-			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary),
+			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary), Withheld: withheld,
 				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}}
 			if c.Tool == enricher.ReportName {
 				step.Changes = enricher.SubmittedChanges(c.Params)

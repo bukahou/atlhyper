@@ -1,6 +1,7 @@
 package aiops
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -70,6 +71,10 @@ func TestAnalyzeHandler_Note(t *testing.T) {
 	if rec := serve(f, `{"incidentId":"inc-1","note":"  这是测试对象，dd 是故意的  "}`); rec.Code != http.StatusOK {
 		t.Fatalf("带说明：%d %s", rec.Code, rec.Body)
 	}
+	if f.last.Requester == nil || *f.last.Requester != toolbase.UserActor(3, "alice", middleware.RoleOperator) {
+		t.Errorf("发起的人（下发者）：%+v", f.last.Requester)
+	}
+	f.last.Requester = nil
 	if f.last != (enricher.AnalysisRequest{IncidentID: "inc-1", Trigger: enricher.TriggerManual, RequestedBy: "alice", Note: "这是测试对象，dd 是故意的"}) {
 		t.Errorf("交给分析的：%+v", f.last)
 	}

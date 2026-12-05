@@ -29,7 +29,7 @@ func runChatLoopWith(t *testing.T, ctx context.Context, client llm.LLMClient) ([
 		newClient:    func(llm.Config) (llm.LLMClient, error) { return client, nil },
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(ctx, "c1", 7, func(string) bool { return true }, nil, out)
+	s.chatLoop(ctx, "c1", 7, testCaller(), nil, out)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {

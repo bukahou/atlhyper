@@ -5,6 +5,7 @@
 package postmortem
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -17,8 +18,8 @@ type Postmortems interface {
 	Get(ctx context.Context, incidentID string) (*model.Postmortem, error)
 	// Update 改正文与后续事项；已确认的不能改
 	Update(ctx context.Context, incidentID string, upd model.PostmortemUpdate) (*model.Postmortem, error)
-	// Draft 在后台（重新）起草，立即返回（drafting = true）；同一起事件同时只起草一份
-	Draft(ctx context.Context, incidentID string) (*model.Postmortem, error)
+	// Draft 在后台（重新）起草，立即返回（drafting = true）；同一起事件同时只起草一份。by 是点了起草的人（审计与指令的下发者）
+	Draft(ctx context.Context, incidentID string, by toolbase.Actor) (*model.Postmortem, error)
 	Confirm(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
 	Skip(ctx context.Context, incidentID, actor string) (*model.Postmortem, error)
 }
@@ -38,7 +39,8 @@ type UserReader interface {
 
 // Drafter 用大模型起草（事件分析模块满足）
 type Drafter interface {
-	DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes) (*model.DraftedPostmortem, error)
+	// by 为 nil = AtlHyper 自己自动起草
+	DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes, by *toolbase.Actor) (*model.DraftedPostmortem, error)
 }
 
 // LevelSource 现在的档位（0 档不自动起草）

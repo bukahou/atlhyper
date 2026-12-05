@@ -1,0 +1,45 @@
+package toolkit
+
+import (
+	"context"
+	"slices"
+	"sync"
+)
+
+// Invocation 一次工具调用替谁做（由 ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，
+// 并把下发的指令编号记回来（审计用）。处理函数的签名不用改
+type Invocation struct {
+	UserID        int64  // 下发者：用户或服务账号的 id；AtlHyper 自己为 0
+	Issuer        string // 随指令给 Agent、存进指令历史的下发者说明（toolbase 按固定格式拼好）
+	HistorySource string // 指令历史里记的来源（ai / mcp）
+
+	mu         sync.Mutex
+	commandIDs []string
+}
+
+type invocationKey struct{}
+
+// WithInvocation 把这次调用替谁做放进 ctx
+func WithInvocation(ctx context.Context, inv *Invocation) context.Context {
+	return context.WithValue(ctx, invocationKey{}, inv)
+}
+
+// InvocationFrom 取出这次调用替谁做；没有时 ok = false（调用方 ⛔ 不得按「没有下发者」下发指令）
+func InvocationFrom(ctx context.Context) (*Invocation, bool) {
+	inv, ok := ctx.Value(invocationKey{}).(*Invocation)
+	return inv, ok && inv != nil
+}
+
+// RecordCommand 记下这次调用下发的一条指令
+func (i *Invocation) RecordCommand(id string) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.commandIDs = append(i.commandIDs, id)
+}
+
+// CommandIDs 这次调用下发过的指令（按先后）
+func (i *Invocation) CommandIDs() []string {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return slices.Clone(i.commandIDs)
+}

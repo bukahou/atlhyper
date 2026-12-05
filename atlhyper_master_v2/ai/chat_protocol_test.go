@@ -21,7 +21,7 @@ func runTwoRoundChat(t *testing.T) ([]*ChatChunk, *scriptedLLM, *memMsgRepo) {
 	reg := toolkit.NewRegistry()
 	calls := 0
 	reg.Register(toolkit.MustDefine(toolkit.Spec[struct{}]{
-		Name: "get_cluster_risk", Description: "测试", Permission: toolkit.PermAIOpsRead,
+		Name: "get_cluster_risk", Description: "测试", Permission: toolkit.PermAIOpsRead, Sensitivity: toolkit.S0Shape,
 		Handler: func(context.Context, string, struct{}) (string, error) {
 			calls++
 			if calls == 2 {
@@ -35,11 +35,11 @@ func runTwoRoundChat(t *testing.T) ([]*ChatChunk, *scriptedLLM, *memMsgRepo) {
 		providerRepo: &usageProviderRepo{},
 		msgRepo:      msgs,
 		convRepo:     memConvRepo{},
-		tools:        reg,
-		newClient:    func(llm.Config) (llm.LLMClient, error) { return model, nil },
+		tools:        reg, base: testBase(t, reg),
+		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil },
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true },
+	s.chatLoop(context.Background(), "c1", 7, testCaller(),
 		[]llm.Message{{Role: "user", Content: "集群怎么样"}}, out)
 	close(out)
 	var chunks []*ChatChunk
@@ -157,15 +157,15 @@ func TestRecentTurnsStart(t *testing.T) {
 
 // 历史接口下发结构化的工具调用与结果；旧行的 JSON 键是 Go 字段名（CallID / Name），也要读得出来
 func TestToMessage_StructuredToolFields(t *testing.T) {
-	oldCall := toMessage(&database.AIMessage{Role: "assistant", Content: "查", ToolCalls: `[{"ID":"a","Name":"query_cluster","Params":"{}"}]`})
+	oldCall := testToMessage(&database.AIMessage{Role: "assistant", Content: "查", ToolCalls: `[{"ID":"a","Name":"query_cluster","Params":"{}"}]`})
 	if len(oldCall.ToolCalls) != 1 || oldCall.ToolCalls[0].ID != "a" || oldCall.ToolCalls[0].Name != "query_cluster" {
 		t.Errorf("旧格式的工具调用 = %+v", oldCall.ToolCalls)
 	}
-	oldResult := toMessage(&database.AIMessage{Role: "tool", Content: `{"CallID":"a","Name":"query_cluster","Content":"ok"}`})
+	oldResult := testToMessage(&database.AIMessage{Role: "tool", Content: `{"CallID":"a","Name":"query_cluster","Content":"ok"}`})
 	if oldResult.ToolResult == nil || oldResult.ToolResult.CallID != "a" || oldResult.Content != "" {
 		t.Errorf("旧格式的工具结果 = %+v / content %q", oldResult.ToolResult, oldResult.Content)
 	}
-	newResult := toMessage(&database.AIMessage{Role: "tool", Content: `{"callId":"b","name":"x","content":"boom","isError":true}`})
+	newResult := testToMessage(&database.AIMessage{Role: "tool", Content: `{"callId":"b","name":"x","content":"boom","isError":true}`})
 	if newResult.ToolResult == nil || !newResult.ToolResult.IsError || newResult.ToolResult.CallID != "b" {
 		t.Errorf("新格式的工具结果 = %+v", newResult.ToolResult)
 	}
@@ -181,7 +181,7 @@ func TestChat_ToolCallTarget(t *testing.T) {
 	reg.Register(toolkit.MustDefine(toolkit.Spec[struct {
 		Service   string `json:"service"`
 		Namespace string `json:"namespace"`
-	}]{Name: "query_logs", Description: "测试", Permission: toolkit.PermAIOpsRead,
+	}]{Name: "query_logs", Description: "测试", Permission: toolkit.PermAIOpsRead, Sensitivity: toolkit.S0Shape,
 		Handler: func(context.Context, string, struct {
 			Service   string `json:"service"`
 			Namespace string `json:"namespace"`
@@ -189,10 +189,10 @@ func TestChat_ToolCallTarget(t *testing.T) {
 			return "[]", nil
 		}}))
 	msgs := &memMsgRepo{}
-	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg,
+	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
 		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil }}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, []llm.Message{{Role: "user", Content: "看日志"}}, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), []llm.Message{{Role: "user", Content: "看日志"}}, out)
 	close(out)
 	found := false
 	for c := range out {
@@ -207,7 +207,7 @@ func TestChat_ToolCallTarget(t *testing.T) {
 		if m.Role != "assistant" || m.ToolCalls == "" {
 			continue
 		}
-		if got := toMessage(m); len(got.ToolCalls) != 1 || got.ToolCalls[0].Target != "shop/checkout" || got.ToolCalls[0].Name != "query_logs" {
+		if got := testToMessage(m); len(got.ToolCalls) != 1 || got.ToolCalls[0].Target != "shop/checkout" || got.ToolCalls[0].Name != "query_logs" {
 			t.Errorf("回看的消息里的工具调用要带对象：%+v", got.ToolCalls)
 		}
 	}

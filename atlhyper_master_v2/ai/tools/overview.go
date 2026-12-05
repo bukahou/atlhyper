@@ -23,6 +23,7 @@ func overviewTools(d Deps) []*toolkit.Tool {
 			Name:        "list_clusters",
 			Description: "列出正在上报的集群：集群 ID、在线状态、最近上报时间、节点与 Pod 数量。不知道有哪些集群、或要确认某个集群是否在线时先用它。",
 			Permission:  toolkit.PermClusterRead,
+			Sensitivity: toolkit.S0Shape,
 			NoCluster:   true,
 			Handler: func(ctx context.Context, _ string, _ listClustersParams) (string, error) {
 				clusters, err := d.Clusters.ListClusters(ctx)
@@ -39,7 +40,8 @@ func overviewTools(d Deps) []*toolkit.Tool {
 			Name: "get_cluster_overview",
 			Description: "集群概览：健康状态与原因、节点与 Pod 的就绪情况、各类工作负载数量、最近的告警、各节点的资源用量。" +
 				"想知道「集群现在整体怎么样」时先用它；要找出最可疑的实体用 get_cluster_risk。",
-			Permission: toolkit.PermClusterRead,
+			Permission:  toolkit.PermClusterRead,
+			Sensitivity: toolkit.S0Shape,
 			Handler: func(ctx context.Context, clusterID string, _ clusterOverviewParams) (string, error) {
 				overview, err := d.Overview.GetOverview(ctx, clusterID)
 				if err != nil {

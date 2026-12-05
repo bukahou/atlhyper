@@ -3,6 +3,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -49,6 +50,7 @@ func newPostmortemTool(box *postmortemBox) *toolkit.Tool {
 		Name:        PostmortemToolName,
 		Description: "复盘写完后调用它交稿（只交一次；之后不再调用别的工具）。只写有依据的内容；用与提示词相同的语言写。",
 		Permission:  toolkit.PermNone,
+		Sensitivity: toolkit.S0Shape, // 方向是模型 → 服务端，不读数据
 		Refine: func(s *jsonschema.Schema) {
 			text, item, items := model.MaxPostmortemText, 300, model.MaxPostmortemItems
 			sec := s.Properties["sections"]
@@ -85,7 +87,7 @@ func (p *postmortemParams) items() []model.PostmortemActionItem {
 }
 
 // DraftPostmortem 起草一份复盘（postmortem.Drafter）：证据（含方案的批准、执行与结果）+ 四个时间 + 最近一次深度分析的结论
-func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes) (*model.DraftedPostmortem, error) {
+func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times model.PostmortemTimes, by *toolbase.Actor) (*model.DraftedPostmortem, error) {
 	ev, err := e.assembleIncidentContext(ctx, incidentID)
 	if err != nil {
 		return nil, err
@@ -105,6 +107,9 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
+		Channel:   toolbase.ChannelPostmortem,
+		Actor:     e.requester(by),
+		Via:       toolbase.ViaIncident(incidentID),
 		Finish:    newPostmortemTool(box),
 	})
 	if err != nil {

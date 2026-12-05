@@ -32,6 +32,8 @@ const (
 	PermCodeRead         Permission = "code.read"          // 代码改动：发布带进来的提交（提交说明与作者）
 	// PermCapacityRefresh 容量页手动重算一项预测：经 Agent 查 ClickHouse、改写算好的结果，不改集群（不记审计）
 	PermCapacityRefresh Permission = "capacity.refresh"
+	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属；记审计：谁、对话编号、时间）
+	PermAIConversationDelete Permission = "ai.conversation.delete"
 
 	// ---------- 2 级：凭据与写操作 ----------
 	PermSecretRead     Permission = "secret.read"     // Secret 列表 / 详情 / 内容、ConfigMap 内容（ConfigMap 详情只有键名与谁在用，属 cluster.read）
@@ -45,8 +47,6 @@ const (
 	// PermGenAIContentRead 服务调大模型时采集的提示词和回答（可能带业务数据与个人信息；每次查看都记审计）
 	PermGenAIContentRead Permission = "genai.content.read"
 	PermAISettingsRead   Permission = "ai.settings.read" // AI 配置查看
-	// PermAIConversationDelete 删除自己的 AI 对话（只能删自己的，由服务层核对归属）
-	PermAIConversationDelete Permission = "ai.conversation.delete"
 
 	// ---------- 3 级：系统配置 ----------
 	PermUserManage      Permission = "user.manage"       // 用户管理（唯一的提权入口）
@@ -64,10 +64,11 @@ var levelGrants = map[int][]Permission{
 	RoleViewer: {
 		PermWorkloadEnvRead, PermLogsRead, PermTracesRead, PermCommandsRead,
 		PermGitHubStatusRead, PermAIChat, PermProfilesRead, PermCodeRead, PermCapacityRefresh,
+		PermAIConversationDelete,
 	},
 	RoleOperator: {
 		PermSecretRead, PermPodLogsRead, PermClusterOperate, PermAuditRead,
-		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermAIConversationDelete, PermIncidentManage,
+		PermNotifyManage, PermSLOManage, PermAIAnalyze, PermAISettingsRead, PermIncidentManage,
 		PermGenAIContentRead,
 	},
 	RoleAdmin: {

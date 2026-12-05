@@ -3249,7 +3249,7 @@ export interface components {
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "command";
+        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3558,7 +3558,7 @@ export interface components {
          * @description 权限名（与 middleware/permission.go 一一对应，测试核对两边一致）
          * @enum {string}
          */
-        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "ai.conversation.delete" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
+        Permission: "cluster.read" | "events.read" | "metrics.read" | "slo.read" | "apm.summary.read" | "logs.stats.read" | "aiops.read" | "workload.env.read" | "logs.read" | "traces.read" | "commands.read" | "github.status.read" | "ai.chat" | "profiles.read" | "code.read" | "capacity.refresh" | "ai.conversation.delete" | "secret.read" | "pod.logs.read" | "cluster.operate" | "audit.read" | "notify.manage" | "slo.manage" | "ai.analyze" | "ai.settings.read" | "incident.manage" | "genai.content.read" | "user.manage" | "ai.settings.write" | "github.manage" | "clusters.manage";
         /**
          * @description 0=Member（与访客相同）, 1=Viewer, 2=Operator, 3=Admin
          * @enum {integer}
@@ -4653,7 +4653,10 @@ export interface components {
                 tool: string;
                 /** @description 这一步看的是什么对象（命名空间/名字）；没有对象时为空串 */
                 target: string;
+                /** @description 结果摘要；withheld 不为 null 时为空串 */
                 summary: string;
+                /** @description 摘要没给出来的原因（凭据档没存、看的人现在的权限不够、过了保留期）；照常给时为 null */
+                withheld: components["schemas"]["AIToolWithheld"] | null;
                 /** @description 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组 */
                 changes: {
                     /** @description 第几条建议（从 0 数，与退回说明里 proposals[i] 的 i 相同） */
@@ -6284,6 +6287,8 @@ export interface components {
             /** @enum {string} */
             status: "pending" | "running" | "success" | "failed" | "timeout";
             result?: components["schemas"]["CmdResult"];
+            /** @description 下发者：页面上的操作为 user:<用户 id>；AI 读集群时为 <通道>:<经由>:<谁>，如 chat:conv:<对话编号>:user:<用户 id>、 analysis:incident:<事件编号>:user:<用户 id>（手动发起的深度分析，复盘为 postmortem:…）、analysis:incident:<事件编号>:system（自动触发）、 mcp:token:<令牌编号>:service_account:<服务账号 id>；早于记下发者的历史为空串 */
+            issuer: string;
             createdAt: string;
             startedAt?: string;
             finishedAt?: string;
@@ -6357,9 +6362,28 @@ export interface components {
         AIChatToolResult: {
             callId: string;
             name: string;
+            /** @description 工具返回的结果；withheld 存在时为空串（图也不给） */
             content: string;
             isError?: boolean;
+            withheld?: components["schemas"]["AIToolWithheld"];
         };
+        /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
+        AIToolWithheld: {
+            /**
+             * @description sensitivity = 凭据类内容不保存，只留占位；permission = 看的人现在的权限不够；expired = 过了保留期，原文已清
+             * @enum {string}
+             */
+            reason: "sensitivity" | "permission" | "expired";
+            label: components["schemas"]["AIDataLabel"];
+            permission?: components["schemas"]["Permission"];
+            /** @description reason = expired 时：保留了几天 */
+            retentionDays?: number;
+        };
+        /**
+         * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
+         * @enum {string}
+         */
+        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code";
         /** @description 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址 */
         AIProviderUpdateRequest: {
             name?: string;

@@ -22,6 +22,7 @@ import { AskBox } from "@/ui/ask/AskBox";
 import { Markdown } from "@/ui/ask/Markdown";
 import { takePendingQuestion } from "@/ui/ask/pending";
 import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
+import { withheldText } from "@/ui/ask/withheld";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -60,6 +61,8 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
                 </b>
                 {st.result === null ? (
                   <span>{s.running}</span>
+                ) : st.withheld ? (
+                  <span className="xs mut2">{withheldText(t.ui.ask.withheld, st.withheld)}</span>
                 ) : st.failed ? (
                   <span>{s.failed}</span>
                 ) : (

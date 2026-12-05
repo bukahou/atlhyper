@@ -36,6 +36,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/agentsdk"
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	aiopscore "AtlHyper/atlhyper_master_v2/aiops/core"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
@@ -256,7 +257,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetEventSource(db.Event) // 持久化 K8s event 进入分析上下文
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)
-	aiopsEnricher.SetAnalysisToolPolicy(func(p string) bool {
+	aiopsEnricher.SetAnalysisToolPolicy(analysisAudience, func(p string) bool {
 		return middleware.Allowed(analysisAudience, middleware.Permission(p))
 	})
 	aiopsEnricher.EnableBackgroundTrigger(db.AIRoleBudget, opsLocation)
@@ -306,6 +307,7 @@ func NewMaster() (*Master, error) {
 
 	// 8. 初始化 Query（读取路径）— 全部依赖通过构造函数注入
 	q := query.NewQueryService(query.QueryServiceDeps{
+		AIToolView:      toolbase.ViewPolicy{ContentRetention: cfg.Database.AIToolResultRetention},
 		About:           query.AboutDeps{SchemaVersion: db.SchemaVersion, StartedAt: startedAt},
 		ChangeEventRepo: db.ChangeEvents,
 		ActionPlanRepo:  db.ActionPlans,
@@ -482,6 +484,12 @@ func NewMaster() (*Master, error) {
 		toolDeps.RepoServices = svc // 调查时按服务找对应的仓库
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
+	// AI 工具底座：对话、深度分析、复盘起草、MCP 调工具的唯一门（权限、敏感上限、审计、下发者、留存都在那一处）
+	toolBase, err := toolbase.NewToolBase(aiService.Tools(), db.Audit, toolbase.Options{ContentRetention: cfg.Database.AIToolResultRetention})
+	if err != nil {
+		return nil, fmt.Errorf("初始化 AI 工具底座: %w", err)
+	}
+	aiService.SetToolBase(toolBase)
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
 	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner, podMetrics))
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
@@ -492,6 +500,7 @@ func NewMaster() (*Master, error) {
 		mcpEntry, err = mcpserver.NewServer(mcpserver.Config{
 			Port:          cfg.MCP.Port,
 			Tools:         aiService.Tools(),
+			Base:          toolBase,
 			Authenticator: apitoken.NewAuthenticator(svc, svc, time.Now),
 			Clusters:      svc,
 			Audit:         db.Audit,
@@ -601,6 +610,9 @@ func NewMaster() (*Master, error) {
 			// 挂在事件上的方案随事件删；不挂的（容量页、手动建的）按同一个保留期、从方案自己结束时算
 			{name: "不挂在事件上的方案", keep: cfg.Database.AIOpsIncidentRetention, purge: planner.PurgeDetachedBefore},
 			{name: "AI 分析报告", keep: cfg.Database.AIReportRetention, purge: db.AIReport.DeleteBefore},
+			// AI 读到的内容档原文：到期只清内容、行保留（工具调用与结果要成对）
+			{name: "AI 对话工具结果原文", keep: cfg.Database.AIToolResultRetention, purge: db.AIMessage.ClearToolContentBefore},
+			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: db.AIReport.ClearStepContentBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 		},

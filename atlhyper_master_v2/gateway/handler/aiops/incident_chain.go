@@ -57,7 +57,8 @@ func (h *AIOpsIncidentHandler) Investigation(w http.ResponseWriter, r *http.Requ
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "事件编号不对")
 		return
 	}
-	out, err := h.svc.GetIncidentInvestigation(r.Context(), id)
+	level := middleware.GetPrincipal(r.Context()).Level
+	out, err := h.svc.GetIncidentInvestigation(r.Context(), id, func(p string) bool { return middleware.Allowed(level, middleware.Permission(p)) })
 	if err != nil {
 		handler.WriteInternalError(w, "读取调查结果失败", err)
 		return

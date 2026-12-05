@@ -324,7 +324,7 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 		ev := chain.Evidence(lane, snap)
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
 		if access.Allowed(model.EvidencePermInvestigation) {
-			inv, err := q.GetIncidentInvestigation(ctx, incidentID)
+			inv, err := q.GetIncidentInvestigation(ctx, incidentID, nil) // 只用结论，不用步骤
 			if err != nil {
 				// 证据本身照给：「为什么」退回规则，读不到调查的原因记日志
 				chainLog.Warn("读调查结论失败，「为什么」用规则", "incident", incidentID, "err", err)

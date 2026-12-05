@@ -189,11 +189,13 @@ type Cluster struct {
 
 // CommandHistory 指令历史
 type CommandHistory struct {
-	ID              int64
-	CommandID       string // 指令唯一 ID
-	ClusterID       string
-	Source          string // web / ai
-	UserID          int64
+	ID        int64
+	CommandID string // 指令唯一 ID
+	ClusterID string
+	Source    string // web / ai / mcp
+	UserID    int64
+	// Issuer 下发者（随指令给 Agent 的同一串，见 toolbase 的下发者格式）；早于这一列的行为空串
+	Issuer          string
 	Action          string // scale / restart / delete_pod
 	TargetKind      string
 	TargetNamespace string
@@ -258,8 +260,14 @@ type AIMessage struct {
 	Content        string
 	ToolCalls      string // JSON: [{id, name, params, result}]
 	// Refs 最终回答引用的对象与按钮（model.ChatRefs 的 JSON）；其余消息为空串
-	Refs      string
-	CreatedAt time.Time
+	Refs string
+	// 以下只对 tool 消息有意义：读这条结果要的权限、数据档（S0 / S1 / S2）、用法的稳定键、
+	// 没存的原因（sensitivity = 凭据档只存占位，expired = 内容档过了保留期已清；空串 = 原文在）
+	ViewPermission string
+	Sensitivity    string
+	AccessLabel    string
+	WithheldReason string
+	CreatedAt      time.Time
 }
 
 // AIProvider AI 提供商配置
