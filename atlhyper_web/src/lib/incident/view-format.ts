@@ -7,7 +7,8 @@
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
-import { formatDuration, formatShortTime } from "./format";
+import { shortDateTime } from "@/ui/format/time";
+import { durationLabel } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -127,16 +128,18 @@ interface VerdictMetaSource {
 export function verdictMetaParts(
   incident: VerdictMetaSource,
   texts: IncidentDetailTranslations,
-  minuteLabel: string,
+  durationText: { s: string; m: string; h: string; d: string },
+  now: Date,
 ): string[] {
   const ongoing = incident.state === "warning" || incident.state === "incident";
-  const duration = formatDuration(incident.durationS, minuteLabel);
+  // 时长与日期与列表、时间线同一种写法
+  const duration = durationLabel(incident.durationS, durationText);
   return [
     fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration }),
-    fillTemplate(texts.startedAtShort, { time: formatShortTime(incident.startedAt) }),
+    fillTemplate(texts.startedAtShort, { time: shortDateTime(incident.startedAt, now) }),
     incident.escalatedAt === null
       ? texts.notEscalated
-      : fillTemplate(texts.escalatedAtShort, { time: formatShortTime(incident.escalatedAt) }),
+      : fillTemplate(texts.escalatedAtShort, { time: shortDateTime(incident.escalatedAt, now) }),
     incident.recurrence > 0 ? fillTemplate(texts.recurredTimes, { count: incident.recurrence }) : texts.noRecurrence,
   ];
 }

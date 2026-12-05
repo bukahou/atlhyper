@@ -20,7 +20,6 @@ export const incidentsJa: typeof incidentsZh = {
     top: "最も多い対象",
     topNote: "30 日で {n} 回",
     unit: "件",
-    minutes: "分",
     none: "—",
   },
   daily: { title: "直近 7 日", sub: "日ごとのインシデント数（開始時刻で）", warning: "それ以外", critical: "{sev}以上", empty: "直近 7 日にインシデントはありません。" },

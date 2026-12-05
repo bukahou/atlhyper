@@ -18,7 +18,6 @@ export const incidentsZh = {
     top: "最常出事",
     topNote: "30 天内 {n} 次",
     unit: "起",
-    minutes: "分钟",
     none: "—",
   },
   daily: { title: "最近 7 天", sub: "每天的事件数（按开始时间）", warning: "其余", critical: "{sev}及以上", empty: "最近 7 天没有事件。" },

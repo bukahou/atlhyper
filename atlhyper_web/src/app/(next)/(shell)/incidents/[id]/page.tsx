@@ -31,6 +31,7 @@ import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
+import { useNow } from "@/ui/hooks/useNow";
 
 export default function IncidentDetailPage() {
   const { t } = useI18n();
@@ -40,6 +41,7 @@ export default function IncidentDetailPage() {
   const id = decodeURIComponent(useParams<{ id: string }>().id ?? "");
   const query = useQuery(incidentDetailQuery(id));
   const x = query.data;
+  const now = useNow(60_000);
   useCrumbs([{ label: s.crumb, href: paths.incidents() }, { label: x?.subjectName ?? id }]);
   const notFound = !x && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
 
@@ -78,7 +80,7 @@ export default function IncidentDetailPage() {
             <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
           </span>
         }
-        desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.stats.minutes)].join(" · ")}
+        desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
       />
       <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
       {x.source === "condition" && (
