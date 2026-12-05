@@ -252,3 +252,11 @@ func AttachPeerServices(spans []Span) {
 		}
 	}
 }
+
+// OperationName 这一段给人看的名字：操作名（OperationOf）；旧版 Agent 没给时退回段名
+func (s *Span) OperationName() string {
+	if s.Operation != "" {
+		return s.Operation
+	}
+	return s.SpanName
+}

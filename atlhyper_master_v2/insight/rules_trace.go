@@ -36,7 +36,7 @@ func traceInsight(d *apm.TraceDetail) *model.Insight {
 		if failed.Error != nil && failed.Error.Message != "" {
 			msg = failed.Error.Message
 		}
-		out.Headline = model.NewPhrase(CodeTraceFailed, map[string]any{"service": failed.ServiceName, "operation": failed.SpanName})
+		out.Headline = model.NewPhrase(CodeTraceFailed, map[string]any{"service": failed.ServiceName, "operation": failed.OperationName()})
 		if msg != "" {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeTraceMessage, map[string]any{"message": msg}))
 		}
@@ -46,7 +46,7 @@ func traceInsight(d *apm.TraceDetail) *model.Insight {
 		if d.DurationMs > 0 {
 			pct = math.Round(self / d.DurationMs * 100)
 		}
-		out.Headline = model.NewPhrase(CodeTraceSlowest, map[string]any{"service": slow.ServiceName, "operation": slow.SpanName, "selfMs": math.Round(self), "pct": pct})
+		out.Headline = model.NewPhrase(CodeTraceSlowest, map[string]any{"service": slow.ServiceName, "operation": slow.OperationName(), "selfMs": math.Round(self), "pct": pct})
 		out.Actions = append(out.Actions, serviceAction(slow)...)
 	}
 	out.Detail = append(out.Detail, model.NewPhrase(CodeTraceShape, map[string]any{"durationMs": math.Round(d.DurationMs), "spans": d.SpanCount, "services": d.ServiceCount}))
