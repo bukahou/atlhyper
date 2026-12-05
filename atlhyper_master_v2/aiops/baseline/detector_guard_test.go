@@ -158,7 +158,7 @@ func TestDetect_AbsoluteGuard_ScoreReflectsSeverity(t *testing.T) {
 	}
 
 	// 统计分数更高时不得被硬线拉低（取两者较大值）
-	bigDev := mk("cpu_usage", 90, 1, 98) // 8σ，统计分数接近 1
+	bigDev := mk("cpu_usage", 80, 1, 98) // σ 取下限 4（平时值的 5%）→ 4.5σ，统计分数约 0.95
 	if bigDev.Score < 0.9 {
 		t.Errorf("统计上的极端异常不应被硬线基准拉低，Score=%.4f", bigDev.Score)
 	}

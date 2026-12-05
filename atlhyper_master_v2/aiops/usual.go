@@ -14,7 +14,8 @@ const (
 // 基线只学、只判请求够数的窗口；方案成功条件判 P99 / 错误率用同一个门槛（上沿学自哪种窗口，就拿同一种窗口来判）
 const MinServiceRequests = 30
 
-// 平时范围的 σ 下限：基线从没波动过（σ≈0）时范围会收成一条线，任何一点抖动都算出了范围
+// σ 的下限（平时的范围与异常检测的统计判断共用）：基线从没波动过（σ≈0）时范围会收成一条线，
+// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例
 	UsualSigmaFloorRatio = 0.05
@@ -34,16 +35,22 @@ type UsualRange struct {
 	Samples  int64
 }
 
-// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k），σ 按指标取下限
+// UsualSigma 一项指标平时的波动：基线算出的 σ 与按指标的下限取大。
+// 平时的范围与异常检测都用它，页面上的范围两端就是判异常的边界
+func UsualSigma(metric string, ema, variance float64) float64 {
+	return math.Max(math.Sqrt(math.Max(variance, 0)), usualSigmaFloor(metric, ema))
+}
+
+// UsualRangeOf 平时的范围：EMA ± AnomalyThreshold·σ（与异常检测同一个 k、同一个 σ，见 UsualSigma）
 func UsualRangeOf(st *BaselineState) UsualRange {
-	sigma := math.Max(math.Sqrt(math.Max(st.Variance, 0)), usualSigmaFloor(st.MetricName, st.EMA))
-	spread := AnomalyThreshold * sigma
+	spread := AnomalyThreshold * UsualSigma(st.MetricName, st.EMA, st.Variance)
 	return UsualRange{
 		EMA: st.EMA, Low: math.Max(st.EMA-spread, 0), High: st.EMA + spread,
 		Learning: st.Count <= int64(ColdStartMinCount), Samples: st.Count,
 	}
 }
 
+// usualSigmaFloor 错误率按固定值（平时常是 0）；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
 func usualSigmaFloor(metric string, ema float64) float64 {
 	switch metric {
 	case "apm_error_rate":

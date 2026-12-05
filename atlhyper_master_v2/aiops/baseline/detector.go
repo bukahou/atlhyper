@@ -52,13 +52,15 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	// 也是 2026-08-29 压测中渐进劣化始终测不出的机制之一。
 	// EWMA 控制图的标准做法：以先验分布判定，判定后再吸收观测。
 	oldEMA := state.EMA
-	sigma := math.Sqrt(state.Variance)
+	// σ 取下限（与「平时的范围」同一个）：从没波动过的指标 σ=0，错误率平时一直是 0 的服务
+	// 出 1 个错、P99 一直不变的服务慢一点点，都会按偏离无穷多个 σ 判成异常
+	sigma := aiops.UsualSigma(state.MetricName, oldEMA, state.Variance)
 	var deviation float64
 	switch {
 	case sigma > 1e-9:
 		deviation = math.Abs(value-oldEMA) / sigma
 	case math.Abs(value-oldEMA) > 1e-9:
-		// 先验方差为 0：该指标从未波动过，任何变化都无穷显著。
+		// 取了下限仍为 0：平时值是 0 且从未波动过（计数类），任何变化都无穷显著。
 		// 不可简单返回 0 —— 那会让 restart_count 从 0 跳到 5 也判正常。
 		deviation = aiops.MaxDeviation
 	default:
