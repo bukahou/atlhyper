@@ -34,25 +34,3 @@ func historyOf(otel *cluster.OTelSnapshot, window string) []slomodel.SLOHistoryP
 	}
 	return otel.SLOWindows[window].History
 }
-
-// withSummaryExtras 新界面的四个数：达标几个、一共几个、预算最紧的入口、P95 最慢的入口
-func withSummaryExtras(sum *model.SLOSummary, domains []model.DomainSLOResponseV2) {
-	sum.Total = len(domains)
-	for _, d := range domains {
-		switch d.Status {
-		case statusHealthy:
-			sum.Passing++
-		case statusUnknown:
-			sum.NoData++
-		}
-		if d.Summary == nil {
-			continue
-		}
-		if sum.TightestBudget == nil || d.ErrorBudgetRemaining < sum.TightestBudget.Value {
-			sum.TightestBudget = &model.SLOHostValue{Host: d.Domain, Value: d.ErrorBudgetRemaining}
-		}
-		if p95 := float64(d.Summary.P95Latency); sum.Slowest == nil || p95 > sum.Slowest.Value {
-			sum.Slowest = &model.SLOHostValue{Host: d.Domain, Value: p95}
-		}
-	}
-}

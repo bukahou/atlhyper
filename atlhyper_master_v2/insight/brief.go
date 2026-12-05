@@ -20,6 +20,8 @@ type BriefSource interface {
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
 	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
+	// GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页顶上的四个数同一份）
+	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
 
 // BriefBuilder 生成总览简报（网关只认它）。withInvestigation：调用人有 ai.analyze，有事件时多一句调查定的根因
@@ -64,6 +66,11 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		failed(model.BriefPartRisk, err)
 		risk = nil
 	}
+	sloSum, err := b.src.GetSLOSummary(ctx, clusterID)
+	if err != nil {
+		failed(model.BriefPartSLO, err)
+		sloSum = nil
+	}
 	var detail *aiops.IncidentDetail
 	var finding string
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
@@ -81,7 +88,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 			}
 		}
 	}
-	out := briefOf(ov, detail, risk, sig, now)
+	out := briefOf(ov, detail, risk, sig, sloSum, now)
 	if finding != "" && out.State == model.BriefStateIncident {
 		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentInvestigation, map[string]any{"statement": finding}))
 	}
@@ -94,8 +101,8 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	return out, nil
 }
 
-// briefOf 规则本身（纯函数）
-func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *aiops.ClusterRisk, sig *model.OverviewSignals, now time.Time) *model.OverviewBrief {
+// briefOf 规则本身（纯函数）。sloSum 为 nil = 入口达标情况没读到（不说入口那句）
+func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
 	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid),
 		Unavailable: []string{}}
@@ -108,7 +115,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *ai
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		incidentBrief(out, ov, detail)
 	} else {
-		calmBrief(out, ov, risk, sig)
+		calmBrief(out, ov, risk, sig, sloSum)
 	}
 	return out
 }
@@ -160,16 +167,17 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 	out.Suggestions = phrases(CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore)
 }
 
-func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals) {
+func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary) {
 	out.State = model.BriefStateCalm
-	// 没有事件不等于一切正常：有异常信号（还没到开事件的程度）或有入口没达标时，标题、色调、徽章都不说「一切正常」
+	// 没有事件不等于一切正常：有异常信号（还没到开事件的程度）或有入口没达标时，标题、色调、徽章都不说「一切正常」。
+	// 入口达不达标与 SLO 页同一份汇总：按各入口的目标窗口，只数判得出的（目标窗口里有请求）
 	anomalies := risk != nil && risk.AnomalyCount > 0
-	ingressDown := sig.IngressTotal > 0 && sig.IngressHealthy < sig.IngressTotal
+	ingressDown := sloSum != nil && sloSum.Judged > 0 && sloSum.Passing < sloSum.Judged
 	switch {
 	case anomalies:
 		out.Title = model.NewPhrase(CodeBriefCalmAnomalies, map[string]any{"count": risk.AnomalyCount})
 	case ingressDown:
-		out.Title = model.NewPhrase(CodeBriefCalmIngress, map[string]any{"count": sig.IngressTotal - sig.IngressHealthy, "total": sig.IngressTotal})
+		out.Title = model.NewPhrase(CodeBriefCalmIngress, map[string]any{"count": sloSum.Judged - sloSum.Passing, "total": sloSum.Judged})
 	case risk != nil && risk.TotalEntities > 0:
 		out.Title = model.NewPhrase(CodeBriefCalm, map[string]any{"entities": risk.TotalEntities})
 	default:
@@ -179,8 +187,8 @@ func calmBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, risk *aiop
 	if anomalies || ingressDown {
 		out.Tone, out.Pill = model.ToneWarn, model.BriefPillWatch
 	}
-	if sig.IngressTotal > 0 {
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIngressStatus, map[string]any{"healthy": sig.IngressHealthy, "total": sig.IngressTotal}))
+	if sloSum != nil && sloSum.Judged > 0 {
+		out.Body = append(out.Body, model.NewPhrase(CodeBriefIngressStatus, map[string]any{"healthy": sloSum.Passing, "total": sloSum.Judged, ParamSpan: TargetSpanParam(sloSum.WindowDays)}))
 	}
 	if ov != nil {
 		out.Since = ov.LastResolvedAt

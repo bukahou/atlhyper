@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 对外入口表：状态点 + 域名、最近 7 天的状态条（每 6 小时一格，后端按目标判）、可用性、P95、错误预算还剩、达标与否。
+ * 对外入口表：状态点 + 域名、状态条（后端按目标判）、可用性、P95、错误预算还剩、达标与否。
+ * 可用性、P95、预算、达标都是目标窗口里的（后端给 targetSummary），表头写明窗口；没有数据的写「—」。
  */
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
@@ -9,38 +10,42 @@ import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { Dot, MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
-import { budgetLeftText } from "@/ui/slo/budget";
+import { budgetLeftText, targetSpanText } from "@/ui/slo/budget";
 
 const TONE: Record<string, Tone> = { healthy: "ok", warning: "warn", critical: "crit" };
 
 export function DomainsTable({
   domains,
+  windowDays,
   selected,
   onSelect,
   compact = false,
 }: {
   domains: DomainSLOV2[];
+  /** 各入口的目标窗口（天），后端汇总给；不一样时为 0 */
+  windowDays: number;
   selected: string;
   onSelect: (host: string) => void;
-  /** 总览里的窄版：只有入口、最近 24 小时的状态格、可用性、P95 */
+  /** 总览里的窄版：只有入口、最近 24 小时的状态格（每小时一格）、可用性、P95 */
   compact?: boolean;
 }) {
   const { t } = useI18n();
   const s = t.ui.slo;
   const units = t.ui.services.units;
+  const target = targetSpanText(windowDays, s.targetSpan);
   const columns = compact
     ? [
         { key: "name", header: s.table.entry, width: "minmax(120px,1.1fr)" },
         { key: "bars", header: s.table.bars24h, width: "minmax(100px,1.5fr)" },
-        { key: "availability", header: s.table.availability, width: "64px", align: "right" as const },
-        { key: "p95", header: s.table.p95, width: "72px", align: "right" as const },
+        { key: "availability", header: fill(s.table.availability, { target }), width: "84px", align: "right" as const },
+        { key: "p95", header: fill(s.table.p95, { target }), width: "84px", align: "right" as const },
       ]
     : [
         { key: "name", header: s.table.entry, width: "minmax(170px,1.2fr)" },
         { key: "bars", header: s.table.bars, width: "minmax(160px,1.8fr)" },
-        { key: "availability", header: s.table.availability, width: "80px", align: "right" as const },
-        { key: "p95", header: s.table.p95, width: "90px", align: "right" as const },
-        { key: "budget", header: s.table.budget, width: "minmax(130px,1.2fr)" },
+        { key: "availability", header: fill(s.table.availability, { target }), width: "100px", align: "right" as const },
+        { key: "p95", header: fill(s.table.p95, { target }), width: "100px", align: "right" as const },
+        { key: "budget", header: fill(s.table.budget, { target }), width: "minmax(150px,1.2fr)" },
         { key: "status", header: "", width: "84px", align: "right" as const },
       ];
   return (
@@ -50,6 +55,7 @@ export function DomainsTable({
       rows={domains.map((d) => {
         const tone = TONE[d.status] ?? "";
         const budgetTone: Tone = d.status === "healthy" ? "" : tone;
+        const m = d.targetSummary;
         return {
           key: d.domain,
           onClick: () => onSelect(d.domain),
@@ -61,19 +67,22 @@ export function DomainsTable({
               </span>
             ),
             bars: (
-              <span className="bars" role="img" aria-label={fill(s.barsAria, { host: d.domain })}>
+              <span className="bars" role="img" aria-label={fill(compact ? s.barsAria24h : s.barsAria, { host: d.domain })}>
                 {((compact ? d.bars24h : d.bars7d) ?? []).map((b) => (
                   <i key={b.from} className={b.state === "ok" ? undefined : b.state} title={new Date(b.from).toLocaleString()} />
                 ))}
               </span>
             ),
-            availability: <span className="num">{d.summary ? `${Number(d.summary.availability.toFixed(2))}%` : "—"}</span>,
-            p95: <span className="num">{d.summary ? msText(d.summary.p95Latency, units) : "—"}</span>,
-            budget: (
-              <MeterValue value={Math.max(0, d.errorBudgetRemaining)} tone={budgetTone}>
-                {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
-              </MeterValue>
-            ),
+            availability: <span className="num">{m ? `${Number(m.availability.toFixed(2))}%` : "—"}</span>,
+            p95: <span className="num">{m ? msText(m.p95Latency, units) : "—"}</span>,
+            budget:
+              d.errorBudgetRemaining === null ? (
+                <span className="num">—</span>
+              ) : (
+                <MeterValue value={Math.max(0, d.errorBudgetRemaining)} tone={budgetTone}>
+                  {budgetLeftText(d.errorBudgetRemaining, s.budgetExhausted)}
+                </MeterValue>
+              ),
             status: <Tag tone={d.status === "healthy" ? "" : tone}>{s.status[d.status] ?? d.status}</Tag>,
           },
         };

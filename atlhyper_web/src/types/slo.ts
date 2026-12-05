@@ -35,34 +35,41 @@ interface BurnRateWindow {
   status: "good" | "warn" | "crit";
 }
 
-// 错误预算与燃烧率（对应 model.SLOBudget）
+// 错误预算与燃烧率（对应 model.SLOBudget），都按目标窗口算（与查看窗口无关）
 // 判定全部在后端完成，前端只渲染颜色与进度条。
 interface SLOBudget {
   remainingPct: number;
-  allowedEvents: number;      // 窗口内允许出错的请求数
+  allowedEvents: number;      // 目标窗口内允许出错的请求数
   consumedEvents: number;     // 已经出错的请求数
   burnRates: BurnRateWindow[];
-  exhaustHours: number;       // 按当前燃烧率还能撑多少小时；0 = 窗口内不会耗尽
+  /** 按现在的速度还能撑多少小时；只有在烧且还有剩余时才有，否则 null */
+  exhaustHours: number | null;
 }
 
-// SLO 汇总（对应 model.SLOSummary）
+// SLO 汇总（对应 model.SLOSummary）：各入口按自己的目标窗口达标与否，不随查看窗口变（总览的入口达标数是同一份）
 export interface SLOSummary {
   totalServices: number;
   totalDomains: number;
   healthyCount: number;
   warningCount: number;
   criticalCount: number;
-  /** 有请求的入口的平均；一个有请求的都没有时为 null */
+  /** 判得出的入口（目标窗口里有请求）的平均；一个都没有时为 null */
   avgAvailability: number | null;
   avgErrorBudget: number | null;
   totalRps: number;
-  /** 新界面的四个数（后端给）：达标几个、一共几个、预算剩得最少的入口、P95 最慢的入口；没有入口时后两项为 null */
-  passing?: number;
-  /** 这段时间没有请求的入口（不算达标也不算没达标） */
+  /** 新界面的四个数（后端给）：达标几个、一共几个、预算剩得最少的入口、P95 最慢的入口；没有判得出的入口时后两项为 null */
+  passing: number;
+  total: number;
+  /** 判得出达没达标的入口 = total − noData − notCollected */
+  judged: number;
+  /** 目标窗口里没有请求的入口（不算达标也不算没达标） */
   noData: number;
-  total?: number;
-  tightestBudget?: SLOHostValue | null;
-  slowest?: SLOHostValue | null;
+  /** 这一轮没读到目标窗口数据的入口 */
+  notCollected: number;
+  /** 各入口的目标窗口（天）都一样时是那个天数，不一样时为 0 */
+  windowDays: number;
+  tightestBudget: SLOHostValue | null;
+  slowest: SLOHostValue | null;
 }
 
 interface SLOHostValue {
@@ -104,12 +111,13 @@ interface ServiceSLO {
   namespace: string;               // 命名空间
   paths: string[];                 // 使用该服务的路径列表（仅展示用，共享同一份 metrics）
   ingressName: string;             // IngressRoute/Ingress 名称
-  current: SLOMetrics | null;      // 当前周期指标
-  previous?: SLOMetrics | null;    // 上一周期指标
-  target: SLOTargetSpec | null;     // 没有为这个服务单独配目标时为 null          // 该服务的 SLO 目标
-  budget?: SLOBudget;             // 错误预算与燃烧率
-  status: SLOStatus;               // 状态
-  errorBudgetRemaining: number;    // 剩余错误预算
+  current: SLOMetrics | null;      // 查看窗口里的指标
+  previous?: SLOMetrics | null;    // 查看窗口的上一周期
+  targetSummary: SLOMetrics | null; // 目标窗口里的指标（达标与否按它）
+  target: SLOTargetSpec | null;     // 该服务的 SLO 目标（就是所在域名的目标）
+  budget?: SLOBudget;             // 错误预算与燃烧率（目标窗口）
+  status: SLOStatus;               // 状态（目标窗口）
+  errorBudgetRemaining: number | null; // 目标窗口里剩余的错误预算；没有请求时为 null
 }
 
 // 域名级别 SLO（对应 model.DomainSLOResponseV2）
@@ -117,12 +125,17 @@ export interface DomainSLOV2 {
   domain: string;                  // 真实域名（如 example.com）
   tls: boolean;                    // 是否启用 TLS
   services: ServiceSLO[];          // 该域名下的所有后端服务
-  summary: SLOMetrics | null;      // 域名级别汇总指标
-  previous?: SLOMetrics | null;    // 上一周期汇总指标
+  summary: SLOMetrics | null;      // 查看窗口（这段时间）里的汇总
+  previous?: SLOMetrics | null;    // 查看窗口的上一周期
+  /** 目标窗口里的汇总：表里和目标比的可用性、P95 就是它；没有请求或没读到时为 null */
+  targetSummary: SLOMetrics | null;
+  /** 这一轮有没有读到目标窗口的数据 */
+  targetWindowCollected: boolean;
   target: SLOTargetSpec;           // 该域名的 SLO 目标
-  budget?: SLOBudget;              // 错误预算与燃烧率
-  status: SLOStatus;               // 域名状态
-  errorBudgetRemaining: number;    // 域名剩余错误预算
+  budget?: SLOBudget;              // 错误预算与燃烧率（目标窗口）
+  status: SLOStatus;               // 域名状态（目标窗口）
+  /** 目标窗口里剩余的错误预算；没有请求或没读到时为 null */
+  errorBudgetRemaining: number | null;
   /** 最近 24 小时每小时一格、最近 7 天每 6 小时一格 */
   bars24h?: SLOBar[];
   bars7d?: SLOBar[];

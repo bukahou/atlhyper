@@ -4,16 +4,17 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// lowTrafficRequests 窗口内的请求少于这个数时，提醒百分比容易失真（10 个请求错 1 个就是 90%）
+// lowTrafficRequests 目标窗口里的请求少于这个数时，提醒百分比容易失真（10 个请求错 1 个就是 90%）
 const lowTrafficRequests = 100
 
-// buildSLODomain SLO 页选中的一个入口（key = 域名，窗口与页面相同）：
+// buildSLODomain SLO 页选中的一个入口（key = 域名）：都按这个入口的目标窗口说 ——
 // 没达标时说哪一项没达标（可用性 / P95），达标时把两项与目标并列；再说错误预算还剩多少、按现在的速度多久用完或已经用完；请求太少时提醒百分比失真。
-// 数据就是 SLO 页的入口列表（同一个窗口、同一份数）；按钮是入口按路由转给的后端服务
+// 数据就是 SLO 页的入口列表（同一份数）；按钮是入口按路由转给的后端服务
 func buildSLODomain(ctx context.Context, src SLOSource, req Request) (*model.Insight, error) {
 	window, err := sloWindowOf(req)
 	if err != nil {
@@ -70,10 +71,21 @@ func backendServiceActions(routes []*model.SLORouteMapping, page func(ref string
 
 func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
-	s := d.Summary
-	if s == nil || s.TotalRequests == 0 {
+	var target model.SLOTargetSpec
+	if d.Target != nil {
+		target = *d.Target
+	}
+	// 和目标比的数都按这个入口的目标窗口（与页面的查看窗口无关），句子里带上窗口
+	span := int64(time.Duration(target.WindowDays) * 24 * time.Hour / time.Second)
+	s := d.TargetSummary
+	switch {
+	case !d.TargetWindowCollected:
 		out.Tone = model.ToneUnknown
-		out.Headline = model.NewPhrase(CodeSLODomainNone, nil)
+		out.Headline = model.NewPhrase(CodeSLODomainNotCollected, map[string]any{ParamSpan: span})
+		return out
+	case s == nil || s.TotalRequests == 0:
+		out.Tone = model.ToneUnknown
+		out.Headline = model.NewPhrase(CodeSLODomainNone, map[string]any{ParamSpan: span})
 		return out
 	}
 	switch d.Status {
@@ -83,14 +95,10 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 		out.Tone = model.ToneWarn
 	}
 
-	var target model.SLOTargetSpec
-	if d.Target != nil {
-		target = *d.Target
-	}
 	below := target.Availability > 0 && s.Availability < target.Availability
 	slow := target.P95Latency > 0 && s.P95Latency > target.P95Latency
-	belowPhrase := model.NewPhrase(CodeSLODomainBelow, map[string]any{"availability": floor2(s.Availability), "target": target.Availability})
-	slowPhrase := model.NewPhrase(CodeSLODomainSlow, map[string]any{"p95Ms": s.P95Latency, "targetMs": target.P95Latency})
+	belowPhrase := model.NewPhrase(CodeSLODomainBelow, map[string]any{"availability": floor2(s.Availability), "target": target.Availability, ParamSpan: span})
+	slowPhrase := model.NewPhrase(CodeSLODomainSlow, map[string]any{"p95Ms": s.P95Latency, "targetMs": target.P95Latency, ParamSpan: span})
 	switch {
 	case below:
 		out.Headline = belowPhrase
@@ -100,11 +108,11 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 	case slow:
 		out.Headline = slowPhrase
 	case out.Tone != model.ToneOK:
-		// 两项都在目标内但状态不是正常：预算烧得快（多窗口燃烧率判的）
+		// 两项都在目标内但状态不是正常（入口取后端里最差的）
 		out.Headline = model.NewPhrase(CodeSLODomainBurning, nil)
 	default:
 		out.Headline = model.NewPhrase(CodeSLODomainOK, map[string]any{
-			"availability": floor2(s.Availability), "target": target.Availability, "p95Ms": s.P95Latency, "targetMs": target.P95Latency,
+			"availability": floor2(s.Availability), "target": target.Availability, "p95Ms": s.P95Latency, "targetMs": target.P95Latency, ParamSpan: span,
 		})
 	}
 
@@ -115,16 +123,16 @@ func sloDomainInsight(d *model.DomainSLOResponseV2) *model.Insight {
 		switch {
 		case b.RemainingPct <= 0:
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainBudgetExhausted, nil))
-		case b.ExhaustHours > 0:
+		case b.ExhaustHours != nil:
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainExhaust, map[string]any{
-				"pct": math.Round(b.RemainingPct*10) / 10, "exhaustSeconds": math.Round(b.ExhaustHours * 3600),
+				"pct": math.Round(b.RemainingPct*10) / 10, "exhaustSeconds": math.Round(*b.ExhaustHours * 3600),
 			}))
 		default:
 			out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainBudgetLeft, map[string]any{"pct": math.Round(b.RemainingPct*10) / 10}))
 		}
 	}
 	if s.TotalRequests < lowTrafficRequests {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainLowTraffic, map[string]any{"total": s.TotalRequests, "bad": s.BadRequests}))
+		out.Detail = append(out.Detail, model.NewPhrase(CodeSLODomainLowTraffic, map[string]any{"total": s.TotalRequests, "bad": s.BadRequests, ParamSpan: span}))
 	}
 	return out
 }
@@ -137,7 +145,7 @@ type backendShare struct {
 	share       float64
 }
 
-// topErrorBackend 出错请求最多的后端服务（入口按后端服务记，能拆开）：两个以上后端、有出错、占比过半时才给
+// topErrorBackend 目标窗口里出错请求最多的后端服务（入口按后端服务记，能拆开）：两个以上后端、有出错、占比过半时才给
 func topErrorBackend(d *model.DomainSLOResponseV2) (string, backendShare, bool) {
 	if len(d.Services) < 2 {
 		return "", backendShare{}, false
@@ -146,18 +154,18 @@ func topErrorBackend(d *model.DomainSLOResponseV2) (string, backendShare, bool) 
 	var top *model.ServiceSLO
 	for i := range d.Services {
 		svc := &d.Services[i]
-		if svc.Current == nil {
+		if svc.TargetSummary == nil {
 			continue
 		}
-		total += svc.Current.BadRequests
-		if top == nil || svc.Current.BadRequests > top.Current.BadRequests {
+		total += svc.TargetSummary.BadRequests
+		if top == nil || svc.TargetSummary.BadRequests > top.TargetSummary.BadRequests {
 			top = svc
 		}
 	}
 	if top == nil || total == 0 {
 		return "", backendShare{}, false
 	}
-	share := math.Round(float64(top.Current.BadRequests)/float64(total)*1000) / 10
+	share := math.Round(float64(top.TargetSummary.BadRequests)/float64(total)*1000) / 10
 	if share <= errorsFromMinShare {
 		return "", backendShare{}, false
 	}

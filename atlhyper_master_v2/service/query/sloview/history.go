@@ -51,7 +51,7 @@ func buildHistory(points []historyPoint, availTarget float64) []model.SLODomainH
 		w := p.weight()
 		cumWeight += w
 		cumBad += w * (100 - p.avail) / 100
-		budget := float64(noRequestsBudget)
+		budget := 100.0 // 曲线上还没有请求的那几点：预算没有消耗
 		if cumWeight > 0 {
 			budget = slo.CalculateErrorBudget(int64(math.Round(cumWeight)), int64(math.Round(cumBad)), availTarget).RemainingPct
 		}

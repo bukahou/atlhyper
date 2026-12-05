@@ -11,7 +11,8 @@ import (
 
 const overviewMinutes = 60
 
-// GetOverviewSignals 总览简报用的全站数据：入口 SLO 每分钟的预聚合加成全站序列，加上入口达标数、最吃紧的节点、有哪些信号
+// GetOverviewSignals 总览简报用的全站数据：入口 SLO 每分钟的预聚合加成全站序列，加上最吃紧的节点、有哪些信号
+// （入口达标数不在这里：与 SLO 页同一份，见 GetSLOSummary）
 func (q *OTelQuery) GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error) {
 	snap, err := q.store.GetSnapshot(clusterID)
 	if err != nil {
@@ -42,9 +43,6 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 		out.Ingresses = append(out.Ingresses, model.IngressNow{Name: name, RPS: in.RPS, P95Ms: in.P95Ms})
 	}
 	sort.SliceStable(out.Ingresses, func(i, j int) bool { return out.Ingresses[i].P95Ms > out.Ingresses[j].P95Ms })
-	if otel.SLOSummary != nil {
-		out.IngressTotal, out.IngressHealthy = otel.SLOSummary.TotalServices, otel.SLOSummary.HealthyServices
-	}
 	for _, n := range otel.MetricsNodes {
 		if out.Tightest == nil || n.Memory.UsagePct > out.Tightest.MemPct {
 			out.Tightest = &model.NodeUsage{Name: n.NodeName, MemPct: n.Memory.UsagePct}

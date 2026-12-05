@@ -11,7 +11,7 @@ export const homeJa: typeof homeZh = {
   basis: { traces: "トレース", metrics: "メトリクス", logs: "ログ", k8s_events: "K8s イベント" },
   pill: { incident: "インシデント進行中 · {d} 継続", incidentNoSince: "インシデント進行中", calm: "すべて正常 · インシデントなしで {d} 経過", calmNoSince: "すべて正常", watch: "要注意 · インシデントなしで {d} 経過", watchNoSince: "要注意", unknown: "インシデントの集計を読めません", unknownNoSince: "インシデントの集計を読めません" },
   partial: "このブリーフには読めなかった項目があります：{parts}。",
-  parts: { signals: "全体のリクエストとレイテンシ", incidents: "インシデントの集計", risk: "リスクスコア", incident_detail: "インシデントの詳細", investigation: "調査結果" } as Record<string, string>,
+  parts: { signals: "全体のリクエストとレイテンシ", incidents: "インシデントの集計", risk: "リスクスコア", incident_detail: "インシデントの詳細", investigation: "調査結果", slo: "入口の目標達成状況" } as Record<string, string>,
   actions: { viewIncident: "インシデントを見る", incidents: "インシデントを振り返る", ask: "調査を続ける", askCalm: "質問する" },
   askPlaceholder: "AtlHyper に質問（例：「checkout が遅くなったのはなぜ」）。Enter で質問",
   askLocked: "質問するには AtlHyper との対話の権限が必要です",

@@ -2,6 +2,7 @@
 
 /**
  * 选中的入口：错误预算的走势（历史接口）、延迟分布（每个耗时区间的请求数）、响应结果（按状态码段的请求数）。
+ * 这三块都是顶栏查看窗口里的数（说明里写明窗口）；达标与否、表里的预算按目标窗口，在上面的表里。
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -68,6 +69,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
   const last = points.length > 0 ? points[points.length - 1].v : undefined;
   const lastLeft = last === undefined ? undefined : budgetLeft(last, t.ui.slo.budgetExhausted);
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
+  const windowName = t.ui.slo.windows[window] ?? window;
   return (
     <>
       <PageHeader
@@ -84,18 +86,18 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
       />
       <InsightLine query={insight} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
-      <ChartCard className="c5" title={s.budget} sub={s.budgetSub} value={lastLeft?.value} unit={lastLeft?.unit}>
+      <ChartCard className="c5" title={s.budget} sub={fill(s.budgetSub, { window: windowName })} value={lastLeft?.value} unit={lastLeft?.unit}>
         <QueryBlock signal="slo" query={history} requireCluster>
           {/* 刻度（0 / 50 / 100）照写百分数；超支时的读数（负数）写「已用完」 */}
           {() => <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={s.empty} />}
         </QueryBlock>
       </ChartCard>
-      <Card title={s.latency} aside={<span>{s.latencySub}</span>} className="c4" pad>
+      <Card title={s.latency} aside={<span>{fill(s.latencySub, { window: windowName })}</span>} className="c4" pad>
         <QueryBlock query={latency} requireCluster isEmpty={(d) => d.buckets.length === 0} empty={s.empty}>
           {(d) => <Histogram buckets={d.buckets} format={(v) => fill(s.le, { ms: msText(v, units) })} />}
         </QueryBlock>
       </Card>
-      <Card title={s.codes} aside={<span>{s.codesSub}</span>} className="c3" pad>
+      <Card title={s.codes} aside={<span>{fill(s.codesSub, { window: windowName })}</span>} className="c3" pad>
         <QueryBlock query={latency} requireCluster isEmpty={(d) => d.statusCodes.length === 0} empty={s.empty}>
           {(d) => {
             const from = d.backends.filter((b) => b.errors5xx > 0);

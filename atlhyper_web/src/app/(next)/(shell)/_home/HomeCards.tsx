@@ -51,7 +51,7 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   return (
     <Card title={h.title} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
-        {(d) => <DomainsTable compact domains={d.domains} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
+        {(d) => <DomainsTable compact domains={d.domains} windowDays={d.summary.windowDays} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
       </QueryBlock>
     </Card>
   );

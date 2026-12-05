@@ -21,25 +21,20 @@ import (
 // 域名对上入口条目：入口按域名统计时条目的 ServiceKey 就是域名；按后端统计时是路由里这个域名的后端。
 // 一个域名对上不止一个条目（按路径分给几个后端）时，不知道探测落在哪一个，不扣 —— 宁可少扣，不扣错。
 //
-// 入口收到的请求比探测次数还少时不扣：探测没（全）经过这个入口（域名解析到别处的入口，或别的 Agent 也在探测），
-// 照扣会把真实流量一起扣成 0。
+// 扣减量是探测次数与入口请求数里较小的那个（扣到 0 为止）：只有探测在访问的入口，两个数几乎相等，
+// 按「够扣才扣」判时会在全扣与不扣之间跳，同一时刻各窗口的结果对不上。代价是探测没全经过这个入口时会多扣几个。
 func SubtractProbeResponses(items []slo.IngressSLO, counts map[string]repository.ProbeResponses, durations map[string]repository.ProbeDurations, hostBackends map[string][]string, window time.Duration) {
 	for host, c := range counts {
 		if c.Total() == 0 {
 			continue
 		}
-		if match := matchProbeHost(items, host, hostBackends); match >= 0 && probesPassed(items[match].TotalRequests, c) {
+		if match := matchProbeHost(items, host, hostBackends); match >= 0 {
 			subtractOne(&items[match], c, window)
 			if d, ok := durations[host]; ok {
 				subtractLatency(&items[match], d)
 			}
 		}
 	}
-}
-
-// probesPassed 入口收到的请求够不够装下这些探测（不够 = 探测没全经过这个入口，不扣）
-func probesPassed(ingressRequests int64, c repository.ProbeResponses) bool {
-	return ingressRequests >= c.Total()
 }
 
 // matchProbeHost 域名对上的那一个入口条目；对不上或不止一个时为 -1
@@ -136,7 +131,7 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 }
 
 // SubtractProbeHistory 历史曲线的每一段同样扣掉探测：次数、错误、可用性、每秒请求，延迟桶扣完重算 P95 / P99。
-// 扣完一个请求都不剩的段去掉（与没有请求的段一样不出点，不画成 0% 可用）；这一段入口收到的比探测少时不扣（同上）。
+// 扣完一个请求都不剩的段去掉（与没有请求的段一样不出点，不画成 0% 可用）；扣到 0 为止（同上）。
 // 域名对上入口条目的规则同 SubtractProbeResponses（用当前窗口的条目来对）
 func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, counts map[repository.ProbeSlot]repository.ProbeResponses,
 	durations map[repository.ProbeSlot]repository.ProbeDurations, hostBackends map[string][]string, bucket time.Duration) []slo.SLOHistoryPoint {
@@ -166,9 +161,6 @@ func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, 
 			continue
 		}
 		pt := &points[i]
-		if !probesPassed(pt.TotalRequests, c) {
-			continue
-		}
 		errorsBefore := int64(math.Round(float64(pt.TotalRequests) * pt.ErrorRate / 100))
 		pt.TotalRequests = max(0, pt.TotalRequests-c.Total())
 		errs := max(0, min(errorsBefore-c.Class5, pt.TotalRequests))

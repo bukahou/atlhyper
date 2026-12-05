@@ -8,7 +8,12 @@
 // 参考 Google SRE Workbook《Alerting on SLOs》的多窗口多燃烧率模型。
 package slo
 
-import "math"
+import (
+	"math"
+	"time"
+
+	slomodel "AtlHyper/model_v3/slo"
+)
 
 // maxBurnRate 目标定为 100%（没有错误预算）时的燃烧率上限。
 // 数学上应该是 +Inf，但那会让 JSON 序列化和前端进度条都出问题，
@@ -23,6 +28,21 @@ var burnRateThresholds = map[string]float64{
 	"6h":  6,
 	"24h": 3,
 	"3d":  1,
+}
+
+// BurnRateWindows 算燃烧率的四个窗口，顺序即展示顺序（短窗口在前，越靠前越紧急）
+var BurnRateWindows = []string{"1h", "6h", "24h", "3d"}
+
+// ExhaustWindow 估「多久用完」用哪个窗口的燃烧率：不长于目标窗口的最长一档（7 天目标用 3d，1 天目标用 24h）。
+// 剩余预算按目标窗口算，燃烧率也只看目标窗口以内的一段，分子分母同一个口径；目标窗口比最短一档还短时 ok = false
+func ExhaustWindow(targetDays int) (window string, ok bool) {
+	limit := time.Duration(targetDays) * 24 * time.Hour
+	for _, w := range BurnRateWindows {
+		if slomodel.WindowDuration(w) <= limit {
+			window, ok = w, true
+		}
+	}
+	return window, ok
 }
 
 // BurnRateWindow 一个窗口的燃烧率判定结果
@@ -114,14 +134,14 @@ func BuildBurnRateWindow(window string, errorRate, targetAvailability float64) B
 	}
 }
 
-// EstimateExhaustHours 按当前燃烧率，剩余预算还能撑多少小时。
-// 返回 0 表示「窗口内不会耗尽」（燃烧率 ≤ 1）或「已经耗尽」。
-func EstimateExhaustHours(remainingPct, burnRate float64, windowDays int) float64 {
+// EstimateExhaustHours 按当前燃烧率，剩余预算还能撑多少小时（剩余与燃烧率都按目标窗口的预算算）。
+// 只有在烧（燃烧率 > 1：比目标允许的快）且还有剩余时 ok = true；已经用完、没在烧时不给（⛔ 不用 0 表示）
+func EstimateExhaustHours(remainingPct, burnRate float64, windowDays int) (hours float64, ok bool) {
 	if remainingPct <= 0 || burnRate <= 1 || windowDays <= 0 {
-		return 0
+		return 0, false
 	}
 	windowHours := float64(windowDays) * 24
-	return round2(windowHours * (remainingPct / 100) / burnRate)
+	return round2(windowHours * (remainingPct / 100) / burnRate), true
 }
 
 func round2(v float64) float64 {
