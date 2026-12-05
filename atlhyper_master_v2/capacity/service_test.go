@@ -246,3 +246,27 @@ func TestProposePlan_WorkloadKinds(t *testing.T) {
 		t.Error("能生成方案的与方案能改的对象同一份")
 	}
 }
+
+// 「多申请的」「申请不够的」只在比得了的时候算数：还没有实际用量时 compared = 0（页面写「还比不了」，不写「没有」）
+func TestForecasts_ComparedCount(t *testing.T) {
+	s, _ := newTestService(&fakeAgent{}, nil)
+	ctx := context.Background()
+	list, err := s.Forecasts(ctx, "c1")
+	if err != nil || list.Summary.Compared != 0 {
+		t.Fatalf("还没算过：%v %+v", err, list.Summary)
+	}
+	rs := model.CapacityRightsizing{Items: []model.RightsizingItem{{Workload: model.CapacityWorkload{Kind: "Deployment", Namespace: "shop", Name: "catalog"}, Verdict: model.RightsizeOver}},
+		Rest: model.RightsizingRest{Fine: 2, NoData: 5}}
+	if err := s.save(ctx, "c1", kindRightsizing, rightsizingKey, today, rs); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 3 {
+		t.Errorf("合适的 2 个 + 列出的 1 个：%d", list.Summary.Compared)
+	}
+	if err := s.save(ctx, "c1", kindRightsizing, rightsizingKey, today, model.CapacityRightsizing{Items: []model.RightsizingItem{}, Rest: model.RightsizingRest{NoData: 7}}); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := s.Forecasts(ctx, "c1"); list.Summary.Compared != 0 {
+		t.Errorf("全都没有实际用量：%d", list.Summary.Compared)
+	}
+}

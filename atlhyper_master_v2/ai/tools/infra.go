@@ -44,7 +44,10 @@ func infraTools(d Deps) []*toolkit.Tool {
 		toolkit.MustDefine(toolkit.Spec[queryCapacityParams]{
 			Name: "query_capacity",
 			Description: "容量预测，与容量页同一份：存储卷、节点内存、节点系统盘、集群按内存申请量还能放多少，各自现在用了多少、每周涨几个百分点、" +
-				"照现在的涨法多久用满（eta：days 若干天后满 / already 已经满 / never 不涨或在降 / insufficient_data 数据不够、不预测）以及依据几天的数据（dataDays）；" +
+				"照现在的涨法多久用满（eta：days 若干天后满 / already 已经满 / never 不涨或在降 / insufficient_data 数据不够、不预测 / " +
+				"after_jump 最后一天刚跳上去、看不出是一次性的还是持续在涨，先不估）以及依据几天的数据（dataDays）；" +
+				"nowPct 是现在的实时读数（nowSource=live，与节点页同一个；daily_max 是没有实时读数时今天的最大值）；" +
+				"jumps 是一次性的跳变（哪天、涨或降了几个百分点，live 表示今天之内降下来的），不算进每周涨多少；" +
 				"first 是最先用满的那一项。问「哪个节点的磁盘最快满」「还剩几天」时用它；数据不够的如实说没法预测，不要自己推算。",
 			Permission:  toolkit.PermMetricsRead,
 			Sensitivity: toolkit.S0Shape,
@@ -136,10 +139,13 @@ type capacityItem struct {
 	Subject         string            `json:"subject"`
 	Mount           string            `json:"mount,omitempty"`
 	NowPct          float64           `json:"nowPct"`
+	NowSource       string            `json:"nowSource"`
 	FullPct         float64           `json:"fullPct"`
 	WeeklyGrowthPct *float64          `json:"weeklyGrowthPct"`
 	DataDays        int               `json:"dataDays"`
 	Eta             model.CapacityEta `json:"eta"`
+	// Jumps 一次性的跳变（不算进涨速）
+	Jumps []model.CapacityJump `json:"jumps,omitempty"`
 }
 
 func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (string, error) {
@@ -153,13 +159,14 @@ func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (s
 		if it.Subject.Namespace != "" {
 			subject = it.Subject.Namespace + "/" + it.Subject.Name
 		}
-		items = append(items, capacityItem{Key: it.Key, Kind: it.Kind, Subject: subject, Mount: it.Mount, NowPct: it.NowPct, FullPct: it.FullPct,
-			WeeklyGrowthPct: it.WeeklyGrowthPct, DataDays: it.Days, Eta: it.Eta})
+		items = append(items, capacityItem{Key: it.Key, Kind: it.Kind, Subject: subject, Mount: it.Mount, NowPct: it.NowPct, NowSource: it.NowSource, FullPct: it.FullPct,
+			WeeklyGrowthPct: it.WeeklyGrowthPct, DataDays: it.Days, Eta: it.Eta, Jumps: it.Jumps})
 	}
 	p := page.Params
 	return marshal(map[string]any{
 		"computedAt": page.ComputedAt, "first": page.Summary.First, "items": items,
-		"basis":              map[string]any{"historyDays": p.HistoryDays, "minDays": p.MinDays, "horizonDays": p.HorizonDays, "diskFullPct": p.DiskFullPct},
+		"basis": map[string]any{"historyDays": p.HistoryDays, "minDays": p.MinDays, "horizonDays": p.HorizonDays, "diskFullPct": p.DiskFullPct,
+			"jumpMinPct": p.JumpMinPct, "jumpFactor": p.JumpFactor},
 		"requestedMemoryPct": page.Summary.RequestedPct,
 	})
 }

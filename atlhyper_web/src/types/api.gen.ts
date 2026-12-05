@@ -5462,6 +5462,10 @@ export interface components {
             /** Format: int64 */
             memStepBytes: number;
             cpuStepCores: number;
+            /** @description 一次性的跳变：相邻两天（或今天的最大值与现在）至少差这么多个百分点 */
+            jumpMinPct: number;
+            /** @description 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变 */
+            jumpFactor: number;
         };
         CapacitySubject: {
             namespace: string;
@@ -5469,8 +5473,11 @@ export interface components {
         };
         /** @description 多久用完 */
         CapacityEta: {
-            /** @enum {string} */
-            state: "days" | "never" | "insufficient_data" | "already";
+            /**
+             * @description after_jump = 最后一天刚跳上去、之后还没有数据，看不出是一次性的还是持续在涨，先不估
+             * @enum {string}
+             */
+            state: "days" | "never" | "insufficient_data" | "already" | "after_jump";
             /** @description state = days 时的中间估计 */
             days: number | null;
             /** @description 80% 可能的范围里最早满的日期（UTC 日历日）；没有为空串 */
@@ -5489,16 +5496,32 @@ export interface components {
             capacityBytes: number;
             /** Format: int64 */
             usedBytes: number;
+            /** @description 现在用了多少（出处见 nowSource；读的时候现取，不停在上次重算的值） */
             nowPct: number;
             /** @description 用到多少算满（预测与图上的满线都按它）：节点系统盘是 params.diskFullPct，其余 100 */
             fullPct: number;
-            /** @description 每周涨几个百分点；数据不够时为 null */
+            /**
+             * @description live = 实时读数（节点的与节点页同一个，存储卷取 kubelet 统计，集群申请量取 K8s 快照）；daily_max = 没有实时读数，取最近一次计算时当天的最大值
+             * @enum {string}
+             */
+            nowSource: "live" | "daily_max";
+            /** @description 每周涨几个百分点（不含一次性的跳变）；数据不够、刚跳上去时为 null */
             weeklyGrowthPct: number | null;
-            /** @description 有几天的数据 */
+            /** @description 有几天的数据（每天一个最大值） */
             days: number;
             eta: components["schemas"]["CapacityEta"];
             /** @enum {string} */
             tone: "" | "warn" | "crit";
+            /** @description 一次性的跳变（不算进涨速），从早到晚 */
+            jumps: components["schemas"]["CapacityJump"][];
+        };
+        CapacityJump: {
+            /** @description 跳到的那一天（UTC 日历日）；live 时是今天 */
+            day: string;
+            /** @description 百分点，正数是涨、负数是降 */
+            deltaPct: number;
+            /** @description 现在的实时读数比今天的最大值差了这么多（今天之内降下来或又涨上去），不是两天之间 */
+            live: boolean;
         };
         CapacityPoint: {
             day: string;
@@ -5549,12 +5572,16 @@ export interface components {
             allocatableBytes: number;
             overRequested: components["schemas"]["CapacityOverRequested"];
             underRequested: components["schemas"]["CapacityUnderRequested"];
+            /** @description 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」 */
+            compared: number;
         };
         CapacityForecastList: {
             items: components["schemas"]["CapacityForecast"][];
             summary: components["schemas"]["CapacitySummary"];
-            /** @description 最近一次算的时刻；还没算过为空串 */
+            /** @description 最近一次算的时刻（每天的最大值是那时取的；「现在」与多久用满是读的时候现算）；还没算过为空串 */
             computedAt: string;
+            /** @description 各项里最长有几天每天的最大值（预测最多看 params.historyDays 天） */
+            dataDays: number;
             params: components["schemas"]["CapacityParams"];
         };
         /** @description 一项资源（CPU 单位是核，内存是字节；没有为 null） */

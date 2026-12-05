@@ -29,6 +29,8 @@ export function etaText(f: CapacityForecast, s: CapacityCopy): string {
       return e.never;
     case "insufficient_data":
       return e.insufficient;
+    case "after_jump":
+      return e.afterJump;
   }
   const days = f.eta.days ?? 0;
   return days < 60 ? fill(e.days, { n: Math.max(1, Math.round(days)) }) : fill(e.months, { n: Math.round(days / 30) });
@@ -38,8 +40,26 @@ export function etaText(f: CapacityForecast, s: CapacityCopy): string {
 export function forecastTag(f: CapacityForecast): { tone: Tone; key: "crit" | "warn" | "ok" | "insufficient" } {
   if (f.tone === "crit") return { tone: "crit", key: "crit" };
   if (f.tone === "warn") return { tone: "warn", key: "warn" };
-  if (f.eta.state === "insufficient_data") return { tone: "", key: "insufficient" };
+  if (f.eta.state === "insufficient_data" || f.eta.state === "after_jump") return { tone: "", key: "insufficient" };
   return { tone: "", key: "ok" };
+}
+
+/** 为什么先不估（数据不够 / 刚跳上去）：一句话；估了的为 null */
+export function etaReason(f: CapacityForecast, minDays: number, s: CapacityCopy): string | null {
+  const r = s.forecasts.reason[f.eta.state];
+  return r === undefined ? null : fill(r, { n: f.days, min: minDays });
+}
+
+/** 一次性的跳变（后端判好、不算进涨速）：「12-05 涨了 37.4 个百分点，之后又降了 36.4 个百分点（现在的读数） · 一次性的跳变，不算进涨速」；没有为 null */
+export function jumpsText(f: CapacityForecast, s: CapacityCopy): string | null {
+  if (f.jumps.length === 0) return null;
+  const j = s.forecasts.jump;
+  const parts = f.jumps.map((x) => {
+    const pct = String(Math.abs(x.deltaPct));
+    if (x.live) return fill(x.deltaPct > 0 ? j.liveUp : j.liveDown, { pct });
+    return fill(x.deltaPct > 0 ? j.up : j.down, { day: x.day.slice(5), pct });
+  });
+  return `${parts.join(j.sep)} · ${s.forecasts.jumpsNote}`;
 }
 
 export function weeklyText(f: CapacityForecast, s: CapacityCopy): string {

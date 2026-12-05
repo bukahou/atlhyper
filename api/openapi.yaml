@@ -11670,7 +11670,7 @@ components:
       type: object
       additionalProperties: false
       description: 容量的参数（后端定，页面上的说明按它写）
-      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores, jumpMinPct, jumpFactor]
       properties:
         historyDays:
           type: integer
@@ -11704,6 +11704,12 @@ components:
           format: int64
         cpuStepCores:
           type: number
+        jumpMinPct:
+          type: number
+          description: 一次性的跳变：相邻两天（或今天的最大值与现在）至少差这么多个百分点
+        jumpFactor:
+          type: number
+          description: 且是平常每天变化（中位数）的这么多倍以上；连着两天往同一个方向大涨大降算持续的涨跌，不算跳变
     CapacitySubject:
       type: object
       additionalProperties: false
@@ -11721,7 +11727,8 @@ components:
       properties:
         state:
           type: string
-          enum: [days, never, insufficient_data, already]
+          enum: [days, never, insufficient_data, already, after_jump]
+          description: after_jump = 最后一天刚跳上去、之后还没有数据，看不出是一次性的还是持续在涨，先不估
         days:
           type: number
           nullable: true
@@ -11735,7 +11742,7 @@ components:
     CapacityForecast:
       type: object
       additionalProperties: false
-      required: [key, kind, subject, mount, capacityBytes, usedBytes, nowPct, fullPct, weeklyGrowthPct, days, eta, tone]
+      required: [key, kind, subject, mount, capacityBytes, usedBytes, nowPct, fullPct, nowSource, weeklyGrowthPct, days, eta, tone, jumps]
       properties:
         key:
           type: string
@@ -11755,21 +11762,45 @@ components:
           format: int64
         nowPct:
           type: number
+          description: 现在用了多少（出处见 nowSource；读的时候现取，不停在上次重算的值）
         fullPct:
           type: number
           description: 用到多少算满（预测与图上的满线都按它）：节点系统盘是 params.diskFullPct，其余 100
+        nowSource:
+          type: string
+          enum: [live, daily_max]
+          description: live = 实时读数（节点的与节点页同一个，存储卷取 kubelet 统计，集群申请量取 K8s 快照）；daily_max = 没有实时读数，取最近一次计算时当天的最大值
         weeklyGrowthPct:
           type: number
           nullable: true
-          description: 每周涨几个百分点；数据不够时为 null
+          description: 每周涨几个百分点（不含一次性的跳变）；数据不够、刚跳上去时为 null
         days:
           type: integer
-          description: 有几天的数据
+          description: 有几天的数据（每天一个最大值）
         eta:
           $ref: '#/components/schemas/CapacityEta'
         tone:
           type: string
           enum: ['', warn, crit]
+        jumps:
+          type: array
+          description: 一次性的跳变（不算进涨速），从早到晚
+          items:
+            $ref: '#/components/schemas/CapacityJump'
+    CapacityJump:
+      type: object
+      additionalProperties: false
+      required: [day, deltaPct, live]
+      properties:
+        day:
+          type: string
+          description: 跳到的那一天（UTC 日历日）；live 时是今天
+        deltaPct:
+          type: number
+          description: 百分点，正数是涨、负数是降
+        live:
+          type: boolean
+          description: 现在的实时读数比今天的最大值差了这么多（今天之内降下来或又涨上去），不是两天之间
     CapacityPoint:
       type: object
       additionalProperties: false
@@ -11859,7 +11890,7 @@ components:
     CapacitySummary:
       type: object
       additionalProperties: false
-      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested]
+      required: [first, requestedPct, requestedBytes, allocatableBytes, overRequested, underRequested, compared]
       properties:
         first:
           allOf:
@@ -11880,10 +11911,13 @@ components:
           $ref: '#/components/schemas/CapacityOverRequested'
         underRequested:
           $ref: '#/components/schemas/CapacityUnderRequested'
+        compared:
+          type: integer
+          description: 有足够的实际用量、比得了申请与实际的工作负载个数；0 时 overRequested / underRequested 是「还比不了」，不是「没有」
     CapacityForecastList:
       type: object
       additionalProperties: false
-      required: [items, summary, computedAt, params]
+      required: [items, summary, computedAt, dataDays, params]
       properties:
         items:
           type: array
@@ -11893,7 +11927,10 @@ components:
           $ref: '#/components/schemas/CapacitySummary'
         computedAt:
           type: string
-          description: 最近一次算的时刻；还没算过为空串
+          description: 最近一次算的时刻（每天的最大值是那时取的；「现在」与多久用满是读的时候现算）；还没算过为空串
+        dataDays:
+          type: integer
+          description: 各项里最长有几天每天的最大值（预测最多看 params.historyDays 天）
         params:
           $ref: '#/components/schemas/CapacityParams'
     ResourceUse:

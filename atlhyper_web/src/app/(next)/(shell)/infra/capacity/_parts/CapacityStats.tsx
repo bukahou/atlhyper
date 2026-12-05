@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 顶上四个数：最先用完（几天后、是谁）、内存已申请、多申请的内存、申请不够的。数都是后端算好的。
+ * 顶上四个数：最先用完（几天后、是谁）、内存已申请、多申请的内存、申请不够的。数都是后端算好的；
+ * 后两项在实际用量还没采到（compared = 0）时写「还比不了」。
  */
 import type { CapacityForecastList } from "@/api/capacity";
 import { useI18n } from "@/i18n/context";
@@ -38,18 +39,28 @@ export function CapacityStats({ list, failed = false }: { list: CapacityForecast
         unit={sum.requestedPct === null ? undefined : "%"}
         note={sum.requestedPct === null ? st.noData : fill(st.requestedNote, { total: formatBytes(sum.allocatableBytes, 0), used: formatBytes(sum.requestedBytes, 0) })}
       />
-      <Stat
-        label={st.over}
-        value={sum.overRequested.services > 0 ? formatBytes(sum.overRequested.bytes, 1) : "0"}
-        note={sum.overRequested.services > 0 ? fill(st.overNote, { n: sum.overRequested.services }) : st.overNone}
-      />
-      <Stat
-        label={st.under}
-        value={sum.underRequested.count}
-        unit={st.underUnit}
-        note={sum.underRequested.count > 0 ? sum.underRequested.items.map((w) => w.name).join(" · ") : st.underNone}
-        tone={sum.underRequested.count > 0 ? "warn" : undefined}
-      />
+      {sum.compared === 0 ? (
+        // 实际用量还没采到：两项都是「还比不了」，不是「没有」
+        <>
+          <Stat label={st.over} value={st.notComparable} note={st.notComparableNote} />
+          <Stat label={st.under} value={st.notComparable} note={st.notComparableNote} />
+        </>
+      ) : (
+        <>
+          <Stat
+            label={st.over}
+            value={sum.overRequested.services > 0 ? formatBytes(sum.overRequested.bytes, 1) : "0"}
+            note={sum.overRequested.services > 0 ? fill(st.overNote, { n: sum.overRequested.services }) : st.overNone}
+          />
+          <Stat
+            label={st.under}
+            value={sum.underRequested.count}
+            unit={st.underUnit}
+            note={sum.underRequested.count > 0 ? sum.underRequested.items.map((w) => w.name).join(" · ") : st.underNone}
+            tone={sum.underRequested.count > 0 ? "warn" : undefined}
+          />
+        </>
+      )}
     </>
   );
 }
