@@ -564,8 +564,8 @@ func TestGetOverview_WorkloadStats(t *testing.T) {
 					{Summary: cluster.DaemonSetSummary{Name: "ds-2", Namespace: "kube-system", DesiredNumberScheduled: 2, NumberReady: 1}}, // not healthy
 				},
 				Jobs: []cluster.Job{
-					{CommonMeta: model_v3.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false}, // running
-					{CommonMeta: model_v3.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},  // succeeded
+					{CommonMeta: model_v3.CommonMeta{Name: "job-1"}, Active: 1, Succeeded: 0, Failed: 0, Complete: false},                                                                                                                              // running
+					{CommonMeta: model_v3.CommonMeta{Name: "job-2"}, Active: 0, Succeeded: 1, Failed: 0, Complete: true},                                                                                                                               // succeeded
 					{CommonMeta: model_v3.CommonMeta{Name: "job-3"}, Active: 0, Succeeded: 0, Failed: 2, Complete: false, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}, // failed
 				},
 				Pods: []cluster.Pod{

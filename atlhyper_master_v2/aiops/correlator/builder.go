@@ -124,6 +124,17 @@ func BuildFromSnapshot(clusterID string, snap *cluster.ClusterSnapshot, otel *cl
 		g.AddNode(logsKey, "logs", aiops.ClusterScope, "Log Summary", nil)
 	}
 
+	// 7. 定时任务与 Job：没有依赖边，只是确定性信号「Job 失败」的落点；定时任务一直在图里，
+	// 它名下一个 Pod 都没有时（OnFailure 超限后 Pod 被删）主体仍然在，不会被当成「对象已删除」
+	for i := range snap.CronJobs {
+		cj := &snap.CronJobs[i]
+		g.AddNode(aiops.EntityKey(cj.Namespace, "cronjob", cj.Name), "cronjob", cj.Namespace, cj.Name, nil)
+	}
+	for i := range snap.Jobs {
+		job := &snap.Jobs[i]
+		g.AddNode(aiops.EntityKey(job.Namespace, "job", job.Name), "job", job.Namespace, job.Name, nil)
+	}
+
 	g.RebuildIndex()
 	return g
 }

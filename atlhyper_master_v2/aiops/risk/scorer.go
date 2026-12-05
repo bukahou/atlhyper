@@ -18,6 +18,7 @@ type Scorer struct {
 	entityMap    map[string]map[string]*aiops.EntityRisk // clusterID -> entityKey -> EntityRisk
 	propagations map[string][]*aiops.PropagationPath     // clusterID -> propagation paths
 	firstAnomaly map[string]int64                        // entityKey -> 首次异常时间
+	now          func() time.Time                        // 时序权重用的时钟；测试可换
 }
 
 // NewScorer 创建风险评分引擎
@@ -31,7 +32,15 @@ func NewScorer(config *RiskConfig) *Scorer {
 		entityMap:    make(map[string]map[string]*aiops.EntityRisk),
 		propagations: make(map[string][]*aiops.PropagationPath),
 		firstAnomaly: make(map[string]int64),
+		now:          time.Now,
 	}
+}
+
+// SetClock 换时序权重用的时钟（测试按快照的节奏走时间）
+func (s *Scorer) SetClock(now func() time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.now = now
 }
 
 // Calculate 执行三阶段风险评分
@@ -44,7 +53,7 @@ func (s *Scorer) Calculate(
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	now := time.Now().Unix()
+	now := s.now().Unix()
 
 	// 更新首次异常时间记录
 	s.updateFirstAnomalyTimes(anomalies, now)

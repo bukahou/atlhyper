@@ -142,6 +142,8 @@ type AnomalyResult struct {
 	// Detail 人可读的证据（确定性异常由提取器填写，如 event 原文 / 容器原因）；
 	// 统计异常留空，由 DescribeAnomaly 按当前值 / 基线 / 偏离渲染
 	Detail string `json:"detail,omitempty"`
+	// Reason 原因码（K8s 的枚举等），与 Detail 分开给：要按原因显示、归类的地方读它，⛔ 不从 Detail 的文字里取
+	Reason string `json:"reason,omitempty"`
 }
 
 // EntityBaseline 实体基线汇总（API 响应）

@@ -77,6 +77,9 @@ func DefaultRiskConfig() *RiskConfig {
 				"psi_memory": {Weight: 0.10, Channel: ChannelStatistical},
 				"psi_io":     {Weight: 0.05, Channel: ChannelStatistical},
 			},
+			"job": {
+				"job_failed": {Weight: 0.30, Channel: ChannelDeterministic},
+			},
 			"ingress": {
 				"error_rate":  {Weight: 0.50, Channel: ChannelStatistical},
 				"avg_latency": {Weight: 0.50, Channel: ChannelStatistical},
