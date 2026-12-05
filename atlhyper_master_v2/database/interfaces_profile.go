@@ -28,6 +28,8 @@ type ProfileRepository interface {
 	Get(ctx context.Context, id string) (*Profile, error)
 	// ListByService 一个服务的剖析，新的在前，不带树（TreeGz 为空）
 	ListByService(ctx context.Context, clusterID, namespace, service string, limit int) ([]*Profile, error)
+	// GetByRequester 某个要求者（如 plan:<方案编号>）最近一次的剖析，不带树；没有时返回 (nil, nil)
+	GetByRequester(ctx context.Context, requestedBy string) (*Profile, error)
 	// DeleteBefore 删除抓取时间早于 before 的，返回删除的行数
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 }
@@ -37,6 +39,7 @@ type ProfileDialect interface {
 	Insert(p *Profile) (query string, args []any)
 	SelectByID(id string) (query string, args []any)
 	SelectByService(clusterID, namespace, service string, limit int) (query string, args []any)
+	SelectByRequester(requestedBy string) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	ScanFull(row interface{ Scan(...any) error }) (*Profile, error)
 	ScanSummary(row interface{ Scan(...any) error }) (*Profile, error)

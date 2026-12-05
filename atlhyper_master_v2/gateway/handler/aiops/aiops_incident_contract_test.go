@@ -28,6 +28,9 @@ func filledIncident() aiops.Incident {
 	inc.Severity, inc.CloseReason, inc.Source, inc.PostmortemStatus = "high", "recovered", "detected", "draft"
 	inc.PeakRiskLevel = "warning"
 	inc.OwnerStatus = aiops.OwnerClaimed
+	if inc.Detector != nil {
+		inc.Detector.Key = "probe_unreachable"
+	}
 	if inc.Root != nil {
 		inc.Root.Severity = "medium"
 	}
@@ -60,6 +63,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	}
 	for i := range detail.TimelineView {
 		detail.TimelineView[i].Kind = "claimed"
+		if d := detail.TimelineView[i].Detector; d != nil {
+			d.Key = "cert_expiring"
+		}
 		if p := detail.TimelineView[i].Plan; p != nil {
 			p.Change = "set_resources"
 		}

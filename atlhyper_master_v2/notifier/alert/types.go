@@ -11,7 +11,7 @@ const (
 	SourceIncident  Source = "incident"  // AIOps 事件
 	SourceHeartbeat Source = "heartbeat" // Agent 心跳
 	SourceK8sEvent  Source = "k8s_event" // K8s Warning 事件（旧，默认关）
-	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期
+	SourceProbe     Source = "probe"     // 外部探测：从外面打不开、证书快到期（改为开事件后不再产生；旧告警、送达记录与已建的路由 / 静默规则里还有）
 )
 
 // Status 告警状态

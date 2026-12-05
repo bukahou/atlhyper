@@ -441,7 +441,23 @@ type IncidentTransition struct {
 	SubjectGone bool
 	// Condition 告警条件开立 / 推进的事件：哪条条件、现在的值（通知按它写，⛔ 不从文字里取）；状态机的变化为 nil
 	Condition *ConditionTrigger
-	At        time.Time
+	// Detector 自带检测（从外面打不开、证书快到期）开立 / 推进的事件：哪一项、哪个域名、现在的值；其余为 nil
+	Detector *DetectorTrigger
+	At       time.Time
+}
+
+// DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）
+type DetectorTrigger struct {
+	Key    string // model.DetectorKey：probe_unreachable / cert_expiring
+	Target string // 域名
+	// Value 这一次判断时的值：连续失败次数 / 证书剩余天数
+	Value int
+}
+
+// IncidentDetector 开立事件的自带检测（事件列表与详情的「来自」）
+type IncidentDetector struct {
+	Key    string `json:"key"`
+	Target string `json:"target"`
 }
 
 // ConditionTrigger 一条告警条件这一次的判断（通知与时间线用）
@@ -499,9 +515,11 @@ type Incident struct {
 	Recurrence    int        `json:"recurrence"`
 	Summary       string     `json:"summary"`
 	CreatedAt     time.Time  `json:"createdAt"`
-	// Source detected（系统自己发现）/ condition（告警条件过线）；ConditionID 是开立它的条件
-	Source      string `json:"source"`
-	ConditionID string `json:"conditionId"`
+	// Source detected（系统自己发现）/ condition（告警条件过线）/ detector（自带检测：从外面打不开、证书快到期）；
+	// ConditionID 是开立它的条件，Detector 是开立它的那项自带检测（其余来源为 null）
+	Source      string            `json:"source"`
+	ConditionID string            `json:"conditionId"`
+	Detector    *IncidentDetector `json:"detector"`
 	// ConditionName 条件的名字（查询层补；条件已删除为空串）
 	ConditionName string `json:"conditionName"`
 	// PostmortemStatus 复盘状态（查询层补）：none / draft / confirmed / skipped；事件还在进行为空串
@@ -745,9 +763,12 @@ const (
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
 // ConditionMatchDetail 告警条件并入的时间线详情（结构化，读时不解析文字）
 type ConditionMatchDetail struct {
-	ConditionID string `json:"conditionId"` // 条件编号（同一段里不重复记）
-	Condition   string `json:"condition"`   // 条件名
+	ConditionID string `json:"conditionId"` // 条件编号（同一段里不重复记）；自带检测为空串
+	Condition   string `json:"condition"`   // 条件名；自带检测为空串
 	Severity    string `json:"severity"`    // 条件的严重度
+	// DetectorKey / Target 自带检测并入时：哪一项、哪个域名（用户条件为空串）
+	DetectorKey string `json:"detectorKey,omitempty"`
+	Target      string `json:"target,omitempty"`
 }
 
 type OwnerChangeDetail struct {
@@ -772,6 +793,8 @@ type IncidentTimelineItem struct {
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
+	// Detector condition_matched：自带检测并进来时是哪一项、哪个域名（用户条件为 nil）
+	Detector *IncidentDetector `json:"detector,omitempty"`
 	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
 	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
 }

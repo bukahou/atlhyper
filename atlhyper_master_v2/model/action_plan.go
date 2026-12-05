@@ -50,6 +50,12 @@ const (
 	PlanCodeRolloutDone = "rollout_done"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
+	// PlanCodeProfileCaptured 抓剖析：抓到了
+	PlanCodeProfileCaptured = "profile_captured"
+	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时
+	PlanCodeProfileUnreached = "profile_unreached"
+	// PlanCodeNoProfileTarget 抓剖析：这个服务已经没有能抓的 Pod
+	PlanCodeNoProfileTarget = "no_profile_target"
 )
 
 // PlanActorSystem AtlHyper 自己做的那几步（下发、观察、改回去，以及 3 档按白名单自己执行的批准）在步骤里记的操作人
@@ -66,6 +72,8 @@ const (
 	PlanSourceInvestigation = "investigation" // 调查报告里的建议（标题与理由是 AI 写的）
 	PlanSourceCapacity      = "capacity"      // 容量页「生成方案」（标题与理由由规则生成）
 	PlanSourceManual        = "manual"        // 手动建（POST /plans）
+	// PlanSourceProfileSuggestion 服务慢而 CPU 不高时 AtlHyper 建议抓一次协程剖析（规则建，理由在 reason）
+	PlanSourceProfileSuggestion = "profile_suggestion"
 )
 
 // PlanCreateRequest POST /api/v2/plans 的请求体
@@ -98,18 +106,25 @@ const (
 	ChangeSetResources = "set_resources"
 	// ChangeRollbackImage 回到上一次的镜像：镜像不由请求给，建方案时从对象的版本历史里找（只有 Deployment 有，名下的 ReplicaSet）
 	ChangeRollbackImage = "rollback_image"
+	// ChangeCaptureProfile 抓一次剖析（只读，不改对象）：连这个服务一个 Pod 的剖析端口抓一次，结果挂回方案。
+	// Target 是服务所属的工作负载（审计、页面显示用）；只由规则建，调查与手动建方案都不能提
+	ChangeCaptureProfile = "capture_profile"
 )
 
-// PlanChangeKinds 所有改动类型（规格的枚举、交报告工具的枚举都与它一致）
-var PlanChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage}
+// PlanChangeKinds 所有改动类型（规格的枚举与它一致）
+var PlanChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage, ChangeCaptureProfile}
+
+// ReportChangeKinds 调查（交报告工具）能提的改动类型（工具的枚举与它一致）：抓剖析只由规则提
+var ReportChangeKinds = []string{ChangeScale, ChangeUpdateImage, ChangeRestart, ChangeSetResources, ChangeRollbackImage}
 
 // planChangeLabels 改动类型的叫法（给模型读的上下文与工具结果用）；与前端 plan-change-kinds.ts 一字不差，由 changes 的测试核对
 var planChangeLabels = map[string]string{
-	ChangeScale:         "调副本数",
-	ChangeUpdateImage:   "换镜像",
-	ChangeRestart:       "滚动重启",
-	ChangeSetResources:  "改 CPU / 内存",
-	ChangeRollbackImage: "回到上一次的镜像",
+	ChangeScale:          "调副本数",
+	ChangeUpdateImage:    "换镜像",
+	ChangeRestart:        "滚动重启",
+	ChangeSetResources:   "改 CPU / 内存",
+	ChangeRollbackImage:  "回到上一次的镜像",
+	ChangeCaptureProfile: "抓协程剖析",
 }
 
 // PlanChangeLabel 改动类型的叫法；没登记的写「改动」
@@ -154,6 +169,11 @@ type PlanChange struct {
 	Image     string            `json:"image,omitempty" jsonschema:"update_image 必填：新镜像"`
 	Requests  map[string]string `json:"requests,omitempty" jsonschema:"set_resources：改成的 requests（只写要改的项，键是 cpu / memory，值是 K8s 数量写法如 512Mi）"`
 	Limits    map[string]string `json:"limits,omitempty" jsonschema:"set_resources：改成的 limits（只写要改的项，cpu / memory）"`
+	// 以下四项只有 capture_profile 用（交报告工具不提供，见 enricher）：服务的链路名、抓哪个 Pod（空 = 批准时再选）、剖析种类与秒数
+	Service     string `json:"service,omitempty"`
+	Pod         string `json:"pod,omitempty"`
+	ProfileKind string `json:"profileKind,omitempty"`
+	Seconds     int    `json:"seconds,omitempty"`
 }
 
 // Validate 按 kind 校验，返回第一处问题（各处见 Problems）；参数校验与 Agent 执行前用的是同一套（model_v3/command）
@@ -177,6 +197,8 @@ func (c PlanChange) Command() (action string, params command.QueryParams, err er
 		return command.ActionSetResources, command.SetResourcesParams{Container: c.Container, Requests: c.Requests, Limits: c.Limits}, nil
 	case ChangeRollbackImage:
 		return command.ActionUpdateImage, command.UpdateImageParams{Container: c.Container, Image: c.Image}, nil
+	case ChangeCaptureProfile:
+		return command.ActionCaptureProfile, command.CaptureProfileParams{Kind: c.ProfileKind, Seconds: c.Seconds}, nil
 	}
 	return "", nil, fmt.Errorf("未知的改动类型 %q", c.Kind)
 }
@@ -186,6 +208,9 @@ var RollbackKinds = []string{"Deployment"}
 
 // ChangeTargetKinds 这种改动能对哪些对象类型做（方案校验、白名单校验、设置页的可选项都按它）
 func ChangeTargetKinds(change string) []string {
+	if change == ChangeCaptureProfile {
+		return slices.Clone(PlanTargetKinds) // 抓的是名下的 Pod，对象只用来写明是谁
+	}
 	action, _, err := PlanChange{Kind: change}.Command()
 	if err != nil {
 		return nil
@@ -205,15 +230,23 @@ const (
 	PlanIrreversibleRestart       = "restart"        // 重启做了就做了，只能观察
 	PlanIrreversibleUnset         = "unset_before"   // 改的项里有原来没设值的，改回去没法把它删掉
 	PlanIrreversibleTargetMissing = "target_missing" // 对象或容器不在快照里，记不下原值
+	PlanIrreversibleReadOnly      = "read_only"      // 只读（抓剖析），不改任何东西，用不着改回
 )
 
-// Reversible 这种改动能不能改回去（重启做了就做了，只能观察）；具体到某个对象还要看原值，见 actions
+// Reversible 这种改动能不能改回去（重启做了就做了，只能观察；抓剖析只读）；具体到某个对象还要看原值，见 actions
 func (c PlanChange) Reversible() bool {
-	return c.Kind != ChangeRestart
+	return c.Kind != ChangeRestart && c.Kind != ChangeCaptureProfile
 }
 
-// EntityKey 改动对象的实体键（与 AIOps 同一写法：namespace/类型小写/名字）
+// IsReadOnly 只读的改动（抓剖析）：不查 Argo、不记原值、不观察
+func (c PlanChange) IsReadOnly() bool { return c.Kind == ChangeCaptureProfile }
+
+// EntityKey 改动对象的实体键（与 AIOps 同一写法：namespace/类型小写/名字）。
+// 抓剖析用服务的实体键：它不改对象，不该与改同一工作负载的方案互斥（同一对象同时只能一个方案在执行 / 观察）
 func (c PlanChange) EntityKey() string {
+	if c.Kind == ChangeCaptureProfile {
+		return c.Target.Namespace + "/service/" + c.Service
+	}
 	return c.Target.Namespace + "/" + lowerKind(c.Target.Kind) + "/" + c.Target.Name
 }
 
@@ -335,13 +368,35 @@ type ActionPlan struct {
 	Steps     []PlanStep `json:"steps"`
 	// ReasonHidden 看的人没有查看 AI 分析的权限：AI 写的标题与理由已清空
 	ReasonHidden bool `json:"reasonHidden"`
+	// Reason 规则建的方案为什么建（说法代码 + 参数，页面写成话）；其余为 null
+	Reason *Phrase `json:"reason"`
+	// Result 抓剖析的方案抓到了什么；其余（与还没抓到的）为 null
+	Result *PlanProfileResult `json:"result"`
+}
+
+// PlanProfileResult 抓剖析的方案的结果（按剖析的 requested_by = plan:<方案编号> 现查）
+type PlanProfileResult struct {
+	ProfileID  string `json:"profileId"`
+	CapturedAt string `json:"capturedAt"`
+	Kind       string `json:"kind"`
+	Pod        string `json:"pod"`
+	// Note 那一句结论（含函数名，属内容级）：看的人没有 profiles.read 时为 null 且 Locked
+	Note   *ProfileNote `json:"note"`
+	Locked bool         `json:"locked"`
+	// Expired 剖析过了保留期已删（ProfileID 照留，别的为空）
+	Expired bool `json:"expired"`
 }
 
 // Redacted 按看的人能看什么裁剪出的副本（不改原对象）。
 // operators=false：去掉批准人与每一步的操作人；reasoning=false：调查给出的方案清空 AI 写的标题与理由并标 ReasonHidden
-// （容量页建的方案，标题与理由由规则生成，不裁）
-func (p *ActionPlan) Redacted(operators, reasoning bool) *ActionPlan {
+// （容量页、规则建的方案，标题与理由由规则生成，不裁）；profiles=false：抓剖析的结论（含函数名）去掉并标 Locked
+func (p *ActionPlan) Redacted(operators, reasoning, profiles bool) *ActionPlan {
 	cp := *p
+	if !profiles && p.Result != nil {
+		r := *p.Result
+		r.Note, r.Locked = nil, true
+		cp.Result = &r
+	}
 	if !operators {
 		cp.ApprovedBy = ""
 		cp.Steps = make([]PlanStep, len(p.Steps))

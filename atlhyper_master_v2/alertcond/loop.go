@@ -61,19 +61,20 @@ func (s *Service) restore() {
 			open[inc.ID] = inc
 		}
 	}
-	// 每条条件自己开的、没关闭的事件：全部（对账用）与最新的那起（接管用）
+	// 每条条件（与每条自带条件）自己开的、没关闭的事件：全部（对账用）与最新的那起（接管用）
 	ownOpen := map[string]map[string]bool{}
 	latestOwn := map[string]*aiops.Incident{}
 	for _, inc := range open {
-		if inc.Source != database.IncidentSourceCondition || inc.ConditionID == "" {
+		owner := ownerOf(inc)
+		if (inc.Source != database.IncidentSourceCondition && inc.Source != database.IncidentSourceDetector) || owner == "" {
 			continue
 		}
-		if ownOpen[inc.ConditionID] == nil {
-			ownOpen[inc.ConditionID] = map[string]bool{}
+		if ownOpen[owner] == nil {
+			ownOpen[owner] = map[string]bool{}
 		}
-		ownOpen[inc.ConditionID][inc.ID] = true
-		if prev := latestOwn[inc.ConditionID]; prev == nil || inc.StartedAt.After(prev.StartedAt) {
-			latestOwn[inc.ConditionID] = inc
+		ownOpen[owner][inc.ID] = true
+		if prev := latestOwn[owner]; prev == nil || inc.StartedAt.After(prev.StartedAt) {
+			latestOwn[owner] = inc
 		}
 	}
 	now := s.now()
@@ -101,6 +102,9 @@ func (s *Service) restore() {
 		}
 		st := &condState{clusterID: inc.ClusterID, phase: phaseFiring, incidentID: inc.ID, recurrence: inc.Recurrence,
 			occurrences: []time.Time{inc.StartedAt}, subject: inc.Subject, rootCause: inc.RootCause, clearSince: now, severity: inc.Severity}
+		if inc.Detector != nil {
+			st.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
+		}
 		if inc.State == aiops.StateRecovery {
 			st.phase, st.recovering = phaseRecovering, now
 		}
@@ -125,7 +129,7 @@ func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time) bool 
 	return true
 }
 
-// tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理）
+// tick 判一轮：启用的条件 + 还有进度的条件（停用、删掉的按回到线内处理），再判自带条件（见 builtin.go）
 func (s *Service) tick() {
 	ctx, cancel := context.WithTimeout(s.ctx, tickTimeout)
 	defer cancel()
@@ -156,8 +160,10 @@ func (s *Service) tick() {
 			ids[id] = true
 		}
 	}
-	for id := range s.states {
-		ids[id] = true
+	for id, st := range s.states {
+		if st.detector == nil {
+			ids[id] = true
+		}
 	}
 	for id := range ids {
 		c := conds[id]
@@ -179,6 +185,11 @@ func (s *Service) tick() {
 		}
 		progress = append(progress, st.toProgress(id, now))
 	}
+	builtin, kept := s.stepBuiltins(views, hosts, s.builtinItems(views), now)
+	out = append(out, builtin...)
+	for _, id := range kept {
+		progress = append(progress, s.states[id].toProgress(id, now))
+	}
 	s.mu.Unlock()
 
 	// 落库与通知在锁外做：订阅者可能较慢
@@ -193,10 +204,10 @@ type openHosts map[string]*aiops.Incident
 
 func hostKey(clusterID, subject string) string { return clusterID + "\x00" + subject }
 
-// lookup 给一条条件用的查找：同一对象正在进行（预警或事件中）的事件，这条条件自己开的不算；读不到进行中的事件时一律没有（各开各的）
+// lookup 给一条条件用的查找：同一对象正在进行（预警或事件中）的事件，这条条件（或自带条件）自己开的不算；读不到进行中的事件时一律没有（各开各的）
 func (h openHosts) lookup(clusterID, conditionID string) hostLookup {
 	return func(subject string) string {
-		if inc := h[hostKey(clusterID, subject)]; inc != nil && inc.ConditionID != conditionID {
+		if inc := h[hostKey(clusterID, subject)]; inc != nil && ownerOf(inc) != conditionID {
 			return inc.ID
 		}
 		return ""

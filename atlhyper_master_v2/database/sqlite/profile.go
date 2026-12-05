@@ -26,6 +26,10 @@ func (d *profileDialect) SelectByService(clusterID, namespace, service string, l
 		[]any{clusterID, namespace, service, limit}
 }
 
+func (d *profileDialect) SelectByRequester(requestedBy string) (string, []any) {
+	return "SELECT " + profileSummaryColumns + " FROM profiles WHERE requested_by = ? ORDER BY captured_at DESC LIMIT 1", []any{requestedBy}
+}
+
 func (d *profileDialect) DeleteBefore(before time.Time) (string, []any) {
 	return "DELETE FROM profiles WHERE captured_at < ?", []any{utcStamp(before)}
 }

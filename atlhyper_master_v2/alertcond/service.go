@@ -33,6 +33,8 @@ type Service struct {
 	cmdTimeout time.Duration
 	probes     ProbeReader  // 探测条件的读数与回放；nil = 探测条件没有数据
 	errors     ErrorCounter // 错误条件的读数与回放；nil = 错误条件没有数据
+	gate       DetectorGate // 两项自带检测的开关；nil = 自带检测不开事件
+	agents     AgentLister  // 自带检测看哪些集群的路由
 
 	ctx    context.Context
 	cancel context.CancelFunc
@@ -171,6 +173,9 @@ func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 		c.IncidentID = st.incidentID
 	}
 	s.mu.Unlock()
+	if key := model.ConditionOverlapDetector(c.Metric); key != "" && s.gate != nil {
+		c.Overlap = &model.ConditionOverlap{Detector: key, Enabled: s.gate.Enabled(key)}
+	}
 }
 
 func toRow(id string, in model.ConditionInput, createdBy string, createdAt, updatedAt time.Time) (*database.AlertCondition, error) {

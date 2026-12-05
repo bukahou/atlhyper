@@ -18,7 +18,15 @@ func toRow(p *model.ActionPlan, now time.Time) (*database.ActionPlan, error) {
 	if err != nil {
 		return nil, fmt.Errorf("序列化成功条件: %w", err)
 	}
-	return &database.ActionPlan{ID: p.ID, ClusterID: p.ClusterID, IncidentID: p.IncidentID, Source: p.Source, ReportID: p.ReportID,
+	var reason string
+	if p.Reason != nil {
+		b, err := json.Marshal(p.Reason)
+		if err != nil {
+			return nil, fmt.Errorf("序列化理由: %w", err)
+		}
+		reason = string(b)
+	}
+	return &database.ActionPlan{ID: p.ID, ClusterID: p.ClusterID, IncidentID: p.IncidentID, Source: p.Source, ReportID: p.ReportID, ReasonJSON: reason,
 		Title: p.Title, Rationale: p.Rationale, ChangeJSON: string(change), CriteriaJSON: string(criteria), CriteriaNote: p.CriteriaNote, WatchSeconds: p.WatchSeconds,
 		Reversible: p.Reversible, Status: p.Status, TargetKey: p.Change.EntityKey(), CreatedAt: now, UpdatedAt: now}, nil
 }
@@ -43,6 +51,12 @@ func fromRow(r *database.ActionPlan) (*model.ActionPlan, error) {
 		}
 	}
 	p.WatchFrom = model.WatchFromOf(p.Criteria)
+	if r.ReasonJSON != "" {
+		p.Reason = &model.Phrase{}
+		if err := json.Unmarshal([]byte(r.ReasonJSON), p.Reason); err != nil {
+			return nil, fmt.Errorf("方案 %s 的理由: %w", r.ID, err)
+		}
+	}
 	if r.BeforeJSON != "" {
 		p.Before = &model.PlanChange{}
 		if err := json.Unmarshal([]byte(r.BeforeJSON), p.Before); err != nil {

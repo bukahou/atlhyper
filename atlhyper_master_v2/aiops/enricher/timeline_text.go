@@ -52,6 +52,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	case aiops.TimelineItemReleased:
 		return who(it.Actor) + " 放手了这起事件"
 	case aiops.TimelineItemConditionMatched:
+		if d := it.Detector; d != nil {
+			return fmt.Sprintf("自带检测「%s」（%s）命中，并进这起事件（严重度 %s）", model.DetectorLabel(d.Key), d.Target, aiops.SeverityLabel(it.Severity))
+		}
 		return fmt.Sprintf("告警条件「%s」命中，并进这起事件（严重度 %s）", it.Condition, aiops.SeverityLabel(it.Severity))
 	}
 	if it.Plan != nil {

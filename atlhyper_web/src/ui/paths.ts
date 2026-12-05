@@ -24,6 +24,9 @@ export const paths = {
   /** 服务详情；tab 不给时是概览 */
   service: (namespace: string, name: string, tab?: ServiceTab) =>
     ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}${tab && tab !== "overview" ? `?tab=${tab}` : ""}`),
+  /** 服务详情的剖析页签，直接打开某一次剖析 */
+  serviceProfile: (namespace: string, name: string, profileId: string) =>
+    ui(`/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}?tab=profiles&profile=${encodeURIComponent(profileId)}`),
   /** service：只看这个服务 */
   errors: (service?: string) => ui(`/errors${service ? `?service=${encodeURIComponent(service)}` : ""}`),
   /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
@@ -143,5 +144,54 @@ func TestLaneEvidence_MoreSections(t *testing.T) {
 	}
 	if agent.ops != 0 {
 		t.Errorf("没有入口、服务下游时不取接口统计：%d", agent.ops)
+	}
+}
+
+type planProfiles map[string]*model.Profile
+
+func (p planProfiles) ByRequester(_ context.Context, requestedBy string) (*model.Profile, error) {
+	return p[requestedBy], nil
+}
+
+// 这起事件为这个服务抓的剖析（抓剖析的方案成功了）：服务一环与运行时一环都有这一节，结论与停得最多的三处；
+// 没有 profiles.read 时只给锁住的标题、不取；别的服务、别的事件的方案不算；没有这样的方案时不出这一节
+func TestLaneEvidence_IncidentProfile(t *testing.T) {
+	now := time.Date(2026, 12, 5, 5, 30, 0, 0, time.UTC)
+	start := now.Add(-20 * time.Minute)
+	web := aiops.IncidentMember{EntityKey: "shop/service/web", EntityType: "service", Namespace: "shop", Name: "web"}
+	engine := &signalEngine{chainEngine: chainEngine{detail: &aiops.IncidentDetail{
+		Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateIncident, StartedAt: start, RootCause: web.EntityKey},
+		Members:  []aiops.IncidentMember{web},
+	}}, signals: []aiops.MemberSignal{{EntityKey: web.EntityKey, Metric: "db_pool_saturated", FirstSeen: start}}}
+	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": {}}}, engine, nil, nil)
+	capture := `{"kind":"capture_profile","target":{"kind":"Deployment","namespace":"shop","name":"web"},"service":"web","profileKind":"goroutine"}`
+	plans := &fakeIncidentPlans{rows: []*database.ActionPlan{
+		{ID: "plan-1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion, Status: model.PlanSucceeded, ChangeJSON: capture},
+		{ID: "plan-2", IncidentID: "inc-1", Source: model.PlanSourceInvestigation, Status: model.PlanSucceeded, ChangeJSON: `{"kind":"restart","target":{"kind":"Deployment","namespace":"shop","name":"web"}}`},
+	}}
+	top := []model.ProfileTopItem{{Label: model.ProfileLabel{Raw: "database/sql.(*DB).conn"}, Value: 16}, {Label: model.ProfileLabel{Raw: "a"}, Value: 3},
+		{Label: model.ProfileLabel{Raw: "b"}, Value: 2}, {Label: model.ProfileLabel{Raw: "c"}, Value: 1}}
+	q.plans = plans
+	q.evidence = EvidenceSources{PlanProfiles: planProfiles{"plan:plan-1": {ProfileSummary: model.ProfileSummary{ID: "prof-1", Kind: "goroutine", CapturedAt: "2026-12-05T05:20:00Z",
+		Note: &model.ProfileNote{Code: model.ProfileNoteBlockedOnDB, Params: map[string]any{"count": 16}}}, Top: top}}}
+	viewer := model.EvidenceAccess{Can: func(p string) bool { return p != model.EvidencePermInvestigation }}
+
+	for _, key := range []string{web.EntityKey, "shop/runtime/web"} {
+		ev, err := q.GetLaneEvidence(context.Background(), "inc-1", key, now, viewer)
+		if err != nil {
+			t.Fatalf("%s：%v", key, err)
+		}
+		sec, ok := titles(ev)[insight.CodeEvidenceProfileForIncident]
+		if !ok || sec.Locked || len(sec.Items) != 4 || sec.Items[0].Sub == nil || sec.Items[0].Sub.Code != model.ProfileNoteBlockedOnDB ||
+			sec.Items[1].Text.Code != insight.CodeEvidenceProfileStack || sec.Items[1].Text.Params["where"] != "database/sql.(*DB).conn" {
+			t.Errorf("%s：这起事件抓的剖析 %+v", key, sec)
+		}
+	}
+	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, model.EvidenceAccess{}); !titles(ev)[insight.CodeEvidenceProfileForIncident].Locked {
+		t.Error("访客：锁住")
+	}
+	plans.rows = plans.rows[1:]
+	if ev, _ := q.GetLaneEvidence(context.Background(), "inc-1", web.EntityKey, now, viewer); len(titles(ev)[insight.CodeEvidenceProfileForIncident].Items) != 0 {
+		t.Errorf("没有抓剖析的方案：不出这一节 %+v", ev.Sections)
 	}
 }

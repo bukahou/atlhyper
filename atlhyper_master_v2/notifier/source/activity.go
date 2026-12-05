@@ -22,6 +22,7 @@ func ActivityNotice(activity aiops.IncidentActivity) alert.Notice {
 		put(alert.NoticeDetailPlanTitle, plan.Title)
 		put(alert.NoticeDetailPlanTarget, plan.Target)
 		put(alert.NoticeDetailPlanCode, plan.Code)
+		put(alert.NoticeDetailPlanChange, plan.Change)
 	}
 	return alert.Notice{Kind: activity.Kind, IncidentID: activity.IncidentID, Details: details, CreatedAt: activity.At}
 }

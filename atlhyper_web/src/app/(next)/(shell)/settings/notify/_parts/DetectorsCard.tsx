@@ -73,7 +73,7 @@ function DetectorsView({ list, real }: { list: DetectorList; real: boolean }) {
           key: d.key,
           cells: {
             what: <b>{b.names[d.key]}</b>,
-            how: how(d),
+            how: fill(b.withOpens, { how: how(d), opens: b.opens[d.opens] ?? "" }),
             on: (
               <Switch
                 on={d.enabled}

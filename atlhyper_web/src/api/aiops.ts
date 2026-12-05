@@ -139,6 +139,12 @@ export interface GraphEdge {
 }
 
 // 事件相关
+/** 开立事件的自带检测：哪一项、哪个域名 */
+export interface IncidentDetector {
+  key: "probe_unreachable" | "cert_expiring";
+  target: string;
+}
+
 /** 事件为什么关闭：空串 = 还没关闭；recovered = 观察期满未复发；stale = 主体失联（对象已删除或 Agent 断连） */
 export type IncidentCloseReason = "" | "recovered" | "stale";
 
@@ -153,10 +159,13 @@ export interface Incident extends IncidentListGrouping {
   planRecovery?: { plans: number; approvedBy: string[]; auto: boolean } | null;
   /** 进行中、没人认领时：第一条通知发出去多少秒了；不适用或还没发出过通知为 null。旧版主控不给 */
   waitingSeconds?: number | null;
-  /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）。旧版主控不给 */
-  source?: "detected" | "condition";
+  /** detected = 系统自己发现；condition = 用户定的告警条件过线（conditionName 为空 = 条件已删除）；
+   *  detector = 自带检测（从外面打不开、证书快到期）过线（哪一项、哪个域名在 detector）。旧版主控不给 */
+  source?: "detected" | "condition" | "detector";
   conditionId?: string;
   conditionName?: string;
+  /** source = detector 时：哪一项、哪个域名；其余为 null */
+  detector?: IncidentDetector | null;
   /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */
   postmortemStatus?: string;
   clusterId: string;

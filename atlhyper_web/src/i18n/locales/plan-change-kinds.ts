@@ -11,6 +11,7 @@ export const planChangeKindsZh: Record<PlanChangeKind, string> = {
   restart: "滚动重启",
   set_resources: "改 CPU / 内存",
   rollback_image: "回到上一次的镜像",
+  capture_profile: "抓协程剖析",
 };
 
 export const planChangeKindsJa: Record<PlanChangeKind, string> = {
@@ -19,4 +20,5 @@ export const planChangeKindsJa: Record<PlanChangeKind, string> = {
   restart: "ローリング再起動",
   set_resources: "CPU / メモリを変更",
   rollback_image: "前回のイメージに戻す",
+  capture_profile: "goroutine プロファイルを取得",
 };

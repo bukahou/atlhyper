@@ -25,6 +25,7 @@ func fullCondition(current bool) *model.AlertCondition {
 		IncidentID: "inc-1", CreatedBy: "alice", CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:00:00Z"}
 	if current {
 		c.Current = &model.ConditionCurrent{Value: 3.4, Unit: "percent", Ratio: 0.68, Breached: false, Entity: "shop/service/checkout", Matched: 1}
+		c.Overlap = &model.ConditionOverlap{Detector: model.DetectorProbeUnreachable, Enabled: true}
 	}
 	return c
 }

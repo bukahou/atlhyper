@@ -153,7 +153,9 @@ func TestInvestigation_Responses(t *testing.T) {
 		}
 		switch name {
 		case "成功":
-			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
+			// 调查提不了抓剖析（交报告工具里没有这四项），改动里不会出现
+			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(),
+				"proposals[].change.service", "proposals[].change.pod", "proposals[].change.profileKind", "proposals[].change.seconds")
 		case "报告被退回":
 			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}

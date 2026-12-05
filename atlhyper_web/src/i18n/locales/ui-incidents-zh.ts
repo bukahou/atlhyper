@@ -111,7 +111,16 @@ export const incidentsZh = {
     others: "其它办法（调查给的、没法直接执行的建议）",
     hint: "AtlHyper 给出的具体改动：批准后由它执行，盯一段时间，没达标会自动改回去",
     none: "还没有能直接执行的改动。调查给出具体改动后会出现在这里。",
-    steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行" },
+    steps: { proposed: "方案已生成", approve: "等你批准", execute: "执行", capture: "抓取" },
+    // 抓剖析（只读）的状态另有说法：没有观察、没有改回
+    captureStatus: { executing: "正在抓", succeeded: "抓到了", failed: "没抓到" } as Record<string, string>,
+    capture: {
+      readOnly: "只读：连 {pod} 的剖析端口抓一次{kind}剖析，不改任何东西，会记进审计。",
+      anyPod: "这个服务一个能抓的 Pod",
+      view: "看剖析",
+      locked: "要有查看剖析的权限（1 级）才能看抓到的内容",
+      expired: "抓到的剖析已过 30 天保留期，删掉了。",
+    },
     status: {
       proposed: "等你批准",
       executing: "正在执行",
@@ -138,6 +147,8 @@ export const incidentsZh = {
       superseded: "这起事件有了新的调查结论，这个之前给的方案没批准就作废了。",
       rollout_done: "滚动已完成，从这时起盯。",
       too_few_requests: "判定窗口里请求太少，没法判延迟 / 错误率；没有改回，请人看一眼。",
+      profile_unreached: "连不上剖析端口或超时，没抓到。",
+      no_profile_target: "这个服务已经没有能抓的 Pod 了。",
     } as Record<string, string>,
     change: {
       scale: "把 {target} 的副本数改成 {n}",
@@ -146,6 +157,7 @@ export const incidentsZh = {
       set_resources: "把 {target} 的 {container} 的 {items}",
       rollback_image: "把 {target} 的 {container} 回到上一次的镜像 {image}",
       rollback_pending: "把 {target} 的 {container} 回到上一次的镜像",
+      capture_profile: "抓一次 {service} 的{kind}剖析",
       item: "{part}{key}改成 {value}",
       parts: { requests: "请求", limits: "上限" } as Record<string, string>,
       keys: { cpu: " CPU ", memory: "内存" } as Record<string, string>,
@@ -175,6 +187,7 @@ export const incidentsZh = {
       restart: "重启做了就做了，改不回去；没达标只会记下失败。",
       unset_before: "这次改的项里有原来没设值的，改回去没法把它删掉；没达标只会记下失败，不会自动改回。",
       target_missing: "快照里找不到这个对象或容器，记不下原值；没达标只会记下失败，不会自动改回。",
+      read_only: "只读，不改任何东西，用不着改回。",
     } as Record<string, string>,
     approvedBy: "{who} 于 {time} 批准",
     approvedAt: "{time} 已批准",
@@ -212,6 +225,9 @@ export const incidentsZh = {
   fromCondition: "这起事件来自你定的告警条件「{name}」：过了线就开立，不看和平时比。",
   fromDeletedCondition: "这起事件来自一条已经删除的告警条件。",
   viewConditions: "看告警条件",
+  fromDetector: "这起事件来自自带检测「{name}」（{host}）：过了线就开立，不看和平时比。",
+  viewDetectors: "看自带检测",
+  fromDetectorShort: "自带检测 · {name}",
   postmortem: {
     title: "复盘",
     aside: "事件恢复后起草，处理人改完确认",

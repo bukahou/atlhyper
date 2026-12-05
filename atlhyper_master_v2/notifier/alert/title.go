@@ -18,15 +18,14 @@ var TitleCodes = []string{TitleIncidentRisk, TitleAgentOffline, TitleProbeUnreac
 func TitlePhraseOf(a Alert) (string, map[string]string) {
 	switch a.Source {
 	case SourceIncident:
+		if a.Details[DetailProbeCheck] != "" { // 自带检测（外部探测）开立的事件：按域名写
+			return probeTitle(a)
+		}
 		return TitleIncidentRisk, incidentTitleParams(a.Labels[LabelSubject])
 	case SourceHeartbeat:
 		return TitleAgentOffline, map[string]string{"cluster": a.ClusterID}
 	case SourceProbe:
-		host := a.Details[DetailProbeHost]
-		if a.Details[DetailProbeCheck] == ProbeCheckCertExpiring {
-			return TitleCertExpiring, map[string]string{"host": host}
-		}
-		return TitleProbeUnreachable, map[string]string{"host": host}
+		return probeTitle(a)
 	case SourceK8sEvent:
 		resource := a.Details[DetailEventName]
 		if ns := a.Labels[LabelNamespace]; ns != "" {
@@ -35,6 +34,15 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		return TitleK8sEvent, map[string]string{"kind": a.Details[DetailEventKind], "resource": resource, "reason": a.Details[DetailEventReason]}
 	}
 	return "", map[string]string{}
+}
+
+// probeTitle 外部探测两项的标题：哪一项、哪个域名
+func probeTitle(a Alert) (string, map[string]string) {
+	host := a.Details[DetailProbeHost]
+	if a.Details[DetailProbeCheck] == ProbeCheckCertExpiring {
+		return TitleCertExpiring, map[string]string{"host": host}
+	}
+	return TitleProbeUnreachable, map[string]string{"host": host}
 }
 
 // incidentTitleParams 事件标题的参数：主体的类型（页面按类型写成话）与「命名空间/名字」（集群级的只有名字）

@@ -91,6 +91,7 @@ export interface IncidentDetailTranslations {
   timelineUnknownKind: string;
   /** condition_matched：{condition} = 条件名 */
   timelineConditionMatched: string;
+  timelineDetectorMatched: string;
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;

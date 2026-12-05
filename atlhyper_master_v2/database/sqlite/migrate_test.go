@@ -687,3 +687,104 @@ func TestMigrate_ClearsServiceP99Baselines(t *testing.T) {
 		t.Fatalf("空库: %v", err)
 	}
 }
+
+// 第 36 版：事件与判断进度记下开立它的自带检测（哪一项、哪个域名）；还在持续的探测告警就地结束（不发恢复通知），别的告警不动。
+// 第 35 版的已有库升级后旧行两列为空串，新旧库都能写能读
+func TestMigrate_IncidentDetector(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 35); err != nil {
+		t.Fatalf("迁到第 35 版: %v", err)
+	}
+	stmts := []string{
+		`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+			VALUES ('inc-old', 'c1', 'incident', 'high', 'ns/deployment/web', 'ns/pod/web-a', 0.7, '2026-12-04T11:39:42Z', '2026-12-04T11:41:42Z', 'detected')`,
+		`INSERT INTO alert_condition_progress (condition_id, cluster_id, phase, evaluated_at) VALUES ('cond-1', 'c1', 'idle', '2026-12-04T11:39:42Z')`,
+		`INSERT INTO alerts (fingerprint, source, cluster_id, severity, status, kind, starts_at, updated_at) VALUES
+			('probe:c1:shop.example.com:unreachable', 'probe', 'c1', 'critical', 'firing', 'firing', '2026-12-04T11:00:00Z', '2026-12-04T11:00:00Z'),
+			('probe:c1:shop.example.com:cert_expiring', 'probe', 'c1', 'medium', 'resolved', 'resolved', '2026-12-03T11:00:00Z', '2026-12-03T12:00:00Z'),
+			('incident:inc-old', 'incident', 'c1', 'high', 'firing', 'firing', '2026-12-04T11:41:42Z', '2026-12-04T11:41:42Z')`,
+	}
+	for _, s := range stmts {
+		if _, err := existing.Exec(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 35 版升级: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT detector_key || '|' || detector_target FROM aiops_incidents WHERE id = 'inc-old'`); got != "|" {
+		t.Errorf("旧事件两列应为空串：%q", got)
+	}
+	if got := scalar(t, existing, `SELECT detector_key || '|' || detector_target FROM alert_condition_progress WHERE condition_id = 'cond-1'`); got != "|" {
+		t.Errorf("旧进度两列应为空串：%q", got)
+	}
+	if got := scalar(t, existing, `SELECT status || '|' || kind || '|' || (ends_at IS NOT NULL) FROM alerts WHERE fingerprint = 'probe:c1:shop.example.com:unreachable'`); got != "resolved|resolved|1" {
+		t.Errorf("持续中的探测告警应结束：%q", got)
+	}
+	if got := scalar(t, existing, `SELECT status FROM alerts WHERE fingerprint = 'incident:inc-old'`); got != "firing" {
+		t.Errorf("别的告警不动：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 35 版的已有库": existing, "空库": fresh} {
+		if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, detector_key, detector_target)
+			VALUES ('inc-new', 'c1', 'warning', 'critical', 'shop/ingress/web', 'shop/ingress/web', 0.9, '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z', 'detector', 'probe_unreachable', 'shop.example.com')`); err != nil {
+			t.Errorf("%s：事件写不进：%v", name, err)
+			continue
+		}
+		if _, err := db.Exec(`INSERT INTO alert_condition_progress (condition_id, cluster_id, phase, evaluated_at, detector_key, detector_target)
+			VALUES ('detector:probe_unreachable:c1:shop.example.com', 'c1', 'firing', '2026-12-05T00:00:00Z', 'probe_unreachable', 'shop.example.com')`); err != nil {
+			t.Errorf("%s：进度写不进：%v", name, err)
+			continue
+		}
+		if got := scalar(t, db, `SELECT detector_key || '|' || detector_target FROM aiops_incidents WHERE id = 'inc-new'`); got != "probe_unreachable|shop.example.com" {
+			t.Errorf("%s：事件读回 %q", name, got)
+		}
+	}
+}
+
+// 第 37 版：方案记下规则建的理由（reason_json），剖析按要求者查有索引。第 36 版的已有库升级后旧方案为空串，新旧库都能写能读
+func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
+	ctx := context.Background()
+	existing := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, existing, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 36); err != nil {
+		t.Fatalf("迁到第 36 版: %v", err)
+	}
+	insert := `INSERT INTO action_plans (id, cluster_id, source, title, change_json, watch_seconds, reversible, status, target_key, created_at, updated_at)
+		VALUES (?, 'c1', 'investigation', 't', '{}', 600, 1, 'proposed', 'data/deployment/db', '2026-12-05T00:00:00Z', '2026-12-05T00:00:00Z')`
+	if _, err := existing.Exec(insert, "plan-old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(existing); err != nil {
+		t.Fatalf("从第 36 版升级: %v", err)
+	}
+	if got := scalar(t, existing, `SELECT reason_json FROM action_plans WHERE id = 'plan-old'`); got != "" {
+		t.Errorf("旧方案应为空串：%q", got)
+	}
+	fresh := openTestDB(t)
+	if err := migrate(fresh); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	for name, db := range map[string]*sql.DB{"第 36 版的已有库": existing, "空库": fresh} {
+		if _, err := db.Exec(insert, "plan-new"); err != nil {
+			t.Fatalf("%s：%v", name, err)
+		}
+		if _, err := db.Exec(`UPDATE action_plans SET reason_json = '{"code":"plan.reason.slow_cpu_low"}' WHERE id = 'plan-new'`); err != nil {
+			t.Errorf("%s：写不进：%v", name, err)
+		}
+		if got := scalar(t, db, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_profiles_requested_by'`); got != "1" {
+			t.Errorf("%s：没有要求者索引", name)
+		}
+	}
+}

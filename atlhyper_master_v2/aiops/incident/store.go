@@ -148,7 +148,16 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		CreatedAt:        inc.CreatedAt,
 		Source:           inc.Source,
 		ConditionID:      inc.ConditionID,
+		Detector:         detectorOf(inc),
 	}
+}
+
+// detectorOf 自带检测开立的事件：哪一项、哪个域名；其余来源为 nil
+func detectorOf(inc *database.AIOpsIncident) *aiops.IncidentDetector {
+	if inc.Source != database.IncidentSourceDetector || inc.DetectorKey == "" {
+		return nil
+	}
+	return &aiops.IncidentDetector{Key: inc.DetectorKey, Target: inc.DetectorTarget}
 }
 
 func toAIOpsEntities(entities []*database.AIOpsIncidentEntity) []*aiops.IncidentEntity {

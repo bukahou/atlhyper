@@ -30,6 +30,9 @@ func (s *PlanService) recordTimeline(ctx context.Context, row *database.ActionPl
 	if status == model.PlanWatching && code == model.PlanCodeRolloutDone {
 		return // 滚动完成那一步只决定从哪起盯，不是一次新的执行
 	}
+	if status == model.PlanExecuting && code == model.PlanCodeResumed {
+		return // 重启后接着做（抓剖析重抓）：不是又一次批准
+	}
 	var change model.PlanChange
 	if err := json.Unmarshal([]byte(row.ChangeJSON), &change); err != nil {
 		log.Warn("方案的改动读不出来，时间线没记", "plan", row.ID, "err", err)

@@ -146,9 +146,28 @@ type AlertCondition struct {
 	Current *ConditionCurrent `json:"current"`
 	// IncidentID 这条条件开立、还没关闭的事件；没有为空串
 	IncidentID string `json:"incidentId"`
-	CreatedBy  string `json:"createdBy"`
-	CreatedAt  string `json:"createdAt"`
-	UpdatedAt  string `json:"updatedAt"`
+	// Overlap 这个域名同时有同类的自带检测（探测条件才有；其余为 null）：同一个域名两边谁先过线谁开事件，另一边并进去
+	Overlap   *ConditionOverlap `json:"overlap"`
+	CreatedBy string            `json:"createdBy"`
+	CreatedAt string            `json:"createdAt"`
+	UpdatedAt string            `json:"updatedAt"`
+}
+
+// ConditionOverlap 与条件同类的自带检测：哪一项、此刻开没开
+type ConditionOverlap struct {
+	Detector DetectorKey `json:"detector"`
+	Enabled  bool        `json:"enabled"`
+}
+
+// ConditionOverlapDetector 探测条件的指标对应哪项自带检测；不是探测条件时为空串
+func ConditionOverlapDetector(metric string) DetectorKey {
+	switch metric {
+	case "probe.consecutive_failures":
+		return DetectorProbeUnreachable
+	case "probe.cert_days_left":
+		return DetectorCertExpiring
+	}
+	return ""
 }
 
 // ConditionOptions 新建 / 修改时的可选项（业务参数由后端给）

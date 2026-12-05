@@ -79,6 +79,37 @@ func RuntimeSection(data *apm.RuntimeData, err error) model.EvidenceSection {
 	return sec
 }
 
+// incidentProfileTop 「这起事件抓的剖析」列几处停得最多的
+const incidentProfileTop = 3
+
+// IncidentProfileSection 服务 / 运行时一环：这起事件为它抓的剖析（结论与停得最多的几处）。函数名属内容级，要 profiles.read；
+// p 为 nil 且没有错误 = 过了保留期已删
+func IncidentProfileSection(p *model.Profile, err error, allowed bool) model.EvidenceSection {
+	if !allowed {
+		return locked(model.EvidenceKindList, insight.CodeEvidenceProfileForIncident, model.EvidencePermProfiles)
+	}
+	sec := list(insight.CodeEvidenceProfileForIncident)
+	switch {
+	case err != nil:
+		return withItem(sec, model.ToneWarn, insight.CodeEvidenceQueryFailed, nil)
+	case p == nil:
+		return withItem(sec, model.ToneOK, insight.CodeEvidenceNoData, nil)
+	}
+	item := model.EvidenceItem{Tone: model.ToneWarn, Text: model.NewPhrase(insight.CodeEvidenceProfile, map[string]any{"profileKind": p.Kind, "at": p.CapturedAt})}
+	if p.Note != nil {
+		note := model.NewPhrase(p.Note.Code, p.Note.Params)
+		item.Sub = &note
+	}
+	sec.Items = append(sec.Items, item)
+	for i, t := range p.Top {
+		if i >= incidentProfileTop {
+			break
+		}
+		sec = withItem(sec, model.ToneOK, insight.CodeEvidenceProfileStack, map[string]any{"where": t.Label.Raw, "count": t.Value})
+	}
+	return sec
+}
+
 // ProfileSection 运行时一环：这个服务最近一次剖析（哪种、什么时候、那一句结论）。函数名属内容级，要 profiles.read
 func ProfileSection(p *model.ProfileSummary, err error, allowed bool) model.EvidenceSection {
 	if !allowed {

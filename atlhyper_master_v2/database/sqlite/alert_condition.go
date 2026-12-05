@@ -64,7 +64,7 @@ func (d *alertConditionDialect) ScanRow(rows *sql.Rows) (*database.AlertConditio
 	return c, nil
 }
 
-const alertConditionProgressColumns = `condition_id, cluster_id, phase, breach_since, clear_since, recovering_at, incident_id, recurrence, occurrences, subject, root_cause, severity, evaluated_at`
+const alertConditionProgressColumns = `condition_id, cluster_id, phase, breach_since, clear_since, recovering_at, incident_id, recurrence, occurrences, subject, root_cause, severity, evaluated_at, detector_key, detector_target`
 
 func (d *alertConditionDialect) SelectProgress() (string, []any) {
 	return `SELECT ` + alertConditionProgressColumns + ` FROM alert_condition_progress ORDER BY condition_id`, nil
@@ -83,9 +83,9 @@ func (d *alertConditionDialect) InsertProgress(p *database.AlertConditionProgres
 	if err != nil {
 		return "", nil, err
 	}
-	return `INSERT INTO alert_condition_progress (` + alertConditionProgressColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	return `INSERT INTO alert_condition_progress (` + alertConditionProgressColumns + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		[]any{p.ConditionID, p.ClusterID, p.Phase, nullableStamp(p.BreachSince), nullableStamp(p.ClearSince), nullableStamp(p.RecoveringAt),
-			p.IncidentID, p.Recurrence, string(occurrences), p.Subject, p.RootCause, p.Severity, utcStamp(p.EvaluatedAt)}, nil
+			p.IncidentID, p.Recurrence, string(occurrences), p.Subject, p.RootCause, p.Severity, utcStamp(p.EvaluatedAt), p.DetectorKey, p.DetectorTarget}, nil
 }
 
 func (d *alertConditionDialect) ScanProgress(rows *sql.Rows) (*database.AlertConditionProgress, error) {
@@ -93,7 +93,7 @@ func (d *alertConditionDialect) ScanProgress(rows *sql.Rows) (*database.AlertCon
 	var breach, clear, recovering sql.NullString
 	var occurrences, evaluated string
 	if err := rows.Scan(&p.ConditionID, &p.ClusterID, &p.Phase, &breach, &clear, &recovering, &p.IncidentID, &p.Recurrence,
-		&occurrences, &p.Subject, &p.RootCause, &p.Severity, &evaluated); err != nil {
+		&occurrences, &p.Subject, &p.RootCause, &p.Severity, &evaluated, &p.DetectorKey, &p.DetectorTarget); err != nil {
 		return nil, err
 	}
 	p.BreachSince, p.ClearSince, p.RecoveringAt = parseNullableStamp(breach), parseNullableStamp(clear), parseNullableStamp(recovering)

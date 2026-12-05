@@ -8311,7 +8311,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
       properties:
         id:
           type: string
@@ -8361,12 +8361,17 @@ components:
           type: string
         source:
           type: string
-          enum: [detected, condition]
-          description: 系统自己发现 / 告警条件过线
+          enum: [detected, condition, detector]
+          description: 系统自己发现 / 告警条件过线 / 自带检测（从外面打不开、证书快到期）过线
         conditionId:
           type: string
         conditionName:
           type: string
+        detector:
+          nullable: true
+          description: source = detector 时：开立它的那项自带检测与域名；其余为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentDetector'
         postmortemStatus:
           type: string
           enum: ["", none, draft, confirmed, skipped]
@@ -8443,7 +8448,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar]
       properties:
         similar:
           type: object
@@ -8524,11 +8529,15 @@ components:
           type: string
         source:
           type: string
-          enum: [detected, condition]
+          enum: [detected, condition, detector]
         conditionId:
           type: string
         conditionName:
           type: string
+        detector:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/IncidentDetector'
         postmortemStatus:
           type: string
           enum: ["", none, draft, confirmed, skipped]
@@ -8811,7 +8820,7 @@ components:
           type: string
         change:
           type: string
-          enum: [scale, update_image, restart, set_resources, rollback_image]
+          enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
         namespace:
           type: string
           description: 改动的对象的命名空间
@@ -8859,11 +8868,26 @@ components:
           type: string
         condition:
           type: string
-          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）
+          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector
+        detector:
+          description: condition_matched：自带检测并进来时是哪一项、哪个域名
+          allOf:
+          - $ref: '#/components/schemas/IncidentDetector'
         plan:
           description: plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor）
           allOf:
           - $ref: '#/components/schemas/AIOpsIncidentTimelinePlan'
+    IncidentDetector:
+      type: object
+      additionalProperties: false
+      required: [key, target]
+      properties:
+        key:
+          type: string
+          enum: [probe_unreachable, cert_expiring]
+        target:
+          type: string
+          description: 域名
     AIOpsLinkPathStep:
       type: object
       additionalProperties: false
@@ -10280,7 +10304,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result]
       properties:
         id:
           type: string
@@ -10290,7 +10314,7 @@ components:
           type: string
         source:
           type: string
-          enum: [investigation, capacity, manual]
+          enum: [investigation, capacity, manual, profile_suggestion]
         reportId:
           type: integer
           format: int64
@@ -10363,8 +10387,8 @@ components:
           description: 没达标时能不能自动改回去。待批准的方案按对象现在的值算（与批准时记原值同一个判断），批准后是批准那一刻定下的
         irreversibleReason:
           type: string
-          enum: ['', restart, unset_before, target_missing]
-          description: 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）；能改回去或不是待批准时为空串
+          enum: ['', restart, unset_before, target_missing, read_only]
+          description: 待批准的方案为什么改不回去：重启做了就做了（restart）、改的项里有原来没设值的（unset_before）、快照里找不到对象或容器（target_missing）、只读不改任何东西（read_only，抓剖析）；能改回去或不是待批准时为空串
         status:
           type: string
           enum: [proposed, executing, watching, succeeded, failed, rolling_back, rolled_back, rollback_failed, kept, expired]
@@ -10400,10 +10424,41 @@ components:
                 type: string
               code:
                 type: string
-                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests]
+                enum: ['', criteria_met, criteria_not_met, command_failed, resumed, not_delivered, result_unknown, changed_elsewhere, no_data, target_missing, incident_closed, not_approved_in_time, superseded, rollout_done, too_few_requests, profile_captured, profile_unreached, no_profile_target]
         reasonHidden:
           type: boolean
           description: 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空
+        reason:
+          nullable: true
+          description: 规则建的方案（profile_suggestion）为什么建：说法代码与参数，页面写成话；其余为 null
+          allOf:
+          - $ref: '#/components/schemas/InsightPhrase'
+        result:
+          type: object
+          nullable: true
+          description: 抓剖析的方案抓到了什么（按剖析的要求者 plan:<方案编号> 现查）；其余与还没抓到的为 null
+          additionalProperties: false
+          required: [profileId, capturedAt, kind, pod, note, locked, expired]
+          properties:
+            profileId:
+              type: string
+              description: 过了保留期已删时为空串
+            capturedAt:
+              type: string
+            kind:
+              type: string
+            pod:
+              type: string
+            note:
+              nullable: true
+              description: 那一句结论（含函数名）；看的人没有 profiles.read 时为 null 且 locked
+              allOf:
+              - $ref: '#/components/schemas/ProfileNote'
+            locked:
+              type: boolean
+            expired:
+              type: boolean
+              description: 剖析过了 30 天保留期已删
     PostmortemSections:
       type: object
       additionalProperties: false
@@ -11184,12 +11239,16 @@ components:
     Detector:
       type: object
       additionalProperties: false
-      required: [key, enabled, params]
+      required: [key, enabled, opens, params]
       properties:
         key:
           $ref: '#/components/schemas/DetectorKey'
         enabled:
           type: boolean
+        opens:
+          type: string
+          enum: [incident, alert]
+          description: 过线后开事件（进故障链、按设置自动调查、可以认领）还是只发告警
         params:
           $ref: '#/components/schemas/DetectorParams'
     DetectorList:
@@ -12651,7 +12710,7 @@ components:
     AlertCondition:
       type: object
       additionalProperties: false
-      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, createdBy, createdAt, updatedAt]
+      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, overlap, createdBy, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -12709,6 +12768,19 @@ components:
         incidentId:
           type: string
           description: 这条条件开立、还没关闭的事件；没有为空串
+        overlap:
+          type: object
+          nullable: true
+          description: 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null
+          additionalProperties: false
+          required: [detector, enabled]
+          properties:
+            detector:
+              type: string
+              enum: [probe_unreachable, cert_expiring]
+            enabled:
+              type: boolean
+              description: 那项自带检测此刻开没开
         createdBy:
           type: string
         createdAt:
@@ -12796,7 +12868,7 @@ components:
       properties:
         change:
           type: string
-          enum: [scale, update_image, restart, set_resources, rollback_image]
+          enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
         targetKinds:
           type: array
           items:
@@ -13638,7 +13710,7 @@ components:
           description: 允许进白名单的改动；allowlist 里不在其中的规则不生效（设置页标「已不允许」）
           items:
             type: string
-            enum: [scale, update_image, restart, set_resources, rollback_image]
+            enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
         allowedTargets:
           type: array
           description: 每种允许的改动能选哪些对象类型（DaemonSet 不能 scale）
@@ -13649,7 +13721,7 @@ components:
             properties:
               change:
                 type: string
-                enum: [scale, update_image, restart, set_resources, rollback_image]
+                enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
               targetKinds:
                 type: array
                 items:
@@ -13692,7 +13764,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [scale, update_image, restart, set_resources, rollback_image]
+          enum: [scale, update_image, restart, set_resources, rollback_image, capture_profile]
         target:
           type: object
           additionalProperties: false
@@ -13719,6 +13791,19 @@ components:
           type: object
           additionalProperties:
             type: string
+        service:
+          type: string
+          description: capture_profile：服务的链路名
+        pod:
+          type: string
+          description: capture_profile：抓哪个 Pod（空 = 批准时再选）
+        profileKind:
+          type: string
+          enum: [cpu, heap, goroutine]
+          description: capture_profile：剖析种类
+        seconds:
+          type: integer
+          description: capture_profile：CPU 剖析的秒数（别的种类为 0）
     LaneEvidence:
       type: object
       additionalProperties: false
@@ -16387,6 +16472,10 @@ components:
       - evidence.profile_latest
       - evidence.profile
       - evidence.profile_none
+      - evidence.profile_for_incident
+      - evidence.profile_stack
+      - plan.reason.slow_cpu_low
+      - plan.reason.slow_cpu_low_no_usual
       - evidence.slow_calls
       - evidence.db_call
       - evidence.op_call

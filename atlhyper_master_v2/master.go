@@ -97,6 +97,7 @@ type Master struct {
 	// 只增不减的数据定期按保留期清理
 	retentionJobs []retentionJob
 	planner       *actions.PlanService
+	profileHints  *actions.ProfileSuggester // 服务慢而 CPU 不高时建议抓一次协程剖析
 	conditions    *alertcond.Service
 	postmortems   *postmortem.Service
 	capacity      *capacity.Service
@@ -280,6 +281,7 @@ func NewMaster() (*Master, error) {
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
+	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
@@ -291,6 +293,11 @@ func NewMaster() (*Master, error) {
 		ClassOf: func(function, file string) string { return string(codeframe.ClassOf(function, file)) },
 		IsWait:  codeframe.IsWaitFunction,
 	})
+	planner.SetProfiles(profileSvc) // 抓剖析的方案批准后经它抓，结果按 plan:<编号> 挂回方案
+	// 事件升级、复发时判「服务慢而 CPU 不高」，满足就建议抓一次协程剖析（建方案；回调只入队）
+	profileHints := actions.NewProfileSuggester(planner, actions.ProfileSuggestDeps{Policy: autonomy, Signals: db.AIOpsIncident,
+		Snapshots: store, Targets: profileSvc, Baselines: aiopsEngine})
+	aiopsEngine.SubscribeTransitions(profileHints.OnTransition)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
 		Users: db.User, Drafter: aiopsEnricher, Level: autonomy})
@@ -305,7 +312,7 @@ func NewMaster() (*Master, error) {
 
 		// 故障链证据在快照之外的几样数：探测、经 Agent 的接口与语句统计和日志、剖析、容量
 		Evidence: query.EvidenceSources{ProbeHosts: probeSvc, Agent: agentEvidence,
-			Profiles: profileSvc, Rightsizing: capacitySvc},
+			Profiles: profileSvc, Rightsizing: capacitySvc, PlanProfiles: profileSvc},
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
@@ -409,9 +416,6 @@ func NewMaster() (*Master, error) {
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
-		ProbeStatuses:          probeSvc,
-		Snapshots:              store,
-		ProbeEnabled:           detectors.Enabled,
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})
 	if err != nil {
@@ -581,6 +585,7 @@ func NewMaster() (*Master, error) {
 		aiopsEngine:   aiopsEngine,
 		aiopsEnricher: aiopsEnricher,
 		planner:       planner,
+		profileHints:  profileHints,
 		conditions:    conditions,
 		postmortems:   postmortems,
 		capacity:      capacitySvc,
@@ -633,6 +638,7 @@ func (m *Master) Run(ctx context.Context) error {
 
 	// 方案：接着处理重启前没做完的，开始观察循环
 	m.planner.Start()
+	m.profileHints.Start()
 	// 告警条件：从没关闭的条件事件接着管，开始每 30 秒的判断（在引擎启动之后）
 	m.conditions.Start()
 	// 容量：启动后等一会儿算第一次
@@ -722,6 +728,7 @@ func (m *Master) Stop() error {
 	}
 	m.aiopsEnricher.Stop() // 不再接排队中的后台分析（已开始的分析不等）
 	m.postmortems.Stop()
+	m.profileHints.Stop() // 先停建议，再停方案服务（建议落到方案服务上）
 	m.planner.Stop()
 
 	// 停止通知模块（两个轮询来源与管道）

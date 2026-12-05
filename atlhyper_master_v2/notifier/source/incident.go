@@ -68,6 +68,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if c := transition.Condition; c != nil {
 			return openingAlert(transition, policy, alert.KindFiring, conditionCrossed(c))
 		}
+		if d := transition.Detector; d != nil {
+			return openingAlert(transition, policy, alert.KindFiring, detectorCrossed(d))
+		}
 		return openingAlert(transition, policy, alert.KindFiring,
 			fmt.Sprintf("风险持续偏高，已升级为事件（峰值风险 %d）", peakRisk))
 
@@ -80,8 +83,8 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			fmt.Sprintf("严重度升高为%s（峰值风险 %d）", severity, peakRisk))
 
 	case aiops.TransitionRecurred:
-		if transition.Condition != nil {
-			return alert.Alert{}, false // 条件事件复发后紧接着升级，由升级那条通知（不重复发两条）
+		if transition.Condition != nil || transition.Detector != nil {
+			return alert.Alert{}, false // 条件（含自带条件）事件复发后紧接着升级，由升级那条通知（不重复发两条）
 		}
 		if transition.ReachedIncident {
 			return openingAlert(transition, policy, alert.KindRecurred,
@@ -103,6 +106,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		}
 		if c := transition.Condition; c != nil {
 			return closingAlert(transition, fmt.Sprintf("告警条件「%s」回到线内，进入恢复观察", c.Name), false), true
+		}
+		if d := transition.Detector; d != nil {
+			return closingAlert(transition, detectorCleared(d), false), true
 		}
 		return closingAlert(transition, "风险已回落，进入恢复观察", false), true
 
@@ -160,12 +166,16 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		details[alert.DetailMemberCount] = strconv.Itoa(len(transition.Members))
 		details[alert.DetailMembers] = listMembers(transition.Members)
 	}
+	title := aiops.DescribeEntity(transition.SubjectKey) + " 风险异常"
+	if d := transition.Detector; d != nil {
+		title = withDetector(details, transition, d)
+	}
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(transition.IncidentID),
 		Source:      alert.SourceIncident,
 		ClusterID:   transition.ClusterID,
 		Severity:    incidentSeverity(transition.Severity),
-		Title:       aiops.DescribeEntity(transition.SubjectKey) + " 风险异常",
+		Title:       title,
 		Labels: map[string]string{
 			alert.LabelNamespace:   namespace,
 			alert.LabelSubject:     transition.SubjectKey,
@@ -173,6 +183,41 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		},
 		Details: details,
 	}
+}
+
+// withDetector 自带检测开立的事件：记下哪一项、哪个域名（送达记录的标题按它取）与这一次的值（关闭类不写，保留上一次的），
+// 返回标题（与页面送达记录同一种说法）
+func withDetector(details map[string]string, transition aiops.IncidentTransition, d *aiops.DetectorTrigger) string {
+	details[alert.DetailProbeHost] = d.Target
+	closing := transition.Kind == aiops.TransitionRecoveryStarted || transition.Kind == aiops.TransitionClosed || transition.Kind == aiops.TransitionClosedStale
+	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {
+		details[alert.DetailProbeCheck] = alert.ProbeCheckCertExpiring
+		if !closing {
+			details[alert.DetailCertDaysLeft] = strconv.Itoa(d.Value)
+		}
+		return d.Target + " 的证书快到期"
+	}
+	details[alert.DetailProbeCheck] = alert.ProbeCheckUnreachable
+	if !closing {
+		details[alert.DetailProbeFailures] = strconv.Itoa(d.Value)
+	}
+	return d.Target + " 从外面打不开"
+}
+
+// detectorCrossed 自带检测过线的一句
+func detectorCrossed(d *aiops.DetectorTrigger) string {
+	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {
+		return fmt.Sprintf("%s 的证书还剩 %d 天，没有续期的迹象", d.Target, d.Value)
+	}
+	return fmt.Sprintf("%s 从外面连续 %d 次探测失败", d.Target, d.Value)
+}
+
+// detectorCleared 自带检测回到线内的一句
+func detectorCleared(d *aiops.DetectorTrigger) string {
+	if model.DetectorKey(d.Key) == model.DetectorCertExpiring {
+		return d.Target + " 的证书已续期，进入恢复观察"
+	}
+	return d.Target + " 从外面打得开了，进入恢复观察"
 }
 
 // incidentSeverity 事件的峰值严重度；认不出的取值按 low —— 宁可当成最低档发出，也不让它因为不满足任何门槛而无声消失

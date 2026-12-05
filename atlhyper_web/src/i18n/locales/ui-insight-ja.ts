@@ -188,6 +188,10 @@ export const insightJa: typeof insightZh = {
     "evidence.profile_latest": "直近のプロファイル",
     "evidence.profile": "{profileKind} のプロファイル、{at} に取得",
     "evidence.profile_none": "このサービスはまだプロファイルを取得していません。",
+    "evidence.profile_for_incident": "このインシデントで取得したプロファイル",
+    "evidence.profile_stack": "{where}：{count}",
+    "plan.reason.slow_cpu_low": "{service} は普段の {times} 倍遅くなっています（普段の P99 は約 {usualMs}）が、CPU は{cpuOf}の {cpuPct}% しか使っていません（{cpuMaxPct}% 未満）。時間の多くは待ち（ロック、コネクションプール、下流）に使われているため、goroutine プロファイルを 1 回取得して止まっている場所を確認します。",
+    "plan.reason.slow_cpu_low_no_usual": "{service} が遅くなっていますが、CPU は{cpuOf}の {cpuPct}% しか使っていません（{cpuMaxPct}% 未満）。時間の多くは待ち（ロック、コネクションプール、下流）に使われているため、goroutine プロファイルを 1 回取得して止まっている場所を確認します。",
     "evidence.slow_calls": "遅い呼び出し",
     "evidence.db_call": "{operation} {table}：P99 {p99Ms}、エラー率 {errorPct}%",
     "evidence.op_call": "{operation}：P99 {p99Ms}、エラー率 {errorPct}%",
@@ -274,6 +278,7 @@ export const insightJa: typeof insightZh = {
   },
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分間", hours: "{n} 時間", days: "{n} 日間" },
+  cpuOf: { limit: "上限", request: "要求" } as Record<string, string>,
   parts: {
     disk_await: "ディスクの応答が遅くなっています",
     cpu_temp: "CPU の温度が高めです",

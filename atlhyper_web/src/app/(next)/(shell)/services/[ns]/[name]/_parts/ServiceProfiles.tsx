@@ -6,6 +6,7 @@
  * 结果要 profiles.read（里面是函数名与代码结构），抓要 cluster.operate；现在抓不了时写明原因与怎么打开，抓过的照样列出。
  */
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
@@ -16,6 +17,7 @@ import type {
   ProfileTargets,
 } from "@/api/profiles";
 import { useI18n } from "@/i18n/context";
+import { useProfileNoteText } from "@/ui/profiles/note-text";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { formatBytes } from "@/lib/format";
@@ -56,15 +58,8 @@ function useFormat() {
 }
 
 function useNoteText() {
-  const { t } = useI18n();
-  const p = t.ui.profiles;
-  return (x: ProfileSummary): string => {
-    if (!x.note) return "";
-    const params: Record<string, string | number> = {};
-    for (const [k, v] of Object.entries(x.note.params))
-      params[k] = typeof v === "number" ? v : String(v);
-    return fill(p.notes[x.note.code] ?? x.note.code, params);
-  };
+  const note = useProfileNoteText();
+  return (x: ProfileSummary): string => note(x.note);
 }
 
 export function ServiceProfiles({
@@ -83,7 +78,8 @@ export function ServiceProfiles({
   const lockText = useLockText("profiles.read", "see");
   const targets = useQuery(profileTargetsQuery(svc));
   const list = useQuery(profileListQuery(svc, canRead));
-  const [picked, setPicked] = useState<string | null>(null);
+  // ?profile=<编号>：从别处（如抓剖析的方案）直接打开那一次
+  const [picked, setPicked] = useState<string | null>(useSearchParams().get("profile"));
   const [capturing, setCapturing] = useState(false);
   const items = list.data?.items ?? [];
   const current = picked ?? items[0]?.id ?? null;

@@ -21,6 +21,9 @@ type fakePlanner struct {
 }
 
 func (f *fakePlanner) SupersedeProposals(context.Context, string, string, int64) error { return nil }
+func (f *fakePlanner) ProposeProfile(context.Context, string, string, model.PlanChange, model.Phrase) (*model.ActionPlan, error) {
+	return nil, nil
+}
 func (f *fakePlanner) ProposeFromReport(context.Context, string, string, int64, []model.InvestigationProposal) error {
 	return nil
 }
@@ -34,7 +37,7 @@ func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.Ac
 }
 func (f *fakePlanner) Get(context.Context, string) (*model.ActionPlan, error) { return f.plan, f.err }
 func (f *fakePlanner) List(context.Context, string, string) ([]*model.ActionPlan, error) {
-	return []*model.ActionPlan{f.plan}, f.err
+	return []*model.ActionPlan{f.plan, capturePlan()}, f.err
 }
 
 func fullPlan() *model.ActionPlan {
@@ -59,6 +62,36 @@ func fullPlan() *model.ActionPlan {
 		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanWatching, Actor: "atlhyper", CommandID: "cmd-1", Code: "criteria_met"}}}
 }
 
+// capturePlan 抓剖析的方案（规则建的、抓到了）：契约核对覆盖理由与结果
+func capturePlan() *model.ActionPlan {
+	return &model.ActionPlan{ID: "plan-2", ClusterID: "c1", IncidentID: "inc-1", Source: model.PlanSourceProfileSuggestion,
+		Change: model.PlanChange{Kind: model.ChangeCaptureProfile, Target: model.PlanTarget{Kind: "Deployment", Namespace: "shop", Name: "checkout"},
+			Service: "checkout", Pod: "checkout-7d9f-x2k8p", ProfileKind: "cpu", Seconds: 10},
+		Criteria: []model.PlanCriterion{}, WatchFrom: model.WatchFromExecuted, Status: model.PlanSucceeded,
+		CreatedAt: "2026-12-01T05:00:00Z", UpdatedAt: "2026-12-01T05:01:00Z", ApprovedBy: "alice", ApprovedAt: "2026-12-01T05:00:30Z",
+		Reason: &model.Phrase{Code: "plan.reason.slow_cpu_low", Params: map[string]any{"service": "checkout", "times": 3.2}},
+		Result: &model.PlanProfileResult{ProfileID: "prof-1", CapturedAt: "2026-12-01T05:01:00Z", Kind: "cpu", Pod: "checkout-7d9f-x2k8p",
+			Note: &model.ProfileNote{Code: "profile.blocked_on_db", Params: map[string]any{"count": 16}}},
+		Steps: []model.PlanStep{{At: "2026-12-01T05:01:00Z", Status: model.PlanSucceeded, Actor: "atlhyper", CommandID: "cmd-2", Code: model.PlanCodeProfileCaptured}}}
+}
+
+// captureOnly 只有抓剖析的方案才有的字段（原值里从来没有；别的方案的响应里也没有）
+func captureOnly(prefix string, change bool) []string {
+	out := []string{}
+	fields := []string{"service", "pod", "profileKind", "seconds"}
+	for _, f := range fields {
+		out = append(out, prefix+"before."+f)
+		if change {
+			out = append(out, prefix+"change."+f)
+		}
+	}
+	if change {
+		out = append(out, prefix+"reason.code", prefix+"reason.params", prefix+"result.profileId", prefix+"result.capturedAt", prefix+"result.kind",
+			prefix+"result.pod", prefix+"result.note", prefix+"result.note.code", prefix+"result.note.params", prefix+"result.locked", prefix+"result.expired")
+	}
+	return out
+}
+
 func TestPlans_Responses(t *testing.T) {
 	serve := func(p *fakePlanner, method, path string) *httptest.ResponseRecorder {
 		h := NewPlansHandler(p)
@@ -76,12 +109,16 @@ func TestPlans_Responses(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes())
+	// 请求没带登录主体（没有 profiles.read）：抓剖析的结论锁住，没有 note 的内容
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/plans", http.StatusOK, rec.Body.Bytes(), append(captureOnly("plans[].", false), "plans[].result.note.code", "plans[].result.note.params")...)
+	if !strings.Contains(rec.Body.String(), `"note":null,"locked":true`) {
+		t.Errorf("没有 profiles.read 时结论锁住：%s", rec.Body)
+	}
 	rec = serve(ok, http.MethodPost, "/api/v2/plans/plan-1/approve")
 	if rec.Code != http.StatusOK || ok.actor != "unknown" {
 		t.Fatalf("批准：%d %s actor=%q", rec.Code, rec.Body, ok.actor)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusOK, rec.Body.Bytes(), captureOnly("", true)...)
 
 	for name, c := range map[string]struct {
 		p      *fakePlanner
@@ -168,7 +205,11 @@ func TestPlans_Create(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("建：%d %s", rec.Code, rec.Body)
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans", http.StatusCreated, rec.Body.Bytes())
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans", http.StatusCreated, rec.Body.Bytes(), captureOnly("", true)...)
+	// 抓剖析只由规则建：手动建 400
+	if rec := serve(`{"clusterId":"c1","change":{"kind":"capture_profile","target":{"kind":"Deployment","namespace":"shop","name":"checkout"},"service":"checkout","profileKind":"goroutine"}}`); rec.Code != http.StatusBadRequest {
+		t.Errorf("手动建抓剖析：%d %s", rec.Code, rec.Body)
+	}
 	for name, body := range map[string]string{
 		"多出字段":   `{"clusterId":"c1","change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2},"x":1}`,
 		"缺集群":    `{"change":{"kind":"scale","target":{"kind":"Deployment","namespace":"a","name":"b"},"replicas":2}}`,
