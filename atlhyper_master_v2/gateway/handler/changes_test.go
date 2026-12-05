@@ -76,6 +76,25 @@ func TestChanges_ParsesFilters(t *testing.T) {
 	}
 }
 
+func TestChanges_PagingNamespaceOrigins(t *testing.T) {
+	rec, svc := callChanges(t, "cluster_id=c1&offset=50&namespace=shop&origins=argocd,unknown&kinds=setting_changed", middleware.RoleMember, false)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d %s", rec.Code, rec.Body)
+	}
+	g := svc.got
+	if g.Offset != 50 || g.Namespace != "shop" || len(g.Origins) != 2 || g.Origins[1] != "unknown" || len(g.Kinds) != 1 || g.WithAudit {
+		t.Errorf("%+v", g)
+	}
+	_, svc = callChanges(t, "cluster_id=c1", 2, true)
+	if !svc.got.WithAudit {
+		t.Error("2 级有审计权限")
+	}
+	_, svc = callChanges(t, "cluster_id=c1", 1, true)
+	if svc.got.WithAudit {
+		t.Error("1 级没有审计权限")
+	}
+}
+
 func TestChanges_RejectsBadParams(t *testing.T) {
 	cases := map[string]string{
 		"缺 cluster_id":  "",
@@ -86,6 +105,8 @@ func TestChanges_RejectsBadParams(t *testing.T) {
 		"limit 不是数":     "cluster_id=c1&limit=x",
 		"不认识的种类":        "cluster_id=c1&kinds=rollout,deleted",
 		"entity 格式":     "cluster_id=c1&entity=checkout",
+		"offset 太大":     "cluster_id=c1&offset=9999",
+		"不认识的来源":        "cluster_id=c1&origins=argocd,chaos",
 		"to 换成 UTC 后更早": "cluster_id=c1&from=2026-11-30T03:00:00Z&to=2026-11-30T04:00:00%2B09:00",
 	}
 	for name, query := range cases {
@@ -142,7 +163,7 @@ func TestChanges_EntityDefaultsToRetention(t *testing.T) {
 func TestChanges_ScaleDetailMatchesSpec(t *testing.T) {
 	svc := &fakeChangesSvc{items: []model.ChangeItem{{ID: "1", At: "2026-12-05T01:02:03Z", Kind: "scale",
 		Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Kind: "deployment", Namespace: "shop", Name: "checkout"},
-		Detail: json.RawMessage(`{"replicas":{"from":2,"to":3},"scaledBy":"hpa","hpa":"checkout"}`), Source: "k8s"}}}
+		Detail: json.RawMessage(`{"replicas":{"from":2,"to":3},"scaledBy":"hpa","hpa":"checkout"}`), Source: "k8s", Origin: "hpa"}}}
 	h := NewChangesHandler(svc)
 	h.now = func() time.Time { return hNow }
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1", nil)

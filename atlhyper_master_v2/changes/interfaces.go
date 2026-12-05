@@ -26,6 +26,7 @@ const (
 	KindCommand        = "command"          // AtlHyper 下发的写指令（来自指令历史）
 	KindPlanExecuted   = "plan_executed"    // 方案下发完成、进入观察（来自方案的步骤）
 	KindPlanRolledBack = "plan_rolled_back" // 方案没达标、已改回原值
+	KindSettingChanged = "setting_changed"  // AtlHyper 自己的设置改了（来自审计记录）
 )
 
 // 变更的来源

@@ -45,9 +45,11 @@ type AuditLog struct {
 
 // AuditQueryOpts 审计查询选项
 type AuditQueryOpts struct {
-	// Resources 只看这些资源类型（空 = 不限）；ClusterOrGlobal 非空时只看这个集群的与不分集群的（cluster_id 为空）
-	Resources       []string
-	ClusterOrGlobal string
+	// Resources 只看这些资源类型（空 = 不限）
+	Resources []string
+	// ClusterID 只看改这个集群的；AlsoGlobal 里的资源不分集群（集群为空），也算上
+	ClusterID  string
+	AlsoGlobal []string
 	// TargetName 只看这个对象（审计对象的名字）
 	TargetName string
 	UserID     int64
@@ -72,6 +74,15 @@ var AuditActionsByKind = map[string][]string{
 	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
 	AuditKindRead:      {"read"},
 }
+
+// 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）
+const (
+	AuditResourceProbeTarget    = "probe_target"    // 探测配置（按集群）
+	AuditResourceSLOTarget      = "slo_target"      // SLO 目标（按集群）
+	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
+	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
+	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
+)
 
 // 账号种类（users.kind）
 const (

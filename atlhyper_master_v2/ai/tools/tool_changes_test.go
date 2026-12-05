@@ -104,3 +104,22 @@ func TestListChanges_None(t *testing.T) {
 		t.Errorf("输出 %q", out)
 	}
 }
+
+// 设置的修改与来源也写成话给模型（入口事件的起因常是探测配置被改了）
+func TestChangesText_SettingsAndOrigin(t *testing.T) {
+	out := &model.ChangeListResponse{Total: 2, Items: []model.ChangeItem{
+		{At: "2026-11-30T05:01:00Z", Kind: "setting_changed", Origin: "atlhyper", Entity: model.ChangeEntity{Key: "_cluster/host/shop.example.com"},
+			Detail: []byte(`{"setting":"probe","op":"update","host":"shop.example.com"}`)},
+		{At: "2026-11-30T05:00:00Z", Kind: "scale", Origin: "argocd", Entity: model.ChangeEntity{Key: "shop/deployment/checkout"},
+			Detail: []byte(`{"replicas":{"from":2,"to":1},"argoApp":"shop","argoAutomated":false,"argoRevision":"abc1234"}`)},
+	}}
+	got := changesText("", 60, out)
+	for _, want := range []string{
+		"对外域名 shop.example.com · 修改了外部探测的配置",
+		"Deployment shop/checkout · 副本数从 2 调到 1（来源：Argo CD 手动同步 shop（提交 abc1234））",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("缺 %q：\n%s", want, got)
+		}
+	}
+}

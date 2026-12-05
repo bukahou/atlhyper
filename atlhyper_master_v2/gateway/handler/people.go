@@ -17,6 +17,9 @@ const (
 // CanSeeOperators 这次请求的人能不能看「谁做的」与方案
 func CanSeeOperators(r *http.Request) bool { return callerCan(r, PermOperatorsRead) }
 
+// CanReadAudit 这次请求的人有没有审计权限（设置的修改给出谁改的、前后的值）
+func CanReadAudit(r *http.Request) bool { return callerCan(r, middleware.PermAuditRead) }
+
 // CanReadTraceContent 这次请求的人能不能看链路内容级的部分（调用别人出的错，被调的路径等）
 func CanReadTraceContent(r *http.Request) bool { return callerCan(r, middleware.PermTracesRead) }
 

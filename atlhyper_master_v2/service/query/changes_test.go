@@ -46,8 +46,13 @@ func (f *fakeChangeEvents) LatestByKind(context.Context, string, string) (map[st
 type fakeCommands struct {
 	database.CommandHistoryRepository
 	rows  []*database.CommandHistory
+	byID  map[string]*database.CommandHistory
 	got   database.CommandQueryOpts
 	calls int
+}
+
+func (f *fakeCommands) GetByCommandID(_ context.Context, id string) (*database.CommandHistory, error) {
+	return f.byID[id], nil
 }
 
 func (f *fakeCommands) List(_ context.Context, opts database.CommandQueryOpts) ([]*database.CommandHistory, error) {

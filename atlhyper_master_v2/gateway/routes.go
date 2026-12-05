@@ -356,7 +356,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
 	r.route(mGet, pSLORead, "/api/v2/probes/config", probesH.Config)
 	r.route(mGet, pSLORead, "/api/v2/probes/{host}/series", probesH.Series)
-	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", "probe_target", probesH.SetConfig)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/probes/config/{host}", "update", database.AuditResourceProbeTarget, probesH.SetConfig)
 
 	servicesH := handler.NewServicesHandler(r.service, observeH) // 顶栏选了别的时间窗时按窗口现查（与链路页同一套）
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services", handler.WithFromTo(servicesH.List))
@@ -486,10 +486,10 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/policy", "update", "notify_policy", notifyH.UpdatePolicy)
 	conditionsH := handler.NewConditionsHandler(r.conditions)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/conditions", conditionsH.List)
-	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", "alert_condition", conditionsH.Create)
-	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", "alert_condition", conditionsH.Preview)
-	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", "alert_condition", conditionsH.Update)
-	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", "alert_condition", conditionsH.Delete)
+	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions", "create", database.AuditResourceAlertCondition, conditionsH.Create)
+	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/conditions/preview", "preview", database.AuditResourceAlertCondition, conditionsH.Preview)
+	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/conditions/{id}", "update", database.AuditResourceAlertCondition, conditionsH.Update)
+	r.routeAudited(mDelete, pNotifyManage, "/api/v2/notify/conditions/{id}", "delete", database.AuditResourceAlertCondition, conditionsH.Delete)
 	profilesH := handler.NewProfilesHandler(r.profiles)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/profiles/targets", profilesH.Targets)
 	r.route(mGet, pProfilesRead, "/api/v2/profiles", profilesH.List)
@@ -497,7 +497,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pClusterOperate, "/api/v2/profiles", "create", "profile", profilesH.Capture)
 	detectorsH := handler.NewDetectorsHandler(r.detectors)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/detectors", detectorsH.List)
-	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", "notify_detector", detectorsH.Update)
+	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/detectors/{key}", "update", database.AuditResourceDetector, detectorsH.Update)
 	errorGroupsH := handler.NewErrorGroupsHandler(r.errorGroups)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/errors", errorGroupsH.List)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/errors/{fingerprint}", errorGroupsH.Detail)
@@ -522,7 +522,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences", "create", "notify_silence", notifyH.CreateSilence)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences/{id}/expire", "update", "notify_silence", notifyH.ExpireSilence)
 
-	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", "slo_target", sloH.Targets)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.Targets)
 
 	// AIOps AI 增强（有 LLM 调用成本）
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)
@@ -552,7 +552,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mDelete, pUserManage, "/api/v2/admin/service-accounts/{id}/tokens/{tokenId}", "revoke", "api_token", serviceAccountAdminH.RevokeToken)
 
 	r.routeAudited(mPost, pAISettingsWrite, "/api/v2/ai/providers", "create", "ai_provider", aiProviderH.ProvidersHandler)
-	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", "ai_autonomy", autonomyH.Put)
+	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/autonomy", "update", database.AuditResourceAIAutonomy, autonomyH.Put)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}", "update", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mDelete, pAISettingsWrite, "/api/v2/ai/providers/{id}", "delete", "ai_provider", aiProviderH.ProviderHandler)
 	r.routeAudited(mPut, pAISettingsWrite, "/api/v2/ai/providers/{id}/roles", "update", "ai_provider", aiProviderH.ProviderRolesHandler)

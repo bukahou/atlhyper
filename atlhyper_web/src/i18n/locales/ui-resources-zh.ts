@@ -284,10 +284,27 @@ export const resourcesZh = {
     // 发布里镜像、资源、环境变量与重启都没认出来时（包括更早记下的）
     otherSettings: "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
     scale: "副本数从 {from} 调到 {to}",
-    // 副本数是谁调的（后端判好）：说不准时（更早的记录、那一轮没采到 HPA）用上面一句
+    // HPA 调的写在标题里；其余是谁做的写在来源那一行
     scaleHpa: "HPA 自动把副本数从 {from} 调到 {to}",
-    scaleManual: "手动把副本数从 {from} 调到 {to}",
     hpaReverts: "归 HPA {hpa} 管，会被改回",
+    // 发布时 Pod 模板里还改了哪一类（后端判好）
+    part: { probes: "改了健康检查（探针）", volumes: "改了卷或挂载", command: "改了启动命令或参数", ports: "改了容器端口", envFrom: "改了整份引用的 ConfigMap / Secret", scheduling: "改了调度设置（节点选择、容忍、亲和等）", serviceAccount: "改了服务账号或拉镜像的凭据", podMetadata: "改了 Pod 模板的标签或注解", containers: "增减了容器或改了拉镜像策略" } as Record<string, string>,
+    // 谁做的（后端判好；指令、方案、设置的修改本身就是 AtlHyper 做的，不写来源）
+    originLabel: "来源：{origin}",
+    origin: { atlhyper: "AtlHyper 下发", argocd: "Argo CD 同步", restart: "滚动重启", hpa: "HPA 自动伸缩", manual: "手动", schedule: "定时任务", unknown: "认不出是谁改的" } as Record<string, string>,
+    originBy: "{origin}（{actor} 操作）",
+    originClient: "{origin}（{client}）",
+    originClients: "{origin}（改过它的客户端：{clients}）",
+    argoAuto: "Argo CD 自动同步 {app}",
+    argoManual: "Argo CD 手动同步 {app}",
+    argoRevision: "{sync}（提交 {revision}）",
+    // AtlHyper 自己的设置改了（谁改的、前后的值与告警条件的名字只有有审计权限的人才有）
+    setting_changed: "{op}了{setting}",
+    setting: { probe: "外部探测的配置", slo_target: "SLO 目标", alert_condition: "告警条件", detector: "自带检测", ai_autonomy: "AI 能做到哪一步（档位）" } as Record<string, string>,
+    settingOp: { create: "新建", update: "修改", delete: "删除", enable: "启用", disable: "停用" } as Record<string, string>,
+    conditionName: "条件：{name}",
+    settingField: "{key}：{from} → {to}",
+    settingFieldNew: "{key}：{to}（更早的值没有记录）",
     config_changed: "内容改了",
     cronjob_started: "起了一个 Job：{job}",
     job_finished: "跑完了",

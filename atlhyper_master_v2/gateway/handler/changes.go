@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,8 +24,11 @@ var changeKinds = map[string]bool{
 	changes.KindRollout: true, changes.KindScale: true, changes.KindConfigChanged: true,
 	changes.KindCronJobStarted: true, changes.KindJobFinished: true,
 	changes.KindNodeCordoned: true, changes.KindNodeUncordoned: true, changes.KindCommand: true,
-	changes.KindPlanExecuted: true, changes.KindPlanRolledBack: true,
+	changes.KindPlanExecuted: true, changes.KindPlanRolledBack: true, changes.KindSettingChanged: true,
 }
+
+// maxChangesOffset 翻页最多往前翻到第几条（保留期 30 天内够用；每个来源要取 offset+limit 条）
+const maxChangesOffset = 5000
 
 // ChangesHandler GET /api/v2/changes
 type ChangesHandler struct {
@@ -45,6 +49,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	in.WithActor = CanSeeOperators(r)
+	in.WithAudit = CanReadAudit(r)
 	out, err := h.svc.ListChanges(r.Context(), in)
 	if err != nil {
 		WriteInternalError(w, "读取变更失败", err)
@@ -76,11 +81,27 @@ func (h *ChangesHandler) parseQuery(r *http.Request) (model.ChangeListQuery, str
 		}
 		in.Limit = n
 	}
+	if s := q.Get("offset"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 0 || n > maxChangesOffset {
+			return in, "offset 要在 0 到 5000 之间"
+		}
+		in.Offset = n
+	}
 	if s := q.Get("entity"); s != "" {
 		if _, kind, name := aiops.SplitEntityKey(s); kind == "" || name == "" {
 			return in, "entity 要写成 namespace/type/name"
 		}
 		in.EntityKey = s
+	}
+	in.Namespace = q.Get("namespace")
+	if s := q.Get("origins"); s != "" {
+		for _, o := range strings.Split(s, ",") {
+			if !slices.Contains(changes.Origins, o) {
+				return in, "origins 里有不认识的来源：" + o
+			}
+			in.Origins = append(in.Origins, o)
+		}
 	}
 	if s := q.Get("kinds"); s != "" {
 		in.Kinds = []string{}

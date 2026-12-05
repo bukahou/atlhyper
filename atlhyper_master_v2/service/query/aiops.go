@@ -485,7 +485,9 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 		}
 	}
 	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
-	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, chain.RelatedKeys(c, detail.Subject, snap))
+	related := chain.RelatedKeys(c, detail.Subject, snap)
+	chain.AddSettingKeys(related, detail.ConditionID, detail.Detector)
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
 }
 
 // GetAIOpsIncidentStats 获取事件统计

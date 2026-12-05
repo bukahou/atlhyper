@@ -25,7 +25,6 @@ var phrases = map[string]string{
 	"otherSettings":    "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
 	KindScale:          "副本数从 {from} 调到 {to}",
 	"scaleHpa":         "HPA 自动把副本数从 {from} 调到 {to}",
-	"scaleManual":      "手动把副本数从 {from} 调到 {to}",
 	"hpaReverts":       "归 HPA {hpa} 管，会被改回",
 	KindConfigChanged:  "内容改了",
 	KindCronJobStarted: "起了一个 Job：{job}",
@@ -35,6 +34,50 @@ var phrases = map[string]string{
 	KindCommand:        "AtlHyper 下发的操作：{action}",
 	KindPlanExecuted:   "方案执行：{change}",
 	KindPlanRolledBack: "方案没达标，已改回：{change}",
+	KindSettingChanged: "{op}了{setting}",
+	"conditionName":    "条件：{name}",
+	"settingField":     "{key}：{from} → {to}",
+	"settingFieldNew":  "{key}：{to}（更早的值没有记录）",
+	"originLabel":      "来源：{origin}",
+	"originBy":         "{origin}（{actor} 操作）",
+	"originClient":     "{origin}（{client}）",
+	"originClients":    "{origin}（改过它的客户端：{clients}）",
+	"argoAuto":         "Argo CD 自动同步 {app}",
+	"argoManual":       "Argo CD 手动同步 {app}",
+	"argoRevision":     "{sync}（提交 {revision}）",
+}
+
+// partText 发布时 Pod 模板里还改了哪一类
+var partText = map[string]string{
+	PartProbes:         "改了健康检查（探针）",
+	PartVolumes:        "改了卷或挂载",
+	PartCommand:        "改了启动命令或参数",
+	PartPorts:          "改了容器端口",
+	PartEnvFrom:        "改了整份引用的 ConfigMap / Secret",
+	PartScheduling:     "改了调度设置（节点选择、容忍、亲和等）",
+	PartServiceAccount: "改了服务账号或拉镜像的凭据",
+	PartPodMetadata:    "改了 Pod 模板的标签或注解",
+	PartContainers:     "增减了容器或改了拉镜像策略",
+}
+
+// originText 谁做的（指令、方案、设置的修改本身就是 AtlHyper 做的，不另写来源）
+var originText = map[string]string{
+	OriginAtlHyper: "AtlHyper 下发",
+	OriginArgoCD:   "Argo CD 同步",
+	OriginRestart:  "滚动重启",
+	OriginHPA:      "HPA 自动伸缩",
+	OriginManual:   "手动",
+	OriginSchedule: "定时任务",
+	OriginUnknown:  "认不出是谁改的",
+}
+
+// settingText 哪一类设置；settingOpText 改的是什么
+var settingText = map[string]string{
+	"probe": "外部探测的配置", "slo_target": "SLO 目标", "alert_condition": "告警条件", "detector": "自带检测", "ai_autonomy": "AI 能做到哪一步（档位）",
+}
+
+var settingOpText = map[string]string{
+	"create": "新建", "update": "修改", "delete": "删除", "enable": "启用", "disable": "停用",
 }
 
 // jobResultText Job 的结果
@@ -68,29 +111,80 @@ const noneText = "—"
 
 // describedDetail 详情里写成话要用到的项（各种类的字段见 detect.go、规格的 ChangeDetail）
 type describedDetail struct {
-	Images           []imageChange `json:"images"`
-	ResourcesChanged bool          `json:"resourcesChanged"`
-	EnvChanged       bool          `json:"envChanged"`
-	Restarted        bool          `json:"restarted"`
-	EnvCount         *intChange    `json:"envCount"`
-	Replicas         *intChange    `json:"replicas"`
-	ScaledBy         string        `json:"scaledBy"`
-	HPA              string        `json:"hpa"`
-	Job              string        `json:"job"`
-	Result           string        `json:"result"`
-	DurationSeconds  *int64        `json:"durationSeconds"`
-	Action           string        `json:"action"`
-	Status           string        `json:"status"`
-	Change           string        `json:"change"`
+	Images           []imageChange        `json:"images"`
+	ResourcesChanged bool                 `json:"resourcesChanged"`
+	EnvChanged       bool                 `json:"envChanged"`
+	Restarted        bool                 `json:"restarted"`
+	EnvCount         *intChange           `json:"envCount"`
+	Replicas         *intChange           `json:"replicas"`
+	ScaledBy         string               `json:"scaledBy"`
+	HPA              string               `json:"hpa"`
+	Job              string               `json:"job"`
+	Result           string               `json:"result"`
+	DurationSeconds  *int64               `json:"durationSeconds"`
+	Action           string               `json:"action"`
+	Status           string               `json:"status"`
+	Change           string               `json:"change"`
+	Parts            []string             `json:"parts"`
+	Client           string               `json:"client"`
+	Clients          []string             `json:"clients"`
+	ArgoApp          string               `json:"argoApp"`
+	ArgoRevision     string               `json:"argoRevision"`
+	ArgoAutomated    *bool                `json:"argoAutomated"`
+	Setting          string               `json:"setting"`
+	Op               string               `json:"op"`
+	ConditionName    string               `json:"conditionName"`
+	Fields           []model.SettingField `json:"fields"`
 }
 
-// Describe 一条变更 → 标题与补充（与变更列表的粗体那行、补充那几行相同）。
+// Describe 一条变更 → 标题与补充（与变更列表的粗体那行、补充那几行相同），来源是最后一行。
 // 详情解析不了时按空的详情写（发布写「改的是其它设置」），与变更列表对不认识的详情的写法一致
-func Describe(kind string, detail json.RawMessage) (title string, sub []string) {
+func Describe(item model.ChangeItem) (title string, sub []string) {
+	kind := item.Kind
 	var d describedDetail
-	if err := json.Unmarshal(detail, &d); err != nil {
+	if err := json.Unmarshal(item.Detail, &d); err != nil {
 		d = describedDetail{}
 	}
+	title, sub = describeWhat(kind, d)
+	if o := describeOrigin(kind, item.Origin, item.Actor, d); o != "" {
+		sub = append(sub, o)
+	}
+	return title, sub
+}
+
+// describeOrigin 来源那一行；指令、方案、设置的修改与没有来源的不写
+func describeOrigin(kind, origin, actor string, d describedDetail) string {
+	switch kind {
+	case KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged:
+		return ""
+	}
+	if origin == "" {
+		return ""
+	}
+	text := textOr(originText, origin)
+	switch {
+	case origin == OriginArgoCD && d.ArgoApp != "":
+		if d.ArgoAutomated != nil && *d.ArgoAutomated {
+			text = fill(phrases["argoAuto"], "app", d.ArgoApp)
+		} else if d.ArgoAutomated != nil {
+			text = fill(phrases["argoManual"], "app", d.ArgoApp)
+		}
+		if d.ArgoRevision != "" {
+			text = fill(phrases["argoRevision"], "sync", text, "revision", d.ArgoRevision)
+		}
+	case d.Client != "":
+		text = fill(phrases["originClient"], "origin", text, "client", d.Client)
+	case len(d.Clients) > 0:
+		text = fill(phrases["originClients"], "origin", text, "clients", strings.Join(d.Clients, "、"))
+	}
+	if actor != "" {
+		text = fill(phrases["originBy"], "origin", text, "actor", actor)
+	}
+	return fill(phrases["originLabel"], "origin", text)
+}
+
+// describeWhat 改了什么（标题与补充）
+func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 	switch kind {
 	case KindRollout:
 		title = phrases[KindRollout]
@@ -108,6 +202,9 @@ func Describe(kind string, detail json.RawMessage) (title string, sub []string) 
 		}
 		if d.EnvChanged {
 			sub = append(sub, phrases["envChanged"])
+		}
+		for _, p := range d.Parts {
+			sub = append(sub, textOr(partText, p))
 		}
 		if len(sub) == 0 {
 			sub = append(sub, phrases["otherSettings"])
@@ -132,6 +229,18 @@ func Describe(kind string, detail json.RawMessage) (title string, sub []string) 
 		if d.Status != "" {
 			sub = append(sub, textOr(commandStatusText, d.Status))
 		}
+	case KindSettingChanged:
+		title = fill(phrases[KindSettingChanged], "op", textOr(settingOpText, d.Op), "setting", textOr(settingText, d.Setting))
+		if d.ConditionName != "" {
+			sub = append(sub, fill(phrases["conditionName"], "name", d.ConditionName))
+		}
+		for _, f := range d.Fields {
+			if f.From == nil {
+				sub = append(sub, fill(phrases["settingFieldNew"], "key", f.Key, "to", f.To))
+			} else {
+				sub = append(sub, fill(phrases["settingField"], "key", f.Key, "from", *f.From, "to", f.To))
+			}
+		}
 	case KindPlanExecuted, KindPlanRolledBack:
 		change := ""
 		if d.Change != "" {
@@ -144,13 +253,10 @@ func Describe(kind string, detail json.RawMessage) (title string, sub []string) 
 	return title, sub
 }
 
-// scalePhrase 副本数变了的标题：HPA 调的、手动调的，说不准（旧记录、那一轮没采到 HPA）时不说是谁
+// scalePhrase 副本数变了的标题：HPA 调的写明；其余不在标题里说是谁（谁做的在来源那一行）
 func scalePhrase(by string) string {
-	switch by {
-	case ScaledByHPA:
+	if by == ScaledByHPA {
 		return "scaleHpa"
-	case ScaledByManual:
-		return "scaleManual"
 	}
 	return KindScale
 }

@@ -14,15 +14,25 @@ type ChangeListQuery struct {
 	To        time.Time // 不含
 	EntityKey string    // namespace/type/name；空 = 不限
 	Kinds     []string  // 空 = 不限
-	Limit     int
+	// Namespace 只看这个命名空间里的对象（设置的修改不在命名空间里，筛了就不列）；空 = 不限
+	Namespace string
+	// Origins 只看这些来源（changes.Origin*）；空 = 不限
+	Origins []string
+	Limit   int
+	// Offset 跳过最新的多少条（翻页：调用方固定时间窗往前取）
+	Offset int
 	// WithActor 调用方能不能看到操作人（指令历史的权限）；不能时 actor 置空
 	WithActor bool
+	// WithAudit 调用方有审计权限：设置的修改给出谁改的、前后的值、告警条件的名字
+	WithAudit bool
 }
 
 // ChangeListResponse GET /api/v2/changes
 type ChangeListResponse struct {
 	Items []ChangeItem `json:"items"` // 按时间倒序，最多 limit 条
 	Total int64        `json:"total"` // 时间窗内满足条件的总条数（可能多于 items）
+	// NextOffset 还有更早的：用同一个时间窗与这个 offset 取下一页；没有了为 null
+	NextOffset *int `json:"nextOffset"`
 }
 
 // ChangeItem 一条变更
@@ -33,7 +43,15 @@ type ChangeItem struct {
 	Entity ChangeEntity    `json:"entity"`
 	Detail json.RawMessage `json:"detail"` // 前后差别；不含配置内容
 	Actor  string          `json:"actor"`  // 操作人；K8s 侧发现的、或调用方无权看时为空
-	Source string          `json:"source"` // k8s / atlhyper
+	Source string          `json:"source"` // k8s / atlhyper：记录从哪来
+	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
+}
+
+// SettingField 一项设置改前改后的值（只给有审计权限的人）；From 为 null = 更早的值没有记录（默认值或已过保留期）
+type SettingField struct {
+	Key  string  `json:"key"`
+	From *string `json:"from"`
+	To   string  `json:"to"`
 }
 
 // ChangeEntity 变更落在哪个对象上

@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -93,5 +94,20 @@ func TestWithChanges_RelatedAndMerged(t *testing.T) {
 	}
 	if c.Changes[1].Entity.Name != "checkout" || string(c.Changes[1].Detail) != `{"resourcesChanged":true}` || c.Changes[1].At != items[0].At {
 		t.Errorf("同一次同步的两行合成一行（取先到的时刻，改动的项合起来）：%v", names)
+	}
+}
+
+// 入口与外部探测那几行的域名、开立事件的告警条件与自带检测：这些设置改了也算与事件有关
+func TestRelatedKeys_SettingObjects(t *testing.T) {
+	c := &model.IncidentChain{Lanes: []model.ChainLane{
+		{Entity: model.ChainEntity{Key: "_cluster/external/shop.example.com", Kind: "external", Name: "shop.example.com", Host: "shop.example.com"}},
+		{Entity: model.ChainEntity{Key: "shop/ingress/web", Kind: "ingress", Namespace: "shop", Name: "web", Host: "shop.example.com"}},
+	}}
+	related := RelatedKeys(c, "shop/ingress/web", nil)
+	AddSettingKeys(related, "cond-1", &aiops.IncidentDetector{Key: "probe_down", Target: "api.example.com"})
+	for _, k := range []string{"_cluster/host/shop.example.com", "_cluster/alert_condition/cond-1", "_cluster/detector/probe_down", "_cluster/host/api.example.com"} {
+		if !related[k] {
+			t.Errorf("缺 %s：%v", k, related)
+		}
 	}
 }

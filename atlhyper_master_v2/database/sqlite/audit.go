@@ -38,9 +38,17 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 			args = append(args, res)
 		}
 	}
-	if opts.ClusterOrGlobal != "" {
-		where += " AND a.cluster_id IN (?, '')"
-		args = append(args, opts.ClusterOrGlobal)
+	if opts.ClusterID != "" {
+		if len(opts.AlsoGlobal) > 0 {
+			where += " AND (a.cluster_id = ? OR (a.cluster_id = '' AND a.resource IN (?" + strings.Repeat(", ?", len(opts.AlsoGlobal)-1) + ")))"
+			args = append(args, opts.ClusterID)
+			for _, res := range opts.AlsoGlobal {
+				args = append(args, res)
+			}
+		} else {
+			where += " AND a.cluster_id = ?"
+			args = append(args, opts.ClusterID)
+		}
 	}
 	if opts.TargetName != "" {
 		where += " AND a.target != '' AND json_valid(a.target) AND json_extract(a.target, '$.name') = ?"

@@ -176,6 +176,9 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 	}
 	for _, l := range c.Lanes {
 		e := l.Entity
+		if e.Host != "" { // 入口、外部探测的那几行：这个域名的探测配置、SLO 目标改了也有关
+			out[aiops.EntityKey("", "host", e.Host)] = true
+		}
 		switch e.Kind {
 		case "pod":
 			out[aiops.EntityKey(e.Namespace, "pod", e.Name)] = true
@@ -194,4 +197,17 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 		}
 	}
 	return out
+}
+
+// AddSettingKeys 开立事件的告警条件、自带检测（与它盯的域名）改了也算有关
+func AddSettingKeys(related map[string]bool, conditionID string, detector *aiops.IncidentDetector) {
+	if conditionID != "" {
+		related[aiops.EntityKey("", "alert_condition", conditionID)] = true
+	}
+	if detector != nil {
+		related[aiops.EntityKey("", "detector", detector.Key)] = true
+		if detector.Target != "" {
+			related[aiops.EntityKey("", "host", detector.Target)] = true
+		}
+	}
 }
