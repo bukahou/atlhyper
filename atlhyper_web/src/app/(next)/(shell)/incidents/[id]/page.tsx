@@ -91,7 +91,10 @@ export default function IncidentDetailPage() {
       {x.conditionTarget?.kind === "error_group" && (
         <div className="owner-bar c12">
           <Icon name="err" />
-          <span className="grow">{watchingText(x.conditionTarget, s)}</span>
+          <span className="grow">
+            {watchingText(x.conditionTarget, s)}
+            <small className="mut2" style={{ display: "block" }}>{s.watchingBasis}</small>
+          </span>
           <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>
         </div>
       )}

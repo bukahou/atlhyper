@@ -230,6 +230,7 @@ export const incidentsZh = {
   watchingCallHidden: "调用别人出的错",
   watchingUnknownError: "一种错误（指纹 {fingerprint}），库里已没有它的记录",
   viewError: "看这种错误",
+  watchingBasis: "条件数的是这一种错误出现的次数（调用别人时对方回的 4xx 也算）；下面服务的错误率只数这个服务收到的请求里服务端出错的，两个数口径不同。",
   viewConditions: "看告警条件",
   fromDetector: "这起事件来自自带检测「{name}」（{host}）：过了线就开立，不看和平时比。",
   viewDetectors: "看自带检测",

@@ -229,6 +229,7 @@ export const incidentsJa: typeof incidentsZh = {
   watchingCallHidden: "外部呼び出しのエラー",
   watchingUnknownError: "エラー（フィンガープリント {fingerprint}）。記録はもう残っていません",
   viewError: "このエラーを見る",
+  watchingBasis: "条件が数えているのはこの種類のエラーの発生回数です（外部呼び出しで相手が 4xx を返したものも含む）。下のサービスのエラー率は、このサービスが受けたリクエストのうちサーバー側で失敗したものだけを数えるので、2 つの数字は基準が違います。",
   viewConditions: "アラート条件を見る",
   fromDetector: "このインシデントはシステム組み込みの検出「{name}」（{host}）から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",
   viewDetectors: "組み込みの検出を見る",
