@@ -45,9 +45,13 @@ func (h *ConfigMapHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if configmaps == nil {
-		configmaps = []cluster.ConfigMap{} // 空列表给 []，不给 null
+	// 复制一份再去掉字段管理者（只给 Master 判变更来源用，不对外）；不改快照里的
+	out := make([]cluster.ConfigMap, len(configmaps)) // 空列表给 []，不给 null
+	for i, c := range configmaps {
+		c.FieldManagers = nil
+		out[i] = c
 	}
+	configmaps = out
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    configmaps,

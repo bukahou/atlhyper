@@ -24,6 +24,8 @@ type Conditions interface {
 	Delete(ctx context.Context, id string) error
 	// Name 条件的名字（事件详情写「来自哪条条件」）；没有这条时返回 false
 	Name(ctx context.Context, id string) (string, bool)
+	// ClusterOf 条件属于哪个集群（删除时交给审计）；没有这条时返回 false
+	ClusterOf(ctx context.Context, id string) (string, bool)
 	// Preview 照这条条件（不保存）回放过去 7 天会触发几次
 	Preview(ctx context.Context, in model.ConditionInput) (*model.ConditionPreview, error)
 }

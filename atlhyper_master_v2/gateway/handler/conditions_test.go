@@ -43,6 +43,9 @@ func (f *fakeConditions) Update(_ context.Context, id string, _ model.ConditionI
 }
 func (f *fakeConditions) Delete(_ context.Context, id string) error   { f.id = id; return f.err }
 func (f *fakeConditions) Name(context.Context, string) (string, bool) { return "", false }
+func (f *fakeConditions) ClusterOf(context.Context, string) (string, bool) {
+	return "", false
+}
 func (f *fakeConditions) Preview(_ context.Context, in model.ConditionInput) (*model.ConditionPreview, error) {
 	if in.Metric == "probe.cert_days_left" { // 回放不了的一种
 		return &model.ConditionPreview{Fires: []model.ConditionFire{}, UnsupportedReason: model.PreviewNoCertHistory, DaysBack: 7}, f.err

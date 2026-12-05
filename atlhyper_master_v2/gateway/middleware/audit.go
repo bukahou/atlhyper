@@ -81,7 +81,7 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 			r = r.WithContext(ctx)
 			next.ServeHTTP(rw, r)
 			commandID := note.CommandID()
-			subject, outcome, targetNote := note.snapshot()
+			subject, outcome, targetNote, clusterID := note.snapshot()
 			target := auditTarget(r, config.Resource, targetNote)
 
 			var sanitizedBody string
@@ -128,6 +128,7 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 					DurationMs:  time.Since(start).Milliseconds(),
 					CommandID:   commandID,
 					Target:      target,
+					ClusterID:   clusterID,
 				}
 
 				// 如果失败，记录错误信息

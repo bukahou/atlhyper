@@ -45,9 +45,13 @@ func (h *SecretHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if secrets == nil {
-		secrets = []cluster.Secret{} // 空列表给 []，不给 null
+	// 复制一份再去掉字段管理者（只给 Master 判变更来源用，不对外）；不改快照里的
+	out := make([]cluster.Secret, len(secrets)) // 空列表给 []，不给 null
+	for i, s := range secrets {
+		s.FieldManagers = nil
+		out[i] = s
 	}
+	secrets = out
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    secrets,

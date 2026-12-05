@@ -25,10 +25,11 @@ type SnapshotSource interface {
 
 // ChangeRecorder 每个集群记住上一份快照的状态，新快照到了就比对、写库
 type ChangeRecorder struct {
-	source SnapshotSource
-	repo   database.ChangeEventRepository
-	now    func() time.Time
-	newID  func() string
+	source   SnapshotSource
+	repo     database.ChangeEventRepository
+	commands CommandFinder // 可选：认出 AtlHyper 下发的指令造成的变更
+	now      func() time.Time
+	newID    func() string
 
 	mu   sync.Mutex
 	prev map[string]snapshotState
@@ -45,6 +46,12 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 	}
 }
 
+// WithCommands 判来源时按指令历史认出 AtlHyper 下发的操作
+func (r *ChangeRecorder) WithCommands(f CommandFinder) *ChangeRecorder {
+	r.commands = f
+	return r
+}
+
 // OnSnapshot 比对并记录；读不到快照或写库失败只留日志，不影响快照的其他处理
 func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	snap, err := r.source.GetSnapshot(clusterID)
@@ -57,8 +64,12 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	r.mu.Lock()
 	prev, seen := r.prev[clusterID]
 	var found []change
+	traces := map[string]objectTrace{}
 	if seen {
 		found = diffStates(prev, curr)
+		for _, c := range found {
+			traces[c.entityKey] = curr.traceOf(c.entityKey)
+		}
 		curr = carryStale(prev, curr)
 	} else {
 		curr.jobsUnseen = curr.stale[staleJobs]
@@ -88,9 +99,10 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	}
 	events := make([]database.ChangeEvent, 0, len(found))
 	for _, c := range found {
+		c = r.origin(ctx, clusterID, originInput{change: c, since: c.since, until: at, trace: traces[c.entityKey], restartOnly: c.restartOnly})
 		events = append(events, database.ChangeEvent{
 			ID: r.newID(), ClusterID: clusterID, At: at.UTC(), Kind: c.kind, EntityKey: c.entityKey,
-			Detail: encodeDetail(c.detail), Source: SourceK8s,
+			Detail: encodeDetail(c.detail), Actor: c.actor, Source: SourceK8s, Origin: c.origin, CommandID: c.commandID,
 		})
 	}
 	if err := r.repo.InsertBatch(ctx, events); err != nil {

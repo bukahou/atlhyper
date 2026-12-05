@@ -15,12 +15,12 @@ type auditDialect struct{}
 
 func (d *auditDialect) Insert(log *database.AuditLog) (string, []any) {
 	query := `INSERT INTO audit_logs (timestamp, user_id, username, role, source, action, resource, method, path,
-		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target, cluster_id)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		utcStamp(log.Timestamp), log.UserID, log.Username, log.Role, log.Source,
 		log.Action, log.Resource, log.Method, log.Path, log.RequestBody, log.StatusCode,
-		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID, auditTargetJSON(log.Target),
+		log.Success, log.ErrorMessage, log.IP, log.UserAgent, log.DurationMs, log.CommandID, auditTargetJSON(log.Target), log.ClusterID,
 	}
 	return query, args
 }
@@ -32,6 +32,20 @@ const auditFrom = " FROM audit_logs a LEFT JOIN command_history h ON a.command_i
 func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 	where := " WHERE 1=1"
 	args := []any{}
+	if len(opts.Resources) > 0 {
+		where += " AND a.resource IN (?" + strings.Repeat(", ?", len(opts.Resources)-1) + ")"
+		for _, res := range opts.Resources {
+			args = append(args, res)
+		}
+	}
+	if opts.ClusterOrGlobal != "" {
+		where += " AND a.cluster_id IN (?, '')"
+		args = append(args, opts.ClusterOrGlobal)
+	}
+	if opts.TargetName != "" {
+		where += " AND a.target != '' AND json_valid(a.target) AND json_extract(a.target, '$.name') = ?"
+		args = append(args, opts.TargetName)
+	}
 	if opts.UserID > 0 {
 		where += " AND a.user_id = ?"
 		args = append(args, opts.UserID)
@@ -71,7 +85,7 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 
 func (d *auditDialect) List(opts database.AuditQueryOpts) (string, []any) {
 	where, args := auditWhere(opts)
-	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, ''), a.target" +
+	query := "SELECT a.id, a.timestamp, a.user_id, a.username, a.role, a.source, a.action, a.resource, a.method, a.path, a.request_body, a.status_code, a.success, a.error_message, a.ip, a.user_agent, a.duration_ms, a.command_id, COALESCE(h.status, ''), a.target, a.cluster_id" +
 		auditFrom + where + " ORDER BY a.timestamp DESC"
 	if opts.Limit > 0 {
 		query += " LIMIT ?"
@@ -95,7 +109,7 @@ func (d *auditDialect) ScanRow(rows *sql.Rows) (*database.AuditLog, error) {
 	err := rows.Scan(
 		&log.ID, &ts, &log.UserID, &log.Username, &log.Role, &log.Source,
 		&log.Action, &log.Resource, &log.Method, &log.Path, &log.RequestBody, &log.StatusCode,
-		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus, &target,
+		&log.Success, &log.ErrorMessage, &log.IP, &log.UserAgent, &log.DurationMs, &log.CommandID, &log.CommandStatus, &target, &log.ClusterID,
 	)
 	if err != nil {
 		return nil, err

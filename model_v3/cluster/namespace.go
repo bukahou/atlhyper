@@ -54,6 +54,8 @@ type ConfigMap struct {
 	DataKeys []string `json:"dataKeys,omitempty"`
 	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）
 	ResourceVersion string `json:"resourceVersion,omitempty"`
+	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
+	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
 func (c *ConfigMap) KeyCount() int { return len(c.DataKeys) }
@@ -65,6 +67,8 @@ type Secret struct {
 	DataKeys []string `json:"dataKeys,omitempty"`
 	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）
 	ResourceVersion string `json:"resourceVersion,omitempty"`
+	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
+	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
 func (s *Secret) KeyCount() int              { return len(s.DataKeys) }

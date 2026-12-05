@@ -91,3 +91,24 @@ func (r *changeEventRepo) DeleteBefore(ctx context.Context, before time.Time) (i
 }
 
 var _ database.ChangeEventRepository = (*changeEventRepo)(nil)
+
+func (r *changeEventRepo) AbsorbedCommandIDs(ctx context.Context, clusterID string, commandIDs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(commandIDs) == 0 {
+		return out, nil
+	}
+	query, args := r.dialect.AbsorbedCommandIDs(clusterID, commandIDs)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}

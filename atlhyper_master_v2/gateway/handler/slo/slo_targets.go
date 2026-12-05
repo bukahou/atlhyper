@@ -58,6 +58,7 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 
 	// 域名在请求体里、路径上没有：交给审计当对象
 	middleware.RecordAuditTarget(r.Context(), "", req.Host)
+	middleware.RecordAuditCluster(r.Context(), req.ClusterID)
 	if err := h.opsSvc.UpsertSLOTarget(r.Context(), &req); err != nil {
 		handler.WriteInternalError(w, "保存 SLO 目标失败", err)
 		return

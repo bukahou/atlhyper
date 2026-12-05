@@ -11,6 +11,15 @@ type change struct {
 	kind      string
 	entityKey string
 	detail    map[string]any
+	// since 前一份真正看到这个对象的时刻（变更发生在 since 与这一份之间）
+	since time.Time
+	// restartOnly 发布：Pod 模板里只有重启注解变了；cron Job 结束：Job 是 CronJob 起的
+	restartOnly bool
+	cron        bool
+	// 判出来的来源（origin.go）；actor 只有 Argo 手动同步时有（Argo 记下的发起人）
+	origin    string
+	actor     string
+	commandID string
 }
 
 // imageChange 一个容器的镜像前后
@@ -54,12 +63,14 @@ func diffStates(prev, curr snapshotState) []change {
 		}
 		envFromChanged := prev.envFromSeen && curr.envFromSeen && before.envFrom != now.envFrom
 		if before.template != now.template || envFromChanged {
-			out = append(out, change{kind: KindRollout, entityKey: key, detail: rolloutDetail(before, now)})
+			restartOnly := !envFromChanged && before.templateNoRestart == now.templateNoRestart &&
+				before.restartedAt != now.restartedAt && now.restartedAt != ""
+			out = append(out, change{kind: KindRollout, entityKey: key, detail: rolloutDetail(before, now, envFromChanged), since: before.seenAt, restartOnly: restartOnly})
 		}
 		if now.scalable && before.replicas != now.replicas {
 			detail := map[string]any{"replicas": intChange{int64(before.replicas), int64(now.replicas)}}
 			scaledBy(detail, before.seenAt, curr, key)
-			out = append(out, change{kind: KindScale, entityKey: key, detail: detail})
+			out = append(out, change{kind: KindScale, entityKey: key, detail: detail, since: before.seenAt})
 		}
 	}
 	for key, rv := range curr.configs {
@@ -69,17 +80,17 @@ func diffStates(prev, curr snapshotState) []change {
 		}
 		before, ok := prev.configs[key]
 		if ok && before != "" && rv != "" && before != rv {
-			out = append(out, change{kind: KindConfigChanged, entityKey: key, detail: map[string]any{"kind": kind}})
+			out = append(out, change{kind: KindConfigChanged, entityKey: key, detail: map[string]any{"kind": kind}, since: prev.at})
 		}
 	}
 	if !curr.stale[staleJobs] && !prev.jobsUnseen {
 		for key, now := range curr.jobs {
 			before, existed := prev.jobs[key]
 			if !existed && now.cronJobKey != "" {
-				out = append(out, change{kind: KindCronJobStarted, entityKey: now.cronJobKey, detail: map[string]any{"job": entityName(key)}})
+				out = append(out, change{kind: KindCronJobStarted, entityKey: now.cronJobKey, detail: map[string]any{"job": entityName(key)}, since: prev.at})
 			}
 			if now.finished && (!existed || !before.finished) {
-				out = append(out, change{kind: KindJobFinished, entityKey: key, detail: jobFinishedDetail(now)})
+				out = append(out, change{kind: KindJobFinished, entityKey: key, detail: jobFinishedDetail(now), since: prev.at, cron: now.cronJobKey != ""})
 			}
 		}
 	}
@@ -93,7 +104,7 @@ func diffStates(prev, curr snapshotState) []change {
 			if cordoned {
 				kind = KindNodeCordoned
 			}
-			out = append(out, change{kind: kind, entityKey: key, detail: map[string]any{}})
+			out = append(out, change{kind: kind, entityKey: key, detail: map[string]any{}, since: prev.at})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -112,9 +123,8 @@ const (
 	ScaledByUnknown = "unknown" // 那一轮没采到 HPA，说不准
 )
 
-// hpaScaleSlack 认定「HPA 调的」时两头各放的余量：快照的时刻在 Agent 上取，HPA 的时刻在 API Server 上记（秒精度），
-// 两边的时钟与采集的先后都有出入
-const hpaScaleSlack = 30 * time.Second
+// hpaScaleSlack 认定「HPA 调的」时两头各放的余量（与其它 API Server 记下的时刻同一个余量）
+const hpaScaleSlack = fieldTimeSlack
 
 // scaledBy 副本数变了是谁调的：HPA 记下的上次调整时间落在「上次真正看到这个对象」与这一份快照之间（两头各放余量）算 HPA；
 // 归 HPA 管但时间不在里面算手动（带上 HPA 的名字，页面提醒会被改回）；不归 HPA 管算手动；这一份的 HPA 不可信（旧版 Agent、
@@ -147,6 +157,7 @@ func carryStale(prev, curr snapshotState) snapshotState {
 		kind := entityType(key)
 		if (kind == "configmap" && curr.stale[staleConfigMaps]) || (kind == "secret" && curr.stale[staleSecrets]) {
 			curr.configs[key] = rv
+			curr.configTraces[key] = prev.configTraces[key]
 		}
 	}
 	if curr.stale[staleJobs] {
@@ -158,7 +169,7 @@ func carryStale(prev, curr snapshotState) snapshotState {
 	return curr
 }
 
-func rolloutDetail(before, now workloadState) map[string]any {
+func rolloutDetail(before, now workloadState, envFromChanged bool) map[string]any {
 	detail := map[string]any{}
 	images := []imageChange{}
 	for name, img := range now.images {
@@ -183,6 +194,19 @@ func rolloutDetail(before, now workloadState) map[string]any {
 	}
 	if before.restartedAt != now.restartedAt && now.restartedAt != "" {
 		detail["restarted"] = true
+	}
+	var parts []string
+	for name, sig := range now.parts {
+		if before.parts[name] != sig {
+			parts = append(parts, name)
+		}
+	}
+	if envFromChanged {
+		parts = append(parts, PartEnvFrom)
+	}
+	if len(parts) > 0 {
+		sort.Strings(parts)
+		detail["parts"] = parts
 	}
 	return detail
 }

@@ -37,6 +37,7 @@ type AuditLog struct {
 	DurationMs   int64
 	CommandID    string       // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
 	Target       *AuditTarget // 这次操作的对象；记不出来时为 nil
+	ClusterID    string       // 改的是哪个集群的设置（按集群的设置才有）；全局设置与其它操作为空
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string
@@ -44,15 +45,20 @@ type AuditLog struct {
 
 // AuditQueryOpts 审计查询选项
 type AuditQueryOpts struct {
-	UserID  int64
-	Source  string
-	Action  string
-	Kind    string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
-	Success *bool  // nil = 不筛
-	Since   time.Time
-	Until   time.Time
-	Limit   int
-	Offset  int
+	// Resources 只看这些资源类型（空 = 不限）；ClusterOrGlobal 非空时只看这个集群的与不分集群的（cluster_id 为空）
+	Resources       []string
+	ClusterOrGlobal string
+	// TargetName 只看这个对象（审计对象的名字）
+	TargetName string
+	UserID     int64
+	Source     string
+	Action     string
+	Kind       string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
+	Success    *bool  // nil = 不筛
+	Since      time.Time
+	Until      time.Time
+	Limit      int
+	Offset     int
 }
 
 // 审计动作的种类（审计页的「只看操作」等筛选）

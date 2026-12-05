@@ -48,6 +48,7 @@ func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	c, err := h.svc.Create(r.Context(), in, actorOf(r))
 	if err == nil && c != nil {
 		// 新条件的编号在响应里、不在路径上：交给审计当对象（与修改、删除同一种写法）
@@ -62,6 +63,7 @@ func (h *ConditionsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	c, err := h.svc.Update(r.Context(), r.PathValue("id"), in)
 	h.reply(w, http.StatusOK, c, err)
 }
@@ -90,6 +92,9 @@ func (h *ConditionsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if h.svc == nil {
 		WriteViewError(w, http.StatusNotFound, CodeNotFound, "告警条件没有接上")
 		return
+	}
+	if clusterID, ok := h.svc.ClusterOf(r.Context(), r.PathValue("id")); ok {
+		middleware.RecordAuditCluster(r.Context(), clusterID)
 	}
 	if err := h.svc.Delete(r.Context(), r.PathValue("id")); err != nil {
 		h.reply(w, 0, nil, err)

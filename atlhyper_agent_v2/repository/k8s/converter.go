@@ -13,6 +13,7 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 // =============================================================================
@@ -512,8 +513,9 @@ func ConvertDeployment(k8sDeploy *appsv1.Deployment) cluster.Deployment {
 			Age:         ageStr,
 			Selector:    selectorStr,
 		},
-		Labels:      k8sDeploy.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sDeploy.Annotations),
+		Labels:        k8sDeploy.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sDeploy.Annotations),
+		FieldManagers: fieldManagersOf(k8sDeploy.ManagedFields),
 	}
 
 	// Spec
@@ -1087,6 +1089,7 @@ func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 			k8sCm.CreationTimestamp.Time,
 		),
 		ResourceVersion: k8sCm.ResourceVersion,
+		FieldManagers:   fieldManagersOf(k8sCm.ManagedFields),
 	}
 
 	// 只存 key，不存 value
@@ -1114,6 +1117,7 @@ func ConvertSecret(k8sSecret *corev1.Secret) cluster.Secret {
 		),
 		Type:            string(k8sSecret.Type),
 		ResourceVersion: k8sSecret.ResourceVersion,
+		FieldManagers:   fieldManagersOf(k8sSecret.ManagedFields),
 	}
 
 	// 只存 key，不存 value
@@ -1306,8 +1310,9 @@ func ConvertStatefulSet(k8sSts *appsv1.StatefulSet) cluster.StatefulSet {
 		Rollout: determineStatefulSetRollout(k8sSts),
 
 		// 元数据
-		Labels:      k8sSts.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sSts.Annotations),
+		Labels:        k8sSts.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sSts.Annotations),
+		FieldManagers: fieldManagersOf(k8sSts.ManagedFields),
 	}
 
 	return sts
@@ -1484,8 +1489,9 @@ func ConvertDaemonSet(k8sDs *appsv1.DaemonSet) cluster.DaemonSet {
 		Rollout: determineDaemonSetRollout(k8sDs),
 
 		// 元数据
-		Labels:      k8sDs.Labels,
-		Annotations: cluster.ReportableAnnotations(k8sDs.Annotations),
+		Labels:        k8sDs.Labels,
+		Annotations:   cluster.ReportableAnnotations(k8sDs.Annotations),
+		FieldManagers: fieldManagersOf(k8sDs.ManagedFields),
 	}
 
 	return ds
@@ -1870,4 +1876,22 @@ func isPodReady(pod *corev1.Pod) bool {
 		}
 	}
 	return false
+}
+
+// fieldManagersOf managedFields → 谁最近改过它（Master 判变更的来源用）。status 子资源只有控制器写状态，不报；
+// 不带字段集合（只要「谁、什么时候」）
+func fieldManagersOf(entries []metav1.ManagedFieldsEntry) []cluster.FieldManager {
+	var out []cluster.FieldManager
+	for _, e := range entries {
+		if e.Subresource == "status" || e.Manager == "" {
+			continue
+		}
+		fm := cluster.FieldManager{Manager: e.Manager, Operation: string(e.Operation), Subresource: e.Subresource}
+		if e.Time != nil {
+			t := e.Time.Time.UTC()
+			fm.Time = &t
+		}
+		out = append(out, fm)
+	}
+	return out
 }

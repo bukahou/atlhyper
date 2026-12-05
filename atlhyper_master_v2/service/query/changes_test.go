@@ -28,6 +28,17 @@ func (f *fakeChangeEvents) Count(context.Context, database.ChangeEventQuery) (in
 	return f.total, nil
 }
 func (f *fakeChangeEvents) DeleteBefore(context.Context, time.Time) (int64, error) { return 0, nil }
+func (f *fakeChangeEvents) AbsorbedCommandIDs(_ context.Context, _ string, ids []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, e := range f.rows {
+		for _, id := range ids {
+			if e.CommandID != "" && e.CommandID == id {
+				out[id] = true
+			}
+		}
+	}
+	return out, nil
+}
 func (f *fakeChangeEvents) LatestByKind(context.Context, string, string) (map[string]time.Time, error) {
 	return map[string]time.Time{"shop/deployment/checkout": tq}, nil
 }
