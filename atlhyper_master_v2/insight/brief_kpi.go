@@ -13,9 +13,11 @@ const (
 	kpiMinutes       = 60
 	kpiRecentMinutes = 5
 	kpiChangePct     = 20.0
-	kpiPulledFactor  = 1.5
-	errorWarnPct     = 1.0
-	errorCritPct     = 5.0
+	// kpiRiskChangePoints 风险分（0–100）按分数差说：最近 5 分钟比 1 小时平均差这么多分才算变了
+	kpiRiskChangePoints = 5.0
+	kpiPulledFactor     = 1.5
+	errorWarnPct        = 1.0
+	errorCritPct        = 5.0
 )
 
 // kpiGrid 四条曲线共用的时间轴：有入口数据时用它的分钟，否则是到现在为止的 60 分钟
@@ -91,6 +93,22 @@ func trendNote(series []*float64) model.Phrase {
 	return model.NewPhrase(CodeKPISteady, nil)
 }
 
+// riskTrendNote 风险分是有上下限的分数：按分数差说，不按百分比（接近 0 时百分比没有意义）
+func riskTrendNote(series []*float64) model.Phrase {
+	all, recent := mean(series), mean(series[max(0, len(series)-kpiRecentMinutes):])
+	if all == nil || recent == nil {
+		return model.NewPhrase(CodeKPISteady, nil)
+	}
+	diff := *recent - *all
+	switch {
+	case diff >= kpiRiskChangePoints:
+		return model.NewPhrase(CodeKPIRiskUp, map[string]any{"points": math.Round(diff)})
+	case diff <= -kpiRiskChangePoints:
+		return model.NewPhrase(CodeKPIRiskDown, map[string]any{"points": math.Round(-diff)})
+	}
+	return model.NewPhrase(CodeKPISteady, nil)
+}
+
 func mean(series []*float64) *float64 {
 	sum, n := 0.0, 0
 	for _, v := range series {
@@ -113,7 +131,7 @@ func riskKPI(risk *aiops.ClusterRisk, grid []time.Time) model.BriefKPI {
 	}
 	series := riskSeries(risk.Series, grid)
 	v := risk.Risk
-	k := model.BriefKPI{Key: "risk", Unit: "score", Tone: model.ToneOK, Value: &v, Series: series, Note: trendNote(series)}
+	k := model.BriefKPI{Key: "risk", Unit: "score", Tone: model.ToneOK, Value: &v, Series: series, Note: riskTrendNote(series)}
 	switch risk.Level {
 	case "critical":
 		k.Tone = model.ToneCrit

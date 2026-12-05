@@ -131,6 +131,8 @@ export const insightZh = {
     "kpi.down": "比 1 小时平均低 {pct}%",
     "kpi.pulled_by": "被 {service} 拉高",
     "kpi.risk_top": "最高的是 {name}",
+    "kpi.risk_up": "比 1 小时平均高 {points} 分",
+    "kpi.risk_down": "比 1 小时平均低 {points} 分",
     "kpi.no_data": "没有数据",
     "ask.how_to_fix": "该怎么处理？",
     "ask.who_else_affected": "还有谁受影响？",

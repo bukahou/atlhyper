@@ -28,16 +28,21 @@ import { paths } from "@/ui/paths";
 
 const toneOf = (tone: string): Tone => (tone === "warn" || tone === "crit" ? tone : "");
 const LAST_HOUR = uiRangeParams({ kind: "preset", preset: "1h" });
+/** 总览的服务卡片列几行 */
+const HOME_SERVICES = 6;
 
 export function HomeServices({ clusterId }: { clusterId: string }) {
   const { t } = useI18n();
   const h = t.ui.home.services;
   // 总览的卡片只看最近 15 分钟（快照），不随顶栏
   const query = useQuery(serviceRowsQuery(clusterId, {}));
+  const total = query.data?.items.length ?? 0;
+  // 只列影响最大的前几个；比总数少时写明
+  const aside = total > HOME_SERVICES ? fill(h.asideTop, { shown: HOME_SERVICES, n: total }) : fill(h.aside, { n: total });
   return (
-    <Card title={h.title} aside={<UiLink href={paths.services()}>{fill(h.aside, { n: query.data?.items.length ?? 0 })}</UiLink>} className="c7">
+    <Card title={h.title} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={h.empty}>
-        {(d) => <ServicesTable rows={d.items.slice(0, 6)} />}
+        {(d) => <ServicesTable rows={d.items.slice(0, HOME_SERVICES)} />}
       </QueryBlock>
     </Card>
   );

@@ -130,6 +130,8 @@ export const insightJa: typeof insightZh = {
     "kpi.down": "1 時間平均より {pct}% 低い",
     "kpi.pulled_by": "{service} の影響で上昇",
     "kpi.risk_top": "最も高いのは {name}",
+    "kpi.risk_up": "1 時間平均より {points} 点高い",
+    "kpi.risk_down": "1 時間平均より {points} 点低い",
     "kpi.no_data": "データなし",
     "ask.how_to_fix": "どう対処すればいい？",
     "ask.who_else_affected": "ほかに影響を受けているのは？",
