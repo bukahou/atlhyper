@@ -11,7 +11,8 @@ import (
 )
 
 // 统计判断的 σ 与「平时的范围」同一个下限（aiops.UsualSigma）：基线从没波动过时，
-// 不再把任何一点变化都当成无穷显著；平时值是 0 的指标下限也是 0，计数类照旧一变就判
+// 不再把任何一点变化都当成无穷显著；平时值是 0 的指标下限也是 0，计数类照旧一变就判；
+// 累计重启次数不设下限，平时已经很多次的 Pod 再重启 1 次照判
 func TestDetect_SigmaFloor(t *testing.T) {
 	cases := []struct {
 		name          string
@@ -32,8 +33,11 @@ func TestDetect_SigmaFloor(t *testing.T) {
 		{"Pod 平时在运行（1）：停了照判", "is_running", 1, 0, 0, true, 20},
 		{"重启次数平时 0：变成 1 照判（平时 0 时下限也是 0）", "restart_count", 0, 0, 1, true, aiops.MaxDeviation},
 		{"没就绪容器平时 0：变成 1 照判", "not_ready_containers", 0, 0, 1, true, aiops.MaxDeviation},
-		{"重启次数平时 6、从没变过：再重启 1 次照判（σ 取 0.3）", "restart_count", 6, 0, 7, true, 1 / 0.3},
-		{"重启次数平时 7、从没变过：再重启 1 次统计通道不判（σ 取 0.35）", "restart_count", 7, 0, 8, false, 1 / 0.35},
+		{"重启次数平时 6、从没变过：再重启 1 次照判（累计计数不设下限）", "restart_count", 6, 0, 7, true, aiops.MaxDeviation},
+		{"重启次数平时 7、从没变过：再重启 1 次照判（累计计数不设下限）", "restart_count", 7, 0, 8, true, aiops.MaxDeviation},
+		{"容器最多重启次数平时 20、从没变过：再重启 1 次照判", "max_container_restarts", 20, 0, 21, true, aiops.MaxDeviation},
+		{"重启次数近来变过（σ 0.2）：按真实的 σ 判", "restart_count", 7, 0.04, 8, true, 5},
+		{"重启次数平时 7、没变：不判", "restart_count", 7, 0, 7, false, 0},
 		{"σ 比下限大时不受影响", "cpu_usage", 50, 25, 70, true, 4},
 	}
 	for _, c := range cases {
@@ -66,6 +70,7 @@ func TestDetect_AgreesWithUsualRange(t *testing.T) {
 		{MetricName: "apm_rps", EMA: 0.1, Variance: 0},
 		{MetricName: "runtime_goroutines", EMA: 180, Variance: 0},
 		{MetricName: "cpu_usage", EMA: 50, Variance: 36},
+		{MetricName: "restart_count", EMA: 7, Variance: 0.04}, // 累计计数不设下限，按真实的 σ
 	}
 	for _, s := range states {
 		s.EntityKey, s.Count = "e", aiops.ColdStartMinCount+1
@@ -154,5 +159,33 @@ func TestServiceErrorRate_FlatZeroOneErrorThroughRisk(t *testing.T) {
 		if (local > 0) != c.wantAnomaly {
 			t.Errorf("%s：本地风险 %.3f，期望有=%v", c.name, local, c.wantAnomaly)
 		}
+	}
+}
+
+// 从快照一路串到风险分：累计重启次数平时已经很多（≥ 7）且一直没变的 Pod，再重启 1 次两项累计计数照判、推高本地风险
+func TestPodRestarts_StableHighCountStillJudged(t *testing.T) {
+	m := NewStateManager(newFakeBaselineRepo())
+	key := aiops.EntityKey("shop", "pod", "api-0")
+	round := func(restarts int32) []*aiops.AnomalyResult {
+		snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+			makePod("shop", "api-0", "Running", restarts, makeContainer("app", "running", "", true, restarts, "")),
+		}}
+		return m.Update(clusterA, extractPodMetrics(snap))
+	}
+	for i := 0; i < aiops.ColdStartMinCount+20; i++ {
+		round(7)
+	}
+	results := round(8)
+	for _, metric := range []string{"restart_count", "max_container_restarts"} {
+		res := findResult(results, key, metric)
+		if res == nil {
+			t.Fatalf("%s：冷启动已过，应有判定", metric)
+		}
+		if !res.IsAnomaly {
+			t.Errorf("%s：平时 7 次再重启 1 次应判异常（偏离 %.2fσ）", metric, res.Deviation)
+		}
+	}
+	if local := risk.ComputeLocalRisks(results, risk.DefaultRiskConfig())[key]; local <= 0 {
+		t.Errorf("再重启 1 次应推高本地风险，实际 %.3f", local)
 	}
 }

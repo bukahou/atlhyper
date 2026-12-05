@@ -5,7 +5,7 @@ import type { DetectorList } from "@/api/detectors";
 
 export const MOCK_DETECTORS: DetectorList = {
   detectors: [
-    { key: "baseline", enabled: true, opens: "incident", params: { sigma: 3, windowSamples: 60, warmupSamples: 100 } },
+    { key: "baseline", enabled: true, opens: "incident", params: { sigma: 3, windowSamples: 60, warmupSamples: 100, sigmaFloorPercent: 5, errorRateSigmaFloorPoints: 0.5 } },
     {
       key: "container",
       enabled: true,

@@ -21,6 +21,9 @@ func detectorParams(heartbeatExpire time.Duration) map[model.DetectorKey]model.D
 			// 指数平均的 α = 2 / (窗口 + 1)
 			WindowSamples: int(math.Round(2/aiops.DefaultAlpha - 1)),
 			WarmupSamples: aiops.ColdStartMinCount,
+			// σ 的下限（与异常检测、平时的范围同一份）：一般指标按平时值的比例，错误率按百分点
+			SigmaFloorPercent:         aiops.UsualSigmaFloorRatio * 100,
+			ErrorRateSigmaFloorPoints: aiops.UsualIngressErrorRateSigmaFloor,
 		},
 		model.DetectorContainer: {
 			Reasons:            baseline.ContainerAnomalyReasons,

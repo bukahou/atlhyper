@@ -15,7 +15,7 @@ const (
 const MinServiceRequests = 30
 
 // σ 的下限（平时的范围与异常检测的统计判断共用）：基线从没波动过（σ≈0）时范围会收成一条线，
-// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常
+// 任何一点抖动都算出了范围、都按偏离无穷多个 σ 判成异常。累计重启次数不设下限（见 usualSigmaFloor）
 const (
 	// UsualSigmaFloorRatio 一般指标的 σ 至少取平时值（EMA）的这个比例
 	UsualSigmaFloorRatio = 0.05
@@ -50,13 +50,17 @@ func UsualRangeOf(st *BaselineState) UsualRange {
 	}
 }
 
-// usualSigmaFloor 错误率按固定值（平时常是 0）；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
+// usualSigmaFloor 错误率按固定值（平时常是 0）；累计重启次数不设下限；其余按平时值的比例，平时值是 0 的（计数类）下限也是 0，一变就算异常
 func usualSigmaFloor(metric string, ema float64) float64 {
 	switch metric {
 	case "apm_error_rate":
 		return UsualErrorRateSigmaFloor
 	case "error_rate":
 		return UsualIngressErrorRateSigmaFloor
+	case "restart_count", "max_container_restarts":
+		// 只增不减的累计数：平时值是历史上重启过多少次，与这一次重启的分量无关；按比例给下限，
+		// 重启过 7 次以上的 Pod 再重启 1 次就落在 3σ 以内
+		return 0
 	}
 	return UsualSigmaFloorRatio * math.Abs(ema)
 }

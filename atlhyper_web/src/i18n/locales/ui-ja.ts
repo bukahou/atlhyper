@@ -230,7 +230,7 @@ export const uiJa: UiTranslations = {
         colHow: "判定方法",
         names: { baseline: "普段との比較", container: "コンテナの異常", agent_offline: "Agent との通信断", probe_unreachable: "外部からアクセス不可", cert_expiring: "証明書の期限間近" },
         how: {
-          baseline: "各サービス・Pod・ノードの各指標を、それ自身の直近約 {window} 回のサンプリングの平均と比べ、標準偏差の {sigma} 倍を超えて外れたら異常とします。新しく現れた対象は最初の {warmup} 回を学習に使ってから判定します",
+          baseline: "各サービス・Pod・ノードの各指標を、それ自身の直近約 {window} 回のサンプリングの平均と比べ、標準偏差の {sigma} 倍を超えて外れたら異常とします。変動がごく小さいときも、標準偏差は少なくとも平常値の {floorPct}% とみなします（エラー率は少なくとも {errorFloor} ポイント。累計再起動回数には下限を設けません）。新しく現れた対象は最初の {warmup} 回を学習に使ってから判定します",
           container: "コンテナに次のいずれかが起きたとき：{reasons}",
           agent_offline: "Agent のハートビートが {d}以上更新されないとき",
           probe_unreachable: "外部から同じ入口に {n} 回連続でアクセスできなかったとき（既定では {d}ごとに確認。入口ごとに SLO ページで変更できます）",

@@ -1,0 +1,39 @@
+package atlhyper_master_v2
+
+import (
+	"math"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// 设置页「和平时比」写的 σ 下限与异常检测实际用的同一份：按 aiops.UsualSigma 的结果核对，不只核对常量
+func TestDetectorParams_BaselineSigmaFloor(t *testing.T) {
+	p := detectorParams(time.Minute)[model.DetectorBaseline]
+	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+	// 一般指标：从没波动过时 σ 取平时值的百分之几
+	for _, metric := range []string{"apm_p99_latency", "apm_rps", "memory_usage", "runtime_goroutines"} {
+		if got := aiops.UsualSigma(metric, 200, 0) / 200 * 100; !near(got, p.SigmaFloorPercent) {
+			t.Errorf("%s：σ 下限是平时值的 %v%%，设置页写 %v%%", metric, got, p.SigmaFloorPercent)
+		}
+	}
+	// 错误率：入口（百分数）与链路（0–1 的比例）都至少这么多个百分点
+	if got := aiops.UsualSigma("error_rate", 0, 0); !near(got, p.ErrorRateSigmaFloorPoints) {
+		t.Errorf("入口错误率 σ 下限 %v 个百分点，设置页写 %v", got, p.ErrorRateSigmaFloorPoints)
+	}
+	if got := aiops.UsualSigma("apm_error_rate", 0, 0) * 100; !near(got, p.ErrorRateSigmaFloorPoints) {
+		t.Errorf("链路错误率 σ 下限 %v 个百分点，设置页写 %v", got, p.ErrorRateSigmaFloorPoints)
+	}
+	// 累计重启次数不设下限（设置页另写一句）
+	for _, metric := range []string{"restart_count", "max_container_restarts"} {
+		if got := aiops.UsualSigma(metric, 7, 0); got != 0 {
+			t.Errorf("%s 不应有 σ 下限，实际 %v", metric, got)
+		}
+	}
+	if p.SigmaFloorPercent <= 0 || p.ErrorRateSigmaFloorPoints <= 0 {
+		t.Errorf("下限要随参数下发：%+v", p)
+	}
+}

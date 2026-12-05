@@ -60,7 +60,7 @@ func Detect(state *aiops.BaselineState, value float64, now int64) (*aiops.Baseli
 	case sigma > 1e-9:
 		deviation = math.Abs(value-oldEMA) / sigma
 	case math.Abs(value-oldEMA) > 1e-9:
-		// 取了下限仍为 0：平时值是 0 且从未波动过（计数类），任何变化都无穷显著。
+		// 取了下限仍为 0：从未波动过的计数类（平时值是 0，或不设下限的累计重启次数），任何变化都无穷显著。
 		// 不可简单返回 0 —— 那会让 restart_count 从 0 跳到 5 也判正常。
 		deviation = aiops.MaxDeviation
 	default:
