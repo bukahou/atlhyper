@@ -67,10 +67,17 @@ export function SamplesCard({ d }: { d: ErrorGroupDetail }) {
         d.samples.map((sm) => (
           <UiLink key={`${sm.traceId}/${sm.spanId}`} className="inc" href={paths.trace(sm.traceId)}>
             <Dot tone="crit" />
-            <b className="mono sm">{sm.message || d.group.operation}</b>
+            <b className="mono sm">{sm.rootOperation ? fill(x.root, { operation: sm.rootOperation, service: sm.rootService }) : d.group.operation}</b>
             <span>
-              {fill(x.duration, { at: shortDateTime(sm.at, now), ms: msText(sm.durationMs, t.ui.services.units) })}
-              {sm.pod && ` · ${sm.pod}`}
+              {[
+                sm.peer && fill(x.peer, { peer: sm.peer }),
+                sm.statusCode > 0 && fill(x.status, { code: sm.statusCode }),
+                sm.message,
+                fill(x.duration, { at: shortDateTime(sm.at, now), ms: msText(sm.durationMs, t.ui.services.units) }),
+                sm.pod,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           </UiLink>
         ))

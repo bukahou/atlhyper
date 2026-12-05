@@ -17,7 +17,7 @@ import { errorDetailQuery, markErrorKnownMutation } from "@/queries/errors";
 import { insightQuery } from "@/queries/insight";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { StackedBars } from "@/ui/charts/StackedBars";
-import { ERROR_STATE_TONE, bucketTimes, errorAskDraft } from "@/ui/errors/format";
+import { ERROR_STATE_TONE, bucketTimes, errorAskDraft, errorSubline, errorTitle } from "@/ui/errors/format";
 import { grouped } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -44,7 +44,7 @@ export default function ErrorDetailPage() {
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, uiRangeParams(range)));
   const insight = useQuery(insightQuery("error", clusterId, fingerprint, true, uiRangeParams(range)));
   const d = query.data;
-  useCrumbs([{ label: s.crumb, href: paths.errors() }, { label: d ? d.group.type || s.detail.noType : fingerprint }]);
+  useCrumbs([{ label: s.crumb, href: paths.errors() }, { label: d ? errorTitle(d.group, s.table) : fingerprint }]);
 
   const notFound = !d && query.isError && isAxiosError(query.error) && query.error.response?.status === 404;
   if (notFound) {
@@ -85,19 +85,19 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
         className="c12"
         title={
           <span className="row wrap">
-            <span className="mono">{g.type || x.noType}</span>
+            <span className="mono">{errorTitle(g, s.table)}</span>
             <Pill tone={tone} pulse={tone === "crit"}>
               {d.quiet ? x.quiet : s.states[g.state]}
             </Pill>
             <Tag line>{g.service}</Tag>
           </span>
         }
-        desc={<span className="mono">{g.operation}</span>}
+        desc={errorSubline(g, s.table, g.sampleMessage) ? <span className="mono">{errorSubline(g, s.table, g.sampleMessage)}</span> : undefined}
         actions={
           <div className="row wrap">
             <Btn small icon="trace" href={paths.traces(g.service)}>{x.actions.traces}</Btn>
             <Btn small icon="logs" href={paths.logs(g.service)}>{x.actions.logs}</Btn>
-            <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, s.table.noType))}>{x.actions.ask}</AskButton>
+            <AskButton onClick={() => setAskDraft(errorAskDraft(g, x.actions.askQ, x.actions.askQNoType, s.table))}>{x.actions.ask}</AskButton>
             {g.known ? (
               <Btn small disabled>{x.actions.isKnown}</Btn>
             ) : can("incident.manage") ? (

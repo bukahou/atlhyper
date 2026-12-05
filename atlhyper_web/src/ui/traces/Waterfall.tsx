@@ -38,7 +38,7 @@ export function Waterfall({ spans, totalMs, selected, onSelect }: { spans: Span[
               style={{ cursor: "pointer" }}
             >
               <span style={{ paddingLeft: (s.depth ?? 0) * 14 }}>
-                {s.serviceName} · {s.spanName}
+                {s.serviceName} · {s.operation || s.spanName}
               </span>
               <i>
                 <u style={{ left: `${left}%`, width: `${Math.max(0.4, Math.min(100 - left, pct(s.durationMs)))}%` }} />

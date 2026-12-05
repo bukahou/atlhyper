@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// ErrorGroup 一种错误（错误合并 S4）：同一个服务、同一种错误类型、同一个出错的操作
+// ErrorGroup 一种错误（错误合并 S4）：同一个服务、同一种错误类型、同一个出错的操作、调的是同一个对端
 type ErrorGroup struct {
 	ClusterID   string
 	Fingerprint string
@@ -13,6 +13,7 @@ type ErrorGroup struct {
 	Namespace   string
 	ErrorType   string // 空串 = 没有异常事件
 	Operation   string
+	Peer        string // 出错的是调用别人的那一段时：调的是谁；收请求一侧为空串
 	FirstSeen   time.Time
 	LastSeen    time.Time
 	KnownBy     string    // 标为已知的人；没标为空串

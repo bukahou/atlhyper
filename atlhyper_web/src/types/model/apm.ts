@@ -12,10 +12,26 @@
 interface SpanHTTP {
   method: string;
   route?: string;
+  /** 完整地址（调用一侧才有） */
   url?: string;
+  /** 路径，不带查询串 */
+  path?: string;
   statusCode?: number;
   server?: string;
   serverPort?: number;
+}
+
+/** 远程调用 */
+interface SpanRPC {
+  system: string;
+  service?: string;
+  method?: string;
+}
+
+/** 调用一侧的段调的是谁：被调的服务（链路里它下一段的服务）、被调方的地址 */
+interface SpanPeer {
+  service?: string;
+  address?: string;
 }
 
 interface SpanDB {
@@ -66,9 +82,13 @@ export interface Span {
   durationMs: number;     // milliseconds
   statusCode: string;     // "Unset" | "Ok" | "Error" 见 @/lib/otel
   statusMessage: string;
+  /** 操作名（与接口统计、错误分组同一条规则，后端给）；调用别人的段为「方法 + 被调的路径」 */
+  operation?: string;
 
   http?: SpanHTTP;
   db?: SpanDB;
+  rpc?: SpanRPC;
+  peer?: SpanPeer;
   resource: SpanResource;
   events: SpanEvent[];
   error?: SpanError;

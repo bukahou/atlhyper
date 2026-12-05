@@ -144,6 +144,7 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	in.firstSeen, in.known = first, known
 	it := model.ErrorGroupItem{
 		Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation,
+		Call: g.Peer != "", StatusCode: g.StatusCode,
 		Count: g.Count, Series: g.Buckets, FirstSeen: stamp(first), LastSeen: stamp(last),
 		State: stateOf(in), Known: known, IncidentID: incident,
 		Affected: model.ErrorAffected{Count: g.Traces, Pct: pct(g.Traces, res.ServiceRequests[g.Service])},
@@ -151,8 +152,14 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	if it.Series == nil {
 		it.Series = []int64{}
 	}
-	if canReadContent && len(g.Samples) > 0 {
-		it.SampleMessage = g.Samples[0].Message
+	// 对端（被调方的主机等）与样例信息是内容级：没有 traces.read 时置空并标明隐去
+	if canReadContent {
+		it.Peer = g.Peer
+		if len(g.Samples) > 0 {
+			it.SampleMessage = g.Samples[0].Message
+		}
+	} else {
+		it.PeerHidden = g.Peer != ""
 	}
 	return it
 }
@@ -287,7 +294,7 @@ func (s *Service) lookupKey(ctx context.Context, clusterID, fp string, from, to 
 		return apm.ErrorGroupKey{}, nil, fmt.Errorf("读错误种类: %w", err)
 	}
 	if found {
-		return apm.ErrorGroupKey{Service: st.Service, ErrorType: st.ErrorType, Operation: st.Operation}, st, nil
+		return apm.ErrorGroupKey{Service: st.Service, ErrorType: st.ErrorType, Operation: st.Operation, Peer: st.Peer}, st, nil
 	}
 	rules := rulesFor(from, to)
 	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
@@ -321,7 +328,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	rules := rulesFor(q.From, q.To)
 	res, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(q.From, q.To), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Group: true,
+		TimeWindow: windowParams(q.From, q.To), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Peer: key.Peer, Group: true,
 		Series: true, BaselineDays: baselineDaysFor(rules), Samples: detailSamples, Limit: 1,
 	}, pageCacheTTL)
 	if err != nil {
@@ -359,7 +366,8 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 			if out.Stack == nil && sm.Stacktrace != "" {
 				out.Stack = parseStack(sm.Stacktrace)
 			}
-			out.Samples = append(out.Samples, model.ErrorSampleView{TraceID: sm.TraceID, SpanID: sm.SpanID, At: stamp(sm.Timestamp), DurationMs: sm.DurationMs, Pod: sm.Pod, Message: sm.Message})
+			out.Samples = append(out.Samples, model.ErrorSampleView{TraceID: sm.TraceID, SpanID: sm.SpanID, At: stamp(sm.Timestamp), DurationMs: sm.DurationMs, Pod: sm.Pod, Message: sm.Message,
+				StatusCode: sm.StatusCode, RootService: sm.RootService, RootOperation: sm.RootOperation, Peer: stat.Peer})
 		}
 	}
 	if q.CanReadLogs && len(stat.Samples) > 0 {

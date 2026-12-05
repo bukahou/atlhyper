@@ -55,8 +55,13 @@ type Span struct {
 	StatusCode    string    `json:"statusCode"`
 	StatusMessage string    `json:"statusMessage"`
 
+	// Operation 操作名（与接口统计、错误分组、链路列表同一条规则，见 OperationOf）：调用别人的段写成「方法 + 被调的路径」
+	Operation string `json:"operation"`
+
 	HTTP     *SpanHTTP    `json:"http,omitempty"`
 	DB       *SpanDB      `json:"db,omitempty"`
+	RPC      *SpanRPC     `json:"rpc,omitempty"`
+	Peer     *SpanPeer    `json:"peer,omitempty"` // 调用一侧的段：调的是谁
 	Resource SpanResource `json:"resource"`
 	Events   []SpanEvent  `json:"events"`
 	Error    *SpanError   `json:"error,omitempty"`
@@ -70,9 +75,25 @@ type SpanHTTP struct {
 	Method     string `json:"method"`
 	Route      string `json:"route,omitempty"`
 	URL        string `json:"url,omitempty"`
+	Path       string `json:"path,omitempty"`
 	StatusCode int    `json:"statusCode,omitempty"`
 	Server     string `json:"server,omitempty"`
 	ServerPort int    `json:"serverPort,omitempty"`
+}
+
+// SpanPeer 调用一侧的段调的是谁
+type SpanPeer struct {
+	// Service 被调的服务：这条链路里它下一段所属的服务；下一段不在链路里时取埋点写明的 peer.service
+	Service string `json:"service,omitempty"`
+	// Address 被调方的主机与端口（server.address:server.port，旧约定 net.peer.*）
+	Address string `json:"address,omitempty"`
+}
+
+// SpanRPC 远程调用的服务与方法
+type SpanRPC struct {
+	System  string `json:"system"`
+	Service string `json:"service,omitempty"`
+	Method  string `json:"method,omitempty"`
 }
 
 type SpanDB struct {

@@ -7,13 +7,15 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/apm"
 )
 
 // trace_error_groups.go — 错误合并（S4）
 //
-// 同一种错误 = 服务 + 错误类型 + 出错的操作（span 名）。错误类型取 span 上第一个异常事件的 exception.type；
-// 没有异常事件时为空串。⛔ 不按错误信息的文字归并（信息里有编号、地址）。
+// 同一种错误 = 服务 + 错误类型 + 出错的操作 + 调的是谁。错误类型取 span 上第一个异常事件的 exception.type，
+// 没有异常事件时为空串；操作与对端按 apm.OperationOf / apm.PeerOf 的规则（operation.go 的 SQL 写法）：
+// 调用别人的段不再都叫 HTTP POST，路径里的编号折叠。⛔ 不按错误信息的文字归并（信息里有编号、地址）。
 //
 // dev / prod 共用 ClickHouse：每条查询都带时间范围（[From, To)）与 LIMIT，只看 StatusCode = Error 的 span。
 
@@ -26,15 +28,19 @@ const (
 	errorRequestsRowLimit   = 1000  // 各服务的入口请求数
 	errorDimensionsPerField = 5     // 每个维度取前几个值
 	errorDimensionsRowLimit = 50
+	// sampleRootMargin 认样例请求的根时，时间范围前后各放宽多少（根那一段比出错的那一段早开始、晚结束）
+	sampleRootMargin = 10 * time.Minute
 )
 
 // 第一个异常事件上的属性（没有异常事件时下标为 0，ClickHouse 取到空 Map，属性为空串）
 var (
-	exceptionAttrs  = "Events.Attributes[indexOf(Events.Name, '" + apm.EventNameException + "')]"
-	errorTypeExpr   = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
-	errorMsgExpr    = "if(" + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'] != '', " + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'], StatusMessage)"
-	errorStackExpr  = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
-	errorGroupByCol = "ServiceName, err_type, SpanName"
+	exceptionAttrs = "Events.Attributes[indexOf(Events.Name, '" + apm.EventNameException + "')]"
+	errorTypeExpr  = exceptionAttrs + "['" + apm.AttrExceptionType + "']"
+	errorMsgExpr   = "if(" + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'] != '', " + exceptionAttrs + "['" + apm.AttrExceptionMessage + "'], StatusMessage)"
+	errorStackExpr = exceptionAttrs + "['" + apm.AttrExceptionStacktrace + "']"
+	// errorKeyCols 分组键的四列（与 apm.ErrorGroupKey 同序）
+	errorKeyCols    = "ServiceName, " + errorTypeExpr + " AS err_type, " + operationExpr() + " AS op, " + peerExpr() + " AS peer"
+	errorGroupByCol = "ServiceName, err_type, op, peer"
 )
 
 // errorGroupStep 分桶的宽度：一个窗口大约 60 个桶
@@ -59,23 +65,30 @@ func errorGroupsWhere(q repository.ErrorGroupsQuery, from, to time.Time) (string
 		conds = append(conds, "ServiceName = ?")
 		args = append(args, q.Service)
 	}
+	conds, args = errorKeyConds(q, conds, args)
+	return strings.Join(conds, " AND "), args
+}
+
+// errorKeyConds 按操作筛；Group 时再按类型与对端精确到一种（对端可以是空串）
+func errorKeyConds(q repository.ErrorGroupsQuery, conds []string, args []any) ([]string, []any) {
 	if q.Operation != "" {
-		conds = append(conds, "SpanName = ?")
+		conds = append(conds, operationExpr()+" = ?")
 		args = append(args, q.Operation)
 	}
 	if q.Group {
-		conds = append(conds, errorTypeExpr+" = ?")
-		args = append(args, q.ErrorType)
+		conds = append(conds, errorTypeExpr+" = ?", peerExpr()+" = ?")
+		args = append(args, q.ErrorType, q.Peer)
 	}
-	return strings.Join(conds, " AND "), args
+	return conds, args
 }
 
 func errorGroupsSQL(where string) string {
 	return `
-		SELECT ServiceName, ` + errorTypeExpr + ` AS err_type, SpanName,
+		SELECT ` + errorKeyCols + `,
 		       any(` + serviceNamespaceExpr("") + `) AS ns,
 		       count() AS n, uniqExact(TraceId) AS traces,
-		       min(Timestamp) AS first_at, max(Timestamp) AS last_at
+		       min(Timestamp) AS first_at, max(Timestamp) AS last_at,
+		       toInt32OrZero(topKIf(1)(` + httpStatusExpr() + `, ` + httpStatusExpr() + ` != '')[1]) AS status
 		FROM otel_traces
 		WHERE ` + where + `
 		GROUP BY ` + errorGroupByCol + `
@@ -86,28 +99,28 @@ func errorGroupsSQL(where string) string {
 
 func errorSeriesSQL(where string, step int) string {
 	return fmt.Sprintf(`
-		SELECT ServiceName, %s AS err_type, SpanName,
+		SELECT %s,
 		       toStartOfInterval(Timestamp, INTERVAL %d SECOND) AS bucket, count() AS n
 		FROM otel_traces
 		WHERE %s
 		GROUP BY %s, bucket
 		LIMIT %d
-	`, errorTypeExpr, step, where, errorGroupByCol, errorSeriesRowLimit)
+	`, errorKeyCols, step, where, errorGroupByCol, errorSeriesRowLimit)
 }
 
 // errorSamplesSQL 每种取最近的几条，带堆栈的排前面
 func errorSamplesSQL(where string, perGroup int) string {
 	return fmt.Sprintf(`
-		SELECT ServiceName, %s AS err_type, SpanName,
+		SELECT %s,
 		       TraceId, SpanId, Timestamp, Duration,
 		       ResourceAttributes['%s'] AS pod,
-		       %s AS msg, %s AS stack
+		       %s AS msg, %s AS stack, toInt32OrZero(%s) AS status
 		FROM otel_traces
 		WHERE %s
 		ORDER BY (stack != '') DESC, Timestamp DESC
 		LIMIT %d BY %s
 		LIMIT %d
-	`, errorTypeExpr, apm.ResAttrK8sPod, errorMsgExpr, errorStackExpr, where, perGroup, errorGroupByCol, errorSampleRowLimit)
+	`, errorKeyCols, apm.ResAttrK8sPod, errorMsgExpr, errorStackExpr, httpStatusExpr(), where, perGroup, errorGroupByCol, errorSampleRowLimit)
 }
 
 // errorBaselineSQL 过去 days 天的同一时段（每天一段 [from-d天, to-d天)）
@@ -124,21 +137,14 @@ func errorBaselineSQL(q repository.ErrorGroupsQuery, from, to time.Time, days in
 		conds = append(conds, "ServiceName = ?")
 		args = append(args, q.Service)
 	}
-	if q.Operation != "" {
-		conds = append(conds, "SpanName = ?")
-		args = append(args, q.Operation)
-	}
-	if q.Group {
-		conds = append(conds, errorTypeExpr+" = ?")
-		args = append(args, q.ErrorType)
-	}
+	conds, args = errorKeyConds(q, conds, args)
 	return fmt.Sprintf(`
-		SELECT ServiceName, %s AS err_type, SpanName, count() AS n
+		SELECT %s, count() AS n
 		FROM otel_traces
 		WHERE %s
 		GROUP BY %s
 		LIMIT %d
-	`, errorTypeExpr, strings.Join(conds, " AND "), errorGroupByCol, errorBaselineRowLimit), args
+	`, errorKeyCols, strings.Join(conds, " AND "), errorGroupByCol, errorBaselineRowLimit), args
 }
 
 func errorRequestsSQL() string {
@@ -221,6 +227,9 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 	if err := r.scanErrorSamples(ctx, errorSamplesSQL(where, samples), args, index, out.Groups); err != nil {
 		return nil, err
 	}
+	if q.Group {
+		r.attachSampleRoots(ctx, out.Groups, from, to)
+	}
 	if q.BaselineDays > 0 {
 		out.BaselineDays = q.BaselineDays
 		bq, bargs := errorBaselineSQL(q, from, to, q.BaselineDays)
@@ -251,11 +260,12 @@ func (r *traceRepository) scanErrorGroups(ctx context.Context, where string, arg
 	for rows.Next() {
 		var g apm.ErrorGroupStat
 		var n, traces uint64
-		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt); err != nil {
+		var status int32
+		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status); err != nil {
 			skips.add(err)
 			continue
 		}
-		g.Count, g.Traces, g.Samples = int64(n), int64(traces), []apm.ErrorSample{}
+		g.Count, g.Traces, g.Samples, g.StatusCode = int64(n), int64(traces), []apm.ErrorSample{}, int(status)
 		groups = append(groups, g)
 	}
 	if err := rows.Err(); err != nil {
@@ -279,7 +289,7 @@ func (r *traceRepository) scanErrorSeries(ctx context.Context, query string, arg
 		var k apm.ErrorGroupKey
 		var bucket time.Time
 		var n uint64
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &bucket, &n); err != nil {
+		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &bucket, &n); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -307,12 +317,13 @@ func (r *traceRepository) scanErrorSamples(ctx context.Context, query string, ar
 		var k apm.ErrorGroupKey
 		var s apm.ErrorSample
 		var duration int64
-		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace); err != nil {
+		var status int32
+		if err := rows.Scan(&k.Service, &k.ErrorType, &k.Operation, &k.Peer, &s.TraceID, &s.SpanID, &s.Timestamp, &duration, &s.Pod, &s.Message, &s.Stacktrace, &status); err != nil {
 			skips.add(err)
 			continue
 		}
 		if i, ok := index[k]; ok {
-			s.DurationMs = roundTo(parseDurationNanos(duration), 2)
+			s.DurationMs, s.StatusCode = roundTo(parseDurationNanos(duration), 2), int(status)
 			groups[i].Samples = append(groups[i].Samples, s)
 		}
 	}
@@ -331,7 +342,7 @@ func (r *traceRepository) scanErrorBaseline(ctx context.Context, query string, a
 	for rows.Next() {
 		var b apm.ErrorGroupBaseline
 		var n uint64
-		if err := rows.Scan(&b.Service, &b.ErrorType, &b.Operation, &n); err != nil {
+		if err := rows.Scan(&b.Service, &b.ErrorType, &b.Operation, &b.Peer, &n); err != nil {
 			skips.add(err)
 			continue
 		}
@@ -384,4 +395,60 @@ func (r *traceRepository) scanErrorDimensions(ctx context.Context, query string,
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// sampleRootsSQL 样例请求的根（与链路列表同一个认法，见 rootCandidateCols）：按 TraceId 精确查，带放宽的时间范围与 LIMIT
+func sampleRootsSQL(n int) string {
+	return fmt.Sprintf(`
+		SELECT TraceId, %s
+		FROM otel_traces
+		WHERE TraceId IN (%s) AND Timestamp >= ? AND Timestamp < ?
+		GROUP BY TraceId
+		LIMIT %d
+	`, rootCandidateCols(), placeholders(n), n)
+}
+
+// attachSampleRoots 给样例写上根请求（只在查单个分组时，样例只有几条）；查不到只是少这一项，不让详情失败
+func (r *traceRepository) attachSampleRoots(ctx context.Context, groups []apm.ErrorGroupStat, from, to time.Time) {
+	var ids []any
+	seen := map[string]bool{}
+	for _, g := range groups {
+		for _, sm := range g.Samples {
+			if !seen[sm.TraceID] {
+				seen[sm.TraceID] = true
+				ids = append(ids, sm.TraceID)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	rows, err := r.client.Query(ctx, sampleRootsSQL(len(ids)), append(ids, from.Add(-sampleRootMargin), to.Add(sampleRootMargin))...)
+	if err != nil {
+		logger.Warn("查样例请求的根失败，样例不写根请求", "err", err)
+		return
+	}
+	defer rows.Close()
+	skips := newScanSkips("errorSampleRoots")
+	defer skips.report()
+	type root struct{ service, operation string }
+	roots := map[string]root{}
+	for rows.Next() {
+		var traceID string
+		var rc rootColumns
+		if err := rows.Scan(append([]any{&traceID}, rc.dest()...)...); err != nil {
+			skips.add(err)
+			continue
+		}
+		svc, op := rc.root()
+		roots[traceID] = root{svc, op}
+	}
+	for gi := range groups {
+		for si := range groups[gi].Samples {
+			sm := &groups[gi].Samples[si]
+			if rt, ok := roots[sm.TraceID]; ok {
+				sm.RootService, sm.RootOperation = rt.service, rt.operation
+			}
+		}
+	}
 }

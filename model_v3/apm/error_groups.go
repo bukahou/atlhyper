@@ -2,16 +2,19 @@ package apm
 
 import "time"
 
-// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务 + 错误类型 + 出错的操作」分组计数，Master 据此算指纹与状态。
+// error_groups.go 错误合并（S4）的查询结果：Agent 按「服务 + 错误类型 + 出错的操作 + 调的是谁」分组计数，Master 据此算指纹与状态。
 //
 // 错误类型取 span 上异常事件的 exception.type；没有异常事件时为空串（仍按服务与操作分开）。
+// 操作按 OperationOf 的规则（路由模板；调用别人的段为「方法 + 被调的路径」；编号折叠），对端按 PeerOf。
 // ⛔ 不按错误信息的文字归并：信息里有编号、地址，按文字归并就得用正则改写信息。
 
 // ErrorGroupKey 同一种错误
 type ErrorGroupKey struct {
 	Service   string `json:"service"`
 	ErrorType string `json:"errorType"` // 空串 = 这些出错的 span 没有异常事件
-	Operation string `json:"operation"` // 出错的 span 名
+	Operation string `json:"operation"` // 出错的操作（OperationOf）
+	// Peer 出错的是调用别人的那一段时：调的是谁（PeerOf，被调方的主机等）；收请求一侧的段为空串
+	Peer string `json:"peer,omitempty"`
 }
 
 // ErrorSample 一次出错（样例）
@@ -23,6 +26,12 @@ type ErrorSample struct {
 	Pod        string    `json:"pod"`
 	// Message 异常事件的 exception.message；没有时取 span 的状态信息（原文，只用于显示）
 	Message string `json:"message"`
+	// StatusCode 这一段的 HTTP 状态码；没有为 0
+	StatusCode int `json:"statusCode,omitempty"`
+	// RootService / RootOperation 这次请求的根（链路里父段不在这条链路里的那一段，与链路详情同一个判法）；
+	// 只在查单个分组时给，查不到时为空串
+	RootService   string `json:"rootService,omitempty"`
+	RootOperation string `json:"rootOperation,omitempty"`
 	// Stacktrace 异常事件的 exception.stacktrace（原文）；没有为空串
 	Stacktrace string `json:"stacktrace"`
 }
@@ -49,6 +58,8 @@ type ErrorGroupStat struct {
 	Traces    int64     `json:"traces"` // 涉及的请求（不同的 TraceId）
 	FirstAt   time.Time `json:"firstAt"`
 	LastAt    time.Time `json:"lastAt"`
+	// StatusCode 这一种里最常见的 HTTP 状态码；都没有为 0
+	StatusCode int `json:"statusCode,omitempty"`
 	// Buckets 按 StepSeconds 分桶的次数（从 ErrorGroupsResult.From 起）；不要曲线时为空
 	Buckets []int64       `json:"buckets,omitempty"`
 	Samples []ErrorSample `json:"samples"`

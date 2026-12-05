@@ -166,9 +166,11 @@ type QueryTracesParams struct {
 	Mode        string `json:"mode,omitempty"` // get_correlations：failure（默认）/ latency
 
 	// 以下只给 error_groups 用
-	// Group 为 true 时 Service + Operation + ErrorType 恰好指定一种错误（ErrorType 可以是空串 = 没有异常事件的那一种）
+	// Group 为 true 时 Service + Operation + ErrorType + Peer 恰好指定一种错误（ErrorType 可以是空串 = 没有异常事件的那一种；
+	// Peer 可以是空串 = 收请求一侧的段）
 	Group        bool   `json:"group,omitempty"`
 	ErrorType    string `json:"error_type,omitempty"`
+	Peer         string `json:"peer,omitempty"`
 	Series       bool   `json:"series,omitempty"`        // 要每个分组的分桶次数
 	BaselineDays int    `json:"baseline_days,omitempty"` // 再查过去几天同一时段的次数（0 = 不查）
 	Samples      int    `json:"samples,omitempty"`       // 每个分组带几条样例（0 = 1 条）

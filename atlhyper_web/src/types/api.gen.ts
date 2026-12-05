@@ -4966,8 +4966,16 @@ export interface components {
             namespace: string;
             /** @description 错误类型（exception.type）；空串 = 出错的 span 没有异常事件 */
             type: string;
-            /** @description 出错的操作（span 名） */
+            /** @description 出错的操作（与接口统计同一条规则：路由模板，或路径里编号折叠后的段名）；出错的是调用别人的那一段时为「方法 + 被调的路径」 */
             operation: string;
+            /** @description 出错的是调用别人的那一段（页面标题写成「调用 对端：操作」） */
+            call: boolean;
+            /** @description 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串 */
+            peer: string;
+            /** @description 有对端、但没有 traces.read 所以隐去了 */
+            peerHidden: boolean;
+            /** @description 这一种里最常见的 HTTP 状态码；没有为 0 */
+            statusCode: number;
             /** @description 一条样例的信息原文（只用于显示）；没有 traces.read 时为空串 */
             sampleMessage: string;
             /** Format: int64 */
@@ -5071,6 +5079,14 @@ export interface components {
             durationMs: number;
             pod: string;
             message: string;
+            /** @description 出错那一段的 HTTP 状态码；没有为 0 */
+            statusCode: number;
+            /** @description 这次请求的根请求所属的服务（与链路详情的根同一个判法）；查不到时为空串 */
+            rootService: string;
+            /** @description 根请求的操作名；查不到时为空串 */
+            rootOperation: string;
+            /** @description 调的是谁；不是调用时为空串 */
+            peer: string;
         };
         ErrorLogLine: {
             /** Format: date-time */
@@ -6161,6 +6177,8 @@ export interface components {
             spanId: string;
             parentSpanId: string;
             spanName: string;
+            /** @description 操作名，与接口统计、错误分组、链路列表同一条规则：有路由模板时为「方法 + 模板」；调用别人的段为「方法 + 被调的路径」（远程调用为「服务/方法」）；路径里纯数字、UUID 的段折成 {id} */
+            operation: string;
             spanKind: string;
             serviceName: string;
             duration: number;
@@ -6169,11 +6187,26 @@ export interface components {
             statusMessage: string;
             http?: components["schemas"]["APMSpanHTTP"];
             db?: components["schemas"]["APMSpanDB"];
+            rpc?: components["schemas"]["APMSpanRPC"];
+            peer?: components["schemas"]["APMSpanPeer"];
             resource: components["schemas"]["APMSpanResource"];
             events: components["schemas"]["APMSpanEvent"][];
             error?: components["schemas"]["APMSpanError"];
             depth: number;
             offsetMs: number;
+        };
+        /** @description 远程调用（rpc.system / rpc.service / rpc.method） */
+        APMSpanRPC: {
+            system: string;
+            service?: string;
+            method?: string;
+        };
+        /** @description 调用一侧的段调的是谁 */
+        APMSpanPeer: {
+            /** @description 被调的服务：这条链路里它下一段所属的服务；下一段不在链路里时取埋点写明的 peer.service */
+            service?: string;
+            /** @description 被调方的主机与端口（server.address:server.port，旧约定 net.peer.*） */
+            address?: string;
         };
         APMSpanDB: {
             system: string;
@@ -6203,8 +6236,12 @@ export interface components {
         APMSpanHTTP: {
             method: string;
             route?: string;
+            /** @description 完整地址（url.full，旧约定 http.url）；收请求一侧通常没有 */
             url?: string;
+            /** @description 路径，不带查询串（url.path，旧约定 http.target；调用一侧从完整地址里取） */
+            path?: string;
             statusCode?: number;
+            /** @description 调用一侧：被调方的主机 */
             server?: string;
             serverPort?: number;
         };
