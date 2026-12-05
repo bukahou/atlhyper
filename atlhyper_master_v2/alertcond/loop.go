@@ -17,6 +17,11 @@ const (
 // Start 从没关闭的条件事件恢复进度，然后每 30 秒判一次
 func (s *Service) Start() {
 	s.restore()
+	if s.gate != nil && s.agents != nil {
+		log.Info("自带检测接到告警条件：从外面打不开、证书快到期按在线集群路由里的域名各判一条，过线开事件",
+			string(model.DetectorProbeUnreachable), s.gate.Enabled(model.DetectorProbeUnreachable),
+			string(model.DetectorCertExpiring), s.gate.Enabled(model.DetectorCertExpiring))
+	}
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()

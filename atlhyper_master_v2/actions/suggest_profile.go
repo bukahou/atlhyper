@@ -107,6 +107,7 @@ func (s *ProfileSuggester) Dropped() int64 { return s.dropped.Load() }
 
 // Start 启动后台协程
 func (s *ProfileSuggester) Start() {
+	log.Info("抓剖析建议已启动：事件升级、复发时判「服务慢而 CPU 不高」", "cpuMaxPct", profileCPUMaxPct, "settle", suggestSettle.String())
 	s.wg.Add(1)
 	go func() {
 		defer s.wg.Done()
