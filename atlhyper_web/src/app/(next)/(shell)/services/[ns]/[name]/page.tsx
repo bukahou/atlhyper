@@ -21,7 +21,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths, SERVICE_TABS, type ServiceTab } from "@/ui/paths";
 import { ServiceCalls } from "./_parts/ServiceCalls";
-import { ServiceCharts } from "./_parts/ServiceCharts";
+import { ServiceChartsWithReleases } from "./_parts/ServiceReleases";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
@@ -125,7 +125,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   return (
     <>
       <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
-      <ServiceCharts series={v.series} latencyTarget={v.latencyTarget} />
+      <ServiceChartsWithReleases detail={v} />
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />

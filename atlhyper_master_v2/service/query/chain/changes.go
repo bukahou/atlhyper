@@ -28,7 +28,7 @@ var deployActions = map[string]bool{command.ActionUpdateImage: true, command.Act
 // recordingSince 为 AtlHyper 这次开始记录变更的时刻（零值 = 不知道）：落在回看范围里说明中间重启过，
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
 // related 为与这起事件有关的对象（变更对象键）：有关的进 Changes（默认列出），其余进 OtherChanges（页面折叠）；nil = 都算有关。
-// 同一个对象在 mergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
+// 同一个对象在 changes.MergeWithin 之内的几次发布（一次同步常出两个版本）合成一行，改动的项合起来
 func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *time.Time, startedAt time.Time, rootNS string, recordingSince time.Time, related map[string]bool) {
 	from, _ := time.Parse(time.RFC3339, c.Window.From)
 	to, _ := time.Parse(time.RFC3339, c.Window.To)
@@ -62,7 +62,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 			lastDeploy, lastDeployAt = &items[i], at
 		}
 	}
-	for _, it := range mergeRollouts(inWindow) {
+	for _, it := range changes.MergeRollouts(inWindow) {
 		if related == nil || related[it.Entity.Key] {
 			c.Changes = append(c.Changes, it)
 		} else {
@@ -104,63 +104,6 @@ func isDeploy(it model.ChangeItem) bool {
 		return json.Unmarshal(it.Detail, &d) == nil && deployActions[d.Action]
 	}
 	return false
-}
-
-// mergeWithin 同一个对象的几次发布隔多久以内算同一次（一次同步常在几十秒内出两个版本）
-const mergeWithin = time.Minute
-
-// mergeRollouts 同一个对象在 mergeWithin 之内的几次发布合成一行：取先到的那一条的时刻与编号，改动的项合起来（mergeDetail）
-func mergeRollouts(items []model.ChangeItem) []model.ChangeItem {
-	sorted := append([]model.ChangeItem(nil), items...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At < sorted[j].At })
-	out := make([]model.ChangeItem, 0, len(sorted))
-	last := map[string]int{} // 对象键 → out 里它最近一次发布的下标
-	for _, it := range sorted {
-		if it.Kind == changes.KindRollout {
-			if i, ok := last[it.Entity.Key]; ok {
-				prev, _ := time.Parse(time.RFC3339, out[i].At)
-				at, _ := time.Parse(time.RFC3339, it.At)
-				if at.Sub(prev) <= mergeWithin {
-					out[i].Detail = mergeDetail(out[i].Detail, it.Detail)
-					continue
-				}
-			}
-			last[it.Entity.Key] = len(out)
-		}
-		out = append(out, it)
-	}
-	return out
-}
-
-// mergeDetail 两次发布的改动合起来：同名的开关取「或」、列表接起来，其余取先到的
-func mergeDetail(a, b json.RawMessage) json.RawMessage {
-	var ma, mb map[string]json.RawMessage
-	if json.Unmarshal(a, &ma) != nil || json.Unmarshal(b, &mb) != nil {
-		return a
-	}
-	if ma == nil {
-		ma = map[string]json.RawMessage{}
-	}
-	for k, vb := range mb {
-		va, ok := ma[k]
-		if !ok {
-			ma[k] = vb
-			continue
-		}
-		var ba, bb bool
-		var la, lb []json.RawMessage
-		switch {
-		case json.Unmarshal(va, &ba) == nil && json.Unmarshal(vb, &bb) == nil:
-			ma[k], _ = json.Marshal(ba || bb)
-		case json.Unmarshal(va, &la) == nil && json.Unmarshal(vb, &lb) == nil:
-			ma[k], _ = json.Marshal(append(la, lb...))
-		}
-	}
-	out, err := json.Marshal(ma)
-	if err != nil {
-		return a
-	}
-	return out
 }
 
 // RelatedKeys 与这起事件有关的对象（变更对象键）：事件的主体；故障链各环的对象，以及 Pod 所属、服务背后的工作负载（按快照认）；节点

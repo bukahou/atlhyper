@@ -4738,6 +4738,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/observe/services/{namespace}/{name}/releases:
+    get:
+      operationId: getServiceReleases
+      summary: 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
+      description: >-
+        最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）；
+        那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+      x-permission: apm.summary.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - $ref: '#/components/parameters/TraceTimeRange'
+      - $ref: '#/components/parameters/TraceStartTime'
+      - $ref: '#/components/parameters/TraceEndTime'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - name: namespace
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        description: 链路数据里的服务名
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功（认不出服务背后的工作负载时 workload 为空串、releases 为空）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceReleases'
+        '400':
+          description: 参数不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有数据
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/deployments:
     get:
       operationId: listDeployments
@@ -7807,6 +7852,76 @@ components:
                 nullable: true
               to:
                 type: string
+    ServiceReleases:
+      type: object
+      additionalProperties: false
+      required: [workload, sideMinutes, releases]
+      properties:
+        workload:
+          type: string
+          description: 服务背后的工作负载（实体键）；认不出时为空串
+        sideMinutes:
+          type: integer
+          description: 发布前后各比多长（分钟）
+        releases:
+          type: array
+          items:
+            $ref: '#/components/schemas/ServiceRelease'
+    ServiceRelease:
+      type: object
+      additionalProperties: false
+      required: [at, change, compare]
+      properties:
+        at:
+          type: string
+          format: date-time
+        change:
+          $ref: '#/components/schemas/ChangeItem'
+        compare:
+          nullable: true
+          description: 前后对比；只比最新的 10 次，更早的为 null
+          allOf:
+          - $ref: '#/components/schemas/ReleaseCompare'
+    ReleaseCompare:
+      type: object
+      additionalProperties: false
+      required: [status, before, after]
+      properties:
+        status:
+          type: string
+          enum: [ok, failed]
+          description: ok / failed（查服务统计失败，两边都不给数）
+        before:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ReleaseWindow'
+        after:
+          nullable: true
+          allOf:
+          - $ref: '#/components/schemas/ReleaseWindow'
+    ReleaseWindow:
+      type: object
+      additionalProperties: false
+      required: [from, to, partial, requests, errorPct, p95Ms]
+      properties:
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
+        partial:
+          type: boolean
+          description: 发布后还不够 sideMinutes：只算到现在
+        requests:
+          type: integer
+          format: int64
+          description: 这段时间的请求数；为 0 时其余为 0（没有请求）
+        errorPct:
+          type: number
+          description: 错误率（0–100）
+        p95Ms:
+          type: number
     ChangeIntPair:
       type: object
       additionalProperties: false

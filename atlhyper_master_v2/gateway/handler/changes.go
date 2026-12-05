@@ -19,7 +19,6 @@ const (
 	changesMaxLimit      = 200
 )
 
-
 // maxChangesOffset 翻页最多往前翻到第几条（保留期 30 天内够用；每个来源要取 offset+limit 条）
 const maxChangesOffset = 5000
 

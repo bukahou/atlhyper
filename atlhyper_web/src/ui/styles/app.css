@@ -215,6 +215,10 @@ a.tr:hover{background:var(--raised)}
 .ch{stroke:var(--fg3);stroke-width:1} .hd{fill:var(--fg);stroke:var(--surface);stroke-width:2}
 .chart:not(.hov) .ch,.chart:not(.hov) .hd{visibility:hidden}
 .hit{fill:transparent}
+/* 竖标记（发布）：虚线 + 顶上的小三角，选中的用主色；整条可点 */
+.rel{cursor:pointer} .rel line{stroke:var(--fg2);stroke-width:1;stroke-dasharray:4 3} .rel path{fill:var(--fg2)} .rel .rh{fill:transparent}
+.rel.on line{stroke:var(--series);stroke-width:1.5} .rel.on path{fill:var(--series)}
+.rel:focus{outline:none} .rel:focus-visible path{stroke:var(--fg);stroke-width:1}
 .lb{fill:var(--fg4)} .lb.w{fill:var(--warn)} .lb.e{fill:var(--crit)} .lb.s{fill:var(--series)} .lb.d{fill:var(--series);opacity:.45}
 .pm{stroke:var(--fg2);stroke-width:1;stroke-dasharray:3 3} .pml{font:500 11px var(--f-mono);fill:var(--fg)}
 .pt{fill:var(--series);opacity:.7} .pt.e{fill:var(--crit);opacity:1}

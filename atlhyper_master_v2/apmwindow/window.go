@@ -121,3 +121,12 @@ func into(ctx context.Context, q Querier, clusterID string, p command.QueryTrace
 	}
 	return nil
 }
+
+// Services 一个时间窗里各服务的统计（只查服务列表，不查拓扑）：服务详情的发布前后对比用
+func Services(ctx context.Context, q Querier, clusterID string, w command.TimeWindow, ttl time.Duration) ([]apm.APMService, error) {
+	var out []apm.APMService
+	if err := into(ctx, q, clusterID, command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: w}, ttl, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}

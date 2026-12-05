@@ -17,7 +17,15 @@ const HEIGHT = 170;
  * extra：附加的细线（如 P50 / P99），与主线同一纵轴、同一时间点；悬停时一起显示
  * band：平时的范围（后端按基线算好的上下沿），画成一条横带，标签写在带的右端上方
  */
-export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string } }) {
+/** 竖标记（如发布）：时刻、提示文字、点了做什么、是不是选中的那一个 */
+export interface TimeMark {
+  t: number;
+  label: string;
+  on?: boolean;
+  onSelect?: () => void;
+}
+
+export function TimeChart({ points, yMax, format, label, empty, refLine, extra = [], band, marks = [] }: { points: TimePoint[]; yMax?: number; format: (v: number) => string; label: string; empty: ReactNode; refLine?: { value: number; label: string }; extra?: { label: string; points: TimePoint[] }[]; band?: UsualBand & { label: string }; marks?: TimeMark[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -80,6 +88,32 @@ export function TimeChart({ points, yMax, format, label, empty, refLine, extra =
               </>
             )}
             <rect className="hit" x={g.plot.left} y={g.plot.top} width={g.plot.right - g.plot.left} height={g.plot.bottom - g.plot.top} />
+            {/* 竖标记画在悬停层上面：点得到 */}
+            {marks.map((m, i) => {
+              const mx = g.xAt(m.t);
+              if (mx === null) return null;
+              return (
+                <g
+                  key={i}
+                  className={`rel${m.on ? " on" : ""}`}
+                  role={m.onSelect ? "button" : undefined}
+                  tabIndex={m.onSelect ? 0 : undefined}
+                  aria-label={m.label}
+                  onClick={m.onSelect}
+                  onKeyDown={(e) => {
+                    if (m.onSelect && (e.key === "Enter" || e.key === " ")) {
+                      e.preventDefault();
+                      m.onSelect();
+                    }
+                  }}
+                >
+                  <title>{m.label}</title>
+                  <line x1={mx} x2={mx} y1={g.plot.top} y2={g.plot.bottom} />
+                  <path d={`M${mx - 5},${g.plot.top - 2}L${mx + 5},${g.plot.top - 2}L${mx},${g.plot.top + 5}Z`} />
+                  <rect className="rh" x={mx - 6} y={g.plot.top - 4} width={12} height={g.plot.bottom - g.plot.top + 4} />
+                </g>
+              );
+            })}
           </svg>
           {hover !== null && (
             <div className="tt" style={{ left: Math.min(g.coords[hover].x + 14, width - 150), top: 0 }}>

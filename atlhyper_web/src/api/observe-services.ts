@@ -26,6 +26,14 @@ export function getServiceDetail(clusterId: string, namespace: string, name: str
   return get<ServiceDetailView>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`, { cluster_id: clusterId, ...window }, signal);
 }
 
+export type ServiceReleases = components["schemas"]["ServiceReleases"];
+export type ServiceRelease = components["schemas"]["ServiceRelease"];
+
+/** 服务详情图上的发布标记与每次发布前后的对比（时间窗与详情同一种写法） */
+export function getServiceReleases(clusterId: string, namespace: string, name: string, window: ServiceWindowParams, signal?: AbortSignal) {
+  return get<ServiceReleases>(`/api/v2/observe/services/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/releases`, { cluster_id: clusterId, ...window }, signal);
+}
+
 export function getServiceMap(clusterId: string, window: ServiceWindowParams, signal?: AbortSignal) {
   return get<ServiceMapView>("/api/v2/observe/services/map", { cluster_id: clusterId, ...window }, signal);
 }

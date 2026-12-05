@@ -2103,6 +2103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/{namespace}/{name}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
+         * @description 最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）； 那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+         */
+        get: operations["getServiceReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/deployments": {
         parameters: {
             query?: never;
@@ -3528,6 +3548,45 @@ export interface components {
                 from: string | null;
                 to: string;
             }[];
+        };
+        ServiceReleases: {
+            /** @description 服务背后的工作负载（实体键）；认不出时为空串 */
+            workload: string;
+            /** @description 发布前后各比多长（分钟） */
+            sideMinutes: number;
+            releases: components["schemas"]["ServiceRelease"][];
+        };
+        ServiceRelease: {
+            /** Format: date-time */
+            at: string;
+            change: components["schemas"]["ChangeItem"];
+            /** @description 前后对比；只比最新的 10 次，更早的为 null */
+            compare: components["schemas"]["ReleaseCompare"] | null;
+        };
+        ReleaseCompare: {
+            /**
+             * @description ok / failed（查服务统计失败，两边都不给数）
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            before: components["schemas"]["ReleaseWindow"] | null;
+            after: components["schemas"]["ReleaseWindow"] | null;
+        };
+        ReleaseWindow: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description 发布后还不够 sideMinutes：只算到现在 */
+            partial: boolean;
+            /**
+             * Format: int64
+             * @description 这段时间的请求数；为 0 时其余为 0（没有请求）
+             */
+            requests: number;
+            /** @description 错误率（0–100） */
+            errorPct: number;
+            p95Ms: number;
         };
         ChangeIntPair: {
             /** Format: int64 */
@@ -14962,6 +15021,61 @@ export interface operations {
                 };
             };
             /** @description 链路数据里（含最近 7 天见过的）没有这个服务、也没有同名带选择器的 K8s Service，或这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceReleases: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+                time_range?: components["parameters"]["TraceTimeRange"];
+                /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+                start_time?: components["parameters"]["TraceStartTime"];
+                /** @description 绝对时间窗的终点（RFC 3339） */
+                end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                /** @description 链路数据里的服务名 */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（认不出服务背后的工作负载时 workload 为空串、releases 为空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceReleases"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
             404: {
                 headers: {
                     [name: string]: unknown;
