@@ -56,6 +56,10 @@ func TestInfraSummary(t *testing.T) {
 	if got.Pods.Running != 3 || got.Pods.Capacity != 160 || got.Pods.PerNodeMax != 110 {
 		t.Errorf("Pod 槽位 %+v", got.Pods)
 	}
+	// 资源页签数的是全部 Pod（含已结束的），这里写明在跑之外还有几个
+	if got.Pods.Total != 5 || got.Pods.Finished != 1 || got.Pods.NotRunning != 1 {
+		t.Errorf("共 5 个：在跑 3、已结束 1、没跑起来 1：%+v", got.Pods)
+	}
 	if len(got.Namespaces) != 3 {
 		t.Fatalf("命名空间 %+v", got.Namespaces)
 	}

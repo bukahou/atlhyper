@@ -10107,11 +10107,24 @@ components:
           additionalProperties: false
           required:
           - running
+          - total
+          - finished
+          - notRunning
           - capacity
           - perNodeMax
           properties:
             running:
               type: integer
+              description: 在跑的
+            total:
+              type: integer
+              description: 全部 Pod（与资源页签、Pod 列表同一个数，含已结束的）= running + finished + notRunning
+            finished:
+              type: integer
+              description: 已结束的（Succeeded / Failed，K8s 还没清掉）
+            notRunning:
+              type: integer
+              description: 没结束也没在跑的（Pending 等）
             capacity:
               type: integer
               description: 各节点可分配的 Pod 数之和

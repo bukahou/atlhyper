@@ -24,9 +24,10 @@ export const infraZh = {
     memoryNote: "共 {total}，已申请 {pct}%",
     disk: "磁盘",
     diskNote: "共 {total}",
-    pods: "Pod",
+    pods: "在跑的 Pod",
     podsUnit: "/ {capacity}",
     podsNote: "1 个节点最多 {max} 个",
+    podsOthers: "共 {total} 个，另有 {finished} 个已结束、{other} 个没跑起来",
   },
   nodes: {
     title: "节点",

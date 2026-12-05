@@ -30,7 +30,11 @@ type InfraRequested struct {
 
 // InfraPods Pod 槽位
 type InfraPods struct {
+	// Running 在跑的；Total 全部 Pod（与资源页签、Pod 列表同一个数，含已结束的）= Running + Finished + NotRunning
 	Running    int `json:"running"`
+	Total      int `json:"total"`
+	Finished   int `json:"finished"`   // 已结束的（Succeeded / Failed，K8s 还没清掉）
+	NotRunning int `json:"notRunning"` // 没结束也没在跑的（Pending 等）
 	Capacity   int `json:"capacity"`   // 各节点可分配的 Pod 数之和
 	PerNodeMax int `json:"perNodeMax"` // 单个节点最多能放几个
 }

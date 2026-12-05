@@ -28,7 +28,13 @@ export function InfraStats({ query }: { query: UseQueryResult<InfraSummary> }) {
         unit={d.diskPct === null ? undefined : "%"}
         note={d.capacity.diskBytes > 0 ? fill(s.diskNote, { total: formatBytes(d.capacity.diskBytes, 1) }) : undefined}
       />
-      <Stat label={s.pods} value={d.pods.running} unit={fill(s.podsUnit, { capacity: d.pods.capacity })} note={fill(s.podsNote, { max: d.pods.perNodeMax })} />
+      <Stat
+        label={s.pods}
+        value={d.pods.running}
+        unit={fill(s.podsUnit, { capacity: d.pods.capacity })}
+        // 页签与 Pod 列表数的是全部（含已结束的）：比在跑的多时写明差在哪
+        note={d.pods.total > d.pods.running ? fill(s.podsOthers, { total: d.pods.total, finished: d.pods.finished, other: d.pods.notRunning }) : fill(s.podsNote, { max: d.pods.perNodeMax })}
+      />
     </>
   );
 }

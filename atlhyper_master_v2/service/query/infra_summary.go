@@ -60,13 +60,17 @@ func infraSummary(snap *cluster.ClusterSnapshot) *model.InfraSummary {
 	}
 	byNS := map[string]*nsAcc{}
 	var reqCPU, reqMem int64
+	out.Pods.Total = len(snap.Pods)
 	for i := range snap.Pods {
 		p := &snap.Pods[i]
 		if p.IsFinished() {
+			out.Pods.Finished++
 			continue
 		}
 		if p.IsRunning() {
 			out.Pods.Running++
+		} else {
+			out.Pods.NotRunning++
 		}
 		// 申请量按容器之和计（init 容器只在启动时占用，不算进长期申请）
 		for _, c := range p.Containers {

@@ -82,6 +82,7 @@ export const servicesJa: typeof servicesZh = {
       title: "呼び出し関係",
       callers: "呼び出し元",
       callees: "呼び出し先 · 時間の内訳",
+      calleesNote: "各項目は、その呼び出し先にかかった時間が処理時間に占める割合です。同時に出した呼び出しは重なるため、合計が 100% を超えることがあります。",
       none: "見当たりません。",
       mapLink: "依存関係図",
     },

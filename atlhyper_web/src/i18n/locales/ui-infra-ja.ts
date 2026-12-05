@@ -25,9 +25,10 @@ export const infraJa: typeof infraZh = {
     memoryNote: "全 {total}、要求済み {pct}%",
     disk: "ディスク",
     diskNote: "全 {total}",
-    pods: "Pod",
+    pods: "動いている Pod",
     podsUnit: "/ {capacity}",
     podsNote: "1 ノードあたり最大 {max} 個",
+    podsOthers: "全 {total} 個。ほかに終了済み {finished} 個、起動していない {other} 個",
   },
   nodes: {
     title: "ノード",

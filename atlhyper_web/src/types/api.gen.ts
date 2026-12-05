@@ -4631,7 +4631,14 @@ export interface components {
                 memoryPct: number;
             };
             pods: {
+                /** @description 在跑的 */
                 running: number;
+                /** @description 全部 Pod（与资源页签、Pod 列表同一个数，含已结束的）= running + finished + notRunning */
+                total: number;
+                /** @description 已结束的（Succeeded / Failed，K8s 还没清掉） */
+                finished: number;
+                /** @description 没结束也没在跑的（Pending 等） */
+                notRunning: number;
                 /** @description 各节点可分配的 Pod 数之和 */
                 capacity: number;
                 /** @description 单个节点最多能放几个 */
