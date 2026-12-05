@@ -264,7 +264,7 @@ export const uiZh = {
         "pod.cpu_limit_pct": "CPU 占上限的比例",
         "node.cpu": "CPU",
         "node.memory": "内存",
-        "node.disk": "磁盘",
+        "node.disk": "磁盘（所有分区里最满的）",
         "node.temperature": "温度",
         "pvc.usage_pct": "用量占容量的比例",
         "probe.consecutive_failures": "从外面连续失败次数",

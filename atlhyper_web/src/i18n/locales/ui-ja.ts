@@ -262,7 +262,7 @@ export const uiJa: UiTranslations = {
         "pod.cpu_limit_pct": "CPU（上限比）",
         "node.cpu": "CPU",
         "node.memory": "メモリ",
-        "node.disk": "ディスク",
+        "node.disk": "ディスク（最も使用率の高いパーティション）",
         "node.temperature": "温度",
         "pvc.usage_pct": "容量に対する使用率",
         "probe.consecutive_failures": "外部からの連続失敗回数",

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 容量预测图：每天的最大用量（实线）+ 照现在的涨法往后推（虚线）+ 80% 可能的范围（阴影）+ 满线与告警线 + 今天。
+ * 容量预测图：每天的最大用量（实线）+ 照现在的涨法往后推（虚线）+ 80% 可能的范围（阴影）+ 满线（fullLine，默认 100%）与告警线 + 今天。
  * 悬停显示那一天的值（往后推的还显示范围）。文字由调用方给（本组件不碰文案）。
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -24,7 +24,7 @@ export interface ForecastChartText {
 const md = (day: string) => day.slice(5);
 const pct = (v: number) => `${Math.round(v)}%`;
 
-export function ForecastChart({ history, projection, alertLine, text, empty }: { history: ForecastDay[]; projection: ForecastProjectionDay[]; alertLine: number | null; text: ForecastChartText; empty: ReactNode }) {
+export function ForecastChart({ history, projection, alertLine, fullLine = 100, text, empty }: { history: ForecastDay[]; projection: ForecastProjectionDay[]; alertLine: number | null; fullLine?: number; text: ForecastChartText; empty: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -35,7 +35,7 @@ export function ForecastChart({ history, projection, alertLine, text, empty }: {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const g = forecastGeometry(history, projection, alertLine, width, HEIGHT);
+  const g = forecastGeometry(history, projection, alertLine, width, HEIGHT, fullLine);
   const h = hover !== null && g ? g.points[hover] : null;
   const tagW = text.fullAt ? text.fullAt.length * 7 + 18 : 0;
 
@@ -90,9 +90,9 @@ export function ForecastChart({ history, projection, alertLine, text, empty }: {
               <b>{h.day}</b>
               <span>
                 {h.past ? text.actual : text.projected}
-                <em>{h.value >= 100 ? text.filled : pct(h.value)}</em>
+                <em>{h.value >= fullLine ? text.filled : pct(h.value)}</em>
               </span>
-              {!h.past && h.value < 100 && h.low !== undefined && h.high !== undefined && <span>{text.range(h.low, h.high)}</span>}
+              {!h.past && h.value < fullLine && h.low !== undefined && h.high !== undefined && <span>{text.range(h.low, h.high)}</span>}
             </div>
           )}
         </>

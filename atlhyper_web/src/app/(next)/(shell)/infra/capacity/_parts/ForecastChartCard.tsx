@@ -105,9 +105,10 @@ export function ForecastChartCard({
           history={detail.history}
           projection={detail.projection}
           alertLine={detail.alertLine}
+          fullLine={item.fullPct}
           empty={c.empty}
           text={{
-            full: c.full,
+            full: item.fullPct < 100 ? fill(c.fullPct, { pct: item.fullPct }) : c.full,
             alert: fill(c.alert, { pct: detail.alertLine }),
             today: c.today,
             actual: c.actual,
