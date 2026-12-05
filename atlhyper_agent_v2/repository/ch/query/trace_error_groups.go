@@ -88,7 +88,8 @@ func errorGroupsSQL(where string) string {
 		       any(` + serviceNamespaceExpr("") + `) AS ns,
 		       count() AS n, uniqExact(TraceId) AS traces,
 		       min(Timestamp) AS first_at, max(Timestamp) AS last_at,
-		       toInt32OrZero(topKIf(1)(` + httpStatusExpr() + `, ` + httpStatusExpr() + ` != '')[1]) AS status
+		       toInt32OrZero(topKIf(1)(` + httpStatusExpr() + `, ` + httpStatusExpr() + ` != '')[1]) AS status,
+		       anyIf(` + spanAttrExpr(apm.AttrHTTPMethod) + `, ` + spanAttrExpr(apm.AttrHTTPMethod) + ` != '') AS method
 		FROM otel_traces
 		WHERE ` + where + `
 		GROUP BY ` + errorGroupByCol + `
@@ -261,7 +262,7 @@ func (r *traceRepository) scanErrorGroups(ctx context.Context, where string, arg
 		var g apm.ErrorGroupStat
 		var n, traces uint64
 		var status int32
-		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status); err != nil {
+		if err := rows.Scan(&g.Service, &g.ErrorType, &g.Operation, &g.Peer, &g.Namespace, &n, &traces, &g.FirstAt, &g.LastAt, &status, &g.Method); err != nil {
 			skips.add(err)
 			continue
 		}

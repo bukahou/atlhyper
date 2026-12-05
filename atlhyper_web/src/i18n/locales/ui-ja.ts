@@ -201,6 +201,7 @@ export const uiJa: UiTranslations = {
       ingress: "入口ドメイン",
       incident: "インシデント · {state}",
       error: "エラー · {service} · {operation}",
+      errorCall: "エラー · {service} · 外部呼び出し（パスはログイン後に表示）",
     },
   },
   notify: {

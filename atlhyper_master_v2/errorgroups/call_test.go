@@ -32,7 +32,7 @@ func TestFingerprint_Peer(t *testing.T) {
 }
 
 func callStat(k apm.ErrorGroupKey, n int64, at time.Time) apm.ErrorGroupStat {
-	return apm.ErrorGroupStat{ErrorGroupKey: k, Namespace: "shop", Count: n, Traces: n, FirstAt: at, LastAt: at, StatusCode: 404,
+	return apm.ErrorGroupStat{ErrorGroupKey: k, Namespace: "shop", Count: n, Traces: n, FirstAt: at, LastAt: at, StatusCode: 404, Method: "POST",
 		Samples: []apm.ErrorSample{{TraceID: "t1", SpanID: "s1", Timestamp: at, StatusCode: 404, RootService: "gateway", RootOperation: "GET /api/tracks/{id}"}}}
 }
 
@@ -59,8 +59,19 @@ func TestList_CallGroups_PeerOnlyForContentReaders(t *testing.T) {
 		if call == nil || own == nil {
 			t.Fatalf("两种都要在：%+v", l.Items)
 		}
-		if !call.Call || call.StatusCode != 404 || call.Operation != keyCallMedia.Operation {
-			t.Errorf("调用那一种：call=%v status=%d op=%q", call.Call, call.StatusCode, call.Operation)
+		if !call.Call || call.StatusCode != 404 || call.Method != "POST" {
+			t.Errorf("调用那一种：call=%v status=%d method=%q", call.Call, call.StatusCode, call.Method)
+		}
+		// 被调的路径是内容级：0 级隐去、只留方法；有 traces.read 的同一请求拿得到（阳性对照）
+		wantOp := ""
+		if canRead {
+			wantOp = keyCallMedia.Operation
+		}
+		if call.Operation != wantOp || call.OperationHidden == canRead {
+			t.Errorf("traces.read=%v：operation=%q hidden=%v", canRead, call.Operation, call.OperationHidden)
+		}
+		if own.Operation != keyTimeout.Operation || own.OperationHidden {
+			t.Errorf("收请求那一种的操作名照给：%+v", own)
 		}
 		if call.Fingerprint != Fingerprint(keyCallMedia) {
 			t.Errorf("指纹要带对端：%s", call.Fingerprint)
@@ -103,5 +114,31 @@ func TestDetail_CallGroup_KeyAndSamples(t *testing.T) {
 	sm := d.Samples[0]
 	if sm.RootOperation != "GET /api/tracks/{id}" || sm.RootService != "gateway" || sm.StatusCode != 404 || sm.Peer != keyCallMedia.Peer {
 		t.Errorf("样例写出根请求、被调方与状态码：%+v", sm)
+	}
+}
+
+// 错误详情：0 级同样隐去被调的路径与对端
+func TestDetail_CallGroup_HiddenForVisitors(t *testing.T) {
+	now := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+		return apm.ErrorGroupsResult{Groups: []apm.ErrorGroupStat{callStat(keyCallMedia, 5, now.Add(-10*time.Minute))}, ServiceRequests: map[string]int64{}}
+	}}
+	s, _ := newTestService(t, agent, now)
+	ctx := context.Background()
+	if _, err := s.refreshSegment(ctx, "c1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, canRead := range []bool{false, true} {
+		d, err := s.Detail(ctx, DetailQuery{ClusterID: "c1", Fingerprint: Fingerprint(keyCallMedia), From: now.Add(-time.Hour), To: now, CanReadContent: canRead})
+		if err != nil {
+			t.Fatal(err)
+		}
+		g := d.Group
+		if canRead && (g.Operation != keyCallMedia.Operation || g.Peer != keyCallMedia.Peer || g.OperationHidden || g.PeerHidden) {
+			t.Errorf("有 traces.read：%+v", g)
+		}
+		if !canRead && (g.Operation != "" || g.Peer != "" || !g.OperationHidden || !g.PeerHidden || g.Method != "POST" || g.StatusCode != 404 || len(d.Samples) != 0) {
+			t.Errorf("0 级：%+v samples=%d", g, len(d.Samples))
+		}
 	}
 }

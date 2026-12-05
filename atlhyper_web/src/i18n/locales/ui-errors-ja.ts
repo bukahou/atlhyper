@@ -46,10 +46,12 @@ export const errorsJa: typeof errorsZh = {
     emptyState: "この期間、この状態のエラーはありません。",
     call: "{peer} の呼び出し：{operation}",
     callHidden: "外部呼び出し：{operation}",
+    callPathHidden: "外部呼び出し（{method}、パスはログイン後に表示）",
+    callPathHiddenNoMethod: "外部呼び出し（パスはログイン後に表示）",
     status: "ステータスコード {code}",
     count: "{n} 回",
     affected: "{n} 件 · {pct}%",
-    contentHidden: "ログインするとエラーメッセージの原文と呼び出し先を表示できます。",
+    contentHidden: "ログインするとエラーメッセージの原文、呼び出し先とそのパスを表示できます。",
     truncated: "種類が多すぎるため、回数の多いものだけを集計しています。",
   },
   howSame:

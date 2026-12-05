@@ -20,6 +20,9 @@ export function bucketTimes(from: string, stepSeconds: number, n: number): strin
 export interface ErrorNameParts {
   type: string;
   operation: string;
+  /** 被调的路径对没有 traces.read 的人隐去了（后端给的标记） */
+  operationHidden: boolean;
+  method: string;
   call: boolean;
   peer: string;
   statusCode: number;
@@ -31,13 +34,18 @@ export interface ErrorNameWords {
   call: string;
   /** 同上，对端隐去时：「调用别人：{operation}」 */
   callHidden: string;
+  /** 被调的路径也隐去时：「调用别人（{method}，路径登录后可见）」 */
+  callPathHidden: string;
+  /** 同上，没有方法时 */
+  callPathHiddenNoMethod: string;
   /** 「状态码 {code}」 */
   status: string;
 }
 
-/** 出错的地方：调用别人出的错写成「调用 对端：操作」（对端隐去时不写对端），其余就是操作 */
+/** 出错的地方：调用别人出的错写成「调用 对端：操作」（对端隐去时不写对端，路径也隐去时只写方法），其余就是操作 */
 export function errorWhere(g: ErrorNameParts, w: ErrorNameWords): string {
   if (!g.call) return g.operation;
+  if (g.operationHidden) return g.method ? fill(w.callPathHidden, { method: g.method }) : w.callPathHiddenNoMethod;
   return g.peer ? fill(w.call, { peer: g.peer, operation: g.operation }) : fill(w.callHidden, { operation: g.operation });
 }
 

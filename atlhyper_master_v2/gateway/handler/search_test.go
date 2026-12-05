@@ -15,7 +15,7 @@ type fakeSearch struct {
 	limit int
 }
 
-func (f *fakeSearch) Search(_ context.Context, _ string, text string, limit int) (*model.SearchResult, error) {
+func (f *fakeSearch) Search(_ context.Context, _ string, text string, limit int, _ bool) (*model.SearchResult, error) {
 	f.text, f.limit = text, limit
 	if text == "" {
 		return nil, model.ErrSearchQuery

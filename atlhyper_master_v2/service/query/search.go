@@ -47,7 +47,7 @@ type scoredHit struct {
 }
 
 // Search 见 service.QuerySearch：完全相同 > 前缀 > 包含；同分时出问题的在前，再按种类与名字
-func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit int) (*model.SearchResult, error) {
+func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit int, canReadContent bool) (*model.SearchResult, error) {
 	needle := strings.ToLower(strings.TrimSpace(text))
 	if n := utf8.RuneCountInString(needle); n == 0 || n > model.MaxSearchQuery {
 		return nil, model.ErrSearchQuery
@@ -96,14 +96,23 @@ func (q *SearchQuery) Search(ctx context.Context, clusterID, text string, limit 
 			unavailable = append(unavailable, model.SearchSourceErrors)
 		}
 		for _, g := range groups {
+			// 调用别人出的错，被调的路径对没有 traces.read 的人既不显示、也不参与匹配（model.ErrorCallView）
+			op, _, opHidden, _ := model.ErrorCallView(g.Call, canReadContent, g.Operation, "")
 			label := g.Type
 			if label == "" {
-				label = g.Operation
+				label = op
+			}
+			sub := subtitle("error", "service", g.Service, "operation", op)
+			if opHidden {
+				sub = subtitle(model.SearchSubtitleErrorCall, "service", g.Service)
+				if label == "" {
+					label = g.Service
+				}
 			}
 			h := model.SearchHit{Kind: model.SearchError, Entity: model.SearchEntity{ID: g.Fingerprint, Namespace: g.Namespace, Name: g.Service},
-				Label: label, Subtitle: subtitle("error", "service", g.Service, "operation", g.Operation)}
+				Label: label, Subtitle: sub}
 			add(g.Type, h)
-			add(g.Operation, h)
+			add(op, h)
 			add(g.Service, h)
 		}
 	}

@@ -60,6 +60,8 @@ type ErrorGroupStat struct {
 	LastAt    time.Time `json:"lastAt"`
 	// StatusCode 这一种里最常见的 HTTP 状态码；都没有为 0
 	StatusCode int `json:"statusCode,omitempty"`
+	// Method 出错那一段的 HTTP 方法（没有为空串）：调用别人的段对没有 traces.read 的人隐去路径时，只留方法
+	Method string `json:"method,omitempty"`
 	// Buckets 按 StepSeconds 分桶的次数（从 ErrorGroupsResult.From 起）；不要曲线时为空
 	Buckets []int64       `json:"buckets,omitempty"`
 	Samples []ErrorSample `json:"samples"`

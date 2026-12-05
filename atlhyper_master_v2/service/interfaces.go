@@ -302,8 +302,9 @@ type QueryChanges interface {
 
 // QuerySearch ⌘K 搜索（C7）
 type QuerySearch interface {
-	// Search 在集群快照与最近的事件里找对象（model.ErrSearchQuery：搜索词为空或太长）
-	Search(ctx context.Context, clusterID, text string, limit int) (*model.SearchResult, error)
+	// Search 在集群快照与最近的事件里找对象（model.ErrSearchQuery：搜索词为空或太长）。
+	// canReadContent = 调用者有 traces.read：调用别人出的错按被调的路径也能搜到、结果里写出路径（model.ErrorCallView）
+	Search(ctx context.Context, clusterID, text string, limit int, canReadContent bool) (*model.SearchResult, error)
 }
 
 // QueryResourceDetail 资源抽屉：单个对象的详情。对象不在快照里（或还没有快照）时返回 (nil, nil)

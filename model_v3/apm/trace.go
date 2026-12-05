@@ -227,13 +227,13 @@ type ServiceWorkload struct {
 }
 
 // ============================================================
-// OperationStats — 操作级聚合统计（GROUP BY ServiceName, SpanName）
+// OperationStats — 操作级聚合统计（按服务与操作名，操作名规则见 OperationOf）
 // ============================================================
 
 // OperationStats 操作级聚合统计（Kibana 模式：后端 GROUP BY，前端直接展示）
 type OperationStats struct {
 	ServiceName   string  `json:"serviceName"`
-	OperationName string  `json:"operationName"` // SpanName
+	OperationName string  `json:"operationName"` // 操作名（OperationOf）
 	SpanCount     int64   `json:"spanCount"`
 	ErrorCount    int64   `json:"errorCount"`
 	SuccessRate   float64 `json:"successRate"` // 0-1

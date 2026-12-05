@@ -11,9 +11,9 @@ describe("错误页的展示映射", () => {
   });
 });
 
-const words = { call: "调用 {peer}：{operation}", callHidden: "调用别人：{operation}", status: "状态码 {code}" };
-const own = { type: "", operation: "GET /api/tracks/{id}", call: false, peer: "", statusCode: 500 };
-const call = { type: "", operation: "POST /media.v1.AlbumService/GetByID", call: true, peer: "media.shop.svc", statusCode: 404 };
+const words = { call: "调用 {peer}：{operation}", callHidden: "调用别人：{operation}", callPathHidden: "调用别人（{method}，路径登录后可见）", callPathHiddenNoMethod: "调用别人（路径登录后可见）", status: "状态码 {code}" };
+const own = { type: "", operation: "GET /api/tracks/{id}", operationHidden: false, method: "GET", call: false, peer: "", statusCode: 500 };
+const call = { type: "", operation: "POST /media.v1.AlbumService/GetByID", operationHidden: false, method: "POST", call: true, peer: "media.shop.svc", statusCode: 404 };
 
 describe("一种错误的名字", () => {
   it("没有类型时标题是出错的地方，不写「未标类型」", () => {
@@ -21,6 +21,12 @@ describe("一种错误的名字", () => {
     expect(errorTitle(call, words)).toBe("调用 media.shop.svc：POST /media.v1.AlbumService/GetByID");
     expect(errorTitle({ ...call, peer: "" }, words)).toBe("调用别人：POST /media.v1.AlbumService/GetByID");
     expect(errorTitle({ ...call, type: "TimeoutError" }, words)).toBe("TimeoutError");
+  });
+  it("被调的路径隐去时只写方法", () => {
+    const hidden = { ...call, operation: "", operationHidden: true, peer: "" };
+    expect(errorTitle(hidden, words)).toBe("调用别人（POST，路径登录后可见）");
+    expect(errorTitle({ ...hidden, method: "" }, words)).toBe("调用别人（路径登录后可见）");
+    expect(errorSubline(hidden, words)).toBe("状态码 404");
   });
   it("下面那一行：类型做标题时补出错的地方，再接状态码与信息", () => {
     expect(errorSubline(call, words, "not found")).toBe("状态码 404 · not found");

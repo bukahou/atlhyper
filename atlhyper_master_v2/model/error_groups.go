@@ -68,6 +68,10 @@ type ErrorGroupItem struct {
 	Operation string `json:"operation"`
 	// Call 出错的是调用别人的那一段（标题写成「调用 对端：操作」）
 	Call bool `json:"call"`
+	// OperationHidden 调用别人的那一段，被调的路径是内容级：没有 traces.read 时 Operation 置空、只留 Method（ErrorCallView）
+	OperationHidden bool `json:"operationHidden"`
+	// Method 出错那一段的 HTTP 方法；没有为空串
+	Method string `json:"method"`
 	// Peer 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串
 	Peer string `json:"peer"`
 	// PeerHidden 有对端、但没有 traces.read 所以隐去了
@@ -275,4 +279,15 @@ type ErrorGroupBrief struct {
 	Namespace   string
 	Type        string
 	Operation   string
+	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
+}
+
+// ErrorCallView 一种错误给调用者看的「出错的操作」与「调的是谁」。调用别人出的错，被调的路径（操作名）与对端
+// 来自链路段的属性，属内容级（外部接口的路径里可能带令牌、设备标识、存储键）：没有 traces.read 时都隐去，
+// 只留「是调用」这件事（与方法、状态码）。错误列表、错误详情、⌘K 搜索都经这一处
+func ErrorCallView(call, canReadContent bool, operation, peer string) (op, pr string, opHidden, peerHidden bool) {
+	if !call || canReadContent {
+		return operation, peer, false, false
+	}
+	return "", "", true, peer != ""
 }

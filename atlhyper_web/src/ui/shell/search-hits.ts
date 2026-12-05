@@ -15,6 +15,8 @@ export interface SearchCopy {
   ingress: string;
   incident: string;
   error: string;
+  /** 调用别人出的错、没有 traces.read：不带被调的路径 */
+  errorCall: string;
 }
 
 const ICON: Record<SearchHit["kind"], IconName> = { service: "svc", pod: "chip", node: "server", workload: "graph", ingress: "globe", incident: "alert", error: "err" };

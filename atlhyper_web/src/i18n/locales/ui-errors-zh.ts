@@ -44,10 +44,12 @@ export const errorsZh = {
     emptyState: "这段时间没有这种状态的错误。",
     call: "调用 {peer}：{operation}",
     callHidden: "调用别人：{operation}",
+    callPathHidden: "调用别人（{method}，路径登录后可见）",
+    callPathHiddenNoMethod: "调用别人（路径登录后可见）",
     status: "状态码 {code}",
     count: "{n} 次",
     affected: "{n} 条 · {pct}%",
-    contentHidden: "登录后能看到错误信息原文与调的是谁。",
+    contentHidden: "登录后能看到错误信息原文、调的是谁与被调的路径。",
     truncated: "种类太多，只算了次数最多的那些。",
   },
   howSame:
