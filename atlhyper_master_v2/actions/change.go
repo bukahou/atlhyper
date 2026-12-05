@@ -51,14 +51,19 @@ func beforeOf(snap *cluster.ClusterSnapshot, c model.PlanChange) *model.PlanChan
 }
 
 // reversibility 这个改动对这个对象现在能不能改回去，不能时给原因（model.PlanIrreversible*）。
-// 与批准时记原值（beforeOf）同一个判断：批准前弹窗说的与批准后实际的一致
+// 与批准时记原值（beforeOf）同一个判断：批准前弹窗说的与批准后实际的一致。
+// 对象或容器不在快照的列表里时，「批准时会不会拦下」按批准时同一个 TargetInSnapshot 的结果分：
+// 核对了且不在 → target_missing（批准拦下）；核对不了（这一类这一轮没采到、还没有快照）→ target_unverified（照样执行）
 func reversibility(snap *cluster.ClusterSnapshot, c model.PlanChange) (bool, string) {
 	if !c.Reversible() {
 		return false, model.PlanIrreversibleRestart
 	}
 	w := findWorkload(snap, c.Target.Kind, c.Target.Namespace, c.Target.Name)
 	if w == nil || (c.Kind != model.ChangeScale && w.container(c.Container) == nil) {
-		return false, model.PlanIrreversibleTargetMissing
+		if TargetInSnapshot(snap, c).Missing() {
+			return false, model.PlanIrreversibleTargetMissing
+		}
+		return false, model.PlanIrreversibleTargetUnverified
 	}
 	if beforeOf(snap, c) == nil {
 		return false, model.PlanIrreversibleUnset

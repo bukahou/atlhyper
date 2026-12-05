@@ -187,6 +187,7 @@ export const incidentsZh = {
       restart: "重启做了就做了，改不回去；没达标只会记下失败。",
       unset_before: "这次改的项里有原来没设值的，改回去没法把它删掉；没达标只会记下失败，不会自动改回。",
       target_missing: "快照里找不到这个对象或容器：批准时会再核对一次，还找不到就不执行，方案留在待批准。",
+      target_unverified: "这一轮没采到这一类对象，核对不了：批准后会照样执行，没达标不会自动改回。",
       read_only: "只读，不改任何东西，用不着改回。",
     } as Record<string, string>,
     approvedBy: "{who} 于 {time} 批准",

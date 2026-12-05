@@ -30,6 +30,18 @@ const STEP_CODES: Record<StepCode, boolean> = {
 };
 export const PLAN_STEP_CODES = (Object.keys(STEP_CODES) as StepCode[]).filter((c) => STEP_CODES[c]);
 
+type IrreversibleReason = Exclude<ActionPlan["irreversibleReason"], "">;
+
+// 规格里改不回去的全部原因：漏了一个编译不过，测试再核对每一种都有中日文
+const IRREVERSIBLE_REASONS: Record<IrreversibleReason, true> = {
+  restart: true,
+  unset_before: true,
+  target_missing: true,
+  target_unverified: true,
+  read_only: true,
+};
+export const PLAN_IRREVERSIBLE_REASONS = Object.keys(IRREVERSIBLE_REASONS) as IrreversibleReason[];
+
 /** 批准弹窗里「没达标会怎样」：能改回去说会改回；改不回去按后端给的原因说 */
 export function confirmRevertText(p: ActionPlan, s: (typeof incidentsZh)["plans"]): string {
   if (p.reversible) return s.confirmRevert;
