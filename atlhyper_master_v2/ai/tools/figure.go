@@ -257,7 +257,7 @@ func traceDetail(ctx context.Context, d Deps, clusterID, traceID string) (*apm.T
 		return nil, fmt.Errorf("解析链路 %s: %w", traceID, err)
 	}
 	if len(detail.Spans) == 0 {
-		return nil, fmt.Errorf("没有找到链路 %s", traceID)
+		return nil, fmt.Errorf("%w：没有找到链路 %s", toolkit.ErrNotFound, traceID)
 	}
 	detail.DropGenAIEventContent() // 图会给提问的人看（ai.chat），不带提示词与回答
 	return &detail, nil

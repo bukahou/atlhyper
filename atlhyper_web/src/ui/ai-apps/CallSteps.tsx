@@ -18,6 +18,11 @@ export function stepLabel(step: GenAIStep, t: ReturnType<typeof useGenAIText>): 
     case "chat":
       return fill(c.steps.round, { n: step.round, model: step.model || "—" });
   }
+  // 工具那一步失败时把原因写在这一步上（退回给模型的也写，标明是退回）
+  if (step.kind === "tool" && step.failed) {
+    const why = c.toolError[step.errorType] ?? (step.errorType || t.reason(step.reason || "other"));
+    return `${step.name} · ${step.returned ? `${c.selected.returned}：${why}` : why}`;
+  }
   return step.name;
 }
 
@@ -48,7 +53,7 @@ export function StepsCard({ call, selected, onSelect }: { call: GenAICall; selec
       </div>
       <div className="wf wfull" role="list">
         {call.steps.map((s) => {
-          const cls = [s.kind === "chat" ? "llm" : "", s.failed ? "slow" : "", s.spanId === selected ? "sel" : ""].filter(Boolean).join(" ");
+          const cls = [s.kind === "chat" ? "llm" : "", s.failed && !s.returned ? "slow" : "", s.spanId === selected ? "sel" : ""].filter(Boolean).join(" ");
           return (
             <div key={s.spanId} role="listitem" className={cls} onClick={() => onSelect(s.spanId)} style={{ cursor: "pointer" }} title={stepLabel(s, text)}>
               <span style={{ paddingLeft: s.depth * 14 }}>{stepLabel(s, text)}</span>

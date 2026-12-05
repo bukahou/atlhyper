@@ -5825,8 +5825,15 @@ export interface components {
             tokensPerCall: number;
             /** Format: double */
             p95Ms: number;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description 最终没完成的调用占几成（中途工具失败、模型改了再来而最终完成的不算）
+             */
             errorPct: number;
+            /** @description 工具没执行、把原因退回给模型改了再来的次数（设计里的一步，不算进出错率） */
+            toolReturned: number;
+            /** @description 工具真的出错的次数（不算进出错率；标在调用详情的那一步上） */
+            toolErrors: number;
             reasons: components["schemas"]["GenAIReasonCount"][];
             last: components["schemas"]["GenAICallRef"];
         };
@@ -5912,6 +5919,10 @@ export interface components {
             finishReason: string;
             failed: boolean;
             reason: string;
+            /** @description 这一步失败时段上的 error.type（低基数的枚举，如 invalid_params、not_found、tool_error、timeout）；没失败为空串 */
+            errorType: string;
+            /** @description 工具那一步没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了） */
+            returned: boolean;
         };
         GenAIRoundTokens: {
             round: number;
@@ -5961,6 +5972,10 @@ export interface components {
             models: string[];
             failed: boolean;
             reason: string;
+            /** @description 工具退回给模型的次数 */
+            toolReturned: number;
+            /** @description 工具真的出错的次数 */
+            toolErrors: number;
             steps: components["schemas"]["GenAIStep"][];
             perRound: components["schemas"]["GenAIRoundTokens"][];
             /** @description 耗时最长的那一轮 */

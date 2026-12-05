@@ -12473,6 +12473,8 @@ components:
       - p95Ms
       - errorPct
       - reasons
+      - toolReturned
+      - toolErrors
       - last
       properties:
         use:
@@ -12500,6 +12502,13 @@ components:
         errorPct:
           type: number
           format: double
+          description: 最终没完成的调用占几成（中途工具失败、模型改了再来而最终完成的不算）
+        toolReturned:
+          type: integer
+          description: 工具没执行、把原因退回给模型改了再来的次数（设计里的一步，不算进出错率）
+        toolErrors:
+          type: integer
+          description: 工具真的出错的次数（不算进出错率；标在调用详情的那一步上）
         reasons:
           type: array
           items:
@@ -12668,6 +12677,8 @@ components:
       - finishReason
       - failed
       - reason
+      - errorType
+      - returned
       properties:
         firstTokenMs:
           type: number
@@ -12707,6 +12718,12 @@ components:
           type: boolean
         reason:
           type: string
+        errorType:
+          type: string
+          description: 这一步失败时段上的 error.type（低基数的枚举，如 invalid_params、not_found、tool_error、timeout）；没失败为空串
+        returned:
+          type: boolean
+          description: 工具那一步没执行、把原因退回给模型改了再来（设计里的一步，不是工具坏了）
     GenAIRoundTokens:
       type: object
       additionalProperties: false
@@ -12771,6 +12788,8 @@ components:
       - models
       - failed
       - reason
+      - toolReturned
+      - toolErrors
       - steps
       - perRound
       - longestRound
@@ -12811,6 +12830,12 @@ components:
           type: boolean
         reason:
           type: string
+        toolReturned:
+          type: integer
+          description: 工具退回给模型的次数
+        toolErrors:
+          type: integer
+          description: 工具真的出错的次数
         steps:
           type: array
           items:

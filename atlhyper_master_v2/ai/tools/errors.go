@@ -77,7 +77,7 @@ func errorsTool(d Deps) *toolkit.Tool {
 				detail, err := d.Errors.Detail(ctx, errorgroups.DetailQuery{ClusterID: clusterID, Fingerprint: p.Fingerprint, From: from, To: to,
 					CanReadContent: content, CanReadLogs: logs})
 				if errors.Is(err, model.ErrErrorGroupNotFound) {
-					return "", fmt.Errorf("%w：没有指纹为 %s 的错误", toolkit.ErrInvalidParams, p.Fingerprint)
+					return "", fmt.Errorf("%w：没有指纹为 %s 的错误", toolkit.ErrNotFound, p.Fingerprint)
 				}
 				if err != nil {
 					return "", fmt.Errorf("读错误详情失败: %w", err)

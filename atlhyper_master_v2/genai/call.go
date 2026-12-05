@@ -100,6 +100,9 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 	}
 	models := map[string]bool{}
 	var errorTypes, finishes []string
+	// 整次的结果（apm.CallFailed）：有 invoke_agent 段时看它，没有时看最后一轮问模型
+	agents, agentsFailed, lastChatFailed := 0, 0, false
+	var lastChatAt time.Time
 	var waiting []interval
 	for _, s := range f.spans {
 		if s.IncidentID != "" && out.IncidentID == "" {
@@ -135,6 +138,9 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 				longest := step
 				out.LongestRound = &longest
 			}
+			if !s.StartedAt.Before(lastChatAt) {
+				lastChatAt, lastChatFailed = s.StartedAt, s.Failed
+			}
 		case model.GenAIStepTool:
 			out.Tools++
 			if s.ToolName != "" {
@@ -142,12 +148,24 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 			}
 		case model.GenAIStepAgent:
 			step.Name = s.Agent
+			agents++
+			if s.Failed {
+				agentsFailed++
+			}
 		}
 		if s.Failed && s.Operation != "" {
-			out.Failed = true
-			errorTypes = append(errorTypes, s.ErrorType)
+			step.ErrorType = s.ErrorType
 			if reasons := callReasons(true, nonEmpty(s.ErrorType), nil); len(reasons) > 0 {
 				step.Reason = reasons[0]
+			}
+			switch {
+			case kind == model.GenAIStepTool && apm.IsToolReturned(s.ErrorType):
+				step.Returned = true
+				out.ToolReturned++
+			case kind == model.GenAIStepTool:
+				out.ToolErrors++
+			default:
+				errorTypes = append(errorTypes, s.ErrorType) // 工具的失败标在那一步上，不当成整次的出错原因
 			}
 		}
 		if len(out.Steps) < maxSteps {
@@ -156,6 +174,7 @@ func BuildCall(cs *apm.GenAICallSpans, spanID string, history []apm.GenAICallRow
 			out.StepsTruncated = true
 		}
 	}
+	out.Failed = apm.CallFailed(agents, agentsFailed, lastChatFailed)
 	out.WaitingModelMs = math.Round(float64(coveredDuration(waiting)) / float64(time.Millisecond))
 	out.Models = sortedKeys(models)
 	if reasons := callReasons(out.Failed, nonEmptyAll(errorTypes), finishes); len(reasons) > 0 {

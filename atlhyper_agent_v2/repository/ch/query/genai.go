@@ -98,9 +98,13 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		       countIf(op = '%[3]s') AS tools,
 		       %[4]s AS tin, %[5]s AS tout, %[6]s AS tcr, %[7]s AS tcc, %[8]s AS trs,
 		       groupUniqArrayIf(model, %[2]s AND model != '') AS models,
-		       groupUniqArrayIf(errType, StatusCode = '%[9]s' AND op != '' AND errType != '') AS errorTypes,
+		       groupUniqArrayIf(errType, StatusCode = '%[9]s' AND op != '' AND op != '%[3]s' AND errType != '') AS errorTypes,
 		       groupArrayIf(finish, %[2]s AND finish != '') AS finishRaw,
-		       countIf(StatusCode = '%[9]s' AND op != '') AS failedSpans
+		       countIf(op = '%[1]s') AS agents,
+		       countIf(op = '%[1]s' AND StatusCode = '%[9]s') AS agentsFailed,
+		       argMaxIf(StatusCode, Timestamp, %[2]s) AS lastInferStatus,
+		       countIf(op = '%[3]s' AND StatusCode = '%[9]s' AND errType IN (%[19]s)) AS toolReturned,
+		       countIf(op = '%[3]s' AND StatusCode = '%[9]s' AND errType NOT IN (%[19]s)) AS toolErrors
 		FROM (
 			SELECT TraceId, ServiceName, SpanId, SpanName, Timestamp, Duration, StatusCode, SpanAttributes,
 			       %[10]s AS op, %[11]s AS agent, %[12]s AS model, %[13]s AS errType, %[14]s AS finish,
@@ -121,9 +125,19 @@ func buildGenAICallsQuery(opts repository.GenAIQueryOptions) (string, []any) {
 		serviceNamespaceExpr(""),
 		strings.Join(inner, " AND "), strings.Join(outer, " AND "),
 		strings.Join(having, " AND "),
+		toolReturnedSQL(),
 	)
 	args := append(append(innerArgs, outerArgs...), havingArgs...)
 	return q, args
+}
+
+// toolReturnedSQL 退回给模型的那几种工具失败（apm.ToolReturnedErrorTypes）的 SQL 列表
+func toolReturnedSQL() string {
+	quoted := make([]string, len(apm.ToolReturnedErrorTypes))
+	for i, t := range apm.ToolReturnedErrorTypes {
+		quoted[i] = sqlString(t)
+	}
+	return strings.Join(quoted, ", ")
 }
 
 // genaiUseHaving 按链路聚合之后的条件：同一条链路里问过模型；给了时只要这个命名空间、这种用途（与 Master 认用途的规则一致）
@@ -156,15 +170,18 @@ func (r *genaiRepository) ListCalls(ctx context.Context, opts repository.GenAIQu
 	out := &apm.GenAICallList{Calls: []apm.GenAICallRow{}}
 	for rows.Next() {
 		var c apm.GenAICallRow
-		var rounds, tools, failed uint64
+		var rounds, tools, agents, agentsFailed, toolReturned, toolErrors uint64
+		var lastInferStatus string
 		var finishRaw []string
 		if err := rows.Scan(&c.TraceID, &c.Service, &c.Namespace, &c.Agent, &c.EntrySpan, &c.SpanID,
 			&c.StartedAt, &c.DurationMs, &c.WaitingModelMs, &rounds, &tools,
 			&c.Tokens.Input, &c.Tokens.Output, &c.Tokens.CacheRead, &c.Tokens.CacheCreation, &c.Tokens.Reasoning,
-			&c.Models, &c.ErrorTypes, &finishRaw, &failed); err != nil {
+			&c.Models, &c.ErrorTypes, &finishRaw, &agents, &agentsFailed, &lastInferStatus, &toolReturned, &toolErrors); err != nil {
 			return nil, fmt.Errorf("读大模型调用: %w", err)
 		}
-		c.Rounds, c.Tools, c.Failed = int(rounds), int(tools), failed > 0
+		c.Rounds, c.Tools = int(rounds), int(tools)
+		c.Failed = apm.CallFailed(int(agents), int(agentsFailed), lastInferStatus == apm.StatusCodeError)
+		c.ToolReturned, c.ToolErrors = int(toolReturned), int(toolErrors)
 		c.FinishReasons = parseFinishReasons(finishRaw)
 		sort.Strings(c.Models)
 		sort.Strings(c.ErrorTypes)
