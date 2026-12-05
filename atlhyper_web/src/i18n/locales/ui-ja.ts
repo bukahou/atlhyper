@@ -714,7 +714,7 @@ export const uiJa: UiTranslations = {
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",
       notify_receiver: "通知の送信先", notify_rule: "通知ルール", notify_rule_order: "ルールの順序", notify_rule_match: "ルールの照合テスト",
       notify_silence: "サイレンス", notify_smtp: "送信設定", notify_policy: "通知ポリシー", notify_test: "テスト送信",
-      github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", slo_target: "SLO 目標", mcp_tool: "MCP ツール", command: "コマンド",
+      github: "GitHub 接続", github_repo_services: "リポジトリに対応するサービス", slo_target: "SLO 目標", mcp_tool: "MCP ツール", ai_tool: "AI ツール", command: "コマンド",
       ai_autonomy: "「AtlHyper にどこまで任せるか」", genai_content: "LLM 呼び出しの内容", notify_detector: "システム組み込みの検知", alert_condition: "アラート条件",
       action_plan: "プラン", incident_owner: "インシデントの担当者", incident_postmortem: "ポストモーテム", error_group: "エラーの種類", probe_target: "「外部からの確認」の設定", profile: "プロファイル",
     },

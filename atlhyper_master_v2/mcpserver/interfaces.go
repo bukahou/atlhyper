@@ -2,13 +2,15 @@
 // 提供给外部的 AI 客户端。
 //
 // 入口有自己的监听端口，与 Web API（gateway）、Agent 入口（agentsdk）并列。
-// 每个请求都要带访问令牌；工具清单按调用者当前的角色等级过滤，调用时再查一遍权限；每次工具调用记审计。
+// 每个请求都要带访问令牌；工具清单按调用者当前的角色等级过滤；调用经 AI 工具底座（ai/toolbase：再查一遍权限、带下发者、
+// 每次调用记审计），入口自己判定的失败（参数不是对象、集群不对）也按同一个审计构造函数记。
 package mcpserver
 
 import (
 	"context"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -38,7 +40,9 @@ type Config struct {
 	Port    int
 	Version string // 报给客户端的服务端版本；不填时取构建信息
 
+	// Tools 工具注册表（列每一级的清单用）；Base 是调工具的唯一门
 	Tools         *toolkit.Registry
+	Base          toolbase.Base
 	Authenticator TokenAuthenticator
 	Clusters      ClusterLister
 	Audit         AuditRecorder

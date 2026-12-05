@@ -26,7 +26,7 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 					Detail: `写成 "64MiB"，不是 K8s 的数量写法；K8s 的写法是 64Mi`}}}}},
 		}}
 	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job}}
-	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1")
+	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 
 	// 别的原因失败：不带退回
 	q.aiopsAI = runningAnalyzer{job: enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeTimeout, StartedAt: job.StartedAt}}
-	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1")
+	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil || got.ReportRejections != 0 || got.RejectedParts == nil || len(got.RejectedParts) != 0 || got.Steps == nil {
 		t.Errorf("超时失败：%+v（%v）", got, err)
 	}

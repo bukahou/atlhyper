@@ -94,7 +94,7 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 	e := NewEnricher(repo, &historyReportRepo{earlier: []*database.AIReport{{ID: 9, Role: "analysis", Findings: earlierFindings}}}, aiSvc)
 	e.SetPlanSource(sandboxPlans())
 	e.SetTimeZone(time.FixedZone("JST", 9*3600))
-	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}); err != nil {
+	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
 		t.Fatal(err)
 	}
 	prompt := aiSvc.req.UserPrompt

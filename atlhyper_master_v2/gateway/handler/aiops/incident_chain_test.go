@@ -27,7 +27,7 @@ type chainStub struct {
 	access model.EvidenceAccess
 }
 
-func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string) (*model.IncidentInvestigation, error) {
+func (s *chainStub) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
 	s.id = id
 	return s.inv, s.err
 }
@@ -123,6 +123,8 @@ func TestInvestigation_Responses(t *testing.T) {
 				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
 		}()}},
 		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62", Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 1, Tool: "query_logs", Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldExpired, Label: "logs", Permission: "logs.read", RetentionDays: 30},
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
 			{Round: 2, Tool: "submit_report", Summary: "执行失败", Changes: []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources"}`}},
 				Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.container", Category: "invalid_value", Detail: "没写"}}}},
 		Model: "m", TokensIn: 1, TokensOut: 1, RequestedBy: "alice", Note: "dd 是故意的", NoteMaxLength: 500,

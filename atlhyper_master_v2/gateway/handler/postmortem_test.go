@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +34,7 @@ func (f *fakePostmortems) Update(_ context.Context, _ string, u model.Postmortem
 	f.upd = u
 	return fullPostmortem(), f.err
 }
-func (f *fakePostmortems) Draft(context.Context, string) (*model.Postmortem, error) {
+func (f *fakePostmortems) Draft(context.Context, string, toolbase.Actor) (*model.Postmortem, error) {
 	return fullPostmortem(), f.err
 }
 func (f *fakePostmortems) Confirm(_ context.Context, _ string, actor string) (*model.Postmortem, error) {

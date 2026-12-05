@@ -35,7 +35,7 @@ func TestFigureTool(t *testing.T) {
 	tool := figureTool(fakeChains{}, fakeSnaps{snap}, Deps{})
 	all := func(string) bool { return true }
 	call := func(args string) (*model.Figure, string, error) {
-		res, err := tool.Call(context.Background(), "c1", all, []byte(args))
+		res, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", all, []byte(args))
 		if err != nil {
 			return nil, "", err
 		}
@@ -66,7 +66,7 @@ func TestFigureTool(t *testing.T) {
 	}
 	// 权限按图的种类：只有 metrics.read 的人看不了故障链
 	onlyMetrics := func(p string) bool { return p == PermMetricsRead }
-	if _, err := tool.Call(context.Background(), "c1", onlyMetrics, []byte(`{"kind":"chain","incident_id":"inc-1"}`)); !errors.Is(err, toolkit.ErrPermissionDenied) {
+	if _, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", onlyMetrics, []byte(`{"kind":"chain","incident_id":"inc-1"}`)); !errors.Is(err, toolkit.ErrPermissionDenied) {
 		t.Errorf("故障链要 aiops.read：%v", err)
 	}
 }
@@ -84,7 +84,7 @@ func TestFigureTool_Trace(t *testing.T) {
 	detail := `{"traceId":"abc123","durationMs":1640,"serviceCount":3,"spanCount":2,"spans":[{"spanId":"s1"},{"spanId":"s2"}]}`
 	tool := figureTool(fakeChains{}, fakeSnaps{}, Deps{Commands: fakeCommands{output: detail}})
 	all := func(string) bool { return true }
-	res, err := tool.Call(context.Background(), "c1", all, []byte(`{"kind":"trace","trace_id":"abc123"}`))
+	res, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", all, []byte(`{"kind":"trace","trace_id":"abc123"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestFigureTool_Trace(t *testing.T) {
 		t.Fatalf("瀑布图：%q %s", fm, raw)
 	}
 	onlyAIOps := func(p string) bool { return p == toolkit.PermAIOpsRead }
-	if _, err := tool.Call(context.Background(), "c1", onlyAIOps, []byte(`{"kind":"trace","trace_id":"abc123"}`)); !errors.Is(err, toolkit.ErrPermissionDenied) {
+	if _, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", onlyAIOps, []byte(`{"kind":"trace","trace_id":"abc123"}`)); !errors.Is(err, toolkit.ErrPermissionDenied) {
 		t.Errorf("瀑布图要 traces.read：%v", err)
 	}
 }
@@ -113,7 +113,7 @@ func TestFigureTool_PodMemoryAndSLOErrorRate(t *testing.T) {
 	tool := figureTool(fakeChains{}, fakeSnaps{snap}, Deps{Pods: pods})
 	all := func(string) bool { return true }
 	series := func(args string, allow toolkit.PermissionCheck) (*model.FigureSeries, error) {
-		res, err := tool.Call(context.Background(), "c1", allow, []byte(args))
+		res, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", allow, []byte(args))
 		if err != nil {
 			return nil, err
 		}
@@ -166,7 +166,7 @@ func TestFigureTool_ConfirmationUsesDisplayNames(t *testing.T) {
 		{`{"kind":"series","metric":"pod.memory","entity_key":"shop/pod/web-1"}`, "内存"},
 	}
 	for _, c := range cases {
-		res, err := tool.Call(context.Background(), "c1", all, []byte(c.args))
+		res, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", all, []byte(c.args))
 		if err != nil {
 			t.Fatalf("%s：%v", c.args, err)
 		}
@@ -175,7 +175,7 @@ func TestFigureTool_ConfirmationUsesDisplayNames(t *testing.T) {
 			t.Errorf("%s 的确认：%q（要写「%s」，不带内部名字）", c.args, msg, c.want)
 		}
 	}
-	_, err := tool.Call(context.Background(), "c1", all, []byte(`{"kind":"series","metric":"node.cpu","entity_key":"_cluster/node/worker-9"}`))
+	_, err := tool.Call(toolkit.WithInvocation(context.Background(), testInvocation()), "c1", all, []byte(`{"kind":"series","metric":"node.cpu","entity_key":"_cluster/node/worker-9"}`))
 	if err == nil || containsMetricName(err.Error()) {
 		t.Errorf("没有数据时的报错也不带内部名字：%v", err)
 	}
@@ -197,7 +197,7 @@ func TestFigureMetrics_NamesAndPermissionsCoverEnum(t *testing.T) {
 		t.Fatal("metric 没有枚举")
 	}
 	for _, m := range metrics {
-		if figureMetricNames[m] == "" || figurePermissions[m] == "" {
+		if figureMetricNames[m] == "" || !figureMetricHasCase(m) {
 			t.Errorf("%s 缺叫法或权限", m)
 		}
 	}
@@ -206,6 +206,16 @@ func TestFigureMetrics_NamesAndPermissionsCoverEnum(t *testing.T) {
 func containsMetricName(s string) bool {
 	for _, m := range []string{"node.memory", "node.cpu", "service.p95", "pod.memory", "slo.error_rate"} {
 		if strings.Contains(s, m) {
+			return true
+		}
+	}
+	return false
+}
+
+// figureMetricHasCase 这种曲线在用法表里有自己的一条（权限与网关同名接口一致）
+func figureMetricHasCase(metric string) bool {
+	for _, c := range figureCases {
+		if c.When["metric"] == metric {
 			return true
 		}
 	}

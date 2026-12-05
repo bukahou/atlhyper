@@ -36,19 +36,19 @@ func TestChatLoop_AgentAndToolSpans(t *testing.T) {
 	reg := toolkit.NewRegistry()
 	type noParams struct{}
 	reg.Register(toolkit.MustDefine(toolkit.Spec[noParams]{
-		Name: "look", Description: "看看",
+		Name: "look", Description: "看看", Sensitivity: toolkit.S0Shape,
 		Handler: func(context.Context, string, noParams) (string, error) { return "ok", nil },
 	}))
 	providers := &usageProviderRepo{}
 	withCache := &llm.Chunk{Type: llm.ChunkDone, Usage: &llm.Usage{InputTokens: 1000, OutputTokens: 40, CacheReadInputTokens: 900, CacheCreationInputTokens: 50, ReasoningOutputTokens: 20}}
 	s := &aiServiceImpl{
-		providerRepo: providers, msgRepo: &memMsgRepo{}, convRepo: memConvRepo{}, tools: reg,
+		providerRepo: providers, msgRepo: &memMsgRepo{}, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
 		newClient: func(llm.Config) (llm.LLMClient, error) {
 			return &scriptedLLM{rounds: [][]*llm.Chunk{{call("c1", "look"), done(10, 5)}, {text("完成"), withCache}}}, nil
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 42, func(string) bool { return true }, nil, out)
+	s.chatLoop(context.Background(), "c1", 42, testCaller(), nil, out)
 	close(out)
 	for range out {
 	}

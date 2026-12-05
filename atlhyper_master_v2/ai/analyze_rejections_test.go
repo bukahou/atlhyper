@@ -25,7 +25,7 @@ func TestRunToolLoop_CountsReportRejections(t *testing.T) {
 		}
 		return "", &toolkit.ParamIssuesError{Issues: []toolkit.ParamIssue{{Field: fmt.Sprintf("proposals[0].change.limits.memory#%d", submits), Category: toolkit.IssueInvalidValue, Section: "change"}}}
 	}
-	out, err := runToolLoop(context.Background(), llmc, exec, loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 4, Finish: &finish,
+	out, err := runToolLoop(context.Background(), llmc, textExec(exec), loopParams{SystemPrompt: "sys", UserPrompt: "u", MaxRounds: 4, Finish: &finish,
 		Tools: []llm.ToolDefinition{{Name: "get_events"}, finish}, MaxToolResult: 1000})
 	if err != nil || out.Finished {
 		t.Fatalf("finished=%v err=%v", out.Finished, err)

@@ -95,6 +95,8 @@ type InvestigationStep struct {
 	// Target 这一步看的是什么对象（命名空间/名字）；没有对象时为空串
 	Target  string `json:"target"`
 	Summary string `json:"summary"`
+	// Withheld 摘要没给出来的原因（凭据档没存、看的人权限不够、过了保留期）；照常给时为 null
+	Withheld *AIToolWithheld `json:"withheld"`
 	// Changes 交报告那一步交上去的改动（各条建议的 change）；别的步为空数组
 	Changes []InvestigationSubmittedChange `json:"changes"`
 	// Rejections 这一步因参数不合格被退回的各处（交报告被退回时）；没退回为空数组

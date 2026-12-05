@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
@@ -37,7 +36,7 @@ func clusterRegistry(runner *recordingRunner) *toolkit.Registry {
 func allowAll(string) bool { return true }
 
 func call(reg *toolkit.Registry, allow toolkit.PermissionCheck, params string) (string, error) {
-	return reg.Execute(context.Background(), "c1", allow, &llm.ToolCall{Name: "query_cluster", Params: params})
+	return execTool(context.Background(), reg, "c1", allow, "query_cluster", params)
 }
 
 // query_cluster 用允许名单：动作与资源类型都在 schema 的枚举里，服务端按同一份 schema 拦下名单外的
@@ -133,7 +132,8 @@ func TestRegister_OptionalToolsAndDefinitions(t *testing.T) {
 
 	all := toolkit.NewRegistry()
 	all.Register(catalog()...)
-	for _, def := range all.Definitions(allowAll) {
+	for _, tool := range all.Tools() {
+		def := tool.Definition()
 		var schema map[string]any
 		if err := json.Unmarshal(def.Parameters, &schema); err != nil || schema["type"] != "object" {
 			t.Errorf("%s 的参数 schema 不合法: %s", def.Name, def.Parameters)
@@ -144,16 +144,16 @@ func TestRegister_OptionalToolsAndDefinitions(t *testing.T) {
 	}
 }
 
-// 调查与复盘起草（只读视图）里没有会再调大模型、写报告的 analyze_incident；其余工具都在
-func TestCatalog_ReadOnlyViewForAnalysis(t *testing.T) {
-	reg := toolkit.NewRegistry()
-	reg.Register(catalog()...)
-	view := reg.ReadOnly().Names()
-	if slices.Contains(view, "analyze_incident") {
-		t.Error("只读视图里不该有 analyze_incident")
+// 调查与复盘起草只给只读工具：会再调大模型、写报告的只有 analyze_incident 一个，其余都是只读
+func TestCatalog_OnlyAnalyzeIncidentWrites(t *testing.T) {
+	var writes []string
+	for _, tool := range catalog() {
+		if tool.Effect() != toolkit.EffectRead {
+			writes = append(writes, tool.Name())
+		}
 	}
-	if len(view) != len(reg.Names())-1 || !slices.Contains(view, "query_cluster") || !slices.Contains(view, "get_entity_detail") {
-		t.Errorf("只读视图：%v", view)
+	if !slices.Equal(writes, []string{"analyze_incident"}) {
+		t.Errorf("不是只读的工具：%v", writes)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestQueryTraces_StatusClass(t *testing.T) {
 		reg.Register(tool)
 	}
 	exec := func(params string) error {
-		_, err := reg.Execute(context.Background(), "c1", allowAll, &llm.ToolCall{Name: "query_traces", Params: params})
+		_, err := execTool(context.Background(), reg, "c1", allowAll, "query_traces", params)
 		return err
 	}
 	if err := exec(`{"status_class":"5xx","service":"checkout"}`); err != nil {

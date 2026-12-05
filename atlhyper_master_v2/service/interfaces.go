@@ -86,7 +86,8 @@ type QueryAIOps interface {
 	// GetIncidentChain 一起事件的故障链（没有这起事件返回 model.ErrIncidentNotFound）
 	GetIncidentChain(ctx context.Context, incidentID string, now time.Time) (*model.IncidentChain, error)
 	// GetIncidentInvestigation 事件最近一次调查（正在查 / 结论 / 失败 / 还没查过）
-	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
+	// 各步的结果摘要按 allow（看的人现在的权限）与保留期裁剪；allow 为 nil 时一律裁
+	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
 	// GetLaneEvidence 故障链一环的证据（没有这起事件 model.ErrIncidentNotFound；链里没有这一环 model.ErrLaneNotFound）
 	// access 调用人的权限：有 ai.analyze 时「为什么说是它」优先用调查结论；日志正文、剖析按权限给或锁住
 	GetLaneEvidence(ctx context.Context, incidentID, entityKey string, now time.Time, access model.EvidenceAccess) (*model.LaneEvidence, error)

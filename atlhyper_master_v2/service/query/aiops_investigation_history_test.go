@@ -33,7 +33,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 		{ID: 40, Role: "analysis", Trigger: "manual", CreatedAt: at.Add(-time.Hour), RootCauseAnalysis: "旧的文字结论"},
 	}
 	q := &AIOpsQuery{aiReportRepo: reportsOf{list: list}}
-	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1")
+	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 	// 正在查：谁、带了什么说明来自进行中的状态；以前的几次是全部深度分析
 	job := enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobRunning, StartedAt: at.Add(20 * time.Minute), RequestedBy: "bob", Note: "再看一次"}
 	q.aiopsAI = runningAnalyzer{job: job}
-	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1")
+	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestGetIncidentInvestigation_NoteAndHistory(t *testing.T) {
 
 	// 没查过：空的以前列表、照样给上限
 	q = &AIOpsQuery{}
-	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1"); got.History == nil || len(got.History) != 0 || got.NoteMaxLength != enricher.MaxAnalysisNote {
+	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms); got.History == nil || len(got.History) != 0 || got.NoteMaxLength != enricher.MaxAnalysisNote {
 		t.Errorf("没查过：%+v", got)
 	}
 }

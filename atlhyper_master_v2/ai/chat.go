@@ -4,6 +4,7 @@
 package ai
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/common/truncate"
 	"context"
@@ -52,8 +53,8 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		dbMsgs = dbMsgs[recentTurnsStart(len(dbMsgs), maxHistoryMessages, func(i int) string { return dbMsgs[i].Role }):]
 	}
 
-	// 4. 转换为 LLM 消息格式
-	messages := buildLLMMessages(dbMsgs)
+	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
+	messages := s.replayMessages(dbMsgs, req.Allow, time.Now())
 
 	// 5. 追加用户消息（设备时区只附在发给模型的这一条里，落库的是原话）
 	content := req.Message
@@ -76,20 +77,27 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		log.Warn("持久化用户消息失败", "err", err)
 	}
 
-	// 7. 启动异步 Chat 循环（带全局超时）
+	// 7. 启动异步 Chat 循环（带全局超时）：工具按提问人本人当前的权限执行
+	caller := toolbase.Caller{
+		Actor:   toolbase.UserActor(req.UserID, req.Username, req.Level),
+		Channel: toolbase.ChannelChat,
+		Allow:   req.Allow,
+		Via:     toolbase.ViaConversation(req.ConversationID),
+	}
 	chatCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	ch := make(chan *ChatChunk, 64)
 	go func() {
 		defer close(ch)
 		defer cancel()
-		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, req.Allow, messages, ch)
+		s.chatLoop(chatCtx, req.ClusterID, req.ConversationID, caller, messages, ch)
 	}()
 
 	return ch, nil
 }
 
 // chatLoop 多轮 Tool Calling 循环
-func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, allow PermissionCheck, messages []llm.Message, ch chan<- *ChatChunk) {
+func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID int64, caller toolbase.Caller, messages []llm.Message, ch chan<- *ChatChunk) {
+	allow := caller.Allow
 	startTime := time.Now()
 
 	// 每次 Chat 从 DB 获取最新配置并创建 LLM Client（支持热更新）
@@ -135,7 +143,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 
 	// 系统提示词在整个对话里逐字不变（缓存断点打在它上面）；轮次预算附在每轮最后一条工具结果上
 	systemPrompt := prompts.BuildChatPrompt(MaxToolCallsPerRound)
-	tools := s.tools.Definitions(allow) // 已注册 ∩ 调用者有权限
+	tools := s.toolDefinitions(caller) // 已注册 ∩ 调用者看得见 ∩ 通道放行
 
 	var finalText string      // 最终回答：最后一次调模型的正文（前几轮的正文已随各自的工具调用落库）
 	var totalToolCalls int    // 统计总指令数
@@ -274,21 +282,18 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			tc := toolCalls[i]
 			ch <- &ChatChunk{Type: "tool_call", Round: callRound, CallID: tc.ID, Tool: tc.Name, Params: tc.Params, Target: toolkit.CallTarget(tc.Params)}
 
-			result, err := runTracedTool(ctx, &tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
-				return s.tools.Execute(ctx, clusterID, allow, tc)
-			})
+			res, err := s.invokeTool(ctx, caller, clusterID, &tc)
 			isError := err != nil
+			var result string
+			var stored *toolbase.Stored
 			if isError {
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
 			} else {
-				cited = append(cited, s.tools.RefsOf(&tc)...)
-			}
-			// 带图的结果：图推给前端并随消息存下，模型只拿到那一句
-			var figure json.RawMessage
-			if !isError {
-				if forModel, fig, ok := toolkit.SplitFigure(result); ok {
-					result, figure = forModel, fig
-					ch <- &ChatChunk{Type: "figure", Round: callRound, CallID: tc.ID, Tool: tc.Name, Figure: fig}
+				result = res.ForModel
+				cited = append(cited, res.Refs...)
+				// 带图的结果：图推给前端，模型只拿到那一句；存不存照留存策略
+				if len(res.Figure) > 0 {
+					ch <- &ChatChunk{Type: "figure", Round: callRound, CallID: tc.ID, Tool: tc.Name, Figure: res.Figure}
 				}
 			}
 			ch <- &ChatChunk{
@@ -296,9 +301,14 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 				Content: clipToolResult(result, 4000), IsError: isError,
 			}
 
-			// 落库的是干净的结果；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
+			// 落库的是干净的结果（按留存策略：凭据档只存占位）；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
 			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError}
-			s.persistToolResultMessage(ctx, convID, toolResult, figure)
+			if res != nil {
+				st := res.Stored(time.Now())
+				st.Content = clipToolResult(st.Content, maxToolResult)
+				stored = &st
+			}
+			s.persistToolResultMessage(ctx, convID, toolResult, stored)
 			inRequest := *toolResult
 			if i == len(toolCalls)-1 {
 				inRequest.Content += roundBudgetHint(remaining)
@@ -422,22 +432,14 @@ func (s *aiServiceImpl) accumulateConversationStats(ctx context.Context, convID 
 	}
 }
 
-// persistToolResultMessage 持久化 tool 结果消息
+// persistToolResultMessage 持久化 tool 结果消息（stored 为 nil = 失败或没执行的说明）
 // Anthropic 要求 tool_use 后必须有 tool_result，所以必须保存以便历史加载
-func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, figure json.RawMessage) {
-	// 用 JSON 存储 tool_result 结构；带图时图存在同一行（回放给模型时按 llm.ToolResult 解，图被忽略）
-	trJSON, err := json.Marshal(storedToolResult{ToolResult: toolResult, Figure: figure})
+func (s *aiServiceImpl) persistToolResultMessage(ctx context.Context, convID int64, toolResult *llm.ToolResult, stored *toolbase.Stored) {
+	msg, err := toolMessageRow(convID, *toolResult, stored, time.Now())
 	if err != nil {
 		log.Warn("序列化 tool 结果失败", "err", err)
 		return
 	}
-	msg := &database.AIMessage{
-		ConversationID: convID,
-		Role:           "tool",
-		Content:        string(trJSON), // tool_result JSON
-		CreatedAt:      time.Now(),
-	}
-
 	if err := s.msgRepo.Create(ctx, msg); err != nil {
 		log.Warn("持久化 tool 结果消息失败", "err", err)
 	}
@@ -461,15 +463,6 @@ func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convI
 	if err := s.msgRepo.Create(ctx, msg); err != nil {
 		log.Warn("持久化 assistant(tool_use) 消息失败", "err", err)
 	}
-}
-
-// buildLLMMessages 将 DB 消息转换为 LLM 消息格式
-func buildLLMMessages(dbMsgs []*database.AIMessage) []llm.Message {
-	messages := make([]llm.Message, 0, len(dbMsgs))
-	for _, m := range dbMsgs {
-		messages = append(messages, decodeStoredMessage(m))
-	}
-	return messages
 }
 
 // storedToolResult 库里 tool 消息的形态：工具结果 + 回答里的图（没有图时不写这个键）
@@ -537,4 +530,29 @@ func sendError(ch chan<- *ChatChunk, code string) {
 // clipToolResult 工具结果按字符截断后交给模型
 func clipToolResult(s string, maxLen int) string {
 	return truncate.Runes(s, maxLen, "...(已截断)")
+}
+
+// toolDefinitions 发给模型的工具清单（底座没接上时一个也不给）
+func (s *aiServiceImpl) toolDefinitions(c toolbase.Caller) []llm.ToolDefinition {
+	if s.base == nil {
+		return nil
+	}
+	return s.base.Definitions(c)
+}
+
+// invokeTool 经底座执行一次工具调用（记一段链路）；底座没接上时拒绝
+func (s *aiServiceImpl) invokeTool(ctx context.Context, c toolbase.Caller, clusterID string, tc *llm.ToolCall) (*toolbase.Result, error) {
+	var res *toolbase.Result
+	_, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+		if s.base == nil {
+			return "", fmt.Errorf("%w：工具底座没有接上", toolkit.ErrUnknownTool)
+		}
+		r, err := s.base.Invoke(ctx, c, toolbase.Call{ClusterID: clusterID, CallID: tc.ID, Name: tc.Name, Params: tc.Params})
+		if err != nil {
+			return "", err
+		}
+		res = r
+		return r.ForModel, nil
+	})
+	return res, err
 }

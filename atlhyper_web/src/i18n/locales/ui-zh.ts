@@ -719,7 +719,7 @@ export const uiZh = {
       ai_analysis: " AI 分析", ai_recommendation: " AI 建议", ai_summary: " AI 摘要", ai_report: " AI 报告",
       notify_receiver: "通知接收人", notify_rule: "通知规则", notify_rule_order: "规则顺序", notify_rule_match: "规则试匹配",
       notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
-      github: " GitHub 连接", github_repo_services: "仓库对应的服务", slo_target: " SLO 目标", mcp_tool: " MCP 工具", command: "指令",
+      github: " GitHub 连接", github_repo_services: "仓库对应的服务", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
       ai_autonomy: "「AtlHyper 能做到哪一步」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
       action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", profile: "剖析",
     } satisfies Record<AuditResourceName, string>,

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -153,4 +154,10 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 // redactPlan 按看的人的权限裁掉操作人、AI 写的标题与理由、抓剖析的结论（含函数名）
 func redactPlan(r *http.Request, p *model.ActionPlan) *model.ActionPlan {
 	return p.Redacted(CanSeeOperators(r), CanSeeAIReasoning(r), callerCan(r, middleware.PermProfilesRead))
+}
+
+// RequesterOf 登录主体作为 AI 调用的下发者（审计与指令历史里的「谁」）；没识别出用户时按 AtlHyper 自己记
+func RequesterOf(r *http.Request) toolbase.Actor {
+	p := middleware.GetPrincipal(r.Context())
+	return toolbase.UserActor(p.UserID, p.Username, p.Level)
 }

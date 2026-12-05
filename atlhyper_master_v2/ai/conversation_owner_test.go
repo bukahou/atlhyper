@@ -54,14 +54,14 @@ func newOwnerTestService() (*aiServiceImpl, *fakeConvRepo, *fakeMsgRepo) {
 func TestConversation_OnlyOwnerCanRead(t *testing.T) {
 	s, _, _ := newOwnerTestService()
 
-	msgs, err := s.GetMessages(context.Background(), ownerID, convOfA)
+	msgs, err := s.GetMessages(context.Background(), ownerID, convOfA, allowEverything)
 	if err != nil || len(msgs) != 1 || msgs[0].Content != ownerMsg {
 		t.Fatalf("创建者读自己的会话：msgs=%v err=%v", msgs, err)
 	}
 	for _, c := range []struct {
 		user, conv int64
 	}{{otherID, convOfA}, {ownerID, missing}} {
-		if _, err := s.GetMessages(context.Background(), c.user, c.conv); !errors.Is(err, ErrConversationNotFound) {
+		if _, err := s.GetMessages(context.Background(), c.user, c.conv, allowEverything); !errors.Is(err, ErrConversationNotFound) {
 			t.Errorf("user %d 读会话 %d：err=%v, want ErrConversationNotFound", c.user, c.conv, err)
 		}
 	}
@@ -94,12 +94,12 @@ func TestConversation_OnlyOwnerCanDelete(t *testing.T) {
 // 带图的 tool 消息：回放给模型时只按工具结果解（图被忽略），对外的消息带上图
 func TestStoredFigure(t *testing.T) {
 	content := `{"callId":"c1","name":"show_figure","content":"已放图","isError":false,"figure":{"kind":"series"}}`
-	m := &database.AIMessage{ID: 1, Role: "tool", Content: content}
+	m := &database.AIMessage{ID: 1, Role: "tool", Content: content, Sensitivity: "S0", ViewPermission: "aiops.read"}
 	decoded := decodeStoredMessage(m)
 	if decoded.ToolResult == nil || decoded.ToolResult.Content != "已放图" {
 		t.Fatalf("回放：%+v", decoded.ToolResult)
 	}
-	if msg := toMessage(m); string(msg.Figure) != `{"kind":"series"}` {
+	if msg := testToMessage(m); string(msg.Figure) != `{"kind":"series"}` {
 		t.Errorf("对外消息的图：%s", msg.Figure)
 	}
 	if storedFigure(&database.AIMessage{Role: "tool", Content: `{"callId":"c2","content":"x"}`}) != nil {

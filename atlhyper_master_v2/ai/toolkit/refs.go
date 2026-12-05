@@ -2,8 +2,6 @@ package toolkit
 
 import (
 	"strings"
-
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 )
 
 // Ref 一次工具调用查过的对象：从工具的结构化参数取（⛔ 不解析结果文字）
@@ -36,15 +34,4 @@ func RefOfKind(kind, namespace, name string) (Ref, bool) {
 		return Ref{Kind: k, Name: name}, true
 	}
 	return Ref{}, false
-}
-
-// RefsOf 这次调用查过的对象；工具没声明、参数不合格时为空
-func (r *Registry) RefsOf(call *llm.ToolCall) []Ref {
-	r.mu.RLock()
-	t, ok := r.tools[call.Name]
-	r.mu.RUnlock()
-	if !ok || t.refs == nil {
-		return nil
-	}
-	return t.refs([]byte(call.Params))
 }

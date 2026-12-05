@@ -14,7 +14,7 @@ func TestInvestigationOf(t *testing.T) {
 	structured := &database.AIReport{ID: 7, Role: "analysis", Trigger: "auto", CreatedAt: at, DurationMs: 41000, Model: "m", InputTokens: 10, OutputTokens: 2,
 		Findings:  `{"summary":"s","rootCause":{"statement":"内存不够","entityKey":"data/pod/db-0"},"confirmed":[{"statement":"最早","basis":"早 1 分钟"}],"ruledOut":null,"open":[],"confidence":0.8}`,
 		Proposals: `[{"title":"调到 1Gi","rationale":"估算 800Mi"}]`, InvestigationSteps: steps}
-	x, err := investigationOf(structured)
+	x, err := investigationOf(structured, allSteps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,7 +26,7 @@ func TestInvestigationOf(t *testing.T) {
 	}
 
 	legacy := &database.AIReport{ID: 8, Role: "analysis", CreatedAt: at, Summary: "旧总结", RootCauseAnalysis: "旧根因", Recommendations: `[{"priority":1,"action":"重启","reason":"卡住了","impact":""}]`}
-	y, err := investigationOf(legacy)
+	y, err := investigationOf(legacy, allSteps)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestInvestigationOf(t *testing.T) {
 		t.Errorf("旧的文字报告：%+v", y)
 	}
 
-	if _, err := investigationOf(&database.AIReport{Findings: "{坏的"}); err == nil {
+	if _, err := investigationOf(&database.AIReport{Findings: "{坏的"}, allSteps); err == nil {
 		t.Error("存坏了的结论要报错，不能当没有")
 	}
 }

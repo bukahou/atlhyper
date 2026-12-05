@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -31,14 +32,17 @@ type AIService interface {
 	// GetConversations 获取用户对话列表
 	GetConversations(ctx context.Context, userID int64, limit, offset int) ([]*Conversation, error)
 
-	// GetMessages 获取对话历史消息（只限会话创建者）
-	GetMessages(ctx context.Context, userID, conversationID int64) ([]*Message, error)
+	// GetMessages 获取对话历史消息（只限会话创建者）；工具结果按看的人现在的权限、保留期裁剪（allow 为 nil 一律裁）
+	GetMessages(ctx context.Context, userID, conversationID int64, allow PermissionCheck) ([]*Message, error)
 
 	// DeleteConversation 删除对话及其所有消息
 	DeleteConversation(ctx context.Context, userID, conversationID int64) error
 
 	// Tools 工具注册表：启动时由装配方注册（ai/tools），运行中只读
 	Tools() *toolkit.Registry
+
+	// SetToolBase 调工具的底座（启动时由装配方注入；不注入 = 对话与分析一个工具也不给）
+	SetToolBase(b toolbase.Base)
 
 	// SetRefResolver 回答旁「引用的数据」与「你还可以」的取法（启动时由装配方注入；不注入 = 不出这两块）
 	SetRefResolver(r RefResolver)
@@ -55,6 +59,8 @@ type ChatRequest struct {
 	ConversationID int64  // 对话 ID
 	ClusterID      string // 目标集群
 	UserID         int64  // 用户 ID（只能续聊自己的会话）
+	Username       string // 用户名（审计里的「谁」）
+	Level          int    // 用户现在的等级（审计里的 Role）
 	Message        string // 用户消息（与 Alerts 二选一）
 	// Alerts 告警分析：用户在告警页选中的告警；用户消息由后端按 Language 拼（提示词属于后端）
 	Alerts   []prompts.Alert
@@ -129,14 +135,20 @@ type Message struct {
 	ConversationID int64  `json:"conversationId"`
 	Role           string `json:"role"` // user / assistant / tool
 	// Content user / assistant 的正文；tool 消息为空（结果在 ToolResult）
-	Content    string            `json:"content"`
-	ToolCalls  []MessageToolCall `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
-	ToolResult *llm.ToolResult   `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
+	Content    string             `json:"content"`
+	ToolCalls  []MessageToolCall  `json:"toolCalls,omitempty"`  // assistant 发起的工具调用（一条带调用的 assistant 消息 = 一轮）
+	ToolResult *MessageToolResult `json:"toolResult,omitempty"` // tool 消息：按 callId 对应到调用
 	// Figure tool 消息带的图（show_figure 的结果，当时取的数据，回看时不重新取）
 	Figure json.RawMessage `json:"figure,omitempty"`
 	// Refs 最终回答引用的对象与按钮（回答结束时取的值，回看时不重新取）
 	Refs      *model.ChatRefs `json:"refs,omitempty"`
 	CreatedAt time.Time       `json:"createdAt"`
+}
+
+// MessageToolResult 消息里的一次工具结果：被裁（凭据档没存、权限不够、过了保留期）时内容为空、带原因
+type MessageToolResult struct {
+	llm.ToolResult
+	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
 }
 
 // MessageToolCall 消息里的一次工具调用：模型给的调用，加上它看的对象（界面写「查了哪个对象」）
@@ -162,6 +174,12 @@ type AnalyzeRequest struct {
 
 	// Allow 分析报告读者拥有的权限：工具清单与工具执行都按它过滤；nil = 一律拒绝
 	Allow PermissionCheck
+	// Channel 深度分析或复盘起草（定敏感上限、留存与审计）；不填拒绝执行
+	Channel toolbase.Channel
+	// Actor 替谁做：手动发起的人，自动触发为 AtlHyper 自己（审计、指令的下发者）
+	Actor toolbase.Actor
+	// Via 经由什么（incident:<事件编号>）
+	Via string
 
 	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
 	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response
@@ -194,13 +212,19 @@ type AnalyzeStep struct {
 	ToolCalls []ToolCallRecord `json:"toolCalls"`
 }
 
-// ToolCallRecord Tool 调用记录
+// ToolCallRecord Tool 调用记录（存进报告的调查步骤）
 type ToolCallRecord struct {
-	Tool          string `json:"tool"`
-	Params        string `json:"params"`
+	Tool   string `json:"tool"`
+	Params string `json:"params"`
+	// ResultSummary 结果摘要；凭据档不存（为空，Withheld 说明原因）
 	ResultSummary string `json:"resultSummary"`
 	// Issues 参数不合格被退回的各处（没退回为空）
 	Issues []toolkit.ParamIssue `json:"issues,omitempty"`
+	// Access 这次调用要的权限与数据档（读回按它核对当前权限、判保留期）；Label 用法的稳定键
+	Access *toolkit.Access `json:"access,omitempty"`
+	Label  string          `json:"label"`
+	// Withheld 摘要没存的原因（凭据档；过了保留期由清理任务补上）
+	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
 }
 
 // ==================== Complete（单轮 LLM 调用）====================

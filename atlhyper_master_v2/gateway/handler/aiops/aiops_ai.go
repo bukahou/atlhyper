@@ -78,9 +78,10 @@ func (h *AIOpsAIHandler) AnalyzeHandler(w http.ResponseWriter, r *http.Request) 
 
 	// 事件编号在请求体里：交给审计当对象
 	middleware.RecordAuditTarget(r.Context(), "", req.IncidentID)
+	requester := handler.RequesterOf(r)
 	started := h.trigger.TriggerAnalysis(enricher.AnalysisRequest{
 		IncidentID: req.IncidentID, Trigger: enricher.TriggerManual,
-		RequestedBy: middleware.GetPrincipal(r.Context()).Username, Note: note,
+		RequestedBy: middleware.GetPrincipal(r.Context()).Username, Requester: &requester, Note: note,
 	})
 
 	msg := "分析已提交"

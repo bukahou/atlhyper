@@ -64,7 +64,9 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
 				"服务之间的调用、慢请求、报错的请求用它查。", maxTraces),
-			Permission: toolkit.PermTracesRead,
+			Permission:  toolkit.PermTracesRead,
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelTraces,
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["status_class"].Enum = statusClasses
@@ -92,7 +94,9 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。",
 				maxLogs, maxLogBodyRunes),
-			Permission: toolkit.PermLogsRead,
+			Permission:  toolkit.PermLogsRead,
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelLogs,
 			Refine: func(s *jsonschema.Schema) {
 				since(s)
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
@@ -120,7 +124,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Description: "查询入口（ingress）的 SLO：可用性、错误率（百分数）、延迟分位数（P50 / P90 / P99）、RPS、状态码分布；" +
 				"给了域名时还有这个域名合起来的状态码分布，以及 5xx 按后端服务拆开各占多少（定位出错的是哪个后端）。" +
 				"看对外服务质量时用；服务之间的调用质量用 query_traces。",
-			Permission: toolkit.PermSLORead,
+			Permission:  toolkit.PermSLORead,
+			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["window"].Enum = anySlice(slomodel.Windows)
 			},

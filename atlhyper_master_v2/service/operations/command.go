@@ -85,6 +85,7 @@ func (s *CommandService) CreateCommand(ctx context.Context, req *model.CreateCom
 			ClusterID:       req.ClusterID,
 			Source:          historySource(req),
 			UserID:          req.UserID,
+			Issuer:          cmd.CreatedBy,
 			Action:          req.Action,
 			TargetKind:      req.TargetKind,
 			TargetNamespace: req.TargetNamespace,
@@ -234,7 +235,8 @@ func historySource(req *model.CreateCommandRequest) string {
 	return req.Source
 }
 
-// issuer 指令的下发者，随指令带给 Agent 写进执行记录："user:<id>" 或来源（ai / web）
+// issuer 指令的下发者，随指令带给 Agent 写进执行记录、存进指令历史：调用方给的（AI 工具经底座给出，如 chat:conv:<对话>:user:<id>），
+// 否则 "user:<id>" 或来源（ai / web）
 func issuer(req *model.CreateCommandRequest) string {
 	if req.Issuer != "" {
 		return req.Issuer

@@ -6,6 +6,7 @@
  */
 import type { IncidentInvestigation } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
+import { withheldText } from "@/ui/ask/withheld";
 import { fill } from "@/ui/format/template";
 
 type Step = IncidentInvestigation["steps"][number];
@@ -48,11 +49,15 @@ export function InvestigationSteps({ steps, open }: { steps: Step[]; open?: bool
           <li key={i}>
             <b>{t.ui.ask.tools[st.tool] ?? st.tool}</b>
             {st.target && <span className="mono"> · {st.target}</span>}
-            {st.summary && (
-              <details>
-                <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
-                <span className="xs">{st.summary}</span>
-              </details>
+            {st.withheld ? (
+              <span className="xs mut2"> · {withheldText(t.ui.ask.withheld, st.withheld)}</span>
+            ) : (
+              st.summary && (
+                <details>
+                  <summary className="xs mut2">{t.ui.ask.stepResult}</summary>
+                  <span className="xs">{st.summary}</span>
+                </details>
+              )
             )}
             <Submitted st={st} />
           </li>

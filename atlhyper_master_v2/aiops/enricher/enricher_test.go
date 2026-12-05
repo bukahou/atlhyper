@@ -3,6 +3,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
 	"fmt"
 	"strings"
@@ -119,7 +120,7 @@ func (m *mockAIService) Chat(ctx context.Context, req *ai.ChatRequest) (<-chan *
 func (m *mockAIService) GetConversations(ctx context.Context, userID int64, limit, offset int) ([]*ai.Conversation, error) {
 	return nil, nil
 }
-func (m *mockAIService) GetMessages(ctx context.Context, userID, conversationID int64) ([]*ai.Message, error) {
+func (m *mockAIService) GetMessages(ctx context.Context, userID, conversationID int64, _ ai.PermissionCheck) ([]*ai.Message, error) {
 	return nil, nil
 }
 func (m *mockAIService) DeleteConversation(ctx context.Context, userID, conversationID int64) error {
@@ -127,6 +128,7 @@ func (m *mockAIService) DeleteConversation(ctx context.Context, userID, conversa
 }
 func (m *mockAIService) Tools() *toolkit.Registry      { return toolkit.NewRegistry() }
 func (m *mockAIService) SetRefResolver(ai.RefResolver) {}
+func (m *mockAIService) SetToolBase(toolbase.Base)     {}
 func (m *mockAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	return nil, nil
 }

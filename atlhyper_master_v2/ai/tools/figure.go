@@ -36,15 +36,17 @@ type figureParams struct {
 	EntityKey  string `json:"entity_key,omitempty" jsonschema:"kind = series 时必填：实体键 namespace/type/name（节点是 _cluster/node/<名字> 或 /node/<名字>；Pod 是 <命名空间>/pod/<名字>；入口是 <命名空间>/ingress/<后端服务名>，也可以直接给域名）"`
 }
 
-// 每种图看的权限：与网关上读同一份数据的接口一致
-var figurePermissions = map[string]string{
-	"chain":          toolkit.PermAIOpsRead,
-	"trace":          toolkit.PermTracesRead,
-	"node.memory":    PermMetricsRead,
-	"node.cpu":       PermMetricsRead,
-	"service.p95":    PermAPMSummaryRead,
-	"pod.memory":     PermMetricsRead,
-	"slo.error_rate": toolkit.PermSLORead,
+// figureCases 每种图看的权限与数据档：权限与网关上读同一份数据的接口一致
+var figureCases = []toolkit.AccessCase{
+	{When: map[string]string{"kind": model.FigureKindChain}, Access: toolkit.Access{Permission: toolkit.PermAIOpsRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"kind": model.FigureKindTrace}, Access: toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelTraces},
+	{When: map[string]string{"kind": model.FigureKindSeries, "metric": "node.memory"}, Access: toolkit.Access{Permission: PermMetricsRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"kind": model.FigureKindSeries, "metric": "node.cpu"}, Access: toolkit.Access{Permission: PermMetricsRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"kind": model.FigureKindSeries, "metric": "service.p95"}, Access: toolkit.Access{Permission: PermAPMSummaryRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"kind": model.FigureKindSeries, "metric": "pod.memory"}, Access: toolkit.Access{Permission: PermMetricsRead, Sensitivity: toolkit.S0Shape}},
+	{When: map[string]string{"kind": model.FigureKindSeries, "metric": "slo.error_rate"}, Access: toolkit.Access{Permission: toolkit.PermSLORead, Sensitivity: toolkit.S0Shape}},
+	// metric 没给时也要有权限（处理函数随后会退回参数）
+	{When: map[string]string{"kind": model.FigureKindSeries}, Access: toolkit.Access{Permission: toolkit.PermAIOpsRead, Sensitivity: toolkit.S0Shape}},
 }
 
 // figureMetricNames 曲线交回给模型时的叫法：能直接写进回答正文（metric 是参数的内部写法，正文里不写）
@@ -79,20 +81,8 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 		},
 		Description: "在回答里放一张图给用户看（故障链、最近 1 小时的一条曲线或一条链路的瀑布图），数据由系统取好直接显示，你只会收到一句确认。" +
 			"需要让用户看到「怎么传过来的」「什么时候开始变的」「慢在哪一段」时用，每个回答最多放两三张。",
-		Permission:  toolkit.PermAIOpsRead,
-		Permissions: []string{toolkit.PermAIOpsRead, toolkit.PermTracesRead, PermMetricsRead, PermAPMSummaryRead, toolkit.PermSLORead},
-		PermissionFor: func(p figureParams) string {
-			switch p.Kind {
-			case model.FigureKindChain:
-				return figurePermissions["chain"]
-			case model.FigureKindTrace:
-				return figurePermissions["trace"]
-			}
-			if perm, ok := figurePermissions[p.Metric]; ok {
-				return perm
-			}
-			return toolkit.PermAIOpsRead // metric 没给时也要有权限（处理函数随后会退回参数）
-		},
+		Permission: toolkit.PermAIOpsRead,
+		Cases:      figureCases,
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["kind"].Enum = []any{model.FigureKindChain, model.FigureKindSeries, model.FigureKindTrace}
 			s.Properties["metric"].Enum = []any{"node.memory", "node.cpu", "service.p95", "pod.memory", "slo.error_rate"}

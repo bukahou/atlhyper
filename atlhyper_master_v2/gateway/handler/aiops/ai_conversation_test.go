@@ -21,7 +21,7 @@ type fakeConvAI struct {
 	gotUser int64
 }
 
-func (f *fakeConvAI) GetMessages(_ context.Context, userID, _ int64) ([]*aiPkg.Message, error) {
+func (f *fakeConvAI) GetMessages(_ context.Context, userID, _ int64, _ aiPkg.PermissionCheck) ([]*aiPkg.Message, error) {
 	f.gotUser = userID
 	if userID != 1 {
 		return nil, aiPkg.ErrConversationNotFound
@@ -76,12 +76,14 @@ func TestConversationByID_ForeignConversationIs404(t *testing.T) {
 
 type messagesAI struct{ fakeConvAI }
 
-func (m *messagesAI) GetMessages(context.Context, int64, int64) ([]*aiPkg.Message, error) {
+func (m *messagesAI) GetMessages(context.Context, int64, int64, aiPkg.PermissionCheck) ([]*aiPkg.Message, error) {
 	at := time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC)
 	return []*aiPkg.Message{
 		{ID: 1, ConversationID: 10, Role: "user", Content: "节点怎么样", CreatedAt: at},
 		{ID: 2, ConversationID: 10, Role: "assistant", Content: "", ToolCalls: []aiPkg.MessageToolCall{{ToolCall: llm.ToolCall{ID: "c1", Name: "get_nodes", Params: "{}"}, Target: ""}}, CreatedAt: at},
-		{ID: 3, ConversationID: 10, Role: "tool", ToolResult: &llm.ToolResult{CallID: "c1", Name: "get_nodes", Content: "4 个"}, Figure: json.RawMessage(`{"kind":"series","series":{"metric":"node.memory","unit":"percent","entity":{"key":"_cluster/node/n1","kind":"node","namespace":"","name":"n1"},"points":[{"at":"2026-12-02T03:00:00Z","value":61.5}]}}`), CreatedAt: at},
+		{ID: 3, ConversationID: 10, Role: "tool", ToolResult: &aiPkg.MessageToolResult{ToolResult: llm.ToolResult{CallID: "c1", Name: "get_nodes", Content: "4 个"}}, Figure: json.RawMessage(`{"kind":"series","series":{"metric":"node.memory","unit":"percent","entity":{"key":"_cluster/node/n1","kind":"node","namespace":"","name":"n1"},"points":[{"at":"2026-12-02T03:00:00Z","value":61.5}]}}`), CreatedAt: at},
+		{ID: 5, ConversationID: 10, Role: "tool", ToolResult: &aiPkg.MessageToolResult{ToolResult: llm.ToolResult{CallID: "c2", Name: "query_cluster"},
+			Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldSensitivity, Label: "container_logs"}}, CreatedAt: at},
 		{ID: 4, ConversationID: 10, Role: "assistant", Content: "都正常", Refs: &model.ChatRefs{Refs: []model.ChatRef{{Kind: "node", Name: "n1", Metric: "node.memory", Points: []float64{}}},
 			Actions: []model.InsightAction{{Code: model.ChatActionViewChain, Target: model.InsightTarget{Kind: "incident", Ref: "inc-1"}}}}, CreatedAt: at},
 	}, nil

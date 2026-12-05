@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
@@ -108,8 +109,9 @@ type Enricher struct {
 	// 深度分析状态（内存）
 	jobs *analysisJobs
 
-	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）
+	// 深度分析的工具授权：按报告读者的权限（nil = 工具一律拒绝）；analysisLevel 是这一级（自动触发时审计里记它）
 	analysisAllow ai.PermissionCheck
+	analysisLevel int
 	plans         PlanSink   // 可选：分析建议 → 方案
 	planSource    PlanLister // 可选：事件里的方案（批准、执行与结果）进上下文
 }
@@ -159,9 +161,17 @@ type PlanSink interface {
 // SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
 func (e *Enricher) SetPlanSink(sink PlanSink) { e.plans = sink }
 
-// SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）
-func (e *Enricher) SetAnalysisToolPolicy(allow ai.PermissionCheck) {
-	e.analysisAllow = allow
+// SetAnalysisToolPolicy 设置深度分析的工具授权（由组装方按「谁能看 AI 报告」决定）：level 是这一级，allow 是它的权限
+func (e *Enricher) SetAnalysisToolPolicy(level int, allow ai.PermissionCheck) {
+	e.analysisLevel, e.analysisAllow = level, allow
+}
+
+// requester 分析与复盘替谁做：手动发起的人；自动触发（nil）为 AtlHyper 自己，按被授权的那一级记
+func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
+	if by == nil || by.Kind != toolbase.ActorUser {
+		return toolbase.SystemActor(e.analysisLevel)
+	}
+	return *by
 }
 
 // EnableBackgroundTrigger 启用后台自动触发器
@@ -210,6 +220,8 @@ type AnalysisRequest struct {
 	Trigger    string // Trigger*
 	// RequestedBy 手动发起的人（自动触发为空）；记进报告与进行中的状态
 	RequestedBy string
+	// Requester 手动发起的人（审计与指令的下发者）；自动触发为 nil
+	Requester *toolbase.Actor
 	// Note 人补充的说明：只附在这一次发给模型的用户消息里（连同上一次的结论），记进报告
 	Note string
 }
@@ -376,6 +388,9 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
 		UserPrompt:   userPrompt,
 		Allow:        e.analysisAllow,
+		Channel:      toolbase.ChannelAnalysis,
+		Actor:        e.requester(req.Requester),
+		Via:          toolbase.ViaIncident(incident.ID),
 		Finish:       newReportTool(box, incident.ID, e.plans),
 		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})

@@ -15,13 +15,11 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
-	"AtlHyper/common/truncate"
 )
 
 var log = logger.Module("MCP")
@@ -38,12 +36,10 @@ const (
 	// preAuthRequestsPerMinute 校验令牌之前按对端地址的限流：挡住不带有效令牌的大量请求
 	preAuthRequestsPerMinute = 600
 
-	// 审计里的固定取值
+	// 审计里的固定取值（由底座的通道表给出，这里只给测试核对）
 	auditSource   = "mcp"
 	auditAction   = "execute"
 	auditResource = "mcp_tool"
-	// maxAuditBodyRunes 审计里记录的调用参数上限
-	maxAuditBodyRunes = 2000
 
 	// callerExtraKey 调用者在令牌信息附加字段里的键
 	callerExtraKey = "caller"
@@ -77,6 +73,8 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 	switch {
 	case cfg.Tools == nil:
 		return nil, errors.New("mcpserver: 缺少工具注册表")
+	case cfg.Base == nil:
+		return nil, errors.New("mcpserver: 缺少工具底座")
 	case cfg.Authenticator == nil:
 		return nil, errors.New("mcpserver: 缺少令牌校验器")
 	case cfg.Clusters == nil:
@@ -208,7 +206,7 @@ func callerFromTokenInfo(info *auth.TokenInfo) (apitoken.Caller, bool) {
 	return caller, ok
 }
 
-// callHandler 一个工具的 MCP 处理函数：确定集群 → 按调用者当前等级再查权限并执行 → 结果与审计
+// callHandler 一个工具的 MCP 处理函数：确定集群 → 经底座按调用者当前等级再查权限并执行（底座记审计）→ 结果
 func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
@@ -217,91 +215,74 @@ func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 			// 入口顺序保证了走到这里一定有调用者；没有就拒绝，不按匿名执行
 			return failureResult(CodePermissionDenied, "未识别出调用者"), nil
 		}
-
-		clusterID, toolArgs, output, err := s.execute(ctx, tool, caller, req.Params.Arguments)
-
-		var result *mcp.CallToolResult
-		code := ""
+		c := s.callerOf(req, caller)
+		res, call, reached, err := s.execute(ctx, tool, c, req.Params.Arguments)
 		if err != nil {
-			var message string
-			code, message = classifyFailure(err)
-			log.Warn("工具调用失败", "tool", tool.Name(), "caller", caller.Username, "cluster", clusterID, "code", code, "err", err)
-			result = failureResult(code, message)
-		} else {
-			result = s.successResult(output)
+			code, message := classifyFailure(err)
+			log.Warn("工具调用失败", "tool", tool.Name(), "caller", caller.Username, "cluster", call.ClusterID, "code", code, "err", err)
+			if !reached {
+				// 没走到底座（参数不是对象、集群不对）：入口自己记这一行，与底座同一个构造函数
+				s.recordAudit(ctx, c, call, code, started)
+			}
+			return failureResult(code, message), nil
 		}
-		s.recordAudit(ctx, req, caller, tool.Name(), clusterID, toolArgs, code, started)
-		return result, nil
+		return successResult(res), nil
 	}
 }
 
-func (s *Server) execute(ctx context.Context, tool *toolkit.Tool, caller apitoken.Caller, arguments json.RawMessage) (clusterID string, toolArgs []byte, output string, err error) {
+// callerOf 这次调用的调用方：服务账号、经由的令牌、它当前的等级、对端地址与客户端
+func (s *Server) callerOf(req *mcp.CallToolRequest, caller apitoken.Caller) toolbase.Caller {
+	c := toolbase.Caller{
+		Actor:       toolbase.Actor{Kind: toolbase.ActorServiceAccount, UserID: caller.UserID, Name: caller.Username, Level: caller.Level},
+		Channel:     toolbase.ChannelMCP,
+		Allow:       s.allowFor(caller.Level),
+		Via:         toolbase.ViaToken(caller.TokenID),
+		ResultLimit: s.cfg.MaxResultRunes,
+	}
+	if req.Extra != nil {
+		c.Origin.UserAgent = req.Extra.Header.Get("User-Agent")
+		if req.Extra.TokenInfo != nil {
+			c.Origin.IP, _ = req.Extra.TokenInfo.Extra[remoteAddrExtraKey].(string)
+		}
+	}
+	return c
+}
+
+// execute 拆出集群参数、确定集群，再经底座执行；reached = 走到了底座（审计已由底座记下）
+func (s *Server) execute(ctx context.Context, tool *toolkit.Tool, c toolbase.Caller, arguments json.RawMessage) (*toolbase.Result, toolbase.Call, bool, error) {
+	call := toolbase.Call{Name: tool.Name()}
 	toolArgs, requested, err := splitClusterArgument(arguments, tool.NeedsCluster())
 	if err != nil {
-		return "", nil, "", err
+		return nil, call, false, err
 	}
+	call.Params = string(toolArgs)
 	if tool.NeedsCluster() {
-		if clusterID, err = s.resolveCluster(ctx, requested); err != nil {
-			return "", toolArgs, "", err
+		if call.ClusterID, err = s.resolveCluster(ctx, requested); err != nil {
+			return nil, call, false, err
 		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.CallTimeout)
 	defer cancel()
-	output, err = s.cfg.Tools.Execute(ctx, clusterID, s.allowFor(caller.Level), &llm.ToolCall{Name: tool.Name(), Params: string(toolArgs)})
-	return clusterID, toolArgs, output, err
+	res, err := s.cfg.Base.Invoke(ctx, c, call)
+	return res, call, true, err
 }
 
-// recordAudit 每次工具调用记一行。写审计失败不影响调用结果，但要留痕
-func (s *Server) recordAudit(ctx context.Context, req *mcp.CallToolRequest, caller apitoken.Caller, toolName, clusterID string, toolArgs []byte, failureCode string, started time.Time) {
-	body, _ := json.Marshal(struct {
-		Cluster   string          `json:"cluster,omitempty"`
-		Arguments json.RawMessage `json:"arguments,omitempty"`
-	}{Cluster: clusterID, Arguments: toolArgs})
-
-	entry := &database.AuditLog{
-		Timestamp:    started,
-		UserID:       caller.UserID,
-		Username:     caller.Username,
-		Role:         caller.Level,
-		Source:       auditSource,
-		Action:       auditAction,
-		Resource:     auditResource,
-		Method:       "MCP",
-		Path:         "tools/call/" + toolName,
-		RequestBody:  truncate.Runes(string(body), maxAuditBodyRunes, "…"),
-		StatusCode:   auditStatus(failureCode),
-		Success:      failureCode == "",
-		ErrorMessage: failureCode,
-		DurationMs:   time.Since(started).Milliseconds(),
-	}
-	if req.Extra != nil {
-		entry.UserAgent = truncate.Runes(req.Extra.Header.Get("User-Agent"), 200, "…")
-		if req.Extra.TokenInfo != nil {
-			entry.IP, _ = req.Extra.TokenInfo.Extra[remoteAddrExtraKey].(string)
-		}
-	}
+// recordAudit 入口自己判定的失败记一行。写审计失败不影响调用结果，但要留痕
+func (s *Server) recordAudit(ctx context.Context, c toolbase.Caller, call toolbase.Call, failureCode string, started time.Time) {
+	entry := toolbase.AuditEntry(c, call, toolbase.AuditRecord{Code: failureCode, Status: auditStatus(failureCode), Started: started, Duration: time.Since(started)})
 	// 调用方断开不该让这一行丢掉
 	if err := s.cfg.Audit.Create(context.WithoutCancel(ctx), entry); err != nil {
-		log.Warn("写审计失败", "tool", toolName, "caller", caller.Username, "err", err)
+		log.Warn("写审计失败", "tool", call.Name, "caller", c.Actor.Name, "err", err)
 	}
 }
 
-// auditStatus 审计里的状态码：按失败类别给出对应的 HTTP 语义，便于在审计页筛选
+// auditStatus 入口自己的失败类别对应的状态码；其余按底座的规则
 func auditStatus(failureCode string) int {
 	switch failureCode {
-	case "":
-		return http.StatusOK
-	case CodePermissionDenied:
-		return http.StatusForbidden
-	case CodeInvalidParams, CodeClusterRequired, CodeClusterNotFound, CodeNoCluster:
+	case CodeClusterRequired, CodeClusterNotFound, CodeNoCluster:
 		return http.StatusBadRequest
-	case CodeTimeout:
-		return http.StatusGatewayTimeout
-	case CodeUnavailable:
-		return http.StatusServiceUnavailable
-	default:
-		return http.StatusInternalServerError
 	}
+	return toolbase.AuditStatus(failureCode)
 }
 
 // Start 开始监听（确认端口监听成功后返回）

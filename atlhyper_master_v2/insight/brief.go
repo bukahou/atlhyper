@@ -19,7 +19,7 @@ type BriefSource interface {
 	GetAIOpsIncidentDetail(ctx context.Context, incidentID string) (*aiops.IncidentDetail, error)
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
-	GetIncidentInvestigation(ctx context.Context, incidentID string) (*model.IncidentInvestigation, error)
+	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
 	// GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页顶上的四个数同一份）
 	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
@@ -79,7 +79,7 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 			detail = nil
 		}
 		if withInvestigation {
-			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID)
+			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID, nil) // 只用结论，不用步骤
 			switch {
 			case err != nil:
 				failed(model.BriefPartInvestigation, err)

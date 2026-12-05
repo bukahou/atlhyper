@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/apm"
@@ -71,6 +72,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		timeout = defaultAnalyzeTimeout
 	}
 
+	// 分析与复盘起草按通道定敏感上限、留存与审计：没说是哪一种就不执行（⛔ 不按某个默认通道放行）
+	if req.Channel != toolbase.ChannelAnalysis && req.Channel != toolbase.ChannelPostmortem {
+		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
+	}
+	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via}
+
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
@@ -106,9 +113,8 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		"maxRounds", maxRounds,
 	)
 
-	// 只给只读工具：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
-	readOnly := s.tools.ReadOnly()
-	tools := readOnly.Definitions(req.Allow)
+	// 只给只读工具（通道表决定）：分析本身就是这次调查，会再调大模型、写报告的工具（analyze_incident）不给，工具名也就不会进正文
+	tools := s.toolDefinitions(caller)
 	var finish *llm.ToolDefinition
 	if req.Finish != nil {
 		def := req.Finish.Definition()
@@ -116,17 +122,22 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		finish = &def
 		tools = append(tools, def)
 	}
-	exec := func(ctx context.Context, tc *llm.ToolCall) (string, error) {
-		return runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
-			if req.Finish != nil && tc.Name == req.Finish.Name() {
-				out, err := req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
-				if err != nil {
-					logFinishRejected(req.IncidentID, tc.Name, err)
-				}
-				return out, err
+	exec := func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error) {
+		// 交报告的工具方向是模型 → 服务端、不读数据：不经底座，直接调
+		if req.Finish != nil && tc.Name == req.Finish.Name() {
+			out, err := runTracedTool(ctx, tc, func(ctx context.Context, tc *llm.ToolCall) (string, error) {
+				return req.Finish.Call(ctx, req.ClusterID, req.Allow, []byte(tc.Params))
+			})
+			if err != nil {
+				logFinishRejected(req.IncidentID, tc.Name, err)
 			}
-			return readOnly.Execute(ctx, req.ClusterID, req.Allow, tc)
-		})
+			return finishOutput(out), err
+		}
+		res, err := s.invokeTool(ctx, caller, req.ClusterID, tc)
+		if err != nil {
+			return toolOutput{}, err
+		}
+		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt:  req.SystemPrompt,

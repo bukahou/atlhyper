@@ -1,0 +1,146 @@
+package toolbase
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/common/logger"
+	"AtlHyper/common/truncate"
+)
+
+var log = logger.Module("AI-ToolBase")
+
+// Options 底座的可选项
+type Options struct {
+	// ContentRetention 内容档原文的保留期（读回时判「已过保留期」；清理由保留期任务做）；<= 0 = 不过期
+	ContentRetention time.Duration
+	// Now 取当前时刻（测试替换）；nil = time.Now
+	Now func() time.Time
+}
+
+// toolBase Base 的实现：只持有注册表、审计出口与读回规则
+type toolBase struct {
+	reg   *toolkit.Registry
+	audit AuditSink
+	view  ViewPolicy
+	now   func() time.Time
+}
+
+// NewToolBase 建工具底座。reg 在装配期注册完工具（之后只读）；audit 为 nil 时不能建（审计是固定流程的一步）
+func NewToolBase(reg *toolkit.Registry, audit AuditSink, opts Options) (Base, error) {
+	if reg == nil || audit == nil {
+		return nil, fmt.Errorf("工具底座缺少注册表或审计出口")
+	}
+	now := opts.Now
+	if now == nil {
+		now = time.Now
+	}
+	return &toolBase{reg: reg, audit: audit, view: ViewPolicy{ContentRetention: opts.ContentRetention}, now: now}, nil
+}
+
+// Definitions 见 Base
+func (b *toolBase) Definitions(c Caller) []llm.ToolDefinition {
+	if c.Allow == nil {
+		return nil
+	}
+	p := policyOf(c.Channel)
+	var defs []llm.ToolDefinition
+	for _, t := range b.reg.Tools() {
+		if b.offered(t, p, c.Allow) {
+			defs = append(defs, t.Definition())
+		}
+	}
+	return defs
+}
+
+// offered 这个通道上给不给这个工具：效果放行、看得见、至少一种用法不超过上限
+func (b *toolBase) offered(t *toolkit.Tool, p channelPolicy, allow toolkit.PermissionCheck) bool {
+	if t.Effect() != toolkit.EffectRead && !p.writes {
+		return false
+	}
+	if !t.VisibleTo(allow) {
+		return false
+	}
+	for _, c := range t.Cases() {
+		if c.Access.Sensitivity <= p.ceiling {
+			return true
+		}
+	}
+	return false
+}
+
+// Invoke 见 Base
+func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, error) {
+	started := b.now()
+	p := policyOf(c.Channel)
+	rec := AuditRecord{Started: started}
+	finish := func(res *Result, err error, s toolkit.Sensitivity, denied bool) (*Result, error) {
+		rec.Code = FailureCode(err)
+		rec.Duration = b.now().Sub(started)
+		if audited(p, s, denied) {
+			b.writeAudit(ctx, c, call, rec)
+		}
+		return res, err
+	}
+
+	tool, ok := b.reg.Lookup(call.Name)
+	if !ok || (tool.Effect() != toolkit.EffectRead && !p.writes) {
+		// 这个通道不放行的写工具按没注册拒绝（清单里本来就没有）
+		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrUnknownTool, call.Name), 0, false)
+	}
+	if c.Allow == nil {
+		return finish(nil, fmt.Errorf("%w：未提供调用者权限，拒绝调用 %s", toolkit.ErrPermissionDenied, call.Name), 0, true)
+	}
+	// ① 权限：校验参数、命中用法、按调用者当前的权限判
+	resolved, err := tool.Resolve([]byte(call.Params))
+	if err != nil {
+		return finish(nil, err, 0, false)
+	}
+	access, label := resolved.Case.Access, resolved.Case.Label
+	rec.Access, rec.Label = &access, label
+	if len(resolved.Refs) > 0 {
+		rec.Target = &resolved.Refs[0]
+	}
+	if access.Permission != toolkit.PermNone && !c.Allow(access.Permission) {
+		return finish(nil, fmt.Errorf("%w：调用 %s 需要 %s", toolkit.ErrPermissionDenied, call.Name, access.Permission), access.Sensitivity, true)
+	}
+	// ② 敏感上限：档超过通道的上限不执行
+	if access.Sensitivity > p.ceiling {
+		return finish(nil, &WithheldError{Withheld{Reason: WithheldSensitivity, Label: label}}, access.Sensitivity, true)
+	}
+	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）
+	inv := invocationOf(c, p)
+	out, err := resolved.Run(toolkit.WithInvocation(ctx, inv), call.ClusterID)
+	if ids := inv.CommandIDs(); len(ids) > 0 {
+		rec.CommandID = ids[0]
+	}
+	if err != nil {
+		return finish(nil, err, access.Sensitivity, false)
+	}
+	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label,
+		Keep: retentionFor(p, access.Sensitivity, b.view.ContentRetention)}
+	// 带图的结果：图给页面，模型只拿到那一句
+	if forModel, fig, ok := toolkit.SplitFigure(out); ok {
+		res.ForModel, res.Figure = forModel, fig
+	}
+	if c.ResultLimit > 0 && len([]rune(res.ForModel)) > c.ResultLimit {
+		res.ForModel, res.Truncated = truncate.Runes(res.ForModel, c.ResultLimit, "…(已截断)"), true
+	}
+	// ⑤ 审计（⛔ 不记工具输出）⑥ 留存策略随结果交回
+	return finish(res, nil, access.Sensitivity, false)
+}
+
+// writeAudit 写审计失败只记日志，不改变调用结果；调用方断开也要记下
+func (b *toolBase) writeAudit(ctx context.Context, c Caller, call Call, rec AuditRecord) {
+	if err := b.audit.Create(context.WithoutCancel(ctx), AuditEntry(c, call, rec)); err != nil {
+		log.Warn("写审计失败", "tool", call.Name, "channel", c.Channel, "actor", c.Actor.Name, "err", err)
+	}
+}
+
+// View 见 Base
+func (b *toolBase) View(stored Stored, allow toolkit.PermissionCheck, now time.Time) Stored {
+	return b.view.View(stored, allow, now)
+}

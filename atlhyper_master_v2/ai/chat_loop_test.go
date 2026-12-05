@@ -75,7 +75,7 @@ func runChatLoop(t *testing.T, rounds ...[]*llm.Chunk) ([]*ChatChunk, *usageProv
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
 	close(out)
 	var chunks []*ChatChunk
 	for c := range out {
@@ -148,7 +148,7 @@ func TestChatLoop_Refs(t *testing.T) {
 		Name string `json:"name"`
 	}
 	reg.Register(toolkit.MustDefine(toolkit.Spec[podParams]{
-		Name: "look_pod", Description: "看 Pod",
+		Name: "look_pod", Description: "看 Pod", Sensitivity: toolkit.S0Shape,
 		Refs: func(p podParams) []toolkit.Ref {
 			return []toolkit.Ref{{Kind: toolkit.RefPod, Namespace: "data", Name: p.Name}}
 		},
@@ -156,7 +156,7 @@ func TestChatLoop_Refs(t *testing.T) {
 	}))
 	resolver := &fakeRefResolver{}
 	s := &aiServiceImpl{
-		providerRepo: providers, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, refs: resolver,
+		providerRepo: providers, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg), refs: resolver,
 		newClient: func(llm.Config) (llm.LLMClient, error) {
 			return &scriptedLLM{rounds: [][]*llm.Chunk{
 				{{Type: llm.ChunkToolCall, ToolCall: &llm.ToolCall{ID: "a", Name: "look_pod", Params: `{"name":"db-0"}`}},
@@ -166,7 +166,7 @@ func TestChatLoop_Refs(t *testing.T) {
 		},
 	}
 	out := make(chan *ChatChunk, 64)
-	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
 	close(out)
 	var order []string
 	var refs *model.ChatRefs
@@ -189,7 +189,7 @@ func TestChatLoop_Refs(t *testing.T) {
 	if last.Role != "assistant" || last.Content != "db-0 在反复重启" || storedRefs(last) == nil || storedRefs(last).Refs[0].Name != "db-0" {
 		t.Errorf("引用随最终回答存下：%+v", last)
 	}
-	if m := toMessage(last); m.Refs == nil {
+	if m := testToMessage(last); m.Refs == nil {
 		t.Error("读回消息时带上引用")
 	}
 }
@@ -202,7 +202,7 @@ func TestChatLoop_ToolsUnchangedAfterBudgetSpent(t *testing.T) {
 	}
 	executed := 0
 	reg.Register(toolkit.MustDefine(toolkit.Spec[podParams]{
-		Name: "look_pod", Description: "看 Pod",
+		Name: "look_pod", Description: "看 Pod", Sensitivity: toolkit.S0Shape,
 		Handler: func(context.Context, string, podParams) (string, error) { executed++; return "ok", nil },
 	}))
 	call := func(id string) []*llm.Chunk {
@@ -215,10 +215,10 @@ func TestChatLoop_ToolsUnchangedAfterBudgetSpent(t *testing.T) {
 	rounds = append(rounds, call("extra"), []*llm.Chunk{text("db-0 在反复重启"), done(1, 1)})
 	llmc := &scriptedLLM{rounds: rounds}
 	msgs := &memMsgRepo{}
-	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg,
+	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
 		newClient: func(llm.Config) (llm.LLMClient, error) { return llmc, nil }}
 	out := make(chan *ChatChunk, 128)
-	s.chatLoop(context.Background(), "c1", 7, func(string) bool { return true }, nil, out)
+	s.chatLoop(context.Background(), "c1", 7, testCaller(), nil, out)
 	close(out)
 	refused := 0
 	for c := range out {

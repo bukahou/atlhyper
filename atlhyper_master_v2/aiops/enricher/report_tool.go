@@ -75,7 +75,8 @@ func newReportTool(box *reportBox, incidentID string, targets TargetChecker) *to
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
 			"证实了 / 排除了 / 还不确定的各条都要写依据；用与提示词相同的语言写。各字段的字数、条数上限写在字段说明里，超了会退回。" +
 			"能直接执行的建议在 proposals[].change 里写成具体改动（会生成待批准的方案，人批准后执行并观察，没达标自动改回去）；拿不准的不要写 change。",
-		Permission: toolkit.PermNone,
+		Permission:  toolkit.PermNone,
+		Sensitivity: toolkit.S0Shape, // 方向是模型 → 服务端，不读数据
 		Refine: func(s *jsonschema.Schema) {
 			text := func(obj *jsonschema.Schema, field string, n int) {
 				if p := obj.Properties[field]; p != nil {

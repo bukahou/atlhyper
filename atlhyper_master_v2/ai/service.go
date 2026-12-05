@@ -4,6 +4,7 @@
 package ai
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"context"
 	"fmt"
@@ -30,7 +31,8 @@ type aiServiceImpl struct {
 	tools        *toolkit.Registry
 	convRepo     database.AIConversationRepository
 	msgRepo      database.AIMessageRepository
-	refs         RefResolver // nil = 回答旁不出「引用的数据」与按钮
+	refs         RefResolver   // nil = 回答旁不出「引用的数据」与按钮
+	base         toolbase.Base // nil = 一个工具也不给（启动时由装配方注入）
 
 	bedrockRegion string // 来自 Master 配置，不来自数据库
 
@@ -90,8 +92,8 @@ func (s *aiServiceImpl) ownedConversation(ctx context.Context, userID, conversat
 	return conv, nil
 }
 
-// GetMessages 获取对话历史消息
-func (s *aiServiceImpl) GetMessages(ctx context.Context, userID, conversationID int64) ([]*Message, error) {
+// GetMessages 获取对话历史消息：工具结果按看的人现在的权限、保留期裁剪
+func (s *aiServiceImpl) GetMessages(ctx context.Context, userID, conversationID int64, allow PermissionCheck) ([]*Message, error) {
 	if _, err := s.ownedConversation(ctx, userID, conversationID); err != nil {
 		return nil, err
 	}
@@ -99,9 +101,10 @@ func (s *aiServiceImpl) GetMessages(ctx context.Context, userID, conversationID 
 	if err != nil {
 		return nil, err
 	}
+	now := time.Now()
 	result := make([]*Message, len(msgs))
 	for i, m := range msgs {
-		result[i] = toMessage(m)
+		result[i] = s.toMessage(m, allow, now)
 	}
 	return result, nil
 }
@@ -187,6 +190,9 @@ func (s *aiServiceImpl) Tools() *toolkit.Registry {
 	return s.tools
 }
 
+// SetToolBase 见 AIService（启动时注入，运行中只读）
+func (s *aiServiceImpl) SetToolBase(b toolbase.Base) { s.base = b }
+
 // toConversation 转换 DB 模型为 API 类型
 func toConversation(c *database.AIConversation) *Conversation {
 	return &Conversation{
@@ -203,24 +209,26 @@ func toConversation(c *database.AIConversation) *Conversation {
 	}
 }
 
-// toMessage 转换 DB 模型为 API 类型
-func toMessage(m *database.AIMessage) *Message {
+// toMessage 转换 DB 模型为 API 类型（工具结果按 allow 与保留期裁剪；模型写的回答照常给）
+func (s *aiServiceImpl) toMessage(m *database.AIMessage, allow PermissionCheck, now time.Time) *Message {
 	decoded := decodeStoredMessage(m)
 	var calls []MessageToolCall
 	for _, c := range decoded.ToolCalls {
 		calls = append(calls, MessageToolCall{ToolCall: c, Target: toolkit.CallTarget(c.Params)})
 	}
-	return &Message{
+	msg := &Message{
 		ID:             m.ID,
 		ConversationID: m.ConversationID,
 		Role:           m.Role,
 		Content:        decoded.Content,
 		ToolCalls:      calls,
-		ToolResult:     decoded.ToolResult,
-		Figure:         storedFigure(m),
 		Refs:           storedRefs(m),
 		CreatedAt:      m.CreatedAt,
 	}
+	if decoded.ToolResult != nil {
+		msg.ToolResult, msg.Figure = s.viewedToolResult(m, decoded.ToolResult, allow, now)
+	}
+	return msg
 }
 
 // recordProviderError 记日志并把 Provider 标成出错（原始错误只进日志）

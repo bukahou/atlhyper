@@ -76,6 +76,7 @@ func statusFromHistory(row *database.CommandHistory) *command.Status {
 		CommandID:  row.CommandID,
 		ClusterID:  row.ClusterID,
 		Status:     row.Status,
+		Issuer:     row.Issuer,
 		CreatedAt:  row.CreatedAt,
 		StartedAt:  row.StartedAt,
 		FinishedAt: row.FinishedAt,

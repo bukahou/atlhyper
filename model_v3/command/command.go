@@ -38,6 +38,8 @@ type Status struct {
 	ClusterID  string     `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
 	Status     string     `json:"status"`
 	Result     *Result    `json:"result,omitempty"`
+	// Issuer 下发者（与随指令给 Agent 的 CreatedBy 同一串）；早于记下发者的历史为空串
+	Issuer     string     `json:"issuer"`
 	CreatedAt  time.Time  `json:"createdAt"`
 	StartedAt  *time.Time `json:"startedAt,omitempty"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`

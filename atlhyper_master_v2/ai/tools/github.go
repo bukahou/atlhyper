@@ -52,7 +52,8 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 		toolkit.MustDefine(toolkit.Spec[githubReposForServiceParams]{
 			Name:        "github_repos_for_service",
 			Description: "查一个服务对应的 GitHub 仓库（管理员在「设置 · GitHub」里登记的）。要看某个服务的代码、提交时先用它找仓库；只列能读的仓库。",
-			Permission:  toolkit.PermNone,
+			Permission:  toolkit.PermCodeRead,
+			Sensitivity: toolkit.S0Shape,
 			Handler: func(ctx context.Context, _ string, p githubReposForServiceParams) (string, error) {
 				return reposForService(ctx, repoServices, check, p)
 			},
@@ -60,7 +61,9 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 		toolkit.MustDefine(toolkit.Spec[githubReadFileParams]{
 			Name:        "github_read_file",
 			Description: fmt.Sprintf("读取关联 GitHub 仓库里的文件（超过 %d 个字符截断；Kubernetes Secret 清单里的值会被脱敏）。分析代码或配置时用。", maxFileRunes),
-			Permission:  toolkit.PermNone, // 能读哪些仓库由仓库范围限定
+			Permission:  toolkit.PermCodeRead, // 能读哪些仓库另由仓库范围限定
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelCode,
 			Handler: func(ctx context.Context, _ string, p githubReadFileParams) (string, error) {
 				if err := check(ctx, p.Repo); err != nil {
 					return "", err
@@ -79,7 +82,9 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 		toolkit.MustDefine(toolkit.Spec[githubSearchParams]{
 			Name:        "github_search_code",
 			Description: "在关联 GitHub 仓库里搜索代码（关键字、类名、函数名）。找某段逻辑在哪里时用。",
-			Permission:  toolkit.PermNone,
+			Permission:  toolkit.PermCodeRead,
+			Sensitivity: toolkit.S1Content,
+			Label:       toolkit.LabelCode,
 			Handler: func(ctx context.Context, _ string, p githubSearchParams) (string, error) {
 				if err := check(ctx, p.Repo); err != nil {
 					return "", err
@@ -97,7 +102,9 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 		toolkit.MustDefine(toolkit.Spec[githubCommitsParams]{
 			Name:        "github_recent_commits",
 			Description: fmt.Sprintf("查看仓库 %s 分支最近的提交。了解最近的代码变更时用。", defaultGitHubBranch),
-			Permission:  toolkit.PermNone,
+			Permission:  toolkit.PermCodeRead,
+			Sensitivity: toolkit.S1Content, // 提交说明与作者名
+			Label:       toolkit.LabelCode,
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["limit"].Minimum = ptr(1.0)
 				s.Properties["limit"].Maximum = ptr(float64(maxRecentCommits))

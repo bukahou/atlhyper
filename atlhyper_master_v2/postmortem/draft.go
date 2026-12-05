@@ -1,6 +1,7 @@
 package postmortem
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
 	"context"
 	"fmt"
@@ -10,7 +11,7 @@ import (
 )
 
 // Draft 见 Postmortems
-func (s *Service) Draft(ctx context.Context, incidentID string) (*model.Postmortem, error) {
+func (s *Service) Draft(ctx context.Context, incidentID string, by toolbase.Actor) (*model.Postmortem, error) {
 	if s.drafter == nil {
 		return nil, model.ErrPostmortemNoDrafting
 	}
@@ -21,7 +22,7 @@ func (s *Service) Draft(ctx context.Context, incidentID string) (*model.Postmort
 	if !recovered(d.State) || row.Status == model.PostmortemConfirmed {
 		return nil, model.ErrPostmortemState
 	}
-	if !s.startDraft(incidentID) {
+	if !s.startDraft(incidentID, &by) {
 		return nil, model.ErrPostmortemDrafting
 	}
 	return s.view(ctx, d, row)
@@ -59,11 +60,11 @@ func (s *Service) onRecovered(incidentID string) {
 	if a.Level < model.AutonomyInvestigate {
 		return // 0 档：只给四个时间和时间线，正文由人写
 	}
-	s.startDraft(incidentID)
+	s.startDraft(incidentID, nil) // 自动起草：AtlHyper 自己
 }
 
-// startDraft 在后台起草；同一起事件已在起草时返回 false
-func (s *Service) startDraft(incidentID string) bool {
+// startDraft 在后台起草；同一起事件已在起草时返回 false。by 为 nil = 自动起草
+func (s *Service) startDraft(incidentID string, by *toolbase.Actor) bool {
 	s.mu.Lock()
 	if s.drafting[incidentID] {
 		s.mu.Unlock()
@@ -90,7 +91,7 @@ func (s *Service) startDraft(incidentID string) bool {
 			return
 		}
 		defer func() { <-s.sem }()
-		if err := s.draft(incidentID, before); err != nil {
+		if err := s.draft(incidentID, before, by); err != nil {
 			log.Warn("起草复盘失败", "incident", incidentID, "err", err)
 		}
 	}()
@@ -98,7 +99,7 @@ func (s *Service) startDraft(incidentID string) bool {
 }
 
 // draft 起草一份并存下；失败时把原因代码记在记录上（状态不变）
-func (s *Service) draft(incidentID, before string) error {
+func (s *Service) draft(incidentID, before string, by *toolbase.Actor) error {
 	ctx, cancel := context.WithTimeout(s.ctx, draftTimeout)
 	defer cancel()
 	d, _, err := s.load(ctx, incidentID)
@@ -109,7 +110,7 @@ func (s *Service) draft(incidentID, before string) error {
 	if err != nil {
 		return err
 	}
-	got, derr := s.drafter.DraftPostmortem(ctx, incidentID, times)
+	got, derr := s.drafter.DraftPostmortem(ctx, incidentID, times, by)
 	// 起草可能花几分钟：存之前重读一次。这期间人确认了、标了「不需要」、或改了正文的（状态与正文和起草前不一样），新稿一律不覆盖。
 	// ⛔ 不按「现在是不是不需要」判：按严重度默认「不需要」的事件，人点了起草就是要这份稿
 	save := context.WithoutCancel(ctx)

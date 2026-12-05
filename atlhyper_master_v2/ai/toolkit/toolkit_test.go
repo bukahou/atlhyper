@@ -9,8 +9,6 @@ import (
 	"testing"
 
 	"github.com/google/jsonschema-go/jsonschema"
-
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 )
 
 type probeParams struct {
@@ -25,13 +23,10 @@ func probeTool(t *testing.T) (*Tool, *probeParams) {
 		Name:        "probe",
 		Description: "测试用",
 		Permission:  PermWorkloadEnvRead,
-		PermissionFor: func(p probeParams) string {
-			if p.Action == "logs" {
-				return PermPodLogsRead
-			}
-			return PermWorkloadEnvRead
+		Cases: []AccessCase{
+			{When: map[string]string{"action": "logs"}, Access: Access{Permission: PermPodLogsRead, Sensitivity: S2Credential}, Label: "container_logs"},
+			{When: map[string]string{"action": "get"}, Access: Access{Permission: PermWorkloadEnvRead, Sensitivity: S1Content}, Label: "workload_object"},
 		},
-		Permissions: []string{PermWorkloadEnvRead, PermPodLogsRead},
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["action"].Enum = []any{"get", "logs"}
 			max := 50.0
@@ -46,6 +41,15 @@ func probeTool(t *testing.T) (*Tool, *probeParams) {
 		t.Fatal(err)
 	}
 	return tool, got
+}
+
+// execProbe 取工具、校验参数、按命中的用法查权限并执行（底座之外的直接调用，同 Tool.Call）
+func execProbe(reg *Registry, allow PermissionCheck, name, params string) (string, error) {
+	t, ok := reg.Lookup(name)
+	if !ok {
+		return "", ErrUnknownTool
+	}
+	return t.Call(context.Background(), "c1", allow, []byte(params))
 }
 
 func allowOnly(perms ...string) PermissionCheck {
@@ -79,14 +83,14 @@ func TestExecute_ValidatesAgainstTheSameSchema(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := reg.Execute(context.Background(), "c1", all, &llm.ToolCall{Name: "probe", Params: c.params})
+			_, err := execProbe(reg, all, "probe", c.params)
 			if !errors.Is(err, ErrInvalidParams) {
 				t.Errorf("err = %v, want ErrInvalidParams", err)
 			}
 		})
 	}
 
-	out, err := reg.Execute(context.Background(), "c1", all, &llm.ToolCall{Name: "probe", Params: `{"action":"get","limit":5}`})
+	out, err := execProbe(reg, all, "probe", `{"action":"get","limit":5}`)
 	if err != nil || out != "ok" || got.Action != "get" || got.Limit != 5 {
 		t.Errorf("合法参数: out=%q err=%v got=%+v", out, err, got)
 	}
@@ -107,35 +111,25 @@ func TestExecute_Permissions(t *testing.T) {
 	reg.Register(tool)
 
 	readOnly := allowOnly(PermWorkloadEnvRead)
-	if _, err := reg.Execute(context.Background(), "c1", readOnly, &llm.ToolCall{Name: "probe", Params: `{"action":"logs"}`}); !errors.Is(err, ErrPermissionDenied) {
+	if _, err := execProbe(reg, readOnly, "probe", `{"action":"logs"}`); !errors.Is(err, ErrPermissionDenied) {
 		t.Errorf("看日志需要日志权限: err = %v", err)
 	}
-	if _, err := reg.Execute(context.Background(), "c1", readOnly, &llm.ToolCall{Name: "probe", Params: `{"action":"get"}`}); err != nil {
+	if _, err := execProbe(reg, readOnly, "probe", `{"action":"get"}`); err != nil {
 		t.Errorf("有权限时应通过: %v", err)
 	}
-	if _, err := reg.Execute(context.Background(), "c1", nil, &llm.ToolCall{Name: "probe", Params: `{"action":"get"}`}); !errors.Is(err, ErrPermissionDenied) {
+	if _, err := execProbe(reg, nil, "probe", `{"action":"get"}`); !errors.Is(err, ErrPermissionDenied) {
 		t.Errorf("allow 为 nil 应拒绝: %v", err)
 	}
-	if _, err := reg.Execute(context.Background(), "c1", readOnly, &llm.ToolCall{Name: "nope"}); !errors.Is(err, ErrUnknownTool) {
+	if _, err := execProbe(reg, readOnly, "nope", ""); !errors.Is(err, ErrUnknownTool) {
 		t.Errorf("未注册的工具: %v", err)
 	}
 }
 
-// 清单 = 已注册 ∩ 有权限；全部权限可列出（给网关核对）
-func TestRegistry_DefinitionsAndPermissions(t *testing.T) {
+// 全部权限可列出（给网关核对）：看得见的权限与各用法的权限
+func TestRegistry_Permissions(t *testing.T) {
 	tool, _ := probeTool(t)
 	reg := NewRegistry()
 	reg.Register(tool)
-
-	if defs := reg.Definitions(allowOnly()); len(defs) != 0 {
-		t.Errorf("没有权限时清单应为空，实际 %d", len(defs))
-	}
-	if defs := reg.Definitions(allowOnly(PermWorkloadEnvRead)); len(defs) != 1 || defs[0].Name != "probe" {
-		t.Errorf("清单 = %+v", defs)
-	}
-	if defs := reg.Definitions(nil); defs != nil {
-		t.Error("allow 为 nil 时不给任何工具")
-	}
 	perms := reg.Permissions()
 	if len(perms) != 2 || perms[0] != PermPodLogsRead || perms[1] != PermWorkloadEnvRead {
 		t.Errorf("Permissions = %v", perms)
@@ -161,7 +155,7 @@ func TestTool_Effect(t *testing.T) {
 		t.Errorf("没标效果的工具应是只读，得到 %q", read.Effect())
 	}
 	write := MustDefine(Spec[probeParams]{
-		Name: "writer", Description: "测试用", Permission: PermNone, Effect: EffectDestructive,
+		Name: "writer", Description: "测试用", Permission: PermNone, Sensitivity: S0Shape, Effect: EffectDestructive,
 		Handler: func(context.Context, string, probeParams) (string, error) { return "", nil },
 	})
 	if write.Effect() != EffectDestructive {
@@ -176,7 +170,7 @@ func TestTool_ClusterScope(t *testing.T) {
 		t.Error("默认的工具针对一个集群")
 	}
 	global := MustDefine(Spec[probeParams]{
-		Name: "global", Description: "测试用", Permission: PermNone, NoCluster: true,
+		Name: "global", Description: "测试用", Permission: PermNone, Sensitivity: S0Shape, NoCluster: true,
 		Handler: func(context.Context, string, probeParams) (string, error) { return "", nil },
 	})
 	if global.NeedsCluster() {
@@ -202,7 +196,7 @@ func TestTool_VisibleTo(t *testing.T) {
 		}
 	}
 	open := MustDefine(Spec[probeParams]{
-		Name: "open", Description: "测试用", Permission: PermNone,
+		Name: "open", Description: "测试用", Permission: PermNone, Sensitivity: S0Shape,
 		Handler: func(context.Context, string, probeParams) (string, error) { return "", nil },
 	})
 	if !open.VisibleTo(allowOnly()) {
@@ -258,26 +252,66 @@ func TestParamIssues(t *testing.T) {
 	}
 }
 
-// 只读视图：只留只读的工具（清单与执行同一份）；写与破坏性的工具不在清单里，调用按没注册拒绝
-func TestRegistry_ReadOnly(t *testing.T) {
-	read, _ := probeTool(t)
-	write := MustDefine(Spec[probeParams]{
-		Name: "writer", Description: "测试用", Permission: PermNone, Effect: EffectWrite,
-		Handler: func(context.Context, string, probeParams) (string, error) { return "写了", nil },
-	})
-	reg := NewRegistry()
-	reg.Register(write, read)
-	view := reg.ReadOnly()
-	if got := view.Names(); len(got) != 1 || got[0] != "probe" {
-		t.Errorf("只读视图的工具：%v", got)
+// 用法表：不标档启动即失败；按参数细分时全部枚举组合（含不填）都要命中某一条；命中按顺序取第一条
+func TestDefine_AccessTable(t *testing.T) {
+	handler := func(context.Context, string, probeParams) (string, error) { return "ok", nil }
+	refine := func(s *jsonschema.Schema) { s.Properties["action"].Enum = []any{"get", "logs"} }
+	if _, err := Define(Spec[probeParams]{Name: "unmarked", Permission: PermNone, Handler: handler}); err == nil {
+		t.Error("没标数据档应报错")
 	}
-	if defs := view.Definitions(allowOnly(PermWorkloadEnvRead)); len(defs) != 1 || defs[0].Name != "probe" {
-		t.Errorf("清单：%+v", defs)
+	if _, err := Define(Spec[probeParams]{Name: "both", Sensitivity: S0Shape, Refine: refine, Handler: handler,
+		Cases: []AccessCase{{Access: Access{Sensitivity: S0Shape}}}}); err == nil {
+		t.Error("Sensitivity 与 Cases 只给一个")
 	}
-	if _, err := view.Execute(context.Background(), "c1", allowOnly(), &llm.ToolCall{Name: "writer", Params: "{}"}); !errors.Is(err, ErrUnknownTool) {
-		t.Errorf("写工具按没注册拒绝：%v", err)
+	if _, err := Define(Spec[probeParams]{Name: "gap", Refine: refine, Handler: handler,
+		Cases: []AccessCase{{When: map[string]string{"action": "get"}, Access: Access{Sensitivity: S0Shape}}}}); err == nil || !strings.Contains(err.Error(), "action=logs") {
+		t.Errorf("没覆盖 action=logs 应报错并说出是哪一种：%v", err)
 	}
-	if len(reg.Names()) != 2 {
-		t.Error("不改原注册表")
+	if _, err := Define(Spec[probeParams]{Name: "noenum", Handler: handler,
+		Cases: []AccessCase{{When: map[string]string{"action": "get"}, Access: Access{Sensitivity: S0Shape}}, {Access: Access{Sensitivity: S0Shape}}}}); err == nil {
+		t.Error("没有枚举的参数不能用来细分")
+	}
+	if _, err := Define(Spec[probeParams]{Name: "badvalue", Refine: refine, Handler: handler,
+		Cases: []AccessCase{{When: map[string]string{"action": "delete"}, Access: Access{Sensitivity: S0Shape}}, {Access: Access{Sensitivity: S0Shape}}}}); err == nil {
+		t.Error("When 的取值不在枚举里应报错")
+	}
+	if _, err := Define(Spec[probeParams]{Name: "unmarkedcase", Refine: refine, Handler: handler,
+		Cases: []AccessCase{{Access: Access{Permission: PermNone}}}}); err == nil {
+		t.Error("某一种用法没标档应报错")
+	}
+
+	tool, _ := probeTool(t)
+	for params, want := range map[string]AccessCase{
+		`{"action":"logs"}`: {Access: Access{Permission: PermPodLogsRead, Sensitivity: S2Credential}, Label: "container_logs"},
+		`{"action":"get"}`:  {Access: Access{Permission: PermWorkloadEnvRead, Sensitivity: S1Content}, Label: "workload_object"},
+	} {
+		r, err := tool.Resolve([]byte(params))
+		if err != nil {
+			t.Fatalf("%s: %v", params, err)
+		}
+		if r.Case.Access != want.Access || r.Case.Label != want.Label {
+			t.Errorf("%s 命中 %+v，want %+v", params, r.Case, want)
+		}
+	}
+	if len(tool.Cases()) != 2 {
+		t.Errorf("Cases = %+v", tool.Cases())
+	}
+}
+
+// 数据档的稳定写法：存库、审计、步骤 JSON 都用它，认不出的报错
+func TestSensitivity_Text(t *testing.T) {
+	for s, name := range map[Sensitivity]string{S0Shape: "S0", S1Content: "S1", S2Credential: "S2"} {
+		b, _ := json.Marshal(Access{Permission: "p", Sensitivity: s})
+		if !strings.Contains(string(b), `"sensitivity":"`+name+`"`) {
+			t.Errorf("%v → %s", s, b)
+		}
+		var back Access
+		if err := json.Unmarshal(b, &back); err != nil || back.Sensitivity != s {
+			t.Errorf("读回 %s：%v %v", b, back, err)
+		}
+	}
+	var bad Access
+	if err := json.Unmarshal([]byte(`{"sensitivity":"S9"}`), &bad); err == nil {
+		t.Error("认不出的档应报错")
 	}
 }

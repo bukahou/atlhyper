@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -101,7 +102,7 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 	var seen []string
 	echo := func(name, permission string, noCluster bool) *toolkit.Tool {
 		return toolkit.MustDefine(toolkit.Spec[echoParams]{
-			Name: name, Description: name + " 的说明", Permission: permission, NoCluster: noCluster,
+			Name: name, Description: name + " 的说明", Permission: permission, Sensitivity: toolkit.S0Shape, NoCluster: noCluster,
 			Handler: func(_ context.Context, clusterID string, p echoParams) (string, error) {
 				seen = append(seen, clusterID+"|"+p.Query)
 				return `{"tool":"` + name + `","cluster":"` + clusterID + `"}`, nil
@@ -114,19 +115,19 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		echo("detail", "p1", false),
 		echo("clusters", "p0", true),
 		toolkit.MustDefine(toolkit.Spec[echoParams]{
-			Name: "big", Description: "很长的结果", Permission: "p0",
+			Name: "big", Description: "很长的结果", Permission: "p0", Sensitivity: toolkit.S0Shape,
 			Handler: func(context.Context, string, echoParams) (string, error) {
 				return strings.Repeat("长", 500), nil
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[echoParams]{
-			Name: "boom", Description: "总是失败", Permission: "p0",
+			Name: "boom", Description: "总是失败", Permission: "p0", Sensitivity: toolkit.S0Shape,
 			Handler: func(context.Context, string, echoParams) (string, error) {
 				return "", errors.New("底层查询失败")
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[echoParams]{
-			Name: "hidden", Description: "没列进开放名单", Permission: "p0",
+			Name: "hidden", Description: "没列进开放名单", Permission: "p0", Sensitivity: toolkit.S0Shape,
 			Handler: func(context.Context, string, echoParams) (string, error) { return "{}", nil },
 		}),
 	)
@@ -140,9 +141,14 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		}},
 		seen: &seen,
 	}
+	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	cfg := Config{
 		Version:        "test",
 		Tools:          reg,
+		Base:           base,
 		Authenticator:  h.auth,
 		Clusters:       h.clusters,
 		Audit:          h.audit,
@@ -430,6 +436,17 @@ func TestCallTool_Audited(t *testing.T) {
 	if failed.Success || failed.ErrorMessage != CodeFailed {
 		t.Errorf("失败调用的审计 = %+v", failed)
 	}
+	// 经底座：审计里带通道、经由的令牌、这次用法的权限与档
+	if !strings.Contains(ok.RequestBody, `"channel":"mcp"`) || !strings.Contains(ok.RequestBody, `"via":"token:`) ||
+		!strings.Contains(ok.RequestBody, `"access":{"permission":"p0","sensitivity":"S0"}`) {
+		t.Errorf("审计应带通道、令牌与档: %s", ok.RequestBody)
+	}
+	// 没走到底座的失败（集群不对）入口自己记，同一个构造函数
+	callTool(t, session, "status", map[string]any{"cluster_id": "nope"})
+	entries = h.audit.all()
+	if len(entries) != 3 || entries[2].ErrorMessage != CodeClusterNotFound || entries[2].StatusCode != 400 || !strings.Contains(entries[2].RequestBody, `"channel":"mcp"`) {
+		t.Errorf("入口判定的失败也记：%+v", entries[len(entries)-1])
+	}
 	for _, entry := range entries {
 		if strings.Contains(entry.RequestBody, "atlp_") || strings.Contains(entry.UserAgent, "atlp_") {
 			t.Errorf("审计里出现了令牌: %+v", entry)
@@ -497,8 +514,13 @@ func TestEntry_RejectsCrossOriginAndOversizedBody(t *testing.T) {
 // 配置有误在启动时就失败：开放名单里的工具没注册、不是只读、参数里自带 cluster_id
 func TestNewServer_RejectsBadExposure(t *testing.T) {
 	base := func() Config {
+		reg := toolkit.NewRegistry()
+		tb, err := toolbase.NewToolBase(reg, &auditRecorder{}, toolbase.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
 		return Config{
-			Tools: toolkit.NewRegistry(), Authenticator: &fakeAuthenticator{}, Clusters: &fakeClusters{},
+			Tools: reg, Base: tb, Authenticator: &fakeAuthenticator{}, Clusters: &fakeClusters{},
 			Audit: &auditRecorder{}, Allowed: testAllowed, Levels: []int{0},
 		}
 	}
@@ -510,7 +532,7 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 	}
 
 	cfg = base()
-	cfg.Tools.Register(toolkit.MustDefine(toolkit.Spec[echoParams]{Name: "writer", Description: "写", Permission: "p0", Effect: toolkit.EffectWrite, Handler: handler}))
+	cfg.Tools.Register(toolkit.MustDefine(toolkit.Spec[echoParams]{Name: "writer", Description: "写", Permission: "p0", Sensitivity: toolkit.S0Shape, Effect: toolkit.EffectWrite, Handler: handler}))
 	if _, err := newServer(cfg, []string{"writer"}); err == nil {
 		t.Error("开放非只读工具应失败")
 	}
@@ -519,7 +541,7 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 		ClusterID string `json:"cluster_id,omitempty"`
 	}
 	cfg = base()
-	cfg.Tools.Register(toolkit.MustDefine(toolkit.Spec[clashParams]{Name: "clash", Description: "撞名", Permission: "p0",
+	cfg.Tools.Register(toolkit.MustDefine(toolkit.Spec[clashParams]{Name: "clash", Description: "撞名", Permission: "p0", Sensitivity: toolkit.S0Shape,
 		Handler: func(context.Context, string, clashParams) (string, error) { return "{}", nil }}))
 	if _, err := newServer(cfg, []string{"clash"}); err == nil {
 		t.Error("工具自己的参数里已有 cluster_id 应失败")
@@ -529,5 +551,11 @@ func TestNewServer_RejectsBadExposure(t *testing.T) {
 	cfg.Authenticator = nil
 	if _, err := newServer(cfg, nil); err == nil {
 		t.Error("没有令牌校验器应失败")
+	}
+
+	cfg = base()
+	cfg.Base = nil
+	if _, err := newServer(cfg, nil); err == nil {
+		t.Error("没有工具底座应失败")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
 
@@ -23,8 +24,21 @@ func evidenceReminder(finish *llm.ToolDefinition) string {
 	return head + "若确实无需取证，请说明原因后直接输出最终报告。"
 }
 
+// toolOutput 一次工具调用交回循环的：给模型的话，以及记进调查步骤时要的权限、档与留存策略
+type toolOutput struct {
+	Text   string
+	Access toolkit.Access
+	Label  string
+	Keep   toolbase.Retention
+}
+
+// finishOutput 交报告的工具的结果：形状档、不要权限、照存
+func finishOutput(text string) toolOutput {
+	return toolOutput{Text: text, Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
+}
+
 // toolExecFunc 执行一次工具调用
-type toolExecFunc func(ctx context.Context, tc *llm.ToolCall) (string, error)
+type toolExecFunc func(ctx context.Context, tc *llm.ToolCall) (toolOutput, error)
 
 // loopParams 循环参数
 type loopParams struct {
@@ -138,26 +152,27 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 
 		for i := range toolCalls {
 			tc := toolCalls[i]
-			var result string
+			var ran toolOutput
 			var err error
 			if final && (p.Finish == nil || tc.Name != p.Finish.Name) {
 				err = errFinalRound // 收尾的几轮只执行交报告的工具
 			} else {
-				result, err = exec(ctx, &tc)
+				ran, err = exec(ctx, &tc)
 			}
+			result := ran.Text
 			isError := err != nil
 			var issues []toolkit.ParamIssue
 			if isError {
+				// 失败的说明是我们自己写的话：形状档、照存
 				result = fmt.Sprintf("执行失败: %v", err)
 				issues = toolkit.Issues(err)
+				ran = toolOutput{Access: toolkit.Access{Sensitivity: toolkit.S0Shape}, Keep: toolbase.Retention{Store: true}}
 			}
 			if p.Finish != nil && tc.Name == p.Finish.Name && issues != nil {
 				out.ReportRejections++
 				out.LastReportIssues = issues
 			}
-			step.ToolCalls = append(step.ToolCalls, ToolCallRecord{
-				Tool: tc.Name, Params: tc.Params, ResultSummary: clipToolResult(result, 500), Issues: issues,
-			})
+			step.ToolCalls = append(step.ToolCalls, stepRecord(tc, result, issues, ran))
 			if p.Finish != nil && tc.Name == p.Finish.Name && !isError {
 				out.Finished = true
 				out.Response = text
@@ -193,4 +208,16 @@ func analyzeBudgetHint(remaining int, closingNext bool, closingCount int, finish
 		return "[系统提示] 下一轮是最后一轮，工具不再执行。请基于已有信息输出最终分析报告。"
 	}
 	return fmt.Sprintf("[系统提示] 剩余调查轮次: %d。如果信息已足够，请直接返回最终分析报告，不要调用工具。", remaining)
+}
+
+// stepRecord 一次调用记进调查步骤：凭据档不存摘要（只留占位），其余照存；带上权限与档，读回时按它裁
+func stepRecord(tc llm.ToolCall, result string, issues []toolkit.ParamIssue, out toolOutput) ToolCallRecord {
+	access := out.Access
+	rec := ToolCallRecord{Tool: tc.Name, Params: tc.Params, Issues: issues, Access: &access, Label: out.Label}
+	if !out.Keep.Store {
+		rec.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: out.Label}
+		return rec
+	}
+	rec.ResultSummary = clipToolResult(result, 500)
+	return rec
 }

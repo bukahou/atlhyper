@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
@@ -54,7 +53,7 @@ func TestListClusters(t *testing.T) {
 	}
 
 	// 不给集群也能调：处理函数不看 clusterID
-	out, err := reg.Execute(context.Background(), "", allowAll, &llm.ToolCall{Name: "list_clusters", Params: "{}"})
+	out, err := execTool(context.Background(), reg, "", allowAll, "list_clusters", "{}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,14 +70,14 @@ func TestListClusters(t *testing.T) {
 
 	// 没有集群时给空列表，不是 null
 	empty := overviewRegistry(Deps{Clusters: fakeClusterLister{}})
-	out, err = empty.Execute(context.Background(), "", allowAll, &llm.ToolCall{Name: "list_clusters", Params: "{}"})
+	out, err = execTool(context.Background(), empty, "", allowAll, "list_clusters", "{}")
 	if err != nil || out != `{"clusters":[],"total":0}` {
 		t.Errorf("空结果 = (%s, %v)", out, err)
 	}
 
 	// 查失败是错误，不是空列表
 	failing := overviewRegistry(Deps{Clusters: fakeClusterLister{err: errors.New("store down")}})
-	if _, err := failing.Execute(context.Background(), "", allowAll, &llm.ToolCall{Name: "list_clusters", Params: "{}"}); err == nil {
+	if _, err := execTool(context.Background(), failing, "", allowAll, "list_clusters", "{}"); err == nil {
 		t.Error("列出集群失败应返回错误")
 	}
 }
@@ -87,7 +86,7 @@ func TestGetClusterOverview(t *testing.T) {
 	overview := &cluster.ClusterOverview{ClusterID: "c1"}
 	reg := overviewRegistry(Deps{Overview: fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": overview}}})
 
-	out, err := reg.Execute(context.Background(), "c1", allowAll, &llm.ToolCall{Name: "get_cluster_overview", Params: "{}"})
+	out, err := execTool(context.Background(), reg, "c1", allowAll, "get_cluster_overview", "{}")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +96,12 @@ func TestGetClusterOverview(t *testing.T) {
 	}
 
 	// 还没有数据的集群：明确报错，不返回空对象装成功
-	if _, err := reg.Execute(context.Background(), "c2", allowAll, &llm.ToolCall{Name: "get_cluster_overview", Params: "{}"}); !errors.Is(err, ErrNoClusterData) {
+	if _, err := execTool(context.Background(), reg, "c2", allowAll, "get_cluster_overview", "{}"); !errors.Is(err, ErrNoClusterData) {
 		t.Errorf("没有数据应返回 ErrNoClusterData，实际 %v", err)
 	}
 
 	failing := overviewRegistry(Deps{Overview: fakeOverviewReader{err: errors.New("store down")}})
-	if _, err := failing.Execute(context.Background(), "c1", allowAll, &llm.ToolCall{Name: "get_cluster_overview", Params: "{}"}); err == nil || errors.Is(err, ErrNoClusterData) {
+	if _, err := execTool(context.Background(), failing, "c1", allowAll, "get_cluster_overview", "{}"); err == nil || errors.Is(err, ErrNoClusterData) {
 		t.Errorf("查失败应是另一种错误，实际 %v", err)
 	}
 }
@@ -111,11 +110,15 @@ func TestGetClusterOverview(t *testing.T) {
 func TestOverviewTools_Permission(t *testing.T) {
 	reg := overviewRegistry(Deps{})
 	onlyClusterRead := func(p string) bool { return p == toolkit.PermClusterRead }
-	defs := reg.Definitions(onlyClusterRead)
-	if len(defs) != 2 {
-		t.Fatalf("有 cluster.read 应看到 2 个概览工具，实际 %d", len(defs))
+	for _, tool := range reg.Tools() {
+		if !tool.VisibleTo(onlyClusterRead) {
+			t.Errorf("有 cluster.read 应看到 %s", tool.Name())
+		}
+		if tool.VisibleTo(func(string) bool { return false }) {
+			t.Errorf("没有 cluster.read 不应看到 %s", tool.Name())
+		}
 	}
-	if got := reg.Definitions(func(string) bool { return false }); len(got) != 0 {
-		t.Errorf("没有 cluster.read 不应看到概览工具，实际 %d", len(got))
+	if len(reg.Tools()) != 2 {
+		t.Fatalf("概览工具应有 2 个，实际 %d", len(reg.Tools()))
 	}
 }

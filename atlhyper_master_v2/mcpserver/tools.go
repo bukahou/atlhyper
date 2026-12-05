@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/truncate"
@@ -40,16 +41,16 @@ const (
 	MetaTruncated = "atlhyper.io/truncated" // 结果超过上限被截断时为 true
 )
 
-// 工具调用失败的类别（调用方按它判断，⛔ 不看说明文字）
+// 工具调用失败的类别（调用方按它判断，⛔ 不看说明文字）：与底座同名的几类就是底座的那一份
 const (
-	CodePermissionDenied = "permission_denied"
-	CodeInvalidParams    = "invalid_params"
+	CodePermissionDenied = toolbase.CodePermissionDenied
+	CodeInvalidParams    = toolbase.CodeInvalidParams
 	CodeClusterRequired  = "cluster_required"  // 有多个集群，必须用 cluster_id 指定
 	CodeClusterNotFound  = "cluster_not_found" // 指定的集群没有在上报
 	CodeNoCluster        = "no_cluster"        // 当前没有任何集群在上报
-	CodeTimeout          = "timeout"
-	CodeUnavailable      = "unavailable" // 依赖暂时不可用（集群离线、列不出集群）
-	CodeFailed           = "failed"
+	CodeTimeout          = toolbase.CodeTimeout
+	CodeUnavailable      = toolbase.CodeUnavailable // 依赖暂时不可用（集群离线、列不出集群）
+	CodeFailed           = toolbase.CodeFailed
 )
 
 // maxErrorRunes 交给调用方的失败说明的长度上限
@@ -210,14 +211,12 @@ func classifyFailure(err error) (code, message string) {
 	return CodeFailed, truncate.Runes(err.Error(), maxErrorRunes, "…")
 }
 
-// successResult 工具结果：JSON 文本；超过上限时截断并在元数据里标出
-func (s *Server) successResult(output string) *mcp.CallToolResult {
-	result := &mcp.CallToolResult{}
-	if len([]rune(output)) > s.cfg.MaxResultRunes {
-		output = truncate.Runes(output, s.cfg.MaxResultRunes, "…(已截断)")
+// successResult 工具结果：JSON 文本；底座按上限截断过的在元数据里标出
+func successResult(res *toolbase.Result) *mcp.CallToolResult {
+	result := &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: res.ForModel}}}
+	if res.Truncated {
 		result.Meta = mcp.Meta{MetaTruncated: true}
 	}
-	result.Content = []mcp.Content{&mcp.TextContent{Text: output}}
 	return result
 }
 
