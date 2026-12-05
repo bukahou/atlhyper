@@ -19,7 +19,7 @@ func withChange(change string) string {
 func TestReportTool_ChangeRejectionsListAllInChinese(t *testing.T) {
 	raw := withChange(`{"kind": "set_resources", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"},
 		"requests": {"cpu": "", "memory": "32 Mi"}, "limits": {"memory": "64MiB", "cpu": "0"}}`)
-	_, err := newReportTool(&reportBox{}).Call(context.Background(), "c1", allowAll, []byte(raw))
+	_, err := newReportTool(&reportBox{}, "", nil).Call(context.Background(), "c1", allowAll, []byte(raw))
 	issues := toolkit.Issues(err)
 	byField := map[string]toolkit.ParamIssue{}
 	for _, is := range issues {
@@ -81,7 +81,7 @@ func TestReportTool_IssuesCarrySection(t *testing.T) {
 	raw := strings.Replace(goodReport, `"basis": "比 checkout 早 1 分钟"`, `"basis": ""`, 1)
 	raw = strings.Replace(raw, `"confidence": 0.8`, `"confidence": 3`, 1)
 	raw = strings.Replace(raw, `"summary": "inventory-db-0 内存不够，被反复终止"`, `"summary": ""`, 1)
-	_, err := newReportTool(&reportBox{}).Call(context.Background(), "c1", allowAll, []byte(raw))
+	_, err := newReportTool(&reportBox{}, "", nil).Call(context.Background(), "c1", allowAll, []byte(raw))
 	got := map[string]string{}
 	for _, is := range toolkit.Issues(err) {
 		got[is.Field] = is.Section

@@ -35,6 +35,9 @@ func (f *fakePlanner) Keep(_ context.Context, _ string, actor string) (*model.Ac
 	f.actor = actor
 	return f.plan, f.err
 }
+func (f *fakePlanner) CheckTarget(string, model.PlanChange) (model.ChangeTargetCheck, error) {
+	return model.ChangeTargetCheck{}, nil
+}
 func (f *fakePlanner) Get(context.Context, string) (*model.ActionPlan, error) { return f.plan, f.err }
 func (f *fakePlanner) List(context.Context, string, string) ([]*model.ActionPlan, error) {
 	return []*model.ActionPlan{f.plan, capturePlan()}, f.err

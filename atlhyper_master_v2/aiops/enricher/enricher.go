@@ -152,6 +152,8 @@ type PlanSink interface {
 	ProposeFromReport(ctx context.Context, clusterID, incidentID string, reportID int64, proposals []model.InvestigationProposal) error
 	// SupersedeProposals 事件有了新的调查结论：更早报告里还待批准的方案作废
 	SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error
+	// TargetChecker 交报告时核对改动的对象与容器在不在集群里（没接上方案模块时不核对）
+	TargetChecker
 }
 
 // SetPlanSink 分析报告存下后，把带类型化改动的建议交给方案模块
@@ -374,7 +376,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		SystemPrompt: prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound),
 		UserPrompt:   userPrompt,
 		Allow:        e.analysisAllow,
-		Finish:       newReportTool(box),
+		Finish:       newReportTool(box, incident.ID, e.plans),
 		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {

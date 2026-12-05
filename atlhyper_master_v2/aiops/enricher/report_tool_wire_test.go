@@ -171,7 +171,7 @@ $.proposals[].change.limits.cpu "string"
 $.proposals[].change.limits.memory "string"`
 
 func TestReportTool_ClaudeWireSchema(t *testing.T) {
-	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}).Definition())); got != reportWireOutline {
+	if got := schemaOutline(t, claudeWireSchema(t, newReportTool(&reportBox{}, "", nil).Definition())); got != reportWireOutline {
 		t.Errorf("交报告工具发给 Claude 的结构变了：\n%s\n\n要：\n%s", got, reportWireOutline)
 	}
 }
@@ -256,6 +256,10 @@ func (s *proposalSink) ProposeFromReport(_ context.Context, _, _ string, _ int64
 }
 
 func (s *proposalSink) SupersedeProposals(context.Context, string, string, int64) error { return nil }
+
+func (s *proposalSink) CheckTarget(string, model.PlanChange) (model.ChangeTargetCheck, error) {
+	return model.ChangeTargetCheck{Skipped: model.TargetCheckNoSnapshot}, nil
+}
 
 // 模型按发出去的顺序交上来的改动能交上，容器与改成多少原样交给方案模块
 func TestRunAnalysis_WireOrderedChangeReachesPlans(t *testing.T) {
