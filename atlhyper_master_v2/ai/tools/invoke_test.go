@@ -18,6 +18,6 @@ func execTool(ctx context.Context, reg *toolkit.Registry, clusterID string, allo
 		return "", toolkit.ErrUnknownTool
 	}
 	inv := testInvocation()
-	inv.Allow, inv.Ceiling = allow, toolkit.S2Credential // 字段级的内容按同一个权限判（通道上限现在是 S2）
+	inv.Allow, inv.Ceiling = allow, toolkit.S1Content // 字段级的内容按同一个权限判（四个通道的上限都是内容档）
 	return t.Call(toolkit.WithInvocation(ctx, inv), clusterID, allow, []byte(params))
 }

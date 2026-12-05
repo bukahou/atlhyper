@@ -292,3 +292,29 @@ func TestGetPodDropsTerminationMessage(t *testing.T) {
 		t.Error("解析不了时报错（⛔ 不原样交出）")
 	}
 }
+
+// 上限是内容档以后，前几批按字段给的内容（错误样例与堆栈、被调的路径、样例日志）在四个通道上仍按调用者的权限给
+func TestContentFieldsStillByPermission(t *testing.T) {
+	for _, caller := range everyChannel() {
+		f := newQuestionFixture()
+		errs := &fixtureErrors{f: f, detail: &model.ErrorGroupDetail{Group: f.errors.Items[0]}}
+		reg := toolkit.NewRegistry()
+		reg.Register(errorsTool(Deps{Errors: errs}))
+		b, err := toolbase.NewToolBase(reg, &auditRows{}, toolbase.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		call := toolbase.Call{ClusterID: "c1", Name: "query_errors", Params: `{"action":"detail","fingerprint":"0123456789abcdef"}`}
+		if _, err := b.Invoke(context.Background(), caller, call); err != nil {
+			t.Fatalf("%s：%v", caller.Channel, err)
+		}
+		noContent := caller
+		noContent.Allow = func(p string) bool { return p != toolkit.PermTracesRead && p != toolkit.PermLogsRead }
+		if _, err := b.Invoke(context.Background(), noContent, call); err != nil {
+			t.Fatalf("%s：%v", caller.Channel, err)
+		}
+		if len(errs.detailQ) != 2 || !errs.detailQ[0].CanReadContent || !errs.detailQ[0].CanReadLogs || errs.detailQ[1].CanReadContent || errs.detailQ[1].CanReadLogs {
+			t.Errorf("%s：有权限给、没权限不给：%+v", caller.Channel, errs.detailQ)
+		}
+	}
+}
