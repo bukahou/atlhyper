@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// 温度曲线与节点表、快照里的 CPU 温度同一个口径：只看 CPU 类传感器（按 chip 的可读名或路径分类），每格取最热的一个；
+// 温度曲线与节点表、快照里的 CPU 温度同一个口径：只看 CPU 类传感器（按 chip 的可读名或路径分类），每格取最热的一个（各 chip 先按格平均）；
 // 主板、网卡、硬盘等其他传感器再热也不算进来
 func TestCPUTempPoints_OnlyCPUClassSensors(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
