@@ -33,6 +33,8 @@ type Planner interface {
 	// ProposeProfile 规则建一个「抓一次剖析」的方案挂到事件上（2 档以上才建；同一起事件同一个服务只建一次，已有时返回它；
 	// 3 档且在白名单里时不等批准直接抓）
 	ProposeProfile(ctx context.Context, clusterID, incidentID string, change model.PlanChange, reason model.Phrase) (*model.ActionPlan, error)
+	// CheckTarget 改动的对象与容器在不在这个集群的最新快照里（交报告时核对）；核对不了时 Skipped 不为空，快照读不到时返回错误
+	CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error)
 	Get(ctx context.Context, id string) (*model.ActionPlan, error)
 	List(ctx context.Context, clusterID, incidentID string) ([]*model.ActionPlan, error)
 }

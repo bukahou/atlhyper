@@ -51,6 +51,10 @@ func (s *recordingPlanSink) ProposeFromReport(_ context.Context, _, _ string, re
 	return nil
 }
 
+func (s *recordingPlanSink) CheckTarget(string, model.PlanChange) (model.ChangeTargetCheck, error) {
+	return model.ChangeTargetCheck{Skipped: model.TargetCheckNoSnapshot}, nil
+}
+
 func (s *recordingPlanSink) SupersedeProposals(_ context.Context, clusterID, incidentID string, reportID int64) error {
 	s.superseded = append(s.superseded, clusterID+"|"+incidentID+"|"+string(rune('0'+reportID-100)))
 	return nil

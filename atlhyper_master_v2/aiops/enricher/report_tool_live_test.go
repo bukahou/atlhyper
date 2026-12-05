@@ -37,7 +37,7 @@ func TestLiveReportToolChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	def := newReportTool(&reportBox{}).Definition()
+	def := newReportTool(&reportBox{}, "", nil).Definition()
 	def.Strict = os.Getenv("LIVE_STRICT") != "0"
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -80,7 +80,7 @@ func TestLiveReportToolChange(t *testing.T) {
 	for i, p := range got.Proposals {
 		t.Logf("proposals[%d].change = %s", i, p.Change)
 	}
-	if _, err := newReportTool(&reportBox{}).Call(ctx, "", func(string) bool { return true }, []byte(params)); err != nil {
+	if _, err := newReportTool(&reportBox{}, "", nil).Call(ctx, "", func(string) bool { return true }, []byte(params)); err != nil {
 		t.Errorf("交报告被退回：%v", err)
 	}
 }
