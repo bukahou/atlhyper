@@ -51,7 +51,7 @@ func auditWhere(opts database.AuditQueryOpts) (string, []any) {
 		}
 	}
 	if opts.TargetName != "" {
-		where += " AND a.target != '' AND json_valid(a.target) AND json_extract(a.target, '$.name') = ?"
+		where += " AND CASE WHEN json_valid(a.target) THEN json_extract(a.target, '$.name') END = ?"
 		args = append(args, opts.TargetName)
 	}
 	if opts.UserID > 0 {

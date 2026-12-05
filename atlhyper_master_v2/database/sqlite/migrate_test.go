@@ -788,3 +788,53 @@ func TestMigrate_PlanReasonProfileRequester(t *testing.T) {
 		}
 	}
 }
+
+// 第 44 版：已有的设置修改按请求体补上集群；告警条件的删除按同一条件更早的记录补；请求体不是 JSON 的不报错、留空
+func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 43); err != nil {
+		t.Fatalf("迁到第 43 版: %v", err)
+	}
+	rows := []struct{ ts, resource, action, body, target string }{
+		{"2026-12-01T00:00:00Z", "probe_target", "update", `{"clusterId":"c1","path":"/x"}`, `{"kind":"probe_target","namespace":"","name":"a.example.com"}`},
+		{"2026-12-01T00:01:00Z", "alert_condition", "create", `{"clusterId":"c2","name":"n"}`, `{"kind":"alert_condition","namespace":"","name":"cond-1"}`},
+		{"2026-12-01T00:02:00Z", "alert_condition", "delete", ``, `{"kind":"alert_condition","namespace":"","name":"cond-1"}`},
+		{"2026-12-01T00:03:00Z", "probe_target", "update", `[请求体过大，未记录内容]`, `not json`},
+		{"2026-12-01T00:04:00Z", "user", "update", `{"clusterId":"c1"}`, ``},
+	}
+	for _, r := range rows {
+		if _, err := db.Exec(`INSERT INTO audit_logs (timestamp, user_id, username, role, source, action, resource, method, path, request_body, status_code, success, error_message, ip, user_agent, duration_ms, command_id, target)
+			VALUES (?, 1, 'u', 3, 'web', ?, ?, 'PUT', '/p', ?, 200, 1, '', '', '', 1, '', ?)`, r.ts, r.action, r.resource, r.body, r.target); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	got := []string{}
+	res, err := db.Query(`SELECT cluster_id FROM audit_logs ORDER BY timestamp`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Close()
+	for res.Next() {
+		var c string
+		_ = res.Scan(&c)
+		got = append(got, c)
+	}
+	if want := "c1,c2,c2,,"; strings.Join(got, ",") != want {
+		t.Errorf("集群 %q，期望 %q", strings.Join(got, ","), want)
+	}
+	var origin string
+	if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, actor, source) VALUES ('e', 'c1', '2026-12-01T00:00:00Z', 'rollout', 'a/deployment/b', '{}', '', 'k8s')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow(`SELECT origin FROM change_events WHERE id = 'e'`).Scan(&origin); err != nil || origin != "" {
+		t.Errorf("已有的变更来源为空串：%q %v", origin, err)
+	}
+}

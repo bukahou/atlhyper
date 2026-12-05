@@ -10,12 +10,12 @@ CREATE INDEX idx_audit_resource ON audit_logs(resource, timestamp DESC);
 -- 已有的设置修改：集群在请求体里（探测配置、SLO 目标、告警条件的新建与修改）
 UPDATE audit_logs SET cluster_id = json_extract(request_body, '$.clusterId')
 WHERE resource IN ('probe_target', 'slo_target', 'alert_condition')
-  AND json_valid(request_body) AND json_type(request_body, '$.clusterId') = 'text';
+  AND CASE WHEN json_valid(request_body) THEN json_type(request_body, '$.clusterId') END = 'text';
 -- 告警条件的删除没有请求体：按条件编号找同一条件更早的记录
 UPDATE audit_logs SET cluster_id = COALESCE((
     SELECT b.cluster_id FROM audit_logs b
-    WHERE b.resource = 'alert_condition' AND b.cluster_id != '' AND b.target != '' AND json_valid(b.target)
-      AND json_extract(b.target, '$.name') = json_extract(audit_logs.target, '$.name')
+    WHERE b.resource = 'alert_condition' AND b.cluster_id != ''
+      AND CASE WHEN json_valid(b.target) THEN json_extract(b.target, '$.name') END = json_extract(audit_logs.target, '$.name')
     ORDER BY b.timestamp DESC LIMIT 1), '')
 WHERE resource = 'alert_condition' AND cluster_id = '' AND target != '' AND json_valid(target);
 
