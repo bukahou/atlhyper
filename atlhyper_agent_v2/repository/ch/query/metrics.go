@@ -1567,12 +1567,13 @@ func (r *metricsRepository) queryDiskHistory(ctx context.Context, ip string, sin
 func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sinceSec int64, intervalSec int) ([]metrics.Point, error) {
 	skips := newScanSkips("queryTempHistory")
 	defer skips.report()
-	// 按 chip 分开取每格的最大值，在这里按 CPU 类筛（chip 的可读名来自 node_hwmon_chip_names）：
+	// 按 chip 分开取每格的平均值（与其余曲线一样按格平均：CPU 温度几秒内就能冲高十几度，按格取最大值会比节点表的读数一直高一截），
+	// 在这里按 CPU 类筛（chip 的可读名来自 node_hwmon_chip_names）、取最热的一个：
 	// 与节点表、快照的 CPUTempC 同一个口径，不把主板、硬盘等传感器算成 CPU 温度
 	query := fmt.Sprintf(`
 		SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
 		       Attributes['chip'] AS chip,
-		       max(Value) AS temp_c
+		       avg(Value) AS temp_c
 		FROM otel_metrics_gauge
 		WHERE MetricName = 'node_hwmon_temp_celsius'
 		  AND ResourceAttributes['net.host.name'] = ?
@@ -1602,7 +1603,7 @@ func (r *metricsRepository) queryTempHistory(ctx context.Context, ip string, sin
 	return cpuTempPoints(temps, r.queryChipNames(ctx, ip)), nil
 }
 
-// tempRow 温度曲线一格里一个 chip 的最大值
+// tempRow 温度曲线一格里一个 chip 的平均值
 type tempRow struct {
 	ts    time.Time
 	chip  string
