@@ -2,6 +2,7 @@
  * AI 设置页的演示数据（无 ai.settings.read 权限时整页展示，均为虚构）
  */
 import type { AIReportItem, ProviderListResponse, RoleBudget, RoleOverview } from "@/api/ai-provider";
+import type { AIWritingLanguage } from "@/api/ai-writing-language";
 import type { AIAutonomy } from "@/api/ai-autonomy";
 
 // Mock: 角色总览
@@ -232,3 +233,6 @@ export const mockAutonomy: AIAutonomy = {
   updatedAt: "",
   updatedBy: "",
 };
+
+// Mock: 后台调查与复盘的写作语言（演示：中文）
+export const mockWritingLanguage: AIWritingLanguage = { language: "zh", default: "zh", options: ["zh", "ja"] };

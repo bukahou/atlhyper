@@ -5,10 +5,13 @@
 import type { ToolWithheld } from "@/types/ai-chat";
 import type { askZh } from "@/i18n/locales/ui-ask-zh";
 import { fill } from "@/ui/format/template";
+import { paths } from "@/ui/paths";
 
 export function withheldText(s: (typeof askZh)["withheld"], w: ToolWithheld): string {
   const what = s.dataLabel[w.label] || s.dataLabel[""];
   switch (w.reason) {
+    case "ceiling":
+      return fill(s.ceiling, { what });
     case "sensitivity":
       return fill(s.sensitivity, { what });
     case "permission":
@@ -16,4 +19,10 @@ export function withheldText(s: (typeof askZh)["withheld"], w: ToolWithheld): st
     case "expired":
       return fill(s.expired, { what, days: w.retentionDays ?? 0 });
   }
+}
+
+/** 「到资源页查看」指向的地址（对象由后端给；有没有权限看由那一页自己判断）；没有对象时为 null */
+export function withheldViewHref(w: ToolWithheld): string | null {
+  if (!w.viewAt) return null;
+  return paths.resources(w.viewAt.kind, { namespace: w.viewAt.namespace, name: w.viewAt.name });
 }

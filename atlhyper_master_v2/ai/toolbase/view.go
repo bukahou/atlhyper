@@ -42,6 +42,9 @@ func (v ViewPolicy) retentionDays() int {
 
 // ReplayText 被裁的一步回放给模型时的内容（调用编号不变、不算失败：部分提供商要求工具调用之后紧跟结果）
 func ReplayText(w Withheld) string {
+	if w.Reason == WithheldCeiling {
+		return ErrWithheld.Error() + "：" + toolkit.LabelName(w.Label) + "（这一步没有执行）"
+	}
 	reason := "属于凭据类内容，不保存"
 	switch w.Reason {
 	case WithheldPermission:

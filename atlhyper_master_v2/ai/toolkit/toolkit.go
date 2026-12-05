@@ -87,6 +87,17 @@ type Spec[P any] struct {
 	Handler   func(ctx context.Context, clusterID string, p P) (string, error)
 	// Refs 这次调用查过哪些对象（回答旁「引用的数据」、审计的对象用）；不填 = 不算引用
 	Refs func(P) []Ref
+	// ViewAt 这种用法被拦下时，人在资源页上去哪儿看（「到资源页查看」）；不填或返回 nil = 没有链接
+	ViewAt func(P, AccessCase) *ViewTarget
+	// UsedOnlyWith 只配某个枚举取值用的参数（参数名 → 那个取值）：那个取值在某个通道上被拦下、从清单的枚举里去掉时，
+	// 这个参数也从那个通道的清单里去掉（执行时照旧认它，硬调的照样按用法表拦下）
+	UsedOnlyWith map[string]ParamValue
+}
+
+// ParamValue 一个枚举参数取某个值
+type ParamValue struct {
+	Param string
+	Value string
 }
 
 // Tool 一个已定义好的工具
@@ -97,6 +108,9 @@ type Tool struct {
 	resolved    *jsonschema.Resolved
 	permission  string       // 看得见这个工具要的权限
 	cases       []AccessCase // 用法表（只有一种用法时一条，When 为空）
+	caseKeys    []string     // 用法表细分用到的参数（排好序）
+	schema      *jsonschema.Schema
+	onlyWith    map[string]ParamValue
 	effect      Effect
 	noCluster   bool
 	resolve     func(raw []byte) (*Resolved, error)
@@ -106,7 +120,9 @@ type Tool struct {
 type Resolved struct {
 	Case AccessCase
 	Refs []Ref
-	run  func(ctx context.Context, clusterID string) (string, error)
+	// ViewAt 这种用法被拦下时人在资源页上去哪儿看；没有为 nil
+	ViewAt *ViewTarget
+	run    func(ctx context.Context, clusterID string) (string, error)
 }
 
 // Run 执行这次调用
@@ -131,9 +147,20 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("工具 %s 的 schema 序列化失败: %w", spec.Name, err)
 	}
-	cases, err := accessCases(spec.Name, spec.Permission, spec.Sensitivity, spec.Label, spec.Cases, schema)
+	cases, caseKeys, err := accessCases(spec.Name, spec.Permission, spec.Sensitivity, spec.Label, spec.Cases, schema)
 	if err != nil {
 		return nil, err
+	}
+	for param, pv := range spec.UsedOnlyWith {
+		if _, ok := schema.Properties[param]; !ok {
+			return nil, fmt.Errorf("工具 %s 的 UsedOnlyWith：参数 %s 不存在", spec.Name, param)
+		}
+		if !slices.Contains(caseKeys, pv.Param) {
+			return nil, fmt.Errorf("工具 %s 的 UsedOnlyWith：%s 不是用法表细分用到的参数", spec.Name, pv.Param)
+		}
+		if values, _ := enumOf(schema, pv.Param); !slices.Contains(values, pv.Value) {
+			return nil, fmt.Errorf("工具 %s 的 UsedOnlyWith：%s = %q 不在枚举里", spec.Name, pv.Param, pv.Value)
+		}
 	}
 
 	effect := spec.Effect
@@ -148,6 +175,9 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		resolved:    resolved,
 		permission:  spec.Permission,
 		cases:       cases,
+		caseKeys:    caseKeys,
+		schema:      schema,
+		onlyWith:    spec.UsedOnlyWith,
 		effect:      effect,
 		noCluster:   spec.NoCluster,
 	}
@@ -166,6 +196,9 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		}}
 		if spec.Refs != nil {
 			r.Refs = spec.Refs(params)
+		}
+		if spec.ViewAt != nil {
+			r.ViewAt = spec.ViewAt(params, c)
 		}
 		return r, nil
 	}

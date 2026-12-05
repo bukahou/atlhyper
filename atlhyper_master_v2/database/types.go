@@ -82,6 +82,8 @@ const (
 	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
 	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
 	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
+	// AuditResourceAIWritingLanguage 后台调查与复盘的写作语言（不分集群）
+	AuditResourceAIWritingLanguage = "ai_writing_language"
 )
 
 // 账号种类（users.kind）

@@ -47,6 +47,8 @@ export const askJa: typeof askZh = {
   } as Record<string, string>,
   stepResult: "返ってきた内容",
   withheld: {
+    ceiling: "{what}は AI に渡しません",
+    viewAt: "リソースページで見る",
     sensitivity: "{what}は認証情報に当たる内容のため、保存していません",
     permission: "現在の権限では{what}を表示できません",
     expired: "{what}は保存期間（{days} 日）を過ぎたため、何を調べたかだけ残しています",

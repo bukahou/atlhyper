@@ -147,6 +147,7 @@ export const aiAppsZh = {
       unknown_tool: "没有这个工具",
       permission_denied: "没有权限",
       not_found: "查不到对象",
+      withheld: "这类数据不交给 AI",
       tool_error: "工具出错",
       timeout: "超时",
       canceled: "被中止",

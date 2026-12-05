@@ -11,6 +11,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/model_v3/apm"
 )
@@ -78,6 +79,8 @@ func endToolSpan(span trace.Span, err error) {
 
 func toolErrorType(err error) string {
 	switch {
+	case errors.Is(err, toolbase.ErrWithheld):
+		return apm.ToolErrorWithheld
 	case errors.Is(err, toolkit.ErrUnknownTool):
 		return apm.ToolErrorUnknownTool
 	case errors.Is(err, toolkit.ErrPermissionDenied):

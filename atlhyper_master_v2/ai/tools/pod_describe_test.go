@@ -2,6 +2,7 @@ package tools
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,18 +69,18 @@ func TestQueryCluster_DescribePodGivesBrief(t *testing.T) {
 	}
 }
 
-// get 照旧给原始对象；别的类型的 describe 也照旧
+// get 照旧给原始对象（Pod 只去掉容器终止信息的文字，见 TestGetPodDropsTerminationMessage）；别的类型的 describe 也照旧
 func TestQueryCluster_GetKeepsRawObject(t *testing.T) {
 	raw := rawPod(t)
 	runner := &recordingRunner{result: &command.Result{Success: true, Output: raw}}
 	reg := clusterRegistry(runner)
-	for _, params := range []string{
-		`{"action":"get","kind":"Pod","namespace":"shop","name":"api-7d9f"}`,
-		`{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`,
-	} {
-		if out, err := call(reg, allowAll, params); err != nil || out != raw {
-			t.Errorf("%s 原样返回：%v", params, err)
-		}
+	out, err := call(reg, allowAll, `{"action":"get","kind":"Pod","namespace":"shop","name":"api-7d9f"}`)
+	var got, want any
+	if err != nil || json.Unmarshal([]byte(out), &got) != nil || json.Unmarshal([]byte(raw), &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("get Pod 给原始对象：%v", err)
+	}
+	if out, err := call(reg, allowAll, `{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`); err != nil || out != raw {
+		t.Errorf("别的类型的 describe 原样返回：%v", err)
 	}
 }
 

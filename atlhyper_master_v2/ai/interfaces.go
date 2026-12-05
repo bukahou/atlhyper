@@ -92,7 +92,9 @@ type ChatChunk struct {
 	// Target tool_call：这次调用看的是什么对象（从参数取，与调查步骤同一个规则）；参数里没有对象时为空串
 	Target  string `json:"target,omitempty"`
 	IsError bool   `json:"isError,omitempty"` // tool_result：执行失败
-	Notice  string `json:"notice,omitempty"`  // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
+	// Withheld tool_result：这一步没交给 AI（没有执行）的原因、哪一类数据、到资源页哪个对象去看；页面按它出文案
+	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
+	Notice   string             `json:"notice,omitempty"` // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
 	// Figure figure：回答里的一张图（model.Figure 的 JSON），与同 CallID 的 tool_call 对应
 	Figure json.RawMessage `json:"figure,omitempty"`
 	// Refs refs：回答引用的对象与「你还可以」的按钮（在 done 之前、最终回答之后发）

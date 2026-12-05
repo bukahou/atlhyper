@@ -104,7 +104,8 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		IncidentID:   incidentID,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
 		UserPrompt: prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
-			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings),
+			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings) +
+			e.writingLanguageLine(ctx),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
 		Channel:   toolbase.ChannelPostmortem,

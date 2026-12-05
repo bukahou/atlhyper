@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
 )
@@ -50,7 +51,8 @@ func (b *toolBase) Definitions(c Caller) []llm.ToolDefinition {
 	var defs []llm.ToolDefinition
 	for _, t := range b.reg.Tools() {
 		if b.offered(t, p, c.Allow) {
-			defs = append(defs, t.Definition())
+			// 超过上限的用法从枚举里去掉、说明末尾写明这里拿不到什么（只取决于通道的上限，逐字稳定）
+			defs = append(defs, t.DefinitionFor(p.ceiling))
 		}
 	}
 	return defs
@@ -107,9 +109,10 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	if access.Permission != toolkit.PermNone && !c.Allow(access.Permission) {
 		return finish(nil, fmt.Errorf("%w：调用 %s 需要 %s", toolkit.ErrPermissionDenied, call.Name, access.Permission), access.Sensitivity, true)
 	}
-	// ② 敏感上限：档超过通道的上限不执行
+	// ② 敏感上限：档超过通道的上限不执行（权限在前：没权限的报权限不足，有权限的才报不交给 AI）
 	if access.Sensitivity > p.ceiling {
-		return finish(nil, &WithheldError{Withheld{Reason: WithheldSensitivity, Label: label}}, access.Sensitivity, true)
+		w := Withheld{Reason: WithheldCeiling, Label: label, ViewAt: viewAtOf(resolved.ViewAt)}
+		return finish(nil, &WithheldError{Withheld: w, Access: access, Instead: resolved.Case.Instead}, access.Sensitivity, true)
 	}
 	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）
 	inv := invocationOf(c, p)
@@ -131,6 +134,14 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	}
 	// ⑤ 审计（⛔ 不记工具输出）⑥ 留存策略随结果交回
 	return finish(res, nil, access.Sensitivity, false)
+}
+
+// viewAtOf 工具给的「到资源页查看」→ 随结果下发的形状
+func viewAtOf(t *toolkit.ViewTarget) *model.AIToolViewAt {
+	if t == nil {
+		return nil
+	}
+	return &model.AIToolViewAt{Kind: t.Kind, Namespace: t.Namespace, Name: t.Name}
 }
 
 // writeAudit 写审计失败只记日志，不改变调用结果；调用方断开也要记下

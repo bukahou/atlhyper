@@ -35,11 +35,13 @@ const (
 	ToolErrorPermissionDenied = "permission_denied"
 	ToolErrorInvalidParams    = "invalid_params"
 	ToolErrorNotFound         = "not_found"
-	ToolErrorOther            = "tool_error"
+	// ToolErrorWithheld 这类数据不交给 AI（档超过通道的上限）：没有执行，把替代办法退回给模型
+	ToolErrorWithheld = "withheld"
+	ToolErrorOther    = "tool_error"
 )
 
 // ToolReturnedErrorTypes 工具没有执行、把原因退回给模型让它改了再来的几种：设计里的一步，不是工具坏了
-var ToolReturnedErrorTypes = []string{ToolErrorUnknownTool, ToolErrorPermissionDenied, ToolErrorInvalidParams, ToolErrorNotFound}
+var ToolReturnedErrorTypes = []string{ToolErrorUnknownTool, ToolErrorPermissionDenied, ToolErrorInvalidParams, ToolErrorNotFound, ToolErrorWithheld}
 
 // ErrorSample 一次出错（样例）
 type ErrorSample struct {

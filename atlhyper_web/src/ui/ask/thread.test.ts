@@ -56,6 +56,14 @@ describe("liveTurn", () => {
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
     expect(t.notices).toEqual([]);
   });
+  it("没交给 AI 的一步：带后端给的原因、类别与对象，结果为空", () => {
+    const withheld = { reason: "ceiling" as const, label: "container_logs" as const, viewAt: { kind: "pod", namespace: "shop", name: "web-1" } };
+    const t = liveTurn("q", "t", [
+      { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster", target: "shop/web-1" },
+      { type: "tool_result", round: 1, callId: "c1", content: "这部分内容不交给 AI：容器日志。", isError: true, withheld },
+    ]);
+    expect(t.steps[0]).toMatchObject({ result: "", failed: true, withheld });
+  });
   it("后端给的提示收进这一轮，不重复", () => {
     const t = liveTurn("q", "t", [
       { type: "notice", round: 2, notice: "historyTrimmed" },

@@ -33,12 +33,13 @@ var (
 )
 
 // channels 通道表：判断只在这一处。
-// 上限现在全部是 S2（= 不拦任何用法）；拦凭据档是后面的事，只改这里的 ceiling
+// 四个通道的上限都是内容档：凭据档（容器日志、ConfigMap 内容）一律不交给 AI、不经 MCP；内容档按调用者的权限。
+// MCP 不另设上限：服务账号几级就读到几级
 var channels = map[Channel]channelPolicy{
-	ChannelChat:       {ceiling: toolkit.S2Credential, writes: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
-	ChannelAnalysis:   {ceiling: toolkit.S2Credential, persists: true, historySource: command.SourceAI, audit: aiAudit},
-	ChannelPostmortem: {ceiling: toolkit.S2Credential, persists: true, historySource: command.SourceAI, audit: aiAudit},
-	ChannelMCP:        {ceiling: toolkit.S2Credential, auditEvery: true, historySource: "mcp", audit: mcpAudit},
+	ChannelChat:       {ceiling: toolkit.S1Content, writes: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
+	ChannelAnalysis:   {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
+	ChannelPostmortem: {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
+	ChannelMCP:        {ceiling: toolkit.S1Content, auditEvery: true, historySource: "mcp", audit: mcpAudit},
 }
 
 // unknownChannel 没登记的通道：失败即关 —— 上限按形状档、不放行写、不存、每次都记审计

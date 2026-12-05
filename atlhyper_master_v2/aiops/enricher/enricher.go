@@ -115,6 +115,7 @@ type Enricher struct {
 	plans         PlanSink                 // 可选：分析建议 → 方案
 	planSource    PlanLister               // 可选：事件里的方案（批准、执行与结果）进上下文
 	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
+	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）
@@ -328,6 +329,7 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 	}
 	incident, historical := ev.incident, ev.historical
 	prompt := e.buildPromptWithTruncation(ev)
+	prompt.User += e.writingLanguageLine(ctx)
 
 	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）
 	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
@@ -378,6 +380,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
+	userPrompt += e.writingLanguageLine(ctx)
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	box := &reportBox{}

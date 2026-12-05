@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // toolMessageRow 一次工具调用的结果 → 库里的一行 tool 消息。
@@ -15,15 +16,17 @@ import (
 func toolMessageRow(convID int64, tr llm.ToolResult, stored *toolbase.Stored, now time.Time) (*database.AIMessage, error) {
 	msg := &database.AIMessage{ConversationID: convID, Role: "tool", CreatedAt: now, Sensitivity: toolkit.S0Shape.String()}
 	var figure json.RawMessage
+	var viewAt *model.AIToolViewAt
 	if stored != nil {
 		tr.Content, figure = stored.Content, stored.Figure
 		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel = stored.Access.Permission, stored.Access.Sensitivity.String(), stored.Label
 		if stored.Withheld != nil {
 			msg.WithheldReason = string(stored.Withheld.Reason)
+			viewAt = stored.Withheld.ViewAt
 		}
 	}
-	// 带图时图存在同一行（回放给模型时按 llm.ToolResult 解，图被忽略）
-	b, err := json.Marshal(storedToolResult{ToolResult: &tr, Figure: figure})
+	// 带图时图存在同一行（回放给模型时按 llm.ToolResult 解，图被忽略）；没交给 AI 的一步带上「到资源页查看」
+	b, err := json.Marshal(storedToolResult{ToolResult: &tr, Figure: figure, ViewAt: viewAt})
 	if err != nil {
 		return nil, err
 	}
@@ -38,7 +41,7 @@ func storedOfMessage(m *database.AIMessage, content string, figure json.RawMessa
 		Label: m.AccessLabel, CreatedAt: m.CreatedAt}
 	switch {
 	case m.WithheldReason != "":
-		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldReason(m.WithheldReason), Label: m.AccessLabel}
+		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldReason(m.WithheldReason), Label: m.AccessLabel, ViewAt: storedViewAt(m)}
 	case !ok:
 		st.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: m.AccessLabel}
 	}

@@ -75,7 +75,7 @@ func TestQueryCluster_PermissionByAction(t *testing.T) {
 			t.Errorf("%s: err = %v, want ErrPermissionDenied", params, err)
 		}
 	}
-	if _, err := call(reg, onlyWorkload, `{"action":"get","kind":"Pod","namespace":"ns","name":"p"}`); err != nil {
+	if _, err := call(reg, onlyWorkload, `{"action":"get","kind":"Deployment","namespace":"ns","name":"p"}`); err != nil {
 		t.Errorf("读工作负载对象应通过: %v", err)
 	}
 }

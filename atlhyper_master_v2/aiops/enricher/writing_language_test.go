@@ -1,0 +1,74 @@
+package enricher
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+type fixedLanguage struct {
+	lang string
+	err  error
+}
+
+func (f fixedLanguage) Current(context.Context) (string, error) { return f.lang, f.err }
+
+type recordingComplete struct {
+	*mockAIService
+	req *ai.CompleteRequest
+}
+
+func (r *recordingComplete) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
+	r.req = req
+	return r.mockAIService.Complete(ctx, req)
+}
+
+// 深度分析、复盘起草、后台摘要按设置的语言写：语言那一行在用户消息末尾，系统提示词逐字不变；读不到设置时按中文写
+func TestWritingLanguageFollowsSetting(t *testing.T) {
+	analysis := func(src WritingLanguageSource) *ai.AnalyzeRequest {
+		svc := &recordingAIService{mockAIService: newMockAIService(`{}`)}
+		e := NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, &historyReportRepo{}, svc)
+		e.SetAnalysisToolPolicy(2, allowAll)
+		if src != nil {
+			e.SetWritingLanguage(src)
+		}
+		if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, Note: "补充"}); err != nil {
+			t.Fatal(err)
+		}
+		return svc.req
+	}
+	ja, zh := analysis(fixedLanguage{lang: "ja"}), analysis(nil)
+	if !strings.HasSuffix(ja.UserPrompt, "用日本語写，技术术语、对象名与命令保留原文。") || !strings.Contains(zh.UserPrompt, "用中文写") {
+		t.Errorf("深度分析的语言行：\n%s\n---\n%s", ja.UserPrompt[len(ja.UserPrompt)-120:], zh.UserPrompt[len(zh.UserPrompt)-120:])
+	}
+	if ja.SystemPrompt != zh.SystemPrompt {
+		t.Error("系统提示词随语言变了")
+	}
+	if failed := analysis(fixedLanguage{err: context.DeadlineExceeded}); !strings.Contains(failed.UserPrompt, "用中文写") {
+		t.Error("读不到设置时按中文写")
+	}
+
+	pm := &recordingPostmortemAI{mockAIService: newMockAIService("")}
+	e := NewEnricher(sandboxIncident(), &historyReportRepo{}, pm)
+	e.SetAnalysisToolPolicy(2, allowAll)
+	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
+	if _, err := e.DraftPostmortem(context.Background(), "inc-1", model.PostmortemTimes{}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(pm.req.UserPrompt, "用日本語写") || strings.Contains(pm.req.SystemPrompt, "日本語") {
+		t.Errorf("复盘起草：%s", pm.req.UserPrompt[len(pm.req.UserPrompt)-80:])
+	}
+
+	bg := &recordingComplete{mockAIService: newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[],"similarPattern":"无"}`)}
+	e = NewEnricher(&mockIncidentRepo{incident: makeTestIncident(), entities: makeTestEntities(), timeline: makeTestTimeline()}, nil, bg)
+	e.SetWritingLanguage(fixedLanguage{lang: "ja"})
+	if _, err := e.Summarize(context.Background(), "inc-test-001"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(bg.req.UserPrompt, "用日本語写") || strings.Contains(bg.req.SystemPrompt, "日本語") {
+		t.Errorf("后台摘要：%s", bg.req.UserPrompt[len(bg.req.UserPrompt)-80:])
+	}
+}

@@ -4,15 +4,30 @@ import (
 	"slices"
 	"testing"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
 )
 
-// 真实的开放名单对着真实的工具目录核对：每个都已注册、都是只读、参数里没有 cluster_id
-func TestExposedTools_ResolveAgainstRealCatalog(t *testing.T) {
+func catalogBase(t *testing.T) (*toolkit.Registry, toolbase.Base) {
+	t.Helper()
 	registry := toolkit.NewRegistry()
 	aitools.Register(registry, aitools.Deps{}) // 只取定义，处理函数不会被调用
-	tools, err := resolveExposedTools(registry, exposedTools)
+	base, err := toolbase.NewToolBase(registry, &auditRecorder{}, toolbase.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return registry, base
+}
+
+// 真实的开放名单对着真实的工具目录核对：每个都已注册、都是只读、在 MCP 上至少一种用法可用、参数里没有 cluster_id；
+// 有全部权限的一级看得到名单里的每一个
+func TestExposedTools_ResolveAgainstRealCatalog(t *testing.T) {
+	registry, base := catalogBase(t)
+	if err := checkExposedTools(registry, base, exposedTools); err != nil {
+		t.Fatal(err)
+	}
+	tools, err := exposedFor(registry, base, exposedTools, func(string) bool { return true })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -26,9 +41,8 @@ func TestExposedTools_AnalyzeIncidentStaysOut(t *testing.T) {
 	if slices.Contains(exposedTools, "analyze_incident") {
 		t.Fatal("analyze_incident 不应在开放名单里")
 	}
-	registry := toolkit.NewRegistry()
-	aitools.Register(registry, aitools.Deps{})
-	if _, err := resolveExposedTools(registry, []string{"analyze_incident"}); err == nil {
+	registry, base := catalogBase(t)
+	if err := checkExposedTools(registry, base, []string{"analyze_incident"}); err == nil {
 		t.Error("analyze_incident 不是只读，开放它应失败")
 	}
 }

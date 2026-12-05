@@ -11,6 +11,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -44,13 +45,15 @@ const (
 // 工具调用失败的类别（调用方按它判断，⛔ 不看说明文字）：与底座同名的几类就是底座的那一份
 const (
 	CodePermissionDenied = toolbase.CodePermissionDenied
-	CodeInvalidParams    = toolbase.CodeInvalidParams
-	CodeClusterRequired  = "cluster_required"  // 有多个集群，必须用 cluster_id 指定
-	CodeClusterNotFound  = "cluster_not_found" // 指定的集群没有在上报
-	CodeNoCluster        = "no_cluster"        // 当前没有任何集群在上报
-	CodeTimeout          = toolbase.CodeTimeout
-	CodeUnavailable      = toolbase.CodeUnavailable // 依赖暂时不可用（集群离线、列不出集群）
-	CodeFailed           = toolbase.CodeFailed
+	// CodeWithheld 这类数据不交给 AI（凭据档：容器日志、ConfigMap 内容）：没有执行，说明里写了改看什么
+	CodeWithheld        = toolbase.CodeWithheld
+	CodeInvalidParams   = toolbase.CodeInvalidParams
+	CodeClusterRequired = "cluster_required"  // 有多个集群，必须用 cluster_id 指定
+	CodeClusterNotFound = "cluster_not_found" // 指定的集群没有在上报
+	CodeNoCluster       = "no_cluster"        // 当前没有任何集群在上报
+	CodeTimeout         = toolbase.CodeTimeout
+	CodeUnavailable     = toolbase.CodeUnavailable // 依赖暂时不可用（集群离线、列不出集群）
+	CodeFailed          = toolbase.CodeFailed
 )
 
 // maxErrorRunes 交给调用方的失败说明的长度上限
@@ -64,39 +67,66 @@ type callError struct {
 
 func (e *callError) Error() string { return e.message }
 
-// exposedTool 一个对外开放的工具及其 MCP 定义
+// exposedTool 一个对外开放的工具（定义按调用者的等级从底座取：枚举已按 MCP 的上限裁过、说明末尾写明这里拿不到什么）
 type exposedTool struct {
-	tool   *toolkit.Tool
-	schema json.RawMessage
+	tool *toolkit.Tool
+	def  *mcp.Tool
 }
 
-// resolveExposedTools 把开放名单解析成工具：名单里的工具必须已注册、必须只读、参数里不能自带 cluster_id
-func resolveExposedTools(registry *toolkit.Registry, names []string) ([]exposedTool, error) {
-	tools := make([]exposedTool, 0, len(names))
+// checkExposedTools 开放名单启动核对：名单里的工具必须已注册、必须只读、在 MCP 上至少有一种用法不超过上限、参数里不能自带 cluster_id
+func checkExposedTools(registry *toolkit.Registry, base toolbase.Base, names []string) error {
+	offered := map[string]bool{}
+	allowAll := func(string) bool { return true }
+	for _, d := range base.Definitions(toolbase.Caller{Channel: toolbase.ChannelMCP, Allow: allowAll}) {
+		offered[d.Name] = true
+	}
 	for _, name := range names {
 		tool, ok := registry.Lookup(name)
 		if !ok {
-			return nil, fmt.Errorf("开放名单里的工具 %s 没有注册", name)
+			return fmt.Errorf("开放名单里的工具 %s 没有注册", name)
 		}
 		if tool.Effect() != toolkit.EffectRead {
-			return nil, fmt.Errorf("工具 %s 不是只读（%s），不能经 MCP 开放", name, tool.Effect())
+			return fmt.Errorf("工具 %s 不是只读（%s），不能经 MCP 开放", name, tool.Effect())
 		}
-		schema, err := inputSchemaWithCluster(tool)
+		if !offered[name] {
+			return fmt.Errorf("工具 %s 在 MCP 上没有一种用法不超过敏感上限，不能开放", name)
+		}
+		if _, err := inputSchemaWithCluster(tool, tool.InputSchema()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// exposedFor 某一级看得到的开放工具：底座给这一级的清单 ∩ 开放名单（按开放名单的顺序）
+func exposedFor(registry *toolkit.Registry, base toolbase.Base, names []string, allow toolkit.PermissionCheck) ([]exposedTool, error) {
+	defs := map[string]llm.ToolDefinition{}
+	for _, d := range base.Definitions(toolbase.Caller{Channel: toolbase.ChannelMCP, Allow: allow}) {
+		defs[d.Name] = d
+	}
+	var out []exposedTool
+	for _, name := range names {
+		d, ok := defs[name]
+		if !ok {
+			continue
+		}
+		tool, _ := registry.Lookup(name)
+		schema, err := inputSchemaWithCluster(tool, d.Parameters)
 		if err != nil {
 			return nil, err
 		}
-		tools = append(tools, exposedTool{tool: tool, schema: schema})
+		out = append(out, exposedTool{tool: tool, def: definitionOf(d, schema)})
 	}
-	return tools, nil
+	return out, nil
 }
 
-// inputSchemaWithCluster 工具自己的参数 schema；针对集群的工具再加一个可选的 cluster_id
-func inputSchemaWithCluster(tool *toolkit.Tool) (json.RawMessage, error) {
+// inputSchemaWithCluster 工具的参数 schema；针对集群的工具再加一个可选的 cluster_id
+func inputSchemaWithCluster(tool *toolkit.Tool, params json.RawMessage) (json.RawMessage, error) {
 	if !tool.NeedsCluster() {
-		return tool.InputSchema(), nil
+		return params, nil
 	}
 	var schema map[string]any
-	if err := json.Unmarshal(tool.InputSchema(), &schema); err != nil {
+	if err := json.Unmarshal(params, &schema); err != nil {
 		return nil, fmt.Errorf("工具 %s 的参数 schema 无法解析: %w", tool.Name(), err)
 	}
 	properties, _ := schema["properties"].(map[string]any)
@@ -114,13 +144,13 @@ func inputSchemaWithCluster(tool *toolkit.Tool) (json.RawMessage, error) {
 	return json.Marshal(schema)
 }
 
-// definition 工具的 MCP 定义（每个服务端实例各拿一份，登记后不再修改）
-func (t exposedTool) definition() *mcp.Tool {
+// definitionOf 工具的 MCP 定义（每个服务端实例各拿一份，登记后不再修改）
+func definitionOf(d llm.ToolDefinition, schema json.RawMessage) *mcp.Tool {
 	notDestructive, closedWorld := false, false
 	return &mcp.Tool{
-		Name:        t.tool.Name(),
-		Description: t.tool.Description(),
-		InputSchema: t.schema,
+		Name:        d.Name,
+		Description: d.Description,
+		InputSchema: schema,
 		Annotations: &mcp.ToolAnnotations{
 			ReadOnlyHint:    true,
 			DestructiveHint: &notDestructive,
@@ -199,6 +229,8 @@ func classifyFailure(err error) (code, message string) {
 	switch {
 	case errors.As(err, &entryErr):
 		return entryErr.code, entryErr.message
+	case errors.Is(err, toolbase.ErrWithheld):
+		return CodeWithheld, err.Error()
 	case errors.Is(err, toolkit.ErrPermissionDenied):
 		return CodePermissionDenied, err.Error()
 	case errors.Is(err, toolkit.ErrInvalidParams), errors.Is(err, toolkit.ErrNotFound):
