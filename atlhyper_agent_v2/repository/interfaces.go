@@ -180,7 +180,10 @@ type TraceQueryRepository interface {
 	GetHTTPStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
 	GetDBStats(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
 	// GetServiceTimeSeries 一个服务按时间桶的统计（namespace 为空时不分命名空间）
-	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error)
+	// stepSeconds 为 0 时按范围自动定格宽
+	GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	// GetEdgeSeries 调用关系按格的调用次数与 P95（namespace 非空时只看这个命名空间里的调用方）；起止为 RFC 3339
+	GetEdgeSeries(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	// ListServicesTimeSeries 各服务按时间桶的统计（服务列表的迷你曲线，约 30 个点）
 	ListServicesTimeSeries(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	// GetTraceCorrelations 相关性分析：慢/错的入口 span 相比全量，
@@ -429,8 +432,14 @@ type ProbeQueryRepository interface {
 	// Latest 每个域名最近 attempts 次的结果、最近一次的耗时、证书到期时间（回看 since）
 	Latest(ctx context.Context, clusterID string, since time.Duration, attempts int) ([]probe.HostLatest, error)
 	// Buckets 按时间分格的次数；host 为空 = 全部域名；withPhases 时带各段平均耗时
-	Buckets(ctx context.Context, clusterID, host string, since, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
+	Buckets(ctx context.Context, clusterID, host string, rng ProbeRange, bucket time.Duration, withPhases bool) ([]probe.HostBuckets, error)
 	ProbeCounter
+}
+
+// ProbeRange 探测按哪段时间取：From / To 都非零时按这一段（左闭右开），否则最近 Since
+type ProbeRange struct {
+	Since    time.Duration
+	From, To time.Time
 }
 
 // SLOQueryRepository SLO 查询仓库（按需查询）
@@ -438,4 +447,10 @@ type SLOQueryRepository interface {
 	ListIngressSLO(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	ListIngressSLOPrevious(ctx context.Context, since time.Duration) ([]slo.IngressSLO, error)
 	GetIngressSLOHistory(ctx context.Context, since, bucket time.Duration) ([]slo.SLOHistoryPoint, error)
+	IngressSeriesQueryRepository
+}
+
+// IngressSeriesQueryRepository 各入口在一段绝对时间里按格的请求数与错误率（故障链入口行的历史）
+type IngressSeriesQueryRepository interface {
+	IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error)
 }

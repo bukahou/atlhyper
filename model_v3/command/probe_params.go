@@ -71,9 +71,19 @@ func (p QueryProbesParams) Validate() error {
 		if p.BucketSeconds < MinProbeBucket {
 			return fmt.Errorf("%s 须给出 bucket_seconds（≥ %d）", action, MinProbeBucket)
 		}
-		if span := p.SinceOr(time.Hour); int64(span/time.Second)/int64(p.BucketSeconds) > MaxProbeBucketCount {
+		if span := p.span(); int64(span/time.Second)/int64(p.BucketSeconds) > MaxProbeBucketCount {
 			return fmt.Errorf("一次最多 %d 格", MaxProbeBucketCount)
 		}
 	}
 	return nil
+}
+
+// span 这次要取多长：给了起止按起止，否则按 since（没给时 1 小时）
+func (p QueryProbesParams) span() time.Duration {
+	if p.StartTime != "" {
+		start, _ := time.Parse(time.RFC3339Nano, p.StartTime) // 格式已由 TimeWindow.validate 核对
+		end, _ := time.Parse(time.RFC3339Nano, p.EndTime)
+		return end.Sub(start)
+	}
+	return p.SinceOr(time.Hour)
 }

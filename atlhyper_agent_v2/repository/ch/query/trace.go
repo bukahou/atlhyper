@@ -769,7 +769,7 @@ func (r *traceRepository) GetDBStats(ctx context.Context, service string, since 
 
 // maxServiceSeriesPoints 一个服务的曲线最多读多少个桶；maxServicesSeriesRows 各服务的曲线一共最多读多少行
 const (
-	maxServiceSeriesPoints = 1000
+	maxServiceSeriesPoints = command.MaxHistoryBuckets
 	maxServicesSeriesRows  = 6000
 )
 
@@ -831,10 +831,13 @@ func bucketSeconds(bucket time.Time, step int64, from, to time.Time) float64 {
 
 // GetServiceTimeSeries 一个服务按时间桶的统计（ClickHouse 按需聚合）：桶长随范围变粗（detailSeriesStep），
 // 每个点是那一桶里的请求
-func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error) {
+func (r *traceRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
 	skips := newScanSkips("GetServiceTimeSeries")
 	defer skips.report()
 	step := detailSeriesStep(traceTimeSec(since, startTime, endTime))
+	if stepSeconds > 0 { // 调用方指定格宽（按事件的时间轴取历史时与它的格对齐）
+		step = stepSeconds
+	}
 	from, to := seriesBounds(since, startTime, endTime, time.Now())
 	conds, timeArgs := traceTimeCondition("Timestamp", since, startTime, endTime)
 

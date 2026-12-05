@@ -334,3 +334,28 @@ type ServicesTimeSeries struct {
 	Truncated   bool                `json:"truncated"`
 	Services    []ServiceTimeSeries `json:"services"`
 }
+
+// EdgeSeries 调用关系按格的统计（故障链依赖行的历史）：调用方 → 下游服务 / 数据库，每个点是那一格里的调用。
+// Truncated = 行数到了上限，排在后面的点没有取到
+type EdgeSeries struct {
+	StepSeconds int64            `json:"stepSeconds"`
+	Truncated   bool             `json:"truncated"`
+	Edges       []EdgeTimeSeries `json:"edges"`
+}
+
+// EdgeTimeSeries 一条调用关系：Source 为「命名空间/服务」；Target 为「命名空间/服务」或数据库「种类:库名」，Kind 为 service / database；
+// Calls 这段时间的调用总数（挑最忙的几条下游用）
+type EdgeTimeSeries struct {
+	Source string      `json:"source"`
+	Target string      `json:"target"`
+	Kind   string      `json:"kind"`
+	Calls  int64       `json:"calls"`
+	Points []EdgePoint `json:"points"`
+}
+
+// EdgePoint 一格里的调用次数与被调方耗时的 P95（毫秒）
+type EdgePoint struct {
+	At    time.Time `json:"at"`
+	Calls int64     `json:"calls"`
+	P95Ms float64   `json:"p95Ms"`
+}

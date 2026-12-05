@@ -48,7 +48,8 @@ type TraceQueryRepository struct {
 	ListOperationsFn         func(ctx context.Context, since time.Duration, startTime, endTime string) ([]apm.OperationStats, error)
 	GetHTTPStatsFn           func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.HTTPStats, error)
 	GetDBStatsFn             func(ctx context.Context, service string, since time.Duration, startTime, endTime string) ([]apm.DBOperationStats, error)
-	GetServiceTimeSeriesFn   func(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error)
+	GetServiceTimeSeriesFn   func(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error)
+	GetEdgeSeriesFn          func(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error)
 	ListServicesTimeSeriesFn func(ctx context.Context, since time.Duration, startTime, endTime string) (*apm.ServicesTimeSeries, error)
 	GetTraceCorrelationsFn   func(ctx context.Context, service, operation, mode string, since time.Duration, startTime, endTime string) (*apm.CorrelationResult, error)
 	GetErrorGroupsFn         func(ctx context.Context, q repository.ErrorGroupsQuery) (*apm.ErrorGroupsResult, error)
@@ -110,9 +111,16 @@ func (m *TraceQueryRepository) GetDBStats(ctx context.Context, service string, s
 	return []apm.DBOperationStats{}, nil
 }
 
-func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string) (*apm.ServiceTimeSeries, error) {
+func (m *TraceQueryRepository) GetEdgeSeries(ctx context.Context, namespace, startTime, endTime string, stepSeconds int64) (*apm.EdgeSeries, error) {
+	if m.GetEdgeSeriesFn != nil {
+		return m.GetEdgeSeriesFn(ctx, namespace, startTime, endTime, stepSeconds)
+	}
+	return &apm.EdgeSeries{}, nil
+}
+
+func (m *TraceQueryRepository) GetServiceTimeSeries(ctx context.Context, service, namespace string, since time.Duration, startTime, endTime string, stepSeconds int64) (*apm.ServiceTimeSeries, error) {
 	if m.GetServiceTimeSeriesFn != nil {
-		return m.GetServiceTimeSeriesFn(ctx, service, namespace, since, startTime, endTime)
+		return m.GetServiceTimeSeriesFn(ctx, service, namespace, since, startTime, endTime, stepSeconds)
 	}
 	return &apm.ServiceTimeSeries{Service: service, Namespace: namespace, Points: []apm.TimePoint{}}, nil
 }
@@ -228,5 +236,9 @@ func (m *SLOQueryRepository) GetIngressSLOHistory(ctx context.Context, since, bu
 	if m.GetIngressSLOHistoryFn != nil {
 		return m.GetIngressSLOHistoryFn(ctx, since, bucket)
 	}
+	return []slo.SLOHistoryPoint{}, nil
+}
+
+func (m *SLOQueryRepository) IngressSeries(ctx context.Context, from, to time.Time, step time.Duration) ([]slo.SLOHistoryPoint, error) {
 	return []slo.SLOHistoryPoint{}, nil
 }

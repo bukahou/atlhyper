@@ -61,6 +61,8 @@ type commandService struct {
 	runtimeQueryRepo  repository.RuntimeQueryRepository // 服务的运行时指标（可选）
 	// podSeriesQueryRepo Pod 的资源曲线（可选）
 	podSeriesQueryRepo repository.PodSeriesQueryRepository
+	// ingressSeriesQueryRepo 入口按格的请求数与错误率（可选）
+	ingressSeriesQueryRepo repository.IngressSeriesQueryRepository
 }
 
 // Option 可选的查询仓库（没接 ClickHouse 时都不给）
@@ -69,6 +71,11 @@ type Option func(*commandService)
 // WithPodSeriesQuery Pod 的资源曲线查询（query_metrics 的 get_pod_series / get_workload_series 子动作）
 func WithPodSeriesQuery(repo repository.PodSeriesQueryRepository) Option {
 	return func(s *commandService) { s.podSeriesQueryRepo = repo }
+}
+
+// WithIngressSeriesQuery 入口按格的请求数与错误率（query_metrics 的 ingress_series 子动作）
+func WithIngressSeriesQuery(repo repository.IngressSeriesQueryRepository) Option {
+	return func(s *commandService) { s.ingressSeriesQueryRepo = repo }
 }
 
 // WithRuntimeQuery 服务的运行时指标查询（query_metrics 的 get_runtime 子动作）

@@ -82,7 +82,10 @@ func (s *commandService) handleQueryTraces(ctx context.Context, cmd *command.Com
 		})
 
 	case command.TraceServiceSeries:
-		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute), start, end)
+		return s.traceQueryRepo.GetServiceTimeSeries(ctx, p.Service, p.Namespace, p.SinceOr(60*time.Minute), start, end, int64(p.StepSeconds))
+
+	case command.TraceEdgeSeries:
+		return s.traceQueryRepo.GetEdgeSeries(ctx, p.Namespace, start, end, int64(p.StepSeconds))
 
 	case command.TraceServicesSeries:
 		return s.traceQueryRepo.ListServicesTimeSeries(ctx, p.SinceOr(apm.SnapshotWindow), start, end)
@@ -167,11 +170,21 @@ func (s *commandService) handleQueryProbes(ctx context.Context, cmd *command.Com
 	case command.ProbesLatest:
 		return s.probeQueryRepo.Latest(ctx, s.clusterID, p.SinceOr(15*time.Minute), p.Attempts)
 	case command.ProbesBars:
-		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, p.SinceOr(24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
+		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 24*time.Hour), time.Duration(p.BucketSeconds)*time.Second, false)
 	case command.ProbesSeries:
-		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, p.SinceOr(6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
+		return s.probeQueryRepo.Buckets(ctx, s.clusterID, p.Host, probeRange(p, 6*time.Hour), time.Duration(p.BucketSeconds)*time.Second, true)
 	}
 	return nil, fmt.Errorf("unknown probes sub_action: %s", p.SubAction) // Validate 已拦下，走不到
+}
+
+// probeRange 探测按哪段取：给了起止按起止（Validate 已核对成对、格式），否则最近 since（没给时 def）
+func probeRange(p command.QueryProbesParams, def time.Duration) repository.ProbeRange {
+	if p.StartTime != "" {
+		from, _ := time.Parse(time.RFC3339Nano, p.StartTime)
+		to, _ := time.Parse(time.RFC3339Nano, p.EndTime)
+		return repository.ProbeRange{From: from, To: to}
+	}
+	return repository.ProbeRange{Since: p.SinceOr(def)}
 }
 
 // handleQueryMetrics 处理指标查询指令
@@ -211,6 +224,13 @@ func (s *commandService) handleQueryMetrics(ctx context.Context, cmd *command.Co
 		return s.runtimeQueryRepo.GetRuntime(ctx, p.Service, p.Namespace, p.SinceOr(time.Hour), p.StartTime, p.EndTime)
 	case command.MetricsGetPodSeries, command.MetricsGetWorkloadSeries:
 		return s.podSeries(ctx, p)
+	case command.MetricsIngressSeries:
+		if s.ingressSeriesQueryRepo == nil {
+			return nil, errClickHouseNotConfigured
+		}
+		from, _ := time.Parse(time.RFC3339Nano, p.StartTime) // Validate 已核对：起止成对、格宽合法
+		to, _ := time.Parse(time.RFC3339Nano, p.EndTime)
+		return s.ingressSeriesQueryRepo.IngressSeries(ctx, from, to, time.Duration(p.StepSeconds)*time.Second)
 	case command.MetricsVolumeSeries:
 		if s.capacityQueryRepo == nil {
 			return nil, errClickHouseNotConfigured

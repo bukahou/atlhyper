@@ -128,7 +128,8 @@ func New() (*Agent, error) {
 			commandOpts = append(commandOpts,
 				commandsvc.WithGenAIQuery(chquery.NewGenAIQueryRepository(chClient)),
 				commandsvc.WithRuntimeQuery(runtimeRepo),
-				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)))
+				commandsvc.WithPodSeriesQuery(chquery.NewPodSeriesQueryRepository(chClient)),
+				commandsvc.WithIngressSeriesQuery(sloQueryRepo))
 			freshnessQueryRepo := chquery.NewFreshnessQueryRepository(chClient)
 			dashboardRepo = chrepo.NewDashboardRepository(metricsQueryRepo, traceQueryRepo, sloQueryRepo, logQueryRepo, freshnessQueryRepo)
 			probeQueryRepo = chquery.NewProbeQueryRepository(chClient)

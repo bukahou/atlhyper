@@ -90,11 +90,11 @@ const (
 const TraceSortDurationDesc = "duration_desc"
 
 var (
-	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
+	traceSubActions   = setOf(TraceListTraces, TraceListServices, TraceCorrelations, TraceTopology, TraceListOperations, TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceServicesSeries, TraceEdgeSeries, TraceErrorGroups, TraceGenAIUses, TraceGenAICalls, TraceGenAICall, TraceGenAIContent)
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )
@@ -257,6 +257,9 @@ func (p QueryTracesParams) Validate() error {
 			return fmt.Errorf("agent / entry 不超过 %d 个字节", maxUseNameLength)
 		}
 	}
+	if err := p.validateTraceStep(action); err != nil {
+		return err
+	}
 	if action == TraceErrorGroups {
 		return p.validateErrorGroups()
 	}
@@ -418,6 +421,10 @@ func (p QueryMetricsParams) Validate() error {
 		}
 	case MetricsVolumeSeries:
 		if err := p.validateVolumeSeries(); err != nil {
+			return err
+		}
+	case MetricsIngressSeries:
+		if err := validateHistoryStep(action, TimeWindow{StartTime: p.StartTime, EndTime: p.EndTime}, p.StepSeconds); err != nil {
 			return err
 		}
 	}
