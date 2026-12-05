@@ -81,17 +81,32 @@ func (s *PlanService) expireStale(ctx context.Context) {
 	}
 }
 
-// SupersedeProposals 见 Planner：同一事件里来自更早报告（不是 reportID）、还待批准的调查方案标为已过期（superseded）
+// SupersedeProposals 见 Planner：这起事件的调查更早（不是 reportID）给的、还待批准的方案标为已过期（superseded）。
+// 接上了报告时按报告认（方案按改动的对象挂到了别的事件上也算）；没接上时只认挂在这起事件上的
 func (s *PlanService) SupersedeProposals(ctx context.Context, clusterID, incidentID string, reportID int64) error {
 	if incidentID == "" {
 		return nil
 	}
-	rows, err := s.repo.List(ctx, database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Statuses: []string{model.PlanProposed}})
+	query := database.ActionPlanQuery{ClusterID: clusterID, IncidentID: incidentID, Statuses: []string{model.PlanProposed}}
+	fromThisIncident := func(row *database.ActionPlan) bool { return row.IncidentID == incidentID }
+	if s.routing.Reports != nil {
+		reports, err := s.routing.Reports.ListByIncident(ctx, incidentID)
+		if err != nil {
+			return fmt.Errorf("读事件 %s 的调查报告: %w", incidentID, err)
+		}
+		ours := make(map[int64]bool, len(reports))
+		for _, r := range reports {
+			ours[r.ID] = true
+		}
+		query.IncidentID = ""
+		fromThisIncident = func(row *database.ActionPlan) bool { return ours[row.ReportID] }
+	}
+	rows, err := s.repo.List(ctx, query)
 	if err != nil {
 		return fmt.Errorf("读事件 %s 待批准的方案: %w", incidentID, err)
 	}
 	for _, row := range rows {
-		if row.Source != model.PlanSourceInvestigation || row.ReportID == reportID {
+		if row.Source != model.PlanSourceInvestigation || row.ReportID == reportID || !fromThisIncident(row) {
 			continue
 		}
 		if err := s.expire(ctx, row, model.PlanCodeSuperseded); err != nil {

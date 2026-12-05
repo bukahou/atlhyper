@@ -54,7 +54,12 @@ type PlanService struct {
 
 	// timeline 方案的几步记进事件时间线；没接上时不记。只在装配时设
 	timeline IncidentTimeline
+	// routing 调查给的方案挂哪起事件、新结论作废哪些；只在装配时设
+	routing IncidentRouting
 }
+
+// SetIncidentRouting 接上「方案按改动的对象挂到它自己的事件」要的两样。只在装配时调用（Start 之前）
+func (s *PlanService) SetIncidentRouting(r IncidentRouting) { s.routing = r }
 
 // SetIncidentTimeline 接上事件时间线：挂在事件上的方案，批准、执行完成与结果各记一条。只在装配时调用（Start 之前）
 func (s *PlanService) SetIncidentTimeline(w IncidentTimeline) { s.timeline = w }
@@ -135,7 +140,8 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			log.Warn("分析建议里的改动不合格，不建方案", "incident", incidentID, "title", p.Title, "err", err)
 			continue
 		}
-		plan := &model.ActionPlan{ClusterID: clusterID, IncidentID: incidentID, Source: model.PlanSourceInvestigation, ReportID: reportID,
+		plan := &model.ActionPlan{ClusterID: clusterID, IncidentID: s.incidentOf(ctx, clusterID, p.Change.EntityKey(), incidentID),
+			Source: model.PlanSourceInvestigation, ReportID: reportID,
 			Title: p.Title, Rationale: p.Rationale, Change: *p.Change}
 		created, err := s.create(ctx, plan)
 		if err != nil {
@@ -147,6 +153,25 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		}
 	}
 	return nil
+}
+
+// incidentOf 方案挂哪起事件：改动的对象自己有没关闭的事件（主体就是它；进行中或恢复观察中）时挂那起，有几起取最近开始的；
+// 没有、或查不到时挂调查所在的那起
+func (s *PlanService) incidentOf(ctx context.Context, clusterID, objectKey, investigated string) string {
+	if s.routing.Entities == nil {
+		return investigated
+	}
+	rows, err := s.routing.Entities.ListByEntity(ctx, clusterID, objectKey, time.Time{})
+	if err != nil {
+		log.Warn("查改动对象自己的事件失败，方案挂在调查所在的事件", "incident", investigated, "object", objectKey, "err", err)
+		return investigated
+	}
+	for _, inc := range rows {
+		if inc.Subject == objectKey && !incidentClosed(inc) {
+			return inc.ID
+		}
+	}
+	return investigated
 }
 
 // autoApprove 3 档白名单里的方案：以 atlhyper 的名义批准并执行，写一条来源为 ai 的审计；
