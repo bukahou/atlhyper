@@ -35,5 +35,5 @@ func invocationOf(c Caller, p channelPolicy) *toolkit.Invocation {
 	if c.Actor.Kind == ActorSystem {
 		userID = 0
 	}
-	return &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource}
+	return &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource, Allow: c.Allow, Ceiling: p.ceiling}
 }

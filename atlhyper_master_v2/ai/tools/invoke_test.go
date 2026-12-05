@@ -17,5 +17,7 @@ func execTool(ctx context.Context, reg *toolkit.Registry, clusterID string, allo
 	if !ok {
 		return "", toolkit.ErrUnknownTool
 	}
-	return t.Call(toolkit.WithInvocation(ctx, testInvocation()), clusterID, allow, []byte(params))
+	inv := testInvocation()
+	inv.Allow, inv.Ceiling = allow, toolkit.S2Credential // 字段级的内容按同一个权限判（通道上限现在是 S2）
+	return t.Call(toolkit.WithInvocation(ctx, inv), clusterID, allow, []byte(params))
 }

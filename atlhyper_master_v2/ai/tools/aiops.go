@@ -24,11 +24,6 @@ type clusterRiskParams struct {
 	TopN int `json:"top_n,omitempty" jsonschema:"返回风险最高的前 N 个实体（不填为 10）"`
 }
 
-type recentIncidentsParams struct {
-	State string `json:"state,omitempty" jsonschema:"按状态过滤，不填返回全部"`
-	Limit int    `json:"limit,omitempty" jsonschema:"返回数量（不填为 10）"`
-}
-
 type entityDetailParams struct {
 	EntityType string `json:"entity_type" jsonschema:"实体类型"`
 	EntityName string `json:"entity_name" jsonschema:"实体名称"`
@@ -69,25 +64,8 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 				return describeClusterRisk(d.AIOps.GetClusterRisk(clusterID), d.AIOps.GetEntityRisks(clusterID, "r_final", topN)), nil
 			},
 		}),
-		toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
-			Name:        "get_recent_incidents",
-			Description: "最近的事件列表（AIOps 检测到的异常），可按状态过滤。了解近期发生过什么时用。",
-			Permission:  toolkit.PermAIOpsRead,
-			Sensitivity: toolkit.S0Shape,
-			Refine: func(s *jsonschema.Schema) {
-				s.Properties["state"].Enum = []any{"warning", "incident", "recovery", "stable"}
-				listLimit("limit")(s)
-			},
-			Handler: func(ctx context.Context, clusterID string, p recentIncidentsParams) (string, error) {
-				incidents, total, err := d.AIOps.GetIncidents(ctx, aiops.IncidentQueryOpts{
-					ClusterID: clusterID, State: p.State, Limit: orDefault(p.Limit, 10),
-				})
-				if err != nil {
-					return "", fmt.Errorf("获取事件列表失败: %w", err)
-				}
-				return marshal(map[string]any{"incidents": incidents, "total": total})
-			},
-		}),
+		recentIncidentsTool(d, listLimit),
+		incidentDetailTool(d),
 		toolkit.MustDefine(toolkit.Spec[entityDetailParams]{
 			Name: "get_entity_detail",
 			Refs: func(p entityDetailParams) []toolkit.Ref { return kindRef(p.EntityType, p.Namespace, p.EntityName) },

@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -34,6 +36,8 @@ type incidentEvidence struct {
 	eventsFailed  bool
 	concurrent    []*database.AIOpsIncident // 同时段其他事件
 	plans         []*model.ActionPlan       // 挂在这起事件上的方案（谁批准、改了什么、结果）
+	// conditionTarget 告警条件开的事件：条件盯的对象（已按分析的权限裁好）；不是条件开的为 nil
+	conditionTarget *model.ConditionTargetView
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -84,6 +88,11 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 			log.Warn("读事件的方案失败，上下文里没有方案", "incident", incidentID, "err", err)
 		}
 		ev.plans = plans
+	}
+
+	if e.targets != nil {
+		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
+		ev.conditionTarget = alertcond.DescribeIncidentTarget(ctx, e.targets, incident.Source, incident.ConditionID).ForReader(content)
 	}
 
 	if e.store != nil && incident.ClusterID != "" {
@@ -152,6 +161,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
 
 	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
+	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断

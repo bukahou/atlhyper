@@ -10,7 +10,7 @@ import (
 func TestAllRolePrompts_ShareEvidenceRules(t *testing.T) {
 	prompts := map[string]string{
 		"chat":       BuildChatPrompt(5),
-		"analysis":   BuildAnalysisPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
 	}
 	for role, p := range prompts {
@@ -58,7 +58,7 @@ func TestAnalysisUserPrompt_SharesEvidence(t *testing.T) {
 func TestSystemPrompts_ExactResourceNames(t *testing.T) {
 	for name, sys := range map[string]string{
 		"background": BuildBackgroundPrompt(&IncidentPromptContext{}).System,
-		"analysis":   BuildAnalysisPrompt(5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
 	} {
 		if !strings.Contains(sys, "资源名称只能使用上下文中出现的完整名称") {
 			t.Errorf("%s 系统提示词缺资源名规则", name)
@@ -86,7 +86,7 @@ func TestPrompts_RenderEventsAndConcurrent(t *testing.T) {
 
 // 规则：不再说「事件只保留 1 小时」了事；同时段多工作负载出事要考虑共同依赖且须有证据
 func TestEvidenceRules_PersistedEventsAndCommonDependency(t *testing.T) {
-	for _, want := range []string{"get_event_history", "K8s 事件（atlhyper 持久化）", "共同依赖", "待验证假设"} {
+	for _, want := range []string{"持久化事件的查询", "K8s 事件（atlhyper 持久化）", "共同依赖", "待验证假设"} {
 		if !strings.Contains(EvidenceRules, want) {
 			t.Errorf("EvidenceRules 缺 %q", want)
 		}
@@ -97,8 +97,8 @@ func TestEvidenceRules_PersistedEventsAndCommonDependency(t *testing.T) {
 func TestRolePrompts_WritingRules(t *testing.T) {
 	for role, p := range map[string]string{
 		"chat":       BuildChatPrompt(5),
-		"analysis":   BuildAnalysisPrompt(5),
-		"postmortem": BuildPostmortemPrompt(5, 5),
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
 	} {
 		if !strings.Contains(p, WritingRules) {
 			t.Errorf("%s 提示词缺少写法规则", role)
@@ -126,7 +126,7 @@ func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
 	}
 	// 分析提示词自己也按这套说法写：方向用上游 / 下游，不用代码名
 	for _, internal := range []string{"upstream", "downstream"} {
-		if strings.Contains(BuildAnalysisPrompt(5), internal) {
+		if strings.Contains(BuildAnalysisPrompt(5, "submit_report"), internal) {
 			t.Errorf("analysis 提示词里有 %q", internal)
 		}
 	}

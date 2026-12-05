@@ -18,6 +18,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
+	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
 )
 
@@ -478,3 +479,17 @@ func (q *AIOpsQuery) SummarizeIncident(ctx context.Context, incidentID string) (
 }
 
 // ==================== AI Report ====================
+
+// ConditionTargetDescriber 告警条件盯的对象（alertcond.Service 满足）
+type ConditionTargetDescriber interface {
+	DescribeTarget(ctx context.Context, conditionID string) (*model.ConditionTargetView, error)
+}
+
+// GetIncidentConditionTarget 条件开的事件：条件盯的对象（内容完整，给谁看由调用方按 traces.read 用 ForReader 裁）；
+// 不是条件开的、或没接上条件时为 nil；条件已删除为 Deleted，读不到为 Unavailable
+func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.Incident) *model.ConditionTargetView {
+	if q.targets == nil || inc == nil {
+		return nil
+	}
+	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
+}

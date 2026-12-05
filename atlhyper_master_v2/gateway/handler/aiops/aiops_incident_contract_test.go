@@ -10,6 +10,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 type statsQuery struct {
@@ -72,7 +73,8 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)
-	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail}, stats: &stats})
+	target := model.ConditionTargetOfError("0123456789abcdef", &model.ErrorGroupBrief{Fingerprint: "0123456789abcdef", Service: "s", Namespace: "n", Type: "T", Operation: "op"})
+	h := NewAIOpsIncidentHandler(&statsQuery{stubIncidentQuery: stubIncidentQuery{incidents: []*aiops.Incident{&inc}, detail: &detail, target: target}, stats: &stats})
 
 	for _, c := range []struct {
 		path, target string

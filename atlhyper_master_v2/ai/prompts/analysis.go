@@ -20,17 +20,18 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 2. 制定调查计划，按优先级取证（各工具做什么见工具定义，只使用提供给你的工具）：
    - 第一优先级：根因实体的因果关系，判断异常来源方向（自身 / 上游传播）
    - 第二优先级：慢请求与错误请求的链路（重点关注出错的与高耗时的）
-   - 第三优先级：相关服务的 ERROR 日志，寻找异常堆栈或错误消息
-   - 第四优先级：根因实体的 K8s 状态（是否 CrashLoop、OOM、Pending）与容器日志
-   - 第五优先级：入口 SLO，量化异常对服务质量的影响（对比事件前后的成功率 / P99）
+   - 事件由告警条件触发时，先看条件盯的那个对象（上下文里「告警条件盯的对象」一节），再往下按优先级查
+   - 第三优先级：相关服务的错误分组与 ERROR 日志，寻找异常堆栈或错误消息
+   - 第四优先级：根因实体的 K8s 状态（是否 CrashLoop、OOM、Pending，上次退出的原因）与事件
+   - 第五优先级：入口 SLO，量化异常对服务质量的影响（成功率与 P95 对目标、剩余的错误预算）
    - 如果因果关系显示上游异常，递归调查上游实体
 
    信号关联:
    - 链路编号可以关联链路与日志：发现出错的链路后，用它的链路编号查关联日志
    - 依赖图里「上游」指向可能的源头，「下游」是受影响的范围
 
-3. 每轮可并行调用最多 %d 个工具。根据已获取的信息决定：
-   - 信息足够 → 调用 submit_report 交报告
+3. 每轮可并行调用最多 %[1]d 个工具。根据已获取的信息决定：
+   - 信息足够 → 调用 %[2]s 交报告
    - 需要更多数据 → 继续下一轮调查
    - 查询失败 → 调整参数重试或跳过
 
@@ -50,15 +51,15 @@ const analysisSystem = `你是 AtlHyper 深度分析引擎，负责对高危事�
 
 [交报告]
 
-- 调查完成后调用工具 submit_report 交最终报告（各字段的含义见工具定义），只交一次，交完不再调用别的工具
+- 调查完成后调用工具 %[2]s 交最终报告（各字段的含义见工具定义），只交一次，交完不再调用别的工具
 - 不要用文字输出报告；交上去的参数不合格时会退回原因，按原因改了再交
 - 「证实了」「排除了」「还不确定」分开写，每条都写依据（查到的数据），排除的可能也要写（如「不是发布引起的：最近 24 小时没有变更」）
 - 各段文字按下面的 [写法] 写：依据写成读得懂的话（「最近 1 小时重启了 13 次，每次都是内存超限被终止」），不抄工具结果里的原文格式
 - 下一步的改动写在 proposals，要具体（改哪个对象、改成什么、为什么）`
 
-// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值从代码的常量渲染）
-func BuildAnalysisPrompt(maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+// BuildAnalysisPrompt 构建 analysis 角色系统提示词（数值与交报告工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）
+func BuildAnalysisPrompt(maxCallsPerRound int, finishTool string) string {
+	return Security + "\n\n" + fmt.Sprintf(analysisSystem, maxCallsPerRound, finishTool) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // BuildAnalysisUserPrompt 构建 analysis 用户提示

@@ -12,6 +12,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -21,6 +22,11 @@ type stubIncidentQuery struct {
 	incidents []*aiops.Incident
 	detail    *aiops.IncidentDetail
 	detailErr error
+	target    *model.ConditionTargetView
+}
+
+func (s *stubIncidentQuery) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {
+	return s.target
 }
 
 func (s *stubIncidentQuery) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {

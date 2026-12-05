@@ -22,7 +22,7 @@ export type { ChatStreamState } from "@/lib/chat-stream-state";
  */
 export function useChatStream(clusterId: string) {
   const queryClient = useQueryClient();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [stream, setStream] = useState<ChatStreamState | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const nextStreamIdRef = useRef(1);
@@ -64,7 +64,7 @@ export function useChatStream(clusterId: string) {
       streamChat(
         alertAnalysis
           ? { conversationId, clusterId, alerts: alertAnalysis.alerts, language: alertAnalysis.language }
-          : { conversationId, clusterId, message },
+          : { conversationId, clusterId, message, language },
         (segment) => dispatch({ type: "segment", streamId, segment }),
         (stats) => {
           dispatch({ type: "done", streamId, stats });
@@ -83,7 +83,7 @@ export function useChatStream(clusterId: string) {
         controller.signal,
       );
     },
-    [clusterId, dispatch, refreshHistory, t],
+    [clusterId, dispatch, language, refreshHistory, t],
   );
 
   /** 停止生成：中止连接，已经输出的内容留在界面上 */

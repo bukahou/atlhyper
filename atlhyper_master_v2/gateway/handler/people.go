@@ -17,5 +17,8 @@ const (
 // CanSeeOperators 这次请求的人能不能看「谁做的」与方案
 func CanSeeOperators(r *http.Request) bool { return callerCan(r, PermOperatorsRead) }
 
+// CanReadTraceContent 这次请求的人能不能看链路内容级的部分（调用别人出的错，被调的路径等）
+func CanReadTraceContent(r *http.Request) bool { return callerCan(r, middleware.PermTracesRead) }
+
 // CanSeeAIReasoning 这次请求的人能不能看方案里 AI 写的标题与理由
 func CanSeeAIReasoning(r *http.Request) bool { return callerCan(r, PermAIReasoningRead) }

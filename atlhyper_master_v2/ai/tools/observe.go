@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/jsonschema-go/jsonschema"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	"AtlHyper/common/truncate"
 	"AtlHyper/model_v3/command"
 	slomodel "AtlHyper/model_v3/slo"
@@ -35,7 +35,9 @@ type queryTracesParams struct {
 	MinDurationMs float64 `json:"min_duration_ms,omitempty" jsonschema:"最小耗时（毫秒），找慢请求用"`
 	StatusCode    string  `json:"status_code,omitempty" jsonschema:"某一个 HTTP 状态码，如 503"`
 	StatusClass   string  `json:"status_class,omitempty" jsonschema:"一类 HTTP 状态码，如 5xx（所有服务端错误）、4xx；与 status_code 只给一个"`
-	Since         string  `json:"since,omitempty" jsonschema:"时间范围，如 5m、1h、24h（不填为 1h）"`
+	Since         string  `json:"since,omitempty" jsonschema:"最近多久，如 5m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
+	Start         string  `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
+	End           string  `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
 }
 
 type queryLogsParams struct {
@@ -43,7 +45,9 @@ type queryLogsParams struct {
 	Service string `json:"service,omitempty" jsonschema:"服务名"`
 	Level   string `json:"level,omitempty" jsonschema:"日志级别"`
 	TraceID string `json:"trace_id,omitempty" jsonschema:"按 TraceId 过滤（与链路关联）"`
-	Since   string `json:"since,omitempty" jsonschema:"时间范围，如 15m、1h、24h（不填为 1h）"`
+	Since   string `json:"since,omitempty" jsonschema:"最近多久，如 15m、1h、24h（不填为 1h）；只看最近一段时用它，与 start / end 只给一种"`
+	Start   string `json:"start,omitempty" jsonschema:"要看某一段时间（如用户说的 17:30–17:45）时的开始：RFC 3339，按用户的时区带偏移，如 2026-12-04T17:30:00+09:00；与 end 成对给"`
+	End     string `json:"end,omitempty" jsonschema:"那一段的结束（RFC 3339，带偏移）"`
 }
 
 type querySLOParams struct {
@@ -63,7 +67,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 			Name: "query_traces",
 			Refs: func(p queryTracesParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 APM 分布式链路：可按服务、操作、耗时、状态码（某一个码或一类，如 5xx）过滤，返回链路摘要（耗时、Span 数、错误信息），最多 %d 条。"+
-				"服务之间的调用、慢请求、报错的请求用它查。", maxTraces),
+				"服务之间的调用、慢请求、报错的请求用它查。时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。", maxTraces, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
 			Permission:  toolkit.PermTracesRead,
 			Sensitivity: toolkit.S1Content,
 			Label:       toolkit.LabelTraces,
@@ -72,9 +76,13 @@ func observeTools(d Deps) []*toolkit.Tool {
 				s.Properties["status_class"].Enum = statusClasses
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryTracesParams) (string, error) {
+				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
+				if err != nil {
+					return "", err
+				}
 				query := command.QueryTracesParams{
 					SubAction: command.TraceListTraces, Limit: maxTraces,
-					TimeWindow: command.TimeWindow{Since: orDefaultString(p.Since, defaultSince)},
+					TimeWindow: window,
 					Service:    p.Service, Operation: p.Operation, StatusCode: p.StatusCode, StatusClass: p.StatusClass, MinDurationMs: p.MinDurationMs,
 				}
 				if err := query.Validate(); err != nil {
@@ -92,8 +100,9 @@ func observeTools(d Deps) []*toolkit.Tool {
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
 			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
-			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。",
-				maxLogs, maxLogBodyRunes),
+			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
+				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
+				maxLogs, maxLogBodyRunes, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
 			Permission:  toolkit.PermLogsRead,
 			Sensitivity: toolkit.S1Content,
 			Label:       toolkit.LabelLogs,
@@ -102,9 +111,13 @@ func observeTools(d Deps) []*toolkit.Tool {
 				s.Properties["level"].Enum = []any{"DEBUG", "INFO", "WARN", "ERROR"}
 			},
 			Handler: func(ctx context.Context, clusterID string, p queryLogsParams) (string, error) {
+				window, err := commandWindow(p.Since, p.Start, p.End, time.Now())
+				if err != nil {
+					return "", err
+				}
 				query := command.QueryLogsParams{
 					Limit:      maxLogs,
-					TimeWindow: command.TimeWindow{Since: orDefaultString(p.Since, defaultSince)},
+					TimeWindow: window,
 					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID,
 				}
 				if err := query.Validate(); err != nil {
@@ -120,10 +133,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
-			Name: "query_slo",
-			Description: "查询入口（ingress）的 SLO：可用性、错误率（百分数）、延迟分位数（P50 / P90 / P99）、RPS、状态码分布；" +
-				"给了域名时还有这个域名合起来的状态码分布，以及 5xx 按后端服务拆开各占多少（定位出错的是哪个后端）。" +
-				"看对外服务质量时用；服务之间的调用质量用 query_traces。",
+			Name:        "query_slo",
+			Description: sloDescription(),
 			Permission:  toolkit.PermSLORead,
 			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {
@@ -140,67 +151,6 @@ func observeTools(d Deps) []*toolkit.Tool {
 			},
 		}),
 	}
-}
-
-func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (string, error) {
-	window := orDefaultString(p.Window, slomodel.DefaultWindow)
-	snapshot, err := d.Snapshots.GetSnapshot(clusterID)
-	if err != nil {
-		return "", fmt.Errorf("读取快照失败: %w", err)
-	}
-	if snapshot == nil || snapshot.OTel == nil {
-		return "当前没有 OTel 数据", nil
-	}
-	otel := snapshot.OTel
-
-	// 窗口数据还没算好（如 Agent 刚启动）时用实时数据，并如实标成 realtime
-	source := otel.SLOIngress
-	label := "realtime（" + window + " 窗口的数据还没有算好）"
-	var windowed []slomodel.IngressSLO
-	if windowData, ok := otel.SLOWindows[window]; ok && windowData != nil {
-		source, label, windowed = windowData.Current, window, windowData.Current
-	}
-
-	// 给了域名时按 SLO 页同一个规则认出背后的后端（路由映射，没有时按快照里的显示名）
-	var keys map[string]bool
-	if p.Domain != "" {
-		var mappings []*model.SLORouteMapping
-		if d.SLORoutes != nil {
-			if mappings, err = d.SLORoutes.GetSLORouteMappingsByDomain(ctx, clusterID, p.Domain); err != nil {
-				return "", fmt.Errorf("读取路由映射失败: %w", err)
-			}
-		}
-		keys = sloview.ServiceKeysForDomain(p.Domain, sloview.IngressForLookup(windowed, otel.SLOIngress), mappings)
-	}
-
-	services := make([]map[string]any, 0, len(source))
-	for i := range source {
-		s := &source[i]
-		if p.Domain != "" && !keys[s.ServiceKey] && !s.MatchesHost(p.Domain) {
-			continue
-		}
-		services = append(services, map[string]any{
-			"service":     s.ServiceKey,
-			"domains":     s.DisplayName,
-			"rps":         s.RPS,
-			"successRate": s.SuccessRate, // 百分数
-			"errorRate":   s.ErrorRate,   // 百分数
-			"p50Ms":       s.P50Ms,
-			"p90Ms":       s.P90Ms,
-			"p99Ms":       s.P99Ms,
-			"statusCodes": s.StatusCodes,
-		})
-		if len(services) == maxSLOServices {
-			break
-		}
-	}
-	out := map[string]any{"window": label, "services": services, "count": len(services)}
-	if p.Domain != "" {
-		// 与 SLO 页同一个合并：这个域名合起来的状态码分布，以及 5xx 按后端拆开（各占多少）
-		dist := sloview.LatencyDistribution(p.Domain, source, keys, nil)
-		out["statusCodes"], out["backends"] = dist.StatusCodes, dist.Backends
-	}
-	return marshal(out)
 }
 
 // clipTraces 链路最多留 maxTraces 条

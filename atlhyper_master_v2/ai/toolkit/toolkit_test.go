@@ -315,3 +315,25 @@ func TestSensitivity_Text(t *testing.T) {
 		t.Error("认不出的档应报错")
 	}
 }
+
+// 字段级的内容：调用者有权限且档不超过通道上限才给；ctx 里没有调用信息时一律不给
+func TestFieldAllowed(t *testing.T) {
+	content := Access{Permission: PermTracesRead, Sensitivity: S1Content}
+	with := func(allow PermissionCheck, ceiling Sensitivity) context.Context {
+		return WithInvocation(context.Background(), &Invocation{Allow: allow, Ceiling: ceiling})
+	}
+	all := func(string) bool { return true }
+	none := func(string) bool { return false }
+	if !FieldAllowed(with(all, S2Credential), content) {
+		t.Error("有权限、不超过上限：给")
+	}
+	if FieldAllowed(with(none, S2Credential), content) {
+		t.Error("没权限：不给")
+	}
+	if FieldAllowed(with(all, S0Shape), content) {
+		t.Error("超过上限：不给")
+	}
+	if FieldAllowed(context.Background(), content) {
+		t.Error("没有调用信息：不给")
+	}
+}

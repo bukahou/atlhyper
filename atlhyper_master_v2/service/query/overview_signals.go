@@ -1,6 +1,7 @@
 package query
 
 import (
+	"AtlHyper/model_v3/metrics"
 	"context"
 	"sort"
 	"time"
@@ -43,10 +44,9 @@ func overviewSignals(snap *cluster.ClusterSnapshot) *model.OverviewSignals {
 		out.Ingresses = append(out.Ingresses, model.IngressNow{Name: name, RPS: in.RPS, P95Ms: in.P95Ms})
 	}
 	sort.SliceStable(out.Ingresses, func(i, j int) bool { return out.Ingresses[i].P95Ms > out.Ingresses[j].P95Ms })
-	for _, n := range otel.MetricsNodes {
-		if out.Tightest == nil || n.Memory.UsagePct > out.Tightest.MemPct {
-			out.Tightest = &model.NodeUsage{Name: n.NodeName, MemPct: n.Memory.UsagePct}
-		}
+	if i := metrics.MostMemoryUsed(otel.MetricsNodes); i >= 0 {
+		n := &otel.MetricsNodes[i]
+		out.Tightest = &model.NodeUsage{Name: n.NodeName, MemPct: n.Memory.UsagePct}
 	}
 	return out
 }

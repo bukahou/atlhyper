@@ -80,7 +80,7 @@ func TestAnalysis_NoteOnlyInUserMessage(t *testing.T) {
 	if err := e.runAnalysis(context.Background(), AnalysisRequest{IncidentID: "inc-test-001", Trigger: TriggerManual, RequestedBy: "alice", Note: note}); err != nil {
 		t.Fatal(err)
 	}
-	if svc.req.SystemPrompt != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound) {
+	if svc.req.SystemPrompt != prompts.BuildAnalysisPrompt(ai.MaxToolCallsPerRound, ReportName) {
 		t.Error("系统提示词不能因为说明而变")
 	}
 	for _, want := range []string{note, "alice", "内存上限 16Mi 不够", "88%", "定时占内存的命令像是故意的", "没有给出能直接执行的改动"} {

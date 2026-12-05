@@ -3842,6 +3842,35 @@ export interface components {
             owner: components["schemas"]["AIOpsIncidentOwner"] | null;
             waitingSeconds: number | null;
         };
+        /** @description 告警条件盯的对象（事件详情、深度分析与复盘的上下文、AI 的事件工具同一份） */
+        ConditionTargetView: {
+            /**
+             * @description 条件已删除或没读到时为空串
+             * @enum {string}
+             */
+            kind: "" | "service" | "pod" | "node" | "host" | "error_group" | "pvc";
+            namespace: string;
+            /** @description 对象的名字；error_group 时是错误的指纹 */
+            name: string;
+            /** @description 开这起事件的条件已经删除 */
+            deleted: boolean;
+            /** @description 这一次没读到条件（不知道，不是没有） */
+            unavailable: boolean;
+            /** @description 盯的是一种错误时：库里记着的那一种；不是错误、或库里已没有这一种时为 null */
+            errorGroup: components["schemas"]["ConditionTargetError"] | null;
+        };
+        ConditionTargetError: {
+            fingerprint: string;
+            service: string;
+            namespace: string;
+            /** @description 错误类型；没有异常事件时为空串 */
+            type: string;
+            /** @description 出错的操作；调用别人出的错，没有 traces.read 时为空串（operationHidden = true） */
+            operation: string;
+            /** @description 出错的是调用别人的那一段 */
+            call: boolean;
+            operationHidden: boolean;
+        };
         AIOpsIncidentCounts: {
             all: number;
             active: number;
@@ -3864,6 +3893,8 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 告警条件开的事件：条件盯的对象；不是条件开的为 null */
+            conditionTarget: components["schemas"]["ConditionTargetView"] | null;
             /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
             similar: {
                 windowDays: number;

@@ -94,6 +94,7 @@ type AIOpsQuery struct {
 	startedAt    time.Time                             // Master 这次启动的时刻（变更记录从这时起才连续）
 	owners       database.IncidentOwnerRepository      // 可选：事件的处理人（处理流程模块写）
 	conditions   database.AlertConditionRepository     // 可选：告警条件（条件开立的事件补名字）
+	targets      ConditionTargetDescriber              // 可选：条件盯的对象（事件详情、AI 的事件工具）
 	postmortems  database.IncidentPostmortemRepository // 可选：复盘状态
 	deliveries   database.NotifyDeliveryLister         // 可选：没人认领的事件，通知发出去多久了
 	podSeries    chain.PodSeriesReader                 // 可选：故障链 Pod 一环的内存曲线
@@ -265,18 +266,20 @@ type QueryServiceDeps struct {
 
 	ChangeEventRepo database.ChangeEventRepository // 必需（变更时间线）
 
-	IncidentOwnerRepo  database.IncidentOwnerRepository      // 可选（事件列表与详情的处理人），nil = 不补
-	AlertConditionRepo database.AlertConditionRepository     // 可选（条件开立的事件补条件名），nil = 不补
-	PostmortemRepo     database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
-	DeliveryRepo       database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
-	PodSeries          chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
-	ProbeSeries        chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
-	ProbeStatus        ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
-	RuntimeSeries      chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
-	ErrorGroups        ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
-	ActionPlanRepo     database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
-	Evidence           EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
-	AIToolView         toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
+	IncidentOwnerRepo  database.IncidentOwnerRepository  // 可选（事件列表与详情的处理人），nil = 不补
+	AlertConditionRepo database.AlertConditionRepository // 可选（条件开立的事件补条件名），nil = 不补
+	// ConditionTargets 条件盯的对象（alertcond.Service 满足）；nil = 事件详情不带 conditionTarget
+	ConditionTargets ConditionTargetDescriber
+	PostmortemRepo   database.IncidentPostmortemRepository // 可选（事件列表与详情的复盘状态），nil = 不补
+	DeliveryRepo     database.NotifyDeliveryRepository     // 可选（没人认领时通知发出去多久了），nil = 不补
+	PodSeries        chain.PodSeriesReader                 // 可选（故障链 Pod 一环的内存曲线），nil = Pod 一环没有曲线
+	ProbeSeries      chain.ProbeSeriesReader               // 可选（故障链「外部」一行的探测曲线），nil = 外部一行没有曲线
+	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
+	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
+	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
+	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
+	Evidence         EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
+	AIToolView       toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
 }
 
 // NewQueryService 创建 QueryService：按依赖构造各功能域小服务并组合
@@ -310,6 +313,7 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	}
 	q.AIOpsQuery.owners = deps.IncidentOwnerRepo
 	q.AIOpsQuery.conditions = deps.AlertConditionRepo
+	q.AIOpsQuery.targets = deps.ConditionTargets
 	q.AIOpsQuery.postmortems = deps.PostmortemRepo
 	q.AIOpsQuery.deliveries = deps.DeliveryRepo
 	q.AIOpsQuery.podSeries = deps.PodSeries

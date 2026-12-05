@@ -268,3 +268,14 @@ func (m *NodeMetrics) GetPrimaryNetwork() *NodeNetwork {
 	}
 	return nil
 }
+
+// MostMemoryUsed 内存用得最多的节点下标（总览「最吃紧的节点」与 AI 的节点工具同一个取法：同为最大时取前面的）；没有节点为 -1
+func MostMemoryUsed(nodes []NodeMetrics) int {
+	best := -1
+	for i := range nodes {
+		if best < 0 || nodes[i].Memory.UsagePct > nodes[best].Memory.UsagePct {
+			best = i
+		}
+	}
+	return best
+}

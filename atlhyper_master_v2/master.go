@@ -287,7 +287,10 @@ func NewMaster() (*Master, error) {
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
 	errorGroups := errorgroups.NewErrorGroupService(db.ErrorGroups, cmdOps, store, aiopsEngine, store)
-	conditions.SetErrors(errorGroups) // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
+	conditions.SetErrors(errorGroups)      // 错误条件：每分钟刷新的次数留在内存里按时间段数，回放按 5 分钟一格取历史
+	conditions.SetErrorBriefs(errorGroups) // 错误条件盯的是哪一种（服务、类型、操作）：事件详情与调查的上下文写出来
+	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
+	aiopsEnricher.SetConditionTargets(conditions)
 
 	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
@@ -318,6 +321,7 @@ func NewMaster() (*Master, error) {
 
 		IncidentOwnerRepo:  db.IncidentOwners,
 		AlertConditionRepo: db.AlertConditions,
+		ConditionTargets:   conditions,
 		PostmortemRepo:     db.Postmortems,
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
@@ -472,6 +476,14 @@ func NewMaster() (*Master, error) {
 		Chains:    svc,
 		Pods:      podMetrics,
 		SLORoutes: svc,
+		// 页面已有结论的同一个出处
+		SLOView:   svc,
+		Errors:    errorGroups,
+		Capacity:  capacitySvc,
+		Nodes:     svc,
+		Services:  svc,
+		Incidents: svc,
+		Plans:     planner,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})

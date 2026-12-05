@@ -56,11 +56,8 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
 	messages := s.replayMessages(dbMsgs, req.Allow, time.Now())
 
-	// 5. 追加用户消息（设备时区只附在发给模型的这一条里，落库的是原话）
-	content := req.Message
-	if req.TimeZone != nil {
-		content += prompts.AskerTimeZone(req.TimeZone, time.Now())
-	}
+	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
+	content := req.Message + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
 	messages = append(messages, llm.Message{
 		Role:    "user",
 		Content: content,

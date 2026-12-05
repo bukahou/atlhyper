@@ -15,18 +15,18 @@ const postmortemSystem = `你是 AtlHyper 的复盘起草助手。事件已经�
 - 根因：以调查结论为准；没有调查结论时根据证据给出最可能的原因，并说明依据
 - 怎么恢复的：看时间线与「这起事件里的方案」—— 有人认领、批准并执行了方案的，写谁在什么时候做了什么、方案的结果（达标或改回）；都没有才写是自己恢复的
 - 可以更好的：看四个时间里哪一段慢（发现、通知、接手、恢复），对应写改进
-- 后续要做的：具体到能交给一个人去做的事，最多 %d 条
-- 证据已经够用时不必再查；需要补查时每轮最多调用 %d 个工具
+- 后续要做的：具体到能交给一个人去做的事，最多 %[1]d 条
+- 证据已经够用时不必再查；需要补查时每轮最多调用 %[2]d 个工具
 
 [交稿]
 
-- 写完调用工具 submit_postmortem 交稿（各字段的含义见工具定义），只交一次，交完不再调用别的工具
+- 写完调用工具 %[3]s 交稿（各字段的含义见工具定义），只交一次，交完不再调用别的工具
 - 不要用文字输出复盘；交上去的参数不合格时会退回原因，按原因改了再交
-- 用与本提示词相同的语言写`
+- 引用的事实（盯的是哪个入口或哪一种错误、数字、时间）与上面的证据、事件页头一致；不同的数据来源对不上时写明各自是什么，不要把事件盯的对象说成「另一个」`
 
-// BuildPostmortemPrompt 复盘起草的系统提示词（数值从代码的常量渲染）
-func BuildPostmortemPrompt(maxItems, maxCallsPerRound int) string {
-	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
+// BuildPostmortemPrompt 复盘起草的系统提示词（数值与交稿工具的名字从代码的常量渲染；prompts 不依赖 enricher，由调用方传）
+func BuildPostmortemPrompt(maxItems, maxCallsPerRound int, finishTool string) string {
+	return Security + "\n\n" + fmt.Sprintf(postmortemSystem, maxItems, maxCallsPerRound, finishTool) + "\n\n" + EvidenceRules + "\n\n" + WritingRules
 }
 
 // PostmortemTimes 四个时间（秒）；nil = 算不出
