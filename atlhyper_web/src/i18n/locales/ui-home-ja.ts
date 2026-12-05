@@ -22,7 +22,7 @@ export const homeJa: typeof homeZh = {
   units: { percent: "%", score: "/ 100" },
   services: { title: "サービス", aside: "{n} 個 · すべて →", empty: "直近 15 分間のサービスのトレースがありません。" },
   ingress: { title: "外部向けの入口", aside: "{n} 個 · SLO →", empty: "入口の SLO データがまだありません。" },
-  nodes: { title: "ノード", aside: "{n} 台 · インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
+  nodes: { title: "ノード", aside: "{n} 台 · インフラ →", cpu: "CPU", mem: "メモリ", disk: "ディスク", temp: "CPU {n} °C", pods: "Pod {n} 個", empty: "ノードのメトリクスがまだありません。" },
   logs: { title: "ログ", aside: "ログ →", total: "{n} 件", errors: "直近 5 分間、うちエラー {n} 件", topError: "最も多いエラー · {service} · {n} 回", noErrors: "直近 1 時間、エラーはありません。", empty: "最近のログはありません。" },
   incidents: { title: "インシデント", aside: "すべて →", empty: "最近のインシデントはありません。", ongoing: "{d} 継続中", recovered: "{d} 後に回復" },
 };

@@ -33,7 +33,7 @@ export const infraJa: typeof infraZh = {
     title: "ノード",
     allOnline: "{total} 台 · すべてオンライン",
     someOffline: "{total} 台 · {online} 台オンライン",
-    cols: { node: "ノード", role: "役割", cpu: "CPU", memory: "メモリ", disk: "ディスク", temp: "温度", pods: "Pod", status: "状態" },
+    cols: { node: "ノード", role: "役割", cpu: "CPU", memory: "メモリ", disk: "ディスク", temp: "CPU 温度", pods: "Pod", status: "状態" },
     roles: { "control-plane": "コントロールプレーン", worker: "ワーカー" },
     status: { memory_tight: "メモリ逼迫", disk: "ディスク", ok: "正常", unknown: "測定値なし" },
     empty: "ノードのメトリクスはまだありません。",
@@ -82,7 +82,7 @@ export const infraJa: typeof infraZh = {
       network: "ネットワーク",
       networkSub: "メイン NIC、受信 + 送信",
       temp: "温度",
-      tempSub: "CPU",
+      tempSub: "CPU のセンサーのうち最も高いもの（ノード一覧と同じ）",
       empty: "この期間の測定値はありません。",
     },
     pods: {

@@ -89,7 +89,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
                   {meter(h.mem, missing.has("memory") ? null : x.memory.usagePct, x.status.code === "memory_tight" ? tone : "")}
                   {meter(h.disk, !disk || missing.has("disks") ? null : disk.usagePct, x.status.code === "disk" ? tone : "")}
                   <div className="node-f">
-                    {missing.has("temperature") ? "" : `${Math.round(x.temperature.cpuTempC)} °C · `}
+                    {missing.has("temperature") ? "" : `${fill(h.temp, { n: Math.round(x.temperature.cpuTempC) })} · `}
                     {fill(h.pods, { n: x.pods })}
                   </div>
                 </UiLink>
