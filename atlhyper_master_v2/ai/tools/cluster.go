@@ -33,7 +33,7 @@ const (
 )
 
 type queryClusterParams struct {
-	Action        string `json:"action" jsonschema:"操作：get / list / describe 读资源；get_logs 读容器日志；get_events 读最近约 1 小时的 K8s 事件；get_configmap 读 ConfigMap 内容"`
+	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因、资源申请与上限），看 Pod 状态优先用它；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_logs 读容器日志；get_events 读最近约 1 小时的 K8s 事件；get_configmap 读 ConfigMap 内容"`
 	Kind          string `json:"kind" jsonschema:"资源类型（按 Kubernetes 的写法，如 Pod、Deployment、PersistentVolumeClaim）"`
 	Namespace     string `json:"namespace,omitempty" jsonschema:"命名空间。list 可不填以查询全部命名空间；get / describe / get_logs / get_configmap 需要填写；集群级资源（Node、PersistentVolume、Namespace）不填"`
 	Name          string `json:"name,omitempty" jsonschema:"资源名称（list 与 get_events 可不填）"`
@@ -75,7 +75,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			return kindRef(p.Kind, p.Namespace, p.Name)
 		},
 		Description: "直连 API Server 读取 Kubernetes 集群的实时数据（只读）：资源对象、容器日志、最近的事件。" +
-			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。",
+			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
+			"看 Pod 的状态、重启次数、上次被终止的原因、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。",
 		Permission:    toolkit.PermWorkloadEnvRead,
 		PermissionFor: queryClusterPermission,
 		Permissions:   []string{toolkit.PermWorkloadEnvRead, toolkit.PermPodLogsRead, toolkit.PermSecretRead, toolkit.PermEventsRead},
@@ -93,7 +94,7 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			if err != nil {
 				return "", err
 			}
-			return runCommand(ctx, d, &model.CreateCommandRequest{
+			out, err := runCommand(ctx, d, &model.CreateCommandRequest{
 				ClusterID:       clusterID,
 				Action:          action,
 				TargetKind:      p.Kind,
@@ -102,6 +103,10 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 				Source:          command.SourceAI,
 				Params:          params,
 			})
+			if err != nil || p.Action != "describe" || p.Kind != "Pod" {
+				return out, err
+			}
+			return describePod(out)
 		},
 	})
 }
