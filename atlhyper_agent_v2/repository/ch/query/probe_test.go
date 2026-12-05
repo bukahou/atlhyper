@@ -23,7 +23,7 @@ func TestSubtractProbeResponses(t *testing.T) {
 		"api.example.com":       {Class2: 120},            // 按后端统计：经路由对上 api/api
 		"multi.example.com":     {Class2: 120},            // 对上两个条目：不扣
 		"quiet.example.com":     {Class2: 120},            // 只有探测在访问
-		"elsewhere.example.com": {Class2: 2880},           // 探测走的是别的入口：这个入口只收到 4 个，不扣
+		"elsewhere.example.com": {Class2: 2880},           // 这个入口只收到 4 个：扣到 0 为止
 	}
 	backends := map[string][]string{"api.example.com": {"api/api"}, "multi.example.com": {"multi/a", "multi/b"}}
 	SubtractProbeResponses(items, counts, nil, backends, time.Hour)
@@ -44,8 +44,8 @@ func TestSubtractProbeResponses(t *testing.T) {
 	if q := items[4]; q.TotalRequests != 0 || q.SuccessRate != 0 || q.RPS != 0 {
 		t.Errorf("只有探测在访问的入口扣到 0：%+v", q)
 	}
-	if e := items[5]; e.TotalRequests != 4 || e.StatusCodes[0].Count != 4 {
-		t.Errorf("入口收到的比探测少，说明探测没经过它，不扣：%+v", e)
+	if e := items[5]; e.TotalRequests != 0 || e.StatusCodes[0].Count != 0 {
+		t.Errorf("入口收到的比探测少：扣到 0 为止：%+v", e)
 	}
 }
 
@@ -127,20 +127,22 @@ func TestPerBucket(t *testing.T) {
 	}
 }
 
-// 扣完一个请求都不剩的段去掉，不画成 0% 可用；这一段入口收到的比探测少（探测没经过它）不扣
+// 扣完一个请求都不剩的段去掉，不画成 0% 可用（收到的比探测少的段同样扣到 0、去掉）；没有探测的段原样留下
 func TestSubtractProbeHistory_DropsEmptySlots(t *testing.T) {
 	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	t1 := t0.Add(time.Hour)
+	t2 := t1.Add(time.Hour)
 	points := []slo.SLOHistoryPoint{
 		{Timestamp: t0, ServiceKey: "shop.example.com", TotalRequests: 5, Availability: 100},
 		{Timestamp: t1, ServiceKey: "shop.example.com", TotalRequests: 3, Availability: 100},
+		{Timestamp: t2, ServiceKey: "shop.example.com", TotalRequests: 3, Availability: 100},
 	}
 	counts := map[repository.ProbeSlot]repository.ProbeResponses{
 		{Host: "shop.example.com", At: t0}: {Class2: 5},
 		{Host: "shop.example.com", At: t1}: {Class2: 5},
 	}
 	got := SubtractProbeHistory(points, []slo.IngressSLO{{ServiceKey: "shop.example.com"}}, counts, nil, nil, time.Hour)
-	if len(got) != 1 || !got[0].Timestamp.Equal(t1) || got[0].TotalRequests != 3 {
-		t.Errorf("只剩探测的段去掉、收到比探测少的段原样留下：%+v", got)
+	if len(got) != 1 || !got[0].Timestamp.Equal(t2) || got[0].TotalRequests != 3 {
+		t.Errorf("扣到 0 的段去掉、没有探测的段原样留下：%+v", got)
 	}
 }
