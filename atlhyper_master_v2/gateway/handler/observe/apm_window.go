@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
@@ -53,23 +54,14 @@ func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want 
 
 // apmSeries 一个时间窗的分桶曲线：给了服务时只查它（服务详情），否则查各服务的（服务列表）
 func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, service, namespace string) ([]cluster.APMServiceTimeSeries, error) {
-	if service != "" {
-		var one apm.ServiceTimeSeries
-		p := command.QueryTracesParams{SubAction: command.TraceServiceSeries, Service: service, Namespace: namespace, TimeWindow: window}
-		if err := h.queryInto(ctx, clusterID, p, ttl, &one); err != nil {
-			return nil, err
-		}
-		one.Service, one.Namespace = service, namespace
-		return model.ServiceSeriesOf([]apm.ServiceTimeSeries{one}), nil
+	series, truncated, err := apmwindow.Series(ctx, h.queries, clusterID, window, ttl, service, namespace)
+	if err != nil {
+		return nil, windowError(err)
 	}
-	var all apm.ServicesTimeSeries
-	if err := h.queryInto(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceServicesSeries, TimeWindow: window}, ttl, &all); err != nil {
-		return nil, err
+	if truncated {
+		log.Warn("各服务的曲线行数到了上限，后面的服务没有曲线", "cluster", clusterID, "services", len(series))
 	}
-	if all.Truncated {
-		log.Warn("各服务的曲线行数到了上限，后面的服务没有曲线", "cluster", clusterID, "services", len(all.Services))
-	}
-	return model.ServiceSeriesOf(all.Services), nil
+	return series, nil
 }
 
 // APMIn 结论接口用：按时间窗现查服务统计与拓扑（detail 时另查接口统计）。窗口与页面的 time_range / start_time / end_time
@@ -109,33 +101,13 @@ func (h *ObserveHandler) LogsIn(ctx context.Context, clusterID string, w command
 	return &model.LogsWindow{Total: total, Errors: c.Error}, nil
 }
 
-// apmWindow 按一个时间窗查服务统计、拓扑（detail 时另查接口统计）
+// apmWindow 按一个时间窗查服务统计、拓扑（detail 时另查接口统计）：与 AI 的 query_service 同一处（apmwindow）
 func (h *ObserveHandler) apmWindow(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, detail bool) (*model.APMWindow, error) {
-	win := &model.APMWindow{}
-	if err := h.queryInto(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceListServices, TimeWindow: window}, ttl, &win.Services); err != nil {
-		return nil, err
-	}
-	if err := h.queryInto(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceTopology, TimeWindow: window}, ttl, &win.Topology); err != nil {
-		return nil, err
-	}
-	if detail {
-		if err := h.queryInto(ctx, clusterID, command.QueryTracesParams{SubAction: command.TraceListOperations, TimeWindow: window}, ttl, &win.Operations); err != nil {
-			return nil, err
-		}
+	win, err := apmwindow.Fetch(ctx, h.queries, clusterID, window, ttl, detail)
+	if err != nil {
+		return nil, windowError(err)
 	}
 	return win, nil
-}
-
-// queryInto 查一次并解析；失败按类别换成网关能写出的错误（不把 Agent 的原文交出去）
-func (h *ObserveHandler) queryInto(ctx context.Context, clusterID string, params command.QueryTracesParams, ttl time.Duration, out any) error {
-	raw, err := h.queries.run(ctx, clusterID, command.ActionQueryTraces, params, ttl)
-	if err != nil {
-		return windowError(err)
-	}
-	if err := json.Unmarshal(raw, out); err != nil {
-		return &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Agent 返回的链路统计解析不了"}
-	}
-	return nil
 }
 
 // windowError 查询错误 → 状态码与原因代码（与 writeQueryError 同一套归类）
@@ -150,6 +122,8 @@ func windowError(err error) error {
 		return &handler.WindowError{Status: status, Code: agentErr.code, Message: message}
 	}
 	switch {
+	case errors.Is(err, apmwindow.ErrDecode):
+		return &handler.WindowError{Status: http.StatusBadGateway, Code: string(handler.CodeUpstreamUnavailable), Message: "Agent 返回的链路统计解析不了"}
 	case errors.Is(err, model.ErrClusterOffline):
 		return &handler.WindowError{Status: http.StatusServiceUnavailable, Code: string(handler.CodeClusterOffline), Message: "集群不在线"}
 	case errors.Is(err, context.DeadlineExceeded):

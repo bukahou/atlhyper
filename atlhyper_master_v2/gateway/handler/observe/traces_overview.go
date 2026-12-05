@@ -2,10 +2,10 @@ package observe
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/model_v3/apm"
@@ -68,17 +68,7 @@ func (h *ObserveHandler) TracesOverview(w http.ResponseWriter, r *http.Request) 
 	handler.WriteJSON(w, http.StatusOK, out)
 }
 
-// traceWindow 时间参数 → 指令的时间窗；默认（不给或 15m）返回 nil，表示读快照
+// traceWindow 时间参数 → 指令的时间窗；默认（不给或 15m）返回 nil，表示读快照（规则在 apmwindow，AI 的 query_service 同一处）
 func traceWindow(timeRange, start, end string) (*command.TimeWindow, time.Duration, string) {
-	if start != "" && end != "" {
-		return &command.TimeWindow{StartTime: start, EndTime: end}, 30 * time.Second, ""
-	}
-	if timeRange == "" || timeRange == "15m" {
-		return nil, 0, ""
-	}
-	minutes, ok := parseTimeRangeMinutes(timeRange)
-	if !ok {
-		return nil, 0, "time_range 写法不对"
-	}
-	return &command.TimeWindow{Since: fmt.Sprintf("%dm", minutes)}, cacheTTLForMinutes(minutes), ""
+	return apmwindow.Window(timeRange, start, end)
 }

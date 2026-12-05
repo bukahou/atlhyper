@@ -52,6 +52,15 @@ func (q *commandQuery) Run(ctx context.Context, clusterID, action string, query 
 	return q.run(ctx, clusterID, action, query, ttl)
 }
 
+// RunInto 同 run，结果解析进 out（apmwindow 等共用模块按 Querier 调用）
+func (q *commandQuery) RunInto(ctx context.Context, clusterID, action string, query command.QueryParams, ttl time.Duration, out any) error {
+	raw, err := q.run(ctx, clusterID, action, query, ttl)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, out)
+}
+
 // writeQueryError 查询错误 → 状态码：Agent 查询失败 502，其余按指令错误类别（超时 504 等）
 func writeQueryError(w http.ResponseWriter, err error) {
 	var invalid *invalidQueryError
