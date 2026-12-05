@@ -7562,7 +7562,7 @@ export interface components {
             };
         };
         /**
-         * @description 日志的级别类别（ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
+         * @description 日志的级别类别（ERROR / SEVERE / FATAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
          * @enum {string}
          */
         LogLevel: "error" | "warn" | "info" | "other";

@@ -76,7 +76,7 @@ type HistogramPoint struct {
 	LevelCounts
 }
 
-// LevelCounts 按级别分组的条数：ERROR / SEVERE 算 error，WARN / WARNING 算 warn，INFO 算 info，其余（DEBUG 等）算 other
+// LevelCounts 按级别分组的条数：ERROR / SEVERE / FATAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余（DEBUG 等）算 other
 type LevelCounts struct {
 	Error int64 `json:"error"`
 	Warn  int64 `json:"warn"`
@@ -86,7 +86,7 @@ type LevelCounts struct {
 
 // severityClasses 级别类别 → 属于它的 severity。日志页的「错误」筛选、各处的错误计数、结论都按这一张表
 var severityClasses = map[string][]string{
-	LevelError: {"ERROR", "SEVERE"},
+	LevelError: {"ERROR", "SEVERE", "FATAL"},
 	LevelWarn:  {"WARN", "WARNING"},
 	LevelInfo:  {"INFO"},
 }
