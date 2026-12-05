@@ -38,8 +38,9 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
     }
-    // 句子说的那段时间（后端给秒数）
+    // 句子说的那段时间（后端给秒数；各入口的目标窗口不一样时给 mixed）
     if (typeof params.span === "number") params.span = windowText(params.span, ti.span);
+    else if (params.span === "mixed") params.span = ti.spanMixed;
     // 数的显示写法：…Ms 是毫秒、rps 是每秒请求数、…pct / …Pct 是百分比、…Seconds 是一段时长、…Bytes 是字节数
     for (const [k, v] of Object.entries(params)) {
       if (typeof v !== "number") continue;

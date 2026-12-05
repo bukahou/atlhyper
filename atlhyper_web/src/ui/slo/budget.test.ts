@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetLeft, budgetLeftText } from "./budget";
+import { budgetLeft, budgetLeftText, targetSpanText } from "./budget";
 
 describe("错误预算还剩多少的写法", () => {
   it("用完了（0 或超支给的负数）写「已用完」、不带单位，不写负数", () => {
@@ -11,5 +11,13 @@ describe("错误预算还剩多少的写法", () => {
     expect(budgetLeft(80.6, "已用完")).toEqual({ value: "81", unit: "%" });
     expect(budgetLeftText(100, "已用完")).toBe("100%");
     expect(budgetLeftText(0.3, "已用完")).toBe("<1%");
+  });
+});
+
+describe("目标窗口的写法", () => {
+  const t = { days: "{n} 天", mixed: "各入口不同" };
+  it("各入口一样时写天数，不一样（0）时写 mixed 那句", () => {
+    expect(targetSpanText(7, t)).toBe("7 天");
+    expect(targetSpanText(0, t)).toBe("各入口不同");
   });
 });
