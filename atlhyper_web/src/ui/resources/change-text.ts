@@ -31,9 +31,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
       if (sub.length === 0) sub.push(c.otherSettings);
       break;
-    case "scale":
-      title = d.replicas ? fill(c.scale, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;
+    case "scale": {
+      const tpl = d.scaledBy === "hpa" ? c.scaleHpa : d.scaledBy === "manual" ? c.scaleManual : c.scale;
+      title = d.replicas ? fill(tpl, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;
+      // 归 HPA 管、却是手动调的：会被 HPA 改回
+      if (d.scaledBy === "manual" && d.hpa) sub.push(fill(c.hpaReverts, { hpa: d.hpa }));
       break;
+    }
     case "job_finished":
       title = c.job_finished;
       if (d.result) sub.push(`${c.jobResult[d.result] ?? d.result} · ${durationText(d.durationSeconds, s)}`);

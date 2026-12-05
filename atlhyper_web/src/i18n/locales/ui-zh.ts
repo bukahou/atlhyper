@@ -101,6 +101,7 @@ export const uiZh = {
       plan_expired: "方案已经作废",
       target_busy: "这个对象正有别的操作在进行",
       argo_managed: "这个对象归 Argo CD 管，改动要在 git 里改",
+      hpa_managed: "这个对象归 HPA 管，副本数要在 HPA 上改",
       postmortem_state: "复盘现在的状态不允许这样做",
       drafting: "AI 正在起草，稍后再试",
       internal: "服务出错了，稍后再试",

@@ -14,6 +14,7 @@ const VIEW_ERROR_CODES = [
   "plan_expired",
   "target_busy",
   "argo_managed",
+  "hpa_managed",
   "postmortem_state",
   "drafting",
   "internal",

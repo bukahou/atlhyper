@@ -4,6 +4,7 @@
  * 方案列表（事件的「下一步」与容量页共用）：每个方案一行——改动、理由、怎么算达标（后端给的条件逐条写成话）、
  * 四步进度（方案已生成 → 等你批准 → 执行 → 执行后 / 滚动完成后盯 N 分钟），结束后写结果。批准并执行、只要方案要 cluster.operate（没有时上锁）；批准前弹窗说清会做什么、怎么算达标、没达标会怎样。
  * 抓剖析的方案（只读）：三步（已生成 → 等你批准 → 抓取），不写达标条件，写会连哪个 Pod 抓、抓到了什么（PlanCapture）。
+ * 调副本数而对象归 HPA 管（后端给 hpa）：写明会被 HPA 改回、去哪里改，不给批准按钮。
  */
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { changeText } from "@/ui/incidents/plan-text";
 import { criteriaLines, criteriaNotes, watchText } from "./criteria-text";
 import { PlanArgo } from "./PlanArgo";
+import { hpaLead } from "./hpa-text";
 import { CaptureResult, CaptureWhat } from "./PlanCapture";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { PlanImpact } from "./PlanImpact";
@@ -67,6 +69,11 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
         {capture && p.status === "proposed" && <CaptureWhat plan={p} />}
         {capture && <CaptureResult plan={p} />}
         {p.status === "proposed" && p.argo && <PlanArgo argo={p.argo} />}
+        {p.status === "proposed" && p.hpa && (
+          <div className="plan-argo stack crit">
+            <p className="xs">{hpaLead(p.hpa, s.hpa)}</p>
+          </div>
+        )}
         {p.status === "proposed" && p.impact && <PlanImpact impact={p.impact} />}
         {!capture && p.status !== "kept" && p.status !== "expired" && (
           <details className="xs mut2">
@@ -99,7 +106,7 @@ export function PlanList({ plans }: { plans: ActionPlan[] }) {
           {p.status === "proposed" &&
             (operate ? (
               <>
-                {!p.argo?.blocked && (
+                {!p.argo?.blocked && !p.hpa && (
                   <Btn small variant="primary" onClick={() => setConfirming(p)} disabled={approve.isPending}>
                     {s.approve}
                   </Btn>

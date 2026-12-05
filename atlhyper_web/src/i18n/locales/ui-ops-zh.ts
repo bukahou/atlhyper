@@ -26,6 +26,7 @@ export const opsZh = {
     "preview.not_ready": "现在 {value} 个里只有 {ready} 个就绪，这时候动它可能让情况更糟。",
     "preview.already_cordoned": "这个节点已经封锁了。",
     "preview.not_cordoned": "这个节点没有封锁。",
+    "preview.hpa_managed": "它归 HPA {hpa} 管（{min}–{max} 个）：这里调的副本数会被 HPA 按指标改回。要长期改，请去调 HPA 的最少 / 最多副本数。",
   } as Record<string, string>,
   failed: {
     invalid: "后端没有接受这次操作（参数不对或这个对象不支持）。",
