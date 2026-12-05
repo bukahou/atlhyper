@@ -26,6 +26,7 @@ export const serviceKeys = {
   all: ["services"] as const,
   list: (clusterId: string) => ["services", "list", { clusterId }] as const,
   detail: (clusterId: string, namespace: string, name: string) => ["services", "detail", { clusterId, namespace, name }] as const,
+  releases: (clusterId: string, namespace: string, name: string) => ["services", "releases", { clusterId, namespace, name }] as const,
   map: (clusterId: string) => ["services", "map", { clusterId }] as const,
 };
 
@@ -42,6 +43,7 @@ export const opsKeys = {
 export const changeKeys = {
   all: ["changes"] as const,
   list: (clusterId: string, params: ChangeListParams) => ["changes", "list", { clusterId, ...params }] as const,
+  pages: (clusterId: string, params: ChangeListParams) => ["changes", "pages", { clusterId, ...params }] as const,
 };
 
 export const searchKeys = {

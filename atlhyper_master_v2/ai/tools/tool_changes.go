@@ -1,4 +1,4 @@
-// list_changes：查最近的变更（发布、扩缩容、改配置、定时任务、封锁节点、AtlHyper 下发的写指令）
+// list_changes：查最近的变更（发布、扩缩容、改配置、定时任务、封锁节点、AtlHyper 下发的写指令、AtlHyper 自己的设置修改），每条带来源
 //
 // 调查时先看「这段时间改过什么」：多数故障紧跟在一次变更之后。只读、0 级可用；不返回操作人。
 package tools
@@ -31,7 +31,7 @@ type ChangesReader interface {
 
 type changesParams struct {
 	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，如 shop/deployment/checkout；节点写 _cluster/node/<名称>"`
-	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）"`
+	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）"`
 	SinceMinutes int      `json:"since_minutes,omitempty" jsonschema:"回看多少分钟，不填为 180"`
 	Limit        int      `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 }
@@ -40,8 +40,9 @@ func changesTool(reader ChangesReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[changesParams]{
 		Name: "list_changes",
 		Refs: func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
-		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点，" +
-			"以及 AtlHyper 下发的写指令。按时间倒序。排查故障时先看出事前后改过什么。",
+		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点，" +
+			"AtlHyper 下发的写指令，以及 AtlHyper 自己的设置修改（外部探测的配置、SLO 目标、告警条件、自带检测的开关、AI 档位；入口事件要看对外域名的探测配置有没有被改）。" +
+			"每条写明来源（AtlHyper 下发、Argo CD 同步、HPA、滚动重启、手动、认不出）。按时间倒序。排查故障时先看出事前后改过什么。",
 		Permission:  toolkit.PermClusterRead,
 		Sensitivity: toolkit.S0Shape,
 		Refine: func(s *jsonschema.Schema) {
@@ -91,7 +92,7 @@ func changesText(entity string, minutes int, out *model.ChangeListResponse) stri
 		fmt.Fprintf(&b, "%s最近 %d 分钟的变更共 %d 条（新的在前）：\n", scope, minutes, len(out.Items))
 	}
 	for _, it := range out.Items {
-		title, sub := changes.Describe(it.Kind, it.Detail)
+		title, sub := changes.Describe(it)
 		what := title
 		if len(sub) > 0 {
 			what += "（" + strings.Join(sub, "；") + "）"

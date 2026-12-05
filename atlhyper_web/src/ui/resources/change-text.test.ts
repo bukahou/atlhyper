@@ -4,7 +4,8 @@ import { resourcesJa } from "@/i18n/locales/ui-resources-ja";
 import { resourcesZh } from "@/i18n/locales/ui-resources-zh";
 import { changeText, durationText } from "./change-text";
 
-const base = { id: "1", at: "2026-11-28T07:02:00Z", entity: { key: "shop/deployment/checkout", kind: "deployment", namespace: "shop", name: "checkout" }, actor: "", source: "k8s" } as const;
+// 默认不带来源（只看「改了什么」那几行）；来源那一行在各自的用例里给
+const base = { id: "1", at: "2026-11-28T07:02:00Z", entity: { key: "shop/deployment/checkout", kind: "deployment", namespace: "shop", name: "checkout" }, actor: "", source: "k8s", origin: "" as ChangeItem["origin"] } as const;
 const item = (kind: ChangeItem["kind"], detail: ChangeItem["detail"], extra: Partial<ChangeItem> = {}): ChangeItem => ({ ...base, kind, detail, ...extra });
 
 describe("changeText", () => {
@@ -22,17 +23,32 @@ describe("changeText", () => {
       expect(r.sub).toHaveLength(1);
       expect(r.sub[0]).toBe(text.change.otherSettings);
     }
-    // 有操作人时说明仍在
-    expect(changeText(item("rollout", {}, { actor: "ops-a" }), resourcesZh).sub).toEqual([resourcesZh.change.otherSettings, "ops-a 操作"]);
+    // 有操作人时说明仍在（操作人写进来源那一行）
+    expect(changeText(item("rollout", {}, { actor: "ops-a", origin: "argocd" }), resourcesZh).sub).toEqual([resourcesZh.change.otherSettings, "来源：Argo CD 同步（ops-a 操作）"]);
   });
 
   it("调副本：前后的数写进标题", () => {
     expect(changeText(item("scale", { replicas: { from: 2, to: 3 } }), resourcesZh).title).toBe("副本数从 2 调到 3");
     // 是谁调的：HPA / 手动（归 HPA 管时提醒会被改回）/ 说不准（那一轮没采到 HPA）照旧
-    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "hpa", hpa: "checkout" }), resourcesZh)).toEqual({ title: "HPA 自动把副本数从 2 调到 3", sub: [] });
-    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", hpa: "checkout" }), resourcesZh)).toEqual({ title: "手动把副本数从 2 调到 1", sub: ["归 HPA checkout 管，会被改回"] });
-    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "manual" }), resourcesZh)).toEqual({ title: "手动把副本数从 2 调到 3", sub: [] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "hpa", hpa: "checkout" }, { origin: "hpa" }), resourcesZh)).toEqual({ title: "HPA 自动把副本数从 2 调到 3", sub: ["来源：HPA 自动伸缩"] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", hpa: "checkout", client: "kubectl-scale" }, { origin: "manual" }), resourcesZh)).toEqual({ title: "副本数从 2 调到 1", sub: ["归 HPA checkout 管，会被改回", "来源：手动（kubectl-scale）"] });
+    // 同一次经 AtlHyper 调的只有一行：写清是谁经 AtlHyper 调的
+    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", commandId: "c" }, { origin: "atlhyper", actor: "ops-a" }), resourcesZh)).toEqual({ title: "副本数从 2 调到 1", sub: ["来源：AtlHyper 下发（ops-a 操作）"] });
     expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "unknown" }), resourcesZh).title).toBe("副本数从 2 调到 3");
+  });
+
+  it("来源：Argo 同步带应用与提交、发布写出改了哪一类、认不出时给出改过它的客户端", () => {
+    expect(changeText(item("rollout", { resourcesChanged: true, argoApp: "shop", argoAutomated: true, argoRevision: "abc1234" }, { origin: "argocd" }), resourcesZh).sub).toEqual(["改了资源申请或上限", "来源：Argo CD 自动同步 shop（提交 abc1234）"]);
+    expect(changeText(item("rollout", { parts: ["probes", "volumes"], clients: ["helm"] }, { origin: "unknown" }), resourcesZh).sub).toEqual(["改了健康检查（探针）", "改了卷或挂载", "来源：认不出是谁改的（改过它的客户端：helm）"]);
+    expect(changeText(item("rollout", { restarted: true, client: "kubectl-rollout" }, { origin: "restart" }), resourcesJa).sub).toEqual(["ローリング再起動", "変更元：ローリング再起動（kubectl-rollout）"]);
+  });
+
+  it("设置的修改：哪一类、怎么改的；有审计权限时有条件的名字与前后的值", () => {
+    const probe = item("setting_changed", { setting: "probe", op: "update", host: "shop.example.com" }, { origin: "atlhyper", source: "atlhyper" });
+    expect(changeText(probe, resourcesZh)).toEqual({ title: "修改了外部探测的配置", sub: [] });
+    expect(changeText(probe, resourcesJa).title).toBe("外形監視の設定を変更");
+    const cond = item("setting_changed", { setting: "alert_condition", op: "disable", conditionName: "支付慢", fields: [{ key: "enabled", from: "true", to: "false" }, { key: "x", from: null, to: "1" }] }, { origin: "atlhyper", actor: "alice", source: "atlhyper" });
+    expect(changeText(cond, resourcesZh)).toEqual({ title: "停用了告警条件", sub: ["条件：支付慢", "enabled：true → false", "x：1（更早的值没有记录）", "alice 操作"] });
   });
 
   it("Job 结束：结果与用时", () => {

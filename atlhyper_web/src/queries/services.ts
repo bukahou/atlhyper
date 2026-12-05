@@ -3,7 +3,7 @@
  * 数按顶栏的时间窗（后端按窗口现查；最近 15 分钟用快照），时间窗进键。
  */
 import { queryOptions } from "@tanstack/react-query";
-import { getServiceDetail, getServiceMap, getServiceRows, type ServiceWindowParams } from "@/api/observe-services";
+import { getServiceDetail, getServiceMap, getServiceReleases, getServiceRows, type ServiceWindowParams } from "@/api/observe-services";
 import type { TimeRangeParams } from "@/lib/time-range";
 import { serviceKeys } from "./keys-ui";
 import { REFRESH } from "./refresh";
@@ -34,6 +34,18 @@ export function serviceDetailQuery(clusterId: string, namespace: string, name: s
     queryFn: async ({ signal }) => (await getServiceDetail(clusterId, namespace, name, window, signal)).data,
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
+    enabled: clusterId !== "" && namespace !== "" && name !== "",
+  });
+}
+
+/** 服务详情图上的发布与前后对比（与详情同一个时间窗） */
+export function serviceReleasesQuery(clusterId: string, namespace: string, name: string, range: TimeRangeParams) {
+  const window = toWindow(range);
+  return queryOptions({
+    queryKey: [...serviceKeys.releases(clusterId, namespace, name), window] as const,
+    queryFn: async ({ signal }) => (await getServiceReleases(clusterId, namespace, name, window, signal)).data,
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && name !== "",
   });
 }

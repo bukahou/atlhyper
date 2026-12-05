@@ -37,6 +37,7 @@ type AuditLog struct {
 	DurationMs   int64
 	CommandID    string       // 这次请求下发的指令编号（运维操作）；没有下发指令时为空
 	Target       *AuditTarget // 这次操作的对象；记不出来时为 nil
+	ClusterID    string       // 改的是哪个集群的设置（按集群的设置才有）；全局设置与其它操作为空
 	// CommandStatus 下发的指令在指令历史里的状态（pending / running / success / failed / timeout）：
 	// 查询时连指令历史取，不存进审计（审计记录写下后不改）；没有指令或历史里没有时为空
 	CommandStatus string
@@ -44,15 +45,22 @@ type AuditLog struct {
 
 // AuditQueryOpts 审计查询选项
 type AuditQueryOpts struct {
-	UserID  int64
-	Source  string
-	Action  string
-	Kind    string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
-	Success *bool  // nil = 不筛
-	Since   time.Time
-	Until   time.Time
-	Limit   int
-	Offset  int
+	// Resources 只看这些资源类型（空 = 不限）
+	Resources []string
+	// ClusterID 只看改这个集群的；AlsoGlobal 里的资源不分集群（集群为空），也算上
+	ClusterID  string
+	AlsoGlobal []string
+	// TargetName 只看这个对象（审计对象的名字）
+	TargetName string
+	UserID     int64
+	Source     string
+	Action     string
+	Kind       string // 按动作的种类筛选：AuditKindOperation / AuditKindRead；空 = 不筛
+	Success    *bool  // nil = 不筛
+	Since      time.Time
+	Until      time.Time
+	Limit      int
+	Offset     int
 }
 
 // 审计动作的种类（审计页的「只看操作」等筛选）
@@ -66,6 +74,15 @@ var AuditActionsByKind = map[string][]string{
 	AuditKindOperation: {"create", "update", "delete", "execute", "revoke"},
 	AuditKindRead:      {"read"},
 }
+
+// 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）
+const (
+	AuditResourceProbeTarget    = "probe_target"    // 探测配置（按集群）
+	AuditResourceSLOTarget      = "slo_target"      // SLO 目标（按集群）
+	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
+	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）
+	AuditResourceAIAutonomy     = "ai_autonomy"     // AI 能做到哪一步（不分集群）
+)
 
 // 账号种类（users.kind）
 const (

@@ -16,6 +16,8 @@ type Deployment struct {
 	ReplicaSets []ReplicaSetBrief  `json:"replicaSets,omitempty"`
 	Annotations map[string]string  `json:"annotations,omitempty"`
 	Labels      map[string]string  `json:"labels,omitempty"`
+	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报
+	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
 // DeploymentSummary 摘要信息

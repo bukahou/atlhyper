@@ -134,8 +134,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 变更时间线（快照比对发现的变更 + AtlHyper 下发的写指令，最新的在前）
-         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）
+         * 变更时间线（快照比对发现的变更、方案的执行与改回、AtlHyper 下发的写指令、AtlHyper 自己的设置修改，最新的在前）
+         * @description 0 级可看；操作人（actor）只给有 commands.read 的人，否则为空串。设置的修改（setting_changed）：谁改的、改前改后的值（detail.fields）、 自定告警条件的名字（detail.conditionName）只给有 audit.read 的人。不给时间窗时取最近 24 小时；带 entity 时取整个保留期（30 天）。 翻页：时间窗固定，按 nextOffset 往前取
          */
         get: operations["listChanges"];
         put?: never;
@@ -2103,6 +2103,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/observe/services/{namespace}/{name}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 服务详情图上的发布标记：服务背后的工作负载在这段时间里的发布（与变更时间线同一份记录，同一个对象一分钟内的几次合成一次），新的在前
+         * @description 最新的 10 次带前后对比：发布前、后各 sideMinutes 分钟的请求量、错误率、P95（按时间窗现查服务统计）。发布后还不够这么久的只算到现在（partial）； 那段时间没有请求时请求量为 0；查不到时 status 为 failed。只给数，不下「变坏」的结论。时间窗与服务详情同一种写法，默认最近 15 分钟
+         */
+        get: operations["getServiceReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/deployments": {
         parameters: {
             query?: never;
@@ -3399,14 +3419,26 @@ export interface components {
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
+        /**
+         * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务按时起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）
+         * @enum {string}
+         */
+        ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown";
         ChangeListResponse: {
+            /** @description 可以筛的种类与来源（页面的可选项） */
+            filters: {
+                kinds: components["schemas"]["ChangeKind"][];
+                origins: components["schemas"]["ChangeOrigin"][];
+            };
             items: components["schemas"]["ChangeItem"][];
             /**
              * Format: int64
              * @description 时间窗内满足条件的总条数（可能多于 items）
              */
             total: number;
+            /** @description 还有更早的：同一个时间窗、用这个 offset 取下一页；没有了为 null */
+            nextOffset: number | null;
         };
         ChangeItem: {
             id: string;
@@ -3415,10 +3447,14 @@ export interface components {
             kind: components["schemas"]["ChangeKind"];
             entity: components["schemas"]["ChangeEntity"];
             detail: components["schemas"]["ChangeDetail"];
-            /** @description 操作人；K8s 侧发现的、或调用方无权看时为空串 */
+            /** @description 操作人（经 AtlHyper 下发的人、Argo 手动同步时 Argo 记下的发起人；设置的修改要 audit.read）；认不出、或调用方无权看时为空串 */
             actor: string;
-            /** @enum {string} */
+            /**
+             * @description 记录从哪来：k8s（快照比对）/ atlhyper（AtlHyper 自己的记录）
+             * @enum {string}
+             */
             source: "k8s" | "atlhyper";
+            origin: components["schemas"]["ChangeOrigin"];
         };
         ChangeEntity: {
             /** @description namespace/type/name（集群级对象用 _cluster 占位） */
@@ -3466,16 +3502,91 @@ export interface components {
              * @description job_finished：开始到结束（取得到时才有）
              */
             durationSeconds?: number;
-            /** @description command：动作 */
+            /** @description command：动作；快照比对的变更：认出的那条指令的动作 */
             action?: string;
             /** @description command：pending / running / success / failed / timeout */
             status?: string;
-            /** @description command：指令编号（审计展开时用它取执行结果） */
+            /** @description command：指令编号（审计展开时用它取执行结果）；快照比对的变更：认出是这条指令造成的（这条指令不再另列） */
             commandId?: string;
             /** @description plan_executed / plan_rolled_back：方案编号 */
             planId?: string;
             /** @description plan_executed / plan_rolled_back：改动的类型（scale / update_image / restart / set_resources） */
             change?: string;
+            /** @description rollout：Pod 模板里还改了哪几类（镜像、资源、环境变量、重启另有专门的项） */
+            parts?: ("probes" | "volumes" | "command" | "ports" | "envFrom" | "scheduling" | "serviceAccount" | "podMetadata" | "containers")[];
+            /** @description origin 为 manual / restart：改它的客户端（字段管理者，如 kubectl-edit） */
+            client?: string;
+            /** @description origin 为 unknown：这段时间改过它、但认不出是谁的客户端（字段管理者） */
+            clients?: string[];
+            /** @description origin 为 argocd：对象归的 Argo 应用 */
+            argoApp?: string;
+            /** @description origin 为 argocd：同步到的提交（前 7 位；不是提交号时原样） */
+            argoRevision?: string;
+            /** @description origin 为 argocd：自动同步（false = 有人点的同步） */
+            argoAutomated?: boolean;
+            /**
+             * @description setting_changed：哪一类设置
+             * @enum {string}
+             */
+            setting?: "probe" | "slo_target" | "alert_condition" | "detector" | "ai_autonomy";
+            /**
+             * @description setting_changed：新建 / 修改 / 删除 / 启用 / 停用（告警条件只改了启停时写启停）
+             * @enum {string}
+             */
+            op?: "create" | "update" | "delete" | "enable" | "disable";
+            /** @description setting_changed 的 probe / slo_target：哪个对外域名 */
+            host?: string;
+            /** @description setting_changed 的 alert_condition：条件编号 */
+            conditionId?: string;
+            /** @description setting_changed 的 alert_condition：条件的名字（只给有 audit.read 的人） */
+            conditionName?: string;
+            /** @description setting_changed 的 detector：哪一项自带检测 */
+            detector?: string;
+            /** @description setting_changed：改了哪几项、前后的值（只给有 audit.read 的人）；没有更早的记录时 from 为 null */
+            fields?: {
+                key: string;
+                from: string | null;
+                to: string;
+            }[];
+        };
+        ServiceReleases: {
+            /** @description 服务背后的工作负载（实体键）；认不出时为空串 */
+            workload: string;
+            /** @description 发布前后各比多长（分钟） */
+            sideMinutes: number;
+            releases: components["schemas"]["ServiceRelease"][];
+        };
+        ServiceRelease: {
+            /** Format: date-time */
+            at: string;
+            change: components["schemas"]["ChangeItem"];
+            /** @description 前后对比；只比最新的 10 次，更早的为 null */
+            compare: components["schemas"]["ReleaseCompare"] | null;
+        };
+        ReleaseCompare: {
+            /**
+             * @description ok / failed（查服务统计失败，两边都不给数）
+             * @enum {string}
+             */
+            status: "ok" | "failed";
+            before: components["schemas"]["ReleaseWindow"] | null;
+            after: components["schemas"]["ReleaseWindow"] | null;
+        };
+        ReleaseWindow: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description 发布后还不够 sideMinutes：只算到现在 */
+            partial: boolean;
+            /**
+             * Format: int64
+             * @description 这段时间的请求数；为 0 时其余为 0（没有请求）
+             */
+            requests: number;
+            /** @description 错误率（0–100） */
+            errorPct: number;
+            p95Ms: number;
         };
         ChangeIntPair: {
             /** Format: int64 */
@@ -9070,8 +9181,14 @@ export interface operations {
                 from?: components["parameters"]["From"];
                 /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
                 to?: components["parameters"]["To"];
-                /** @description 只看这个对象，namespace/type/name（集群级对象用 _cluster 占位） */
+                /** @description 只看这个对象，namespace/type/name（集群级对象用 _cluster 占位；入口的域名 _cluster/host/<域名>、告警条件 _cluster/alert_condition/<编号>） */
                 entity?: string;
+                /** @description 只看这个命名空间里的对象（设置的修改不在命名空间里，筛了就不列） */
+                namespace?: string;
+                /** @description 只看这些来源，逗号分隔（ChangeOrigin） */
+                origins?: string;
+                /** @description 跳过最新的多少条（同一个时间窗往前翻页） */
+                offset?: number;
                 /** @description 只看这些种类，逗号分隔（ChangeKind） */
                 kinds?: string;
                 limit?: number;
@@ -14904,6 +15021,61 @@ export interface operations {
                 };
             };
             /** @description 链路数据里（含最近 7 天见过的）没有这个服务、也没有同名带选择器的 K8s Service，或这个集群还没有数据 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getServiceReleases: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 相对时间窗（如 1h、24h、7d）；不给或 15m 时用快照（最近 15 分钟） */
+                time_range?: components["parameters"]["TraceTimeRange"];
+                /** @description 绝对时间窗的起点（RFC 3339，与 end_time 一起给；优先于 time_range） */
+                start_time?: components["parameters"]["TraceStartTime"];
+                /** @description 绝对时间窗的终点（RFC 3339） */
+                end_time?: components["parameters"]["TraceEndTime"];
+                /** @description 起点（RFC 3339）；不给时按接口的默认窗口往前推 */
+                from?: components["parameters"]["From"];
+                /** @description 终点（RFC 3339，不含）；不给时为现在。from 到 to 最多 30 天 */
+                to?: components["parameters"]["To"];
+            };
+            header?: never;
+            path: {
+                namespace: string;
+                /** @description 链路数据里的服务名 */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功（认不出服务背后的工作负载时 workload 为空串、releases 为空） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceReleases"];
+                };
+            };
+            /** @description 参数不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有数据 */
             404: {
                 headers: {
                     [name: string]: unknown;

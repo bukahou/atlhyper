@@ -2622,3 +2622,16 @@ func TestConvertContainerDetail_EnvFrom(t *testing.T) {
 		t.Errorf("envFrom：%+v", got)
 	}
 }
+
+func TestFieldManagersOf(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 1, 1, 9, 0, 0, 0, time.FixedZone("x", 9*3600)))
+	got := fieldManagersOf([]metav1.ManagedFieldsEntry{
+		{Manager: "argocd-controller", Operation: metav1.ManagedFieldsOperationApply, Time: &at},
+		{Manager: "kube-controller-manager", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "status", Time: &at},
+		{Manager: "kubectl", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "scale"},
+	})
+	if len(got) != 2 || got[0].Manager != "argocd-controller" || got[0].Operation != "Apply" || got[0].Time == nil ||
+		got[0].Time.Location() != time.UTC || got[1].Subresource != "scale" || got[1].Time != nil {
+		t.Errorf("%+v", got)
+	}
+}

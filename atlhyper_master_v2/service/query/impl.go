@@ -303,6 +303,9 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AboutQuery = NewAboutQuery(deps.Store, q.OTelQuery, deps.AdminRepos.AIProvider, deps.About)
 	q.ChangeQuery = NewChangeQuery(deps.ChangeEventRepo, deps.AdminRepos.Command, deps.UserRepo)
 	q.ChangeQuery.plans = deps.ActionPlanRepo
+	if deps.AdminRepos.Audit != nil {
+		q.ChangeQuery.audit = deps.AdminRepos.Audit
+	}
 	q.AIOpsQuery.plans = deps.ActionPlanRepo
 	q.ResourceDetailQuery = NewResourceDetailQuery(deps.Store, q.ChangeQuery)
 	q.ResourceDetailQuery.probes = deps.ProbeStatus

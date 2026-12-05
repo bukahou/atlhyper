@@ -19,6 +19,8 @@ export interface TimeChartGeometry {
   refY: number | null;
   /** 附加线（如 P50 / P99）的路径，与 extra 一一对应；不足两个点的为空串 */
   extraLines: string[];
+  /** 时刻 → 横坐标；在时间轴之外为 null（竖标记用） */
+  xAt: (t: number) => number | null;
   /** 平时的范围（带）的上下沿纵坐标；没给时为 null */
   band: { top: number; bottom: number } | null;
 }
@@ -60,7 +62,9 @@ export function timeChartGeometry(points: TimePoint[], width: number, height: nu
   const refY = refValue !== undefined && refValue >= 0 && refValue <= top ? y(refValue) : null;
   const extraLines = extraPts.map((line) => (line.length < 2 ? "" : "M" + line.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("L")));
   const bandY = band ? { top: y(band.high), bottom: y(band.low) } : null;
-  return { line, area, yTicks, xTicks, coords, plot, refY, extraLines, band: bandY };
+  // 竖标记（发布）：时间轴以外的不画
+  const xAt = (t: number) => (t < t0 || t > t1 ? null : x(t));
+  return { line, area, yTicks, xTicks, coords, plot, refY, extraLines, band: bandY, xAt };
 }
 
 /** 离 x 最近的点的下标 */

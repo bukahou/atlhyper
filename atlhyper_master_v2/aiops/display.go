@@ -16,6 +16,11 @@ var entityTypeLabel = map[string]string{
 	"cronjob":     "CronJob",
 	"configmap":   "ConfigMap",
 	"secret":      "Secret",
+	// 变更时间线里设置的修改关联的对象
+	"host":            "对外域名",
+	"alert_condition": "告警条件",
+	"detector":        "自带检测",
+	"setting":         "设置",
 }
 
 // DescribeEntity 实体键 → 「类型 命名空间/名字」（节点等集群级对象不带命名空间）；不是实体键时原样返回

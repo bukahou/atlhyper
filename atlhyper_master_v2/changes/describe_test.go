@@ -27,6 +27,14 @@ func TestPhrases_SameAsChangeList(t *testing.T) {
 	for key, text := range commandActionText {
 		assertPair(t, "change.commandAction", changeBlock, key, text)
 	}
+	for _, m := range []struct {
+		where string
+		texts map[string]string
+	}{{"change.part", partText}, {"change.origin", originText}, {"change.setting", settingText}, {"change.settingOp", settingOpText}} {
+		for key, text := range m.texts {
+			assertPair(t, m.where, changeBlock, key, text)
+		}
+	}
 	for key, text := range durationText {
 		assertPair(t, "", resources, key, text)
 	}
@@ -51,8 +59,8 @@ func TestDescribe(t *testing.T) {
 		{KindScale, `{"replicas":{"from":1,"to":2}}`, "副本数从 1 调到 2", nil},
 		{KindScale, `{}`, "发布", nil},
 		{KindScale, `{"replicas":{"from":2,"to":3},"scaledBy":"hpa","hpa":"checkout"}`, "HPA 自动把副本数从 2 调到 3", nil},
-		{KindScale, `{"replicas":{"from":2,"to":1},"scaledBy":"manual","hpa":"checkout"}`, "手动把副本数从 2 调到 1", []string{"归 HPA checkout 管，会被改回"}},
-		{KindScale, `{"replicas":{"from":2,"to":3},"scaledBy":"manual"}`, "手动把副本数从 2 调到 3", nil},
+		{KindScale, `{"replicas":{"from":2,"to":1},"scaledBy":"manual","hpa":"checkout"}`, "副本数从 2 调到 1", []string{"归 HPA checkout 管，会被改回"}},
+		{KindScale, `{"replicas":{"from":2,"to":3},"scaledBy":"manual"}`, "副本数从 2 调到 3", nil},
 		{KindScale, `{"replicas":{"from":2,"to":3},"scaledBy":"unknown"}`, "副本数从 2 调到 3", nil},
 		{KindJobFinished, `{"result":"succeeded","durationSeconds":45}`, "跑完了", []string{"成功 · 45 秒"}},
 		{KindJobFinished, `{"result":"failed","durationSeconds":600}`, "跑完了", []string{"失败 · 10 分钟"}},
@@ -67,7 +75,7 @@ func TestDescribe(t *testing.T) {
 		{KindRollout, `not json`, "发布", []string{"镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）"}},
 	}
 	for _, c := range cases {
-		title, sub := Describe(c.kind, []byte(c.detail))
+		title, sub := Describe(model.ChangeItem{Kind: c.kind, Detail: []byte(c.detail)})
 		if title != c.title || strings.Join(sub, "|") != strings.Join(c.sub, "|") {
 			t.Errorf("%s %s → %q %q，期望 %q %q", c.kind, c.detail, title, sub, c.title, c.sub)
 		}
@@ -101,5 +109,37 @@ func assertPair(t *testing.T, where, block, key, text string) {
 	t.Helper()
 	if !strings.Contains(block, key+`: "`+text+`"`) {
 		t.Errorf("%s.%s：给模型的说法 %q 与变更列表不一致", where, key, text)
+	}
+}
+
+// 来源那一行、发布改了哪一类、设置的修改：与变更列表的拼法相同
+func TestDescribe_OriginPartsSettings(t *testing.T) {
+	cases := []struct {
+		item  model.ChangeItem
+		title string
+		sub   []string
+	}{
+		{model.ChangeItem{Kind: KindRollout, Origin: OriginArgoCD, Detail: []byte(`{"resourcesChanged":true,"argoApp":"shop","argoRevision":"abc1234","argoAutomated":false}`), Actor: "someone"},
+			"发布", []string{"改了资源申请或上限", "来源：Argo CD 手动同步 shop（提交 abc1234）（someone 操作）"}},
+		{model.ChangeItem{Kind: KindRollout, Origin: OriginArgoCD, Detail: []byte(`{"argoApp":"shop","argoAutomated":true,"parts":["probes","volumes"]}`)},
+			"发布", []string{"改了健康检查（探针）", "改了卷或挂载", "来源：Argo CD 自动同步 shop"}},
+		{model.ChangeItem{Kind: KindScale, Origin: OriginAtlHyper, Detail: []byte(`{"replicas":{"from":1,"to":2},"scaledBy":"manual","commandId":"c"}`), Actor: "ops"},
+			"副本数从 1 调到 2", []string{"来源：AtlHyper 下发（ops 操作）"}},
+		{model.ChangeItem{Kind: KindRollout, Origin: OriginRestart, Detail: []byte(`{"restarted":true,"client":"kubectl-rollout"}`)},
+			"发布", []string{"滚动重启", "来源：滚动重启（kubectl-rollout）"}},
+		{model.ChangeItem{Kind: KindRollout, Origin: OriginUnknown, Detail: []byte(`{"clients":["helm","x"]}`)},
+			"发布", []string{"镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）", "来源：认不出是谁改的（改过它的客户端：helm、x）"}},
+		{model.ChangeItem{Kind: KindSettingChanged, Origin: OriginAtlHyper, Detail: []byte(`{"setting":"probe","op":"update","host":"a.example.com"}`)},
+			"修改了外部探测的配置", nil},
+		{model.ChangeItem{Kind: KindSettingChanged, Origin: OriginAtlHyper, Detail: []byte(`{"setting":"alert_condition","op":"disable","conditionName":"慢","fields":[{"key":"enabled","from":"true","to":"false"},{"key":"x","from":null,"to":"1"}]}`)},
+			"停用了告警条件", []string{"条件：慢", "enabled：true → false", "x：1（更早的值没有记录）"}},
+		{model.ChangeItem{Kind: KindCommand, Origin: OriginAtlHyper, Detail: []byte(`{"action":"scale","status":"success"}`)},
+			"AtlHyper 下发的操作：调副本数", []string{"成功"}},
+	}
+	for _, c := range cases {
+		title, sub := Describe(c.item)
+		if title != c.title || strings.Join(sub, "|") != strings.Join(c.sub, "|") {
+			t.Errorf("%s %s → %q %q，期望 %q %q", c.item.Kind, c.item.Detail, title, sub, c.title, c.sub)
+		}
 	}
 }

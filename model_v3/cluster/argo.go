@@ -1,6 +1,9 @@
 package cluster
 
-import "strings"
+import (
+	"strings"
+	"time"
+)
 
 // ArgoApp 一个 Argo CD 应用的同步策略与来源。方案改的对象归它管时，Master 按它决定照常执行，还是只给出 git 里该改什么
 type ArgoApp struct {
@@ -17,6 +20,39 @@ type ArgoApp struct {
 	// RespectIgnoreDifferences 开着时，同步也不改写它们（改了留得住）
 	Ignored                  []ArgoIgnore `json:"ignored,omitempty"`
 	RespectIgnoreDifferences bool         `json:"respectIgnoreDifferences,omitempty"`
+	// Syncs 最近几次同步（status.history 与 status.operationState，按开始时刻从早到晚）：
+	// Master 据此认出「对象是在这个应用同步时被改的」。旧版 Agent 不报
+	Syncs []ArgoSync `json:"syncs,omitempty"`
+}
+
+// ArgoSync 一次同步：起止时刻（Argo 记，秒精度）、同步到的提交、是自动同步还是有人点的
+type ArgoSync struct {
+	StartedAt  time.Time  `json:"startedAt"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"` // 还在进行时为空
+	Revision   string     `json:"revision,omitempty"`
+	Automated  bool       `json:"automated,omitempty"`
+	// InitiatedBy 手动同步时 Argo 记下的发起人（Argo 的用户名）；自动同步为空
+	InitiatedBy string `json:"initiatedBy,omitempty"`
+}
+
+// SyncDuring 与 [from, to] 有重叠的同步里最晚开始的那一次（两头各放 slack）；没有时为 nil。
+// 还在进行的同步按「到 to 为止」算
+func (a *ArgoApp) SyncDuring(from, to time.Time, slack time.Duration) *ArgoSync {
+	var found *ArgoSync
+	for i := range a.Syncs {
+		s := &a.Syncs[i]
+		end := to
+		if s.FinishedAt != nil {
+			end = *s.FinishedAt
+		}
+		if s.StartedAt.After(to.Add(slack)) || end.Before(from.Add(-slack)) {
+			continue
+		}
+		if found == nil || s.StartedAt.After(found.StartedAt) {
+			found = s
+		}
+	}
+	return found
 }
 
 // ArgoIgnore 一条忽略规则：哪类对象（名字、命名空间为空 = 不限）的哪些字段

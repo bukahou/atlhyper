@@ -52,6 +52,9 @@ func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want 
 	return win, nil
 }
 
+// APMQuerier 经 Agent 的只读查询（带缓存与合并），给别的模块按时间窗查服务统计用（与服务页同一条通道）
+func (h *ObserveHandler) APMQuerier() apmwindow.Querier { return h.queries }
+
 // apmSeries 一个时间窗的分桶曲线：给了服务时只查它（服务详情），否则查各服务的（服务列表）
 func (h *ObserveHandler) apmSeries(ctx context.Context, clusterID string, window command.TimeWindow, ttl time.Duration, service, namespace string) ([]cluster.APMServiceTimeSeries, error) {
 	series, truncated, err := apmwindow.Series(ctx, h.queries, clusterID, window, ttl, service, namespace)

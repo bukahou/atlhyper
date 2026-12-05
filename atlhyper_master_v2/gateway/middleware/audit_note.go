@@ -13,6 +13,7 @@ type auditNote struct {
 	subject   *auditSubject    // 登录类请求：主体是访客，成功登录的人由处理函数交过来
 	outcome   *bool            // 结果不能从状态码看出时（外部身份回调一律 302），由处理函数说
 	target    *auditTargetNote // 对象在请求体里时，由处理函数交过来
+	clusterID string           // 改的是哪个集群的设置（变更时间线按集群列设置的修改）
 }
 
 type auditTargetNote struct {
@@ -69,10 +70,19 @@ func RecordAuditOutcome(ctx context.Context, success bool) {
 	}
 }
 
-func (n *auditNote) snapshot() (subject *auditSubject, outcome *bool, target *auditTargetNote) {
+func (n *auditNote) snapshot() (subject *auditSubject, outcome *bool, target *auditTargetNote, clusterID string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	return n.subject, n.outcome, n.target
+	return n.subject, n.outcome, n.target, n.clusterID
+}
+
+// RecordAuditCluster 把这次改的是哪个集群的设置交给审计（集群在请求体或对象里、路径上没有时用）。没经过审计中间件时什么也不做
+func RecordAuditCluster(ctx context.Context, clusterID string) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.clusterID = clusterID
+		note.mu.Unlock()
+	}
 }
 
 // RecordAuditTarget 把这次操作的对象交给审计（对象在请求体里、路径上没有时用；类型取路由登记的 resource）。

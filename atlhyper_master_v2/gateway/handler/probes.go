@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/model_v3/command"
@@ -114,6 +115,7 @@ func (h *ProbesHandler) SetConfig(w http.ResponseWriter, r *http.Request) {
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, "请求体不合格")
 		return
 	}
+	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	out, err := h.svc.SetConfig(r.Context(), r.PathValue("host"), in, actorOf(r))
 	if err != nil {
 		writeProbeError(w, err)

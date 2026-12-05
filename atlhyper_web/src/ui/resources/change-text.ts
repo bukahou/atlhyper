@@ -15,6 +15,28 @@ export function durationText(sec: number | null | undefined, s: Pick<Text, "dura
   return fill(s.durationH, { n: Math.round(sec / 3600) });
 }
 
+/** 指令、方案、设置的修改本身就是 AtlHyper 做的：不另写来源，操作人照「某人操作」写 */
+const SELF_EVIDENT_ORIGIN = new Set<ChangeItem["kind"]>(["command", "plan_executed", "plan_rolled_back", "setting_changed"]);
+
+/** 来源那一行（后端判好来源与依据，这里只拼文案）；没有时为空串 */
+export function originText(item: ChangeItem, s: Text): string {
+  if (SELF_EVIDENT_ORIGIN.has(item.kind) || !item.origin) return "";
+  const c = s.change;
+  const d = item.detail;
+  let text = c.origin[item.origin] ?? item.origin;
+  if (item.origin === "argocd" && d.argoApp) {
+    if (d.argoAutomated === true) text = fill(c.argoAuto, { app: d.argoApp });
+    else if (d.argoAutomated === false) text = fill(c.argoManual, { app: d.argoApp });
+    if (d.argoRevision) text = fill(c.argoRevision, { sync: text, revision: d.argoRevision });
+  } else if (d.client) {
+    text = fill(c.originClient, { origin: text, client: d.client });
+  } else if (d.clients?.length) {
+    text = fill(c.originClients, { origin: text, clients: d.clients.join("、") });
+  }
+  if (item.actor) text = fill(c.originBy, { origin: text, actor: item.actor });
+  return fill(c.originLabel, { origin: text });
+}
+
 export function changeText(item: ChangeItem, s: Text): { title: string; sub: string[] } {
   const c = s.change;
   const d = item.detail;
@@ -28,11 +50,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       if (d.resourcesChanged) sub.push(c.resources);
       if (d.envCount) sub.push(fill(c.env, { from: d.envCount.from, to: d.envCount.to }));
       if (d.envChanged) sub.push(c.envChanged);
+      for (const p of d.parts ?? []) sub.push(c.part[p] ?? p);
       // 后端没认出改了什么（包括更早记下的发布）：写明镜像没变，不留空
       if (sub.length === 0) sub.push(c.otherSettings);
       break;
     case "scale": {
-      const tpl = d.scaledBy === "hpa" ? c.scaleHpa : d.scaledBy === "manual" ? c.scaleManual : c.scale;
+      // HPA 调的写在标题里；其余是谁做的在来源那一行
+      const tpl = d.scaledBy === "hpa" ? c.scaleHpa : c.scale;
       title = d.replicas ? fill(tpl, { from: d.replicas.from, to: d.replicas.to }) : c.rollout;
       // 归 HPA 管、却是手动调的：会被 HPA 改回
       if (d.scaledBy === "manual" && d.hpa) sub.push(fill(c.hpaReverts, { hpa: d.hpa }));
@@ -49,6 +73,13 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
       title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
       if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);
       break;
+    case "setting_changed":
+      title = fill(c.setting_changed, { op: (d.op && c.settingOp[d.op]) || d.op || "", setting: (d.setting && c.setting[d.setting]) || d.setting || "" });
+      if (d.conditionName) sub.push(fill(c.conditionName, { name: d.conditionName }));
+      for (const f of d.fields ?? []) {
+        sub.push(f.from === null ? fill(c.settingFieldNew, { key: f.key, to: f.to }) : fill(c.settingField, { key: f.key, from: f.from, to: f.to }));
+      }
+      break;
     case "plan_executed":
     case "plan_rolled_back":
       title = fill(c[item.kind], { change: (d.change && c.planChange[d.change]) || d.change || "" });
@@ -56,6 +87,8 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
     default:
       title = c[item.kind];
   }
-  if (item.actor) sub.push(fill(s.drawer.by, { actor: item.actor }));
+  const origin = originText(item, s);
+  if (origin) sub.push(origin);
+  else if (item.actor) sub.push(fill(s.drawer.by, { actor: item.actor }));
   return { title, sub };
 }

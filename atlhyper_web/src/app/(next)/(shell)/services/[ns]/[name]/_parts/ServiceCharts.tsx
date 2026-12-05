@@ -7,13 +7,14 @@
  */
 import type { ServiceDetailView } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
-import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
+import { ChartCard, TimeChart, type TimeMark } from "@/ui/charts/TimeChart";
 import { drawableBand, type TimePoint } from "@/ui/charts/timechart";
 import { msText, rpsText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { windowText } from "@/ui/format/time";
 
-export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetailView["series"]; latencyTarget: ServiceDetailView["latencyTarget"] }) {
+/** marks：三张图上同一组竖标记（发布） */
+export function ServiceCharts({ series, latencyTarget, marks = [] }: { series: ServiceDetailView["series"]; latencyTarget: ServiceDetailView["latencyTarget"]; marks?: TimeMark[] }) {
   const { t } = useI18n();
   const s = t.ui.services;
   const c = s.detail.charts;
@@ -30,7 +31,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
     const v = last(values);
     return (
       <ChartCard key={key} className="c4" signal="traces" title={title} sub={`${sub} · ${step}`} value={v === undefined ? undefined : format(v)}>
-        <TimeChart points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} />
+        <TimeChart points={pts(values)} yMax={yMax} format={format} label={title} empty={c.empty} marks={marks} />
       </ChartCard>
     );
   };
@@ -50,6 +51,7 @@ export function ServiceCharts({ series, latencyTarget }: { series: ServiceDetail
           ]}
           refLine={latencyTarget ? { value: latencyTarget.p95Ms, label: fill(c.target, { ms: ms(latencyTarget.p95Ms) }) } : undefined}
           band={p99Band ? { ...p99Band, label: c.p99Band } : undefined}
+          marks={marks}
         />
       </ChartCard>
     </>

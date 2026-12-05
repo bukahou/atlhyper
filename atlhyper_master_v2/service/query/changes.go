@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -32,6 +33,13 @@ type ChangeQuery struct {
 	commands database.CommandHistoryRepository
 	users    userNameReader
 	plans    planStepReader // 可选：方案执行 / 已改回两种变更
+	audit    auditReader    // 可选：AtlHyper 自己的设置改了（审计记录）
+}
+
+// auditReader 审计记录（database.AuditRepository 满足）
+type auditReader interface {
+	List(ctx context.Context, opts database.AuditQueryOpts) ([]*database.AuditLog, error)
+	Count(ctx context.Context, opts database.AuditQueryOpts) (int64, error)
 }
 
 // NewChangeQuery 创建 ChangeQuery
@@ -39,12 +47,19 @@ func NewChangeQuery(events database.ChangeEventRepository, commands database.Com
 	return &ChangeQuery{events: events, commands: commands, users: users}
 }
 
-// ListChanges 两个来源各取最多 limit 条，合并后截到 limit；total 是两个来源满足条件的总数
+// ListChanges 几个来源（快照比对的记录、方案的步骤、AtlHyper 下发的写指令、设置的修改）各取最多 offset+limit 条，
+// 合并后按时间倒序取 [offset, offset+limit)；total 是各来源满足条件的总数（已认作某条变更来源的指令、方案下发的指令不算）
 func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error) {
-	out := &model.ChangeListResponse{Items: []model.ChangeItem{}}
+	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Filters: model.ChangeFilters{Kinds: changes.Kinds, Origins: changes.Origins}}
+	fetch := in.Offset + in.Limit
+	atlhyper := wantsOrigin(in.Origins, changes.OriginAtlHyper)
+	names := map[int64]string{}
+	// 按设置关联的对象（入口的域名、告警条件……）筛时只有设置的修改
+	k8sSide := !isSettingEntity(in.EntityKey)
 
-	if kinds := k8sKinds(in.Kinds); in.Kinds == nil || len(kinds) > 0 {
-		eq := database.ChangeEventQuery{ClusterID: in.ClusterID, Since: in.From, Until: in.To, EntityKey: in.EntityKey, Kinds: kinds, Limit: in.Limit}
+	if kinds := k8sKinds(in.Kinds); k8sSide && (in.Kinds == nil || len(kinds) > 0) {
+		eq := database.ChangeEventQuery{ClusterID: in.ClusterID, Since: in.From, Until: in.To, EntityKey: in.EntityKey, Kinds: kinds,
+			Namespace: in.Namespace, Origins: eventOrigins(in.Origins), Limit: fetch}
 		rows, err := q.events.List(ctx, eq)
 		if err != nil {
 			return nil, fmt.Errorf("读变更记录: %w", err)
@@ -55,13 +70,17 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		}
 		out.Total += n
 		for _, e := range rows {
-			out.Items = append(out.Items, eventItem(e, in.WithActor))
+			item := eventItem(e, in.WithActor)
+			if e.CommandID != "" && in.WithActor {
+				item.Actor = q.commandIssuer(ctx, e.CommandID, names)
+			}
+			out.Items = append(out.Items, item)
 		}
 	}
 
 	// 方案的步骤：进入观察 = 方案执行，已改回 = 方案已改回
-	if statuses := planStatuses(in.Kinds); q.plans != nil && len(statuses) > 0 {
-		items, total, err := q.planItems(ctx, in, statuses)
+	if statuses := planStatuses(in.Kinds); k8sSide && q.plans != nil && atlhyper && len(statuses) > 0 {
+		items, total, err := q.planItems(ctx, in, statuses, fetch)
 		if err != nil {
 			return nil, err
 		}
@@ -69,46 +88,106 @@ func (q *ChangeQuery) ListChanges(ctx context.Context, in model.ChangeListQuery)
 		out.Total += total
 	}
 
-	if wantsCommands(in.Kinds) {
-		opts := database.CommandQueryOpts{ClusterID: in.ClusterID, Actions: command.WriteActions(), Since: in.From, Until: in.To, Limit: in.Limit}
-		if in.EntityKey != "" {
-			opts.TargetNamespace, opts.TargetKind, opts.TargetName = aiops.SplitEntityKey(in.EntityKey)
-		}
-		rows, err := q.commands.List(ctx, opts)
+	if k8sSide && wantsCommands(in.Kinds) && atlhyper {
+		items, total, err := q.commandItems(ctx, in, fetch, names)
 		if err != nil {
-			return nil, fmt.Errorf("读指令历史: %w", err)
+			return nil, err
 		}
-		n, err := q.commands.Count(ctx, opts)
+		out.Items = append(out.Items, items...)
+		out.Total += total
+	}
+
+	if q.audit != nil && atlhyper && wantsKind(in.Kinds, changes.KindSettingChanged) && in.Namespace == "" {
+		items, total, err := q.settingItems(ctx, in, fetch)
 		if err != nil {
-			return nil, fmt.Errorf("数指令历史: %w", err)
+			return nil, err
 		}
-		out.Total += n
-		// 方案下发的指令不再另记一条「AtlHyper 下发的操作」（方案那一路已经记了执行与改回）
-		planCmds := map[string]bool{}
-		if q.plans != nil {
-			ids := make([]string, 0, len(rows))
-			for _, c := range rows {
-				ids = append(ids, c.CommandID)
-			}
-			if planCmds, err = q.plans.PlanCommandIDs(ctx, ids); err != nil {
-				return nil, fmt.Errorf("查方案下发的指令: %w", err)
-			}
-		}
-		names := map[int64]string{}
-		for _, c := range rows {
-			if planCmds[c.CommandID] {
-				out.Total--
-				continue
-			}
-			out.Items = append(out.Items, q.commandItem(ctx, c, in.WithActor, names))
-		}
+		out.Items = append(out.Items, items...)
+		out.Total += total
 	}
 
 	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].At > out.Items[j].At })
-	if len(out.Items) > in.Limit {
-		out.Items = out.Items[:in.Limit]
+	merged := len(out.Items)
+	if in.Offset >= merged {
+		out.Items = []model.ChangeItem{}
+	} else {
+		out.Items = out.Items[in.Offset:min(merged, fetch)]
+	}
+	if next := in.Offset + len(out.Items); len(out.Items) == in.Limit && (merged > next || out.Total > int64(next)) {
+		out.NextOffset = &next
 	}
 	return out, nil
+}
+
+// commandItems 写指令；方案下发的（方案那一路已经记了执行与改回）与已认作某条变更来源的（那条变更就是它）不再另列
+func (q *ChangeQuery) commandItems(ctx context.Context, in model.ChangeListQuery, fetch int, names map[int64]string) ([]model.ChangeItem, int64, error) {
+	opts := database.CommandQueryOpts{ClusterID: in.ClusterID, Actions: command.WriteActions(), Since: in.From, Until: in.To, Limit: fetch,
+		TargetNamespace: in.Namespace}
+	if in.EntityKey != "" {
+		opts.TargetNamespace, opts.TargetKind, opts.TargetName = aiops.SplitEntityKey(in.EntityKey)
+	}
+	rows, err := q.commands.List(ctx, opts)
+	if err != nil {
+		return nil, 0, fmt.Errorf("读指令历史: %w", err)
+	}
+	total, err := q.commands.Count(ctx, opts)
+	if err != nil {
+		return nil, 0, fmt.Errorf("数指令历史: %w", err)
+	}
+	ids := make([]string, 0, len(rows))
+	for _, c := range rows {
+		ids = append(ids, c.CommandID)
+	}
+	planCmds := map[string]bool{}
+	if q.plans != nil {
+		if planCmds, err = q.plans.PlanCommandIDs(ctx, ids); err != nil {
+			return nil, 0, fmt.Errorf("查方案下发的指令: %w", err)
+		}
+	}
+	absorbed, err := q.events.AbsorbedCommandIDs(ctx, in.ClusterID, ids)
+	if err != nil {
+		return nil, 0, fmt.Errorf("查已认作变更来源的指令: %w", err)
+	}
+	items := make([]model.ChangeItem, 0, len(rows))
+	for _, c := range rows {
+		if planCmds[c.CommandID] || absorbed[c.CommandID] {
+			total--
+			continue
+		}
+		items = append(items, q.commandItem(ctx, c, in.WithActor, names))
+	}
+	return items, total, nil
+}
+
+// commandIssuer 指令的下发人（用户名）；查不到为空
+func (q *ChangeQuery) commandIssuer(ctx context.Context, commandID string, names map[int64]string) string {
+	c, err := q.commands.GetByCommandID(ctx, commandID)
+	if err != nil || c == nil {
+		return ""
+	}
+	return q.userName(ctx, c.UserID, names)
+}
+
+// eventOrigins 来源筛选交给变更表：认不出的包括早于记来源的记录（空串）
+func eventOrigins(origins []string) []string {
+	if len(origins) == 0 {
+		return nil
+	}
+	out := append([]string(nil), origins...)
+	if slices.Contains(origins, changes.OriginUnknown) {
+		out = append(out, "")
+	}
+	return out
+}
+
+// wantsOrigin 来源筛选包不包括这一种（不筛 = 包括）
+func wantsOrigin(origins []string, origin string) bool {
+	return len(origins) == 0 || slices.Contains(origins, origin)
+}
+
+// wantsKind 种类筛选包不包括这一种（不筛 = 包括）
+func wantsKind(kinds []string, kind string) bool {
+	return kinds == nil || slices.Contains(kinds, kind)
 }
 
 // LatestChangeAt 每个对象最近一次某种变更的时间（实体键 → 时间）
@@ -123,7 +202,7 @@ func k8sKinds(kinds []string) []string {
 	}
 	out := []string{}
 	for _, k := range kinds {
-		if k != changes.KindCommand && k != changes.KindPlanExecuted && k != changes.KindPlanRolledBack {
+		if k != changes.KindCommand && k != changes.KindPlanExecuted && k != changes.KindPlanRolledBack && k != changes.KindSettingChanged {
 			out = append(out, k)
 		}
 	}
@@ -131,9 +210,9 @@ func k8sKinds(kinds []string) []string {
 }
 
 // planItems 窗口内方案的执行与改回（一条查询，不受方案列表条数限制）；total 是满足条件的步骤数
-func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, statuses []string) ([]model.ChangeItem, int64, error) {
+func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, statuses []string, fetch int) ([]model.ChangeItem, int64, error) {
 	rows, total, err := q.plans.StepsBetween(ctx, database.ActionPlanStepQuery{
-		ClusterID: in.ClusterID, TargetKey: in.EntityKey, Statuses: statuses, Since: in.From, Until: in.To, Limit: in.Limit,
+		ClusterID: in.ClusterID, TargetKey: in.EntityKey, Statuses: statuses, Since: in.From, Until: in.To, Limit: fetch,
 	})
 	if err != nil {
 		return nil, 0, fmt.Errorf("读方案的步骤: %w", err)
@@ -146,7 +225,11 @@ func (q *ChangeQuery) planItems(ctx context.Context, in model.ChangeListQuery, s
 		}
 		_ = json.Unmarshal([]byte(st.ChangeJSON), &change)
 		detail, _ := json.Marshal(map[string]string{"planId": st.PlanID, "change": change.Kind})
-		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper}
+		if ns, _, _ := aiops.SplitEntityKey(st.TargetKey); in.Namespace != "" && ns != in.Namespace {
+			total--
+			continue
+		}
+		item := model.ChangeItem{At: database.Stamp(st.At), Entity: changeEntity(st.TargetKey), Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper}
 		switch st.Status {
 		case model.PlanWatching:
 			if st.Code == model.PlanCodeRolloutDone {
@@ -202,10 +285,15 @@ func wantsCommands(kinds []string) bool {
 func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
 	item := model.ChangeItem{
 		ID: e.ID, At: database.Stamp(e.At), Kind: e.Kind, Entity: changeEntity(e.EntityKey),
-		Detail: json.RawMessage(e.Detail), Source: e.Source,
+		Detail: json.RawMessage(e.Detail), Source: e.Source, Origin: e.Origin,
 	}
 	if !json.Valid(item.Detail) {
 		item.Detail = json.RawMessage("{}")
+	}
+	if item.Origin == "" {
+		var detail map[string]any
+		_ = json.Unmarshal(item.Detail, &detail)
+		item.Origin = changes.LegacyOrigin(e.Kind, detail)
 	}
 	if withActor {
 		item.Actor = e.Actor
@@ -219,19 +307,27 @@ func (q *ChangeQuery) commandItem(ctx context.Context, c *database.CommandHistor
 	detail, _ := json.Marshal(map[string]string{"action": c.Action, "status": c.Status, "commandId": c.CommandID})
 	item := model.ChangeItem{
 		ID: "cmd:" + c.CommandID, At: database.Stamp(c.CreatedAt), Kind: changes.KindCommand, Entity: changeEntity(key),
-		Detail: detail, Source: changes.SourceAtlHyper,
+		Detail: detail, Source: changes.SourceAtlHyper, Origin: changes.OriginAtlHyper,
 	}
-	if withActor && c.UserID > 0 && q.users != nil {
-		name, ok := names[c.UserID]
-		if !ok {
-			if u, err := q.users.GetByID(ctx, c.UserID); err == nil && u != nil {
-				name = u.Username
-			}
-			names[c.UserID] = name
-		}
-		item.Actor = name
+	if withActor {
+		item.Actor = q.userName(ctx, c.UserID, names)
 	}
 	return item
+}
+
+// userName 用户编号 → 用户名（同一次查询里同一个人只查一次）；没有为空
+func (q *ChangeQuery) userName(ctx context.Context, id int64, names map[int64]string) string {
+	if id <= 0 || q.users == nil {
+		return ""
+	}
+	name, ok := names[id]
+	if !ok {
+		if u, err := q.users.GetByID(ctx, id); err == nil && u != nil {
+			name = u.Username
+		}
+		names[id] = name
+	}
+	return name
 }
 
 func changeEntity(key string) model.ChangeEntity {

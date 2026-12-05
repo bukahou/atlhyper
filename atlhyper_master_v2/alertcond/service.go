@@ -144,6 +144,15 @@ func (s *Service) Name(ctx context.Context, id string) (string, bool) {
 	return r.Name, true
 }
 
+// ClusterOf 条件属于哪个集群
+func (s *Service) ClusterOf(ctx context.Context, id string) (string, bool) {
+	r, err := s.repo.Get(ctx, id)
+	if err != nil || r == nil {
+		return "", false
+	}
+	return r.ClusterID, true
+}
+
 func (s *Service) one(ctx context.Context, id string) (*model.AlertCondition, error) {
 	r, err := s.repo.Get(ctx, id)
 	if err != nil {

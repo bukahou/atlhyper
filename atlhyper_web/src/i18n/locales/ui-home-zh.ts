@@ -23,4 +23,5 @@ export const homeZh = {
   nodes: { title: "节点", aside: "{n} 个 · 基础设施 →", cpu: "CPU", mem: "内存", disk: "磁盘", temp: "CPU {n} °C", pods: "{n} 个 Pod", empty: "还没有节点指标。" },
   logs: { title: "日志", aside: "日志 →", total: "{n} 条", errors: "最近 5 分钟，其中错误 {n} 条", topError: "出现最多的错误 · {service} · {n} 次", noErrors: "最近 1 小时没有错误。", empty: "最近没有日志。" },
   incidents: { title: "事件", aside: "全部 →", empty: "最近没有事件。", ongoing: "已持续 {d}", recovered: "持续 {d} 后恢复" },
+  changes: { title: "最近的变更", aside: "全部 →", asideCount: "最近 24 小时 {n} 条 · 全部 →", empty: "最近 24 小时没有变更。" },
 };

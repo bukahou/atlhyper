@@ -118,5 +118,97 @@ func argoAppOf(u *unstructured.Unstructured) cluster.ArgoApp {
 		a.Path, _, _ = unstructured.NestedString(source, "path")
 		a.TargetRevision, _, _ = unstructured.NestedString(source, "targetRevision")
 	}
+	a.Syncs = argoSyncsOf(u)
 	return a
+}
+
+// maxArgoSyncs 每个应用最多带几次同步（Argo 默认的 revisionHistoryLimit 也是 10）
+const maxArgoSyncs = 10
+
+// argoSyncsOf 最近几次同步：status.history（已完成的），加上 status.operationState（正在进行或最近一次的；与历史里同一次时不重复）。
+// 按开始时刻从早到晚，最多 maxArgoSyncs 次
+func argoSyncsOf(u *unstructured.Unstructured) []cluster.ArgoSync {
+	var out []cluster.ArgoSync
+	if history, ok, _ := unstructured.NestedSlice(u.Object, "status", "history"); ok {
+		for _, raw := range history {
+			h, _ := raw.(map[string]any)
+			if h == nil {
+				continue
+			}
+			finished, ok := nestedTime(h, "deployedAt")
+			if !ok {
+				continue
+			}
+			started, ok := nestedTime(h, "deployStartedAt")
+			if !ok {
+				started = finished
+			}
+			sync := cluster.ArgoSync{StartedAt: started, FinishedAt: &finished, Revision: revisionOf(h)}
+			sync.Automated, sync.InitiatedBy = initiatedBy(h, "initiatedBy")
+			out = append(out, sync)
+		}
+	}
+	if op, ok, _ := unstructured.NestedMap(u.Object, "status", "operationState"); ok && op != nil {
+		if started, ok := nestedTime(op, "startedAt"); ok && !hasSyncAt(out, started) {
+			sync := cluster.ArgoSync{StartedAt: started}
+			if finished, ok := nestedTime(op, "finishedAt"); ok {
+				sync.FinishedAt = &finished
+			}
+			if result, ok, _ := unstructured.NestedMap(op, "syncResult"); ok {
+				sync.Revision = revisionOf(result)
+			}
+			if operation, ok, _ := unstructured.NestedMap(op, "operation"); ok {
+				sync.Automated, sync.InitiatedBy = initiatedBy(operation, "initiatedBy")
+			}
+			out = append(out, sync)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.Before(out[j].StartedAt) })
+	if len(out) > maxArgoSyncs {
+		out = out[len(out)-maxArgoSyncs:]
+	}
+	return out
+}
+
+// nestedTime RFC 3339 的时刻字段
+func nestedTime(m map[string]any, field string) (time.Time, bool) {
+	s, ok, _ := unstructured.NestedString(m, field)
+	if !ok || s == "" {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339, s)
+	return t.UTC(), err == nil
+}
+
+// revisionOf revision，多来源的应用取 revisions 的第一个
+func revisionOf(m map[string]any) string {
+	if r, ok, _ := unstructured.NestedString(m, "revision"); ok && r != "" {
+		return r
+	}
+	if rs, ok, _ := unstructured.NestedStringSlice(m, "revisions"); ok && len(rs) > 0 {
+		return rs[0]
+	}
+	return ""
+}
+
+// initiatedBy 是不是自动同步、手动同步的发起人
+func initiatedBy(m map[string]any, field string) (automated bool, username string) {
+	by, ok, _ := unstructured.NestedMap(m, field)
+	if !ok || by == nil {
+		return false, ""
+	}
+	automated, _, _ = unstructured.NestedBool(by, "automated")
+	if !automated {
+		username, _, _ = unstructured.NestedString(by, "username")
+	}
+	return automated, username
+}
+
+func hasSyncAt(syncs []cluster.ArgoSync, started time.Time) bool {
+	for _, s := range syncs {
+		if s.StartedAt.Equal(started) {
+			return true
+		}
+	}
+	return false
 }

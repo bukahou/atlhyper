@@ -284,10 +284,27 @@ export const resourcesZh = {
     // 发布里镜像、资源、环境变量与重启都没认出来时（包括更早记下的）
     otherSettings: "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
     scale: "副本数从 {from} 调到 {to}",
-    // 副本数是谁调的（后端判好）：说不准时（更早的记录、那一轮没采到 HPA）用上面一句
+    // HPA 调的写在标题里；其余是谁做的写在来源那一行
     scaleHpa: "HPA 自动把副本数从 {from} 调到 {to}",
-    scaleManual: "手动把副本数从 {from} 调到 {to}",
     hpaReverts: "归 HPA {hpa} 管，会被改回",
+    // 发布时 Pod 模板里还改了哪一类（后端判好）
+    part: { probes: "改了健康检查（探针）", volumes: "改了卷或挂载", command: "改了启动命令或参数", ports: "改了容器端口", envFrom: "改了整份引用的 ConfigMap / Secret", scheduling: "改了调度设置（节点选择、容忍、亲和等）", serviceAccount: "改了服务账号或拉镜像的凭据", podMetadata: "改了 Pod 模板的标签或注解", containers: "增减了容器或改了拉镜像策略" } as Record<string, string>,
+    // 谁做的（后端判好；指令、方案、设置的修改本身就是 AtlHyper 做的，不写来源）
+    originLabel: "来源：{origin}",
+    origin: { atlhyper: "AtlHyper 下发", argocd: "Argo CD 同步", restart: "滚动重启", hpa: "HPA 自动伸缩", manual: "手动", schedule: "定时任务", unknown: "认不出是谁改的" } as Record<string, string>,
+    originBy: "{origin}（{actor} 操作）",
+    originClient: "{origin}（{client}）",
+    originClients: "{origin}（改过它的客户端：{clients}）",
+    argoAuto: "Argo CD 自动同步 {app}",
+    argoManual: "Argo CD 手动同步 {app}",
+    argoRevision: "{sync}（提交 {revision}）",
+    // AtlHyper 自己的设置改了（谁改的、前后的值与告警条件的名字只有有审计权限的人才有）
+    setting_changed: "{op}了{setting}",
+    setting: { probe: "外部探测的配置", slo_target: "SLO 目标", alert_condition: "告警条件", detector: "自带检测", ai_autonomy: "AI 能做到哪一步（档位）" } as Record<string, string>,
+    settingOp: { create: "新建", update: "修改", delete: "删除", enable: "启用", disable: "停用" } as Record<string, string>,
+    conditionName: "条件：{name}",
+    settingField: "{key}：{from} → {to}",
+    settingFieldNew: "{key}：{to}（更早的值没有记录）",
     config_changed: "内容改了",
     cronjob_started: "起了一个 Job：{job}",
     job_finished: "跑完了",
@@ -305,4 +322,30 @@ export const resourcesZh = {
   durationS: "{n} 秒",
   durationM: "{n} 分钟",
   durationH: "{n} 小时",
+  // 全集群的变更时间线（/changes）
+  changesPage: {
+    crumb: "变更",
+    title: "变更",
+    desc: "集群里的发布、扩缩容、改配置、定时任务、AtlHyper 下发的操作与 AtlHyper 自己的设置修改，最新的在前。每条写明来源。",
+    allOf: "全部变更 →",
+    allNamespaces: "全部命名空间",
+    namespace: "命名空间",
+    allKinds: "全部种类",
+    kind: "种类",
+    allOrigins: "全部来源",
+    entity: "只看：{entity}",
+    clearEntity: "看全部对象",
+    total: "这段时间共 {n} 条",
+    windowFixed: "{from} 到 {to}（事件的时间轴）",
+    windowRange: "{from} 到 {to}",
+    windowEntity: "这个对象最近 30 天",
+    more: "往前再看 {n} 条",
+    refresh: "刷新",
+    empty: "这段时间没有变更。",
+    kinds: {
+      rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
+      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
+      setting_changed: "AtlHyper 的设置",
+    } as Record<string, string>,
+  },
 };
