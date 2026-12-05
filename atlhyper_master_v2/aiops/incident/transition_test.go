@@ -368,3 +368,36 @@ func TestApplyTransition_ConditionMatchedOncePerEpisode(t *testing.T) {
 		t.Fatalf("复发之后再并入照常记，实际 %d", n)
 	}
 }
+
+// 自带检测开的事件：来源 detector、记下哪一项与域名（读出来带 Detector）；并入别的事件时时间线写明是哪一项、哪个域名，
+// 同一项对同一个域名同一段里只记一次，换一项照常记
+func TestApplyTransition_Detector(t *testing.T) {
+	s, _ := openSQLiteStore(t)
+	ctx := context.Background()
+	created := workloadRisk(podRisk(podA, 0.9))
+	s.ApplyTransition(ctx, change(aiops.TransitionCreated, transitionEpoch, created, func(tr *aiops.IncidentTransition) {
+		tr.Detector = &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "shop.example.com", Value: 3}
+	}), created)
+	detail := loadDetail(t, s)
+	if detail.Source != database.IncidentSourceDetector || detail.Detector == nil || detail.Detector.Key != "probe_unreachable" || detail.Detector.Target != "shop.example.com" || detail.ConditionID != "" {
+		t.Fatalf("来源与自带检测：%s %+v %q", detail.Source, detail.Detector, detail.ConditionID)
+	}
+
+	match := func(at time.Time, key string) {
+		s.ApplyTransition(ctx, change(aiops.TransitionConditionMatched, at, created, func(tr *aiops.IncidentTransition) {
+			tr.Severity, tr.Detector = "medium", &aiops.DetectorTrigger{Key: key, Target: "shop.example.com"}
+		}), created)
+	}
+	match(transitionEpoch.Add(time.Minute), "cert_expiring")
+	match(transitionEpoch.Add(2*time.Minute), "cert_expiring")
+	match(transitionEpoch.Add(3*time.Minute), "probe_unreachable")
+	var items []aiops.IncidentTimelineItem
+	for _, it := range BuildTimelineView(loadDetail(t, s).Timeline) {
+		if it.Kind == aiops.TimelineItemConditionMatched {
+			items = append(items, it)
+		}
+	}
+	if len(items) != 2 || items[0].Detector == nil || items[0].Detector.Key != "cert_expiring" || items[0].Detector.Target != "shop.example.com" || items[0].Condition != "" {
+		t.Errorf("并入的时间线：%+v", items)
+	}
+}

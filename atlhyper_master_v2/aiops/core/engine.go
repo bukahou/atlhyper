@@ -642,8 +642,8 @@ func (e *engine) reloadActiveIncidents(ctx context.Context) {
 	count := 0
 	now := time.Now()
 	for _, inc := range incidents {
-		if inc.State == aiops.StateStable || inc.Source == database.IncidentSourceCondition {
-			continue // 告警条件开的事件由条件模块自己恢复，不交给状态机
+		if inc.State == aiops.StateStable || inc.Source == database.IncidentSourceCondition || inc.Source == database.IncidentSourceDetector {
+			continue // 告警条件、自带检测（外部探测）开的事件由条件模块自己恢复，不交给状态机
 		}
 		if existing := e.sm.GetEntry(inc.ClusterID, inc.Subject); existing != nil {
 			continue // 列表按开始时间倒序：同一主体只恢复最新的那条

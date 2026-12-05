@@ -154,3 +154,35 @@ func TestIncidentChain_ExternalFollowsTriggeringHost(t *testing.T) {
 		t.Errorf("没有条件时：%+v", c.Lanes[0].Entity)
 	}
 }
+
+// 自带检测（从外面打不开、证书快到期）开的、或并进来的事件：入口一环与外部一行按它盯的域名画（不查条件表）
+func TestIncidentChain_ExternalFollowsDetectorHost(t *testing.T) {
+	now := time.Date(2026, 12, 5, 5, 0, 0, 0, time.UTC)
+	ing := aiops.IncidentMember{EntityKey: "shop/ingress/web", EntityType: "ingress", Namespace: "shop", Name: "web"}
+	engine := &chainEngine{detail: &aiops.IncidentDetail{
+		Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1", State: aiops.StateIncident, StartedAt: now.Add(-10 * time.Minute), RootCause: ing.EntityKey,
+			Source: database.IncidentSourceDetector, Detector: &aiops.IncidentDetector{Key: "probe_unreachable", Target: "b.example.com"}},
+		Members: []aiops.IncidentMember{ing},
+	}}
+	snap := &cluster.ClusterSnapshot{Routes: cluster.HostRoutesFrom(map[string][]string{"a.example.com": {"shop/web"}, "b.example.com": {"shop/web"}})}
+	q := NewAIOpsQuery(&mockStoreForK8s{snapshots: map[string]*cluster.ClusterSnapshot{"c1": snap}}, engine, nil, nil)
+	hostsOf := func() map[string]string {
+		c, err := q.GetIncidentChain(context.Background(), "inc-1", now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]string{}
+		for _, l := range c.Lanes {
+			out[l.Type] = l.Entity.Host
+		}
+		return out
+	}
+	if h := hostsOf(); h["ingress"] != "b.example.com" || h["external"] != "b.example.com" {
+		t.Errorf("自带检测开的：%v", h)
+	}
+	engine.detail.Source, engine.detail.Detector = database.IncidentSourceDetected, nil
+	engine.detail.Timeline = []*aiops.IncidentTimeline{{EventType: aiops.TimelineConditionMatched, Detail: `{"conditionId":"","condition":"","severity":"medium","detectorKey":"cert_expiring","target":"b.example.com"}`}}
+	if h := hostsOf(); h["external"] != "b.example.com" {
+		t.Errorf("自带检测并进来的：%v", h)
+	}
+}

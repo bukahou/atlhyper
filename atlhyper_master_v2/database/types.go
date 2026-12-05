@@ -459,14 +459,18 @@ type AIOpsIncident struct {
 	Recurrence  int
 	Summary     string
 	CreatedAt   time.Time
-	Source      string // IncidentSourceDetected / IncidentSourceCondition
+	Source      string // IncidentSourceDetected / IncidentSourceCondition / IncidentSourceDetector
 	ConditionID string // Source = condition 时：开立它的告警条件
+	// DetectorKey / DetectorTarget Source = detector 时：开立它的那项自带检测与域名
+	DetectorKey    string
+	DetectorTarget string
 }
 
 // 事件的来源
 const (
 	IncidentSourceDetected  = "detected"  // 系统自己发现（风险状态机）
 	IncidentSourceCondition = "condition" // 用户定的告警条件过线
+	IncidentSourceDetector  = "detector"  // 自带检测（从外面打不开、证书快到期）过线
 )
 
 // AIOpsIncidentEntity 受影响实体数据库模型

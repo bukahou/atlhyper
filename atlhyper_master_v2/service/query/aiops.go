@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"time"
@@ -385,33 +386,43 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 
 var chainLog = logger.Module("Chain")
 
-// probeConditionHosts 开立或并入这起事件的「从外面探测」条件盯的域名（按域名排）；条件已删掉、或读不到条件表时没有
+// probeConditionHosts 开立或并入这起事件的「从外面探测」条件与自带检测（从外面打不开、证书快到期）盯的域名（按域名排）；
+// 条件已删掉、或读不到条件表时只有自带检测的
 func (q *AIOpsQuery) probeConditionHosts(ctx context.Context, detail *aiops.IncidentDetail) []string {
-	if q.conditions == nil {
-		return nil
-	}
 	ids := map[string]bool{}
+	detected := map[string]bool{} // 自带检测盯的域名（库里就有，不查条件表）
 	if detail.Source == database.IncidentSourceCondition && detail.ConditionID != "" {
 		ids[detail.ConditionID] = true
 	}
+	if detail.Detector != nil && detail.Detector.Target != "" {
+		detected[detail.Detector.Target] = true
+	}
 	for _, e := range detail.Timeline {
 		var d aiops.ConditionMatchDetail
-		if e != nil && e.EventType == aiops.TimelineConditionMatched && json.Unmarshal([]byte(e.Detail), &d) == nil && d.ConditionID != "" {
+		if e == nil || e.EventType != aiops.TimelineConditionMatched || json.Unmarshal([]byte(e.Detail), &d) != nil {
+			continue
+		}
+		if d.ConditionID != "" {
 			ids[d.ConditionID] = true
 		}
+		if d.DetectorKey != "" && d.Target != "" {
+			detected[d.Target] = true
+		}
 	}
-	if len(ids) == 0 {
-		return nil
+	hosts := slices.Collect(maps.Keys(detected))
+	if len(ids) == 0 || q.conditions == nil {
+		sort.Strings(hosts)
+		return hosts
 	}
 	rows, err := q.conditions.List(ctx, detail.ClusterID)
 	if err != nil {
-		chainLog.Warn("读告警条件失败，入口一环按字母序取域名", "incident", detail.ID, "err", err)
-		return nil
+		chainLog.Warn("读告警条件失败，入口一环只按自带检测的域名取", "incident", detail.ID, "err", err)
+		sort.Strings(hosts)
+		return hosts
 	}
-	var hosts []string
 	for _, r := range rows {
 		var target model.ConditionTarget
-		if !ids[r.ID] || json.Unmarshal([]byte(r.TargetJSON), &target) != nil || target.Kind != model.ConditionTargetHost || target.Name == "" {
+		if !ids[r.ID] || json.Unmarshal([]byte(r.TargetJSON), &target) != nil || target.Kind != model.ConditionTargetHost || target.Name == "" || detected[target.Name] {
 			continue
 		}
 		hosts = append(hosts, target.Name)

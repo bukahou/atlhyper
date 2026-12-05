@@ -3808,12 +3808,14 @@ export interface components {
             summary: string;
             createdAt: string;
             /**
-             * @description 系统自己发现 / 告警条件过线
+             * @description 系统自己发现 / 告警条件过线 / 自带检测（从外面打不开、证书快到期）过线
              * @enum {string}
              */
-            source: "detected" | "condition";
+            source: "detected" | "condition" | "detector";
             conditionId: string;
             conditionName: string;
+            /** @description source = detector 时：开立它的那项自带检测与域名；其余为 null */
+            detector: components["schemas"]["IncidentDetector"] | null;
             /**
              * @description 复盘状态；事件还在进行为空串
              * @enum {string}
@@ -3894,9 +3896,10 @@ export interface components {
             summary: string;
             createdAt: string;
             /** @enum {string} */
-            source: "detected" | "condition";
+            source: "detected" | "condition" | "detector";
             conditionId: string;
             conditionName: string;
+            detector: components["schemas"]["IncidentDetector"] | null;
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
             rootIncidentId: string;
@@ -4054,10 +4057,18 @@ export interface components {
             actor?: string;
             target?: string;
             note?: string;
-            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity） */
+            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector */
             condition?: string;
+            /** @description condition_matched：自带检测并进来时是哪一项、哪个域名 */
+            detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
+        };
+        IncidentDetector: {
+            /** @enum {string} */
+            key: "probe_unreachable" | "cert_expiring";
+            /** @description 域名 */
+            target: string;
         };
         AIOpsLinkPathStep: {
             entityKey: string;
@@ -5185,6 +5196,11 @@ export interface components {
         Detector: {
             key: components["schemas"]["DetectorKey"];
             enabled: boolean;
+            /**
+             * @description 过线后开事件（进故障链、按设置自动调查、可以认领）还是只发告警
+             * @enum {string}
+             */
+            opens: "incident" | "alert";
             params: components["schemas"]["DetectorParams"];
         };
         DetectorList: {
@@ -5880,6 +5896,13 @@ export interface components {
             } | null;
             /** @description 这条条件开立、还没关闭的事件；没有为空串 */
             incidentId: string;
+            /** @description 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null */
+            overlap: {
+                /** @enum {string} */
+                detector: "probe_unreachable" | "cert_expiring";
+                /** @description 那项自带检测此刻开没开 */
+                enabled: boolean;
+            } | null;
             createdBy: string;
             createdAt: string;
             updatedAt: string;

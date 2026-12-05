@@ -262,6 +262,9 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Condition, item.Severity = aiops.TimelineItemConditionMatched, nil, d.Condition, d.Severity
+		if d.DetectorKey != "" {
+			item.Detector = &aiops.IncidentDetector{Key: d.DetectorKey, Target: d.Target}
+		}
 	case slices.Contains(aiops.TimelinePlanKinds, t.EventType):
 		var d aiops.PlanStepDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

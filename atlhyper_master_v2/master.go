@@ -280,6 +280,7 @@ func NewMaster() (*Master, error) {
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史
 	conditions.SetProbes(probeSvc)                         // 探测条件：各域名的最新状态与回放用的分桶结果
+	conditions.SetDetectors(detectors, store)              // 自带检测「从外面打不开」「证书快到期」：按路由里的域名各一条隐含的条件，开事件
 	// 7.3.1 容量（S6）：几小时算一次多久用完、申请的和实际用的；「生成方案」交给方案服务
 	capacitySvc := capacity.NewCapacityService(db.CapacityResult, cmdOps, store, store, planner, capacity.Config{Params: model.DefaultCapacityParams()})
 	// 7.3.1 错误合并（S4）：每分钟经 Agent 查一次刚过去那一段的分组计数，记下每一种与每一回
@@ -409,9 +410,6 @@ func NewMaster() (*Master, error) {
 		HeartbeatCheckInterval: cfg.DataHub.HeartbeatExpire / 2,
 		HeartbeatOfflineAfter:  cfg.DataHub.HeartbeatExpire,
 		HeartbeatEnabled:       func() bool { return detectors.Enabled(model.DetectorAgentOffline) },
-		ProbeStatuses:          probeSvc,
-		Snapshots:              store,
-		ProbeEnabled:           detectors.Enabled,
 		K8sEventCheckInterval:  cfg.EventAlert.CheckInterval,
 	})
 	if err != nil {

@@ -59,6 +59,9 @@ type AlertConditionProgress struct {
 	RootCause    string
 	Severity     string
 	EvaluatedAt  time.Time // 最近一轮判断的时刻（算停机多久）
+	// DetectorKey / DetectorTarget 自带检测的进度（ConditionID 是拼出来的键，只当主键用）：哪一项、哪个域名；用户条件为空串
+	DetectorKey    string
+	DetectorTarget string
 }
 
 // AlertConditionDialect SQL 方言

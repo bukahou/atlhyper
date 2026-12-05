@@ -45,12 +45,16 @@ func timeOrZero(at *time.Time) time.Time {
 
 // toProgress 一条条件的进度 → 进度表的一行
 func (st *condState) toProgress(conditionID string, evaluatedAt time.Time) *database.AlertConditionProgress {
-	return &database.AlertConditionProgress{
+	p := &database.AlertConditionProgress{
 		ConditionID: conditionID, ClusterID: st.clusterID, Phase: phaseNames[st.phase],
 		BreachSince: optionalTime(st.breachSince), ClearSince: optionalTime(st.clearSince), RecoveringAt: optionalTime(st.recovering),
 		IncidentID: st.incidentID, Recurrence: st.recurrence, Occurrences: append([]time.Time(nil), st.occurrences...),
 		Subject: st.subject, RootCause: st.rootCause, Severity: st.severity, EvaluatedAt: evaluatedAt,
 	}
+	if st.detector != nil {
+		p.DetectorKey, p.DetectorTarget = st.detector.Key, st.detector.Target
+	}
+	return p
 }
 
 // stateFromProgress 进度表的一行 → 进度；ok = false 表示不再接着管（阶段认不出，或自己开的事件已经不在进行）。
@@ -68,6 +72,9 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 	st := &condState{clusterID: p.ClusterID, phase: ph, breachSince: timeOrZero(p.BreachSince), clearSince: timeOrZero(p.ClearSince),
 		recovering: timeOrZero(p.RecoveringAt), incidentID: p.IncidentID, recurrence: p.Recurrence, occurrences: p.Occurrences,
 		subject: p.Subject, rootCause: p.RootCause, severity: p.Severity}
+	if p.DetectorKey != "" {
+		st.detector = &aiops.DetectorTrigger{Key: p.DetectorKey, Target: p.DetectorTarget}
+	}
 	if now.Sub(p.EvaluatedAt) > outageTolerance {
 		st.breachSince, st.clearSince = time.Time{}, time.Time{}
 		if ph == phaseRecovering {

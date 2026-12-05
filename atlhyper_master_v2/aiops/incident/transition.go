@@ -78,8 +78,11 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		CreatedAt: t.At,
 		Source:    database.IncidentSourceDetected,
 	}
-	if t.Condition != nil {
+	switch {
+	case t.Condition != nil:
 		inc.Source, inc.ConditionID = database.IncidentSourceCondition, t.Condition.ID
+	case t.Detector != nil:
+		inc.Source, inc.DetectorKey, inc.DetectorTarget = database.IncidentSourceDetector, t.Detector.Key, t.Detector.Target
 	}
 	// 事件的开始时间 = 异常的起点（条件开始满足的时刻），开事件的时刻记在 CreatedAt
 	if !t.EpisodeStartedAt.IsZero() {
@@ -130,14 +133,17 @@ func (s *Store) conditionMatchedWrites(t aiops.IncidentTransition, risk *aiops.S
 	if t.Condition != nil {
 		detail.ConditionID, detail.Condition = t.Condition.ID, t.Condition.Name
 	}
-	raw, _ := json.Marshal(detail) // 三个字符串字段，编码不会失败
+	if t.Detector != nil {
+		detail.DetectorKey, detail.Target = t.Detector.Key, t.Detector.Target
+	}
+	raw, _ := json.Marshal(detail) // 都是字符串字段，编码不会失败
 	entry := &database.AIOpsIncidentTimeline{IncidentID: t.IncidentID, Timestamp: t.At, EventType: aiops.TimelineConditionMatched, EntityKey: t.RootCause, Detail: string(raw)}
 	timeline := pendingWrite{"添加时间线 " + t.IncidentID + " " + aiops.TimelineConditionMatched, func(ctx context.Context) error {
 		existing, err := s.repo.GetTimeline(ctx, t.IncidentID)
 		if err != nil {
 			return err
 		}
-		if conditionAlreadyMatched(existing, detail.ConditionID) {
+		if conditionAlreadyMatched(existing, detail) {
 			return nil // 条件这边的挂靠只在内存里，重启后会再报一次；同一段里已经记过就不重复
 		}
 		return s.repo.AddTimeline(ctx, entry)
@@ -146,13 +152,13 @@ func (s *Store) conditionMatchedWrites(t aiops.IncidentTransition, risk *aiops.S
 	if risk != nil {
 		writes = append(writes, s.memberSignalWrites(t.IncidentID, risk.Members, t.At)...)
 	}
-	log.Info("告警条件并入已有事件", "id", t.IncidentID, "condition", detail.Condition, "subject", t.SubjectKey)
+	log.Info("告警条件并入已有事件", "id", t.IncidentID, "condition", detail.Condition, "detector", detail.DetectorKey, "subject", t.SubjectKey)
 	return writes
 }
 
-// conditionAlreadyMatched 这条条件在事件的当前一段里（最近一次恢复观察或复发之后）已经记过并入
-func conditionAlreadyMatched(timeline []*database.AIOpsIncidentTimeline, conditionID string) bool {
-	if conditionID == "" {
+// conditionAlreadyMatched 这条条件（或这项自带检测对这个域名）在事件的当前一段里（最近一次恢复观察或复发之后）已经记过并入
+func conditionAlreadyMatched(timeline []*database.AIOpsIncidentTimeline, want aiops.ConditionMatchDetail) bool {
+	if want.ConditionID == "" && want.DetectorKey == "" {
 		return false
 	}
 	var last, boundary time.Time
@@ -164,12 +170,20 @@ func conditionAlreadyMatched(timeline []*database.AIOpsIncidentTimeline, conditi
 			}
 		case aiops.TimelineConditionMatched:
 			var d aiops.ConditionMatchDetail
-			if json.Unmarshal([]byte(e.Detail), &d) == nil && d.ConditionID == conditionID && e.Timestamp.After(last) {
+			if json.Unmarshal([]byte(e.Detail), &d) == nil && sameMatcher(d, want) && e.Timestamp.After(last) {
 				last = e.Timestamp
 			}
 		}
 	}
 	return !last.IsZero() && !last.Before(boundary)
+}
+
+// sameMatcher 两条并入记录是不是同一个来源：同一条条件，或同一项自带检测对同一个域名
+func sameMatcher(a, b aiops.ConditionMatchDetail) bool {
+	if b.ConditionID != "" {
+		return a.ConditionID == b.ConditionID
+	}
+	return a.ConditionID == "" && a.DetectorKey == b.DetectorKey && a.Target == b.Target
 }
 
 // recoveryStartedWrites → 恢复观察：状态、至今的峰值风险、时间线。成员不动（这一轮的风险已经回落）

@@ -19,6 +19,9 @@ func TestTitlePhraseOf(t *testing.T) {
 		{Alert{Source: SourceHeartbeat, ClusterID: "c1"}, TitleAgentOffline, map[string]string{"cluster": "c1"}},
 		{Alert{Source: SourceProbe, Details: map[string]string{DetailProbeCheck: ProbeCheckUnreachable, DetailProbeHost: "shop.example.com"}}, TitleProbeUnreachable, map[string]string{"host": "shop.example.com"}},
 		{Alert{Source: SourceProbe, Details: map[string]string{DetailProbeCheck: ProbeCheckCertExpiring, DetailProbeHost: "shop.example.com"}}, TitleCertExpiring, map[string]string{"host": "shop.example.com"}},
+		// 自带检测（外部探测）开立的事件：按域名写，与原来的探测告警同一个标题
+		{Alert{Source: SourceIncident, Labels: map[string]string{LabelSubject: "shop/ingress/web"}, Details: map[string]string{DetailProbeCheck: ProbeCheckUnreachable, DetailProbeHost: "shop.example.com"}}, TitleProbeUnreachable, map[string]string{"host": "shop.example.com"}},
+		{Alert{Source: SourceIncident, Labels: map[string]string{LabelSubject: "shop/ingress/web"}, Details: map[string]string{DetailProbeCheck: ProbeCheckCertExpiring, DetailProbeHost: "shop.example.com"}}, TitleCertExpiring, map[string]string{"host": "shop.example.com"}},
 		{Alert{Source: SourceK8sEvent, Labels: map[string]string{LabelNamespace: "shop"}, Details: map[string]string{DetailEventKind: "Pod", DetailEventName: "api-1", DetailEventReason: "BackOff"}}, TitleK8sEvent, map[string]string{"kind": "Pod", "resource": "shop/api-1", "reason": "BackOff"}},
 		{Alert{Source: SourceK8sEvent, Details: map[string]string{DetailEventKind: "Node", DetailEventName: "n1", DetailEventReason: "NotReady"}}, TitleK8sEvent, map[string]string{"kind": "Node", "resource": "n1", "reason": "NotReady"}},
 	}

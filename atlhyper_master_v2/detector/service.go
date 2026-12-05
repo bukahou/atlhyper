@@ -79,7 +79,7 @@ func (s *SwitchService) Set(ctx context.Context, key model.DetectorKey, enabled 
 }
 
 func (s *SwitchService) detector(key model.DetectorKey) model.Detector {
-	return model.Detector{Key: key, Enabled: s.Enabled(key), Params: s.params[key]}
+	return model.Detector{Key: key, Enabled: s.Enabled(key), Opens: model.DetectorOpens(key), Params: s.params[key]}
 }
 
 func known(key model.DetectorKey) bool {

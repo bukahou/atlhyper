@@ -43,6 +43,8 @@ type condState struct {
 	rootCause   string
 	trigger     *aiops.ConditionTrigger // 最近一次的条件与值（通知、时间线用）
 	severity    string                  // 最近一次的严重度（条件删掉后关闭时沿用）
+	// detector 自带检测的进度：哪一项、哪个域名、最近一次的值（用户条件为 nil）
+	detector *aiops.DetectorTrigger
 }
 
 // advance 一次推进的结果
@@ -184,13 +186,19 @@ func (st *condState) emit(kind aiops.TransitionKind, now time.Time, c *model.Ale
 		FromState: ft[0], ToState: ft[1], Severity: sev, RFinal: risk, PeakRisk: risk, Recurrence: st.recurrence,
 		Occurrences24h: st.recent(now), ReachedIncident: kind != aiops.TransitionCreated, Condition: trigger, At: now,
 	}
+	detail := func(value float64) string { return signalDetail(c, value) }
+	if st.detector != nil {
+		d := *st.detector
+		t.Condition, t.Detector = nil, &d
+		detail = func(value float64) string { return detectorSignalDetail(d.Key, int(value)) }
+	}
 	if n := len(st.occurrences); n > 0 {
 		t.EpisodeStartedAt = st.occurrences[n-1]
 	}
 	out := emit{transition: t}
 	switch kind {
 	case aiops.TransitionCreated, aiops.TransitionEscalated, aiops.TransitionRecurred, aiops.TransitionConditionMatched:
-		out.transition.Members, out.risk = membersOf(v, risk, c)
+		out.transition.Members, out.risk = membersOf(v, risk, c, detail)
 	}
 	return out
 }
@@ -218,7 +226,7 @@ func riskForSeverity(sev string) float64 {
 }
 
 // membersOf 过线的对象作为事件成员，最过线的领头；每个成员带一条信号说清过了哪条线
-func membersOf(v verdict, risk float64, c *model.AlertCondition) ([]string, *aiops.SubjectRisk) {
+func membersOf(v verdict, risk float64, c *model.AlertCondition, detail func(value float64) string) ([]string, *aiops.SubjectRisk) {
 	if c == nil || len(v.breached) == 0 {
 		return nil, nil
 	}
@@ -227,7 +235,7 @@ func membersOf(v verdict, risk float64, c *model.AlertCondition) ([]string, *aio
 	for _, r := range v.breached {
 		er := &aiops.EntityRisk{EntityKey: r.entityKey, EntityType: r.kind, Namespace: r.namespace, Name: r.name,
 			RLocal: risk, RFinal: risk, RiskLevel: aiops.RiskLevel(risk), FirstAnomaly: 0,
-			Signals: []aiops.RiskSignal{{Metric: c.Metric, Score: risk, Detail: signalDetail(c, r.value)}}}
+			Signals: []aiops.RiskSignal{{Metric: c.Metric, Score: risk, Detail: detail(r.value)}}}
 		sr.Members = append(sr.Members, er)
 		keys = append(keys, r.entityKey)
 	}

@@ -10,11 +10,28 @@ const (
 	DetectorContainer DetectorKey = "container"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
-	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（通知模块的探测告警）
+	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）
 	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
-	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（通知模块的探测告警）
+	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（告警条件模块的自带条件，开事件）
 	DetectorCertExpiring DetectorKey = "cert_expiring"
 )
+
+// detectorLabels 各项的叫法（给模型读的上下文、发出的消息用）；与前端设置页的叫法一致
+var detectorLabels = map[DetectorKey]string{
+	DetectorBaseline:         "和平时比",
+	DetectorContainer:        "容器出问题",
+	DetectorAgentOffline:     "Agent 失联",
+	DetectorProbeUnreachable: "从外面打不开",
+	DetectorCertExpiring:     "证书快到期",
+}
+
+// DetectorLabel 一项自带检测的叫法；没登记的原样
+func DetectorLabel(key string) string {
+	if l, ok := detectorLabels[DetectorKey(key)]; ok {
+		return l
+	}
+	return key
+}
 
 // DetectorKeys 页面上的顺序
 var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
@@ -23,7 +40,23 @@ var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorAg
 type Detector struct {
 	Key     DetectorKey    `json:"key"`
 	Enabled bool           `json:"enabled"`
+	Opens   string         `json:"opens"` // 过线后开事件（incident）还是只发告警（alert）
 	Params  DetectorParams `json:"params"`
+}
+
+// 自带检测过线后做什么（Detector.Opens）
+const (
+	DetectorOpensIncident = "incident" // 开事件：进故障链、按设置自动调查、可以认领
+	DetectorOpensAlert    = "alert"    // 只发告警
+)
+
+// DetectorOpens 每项过线后做什么：Agent 失联只发告警（通知模块的心跳来源），其余开事件
+// （和平时比、容器出问题经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+func DetectorOpens(key DetectorKey) string {
+	if key == DetectorAgentOffline {
+		return DetectorOpensAlert
+	}
+	return DetectorOpensIncident
 }
 
 // DetectorParams 判断用的参数，每项只填自己用到的
