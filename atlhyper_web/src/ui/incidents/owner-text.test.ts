@@ -13,6 +13,7 @@ const planCopy = {
   plan_approved: "{actor} 批准了方案：{change} · {object}",
   plan_approved_auto: "AtlHyper 按白名单自己执行了方案：{change} · {object}",
   plan_succeeded: "观察期满，达标，改动保留：{change} · {object}",
+  plan_succeeded_capture: "抓到了剖析：{object}",
 };
 const changes = { set_resources: "改 CPU / 内存", restart: "滚动重启" };
 const plan = { id: "p1", change: "set_resources", namespace: "atlhyper-dev", name: "plan-sandbox", code: "", auto: false };
@@ -39,5 +40,13 @@ describe("planTimelineText", () => {
     );
     expect(planTimelineText({ kind: "plan_succeeded", plan }, planCopy, changes, "有人")).toBe("观察期满，达标，改动保留：改 CPU / 内存 · atlhyper-dev/plan-sandbox");
     expect(planTimelineText({ kind: "claimed", actor: "x" }, planCopy, changes, "有人")).toBeNull();
+  });
+});
+
+describe("planTimelineText（抓剖析）", () => {
+  it("只读的方案有自己的说法时用它（不写「达标，改动保留」）；没有专门说法的照通用的", () => {
+    const capture = { ...plan, change: "capture_profile", namespace: "shop", name: "checkout" };
+    expect(planTimelineText({ kind: "plan_succeeded", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("抓到了剖析：shop/checkout");
+    expect(planTimelineText({ kind: "plan_approved", actor: "alice", plan: capture }, planCopy, { capture_profile: "抓协程剖析" }, "有人")).toBe("alice 批准了方案：抓协程剖析 · shop/checkout");
   });
 });
