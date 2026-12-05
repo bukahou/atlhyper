@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 type auditRows struct {
@@ -262,5 +263,32 @@ func TestInsteadNamesAvailableActions(t *testing.T) {
 				t.Errorf("%v 的替代办法点名了用不了的 %s", c.When, action)
 			}
 		}
+	}
+}
+
+// 读 Pod 的原始对象：容器终止信息里的文字是凭据档（容器可以把日志尾部写成终止信息），交给模型前去掉；原因、退出码照给（阳性对照）
+func TestGetPodDropsTerminationMessage(t *testing.T) {
+	pod := `{"kind":"Pod","metadata":{"name":"web-1","namespace":"shop"},"status":{
+		"containerStatuses":[{"name":"app","restartCount":3,
+			"state":{"terminated":{"reason":"Error","exitCode":1,"message":"<REDACTED>-state-tail"}},
+			"lastState":{"terminated":{"reason":"OOMKilled","exitCode":137,"message":"<REDACTED>-last-tail"}}}],
+		"initContainerStatuses":[{"name":"init","lastState":{"terminated":{"reason":"Completed","exitCode":0,"message":"<REDACTED>-init-tail"}}}]}}`
+	runner := &recordingRunner{result: &command.Result{Success: true, Output: pod}}
+	b, _ := ceilingBase(t, Deps{Commands: runner, ToolTimeout: time.Second})
+	res, err := b.Invoke(context.Background(), everyChannel()[0], toolbase.Call{ClusterID: "c1", Name: "query_cluster",
+		Params: `{"action":"get","kind":"Pod","namespace":"shop","name":"web-1"}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.ForModel, "OOMKilled") || !strings.Contains(res.ForModel, "137") || !strings.Contains(res.ForModel, "restartCount") {
+		t.Fatalf("阳性对照：原因、退出码、重启次数要在：%s", res.ForModel)
+	}
+	if strings.Contains(res.ForModel, "<REDACTED>") {
+		t.Errorf("终止信息的文字交给了模型：%s", res.ForModel)
+	}
+	runner.result = &command.Result{Success: true, Output: "not json"}
+	if _, err := b.Invoke(context.Background(), everyChannel()[0], toolbase.Call{ClusterID: "c1", Name: "query_cluster",
+		Params: `{"action":"get","kind":"Pod","namespace":"shop","name":"web-1"}`}); err == nil {
+		t.Error("解析不了时报错（⛔ 不原样交出）")
 	}
 }

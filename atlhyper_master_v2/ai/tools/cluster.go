@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -134,12 +135,45 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 				Source:          command.SourceAI,
 				Params:          params,
 			})
-			if err != nil || p.Action != "describe" || p.Kind != "Pod" {
+			if err != nil || p.Kind != "Pod" {
 				return out, err
 			}
-			return describePod(out)
+			if p.Action == "describe" {
+				return describePod(out) // 要点里只有终止的原因与退出码
+			}
+			if p.Action == "get" {
+				return withoutTerminationMessages(out)
+			}
+			return out, nil
 		},
 	})
+}
+
+// podStatusLists Pod 状态里带容器终止信息的几个列表
+var podStatusLists = []string{"containerStatuses", "initContainerStatuses", "ephemeralContainerStatuses"}
+
+// withoutTerminationMessages Pod 原始对象去掉容器终止信息里的文字（state / lastState 的 terminated.message）：
+// 容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI。
+// 原因、退出码、时间照留。解析不了时报错（⛔ 不原样交出）
+func withoutTerminationMessages(raw string) (string, error) {
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(raw), &obj); err != nil {
+		return "", fmt.Errorf("解析 Pod 对象失败: %w", err)
+	}
+	status, _ := obj["status"].(map[string]any)
+	for _, list := range podStatusLists {
+		items, _ := status[list].([]any)
+		for _, item := range items {
+			cs, _ := item.(map[string]any)
+			for _, key := range []string{"state", "lastState"} {
+				st, _ := cs[key].(map[string]any)
+				if term, ok := st["terminated"].(map[string]any); ok {
+					delete(term, "message")
+				}
+			}
+		}
+	}
+	return marshal(obj)
 }
 
 // describeConfigMap ConfigMap 的现状：调页面 ConfigMap 详情的同一个查询（键、谁在用、最近一次改动；不含内容，不经 Agent）
