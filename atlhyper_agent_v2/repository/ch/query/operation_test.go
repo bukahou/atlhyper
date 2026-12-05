@@ -183,3 +183,17 @@ func TestOperationExpr_MirrorsGoRule(t *testing.T) {
 		}
 	}
 }
+
+// 生成的表达式里不能有字面的 ?：clickhouse-go 带参数绑定时把它当占位符（查询报 have no arg for param ?）
+func TestRuleExprs_NoLiteralQuestionMark(t *testing.T) {
+	exprs := map[string]string{"操作名": operationExpr(), "对端": peerExpr(), "路径": targetPathExpr(), "认根": rootCandidateCols(), "状态码": httpStatusExpr()}
+	for name, e := range exprs {
+		if strings.Contains(e, "?") {
+			t.Errorf("%s 的 SQL 里有字面的 ?：\n%s", name, e)
+		}
+	}
+	// 阳性对照：查询串的写法在 Go 的 RE2 里确实匹配 ?（ClickHouse 用同一种正则）
+	if got := regexp.MustCompile(queryStringPattern).ReplaceAllString("/a/b?x=1", ""); got != "/a/b" {
+		t.Errorf("查询串的写法没去掉查询串：%q", got)
+	}
+}
