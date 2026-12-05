@@ -22,7 +22,7 @@ func LayoutSpans(spans []Span) []Span {
 	children := map[string][]int{}
 	var roots []int
 	for i, s := range spans {
-		if s.ParentSpanId == "" || !ids[s.ParentSpanId] || s.ParentSpanId == s.SpanId {
+		if IsRootSpan(s.SpanId, s.ParentSpanId, ids) {
 			roots = append(roots, i)
 		} else {
 			children[s.ParentSpanId] = append(children[s.ParentSpanId], i)

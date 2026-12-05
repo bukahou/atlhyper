@@ -26,9 +26,9 @@ var correlationFieldExprs = []struct {
 	name string
 	expr string // ClickHouse 表达式，产出该字段的归一化取值
 }{
-	{"url.path", "SpanAttributes['url.path']"},
-	{"http.request.method", "SpanAttributes['http.request.method']"},
-	{"http.response.status_code", "SpanAttributes['http.response.status_code']"},
+	{apm.AttrURLPath.Name, targetPathExpr()}, // 属性名的新旧写法都认（operation.go）
+	{apm.AttrHTTPMethod.Name, spanAttrExpr(apm.AttrHTTPMethod)},
+	{apm.AttrHTTPStatus.Name, httpStatusExpr()},
 	{"client.address", "SpanAttributes['client.address']"},
 	{"user_agent.family", `multiIf(
 	        SpanAttributes['user_agent.original'] LIKE '%iPhone%' OR SpanAttributes['user_agent.original'] LIKE '%iPad%', 'iOS',
@@ -146,7 +146,7 @@ func (r *traceRepository) GetTraceCorrelations(
 		args = append(args, service)
 	}
 	if operation != "" {
-		conds = append(conds, "SpanName = ?")
+		conds = append(conds, operationExpr()+" = ?") // 操作名与接口统计同一条规则
 		args = append(args, operation)
 	}
 	where := ""

@@ -48,18 +48,17 @@ func TestListTracesQuery_TwoPhase(t *testing.T) {
 	}
 }
 
-// TestListTracesQuery_EntrySpanRule 断言根服务判定引用统一的入口 span 规则：
-// 优先 SpanKind = Server 的最早 span，退化到无父 span。
-// 该规则 ≈ Elastic APM 的 Transaction 语义，所有「trace 的根是谁」的
-// 查询必须同源，禁止各自内联变体。
-func TestListTracesQuery_EntrySpanRule(t *testing.T) {
+// TestListTracesQuery_RootCandidates 根由 Go 按 apm.PickRoot 认（与链路详情同一个判法）：
+// SQL 给出全部段的 SpanId 与候选（入口段、没有父段的段）的父段，⛔ 不在 SQL 里按最早的入口段认
+func TestListTracesQuery_RootCandidates(t *testing.T) {
 	q := buildListTracesQuery("Timestamp >= now() - INTERVAL 300 SECOND", "ts DESC", 50)
-
-	if !strings.Contains(q, "SpanKind = 'Server'") {
-		t.Errorf("根服务判定必须优先 Server span（入口 span 规则）\nSQL:\n%s", q)
+	for _, want := range []string{"groupArray(SpanId) AS ids", "SpanKind = 'Server' OR ParentSpanId = ''", "AS candParent", operationExpr()} {
+		if !strings.Contains(q, want) {
+			t.Errorf("缺 %q\nSQL:\n%s", want, q)
+		}
 	}
-	if !strings.Contains(q, "ParentSpanId = ''") {
-		t.Errorf("根服务判定缺少无父 span 的退化路径\nSQL:\n%s", q)
+	if strings.Contains(q, "argMinIf(") {
+		t.Errorf("不按最早的一段认根\nSQL:\n%s", q)
 	}
 }
 
@@ -79,13 +78,14 @@ func TestListTracesQuery_LimitClamp(t *testing.T) {
 
 // 状态码条件：具体的码按原值比；一类（如 5xx）比首位且是三位数，不靠把 500、502、503、504 一个个列出来
 func TestTraceStatusCondition(t *testing.T) {
+	status := httpStatusExpr() // 新旧两种名字都认
 	cond, args := traceStatusCondition("503")
-	if cond != "SpanAttributes['http.response.status_code'] = ?" || len(args) != 1 || args[0] != "503" {
+	if cond != status+" = ?" || len(args) != 1 || args[0] != "503" {
 		t.Errorf("具体的码：%q %v", cond, args)
 	}
 	cond, args = traceStatusCondition("5xx")
-	if !strings.Contains(cond, "startsWith(SpanAttributes['http.response.status_code'], ?)") ||
-		!strings.Contains(cond, "length(SpanAttributes['http.response.status_code']) = 3") || len(args) != 1 || args[0] != "5" {
+	if !strings.Contains(cond, "startsWith("+status+", ?)") ||
+		!strings.Contains(cond, "length("+status+") = 3") || len(args) != 1 || args[0] != "5" {
 		t.Errorf("一类：%q %v", cond, args)
 	}
 }

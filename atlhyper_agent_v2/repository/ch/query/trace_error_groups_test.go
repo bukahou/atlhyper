@@ -13,12 +13,12 @@ func TestErrorGroupQueries_Bounded(t *testing.T) {
 	from := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	q := repository.ErrorGroupsQuery{From: from, To: from.Add(time.Hour), Service: "checkout", Operation: "POST /checkout", Group: true}
 	where, args := errorGroupsWhere(q, q.From, q.To)
-	if len(args) != 5 {
-		t.Fatalf("起止 + 服务 + 操作 + 类型 共 5 个参数：%v", args)
+	if len(args) != 6 {
+		t.Fatalf("起止 + 服务 + 操作 + 类型 + 对端 共 6 个参数：%v", args)
 	}
 	baseline, bargs := errorBaselineSQL(q, q.From, q.To, 7)
-	if len(bargs) != 7*2+3 {
-		t.Errorf("过去 7 天每天一段起止 + 3 个筛选：%d", len(bargs))
+	if len(bargs) != 7*2+4 {
+		t.Errorf("过去 7 天每天一段起止 + 4 个筛选：%d", len(bargs))
 	}
 	queries := map[string]string{
 		"分组":   errorGroupsSQL(where),
@@ -57,6 +57,16 @@ func TestErrorGroupStep(t *testing.T) {
 		}
 		if n := int(w / (time.Duration(errorGroupStep(w)) * time.Second)); n > 120 {
 			t.Errorf("%s：%d 个桶太多", w, n)
+		}
+	}
+}
+
+// 样例请求的根：按 TraceId 精确查、带时间范围与 LIMIT（共用 ClickHouse）
+func TestSampleRootsSQL_Bounded(t *testing.T) {
+	q := sampleRootsSQL(3)
+	for _, want := range []string{"TraceId IN (?, ?, ?)", "Timestamp >= ?", "Timestamp < ?", "LIMIT 3", "GROUP BY TraceId", "AS candParent"} {
+		if !strings.Contains(q, want) {
+			t.Errorf("缺 %q\n%s", want, q)
 		}
 	}
 }

@@ -64,7 +64,16 @@ type ErrorGroupItem struct {
 	Service     string `json:"service"`
 	Namespace   string `json:"namespace"`
 	Type        string `json:"type"` // 错误类型（exception.type）；空串 = 没有异常事件
-	Operation   string `json:"operation"`
+	// Operation 出错的操作：路由模板，或路径里编号折叠后的段名；出错的是调用别人的那一段时为「方法 + 被调的路径」
+	Operation string `json:"operation"`
+	// Call 出错的是调用别人的那一段（标题写成「调用 对端：操作」）
+	Call bool `json:"call"`
+	// Peer 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串
+	Peer string `json:"peer"`
+	// PeerHidden 有对端、但没有 traces.read 所以隐去了
+	PeerHidden bool `json:"peerHidden"`
+	// StatusCode 这一种里最常见的 HTTP 状态码；没有为 0
+	StatusCode int `json:"statusCode"`
 	// SampleMessage 一条样例的信息原文，只用于显示；没有 traces.read 时为空串
 	SampleMessage string        `json:"sampleMessage"`
 	Count         int64         `json:"count"`
@@ -169,6 +178,13 @@ type ErrorSampleView struct {
 	DurationMs float64 `json:"durationMs"`
 	Pod        string  `json:"pod"`
 	Message    string  `json:"message"`
+	// StatusCode 这一段的 HTTP 状态码；没有为 0
+	StatusCode int `json:"statusCode"`
+	// RootService / RootOperation 这次请求的根请求（与链路详情的根同一个判法）；查不到时为空串
+	RootService   string `json:"rootService"`
+	RootOperation string `json:"rootOperation"`
+	// Peer 调的是谁；不是调用时为空串
+	Peer string `json:"peer"`
 }
 
 // ErrorLogLine 样例请求的日志

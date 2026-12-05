@@ -10751,7 +10751,7 @@ components:
     ErrorGroupItem:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
+      required: [fingerprint, service, namespace, type, operation, call, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
       properties:
         fingerprint:
           type: string
@@ -10764,7 +10764,19 @@ components:
           description: 错误类型（exception.type）；空串 = 出错的 span 没有异常事件
         operation:
           type: string
-          description: 出错的操作（span 名）
+          description: 出错的操作（与接口统计同一条规则：路由模板，或路径里编号折叠后的段名）；出错的是调用别人的那一段时为「方法 + 被调的路径」
+        call:
+          type: boolean
+          description: 出错的是调用别人的那一段（页面标题写成「调用 对端：操作」）
+        peer:
+          type: string
+          description: 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串
+        peerHidden:
+          type: boolean
+          description: 有对端、但没有 traces.read 所以隐去了
+        statusCode:
+          type: integer
+          description: 这一种里最常见的 HTTP 状态码；没有为 0
         sampleMessage:
           type: string
           description: 一条样例的信息原文（只用于显示）；没有 traces.read 时为空串
@@ -10951,7 +10963,7 @@ components:
     ErrorSampleView:
       type: object
       additionalProperties: false
-      required: [traceId, spanId, at, durationMs, pod, message]
+      required: [traceId, spanId, at, durationMs, pod, message, statusCode, rootService, rootOperation, peer]
       properties:
         traceId:
           type: string
@@ -10966,6 +10978,18 @@ components:
           type: string
         message:
           type: string
+        statusCode:
+          type: integer
+          description: 出错那一段的 HTTP 状态码；没有为 0
+        rootService:
+          type: string
+          description: 这次请求的根请求所属的服务（与链路详情的根同一个判法）；查不到时为空串
+        rootOperation:
+          type: string
+          description: 根请求的操作名；查不到时为空串
+        peer:
+          type: string
+          description: 调的是谁；不是调用时为空串
     ErrorLogLine:
       type: object
       additionalProperties: false
@@ -13248,7 +13272,7 @@ components:
     APMSpan:
       type: object
       additionalProperties: false
-      required: [timestamp, traceId, spanId, parentSpanId, spanName, spanKind, serviceName, duration, durationMs, statusCode, statusMessage, resource, events, depth, offsetMs]
+      required: [timestamp, traceId, spanId, parentSpanId, spanName, spanKind, serviceName, duration, durationMs, statusCode, statusMessage, operation, resource, events, depth, offsetMs]
       properties:
         timestamp:
           type: string
@@ -13260,6 +13284,9 @@ components:
           type: string
         spanName:
           type: string
+        operation:
+          type: string
+          description: 操作名，与接口统计、错误分组、链路列表同一条规则：有路由模板时为「方法 + 模板」；调用别人的段为「方法 + 被调的路径」（远程调用为「服务/方法」）；路径里纯数字、UUID 的段折成 {id}
         spanKind:
           type: string
         serviceName:
@@ -13276,6 +13303,10 @@ components:
           $ref: '#/components/schemas/APMSpanHTTP'
         db:
           $ref: '#/components/schemas/APMSpanDB'
+        rpc:
+          $ref: '#/components/schemas/APMSpanRPC'
+        peer:
+          $ref: '#/components/schemas/APMSpanPeer'
         resource:
           $ref: '#/components/schemas/APMSpanResource'
         events:
@@ -13288,6 +13319,29 @@ components:
           type: integer
         offsetMs:
           type: number
+    APMSpanRPC:
+      type: object
+      additionalProperties: false
+      required: [system]
+      description: 远程调用（rpc.system / rpc.service / rpc.method）
+      properties:
+        system:
+          type: string
+        service:
+          type: string
+        method:
+          type: string
+    APMSpanPeer:
+      type: object
+      additionalProperties: false
+      description: 调用一侧的段调的是谁
+      properties:
+        service:
+          type: string
+          description: 被调的服务：这条链路里它下一段所属的服务；下一段不在链路里时取埋点写明的 peer.service
+        address:
+          type: string
+          description: 被调方的主机与端口（server.address:server.port，旧约定 net.peer.*）
     APMSpanDB:
       type: object
       additionalProperties: false
@@ -13344,10 +13398,15 @@ components:
           type: string
         url:
           type: string
+          description: 完整地址（url.full，旧约定 http.url）；收请求一侧通常没有
+        path:
+          type: string
+          description: 路径，不带查询串（url.path，旧约定 http.target；调用一侧从完整地址里取）
         statusCode:
           type: integer
         server:
           type: string
+          description: 调用一侧：被调方的主机
         serverPort:
           type: integer
     APMSpanResource:

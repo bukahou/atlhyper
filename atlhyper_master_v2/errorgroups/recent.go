@@ -109,7 +109,7 @@ func (s *Service) ErrorCountSeries(ctx context.Context, clusterID, fingerprint s
 	}
 	stepSeconds := int(step / time.Second)
 	res, err := s.query.errorGroups(ctx, clusterID, command.QueryTracesParams{
-		TimeWindow: windowParams(from, to), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Group: true,
+		TimeWindow: windowParams(from, to), Service: key.Service, Operation: key.Operation, ErrorType: key.ErrorType, Peer: key.Peer, Group: true,
 		Series: true, Samples: 1, Limit: 1, StepSeconds: stepSeconds,
 	}, pageCacheTTL)
 	if err != nil {
