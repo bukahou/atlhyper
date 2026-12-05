@@ -231,7 +231,7 @@ export const uiZh = {
         colHow: "怎么判断",
         names: { baseline: "和平时比", container: "容器出问题", agent_offline: "Agent 失联", probe_unreachable: "从外面打不开", cert_expiring: "证书快到期" },
         how: {
-          baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；新出现的对象先学 {warmup} 次采样再判",
+          baseline: "每个服务、Pod、节点的每项指标，和它自己最近约 {window} 次采样的平均水平比，偏离超过 {sigma} 倍标准差就算异常；波动很小时，标准差至少按平时值的 {floorPct}% 算（错误率至少 {errorFloor} 个百分点，累计重启次数不设下限）；新出现的对象先学 {warmup} 次采样再判",
           container: "容器出现以下任一情况：{reasons}",
           agent_offline: "Agent 超过 {d}没有上报心跳",
           probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）",

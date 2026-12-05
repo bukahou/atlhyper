@@ -65,6 +65,10 @@ type DetectorParams struct {
 	Sigma         float64 `json:"sigma,omitempty"`         // 偏离超过几倍标准差
 	WindowSamples int     `json:"windowSamples,omitempty"` // 指数平均大约看最近多少次采样
 	WarmupSamples int     `json:"warmupSamples,omitempty"` // 新对象先学多少次采样才判
+	// 波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限）
+	SigmaFloorPercent float64 `json:"sigmaFloorPercent,omitempty"`
+	// 错误率的标准差至少按几个百分点算（错误率平时常是 0，不按比例）
+	ErrorRateSigmaFloorPoints float64 `json:"errorRateSigmaFloorPoints,omitempty"`
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算

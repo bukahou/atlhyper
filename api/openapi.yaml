@@ -11228,6 +11228,12 @@ components:
         warmupSamples:
           type: integer
           description: 和平时比：新对象先学多少次采样才判
+        sigmaFloorPercent:
+          type: number
+          description: 和平时比：波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限）
+        errorRateSigmaFloorPoints:
+          type: number
+          description: 和平时比：错误率的标准差至少按几个百分点算
         reasons:
           type: array
           description: 容器出问题：算作出问题的容器状态

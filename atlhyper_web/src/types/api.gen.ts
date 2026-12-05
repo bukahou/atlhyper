@@ -5202,6 +5202,10 @@ export interface components {
             windowSamples?: number;
             /** @description 和平时比：新对象先学多少次采样才判 */
             warmupSamples?: number;
+            /** @description 和平时比：波动很小时标准差至少按平时值的百分之几算（累计重启次数不设下限） */
+            sigmaFloorPercent?: number;
+            /** @description 和平时比：错误率的标准差至少按几个百分点算 */
+            errorRateSigmaFloorPoints?: number;
             /** @description 容器出问题：算作出问题的容器状态 */
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */
