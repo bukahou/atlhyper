@@ -64,7 +64,10 @@ func extractNodeMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 	return points
 }
 
-// extractPodMetrics 每个 Pod 的重启、是否在运行、没就绪的容器数；滚动更新中被替换的 Pod 不计后两项（replacedPods）
+// extractPodMetrics 每个 Pod 的重启、是否在运行、没就绪的容器数。后两项不计：
+//   - 滚动更新中被替换的 Pod（replacedPods）
+//   - 正常跑完的 Pod（Succeeded）：容器已全部正常退出，不在运行、不就绪是终态而不是异常；
+//     跑了很久的 Job Pod 一结束两项同时跳变，会被当成偏离。失败结束（Failed）的照计
 func extractPodMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 	var points []aiops.MetricDataPoint
 	replaced := replacedPods(snap)
@@ -94,7 +97,7 @@ func extractPodMetrics(snap *cluster.ClusterSnapshot) []aiops.MetricDataPoint {
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "restart_count", Value: restarts},
 			aiops.MetricDataPoint{EntityKey: key, MetricName: "max_container_restarts", Value: float64(maxRestarts)},
 		)
-		if !replaced[pod.Summary.Namespace+"/"+pod.Summary.Name] {
+		if !replaced[pod.Summary.Namespace+"/"+pod.Summary.Name] && !pod.IsSucceeded() {
 			points = append(points,
 				aiops.MetricDataPoint{EntityKey: key, MetricName: "is_running", Value: isRunning},
 				aiops.MetricDataPoint{EntityKey: key, MetricName: "not_ready_containers", Value: notReady},
@@ -161,12 +164,17 @@ func extractNodePressure(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anom
 }
 
 // extractContainerAnomalies 从容器状态提取确定性异常
-// 每个 Pod 只报告最严重的一个容器异常；滚动更新中被替换的 Pod 不报「没就绪」（其余原因照报）
+// 每个 Pod 只报告最严重的一个容器异常；滚动更新中被替换的 Pod 不报「没就绪」（其余原因照报）；
+// 正常跑完的 Pod（Succeeded）不报：容器都已正常退出，上一次终止的原因（如中途 OOM 后原地重启）会一直留在状态里，
+// 而 Pod 留在 Job 的历史里多久就会被判多久
 func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
 	var results []*aiops.AnomalyResult
 	replaced := replacedPods(snap)
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
+		if pod.IsSucceeded() {
+			continue
+		}
 		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
 		beingReplaced := replaced[pod.Summary.Namespace+"/"+pod.Summary.Name]
 
