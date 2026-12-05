@@ -9,6 +9,7 @@ import (
 	"AtlHyper/common/truncate"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -283,9 +284,18 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			isError := err != nil
 			var result string
 			var stored *toolbase.Stored
-			if isError {
+			var withheld *toolbase.Withheld
+			var held *toolbase.WithheldError
+			switch {
+			case errors.As(err, &held):
+				// 不交给 AI（没有执行）：模型拿到哪一类没交出、改看什么；页面按原因出文案；库里存占位（带要的权限与档）
+				result = held.Error()
+				w := held.Withheld
+				withheld = &w
+				stored = &toolbase.Stored{Access: held.Access, Label: held.Label, Withheld: &w, CreatedAt: time.Now()}
+			case isError:
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
-			} else {
+			default:
 				result = res.ForModel
 				cited = append(cited, res.Refs...)
 				// 带图的结果：图推给前端，模型只拿到那一句；存不存照留存策略
@@ -295,7 +305,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			}
 			ch <- &ChatChunk{
 				Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name,
-				Content: clipToolResult(result, 4000), IsError: isError,
+				Content: clipToolResult(result, 4000), IsError: isError, Withheld: withheld,
 			}
 
 			// 落库的是干净的结果（按留存策略：凭据档只存占位）；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
@@ -466,6 +476,8 @@ func (s *aiServiceImpl) persistAssistantWithToolCalls(ctx context.Context, convI
 type storedToolResult struct {
 	*llm.ToolResult
 	Figure json.RawMessage `json:"figure,omitempty"`
+	// ViewAt 没交给 AI 的一步：人到资源页上哪个对象去看（随占位存下）
+	ViewAt *model.AIToolViewAt `json:"viewAt,omitempty"`
 }
 
 // storedRefs 库里最终回答带的引用；没有或解析不了为 nil
@@ -493,6 +505,20 @@ func storedFigure(m *database.AIMessage) json.RawMessage {
 		return nil
 	}
 	return s.Figure
+}
+
+// storedViewAt 库里一条没交给 AI 的工具结果存下的「到资源页查看」；没有为 nil
+func storedViewAt(m *database.AIMessage) *model.AIToolViewAt {
+	if m.Role != "tool" || m.Content == "" {
+		return nil
+	}
+	var s struct {
+		ViewAt *model.AIToolViewAt `json:"viewAt"`
+	}
+	if json.Unmarshal([]byte(m.Content), &s) != nil {
+		return nil
+	}
+	return s.ViewAt
 }
 
 // decodeStoredMessage 库里的一条消息 → 结构化形态：assistant 的工具调用、tool 消息的结果在库里以 JSON 存放。

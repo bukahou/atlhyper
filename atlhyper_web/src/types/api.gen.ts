@@ -6583,14 +6583,23 @@ export interface components {
         /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
         AIToolWithheld: {
             /**
-             * @description sensitivity = 凭据类内容不保存，只留占位；permission = 看的人现在的权限不够；expired = 过了保留期，原文已清
+             * @description ceiling = 这类数据不交给 AI（工具没有执行）；sensitivity = 凭据类内容 AI 当时读到了、但不保存，只留占位（旧记录）；permission = 看的人现在的权限不够；expired = 过了保留期，原文已清
              * @enum {string}
              */
-            reason: "sensitivity" | "permission" | "expired";
+            reason: "ceiling" | "sensitivity" | "permission" | "expired";
             label: components["schemas"]["AIDataLabel"];
             permission?: components["schemas"]["Permission"];
             /** @description reason = expired 时：保留了几天 */
             retentionDays?: number;
+            viewAt?: components["schemas"]["AIToolViewAt"];
+        };
+        /** @description reason = ceiling 时人到资源页上哪个对象去看（「到资源页查看」）；有没有权限由那一页自己判断。没有对象时不给 */
+        AIToolViewAt: {
+            /** @description 小写的 K8s 类型（pod、configmap），与资源页地址里的类型一致 */
+            kind: string;
+            /** @description 集群级对象为空串 */
+            namespace: string;
+            name: string;
         };
         /**
          * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串

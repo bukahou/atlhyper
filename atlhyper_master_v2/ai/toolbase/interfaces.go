@@ -122,7 +122,8 @@ type Base interface {
 type WithheldReason = model.AIToolWithheldReason
 
 const (
-	WithheldSensitivity = model.AIToolWithheldSensitivity // 档超过这个通道的留存或上限：内容没存（或没交出）
+	WithheldCeiling     = model.AIToolWithheldCeiling     // 档超过这个通道的上限：没有执行，内容没交给 AI
+	WithheldSensitivity = model.AIToolWithheldSensitivity // 档超过这个通道的留存：AI 读到了，库里只留占位
 	WithheldPermission  = model.AIToolWithheldPermission  // 读回时当前权限不够（只在读回时算，不存）
 	WithheldExpired     = model.AIToolWithheldExpired     // 过了保留期，原文已清
 )
@@ -130,15 +131,22 @@ const (
 // Withheld 没交出去的说明（随结果存、随接口下发）
 type Withheld = model.AIToolWithheld
 
-// WithheldError Invoke 因敏感上限没执行时返回它
+// WithheldError Invoke 因敏感上限没执行时返回它（Reason = ceiling）
 type WithheldError struct {
 	Withheld
+	// Access 被拦下的那种用法要的权限与档（调用方存占位时记它）
+	Access toolkit.Access
+	// Instead 替代办法（用法表里写的，交给模型）
+	Instead string
 }
 
-// ErrWithheld 这部分内容不交给这个通道（WithheldError.Unwrap() 返回它）
-var ErrWithheld = errors.New("这部分内容不交给这个通道")
+// ErrWithheld 这部分内容不交给 AI（WithheldError.Unwrap() 返回它）
+var ErrWithheld = errors.New("这部分内容不交给 AI")
 
-func (e *WithheldError) Error() string { return ErrWithheld.Error() + "：" + e.Label }
+// Error 交给模型（与 MCP 客户端）的话：哪一类数据没交出、改看什么
+func (e *WithheldError) Error() string {
+	return ErrWithheld.Error() + "：" + toolkit.LabelName(e.Label) + "。" + e.Instead
+}
 
 // Unwrap 按 errors.Is(err, ErrWithheld) 判断
 func (e *WithheldError) Unwrap() error { return ErrWithheld }

@@ -30,7 +30,7 @@ func TestAIToolWithheld_EnumsMatchSpec(t *testing.T) {
 		t.Errorf("AIDataLabel：规格 %v，后端 %v", labels, want)
 	}
 	reasons := enum(doc.Components.Schemas["AIToolWithheld"].Value.Properties["reason"].Value.Enum)
-	wantReasons := []string{string(model.AIToolWithheldExpired), string(model.AIToolWithheldPermission), string(model.AIToolWithheldSensitivity)}
+	wantReasons := []string{string(model.AIToolWithheldCeiling), string(model.AIToolWithheldExpired), string(model.AIToolWithheldPermission), string(model.AIToolWithheldSensitivity)}
 	if !slices.Equal(reasons, wantReasons) {
 		t.Errorf("reason：规格 %v，后端 %v", reasons, wantReasons)
 	}

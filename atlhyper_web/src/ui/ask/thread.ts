@@ -85,7 +85,8 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
     } else if (seg.type === "tool_result") {
       const step = turn.steps.find((s) => s.callId === seg.callId);
       if (step) {
-        step.result = head(seg.content ?? "");
+        step.withheld = seg.withheld ?? null;
+        step.result = step.withheld ? "" : head(seg.content ?? "");
         step.failed = seg.isError === true;
       }
     }

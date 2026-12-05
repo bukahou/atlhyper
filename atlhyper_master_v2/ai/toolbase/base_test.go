@@ -238,28 +238,27 @@ func TestCommandIssuerPerChannel(t *testing.T) {
 	}
 }
 
-// 凭据档：本批不拦（模型那一侧拿到原文），但留存只存占位；内容档到期清；形状档随对话
+// 凭据档：四个通道都不执行（不交给 AI，带要的权限与档）；留存规则照档写全：凭据档只存占位、内容档到期清、形状档随对话
 func TestRetentionByLevel(t *testing.T) {
 	audit, seen := &memAudit{}, []*toolkit.Invocation{}
 	b := newBase(t, audit, &seen)
-	res, err := b.Invoke(context.Background(), chatAlice, Call{Name: "read", Params: `{"action":"secret"}`})
-	if err != nil {
-		t.Fatal(err)
+	_, err := b.Invoke(context.Background(), chatAlice, Call{Name: "read", Params: `{"action":"secret"}`})
+	var held *WithheldError
+	if !errors.As(err, &held) || held.Reason != WithheldCeiling || held.Access.Sensitivity != toolkit.S2Credential || len(seen) != 0 {
+		t.Fatalf("凭据档不执行：%v（执行了 %d 次）", err, len(seen))
 	}
-	if res.ForModel != "原文：secret@" {
-		t.Errorf("阳性对照：本批不拦，模型那一侧应拿到原文，得到 %q", res.ForModel)
+	if len(audit.rows) != 1 {
+		t.Errorf("被拦下的调用要记审计")
 	}
-	if res.Keep.Store {
+	// 留存规则（通道放行凭据档时）：只存占位，原因是「不保存」
+	if keep := retentionFor(channels[ChannelChat], toolkit.S2Credential, time.Hour); keep.Store {
 		t.Error("凭据档不存原文")
 	}
-	stored := res.Stored(fixedNow)
+	stored := (&Result{Access: toolkit.Access{Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelContainerLogs}).Stored(fixedNow)
 	if stored.Content != "" || stored.Withheld == nil || stored.Withheld.Reason != WithheldSensitivity || stored.Withheld.Label != toolkit.LabelContainerLogs {
 		t.Errorf("凭据档只存占位：%+v", stored)
 	}
-	if len(audit.rows) != 1 {
-		t.Errorf("凭据档的调用要记审计")
-	}
-	res, _ = b.Invoke(context.Background(), chatAlice, Call{Name: "read", Params: `{"action":"content"}`})
+	res, _ := b.Invoke(context.Background(), chatAlice, Call{Name: "read", Params: `{"action":"content"}`})
 	if !res.Keep.Store || res.Keep.Expires != 30*24*time.Hour {
 		t.Errorf("内容档：%+v", res.Keep)
 	}
@@ -281,7 +280,7 @@ func TestUnknownChannelFailsClosed(t *testing.T) {
 	odd := Caller{Actor: user7, Channel: "elsewhere", Allow: allowAll}
 	_, err := b.Invoke(context.Background(), odd, Call{Name: "read", Params: `{"action":"content"}`})
 	var w *WithheldError
-	if !errors.As(err, &w) || !errors.Is(err, ErrWithheld) || w.Reason != WithheldSensitivity || w.Label != toolkit.LabelLogs || len(seen) != 0 {
+	if !errors.As(err, &w) || !errors.Is(err, ErrWithheld) || w.Reason != WithheldCeiling || w.Label != toolkit.LabelLogs || len(seen) != 0 {
 		t.Fatalf("内容档应被拦：%v（执行了 %d 次）", err, len(seen))
 	}
 	if len(audit.rows) != 1 || audit.rows[0].ErrorMessage != CodeWithheld {

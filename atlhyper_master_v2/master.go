@@ -477,6 +477,8 @@ func NewMaster() (*Master, error) {
 		Chains:    svc,
 		Pods:      podMetrics,
 		SLORoutes: svc,
+		// describe ConfigMap：与页面 ConfigMap 详情同一个查询
+		ConfigMaps: svc,
 		// 页面已有结论的同一个出处
 		SLOView:   svc,
 		Errors:    errorGroups,

@@ -65,6 +65,9 @@ type AccessCase struct {
 	Access Access
 	// Label 这种用法的稳定键（container_logs、configmap_data、logs …）：页面文案与审计按它取；形状档可以为空
 	Label string
+	// Instead 这种用法在某个通道上被拦下时的替代办法（给模型的话）：渲染进工具说明末尾与被拦下时的结果。
+	// 只点名同一个工具里不会被拦的动作，别的数据写成「看什么」而不写工具名（各通道的工具清单不同）
+	Instead string
 }
 
 // matchCase 按参数的原始键值命中第一条用法
@@ -87,30 +90,30 @@ func caseMatches(c AccessCase, fields map[string]any) bool {
 	return true
 }
 
-// accessCases 由 Spec 的两种写法得出用法表，并核对：标了档、两种写法只用一种、
+// accessCases 由 Spec 的两种写法得出用法表（与细分用到的参数名，排好序），并核对：标了档、两种写法只用一种、
 // When 里的参数都是带枚举的字符串参数、全部枚举组合（含不填）都被某一条命中
-func accessCases(tool, permission string, sensitivity Sensitivity, label string, cases []AccessCase, schema *jsonschema.Schema) ([]AccessCase, error) {
+func accessCases(tool, permission string, sensitivity Sensitivity, label string, cases []AccessCase, schema *jsonschema.Schema) ([]AccessCase, []string, error) {
 	if len(cases) == 0 {
 		if !sensitivity.Valid() {
-			return nil, fmt.Errorf("工具 %s 没有标数据档（Sensitivity 或 Cases 二选一）", tool)
+			return nil, nil, fmt.Errorf("工具 %s 没有标数据档（Sensitivity 或 Cases 二选一）", tool)
 		}
-		return []AccessCase{{Access: Access{Permission: permission, Sensitivity: sensitivity}, Label: label}}, nil
+		return []AccessCase{{Access: Access{Permission: permission, Sensitivity: sensitivity}, Label: label}}, nil, nil
 	}
 	if sensitivity != sensitivityUnset || label != "" {
-		return nil, fmt.Errorf("工具 %s 给了 Cases，就不再写 Sensitivity / Label", tool)
+		return nil, nil, fmt.Errorf("工具 %s 给了 Cases，就不再写 Sensitivity / Label", tool)
 	}
 	var keys []string
 	for i, c := range cases {
 		if !c.Access.Sensitivity.Valid() {
-			return nil, fmt.Errorf("工具 %s 的第 %d 种用法没有标数据档", tool, i+1)
+			return nil, nil, fmt.Errorf("工具 %s 的第 %d 种用法没有标数据档", tool, i+1)
 		}
 		for k, v := range c.When {
 			values, err := enumOf(schema, k)
 			if err != nil {
-				return nil, fmt.Errorf("工具 %s 的第 %d 种用法：%w", tool, i+1, err)
+				return nil, nil, fmt.Errorf("工具 %s 的第 %d 种用法：%w", tool, i+1, err)
 			}
 			if !slices.Contains(values, v) {
-				return nil, fmt.Errorf("工具 %s 的第 %d 种用法：%s = %q 不在枚举里", tool, i+1, k, v)
+				return nil, nil, fmt.Errorf("工具 %s 的第 %d 种用法：%s = %q 不在枚举里", tool, i+1, k, v)
 			}
 			if !slices.Contains(keys, k) {
 				keys = append(keys, k)
@@ -118,7 +121,16 @@ func accessCases(tool, permission string, sensitivity Sensitivity, label string,
 		}
 	}
 	slices.Sort(keys)
-	// 全部组合（每个参数：枚举里的每个值，非必填的再加上不填）都要有一条命中
+	for _, combo := range enumCombos(schema, keys) {
+		if _, ok := matchCase(cases, combo); !ok {
+			return nil, nil, fmt.Errorf("工具 %s 的用法表没有覆盖 %s", tool, describeCombo(keys, combo))
+		}
+	}
+	return slices.Clone(cases), keys, nil
+}
+
+// enumCombos 细分用到的参数的全部取值组合（每个参数：枚举里的每个值，非必填的再加上不填）
+func enumCombos(schema *jsonschema.Schema, keys []string) []map[string]any {
 	combos := []map[string]any{{}}
 	for _, k := range keys {
 		values, _ := enumOf(schema, k)
@@ -138,12 +150,7 @@ func accessCases(tool, permission string, sensitivity Sensitivity, label string,
 		}
 		combos = next
 	}
-	for _, combo := range combos {
-		if _, ok := matchCase(cases, combo); !ok {
-			return nil, fmt.Errorf("工具 %s 的用法表没有覆盖 %s", tool, describeCombo(keys, combo))
-		}
-	}
-	return slices.Clone(cases), nil
+	return combos
 }
 
 // enumOf 某个参数的枚举（必须是字符串枚举）
@@ -191,4 +198,29 @@ const (
 // Labels 全部稳定键
 func Labels() []string {
 	return []string{LabelContainerLogs, LabelConfigMapData, LabelLogs, LabelTraces, LabelWorkloadObject, LabelCode}
+}
+
+// labelNames 稳定键 → 给模型看的叫法（工具说明末尾「这里拿不到」、被拦下时的结果、回放都用这一份；页面的叫法在语言文件里）
+var labelNames = map[string]string{
+	LabelContainerLogs:  "容器日志",
+	LabelConfigMapData:  "ConfigMap 内容",
+	LabelLogs:           "日志正文",
+	LabelTraces:         "链路",
+	LabelWorkloadObject: "资源的原始对象",
+	LabelCode:           "代码与提交",
+}
+
+// LabelName 稳定键给模型看的叫法；空串或没登记的写「这部分内容」
+func LabelName(label string) string {
+	if name, ok := labelNames[label]; ok {
+		return name
+	}
+	return "这部分内容"
+}
+
+// ViewTarget 资源页上的一个对象（被拦下时「到资源页查看」指向它）：Kind 是小写的 K8s 类型，集群级对象 Namespace 为空
+type ViewTarget struct {
+	Kind      string
+	Namespace string
+	Name      string
 }

@@ -4,6 +4,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -30,6 +31,8 @@ type toolOutput struct {
 	Access toolkit.Access
 	Label  string
 	Keep   toolbase.Retention
+	// Withheld 没交给 AI（没有执行）：步骤里只记原因、哪一类、到资源页哪个对象去看
+	Withheld *toolbase.Withheld
 }
 
 // finishOutput 交报告的工具的结果：形状档、不要权限、照存
@@ -162,7 +165,14 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 			result := ran.Text
 			isError := err != nil
 			var issues []toolkit.ParamIssue
-			if isError {
+			var held *toolbase.WithheldError
+			switch {
+			case errors.As(err, &held):
+				// 不交给 AI（没有执行）：模型拿到哪一类没交出、改看什么；步骤里记占位（带要的权限与档）
+				result = held.Error()
+				w := held.Withheld
+				ran = toolOutput{Access: held.Access, Label: held.Label, Withheld: &w}
+			case isError:
 				// 失败的说明是我们自己写的话：形状档、照存
 				result = fmt.Sprintf("执行失败: %v", err)
 				issues = toolkit.Issues(err)
@@ -214,6 +224,10 @@ func analyzeBudgetHint(remaining int, closingNext bool, closingCount int, finish
 func stepRecord(tc llm.ToolCall, result string, issues []toolkit.ParamIssue, out toolOutput) ToolCallRecord {
 	access := out.Access
 	rec := ToolCallRecord{Tool: tc.Name, Params: tc.Params, Issues: issues, Access: &access, Label: out.Label}
+	if out.Withheld != nil {
+		rec.Withheld = out.Withheld
+		return rec
+	}
 	if !out.Keep.Store {
 		rec.Withheld = &toolbase.Withheld{Reason: toolbase.WithheldSensitivity, Label: out.Label}
 		return rec

@@ -31,7 +31,7 @@ func TestBuildPodStateContext(t *testing.T) {
 	}
 
 	got := buildPodStateContext(snap, entities)
-	for _, want := range []string{"smoke/pod/crash-1", "app", "CrashLoopBackOff", "重启 5 次", "上次退出: Error", "2026-10-12T13:05:54Z", "simulated failure: config missing"} {
+	for _, want := range []string{"smoke/pod/crash-1", "app", "CrashLoopBackOff", "重启 5 次", "上次退出: Error", "2026-10-12T13:05:54Z"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺少 %q：\n%s", want, got)
 		}
@@ -51,14 +51,17 @@ func TestBuildPodStateContext_EmptyWhenNoPodOrNoSnapshot(t *testing.T) {
 	}
 }
 
-// 终止信息可能很长（栈、配置内容）：截断，避免撑大提示词
-func TestBuildPodStateContext_TruncatesMessage(t *testing.T) {
-	long := strings.Repeat("x", 2000)
+// 容器终止信息里的文字是凭据档（容器可以把日志尾部写成终止信息）：不交给 AI；原因与时间照给（阳性对照）
+func TestBuildPodStateContext_NoTerminationMessage(t *testing.T) {
 	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
-		podWith("ns", "p", cluster.PodContainerDetail{Name: "c", LastTerminationReason: "Error", LastTerminationMessage: long}),
+		podWith("ns", "p", cluster.PodContainerDetail{Name: "c", LastTerminationReason: "Error", LastTerminationTime: "2026-12-06T01:02:03Z",
+			LastTerminationMessage: "DB_PASSWORD=<REDACTED>-placeholder", StateMessage: "<REDACTED>-state-message"}),
 	}}
 	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/p"}})
-	if len(got) > 600 {
-		t.Errorf("应截断终止信息，长度 %d", len(got))
+	if !strings.Contains(got, "上次退出: Error") || !strings.Contains(got, "2026-12-06T01:02:03Z") {
+		t.Fatalf("阳性对照：原因与时间要在：\n%s", got)
+	}
+	if strings.Contains(got, "<REDACTED>") {
+		t.Errorf("终止信息的文字不交给 AI：\n%s", got)
 	}
 }

@@ -149,6 +149,7 @@ export const aiAppsJa: typeof aiAppsZh = {
       unknown_tool: "存在しないツール",
       permission_denied: "権限なし",
       not_found: "対象が見つからない",
+      withheld: "この種のデータは AI に渡さない",
       tool_error: "ツールのエラー",
       timeout: "タイムアウト",
       canceled: "中止",

@@ -47,6 +47,8 @@ export const askZh = {
   stepResult: "返回的内容",
   // 一步的结果没给出来（原因与数据类别由后端给）
   withheld: {
+    ceiling: "{what}不交给 AI",
+    viewAt: "到资源页查看",
     sensitivity: "{what}属于凭据类内容，不保存",
     permission: "你现在的权限看不到{what}",
     expired: "{what}已过保留期（{days} 天），只留下查了什么",

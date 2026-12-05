@@ -31,6 +31,18 @@ func TestEveryToolDeclaresSensitivity(t *testing.T) {
 			if c.Label != "" && !slices.Contains(toolkit.Labels(), c.Label) {
 				t.Errorf("%s 的稳定键 %q 没登记", tool.Name(), c.Label)
 			}
+			if c.Access.Sensitivity == toolkit.S2Credential && c.Instead == "" {
+				t.Errorf("%s 的第 %d 种用法是凭据档，在每个通道上都被拦下，要写替代办法", tool.Name(), i+1)
+			}
+		}
+	}
+}
+
+// 每个稳定键都有给模型看的叫法（说明末尾「这里拿不到」、被拦下时的话、回放都用它）
+func TestEveryLabelHasName(t *testing.T) {
+	for _, label := range toolkit.Labels() {
+		if toolkit.LabelName(label) == toolkit.LabelName("") {
+			t.Errorf("稳定键 %s 没有叫法", label)
 		}
 	}
 }
@@ -46,7 +58,8 @@ func TestQueryClusterAccessTable(t *testing.T) {
 		{`{"action":"get_logs","kind":"Pod","namespace":"ns","name":"p"}`, toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelContainerLogs},
 		{`{"action":"get_configmap","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelConfigMapData},
 		{`{"action":"get","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelConfigMapData},
-		{`{"action":"describe","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelConfigMapData},
+		// ConfigMap 的现状是形状（与页面 ConfigMap 详情对 0 级给的同一份）
+		{`{"action":"describe","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermClusterRead, Sensitivity: toolkit.S0Shape}, ""},
 		{`{"action":"list","kind":"ConfigMap"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S0Shape}, ""},
 		{`{"action":"get_events","kind":"Event"}`, toolkit.Access{Permission: toolkit.PermEventsRead, Sensitivity: toolkit.S0Shape}, ""},
 		{`{"action":"list","kind":"Pod"}`, toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S0Shape}, ""},

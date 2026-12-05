@@ -2,7 +2,7 @@
 // 后台分析上下文：事件涉及 Pod 的容器状态（A10）
 //
 // 后台分析不能调工具，只看得到风险与时间线，原因只能写「未知（证据不足）」。
-// Agent 快照里本就有每个容器的当前状态与上次终止信息 —— 带进上下文，零额外查询。
+// Agent 快照里本就有每个容器的当前状态与上次终止的原因 —— 带进上下文，零额外查询。
 // ⛔ 不带日志：日志要额外查 ClickHouse（dev / prod 共用），每次自动分析都多一次查询。
 package enricher
 
@@ -15,10 +15,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-const (
-	maxPodStateEntries     = 5   // 最多带几个 Pod
-	maxTerminationMsgChars = 200 // 终止信息截断长度（可能含栈 / 配置内容）
-)
+const maxPodStateEntries = 5 // 最多带几个 Pod
 
 // buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串
 func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
@@ -62,7 +59,8 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 	return b.String()
 }
 
-// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间：信息）
+// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间）。
+// ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
 func describeContainer(c cluster.PodContainerDetail) string {
 	state := c.State
 	if c.StateReason != "" {
@@ -73,12 +71,6 @@ func describeContainer(c cluster.PodContainerDetail) string {
 		line += " | 上次退出: " + c.LastTerminationReason
 		if c.LastTerminationTime != "" {
 			line += " @ " + c.LastTerminationTime
-		}
-		if msg := strings.TrimSpace(c.LastTerminationMessage); msg != "" {
-			if r := []rune(msg); len(r) > maxTerminationMsgChars {
-				msg = string(r[:maxTerminationMsgChars]) + "…"
-			}
-			line += "（" + msg + "）"
 		}
 	}
 	return line + "\n"

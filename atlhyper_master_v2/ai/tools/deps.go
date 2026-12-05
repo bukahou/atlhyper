@@ -63,6 +63,8 @@ type Deps struct {
 	Chains ChainReader
 	// Pods Pod 的资源曲线（回答里画 Pod 内存用）；为 nil 时画不了这一种
 	Pods PodSeriesReader
+	// ConfigMaps ConfigMap 的现状（与页面 ConfigMap 详情同一个查询；describe ConfigMap 用）
+	ConfigMaps ConfigMapDetailReader
 	// SLORoutes 域名对应哪些后端（与 SLO 页同一份路由映射）；为 nil 时按快照里的显示名认
 	SLORoutes SLORouteReader
 
@@ -79,6 +81,11 @@ type Deps struct {
 	GitHubScope *GitHubRepoScope
 	// RepoServices 仓库与服务的对应（设置 · GitHub 里登记的）；为 nil 时「按服务找仓库」回答没有登记
 	RepoServices RepoServiceLister
+}
+
+// ConfigMapDetailReader 页面 ConfigMap 详情（service.Query 满足；GET /api/v2/configmaps/detail 调的同一个函数）。没有时返回 (nil, nil)
+type ConfigMapDetailReader interface {
+	GetConfigMapDetail(ctx context.Context, clusterID, namespace, name string) (*model.ConfigMapDetail, error)
 }
 
 // SLORouteReader 一个域名的路由映射（service.Query 满足）

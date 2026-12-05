@@ -100,8 +100,7 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 		cfg.Version = buildVersion()
 	}
 
-	tools, err := resolveExposedTools(cfg.Tools, exposed)
-	if err != nil {
+	if err := checkExposedTools(cfg.Tools, cfg.Base, exposed); err != nil {
 		return nil, fmt.Errorf("mcpserver: %w", err)
 	}
 
@@ -109,11 +108,13 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 	s.noTools = s.newProtocolServer()
 	for _, level := range cfg.Levels {
 		server := s.newProtocolServer()
-		allow := s.allowFor(level)
+		// 这一级的清单由底座给（与对话、分析同一套规则：看得见 ∩ 至少一种用法不超过 MCP 的上限；枚举已裁、说明写明拿不到什么）
+		tools, err := exposedFor(cfg.Tools, cfg.Base, exposed, s.allowFor(level))
+		if err != nil {
+			return nil, fmt.Errorf("mcpserver: %w", err)
+		}
 		for _, t := range tools {
-			if t.tool.VisibleTo(allow) {
-				server.AddTool(t.definition(), s.callHandler(t.tool))
-			}
+			server.AddTool(t.def, s.callHandler(t.tool))
 		}
 		s.byLevel[level] = server
 	}

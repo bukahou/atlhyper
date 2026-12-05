@@ -22,7 +22,7 @@ import { AskBox } from "@/ui/ask/AskBox";
 import { Markdown } from "@/ui/ask/Markdown";
 import { takePendingQuestion } from "@/ui/ask/pending";
 import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
-import { withheldText } from "@/ui/ask/withheld";
+import { WithheldNote } from "@/ui/ask/WithheldNote";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -53,7 +53,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
         <ol className="steps">
           {turn.steps.map((st) => (
             <li key={st.callId}>
-              <Icon name={st.result === null ? "clock" : st.failed ? "x" : "check"} />
+              <Icon name={st.result === null ? "clock" : st.withheld ? "lock" : st.failed ? "x" : "check"} />
               <div>
                 <b>
                   {t.ui.ask.tools[st.tool] ?? st.tool}
@@ -62,7 +62,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
                 {st.result === null ? (
                   <span>{s.running}</span>
                 ) : st.withheld ? (
-                  <span className="xs mut2">{withheldText(t.ui.ask.withheld, st.withheld)}</span>
+                  <WithheldNote withheld={st.withheld} />
                 ) : st.failed ? (
                   <span>{s.failed}</span>
                 ) : (
