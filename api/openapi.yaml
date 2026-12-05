@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed）
+          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed）
           content:
             application/json:
               schema:
@@ -1600,7 +1600,7 @@ paths:
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -1626,14 +1626,14 @@ paths:
   /api/v2/capacity/forecasts/{key}/refresh:
     post:
       operationId: refreshCapacityForecast
-      summary: 手动重算一项预测（只改写这一项）；节点内存、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计
+      summary: 手动重算一项预测（只改写这一项）；节点内存、节点系统盘、存储卷经 Agent 取每天的最大值，同一集群一分钟内的几次重算共用一次查询，集群申请量看快照；不记审计
       x-permission: capacity.refresh
       parameters:
       - $ref: '#/components/parameters/ClusterId'
       - name: key
         in: path
         required: true
-        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / pod_slots）
+        description: 列表里的 key（volume:<命名空间>:<PVC> / node_memory:<节点> / node_disk:<节点> / pod_slots）
         schema:
           type: string
           maxLength: 300
@@ -7520,6 +7520,7 @@ components:
       - plan_expired
       - target_busy
       - argo_managed
+      - hpa_managed
       - postmortem_state
       - drafting
       - internal
@@ -7641,6 +7642,16 @@ components:
           $ref: '#/components/schemas/ChangeIntPair'
         replicas:
           $ref: '#/components/schemas/ChangeIntPair'
+        scaledBy:
+          type: string
+          enum:
+          - hpa
+          - manual
+          - unknown
+          description: scale：谁调的 —— hpa（HPA 记下的上次调整时间落在前后两份快照之间，两头各放 30 秒）/ manual（不是 HPA 调的：kubectl、git 同步、AtlHyper 的指令）/ unknown（那一轮没采到 HPA）；更早记下的没有这一项
+        hpa:
+          type: string
+          description: scale：对象归哪个 HPA 管；不归 HPA 管或说不准时不给
         kind:
           type: string
           description: config_changed：configmap / secret
@@ -10304,7 +10315,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result]
       properties:
         id:
           type: string
@@ -10339,6 +10350,11 @@ components:
           - $ref: '#/components/schemas/PlanArgo'
           nullable: true
           description: 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null
+        hpa:
+          allOf:
+          - $ref: '#/components/schemas/PlanHPA'
+          nullable: true
+          description: 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null
         criteria:
           type: array
           description: 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿）
@@ -11478,7 +11494,7 @@ components:
       type: object
       additionalProperties: false
       description: 容量的参数（后端定，页面上的说明按它写）
-      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
+      required: [historyDays, minDays, horizonDays, warnDays, critDays, alertPct, diskFullPct, usageWindowDays, minUsageHours, overRatio, tightRatio, suggestFactor, limitFactor, memStepBytes, cpuStepCores]
       properties:
         historyDays:
           type: integer
@@ -11492,6 +11508,9 @@ components:
           type: integer
         alertPct:
           type: number
+        diskFullPct:
+          type: number
+          description: 节点系统盘用到这个比例算满（kubelet 默认剩 10% 时驱逐 Pod）；其余种类按 100
         usageWindowDays:
           type: integer
         minUsageHours:
@@ -11540,15 +11559,18 @@ components:
     CapacityForecast:
       type: object
       additionalProperties: false
-      required: [key, kind, subject, capacityBytes, usedBytes, nowPct, weeklyGrowthPct, days, eta, tone]
+      required: [key, kind, subject, mount, capacityBytes, usedBytes, nowPct, fullPct, weeklyGrowthPct, days, eta, tone]
       properties:
         key:
           type: string
         kind:
           type: string
-          enum: [volume, node_memory, pod_slots]
+          enum: [volume, node_memory, node_disk, pod_slots]
         subject:
           $ref: '#/components/schemas/CapacitySubject'
+        mount:
+          type: string
+          description: 节点系统盘的挂载点（主磁盘：根分区，没有时取最大的已挂载分区，与节点表同一块）；其余种类为空串
         capacityBytes:
           type: integer
           format: int64
@@ -11557,6 +11579,9 @@ components:
           format: int64
         nowPct:
           type: number
+        fullPct:
+          type: number
+          description: 用到多少算满（预测与图上的满线都按它）：节点系统盘是 params.diskFullPct，其余 100
         weeklyGrowthPct:
           type: number
           nullable: true
@@ -16236,6 +16261,22 @@ components:
           type: string
         path:
           type: string
+    PlanHPA:
+      type: object
+      additionalProperties: false
+      description: 管这个对象的 HPA（快照里的现值）
+      required: [name, minReplicas, maxReplicas, currentReplicas, desiredReplicas]
+      properties:
+        name:
+          type: string
+        minReplicas:
+          type: integer
+        maxReplicas:
+          type: integer
+        currentReplicas:
+          type: integer
+        desiredReplicas:
+          type: integer
     PlanImpactPhrase:
       type: object
       additionalProperties: false
@@ -16258,7 +16299,7 @@ components:
         params:
           type: object
           additionalProperties: true
-          description: 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name）
+          description: 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name；hpa_managed 是 hpa、min、max）
     OpsPreviewCode:
       type: string
       enum:
@@ -16270,6 +16311,7 @@ components:
       - preview.not_ready
       - preview.already_cordoned
       - preview.not_cordoned
+      - preview.hpa_managed
     InsightPhrase:
       type: object
       additionalProperties: false
@@ -16539,6 +16581,8 @@ components:
       - capacity.full_volume
       - capacity.full_node
       - capacity.full_pods
+      - capacity.first_disk
+      - capacity.full_disk
       - capacity.over_requested
       - capacity.under_requested
       - errors.none

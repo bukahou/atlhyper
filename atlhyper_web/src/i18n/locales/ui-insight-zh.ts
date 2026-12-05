@@ -261,6 +261,8 @@ export const insightZh = {
     "capacity.full_volume": "{namespace}/{name} 这个存储卷已经满了。",
     "capacity.full_node": "{name} 的内存已经用满了。",
     "capacity.full_pods": "集群可分配的内存已经被申请满了，新的 Pod 放不下。",
+    "capacity.first_disk": "最先用完的是 {name} 的系统盘（{mount}）：现在 {pct}%，照现在的涨法约 {days} 天后用到满线。",
+    "capacity.full_disk": "{name} 的系统盘（{mount}）已经用到满线，节点会开始驱逐 Pod。",
     "capacity.over_requested": "另一头，有 {services} 个服务申请的内存比实际用的多一倍以上，合计多占 {memBytes}。",
     "capacity.under_requested": "有 {count} 个工作负载申请不够或顶着上限在用。",
     "errors.none": "这 {span}没有出错。",

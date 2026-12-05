@@ -24,6 +24,9 @@ var phrases = map[string]string{
 	"restarted":        "滚动重启",
 	"otherSettings":    "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
 	KindScale:          "副本数从 {from} 调到 {to}",
+	"scaleHpa":         "HPA 自动把副本数从 {from} 调到 {to}",
+	"scaleManual":      "手动把副本数从 {from} 调到 {to}",
+	"hpaReverts":       "归 HPA {hpa} 管，会被改回",
 	KindConfigChanged:  "内容改了",
 	KindCronJobStarted: "起了一个 Job：{job}",
 	KindJobFinished:    "跑完了",
@@ -71,6 +74,8 @@ type describedDetail struct {
 	Restarted        bool          `json:"restarted"`
 	EnvCount         *intChange    `json:"envCount"`
 	Replicas         *intChange    `json:"replicas"`
+	ScaledBy         string        `json:"scaledBy"`
+	HPA              string        `json:"hpa"`
 	Job              string        `json:"job"`
 	Result           string        `json:"result"`
 	DurationSeconds  *int64        `json:"durationSeconds"`
@@ -110,7 +115,10 @@ func Describe(kind string, detail json.RawMessage) (title string, sub []string) 
 	case KindScale:
 		title = phrases[KindRollout]
 		if d.Replicas != nil {
-			title = fill(phrases[KindScale], "from", itoa(d.Replicas.From), "to", itoa(d.Replicas.To))
+			title = fill(phrases[scalePhrase(d.ScaledBy)], "from", itoa(d.Replicas.From), "to", itoa(d.Replicas.To))
+		}
+		if d.ScaledBy == ScaledByManual && d.HPA != "" {
+			sub = append(sub, fill(phrases["hpaReverts"], "hpa", d.HPA))
 		}
 	case KindJobFinished:
 		title = phrases[KindJobFinished]
@@ -134,6 +142,17 @@ func Describe(kind string, detail json.RawMessage) (title string, sub []string) 
 		title = textOr(phrases, kind)
 	}
 	return title, sub
+}
+
+// scalePhrase 副本数变了的标题：HPA 调的、手动调的，说不准（旧记录、那一轮没采到 HPA）时不说是谁
+func scalePhrase(by string) string {
+	switch by {
+	case ScaledByHPA:
+		return "scaleHpa"
+	case ScaledByManual:
+		return "scaleManual"
+	}
+	return KindScale
 }
 
 // jobDuration 秒数 → 「45 秒 / 3 分钟 / 2 小时」；没有时写「—」

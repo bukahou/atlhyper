@@ -55,6 +55,7 @@ func fullPlan() *model.ActionPlan {
 		Argo: &model.PlanArgo{App: "argocd/data-dev", PolicyKnown: true, AutoSync: true, SelfHeal: true, Blocked: true,
 			GitEdits: []model.PlanGitEdit{{Field: "spec.template.spec.containers[name=postgres].resources.limits.memory", Value: "1Gi"}},
 			RepoURL:  "https://git.example.com/infra.git", Path: "apps/data/dev"},
+		HPA: &model.PlanHPA{Name: "db-hpa", MinReplicas: 2, MaxReplicas: 8, CurrentReplicas: 3, DesiredReplicas: 3},
 		Impact: &model.PlanImpact{Recreate: 3, PodCPUMilli: 1000, PodMemoryBytes: 1 << 30, Need: 1, Fits: model.FitsNo,
 			Room:     []model.PlanNodeRoom{{Node: "n1", CPUFreeMilli: 500, MemoryFreeBytes: 1 << 29, Fits: 0}},
 			Short:    []string{"n1"},
@@ -144,19 +145,21 @@ func TestPlans_Responses(t *testing.T) {
 	}
 }
 
-// 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired，页面按码说原因
+// 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired；调副本数而对象归 HPA 管：409 hpa_managed。页面按码说原因
 func TestPlans_ApproveExpired(t *testing.T) {
-	h := NewPlansHandler(&fakePlanner{err: model.ErrPlanExpired})
-	mux := http.NewServeMux()
-	mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)
-	rec := httptest.NewRecorder()
-	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
-	var got ViewError
-	_ = json.Unmarshal(rec.Body.Bytes(), &got)
-	if rec.Code != http.StatusConflict || got.Code != "plan_expired" {
-		t.Fatalf("已作废：%d %s", rec.Code, rec.Body)
+	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed"} {
+		h := NewPlansHandler(&fakePlanner{err: err})
+		mux := http.NewServeMux()
+		mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v2/plans/plan-1/approve", nil))
+		var got ViewError
+		_ = json.Unmarshal(rec.Body.Bytes(), &got)
+		if rec.Code != http.StatusConflict || got.Code != ViewErrorCode(code) {
+			t.Fatalf("%s：%d %s", code, rec.Code, rec.Body)
+		}
+		contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusConflict, rec.Body.Bytes())
 	}
-	contract.AssertResponse(t, http.MethodPost, "/api/v2/plans/{id}/approve", http.StatusConflict, rec.Body.Bytes())
 }
 
 // 1 级看得到谁批准的，看不到调查写的标题与理由；2 级都看得到

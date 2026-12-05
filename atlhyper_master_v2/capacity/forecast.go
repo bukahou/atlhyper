@@ -8,8 +8,13 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// fullPct 满的那条线
-const fullPct = 100.0
+// fullLine 用到多少算满：节点系统盘按参数（kubelet 默认的驱逐线），其余种类按 100%
+func fullLine(kind string, p model.CapacityParams) float64 {
+	if kind == model.CapacityKindNodeDisk && p.DiskFullPct > 0 {
+		return p.DiskFullPct
+	}
+	return 100
+}
 
 const dayLayout = "2006-01-02"
 
@@ -106,14 +111,16 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 	}
 	item.Eta = model.CapacityEta{State: model.CapacityEtaInsufficient}
 	item.Tone = ""
+	full := fullLine(item.Kind, p)
+	item.FullPct = full
 
 	f, ok := regress(history)
 	switch {
-	case item.NowPct >= fullPct:
+	case item.NowPct >= full:
 		item.Eta = model.CapacityEta{State: model.CapacityEtaAlready}
 	case len(history) < p.MinDays || !ok:
 		// 数据不够：不预测（也不给每周涨多少）
-	case round1(f.slope*7) <= 0 || (fullPct-item.NowPct)/f.slope > maxEtaDays:
+	case round1(f.slope*7) <= 0 || (full-item.NowPct)/f.slope > maxEtaDays:
 		// 在降、持平（用量不变时浮点误差会给出极小的正斜率），或要很多年才满：都算不会满
 		weekly := round1(f.slope * 7)
 		item.WeeklyGrowthPct = &weekly
@@ -121,7 +128,7 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 	default:
 		weekly := round1(f.slope * 7)
 		item.WeeklyGrowthPct = &weekly
-		left := fullPct - item.NowPct
+		left := full - item.NowPct
 		days := round1(left / f.slope)
 		item.Eta = model.CapacityEta{State: model.CapacityEtaDays, Days: &days, Earliest: dayAfter(today, left/f.high)}
 		if f.low > 0 && left/f.low <= maxEtaDays {
@@ -132,9 +139,9 @@ func forecastOf(item model.CapacityForecast, history []model.CapacityPoint, toda
 			x := float64(d)
 			detail.Projection = append(detail.Projection, model.CapacityProjectionPoint{
 				Day:   today.AddDate(0, 0, d).Format(dayLayout),
-				Value: clampPct(item.NowPct + f.slope*x),
-				Low:   clampPct(item.NowPct + math.Max(f.low, 0)*x),
-				High:  clampPct(item.NowPct + f.high*x),
+				Value: clampPct(item.NowPct+f.slope*x, full),
+				Low:   clampPct(item.NowPct+math.Max(f.low, 0)*x, full),
+				High:  clampPct(item.NowPct+f.high*x, full),
 			})
 		}
 	}
@@ -187,8 +194,8 @@ func dayAfter(today time.Time, days float64) string {
 	return today.AddDate(0, 0, int(math.Ceil(days))).Format(dayLayout)
 }
 
-func clampPct(v float64) float64 {
-	return round1(math.Max(0, math.Min(fullPct, v)))
+func clampPct(v, full float64) float64 {
+	return round1(math.Max(0, math.Min(full, v)))
 }
 
 func round1(v float64) float64 {

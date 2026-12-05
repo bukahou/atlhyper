@@ -227,7 +227,7 @@ func (s *Service) merged(f freshEntry, hasFresh bool, prev model.CapacityForecas
 }
 
 // RefreshForecast 见 Capacity：只重算、改写这一项（别的项与「申请的和实际用的」不动，也不删任何项）。
-// 集群申请量看快照；节点内存、存储卷经 Agent 取每天的最大值 —— 同一集群 manualReuse 内的几次重算共用一次查询结果，
+// 集群申请量看快照；节点内存、节点系统盘、存储卷经 Agent 取每天的最大值 —— 同一集群 manualReuse 内的几次重算共用一次查询结果，
 // 同时来的只发一条（挡住反复触发 ClickHouse 查询）；取不到时返回错误，已有的结果不动
 func (s *Service) RefreshForecast(ctx context.Context, clusterID, key string) (*model.CapacityForecastDetail, error) {
 	r, err := s.repo.Get(ctx, clusterID, kindForecast, key)
@@ -274,8 +274,18 @@ func (s *Service) freshOf(ctx context.Context, clusterID, kind, key string, toda
 	return f, ok, nil
 }
 
-// collectDaily 节点内存与 PVC 的每天最大值 → 各自一项
+// collectDaily 节点内存、节点系统盘与 PVC 的每天最大值 → 各自一项
 func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
+	for node, days := range primaryDiskDays(daily.Disks) {
+		key := model.CapacityKindNodeDisk + ":" + node
+		e := fresh[key]
+		for _, d := range days {
+			e.item = model.CapacityForecast{Key: key, Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: node}, Mount: d.Mount,
+				CapacityBytes: d.TotalBytes, UsedBytes: int64(d.MaxPct / 100 * float64(d.TotalBytes))}
+			e.points = append(e.points, model.CapacityPoint{Day: d.Day, Value: round1(d.MaxPct)})
+		}
+		fresh[key] = e
+	}
 	for _, n := range daily.Nodes {
 		key := model.CapacityKindNodeMemory + ":" + n.Node
 		e := fresh[key]
@@ -295,6 +305,48 @@ func collectDaily(fresh map[string]freshEntry, daily *metrics.CapacityDaily) {
 		e.points = append(e.points, model.CapacityPoint{Day: v.Day, Value: round1(float64(v.MaxUsedBytes) / float64(v.CapacityBytes) * 100)})
 		fresh[key] = e
 	}
+}
+
+// primaryDiskDays 每个节点主磁盘（metrics.PrimaryDiskIndex：根分区，没有时取容量最大的已挂载分区，与节点表同一块）每天的最大值，
+// 按日期排（最后一天在最后）。挑选看这段时间里出现过的全部分区
+func primaryDiskDays(days []metrics.NodeDiskDay) map[string][]metrics.NodeDiskDay {
+	byNode := map[string][]metrics.NodeDiskDay{}
+	for _, d := range days {
+		if d.Node != "" && d.Mount != "" && d.TotalBytes > 0 {
+			byNode[d.Node] = append(byNode[d.Node], d)
+		}
+	}
+	out := make(map[string][]metrics.NodeDiskDay, len(byNode))
+	for node, rows := range byNode {
+		largest := map[string]metrics.NodeDisk{}
+		for _, d := range rows {
+			if cur, ok := largest[d.Mount]; !ok || d.TotalBytes > cur.TotalBytes {
+				largest[d.Mount] = metrics.NodeDisk{MountPoint: d.Mount, Device: d.Device, TotalBytes: d.TotalBytes}
+			}
+		}
+		mounts := make([]string, 0, len(largest))
+		for m := range largest {
+			mounts = append(mounts, m)
+		}
+		slices.Sort(mounts)
+		nm := metrics.NodeMetrics{}
+		for _, m := range mounts {
+			nm.Disks = append(nm.Disks, largest[m])
+		}
+		primary := nm.GetPrimaryDisk()
+		if primary == nil {
+			continue
+		}
+		picked := []metrics.NodeDiskDay{}
+		for _, d := range rows {
+			if d.Mount == primary.MountPoint {
+				picked = append(picked, d)
+			}
+		}
+		slices.SortStableFunc(picked, func(a, b metrics.NodeDiskDay) int { return strings.Compare(a.Day, b.Day) })
+		out[node] = picked
+	}
+	return out
 }
 
 // podSlotsToday 集群按内存的申请量还能放多少：没结束的 Pod 申请的内存合计 ÷ 所有节点可分配的内存
@@ -376,6 +428,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 			return nil, fmt.Errorf("解析预测 %s: %w", r.Key, err)
 		}
+		s.fillFullLine(&d.Item)
 		out.Items = append(out.Items, d.Item)
 		if r.ComputedAt.After(latest) {
 			latest = r.ComputedAt
@@ -431,7 +484,15 @@ func (s *Service) ForecastDetail(ctx context.Context, clusterID, key string) (*m
 	if err := json.Unmarshal([]byte(r.ResultJSON), &d); err != nil {
 		return nil, fmt.Errorf("解析预测 %s: %w", key, err)
 	}
+	s.fillFullLine(&d.Item)
 	return &d, nil
+}
+
+// fillFullLine 加满线之前存下的结果没有 fullPct：按种类补上（下一次计算会照新算法重算整项）
+func (s *Service) fillFullLine(item *model.CapacityForecast) {
+	if item.FullPct <= 0 {
+		item.FullPct = fullLine(item.Kind, s.cfg.Params)
+	}
 }
 
 // Rightsizing 见 Capacity（从容量页生成的方案现取，状态随时在变）

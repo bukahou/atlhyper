@@ -57,7 +57,9 @@ func diffStates(prev, curr snapshotState) []change {
 			out = append(out, change{kind: KindRollout, entityKey: key, detail: rolloutDetail(before, now)})
 		}
 		if now.scalable && before.replicas != now.replicas {
-			out = append(out, change{kind: KindScale, entityKey: key, detail: map[string]any{"replicas": intChange{int64(before.replicas), int64(now.replicas)}}})
+			detail := map[string]any{"replicas": intChange{int64(before.replicas), int64(now.replicas)}}
+			scaledBy(detail, before.seenAt, curr, key)
+			out = append(out, change{kind: KindScale, entityKey: key, detail: detail})
 		}
 	}
 	for key, rv := range curr.configs {
@@ -101,6 +103,37 @@ func diffStates(prev, curr snapshotState) []change {
 		return out[i].kind < out[j].kind
 	})
 	return out
+}
+
+// 副本数是谁调的（详情的 scaledBy）
+const (
+	ScaledByHPA     = "hpa"     // HPA 调的
+	ScaledByManual  = "manual"  // 不是 HPA 调的（kubectl、git 同步、AtlHyper 的指令）
+	ScaledByUnknown = "unknown" // 那一轮没采到 HPA，说不准
+)
+
+// hpaScaleSlack 认定「HPA 调的」时两头各放的余量：快照的时刻在 Agent 上取，HPA 的时刻在 API Server 上记（秒精度），
+// 两边的时钟与采集的先后都有出入
+const hpaScaleSlack = 30 * time.Second
+
+// scaledBy 副本数变了是谁调的：HPA 记下的上次调整时间落在「上次真正看到这个对象」与这一份快照之间（两头各放余量）算 HPA；
+// 归 HPA 管但时间不在里面算手动（带上 HPA 的名字，页面提醒会被改回）；不归 HPA 管算手动；这一份的 HPA 不可信（旧版 Agent、
+// 这一轮没采到）记不知道 —— ⛔ 不当成没有 HPA，否则会把 HPA 的扩缩容都记成手动
+func scaledBy(detail map[string]any, since time.Time, curr snapshotState, key string) {
+	if !curr.hpasKnown {
+		detail["scaledBy"] = ScaledByUnknown
+		return
+	}
+	h, ok := curr.hpas[key]
+	if !ok {
+		detail["scaledBy"] = ScaledByManual
+		return
+	}
+	detail["hpa"] = h.name
+	detail["scaledBy"] = ScaledByManual
+	if t := h.lastScale; t != nil && !t.Before(since.Add(-hpaScaleSlack)) && !t.After(curr.at.Add(hpaScaleSlack)) {
+		detail["scaledBy"] = ScaledByHPA
+	}
 }
 
 // carryStale 本轮没采到的类别沿用上一份的状态，下一轮采到时才和真正的上一份比

@@ -139,6 +139,8 @@ func (h *PlansHandler) reply(w http.ResponseWriter, r *http.Request, do func(id 
 		WriteViewError(w, http.StatusConflict, CodeTargetBusy, err.Error())
 	case errors.Is(err, model.ErrPlanArgoManaged):
 		WriteViewError(w, http.StatusConflict, CodeArgoManaged, err.Error())
+	case errors.Is(err, model.ErrPlanHPAManaged):
+		WriteViewError(w, http.StatusConflict, CodeHPAManaged, err.Error())
 	case err != nil:
 		WriteError(w, http.StatusInternalServerError, "处理方案失败")
 	default:

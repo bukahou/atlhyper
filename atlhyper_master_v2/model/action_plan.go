@@ -151,6 +151,8 @@ var (
 	ErrPlanExpired = errors.New("方案已作废：事件已经关闭，或过了批准期限")
 	// ErrPlanArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，这个改动会改清单：执行了也会被改回去，要去 git 里改
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
+	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数
+	ErrPlanHPAManaged = errors.New("对象归 HPA 管，调的副本数会被 HPA 改回，请去改 HPA 的最少 / 最多副本数")
 )
 
 // PlanTarget 改哪个对象
@@ -348,7 +350,9 @@ type ActionPlan struct {
 	// Impact 批准前看「会发生什么」；只给待批准的方案，对象不在快照里时也为 null
 	Impact *PlanImpact `json:"impact"`
 	// Argo 对象归 Argo CD 管时：按同步策略是拦下、照常执行并提示会被改回，还是读不到策略；不归 Argo 管或不是待批准时为 null
-	Argo         *PlanArgo       `json:"argo"`
+	Argo *PlanArgo `json:"argo"`
+	// HPA 调副本数而对象归 HPA 管时（调的数会被改回：方案不执行，3 档也不自动执行）；不是调副本数、不归 HPA 管或不是待批准时为 null
+	HPA          *PlanHPA        `json:"hpa"`
 	Criteria     []PlanCriterion `json:"criteria"`
 	WatchSeconds int             `json:"watchSeconds"`
 	// WatchFrom 观察从什么时候起算（WatchFrom*，由条件推出）
@@ -448,6 +452,15 @@ type PlanNodeRoom struct {
 	CPUFreeMilli    int64  `json:"cpuFreeMilli"`
 	MemoryFreeBytes int64  `json:"memoryFreeBytes"`
 	Fits            int    `json:"fits"`
+}
+
+// PlanHPA 管这个对象的 HPA（快照里的现值）
+type PlanHPA struct {
+	Name            string `json:"name"`
+	MinReplicas     int32  `json:"minReplicas"`
+	MaxReplicas     int32  `json:"maxReplicas"`
+	CurrentReplicas int32  `json:"currentReplicas"`
+	DesiredReplicas int32  `json:"desiredReplicas"`
 }
 
 // PlanArgo 方案改的对象归 Argo CD 管（按应用的同步策略决定照常执行还是只给出 git 里该改的字段）

@@ -27,6 +27,7 @@ export const opsJa: typeof opsZh = {
     "preview.not_ready": "現在 {value} 個のうち {ready} 個しか準備完了していません。今操作すると状況が悪化するかもしれません。",
     "preview.already_cordoned": "このノードはすでにスケジュール停止中です。",
     "preview.not_cordoned": "このノードはスケジュール停止中ではありません。",
+    "preview.hpa_managed": "HPA {hpa} が管理しています（{min}〜{max} 個）。ここで調整したレプリカ数は HPA がメトリクスに応じて元に戻します。恒久的に変えるには HPA の最小 / 最大レプリカ数を調整してください。",
   },
   failed: {
     invalid: "この操作は受け付けられませんでした（パラメーターが正しくないか、このオブジェクトでは使えません）。",

@@ -103,7 +103,7 @@ func TestRecorder_RolloutAndScale(t *testing.T) {
 		&cluster.ClusterSnapshot{Deployments: []cluster.Deployment{deployment("checkout", "checkout:v2", 5)}},
 	)
 	expectRound(t, rounds[1], `rollout shop/deployment/checkout {"images":[{"container":"app","from":"checkout:v1","to":"checkout:v2"}]}`)
-	expectRound(t, rounds[2], `scale shop/deployment/checkout {"replicas":{"from":3,"to":5}}`)
+	expectRound(t, rounds[2], `scale shop/deployment/checkout {"replicas":{"from":3,"to":5},"scaledBy":"unknown"}`) // 旧版 Agent 不带 hpas
 	expectRound(t, rounds[3])
 }
 

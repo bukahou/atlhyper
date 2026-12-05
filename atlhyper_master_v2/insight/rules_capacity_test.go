@@ -64,3 +64,25 @@ func TestBuildCapacity(t *testing.T) {
 		t.Errorf("缺集群：%v", err)
 	}
 }
+
+// 最先用完的是节点的系统盘：句子带节点名与挂载点
+func TestBuildCapacity_NodeDisk(t *testing.T) {
+	ctx := context.Background()
+	d := func(v float64) *float64 { return &v }
+	disk := &model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
+		NowPct: 25.2, FullPct: 90, Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: d(49.5)}}
+	x, err := buildCapacity(ctx, fakeCapacity{capacityList(disk)}, Request{ClusterID: "c1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if x.Headline.Code != CodeCapacityFirstDisk || x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" ||
+		x.Headline.Params["pct"] != 25.0 || x.Headline.Params["days"] != 50.0 {
+		t.Errorf("最先用完的是系统盘：%+v", x.Headline)
+	}
+	full := &model.CapacityForecast{Key: "node_disk:node-06", Kind: model.CapacityKindNodeDisk, Subject: model.CapacitySubject{Name: "node-06"}, Mount: "/",
+		NowPct: 91, FullPct: 90, Eta: model.CapacityEta{State: model.CapacityEtaAlready}, Tone: "crit"}
+	if x, _ := buildCapacity(ctx, fakeCapacity{capacityList(full)}, Request{ClusterID: "c1"}); x.Tone != model.ToneCrit || x.Headline.Code != CodeCapacityFullDisk ||
+		x.Headline.Params["name"] != "node-06" || x.Headline.Params["mount"] != "/" {
+		t.Errorf("系统盘已经满了：%+v", x.Headline)
+	}
+}

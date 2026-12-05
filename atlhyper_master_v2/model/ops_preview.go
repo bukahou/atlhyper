@@ -33,11 +33,12 @@ const (
 	PreviewNotReady        = "preview.not_ready"        // {value, ready}：提醒：现在就有没就绪的
 	PreviewAlreadyCordoned = "preview.already_cordoned" // {}：提醒：已经封锁了
 	PreviewNotCordoned     = "preview.not_cordoned"     // {}：提醒：没有封锁
+	PreviewHPAManaged      = "preview.hpa_managed"      // {hpa, min, max}：提醒：归 HPA 管，手动调的副本数会被改回
 )
 
 // AllPreviewCodes 全部代码（与规格的 OpsPreviewCode 枚举对账）
 func AllPreviewCodes() []string {
-	return []string{PreviewReplicasNow, PreviewPodsOnNode, PreviewOwner, PreviewOnlyInstance, PreviewNoOwner, PreviewNotReady, PreviewAlreadyCordoned, PreviewNotCordoned}
+	return []string{PreviewReplicasNow, PreviewPodsOnNode, PreviewOwner, PreviewOnlyInstance, PreviewNoOwner, PreviewNotReady, PreviewAlreadyCordoned, PreviewNotCordoned, PreviewHPAManaged}
 }
 
 var (

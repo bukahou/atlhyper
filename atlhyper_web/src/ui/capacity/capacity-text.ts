@@ -11,11 +11,12 @@ import type { Tone } from "@/ui/primitives/basic";
 type CapacityCopy = UiTranslations["capacity"];
 
 export function forecastLabel(f: CapacityForecast, s: CapacityCopy): string {
-  return fill(s.forecasts.kinds[f.kind], { name: f.subject.name });
+  return fill(s.forecasts.kinds[f.kind], { name: f.subject.name, mount: f.mount });
 }
 
+/** 副标题：容量；满线不是 100% 的（节点系统盘）写明按多少算满 */
 export function forecastSub(f: CapacityForecast, s: CapacityCopy): string {
-  return fill(s.forecasts.subs[f.kind], { namespace: f.subject.namespace, capacity: formatBytes(f.capacityBytes, 0) });
+  return fill(s.forecasts.subs[f.kind], { namespace: f.subject.namespace, capacity: formatBytes(f.capacityBytes, 0), full: f.fullPct });
 }
 
 /** 多久用完：两个月以内按天说，再往后按月说 */

@@ -27,6 +27,7 @@ export const capacityJa: typeof capacityZh = {
     legendProjected: "今の増え方のまま",
     legendRange: "ありうる範囲",
     full: "満杯",
+    fullPct: "満杯 {pct}%",
     alert: "警告ライン {pct}%",
     today: "今日",
     actual: "実際",
@@ -59,8 +60,8 @@ export const capacityJa: typeof capacityZh = {
     eta: { days: "約 {n} 日", months: "約 {n} か月", never: "満杯にならない", insufficient: "データ不足", already: "すでに満杯" },
     insufficientNote: "{n} 日分（{min} 日分が必要）",
     tags: { crit: "緊急", warn: "要対応", ok: "余裕あり", insufficient: "様子見" },
-    kinds: { volume: "{name} のボリューム", node_memory: "{name} のメモリ", pod_slots: "クラスターにあと何個 Pod を置けるか" },
-    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", pod_slots: "メモリの要求量で計算" },
+    kinds: { volume: "{name} のボリューム", node_memory: "{name} のメモリ", node_disk: "{name} のシステムディスク（{mount}）", pod_slots: "クラスターにあと何個 Pod を置けるか" },
+    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · {full}% で満杯と見なす（kubelet の既定の退避ライン）", pod_slots: "メモリの要求量で計算" },
     empty: "まだ計算していません。AtlHyper の起動から約 1 分後に初回を計算し、その後は数時間ごとに計算します。",
   },
   rightsizing: {

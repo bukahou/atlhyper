@@ -1,4 +1,4 @@
-// capacity.go 容量（S6）的两份原料：节点内存与 PVC 每天的最大用量、各容器在窗口内的 P95 与最大值。
+// capacity.go 容量（S6）的两份原料：节点内存、节点各分区与 PVC 每天的最大用量、各容器在窗口内的 P95 与最大值。
 //
 // dev 与 prod 共用 ClickHouse：每条查询都带时间窗与 LIMIT；两条查询都只在 Master 的容量计算
 // （几小时一次）里调用，不在页面请求路径上。
@@ -56,6 +56,35 @@ func nodeMemoryDailyQuery() string {
 		LIMIT ` + fmt.Sprint(capacityDailyLimit)
 }
 
+// diskDailyQuery 节点各分区每天已用比例的最大值：先按 5 分钟平均（同一时刻的容量与剩余配对），再取当天最大。
+// 只看已挂载的真实文件系统（与节点详情的分区同一个过滤）；各分区都交回，主磁盘由 Master 按 metrics.PrimaryDiskIndex 挑
+func diskDailyQuery() string {
+	return `
+		SELECT host, mp, dev, fs, day, max(used) AS max_used, max(total) AS max_total
+		FROM (
+			SELECT ResourceAttributes['net.host.name'] AS host,
+			       Attributes['mountpoint'] AS mp,
+			       Attributes['device'] AS dev,
+			       Attributes['fstype'] AS fs,
+			       toString(toDate(TimeUnix, 'UTC')) AS day,
+			       toStartOfFiveMinutes(TimeUnix) AS bucket,
+			       avgIf(Value, MetricName = 'node_filesystem_size_bytes') AS total,
+			       avgIf(Value, MetricName = 'node_filesystem_avail_bytes') AS avail,
+			       countIf(MetricName = 'node_filesystem_avail_bytes') AS n_avail,
+			       (1 - avail / total) * 100 AS used
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
+			  AND TimeUnix >= now() - INTERVAL ? SECOND
+			  AND Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')
+			  AND Attributes['mountpoint'] != ''
+			GROUP BY host, mp, dev, fs, day, bucket
+			HAVING total > 0 AND n_avail > 0
+		)
+		GROUP BY host, mp, dev, fs, day
+		ORDER BY host, mp, dev, day
+		LIMIT ` + fmt.Sprint(capacityDailyLimit)
+}
+
 // volumeDailyQuery PVC 每天已用的最大值（一个 PVC 挂在几个 Pod 上时每个 Pod 各报一份，平均后是同一个数）
 // 外层的别名不能与子查询的列同名：ClickHouse 解析 max(capacity - avail) 时会先用同层的别名，成了聚合套聚合（错误 184）
 func volumeDailyQuery() string {
@@ -104,7 +133,7 @@ func containerUsageQuery() string {
 
 // CapacityDaily 见 repository.CapacityQueryRepository
 func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Duration) (*metrics.CapacityDaily, error) {
-	out := &metrics.CapacityDaily{Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{}}
+	out := &metrics.CapacityDaily{Nodes: []metrics.NodeMemoryDay{}, Volumes: []metrics.VolumeDay{}, Disks: []metrics.NodeDiskDay{}}
 	sec := sinceSeconds(since)
 
 	ipMap, err := r.ips.getIPMap(ctx)
@@ -130,6 +159,10 @@ func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Durat
 		return nil, err
 	}
 
+	if out.Disks, err = r.diskDaily(ctx, sec, ipMap); err != nil {
+		return nil, err
+	}
+
 	rows, err = r.client.Query(ctx, volumeDailyQuery(), sec)
 	if err != nil {
 		return nil, fmt.Errorf("查 PVC 每天的最大用量: %w", err)
@@ -143,7 +176,28 @@ func (r *capacityRepository) CapacityDaily(ctx context.Context, since time.Durat
 		}
 		out.Volumes = append(out.Volumes, metrics.VolumeDay{Namespace: ns, PVC: pvc, Day: day, MaxUsedBytes: int64(used), CapacityBytes: int64(capacity)})
 	}
-	out.Truncated = len(out.Nodes) >= capacityDailyLimit || len(out.Volumes) >= capacityDailyLimit
+	out.Truncated = len(out.Nodes) >= capacityDailyLimit || len(out.Volumes) >= capacityDailyLimit || len(out.Disks) >= capacityDailyLimit
+	return out, rows.Err()
+}
+
+// diskDaily 节点各分区每天的最大值（主机标识按节点列表换成节点名）
+func (r *capacityRepository) diskDaily(ctx context.Context, sec int64, ipMap map[string]string) ([]metrics.NodeDiskDay, error) {
+	rows, err := r.client.Query(ctx, diskDailyQuery(), sec)
+	if err != nil {
+		return nil, fmt.Errorf("查节点各分区每天的最大值: %w", err)
+	}
+	defer rows.Close()
+	out := []metrics.NodeDiskDay{}
+	for rows.Next() {
+		var d metrics.NodeDiskDay
+		var host string
+		var maxUsed, total float64
+		if err := rows.Scan(&host, &d.Mount, &d.Device, &d.FSType, &d.Day, &maxUsed, &total); err != nil {
+			return nil, err
+		}
+		d.Node, d.MaxPct, d.TotalBytes = nodeNameOfHost(host, ipMap), maxUsed, int64(total)
+		out = append(out, d)
+	}
 	return out, rows.Err()
 }
 

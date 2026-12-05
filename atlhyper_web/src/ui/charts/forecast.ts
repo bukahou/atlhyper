@@ -1,6 +1,6 @@
 /**
  * 容量预测图的几何（纯函数）：左边是每天的最大用量（实线 + 面积），右边是照现在的涨法往后推（虚线），
- * 阴影是 80% 可能的范围；横线是满（100%）与告警线。数据都由后端给，这里只换算坐标。
+ * 阴影是 80% 可能的范围；横线是满线（默认 100%，节点系统盘按后端给的 fullPct）与告警线。数据都由后端给，这里只换算坐标。
  */
 import { CHART_PAD } from "./timechart";
 
@@ -42,13 +42,12 @@ export interface ForecastGeometry {
 }
 
 const DAY = 86_400_000;
-const FULL = 100;
 /** 纵轴到 110%：满线不贴着顶边 */
 const Y_TOP = 110;
 
 const ms = (day: string) => Date.parse(`${day}T00:00:00Z`);
 
-export function forecastGeometry(history: ForecastDay[], projection: ForecastProjectionDay[], alertLine: number | null, width: number, height: number): ForecastGeometry | null {
+export function forecastGeometry(history: ForecastDay[], projection: ForecastProjectionDay[], alertLine: number | null, width: number, height: number, fullLine = 100): ForecastGeometry | null {
   const hist = history.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   const proj = projection.filter((p) => Number.isFinite(p.value) && Number.isFinite(ms(p.day)));
   if (hist.length === 0 || hist.length + proj.length < 2 || width <= CHART_PAD.left + CHART_PAD.right) return null;
@@ -71,7 +70,7 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
       [...proj.map((p) => ({ day: p.day, value: p.low })).reverse(), { day: last.day, value: last.value }].map(pt).join("L") +
       "Z"
     : "";
-  const firstFull = proj.find((p) => p.value >= FULL);
+  const firstFull = proj.find((p) => p.value >= fullLine);
 
   const points: ForecastHoverPoint[] = [
     ...hist.map((p) => ({ x: x(p.day), y: y(p.value), day: p.day, value: p.value, past: true })),
@@ -86,8 +85,8 @@ export function forecastGeometry(history: ForecastDay[], projection: ForecastPro
     projLine,
     cone,
     now: { x: x(last.day), y: y(last.value) },
-    fullY: y(FULL),
-    alertY: alertLine !== null && alertLine > 0 && alertLine < FULL ? y(alertLine) : null,
+    fullY: y(fullLine),
+    alertY: alertLine !== null && alertLine > 0 && alertLine < fullLine ? y(alertLine) : null,
     fullX: firstFull ? x(firstFull.day) : null,
     yTicks: [0, 25, 50, 75, 100].map((v) => ({ y: y(v), v })),
     xTicks: Array.from(new Set(tickDays)).map((day) => ({ x: x(day), day })),

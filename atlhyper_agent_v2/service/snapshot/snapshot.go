@@ -80,6 +80,7 @@ type snapshotService struct {
 	dashboardRepo   repository.OTelDashboardRepository
 	runtimeNow      repository.RuntimeNowRepository // 可选：各服务运行时最新值（没配 ClickHouse 时为 nil）
 	argoApps        repository.ArgoAppRepository    // 可选：Argo CD 应用的同步策略
+	hpas            repository.HPARepository        // 可选：集群里的 HPA
 	volumesNow      repository.VolumeNowRepository  // 可选：各 PVC 现在的用量（没配 ClickHouse 时为 nil）
 	// serviceWorkloads 可选：记下的链路服务名 → Deployment（没配 ClickHouse 时为 nil）
 	serviceWorkloads *serviceWorkloadMemory
@@ -191,6 +192,11 @@ func WithRuntimeNow(repo repository.RuntimeNowRepository) SnapshotOption {
 // WithArgoApps 每轮带上 Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）
 func WithArgoApps(repo repository.ArgoAppRepository) SnapshotOption {
 	return func(s *snapshotService) { s.argoApps = repo }
+}
+
+// WithHPAs 每轮带上集群里的 HPA（Master 判扩缩容是谁调的、调副本数时提醒）
+func WithHPAs(repo repository.HPARepository) SnapshotOption {
+	return func(s *snapshotService) { s.hpas = repo }
 }
 
 // WithServiceWorkloads 每轮带上最近 7 天链路服务名 → Deployment 的对应（Master 的服务名对应规则用）
@@ -376,6 +382,12 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 		collectors = append(collectors, collectorFor("argoapps", false, snapshot,
 			func(c *snap) *[]cluster.ArgoApp { return &c.ArgoApps },
 			func() ([]cluster.ArgoApp, error) { return s.argoApps.List(ctx) }))
+	}
+	if s.hpas != nil {
+		// 读失败（含没有读权限）时报错、记为没采到：Master 据此判「不知道是谁调的」，不当成没有 HPA
+		collectors = append(collectors, collectorFor(cluster.StaleKindHPAs, false, snapshot,
+			func(c *snap) *[]cluster.HorizontalPodAutoscaler { return &c.HPAs },
+			func() ([]cluster.HorizontalPodAutoscaler, error) { return s.hpas.List(ctx) }))
 	}
 	return collectors
 }

@@ -25,6 +25,7 @@ export const capacityZh = {
     legendProjected: "照现在的涨法",
     legendRange: "可能的范围",
     full: "满",
+    fullPct: "满 {pct}%",
     alert: "告警线 {pct}%",
     today: "今天",
     actual: "实际",
@@ -57,8 +58,8 @@ export const capacityZh = {
     eta: { days: "约 {n} 天", months: "约 {n} 个月", never: "不会满", insufficient: "数据还不够", already: "已经满了" },
     insufficientNote: "有 {n} 天，要 {min} 天",
     tags: { crit: "紧急", warn: "要处理", ok: "有余量", insufficient: "待观察" },
-    kinds: { volume: "{name} 的存储卷", node_memory: "{name} 的内存", pod_slots: "集群还能再放多少 Pod" },
-    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", pod_slots: "按内存的申请量算" },
+    kinds: { volume: "{name} 的存储卷", node_memory: "{name} 的内存", node_disk: "{name} 的系统盘（{mount}）", pod_slots: "集群还能再放多少 Pod" },
+    subs: { volume: "{namespace} · {capacity}", node_memory: "{capacity}", node_disk: "{capacity} · 用到 {full}% 算满（kubelet 默认的驱逐线）", pod_slots: "按内存的申请量算" },
     empty: "还没算过。AtlHyper 启动后约 1 分钟算第一次，之后每几个小时一次。",
   },
   rightsizing: {

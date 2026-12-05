@@ -28,6 +28,11 @@ describe("changeText", () => {
 
   it("调副本：前后的数写进标题", () => {
     expect(changeText(item("scale", { replicas: { from: 2, to: 3 } }), resourcesZh).title).toBe("副本数从 2 调到 3");
+    // 是谁调的：HPA / 手动（归 HPA 管时提醒会被改回）/ 说不准（那一轮没采到 HPA）照旧
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "hpa", hpa: "checkout" }), resourcesZh)).toEqual({ title: "HPA 自动把副本数从 2 调到 3", sub: [] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 1 }, scaledBy: "manual", hpa: "checkout" }), resourcesZh)).toEqual({ title: "手动把副本数从 2 调到 1", sub: ["归 HPA checkout 管，会被改回"] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "manual" }), resourcesZh)).toEqual({ title: "手动把副本数从 2 调到 3", sub: [] });
+    expect(changeText(item("scale", { replicas: { from: 2, to: 3 }, scaledBy: "unknown" }), resourcesZh).title).toBe("副本数从 2 调到 3");
   });
 
   it("Job 结束：结果与用时", () => {

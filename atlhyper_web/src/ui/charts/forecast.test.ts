@@ -31,6 +31,19 @@ describe("forecastGeometry", () => {
     expect(g.fullX).toBeNull();
     expect(g.alertY).toBeNull();
   });
+  it("满线不是 100 时（节点系统盘按 90%）：满线、到满的那一天都按它", () => {
+    const disk = [
+      { day: "2026-12-02", value: 85, low: 82, high: 88 },
+      { day: "2026-12-03", value: 90, low: 86, high: 90 },
+    ];
+    const g = forecastGeometry(hist, disk, 85, 600, 230, 90)!;
+    const g100 = forecastGeometry(hist, disk, 85, 600, 230)!;
+    expect(g.fullY).toBeGreaterThan(g100.fullY); // 90 的线在 100 的线下面
+    expect(g.fullX).toBeCloseTo(g.points[4].x);
+    expect(g100.fullX).toBeNull();
+    expect(g.alertY).toBeGreaterThan(g.fullY);
+    expect(forecastGeometry(hist, disk, 95, 600, 230, 90)!.alertY).toBeNull(); // 告警线在满线以上时不画
+  });
   it("点太少或太窄画不了", () => {
     expect(forecastGeometry([hist[0]], [], 85, 600, 230)).toBeNull();
     expect(forecastGeometry([], proj, 85, 600, 230)).toBeNull();

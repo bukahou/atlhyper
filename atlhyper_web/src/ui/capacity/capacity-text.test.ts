@@ -4,8 +4,8 @@ import { capacityZh } from "@/i18n/locales/ui-capacity-zh";
 import { amountText, etaText, forecastLabel, forecastSub, forecastTag, resourceBar, weeklyText } from "./capacity-text";
 
 const base: CapacityForecast = {
-  key: "volume:data:db", kind: "volume", subject: { namespace: "data", name: "db" }, capacityBytes: 20 * 1024 ** 3, usedBytes: 0,
-  nowPct: 78, weeklyGrowthPct: 8.9, days: 30, eta: { state: "days", days: 17.3, earliest: "", latest: "" }, tone: "warn",
+  key: "volume:data:db", kind: "volume", subject: { namespace: "data", name: "db" }, mount: "", capacityBytes: 20 * 1024 ** 3, usedBytes: 0,
+  nowPct: 78, fullPct: 100, weeklyGrowthPct: 8.9, days: 30, eta: { state: "days", days: 17.3, earliest: "", latest: "" }, tone: "warn",
 };
 const s = capacityZh;
 
@@ -14,6 +14,9 @@ describe("容量的显示格式", () => {
     expect(forecastLabel(base, s)).toBe("db 的存储卷");
     expect(forecastSub(base, s)).toBe("data · 20 GB");
     expect(forecastLabel({ ...base, kind: "pod_slots" }, s)).toBe("集群还能再放多少 Pod");
+    const disk: CapacityForecast = { ...base, key: "node_disk:node-06", kind: "node_disk", subject: { namespace: "", name: "node-06" }, mount: "/", fullPct: 90, capacityBytes: 454 * 1024 ** 3 };
+    expect(forecastLabel(disk, s)).toBe("node-06 的系统盘（/）");
+    expect(forecastSub(disk, s)).toBe("454 GB · 用到 90% 算满（kubelet 默认的驱逐线）");
   });
   it("多久用完：两个月以内按天，再往后按月", () => {
     expect(etaText(base, s)).toBe("约 17 天");
