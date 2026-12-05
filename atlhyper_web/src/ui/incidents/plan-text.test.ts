@@ -8,6 +8,7 @@ const copy = {
   set_resources: "把 {target} 的 {container} 的 {items}",
   rollback_image: "把 {target} 的 {container} 回到上一次的镜像 {image}",
   rollback_pending: "把 {target} 的 {container} 回到上一次的镜像",
+  capture_profile: "抓一次 {service} 的{kind}剖析",
   item: "{part}{key}改成 {value}",
   parts: { requests: "请求", limits: "上限" },
   keys: { cpu: " CPU ", memory: "内存" },
@@ -24,5 +25,6 @@ describe("changeText", () => {
     );
     expect(changeText({ kind: "rollback_image", target, container: "app", image: "app:v1" }, copy)).toBe("把 data/db 的 app 回到上一次的镜像 app:v1");
     expect(changeText({ kind: "rollback_image", target, container: "app" }, copy)).toBe("把 data/db 的 app 回到上一次的镜像");
+    expect(changeText({ kind: "capture_profile", target, service: "db-api", profileKind: "goroutine" }, copy, { goroutine: "协程" })).toBe("抓一次 db-api 的协程剖析");
   });
 });

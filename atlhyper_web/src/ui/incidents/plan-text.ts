@@ -10,6 +10,7 @@ export interface ChangeCopy {
   restart: string;
   set_resources: string;
   rollback_image: string;
+  capture_profile: string;
   /** 回滚的镜像还没定（AI 的建议里不带镜像，建成方案时才从版本历史里定） */
   rollback_pending: string;
   item: string;
@@ -17,7 +18,8 @@ export interface ChangeCopy {
   keys: Record<string, string>;
 }
 
-export function changeText(c: PlanChange, copy: ChangeCopy): string {
+/** kinds：剖析种类的显示名（抓剖析用） */
+export function changeText(c: PlanChange, copy: ChangeCopy, kinds: Record<string, string> = {}): string {
   const target = `${c.target.namespace}/${c.target.name}`;
   switch (c.kind) {
     case "scale":
@@ -26,6 +28,8 @@ export function changeText(c: PlanChange, copy: ChangeCopy): string {
       return fill(copy.update_image, { target, container: c.container ?? "", image: c.image ?? "" });
     case "restart":
       return fill(copy.restart, { target });
+    case "capture_profile":
+      return fill(copy.capture_profile, { service: c.service ?? "", kind: kinds[c.profileKind ?? ""] ?? c.profileKind ?? "" });
     case "rollback_image":
       return c.image ? fill(copy.rollback_image, { target, container: c.container ?? "", image: c.image }) : fill(copy.rollback_pending, { target, container: c.container ?? "" });
     case "set_resources": {

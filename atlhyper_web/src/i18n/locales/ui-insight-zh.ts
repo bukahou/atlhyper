@@ -189,6 +189,10 @@ export const insightZh = {
     "evidence.profile_latest": "最近一次剖析",
     "evidence.profile": "{profileKind} 剖析，{at} 抓的",
     "evidence.profile_none": "这个服务还没抓过剖析。",
+    "evidence.profile_for_incident": "这起事件抓的剖析",
+    "evidence.profile_stack": "{where}：{count}",
+    "plan.reason.slow_cpu_low": "{service} 比平时慢 {times} 倍（平时 P99 约 {usualMs}），CPU 却只用到{cpuOf}的 {cpuPct}%（不到 {cpuMaxPct}%）：时间多半花在等待上（锁、连接池、下游），抓一次协程剖析看停在哪。",
+    "plan.reason.slow_cpu_low_no_usual": "{service} 变慢了，CPU 却只用到{cpuOf}的 {cpuPct}%（不到 {cpuMaxPct}%）：时间多半花在等待上（锁、连接池、下游），抓一次协程剖析看停在哪。",
     "evidence.slow_calls": "慢的调用",
     "evidence.db_call": "{operation} {table}：P99 {p99Ms}，错误率 {errorPct}%",
     "evidence.op_call": "{operation}：P99 {p99Ms}，错误率 {errorPct}%",
@@ -275,6 +279,8 @@ export const insightZh = {
   } satisfies Record<InsightCode, string> as Record<InsightCode, string>,
   /** {span}：结论句说的那段时间（后端给秒数） */
   span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
+  /** 抓剖析的理由里 CPU 按什么比：上限 / 申请 */
+  cpuOf: { limit: "上限", request: "申请" } as Record<string, string>,
   parts: {
     disk_await: "有一块磁盘响应变慢",
     cpu_temp: "CPU 温度偏高",

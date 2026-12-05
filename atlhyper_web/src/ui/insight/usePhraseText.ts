@@ -32,6 +32,8 @@ export function usePhraseText(): (p: InsightPhrase) => string {
     // 故障链证据：探测失败的类别、剖析的种类 → 显示名
     if (typeof params.errorType === "string") params.errorType = t.ui.slo.probes.errors[params.errorType] ?? params.errorType;
     if (typeof params.profileKind === "string") params.profileKind = t.ui.profiles.kindShort[params.profileKind] ?? params.profileKind;
+    // 抓剖析的理由：CPU 按上限还是申请比
+    if (typeof params.cpuOf === "string") params.cpuOf = ti.cpuOf[params.cpuOf] ?? params.cpuOf;
     // 时刻：at / …At 是 RFC 3339，按设备时区写短格式
     for (const [k, v] of Object.entries(params)) {
       if (typeof v === "string" && (k === "at" || k.endsWith("At"))) params[k] = shortDateTime(v, new Date());
