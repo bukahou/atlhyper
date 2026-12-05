@@ -52,6 +52,7 @@ func TestPlan_HPAManaged(t *testing.T) {
 func TestPlan_HPAManagedNotAutoExecuted(t *testing.T) {
 	h := newHarness(t)
 	h.snaps.snap = hpaSnap()
+	h.snaps.snap.Deployments = append(h.snaps.snap.Deployments, cluster.Deployment{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "data"}})
 	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 1, Allowlist: []model.AutonomyRule{
 		{Change: model.ChangeScale, TargetKinds: []string{"Deployment"}},
 		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},

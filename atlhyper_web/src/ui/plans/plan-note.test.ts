@@ -41,7 +41,23 @@ describe("confirmRevertText", () => {
     expect(confirmRevertText(plan({ reversible: true, irreversibleReason: "" }), s)).toBe(s.confirmRevert);
     expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "unset_before" }), s)).toContain("原来没设");
     expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "restart" }), s)).toContain("重启");
-    expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), s)).toContain("找不到");
+    // 批准时再核对一次：还找不到就不执行，方案留在待批准（不再说「没达标只会记下失败」）
+    const missing = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), s);
+    expect(missing).toContain("找不到");
+    expect(missing).toContain("不执行");
+    expect(missing).not.toContain("没达标");
+    const missingJa = confirmRevertText(plan({ reversible: false, irreversibleReason: "target_missing" }), incidentsJa.plans);
+    expect(missingJa).toContain("実行しません");
+    expect(missingJa).not.toContain("未達");
     expect(confirmRevertText(plan({ reversible: false, irreversibleReason: "" }), s)).toBe(s.confirmNoRevert);
+  });
+});
+
+describe("批准被拦下的原因", () => {
+  it("批准接口回 409 的原因代码都有中日文", () => {
+    for (const code of ["plan_state", "plan_expired", "target_busy", "argo_managed", "hpa_managed", "target_missing"]) {
+      expect(incidentsZh.plans.errors[code], code).toBeTruthy();
+      expect(incidentsJa.plans.errors[code], code).toBeTruthy();
+    }
   });
 });

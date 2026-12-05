@@ -148,9 +148,10 @@ func TestPlans_Responses(t *testing.T) {
 	}
 }
 
-// 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired；调副本数而对象归 HPA 管：409 hpa_managed。页面按码说原因
+// 方案已作废（事件关了、或过了批准期限）：批准返回 409 plan_expired；调副本数而对象归 HPA 管：409 hpa_managed；
+// 集群最新快照里找不到改动的对象或容器：409 target_missing。页面按码说原因
 func TestPlans_ApproveExpired(t *testing.T) {
-	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed"} {
+	for err, code := range map[error]string{model.ErrPlanExpired: "plan_expired", model.ErrPlanHPAManaged: "hpa_managed", model.ErrPlanTargetMissing: "target_missing"} {
 		h := NewPlansHandler(&fakePlanner{err: err})
 		mux := http.NewServeMux()
 		mux.HandleFunc("POST /api/v2/plans/{id}/approve", h.Approve)

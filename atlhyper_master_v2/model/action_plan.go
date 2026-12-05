@@ -153,6 +153,8 @@ var (
 	ErrPlanArgoManaged = errors.New("对象归 Argo CD 管且开了自动同步或自动纠偏，改动会被改回去，请在 git 里改")
 	// ErrPlanHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 按指标改回，要改去调 HPA 的最少 / 最多副本数
 	ErrPlanHPAManaged = errors.New("对象归 HPA 管，调的副本数会被 HPA 改回，请去改 HPA 的最少 / 最多副本数")
+	// ErrPlanTargetMissing 批准时集群最新快照里找不到改动的对象或容器：不执行，方案留在待批准
+	ErrPlanTargetMissing = errors.New("集群最新快照里找不到改动的对象或容器，没有执行")
 )
 
 // PlanTarget 改哪个对象

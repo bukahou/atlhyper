@@ -1,10 +1,12 @@
 package actions
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -144,5 +146,96 @@ func TestTargetInSnapshot_Rollback(t *testing.T) {
 		if got.Missing() != c.containerMissing {
 			t.Errorf("%s：定不出镜像不算对象或容器不在（批准时只看对象与容器）：Missing() = %v", c.name, got.Missing())
 		}
+	}
+}
+
+// 批准时再按最新快照核对一次对象与容器：不在时拒绝（ErrPlanTargetMissing），方案留在待批准、不下发；
+// 没有快照、这一类这一轮没采到时照旧执行，并在日志里记下没核对的原因
+func TestPlan_ApproveChecksTarget(t *testing.T) {
+	buf := captureLogs(t)
+	ctx := context.Background()
+	alice := model.PlanActor{Name: "alice"}
+	refused := func(name string, h *harness, id string) {
+		t.Helper()
+		if _, err := h.svc.Approve(ctx, id, alice); !errors.Is(err, model.ErrPlanTargetMissing) {
+			t.Errorf("%s：批准要拒绝：%v", name, err)
+		}
+		if got := h.get(t, id); got.Status != model.PlanProposed || len(got.Steps) != 1 || len(h.cmds.reqs) != 0 {
+			t.Errorf("%s：拒绝后仍是待批准、没下发：%s %d 步 %d 条指令", name, got.Status, len(got.Steps), len(h.cmds.reqs))
+		}
+	}
+
+	// 容器不是这个对象的容器
+	h := newHarness(t)
+	refused("容器不在", h, h.propose(t, &model.PlanChange{Kind: model.ChangeSetResources, Target: target("Deployment", "db"), Container: "sidecar", Limits: map[string]string{"memory": "1Gi"}}).ID)
+	// 建方案之后对象没了
+	h2 := newHarness(t)
+	p2 := h2.propose(t, memChange("1Gi"))
+	h2.setSnap(targetSnap())
+	h2.snaps.snap.Deployments = h2.snaps.snap.Deployments[1:]
+	refused("对象不在", h2, p2.ID)
+	// 重启、调副本数只看对象
+	h3 := newHarness(t)
+	p3 := h3.propose(t, &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "gone")})
+	refused("重启的对象不在", h3, p3.ID)
+
+	// 这一类这一轮没采到（留空）、还没有快照：照旧执行
+	for name, snap := range map[string]*cluster.ClusterSnapshot{
+		model.TargetCheckNotCollected: {StaleKinds: []cluster.StaleKind{{Kind: cluster.StaleKindDeployments, Unavailable: true}}},
+		model.TargetCheckNoSnapshot:   nil,
+	} {
+		h := newHarness(t)
+		p := h.propose(t, memChange("1Gi"))
+		h.setSnap(snap)
+		if got := h.approveAndWait(t, p.ID); got.Status != model.PlanWatching {
+			t.Errorf("%s：照旧执行：%s", name, got.Status)
+		}
+	}
+	reasons := map[string]bool{}
+	for _, m := range logLines(buf, "批准时没核对改动的对象与容器") {
+		if !strings.HasPrefix(fmt.Sprint(m["plan"]), "plan-") || m["target"] != "data/deployment/db" {
+			t.Errorf("日志带方案与对象：%v", m)
+		}
+		reasons[fmt.Sprint(m["reason"])] = true
+	}
+	if !reasons[model.TargetCheckNotCollected] || !reasons[model.TargetCheckNoSnapshot] {
+		t.Errorf("日志要记下没核对的原因：%v（全部：%s）", reasons, buf.String())
+	}
+}
+
+// 3 档白名单里的方案自己批准时对象不在：留在待批准，审计记 409（不当成执行失败）；同一份报告里别的照常自己执行
+func TestPlan_AutoApproveTargetMissing(t *testing.T) {
+	ctx := context.Background()
+	h := newHarness(t)
+	h.policy.p = PlanPolicy{Propose: true, AutoExecute: true, MaxAutoPerReport: 2, Allowlist: []model.AutonomyRule{
+		{Change: model.ChangeRestart, TargetKinds: []string{"Deployment"}},
+	}}
+	if err := h.svc.ProposeFromReport(ctx, "c1", "inc-1", 7, []model.InvestigationProposal{
+		{Title: "重启 web", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "web")}},
+		{Title: "重启 db", Change: &model.PlanChange{Kind: model.ChangeRestart, Target: target("Deployment", "db")}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.svc.wg.Wait()
+	list, _ := h.svc.List(ctx, "c1", "inc-1")
+	status := map[string]string{}
+	for _, p := range list {
+		status[p.Change.Target.Name] = p.Status
+	}
+	if status["web"] != model.PlanProposed || status["db"] != model.PlanWatching {
+		t.Fatalf("web 不在快照里留在待批准，db 照常执行：%v", status)
+	}
+	h.audit.mu.Lock()
+	defer h.audit.mu.Unlock()
+	if len(h.audit.logs) != 2 {
+		t.Fatalf("两条都记审计：%+v", h.audit.logs)
+	}
+	for _, l := range h.audit.logs {
+		if !l.Success && (l.StatusCode != 409 || !strings.Contains(l.ErrorMessage, model.ErrPlanTargetMissing.Error())) {
+			t.Errorf("对象不在记 409、不是 500：%+v", l)
+		}
+	}
+	if h.audit.logs[0].Success || !h.audit.logs[1].Success {
+		t.Errorf("web 没执行、db 执行了：%+v", h.audit.logs)
 	}
 }
