@@ -125,6 +125,44 @@ func TestServiceDetail_Untraced(t *testing.T) {
 
 // 用 envFrom 整份引用的 ConfigMap：算进「配置来自」，它的每个键（带前缀）算一个环境变量、逐条列出，值来自这个 ConfigMap；
 // 快照里找不到这个 ConfigMap 时只算进「配置来自」
+// envFrom 整份引用的 Secret：只给 Secret 的名字（页面写一行「另有来自 Secret <名字> 的全部键」），不列键名、不算进个数
+func TestServiceDetail_EnvFromSecretNamedOnly(t *testing.T) {
+	replicas := int32(1)
+	snap := &cluster.ClusterSnapshot{
+		Deployments: []cluster.Deployment{{
+			Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "checkout", Replicas: 1, Ready: 1},
+			Spec:    cluster.DeploymentSpec{Replicas: &replicas},
+			Template: cluster.PodTemplate{Containers: []cluster.ContainerDetail{
+				{Name: "app", Image: "app:v2", Envs: []cluster.EnvVar{{Name: "A", Value: "1"}},
+					EnvFrom: []cluster.EnvFromSource{
+						{Kind: cluster.EnvFromSecret, Name: "checkout-secret"},
+						{Kind: cluster.EnvFromSecret, Name: "db-cred", Prefix: "DB_"},
+						{Kind: cluster.EnvFromSecret, Name: "checkout-secret"},
+					}},
+				{Name: "sidecar", Image: "proxy:v1"},
+			}},
+		}},
+		OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "checkout", Namespace: "shop", SpanCount: 1}}},
+	}
+	d := serviceDetail(snap, "c1", "shop", "checkout", nil)
+	if d == nil || d.Workload == nil {
+		t.Fatal("应当认出工作负载")
+	}
+	w := d.Workload
+	if w.EnvCount != 1 || len(w.Containers[0].Envs) != 1 {
+		t.Errorf("Secret 的键不展开、不算个数：%d %+v", w.EnvCount, w.Containers[0].Envs)
+	}
+	if got := w.Containers[0].EnvFromSecrets; len(got) != 2 || got[0] != "checkout-secret" || got[1] != "db-cred" {
+		t.Errorf("整份引用的 Secret（去重、按出现顺序）：%v", got)
+	}
+	if got := w.Containers[1].EnvFromSecrets; got == nil || len(got) != 0 {
+		t.Errorf("没有引用时是空数组：%#v", got)
+	}
+	if len(w.ConfigMaps) != 0 {
+		t.Errorf("Secret 不算进「配置来自」：%v", w.ConfigMaps)
+	}
+}
+
 func TestServiceDetail_EnvFromConfigMap(t *testing.T) {
 	replicas := int32(1)
 	snap := &cluster.ClusterSnapshot{

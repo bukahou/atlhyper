@@ -100,6 +100,7 @@ export const servicesZh = {
       configMaps: "配置来自",
       env: "环境变量",
       envCount: "{count} 个（值在 K8s 资源的 Pod 详情里看）",
+      envFromSecret: "另有来自 Secret {name} 的全部键",
       noWorkload: "认不出这个服务的 Deployment、StatefulSet 或 DaemonSet：链路里没标，也没有同名的 Service 或工作负载。",
       openResource: "在 K8s 资源里看",
     },

@@ -6676,6 +6676,8 @@ export interface components {
                 containers: {
                     /** @description 环境变量；没有 workload.env.read 时字面值被剥掉并标 valueHidden */
                     envs: components["schemas"]["DetailEnv"][];
+                    /** @description 用 envFrom 整份引用的 Secret 的名字（去重，按出现顺序）：键名就是环境变量名、只给能看 Secret 的人，这里不展开、不算进 envCount；页面每个写一行「另有来自 Secret <名字> 的全部键」 */
+                    envFromSecrets: string[];
                     name: string;
                     image: string;
                     cpuRequest: string;

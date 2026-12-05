@@ -164,6 +164,9 @@ type ServiceContainerSpec struct {
 	MemoryLimit   string `json:"memoryLimit"`
 	// Envs 环境变量：字面值没有 workload.env.read 时由网关剥掉并标 valueHidden；引用（valueFrom）照给
 	Envs []DetailEnv `json:"envs"`
+	// EnvFromSecrets 用 envFrom 整份引用的 Secret 的名字（去重，按出现顺序）：它们的键名就是环境变量名，
+	// 只给能看 Secret 的人，这里不展开、不算进 EnvCount；没有为空数组
+	EnvFromSecrets []string `json:"envFromSecrets"`
 }
 
 // ServiceOperation 一个接口（最近 15 分钟）

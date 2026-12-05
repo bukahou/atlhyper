@@ -228,8 +228,12 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.
 			}
 		}
 		// envFrom 整份引用的 ConfigMap：每个键（加上前缀）一个环境变量，值来自它（键取快照里的 ConfigMap；找不到时只记来源）。
-		// Secret 的键名只给能看 Secret 的人，这里不展开
+		// Secret 的键名只给能看 Secret 的人：只记 Secret 的名字，不展开
+		secrets := []string{}
 		for _, src := range c.EnvFrom {
+			if src.Kind == cluster.EnvFromSecret && !slices.Contains(secrets, src.Name) {
+				secrets = append(secrets, src.Name)
+			}
 			if src.Kind != cluster.EnvFromConfigMap {
 				continue
 			}
@@ -239,7 +243,7 @@ func serviceWorkload(snap *cluster.ClusterSnapshot, ns, service string) (*model.
 			}
 		}
 		wl.Containers = append(wl.Containers, model.ServiceContainerSpec{Name: c.Name, Image: c.Image,
-			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs})
+			CPURequest: c.Requests["cpu"], CPULimit: c.Limits["cpu"], MemoryRequest: c.Requests["memory"], MemoryLimit: c.Limits["memory"], Envs: envs, EnvFromSecrets: secrets})
 		wl.EnvCount += len(envs)
 	}
 	for _, v := range tpl.Volumes {

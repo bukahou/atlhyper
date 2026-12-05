@@ -102,6 +102,7 @@ export const servicesJa: typeof servicesZh = {
       configMaps: "設定の参照元",
       env: "環境変数",
       envCount: "{count} 個（値は K8s リソースの Pod 詳細で確認できます）",
+      envFromSecret: "ほかに Secret {name} の全キー",
       noWorkload: "このサービスの Deployment・StatefulSet・DaemonSet を特定できません。トレースに記録がなく、同名の Service やワークロードもありません。",
       openResource: "K8s リソースで見る",
     },
