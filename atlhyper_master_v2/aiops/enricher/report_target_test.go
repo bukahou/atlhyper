@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
+	modelv3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
 )
 
@@ -218,4 +220,59 @@ type checkingSink struct {
 
 func (s *checkingSink) CheckTarget(clusterID string, c model.PlanChange) (model.ChangeTargetCheck, error) {
 	return s.snapshotTargets.CheckTarget(clusterID, c)
+}
+
+const sandboxRollback = `{"kind": "rollback_image", "target": {"kind": "Deployment", "namespace": "atlhyper-dev", "name": "plan-sandbox"}, "container": %q}`
+
+// sandboxHistory plan-sandbox 第一个容器 web 现在是 web:2；名下的 ReplicaSet 按版本号 1、2…… 依次是 images
+func sandboxHistory(images ...string) *cluster.ClusterSnapshot {
+	s := sandboxSnap()
+	s.Deployments[0].Template.Containers[0].Image = "web:2"
+	for i, img := range images {
+		s.ReplicaSets = append(s.ReplicaSets, cluster.ReplicaSet{Revision: strconv.Itoa(i + 1), Image: img,
+			CommonMeta: modelv3.CommonMeta{Name: fmt.Sprintf("plan-sandbox-%d", i+1), Namespace: "atlhyper-dev", OwnerKind: "Deployment", OwnerName: "plan-sandbox"}})
+	}
+	return s
+}
+
+// 回到上一次的镜像定不出镜像时退回（不等到建方案时才跳过）：只能回滚第一个容器、名下要有别的镜像；说明里写清为什么
+func TestReportTool_RollbackUnresolvedRejected(t *testing.T) {
+	// 写成第二个容器
+	issues, err := submitWithTargets(t, &snapshotTargets{snap: sandboxHistory("web:1", "web:2")}, fmt.Sprintf(sandboxRollback, "sidecar"))
+	is, ok := issueAt(issues, "proposals[0].change.container")
+	if !errors.Is(err, toolkit.ErrInvalidParams) || !ok || len(issues) != 1 {
+		t.Fatalf("第二个容器要退回容器那一处：%v %+v", err, issues)
+	}
+	if is.Value != "sidecar" || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
+		t.Errorf("容器那一处：%+v", is)
+	}
+	for _, w := range []string{`写成 "sidecar"`, "只能回滚第一个容器", "Deployment atlhyper-dev/plan-sandbox 的第一个容器是 web"} {
+		if !strings.Contains(is.Detail, w) {
+			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
+		}
+	}
+
+	// 名下没有别的镜像
+	issues, err = submitWithTargets(t, &snapshotTargets{snap: sandboxHistory("web:2")}, fmt.Sprintf(sandboxRollback, "web"))
+	is, ok = issueAt(issues, "proposals[0].change.kind")
+	if !errors.Is(err, toolkit.ErrInvalidParams) || !ok || len(issues) != 1 {
+		t.Fatalf("没有别的镜像要退回改动类型那一处：%v %+v", err, issues)
+	}
+	if is.Value != "rollback_image" || is.Category != toolkit.IssueInvalidValue || is.Section != SectionChange {
+		t.Errorf("改动类型那一处：%+v", is)
+	}
+	for _, w := range []string{"Deployment atlhyper-dev/plan-sandbox", "没有别的镜像", "web:2"} {
+		if !strings.Contains(is.Detail, w) {
+			t.Errorf("说明 %q 里要有 %q", is.Detail, w)
+		}
+	}
+
+	// 定得出：交上；ReplicaSet 这一轮没采到：不判有没有别的镜像，交上
+	stale := sandboxHistory()
+	stale.StaleKinds = []cluster.StaleKind{{Kind: cluster.StaleKindReplicaSets, Unavailable: true}}
+	for name, snap := range map[string]*cluster.ClusterSnapshot{"定得出": sandboxHistory("web:1", "web:2"), "ReplicaSet 没采到": stale} {
+		if issues, err := submitWithTargets(t, &snapshotTargets{snap: snap}, fmt.Sprintf(sandboxRollback, "web")); err != nil {
+			t.Errorf("%s：要交上：%v %+v", name, err, issues)
+		}
+	}
 }

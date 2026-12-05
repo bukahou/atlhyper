@@ -1,6 +1,7 @@
 package actions
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 
@@ -17,7 +18,8 @@ func (s *PlanService) CheckTarget(clusterID string, c model.PlanChange) (model.C
 	return TargetInSnapshot(snap, c), nil
 }
 
-// TargetInSnapshot 改动的对象与容器在不在这份快照里（对象按类型、命名空间、名字找；容器只看换镜像、改资源、回到上一次的镜像）。
+// TargetInSnapshot 改动的对象与容器在不在这份快照里（对象按类型、命名空间、名字找；容器只看换镜像、改资源、回到上一次的镜像）；
+// 回到上一次的镜像在对象与容器都在时，再按建方案同一套规则看能不能定出镜像。
 // 没有快照、或对象这一类这一轮没采到时不核对：列表是沿用上一轮的或空的，刚建的对象可能不在里面
 func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.ChangeTargetCheck {
 	if snap == nil {
@@ -36,7 +38,26 @@ func TargetInSnapshot(snap *cluster.ClusterSnapshot, c model.PlanChange) model.C
 		out.Containers[i] = ct.Name
 	}
 	out.ContainerMissing = c.ChangesContainer() && w.container(c.Container) == nil
+	if c.Kind == model.ChangeRollbackImage && !out.ContainerMissing {
+		out.Rollback = rollbackProblem(snap, c)
+		if out.Rollback == model.TargetRollbackNoHistory {
+			out.CurrentImage = w.template.Containers[0].Image
+		}
+	}
 	return out
+}
+
+// rollbackProblem 回到上一次的镜像定不出镜像的原因（model.TargetRollback*）；定得出时为空串。
+// ReplicaSet 这一轮没采到时不判「没有别的镜像」（历史是沿用的或空的），只判是不是第一个容器
+func rollbackProblem(snap *cluster.ClusterSnapshot, c model.PlanChange) string {
+	_, err := previousImage(snap, c.Target.Namespace, c.Target.Name, c.Container)
+	switch {
+	case errors.Is(err, errRollbackNotFirst):
+		return model.TargetRollbackNotFirst
+	case errors.Is(err, errRollbackNoHistory) && snap.ReplicaSetsCollected():
+		return model.TargetRollbackNoHistory
+	}
+	return ""
 }
 
 // sameNameKinds 同一命名空间里同名的别的工作负载类型

@@ -14,3 +14,13 @@ func TestWorkloadsCollected(t *testing.T) {
 		t.Error("全部采到时可当真")
 	}
 }
+
+// ReplicaSet（版本历史）这一轮没采到时不可当真；别的类没采到不影响它
+func TestReplicaSetsCollected(t *testing.T) {
+	if (&ClusterSnapshot{StaleKinds: []StaleKind{{Kind: StaleKindReplicaSets}}}).ReplicaSetsCollected() {
+		t.Error("沿用上一轮：不可当真")
+	}
+	if !(&ClusterSnapshot{StaleKinds: []StaleKind{{Kind: StaleKindDeployments, Unavailable: true}}}).ReplicaSetsCollected() || !(&ClusterSnapshot{}).ReplicaSetsCollected() {
+		t.Error("别的类没采到、全部采到：可当真")
+	}
+}

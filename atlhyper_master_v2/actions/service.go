@@ -152,7 +152,9 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 			Title: p.Title, Rationale: p.Rationale, Change: *p.Change}
 		created, err := s.create(ctx, plan)
 		if err != nil {
-			return err
+			// 只跳过这一条（如回到上一次的镜像定不出镜像），同一份报告里别的建议照建
+			log.Warn("分析建议没能建成方案，跳过这一条", "incident", incidentID, "title", p.Title, "kind", p.Change.Kind, "target", p.Change.EntityKey(), "err", err)
+			continue
 		}
 		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）
 		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {

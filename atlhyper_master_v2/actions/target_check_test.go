@@ -2,7 +2,9 @@ package actions
 
 import (
 	"errors"
+	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/model"
@@ -96,5 +98,51 @@ func TestPlanService_CheckTarget(t *testing.T) {
 	h.svc.snaps = failingSnaps{}
 	if got, err := h.svc.CheckTarget("c1", *memChange("1Gi")); err == nil || got.Missing() {
 		t.Errorf("读不到快照要报错、不当成不在：%+v %v", got, err)
+	}
+}
+
+// 回到上一次的镜像：对象与容器都在时再看能不能定出镜像（与建方案同一套规则）—— 只能回滚第一个容器、名下要有别的镜像；
+// ReplicaSet 这一轮没采到时不判有没有别的镜像（列表是沿用的或空的）
+func TestTargetInSnapshot_Rollback(t *testing.T) {
+	withHistory := func(images ...string) *cluster.ClusterSnapshot {
+		s := targetSnap()
+		for i, img := range images {
+			s.ReplicaSets = append(s.ReplicaSets, rs(fmt.Sprintf("db-%d", i+1), strconv.Itoa(i+1), img))
+		}
+		return s
+	}
+	rsStale := func(images ...string) *cluster.ClusterSnapshot {
+		s := withHistory(images...)
+		s.StaleKinds = []cluster.StaleKind{{Kind: cluster.StaleKindReplicaSets, Unavailable: true}}
+		return s
+	}
+	back := func(container string) model.PlanChange {
+		c := *rollback()
+		c.Container = container
+		return c
+	}
+	for _, c := range []struct {
+		name              string
+		snap              *cluster.ClusterSnapshot
+		change            model.PlanChange
+		rollback, current string
+		containerMissing  bool
+	}{
+		{"第一个容器、历史里有别的镜像：定得出", withHistory("postgres:15", "postgres:16"), back("postgres"), "", "", false},
+		{"第二个容器：只能回滚第一个", withHistory("postgres:15", "postgres:16"), back("exporter"), model.TargetRollbackNotFirst, "", false},
+		{"历史里只有现在的镜像", withHistory("postgres:16"), back("postgres"), model.TargetRollbackNoHistory, "postgres:16", false},
+		{"没有历史", targetSnap(), back("postgres"), model.TargetRollbackNoHistory, "postgres:16", false},
+		{"ReplicaSet 没采到：不判有没有别的镜像", rsStale(), back("postgres"), "", "", false},
+		{"ReplicaSet 没采到也只能回滚第一个容器", rsStale(), back("exporter"), model.TargetRollbackNotFirst, "", false},
+		{"容器不在：只说容器不在", withHistory("postgres:15", "postgres:16"), back("main"), "", "", true},
+		{"不是回滚：不判", withHistory(), *memChange("1Gi"), "", "", false},
+	} {
+		got := TargetInSnapshot(c.snap, c.change)
+		if got.Rollback != c.rollback || got.CurrentImage != c.current || got.ContainerMissing != c.containerMissing || got.TargetMissing || got.Skipped != "" {
+			t.Errorf("%s：%+v", c.name, got)
+		}
+		if got.Missing() != c.containerMissing {
+			t.Errorf("%s：定不出镜像不算对象或容器不在（批准时只看对象与容器）：Missing() = %v", c.name, got.Missing())
+		}
 	}
 }
