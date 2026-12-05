@@ -795,3 +795,38 @@ func TestCollect_ProbeExport(t *testing.T) {
 		}
 	}
 }
+
+// fakeHPAs HPA 仓库：err 不为空时这一轮读失败
+type fakeHPAs struct {
+	items []cluster.HorizontalPodAutoscaler
+	err   error
+}
+
+func (f *fakeHPAs) List(context.Context) ([]cluster.HorizontalPodAutoscaler, error) {
+	return f.items, f.err
+}
+
+// 快照带上 HPA；读失败（如没有读权限）时这一类记为没采到，⛔ 不当成「没有 HPA」
+func TestCollect_HPAs(t *testing.T) {
+	repo := &fakeHPAs{items: []cluster.HorizontalPodAutoscaler{{Namespace: "shop", Name: "checkout", TargetKind: "Deployment", TargetName: "checkout", MinReplicas: 2, MaxReplicas: 8}}}
+	svc := newTestService(WithHPAs(repo))
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.HPAs) != 1 || snap.HPAs[0].Name != "checkout" || !snap.HPAsCollected() {
+		t.Fatalf("快照里的 HPA：%+v", snap.HPAs)
+	}
+	repo.err = errors.New("horizontalpodautoscalers.autoscaling is forbidden")
+	snap, err = svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findStale(snap.StaleKinds, cluster.StaleKindHPAs) == nil || snap.HPAsCollected() {
+		t.Errorf("读失败：这一类记为没采到 %+v", snap.StaleKinds)
+	}
+	repo.items, repo.err = []cluster.HorizontalPodAutoscaler{}, nil
+	if snap, _ = svc.Collect(context.Background()); snap.HPAs == nil || !snap.HPAsCollected() {
+		t.Errorf("没有 HPA 时是空数组（与旧版 Agent 不带分得开）：%#v", snap.HPAs)
+	}
+}

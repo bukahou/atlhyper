@@ -284,6 +284,10 @@ export const resourcesZh = {
     // 发布里镜像、资源、环境变量与重启都没认出来时（包括更早记下的）
     otherSettings: "镜像没变，改的是 Pod 模板里的其它设置（如注解、探针、挂载）",
     scale: "副本数从 {from} 调到 {to}",
+    // 副本数是谁调的（后端判好）：说不准时（更早的记录、那一轮没采到 HPA）用上面一句
+    scaleHpa: "HPA 自动把副本数从 {from} 调到 {to}",
+    scaleManual: "手动把副本数从 {from} 调到 {to}",
+    hpaReverts: "归 HPA {hpa} 管，会被改回",
     config_changed: "内容改了",
     cronjob_started: "起了一个 Job：{job}",
     job_finished: "跑完了",

@@ -530,7 +530,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
         '409':
-          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed）
+          description: 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed）
           content:
             application/json:
               schema:
@@ -7520,6 +7520,7 @@ components:
       - plan_expired
       - target_busy
       - argo_managed
+      - hpa_managed
       - postmortem_state
       - drafting
       - internal
@@ -7641,6 +7642,16 @@ components:
           $ref: '#/components/schemas/ChangeIntPair'
         replicas:
           $ref: '#/components/schemas/ChangeIntPair'
+        scaledBy:
+          type: string
+          enum:
+          - hpa
+          - manual
+          - unknown
+          description: scale：谁调的 —— hpa（HPA 记下的上次调整时间落在前后两份快照之间，两头各放 30 秒）/ manual（不是 HPA 调的：kubectl、git 同步、AtlHyper 的指令）/ unknown（那一轮没采到 HPA）；更早记下的没有这一项
+        hpa:
+          type: string
+          description: scale：对象归哪个 HPA 管；不归 HPA 管或说不准时不给
         kind:
           type: string
           description: config_changed：configmap / secret
@@ -10304,7 +10315,7 @@ components:
     ActionPlan:
       type: object
       additionalProperties: false
-      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result]
+      required: [id, clusterId, incidentId, source, reportId, title, rationale, change, before, impact, argo, hpa, criteria, watchSeconds, watchFrom, criteriaNote, reversible, irreversibleReason, status, createdAt, updatedAt, approvedBy, approvedAt, expiresAt, steps, reasonHidden, reason, result]
       properties:
         id:
           type: string
@@ -10339,6 +10350,11 @@ components:
           - $ref: '#/components/schemas/PlanArgo'
           nullable: true
           description: 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null
+        hpa:
+          allOf:
+          - $ref: '#/components/schemas/PlanHPA'
+          nullable: true
+          description: 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null
         criteria:
           type: array
           description: 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿）
@@ -16245,6 +16261,22 @@ components:
           type: string
         path:
           type: string
+    PlanHPA:
+      type: object
+      additionalProperties: false
+      description: 管这个对象的 HPA（快照里的现值）
+      required: [name, minReplicas, maxReplicas, currentReplicas, desiredReplicas]
+      properties:
+        name:
+          type: string
+        minReplicas:
+          type: integer
+        maxReplicas:
+          type: integer
+        currentReplicas:
+          type: integer
+        desiredReplicas:
+          type: integer
     PlanImpactPhrase:
       type: object
       additionalProperties: false
@@ -16267,7 +16299,7 @@ components:
         params:
           type: object
           additionalProperties: true
-          description: 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name）
+          description: 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name；hpa_managed 是 hpa、min、max）
     OpsPreviewCode:
       type: string
       enum:
@@ -16279,6 +16311,7 @@ components:
       - preview.not_ready
       - preview.already_cordoned
       - preview.not_cordoned
+      - preview.hpa_managed
     InsightPhrase:
       type: object
       additionalProperties: false

@@ -154,7 +154,8 @@ func (s *PlanService) ProposeFromReport(ctx context.Context, clusterID, incident
 		if err != nil {
 			return err
 		}
-		if policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
+		// 调副本数而对象归 HPA 管：执行了也会被改回，白名单里的也不自动执行（不占这份报告的名额）
+		if created.HPA == nil && policy.AutoApproves(created.Change) && auto < policy.MaxAutoPerReport {
 			auto++
 			s.autoApprove(ctx, created)
 		}
@@ -202,7 +203,7 @@ func (s *PlanService) autoApprove(ctx context.Context, plan *model.ActionPlan) {
 	if err != nil {
 		log.Warn("白名单里的方案没能自己执行，留在待批准", "plan", plan.ID, "err", err)
 		entry.StatusCode, entry.ErrorMessage = 409, err.Error()
-		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) && !errors.Is(err, model.ErrPlanArgoManaged) {
+		if !errors.Is(err, model.ErrPlanTargetBusy) && !errors.Is(err, model.ErrPlanState) && !errors.Is(err, model.ErrPlanArgoManaged) && !errors.Is(err, model.ErrPlanHPAManaged) {
 			entry.StatusCode = 500
 		}
 	}
@@ -337,6 +338,9 @@ func (s *PlanService) Approve(ctx context.Context, id string, actor model.PlanAc
 	}
 	if a := argoOf(snap, plan.Change); a != nil && a.Blocked {
 		return nil, model.ErrPlanArgoManaged
+	}
+	if HPAFor(snap, plan.Change) != nil {
+		return nil, model.ErrPlanHPAManaged
 	}
 	before := beforeOf(snap, plan.Change)
 	now := s.now().UTC()
@@ -584,7 +588,7 @@ func (s *PlanService) withSteps(ctx context.Context, row *database.ActionPlan) (
 		if p.Change.IsReadOnly() {
 			p.Reversible, p.IrreversibleReason = false, model.PlanIrreversibleReadOnly
 		} else if snap, err := s.snaps.GetSnapshot(p.ClusterID); err == nil && snap != nil {
-			p.Impact, p.Argo = impactOf(snap, p.Change), argoOf(snap, p.Change)
+			p.Impact, p.Argo, p.HPA = impactOf(snap, p.Change), argoOf(snap, p.Change), HPAFor(snap, p.Change)
 			p.Reversible, p.IrreversibleReason = reversibility(snap, p.Change)
 		} else if !p.Reversible && !p.Change.Reversible() {
 			p.IrreversibleReason = model.PlanIrreversibleRestart

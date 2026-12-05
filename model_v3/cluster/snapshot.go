@@ -35,6 +35,9 @@ type ClusterSnapshot struct {
 	Routes []HostRoute `json:"routes,omitempty"`
 	// ArgoApps Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）；Agent 读不到应用或集群没装 Argo 时为空
 	ArgoApps []ArgoApp `json:"argoApps,omitempty"`
+	// HPAs 集群里的 HPA（变更记录判扩缩容是谁调的、方案与资源页按它提醒）。不加 omitempty：
+	// 新版 Agent 没有 HPA 时是空数组，旧版 Agent 不带这一项（解出来是 nil），两者要分得开，见 HPAsCollected
+	HPAs []HorizontalPodAutoscaler `json:"hpas"`
 	// ProbeExport Agent 的外部探测结果发不发得出去（ProbeExportOTLP / ProbeExportNone）；旧版 Agent 不带为空串
 	ProbeExport string `json:"probeExport,omitempty"`
 

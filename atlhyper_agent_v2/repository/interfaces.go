@@ -367,6 +367,11 @@ type ArgoAppRepository interface {
 	List(ctx context.Context) ([]cluster.ArgoApp, error)
 }
 
+// HPARepository 集群里的 HPA（Master 判扩缩容是谁调的、调副本数时按它提醒）
+type HPARepository interface {
+	List(ctx context.Context) ([]cluster.HorizontalPodAutoscaler, error)
+}
+
 type RouteRepository interface {
 	// GetServiceHostMap 返回 "namespace/service" → 域名（多域名以 ", " 连接）。
 	// 集群未装 Gateway API 时自动退回原生 Ingress。

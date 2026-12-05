@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -23,6 +24,17 @@ type snapshotState struct {
 	// envFromSeen 这一份里有工作负载带 envFrom（旧版 Agent 不报 envFrom）：两份都带时才比 envFrom，
 	// 免得 Agent 升级后第一份把每个用 envFrom 的工作负载都记成一次发布
 	envFromSeen bool
+	// at 这份快照的时刻
+	at time.Time
+	// hpasKnown 这一份的 HPA 可以当真（Agent 带了这一类且这一轮采到了）；hpas 工作负载实体键 → 管它的 HPA
+	hpasKnown bool
+	hpas      map[string]hpaState
+}
+
+// hpaState 管这个工作负载的 HPA：名字与上次调整副本数的时刻（从没调过为 nil）
+type hpaState struct {
+	name      string
+	lastScale *time.Time
 }
 
 type workloadState struct {
@@ -37,6 +49,8 @@ type workloadState struct {
 	envFrom     string // 各容器 envFrom 的签名
 	// hasEnvFrom 有容器带 envFrom
 	hasEnvFrom bool
+	// seenAt 最后一次真正采到它的快照时刻（这一类没采到、沿用旧状态时不变）：判扩缩容是谁调的从这里算起
+	seenAt time.Time
 }
 
 type jobState struct {
@@ -54,9 +68,21 @@ func newSnapshotState(snap *cluster.ClusterSnapshot) snapshotState {
 		jobs:      map[string]jobState{},
 		nodes:     map[string]bool{},
 		stale:     map[string]bool{},
+		at:        snap.FetchedAt,
+		hpasKnown: snap.HPAsCollected(),
+		hpas:      map[string]hpaState{},
 	}
 	for _, k := range snap.StaleKinds {
 		st.stale[k.Kind] = true
+	}
+	if st.hpasKnown {
+		for i := range snap.HPAs {
+			h := &snap.HPAs[i]
+			key := aiops.EntityKey(h.Namespace, strings.ToLower(h.TargetKind), h.TargetName)
+			if owner := snap.HPAFor(h.TargetKind, h.Namespace, h.TargetName); owner == h { // 几个指着同一个对象时取 HPAFor 选的那个
+				st.hpas[key] = hpaState{name: h.Name, lastScale: h.LastScaleTime}
+			}
+		}
 	}
 	for i := range snap.Deployments {
 		d := &snap.Deployments[i]
@@ -72,7 +98,9 @@ func newSnapshotState(snap *cluster.ClusterSnapshot) snapshotState {
 		d := &snap.DaemonSets[i]
 		st.workloads[aiops.EntityKey(d.Summary.Namespace, "daemonset", d.Summary.Name)] = newWorkloadState(0, false, d.Template)
 	}
-	for _, ws := range st.workloads {
+	for key, ws := range st.workloads {
+		ws.seenAt = snap.FetchedAt
+		st.workloads[key] = ws
 		st.envFromSeen = st.envFromSeen || ws.hasEnvFrom
 	}
 	for _, c := range snap.ConfigMaps {

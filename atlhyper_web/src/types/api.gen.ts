@@ -3397,7 +3397,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back";
         ChangeListResponse: {
@@ -3445,6 +3445,13 @@ export interface components {
             restarted?: boolean;
             envCount?: components["schemas"]["ChangeIntPair"];
             replicas?: components["schemas"]["ChangeIntPair"];
+            /**
+             * @description scale：谁调的 —— hpa（HPA 记下的上次调整时间落在前后两份快照之间，两头各放 30 秒）/ manual（不是 HPA 调的：kubectl、git 同步、AtlHyper 的指令）/ unknown（那一轮没采到 HPA）；更早记下的没有这一项
+             * @enum {string}
+             */
+            scaledBy?: "hpa" | "manual" | "unknown";
+            /** @description scale：对象归哪个 HPA 管；不归 HPA 管或说不准时不给 */
+            hpa?: string;
             /** @description config_changed：configmap / secret */
             kind?: string;
             /** @description cronjob_started：起的那个 Job 的名字 */
@@ -4728,6 +4735,8 @@ export interface components {
             impact: components["schemas"]["PlanImpact"] | null;
             /** @description 对象归 Argo CD 管时按同步策略的处理；不归 Argo 管或不是待批准时为 null */
             argo: components["schemas"]["PlanArgo"] | null;
+            /** @description 调副本数而对象归 HPA 管：调的数会被 HPA 改回，方案不执行（批准 409 hpa_managed；3 档白名单里的也不自动执行），要改去调 HPA 的最少 / 最多副本数；不是调副本数、不归 HPA 管或不是待批准时为 null */
+            hpa: components["schemas"]["PlanHPA"] | null;
             /** @description 怎么算达标。默认两条（副本全部可用、没有容器被终止）；后端按事件里出过的信号另加（被 OOM 杀 → 不再被杀；延迟 / 错误率异常 → 回到平时上沿） */
             criteria: {
                 /** @enum {string} */
@@ -7559,6 +7568,14 @@ export interface components {
             repoUrl: string;
             path: string;
         };
+        /** @description 管这个对象的 HPA（快照里的现值） */
+        PlanHPA: {
+            name: string;
+            minReplicas: number;
+            maxReplicas: number;
+            currentReplicas: number;
+            desiredReplicas: number;
+        };
         PlanImpactPhrase: {
             /** @enum {string} */
             code: "plan.limit_below_request";
@@ -7569,13 +7586,13 @@ export interface components {
         };
         OpsPreviewPhrase: {
             code: components["schemas"]["OpsPreviewCode"];
-            /** @description 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name） */
+            /** @description 字符串或数字（replicas_now / not_ready 是 value 与 ready；pods_on_node 是 count；owner / only_instance 是 kind 与 name；hpa_managed 是 hpa、min、max） */
             params: {
                 [key: string]: unknown;
             };
         };
         /** @enum {string} */
-        OpsPreviewCode: "preview.replicas_now" | "preview.pods_on_node" | "preview.owner" | "preview.only_instance" | "preview.no_owner" | "preview.not_ready" | "preview.already_cordoned" | "preview.not_cordoned";
+        OpsPreviewCode: "preview.replicas_now" | "preview.pods_on_node" | "preview.owner" | "preview.only_instance" | "preview.no_owner" | "preview.not_ready" | "preview.already_cordoned" | "preview.not_cordoned" | "preview.hpa_managed";
         InsightPhrase: {
             code: components["schemas"]["InsightCode"];
             /** @description 字符串或数字；单位由代码的模板定。span 是这句话说的那段时间（秒），跟顶栏时间的几页（日志、链路、服务、依赖图、错误）在标题里给 */
@@ -9179,7 +9196,7 @@ export interface operations {
                     "application/json": components["schemas"]["ViewError"];
                 };
             };
-            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed） */
+            /** @description 状态不对（plan_state）、方案已作废（plan_expired：挂的事件已关闭，或不挂事件的方案过了批准期限）、同一对象上已有方案在执行或观察（target_busy），或对象归 Argo CD 管且开了自动同步或自动纠偏、改动要去 git 里改（argo_managed），或调副本数而对象归 HPA 管、调的数会被 HPA 改回（hpa_managed） */
             409: {
                 headers: {
                     [name: string]: unknown;

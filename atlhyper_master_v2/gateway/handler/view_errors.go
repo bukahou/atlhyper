@@ -20,6 +20,8 @@ const (
 	CodeTargetBusy ViewErrorCode = "target_busy"
 	// CodeArgoManaged 对象归 Argo CD 管且开了自动同步或自动纠偏，改动要去 git 里改
 	CodeArgoManaged ViewErrorCode = "argo_managed"
+	// CodeHPAManaged 调副本数而对象归 HPA 管：调的数会被 HPA 改回，要改 HPA 的最少 / 最多副本数
+	CodeHPAManaged ViewErrorCode = "hpa_managed"
 	// CodePostmortemState 事件还没恢复，或复盘已确认
 	CodePostmortemState ViewErrorCode = "postmortem_state"
 	// CodeDrafting 这起事件的复盘正在起草

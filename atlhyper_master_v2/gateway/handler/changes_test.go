@@ -8,15 +8,22 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-type fakeChangesSvc struct{ got *model.ChangeListQuery }
+type fakeChangesSvc struct {
+	got   *model.ChangeListQuery
+	items []model.ChangeItem
+}
 
 func (f *fakeChangesSvc) ListChanges(_ context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error) {
 	f.got = &q
-	return &model.ChangeListResponse{Items: []model.ChangeItem{}}, nil
+	if f.items == nil {
+		f.items = []model.ChangeItem{}
+	}
+	return &model.ChangeListResponse{Items: f.items}, nil
 }
 
 func (f *fakeChangesSvc) LatestChangeAt(context.Context, string, string) (map[string]time.Time, error) {
@@ -129,4 +136,21 @@ func TestChanges_EntityDefaultsToRetention(t *testing.T) {
 	if g := svc.got; !g.From.Equal(hNow.Add(-30*24*time.Hour)) || len(g.Kinds) != 2 {
 		t.Errorf("单个对象的默认窗口 %+v", g)
 	}
+}
+
+// 扩缩容的详情带上是谁调的与管它的 HPA（规格 ChangeDetail）
+func TestChanges_ScaleDetailMatchesSpec(t *testing.T) {
+	svc := &fakeChangesSvc{items: []model.ChangeItem{{ID: "1", At: "2026-12-05T01:02:03Z", Kind: "scale",
+		Entity: model.ChangeEntity{Key: "shop/deployment/checkout", Kind: "deployment", Namespace: "shop", Name: "checkout"},
+		Detail: json.RawMessage(`{"replicas":{"from":2,"to":3},"scaledBy":"hpa","hpa":"checkout"}`), Source: "k8s"}}}
+	h := NewChangesHandler(svc)
+	h.now = func() time.Time { return hNow }
+	req := httptest.NewRequest(http.MethodGet, "/api/v2/changes?cluster_id=c1", nil)
+	req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{Level: middleware.RoleMember}))
+	rec := httptest.NewRecorder()
+	h.List(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/changes", http.StatusOK, rec.Body.Bytes())
 }

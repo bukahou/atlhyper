@@ -25,6 +25,7 @@ import (
 	"database/sql"
 
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
@@ -178,6 +179,13 @@ type K8sClient interface {
 	// =========================================================================
 
 	ListServiceAccounts(ctx context.Context, namespace string, opts ListOptions) ([]corev1.ServiceAccount, error)
+
+	// =========================================================================
+	// HPA 操作
+	// =========================================================================
+
+	// ListHorizontalPodAutoscalers 所有命名空间的 HPA（autoscaling/v2；要 horizontalpodautoscalers 的 list 权限）
+	ListHorizontalPodAutoscalers(ctx context.Context) ([]autoscalingv2.HorizontalPodAutoscaler, error)
 
 	// =========================================================================
 	// 通用操作
