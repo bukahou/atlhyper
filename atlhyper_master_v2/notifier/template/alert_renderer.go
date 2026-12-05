@@ -180,8 +180,9 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 			fields = append(fields, fieldView{label, escape(value)})
 		}
 	}
-	add("主体", a.Label(alert.LabelSubject))
-	add("根因实体", a.Detail(alert.DetailRootCause))
+	// 主体、根因实体、影响范围与标题同一种说法（aiops.DescribeEntity；不是实体键的如域名原样）
+	add("主体", aiops.DescribeEntity(a.Label(alert.LabelSubject)))
+	add("根因实体", aiops.DescribeEntity(a.Detail(alert.DetailRootCause)))
 	add("成员数", a.Detail(alert.DetailMemberCount))
 	add("峰值风险", a.Detail(alert.DetailPeakRisk))
 	add("持续时间", formatDuration(alertDuration(a, now)))
@@ -349,7 +350,7 @@ func (r *AlertRenderer) formatStamp(stamp string) string {
 // maxImpactedListed 影响范围里最多列几个对象，其余写「等」
 const maxImpactedListed = 5
 
-// impactedText 「N 个对象：a、b、c 等」；没有时为空串（不显示这一行）
+// impactedText 「N 个对象：a、b、c 等」，每个写成「类型 命名空间/名字」；没有时为空串（不显示这一行）
 func impactedText(subjects []string) string {
 	if len(subjects) == 0 {
 		return ""
@@ -359,5 +360,9 @@ func impactedText(subjects []string) string {
 	if len(listed) > maxImpactedListed {
 		listed, suffix = listed[:maxImpactedListed], " 等"
 	}
-	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(listed, "、"), suffix)
+	names := make([]string, len(listed))
+	for i, subject := range listed {
+		names[i] = aiops.DescribeEntity(subject)
+	}
+	return fmt.Sprintf("%d 个对象：%s%s", len(subjects), strings.Join(names, "、"), suffix)
 }
