@@ -54,6 +54,8 @@ export interface IncidentDetailTranslations {
   signalName: Record<IncidentSignal, string>;
   /** 结论句里用的信号说法（放进 {what}） */
   signalPhrase: Record<IncidentSignal, string>;
+  /** Job 失败的原因（K8s 的 reason 原值 → 话）；没列到的显示原值 */
+  jobFailureReasons: Record<string, string>;
   evidenceAffected: string;
   evidenceFirstSeen: string;
   evidenceLastSeen: string;

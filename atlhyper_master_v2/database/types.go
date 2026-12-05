@@ -512,6 +512,7 @@ type AIOpsIncidentSignal struct {
 	Hits       int
 	MaxScore   float64
 	Detail     string // 最近一次的原文
+	Reason     string // 最近一次的原因码（提取器单独给的；旧记录与没有原因码的信号为空）
 }
 
 // AIOpsIncidentLink 拓扑归并：受影响事件归到源头事件。UnlinkedAt 为空表示关联仍有效

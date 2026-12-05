@@ -52,7 +52,8 @@ func VerdictOf(d *IncidentDetail) IncidentVerdict {
 		return IncidentVerdict{Template: VerdictWorkloadUnavailableNoPercent, Signal: h.Signal}
 	}
 	v := IncidentVerdict{Signal: h.Signal, Reason: h.Reason, Affected: h.AffectedMembers, Total: h.TotalMembers, MemberNoun: "member"}
-	if podMemberSubjects[d.SubjectType] {
+	// 「Job 失败」落在 Job 上，成员是 Job 而不是 Pod
+	if podMemberSubjects[d.SubjectType] && h.Signal != SignalJobFailed {
 		v.MemberNoun = "pod"
 	}
 	switch {
@@ -90,7 +91,7 @@ const (
 )
 
 var (
-	okMemberStatuses      = map[string]bool{"Running": true, "Ready": true, "True": true, "Succeeded": true, "Completed": true, "Active": true}
+	okMemberStatuses      = map[string]bool{"Running": true, "Ready": true, "True": true, "Succeeded": true, "Completed": true, "Complete": true, "Active": true}
 	pendingMemberStatuses = map[string]bool{"Pending": true, "ContainerCreating": true, "PodInitializing": true, "Terminating": true}
 )
 

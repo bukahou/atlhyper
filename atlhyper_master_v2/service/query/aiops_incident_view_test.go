@@ -138,3 +138,33 @@ func TestSubjectPresent_Service(t *testing.T) {
 		}
 	}
 }
+
+// 主体是定时任务、成员是 Job：Job 成员按快照写状态（失败 / 完成 / 在跑），定时任务与 Job 在不在按快照判
+func TestEnrichIncidentDetail_JobMembers(t *testing.T) {
+	failed := cluster.Job{Failed: 1, Conditions: []cluster.WorkloadCondition{{Type: cluster.JobConditionFailed, Status: "True", Reason: "BackoffLimitExceeded"}}}
+	failed.Namespace, failed.Name, failed.OwnerKind, failed.OwnerName = "shop", "report-2900", "CronJob", "report"
+	snap := &cluster.ClusterSnapshot{Jobs: []cluster.Job{failed}}
+	snap.CronJobs = []cluster.CronJob{{}}
+	snap.CronJobs[0].Namespace, snap.CronJobs[0].Name = "shop", "report"
+
+	detail := detailWithMembers("shop/cronjob/report",
+		aiops.IncidentMember{EntityKey: "shop/job/report-2900", EntityType: "job", Namespace: "shop", Name: "report-2900"},
+		aiops.IncidentMember{EntityKey: "shop/job/report-2800", EntityType: "job", Namespace: "shop", Name: "report-2800"},
+	)
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; !m.Present || m.Status != "Failed" || m.StatusTone != aiops.MemberToneBad {
+		t.Errorf("失败的 Job：%+v", m)
+	}
+	if m := detail.Members[1]; m.Present {
+		t.Errorf("已删掉的 Job 应 present=false：%+v", m)
+	}
+	if detail.SubjectPresent == nil || !*detail.SubjectPresent {
+		t.Errorf("定时任务还在：%v", detail.SubjectPresent)
+	}
+	if got := subjectPresent("shop/cronjob/gone", snap); got == nil || *got {
+		t.Errorf("不在快照里的定时任务：%v", got)
+	}
+	if got := subjectPresent("shop/job/report-2900", snap); got == nil || !*got {
+		t.Errorf("还在的 Job：%v", got)
+	}
+}

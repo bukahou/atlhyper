@@ -47,6 +47,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     log_errors: "エラーログ急増",
     alert_condition: "アラート条件",
     runtime: "ランタイムの異常",
+    job_failed: "Job の失敗",
     other: "その他の指標異常",
   },
   signalPhrase: {
@@ -62,7 +63,14 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     log_errors: "エラーログ急増",
     alert_condition: "アラート条件に該当",
     runtime: "ランタイムの異常",
+    job_failed: "Job が失敗",
     other: "指標の異常",
+  },
+  jobFailureReasons: {
+    BackoffLimitExceeded: "再試行の回数を使い切った",
+    DeadlineExceeded: "実行期限を超えた",
+    PodFailurePolicy: "失敗ポリシーにより失敗と判定",
+    MaxFailedIndexesExceeded: "失敗したインデックスが上限を超えた",
   },
   evidenceAffected: "{affected} / {total} メンバー",
   evidenceFirstSeen: "初回 {time}",

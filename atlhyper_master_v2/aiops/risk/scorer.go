@@ -231,7 +231,7 @@ func attachSignals(entityRisks map[string]*aiops.EntityRisk, anomalies []*aiops.
 		}
 		er.Signals = make([]aiops.RiskSignal, len(list))
 		for i, a := range list {
-			er.Signals[i] = aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a)}
+			er.Signals[i] = aiops.RiskSignal{Metric: a.MetricName, Score: a.Score, Detail: aiops.DescribeAnomaly(a), Reason: a.Reason}
 		}
 	}
 }

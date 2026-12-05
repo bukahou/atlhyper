@@ -24,6 +24,8 @@ export interface ReasonTexts {
   podReasons?: Record<string, string>;
   /** K8s 事件原因（与资源页的事件同一份） */
   eventReasons?: Record<string, string>;
+  /** Job 失败的原因 */
+  jobReasons?: Record<string, string>;
 }
 
 /**
@@ -41,6 +43,8 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.podReasons?.[reason] ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;
+    case "job_failed":
+      return texts.jobReasons?.[reason] ?? reason;
   }
   return reason;
 }
@@ -132,6 +136,7 @@ type EvidenceTone = "red" | "amber" | "gray";
 const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   container_crash: "red",
   workload_unavailable: "red",
+  job_failed: "red",
   not_ready: "red",
   node_pressure: "red",
   restarts: "amber",

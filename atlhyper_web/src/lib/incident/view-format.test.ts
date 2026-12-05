@@ -16,7 +16,7 @@ import {
 const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
 const ALL_SIGNALS: IncidentSignal[] = [
   "container_crash", "workload_unavailable", "k8s_event", "restarts", "not_ready", "resource",
-  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "runtime", "other",
+  "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "runtime", "job_failed", "other",
 ];
 
 
@@ -31,6 +31,13 @@ describe("fillTemplate", () => {
 });
 
 describe("signalReasonText", () => {
+  it("Job 失败的原因写成话，没列到的原样", () => {
+    const jobReasons = zhIncidentDetail.jobFailureReasons;
+    expect(signalReasonText("job_failed", "BackoffLimitExceeded", { jobReasons })).toBe("重试次数用完");
+    expect(signalReasonText("job_failed", "SomethingNew", { jobReasons })).toBe("SomethingNew");
+    expect(Object.keys(jaIncidentDetail.jobFailureReasons).sort()).toEqual(Object.keys(jobReasons).sort());
+  });
+
   it("工作负载不可用的取值是百分比整数，补上 %", () => {
     expect(signalReasonText("workload_unavailable", "67")).toBe("67%");
   });

@@ -29,6 +29,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalRuntime
 	case metric == "container_anomaly":
 		return aiops.SignalContainerCrash
+	case metric == "job_failed":
+		return aiops.SignalJobFailed
 	case metric == "deployment_impact":
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":
@@ -92,6 +94,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 	type group struct {
 		evidence aiops.IncidentEvidence
 		members  map[string]bool
+		reason   string // 最近一条记录单独给的原因码
 	}
 	groups := map[string]*group{}
 	var order []string
@@ -106,6 +109,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 			g = &group{
 				evidence: aiops.IncidentEvidence{Signal: signal, FirstSeen: s.FirstSeen, LastSeen: s.LastSeen, Detail: s.Detail},
 				members:  map[string]bool{},
+				reason:   s.Reason,
 			}
 			if signal == aiops.SignalAlertCondition {
 				g.evidence.Reason = s.Metric
@@ -124,6 +128,7 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		}
 		if s.LastSeen.After(e.LastSeen) {
 			e.LastSeen, e.Detail = s.LastSeen, s.Detail
+			g.reason = s.Reason
 		}
 	}
 
@@ -133,8 +138,12 @@ func BuildEvidence(signals []*database.AIOpsIncidentSignal) []aiops.IncidentEvid
 		e := g.evidence
 		e.AffectedMembers = len(g.members)
 		e.Detail = cleanSignalDetail(e.Detail)
-		if e.Signal != aiops.SignalAlertCondition {
-			e.Reason = signalReason(e.Signal, e.Detail)
+		switch {
+		case e.Signal == aiops.SignalAlertCondition:
+		case g.reason != "":
+			e.Reason = g.reason
+		default:
+			e.Reason = signalReason(e.Signal, e.Detail) // 没有单独记原因码的旧记录
 		}
 		result = append(result, e)
 	}
@@ -321,7 +330,7 @@ func parseTimelineRisk(detail string) *int {
 func signalRecord(incidentID string, member *aiops.EntityRisk, signal aiops.RiskSignal, at time.Time) *database.AIOpsIncidentSignal {
 	return &database.AIOpsIncidentSignal{
 		IncidentID: incidentID, EntityKey: member.EntityKey, Metric: signal.Metric,
-		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail,
+		LastSeen: at, MaxScore: signal.Score, Detail: signal.Detail, Reason: signal.Reason,
 	}
 }
 
