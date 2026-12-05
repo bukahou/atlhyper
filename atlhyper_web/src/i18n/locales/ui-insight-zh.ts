@@ -108,7 +108,7 @@ export const insightZh = {
     "incidents.active": "现在有 {count} 起事件在进行，最早的是 {subject}。",
     "incidents.calm": "现在没有进行中的事件，最近 7 天有 {count} 起，都已恢复。",
     "incidents.quiet_week": "最近 7 天没有事件。",
-    "incidents.mttr": "平均 {minutes} 分钟恢复。",
+    "incidents.mttr": "已恢复的 {count} 起平均 {mttrSeconds} 恢复（从开始到进入恢复观察）。",
     "incidents.recurring": "{name} 30 天内出了 {count} 次事，值得处理一下。",
     "brief.incident_root": "{subject} 出了问题，源头是 {root}",
     "brief.incident_signal": "{subject}：{signal}",

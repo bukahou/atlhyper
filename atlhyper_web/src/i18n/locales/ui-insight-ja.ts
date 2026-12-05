@@ -107,7 +107,7 @@ export const insightJa: typeof insightZh = {
     "incidents.active": "進行中のインシデントが {count} 件あります。最初に始まったのは {subject} です。",
     "incidents.calm": "進行中のインシデントはありません。直近 7 日は {count} 件で、すべて回復しています。",
     "incidents.quiet_week": "直近 7 日間にインシデントはありません。",
-    "incidents.mttr": "平均 {minutes} 分で回復しています。",
+    "incidents.mttr": "回復した {count} 件は平均 {mttrSeconds} で回復しています（開始から回復観察に入るまで）。",
     "incidents.recurring": "{name} は 30 日で {count} 回インシデントになっています。対処を検討してください。",
     "brief.incident_root": "{subject} に問題が起きています。発生源は {root} です",
     "brief.incident_signal": "{subject}：{signal}",
