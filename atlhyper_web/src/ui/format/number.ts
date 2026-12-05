@@ -23,16 +23,33 @@ export function grouped(n: number): string {
   return n.toLocaleString("en-US");
 }
 
+/**
+ * 毫秒、每秒请求数显示出来的最小一格（取整到毫秒、一位小数）：有但不到半格的值四舍五入会写成 0，
+ * 改写「<1」「<0.1」；「平时不到 1 毫秒 / 0.1/秒」也用这一格
+ */
+export const MS_STEP = 1;
+export const RPS_STEP = 0.1;
+
+/** 有但小到显示不出来的毫秒数（写「<1 毫秒」） */
+export function msTiny(ms: number): boolean {
+  return ms > 0 && ms < MS_STEP / 2;
+}
+
+/** 有但小到显示不出来的每秒请求数（写「<0.1/秒」） */
+export function rpsTiny(rps: number): boolean {
+  return rps > 0 && rps < RPS_STEP / 2;
+}
+
 /** 毫秒：不到 1 秒写「286 毫秒」，有但不到 1 毫秒写「<1 毫秒」（不写成 0），否则「1.82 秒」（单位文字由调用方按语言给） */
 export function msText(ms: number, u: { ms: string; s: string }): string {
-  if (ms > 0 && ms < 0.5) return u.ms.replace("{n}", "<1");
+  if (msTiny(ms)) return u.ms.replace("{n}", `<${MS_STEP}`);
   if (ms < 1000) return u.ms.replace("{n}", String(Math.round(ms)));
   return u.s.replace("{n}", String(Number((ms / 1000).toFixed(ms < 10000 ? 2 : 1))));
 }
 
 /** 每秒请求数：小于 10 保留一位小数，有请求但不到 0.1 写「<0.1」（不写成 0，免得看成没有流量），大数写成 1.2K */
 export function rpsText(rps: number, perSec: string): string {
-  const n = rps > 0 && rps < 0.05 ? "<0.1" : rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
+  const n = rpsTiny(rps) ? `<${RPS_STEP}` : rps >= 1000 ? compactNumber(rps) : rps < 10 ? String(Number(rps.toFixed(1))) : String(Math.round(rps));
   return perSec.replace("{n}", n);
 }
 

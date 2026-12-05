@@ -21,8 +21,9 @@ const (
 
 // ==================== 指标提取 ====================
 
-// extractAPMMetrics 从 APMServices 提取 APM 指标：错误率、请求量每轮都出；
-// P99 只在窗口里的请求够 aiops.MinServiceRequests 个时出（不够时这一轮没有 P99，不当成一个值学进基线、也不拿它判异常）
+// extractAPMMetrics 从 APMServices 提取 APM 指标：请求量每轮都出；
+// P99 与错误率只在窗口里的请求够 aiops.MinServiceRequests 个时出（不够时这一轮没有这两项，不学进基线、也不拿它们判异常，
+// 5% 的硬线随之不判；超过 15% 的确定性判定在 ExtractOTelDeterministicAnomalies，不看请求数）
 func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	if otel == nil || len(otel.APMServices) == 0 {
 		return nil
@@ -31,14 +32,12 @@ func extractAPMMetrics(otel *cluster.OTelSnapshot) []aiops.MetricDataPoint {
 	points := make([]aiops.MetricDataPoint, 0, len(otel.APMServices)*3)
 	for _, svc := range otel.APMServices {
 		key := aiops.EntityKey(svc.Namespace, "service", svc.Name)
-		errorRate := 1 - svc.SuccessRate
-
-		points = append(points,
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: errorRate},
-			aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS},
-		)
+		points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_rps", Value: svc.RPS})
 		if svc.SpanCount >= aiops.MinServiceRequests {
-			points = append(points, aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms})
+			points = append(points,
+				aiops.MetricDataPoint{EntityKey: key, MetricName: "apm_error_rate", Value: 1 - svc.SuccessRate},
+				aiops.MetricDataPoint{EntityKey: key, MetricName: aiops.MetricAPMP99Latency, Value: svc.P99Ms},
+			)
 		}
 	}
 	return points

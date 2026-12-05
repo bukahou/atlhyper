@@ -26,7 +26,7 @@ type StateManager struct {
 	// 已从内存清掉、库里的行还没删的实体；下一次 flush 时删除
 	removedEntities map[aiops.EntityRef]struct{}
 
-	// 最新异常结果缓存（供 API 查询）
+	// 最新异常结果缓存（供 API 查询）：只留最近一轮出了点的指标的判定
 	anomalies map[aiops.EntityRef][]*aiops.AnomalyResult
 
 	repo database.AIOpsBaselineRepository
@@ -43,17 +43,20 @@ func NewStateManager(repo database.AIOpsBaselineRepository) *StateManager {
 	}
 }
 
-// Update 用一个集群本轮的指标更新基线并检测异常
+// Update 用一个集群本轮的指标更新基线并检测异常。points 是这个集群这一轮的全部指标：
+// 这一轮没出点的指标（如请求太少不出的服务错误率），上一轮的异常判定从缓存里去掉，不当成还在异常
 func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) []*aiops.AnomalyResult {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	now := time.Now().Unix()
 	var results []*aiops.AnomalyResult
+	observed := make(map[baselineKey]bool, len(points))
 
 	for _, p := range points {
 		entity := aiops.EntityRef{ClusterID: clusterID, EntityKey: p.EntityKey}
 		key := baselineKey{entity: entity, metricName: p.MetricName}
+		observed[key] = true
 
 		// 获取或创建状态
 		state, ok := m.states[key]
@@ -78,8 +81,30 @@ func (m *StateManager) Update(clusterID string, points []aiops.MetricDataPoint) 
 			m.anomalies[entity] = appendOrReplace(m.anomalies[entity], result)
 		}
 	}
+	m.dropUnobservedAnomalies(clusterID, observed)
 
 	return results
+}
+
+// dropUnobservedAnomalies 去掉一个集群里这一轮没出点的指标的异常缓存。
+// 另起一个切片，不在原切片上挪：GetStates 交出去的切片在锁外还会被读
+func (m *StateManager) dropUnobservedAnomalies(clusterID string, observed map[baselineKey]bool) {
+	for entity, list := range m.anomalies {
+		if entity.ClusterID != clusterID {
+			continue
+		}
+		kept := make([]*aiops.AnomalyResult, 0, len(list))
+		for _, a := range list {
+			if observed[baselineKey{entity: entity, metricName: a.MetricName}] {
+				kept = append(kept, a)
+			}
+		}
+		if len(kept) == 0 {
+			delete(m.anomalies, entity)
+		} else {
+			m.anomalies[entity] = kept
+		}
+	}
 }
 
 // FlushToDB 把内存里的变化写入数据库：先删已消失实体的行，再写脏状态。

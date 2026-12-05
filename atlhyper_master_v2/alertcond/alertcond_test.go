@@ -73,6 +73,20 @@ func snapWith(errorRate float64) *cluster.ClusterSnapshot {
 	}
 }
 
+// 告警条件按用户设的线判，读快照里的服务列表，不经基线：请求不到 aiops.MinServiceRequests 个的窗口照样有错误率读数
+func TestReadings_ServiceErrorRateWithFewRequests(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{OTel: &cluster.OTelSnapshot{APMServices: []apm.APMService{
+		{Name: "checkout", Namespace: "shop", SpanCount: 2, SuccessRate: 0.5, P95Ms: 0.3, RPS: 2.0 / 900},
+	}}}
+	target := model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}
+	if rs := readings(snap, target, "service.error_rate"); len(rs) != 1 || rs[0].value != 50 {
+		t.Errorf("2 个请求坏 1 个：错误率读数 %+v，期望 50", rs)
+	}
+	if rs := readings(snap, target, "service.p95"); len(rs) != 1 {
+		t.Errorf("P95 读数 %+v", rs)
+	}
+}
+
 func TestReadings(t *testing.T) {
 	snap := snapWith(6)
 	if rs := readings(snap, model.ConditionTarget{Kind: "service", Namespace: "shop", Name: "checkout"}, "service.error_rate"); len(rs) != 1 || rs[0].value < 5.99 || rs[0].value > 6.01 || rs[0].entityKey != "shop/service/checkout" {

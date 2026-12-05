@@ -43,6 +43,7 @@ export const servicesJa: typeof servicesZh = {
       aside: "普段（ベースライン）との比較",
       line: "現在 {now}、普段 {usual}",
       range: "普段は {low} – {high}",
+      rangeBelow: "普段は {v} 未満",
       rangesTitle: "その他の指標の普段の範囲",
       learning: "普段の様子を学習中（{n} / {of} 点）",
       metrics: {

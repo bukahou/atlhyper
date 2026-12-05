@@ -41,6 +41,7 @@ export const servicesZh = {
       aside: "与它平时（基线）比",
       line: "现在 {now}，平时 {usual}",
       range: "平时在 {low} – {high}",
+      rangeBelow: "平时不到 {v}",
       rangesTitle: "其余指标平时的范围",
       learning: "还在学平时的样子（{n} / {of} 个点）",
       metrics: {
