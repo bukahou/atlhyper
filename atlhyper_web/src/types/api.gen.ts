@@ -6742,6 +6742,7 @@ export interface components {
                 errorPct: number;
                 /** @description 入口没有链路统计，三个数为 0 */
                 p95Ms: number;
+                /** @description 服务按 AIOps 的「现在」（slow / affected / ok / unknown）；数据库按拓扑的健康；入口按最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标（没配过的用默认目标，与 SLO 页同一套取法）：errors_over_target（错误率超目标，crit）/ slow_over_target（P95 超目标，warn）/ ok / unknown（这 5 分钟没有请求，或目标没读到） */
                 status: components["schemas"]["ViewStatus"];
             }[];
             edges: {

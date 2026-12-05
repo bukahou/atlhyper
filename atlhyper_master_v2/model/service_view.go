@@ -10,6 +10,13 @@ const (
 	ServiceUnknown  = "unknown" // AIOps 还没有这个服务的风险数据
 )
 
+// 依赖图入口（域名）节点的状态代码：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标；
+// 达标为 ServiceOK，这 5 分钟没有请求或目标没读到为 ServiceUnknown
+const (
+	EntryErrorsOverTarget = "errors_over_target" // 错误率超过目标（可用性低于目标）
+	EntrySlowOverTarget   = "slow_over_target"   // 错误率在目标内，P95 超过目标
+)
+
 // ServiceListView 服务列表
 type ServiceListView struct {
 	// Items 链路数据里的服务，按影响排序
@@ -211,7 +218,7 @@ type ServiceMapNode struct {
 	Tier      string `json:"tier"`
 	Name      string `json:"name"`
 	Namespace string `json:"namespace"` // 入口与数据库为空串
-	// 入口没有链路统计，三个数为 0
+	// 入口没有链路统计，三个数为 0（入口的状态另按 SLO 目标判，见 EntryErrorsOverTarget）
 	RPS      float64    `json:"rps"`
 	ErrorPct float64    `json:"errorPct"`
 	P95Ms    float64    `json:"p95Ms"`

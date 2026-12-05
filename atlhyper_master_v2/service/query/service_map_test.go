@@ -5,9 +5,11 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/atlhyper_master_v2/service/query/sloview"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
+	slomodel "AtlHyper/model_v3/slo"
 )
 
 func TestServiceMap(t *testing.T) {
@@ -32,7 +34,7 @@ func TestServiceMap(t *testing.T) {
 		},
 	}
 	risks := map[string]*aiops.EntityRisk{aiops.EntityKey("shop", "service", "checkout"): {RiskLevel: "high", Signals: []aiops.RiskSignal{{}}}}
-	m := serviceMap(snap, risks)
+	m := serviceMap(snap, risks, nil)
 	tiers := map[string]string{}
 	for _, n := range m.Nodes {
 		tiers[n.ID] = n.Tier
@@ -69,9 +71,62 @@ func TestServiceMap_HTTPRouteEntries(t *testing.T) {
 		Routes: []cluster.HostRoute{{Host: "api.example.com", Backends: []string{"shop/gateway"}}},
 		OTel:   &cluster.OTelSnapshot{APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1}}}},
 	}
-	m := serviceMap(snap, nil)
+	m := serviceMap(snap, nil, nil)
 	if m.Nodes[0].ID != "entry:api.example.com" || len(m.Edges) != 1 || m.Edges[0].Target != "shop/gateway" {
 		t.Errorf("%+v %+v", m.Nodes, m.Edges)
+	}
+}
+
+// 入口节点的状态：最近 5 分钟这个域名各后端的错误率与 P95 对它的 SLO 目标（与服务节点一样说「现在」）；
+// 没有这 5 分钟的数据、或目标没读到时为未知
+func TestServiceMap_EntryStatusBySLO(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{
+		Routes: []cluster.HostRoute{
+			{Host: "errors.example.com", Backends: []string{"shop/gateway"}},
+			{Host: "slow.example.com", Backends: []string{"shop/web"}},
+			{Host: "fine.example.com", Backends: []string{"shop/api"}},
+			{Host: "idle.example.com", Backends: []string{"shop/admin"}},
+		},
+		OTel: &cluster.OTelSnapshot{
+			APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{
+				{Id: "shop/gateway", Name: "gateway", Namespace: "shop", Type: "service", SuccessRate: 1},
+				{Id: "shop/web", Name: "web", Namespace: "shop", Type: "service", SuccessRate: 1},
+				{Id: "shop/api", Name: "api", Namespace: "shop", Type: "service", SuccessRate: 1},
+				{Id: "shop/admin", Name: "admin", Namespace: "shop", Type: "service", SuccessRate: 1},
+			}},
+			SLOIngress: []slomodel.IngressSLO{
+				{ServiceKey: "shop/gateway", TotalRequests: 1000, TotalErrors: 50, P95Ms: 100},
+				{ServiceKey: "shop/web", TotalRequests: 1000, P95Ms: 900},
+				{ServiceKey: "shop/api", TotalRequests: 1000, P95Ms: 80},
+			},
+		},
+	}
+	judge := sloview.NewEntryJudge(snap.OTel.SLOIngress, []model.SLOTargetResponse{{Host: "fine.example.com", AvailabilityTarget: 99, P95LatencyTarget: 100}})
+	status := func(m *model.ServiceMapView) map[string]model.ViewStatus {
+		out := map[string]model.ViewStatus{}
+		for _, n := range m.Nodes {
+			if n.Kind == "entry" {
+				out[n.Name] = n.Status
+			}
+		}
+		return out
+	}
+	got := status(serviceMap(snap, nil, judge))
+	want := map[string]model.ViewStatus{
+		"errors.example.com": {Tone: model.ToneCrit, Code: model.EntryErrorsOverTarget},
+		"slow.example.com":   {Tone: model.ToneWarn, Code: model.EntrySlowOverTarget},
+		"fine.example.com":   {Tone: model.ToneOK, Code: model.ServiceOK},
+		"idle.example.com":   {Tone: model.ToneUnknown, Code: model.ServiceUnknown},
+	}
+	for host, w := range want {
+		if got[host] != w {
+			t.Errorf("%s：%+v，want %+v", host, got[host], w)
+		}
+	}
+	for host, st := range status(serviceMap(snap, nil, nil)) {
+		if st.Code != model.ServiceUnknown {
+			t.Errorf("目标没读到时入口一律未知：%s %+v", host, st)
+		}
 	}
 }
 
@@ -126,7 +181,7 @@ func TestServiceMap_Hosts(t *testing.T) {
 		}}},
 	}
 	risks := map[string]*aiops.EntityRisk{aiops.EntityKey("shop", "service", "api"): {RFinal: 0.9, RiskLevel: "critical"}}
-	v := serviceMap(snap, risks)
+	v := serviceMap(snap, risks, nil)
 	nodes := map[string][]string{}
 	for _, n := range v.Nodes {
 		nodes[n.ID] = n.NodeNames
@@ -152,7 +207,7 @@ func TestServiceMap_HostsByTracedWorkload(t *testing.T) {
 			APMTopology: &apm.Topology{Nodes: []apm.TopologyNode{{Id: "shop/gateway-dev", Name: "gateway-dev", Namespace: "shop", Type: "service"}}},
 		},
 	}
-	v := serviceMap(snap, nil)
+	v := serviceMap(snap, nil, nil)
 	if len(v.Nodes) != 1 || len(v.Nodes[0].NodeNames) != 1 || v.Nodes[0].NodeNames[0] != "n3" {
 		t.Errorf("按链路里标的 Deployment 找到节点：%+v", v.Nodes)
 	}
@@ -182,7 +237,7 @@ func TestServiceMap_AppDepth(t *testing.T) {
 		}},
 	}
 	depth := map[string]int{}
-	for _, n := range serviceMap(snap, nil).Nodes {
+	for _, n := range serviceMap(snap, nil, nil).Nodes {
 		depth[n.Name] = n.Depth
 	}
 	want := map[string]int{"shop.example.com": 0, "gateway": 0, "checkout": 1, "auth": 2, "cart": 2, "pricing": 3, "tax": 4, "rates": 4, "fx": 4,

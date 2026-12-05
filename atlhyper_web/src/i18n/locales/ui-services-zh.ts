@@ -21,7 +21,7 @@ export const servicesZh = {
     tag: "没有链路数据",
   },
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
-  status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知" } as Record<string, string>,
+  status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,
   root: "源头",
   units: { perSec: "{n}/秒", ms: "{n} 毫秒", s: "{n} 秒" },
   graph: {
@@ -31,7 +31,7 @@ export const servicesZh = {
     legend: { ok: "正常", warn: "受波及", crit: "出问题", hint: "点一个方块看它的详情" },
     empty: "这段时间没有拓扑数据。",
     aria: "服务依赖图",
-    side: { open: "打开服务详情", none: "没有。" },
+    side: { open: "打开服务详情", none: "没有。", entryNote: "入口的状态：最近 5 分钟这个域名的错误率与 P95 对它的 SLO 目标。" },
     hosts: { show: "显示所在节点", hide: "收起所在节点", hint: "按所在的 K8s 节点归组；点节点名，图上标出它上面的服务", none: "对不上 K8s Service 的服务没有节点信息。", troubled: "{n} 个有异常", open: "节点详情" },
   },
   detail: {
