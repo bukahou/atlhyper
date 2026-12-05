@@ -43,3 +43,24 @@ func TestTraceInsight(t *testing.T) {
 		t.Errorf("没有段：%v", err)
 	}
 }
+
+// 结论句的操作名与瀑布图同一条规则（Span.Operation）：调用别人的段不写成 HTTP POST
+func TestTraceInsight_UsesOperationName(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	d := &apm.TraceDetail{DurationMs: 5100, SpanCount: 2, ServiceCount: 1, Spans: []apm.Span{
+		{SpanId: "a", ServiceName: "gateway", SpanName: "GET /api/me/follows", Operation: "GET /api/me/follows", DurationMs: 5100, Timestamp: t0},
+		{SpanId: "b", ParentSpanId: "a", ServiceName: "gateway", SpanKind: apm.SpanKindClient, SpanName: "HTTP POST", Operation: "POST /library.v1.LibraryService/CheckFollows", DurationMs: 5020, Timestamp: t0},
+	}}
+	if in := traceInsight(d); in.Headline.Params["operation"] != "POST /library.v1.LibraryService/CheckFollows" {
+		t.Errorf("最慢的一段：%+v", in.Headline)
+	}
+	d.Spans[1].StatusCode = apm.StatusCodeError
+	if in := traceInsight(d); in.Headline.Code != CodeTraceFailed || in.Headline.Params["operation"] != "POST /library.v1.LibraryService/CheckFollows" {
+		t.Errorf("出错的一段：%+v", in.Headline)
+	}
+	// 旧版 Agent 没给操作名时退回段名
+	d.Spans[1].Operation = ""
+	if in := traceInsight(d); in.Headline.Params["operation"] != "HTTP POST" {
+		t.Errorf("没有操作名时用段名：%+v", in.Headline)
+	}
+}

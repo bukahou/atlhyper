@@ -35,6 +35,9 @@ type SearchEntity struct {
 	ID string `json:"id"`
 }
 
+// SearchSubtitleErrorCall 调用别人出的错、调用者没有 traces.read：第二行只写服务与「调用别人，路径登录后可见」（不带被调的路径）
+const SearchSubtitleErrorCall = "errorCall"
+
 // SearchSubtitle 第二行写什么：代码 + 参数（文案由前端按语言出）
 type SearchSubtitle struct {
 	Code   string            `json:"code"`

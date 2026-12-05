@@ -144,7 +144,7 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	in.firstSeen, in.known = first, known
 	it := model.ErrorGroupItem{
 		Fingerprint: fp, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation,
-		Call: g.Peer != "", StatusCode: g.StatusCode,
+		Call: g.Peer != "", StatusCode: g.StatusCode, Method: g.Method,
 		Count: g.Count, Series: g.Buckets, FirstSeen: stamp(first), LastSeen: stamp(last),
 		State: stateOf(in), Known: known, IncidentID: incident,
 		Affected: model.ErrorAffected{Count: g.Traces, Pct: pct(g.Traces, res.ServiceRequests[g.Service])},
@@ -152,14 +152,10 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	if it.Series == nil {
 		it.Series = []int64{}
 	}
-	// 对端（被调方的主机等）与样例信息是内容级：没有 traces.read 时置空并标明隐去
-	if canReadContent {
-		it.Peer = g.Peer
-		if len(g.Samples) > 0 {
-			it.SampleMessage = g.Samples[0].Message
-		}
-	} else {
-		it.PeerHidden = g.Peer != ""
+	// 被调的路径、对端（被调方的主机等）与样例信息是内容级：没有 traces.read 时置空并标明隐去
+	it.Operation, it.Peer, it.OperationHidden, it.PeerHidden = model.ErrorCallView(it.Call, canReadContent, g.Operation, g.Peer)
+	if canReadContent && len(g.Samples) > 0 {
+		it.SampleMessage = g.Samples[0].Message
 	}
 	return it
 }
@@ -480,7 +476,7 @@ func (s *Service) SearchCandidates(ctx context.Context, clusterID string) ([]mod
 	}
 	out := make([]model.ErrorGroupBrief, 0, len(groups))
 	for _, g := range groups {
-		out = append(out, model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation})
+		out = append(out, model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType, Operation: g.Operation, Call: g.Peer != ""})
 	}
 	return out, nil
 }

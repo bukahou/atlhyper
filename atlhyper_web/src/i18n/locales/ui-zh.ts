@@ -202,6 +202,7 @@ export const uiZh = {
       ingress: "入口域名",
       incident: "事件 · {state}",
       error: "错误 · {service} · {operation}",
+      errorCall: "错误 · {service} · 调用别人（路径登录后可见）",
     },
   },
   notify: {

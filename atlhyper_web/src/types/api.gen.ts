@@ -4911,8 +4911,11 @@ export interface components {
                 };
                 label: string;
                 subtitle: {
-                    /** @enum {string} */
-                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident" | "error";
+                    /**
+                     * @description errorCall = 调用别人出的错、调用者没有 traces.read：只带 service，不带被调的路径
+                     * @enum {string}
+                     */
+                    code: "service" | "pod" | "node" | "workload" | "ingress" | "incident" | "error" | "errorCall";
                     params: {
                         [key: string]: string;
                     };
@@ -4966,8 +4969,12 @@ export interface components {
             namespace: string;
             /** @description 错误类型（exception.type）；空串 = 出错的 span 没有异常事件 */
             type: string;
-            /** @description 出错的操作（与接口统计同一条规则：路由模板，或路径里编号折叠后的段名）；出错的是调用别人的那一段时为「方法 + 被调的路径」 */
+            /** @description 出错的操作（与接口统计同一条规则：路由模板，或路径里编号折叠后的段名）；出错的是调用别人的那一段时为「方法 + 被调的路径」，没有 traces.read 时为空串（见 operationHidden） */
             operation: string;
+            /** @description 调用别人的那一段，被调的路径属内容级：没有 traces.read 时 operation 置空，只留 method 与状态码 */
+            operationHidden: boolean;
+            /** @description 出错那一段的 HTTP 方法；没有为空串 */
+            method: string;
             /** @description 出错的是调用别人的那一段（页面标题写成「调用 对端：操作」） */
             call: boolean;
             /** @description 调的是谁（被调方的主机等，属内容）；不是调用、或没有 traces.read 时为空串 */

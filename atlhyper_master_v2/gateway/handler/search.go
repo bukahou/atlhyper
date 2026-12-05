@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -36,7 +37,7 @@ func (h *SearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 		}
 		limit = n
 	}
-	res, err := h.svc.Search(r.Context(), clusterID, q.Get("q"), limit)
+	res, err := h.svc.Search(r.Context(), clusterID, q.Get("q"), limit, callerCan(r, middleware.PermTracesRead))
 	switch {
 	case errors.Is(err, model.ErrSearchQuery):
 		WriteViewError(w, http.StatusBadRequest, CodeInvalidParams, err.Error())

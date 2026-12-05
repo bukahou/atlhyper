@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SearchHit } from "@/api/search";
 import { hitHref, hitSubtitle, type SearchCopy } from "./search-hits";
 
-const copy: SearchCopy = { service: "服务 · {namespace}", pod: "Pod · {namespace} · {status}", node: "节点", nodeNotReady: "节点 · 没有就绪", workload: "{kind} · {namespace}", ingress: "入口域名", incident: "事件 · {state}", error: "错误 · {service} · {operation}" };
+const copy: SearchCopy = { service: "服务 · {namespace}", pod: "Pod · {namespace} · {status}", node: "节点", nodeNotReady: "节点 · 没有就绪", workload: "{kind} · {namespace}", ingress: "入口域名", incident: "事件 · {state}", error: "错误 · {service} · {operation}", errorCall: "错误 · {service} · 调用别人（路径登录后可见）" };
 const hit = (h: Partial<SearchHit>): SearchHit => ({ kind: "pod", entity: { resourceKind: "", namespace: "", name: "", id: "" }, label: "", subtitle: { code: "pod", params: {} }, tone: "", ...h });
 const label = {
   state: (s: string) => (s === "incident" ? "进行中" : s),
@@ -19,6 +19,7 @@ describe("search-hits", () => {
   });
   it("第二行", () => {
     expect(hitSubtitle(hit({ subtitle: { code: "node", params: { ready: "false" } } }), copy, label)).toBe("节点 · 没有就绪");
+    expect(hitSubtitle(hit({ kind: "error", subtitle: { code: "errorCall", params: { service: "gateway" } } }), copy, label)).toBe("错误 · gateway · 调用别人（路径登录后可见）");
     expect(hitSubtitle(hit({ subtitle: { code: "workload", params: { kind: "statefulset", namespace: "data" } } }), copy, label)).toBe("StatefulSet · data");
     expect(hitSubtitle(hit({ subtitle: { code: "incident", params: { state: "incident", id: "inc-1" } } }), copy, label)).toBe("事件 · 进行中");
     // Pod：有故障原因写原因，否则写阶段（不显示 K8s 原文）

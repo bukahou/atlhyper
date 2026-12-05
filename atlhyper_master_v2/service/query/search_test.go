@@ -3,7 +3,9 @@ package query
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
@@ -91,7 +93,7 @@ func TestSearch_PartialAndPodStatus(t *testing.T) {
 		Status:     cluster.PodStatus{Phase: "Running"},
 		Containers: []cluster.PodContainerDetail{{Name: "app", State: "waiting", StateReason: "CrashLoopBackOff"}},
 	}}}
-	res, err := NewSearchQuery(searchStore{snap: snap}, failingIncidents{}).Search(context.Background(), "c1", "web", 10)
+	res, err := NewSearchQuery(searchStore{snap: snap}, failingIncidents{}).Search(context.Background(), "c1", "web", 10, true)
 	if err != nil {
 		t.Fatalf("事件读失败不应整个失败：%v", err)
 	}
@@ -103,7 +105,7 @@ func TestSearch_PartialAndPodStatus(t *testing.T) {
 		t.Errorf("Pod：%+v", h)
 	}
 
-	res, err = NewSearchQuery(searchStore{err: errors.New("store down")}, nil).Search(context.Background(), "c1", "web", 10)
+	res, err = NewSearchQuery(searchStore{err: errors.New("store down")}, nil).Search(context.Background(), "c1", "web", 10, true)
 	if err != nil || !slices.Equal(res.Unavailable, []string{model.SearchSourceResources}) {
 		t.Errorf("快照读失败：%+v %v", res, err)
 	}
@@ -126,7 +128,7 @@ func TestSearch_ErrorGroups(t *testing.T) {
 	}}
 	q := NewSearchQuery(searchStore{snap: &cluster.ClusterSnapshot{}}, nil)
 	q.SetErrorSource(src)
-	res, err := q.Search(context.Background(), "c1", "deadline", 10)
+	res, err := q.Search(context.Background(), "c1", "deadline", 10, true)
 	if err != nil || len(res.Hits) != 1 {
 		t.Fatalf("按错误类型：%+v %v", res, err)
 	}
@@ -134,14 +136,42 @@ func TestSearch_ErrorGroups(t *testing.T) {
 	if h.Kind != model.SearchError || h.Entity.ID != "0123456789abcdef" || h.Label != "context.DeadlineExceeded" || h.Subtitle.Params["service"] != "checkout" || h.Subtitle.Params["operation"] != "POST /reserve" {
 		t.Errorf("错误的结果：%+v", h)
 	}
-	if res, _ := q.Search(context.Background(), "c1", "reserve", 10); len(res.Hits) != 1 {
+	if res, _ := q.Search(context.Background(), "c1", "reserve", 10, true); len(res.Hits) != 1 {
 		t.Errorf("按出错的操作：%+v", res)
 	}
-	if res, _ := q.Search(context.Background(), "c1", "GET /", 10); len(res.Hits) != 1 || res.Hits[0].Label != "GET /" {
+	if res, _ := q.Search(context.Background(), "c1", "GET /", 10, true); len(res.Hits) != 1 || res.Hits[0].Label != "GET /" {
 		t.Errorf("没有错误类型时标题用出错的操作：%+v", res)
 	}
 	q.SetErrorSource(fakeErrorSource{err: errors.New("db down")})
-	if res, err := q.Search(context.Background(), "c1", "deadline", 10); err != nil || !slices.Equal(res.Unavailable, []string{model.SearchSourceErrors}) {
+	if res, err := q.Search(context.Background(), "c1", "deadline", 10, true); err != nil || !slices.Equal(res.Unavailable, []string{model.SearchSourceErrors}) {
 		t.Errorf("读失败只少这一类：%+v %v", res, err)
+	}
+}
+
+// 调用别人出的错：0 级既看不到也搜不到被调的路径（只按服务、错误类型找得到）；有 traces.read 的同一搜索拿得到（阳性对照）
+func TestSearch_ErrorGroups_CallPathHiddenForVisitors(t *testing.T) {
+	q := NewSearchQuery(searchStore{snap: &cluster.ClusterSnapshot{}}, nil)
+	q.SetErrorSource(fakeErrorSource{groups: []model.ErrorGroupBrief{
+		{Fingerprint: "0123456789abcdef", Service: "gateway", Namespace: "shop", Operation: "POST /hooks/T0KEN/notify", Call: true},
+	}})
+	ctx := context.Background()
+	if res, _ := q.Search(ctx, "c1", "hooks", 10, false); len(res.Hits) != 0 {
+		t.Errorf("0 级按被调的路径搜到了：%+v", res.Hits)
+	}
+	res, _ := q.Search(ctx, "c1", "gateway", 10, false)
+	var hit *model.SearchHit
+	for i := range res.Hits {
+		if res.Hits[i].Kind == model.SearchError {
+			hit = &res.Hits[i]
+		}
+	}
+	if hit == nil {
+		t.Fatalf("0 级按服务应搜得到这一种：%+v", res.Hits)
+	}
+	if strings.Contains(hit.Label, "hooks") || strings.Contains(fmt.Sprint(hit.Subtitle.Params), "hooks") || hit.Subtitle.Code != model.SearchSubtitleErrorCall {
+		t.Errorf("0 级的结果里不能有被调的路径：%+v", *hit)
+	}
+	if res, _ := q.Search(ctx, "c1", "hooks", 10, true); len(res.Hits) != 1 || res.Hits[0].Subtitle.Params["operation"] != "POST /hooks/T0KEN/notify" {
+		t.Errorf("有 traces.read 时按路径搜得到、写出路径：%+v", res.Hits)
 	}
 }
