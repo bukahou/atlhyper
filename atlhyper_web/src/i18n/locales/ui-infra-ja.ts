@@ -82,6 +82,7 @@ export const infraJa: typeof infraZh = {
       diskSub: "システムディスク（/）の使用率。ノード一覧・容量ページと同じディスク",
       diskIO: "ディスク読み書き",
       diskIOSub: "メインディスク、読み取り + 書き込み",
+      diskIOLvm: "このディスクは LVM ボリュームのため、今は読み書きを取得できません（読み書きの計数はボリュームのカーネルデバイス名で記録され、このディスクと対応付けられません）。",
       network: "ネットワーク",
       networkSub: "メイン NIC、受信 + 送信",
       temp: "温度",

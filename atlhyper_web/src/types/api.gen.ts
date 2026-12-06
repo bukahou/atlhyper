@@ -6588,6 +6588,11 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
+            /**
+             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+             * @enum {string}
+             */
+            diskIOUnavailable?: "lvm_volume";
         };
         NMTimeSeriesPoint: {
             timestamp: string;

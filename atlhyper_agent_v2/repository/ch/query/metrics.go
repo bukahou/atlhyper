@@ -1085,7 +1085,7 @@ var (
 // —— 那种情况下根分区拿不到 IO，但至少不会张冠李戴。
 func normalizeBlockDevice(dev string) string {
 	dev = strings.TrimPrefix(dev, "/dev/")
-	if dev == "" || strings.HasPrefix(dev, "mapper/") || strings.HasPrefix(dev, "dm-") {
+	if dev == "" || (&metrics.NodeDisk{Device: dev}).DeviceMapperVolume() {
 		return dev
 	}
 	if m := pPartition.FindStringSubmatch(dev); m != nil {

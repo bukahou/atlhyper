@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -31,5 +32,21 @@ func TestNodeHistoryFromTimeline_Network(t *testing.T) {
 	data := buildNodeHistoryFromTimeline([]cluster.OTelEntry{{Timestamp: at, Snapshot: &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{node}}}}, "n1")
 	if len(data["network"]) != 1 || data["network"][0].Value != 14e6 {
 		t.Errorf("network = %+v，want 14e6", data["network"])
+	}
+}
+
+// 系统盘是 LVM 卷时读写取不到：响应写明原因，页面不留一张空图
+func TestDiskIOUnavailable_LVMVolume(t *testing.T) {
+	lvm := metrics.NodeMetrics{NodeName: "n1", Disks: []metrics.NodeDisk{{Device: "/dev/sda1", MountPoint: "/boot"}, {Device: "/dev/mapper/vg0-root", MountPoint: "/"}}}
+	plain := metrics.NodeMetrics{NodeName: "n2", Disks: []metrics.NodeDisk{{Device: "/dev/nvme0n1p2", MountPoint: "/"}}}
+	otel := &cluster.OTelSnapshot{MetricsNodes: []metrics.NodeMetrics{lvm, plain}}
+	if got := diskIOUnavailable(otel, "n1"); got != model.DiskIOUnavailableLVM {
+		t.Errorf("LVM 卷：%q", got)
+	}
+	if got := diskIOUnavailable(otel, "n2"); got != "" {
+		t.Errorf("普通分区：%q", got)
+	}
+	if got := diskIOUnavailable(nil, "n1"); got != "" {
+		t.Errorf("没有快照：不下结论 %q", got)
 	}
 }
