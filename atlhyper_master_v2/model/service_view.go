@@ -27,6 +27,8 @@ type ServiceListView struct {
 	Facets ServiceFacets `json:"facets"`
 	// SeriesStepSeconds 每行迷你曲线每点覆盖多长（秒）
 	SeriesStepSeconds int64 `json:"seriesStepSeconds"`
+	// Window 数与曲线取的哪段时间
+	Window DataWindow `json:"window"`
 }
 
 // ServiceRow 一个服务：链路数据里的服务，或带选择器的 K8s Service（最近 15 分钟的数）

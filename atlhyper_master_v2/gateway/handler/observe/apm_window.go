@@ -49,7 +49,22 @@ func (h *ObserveHandler) FetchAPMWindow(r *http.Request, clusterID string, want 
 		win = &model.APMWindow{}
 	}
 	win.Series = series
+	rng := dataWindowOf(*sw, time.Now())
+	win.Range = &rng
 	return win, nil
+}
+
+// dataWindowOf 指令的时间窗换成页面照写的起止：since 按现在往前算，给了起止照用
+func dataWindowOf(w command.TimeWindow, now time.Time) model.DataWindow {
+	if w.StartTime != "" {
+		from, err1 := time.Parse(time.RFC3339Nano, w.StartTime)
+		to, err2 := time.Parse(time.RFC3339Nano, w.EndTime)
+		if err1 == nil && err2 == nil {
+			return model.WindowBetween(from, to)
+		}
+	}
+	m, _ := parseTimeRangeMinutes(w.Since)
+	return model.WindowLast(m, now)
 }
 
 // APMQuerier 经 Agent 的只读查询（带缓存与合并），给别的模块按时间窗查服务统计用（与服务页同一条通道）

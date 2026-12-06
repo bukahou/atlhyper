@@ -80,6 +80,7 @@ export async function queryLogHistogram(
     levels: histogram?.levels,
     services: histogram?.services,
     namespaces: histogram?.namespaces,
+    window: histogram?.window,
   };
 }
 

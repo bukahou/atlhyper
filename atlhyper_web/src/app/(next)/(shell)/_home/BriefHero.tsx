@@ -14,6 +14,7 @@ import { useI18n } from "@/i18n/context";
 import { incidentChainQuery } from "@/queries/aiops";
 import { ChainChart } from "@/ui/charts/ChainChart";
 import { TimeChart } from "@/ui/charts/TimeChart";
+import { windowText } from "@/ui/format/window";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
@@ -78,7 +79,7 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
       <div className="chart-hd">
         <div>
           <b>{h.p95.title}</b>
-          <span>{h.p95.sub}</span>
+          <span>{fill(h.p95.sub, { window: windowText(brief.window, h.win) })}</span>
         </div>
         {p95?.value != null && (
           <div className="big">
@@ -86,7 +87,7 @@ function HeroP95({ brief }: { brief: OverviewBrief }) {
           </div>
         )}
       </div>
-      <TimeChart points={points} format={(v) => msText(v, t.ui.services.units)} label={h.p95.title} empty={h.p95.empty} />
+      <TimeChart points={points} format={(v) => msText(v, t.ui.services.units)} label={h.p95.title} empty={fill(h.p95.empty, { window: windowText(brief.window, h.win) })} />
     </>
   );
 }

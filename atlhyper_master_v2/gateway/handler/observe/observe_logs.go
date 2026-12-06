@@ -10,6 +10,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
 )
@@ -171,7 +172,24 @@ func (h *ObserveHandler) LogsHistogram(w http.ResponseWriter, r *http.Request) {
 	params.Service, params.Namespace, params.Level = q.Get("service"), q.Get("namespace"), q.Get("level")
 	params.Scope, params.Query = q.Get("scope"), q.Get("query")
 
-	h.executeQuery(w, r, clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+	raw, err := h.queries.run(r.Context(), clusterID, command.ActionQueryLogs, params, cacheTTLForMinutes(minutes))
+	if err != nil {
+		writeQueryError(w, err)
+		return
+	}
+	var view struct {
+		logmodel.HistogramResult
+		Window model.DataWindow `json:"window"`
+	}
+	if err := json.Unmarshal(raw, &view.HistogramResult); err != nil {
+		handler.WriteViewError(w, http.StatusBadGateway, handler.CodeUpstreamUnavailable, "Agent 返回的柱图无法解析")
+		return
+	}
+	view.Window = dataWindowOf(params.TimeWindow, time.Now())
+	if params.Since == "" && params.StartTime == "" {
+		view.Window = model.WindowLast(minutes, time.Now()) // 都没给：默认的 15 分钟
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": view})
 }
 
 // histogramWindow 柱图（与日志页那句结论）的时间窗：since 换成分钟数（超过上限按上限），给了起止时刻时照用；
@@ -198,8 +216,14 @@ func histogramWindow(since, start, end string) (command.QueryLogsParams, int, st
 }
 
 type logsSummaryResponse struct {
-	Message string            `json:"message"`
-	Data    *logmodel.Summary `json:"data"`
+	Message string           `json:"message"`
+	Data    *logsSummaryView `json:"data"`
+}
+
+// logsSummaryView 快照里的日志摘要，带上它数的是哪段时间（Agent 每轮数最近 SummaryWindow）
+type logsSummaryView struct {
+	logmodel.Summary
+	Window model.DataWindow `json:"window"`
 }
 
 // LogsSummary GET /api/v2/observe/logs/summary (Dashboard: 快照直读)
@@ -223,5 +247,6 @@ func (h *ObserveHandler) LogsSummary(w http.ResponseWriter, r *http.Request) {
 	if out.LatestAt != nil && out.LatestAt.Unix() <= 0 {
 		out.LatestAt = nil // 旧版 Agent 在没有日志时给纪元起点
 	}
-	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: &out})
+	view := &logsSummaryView{Summary: out, Window: model.WindowLast(int(logmodel.SummaryWindow/time.Minute), time.Now())}
+	handler.WriteJSON(w, http.StatusOK, logsSummaryResponse{Message: "获取成功", Data: view})
 }

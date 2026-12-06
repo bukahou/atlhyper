@@ -7731,7 +7731,10 @@ components:
       - total
       - nextOffset
       - filters
+      - window
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         filters:
           type: object
           additionalProperties: false
@@ -14729,11 +14732,29 @@ components:
         source:
           type: string
           enum: [rules, investigation]
+    DataWindow:
+      type: object
+      additionalProperties: false
+      required: [minutes, from, to]
+      description: 一块数据取的是哪段时间（页面照写，不在前端另写一份）；minutes 为 0 = 一个时刻的读数（现在）
+      properties:
+        minutes:
+          type: integer
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window, valueWindow]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
+        valueWindow:
+          $ref: '#/components/schemas/DataWindow'
         state:
           type: string
           enum: [incident, calm]
@@ -15114,8 +15135,10 @@ components:
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, untraced, facets, seriesStepSeconds]
+      required: [items, untraced, facets, seriesStepSeconds, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         seriesStepSeconds:
           type: integer
           description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
@@ -17674,8 +17697,10 @@ components:
     LogHistogramResult:
       type: object
       additionalProperties: false
-      required: [buckets, intervalMs, points, total, levels, services, namespaces]
+      required: [buckets, intervalMs, points, total, levels, services, namespaces, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         services:
           type: array
           description: 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个）
@@ -17746,8 +17771,10 @@ components:
     LogSummary:
       type: object
       additionalProperties: false
-      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace]
+      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         totalEntries:
           type: integer
         severityCounts:
@@ -18830,6 +18857,7 @@ components:
       required:
       - message
       - data
+      - window
       properties:
         message:
           type: string
@@ -18837,6 +18865,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NodeMetricsView'
+        window:
+          $ref: '#/components/schemas/DataWindow'
     NodeMetricsView:
       additionalProperties: false
       description: 节点指标 + 派生值 + 等级（listNodeMetrics 的一项）

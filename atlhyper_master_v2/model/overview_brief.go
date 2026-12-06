@@ -46,6 +46,9 @@ type OverviewBrief struct {
 	// Minutes 四个数的曲线共用的时间轴：最近 1 小时每分钟（UTC 的 RFC 3339），各曲线与它一一对应
 	Minutes []string   `json:"minutes"`
 	KPIs    []BriefKPI `json:"kpis"`
+	// Window 曲线（四个数的迷你曲线、主图）覆盖的时间；ValueWindow 四个数本身（最后一分钟）
+	Window      DataWindow `json:"window"`
+	ValueWindow DataWindow `json:"valueWindow"`
 	// Unavailable 读不到的部分（见 BriefPart*），按读的先后；都读到为空数组
 	Unavailable []string `json:"unavailable"`
 }

@@ -64,6 +64,8 @@ export interface LogsSummary {
   latestAt: string | null;
   /** 按命名空间的条数（同一 5 分钟窗口；旧版 Agent 没有） */
   byNamespace?: { namespace: string; count: number }[] | null;
+  /** 数的是哪段时间（快照里每轮数的最近几分钟，后端给） */
+  window: { minutes: number; from: string; to: string };
 }
 
 /** 日志摘要（快照里最近 5 分钟；只有计数，0 级可看） */

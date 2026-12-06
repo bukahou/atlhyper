@@ -3478,6 +3478,7 @@ export interface components {
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown";
         ChangeListResponse: {
+            window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
             filters: {
                 kinds: components["schemas"]["ChangeKind"][];
@@ -6939,7 +6940,17 @@ export interface components {
             /** @enum {string} */
             source: "rules" | "investigation";
         };
+        /** @description 一块数据取的是哪段时间（页面照写，不在前端另写一份）；minutes 为 0 = 一个时刻的读数（现在） */
+        DataWindow: {
+            minutes: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
         OverviewBrief: {
+            window: components["schemas"]["DataWindow"];
+            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             state: "incident" | "calm";
             /**
@@ -7148,6 +7159,7 @@ export interface components {
             services: string[];
         };
         ServiceListView: {
+            window: components["schemas"]["DataWindow"];
             /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
             seriesStepSeconds: number;
             /** @description 链路数据里的服务，按影响排序 */
@@ -8186,6 +8198,7 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
             services: components["schemas"]["LogServiceCount"][];
             /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
@@ -8217,6 +8230,7 @@ export interface components {
             count: number;
         };
         LogSummary: {
+            window: components["schemas"]["DataWindow"];
             totalEntries: number;
             severityCounts: {
                 [key: string]: number;
@@ -8679,6 +8693,7 @@ export interface components {
         NodeMetricsListResponse: {
             message: string;
             data: components["schemas"]["NodeMetricsView"][];
+            window: components["schemas"]["DataWindow"];
         };
         /** @description 节点指标 + 派生值 + 等级（listNodeMetrics 的一项） */
         NodeMetricsView: {
