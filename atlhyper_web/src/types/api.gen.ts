@@ -18162,6 +18162,10 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description 顶栏的相对时间窗（如 6h、7d）。日志、链路、服务列表、依赖图、服务详情的结论在它超过快照覆盖的时间（日志摘要 5 分钟、链路 15 分钟）时按窗口现查，否则用快照；错误两页按它统计。结论句说的那段时间在标题的 span 参数里（秒） */
                 since?: components["parameters"]["InsightSince"];
+                /** @description 只看这个服务（与错误页的 service 同样筛） */
+                service?: string;
+                /** @description 只看这一类（与错误页的 class 同样筛）：server 不再提调用方的问题，client 不说新出现 / 又出现 / 变多 */
+                class?: components["schemas"]["ErrorGroupClass"];
             };
             header?: never;
             path?: never;

@@ -44,7 +44,8 @@ export default function ErrorsPage() {
   const list = useQuery(
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }),
   );
-  const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range)));
+  // 结论与下面的四个数、列表同一个范围：同样按服务、类别筛
+  const insight = useQuery(insightQuery("errors", clusterId, "", true, uiRangeParams(range), { ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }));
   const byState = list.data?.summary.byState;
   const byClass = list.data?.summary.byClass;
 

@@ -40,7 +40,7 @@ func TestErrorsInsight(t *testing.T) {
 	calm := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 2, Occurrences: 5, TopService: "catalog", TopServiceCount: 4, TopServicePct: 80, ByState: model.ErrorStateCounts{Ongoing: 2},
 		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 2, Occurrences: 5, ByState: model.ErrorStateCounts{Ongoing: 2}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "aaaaaaaaaaaaaaaa", State: model.ErrorStateOngoing}}}
-	x := errorsInsight(calm)
+	x := errorsInsight(calm, "")
 	if got := codesOf(x); len(got) != 3 || got[0] != CodeErrorsSome || got[1] != CodeErrorsCalm || got[2] != CodeErrorsTop || x.Tone != model.ToneOK {
 		t.Errorf("平静：%v %s", got, x.Tone)
 	}
@@ -51,7 +51,7 @@ func TestErrorsInsight(t *testing.T) {
 	hot := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 5, Occurrences: 186, TopService: "checkout", TopServiceCount: 173, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1},
 		ByClass: model.ErrorClassCounts{Server: model.ErrorClassCount{Kinds: 5, Occurrences: 186, ByState: model.ErrorStateCounts{Back: 3, Rising: 1, Ongoing: 1}}}},
 		Items: []model.ErrorGroupItem{{Fingerprint: "bbbbbbbbbbbbbbbb", State: model.ErrorStateBack, IncidentID: "inc-9"}}}
-	x = errorsInsight(hot)
+	x = errorsInsight(hot, "")
 	if got := codesOf(x); len(got) != 4 || got[1] != CodeErrorsBack || got[2] != CodeErrorsRising || x.Tone != model.ToneWarn {
 		t.Errorf("出事：%v %s", got, x.Tone)
 	}
@@ -59,7 +59,7 @@ func TestErrorsInsight(t *testing.T) {
 		t.Errorf("又出现的那一种同时有事件：去事件：%+v", x.Actions)
 	}
 
-	if x := errorsInsight(&model.ErrorGroupList{}); x.Headline.Code != CodeErrorsNone || len(x.Actions) != 0 {
+	if x := errorsInsight(&model.ErrorGroupList{}, ""); x.Headline.Code != CodeErrorsNone || len(x.Actions) != 0 {
 		t.Errorf("没有错误：%+v", x)
 	}
 
@@ -75,7 +75,7 @@ func TestErrorsInsight(t *testing.T) {
 			{Fingerprint: "cccccccccccccccc", Class: model.ErrorClassClient, State: model.ErrorStateNew, IncidentID: "inc-4xx"},
 			{Fingerprint: "dddddddddddddddd", Class: model.ErrorClassServer, State: model.ErrorStateOngoing},
 		}}
-	x = errorsInsight(clientOnly)
+	x = errorsInsight(clientOnly, "")
 	got := codesOf(x)
 	if x.Tone != model.ToneOK || len(got) != 4 || got[1] != CodeErrorsCalm || got[2] != CodeErrorsClient || got[3] != CodeErrorsTop {
 		t.Errorf("只有调用方的问题在变：%v %s", got, x.Tone)
@@ -85,6 +85,30 @@ func TestErrorsInsight(t *testing.T) {
 	}
 	if len(x.Actions) != 1 || x.Actions[0].Target.Ref != "dddddddddddddddd" {
 		t.Errorf("按钮去服务端的那一种：%+v", x.Actions)
+	}
+}
+
+// 选了一类时结论只说这一类（与下面四个数、列表同一个范围）：服务端的不提调用方的问题；调用方的不说新出现 / 又出现 / 变多
+func TestErrorsInsight_OneClass(t *testing.T) {
+	rules := model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true}
+	byClass := model.ErrorClassCounts{
+		Server: model.ErrorClassCount{Kinds: 1, Occurrences: 10, ByState: model.ErrorStateCounts{New: 1}},
+		Client: model.ErrorClassCount{Kinds: 3, Occurrences: 5, ByState: model.ErrorStateCounts{Ongoing: 3}},
+	}
+	server := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 10, ByClass: byClass, ByState: model.ErrorStateCounts{New: 1}},
+		Items: []model.ErrorGroupItem{{Fingerprint: "eeeeeeeeeeeeeeee", Class: model.ErrorClassServer, State: model.ErrorStateNew}}}
+	x := errorsInsight(server, model.ErrorClassServer)
+	if got := codesOf(x); len(got) != 2 || got[0] != CodeErrorsSome || got[1] != CodeErrorsFresh || x.Tone != model.ToneWarn {
+		t.Errorf("只看服务端的：%v %s", got, x.Tone)
+	}
+	client := &model.ErrorGroupList{Rules: rules, Summary: model.ErrorGroupSummary{Kinds: 3, Occurrences: 5, ByClass: byClass, ByState: model.ErrorStateCounts{Ongoing: 3}},
+		Items: []model.ErrorGroupItem{{Fingerprint: "ffffffffffffffff", Class: model.ErrorClassClient, State: model.ErrorStateOngoing}}}
+	x = errorsInsight(client, model.ErrorClassClient)
+	if got := codesOf(x); len(got) != 2 || got[0] != CodeErrorsSome || got[1] != CodeErrorsClient || x.Tone != model.ToneOK {
+		t.Errorf("只看调用方的：%v %s", got, x.Tone)
+	}
+	if x.Headline.Params["kinds"] != 3 || x.Detail[0].Params["kinds"] != 3 {
+		t.Errorf("几种按这一类：%+v %+v", x.Headline.Params, x.Detail[0].Params)
 	}
 }
 
@@ -127,6 +151,13 @@ func TestBuildErrorInsights(t *testing.T) {
 	}
 	if _, err := buildErrors(ctx, f, Request{ClusterID: "c1", From: now.Add(-30 * 24 * time.Hour), To: now}); err != nil || f.gotL.To.Sub(f.gotL.From) != 7*24*time.Hour {
 		t.Errorf("最多 7 天：%v %+v", err, f.gotL)
+	}
+	if _, err := buildErrors(ctx, f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now, Service: "web", ErrorClass: model.ErrorClassServer}); err != nil ||
+		f.gotL.Service != "web" || f.gotL.Class != model.ErrorClassServer {
+		t.Errorf("与页面同样按服务、类别筛：%v %+v", err, f.gotL)
+	}
+	if _, err := buildErrors(ctx, f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now, ErrorClass: "nope"}); !errors.Is(err, ErrInvalidParams) {
+		t.Errorf("不认识的类别：%v", err)
 	}
 	if _, err := buildError(ctx, f, Request{ClusterID: "c1", From: now.Add(-time.Hour), To: now}); !errors.Is(err, ErrInvalidParams) {
 		t.Errorf("缺指纹：%v", err)

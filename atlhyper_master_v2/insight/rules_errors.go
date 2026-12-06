@@ -32,17 +32,23 @@ func errorsWindow(req Request) (time.Time, time.Time) {
 	return to.Add(-span), to
 }
 
-// buildErrors 错误页：几种、共几次；新出现 / 又出现 / 变多各几种；出现最多的服务；按钮去最多的那一种或它同时的事件
+// buildErrors 错误页：几种、共几次；新出现 / 又出现 / 变多各几种；出现最多的服务；按钮去最多的那一种或它同时的事件。
+// 页面按服务、类别筛时结论也按同样的筛（与页面的四个数、列表同一个范围）
 func buildErrors(ctx context.Context, src ErrorsSource, req Request) (*model.Insight, error) {
+	if c := req.ErrorClass; c != "" && c != model.ErrorClassServer && c != model.ErrorClassClient {
+		return nil, fmt.Errorf("%w: class 只能是 server 或 client", ErrInvalidParams)
+	}
 	from, to := errorsWindow(req)
-	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to})
+	l, err := src.List(ctx, errorgroups.ListQuery{ClusterID: req.ClusterID, From: from, To: to, Service: req.Service, Class: req.ErrorClass})
 	if err != nil {
 		return nil, err
 	}
-	return withSpan(errorsInsight(l), to.Sub(from)), nil
+	return withSpan(errorsInsight(l, req.ErrorClass), to.Sub(from)), nil
 }
 
-func errorsInsight(l *model.ErrorGroupList) *model.Insight {
+// errorsInsight class 为空 = 两类都看；选了一类时几种、几次、出现最多的服务都只算这一类（List 已按类别汇总），
+// 服务端的不再提调用方的问题，调用方的不说新出现 / 又出现 / 变多（那些只看服务端的）
+func errorsInsight(l *model.ErrorGroupList, class string) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK, Detail: []model.Phrase{}, Actions: []model.InsightAction{}}
 	if l.Summary.Kinds == 0 {
 		out.Headline = model.NewPhrase(CodeErrorsNone, nil)
@@ -50,7 +56,10 @@ func errorsInsight(l *model.ErrorGroupList) *model.Insight {
 	}
 	out.Headline = model.NewPhrase(CodeErrorsSome, map[string]any{"kinds": l.Summary.Kinds, "occurrences": l.Summary.Occurrences})
 	// 新出现 / 又出现 / 变多与语气只看服务端的：调用方的问题（4xx、被退回）对调用方而言没成功，但不等于服务坏了
-	c := l.Summary.ByClass.Server.ByState
+	var c model.ErrorStateCounts
+	if class != model.ErrorClassClient {
+		c = l.Summary.ByClass.Server.ByState
+	}
 	if c.New > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsFresh, map[string]any{"n": c.New}))
 	}
@@ -62,10 +71,10 @@ func errorsInsight(l *model.ErrorGroupList) *model.Insight {
 	}
 	if c.New+c.Back+c.Rising > 0 {
 		out.Tone = model.ToneWarn
-	} else if l.Summary.ByClass.Server.Kinds > 0 {
+	} else if class != model.ErrorClassClient && l.Summary.ByClass.Server.Kinds > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsCalm, nil))
 	}
-	if cl := l.Summary.ByClass.Client; cl.Kinds > 0 {
+	if cl := l.Summary.ByClass.Client; class != model.ErrorClassServer && cl.Kinds > 0 {
 		out.Detail = append(out.Detail, model.NewPhrase(CodeErrorsClient, map[string]any{"kinds": cl.Kinds, "occurrences": cl.Occurrences}))
 	}
 	if l.Summary.TopService != "" && l.Summary.Occurrences > 0 {

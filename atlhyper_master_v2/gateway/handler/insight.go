@@ -99,7 +99,7 @@ func (h *InsightHandler) ForScope(scope string) http.HandlerFunc {
 		}
 		req := insight.Request{
 			Scope: scope, ClusterID: clusterID, Key: r.URL.Query().Get("key"), From: rng.from, To: rng.to,
-			Window: r.URL.Query().Get("window"),
+			Window: r.URL.Query().Get("window"), Service: r.URL.Query().Get("service"), ErrorClass: r.URL.Query().Get("class"),
 		}
 		if h.windowed(scope, rng) {
 			var werr error

@@ -18,6 +18,8 @@ type Request struct {
 	Key       string // 有的 scope 针对一个对象（节点名、ns/name……）
 	From, To  time.Time
 	Window    string // SLO 的统计窗口（slo.domain 用，与页面相同；空 = 默认窗口）
+	// errors 用：与错误页同样只看一个服务、一类（server / client）；空 = 不筛
+	Service, ErrorClass string
 	// 顶栏选了「最近 15 分钟」以外的时间窗时，网关按窗口现查的数据（为 nil = 用快照）
 	APM  *model.APMWindow  // traces 用
 	Logs *model.LogsWindow // logs 用
