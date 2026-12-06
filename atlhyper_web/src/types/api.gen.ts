@@ -3628,6 +3628,10 @@ export interface components {
             workload: string;
             /** @description 发布前后各比多长（分钟） */
             sideMinutes: number;
+            /** @description 下「变坏」结论的样本门槛：发布后至少这么多请求（与基线学平时范围用的请求数门槛相同） */
+            verdictMinRequests: number;
+            /** @description 下「变坏」结论的样本门槛：发布后至少这么长（分钟，与基线学平时范围用的窗口一样长） */
+            verdictMinMinutes: number;
             releases: components["schemas"]["ServiceRelease"][];
         };
         ServiceRelease: {
@@ -3645,6 +3649,27 @@ export interface components {
             status: "ok" | "failed";
             before: components["schemas"]["ReleaseWindow"] | null;
             after: components["schemas"]["ReleaseWindow"] | null;
+            /** @description 发布后变没变坏（查不到数时为 null） */
+            verdict: components["schemas"]["ReleaseVerdict"] | null;
+        };
+        /** @description 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走 */
+        ReleaseVerdict: {
+            /**
+             * @description worse（发布后的错误率或 P99 高过平时范围的上沿）/ normal（都在平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（这个服务还没有学好的平时范围：判不了）
+             * @enum {string}
+             */
+            status: "worse" | "normal" | "few_samples" | "no_baseline";
+            /** @description 判了的几项；样本不够、判不了时为空 */
+            metrics: components["schemas"]["ReleaseVerdictMetric"][];
+        };
+        ReleaseVerdictMetric: {
+            /** @enum {string} */
+            metric: "errorPct" | "p99Ms";
+            /** @description 发布后的值（错误率是 0–100 的百分数，P99 是毫秒） */
+            after: number;
+            /** @description 这个服务平时范围的上沿（同一单位） */
+            high: number;
+            worse: boolean;
         };
         ReleaseWindow: {
             /** Format: date-time */
@@ -3661,6 +3686,7 @@ export interface components {
             /** @description 错误率（0–100） */
             errorPct: number;
             p95Ms: number;
+            p99Ms: number;
         };
         ChangeIntPair: {
             /** Format: int64 */

@@ -2,7 +2,7 @@
 
 /**
  * 概览的三张图 + 发布：图上的竖线是这个服务（背后的工作负载）的发布，点一下在下面的卡片里看那一次换了什么、
- * 前后各一段时间的请求数、错误率、P95（后端按时间窗算好，样本少或没有请求时如实显示；不下「变坏」的结论）。
+ * 前后各一段时间的请求数、错误率、P95、P99（后端按时间窗算好），以及发布后变没变坏（后端按这个服务平时的范围判，样本不够时只给数）。
  * 发布与对比与详情同一个时间窗；默认选最新的一次。
  */
 import { useState } from "react";
@@ -21,6 +21,7 @@ import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { releaseVerdictText } from "@/ui/services/release-verdict";
 import { ServiceCharts } from "./ServiceCharts";
 
 export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetailView }) {
@@ -53,7 +54,7 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
                   </Chip>
                 ))}
               </div>
-              {selected && <ReleaseDetail release={selected} side={d.sideMinutes} now={now} />}
+              {selected && <ReleaseDetail release={selected} side={d.sideMinutes} limits={{ minutes: d.verdictMinMinutes, requests: d.verdictMinRequests }} now={now} />}
             </div>
           )}
         </QueryBlock>
@@ -62,16 +63,17 @@ export function ServiceChartsWithReleases({ detail: v }: { detail: ServiceDetail
   );
 }
 
-function ReleaseDetail({ release, side, now }: { release: ServiceRelease; side: number; now: Date }) {
+function ReleaseDetail({ release, side, limits, now }: { release: ServiceRelease; side: number; limits: { minutes: number; requests: number }; now: Date }) {
   const { t } = useI18n();
   const r = t.ui.services.detail.releases;
   const units = t.ui.services.units;
   const cmp = release.compare;
-  const cell = (w: NonNullable<NonNullable<ServiceRelease["compare"]>["before"]>, pick: "requests" | "errorPct" | "p95Ms") => {
+  const verdict = releaseVerdictText(cmp?.verdict, limits, r, units);
+  const cell = (w: NonNullable<NonNullable<ServiceRelease["compare"]>["before"]>, pick: "requests" | "errorPct" | "p95Ms" | "p99Ms") => {
     if (w.requests === 0) return pick === "requests" ? "0" : "—";
     if (pick === "requests") return String(w.requests);
     if (pick === "errorPct") return `${Number(w.errorPct.toFixed(2))}%`;
-    return msText(w.p95Ms, units);
+    return msText(pick === "p95Ms" ? w.p95Ms : w.p99Ms, units);
   };
   return (
     <div>
@@ -93,13 +95,14 @@ function ReleaseDetail({ release, side, now }: { release: ServiceRelease; side: 
               align: "right",
             },
           ]}
-          rows={(["requests", "errorPct", "p95Ms"] as const).map((k) => ({
+          rows={(["requests", "errorPct", "p95Ms", "p99Ms"] as const).map((k) => ({
             key: k,
             cells: { metric: r[k], before: <span className="mono">{cell(cmp.before!, k)}</span>, after: <span className="mono">{cell(cmp.after!, k)}</span> },
           }))}
         />
       )}
       {cmp && cmp.status === "ok" && (cmp.before?.requests === 0 || cmp.after?.requests === 0) && <p className="sm mut2">{r.noRequests}</p>}
+      {verdict && <p className={`sm ${verdict.tone === "crit" ? "hot" : verdict.tone === "ok" ? "" : "mut2"}`}>{verdict.text}</p>}
     </div>
   );
 }

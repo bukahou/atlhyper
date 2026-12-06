@@ -8000,7 +8000,7 @@ components:
     ServiceReleases:
       type: object
       additionalProperties: false
-      required: [workload, sideMinutes, releases]
+      required: [workload, sideMinutes, verdictMinRequests, verdictMinMinutes, releases]
       properties:
         workload:
           type: string
@@ -8008,6 +8008,12 @@ components:
         sideMinutes:
           type: integer
           description: 发布前后各比多长（分钟）
+        verdictMinRequests:
+          type: integer
+          description: 下「变坏」结论的样本门槛：发布后至少这么多请求（与基线学平时范围用的请求数门槛相同）
+        verdictMinMinutes:
+          type: integer
+          description: 下「变坏」结论的样本门槛：发布后至少这么长（分钟，与基线学平时范围用的窗口一样长）
         releases:
           type: array
           items:
@@ -8030,7 +8036,7 @@ components:
     ReleaseCompare:
       type: object
       additionalProperties: false
-      required: [status, before, after]
+      required: [status, before, after, verdict]
       properties:
         status:
           type: string
@@ -8044,10 +8050,49 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/ReleaseWindow'
+        verdict:
+          nullable: true
+          description: 发布后变没变坏（查不到数时为 null）
+          allOf:
+          - $ref: '#/components/schemas/ReleaseVerdict'
+    ReleaseVerdict:
+      type: object
+      additionalProperties: false
+      required: [status, metrics]
+      description: 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
+      properties:
+        status:
+          type: string
+          enum: [worse, normal, few_samples, no_baseline]
+          description: >-
+            worse（发布后的错误率或 P99 高过平时范围的上沿）/ normal（都在平时范围以内）/
+            few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/
+            no_baseline（这个服务还没有学好的平时范围：判不了）
+        metrics:
+          type: array
+          description: 判了的几项；样本不够、判不了时为空
+          items:
+            $ref: '#/components/schemas/ReleaseVerdictMetric'
+    ReleaseVerdictMetric:
+      type: object
+      additionalProperties: false
+      required: [metric, after, high, worse]
+      properties:
+        metric:
+          type: string
+          enum: [errorPct, p99Ms]
+        after:
+          type: number
+          description: 发布后的值（错误率是 0–100 的百分数，P99 是毫秒）
+        high:
+          type: number
+          description: 这个服务平时范围的上沿（同一单位）
+        worse:
+          type: boolean
     ReleaseWindow:
       type: object
       additionalProperties: false
-      required: [from, to, partial, requests, errorPct, p95Ms]
+      required: [from, to, partial, requests, errorPct, p95Ms, p99Ms]
       properties:
         from:
           type: string
@@ -8066,6 +8111,8 @@ components:
           type: number
           description: 错误率（0–100）
         p95Ms:
+          type: number
+        p99Ms:
           type: number
     ChangeIntPair:
       type: object
