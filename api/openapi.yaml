@@ -14265,7 +14265,7 @@ components:
     AIProviderListResponse:
       type: object
       additionalProperties: false
-      required: [providers, settings, models]
+      required: [providers, settings, models, defaultProvider]
       properties:
         providers:
           type: array
@@ -14275,12 +14275,17 @@ components:
           $ref: '#/components/schemas/AISettings'
         models:
           type: array
+          description: 可选的厂商（顺序即下拉里的顺序）与各家的预设模型
           items:
             $ref: '#/components/schemas/AIProviderModelInfo'
+        defaultProvider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+          description: 新建时默认选中的厂商：Claude 在 models 里时是 Claude，否则是 models 里的第一家
     AIProviderModelInfo:
       type: object
       additionalProperties: false
-      required: [provider, name, models]
+      required: [provider, name, models, keyRequirement]
       properties:
         provider:
           type: string
@@ -14291,6 +14296,10 @@ components:
           type: array
           items:
             type: string
+        keyRequirement:
+          type: string
+          enum: [required, clusterIdentity, selfHosted]
+          description: 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥）；selfHosted 可以不填（自部署的服务不要密钥）
     AIProvider:
       type: object
       additionalProperties: false

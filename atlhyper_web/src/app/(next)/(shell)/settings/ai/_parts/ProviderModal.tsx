@@ -4,12 +4,12 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
+import type { AIProvider, AIProviderKind, ProviderModelInfo } from "@/api/ai-provider";
 import { useI18n } from "@/i18n/context";
 import { createAIProviderMutation, updateAIProviderMutation } from "@/queries/ai-settings";
 import {
-  apiKeyRequired,
   initialProviderForm,
+  keyRequirementOf,
   presetModelsOf,
   providerCreateBody,
   providerFormProblems,
@@ -22,14 +22,14 @@ import { Seg } from "@/ui/primitives/basic";
 import { Field, Note } from "@/ui/primitives/layout";
 import { Modal, ModalActions } from "@/ui/overlays/Modal";
 
-export function ProviderModal({ editing, models, onClose }: { editing: AIProvider | null; models: ProviderModelInfo[]; onClose: () => void }) {
+export function ProviderModal({ editing, models, defaultProvider, onClose }: { editing: AIProvider | null; models: ProviderModelInfo[]; defaultProvider: AIProviderKind; onClose: () => void }) {
   const { t } = useI18n();
   const m = t.ui.ai.providerModal;
-  const [draft, setDraft] = useState(() => initialProviderForm(editing, models));
+  const [draft, setDraft] = useState(() => initialProviderForm(editing, models, defaultProvider));
   const [touched, setTouched] = useState(false);
   const create = useMutation(createAIProviderMutation());
   const update = useMutation(updateAIProviderMutation());
-  const problems = providerFormProblems(draft, editing);
+  const problems = providerFormProblems(draft, editing, models);
   const presets = presetModelsOf(models, draft.provider);
   const fail = () => toast(`${t.ui.common.failedPrefix}${t.aiSettingsPage.saveFailed}`);
   const submit = () => {
@@ -42,13 +42,14 @@ export function ProviderModal({ editing, models, onClose }: { editing: AIProvide
     if (editing) update.mutate({ providerId: editing.id, changes: providerUpdateChanges(draft) }, { onSuccess: done(m.updatedToast), onError: fail });
     else create.mutate(providerCreateBody(draft), { onSuccess: done(m.createdToast), onError: fail });
   };
+  const keyRequirement = keyRequirementOf(models, draft.provider);
   const keyHint = editing?.apiKeySet
     ? fill(m.keyKeep, { masked: editing.apiKeyMasked })
-    : !apiKeyRequired(draft.provider)
-      ? draft.provider === "anthropic"
-        ? m.keyKeyless
-        : m.keySelfHosted
-      : undefined;
+    : keyRequirement === "clusterIdentity"
+      ? m.keyKeyless
+      : keyRequirement === "selfHosted"
+        ? m.keySelfHosted
+        : undefined;
   return (
     <Modal title={editing ? m.editTitle : m.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={create.isPending || update.isPending} />}>
       <div className="pform">

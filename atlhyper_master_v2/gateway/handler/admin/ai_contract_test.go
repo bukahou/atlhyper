@@ -110,6 +110,12 @@ func TestAISpecEnums_MatchCode(t *testing.T) {
 	if got, want := enumOf("AIProviderCreateRequest", "provider"), sorted(supportedProviders); !slices.Equal(got, want) {
 		t.Errorf("新建的提供商：规格 %v，代码 %v", got, want)
 	}
+	if got, want := enumOf("AIProviderListResponse", "defaultProvider"), sorted(supportedProviders); !slices.Equal(got, want) {
+		t.Errorf("默认厂商：规格 %v，代码 %v", got, want)
+	}
+	if got, want := enumOf("AIProviderModelInfo", "keyRequirement"), sorted([]string{keyRequired, keyClusterIdentity, keySelfHosted}); !slices.Equal(got, want) {
+		t.Errorf("密钥要求：规格 %v，代码 %v", got, want)
+	}
 	if got, want := enumOf("AIRoleBudget", "role"), sorted(ai.ValidRoles); !slices.Equal(got, want) {
 		t.Errorf("用途：规格 %v，代码 %v", got, want)
 	}

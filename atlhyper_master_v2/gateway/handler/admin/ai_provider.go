@@ -19,18 +19,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
-// supportedProviders 支持的提供商 ID 列表
-var supportedProviders = []string{"gemini", "openai", "anthropic", "ollama", "bedrock"}
-
-// providerNames 提供商名称映射
-var providerNames = map[string]string{
-	"gemini":    "Google Gemini",
-	"openai":    "OpenAI",
-	"anthropic": "Anthropic Claude",
-	"ollama":    "Ollama (本地部署)",
-	"bedrock":   "AWS Bedrock",
-}
-
 // AIProviderHandler AI Provider Handler
 type AIProviderHandler struct {
 	svc service.Service
@@ -71,18 +59,20 @@ type AISettingsResponse struct {
 	ChatReady bool `json:"chatReady"`
 }
 
-// ProviderListResponse プロバイダー一覧レスポンス
+// ProviderListResponse 模型列表：已接入的模型、AI 设置、可选的厂商与各家的预设模型
 type ProviderListResponse struct {
-	Providers []ProviderResponse  `json:"providers"`
-	Settings  AISettingsResponse  `json:"settings"`
-	Models    []ProviderModelInfo `json:"models"`
+	Providers       []ProviderResponse  `json:"providers"`
+	Settings        AISettingsResponse  `json:"settings"`
+	Models          []ProviderModelInfo `json:"models"`
+	DefaultProvider string              `json:"defaultProvider"` // 新建时默认选中的厂商（models 里的一家）
 }
 
-// ProviderModelInfo モデル情報
+// ProviderModelInfo 一家可选的厂商：显示名、预设模型、新建时对密钥的要求
 type ProviderModelInfo struct {
-	Provider string   `json:"provider"`
-	Name     string   `json:"name"`
-	Models   []string `json:"models"`
+	Provider       string   `json:"provider"`
+	Name           string   `json:"name"`
+	Models         []string `json:"models"`
+	KeyRequirement string   `json:"keyRequirement"`
 }
 
 // ProviderCreateRequest プロバイダー作成リクエスト
@@ -170,10 +160,12 @@ func (h *AIProviderHandler) listProviders(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	models := h.loadModelsGrouped(ctx)
 	resp := ProviderListResponse{
-		Providers: make([]ProviderResponse, 0, len(providers)),
-		Settings:  aiSettingsOf(providers),
-		Models:    h.loadModelsGrouped(ctx),
+		Providers:       make([]ProviderResponse, 0, len(providers)),
+		Settings:        aiSettingsOf(providers),
+		Models:          models,
+		DefaultProvider: defaultVendorAmong(models),
 	}
 
 	for _, p := range providers {
@@ -731,12 +723,13 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderMod
 	}
 
 	result := []ProviderModelInfo{}
-	for _, pid := range supportedProviders {
-		if ms, ok := grouped[pid]; ok {
+	for _, v := range providerVendors {
+		if ms, ok := grouped[v.id]; ok {
 			result = append(result, ProviderModelInfo{
-				Provider: pid,
-				Name:     providerNames[pid],
-				Models:   ms,
+				Provider:       v.id,
+				Name:           v.name,
+				Models:         ms,
+				KeyRequirement: v.keyRequirement,
 			})
 		}
 	}
@@ -772,15 +765,6 @@ func maskAPIKey(key string) string {
 //     引号多来自 `terraform output` 未加 -raw，替用户删掉有误删真实字符的风险
 //
 // 曾因此类杂质得到难以排查的 403「Invalid API Key format: Base64 decoding failed」。
-// apiKeyRequired 新建时是否必须填 key：Ollama 自部署不需要；Anthropic 不填则走 SDK 凭证链（集群里是 WIF 免密钥）
-func apiKeyRequired(provider string) bool {
-	switch provider {
-	case "ollama", "anthropic":
-		return false
-	}
-	return true
-}
-
 func normalizeAPIKey(provider, raw string) (string, error) {
 	key := strings.TrimSpace(raw)
 	if provider != "bedrock" {

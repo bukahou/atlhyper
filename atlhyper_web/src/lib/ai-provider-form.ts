@@ -1,8 +1,5 @@
 import type { AIProvider, AIProviderKind, ProviderCreateRequest, ProviderModelInfo, ProviderUpdateRequest } from "@/api/ai-provider";
 
-/** 新建 Provider 时默认选中的厂商 */
-const DEFAULT_PROVIDER_VENDOR: AIProviderKind = "gemini";
-
 /** Provider 表单里正在编辑的值 */
 interface ProviderFormDraft {
   name: string;
@@ -23,14 +20,18 @@ export function presetModelsOf(models: ProviderModelInfo[], provider: string): s
   return models.find((entry) => entry.provider === provider)?.models ?? [];
 }
 
-/** 打开弹窗时的表单：编辑时按已有的 Provider 填，新建时给一张带默认厂商与模型的空表 */
-export function initialProviderForm(editingProvider: AIProvider | null, models: ProviderModelInfo[]): ProviderFormDraft {
+/** 打开弹窗时的表单：编辑时按已有的 Provider 填，新建时给一张带默认厂商（后端随列表给）与它第一个模型的空表 */
+export function initialProviderForm(
+  editingProvider: AIProvider | null,
+  models: ProviderModelInfo[],
+  defaultProvider: AIProviderKind,
+): ProviderFormDraft {
   if (editingProvider === null) {
     return {
       name: "",
-      provider: DEFAULT_PROVIDER_VENDOR,
+      provider: defaultProvider,
       apiKey: "",
-      model: presetModelsOf(models, DEFAULT_PROVIDER_VENDOR)[0] ?? "",
+      model: presetModelsOf(models, defaultProvider)[0] ?? "",
       customModel: "",
       useCustomModel: false,
       baseUrl: "",
@@ -79,14 +80,13 @@ export function withCustomModelToggled(
   };
 }
 
-/**
- * 新建提供商时可以不填 key 的类型：Ollama 自部署；Anthropic 留空则用集群身份免密钥访问
- * （Workload Identity Federation，由后端的 SDK 凭证链处理）。与后端 apiKeyRequired 一致。
- */
-const KEYLESS_PROVIDERS: ReadonlySet<string> = new Set(["ollama", "anthropic"]);
+/** 新建时对密钥的要求（后端随厂商清单给）；清单里没有的厂商按必须填算 */
+export function keyRequirementOf(models: ProviderModelInfo[], provider: string): ProviderModelInfo["keyRequirement"] {
+  return models.find((entry) => entry.provider === provider)?.keyRequirement ?? "required";
+}
 
-export function apiKeyRequired(provider: string): boolean {
-  return !KEYLESS_PROVIDERS.has(provider);
+export function apiKeyRequired(models: ProviderModelInfo[], provider: string): boolean {
+  return keyRequirementOf(models, provider) === "required";
 }
 
 /** 表单里实际选中的模型名（手填优先） */
@@ -97,11 +97,15 @@ function modelOfForm(draft: ProviderFormDraft): string {
 type ProviderFormProblem = "nameRequired" | "modelRequired" | "apiKeyRequired";
 
 /** 表单的问题；空数组 = 可以保存。新建时需要密钥的厂商必须填，编辑时留空 = 保持原有密钥 */
-export function providerFormProblems(draft: ProviderFormDraft, editing: AIProvider | null): ProviderFormProblem[] {
+export function providerFormProblems(
+  draft: ProviderFormDraft,
+  editing: AIProvider | null,
+  models: ProviderModelInfo[],
+): ProviderFormProblem[] {
   const problems: ProviderFormProblem[] = [];
   if (!draft.name.trim()) problems.push("nameRequired");
   if (!modelOfForm(draft)) problems.push("modelRequired");
-  if (!editing && !draft.apiKey.trim() && apiKeyRequired(draft.provider)) problems.push("apiKeyRequired");
+  if (!editing && !draft.apiKey.trim() && apiKeyRequired(models, draft.provider)) problems.push("apiKeyRequired");
   return problems;
 }
 

@@ -6744,13 +6744,24 @@ export interface components {
         AIProviderListResponse: {
             providers: components["schemas"]["AIProvider"][];
             settings: components["schemas"]["AISettings"];
+            /** @description 可选的厂商（顺序即下拉里的顺序）与各家的预设模型 */
             models: components["schemas"]["AIProviderModelInfo"][];
+            /**
+             * @description 新建时默认选中的厂商：Claude 在 models 里时是 Claude，否则是 models 里的第一家
+             * @enum {string}
+             */
+            defaultProvider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
         };
         AIProviderModelInfo: {
             /** @enum {string} */
             provider: "gemini" | "openai" | "anthropic" | "ollama" | "bedrock";
             name: string;
             models: string[];
+            /**
+             * @description 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥）；selfHosted 可以不填（自部署的服务不要密钥）
+             * @enum {string}
+             */
+            keyRequirement: "required" | "clusterIdentity" | "selfHosted";
         };
         AIProvider: {
             id: number;
