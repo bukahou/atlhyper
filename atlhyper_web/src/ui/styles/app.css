@@ -131,7 +131,7 @@ a.chip:hover,button.chip:hover{color:var(--fg);border-color:var(--line2)}
 .tabs a{padding:9px 12px;font-size:13.5px;color:var(--fg2);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;display:inline-flex;gap:7px;align-items:center}
 .tabs a:hover{color:var(--fg)} .tabs a.on{color:var(--fg);border-color:var(--fg);font-weight:500}
 .tabs a b{font:500 11.5px var(--f-mono);color:var(--fg3)}
-.ph{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
+.ph{scroll-margin-top:68px;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
 .ph h1{font:600 22px/1.3 var(--f-ui);letter-spacing:-.01em}
 .ph p{color:var(--fg2);font-size:13.5px;margin-top:2px}
 .stat{padding:14px 16px}

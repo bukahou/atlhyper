@@ -55,7 +55,7 @@ function Histogram({ buckets, format }: { buckets: { le: number; count: number; 
   );
 }
 
-export function DomainDetail({ domain, window, windowOptions }: { domain: DomainSLOV2; window: string; windowOptions: number[] }) {
+export function DomainDetail({ id, domain, window, windowOptions }: { id?: string; domain: DomainSLOV2; window: string; windowOptions: number[] }) {
   const { t } = useI18n();
   const can = useCan();
   const [editing, setEditing] = useState(false);
@@ -73,6 +73,7 @@ export function DomainDetail({ domain, window, windowOptions }: { domain: Domain
   return (
     <>
       <PageHeader
+        id={id}
         className="c12 subh"
         title={<span className="mono">{domain.domain}</span>}
         desc={services.length > 0 ? fill(s.through, { services: services.join("、") }) : ""}

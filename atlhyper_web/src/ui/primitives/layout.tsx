@@ -25,9 +25,9 @@ export const CardBody = ({ children, className }: { children: ReactNode; classNa
   <div className={`card-bd${className ? ` ${className}` : ""}`}>{children}</div>
 );
 
-export function PageHeader({ title, desc, actions, className }: { title: ReactNode; desc?: ReactNode; actions?: ReactNode; className?: string }) {
+export function PageHeader({ id, title, desc, actions, className }: { id?: string; title: ReactNode; desc?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <div className={`ph${className ? ` ${className}` : ""}`}>
+    <div id={id} className={`ph${className ? ` ${className}` : ""}`}>
       <div>
         <h1>{title}</h1>
         {desc && <p>{desc}</p>}
