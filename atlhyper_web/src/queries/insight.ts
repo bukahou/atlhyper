@@ -12,9 +12,12 @@ export function insightQuery(scope: InsightScope, clusterId: string, key = "", e
   // 错误页另带与列表同样的服务、类别筛（进键）
   const r: InsightRange | undefined = range ? (range.since ? { since: range.since } : { from: range.startTime, to: range.endTime }) : undefined;
   const f = filter && (filter.service || filter.class) ? filter : undefined;
-  const base = insightKeys.scope(scope, clusterId, key);
   return queryOptions({
-    queryKey: f ? ([...base, r ?? null, f] as const) : r ? ([...base, r] as const) : base,
+    queryKey: f
+      ? ([...insightKeys.scope(scope, clusterId, key), r ?? null, f] as const)
+      : r
+        ? ([...insightKeys.scope(scope, clusterId, key), r] as const)
+        : insightKeys.scope(scope, clusterId, key),
     queryFn: async ({ signal }) => (await getInsight(scope, clusterId, key || undefined, signal, undefined, r, f)).data,
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
