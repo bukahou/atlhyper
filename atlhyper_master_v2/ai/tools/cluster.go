@@ -200,7 +200,7 @@ func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (s
 		return "", fmt.Errorf("执行指令失败: %w", err)
 	}
 	if !result.Success {
-		return "", fmt.Errorf("执行失败: %s", result.Error)
+		return "", agentFailure(result)
 	}
 	out, narrowed, err := narrowForAI(req, result.Output)
 	if err != nil {
@@ -211,6 +211,21 @@ func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (s
 	}
 	inv.RecordNarrowed(narrowed)
 	return out, nil
+}
+
+// agentFailure Agent 执行失败 → 按结果的类型码归类的错误（⛔ 不比对错误文字）：
+// 查不到对象、参数不合规退回给模型改了再来（链路记 not_found / invalid_params）；超时按超时；
+// 其余（K8s 没权限、连不上、执行方拒绝、内部错误，以及旧版 Agent 不带类型码的）是工具真的出错
+func agentFailure(result *command.Result) error {
+	switch result.Code {
+	case command.CodeNotFound:
+		return fmt.Errorf("%w：%s", toolkit.ErrNotFound, result.Error)
+	case command.CodeInvalidParams:
+		return fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, result.Error)
+	case command.CodeTimeout:
+		return fmt.Errorf("Agent 执行超时: %s: %w", result.Error, context.DeadlineExceeded)
+	}
+	return fmt.Errorf("执行失败: %s", result.Error)
 }
 
 // narrowForAI 按指令的动作对 Agent 的结果再收窄一次（command 包的名单与函数）：

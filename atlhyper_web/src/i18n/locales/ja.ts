@@ -11,6 +11,7 @@ export const ja: Translations = {
     unavailable: "データソース（ClickHouse）に接続できません。しばらくしてから再試行してください",
     rejected: "Agent がこの照会の実行を拒否しました",
     forbidden: "Agent のサービスアカウントにこの操作の K8s 権限がありません",
+    notFound: "対象のオブジェクトが見つかりません（削除された可能性があります）",
     failed: "Agent での照会に失敗しました。しばらくしてから再試行してください",
   },
   roles: {

@@ -351,7 +351,7 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 // handleGetConfigMap 处理获取 ConfigMap 数据指令
 func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetConfigMapData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -359,7 +359,7 @@ func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Co
 // handleGetSecret 处理获取 Secret 数据指令
 func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetSecretData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -389,20 +389,20 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		InvolvedName  string `json:"involved_name"`
 	}
 	if err := s.parseParams(cmd.Params, &params); err != nil {
-		return "", narrowed, fmt.Errorf("invalid dynamic params: %w", err)
+		return "", narrowed, fmt.Errorf("%w: dynamic params: %v", errInvalidParams, err)
 	}
 
 	if params.Command == "" {
-		return "", narrowed, fmt.Errorf("command is required in params")
+		return "", narrowed, fmt.Errorf("%w: command is required in params", errInvalidParams)
 	}
 	if params.Kind == "" && params.Command != "get_events" {
-		return "", narrowed, fmt.Errorf("kind is required in params")
+		return "", narrowed, fmt.Errorf("%w: kind is required in params", errInvalidParams)
 	}
 
 	// 构建 API 路径
 	path, err := buildAPIPath(params.Command, params.Kind, cmd.Namespace, cmd.Name)
 	if err != nil {
-		return "", narrowed, fmt.Errorf("build API path: %w", err)
+		return "", narrowed, fmt.Errorf("%w: build API path: %v", errInvalidParams, err)
 	}
 
 	// 构建查询参数
@@ -432,9 +432,9 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		return "", narrowed, fmt.Errorf("execute dynamic query: %w", err)
 	}
 
-	// HTTP 4xx/5xx 视为错误
+	// HTTP 4xx/5xx 视为错误（按状态码归类：404 = 查不到对象）
 	if resp.StatusCode >= 400 {
-		return "", narrowed, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(resp.Body))
+		return "", narrowed, &apiStatusError{status: resp.StatusCode, body: string(resp.Body)}
 	}
 
 	out := resp.Body

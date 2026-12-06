@@ -11,6 +11,7 @@ export const zh: Translations = {
     unavailable: "暂时连不上数据源（ClickHouse），请稍后重试",
     rejected: "Agent 拒绝执行这次查询",
     forbidden: "Agent 的服务账号没有这项操作的 K8s 权限",
+    notFound: "要查的对象不存在（可能已被删除）",
     failed: "Agent 执行查询失败，请稍后重试",
   },
   roles: {

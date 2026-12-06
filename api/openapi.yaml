@@ -17768,6 +17768,7 @@ components:
       - unavailable
       - rejected
       - forbidden
+      - not_found
       - failed
     ObserveFailureResponse:
       type: object

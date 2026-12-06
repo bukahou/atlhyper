@@ -36,6 +36,8 @@ func AgentFailureStatus(code string) int {
 		return http.StatusGatewayTimeout
 	case command.CodeUnavailable:
 		return http.StatusServiceUnavailable
+	case command.CodeNotFound:
+		return http.StatusNotFound
 	default:
 		// rejected / forbidden / failed：不用 403（那是「当前用户没有权限」，界面会按登录 / 权限处理）
 		return http.StatusBadGateway
@@ -59,5 +61,6 @@ var agentFailureMessage = map[string]string{
 	command.CodeUnavailable:   "暂时连不上数据源",
 	command.CodeRejected:      "Agent 拒绝执行",
 	command.CodeForbidden:     "Agent 的服务账号没有这项操作的 K8s 权限",
+	command.CodeNotFound:      "要读的对象不存在",
 	command.CodeFailed:        "Agent 执行失败",
 }
