@@ -6594,6 +6594,13 @@ export interface components {
         };
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
+            /** @description 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组 */
+            services: {
+                namespace: string;
+                name: string;
+                /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
+                workload: string;
+            }[];
             options: {
                 metrics: {
                     key: components["schemas"]["ConditionMetric"];

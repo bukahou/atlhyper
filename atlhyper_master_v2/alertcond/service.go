@@ -54,8 +54,9 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ConditionL
 	if err != nil {
 		return nil, fmt.Errorf("读告警条件: %w", err)
 	}
-	out := &model.ConditionList{Conditions: make([]*model.AlertCondition, 0, len(rows)), Options: model.ConditionOptionsNow()}
 	views := s.newViews(ctx)
+	out := &model.ConditionList{Conditions: make([]*model.AlertCondition, 0, len(rows)), Options: model.ConditionOptionsNow(),
+		Services: serviceOptions(views.of(clusterID).snap)}
 	for _, r := range rows {
 		c, err := toModel(r)
 		if err != nil {

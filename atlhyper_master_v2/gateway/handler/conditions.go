@@ -31,7 +31,7 @@ func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.svc == nil {
-		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow()})
+		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow(), Services: []model.ConditionServiceOption{}})
 		return
 	}
 	list, err := h.svc.List(r.Context(), clusterID)

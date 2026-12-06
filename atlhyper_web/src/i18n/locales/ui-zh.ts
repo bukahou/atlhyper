@@ -298,6 +298,8 @@ export const uiZh = {
         kind: "看谁",
         namespace: "命名空间",
         serviceName: "服务名",
+        servicePickHint: "可以搜索：选项是最近一小时链路里的服务，后面是它在 K8s 里的工作负载（名字可能不同）；也可以手填",
+        serviceUnknown: "最近一小时的链路里没有 {service}：服务类条件按链路里的服务名读数，名字对不上时一直没有数据。",
         workload: "工作负载",
         workloadHint: "留空 = 命名空间里所有 Pod",
         nodeName: "节点",

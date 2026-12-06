@@ -184,6 +184,16 @@ type ConditionOptions struct {
 type ConditionList struct {
 	Conditions []*AlertCondition `json:"conditions"`
 	Options    ConditionOptions  `json:"options"`
+	// Services 新建服务类条件时「看哪个服务」的选项（这个集群最近一小时链路里的服务）；没有快照时为空数组
+	Services []ConditionServiceOption `json:"services"`
+}
+
+// ConditionServiceOption 一个服务选项：链路里的服务名（服务类条件按它读数）与它背后的工作负载
+type ConditionServiceOption struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	// Workload 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
+	Workload string `json:"workload"`
 }
 
 // ConditionOptionsNow 可选项（列表接口带上）

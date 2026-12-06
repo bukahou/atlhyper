@@ -296,6 +296,8 @@ export const uiJa: UiTranslations = {
         kind: "対象",
         namespace: "名前空間",
         serviceName: "サービス名",
+        servicePickHint: "検索できます。候補は直近 1 時間のトレースに出てきたサービスで、後ろは K8s のワークロードです（名前が違うことがあります）。手入力もできます",
+        serviceUnknown: "直近 1 時間のトレースに {service} はありません。サービスの条件はトレース上のサービス名で値を読むため、名前が合わないとずっとデータがありません。",
         workload: "ワークロード",
         workloadHint: "空 = 名前空間のすべての Pod",
         nodeName: "ノード",

@@ -11,6 +11,7 @@ export const MOCK_CONDITIONS: ConditionList = {
     { id: "cond-demo-2", clusterId: "demo", name: "数据库内存顶到上限", source: "metric", target: { kind: "pod", namespace: "data", name: "" }, metric: "pod.memory_limit_pct", op: "gt", threshold: { value: 85, unit: "percent" }, forSeconds: 600, severity: "high", enabled: true, current: { value: 97, unit: "percent", ratio: 1.14, breached: true, entity: "data/pod/inventory-db-0", matched: 4 }, incidentId: "", overlap: null, targetError: null, createdBy: "admin", createdAt: at, updatedAt: at },
     { id: "cond-demo-3", clusterId: "demo", name: "节点过热", source: "metric", target: { kind: "node", namespace: "", name: "" }, metric: "node.temperature", op: "gt", threshold: { value: 80, unit: "celsius" }, forSeconds: 300, severity: "medium", enabled: false, current: null, incidentId: "", overlap: null, targetError: null, createdBy: "admin", createdAt: at, updatedAt: at },
   ],
+  services: [{ namespace: "shop", name: "checkout", workload: "Deployment/checkout" }],
   options: {
     metrics: [
       { key: "service.error_rate", source: "metric", targetKind: "service", unit: "percent" },
