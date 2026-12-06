@@ -12050,7 +12050,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -12077,8 +12077,22 @@ components:
           description: 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空
         dimensions:
           type: array
+          description: 有两个以上取值的维度，按取值列比例
           items:
             $ref: '#/components/schemas/ErrorDimension'
+        dimensionsOnly:
+          type: array
+          description: 只有一个取值、这段时间出错的请求全在它上面的维度（不列比例，页面写成一句）
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, value]
+            properties:
+              field:
+                type: string
+                enum: [pod, version, node]
+              value:
+                type: string
         stack:
           allOf:
           - $ref: '#/components/schemas/ErrorStack'

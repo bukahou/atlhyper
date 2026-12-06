@@ -125,7 +125,7 @@ func errorDetailForModel(d *model.ErrorGroupDetail) map[string]any {
 	out := map[string]any{
 		"group": g, "quiet": d.Quiet, "from": d.From, "to": d.To,
 		"series":     map[string]any{"stepSeconds": d.StepSeconds, "counts": series},
-		"dimensions": d.Dimensions, "kills": d.Kills, "contentHidden": d.Locks.Content, "logsHidden": d.Locks.Logs,
+		"dimensions": d.Dimensions, "dimensionsOnly": d.DimensionsOnly, "kills": d.Kills, "contentHidden": d.Locks.Content, "logsHidden": d.Locks.Logs,
 	}
 	if len(d.Samples) > 0 {
 		out["samples"] = d.Samples[:min(len(d.Samples), maxErrorSamples)]

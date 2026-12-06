@@ -402,10 +402,11 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	for _, b := range res.Baseline {
 		baseline[b.ErrorGroupKey] = b.Count
 	}
+	spread, only := dimensionsOf(res.Dimensions, stat.Count)
 	out := &model.ErrorGroupDetail{
 		Group: s.item(&stat, view, baseline, res, res.From, rules, q.CanReadContent),
 		From:  stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
-		Kills: []model.ErrorKill{}, Dimensions: dimensionsOf(res.Dimensions, stat.Count),
+		Kills: []model.ErrorKill{}, Dimensions: spread, DimensionsOnly: only,
 		Samples: []model.ErrorSampleView{}, Logs: []model.ErrorLogLine{}, Episodes: []model.ErrorEpisodeView{},
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
@@ -468,13 +469,22 @@ func bucketsBetween(from, to time.Time, step int) int {
 	return int((to.Sub(from) + w - 1) / w)
 }
 
-// dimensionsOf 分布 → 占这一种这段时间次数的百分比
-func dimensionsOf(dims []apm.ErrorDimension, total int64) []model.ErrorDimension {
-	out := []model.ErrorDimension{}
+// dimensionsOf 分布 → 占这一种这段时间次数的百分比。一个维度只有一个取值、且次数等于这一种的总次数（全在它上面）时
+// 不列比例（永远是 100%，没有信息量），放进 only；其余照列（Agent 每个维度给次数最多的几个取值，只给了一个就是只有一个）
+func dimensionsOf(dims []apm.ErrorDimension, total int64) (spread []model.ErrorDimension, only []model.ErrorDimensionValue) {
+	values := map[string]int{}
 	for _, d := range dims {
-		out = append(out, model.ErrorDimension{Field: d.Field, Value: d.Value, Count: d.Count, Pct: pct(d.Count, total)})
+		values[d.Field]++
 	}
-	return out
+	spread, only = []model.ErrorDimension{}, []model.ErrorDimensionValue{}
+	for _, d := range dims {
+		if values[d.Field] == 1 && total > 0 && d.Count >= total {
+			only = append(only, model.ErrorDimensionValue{Field: d.Field, Value: d.Value})
+			continue
+		}
+		spread = append(spread, model.ErrorDimension{Field: d.Field, Value: d.Value, Count: d.Count, Pct: pct(d.Count, total)})
+	}
+	return spread, only
 }
 
 // sampleLogs 第一条样例请求前后的日志（同一个 TraceId）；查不到只是这一块空着，不让整个详情失败

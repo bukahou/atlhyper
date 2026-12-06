@@ -5661,7 +5661,14 @@ export interface components {
             rules: components["schemas"]["ErrorGroupRules"];
             /** @description 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空 */
             kills: components["schemas"]["ErrorKill"][];
+            /** @description 有两个以上取值的维度，按取值列比例 */
             dimensions: components["schemas"]["ErrorDimension"][];
+            /** @description 只有一个取值、这段时间出错的请求全在它上面的维度（不列比例，页面写成一句） */
+            dimensionsOnly: {
+                /** @enum {string} */
+                field: "pod" | "version" | "node";
+                value: string;
+            }[];
             /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
             stack: components["schemas"]["ErrorStack"] | null;
             samples: components["schemas"]["ErrorSampleView"][];

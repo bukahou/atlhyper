@@ -86,7 +86,7 @@ export const errorsJa: typeof errorsZh = {
       episodesNote: "各回のあいだは {hours} 時間以上止まっています",
     },
     chart: { title: "時間帯ごとの発生回数", killed: "同じ時間帯に強制終了されたこのサービスのコンテナ", kill: "{at} · {pod}（{reason}）", empty: "この期間には発生していません。" },
-    dims: { title: "どこで起きているか", aside: "エラーになったリクエストの共通点", fields: { pod: "Pod", version: "バージョン", node: "ノード" }, empty: "この期間、エラーになったリクエストはありません。" },
+    dims: { title: "どこで起きているか", aside: "エラーになったリクエストの共通点", fields: { pod: "Pod", version: "バージョン", node: "ノード" }, empty: "この期間、エラーになったリクエストはありません。", only: "すべて{list}で起きています。", onlyItem: "{field} {value}", onlySep: "、" },
     stack: {
       title: "発生箇所",
       aside: "エラーが起きた行から外側へ、呼び出し元を順にたどります",

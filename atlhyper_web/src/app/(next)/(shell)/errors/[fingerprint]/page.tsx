@@ -168,10 +168,14 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
       </section>
 
       <Card title={x.dims.title} aside={<span>{x.dims.aside}</span>} className="c4">
-        {d.dimensions.length === 0 ? (
+        {d.dimensions.length === 0 && d.dimensionsOnly.length === 0 ? (
           <Empty>{x.dims.empty}</Empty>
         ) : (
           <div className="card-bd">
+            {/* 只有一个取值的维度（后端分好）写成一句，不列永远 100% 的比例 */}
+            {d.dimensionsOnly.length > 0 && (
+              <p className="sm">{fill(x.dims.only, { list: d.dimensionsOnly.map((o) => fill(x.dims.onlyItem, { field: x.dims.fields[o.field] ?? o.field, value: o.value })).join(x.dims.onlySep) })}</p>
+            )}
             {d.dimensions.map((dim) => (
               <div key={`${dim.field}/${dim.value}`} className="dep">
                 <span className="mono">{`${x.dims.fields[dim.field] ?? dim.field} ${dim.value}`}</span>

@@ -223,6 +223,12 @@ type ErrorDimension struct {
 	Pct   float64 `json:"pct"`
 }
 
+// ErrorDimensionValue 出错的请求全在这一个取值上的维度（如只有一个副本时的 Pod、节点、版本）
+type ErrorDimensionValue struct {
+	Field string `json:"field"` // pod / version / node
+	Value string `json:"value"`
+}
+
 // ErrorSampleView 一条出错的请求
 type ErrorSampleView struct {
 	TraceID    string  `json:"traceId"`
@@ -272,18 +278,20 @@ type ErrorGroupDetail struct {
 	Quiet bool `json:"quiet"`
 	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
 	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
-	Regrouped   bool               `json:"regrouped"`
-	From        string             `json:"from"`
-	To          string             `json:"to"`
-	StepSeconds int                `json:"stepSeconds"`
-	Rules       ErrorGroupRules    `json:"rules"`
-	Kills       []ErrorKill        `json:"kills"`
-	Dimensions  []ErrorDimension   `json:"dimensions"`
-	Stack       *ErrorStack        `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
-	Samples     []ErrorSampleView  `json:"samples"`
-	Logs        []ErrorLogLine     `json:"logs"`
-	Episodes    []ErrorEpisodeView `json:"episodes"`
-	Locks       ErrorDetailLocks   `json:"locks"`
+	Regrouped   bool            `json:"regrouped"`
+	From        string          `json:"from"`
+	To          string          `json:"to"`
+	StepSeconds int             `json:"stepSeconds"`
+	Rules       ErrorGroupRules `json:"rules"`
+	Kills       []ErrorKill     `json:"kills"`
+	// Dimensions 有两个以上取值的维度，按取值列比例；DimensionsOnly 只有一个取值、出错的请求全在它上面的维度（页面写成一句「都出在 …」）
+	Dimensions     []ErrorDimension      `json:"dimensions"`
+	DimensionsOnly []ErrorDimensionValue `json:"dimensionsOnly"`
+	Stack          *ErrorStack           `json:"stack"` // 样例里没有堆栈或没有 traces.read 时为 null
+	Samples        []ErrorSampleView     `json:"samples"`
+	Logs           []ErrorLogLine        `json:"logs"`
+	Episodes       []ErrorEpisodeView    `json:"episodes"`
+	Locks          ErrorDetailLocks      `json:"locks"`
 	// CodeWindow 「这段代码最近的改动」查哪段时间：页面原样拿去调代码改动接口
 	CodeWindow ErrorCodeWindowRange `json:"codeWindow"`
 }
