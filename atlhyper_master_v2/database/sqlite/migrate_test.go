@@ -941,3 +941,43 @@ func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
 		t.Error("登录方式只认 password / oidc")
 	}
 }
+
+// 第 50 版：记来源之前的变更（origin 为空串）按当时就有的依据补上来源 —— 与现在列表的显示、筛选是同一套判法：
+// HPA 调的扩缩容 → hpa，定时任务起 Job → schedule，Job 跑完 → none，其余 → unknown；已有来源的不动；详情不是 JSON 的也不出错
+func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 49); err != nil {
+		t.Fatalf("迁到第 49 版: %v", err)
+	}
+	rows := []struct{ id, kind, detail, origin, want string }{
+		{"a", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"hpa"}`, "", "hpa"},
+		{"b", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"manual"}`, "", "unknown"},
+		{"c", "cronjob_started", `{"job":"x-1"}`, "", "schedule"},
+		{"d", "job_finished", `{"result":"succeeded"}`, "", "none"},
+		{"e", "rollout", `{}`, "", "unknown"},
+		{"f", "scale", `not json`, "", "unknown"},
+		{"g", "rollout", `{}`, "argocd", "argocd"},
+		{"h", "cronjob_started", `{}`, "manual", "manual"},
+	}
+	for _, r := range rows {
+		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, source, origin) VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/x/y', ?, 'k8s', ?)`, r.id, r.kind, r.detail, r.origin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for _, r := range rows {
+		if got := scalar(t, db, `SELECT origin FROM change_events WHERE id = ?`, r.id); got != r.want {
+			t.Errorf("%s（%s）的来源 %q，期望 %q", r.id, r.kind, got, r.want)
+		}
+	}
+	if n := scalar(t, db, `SELECT COUNT(*) FROM change_events WHERE origin = ''`); n != "0" {
+		t.Errorf("不该再有空的来源：%s 条", n)
+	}
+}

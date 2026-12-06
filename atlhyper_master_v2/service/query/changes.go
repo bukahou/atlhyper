@@ -168,16 +168,12 @@ func (q *ChangeQuery) commandIssuer(ctx context.Context, commandID string, names
 	return q.userName(ctx, c.UserID, names)
 }
 
-// eventOrigins 来源筛选交给变更表：认不出的包括早于记来源的记录（空串）
+// eventOrigins 来源筛选交给变更表（早于记来源的记录已由迁移 50 补上来源，表里没有空串）
 func eventOrigins(origins []string) []string {
 	if len(origins) == 0 {
 		return nil
 	}
-	out := append([]string(nil), origins...)
-	if slices.Contains(origins, changes.OriginUnknown) {
-		out = append(out, "")
-	}
-	return out
+	return append([]string(nil), origins...)
 }
 
 // wantsOrigin 来源筛选包不包括这一种（不筛 = 包括）
@@ -289,11 +285,6 @@ func eventItem(e database.ChangeEvent, withActor bool) model.ChangeItem {
 	}
 	if !json.Valid(item.Detail) {
 		item.Detail = json.RawMessage("{}")
-	}
-	if item.Origin == "" {
-		var detail map[string]any
-		_ = json.Unmarshal(item.Detail, &detail)
-		item.Origin = changes.LegacyOrigin(e.Kind, detail)
 	}
 	if withActor {
 		item.Actor = e.Actor

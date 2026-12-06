@@ -86,7 +86,9 @@ func TestMigrate_EveryVersionWithData(t *testing.T) {
 }
 
 // seedOverrides 带 CHECK 约束、又没有默认值的列：填一个合法的值（表.列 → 值）
-var seedOverrides = map[string]any{}
+var seedOverrides = map[string]any{
+	"auth_sessions.method": "password", // CHECK 只认 password / oidc，又没有默认值
+}
 
 // seedEveryTable 每张业务表插一行（外键检查关掉：只验证迁移本身），返回插了的表
 func seedEveryTable(t *testing.T, db *sql.DB) []string {

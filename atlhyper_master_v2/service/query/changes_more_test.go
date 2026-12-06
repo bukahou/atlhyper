@@ -11,10 +11,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// 每条变更带来源：快照比对记下的照记录；早于记来源的按详情补（HPA）或认不出；指令与方案都是 AtlHyper
+// 每条变更带来源：快照比对记下的照记录（早于记来源的已由迁移补上）；指令与方案都是 AtlHyper
 func TestListChanges_Origin(t *testing.T) {
 	events, commands, users := changeFixture()
-	events.rows[0].Detail = `{"replicas":{"from":3,"to":5},"scaledBy":"hpa"}` // 旧记录：没有 origin
+	events.rows[0].Origin = changes.OriginHPA
 	events.rows[1].Origin = changes.OriginArgoCD
 	got, err := NewChangeQuery(events, commands, users).ListChanges(context.Background(), model.ChangeListQuery{ClusterID: "c1", From: tq.Add(-time.Hour), To: tq.Add(time.Hour), Limit: 10})
 	if err != nil {
@@ -69,7 +69,8 @@ func TestListChanges_Offset(t *testing.T) {
 	}
 }
 
-// 按命名空间、来源筛：命名空间交给变更表与指令历史；来源不含 atlhyper 时不读指令、方案与设置；含 unknown 时把早于记来源的记录（空串）也算上
+// 按命名空间、来源筛：命名空间交给变更表与指令历史；来源不含 atlhyper 时不读指令、方案与设置；
+// 来源原样交给变更表（「认不出」只是 unknown，不再连带空串：空串的旧记录已由迁移补上来源，按 unknown 筛不会带出显示为定时任务的）
 func TestListChanges_NamespaceAndOriginFilters(t *testing.T) {
 	events, commands, users := changeFixture()
 	q := NewChangeQuery(events, commands, users)
@@ -83,7 +84,7 @@ func TestListChanges_NamespaceAndOriginFilters(t *testing.T) {
 	if commands.calls != 0 {
 		t.Error("来源不含 atlhyper 时不读指令历史")
 	}
-	if g := events.got.Origins; len(g) != 3 || g[0] != "argocd" || g[1] != "unknown" || g[2] != "" {
+	if g := events.got.Origins; len(g) != 2 || g[0] != "argocd" || g[1] != "unknown" {
 		t.Errorf("来源筛选交给变更表：%q", g)
 	}
 }
