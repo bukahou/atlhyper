@@ -137,6 +137,7 @@ export const uiZh = {
     range: "时间范围",
     ranges: { "15m": "15 分钟", "1h": "1 小时", "24h": "24 小时", "7d": "7 天" },
     rangeCustom: "自定义",
+    rangeLockedHome: "总览的各块用自己的时间窗（每块标题旁写着），不跟顶栏走；到别的页仍按这里选的范围。",
     rangeCustomValue: "{from} – {to}",
     searchOrAsk: "搜索或提问",
     notifications: "通知",

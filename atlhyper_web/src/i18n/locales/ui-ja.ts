@@ -136,6 +136,7 @@ export const uiJa: UiTranslations = {
     range: "期間",
     ranges: { "15m": "15 分", "1h": "1 時間", "24h": "24 時間", "7d": "7 日" },
     rangeCustom: "カスタム",
+    rangeLockedHome: "概要の各ブロックはそれぞれの期間（各タイトルの横に記載）で表示し、上部の期間には従いません。ほかのページではここで選んだ期間を使います。",
     rangeCustomValue: "{from} – {to}",
     searchOrAsk: "検索または質問",
     notifications: "通知",
