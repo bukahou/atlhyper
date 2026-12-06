@@ -11359,8 +11359,26 @@ components:
     ErrorGroupItem:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, operationHidden, method, call, class, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId]
+      required: [fingerprint, service, namespace, type, operation, operationHidden, method, call, class, peer, peerHidden, statusCode, sampleMessage, count, series, affectedRequests, firstSeen, lastSeen, state, known, incidentId, related]
       properties:
+        related:
+          type: array
+          description: 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [fingerprint, service, namespace, direction]
+            properties:
+              fingerprint:
+                type: string
+              service:
+                type: string
+              namespace:
+                type: string
+              direction:
+                type: string
+                enum: [downstream, upstream]
+                description: downstream 这一种是调用别人出的错，被调方自己也记了一种；upstream 这一种是收请求时出的错，调它的一方也记了一种
         fingerprint:
           type: string
         service:

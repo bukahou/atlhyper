@@ -14,6 +14,7 @@ export const errorsJa: typeof errorsZh = {
   classes: { server: "サーバー側", client: "呼び出し側の問題" },
   clientRising: "呼び出し側の問題（4xx など）が増えています：{n} 種類でこの期間に計 {count} 回、過去 {days} 日の同じ時間帯の平均の {factor} 倍以上です。インシデントは起票せず、赤くもしません。認証やルーティングに問題があるときによく起きるので、一度確認してください。",
   clientRisingShow: "呼び出し側の問題だけ見る",
+  related: { downstream: "下流の {service} でもエラー（同じ操作で、おそらく同じ失敗）", upstream: "上流の {service} が呼び出したときもエラー（同じ操作で、おそらく同じ失敗）", open: "そちらを見る" } as Record<string, string>,
   stats: {
     kinds: "エラーの種類",
     kindsUnit: "種類",

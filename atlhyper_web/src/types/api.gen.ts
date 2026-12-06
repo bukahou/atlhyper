@@ -5292,6 +5292,17 @@ export interface components {
             pct: number;
         };
         ErrorGroupItem: {
+            /** @description 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组 */
+            related: {
+                fingerprint: string;
+                service: string;
+                namespace: string;
+                /**
+                 * @description downstream 这一种是调用别人出的错，被调方自己也记了一种；upstream 这一种是收请求时出的错，调它的一方也记了一种
+                 * @enum {string}
+                 */
+                direction: "downstream" | "upstream";
+            }[];
             fingerprint: string;
             service: string;
             namespace: string;

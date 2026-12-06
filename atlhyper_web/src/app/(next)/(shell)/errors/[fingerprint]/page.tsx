@@ -110,6 +110,13 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
           </div>
         }
       />
+      {g.related.map((r) => (
+        <div key={r.fingerprint} className="owner-bar c12">
+          <Icon name="err" />
+          <span className="grow">{fill(s.related[r.direction] ?? "", { service: r.service })}</span>
+          <Btn small href={paths.error(r.fingerprint)}>{s.related.open}</Btn>
+        </div>
+      ))}
       {d.regrouped && (
         <div className="owner-bar c12">
           <Icon name="err" />

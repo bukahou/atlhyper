@@ -104,7 +104,12 @@ func TestDetail_CallGroup_KeyAndSamples(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	last := agent.calls[len(agent.calls)-1]
+	var last command.QueryTracesParams // 查单个分组的那一次（之后还有一次取上下游关联的列表查询）
+	for _, c := range agent.calls {
+		if c.Group {
+			last = c
+		}
+	}
 	if !last.Group || last.Peer != keyCallMedia.Peer || last.Operation != keyCallMedia.Operation {
 		t.Errorf("查单个分组要带上对端（从库里读回）：%+v", last)
 	}

@@ -164,6 +164,7 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	if it.Series == nil {
 		it.Series = []int64{}
 	}
+	it.Related = []model.ErrorRelation{}
 	// 被调的路径、对端（被调方的主机等）与样例信息是内容级：没有 traces.read 时置空并标明隐去
 	it.Operation, it.Peer, it.OperationHidden, it.PeerHidden = model.ErrorCallView(it.Call, canReadContent, g.Operation, g.Peer)
 	if canReadContent && len(g.Samples) > 0 {
@@ -215,8 +216,13 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	byService := map[string]int64{}
 	var errTraces, requests int64
 	seenService := map[string]bool{}
+	var related map[string][]model.ErrorRelation
+	if q.CanReadContent {
+		related = relatedOf(res.Groups)
+	}
 	for i := range res.Groups {
 		it := s.item(&res.Groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
+		it.Related = relatedFor(related, it.Fingerprint)
 		countClass(&out.Summary.ByClass, it)
 		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
 			if out.ClientRising == nil {
@@ -406,6 +412,9 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	out.Quiet = out.Group.Count == 0
 	out.Regrouped = out.Quiet && Regrouped(stored)
 	if q.CanReadContent {
+		out.Group.Related = s.relatedInWindow(ctx, q)
+	}
+	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
 				out.Stack = parseStack(sm.Stacktrace)
@@ -436,6 +445,19 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	out.CodeWindow = codeWindowFor(codeStart, s.now())
 	return out, nil
+}
+
+// relatedInWindow 详情这一种在这段时间里上下游的关联：取与列表页同一个查询（同一份缓存）；取不到时只是没有这一块
+func (s *Service) relatedInWindow(ctx context.Context, q DetailQuery) []model.ErrorRelation {
+	rules := rulesFor(q.From, q.To)
+	all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
+	}, pageCacheTTL)
+	if err != nil {
+		log.Warn("取上下游关联失败", "cluster", q.ClusterID, "err", err)
+		return []model.ErrorRelation{}
+	}
+	return relatedFor(relatedOf(all.Groups), q.Fingerprint)
 }
 
 func bucketsBetween(from, to time.Time, step int) int {

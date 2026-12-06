@@ -91,7 +91,24 @@ type ErrorGroupItem struct {
 	Known         bool          `json:"known"`
 	// IncidentID 这一回开始时同一时间段的事件；没有为空串
 	IncidentID string `json:"incidentId"`
+	// Related 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组（调用一侧的路径是内容级）
+	Related []ErrorRelation `json:"related"`
 }
+
+// ErrorRelation 同一次失败在另一侧记下的那一种
+type ErrorRelation struct {
+	Fingerprint string `json:"fingerprint"`
+	Service     string `json:"service"`
+	Namespace   string `json:"namespace"`
+	// Direction downstream：这一种是调用别人出的错，被调方自己也记了一种；upstream：这一种是收请求时出的错，调它的一方也记了一种
+	Direction string `json:"direction"`
+}
+
+// ErrorRelation.Direction 的取值
+const (
+	ErrorRelatedDownstream = "downstream"
+	ErrorRelatedUpstream   = "upstream"
+)
 
 // ErrorStateCounts 各状态的种数（筛选标签上的数）
 type ErrorStateCounts struct {
