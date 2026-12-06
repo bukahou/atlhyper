@@ -4842,6 +4842,8 @@ export interface components {
                 }[];
                 /** @description 结果交给 AI 之前出口兜底换成占位的疑似凭据处数；没换为 0 */
                 redacted: number;
+                /** @description 结果按共用名单去掉了什么；什么也没去掉为 null */
+                narrowed: components["schemas"]["AINarrowed"] | null;
             }[];
             model: string;
             tokensIn: number;
@@ -6601,6 +6603,16 @@ export interface components {
             withheld?: components["schemas"]["AIToolWithheld"];
             /** @description 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给 */
             redacted?: number;
+            narrowed?: components["schemas"]["AINarrowed"];
+        };
+        /** @description 来源 AI 的查询按共用名单去掉了什么（只计数；Agent 去掉的与 Master 再收窄的合计）。什么也没去掉时不给（调查步骤为 null） */
+        AINarrowed: {
+            /** @description 日志里名单外的属性（请求头、完整网址、SQL 语句、用户信息、堆栈等） */
+            attributes: number;
+            /** @description 资源对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字） */
+            fields: number;
+            /** @description 不带命名空间的列表里系统命名空间的行 */
+            rows: number;
         };
         /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
         AIToolWithheld: {

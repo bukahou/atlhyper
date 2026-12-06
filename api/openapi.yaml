@@ -10492,7 +10492,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [round, tool, target, summary, withheld, changes, rejections, redacted]
+            required: [round, tool, target, summary, withheld, changes, rejections, redacted, narrowed]
             properties:
               round:
                 type: integer
@@ -10543,6 +10543,11 @@ components:
               redacted:
                 type: integer
                 description: 结果交给 AI 之前出口兜底换成占位的疑似凭据处数；没换为 0
+              narrowed:
+                description: 结果按共用名单去掉了什么；什么也没去掉为 null
+                nullable: true
+                allOf:
+                - $ref: '#/components/schemas/AINarrowed'
         model:
           type: string
         tokensIn:
@@ -14103,6 +14108,23 @@ components:
         redacted:
           type: integer
           description: 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给
+        narrowed:
+          $ref: '#/components/schemas/AINarrowed'
+    AINarrowed:
+      type: object
+      additionalProperties: false
+      description: 来源 AI 的查询按共用名单去掉了什么（只计数；Agent 去掉的与 Master 再收窄的合计）。什么也没去掉时不给（调查步骤为 null）
+      required: [attributes, fields, rows]
+      properties:
+        attributes:
+          type: integer
+          description: 日志里名单外的属性（请求头、完整网址、SQL 语句、用户信息、堆栈等）
+        fields:
+          type: integer
+          description: 资源对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字）
+        rows:
+          type: integer
+          description: 不带命名空间的列表里系统命名空间的行
     AIToolWithheld:
       type: object
       additionalProperties: false

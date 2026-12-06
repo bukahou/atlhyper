@@ -309,7 +309,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 				Content: clipToolResult(result, 4000), IsError: isError, Withheld: withheld,
 			}
 			if res != nil {
-				chunk.Redacted = scrub.Total(res.Redactions)
+				chunk.Redacted, chunk.Narrowed = scrub.Total(res.Redactions), res.Narrowed.OrNil()
 			}
 			ch <- chunk
 

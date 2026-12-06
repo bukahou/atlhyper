@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/command"
 )
 
 type chainStub struct {
@@ -125,6 +126,8 @@ func TestInvestigation_Responses(t *testing.T) {
 				Replicas: &three, Image: "postgres:16", Requests: map[string]string{"cpu": "1"}, Limits: map[string]string{"memory": "1Gi"}}
 		}()}},
 		Steps: []model.InvestigationStep{{Round: 1, Tool: "get_cluster_risk", Summary: "62", Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
+			{Round: 1, Tool: "query_logs", Summary: "<REDACTED:url_userinfo>", Redacted: 1, Narrowed: &command.Narrowing{Attributes: 3, Fields: 0, Rows: 1},
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
 			{Round: 1, Tool: "query_logs", Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldExpired, Label: "logs", Permission: "logs.read", RetentionDays: 30},
 				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}},
 			{Round: 1, Tool: "query_cluster", Target: "shop/web-1", Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldCeiling, Label: "container_logs",

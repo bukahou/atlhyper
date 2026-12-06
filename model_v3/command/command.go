@@ -23,21 +23,23 @@ type Command struct {
 
 // Result 指令执行结果（Agent 上报）
 type Result struct {
-	CommandID  string        `json:"commandId"`
-	Success    bool          `json:"success"`
-	Output     string        `json:"output,omitempty"`
-	Error      string        `json:"error,omitempty"` // 原始错误：只进日志，⛔ 不返回给页面
-	Code       string        `json:"code,omitempty"`  // 失败类别（见 result_code.go）；旧版 Agent 不带
+	CommandID string `json:"commandId"`
+	Success   bool   `json:"success"`
+	Output    string `json:"output,omitempty"`
+	Error     string `json:"error,omitempty"` // 原始错误：只进日志，⛔ 不返回给页面
+	Code      string `json:"code,omitempty"`  // 失败类别（见 result_code.go）；旧版 Agent 不带
+	// Narrowed 来源 AI 的结果执行方按名单去掉了什么（aiscope.go，只计数）；没去掉、来源不是 AI、旧版 Agent 都不带
+	Narrowed   *Narrowing    `json:"narrowed,omitempty"`
 	ExecTime   time.Duration `json:"execTime,omitempty"`
 	ExecutedAt time.Time     `json:"executedAt"`
 }
 
 // Status 指令状态查询
 type Status struct {
-	CommandID  string     `json:"commandId"`
-	ClusterID  string     `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
-	Status     string     `json:"status"`
-	Result     *Result    `json:"result,omitempty"`
+	CommandID string  `json:"commandId"`
+	ClusterID string  `json:"clusterId,omitempty"` // 指令所属的集群；回报结果时据此核对
+	Status    string  `json:"status"`
+	Result    *Result `json:"result,omitempty"`
 	// Issuer 下发者（与随指令给 Agent 的 CreatedBy 同一串）；早于记下发者的历史为空串
 	Issuer     string     `json:"issuer"`
 	CreatedAt  time.Time  `json:"createdAt"`

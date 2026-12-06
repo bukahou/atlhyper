@@ -48,6 +48,9 @@ export const askJa: typeof askZh = {
   stepResult: "返ってきた内容",
   egress: {
     redacted: "認証情報らしき箇所を {n} か所伏せました",
+    attributes: "許可リスト外のログ属性を {n} 個除きました",
+    fields: "オブジェクトのフィールドを {n} 個除きました（終了メッセージ、前回 apply の設定）",
+    rows: "システム名前空間の {n} 行は渡していません",
   },
   withheld: {
     ceiling: "{what}は AI に渡しません",

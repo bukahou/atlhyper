@@ -50,7 +50,7 @@ describe("liveTurn", () => {
       { type: "text", round: 2, content: "内存不够" },
     ];
     const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
-    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null, redacted: 0 }]);
+    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null, redacted: 0, narrowed: null }]);
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
@@ -97,8 +97,10 @@ describe("出口兜底的计数", () => {
     expect(turns[0].steps.map((s) => s.redacted)).toEqual([2, 0]);
     const live = liveTurn("q", "t", [
       { type: "tool_call", round: 1, callId: "c1", tool: "query_logs" },
-      { type: "tool_result", round: 1, callId: "c1", content: "x", redacted: 1 },
+      { type: "tool_result", round: 1, callId: "c1", content: "x", redacted: 1, narrowed: { attributes: 3, fields: 0, rows: 1 } },
     ]);
     expect(live.steps[0].redacted).toBe(1);
+    expect(live.steps[0].narrowed).toEqual({ attributes: 3, fields: 0, rows: 1 });
+    expect(turns[0].steps[1].narrowed).toBeNull();
   });
 });

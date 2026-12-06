@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"sync"
+
+	"AtlHyper/model_v3/command"
 )
 
 // Invocation 一次工具调用替谁做（由 ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，
@@ -18,6 +20,7 @@ type Invocation struct {
 
 	mu         sync.Mutex
 	commandIDs []string
+	narrowed   command.Narrowing
 }
 
 type invocationKey struct{}
@@ -45,6 +48,20 @@ func (i *Invocation) CommandIDs() []string {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	return slices.Clone(i.commandIDs)
+}
+
+// RecordNarrowed 记下这次调用的结果按名单去掉了什么（经 Agent 的结果：Agent 报的与 Master 再收窄的合计）
+func (i *Invocation) RecordNarrowed(n command.Narrowing) {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	i.narrowed = i.narrowed.Add(n)
+}
+
+// Narrowed 这次调用的结果一共按名单去掉了什么
+func (i *Invocation) Narrowed() command.Narrowing {
+	i.mu.Lock()
+	defer i.mu.Unlock()
+	return i.narrowed
 }
 
 // FieldAllowed 结果里某一部分（字段级）能不能交出：调用者有这项权限，且它的档不超过通道的上限。

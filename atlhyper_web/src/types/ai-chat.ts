@@ -4,6 +4,9 @@ import type { components } from "./api.gen";
 /** 一步工具结果没给出来的原因（后端按留存、权限、保留期判定后给出；前端只按 reason / label 出文案） */
 export type ToolWithheld = components["schemas"]["AIToolWithheld"];
 
+/** 来源 AI 的查询按共用名单去掉了什么（后端给的计数，前端只显示） */
+export type ToolNarrowed = components["schemas"]["AINarrowed"];
+
 export interface Conversation {
   id: number;
   clusterId: string;
@@ -36,6 +39,8 @@ interface ToolResultRecord {
   withheld?: ToolWithheld;
   /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换时没有 */
   redacted?: number;
+  /** 结果按共用名单去掉了什么（后端给）；什么也没去掉时没有 */
+  narrowed?: ToolNarrowed;
 }
 
 export interface Message {
@@ -76,6 +81,8 @@ export interface StreamSegment {
   withheld?: ToolWithheld;
   /** tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时没有 */
   redacted?: number;
+  /** tool_result：结果按共用名单去掉了什么；什么也没去掉时没有 */
+  narrowed?: ToolNarrowed;
   notice?: StreamNotice;
   stats?: ChatStats; // done 时返回的统计信息
   /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai-error），文案前端出 */

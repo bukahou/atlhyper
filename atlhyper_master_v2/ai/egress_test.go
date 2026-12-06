@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/model_v3/command"
 )
 
 // leakyURL 一条一眼即假的带账号密码的地址
@@ -167,5 +168,63 @@ func TestPromptsScrubbedBeforeModel(t *testing.T) {
 	user = bgModel.requests[0].Messages[0].Content
 	if strings.Contains(user, "pa55-placeholder") || !strings.Contains(user, scrub.Placeholder(scrub.KindURLUserinfo)) {
 		t.Errorf("后台摘要的用户消息：%q", user)
+	}
+}
+
+// narrowingTools 一个经「Agent」的读工具：结果按名单去掉了 3 个日志属性、1 行（记在这次调用的 Invocation 上）
+func narrowingTools() *toolkit.Registry {
+	reg := toolkit.NewRegistry()
+	reg.Register(toolkit.MustDefine(toolkit.Spec[struct{}]{
+		Name: "query_logs", Description: "测试", Permission: toolkit.PermLogsRead, Sensitivity: toolkit.S1Content, Label: toolkit.LabelLogs,
+		Handler: func(ctx context.Context, _ string, _ struct{}) (string, error) {
+			inv, _ := toolkit.InvocationFrom(ctx)
+			inv.RecordNarrowed(command.Narrowing{Attributes: 3, Rows: 1})
+			return `{"logs":[{"body":"ok","droppedAttributes":3}]}`, nil
+		},
+	}))
+	return reg
+}
+
+// 按名单去掉了什么：随流、随库、随读回接口、随调查步骤给出（页面的步骤上看得到）
+func TestNarrowingCountsReachPage(t *testing.T) {
+	model := &scriptedLLM{rounds: [][]*llm.Chunk{{callWith("c1", "query_logs", `{}`), done(1, 1)}, {text("好"), done(1, 1)}}}
+	reg := narrowingTools()
+	msgs := &memMsgRepo{}
+	s := &aiServiceImpl{providerRepo: &usageProviderRepo{}, msgRepo: msgs, convRepo: memConvRepo{}, tools: reg, base: testBase(t, reg),
+		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil }}
+	chunks := runChatWith(t, s, testCaller(), []llm.Message{{Role: "user", Content: "日志"}})
+	want := command.Narrowing{Attributes: 3, Rows: 1}
+	var live *ChatChunk
+	for _, c := range chunks {
+		if c.Type == "tool_result" {
+			live = c
+		}
+	}
+	if live == nil || live.Narrowed == nil || *live.Narrowed != want {
+		t.Errorf("流：%+v", live)
+	}
+	var row *database.AIMessage
+	for _, m := range msgs.saved {
+		if m.Role == "tool" {
+			row = m
+		}
+	}
+	if row == nil || row.Narrowed != `{"attributes":3,"fields":0,"rows":1}` {
+		t.Fatalf("库：%+v", row)
+	}
+	b, _ := json.Marshal(testToMessage(row))
+	if !strings.Contains(string(b), `"narrowed":{"attributes":3,"fields":0,"rows":1}`) {
+		t.Errorf("读回：%s", b)
+	}
+
+	base := testBase(t, reg)
+	caller := toolbase.Caller{Actor: toolbase.SystemActor(2), Channel: toolbase.ChannelAnalysis, Allow: allowEverything, Via: toolbase.ViaIncident("inc-1")}
+	res, err := base.Invoke(context.Background(), caller, toolbase.Call{ClusterID: "c1", Name: "query_logs", Params: `{}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := stepRecord(llm.ToolCall{Name: "query_logs"}, res.ForModel, nil, toolOutput{Text: res.ForModel, Access: res.Access, Keep: res.Keep, Narrowed: res.Narrowed})
+	if rec.Narrowed == nil || *rec.Narrowed != want {
+		t.Errorf("调查步骤：%+v", rec)
 	}
 }

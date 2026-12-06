@@ -60,7 +60,7 @@ export function InvestigationSteps({ steps, open }: { steps: Step[]; open?: bool
                 </details>
               )
             )}
-            {st.redacted > 0 && <EgressNote redacted={st.redacted} lead=" · " />}
+            {(st.redacted > 0 || st.narrowed) && <EgressNote redacted={st.redacted} narrowed={st.narrowed} lead=" · " />}
             <Submitted st={st} />
           </li>
         ))}

@@ -137,7 +137,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions}, nil
+		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions, Narrowed: res.Narrowed}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
 		SystemPrompt: req.SystemPrompt,

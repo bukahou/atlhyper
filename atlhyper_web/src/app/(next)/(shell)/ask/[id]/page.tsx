@@ -73,7 +73,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
                     <span className="xs">{st.result}</span>
                   </details>
                 )}
-                {st.redacted > 0 && <EgressNote redacted={st.redacted} />}
+                {(st.redacted > 0 || st.narrowed) && <EgressNote redacted={st.redacted} narrowed={st.narrowed} />}
               </div>
               <em>{t.ui.ask.toolSources[st.tool] ?? ""}</em>
             </li>

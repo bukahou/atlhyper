@@ -3,6 +3,8 @@
 // 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
 package model
 
+import "AtlHyper/model_v3/command"
+
 // 调查的状态
 const (
 	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
@@ -103,6 +105,8 @@ type InvestigationStep struct {
 	Rejections []InvestigationRejection `json:"rejections"`
 	// Redacted 结果交给 AI 之前兜底换成占位的疑似凭据处数（类别只进审计与指标）；没换为 0
 	Redacted int `json:"redacted"`
+	// Narrowed 结果按共用名单去掉了什么（日志属性、对象字段、系统命名空间的行）；什么也没去掉为 null
+	Narrowed *command.Narrowing `json:"narrowed"`
 }
 
 // InvestigationSubmittedChange 交报告时一条建议里的改动

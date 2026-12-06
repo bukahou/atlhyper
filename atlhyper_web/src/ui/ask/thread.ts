@@ -2,7 +2,7 @@
  * 把对话的消息排成「一问一答」：每个用户问题后面跟着这一轮调过的工具（配上结果）与最后的回答。
  * 历史消息与正在输出的分段用同一个结构，界面只管画。纯函数，不做判断。
  */
-import type { AnswerFigure, ChatRefs, Message, StreamNotice, StreamSegment, ToolWithheld } from "@/types/ai-chat";
+import type { AnswerFigure, ChatRefs, Message, StreamNotice, StreamSegment, ToolNarrowed, ToolWithheld } from "@/types/ai-chat";
 
 export interface ThreadStep {
   callId: string;
@@ -16,6 +16,8 @@ export interface ThreadStep {
   withheld: ToolWithheld | null;
   /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换为 0 */
   redacted: number;
+  /** 结果按共用名单去掉了什么（后端给）；什么也没去掉为 null */
+  narrowed: ToolNarrowed | null;
 }
 
 export interface ThreadTurn {
@@ -49,7 +51,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
     if (!cur) continue;
     if (m.role === "assistant") {
       if (m.toolCalls && m.toolCalls.length > 0) {
-        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, target: c.target ?? "", result: null, failed: false, withheld: null, redacted: 0 });
+        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, target: c.target ?? "", result: null, failed: false, withheld: null, redacted: 0, narrowed: null });
       } else if (m.content) {
         cur.answer = m.content;
         cur.refs = m.refs ?? null;
@@ -61,6 +63,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
         step.result = step.withheld ? "" : head(m.toolResult.content);
         step.failed = m.toolResult.isError === true;
         step.redacted = m.toolResult.redacted ?? 0;
+        step.narrowed = m.toolResult.narrowed ?? null;
       }
       if (m.figure) cur.figures.push({ key: m.toolResult.callId, figure: m.figure });
     }
@@ -78,7 +81,7 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
     if (seg.type === "text") textByRound.set(round, (textByRound.get(round) ?? "") + (seg.content ?? ""));
     else if (seg.type === "tool_call") {
       roundsWithTools.add(round);
-      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", target: seg.target ?? "", result: null, failed: false, withheld: null, redacted: 0 });
+      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", target: seg.target ?? "", result: null, failed: false, withheld: null, redacted: 0, narrowed: null });
     } else if (seg.type === "refs" && seg.refs) {
       turn.refs = seg.refs;
     } else if (seg.type === "notice" && seg.notice) {
@@ -92,6 +95,7 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
         step.result = step.withheld ? "" : head(seg.content ?? "");
         step.failed = seg.isError === true;
         step.redacted = seg.redacted ?? 0;
+        step.narrowed = seg.narrowed ?? null;
       }
     }
   }

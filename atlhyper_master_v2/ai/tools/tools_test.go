@@ -24,6 +24,15 @@ func (r *recordingRunner) ExecuteCommandSync(_ context.Context, req *model.Creat
 	if r.result != nil {
 		return r.result, nil
 	}
+	// 没指定结果时按动作给 Agent 真实会给的形状（Master 要按形状再收窄一次）
+	switch {
+	case req.Action == command.ActionDynamic && (req.Params["command"] == "get" || req.Params["command"] == "describe"):
+		return &command.Result{Success: true, Output: `{"apiVersion":"v1","kind":"` + req.TargetKind + `","metadata":{"name":"` + req.TargetName + `"}}`}, nil
+	case req.Action == command.ActionQueryLogs:
+		return &command.Result{Success: true, Output: `{"logs":[],"total":0}`}, nil
+	case req.Action == command.ActionQueryTraces:
+		return &command.Result{Success: true, Output: `[]`}, nil
+	}
 	return &command.Result{Success: true, Output: "ok"}, nil
 }
 
