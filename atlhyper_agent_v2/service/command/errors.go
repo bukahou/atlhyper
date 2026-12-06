@@ -3,7 +3,9 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
+	"net/http"
 	"syscall"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -22,7 +24,12 @@ var (
 func resultCode(err error) string {
 	var dnsErr *net.DNSError
 	var netErr net.Error
+	var statusErr *apiStatusError
 	switch {
+	case errors.As(err, &statusErr):
+		return statusErr.code()
+	case apierrors.IsNotFound(err):
+		return command.CodeNotFound
 	case errors.Is(err, errClickHouseNotConfigured):
 		return command.CodeNotConfigured
 	case errors.Is(err, errInvalidParams):
@@ -42,6 +49,33 @@ func resultCode(err error) string {
 		return command.CodeUnavailable
 	case errors.As(err, &netErr) && netErr.Timeout():
 		return command.CodeTimeout
+	}
+	return command.CodeFailed
+}
+
+// apiStatusError 动态查询时 K8s API 回了 4xx / 5xx：按状态码归类
+type apiStatusError struct {
+	status int
+	body   string
+}
+
+func (e *apiStatusError) Error() string {
+	return fmt.Sprintf("API returned status %d: %s", e.status, e.body)
+}
+
+// code 按 HTTP 状态码归类（⛔ 不看正文）
+func (e *apiStatusError) code() string {
+	switch e.status {
+	case http.StatusNotFound:
+		return command.CodeNotFound
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return command.CodeInvalidParams
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return command.CodeForbidden
+	case http.StatusRequestTimeout, http.StatusGatewayTimeout:
+		return command.CodeTimeout
+	case http.StatusTooManyRequests, http.StatusServiceUnavailable:
+		return command.CodeUnavailable
 	}
 	return command.CodeFailed
 }

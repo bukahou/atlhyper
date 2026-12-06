@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/jsonschema-go/jsonschema"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/common/truncate"
@@ -59,11 +60,16 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[githubReadFileParams]{
-			Name:        "github_read_file",
-			Description: fmt.Sprintf("读取关联 GitHub 仓库里的文件（超过 %d 个字符截断；Kubernetes Secret 清单里的值会被脱敏）。分析代码或配置时用。", maxFileRunes),
-			Permission:  toolkit.PermCodeRead, // 能读哪些仓库另由仓库范围限定
-			Sensitivity: toolkit.S1Content,
-			Label:       toolkit.LabelCode,
+			Name: "github_read_file",
+			Description: fmt.Sprintf("读取关联 GitHub 仓库里的文件（超过 %d 个字符截断；Kubernetes Secret 清单里的值与疑似凭据会替换成 %s…>）。分析代码或配置时用。",
+				maxFileRunes, scrub.PlaceholderPrefix),
+			Permission: toolkit.PermCodeRead, // 能读哪些仓库另由仓库范围限定
+			// 公认的凭据类文件（按文件名）整份是凭据档：各通道的上限都拦下它；其余是代码（内容档）
+			Cases: []toolkit.AccessCase{
+				{Match: credentialFileParam("path"), Access: toolkit.Access{Permission: toolkit.PermCodeRead, Sensitivity: toolkit.S2Credential},
+					Label: toolkit.LabelCredentialFile, Instead: insteadOfCredentialFile()},
+				{Access: toolkit.Access{Permission: toolkit.PermCodeRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelCode},
+			},
 			Handler: func(ctx context.Context, _ string, p githubReadFileParams) (string, error) {
 				if err := check(ctx, p.Repo); err != nil {
 					return "", err

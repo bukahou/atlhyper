@@ -9,7 +9,9 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/model_v3/command"
 )
 
 // evidenceReminderMarker 取证提示的固定前缀（测试据此识别）
@@ -33,6 +35,9 @@ type toolOutput struct {
 	Keep   toolbase.Retention
 	// Withheld 没交给 AI（没有执行）：步骤里只记原因、哪一类、到资源页哪个对象去看
 	Withheld *toolbase.Withheld
+	// Redactions 交给 AI 之前兜底换掉的计数；Narrowed 按名单去掉了什么
+	Redactions []scrub.Count
+	Narrowed   command.Narrowing
 }
 
 // finishOutput 交报告的工具的结果：形状档、不要权限、照存
@@ -223,7 +228,7 @@ func analyzeBudgetHint(remaining int, closingNext bool, closingCount int, finish
 // stepRecord 一次调用记进调查步骤：凭据档不存摘要（只留占位），其余照存；带上权限与档，读回时按它裁
 func stepRecord(tc llm.ToolCall, result string, issues []toolkit.ParamIssue, out toolOutput) ToolCallRecord {
 	access := out.Access
-	rec := ToolCallRecord{Tool: tc.Name, Params: tc.Params, Issues: issues, Access: &access, Label: out.Label}
+	rec := ToolCallRecord{Tool: tc.Name, Params: tc.Params, Issues: issues, Access: &access, Label: out.Label, Redactions: out.Redactions, Narrowed: out.Narrowed.OrNil()}
 	if out.Withheld != nil {
 		rec.Withheld = out.Withheld
 		return rec

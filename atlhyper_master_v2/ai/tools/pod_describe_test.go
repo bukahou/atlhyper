@@ -19,6 +19,7 @@ func rawPod(t *testing.T) string {
 	started := metav1.NewTime(time.Date(2026, 12, 4, 23, 32, 10, 0, time.UTC))
 	finished := metav1.NewTime(time.Date(2026, 12, 4, 23, 31, 58, 0, time.UTC))
 	pod := corev1.Pod{
+		TypeMeta:   metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
 		ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "api-7d9f", ManagedFields: []metav1.ManagedFieldsEntry{{Manager: "kubelet"}}},
 		Spec: corev1.PodSpec{NodeName: "desk-one", Containers: []corev1.Container{
 			{Name: "app", Resources: corev1.ResourceRequirements{
@@ -75,12 +76,17 @@ func TestQueryCluster_GetKeepsRawObject(t *testing.T) {
 	runner := &recordingRunner{result: &command.Result{Success: true, Output: raw}}
 	reg := clusterRegistry(runner)
 	out, err := call(reg, allowAll, `{"action":"get","kind":"Pod","namespace":"shop","name":"api-7d9f"}`)
-	var got, want any
-	if err != nil || json.Unmarshal([]byte(out), &got) != nil || json.Unmarshal([]byte(raw), &want) != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("get Pod 给原始对象：%v", err)
+	var got any
+	var want map[string]any
+	if err != nil || json.Unmarshal([]byte(out), &got) != nil || json.Unmarshal([]byte(raw), &want) != nil {
+		t.Fatalf("get Pod：%v", err)
 	}
-	if out, err := call(reg, allowAll, `{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`); err != nil || out != raw {
-		t.Errorf("别的类型的 describe 原样返回：%v", err)
+	delete(want["metadata"].(map[string]any), "managedFields") // 只是篇幅（Agent 本来就去掉）
+	if !reflect.DeepEqual(got, any(want)) {
+		t.Errorf("get Pod 给原始对象：%s", out)
+	}
+	if described, err := call(reg, allowAll, `{"action":"describe","kind":"Deployment","namespace":"shop","name":"api"}`); err != nil || described != out {
+		t.Errorf("别的类型的 describe 与 get 相同：%v", err)
 	}
 }
 

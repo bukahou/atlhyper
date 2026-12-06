@@ -286,7 +286,10 @@ type AIMessage struct {
 	Sensitivity    string
 	AccessLabel    string
 	WithheldReason string
-	CreatedAt      time.Time
+	// Redactions 出口兜底换掉的计数（[{kind,count}] 的 JSON）；Narrowed 来源 AI 的查询按名单去掉了什么（JSON）。空串 = 没有
+	Redactions string
+	Narrowed   string
+	CreatedAt  time.Time
 }
 
 // AIProvider AI 提供商配置

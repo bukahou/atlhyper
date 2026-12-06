@@ -70,18 +70,19 @@ type aiMessageDialect struct{}
 
 func (d *aiMessageDialect) Insert(msg *database.AIMessage) (string, []any) {
 	query := `INSERT INTO ai_messages (conversation_id, role, content, tool_calls, refs,
-		view_permission, sensitivity, access_label, withheld_reason, created_at)
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		view_permission, sensitivity, access_label, withheld_reason, redactions, narrowed, created_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		msg.ConversationID, msg.Role, msg.Content, msg.ToolCalls, msg.Refs,
-		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel, msg.WithheldReason,
+		msg.ViewPermission, msg.Sensitivity, msg.AccessLabel, msg.WithheldReason, msg.Redactions, msg.Narrowed,
 		utcStamp(msg.CreatedAt),
 	}
 	return query, args
 }
 
 func (d *aiMessageDialect) SelectByConversation(convID int64) (string, []any) {
-	return `SELECT id, conversation_id, role, content, tool_calls, refs, view_permission, sensitivity, access_label, withheld_reason, created_at
+	return `SELECT id, conversation_id, role, content, tool_calls, refs, view_permission, sensitivity, access_label, withheld_reason,
+		redactions, narrowed, created_at
 		FROM ai_messages WHERE conversation_id = ? ORDER BY created_at ASC, id ASC`, []any{convID}
 }
 
@@ -110,7 +111,7 @@ func (d *aiMessageDialect) ScanRow(rows *sql.Rows) (*database.AIMessage, error) 
 	var createdAt string
 	var toolCalls sql.NullString
 	err := rows.Scan(&msg.ID, &msg.ConversationID, &msg.Role, &msg.Content, &toolCalls, &msg.Refs,
-		&msg.ViewPermission, &msg.Sensitivity, &msg.AccessLabel, &msg.WithheldReason, &createdAt)
+		&msg.ViewPermission, &msg.Sensitivity, &msg.AccessLabel, &msg.WithheldReason, &msg.Redactions, &msg.Narrowed, &createdAt)
 	if err != nil {
 		return nil, err
 	}

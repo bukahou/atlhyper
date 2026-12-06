@@ -1,12 +1,15 @@
 package toolbase
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -75,6 +78,8 @@ type AuditRecord struct {
 	Duration  time.Duration
 	CommandID string       // 这次调用经 Agent 下发的第一条指令
 	Target    *toolkit.Ref // 这次调用查的第一个对象
+	// Redactions 结果（或失败说明）交出去之前兜底换掉的计数
+	Redactions []scrub.Count
 }
 
 // auditBody 审计里记的调用说明
@@ -85,16 +90,32 @@ type auditBody struct {
 	Arguments json.RawMessage `json:"arguments,omitempty"`
 	Access    *toolkit.Access `json:"access,omitempty"`
 	Label     string          `json:"label,omitempty"`
+	// Redactions 交出去的结果与这里记的参数，兜底各换掉了几处疑似凭据（只计数）
+	Redactions []scrub.Count `json:"redactions,omitempty"`
+}
+
+// marshalAuditBody 审计里的调用说明：不转义尖括号（占位 <REDACTED:…> 在审计页上原样可读）
+func marshalAuditBody(b auditBody) string {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(b); err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(buf.String(), "\n")
 }
 
 // AuditEntry 一次工具调用的审计行：底座与 MCP 入口（入口自己判定的失败）共用这一个构造函数
 func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 	p := policyOf(c.Channel)
+	// 审计里记的参数同样过兜底（模型可能把看到的凭据抄进参数）；换过之后不是 JSON 的不记
+	params, argCounts := scrub.Text(call.Params)
 	var args json.RawMessage
-	if json.Valid([]byte(call.Params)) {
-		args = json.RawMessage(call.Params)
+	if json.Valid([]byte(params)) {
+		args = json.RawMessage(params)
 	}
-	body, _ := json.Marshal(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, Arguments: args, Access: rec.Access, Label: rec.Label})
+	body := marshalAuditBody(auditBody{Channel: c.Channel, Via: c.Via, Cluster: call.ClusterID, Arguments: args, Access: rec.Access, Label: rec.Label,
+		Redactions: scrub.Merge(rec.Redactions, argCounts)})
 	status := rec.Status
 	if status == 0 {
 		status = AuditStatus(rec.Code)
@@ -109,7 +130,7 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 		Resource:     p.audit.resource,
 		Method:       p.audit.method,
 		Path:         "tools/call/" + call.Name,
-		RequestBody:  truncate.Runes(string(body), maxAuditBodyRunes, "…"),
+		RequestBody:  truncate.Runes(body, maxAuditBodyRunes, "…"),
 		StatusCode:   status,
 		Success:      rec.Code == "",
 		ErrorMessage: rec.Code,

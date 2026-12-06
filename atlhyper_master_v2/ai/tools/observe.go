@@ -19,9 +19,10 @@ import (
 
 // 观测查询返回给模型的上限（工具说明从这里渲染，⛔ 不在提示词里另写一份）
 const (
-	maxTraces       = 10
-	maxLogs         = 20
-	maxLogBodyRunes = 200
+	maxTraces = 10
+	maxLogs   = 20
+	// maxLogBodyRunes 日志正文截到多少个字符：与按名单收窄时 exception.message 的截法同一个数
+	maxLogBodyRunes = command.AILogTextRunes
 	maxSLOServices  = 50
 	defaultSince    = "1h"
 )
@@ -94,13 +95,14 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipTraces(out), nil
+				return clipTraces(out)
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
 			Name: "query_logs",
 			Refs: func(p queryLogsParams) []toolkit.Ref { return serviceRef(p.Service) },
 			Description: fmt.Sprintf("查询 OpenTelemetry 结构化日志：全文搜索，按服务 / 级别 / TraceId 过滤，最多 %d 条，日志正文截到 %d 个字符。"+
+				"属性只留结构字段（服务、K8s 对象、代码位置、异常类型与信息、HTTP 方法 / 路由 / 状态码、RPC、数据库与消息的系统与操作名），其余不给，每条的 droppedAttributes 是去掉的个数。"+
 				"时间可以是最近一段（since），也可以是某一段（start / end，一段最长 %s，最早 %s 以前）。",
 				maxLogs, maxLogBodyRunes, spanText(maxAbsoluteSpan), spanText(absoluteRetention)),
 			Permission:  toolkit.PermLogsRead,
@@ -129,7 +131,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipLogs(out), nil
+				return clipLogs(out)
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
@@ -153,30 +155,26 @@ func observeTools(d Deps) []*toolkit.Tool {
 	}
 }
 
-// clipTraces 链路最多留 maxTraces 条
-func clipTraces(raw string) string {
+// clipTraces 链路最多留 maxTraces 条；解析不了报错（⛔ 原样交出）
+func clipTraces(raw string) (string, error) {
 	var traces []json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &traces); err != nil {
-		return raw
+		return "", fmt.Errorf("解析链路结果失败: %w", err)
 	}
 	if len(traces) > maxTraces {
 		traces = traces[:maxTraces]
 	}
-	out, err := marshal(map[string]any{"traces": traces, "showing": len(traces)})
-	if err != nil {
-		return raw
-	}
-	return out
+	return marshal(map[string]any{"traces": traces, "showing": len(traces)})
 }
 
-// clipLogs 日志最多留 maxLogs 条，正文按字符截断
-func clipLogs(raw string) string {
+// clipLogs 日志最多留 maxLogs 条，正文按字符截断；解析不了报错（⛔ 原样交出）
+func clipLogs(raw string) (string, error) {
 	var qr struct {
 		Logs  []json.RawMessage `json:"logs"`
 		Total int64             `json:"total"`
 	}
 	if err := json.Unmarshal([]byte(raw), &qr); err != nil {
-		return raw
+		return "", fmt.Errorf("解析日志结果失败: %w", err)
 	}
 	logs := make([]json.RawMessage, 0, min(len(qr.Logs), maxLogs))
 	for _, entryRaw := range qr.Logs {
@@ -185,27 +183,21 @@ func clipLogs(raw string) string {
 		}
 		var entry map[string]any
 		if err := json.Unmarshal(entryRaw, &entry); err != nil {
-			logs = append(logs, entryRaw)
-			continue
+			return "", fmt.Errorf("解析日志条目失败: %w", err)
 		}
 		if body, ok := entry["body"].(string); ok {
 			entry["body"] = truncate.Runes(body, maxLogBodyRunes, "(truncated)")
 		}
 		clipped, err := json.Marshal(entry)
 		if err != nil {
-			logs = append(logs, entryRaw)
-			continue
+			return "", err
 		}
 		logs = append(logs, clipped)
 	}
-	out, err := marshal(map[string]any{
+	return marshal(map[string]any{
 		"logs": logs, "total": qr.Total, "showing": len(logs),
 		"hint": fmt.Sprintf("共 %d 条日志，显示最近 %d 条", qr.Total, len(logs)),
 	})
-	if err != nil {
-		return raw
-	}
-	return out
 }
 
 func orDefaultString(v, def string) string {

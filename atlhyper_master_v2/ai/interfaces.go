@@ -10,8 +10,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // MaxToolCallsPerRound 对话与深度分析每轮最多执行的工具调用数（提示词从这里渲染）
@@ -94,6 +96,10 @@ type ChatChunk struct {
 	IsError bool   `json:"isError,omitempty"` // tool_result：执行失败
 	// Withheld tool_result：这一步没交给 AI（没有执行）的原因、哪一类数据、到资源页哪个对象去看；页面按它出文案
 	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
+	// Redacted tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时不给
+	Redacted int `json:"redacted,omitempty"`
+	// Narrowed tool_result：结果按共用名单去掉了什么（日志属性、对象字段、系统命名空间的行）；什么也没去掉时不给
+	Narrowed *command.Narrowing `json:"narrowed,omitempty"`
 	Notice   string             `json:"notice,omitempty"` // notice：代码（NoticeHistoryTrimmed / NoticeToolCallsCapped），文案前端出
 	// Figure figure：回答里的一张图（model.Figure 的 JSON），与同 CallID 的 tool_call 对应
 	Figure json.RawMessage `json:"figure,omitempty"`
@@ -151,6 +157,10 @@ type Message struct {
 type MessageToolResult struct {
 	llm.ToolResult
 	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
+	// Redacted 交给 AI 之前兜底换成占位的疑似凭据处数（原文过了保留期清掉后照给）；类别只进审计与指标
+	Redacted int `json:"redacted,omitempty"`
+	// Narrowed 结果按共用名单去掉了什么；什么也没去掉时不给
+	Narrowed *command.Narrowing `json:"narrowed,omitempty"`
 }
 
 // MessageToolCall 消息里的一次工具调用：模型给的调用，加上它看的对象（界面写「查了哪个对象」）
@@ -227,6 +237,10 @@ type ToolCallRecord struct {
 	Label  string          `json:"label"`
 	// Withheld 摘要没存的原因（凭据档；过了保留期由清理任务补上）
 	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
+	// Redactions 交给 AI 之前兜底换掉了几处疑似凭据（只计数）
+	Redactions []scrub.Count `json:"redactions,omitempty"`
+	// Narrowed 结果按共用名单去掉了什么（只计数）
+	Narrowed *command.Narrowing `json:"narrowed,omitempty"`
 }
 
 // ==================== Complete（单轮 LLM 调用）====================

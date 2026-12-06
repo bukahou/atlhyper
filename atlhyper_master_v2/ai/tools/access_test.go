@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/model_v3/command"
 )
 
 // 每个工具的每种用法都标了数据档（Define 不标就失败，这里再按目录核一遍），稳定键都在登记的键里
@@ -77,7 +78,7 @@ func TestQueryClusterAccessTable(t *testing.T) {
 	}
 	// 每种动作（不论资源类型）都有对应的用法；看得见工具要 workload.env.read
 	for _, action := range queryClusterActions {
-		for _, kind := range queryClusterKinds {
+		for _, kind := range command.AIReadableKinds {
 			if _, err := tool.Resolve([]byte(`{"action":"` + action + `","kind":"` + kind + `"}`)); err != nil {
 				t.Errorf("%s %s 没有用法：%v", action, kind, err)
 			}
@@ -110,8 +111,11 @@ func TestGitHubToolsNeedCodeRead(t *testing.T) {
 				t.Errorf("%s 要的权限 %q，want code.read", tool.Name(), c.Access.Permission)
 			}
 			want := toolkit.S1Content
-			if tool.Name() == "github_repos_for_service" {
+			switch {
+			case tool.Name() == "github_repos_for_service":
 				want = toolkit.S0Shape
+			case c.Label == toolkit.LabelCredentialFile: // 凭据类文件整份是凭据档
+				want = toolkit.S2Credential
 			}
 			if c.Access.Sensitivity != want {
 				t.Errorf("%s 的档 %s，want %s", tool.Name(), c.Access.Sensitivity, want)

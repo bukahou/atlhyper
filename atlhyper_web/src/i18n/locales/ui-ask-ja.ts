@@ -46,6 +46,12 @@ export const askJa: typeof askZh = {
     show_figure: "図",
   } as Record<string, string>,
   stepResult: "返ってきた内容",
+  egress: {
+    redacted: "認証情報らしき箇所を {n} か所伏せました",
+    attributes: "許可リスト外のログ属性を {n} 個除きました",
+    fields: "オブジェクトのフィールドを {n} 個除きました（終了メッセージ、前回 apply の設定）",
+    rows: "システム名前空間の {n} 行は渡していません",
+  },
   withheld: {
     ceiling: "{what}は AI に渡しません",
     viewAt: "リソースページで見る",
@@ -60,6 +66,7 @@ export const askJa: typeof askZh = {
       traces: "トレース",
       workload_object: "リソースの元のオブジェクト",
       code: "コードとコミット",
+      credential_file: "認証情報のファイル（.env、秘密鍵、tfvars など）",
     } as Record<string, string>,
   },
   createFailed: "質問を始められませんでした。しばらくしてから再試行してください",

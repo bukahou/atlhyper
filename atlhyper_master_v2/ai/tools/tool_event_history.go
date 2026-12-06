@@ -13,6 +13,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/model_v3/command"
 )
 
 const (
@@ -78,6 +79,9 @@ func eventHistoryTool(events EventLogReader) *toolkit.Tool {
 
 func eventHistory(ctx context.Context, events EventLogReader, clusterID string, p eventHistoryParams) (string, error) {
 	kind, namespace, name := p.InvolvedKind, p.Namespace, p.InvolvedName
+	if err := command.CheckAINamespace(command.SourceAI, namespace); err != nil {
+		return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
+	}
 	minutes := orDefault(p.SinceMinutes, defaultEventHistoryMinutes)
 	limit := orDefault(p.Limit, defaultEventHistoryLimit)
 	// 库中时间为 RFC3339（UTC，Z 结尾）且按字符串比较：查询下界也必须是 UTC
@@ -98,6 +102,7 @@ func eventHistory(ctx context.Context, events EventLogReader, clusterID string, 
 	}
 
 	items := make([]eventHistoryItem, 0, limit)
+	var hidden int
 	for _, ev := range rows {
 		if len(items) == limit {
 			break
@@ -107,11 +112,19 @@ func eventHistory(ctx context.Context, events EventLogReader, clusterID string, 
 			(kind != "" && ev.InvolvedKind != kind) {
 			continue
 		}
+		// 系统命名空间的行不交给 AI（与经 Agent 的查询同一份名单）
+		if command.IsAISystemNamespace(ev.InvolvedNamespace) {
+			hidden++
+			continue
+		}
 		items = append(items, eventHistoryItem{
 			Kind: ev.InvolvedKind, Namespace: ev.InvolvedNamespace, Name: ev.InvolvedName,
 			Reason: ev.Reason, Message: ev.Message, Count: ev.Count,
 			FirstSeen: ev.FirstTimestamp, LastSeen: ev.LastTimestamp,
 		})
+	}
+	if inv, ok := toolkit.InvocationFrom(ctx); ok && hidden > 0 {
+		inv.RecordNarrowed(command.Narrowing{Rows: hidden})
 	}
 	return marshal(map[string]any{
 		"source":       "atlhyper 持久化的 K8s Warning 事件（同资源同原因合并为一行，count 为自首次以来的累计次数）",

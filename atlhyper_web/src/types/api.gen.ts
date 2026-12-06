@@ -4840,6 +4840,10 @@ export interface components {
                     /** @description 为什么不行（回给模型的那句话） */
                     detail: string;
                 }[];
+                /** @description 结果交给 AI 之前出口兜底换成占位的疑似凭据处数；没换为 0 */
+                redacted: number;
+                /** @description 结果按共用名单去掉了什么；什么也没去掉为 null */
+                narrowed: components["schemas"]["AINarrowed"] | null;
             }[];
             model: string;
             tokensIn: number;
@@ -6597,6 +6601,18 @@ export interface components {
             content: string;
             isError?: boolean;
             withheld?: components["schemas"]["AIToolWithheld"];
+            /** @description 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给 */
+            redacted?: number;
+            narrowed?: components["schemas"]["AINarrowed"];
+        };
+        /** @description 来源 AI 的查询按共用名单去掉了什么（只计数；Agent 去掉的与 Master 再收窄的合计）。什么也没去掉时不给（调查步骤为 null） */
+        AINarrowed: {
+            /** @description 日志里名单外的属性（请求头、完整网址、SQL 语句、用户信息、堆栈等） */
+            attributes: number;
+            /** @description 资源对象里不交给 AI 的字段（last-applied 注解、容器终止信息的文字） */
+            fields: number;
+            /** @description 不带命名空间的列表里系统命名空间的行 */
+            rows: number;
         };
         /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
         AIToolWithheld: {
@@ -6623,7 +6639,7 @@ export interface components {
          * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
          * @enum {string}
          */
-        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code";
+        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file";
         /** @description 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址 */
         AIProviderUpdateRequest: {
             name?: string;
@@ -8189,7 +8205,7 @@ export interface components {
          * @description 观测查询（经 Agent 执行）失败的类别。界面按它出提示；Agent 的原始错误只进日志，⛔ 不返回给页面
          * @enum {string}
          */
-        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "failed";
+        ObserveFailureCode: "not_configured" | "invalid_params" | "timeout" | "unavailable" | "rejected" | "forbidden" | "not_found" | "failed";
         /** @description 观测查询失败的响应：通用说明 + 失败类别 */
         ObserveFailureResponse: {
             /** @description 通用说明（兜底；界面按 code 出提示） */

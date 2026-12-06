@@ -2,10 +2,9 @@ package tools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -16,20 +15,9 @@ import (
 	"AtlHyper/model_v3/command"
 )
 
-// query_cluster 能做的动作与能查的资源类型：允许名单，只在这里定义一份。
-// 发给模型的 schema 枚举来自这里，服务端按同一份 schema 校验 ⇒ 名单外的一律在执行前拦下。
-var (
-	queryClusterActions = []string{"get", "list", "describe", "get_logs", "get_events", "get_configmap"}
-	// 与 Agent 的资源映射一致（atlhyper_agent_v2/service/command），⛔ 不含 Secret
-	queryClusterKinds = []string{
-		"Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job", "CronJob",
-		"Service", "Endpoints", "Ingress", "NetworkPolicy", "HorizontalPodAutoscaler",
-		"ConfigMap", "PersistentVolumeClaim", "PersistentVolume", "ServiceAccount",
-		"ResourceQuota", "LimitRange", "Node", "Namespace", "Event",
-	}
-	// 系统命名空间：显式指定时拒绝
-	queryClusterDeniedNamespaces = []string{"kube-system", "kube-public", "kube-node-lease"}
-)
+// query_cluster 能做的动作：允许名单，只在这里定义一份。能查的资源类型与系统命名空间是 Master 与 Agent 共用的那一份
+// （model_v3/command/aiscope.go）。发给模型的 schema 枚举来自这里，服务端按同一份 schema 校验 ⇒ 名单外的一律在执行前拦下。
+var queryClusterActions = []string{"get", "list", "describe", "get_logs", "get_events", "get_configmap"}
 
 const (
 	defaultTailLines = 100
@@ -100,7 +88,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		},
 		Description: "经集群里的 AtlHyper Agent 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
-			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。",
+			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。" +
+			"系统命名空间（" + strings.Join(command.AISystemNamespaces, "、") + "）不在可查范围：不带命名空间的列表与事件里也没有它们的行。",
 		Permission: toolkit.PermWorkloadEnvRead,
 		Cases:      queryClusterCases,
 		ViewAt:     queryClusterViewAt,
@@ -111,13 +100,13 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		},
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["action"].Enum = anySlice(queryClusterActions)
-			s.Properties["kind"].Enum = anySlice(queryClusterKinds)
+			s.Properties["kind"].Enum = anySlice(command.AIReadableKinds)
 			s.Properties["tail_lines"].Minimum = ptr(1.0)
 			s.Properties["tail_lines"].Maximum = ptr(float64(maxTailLines))
 		},
 		Handler: func(ctx context.Context, clusterID string, p queryClusterParams) (string, error) {
-			if slices.Contains(queryClusterDeniedNamespaces, p.Namespace) {
-				return "", fmt.Errorf("命名空间 %s 是系统命名空间，AI 不允许访问", p.Namespace)
+			if err := command.CheckAINamespace(command.SourceAI, p.Namespace); err != nil {
+				return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
 			}
 			if p.Action == "describe" && p.Kind == "ConfigMap" {
 				return describeConfigMap(ctx, d, clusterID, p)
@@ -135,45 +124,13 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 				Source:          command.SourceAI,
 				Params:          params,
 			})
-			if err != nil || p.Kind != "Pod" {
-				return out, err
-			}
-			if p.Action == "describe" {
+			// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解）
+			if err == nil && p.Kind == "Pod" && p.Action == "describe" {
 				return describePod(out) // 要点里只有终止的原因与退出码
 			}
-			if p.Action == "get" {
-				return withoutTerminationMessages(out)
-			}
-			return out, nil
+			return out, err
 		},
 	})
-}
-
-// podStatusLists Pod 状态里带容器终止信息的几个列表
-var podStatusLists = []string{"containerStatuses", "initContainerStatuses", "ephemeralContainerStatuses"}
-
-// withoutTerminationMessages Pod 原始对象去掉容器终止信息里的文字（state / lastState 的 terminated.message）：
-// 容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI。
-// 原因、退出码、时间照留。解析不了时报错（⛔ 不原样交出）
-func withoutTerminationMessages(raw string) (string, error) {
-	var obj map[string]any
-	if err := json.Unmarshal([]byte(raw), &obj); err != nil {
-		return "", fmt.Errorf("解析 Pod 对象失败: %w", err)
-	}
-	status, _ := obj["status"].(map[string]any)
-	for _, list := range podStatusLists {
-		items, _ := status[list].([]any)
-		for _, item := range items {
-			cs, _ := item.(map[string]any)
-			for _, key := range []string{"state", "lastState"} {
-				st, _ := cs[key].(map[string]any)
-				if term, ok := st["terminated"].(map[string]any); ok {
-					delete(term, "message")
-				}
-			}
-		}
-	}
-	return marshal(obj)
 }
 
 // describeConfigMap ConfigMap 的现状：调页面 ConfigMap 详情的同一个查询（键、谁在用、最近一次改动；不含内容，不经 Agent）
@@ -230,6 +187,7 @@ func queryClusterCommand(p queryClusterParams) (string, map[string]any, error) {
 var ErrNoIssuer = errors.New("没有下发者，拒绝下发指令")
 
 // runCommand 下发指令并等结果；下发者取自 ctx 里的 toolkit.Invocation（由 ai/toolbase 放进去），指令编号记回它。
+// 结果按共用的名单再收窄一次（与 Agent 同一函数、幂等：旧版 Agent 没收窄的由这里兜住），去掉了什么记回 Invocation。
 // Agent 报告失败时返回错误（⛔ 不当作正常结果）
 func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (string, error) {
 	inv, ok := toolkit.InvocationFrom(ctx)
@@ -244,9 +202,61 @@ func runCommand(ctx context.Context, d Deps, req *model.CreateCommandRequest) (s
 		return "", fmt.Errorf("执行指令失败: %w", err)
 	}
 	if !result.Success {
-		return "", fmt.Errorf("执行失败: %s", result.Error)
+		return "", agentFailure(result)
 	}
-	return result.Output, nil
+	out, narrowed, err := narrowForAI(req, result.Output)
+	if err != nil {
+		return "", err
+	}
+	if result.Narrowed != nil {
+		narrowed = narrowed.Add(*result.Narrowed)
+	}
+	inv.RecordNarrowed(narrowed)
+	return out, nil
+}
+
+// agentFailure Agent 执行失败 → 按结果的类型码归类的错误（⛔ 不比对错误文字）：
+// 查不到对象、参数不合规退回给模型改了再来（链路记 not_found / invalid_params）；超时按超时；
+// 其余（K8s 没权限、连不上、执行方拒绝、内部错误，以及旧版 Agent 不带类型码的）是工具真的出错
+func agentFailure(result *command.Result) error {
+	switch result.Code {
+	case command.CodeNotFound:
+		return fmt.Errorf("%w：%s", toolkit.ErrNotFound, result.Error)
+	case command.CodeInvalidParams:
+		return fmt.Errorf("%w：%s", toolkit.ErrInvalidParams, result.Error)
+	case command.CodeTimeout:
+		return fmt.Errorf("Agent 执行超时: %s: %w", result.Error, context.DeadlineExceeded)
+	}
+	return fmt.Errorf("执行失败: %s", result.Error)
+}
+
+// narrowForAI 按指令的动作对 Agent 的结果再收窄一次（command 包的名单与函数）：
+// 动态查询 get / describe 的对象去掉不交给 AI 的字段；不带命名空间的 get_events 去掉系统命名空间的行；日志搜索按属性名单收窄。
+// list 的结果是 Agent 排好的表格（给人看的文字），不解析，只靠 Agent 那一道。收窄不了（形状不对）报错，⛔ 原样交出
+func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.Narrowing, error) {
+	var n command.Narrowing
+	var b []byte
+	var err error
+	switch req.Action {
+	case command.ActionDynamic:
+		verb, _ := req.Params["command"].(string)
+		switch {
+		case verb == "get" || verb == "describe":
+			b, n.Fields, err = command.NarrowObjectForAI([]byte(out))
+		case verb == "get_events" && req.TargetNamespace == "":
+			b, n.Rows, err = command.FilterSystemNamespaceItems([]byte(out))
+		default:
+			return out, n, nil
+		}
+	case command.ActionQueryLogs:
+		b, n.Attributes, err = command.NarrowLogResultForAI([]byte(out))
+	default:
+		return out, n, nil
+	}
+	if err != nil {
+		return "", command.Narrowing{}, fmt.Errorf("按名单收窄 Agent 的结果失败: %w", err)
+	}
+	return string(b), n, nil
 }
 
 func anySlice(values []string) []any {

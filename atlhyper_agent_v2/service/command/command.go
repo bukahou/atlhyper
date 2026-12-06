@@ -136,6 +136,8 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 
 	var err error
 	var data any
+	// narrowed 来源 AI 的结果按名单去掉了什么（只计数，随结果交给 Master）
+	var narrowed command.Narrowing
 
 	// 指令带着它所属的集群：不是发给本集群的指令不执行，回报失败让 Master 知道它没有生效。
 	// 没带集群的指令照常执行（早于本字段的 Master 不填它）
@@ -149,6 +151,15 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 
 	// 执行方自己守门：「来源 × 动作」不在允许名单里的不执行（不假设 Master 已经拦过）
 	if err = command.CheckSource(cmd.Action, cmd.Source); err != nil {
+		result.Success = false
+		result.Error = fmt.Sprintf("%v，未执行", err)
+		result.Code = command.CodeRejected
+		result.ExecTime = time.Since(start)
+		return result
+	}
+
+	// 来源 AI 不能访问系统命名空间（执行方自己核对，不假设 Master 已经拦过）
+	if err = command.CheckAINamespace(cmd.Source, cmd.Namespace); err != nil {
 		result.Success = false
 		result.Error = fmt.Sprintf("%v，未执行", err)
 		result.Code = command.CodeRejected
@@ -190,7 +201,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	case command.ActionGetSecret:
 		data, err = s.handleGetSecret(ctx, cmd)
 	case command.ActionDynamic:
-		data, err = s.handleDynamic(ctx, cmd)
+		data, narrowed, err = s.handleDynamic(ctx, cmd)
 	case command.ActionDelete:
 		err = s.handleDelete(ctx, cmd)
 	case command.ActionCordon:
@@ -202,7 +213,7 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 	case command.ActionQueryTraceDetail:
 		data, err = s.handleQueryTraceDetail(ctx, cmd)
 	case command.ActionQueryLogs:
-		data, err = s.handleQueryLogs(ctx, cmd)
+		data, narrowed, err = s.handleQueryLogs(ctx, cmd)
 	case command.ActionQueryMetrics:
 		data, err = s.handleQueryMetrics(ctx, cmd)
 	case command.ActionCaptureProfile:
@@ -221,6 +232,9 @@ func (s *commandService) Execute(ctx context.Context, cmd *command.Command) *com
 		result.Code = resultCode(err)
 	} else {
 		result.Success = true
+		if !narrowed.IsZero() {
+			result.Narrowed = &narrowed
+		}
 		if data != nil {
 			// 将返回数据转换为字符串
 			switch v := data.(type) {
@@ -337,7 +351,7 @@ func (s *commandService) handleGetLogs(ctx context.Context, cmd *command.Command
 // handleGetConfigMap 处理获取 ConfigMap 数据指令
 func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetConfigMapData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -345,7 +359,7 @@ func (s *commandService) handleGetConfigMap(ctx context.Context, cmd *command.Co
 // handleGetSecret 处理获取 Secret 数据指令
 func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Command) (map[string]string, error) {
 	if cmd.Namespace == "" || cmd.Name == "" {
-		return nil, fmt.Errorf("namespace and name are required")
+		return nil, fmt.Errorf("%w: namespace and name are required", errInvalidParams)
 	}
 	return s.genericRepo.GetSecretData(ctx, cmd.Namespace, cmd.Name)
 }
@@ -361,7 +375,12 @@ func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Comma
 //   - label_selector: 标签过滤 (list 时使用)
 //   - involved_kind: 事件关联资源类型 (get_events 时使用)
 //   - involved_name: 事件关联资源名称 (get_events 时使用)
-func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, error) {
+//
+// 动态查询只有来源 AI 能发（command.CheckSource）：结果按 command 包的名单收窄（aiscope.go）——
+// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；不带命名空间的 list / get_events 去掉系统命名空间的行。
+// 返回去掉了什么（只计数）
+func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, command.Narrowing, error) {
+	var narrowed command.Narrowing
 	var params struct {
 		Command       string `json:"command"`
 		Kind          string `json:"kind"`
@@ -370,20 +389,20 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		InvolvedName  string `json:"involved_name"`
 	}
 	if err := s.parseParams(cmd.Params, &params); err != nil {
-		return "", fmt.Errorf("invalid dynamic params: %w", err)
+		return "", narrowed, fmt.Errorf("%w: dynamic params: %v", errInvalidParams, err)
 	}
 
 	if params.Command == "" {
-		return "", fmt.Errorf("command is required in params")
+		return "", narrowed, fmt.Errorf("%w: command is required in params", errInvalidParams)
 	}
 	if params.Kind == "" && params.Command != "get_events" {
-		return "", fmt.Errorf("kind is required in params")
+		return "", narrowed, fmt.Errorf("%w: kind is required in params", errInvalidParams)
 	}
 
 	// 构建 API 路径
 	path, err := buildAPIPath(params.Command, params.Kind, cmd.Namespace, cmd.Name)
 	if err != nil {
-		return "", fmt.Errorf("build API path: %w", err)
+		return "", narrowed, fmt.Errorf("%w: build API path: %v", errInvalidParams, err)
 	}
 
 	// 构建查询参数
@@ -410,21 +429,35 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		Query: query,
 	})
 	if err != nil {
-		return "", fmt.Errorf("execute dynamic query: %w", err)
+		return "", narrowed, fmt.Errorf("execute dynamic query: %w", err)
 	}
 
-	// HTTP 4xx/5xx 视为错误
+	// HTTP 4xx/5xx 视为错误（按状态码归类：404 = 查不到对象）
 	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(resp.Body))
+		return "", narrowed, &apiStatusError{status: resp.StatusCode, body: string(resp.Body)}
 	}
 
-	// list 转为表格摘要（大幅压缩体积）：动态查询只有 AI 来源能发（见 command.CheckSource）
+	out := resp.Body
+	switch params.Command {
+	case "list", "get_events":
+		// 不带命名空间时去掉系统命名空间的行（带了命名空间的，查询本身只在那个命名空间里）
+		if cmd.Namespace == "" {
+			if out, narrowed.Rows, err = command.FilterSystemNamespaceItems(out); err != nil {
+				return "", command.Narrowing{}, fmt.Errorf("narrow dynamic list: %w", err)
+			}
+		}
+	case "get", "describe":
+		if out, narrowed.Fields, err = command.NarrowObjectForAI(out); err != nil {
+			return "", command.Narrowing{}, fmt.Errorf("narrow dynamic object: %w", err)
+		}
+	}
+
+	// list 转为表格摘要（大幅压缩体积）
 	if params.Command == "list" {
-		return summarizeList(stripManagedFields(resp.Body)), nil
+		return summarizeList(stripManagedFields(out)), narrowed, nil
 	}
-
-	// 其他情况: 保留完整 JSON（仅去 managedFields）
-	return string(stripManagedFields(resp.Body)), nil
+	// 其他情况: 保留完整 JSON（去 managedFields）
+	return string(stripManagedFields(out)), narrowed, nil
 }
 
 // handleDelete 处理通用删除指令

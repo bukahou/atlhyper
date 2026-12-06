@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 )
 
 // Channel 工具结果交给谁。上限、留存、审计按它查通道表（policy.go），⛔ 不在调用方另写
@@ -96,15 +98,19 @@ type Result struct {
 	Access    toolkit.Access  // 这次调用实际命中的权限与档
 	Label     string          // 命中的用法的稳定键
 	Keep      Retention       // 留存策略：调用方照它存，⛔ 不自己判断
+	// Redactions 出口兜底换掉了几处疑似凭据、各是哪类（只计数，⛔ 不含原文）；没换为 nil
+	Redactions []scrub.Count
+	// Narrowed 经 Agent 的结果按共用名单去掉了什么（Agent 报的与 Master 再收窄的合计；只计数）
+	Narrowed command.Narrowing
 }
 
 // Stored 交回调用方存下的样子（Keep.Store = false 时内容为空、带占位）
 func (r *Result) Stored(createdAt time.Time) Stored {
 	if !r.Keep.Store {
-		return Stored{Access: r.Access, Label: r.Label, CreatedAt: createdAt,
+		return Stored{Access: r.Access, Label: r.Label, CreatedAt: createdAt, Redactions: r.Redactions, Narrowed: r.Narrowed,
 			Withheld: &Withheld{Reason: WithheldSensitivity, Label: r.Label}}
 	}
-	return Stored{Content: r.ForModel, Figure: r.Figure, Access: r.Access, Label: r.Label, CreatedAt: createdAt}
+	return Stored{Content: r.ForModel, Figure: r.Figure, Access: r.Access, Label: r.Label, CreatedAt: createdAt, Redactions: r.Redactions, Narrowed: r.Narrowed}
 }
 
 // Base 工具底座（对外唯一入口）
@@ -165,6 +171,9 @@ type Stored struct {
 	Label     string
 	Withheld  *Withheld // 存时就没存（sensitivity）或已清（expired）
 	CreatedAt time.Time
+	// Redactions 出口兜底换掉的计数、Narrowed 按名单去掉了什么（原文清掉之后照留）
+	Redactions []scrub.Count
+	Narrowed   command.Narrowing
 }
 
 // AuditSink 写一条审计（database.AuditRepository 满足）

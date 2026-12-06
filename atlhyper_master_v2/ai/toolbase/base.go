@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"time"
 
+	"go.opentelemetry.io/otel/metric"
+
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
@@ -20,14 +23,17 @@ type Options struct {
 	ContentRetention time.Duration
 	// Now 取当前时刻（测试替换）；nil = time.Now
 	Now func() time.Time
+	// Meter 记出口遮挡计数的指标（测试替换）；nil = 全局的 OpenTelemetry（经 Master 的指标导出）
+	Meter metric.Meter
 }
 
 // toolBase Base 的实现：只持有注册表、审计出口与读回规则
 type toolBase struct {
-	reg   *toolkit.Registry
-	audit AuditSink
-	view  ViewPolicy
-	now   func() time.Time
+	reg    *toolkit.Registry
+	audit  AuditSink
+	view   ViewPolicy
+	now    func() time.Time
+	egress egressCounter
 }
 
 // NewToolBase 建工具底座。reg 在装配期注册完工具（之后只读）；audit 为 nil 时不能建（审计是固定流程的一步）
@@ -39,7 +45,8 @@ func NewToolBase(reg *toolkit.Registry, audit AuditSink, opts Options) (Base, er
 	if now == nil {
 		now = time.Now
 	}
-	return &toolBase{reg: reg, audit: audit, view: ViewPolicy{ContentRetention: opts.ContentRetention}, now: now}, nil
+	return &toolBase{reg: reg, audit: audit, view: ViewPolicy{ContentRetention: opts.ContentRetention}, now: now,
+		egress: newEgressCounter(opts.Meter)}, nil
 }
 
 // Definitions 见 Base
@@ -74,7 +81,7 @@ func (b *toolBase) offered(t *toolkit.Tool, p channelPolicy, allow toolkit.Permi
 	return false
 }
 
-// Invoke 见 Base
+// Invoke 见 Base（固定流程：① 权限 ② 敏感上限 ③ 执行 ④ 兜底遮挡 ⑤ 审计 ⑥ 留存策略）
 func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, error) {
 	started := b.now()
 	p := policyOf(c.Channel)
@@ -121,14 +128,21 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		rec.CommandID = ids[0]
 	}
 	if err != nil {
+		// ④ 兜底：失败的说明同样交给模型 / 客户端
+		err, rec.Redactions = scrubError(err)
+		b.egress.record(ctx, c.Channel, call.Name, rec.Redactions)
 		return finish(nil, err, access.Sensitivity, false)
 	}
-	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label,
+	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label, Narrowed: inv.Narrowed(),
 		Keep: retentionFor(p, access.Sensitivity, b.view.ContentRetention)}
 	// 带图的结果：图给页面，模型只拿到那一句
 	if forModel, fig, ok := toolkit.SplitFigure(out); ok {
 		res.ForModel, res.Figure = forModel, fig
 	}
+	// ④ 兜底：公认的凭据形状就地换成占位、只计数（⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
+	res.ForModel, res.Redactions = scrub.Text(res.ForModel)
+	rec.Redactions = res.Redactions
+	b.egress.record(ctx, c.Channel, call.Name, res.Redactions)
 	if c.ResultLimit > 0 && len([]rune(res.ForModel)) > c.ResultLimit {
 		res.ForModel, res.Truncated = truncate.Runes(res.ForModel, c.ResultLimit, "…(已截断)"), true
 	}

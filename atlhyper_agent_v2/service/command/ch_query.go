@@ -126,13 +126,16 @@ func (s *commandService) handleQueryTraceDetail(ctx context.Context, cmd *comman
 }
 
 // handleQueryLogs 处理日志查询指令（通过 sub_action 区分列表/直方图）
-func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Command) (any, error) {
+//
+// 来源 AI 的日志搜索按名单收窄每条的属性（command.NarrowLogEntryForAI），返回去掉的个数；页面（来源 web）原样
+func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Command) (any, command.Narrowing, error) {
+	var narrowed command.Narrowing
 	if s.logQueryRepo == nil {
-		return nil, errClickHouseNotConfigured
+		return nil, narrowed, errClickHouseNotConfigured
 	}
 	var p command.QueryLogsParams
 	if err := parseQuery(cmd, &p); err != nil {
-		return nil, err
+		return nil, narrowed, err
 	}
 	opts := repository.LogQueryOptions{
 		Query:     p.Query,
@@ -145,7 +148,8 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		EndTime:   p.EndTime,
 	}
 	if p.SubAction == command.LogsHistogram {
-		return s.logQueryRepo.QueryHistogram(ctx, opts)
+		res, err := s.logQueryRepo.QueryHistogram(ctx, opts)
+		return res, narrowed, err
 	}
 	opts.TraceId = p.TraceID
 	opts.SpanId = p.SpanID
@@ -154,7 +158,13 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		opts.Limit = 50
 	}
 	opts.Offset = p.Offset
-	return s.logQueryRepo.QueryLogs(ctx, opts)
+	res, err := s.logQueryRepo.QueryLogs(ctx, opts)
+	if err != nil || res == nil || cmd.Source != command.SourceAI {
+		return res, narrowed, err
+	}
+	ai, dropped := command.NarrowLogsForAI(res)
+	narrowed.Attributes = dropped
+	return ai, narrowed, nil
 }
 
 // handleQueryProbes 处理外部探测查询指令：只按本 Agent 的集群取（页面按集群看）

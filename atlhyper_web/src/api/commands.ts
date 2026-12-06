@@ -22,7 +22,7 @@ export interface CommandStatus {
   /** 指令所属的集群 */
   clusterId?: string;
   status: "pending" | "running" | "success" | "failed" | "timeout";
-  /** code = 失败类别（not_configured / invalid_params / timeout / unavailable / rejected / failed）；页面按它说原因，不显示 error 原文 */
+  /** code = 失败类别（not_configured / invalid_params / timeout / unavailable / rejected / forbidden / not_found / failed）；页面按它说原因，不显示 error 原文 */
   result?: { success: boolean; error?: string; code?: string; execTime?: number };
   createdAt?: string;
   startedAt?: string;

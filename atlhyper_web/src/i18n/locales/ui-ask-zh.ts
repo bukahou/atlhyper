@@ -45,6 +45,14 @@ export const askZh = {
     show_figure: "图",
   } as Record<string, string>,
   stepResult: "返回的内容",
+  // 结果交给 AI 之前出口兜底做了什么（计数由后端给）
+  egress: {
+    redacted: "遮挡了 {n} 处疑似凭据",
+    // 来源 AI 的查询按名单去掉的（名单外的不交给 AI）
+    attributes: "按名单去掉了 {n} 个日志属性",
+    fields: "去掉了 {n} 个对象字段（终止信息、上次 apply 的配置）",
+    rows: "没给系统命名空间的 {n} 行",
+  },
   // 一步的结果没给出来（原因与数据类别由后端给）
   withheld: {
     ceiling: "{what}不交给 AI",
@@ -60,6 +68,7 @@ export const askZh = {
       traces: "链路",
       workload_object: "资源的原始对象",
       code: "代码与提交",
+      credential_file: "凭据类文件（.env、私钥、tfvars 等）",
     } as Record<string, string>,
   },
   createFailed: "没能开始这次提问，请稍后重试",

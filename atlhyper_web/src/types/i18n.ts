@@ -525,6 +525,7 @@ export interface ObserveFailureTranslations {
   unavailable: string;
   rejected: string;
   forbidden: string;
+  notFound: string;
   failed: string;
 }
 
