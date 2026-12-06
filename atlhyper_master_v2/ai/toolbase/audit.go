@@ -129,7 +129,7 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 		Action:       p.audit.action,
 		Resource:     p.audit.resource,
 		Method:       p.audit.method,
-		Path:         "tools/call/" + call.Name,
+		Path:         AuditPathOf(call.Name),
 		RequestBody:  truncate.Runes(body, maxAuditBodyRunes, "…"),
 		StatusCode:   status,
 		Success:      rec.Code == "",
@@ -146,4 +146,18 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 		entry.Target = &database.AuditTarget{Kind: rec.Target.Kind, Namespace: rec.Target.Namespace, Name: rec.Target.Name}
 	}
 	return entry
+}
+
+// auditPathPrefix 工具调用在审计里记的「路径」：前缀 + 工具名（写与读都用这一处）
+const auditPathPrefix = "tools/call/"
+
+// AuditPathOf 工具调用记进审计的路径
+func AuditPathOf(tool string) string { return auditPathPrefix + tool }
+
+// ToolOfAuditPath 审计里记的路径是不是一次工具调用（AI / MCP）；是的话给出工具名
+func ToolOfAuditPath(path string) (string, bool) {
+	if !strings.HasPrefix(path, auditPathPrefix) {
+		return "", false
+	}
+	return strings.TrimPrefix(path, auditPathPrefix), true
 }

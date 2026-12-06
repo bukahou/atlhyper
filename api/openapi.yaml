@@ -7426,6 +7426,12 @@ components:
           type: string
           enum: [pending, running, success, failed, timeout]
           description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+        operation:
+          type: string
+          description: 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现
+        tool:
+          type: string
+          description: AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现
         target:
           type: object
           nullable: true

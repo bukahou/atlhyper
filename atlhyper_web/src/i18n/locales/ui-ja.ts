@@ -722,6 +722,8 @@ export const uiJa: UiTranslations = {
     fail: "失敗",
     nobody: "未ログイン",
     what: "{resource}を{action}",
+    operations: { scale: "レプリカ数を調整", restart: "再起動", image: "イメージを変更", cordon: "スケジュール停止", uncordon: "スケジュール再開", logs: "ログを読み取り", data: "読み取り" } as Record<string, string>,
+    toolCall: { ai_tool: "AI の読み取り · {tool}", mcp_tool: "MCP 呼び出し · {tool}" } as Record<string, string>,
     actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
     resources: {
       user: "ユーザー", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",

@@ -728,6 +728,9 @@ export const uiZh = {
     fail: "失败",
     nobody: "未登录",
     what: "{action}{resource}",
+    // 集群操作是哪一种（后端给 operation）；AI / MCP 的工具调用写工具名（后端给 tool）
+    operations: { scale: "调副本数", restart: "重启", image: "换镜像", cordon: "暂停调度", uncordon: "恢复调度", logs: "读日志", data: "读" } as Record<string, string>,
+    toolCall: { ai_tool: "AI 读取 · {tool}", mcp_tool: "MCP 调用 · {tool}" } as Record<string, string>,
     actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
     resources: {
       user: "用户", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",

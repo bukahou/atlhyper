@@ -3365,6 +3365,10 @@ export interface components {
              * @enum {string}
              */
             commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
+            /** @description 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现 */
+            operation?: string;
+            /** @description AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现 */
+            tool?: string;
             /** @description 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null */
             target: {
                 kind: string;

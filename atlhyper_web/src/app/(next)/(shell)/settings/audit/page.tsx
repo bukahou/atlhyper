@@ -95,6 +95,12 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
   const a = t.ui.audit;
   const now = useNow(60_000);
   const label = (map: Record<string, string>, key: string) => map[key] ?? key;
+  // 做了什么：工具调用写工具名；集群操作写具体哪一种（调副本数、重启…）；其余照「动作 + 对象种类」
+  const whatText = (log: AuditLogItem) => {
+    if (log.tool && a.toolCall[log.resource]) return fill(a.toolCall[log.resource], { tool: t.ui.ask.tools[log.tool] ?? log.tool });
+    const action = log.operation && a.operations[log.operation] ? a.operations[log.operation] : label(a.actions, log.action);
+    return fill(a.what, { action, resource: label(a.resources, log.resource) }).trim();
+  };
   return (
     <Table
       label={a.title}
@@ -114,7 +120,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
         cells: {
           time: <span className="num">{shortDateTime(log.timestamp, now)}</span>,
           who: log.username || <span className="mut2">{a.nobody}</span>,
-          what: fill(a.what, { action: label(a.actions, log.action), resource: label(a.resources, log.resource) }).trim(),
+          what: whatText(log),
           // 对象：命名空间 / 名字（类型已在「做了什么」里）；记不出来的写 —
           target: log.target ? <span className="mono">{log.target.namespace ? `${log.target.namespace} / ${log.target.name}` : log.target.name}</span> : <span className="mut2">—</span>,
           // 下发了指令的按指令的执行结果显示（请求被接受不等于执行成功）；其余按请求本身
