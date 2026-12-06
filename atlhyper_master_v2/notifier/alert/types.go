@@ -69,6 +69,10 @@ const (
 	DetailProbeError     = "probeError"     // 最近一次失败的类别（dns / connect / tls / timeout / other）或状态码
 	DetailCertDaysLeft   = "certDaysLeft"   // 证书还剩几天
 	DetailCertNotAfter   = "certNotAfter"   // 证书到期时间（RFC 3339）
+	// 事件告警的问题（标题按它写）：系统发现的是主证据的信号类型与原因码，告警条件开立 / 推进的是条件名
+	DetailProblemSignal = "problemSignal"
+	DetailProblemReason = "problemReason"
+	DetailConditionName = "conditionName"
 )
 
 // 外部探测告警的两项

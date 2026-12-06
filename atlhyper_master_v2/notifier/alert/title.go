@@ -4,7 +4,11 @@ import "AtlHyper/atlhyper_master_v2/aiops"
 
 // 送达记录的标题代码：界面按代码与参数写成各自语言的句子（Title 原文只用于发出去的消息）
 const (
-	TitleIncidentRisk     = "incident_risk"     // {type} {target}
+	TitleIncidentRisk     = "incident_risk"     // {type} {target}（说不出是什么问题时）
+	// TitleIncidentProblem {type} {target} {signal} {cause}：signal 是主证据的信号类型，cause 是原因码（可为空）
+	TitleIncidentProblem = "incident_problem"
+	// TitleIncidentCondition {type} {target} {condition}：告警条件开立 / 推进的事件，condition 是条件名
+	TitleIncidentCondition = "incident_condition"
 	TitleAgentOffline     = "agent_offline"     // {cluster}
 	TitleProbeUnreachable = "probe_unreachable" // {host}
 	TitleCertExpiring     = "cert_expiring"     // {host}
@@ -12,7 +16,7 @@ const (
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent}
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -21,7 +25,16 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		if a.Details[DetailProbeCheck] != "" { // 自带检测（外部探测）开立的事件：按域名写
 			return probeTitle(a)
 		}
-		return TitleIncidentRisk, incidentTitleParams(a.Labels[LabelSubject])
+		params := incidentTitleParams(a.Labels[LabelSubject])
+		switch {
+		case a.Details[DetailConditionName] != "":
+			params["condition"] = a.Details[DetailConditionName]
+			return TitleIncidentCondition, params
+		case a.Details[DetailProblemSignal] != "":
+			params["signal"], params["cause"] = a.Details[DetailProblemSignal], a.Details[DetailProblemReason]
+			return TitleIncidentProblem, params
+		}
+		return TitleIncidentRisk, params
 	case SourceHeartbeat:
 		return TitleAgentOffline, map[string]string{"cluster": a.ClusterID}
 	case SourceProbe:
@@ -61,4 +74,20 @@ func UpgradeTitleParams(code string, params map[string]string) map[string]string
 		return incidentTitleParams(params["subject"])
 	}
 	return params
+}
+
+// NoticeTitleParams 说明在发送记录里的标题参数：事件告警的参数，方案的说明另带改动类型与改的对象
+// （同一起事件几份方案的结果才分得开）。不改传入的参数
+func NoticeTitleParams(base map[string]string, n Notice) map[string]string {
+	out := make(map[string]string, len(base)+2)
+	for k, v := range base {
+		out[k] = v
+	}
+	if change := n.Detail(NoticeDetailPlanChange); change != "" {
+		out["planChange"] = change
+	}
+	if target := n.Detail(NoticeDetailPlanTarget); target != "" {
+		out["planTarget"] = incidentTitleParams(target)["target"]
+	}
+	return out
 }

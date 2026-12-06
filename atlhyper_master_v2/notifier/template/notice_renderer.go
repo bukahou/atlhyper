@@ -63,7 +63,7 @@ func (r *AlertRenderer) RenderNotice(receiverType string, n *alert.Notice, now t
 
 // NoticeSentence 一条说明的一句话（由结构化字段写成，⛔ 不从别的文字里取）
 func NoticeSentence(n *alert.Notice) string {
-	actor, plan := n.Detail(alert.NoticeDetailActor), n.Detail(alert.NoticeDetailPlanTitle)
+	actor, plan := n.Detail(alert.NoticeDetailActor), planRef(n)
 	switch n.Kind {
 	case aiops.ActivityClaimed:
 		return actor + " 认领了这起事件"
@@ -73,41 +73,50 @@ func NoticeSentence(n *alert.Notice) string {
 		return actor + " 放手了，这起事件现在没人处理"
 	case aiops.ActivityPlanAuto:
 		if n.Detail(alert.NoticeDetailPlanChange) == model.ChangeCaptureProfile {
-			return fmt.Sprintf("AtlHyper 按白名单自己执行了方案「%s」（只读，不改任何东西）", plan)
+			return fmt.Sprintf("AtlHyper 按白名单自己执行了方案%s（只读，不改任何东西）", plan)
 		}
-		return fmt.Sprintf("AtlHyper 按白名单自己执行了方案「%s」，观察期满后判断是否达标", plan)
+		return fmt.Sprintf("AtlHyper 按白名单自己执行了方案%s，观察期满后判断是否达标", plan)
 	case aiops.ActivityPlanSucceeded:
 		if n.Detail(alert.NoticeDetailPlanCode) == model.PlanCodeProfileCaptured {
-			return fmt.Sprintf("方案「%s」抓到了剖析，结果挂在事件里", plan)
+			return fmt.Sprintf("方案%s抓到了剖析，结果挂在事件里", plan)
 		}
-		return fmt.Sprintf("方案「%s」观察期满，已达标", plan)
+		return fmt.Sprintf("方案%s观察期满，已达标", plan)
 	case aiops.ActivityPlanFailed:
 		switch n.Detail(alert.NoticeDetailPlanCode) {
 		case model.PlanCodeProfileUnreached:
-			return fmt.Sprintf("方案「%s」没抓到剖析：连不上剖析端口或超时", plan)
+			return fmt.Sprintf("方案%s没抓到剖析：连不上剖析端口或超时", plan)
 		case model.PlanCodeNoProfileTarget:
-			return fmt.Sprintf("方案「%s」没抓到剖析：这个服务已经没有能抓的 Pod", plan)
+			return fmt.Sprintf("方案%s没抓到剖析：这个服务已经没有能抓的 Pod", plan)
 		case model.PlanCodeCommandFailed:
-			return fmt.Sprintf("方案「%s」下发失败", plan)
+			return fmt.Sprintf("方案%s下发失败", plan)
 		case model.PlanCodeNotDelivered:
-			return fmt.Sprintf("方案「%s」的指令没被 Agent 及时取走，已撤回，集群没有改动", plan)
+			return fmt.Sprintf("方案%s的指令没被 Agent 及时取走，已撤回，集群没有改动", plan)
 		case model.PlanCodeChangedElsewhere:
-			return fmt.Sprintf("方案「%s」没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
+			return fmt.Sprintf("方案%s没达标，但对象在观察期内被别处改过，没有自动改回，需要人看", plan)
 		case model.PlanCodeNoData:
-			return fmt.Sprintf("方案「%s」观察期满后一直读不到集群快照，没法判断，没有改回，需要人看", plan)
+			return fmt.Sprintf("方案%s观察期满后一直读不到集群快照，没法判断，没有改回，需要人看", plan)
 		case model.PlanCodeTargetMissing:
-			return fmt.Sprintf("方案「%s」要改的对象已经不在了", plan)
+			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
 		case model.PlanCodeTooFewRequests:
-			return fmt.Sprintf("方案「%s」观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
+			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
 		}
-		return fmt.Sprintf("方案「%s」观察期满没达标，这次改动改不回去，需要人看", plan)
+		return fmt.Sprintf("方案%s观察期满没达标，这次改动改不回去，需要人看", plan)
 	case aiops.ActivityPlanRolledBack:
-		return fmt.Sprintf("方案「%s」观察期满没达标，已改回原值", plan)
+		return fmt.Sprintf("方案%s观察期满没达标，已改回原值", plan)
 	case aiops.ActivityPlanRollbackFailed:
-		return fmt.Sprintf("方案「%s」没达标，改回去也失败了，需要人处理", plan)
+		return fmt.Sprintf("方案%s没达标，改回去也失败了，需要人处理", plan)
 	default:
 		return string(n.Kind)
 	}
+}
+
+// planRef 说明里提到方案的写法：「标题」，知道改动类型时再带上（同一起事件几份方案的结果才分得开）
+func planRef(n *alert.Notice) string {
+	ref := "「" + n.Detail(alert.NoticeDetailPlanTitle) + "」"
+	if change := n.Detail(alert.NoticeDetailPlanChange); change != "" {
+		ref += "（" + model.PlanChangeLabel(change) + "）"
+	}
+	return ref
 }
 
 // NoticeKindText 说明种类的中文说法

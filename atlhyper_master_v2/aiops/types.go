@@ -446,7 +446,15 @@ type IncidentTransition struct {
 	Condition *ConditionTrigger
 	// Detector 自带检测（从外面打不开、证书快到期）开立 / 推进的事件：哪一项、哪个域名、现在的值；其余为 nil
 	Detector *DetectorTrigger
-	At       time.Time
+	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
+	Problem *IncidentProblem
+	At      time.Time
+}
+
+// IncidentProblem 一个问题：证据信号类型（Signal*）+ 原因码（容器异常是 K8s 原因，工作负载不可用是百分比，Job 失败是失败原因；可为空）
+type IncidentProblem struct {
+	Signal string
+	Reason string
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）

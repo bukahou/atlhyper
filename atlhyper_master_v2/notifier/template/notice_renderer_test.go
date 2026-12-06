@@ -86,3 +86,15 @@ func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
 		}
 	}
 }
+
+// 同一起事件几份方案的结果：标题那句带上改动类型，分得开
+func TestNoticeSentenceNamesPlanChange(t *testing.T) {
+	n := &alert.Notice{Kind: aiops.ActivityPlanSucceeded, Details: map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanChange: model.ChangeSetResources}}
+	if got := NoticeSentence(n); got != "方案「调大内存」（改 CPU / 内存）观察期满，已达标" {
+		t.Errorf("达标: %s", got)
+	}
+	n.Details[alert.NoticeDetailPlanChange] = model.ChangeScale
+	if got := NoticeSentence(n); got != "方案「调大内存」（调副本数）观察期满，已达标" {
+		t.Errorf("调副本数: %s", got)
+	}
+}

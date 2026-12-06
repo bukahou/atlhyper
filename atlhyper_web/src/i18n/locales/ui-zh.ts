@@ -375,11 +375,15 @@ export const uiZh = {
     // 发送记录的标题（按后端给的代码与参数；改版前的旧记录照原文）
     titles: {
       incident_risk: "{type} {target} 风险异常",
+      incident_problem: "{type} {target} {problem}",
+      incident_condition: "{type} {target} 告警条件「{condition}」过线",
       agent_offline: "Agent 离线（{cluster}）",
       probe_unreachable: "{host} 从外面打不开",
       cert_expiring: "{host} 的证书快到期",
       k8s_event: "{kind} {resource} {reason}",
     } as Record<string, string>,
+    // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
+    titlePlanSuffix: " · 方案（{change} · {target}）",
     // 发送失败的类别（按 errorKind）；原文点开才看
     errorKinds: {
       "": "",
