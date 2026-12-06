@@ -143,3 +143,18 @@ func TestEventHistoryHidesSystemNamespaces(t *testing.T) {
 		t.Error("显式指定系统命名空间应拒绝")
 	}
 }
+
+// 说明里写明系统命名空间不在可查范围（从共用名单渲染）、日志属性只留结构字段与 droppedAttributes 的意思
+func TestDescriptionsNameScope(t *testing.T) {
+	desc := queryClusterTool(Deps{}).Description()
+	for _, ns := range command.AISystemNamespaces {
+		if !strings.Contains(desc, ns) {
+			t.Errorf("query_cluster 的说明里没有 %s", ns)
+		}
+	}
+	for _, tool := range observeTools(Deps{}) {
+		if tool.Name() == "query_logs" && !strings.Contains(tool.Description(), "droppedAttributes") {
+			t.Errorf("query_logs 的说明没讲 droppedAttributes：%s", tool.Description())
+		}
+	}
+}

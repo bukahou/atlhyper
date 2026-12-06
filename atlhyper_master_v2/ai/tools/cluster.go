@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -87,7 +88,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		},
 		Description: "经集群里的 AtlHyper Agent 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
-			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。",
+			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。" +
+			"系统命名空间（" + strings.Join(command.AISystemNamespaces, "、") + "）不在可查范围：不带命名空间的列表与事件里也没有它们的行。",
 		Permission: toolkit.PermWorkloadEnvRead,
 		Cases:      queryClusterCases,
 		ViewAt:     queryClusterViewAt,
