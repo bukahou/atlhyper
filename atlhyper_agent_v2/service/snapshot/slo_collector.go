@@ -32,12 +32,17 @@ type sloWindowConfig struct {
 // 前四个是燃烧率窗口（Google SRE：1h>14.4× 呼叫 / 6h>6× 工单 / 24h>3× 关注 / 3d>1× 观察），
 // 7d 是页面上能选的最长查看范围（受 ClickHouse TTL 限制）。
 // 缓存 TTL 按窗口长度递增：短窗口要及时，长窗口没必要频繁重算。
+// 长度与格宽取共享的窗口定义（Master 按同一份格宽画按时间的分布）。
 var sloWindowConfigs = []sloWindowConfig{
-	{"1h", time.Hour, 5 * time.Minute, time.Minute},
-	{"6h", 6 * time.Hour, 30 * time.Minute, 5 * time.Minute},
-	{"24h", 24 * time.Hour, time.Hour, 10 * time.Minute},
-	{"3d", 3 * 24 * time.Hour, 3 * time.Hour, 30 * time.Minute},
-	{"7d", 7 * 24 * time.Hour, 6 * time.Hour, time.Hour},
+	sloWindow("1h", time.Minute),
+	sloWindow("6h", 5*time.Minute),
+	sloWindow("24h", 10*time.Minute),
+	sloWindow("3d", 30*time.Minute),
+	sloWindow("7d", time.Hour),
+}
+
+func sloWindow(key string, cacheTTL time.Duration) sloWindowConfig {
+	return sloWindowConfig{key: key, since: slo.WindowDuration(key), bucket: slo.WindowBucket(key), cacheTTL: cacheTTL}
 }
 
 // collectSLOWindows 采集多窗口 SLO 数据

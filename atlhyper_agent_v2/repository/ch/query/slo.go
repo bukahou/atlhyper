@@ -87,6 +87,11 @@ func isErrorStatusClass(class string) bool {
 	return class == "5"
 }
 
+// isClientErrorStatusClass 4xx：调用方的问题，不算违约，按时间的分布里单独画
+func isClientErrorStatusClass(class string) bool {
+	return class == "4"
+}
+
 // buildIngressCountQuery 构造请求计数查询。
 //
 // 三层：
@@ -150,6 +155,9 @@ func buildIngressLatencyQuery(timeFilter string) string {
 }
 
 // buildIngressHistoryQuery 构造按时间桶聚合的历史查询。
+//
+// 前一个样本按整条计数器序列取（分区不带格）：相邻两个样本之间的增量记在后一个样本所在的格，
+// 跨格的那一段也算进去 —— 各格相加等于整个窗口的计数（buildIngressCountQuery），按格分区会丢掉每格开头的那一段。
 func buildIngressHistoryQuery(timeFilter string, bucketSec int64) string {
 	return fmt.Sprintf(`
 		SELECT ts, ns, svc, class, sum(inst_delta) AS delta
@@ -165,8 +173,7 @@ func buildIngressHistoryQuery(timeFilter string, bucketSec int64) string {
 		               Value, TimeUnix,
 		               lagInFrame(Value, 1, Value) OVER
 		                   (PARTITION BY ResourceAttributes['%s'], Attributes['%s'],
-		                                 Attributes['%s'], Attributes['%s'],
-		                                 toStartOfInterval(TimeUnix, INTERVAL %d SECOND)
+		                                 Attributes['%s'], Attributes['%s']
 		                    ORDER BY TimeUnix) AS prevValue
 		        FROM otel_metrics_sum
 		        WHERE MetricName = '%s'
@@ -179,7 +186,7 @@ func buildIngressHistoryQuery(timeFilter string, bucketSec int64) string {
 		ORDER BY ts
 	`, bucketSec,
 		labelInstance, labelNamespace, labelService, labelStatusClass,
-		labelInstance, labelNamespace, labelService, labelStatusClass, bucketSec,
+		labelInstance, labelNamespace, labelService, labelStatusClass,
 		metricIngressRequestTotal, timeFilter)
 }
 
@@ -461,11 +468,7 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		ts  time.Time
 		svc string
 	}
-	type bucketData struct {
-		totalReqs   int64
-		totalErrors int64
-	}
-	dataMap := make(map[bucketKey]*bucketData)
+	dataMap := make(map[bucketKey]*historyCounts)
 
 	for rows.Next() {
 		var ts time.Time
@@ -482,17 +485,10 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 		key := bucketKey{ts: ts, svc: svcKey}
 		d, ok := dataMap[key]
 		if !ok {
-			d = &bucketData{}
+			d = &historyCounts{}
 			dataMap[key] = d
 		}
-		cnt := int64(delta)
-		if cnt <= 0 {
-			continue
-		}
-		d.totalReqs += cnt
-		if isErrorStatusClass(class) {
-			d.totalErrors += cnt
-		}
+		d.add(class, int64(delta))
 	}
 
 	// ── 延迟时序：按 {svc, ts, code, method} 分组，计算 delta 桶 ──
@@ -545,19 +541,12 @@ func (r *sloRepository) GetIngressSLOHistory(ctx context.Context, since, bucket 
 	}
 
 	// ── 组装结果 ──
-	bucketDuration := float64(bucketSec)
 	var result []slo.SLOHistoryPoint
 	for key, d := range dataMap {
-		point := slo.SLOHistoryPoint{
-			Timestamp:     key.ts,
-			ServiceKey:    key.svc,
-			TotalRequests: d.totalReqs,
-			RPS:           roundRPS(float64(d.totalReqs) / bucketDuration),
+		if d.total <= 0 {
+			continue
 		}
-		if d.totalReqs > 0 {
-			point.Availability = roundTo(float64(d.totalReqs-d.totalErrors)/float64(d.totalReqs)*100, 2)
-			point.ErrorRate = roundTo(float64(d.totalErrors)/float64(d.totalReqs)*100, 2)
-		}
+		point := d.point(key.ts, key.svc, bucketSec)
 		if hist, ok := latencyByBucket[key]; ok {
 			// 契约桶已是毫秒，不再 ×1000（同 histToLatency）；桶带上，扣探测后重算用
 			_, _, p95, p99, buckets := histToLatency(hist)

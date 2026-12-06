@@ -101,6 +101,10 @@ type SLOHistoryPoint struct {
 	P95Ms         float64   `json:"p95Ms"`
 	P99Ms         float64   `json:"p99Ms"`
 	TotalRequests int64     `json:"totalRequests"`
+	// TotalErrors 这一段的 5xx 个数（算进错误，同 IngressSLO.TotalErrors）；ClientErrors 4xx 个数（调用方的问题，不算错误）。
+	// 都是确切的个数，扣过探测；ErrorRate 是它四舍五入后的百分数，按时间画个数时用这两个
+	TotalErrors  int64 `json:"totalErrors,omitempty"`
+	ClientErrors int64 `json:"clientErrors,omitempty"`
 	// LatencyBuckets 这一段的延迟桶：Agent 组装时用（扣掉探测后重算 P95 / P99），不上报
 	LatencyBuckets []LatencyBucket `json:"-"`
 }

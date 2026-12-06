@@ -3,6 +3,7 @@ package slo
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestCheckWindow(t *testing.T) {
@@ -32,5 +33,21 @@ func TestTargetWindow(t *testing.T) {
 		if got, ok := TargetWindow(days); ok {
 			t.Errorf("%d 天没有对应的一档，却给了 %q", days, got)
 		}
+	}
+}
+
+// 每一档的格宽（Agent 采集与 Master 画按时间的分布用同一份）；不认识的窗口为 0
+func TestWindowBucket(t *testing.T) {
+	want := map[string]time.Duration{"1h": 5 * time.Minute, "6h": 30 * time.Minute, "24h": time.Hour, "3d": 3 * time.Hour, "7d": 6 * time.Hour}
+	for _, w := range Windows {
+		if got := WindowBucket(w); got != want[w] {
+			t.Errorf("%s 的格宽 %v，want %v", w, got, want[w])
+		}
+		if WindowDuration(w)%WindowBucket(w) != 0 {
+			t.Errorf("%s 不是整数格", w)
+		}
+	}
+	if got := WindowBucket("2d"); got != 0 {
+		t.Errorf("不认识的窗口给了格宽 %v", got)
 	}
 }
