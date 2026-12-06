@@ -36,11 +36,29 @@ const ChatRefPoints = 30
 const (
 	ChatActionReviewPlan = "review_plan" // target = 事件编号：这起事件有等批准的方案
 	ChatActionViewChain  = "view_chain"  // target = 事件编号
-	ChatActionScale      = "scale"       // target = namespace/name 的 Deployment
+	// ChatActionScale target = namespace/name 的 Deployment。不再新给（查过一个 Deployment 看不出问题与副本有关），
+	// 存下的旧回答里还有，照样显示
+	ChatActionScale = "scale"
 )
+
+// ChatAction 「你还可以」的一个按钮
+type ChatAction struct {
+	Code   string           `json:"code"`
+	Target ChatActionTarget `json:"target"`
+}
+
+// ChatActionTarget 按钮指向的对象
+type ChatActionTarget struct {
+	Kind string `json:"kind"`
+	Ref  string `json:"ref"` // 事件编号；Deployment 为 namespace/name
+	// Name 按钮上写的对象名，分得出是哪一个：事件为主体（"ns/name"，集群级对象只有名字）；旧回答里没有为空串
+	Name string `json:"name"`
+	// At 事件开始的时刻（RFC 3339，UTC）：同一个主体出过几起事件时靠它分；其余为空串
+	At string `json:"at"`
+}
 
 // ChatRefs 一次回答的引用与按钮
 type ChatRefs struct {
-	Refs    []ChatRef       `json:"refs"`
-	Actions []InsightAction `json:"actions"`
+	Refs    []ChatRef    `json:"refs"`
+	Actions []ChatAction `json:"actions"`
 }

@@ -46,8 +46,8 @@ func refsSnapshot() *cluster.ClusterSnapshot {
 
 func TestResolveRefs(t *testing.T) {
 	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{
-		"inc-1": {Incident: aiops.Incident{ID: "inc-1", State: "incident", Severity: "critical"}},
-		"inc-2": {Incident: aiops.Incident{ID: "inc-2", State: "recovery", Severity: "high"}},
+		"inc-1": {Incident: aiops.Incident{ID: "inc-1", State: "incident", Severity: "critical", SubjectNamespace: "shop", SubjectName: "checkout", StartedAt: time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)}},
+		"inc-2": {Incident: aiops.Incident{ID: "inc-2", State: "recovery", Severity: "high", SubjectName: "worker-1", StartedAt: time.Date(2026, 12, 1, 4, 30, 0, 0, time.UTC)}},
 	}, fakePlans{plans: map[string][]*model.ActionPlan{"inc-1": {{ID: "p1", Status: model.PlanProposed}}, "inc-2": {{ID: "p2", Status: "succeeded"}}}}, nil)
 	all := func(string) bool { return true }
 	refs := []toolkit.Ref{
@@ -87,13 +87,40 @@ func TestResolveRefs(t *testing.T) {
 	for _, a := range got.Actions {
 		codes = append(codes, a.Code+":"+a.Target.Ref)
 	}
-	want := []string{"scale:shop/checkout", "review_plan:inc-1", "view_chain:inc-2"}
+	// 查过的 Deployment 不再配「调副本数」：引用只说明查过它，看不出问题与副本有关
+	want := []string{"review_plan:inc-1", "view_chain:inc-2"}
 	if len(codes) != len(want) {
 		t.Fatalf("按钮：%v", codes)
 	}
 	for i := range want {
 		if codes[i] != want[i] {
 			t.Errorf("按钮 %d：%s，期望 %s", i, codes[i], want[i])
+		}
+	}
+}
+
+// 按钮写得出是哪一个：事件带主体与开始时刻（同一个主体出过几起时靠时刻分）
+func TestResolveRefs_ActionsNameTheIncident(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	r := NewRefResolver(fakeSnaps{refsSnapshot()}, fakeIncidentDetails{
+		"inc-1": {Incident: aiops.Incident{ID: "inc-1", SubjectNamespace: "shop", SubjectName: "checkout", StartedAt: at}},
+		"inc-2": {Incident: aiops.Incident{ID: "inc-2", SubjectNamespace: "shop", SubjectName: "checkout", StartedAt: at.Add(2 * time.Hour)}},
+		"inc-3": {Incident: aiops.Incident{ID: "inc-3", SubjectName: "worker-1", StartedAt: at.Add(time.Hour)}},
+	}, fakePlans{}, nil)
+	got := r.ResolveRefs(context.Background(), "c1", func(string) bool { return true }, []toolkit.Ref{
+		{Kind: toolkit.RefIncident, Name: "inc-1"}, {Kind: toolkit.RefIncident, Name: "inc-2"}, {Kind: toolkit.RefIncident, Name: "inc-3"},
+	})
+	want := []model.ChatActionTarget{
+		{Kind: toolkit.RefIncident, Ref: "inc-1", Name: "shop/checkout", At: "2026-12-01T03:00:00Z"},
+		{Kind: toolkit.RefIncident, Ref: "inc-2", Name: "shop/checkout", At: "2026-12-01T05:00:00Z"},
+		{Kind: toolkit.RefIncident, Ref: "inc-3", Name: "worker-1", At: "2026-12-01T04:00:00Z"},
+	}
+	if len(got.Actions) != len(want) {
+		t.Fatalf("按钮：%+v", got.Actions)
+	}
+	for i := range want {
+		if got.Actions[i].Target != want[i] {
+			t.Errorf("按钮 %d：%+v，期望 %+v", i, got.Actions[i].Target, want[i])
 		}
 	}
 }

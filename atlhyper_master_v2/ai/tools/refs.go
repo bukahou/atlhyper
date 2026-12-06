@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"sort"
 	"time"
@@ -54,7 +53,7 @@ func NewRefResolver(snaps SnapshotReader, incidents IncidentDetailReader, plans 
 
 // ResolveRefs 去重、按先后取前 maxChatRefs 个；取不到数据的对象不列
 func (r *RefResolver) ResolveRefs(ctx context.Context, clusterID string, allow toolkit.PermissionCheck, refs []toolkit.Ref) model.ChatRefs {
-	out := model.ChatRefs{Refs: []model.ChatRef{}, Actions: []model.InsightAction{}}
+	out := model.ChatRefs{Refs: []model.ChatRef{}, Actions: []model.ChatAction{}}
 	if allow == nil {
 		return out
 	}
@@ -63,20 +62,21 @@ func (r *RefResolver) ResolveRefs(ctx context.Context, clusterID string, allow t
 		snap, _ = r.snaps.GetSnapshot(clusterID) // 没有快照时只列事件
 	}
 	seen := map[toolkit.Ref]bool{}
+	subjects := map[string]model.ChatActionTarget{} // 事件编号 → 按钮上写的主体与开始时刻（取卡片时顺带记下，不再读一遍）
 	for _, ref := range refs {
 		if seen[ref] || len(out.Refs) >= maxChatRefs {
 			continue
 		}
 		seen[ref] = true
-		if c, ok := r.resolveOne(ctx, clusterID, snap, allow, ref); ok {
+		if c, ok := r.resolveOne(ctx, clusterID, snap, allow, ref, subjects); ok {
 			out.Refs = append(out.Refs, c)
 		}
 	}
-	out.Actions = r.actionsFor(ctx, clusterID, allow, out.Refs)
+	out.Actions = r.actionsFor(ctx, clusterID, out.Refs, subjects)
 	return out
 }
 
-func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, allow toolkit.PermissionCheck, ref toolkit.Ref) (model.ChatRef, bool) {
+func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cluster.ClusterSnapshot, allow toolkit.PermissionCheck, ref toolkit.Ref, subjects map[string]model.ChatActionTarget) (model.ChatRef, bool) {
 	switch ref.Kind {
 	case toolkit.RefService:
 		if allow(PermAPMSummaryRead) && snap != nil {
@@ -105,6 +105,7 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 	case toolkit.RefIncident:
 		if allow(toolkit.PermAIOpsRead) && r.incidents != nil {
 			if d := r.incidents.GetIncidentDetail(ctx, ref.Name); d != nil {
+				subjects[ref.Name] = incidentActionTarget(&d.Incident)
 				return model.ChatRef{Kind: ref.Kind, Name: ref.Name, Metric: model.ChatRefIncidentState,
 					Status: string(d.State), Severity: d.Severity, Points: []float64{}}, true
 			}
@@ -279,28 +280,40 @@ func withSeries(c model.ChatRef, points []float64) model.ChatRef {
 	return c
 }
 
-// actionsFor 「你还可以」：引用了事件 → 有等批准的方案时「看方案并批准」，否则「看故障链」；引用了 Deployment →「调副本数」。
+// actionsFor 「你还可以」：引用了事件 → 有等批准的方案时「看方案并批准」，否则「看故障链」，按钮带事件的主体与开始时刻。
+// 只按引用的种类配，不看问题或回答的文字；查过的 Deployment 不配「调副本数」（看不出与副本有关时宁可不给）。
 // 能不能点（权限）由前端按代码判断
-func (r *RefResolver) actionsFor(ctx context.Context, clusterID string, allow toolkit.PermissionCheck, refs []model.ChatRef) []model.InsightAction {
-	out := []model.InsightAction{}
-	add := func(code, kind, ref string) {
-		if len(out) < maxChatActions {
-			out = append(out, model.InsightAction{Code: code, Target: model.InsightTarget{Kind: kind, Ref: ref}})
-		}
-	}
+func (r *RefResolver) actionsFor(ctx context.Context, clusterID string, refs []model.ChatRef, subjects map[string]model.ChatActionTarget) []model.ChatAction {
+	out := []model.ChatAction{}
 	for _, c := range refs {
-		switch c.Kind {
-		case toolkit.RefIncident:
-			if r.hasProposedPlan(ctx, clusterID, c.Name) {
-				add(model.ChatActionReviewPlan, c.Kind, c.Name)
-			} else {
-				add(model.ChatActionViewChain, c.Kind, c.Name)
-			}
-		case toolkit.RefDeployment:
-			add(model.ChatActionScale, c.Kind, fmt.Sprintf("%s/%s", c.Namespace, c.Name))
+		if len(out) >= maxChatActions {
+			break
 		}
+		if c.Kind != toolkit.RefIncident {
+			continue
+		}
+		code := model.ChatActionViewChain
+		if r.hasProposedPlan(ctx, clusterID, c.Name) {
+			code = model.ChatActionReviewPlan
+		}
+		target := subjects[c.Name]
+		target.Kind, target.Ref = c.Kind, c.Name
+		out = append(out, model.ChatAction{Code: code, Target: target})
 	}
 	return out
+}
+
+// incidentActionTarget 按钮上写的事件主体（"ns/name"，集群级对象只有名字）与开始时刻
+func incidentActionTarget(inc *aiops.Incident) model.ChatActionTarget {
+	name := inc.SubjectName
+	if inc.SubjectNamespace != "" {
+		name = inc.SubjectNamespace + "/" + inc.SubjectName
+	}
+	at := ""
+	if !inc.StartedAt.IsZero() {
+		at = inc.StartedAt.UTC().Format(time.RFC3339)
+	}
+	return model.ChatActionTarget{Name: name, At: at}
 }
 
 func (r *RefResolver) hasProposedPlan(ctx context.Context, clusterID, incidentID string) bool {

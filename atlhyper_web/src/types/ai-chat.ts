@@ -148,10 +148,11 @@ export interface ChatRef {
   points: number[];
 }
 
-/** 「你还可以」的按钮（对齐后端 model.ChatAction*） */
+/** 「你还可以」的按钮（对齐后端 model.ChatAction）；scale 只在存下的旧回答里还有 */
 export interface ChatAction {
   code: "review_plan" | "view_chain" | "scale";
-  target: { kind: string; ref: string };
+  /** name：按钮上写的对象名（事件的主体）；at：事件开始的时刻（RFC 3339）。旧回答里都是空串 */
+  target: { kind: string; ref: string; name: string; at: string };
 }
 
 export interface ChatRefs {

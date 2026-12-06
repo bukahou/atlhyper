@@ -85,7 +85,7 @@ func (m *messagesAI) GetMessages(context.Context, int64, int64, aiPkg.Permission
 		{ID: 5, ConversationID: 10, Role: "tool", ToolResult: &aiPkg.MessageToolResult{ToolResult: llm.ToolResult{CallID: "c2", Name: "query_cluster"},
 			Withheld: &model.AIToolWithheld{Reason: model.AIToolWithheldSensitivity, Label: "container_logs"}}, CreatedAt: at},
 		{ID: 4, ConversationID: 10, Role: "assistant", Content: "都正常", Refs: &model.ChatRefs{Refs: []model.ChatRef{{Kind: "node", Name: "n1", Metric: "node.memory", Points: []float64{}}},
-			Actions: []model.InsightAction{{Code: model.ChatActionViewChain, Target: model.InsightTarget{Kind: "incident", Ref: "inc-1"}}}}, CreatedAt: at},
+			Actions: []model.ChatAction{{Code: model.ChatActionViewChain, Target: model.ChatActionTarget{Kind: "incident", Ref: "inc-1", Name: "shop/checkout", At: "2026-12-01T03:00:00Z"}}}}, CreatedAt: at},
 	}, nil
 }
 

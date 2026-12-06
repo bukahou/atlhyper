@@ -6896,13 +6896,18 @@ export interface components {
             refs: components["schemas"]["AIChatChatRef"][];
             actions: components["schemas"]["AIChatAction"][];
         };
-        /** @description 回答下面「你还可以」的按钮（能不能点由前端按权限判断） */
+        /** @description 回答下面「你还可以」的按钮（能不能点由前端按权限判断）；只按引用的事件配，scale 不再新给（存下的旧回答里还有） */
         AIChatAction: {
             /** @enum {string} */
             code: "review_plan" | "view_chain" | "scale";
             target: {
                 kind: string;
+                /** @description 事件编号；scale 为 namespace/name 的 Deployment */
                 ref: string;
+                /** @description 按钮上写的对象名（事件为主体 ns/name，集群级对象只有名字）；旧回答里没有为空串 */
+                name: string;
+                /** @description 事件开始的时刻（RFC 3339，UTC）：同一个主体出过几起事件时靠它分；其余为空串 */
+                at: string;
             };
         };
         /** @description 回答里放的图（当时取的数据，回看时不重新取） */
