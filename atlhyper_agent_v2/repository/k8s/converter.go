@@ -1653,9 +1653,10 @@ func ConvertJob(k8sJob *batchv1.Job) cluster.Job {
 			k8sJob.Labels,
 			k8sJob.CreationTimestamp.Time,
 		),
-		Active:    k8sJob.Status.Active,
-		Succeeded: k8sJob.Status.Succeeded,
-		Failed:    k8sJob.Status.Failed,
+		Active:        k8sJob.Status.Active,
+		Succeeded:     k8sJob.Status.Succeeded,
+		Failed:        k8sJob.Status.Failed,
+		FieldManagers: fieldManagersOf(k8sJob.ManagedFields),
 	}
 
 	// 规格

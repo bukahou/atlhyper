@@ -20,6 +20,8 @@ type Job struct {
 	Conditions   []WorkloadCondition `json:"conditions,omitempty"`
 	StartTime    *time.Time          `json:"startTime,omitempty"`
 	FinishTime   *time.Time          `json:"finishTime,omitempty"`
+	// FieldManagers 谁建过、改过它（Master 判作业是谁起的用）；旧版 Agent 不报
+	FieldManagers []FieldManager `json:"fieldManagers,omitempty"`
 }
 
 func (j *Job) IsRunning() bool  { return j.Active > 0 }

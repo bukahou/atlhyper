@@ -2654,3 +2654,16 @@ func TestConvertConfigMap_KeySizes(t *testing.T) {
 		t.Errorf("二进制的键：%v", result.BinaryKeys)
 	}
 }
+
+// Job 也报字段管理者（Master 认作业是不是手动建的）
+func TestConvertJob_FieldManagers(t *testing.T) {
+	at := metav1.NewTime(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	job := &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "migrate", Namespace: "shop", ManagedFields: []metav1.ManagedFieldsEntry{
+		{Manager: "kubectl-create", Operation: metav1.ManagedFieldsOperationUpdate, Time: &at},
+		{Manager: "kube-controller-manager", Operation: metav1.ManagedFieldsOperationUpdate, Subresource: "status", Time: &at},
+	}}}
+	got := ConvertJob(job).FieldManagers
+	if len(got) != 1 || got[0].Manager != "kubectl-create" {
+		t.Errorf("%+v", got)
+	}
+}

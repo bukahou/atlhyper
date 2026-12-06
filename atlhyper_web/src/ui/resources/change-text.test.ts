@@ -55,6 +55,12 @@ describe("changeText", () => {
     expect(changeText(item("job_finished", { result: "failed", durationSeconds: 300 }), resourcesZh).sub).toEqual(["失败 · 5 分钟"]);
   });
 
+  it("作业的开始与结束不写「谁改的」：认不出谁起的不写来源，定时任务、手动建的照写", () => {
+    expect(changeText(item("job_finished", { result: "succeeded" }, { origin: "none" }), resourcesZh).sub).toEqual(["成功 · —"]);
+    expect(changeText(item("job_finished", { result: "succeeded", client: "kubectl-create" }, { origin: "manual" }), resourcesZh).sub).toEqual(["成功 · —", "来源：手动（kubectl-create）"]);
+    expect(changeText(item("cronjob_started", { job: "backup-1" }, { origin: "schedule" }), resourcesZh).sub).toEqual(["来源：定时任务"]);
+  });
+
   it("AtlHyper 的指令：动作、状态与操作人", () => {
     const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
     expect(r.title).toBe("AtlHyper 下发的操作：滚动重启");

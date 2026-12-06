@@ -13,9 +13,10 @@ type change struct {
 	detail    map[string]any
 	// since 前一份真正看到这个对象的时刻（变更发生在 since 与这一份之间）
 	since time.Time
-	// restartOnly 发布：Pod 模板里只有重启注解变了；cron Job 结束：Job 是 CronJob 起的
+	// restartOnly 发布：Pod 模板里只有重启注解变了；cron：作业是 CronJob 起的；jobClient：建这个 Job 的交互式客户端（认不出为空）
 	restartOnly bool
 	cron        bool
+	jobClient   string
 	// 判出来的来源（origin.go）；actor 只有 Argo 手动同步时有（Argo 记下的发起人）
 	origin    string
 	actor     string
@@ -87,10 +88,10 @@ func diffStates(prev, curr snapshotState) []change {
 		for key, now := range curr.jobs {
 			before, existed := prev.jobs[key]
 			if !existed && now.cronJobKey != "" {
-				out = append(out, change{kind: KindCronJobStarted, entityKey: now.cronJobKey, detail: map[string]any{"job": entityName(key)}, since: prev.at})
+				out = append(out, change{kind: KindCronJobStarted, entityKey: now.cronJobKey, detail: map[string]any{"job": entityName(key)}, since: prev.at, cron: true, jobClient: now.client})
 			}
 			if now.finished && (!existed || !before.finished) {
-				out = append(out, change{kind: KindJobFinished, entityKey: key, detail: jobFinishedDetail(now), since: prev.at, cron: now.cronJobKey != ""})
+				out = append(out, change{kind: KindJobFinished, entityKey: key, detail: jobFinishedDetail(now), since: prev.at, cron: now.cronJobKey != "", jobClient: now.client})
 			}
 		}
 	}

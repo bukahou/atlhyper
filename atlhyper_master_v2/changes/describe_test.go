@@ -135,6 +135,10 @@ func TestDescribe_OriginPartsSettings(t *testing.T) {
 			"停用了告警条件", []string{"条件：慢", "enabled：true → false", "x：1（更早的值没有记录）"}},
 		{model.ChangeItem{Kind: KindCommand, Origin: OriginAtlHyper, Detail: []byte(`{"action":"scale","status":"success"}`)},
 			"AtlHyper 下发的操作：调副本数", []string{"成功"}},
+		{model.ChangeItem{Kind: KindJobFinished, Origin: OriginNone, Detail: []byte(`{"result":"succeeded"}`)},
+			"跑完了", []string{"成功 · —"}},
+		{model.ChangeItem{Kind: KindJobFinished, Origin: OriginManual, Detail: []byte(`{"result":"succeeded","client":"kubectl-create"}`)},
+			"跑完了", []string{"成功 · —", "来源：手动（kubectl-create）"}},
 	}
 	for _, c := range cases {
 		title, sub := Describe(c.item)

@@ -224,3 +224,42 @@ func TestOrigin_BackfilledRolloutFromArgoSync(t *testing.T) {
 		t.Errorf("%+v", repo.events)
 	}
 }
+
+// 作业的开始与结束不是「谁改了什么」：定时任务起的写定时任务；手动建的 Job 认得出客户端就写手动（客户端）；都认不出不写来源（none）
+func TestOrigin_JobRuns(t *testing.T) {
+	finishedJob := func(name, ownerKind, ownerName string, managers ...cluster.FieldManager) (cluster.Job, cluster.Job) {
+		running := cluster.Job{CommonMeta: meta("shop", name), Active: 1, FieldManagers: managers}
+		running.OwnerKind, running.OwnerName = ownerKind, ownerName
+		done := running
+		done.Active, done.Succeeded, done.Complete = 0, 1, true
+		return running, done
+	}
+	creator := managed("kubectl-create", -time.Hour)
+
+	running, done := finishedJob("backup-1", "CronJob", "backup")
+	e := one(t, feedEvents(t, nil, &cluster.ClusterSnapshot{Jobs: []cluster.Job{running}}, &cluster.ClusterSnapshot{Jobs: []cluster.Job{done}}))
+	if e.Kind != KindJobFinished || e.Origin != OriginSchedule {
+		t.Errorf("定时任务起的 Job 跑完：%+v", e)
+	}
+
+	running, done = finishedJob("migrate", "", "", creator)
+	e = one(t, feedEvents(t, nil, &cluster.ClusterSnapshot{Jobs: []cluster.Job{running}}, &cluster.ClusterSnapshot{Jobs: []cluster.Job{done}}))
+	if e.Origin != OriginManual || e.Detail != `{"client":"kubectl-create","result":"succeeded"}` {
+		t.Errorf("手动建的 Job 跑完：%+v", e)
+	}
+
+	fromCron, _ := finishedJob("backup-manual", "CronJob", "backup", creator)
+	e = one(t, feedEvents(t, nil, &cluster.ClusterSnapshot{Jobs: []cluster.Job{}}, &cluster.ClusterSnapshot{Jobs: []cluster.Job{fromCron}}))
+	if e.Kind != KindCronJobStarted || e.Origin != OriginManual || e.Detail != `{"client":"kubectl-create","job":"backup-manual"}` {
+		t.Errorf("从定时任务手动起的 Job：%+v", e)
+	}
+
+	running, done = finishedJob("hook", "", "", managed("helm", -time.Hour))
+	e = one(t, feedEvents(t, nil, &cluster.ClusterSnapshot{Jobs: []cluster.Job{running}}, &cluster.ClusterSnapshot{Jobs: []cluster.Job{done}}))
+	if e.Origin != OriginNone || e.Detail != `{"result":"succeeded"}` {
+		t.Errorf("认不出谁起的 Job：不写来源：%+v", e)
+	}
+	if LegacyOrigin(KindJobFinished, map[string]any{}) != OriginNone {
+		t.Error("更早记下的 Job 跑完：不写来源")
+	}
+}

@@ -18,9 +18,9 @@ export function durationText(sec: number | null | undefined, s: Pick<Text, "dura
 /** 指令、方案、设置的修改本身就是 AtlHyper 做的：不另写来源，操作人照「某人操作」写 */
 const SELF_EVIDENT_ORIGIN = new Set<ChangeItem["kind"]>(["command", "plan_executed", "plan_rolled_back", "setting_changed"]);
 
-/** 来源那一行（后端判好来源与依据，这里只拼文案）；没有时为空串 */
+/** 来源那一行（后端判好来源与依据，这里只拼文案）；没有时、或后端说不写（none：认不出谁起的作业）时为空串 */
 export function originText(item: ChangeItem, s: Text): string {
-  if (SELF_EVIDENT_ORIGIN.has(item.kind) || !item.origin) return "";
+  if (SELF_EVIDENT_ORIGIN.has(item.kind) || !item.origin || item.origin === "none") return "";
   const c = s.change;
   const d = item.detail;
   let text = c.origin[item.origin] ?? item.origin;
