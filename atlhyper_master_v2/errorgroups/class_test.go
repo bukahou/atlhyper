@@ -52,6 +52,14 @@ func TestList_Classes(t *testing.T) {
 	if c := all.Summary.ByClass; c.Server.Kinds != 2 || c.Server.Occurrences != 5 || c.Client.Kinds != 1 || c.Client.Occurrences != 40 {
 		t.Errorf("按类别的汇总：%+v", c)
 	}
+	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数多也不压在真故障上面
+	order := []string{}
+	for _, it := range all.Items {
+		order = append(order, it.Class)
+	}
+	if len(all.Items) != 3 || all.Items[0].Fingerprint != Fingerprint(keyCallMedia) || all.Items[1].Fingerprint != Fingerprint(keyTimeout) || all.Items[2].Class != model.ErrorClassClient {
+		t.Errorf("服务端的在前、同类按次数：%v", order)
+	}
 
 	only, err := s.List(ctx, ListQuery{ClusterID: "c1", From: now.Add(-time.Hour), To: now, Class: model.ErrorClassServer})
 	if err != nil {

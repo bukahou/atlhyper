@@ -250,7 +250,13 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		}
 	}
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
-	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].Count > out.Items[j].Count })
+	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数常常多得多，混排会把真故障压在下面
+	sort.SliceStable(out.Items, func(i, j int) bool {
+		if si, sj := out.Items[i].Class == model.ErrorClassServer, out.Items[j].Class == model.ErrorClassServer; si != sj {
+			return si
+		}
+		return out.Items[i].Count > out.Items[j].Count
+	})
 	out.Services = s.serviceOptions(ctx, q, rules, byService)
 	return out, nil
 }
