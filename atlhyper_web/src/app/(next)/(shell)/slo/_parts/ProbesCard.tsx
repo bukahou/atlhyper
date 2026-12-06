@@ -145,9 +145,15 @@ function ProbesTable({ list, picked, onPick }: { list: ProbeList; picked: string
 
   // 选哪个标签由后端定；这里只按标签填数
   const tag = (it: ProbeItem) => {
+    const code = it.last?.statusCode ?? "";
+    // 3xx 只有在这个入口设成「2xx 和 3xx 都算」时才是 redirected（否则后端判成打不开）：写明它算通过
     const text =
-      it.tag === "failing" ? fill(p.failures, { n: it.consecutiveFailures }) : it.tag === "redirected" ? fill(p.status, { code: it.last?.statusCode ?? "" }) : (p.tags[it.tag] ?? it.tag);
-    return <Tag tone={TAG_TONE[it.tag] ?? ""}>{text}</Tag>;
+      it.tag === "failing" ? fill(p.failures, { n: it.consecutiveFailures }) : it.tag === "redirected" ? fill(p.redirected, { code }) : (p.tags[it.tag] ?? it.tag);
+    return (
+      <span title={it.tag === "redirected" ? fill(p.redirectedHint, { code }) : undefined}>
+        <Tag tone={TAG_TONE[it.tag] ?? ""}>{text}</Tag>
+      </span>
+    );
   };
 
   return (

@@ -96,6 +96,8 @@ export const sloZh = {
     failures: "连续失败 {n} 次",
     errors: { dns: "域名解析失败", connect: "连不上", tls: "加密握手失败", timeout: "超时", other: "出错" } as Record<string, string>,
     status: "状态码 {code}",
+    redirected: "打得开 · 跳转 {code}",
+    redirectedHint: "最近一次回的是 {code}（跳转）。这个入口设成 2xx 和 3xx 都算打得开，所以算通过；要只认 2xx，点「改探测」",
     tags: { reachable: "打得开", unreachable: "打不开", cert_expiring: "证书快到期", no_data: "没有数据" } as Record<string, string>,
     legend: { dns: "解析域名", connect: "建立连接", tls: "加密握手", ttfb: "等到回应" },
     note: "探测从集群所在的网络发出，绕公网回来。整个网络断了的时候它也发不出去。",

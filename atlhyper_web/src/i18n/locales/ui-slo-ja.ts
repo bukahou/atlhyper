@@ -96,6 +96,8 @@ export const sloJa: typeof sloZh = {
     failures: "{n} 回連続で失敗",
     errors: { dns: "名前解決に失敗", connect: "接続できない", tls: "TLS ハンドシェイクに失敗", timeout: "タイムアウト", other: "エラー" } as Record<string, string>,
     status: "ステータスコード {code}",
+    redirected: "接続可 · リダイレクト {code}",
+    redirectedHint: "直近の応答は {code}（リダイレクト）でした。この入口は 2xx と 3xx の両方を接続可とする設定なので合格です。2xx のみにするには「確認設定を変更」から設定してください",
     tags: { reachable: "アクセス可", unreachable: "アクセス不可", cert_expiring: "証明書の期限間近", no_data: "データなし" } as Record<string, string>,
     legend: { dns: "名前解決", connect: "接続確立", tls: "TLS ハンドシェイク", ttfb: "応答待ち" },
     note: "確認はクラスターのあるネットワークから発信し、インターネットを経由して戻ってきます。ネットワーク全体が落ちているときは発信もできません。",
