@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CUSTOM_RANGE_TTL_MS, customRangeValue, parseUiRange, startsBeforeRetention, uiRangeWindow } from "./useUiRange";
+import { CUSTOM_RANGE_TTL_MS, customRangeValue, fixedRangeOf, parseUiRange, startsBeforeRetention, uiRangeWindow } from "./useUiRange";
 
 describe("parseUiRange", () => {
   const saved = Date.parse("2026-11-30T06:00:00Z");
@@ -28,5 +28,16 @@ describe("顶栏的时间窗与数据保留期", () => {
     expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, earliest, now)).toBe(true);
     expect(startsBeforeRetention({ kind: "preset", preset: "24h" }, earliest, now)).toBe(false);
     expect(startsBeforeRetention({ kind: "preset", preset: "7d" }, null, now)).toBe(false);
+  });
+});
+
+describe("地址里带的时间段", () => {
+  it("起止都合法、起早于止时用它（不跟顶栏）", () => {
+    expect(fixedRangeOf("2026-12-03T18:00:00Z", "2026-12-04T00:00:00Z")).toEqual({ kind: "custom", from: "2026-12-03T18:00:00Z", to: "2026-12-04T00:00:00Z" });
+  });
+  it("缺一个、写错、起不早于止时不算", () => {
+    for (const [from, to] of [["", "2026-12-04T00:00:00Z"], ["2026-12-03T18:00:00Z", ""], ["昨天", "2026-12-04T00:00:00Z"], ["2026-12-04T00:00:00Z", "2026-12-04T00:00:00Z"], ["2026-12-04T06:00:00Z", "2026-12-04T00:00:00Z"]]) {
+      expect(fixedRangeOf(from, to)).toBeNull();
+    }
   });
 });

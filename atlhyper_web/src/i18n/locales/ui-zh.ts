@@ -66,6 +66,10 @@ export const uiZh = {
   time: {
     ago: { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" },
     span: { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" },
+    /** 从别的页带着一段时间跳过来：这一页按它显示、不跟顶栏 */
+    fixedRange: "这一页看的是 {range}（跳过来时带的时间段，不跟顶栏）",
+    fixedRangeBack: "回到顶栏的时间范围",
+    fixedRangeLock: "这一页按跳过来时带的时间段显示；点「回到顶栏的时间范围」后顶栏才起作用",
   },
   levels: {
     guest: "访客",

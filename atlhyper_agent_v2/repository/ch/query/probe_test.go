@@ -105,7 +105,7 @@ func TestSubtractProbeHistory(t *testing.T) {
 	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)
 	items := []slo.IngressSLO{{ServiceKey: "shop.example.com"}}
 	points := []slo.SLOHistoryPoint{{
-		Timestamp: t0, ServiceKey: "shop.example.com", TotalRequests: 40, ErrorRate: 10, Availability: 90, RPS: 40.0 / 3600,
+		Timestamp: t0, ServiceKey: "shop.example.com", TotalRequests: 40, TotalErrors: 4, ErrorRate: 10, Availability: 90, RPS: 40.0 / 3600,
 		P95Ms: 90, LatencyBuckets: []slo.LatencyBucket{{LE: 10, Count: 20}, {LE: 100, Count: 20}, {LE: 100, Inf: true}},
 	}}
 	slot := repository.ProbeSlot{Host: "shop.example.com", At: t0}
@@ -114,7 +114,7 @@ func TestSubtractProbeHistory(t *testing.T) {
 		map[repository.ProbeSlot]repository.ProbeDurations{slot: {Buckets: []int64{0, 20, 0}}},
 		nil, time.Hour)
 	p := points[0]
-	if p.TotalRequests != 20 || p.ErrorRate != 10 || p.Availability != 90 || p.P95Ms > 10 {
+	if p.TotalRequests != 20 || p.TotalErrors != 2 || p.ErrorRate != 10 || p.Availability != 90 || p.P95Ms > 10 {
 		t.Errorf("这一段扣完：%+v", p)
 	}
 }

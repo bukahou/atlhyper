@@ -100,24 +100,24 @@ func (r *authSessionRepo) GetWithUser(ctx context.Context, sessionID string) (*d
 	return s, u, err
 }
 
-func (r *authSessionRepo) RevokeByTokenHash(ctx context.Context, tokenHash string, at time.Time, reason string) (*database.AuthSession, error) {
+func (r *authSessionRepo) RevokeByTokenHash(ctx context.Context, tokenHash string, at time.Time, reason string) (*database.AuthSession, bool, error) {
 	query, args := r.dialect.SelectSessionByTokenHash(tokenHash)
 	s, err := r.dialect.ScanSession(r.db.QueryRowContext(ctx, query, args...))
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if s.RevokedAt != nil {
-		return s, nil
+		return s, false, nil
 	}
 	query, args = r.dialect.RevokeSession(s.ID, at, reason)
 	if _, err := r.db.ExecContext(ctx, query, args...); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	s.RevokedAt, s.RevokeReason = &at, reason
-	return s, nil
+	return s, true, nil
 }
 
 func (r *authSessionRepo) RevokeUser(ctx context.Context, userID int64, at time.Time, reason string) (int64, error) {

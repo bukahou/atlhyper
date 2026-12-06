@@ -82,18 +82,27 @@ func (s *ClusterSnapshot) SameService(namespace, a, b string) bool {
 // 链路里的某个服务与它按对应规则是同一个服务时给那个链路名（几个都对得上时按 tracedIndex.pick 挑）。
 // 服务页、SLO「看 <服务>」按它指向带链路数据的那一页；AIOps 引擎按它把 K8s Service 的实体并到链路名的实体上
 func (s *ClusterSnapshot) TracedName(namespace, name string) string {
+	if traced, ok := s.TracedService(namespace, name); ok {
+		return traced
+	}
+	return name
+}
+
+// TracedService 这个服务有没有链路数据、链路里叫什么（规则同 TracedName）；对不上任何链路里的服务时 ok = false。
+// SLO 入口的 5xx 按时间的分布据此决定能不能带着时间段跳到错误页、链路页
+func (s *ClusterSnapshot) TracedService(namespace, name string) (traced string, ok bool) {
 	recent := s.tracedRecency(namespace)
 	if _, ok := recent[name]; ok {
-		return name
+		return name, true
 	}
 	k := s.ResolveService(namespace, name).WorkloadKey()
 	if k == "" {
-		return name
+		return "", false
 	}
 	if best := s.indexTraced(namespace, recent).pick(k); best != "" {
-		return best
+		return best, true
 	}
-	return name
+	return "", false
 }
 
 // TracedServiceNames 每个 K8s Service（键「命名空间/名字」）在链路里的名字，只列两者不同的（规则同 TracedName）。

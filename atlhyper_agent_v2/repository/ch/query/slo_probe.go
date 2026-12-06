@@ -1,7 +1,6 @@
 package query
 
 import (
-	"math"
 	"slices"
 	"time"
 
@@ -130,7 +129,7 @@ func subtractLatency(it *slo.IngressSLO, d repository.ProbeDurations) {
 	}
 }
 
-// SubtractProbeHistory 历史曲线的每一段同样扣掉探测：次数、错误、可用性、每秒请求，延迟桶扣完重算 P95 / P99。
+// SubtractProbeHistory 历史曲线的每一段同样扣掉探测：次数、5xx 与 4xx 的个数（按确切的个数扣）、可用性、每秒请求，延迟桶扣完重算 P95 / P99。
 // 扣完一个请求都不剩的段去掉（与没有请求的段一样不出点，不画成 0% 可用）；扣到 0 为止（同上）。
 // 域名对上入口条目的规则同 SubtractProbeResponses（用当前窗口的条目来对）
 func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, counts map[repository.ProbeSlot]repository.ProbeResponses,
@@ -161,9 +160,10 @@ func SubtractProbeHistory(points []slo.SLOHistoryPoint, items []slo.IngressSLO, 
 			continue
 		}
 		pt := &points[i]
-		errorsBefore := int64(math.Round(float64(pt.TotalRequests) * pt.ErrorRate / 100))
 		pt.TotalRequests = max(0, pt.TotalRequests-c.Total())
-		errs := max(0, min(errorsBefore-c.Class5, pt.TotalRequests))
+		errs := max(0, min(pt.TotalErrors-c.Class5, pt.TotalRequests))
+		pt.TotalErrors = errs
+		pt.ClientErrors = max(0, min(pt.ClientErrors-c.Class4, pt.TotalRequests-errs))
 		pt.Availability, pt.ErrorRate = 0, 0
 		if pt.TotalRequests > 0 {
 			pt.Availability = roundTo(float64(pt.TotalRequests-errs)/float64(pt.TotalRequests)*100, 2)

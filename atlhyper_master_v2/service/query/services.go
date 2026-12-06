@@ -296,6 +296,15 @@ func ServiceStatus(risk *aiops.EntityRisk) model.ViewStatus {
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
 
+// traceLookup 这个集群的 K8s Service 在链路里的名字（ClusterSnapshot.TracedService）；没有快照时一律当作没有链路数据
+func (q *ServicesQuery) traceLookup(clusterID string) func(namespace, name string) (string, bool) {
+	snap, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snap == nil {
+		return func(string, string) (string, bool) { return "", false }
+	}
+	return snap.TracedService
+}
+
 // ServicePageRef 服务页认的名字（namespace/name）：K8s Service 与链路里的服务按对应规则是同一个时给链路名
 // （ClusterSnapshot.TracedName），没有快照或对不上时原样
 func (q *ServicesQuery) ServicePageRef(_ context.Context, clusterID, ref string) string {

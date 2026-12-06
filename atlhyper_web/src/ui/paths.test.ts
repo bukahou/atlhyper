@@ -31,3 +31,19 @@ describe("isInternalPath", () => {
     }
   });
 });
+
+describe("带时间段跳到错误页、链路页", () => {
+  const from = "2026-12-03T18:00:00Z";
+  const to = "2026-12-04T00:00:00Z";
+  it("错误页：服务、起止、只看服务端的", () => {
+    expect(paths.errors("shop-web", { from, to, class: "server" })).toBe(
+      "/errors?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z&class=server",
+    );
+  });
+  it("链路页：服务与起止；不带时与原来一样", () => {
+    expect(paths.traces("shop-web", { from, to })).toBe("/traces?service=shop-web&from=2026-12-03T18%3A00%3A00Z&to=2026-12-04T00%3A00%3A00Z");
+    expect(paths.traces("shop-web")).toBe("/traces?service=shop-web");
+    expect(paths.errors()).toBe("/errors");
+    expect(paths.errors("a b")).toBe("/errors?service=a+b");
+  });
+});

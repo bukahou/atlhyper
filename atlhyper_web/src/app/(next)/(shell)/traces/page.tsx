@@ -2,7 +2,7 @@
 
 /**
  * 链路列表（/traces）：按服务与耗时筛、顶上四个数（0 级可看）、每条请求的散点与请求清单（要 traces.read，慢的在前）。
- * 时间范围跟顶栏；不选服务时后端取请求最多的那个。
+ * 时间范围跟顶栏；地址里带了 ?from=&to= 时只看那一段（不跟顶栏，见 usePageRange）。不选服务时后端取请求最多的那个。
  */
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +17,11 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { Scatter } from "@/ui/charts/Scatter";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
-import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
+import { uiRangeParams, uiRangeWindow } from "@/ui/hooks/useUiRange";
+import { usePageRange } from "@/ui/hooks/usePageRange";
+import { useNow } from "@/ui/hooks/useNow";
+import { crossesDays } from "@/ui/format/time";
+import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { Chip } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -41,9 +45,10 @@ export default function TracesPage() {
   const { clusterId } = useCurrentCluster();
   const can = useCan();
   const ready = useSessionReady();
-  const [range] = useUiRange();
+  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
   const params = uiRangeParams(range);
-  const withDate = useRangeCrossesDays();
+  const nowMs = useNow(60_000).getTime();
+  const withDate = crossesDays(...uiRangeWindow(range, nowMs));
   const [picked, setPicked] = useState("");
   // 从服务详情点「看链路」过来时（?service=）先选中那个服务
   useInitialParam("service", setPicked);
@@ -80,6 +85,7 @@ export default function TracesPage() {
           </span>
         }
       />
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.traces(picked || undefined)} />}
       <InsightLine query={insight} />
       {overview.isError && !overview.data ? (
         <Card className="c12">

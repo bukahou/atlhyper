@@ -176,6 +176,14 @@ func TestTracedNameAndBackendKeys(t *testing.T) {
 	if got := s.TracedName("shop", "gateway-dev"); got != "gateway-dev" {
 		t.Errorf("本来就是链路名：%q", got)
 	}
+	for name, want := range map[string]struct {
+		traced string
+		ok     bool
+	}{"gateway": {"gateway-dev", true}, "gateway-dev": {"gateway-dev", true}, "other": {"", false}} {
+		if traced, ok := s.TracedService("shop", name); traced != want.traced || ok != want.ok {
+			t.Errorf("%s 有没有链路数据：%q %v，want %q %v", name, traced, ok, want.traced, want.ok)
+		}
+	}
 	got := s.BackendKeysOf("shop", "gateway-dev")
 	if len(got) != 3 || got[0] != "shop/gateway" || got[1] != "shop/gateway-dev" || got[2] != "shop/gateway-headless" {
 		t.Errorf("链路名的后端写法：自己 + 同一个服务的 K8s Service，排序：%v", got)

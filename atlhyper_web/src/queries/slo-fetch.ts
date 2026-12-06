@@ -24,6 +24,11 @@ export async function getSLODomainHistory(
   return (await api.getSLODomainHistory(params, signal)).data;
 }
 
+/** 某个域名在查看窗口里的 5xx（与 4xx）按时间的分布 */
+export async function getSLODomainErrors(params: SLODomainHistoryParams, signal?: AbortSignal): Promise<api.SLODomainErrors> {
+  return (await api.getSLODomainErrors(params, signal)).data;
+}
+
 /** 某个域名的延迟分布（桶 + 方法分布 + 状态码分布） */
 export async function getSLOLatencyDistribution(
   params: SLOLatencyParams,

@@ -4,6 +4,15 @@
 
 const ui = (path = "") => path || "/";
 
+/** 带查询参数的地址：空的参数不写 */
+const withQuery = (path: string, q: Record<string, string | undefined>) => {
+  const tail = new URLSearchParams(Object.entries(q).filter((e): e is [string, string] => !!e[1])).toString();
+  return ui(`${path}${tail ? `?${tail}` : ""}`);
+};
+
+/** 跳过去时带的一段时间（UTC 的 RFC 3339）：目标页按它显示、不跟顶栏 */
+export type PathRange = { from?: string; to?: string };
+
 export type SettingsSection = "notify" | "ai" | "members" | "clusters" | "github" | "audit" | "about";
 export const SETTINGS_SECTIONS: SettingsSection[] = ["notify", "ai", "members", "clusters", "github", "audit", "about"];
 
@@ -34,7 +43,8 @@ export const paths = {
     const tail = qs.toString();
     return ui(`/changes${tail ? `?${tail}` : ""}`);
   },
-  errors: (service?: string) => ui(`/errors${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  /** service：只看这个服务；from / to：只看这一段（不跟顶栏）；class：只看服务端的 / 调用方的 */
+  errors: (service?: string, q: PathRange & { class?: "server" | "client" } = {}) => withQuery("/errors", { service, from: q.from, to: q.to, class: q.class }),
   /** 一种错误（fingerprint：服务 + 错误类型 + 出错的操作 的指纹） */
   error: (fingerprint: string) => ui(`/errors/${encodeURIComponent(fingerprint)}`),
   aiApps: () => ui("/ai-apps"),
@@ -51,7 +61,8 @@ export const paths = {
   capacity: () => ui("/infra/capacity"),
   /** service：打开时先按这个服务筛 */
   logs: (service?: string) => ui(`/logs${service ? `?service=${encodeURIComponent(service)}` : ""}`),
-  traces: (service?: string) => ui(`/traces${service ? `?service=${encodeURIComponent(service)}` : ""}`),
+  /** from / to：只看这一段（不跟顶栏） */
+  traces: (service?: string, q: PathRange = {}) => withQuery("/traces", { service, from: q.from, to: q.to }),
   trace: (traceId: string) => ui(`/traces/${encodeURIComponent(traceId)}`),
   /** host：选中某个入口（下面的详情） */
   slo: (host?: string) => ui(`/slo${host ? `?host=${encodeURIComponent(host)}` : ""}`),

@@ -152,6 +152,56 @@ type SLODomainHistoryResponse struct {
 	StepSeconds int `json:"stepSeconds"`
 }
 
+// ==================== 5xx 按时间的分布 ====================
+
+// SLODomainErrorsResponse 入口在查看窗口里的 5xx（与 4xx）按时间的分布：格是 Agent 预先算好的那一档的格，
+// 个数扣过探测，与表里「目标窗口里的坏请求数」同一个出处（查看窗口就是目标窗口时各格相加等于它）
+type SLODomainErrorsResponse struct {
+	Host   string `json:"host"`
+	Window string `json:"window"` // 查看窗口（1h / 6h / 24h / 3d / 7d）
+	// From / To 这段时间的起止（UTC 的 RFC 3339，To 是现在）；StepSeconds 一格多长
+	From        string `json:"from"`
+	To          string `json:"to"`
+	StepSeconds int    `json:"stepSeconds"`
+	// Collected 这一档这一轮快照里有没有（没有时格是空的，不是「没有 5xx」）
+	Collected bool             `json:"collected"`
+	Buckets   []SLOErrorBucket `json:"buckets"`
+	Total5xx  int64            `json:"total5xx"`
+	Total4xx  int64            `json:"total4xx"`
+	Requests  int64            `json:"requests"`
+	// Peaks 5xx 最多的几格（最多 3 格，从多到少；没有 5xx 时为空）
+	Peaks    []SLOErrorBucket  `json:"peaks"`
+	Target   SLOErrorsTarget   `json:"target"`
+	Backends []SLOErrorBackend `json:"backends"`
+}
+
+// SLOErrorBucket 一格：起止（第一格从整格开头算，最后一格到现在为止）、5xx / 4xx / 请求个数、这一格的 5xx 占这段时间全部 5xx 的百分数
+type SLOErrorBucket struct {
+	From      string  `json:"from"`
+	To        string  `json:"to"`
+	Errors5xx int64   `json:"errors5xx"`
+	Errors4xx int64   `json:"errors4xx"`
+	Requests  int64   `json:"requests"`
+	SharePct  float64 `json:"sharePct"`
+}
+
+// SLOErrorsTarget 错误预算按的目标窗口：天数、那一档、那段时间的 5xx（表里的坏请求数；这一轮没采到时为 null）、与查看窗口是不是同一段
+type SLOErrorsTarget struct {
+	WindowDays int    `json:"windowDays"`
+	Window     string `json:"window"`
+	Bad        *int64 `json:"bad"`
+	SameWindow bool   `json:"sameWindow"`
+}
+
+// SLOErrorBackend 入口背后的一个服务：K8s 里的名字、这段时间的 5xx、有没有链路数据与链路里的名字（错误页、链路页按它筛）
+type SLOErrorBackend struct {
+	Namespace    string `json:"namespace"`
+	Service      string `json:"service"`
+	Errors5xx    int64  `json:"errors5xx"`
+	HasTraces    bool   `json:"hasTraces"`
+	TraceService string `json:"traceService"`
+}
+
 // ==================== 延迟分布 API 类型 ====================
 
 // LatencyBucket 延迟分布桶

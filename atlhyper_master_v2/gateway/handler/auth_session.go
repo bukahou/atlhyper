@@ -154,7 +154,8 @@ func (h *SessionHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	WriteSession(w, tokens, "已续期", h.now())
 }
 
-// Logout 退出登录：作废 Cookie 里那条会话，清掉 Cookie（没有 Cookie 也照样清）
+// Logout 退出登录：作废 Cookie 里那条会话，清掉 Cookie（没有 Cookie 也照样清）。
+// 只在确实作废了一条会话时记审计（按需审计的路由）：不带会话的请求不往审计里写行
 // POST /api/v2/auth/session/logout
 func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	if !sameOriginScript(r) {
@@ -171,6 +172,7 @@ func (h *SessionHandler) Logout(w http.ResponseWriter, r *http.Request) {
 		if user != nil {
 			middleware.RecordAuditSubject(r.Context(), user.ID, user.Username, user.Role)
 			middleware.RecordAuditTarget(r.Context(), "", user.Username)
+			middleware.KeepAuditRecord(r.Context())
 		}
 	}
 	clearRefreshCookie(w)

@@ -35,6 +35,16 @@ const (
 	WindowCustom  = "custom"  // 终点不在现在的时段：窗口都是「到现在为止」，用默认窗口
 )
 
+// WindowBucket 一档窗口按时间分格时一格多长（Agent 按它采历史，Master 按它画按时间的分布）；不认识的窗口为 0
+func WindowBucket(w string) time.Duration {
+	return windowBuckets[w]
+}
+
+// windowBuckets 各档的格宽：短窗口细、长窗口粗，每档 12–28 格
+var windowBuckets = map[string]time.Duration{
+	"1h": 5 * time.Minute, "6h": 30 * time.Minute, "24h": time.Hour, "3d": 3 * time.Hour, "7d": 6 * time.Hour,
+}
+
 // WindowDuration 一档窗口有多长（Windows 里的写法：小时 h、天 d）
 func WindowDuration(w string) time.Duration {
 	n, err := strconv.Atoi(w[:len(w)-1])

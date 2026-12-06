@@ -18,12 +18,16 @@ import (
 type sloMoreQuery struct {
 	service.Query
 	history *model.SLODomainHistoryResponse
+	errors  *model.SLODomainErrorsResponse
 	targets []model.SLOTargetResponse
 	otel    *cluster.OTelSnapshot
 }
 
 func (q sloMoreQuery) GetSLODomainHistory(context.Context, string, string, string) (*model.SLODomainHistoryResponse, error) {
 	return q.history, nil
+}
+func (q sloMoreQuery) GetSLODomainErrors(context.Context, string, string, string) (*model.SLODomainErrorsResponse, error) {
+	return q.errors, nil
 }
 func (q sloMoreQuery) GetSLOTargets(context.Context, string) ([]model.SLOTargetResponse, error) {
 	return q.targets, nil
@@ -61,7 +65,16 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		Methods:        []slomodel.MethodCount{{Method: "GET", Count: 10}},
 		LatencyBuckets: []slomodel.LatencyBucket{{LE: 10, Count: 6}, {LE: 50, Count: 3}, {Inf: true, Count: 1}},
 	}}}
-	q := sloMoreQuery{history: &history, targets: []model.SLOTargetResponse{target}, otel: otel}
+	var errorsResp model.SLODomainErrorsResponse
+	contract.Fill(&errorsResp)
+	ts := contract.FixedTime.Format("2006-01-02T15:04:05Z07:00")
+	errorsResp.Window, errorsResp.From, errorsResp.To = "7d", ts, ts
+	for _, b := range [][]model.SLOErrorBucket{errorsResp.Buckets, errorsResp.Peaks} {
+		for i := range b {
+			b[i].From, b[i].To = ts, ts
+		}
+	}
+	q := sloMoreQuery{history: &history, errors: &errorsResp, targets: []model.SLOTargetResponse{target}, otel: otel}
 	ops := &sloTargetOps{}
 	h := NewSLOHandler(q, ops)
 
@@ -75,6 +88,15 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		t.Fatalf("history：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/slo/domains/history", http.StatusOK, rec.Body.Bytes())
+
+	rec = get(h.DomainErrors, "/api/v2/slo/domains/errors?cluster_id=c1&host=shop.example.com&time_range=7d")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("errors：%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/slo/domains/errors", http.StatusOK, rec.Body.Bytes())
+	if rec := get(h.DomainErrors, "/api/v2/slo/domains/errors?cluster_id=c1&host=shop.example.com&time_range=2d"); rec.Code != http.StatusBadRequest {
+		t.Errorf("窗口不认识应 400：%d", rec.Code)
+	}
 
 	rec = get(h.LatencyDistribution, "/api/v2/slo/domains/latency?cluster_id=c1&domain=shop.example.com")
 	if rec.Code != http.StatusOK {
@@ -99,6 +121,7 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		target, spec string
 	}{
 		{h.DomainHistory, "/api/v2/slo/domains/history?host=shop.example.com", "/api/v2/slo/domains/history"},
+		{h.DomainErrors, "/api/v2/slo/domains/errors?host=shop.example.com", "/api/v2/slo/domains/errors"},
 		{h.LatencyDistribution, "/api/v2/slo/domains/latency?domain=shop.example.com", "/api/v2/slo/domains/latency"},
 		{h.Targets, "/api/v2/slo/targets", "/api/v2/slo/targets"},
 	} {
