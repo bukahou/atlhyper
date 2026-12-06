@@ -23,3 +23,10 @@ func TestSecurityMentionsPlaceholder(t *testing.T) {
 		}
 	}
 }
+
+// 被拦下、不交给 AI 的内容：回答里照实说「不交给 AI，可以到资源页自己看」，不说成工具不支持
+func TestSecurityTellsHowToDescribeWithheld(t *testing.T) {
+	if !strings.Contains(Security, "这类内容不交给 AI，可以到资源页自己看") || !strings.Contains(Security, "不要说成工具不支持") {
+		t.Errorf("安全约束里要写明被拦下的内容怎么说：%s", Security)
+	}
+}
