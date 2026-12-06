@@ -35,6 +35,7 @@ type NotifyQuery interface {
 	GetNotifyPolicy(ctx context.Context) (*model.NotifyPolicy, error)
 	GetNotifySMTP(ctx context.Context) (*model.NotifySMTP, error)
 	ListNotifyDeliveries(ctx context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error)
+	GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error)
 	ListNotifyReceivers(ctx context.Context) ([]model.NotifyReceiver, error)
 	GetNotifyReceiver(ctx context.Context, id int64) (*model.NotifyReceiver, error)
 	ListNotifyRules(ctx context.Context) ([]model.NotifyRule, error)
@@ -140,6 +141,25 @@ func (h *NotifyHandler) ListDeliveries(w http.ResponseWriter, r *http.Request) {
 		deliveries = []model.NotifyDelivery{}
 	}
 	writeNotifyList(w, deliveries, total)
+}
+
+// GetDeliveryMessage 一条送达记录发出去的消息
+// GET /api/v2/notify/deliveries/{id}/message
+func (h *NotifyHandler) GetDeliveryMessage(w http.ResponseWriter, r *http.Request) {
+	id, ok := notifyPathID(w, r)
+	if !ok {
+		return
+	}
+	message, err := h.querySvc.GetNotifyDeliveryMessage(r.Context(), id)
+	if err != nil {
+		h.writeError(w, "获取发出去的消息失败", err)
+		return
+	}
+	if message == nil {
+		handler.WriteError(w, http.StatusNotFound, "送达记录不存在")
+		return
+	}
+	writeNotifyData(w, http.StatusOK, "获取成功", message)
 }
 
 // ==================== 公共辅助 ====================

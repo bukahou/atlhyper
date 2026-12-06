@@ -195,3 +195,35 @@ func TestListNotifyRules_ResolvesReceivers(t *testing.T) {
 		t.Errorf("接收人：%+v 缺 %v", r.Receivers, r.MissingReceiverIDs)
 	}
 }
+
+// 一条送达记录发出去的消息：存过的给原文，改版前的记录 stored=false，不存在的记录为 nil
+func TestGetNotifyDeliveryMessage(t *testing.T) {
+	q, db := newNotifyQueryService(t)
+	ctx := context.Background()
+	for _, batch := range []string{"b-old", "b-new"} {
+		if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: batch, Fingerprint: "incident:a", AlertTitle: "标题",
+			Kind: "firing", Status: "pending", CreatedAt: notifyQueryNow, UpdatedAt: notifyQueryNow}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-new", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: notifyQueryNow,
+		Message: &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文", Format: "markdown"}}); err != nil {
+		t.Fatal(err)
+	}
+	rows, _ := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Limit: 10})
+	for _, row := range rows {
+		got, err := q.GetNotifyDeliveryMessage(ctx, row.ID)
+		if err != nil || got == nil || got.ID != row.ID {
+			t.Fatalf("记录 %d：%+v %v", row.ID, got, err)
+		}
+		if row.BatchID == "b-new" && (!got.Stored || got.Subject != "[prod] 标题" || got.Body != "正文" || got.Format != "markdown") {
+			t.Errorf("存过的：%+v", got)
+		}
+		if row.BatchID == "b-old" && (got.Stored || got.Body != "") {
+			t.Errorf("没存过的：%+v", got)
+		}
+	}
+	if got, err := q.GetNotifyDeliveryMessage(ctx, 9999); got != nil || err != nil {
+		t.Errorf("不存在：%+v %v", got, err)
+	}
+}

@@ -505,3 +505,50 @@ func TestNotifyDelivery_LatestByReceiver(t *testing.T) {
 		t.Errorf("%+v", latest)
 	}
 }
+
+// 发送结果带着消息：写到批次的全部记录上；读回按记录编号；没存过的为空、不存在的记录为 nil
+func TestNotifyDeliveryMessage(t *testing.T) {
+	db := openNotifyTestDB(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 6, 0, 0, 0, 0, time.UTC)
+	for _, fp := range []string{"incident:a", "incident:b"} {
+		if err := db.NotifyDelivery.Create(ctx, &database.NotifyDelivery{BatchID: "b-1", Fingerprint: fp, AlertTitle: "t", Kind: "firing", Status: "pending", CreatedAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := &database.NotifyDelivery{BatchID: "b-0", Fingerprint: "incident:c", AlertTitle: "t", Kind: "firing", Status: "success", CreatedAt: now, UpdatedAt: now}
+	if err := db.NotifyDelivery.Create(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	msg := &database.NotifyDeliveryMessage{Subject: "[prod] 标题", Body: "正文第一行\n第二行", Format: "markdown"}
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 1, UpdatedAt: now, Message: msg}); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := db.NotifyDelivery.List(ctx, database.NotifyDeliveryQueryOpts{Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		got, err := db.NotifyDelivery.GetMessage(ctx, row.ID)
+		if err != nil || got == nil {
+			t.Fatalf("记录 %d：%v %v", row.ID, got, err)
+		}
+		want := *msg
+		if row.BatchID == "b-0" {
+			want = database.NotifyDeliveryMessage{}
+		}
+		if *got != want {
+			t.Errorf("记录 %d（批次 %s）的消息 = %+v，want %+v", row.ID, row.BatchID, *got, want)
+		}
+	}
+	// 只更新状态（不带消息）时不冲掉已存的消息
+	if err := db.NotifyDelivery.UpdateBatch(ctx, "b-1", database.NotifyDeliveryResult{Status: "success", Attempts: 2, UpdatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.NotifyDelivery.GetMessage(ctx, rows[0].ID); rows[0].BatchID == "b-1" && got.Body != msg.Body {
+		t.Errorf("不带消息的更新不应清空：%+v", got)
+	}
+	if got, err := db.NotifyDelivery.GetMessage(ctx, 9999); err != nil || got != nil {
+		t.Errorf("不存在的记录：%v %v", got, err)
+	}
+}

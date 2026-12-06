@@ -5,6 +5,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -64,4 +65,17 @@ var _ database.NotifyDeliveryRepository = (*notifyDeliveryRepo)(nil)
 func (r *notifyDeliveryRepo) LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error) {
 	query, args := r.dialect.LatestByReceiver()
 	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+}
+
+func (r *notifyDeliveryRepo) GetMessage(ctx context.Context, id int64) (*database.NotifyDeliveryMessage, error) {
+	query, args := r.dialect.SelectMessage(id)
+	m := &database.NotifyDeliveryMessage{}
+	err := r.db.QueryRowContext(ctx, query, args...).Scan(&m.Subject, &m.Body, &m.Format)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return m, nil
 }

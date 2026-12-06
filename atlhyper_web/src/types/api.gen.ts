@@ -317,6 +317,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/deliveries/{id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一条发送记录发出去的消息（标题、正文、格式，与发给接收人的完全相同）；改版前的记录 stored 为 false */
+        get: operations["getNotifyDeliveryMessage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/receivers": {
         parameters: {
             query?: never;
@@ -3895,6 +3912,17 @@ export interface components {
             params: {
                 [key: string]: string;
             };
+        };
+        NotifyDeliveryMessage: {
+            /** Format: int64 */
+            id: number;
+            /** @description 存过消息；改版前的记录、没渲染出消息就放弃的为 false（以下三项为空串） */
+            stored: boolean;
+            subject: string;
+            /** @description 发出去的正文原样（Slack 是 markdown，邮件是 html 或纯文本）；重试过的存最后一次发的 */
+            body: string;
+            /** @description text / markdown / html */
+            format: string;
         };
         NotifyDelivery: {
             /** Format: int64 */
@@ -9848,6 +9876,49 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotifyDeliveryMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyDeliveryMessage"];
+                    };
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这条发送记录（已过保留期或编号不对） */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -65,6 +65,8 @@ export const notifyKeys = {
   policy: () => ["notify", "policy"] as const,
   alerts: (filter: NotifyAlertListParams) => ["notify", "alerts", { ...filter }] as const,
   deliveries: (filter: NotifyDeliveryListParams) => ["notify", "deliveries", { ...filter }] as const,
+  /** 一条发送记录发出去的消息（发出去之后不再变） */
+  deliveryMessage: (id: number) => ["notify", "delivery-message", id] as const,
   receivers: () => ["notify", "receivers"] as const,
   /** 全局发件设置（单行） */
   smtp: () => ["notify", "smtp"] as const,
