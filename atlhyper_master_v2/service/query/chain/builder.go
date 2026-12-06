@@ -281,3 +281,11 @@ func presentIn(snap *cluster.ClusterSnapshot, m aiops.IncidentMember) bool {
 	}
 	return true
 }
+
+// MarkEmpty 各环都排完（含外部、运行时）后链仍为空、而事件有成员：成员都是画不成曲线的种类（Job、定时任务等），
+// 标出原因，页面改指下面的关键证据（失败原因、各容器怎么结束的都在那里）
+func MarkEmpty(c *model.IncidentChain, detail *aiops.IncidentDetail) {
+	if len(c.Lanes) == 0 && len(detail.Members) > 0 {
+		c.EmptyReason = model.ChainEmptyNoDrawableMembers
+	}
+}

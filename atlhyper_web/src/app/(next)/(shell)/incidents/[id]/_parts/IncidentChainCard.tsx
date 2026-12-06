@@ -16,6 +16,7 @@ import { delayLabel } from "@/ui/incidents/format";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { EVIDENCE_ANCHOR } from "./IncidentEvidenceCard";
 
 export function IncidentChainCard({ id }: { id: string }) {
   const { t } = useI18n();
@@ -27,7 +28,20 @@ export function IncidentChainCard({ id }: { id: string }) {
   const aside = query.data?.propagationSeconds != null ? fill(c.propagation, { d: delayLabel(query.data.propagationSeconds, c.delay) }) : c.sub;
   return (
     <Card title={c.title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock query={query} isEmpty={(x) => x.lanes.length === 0} empty={c.empty}>
+      <QueryBlock
+        query={query}
+        isEmpty={(x) => x.lanes.length === 0}
+        empty={
+          // 成员都是画不成曲线的种类（后端判）：指到下面的关键证据
+          query.data?.emptyReason === "no_drawable_members" ? (
+            <>
+              {c.emptyNoDrawable} <a href={`#${EVIDENCE_ANCHOR}`}>{c.toEvidence}</a>
+            </>
+          ) : (
+            c.empty
+          )
+        }
+      >
         {(x) => {
           // 没点过时选源头；点过的那一环不在了（链变了）也回到源头
           const rootIndex = Math.max(0, x.lanes.findIndex((l) => l.role === "root"));

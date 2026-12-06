@@ -14976,8 +14976,12 @@ components:
             nullable: true
     IncidentChain:
       type: object
-      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement]
+      required: [incidentId, window, timestamps, propagationSeconds, lanes, changes, otherChanges, changeSummary, rootDisagreement, emptyReason]
       properties:
+        emptyReason:
+          type: string
+          enum: ['', no_drawable_members]
+          description: 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
         rootDisagreement:
           type: boolean
           description: 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示

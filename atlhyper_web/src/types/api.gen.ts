@@ -7077,6 +7077,11 @@ export interface components {
             series: (number | null)[];
         };
         IncidentChain: {
+            /**
+             * @description 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
+             * @enum {string}
+             */
+            emptyReason: "" | "no_drawable_members";
             /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
             rootDisagreement: boolean;
             /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */

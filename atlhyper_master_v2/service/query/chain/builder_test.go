@@ -264,3 +264,21 @@ func TestBuild_EntityPresent(t *testing.T) {
 		t.Errorf("没有快照时当在：%+v", lane(c, "web-gone").Entity)
 	}
 }
+
+// 成员都是画不成曲线的种类（Job / 定时任务）时，链是空的：标出原因，页面指到下面的关键证据
+func TestMarkEmpty_NoDrawableMembers(t *testing.T) {
+	job := member("ops", "cronjob", "backup")
+	d := detailOf(job.EntityKey, job)
+	c := Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(time.Hour))
+	MarkEmpty(c, d)
+	if len(c.Lanes) != 0 || c.EmptyReason != model.ChainEmptyNoDrawableMembers {
+		t.Errorf("Job 事件：%d 行，原因 %q", len(c.Lanes), c.EmptyReason)
+	}
+	svc := member("shop", "service", "checkout")
+	d = detailOf(svc.EntityKey, svc)
+	c = Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(time.Hour))
+	MarkEmpty(c, d)
+	if c.EmptyReason != "" {
+		t.Errorf("有行时不标：%q", c.EmptyReason)
+	}
+}

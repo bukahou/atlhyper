@@ -50,6 +50,8 @@ export const incidentsJa: typeof incidentsZh = {
     legend: { onset: "問題が始まった後", prop: "各段の開始時刻を時間順につないだ線", mark: "K8s イベント" },
     mark: { oom_killed: "メモリ上限超過で強制終了", killed: "強制終了", backoff: "再起動バックオフ", unhealthy: "ヘルスチェック失敗" },
     empty: "このインシデントにはチェーンに並べられるメンバー（サービス・Pod・ノード）がありません。",
+    emptyNoDrawable: "この種のインシデント（Job の失敗など）には曲線にできるメンバーがありません。失敗の理由と各コンテナの終わり方は下の「主な根拠」にあります。",
+    toEvidence: "下の主な根拠を見る ↓",
     pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分" },
   },

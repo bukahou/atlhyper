@@ -398,6 +398,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
+		chain.MarkEmpty(c, detail)
 		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
 	}
@@ -409,6 +410,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
+	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap)
 	return c, snap, detail.ClusterID, nil
 }

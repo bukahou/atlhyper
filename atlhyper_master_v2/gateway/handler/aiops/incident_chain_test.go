@@ -59,6 +59,7 @@ func TestIncidentChain_Responses(t *testing.T) {
 	full.ChangeSummary = []model.Phrase{model.NewPhrase("changes.no_deploy_24h", nil)}
 	full.Timestamps = []string{"2026-11-30T05:00:00Z"}
 	full.Window.From, full.Window.To = "2026-11-30T05:00:00Z", "2026-11-30T05:00:00Z"
+	full.EmptyReason = model.ChainEmptyNoDrawableMembers
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int

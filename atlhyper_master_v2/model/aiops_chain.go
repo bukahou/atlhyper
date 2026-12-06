@@ -23,7 +23,13 @@ type IncidentChain struct {
 	ChangeSummary []Phrase     `json:"changeSummary"`
 	// RootDisagreement 源头不是事件记下的根因实体：另有成员开始出问题更早，以最早的为准（页面不显示）
 	RootDisagreement bool `json:"rootDisagreement"`
+	// EmptyReason 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；
+	// 有行或没有成员时为空串
+	EmptyReason string `json:"emptyReason"`
 }
+
+// ChainEmptyNoDrawableMembers 链为空：成员都是画不成曲线的种类（IncidentChain.EmptyReason）
+const ChainEmptyNoDrawableMembers = "no_drawable_members"
 
 // ChainWindow 时间轴的范围与步长
 type ChainWindow struct {
