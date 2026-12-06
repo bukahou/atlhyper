@@ -26,7 +26,7 @@ func TestHistoryQueries(t *testing.T) {
 	r.now = func() time.Time { return to }
 	ing, err := r.IngressSeries(context.Background(), "c1", from, to, time.Minute)
 	m, _ := q.params.(command.QueryMetricsParams)
-	if err != nil || len(ing) != 1 || q.action != command.ActionQueryMetrics || m.SubAction != command.MetricsIngressSeries || m.StepSeconds != 60 || m.Validate() != nil || q.ttl != readerTTL {
+	if err != nil || len(ing) != 1 || q.action != command.ActionQueryMetrics || m.SubAction != command.MetricsIngressSeries || m.StepSeconds != 60 || m.Validate() != nil || q.ttl != liveHistoryTTL {
 		t.Errorf("入口：%+v %v %+v ttl=%v", ing, err, m, q.ttl)
 	}
 

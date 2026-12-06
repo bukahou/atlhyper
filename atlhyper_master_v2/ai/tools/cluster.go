@@ -25,7 +25,7 @@ const (
 )
 
 type queryClusterParams struct {
-	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；ConfigMap 给有哪些键、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件"`
+	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；ConfigMap 给有哪些键、每个键多大（字节数）、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件"`
 	Kind          string `json:"kind" jsonschema:"资源类型（按 Kubernetes 的写法，如 Pod、Deployment、PersistentVolumeClaim）"`
 	Namespace     string `json:"namespace,omitempty" jsonschema:"命名空间。list 可不填以查询全部命名空间；get / describe 需要填写；集群级资源（Node、PersistentVolume、Namespace）不填"`
 	Name          string `json:"name,omitempty" jsonschema:"资源名称（list 与 get_events 可不填）"`
@@ -40,7 +40,7 @@ type queryClusterParams struct {
 const (
 	insteadOfContainerLogs = "要看容器为什么退出：describe（kind=Pod）给各容器上次被终止的原因、退出码与重启次数，get_events 给相关的 K8s 事件；" +
 		"应用的报错看错误分组与应用经 OpenTelemetry 上报的日志。"
-	insteadOfConfigMapData = "要看 ConfigMap 有哪些键、谁在用、最近一次改动：describe（kind=ConfigMap）；内容请用户到资源页查看。"
+	insteadOfConfigMapData = "要看 ConfigMap 有哪些键、每个键多大、谁在用、最近一次改动：describe（kind=ConfigMap）；内容请用户到资源页查看。"
 )
 
 // queryClusterCases query_cluster 每种用法要的权限与数据档（有序，命中第一条）
@@ -49,7 +49,7 @@ var queryClusterCases = []toolkit.AccessCase{
 	{When: map[string]string{"action": "get_configmap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData, Instead: insteadOfConfigMapData},
 	// ConfigMap 的原始对象就是它的内容
 	{When: map[string]string{"action": "get", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData, Instead: insteadOfConfigMapData},
-	// ConfigMap 的现状：与页面 ConfigMap 详情对 0 级给的同一份（键、谁在用、最近一次改动），不含内容
+	// ConfigMap 的现状：与页面 ConfigMap 详情对 0 级给的同一份（键、每个键多大、谁在用、最近一次改动），不含内容
 	{When: map[string]string{"action": "describe", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermClusterRead, Sensitivity: toolkit.S0Shape}},
 	{When: map[string]string{"action": "list", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S0Shape}},
 	{When: map[string]string{"action": "get_events"}, Access: toolkit.Access{Permission: toolkit.PermEventsRead, Sensitivity: toolkit.S0Shape}},
@@ -133,7 +133,7 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 	})
 }
 
-// describeConfigMap ConfigMap 的现状：调页面 ConfigMap 详情的同一个查询（键、谁在用、最近一次改动；不含内容，不经 Agent）
+// describeConfigMap ConfigMap 的现状：调页面 ConfigMap 详情的同一个查询（键、每个键多大、谁在用、最近一次改动；不含内容，不经 Agent）
 func describeConfigMap(ctx context.Context, d Deps, clusterID string, p queryClusterParams) (string, error) {
 	if p.Namespace == "" || p.Name == "" {
 		return "", fmt.Errorf("%w：describe ConfigMap 需要填写 namespace 与 name", toolkit.ErrInvalidParams)

@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
 // 首页与提问页推荐的问题、以及常问的几类问题：每道题要用到的事实，工具都给得出，且与页面取的是同一个值
@@ -160,5 +163,18 @@ func TestQuestion8_TightestNode(t *testing.T) {
 	}
 	if strings.Contains(overview, `"usage"`) || strings.Contains(overview, `"peakStats"`) {
 		t.Errorf("概览不再给另一个出处的节点用量：%s", overview)
+	}
+}
+
+// 条件开的事件：峰值风险是按严重度换算的常数，不给模型当风险，写明风险的来历
+func TestIncidentRow_SeverityBasedRisk(t *testing.T) {
+	f := newQuestionFixture()
+	f.incidents[1].Source = database.IncidentSourceCondition
+	got := askTool(t, f, "get_recent_incidents", `{}`, allowAll)
+	if pathOf(got, "incidents", 1, "peakRisk") != nil || pathOf(got, "incidents", 1, "riskBasis") != aiops.RiskBasisSeverity {
+		t.Errorf("条件事件不给峰值风险：%v", pathOf(got, "incidents", 1))
+	}
+	if pathOf(got, "incidents", 0, "peakRisk") != float64(90) || pathOf(got, "incidents", 0, "riskBasis") != aiops.RiskBasisEngine {
+		t.Errorf("系统发现的照常给：%v", pathOf(got, "incidents", 0))
 	}
 }

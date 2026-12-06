@@ -80,3 +80,20 @@ func TestWhyFromInvestigation_CarriesConfidence(t *testing.T) {
 		t.Errorf("根因也带把握：%+v", got)
 	}
 }
+
+// 调查结论的把握低于门槛时不放在证据栏顶上：「为什么」用规则那句，另标出调查对这一环有结论、把握多少、门槛多少
+func TestInvestigationWhy_BelowConfidenceThreshold(t *testing.T) {
+	const svc = "shop/service/web"
+	f := model.InvestigationFindings{Confidence: 0.6, RootCause: model.InvestigationRoot{Statement: "x", EntityKey: svc}}
+	why, held := InvestigationWhy(svc, f)
+	if why != nil || held == nil || held.Pct != 60 || held.MinPct != 70 {
+		t.Fatalf("把握 60%%：不当「为什么」，标出被压下：%+v %+v", why, held)
+	}
+	f.Confidence = 0.7
+	if why, held := InvestigationWhy(svc, f); why == nil || held != nil || why.Phrase.Params["pct"] != 70 {
+		t.Errorf("把握 70%%（到门槛）：照用调查的话：%+v %+v", why, held)
+	}
+	if why, held := InvestigationWhy("shop/service/other", f); why != nil || held != nil {
+		t.Errorf("对不上这一环：都不给：%+v %+v", why, held)
+	}
+}

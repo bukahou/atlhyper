@@ -45,10 +45,10 @@ func (h *ConfigMapHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 复制一份再去掉字段管理者（只给 Master 判变更来源用，不对外）；不改快照里的
+	// 复制一份再去掉字段管理者（只给 Master 判变更来源用，不对外）与每个键的大小（详情里给）；不改快照里的
 	out := make([]cluster.ConfigMap, len(configmaps)) // 空列表给 []，不给 null
 	for i, c := range configmaps {
-		c.FieldManagers = nil
+		c.FieldManagers, c.KeySizes, c.BinaryKeys = nil, nil, nil
 		out[i] = c
 	}
 	configmaps = out

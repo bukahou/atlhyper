@@ -10,16 +10,35 @@ import (
 // WhyFromInvestigation 调查结论里关于这个实体的那条（按实体键对）：根因 > 排除 > 证实 > 不确定；对不上返回 nil。
 // 每条都带调查的把握（pct，百分数）：模型写的结论只是这次调查的判断，页面按把握写，不当成定论
 func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *model.EvidenceWhy {
+	why, _ := investigationWhy(entityKey, f)
+	return why
+}
+
+// InvestigationWhy 证据栏顶上的「为什么」用不用调查的结论：对得上这一环且把握到 InvestigationWhyMinConfidence 时给调查的那句；
+// 对得上但把握不够时不给，另交回被压下的把握与门槛（「为什么」退回规则，调查的话只在调查卡里看）；对不上都不给
+func InvestigationWhy(entityKey string, f model.InvestigationFindings) (*model.EvidenceWhy, *model.EvidenceHeld) {
+	why, pct := investigationWhy(entityKey, f)
+	if why == nil {
+		return nil, nil
+	}
+	minPct := int(math.Round(model.InvestigationWhyMinConfidence * 100))
+	if pct < minPct {
+		return nil, &model.EvidenceHeld{Pct: pct, MinPct: minPct}
+	}
+	return why, nil
+}
+
+func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.EvidenceWhy, int) {
 	pct := int(math.Round(f.Confidence * 100))
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
 		params["pct"] = pct
 		return &model.EvidenceWhy{Tone: tone, Phrase: model.NewPhrase(code, params), Source: "investigation"}
 	}
 	if entityKey == "" {
-		return nil
+		return nil, pct
 	}
 	if f.RootCause.EntityKey == entityKey && f.RootCause.Statement != "" {
-		return why(model.ToneCrit, insight.CodeWhyInvestigationRoot, map[string]any{"statement": f.RootCause.Statement})
+		return why(model.ToneCrit, insight.CodeWhyInvestigationRoot, map[string]any{"statement": f.RootCause.Statement}), pct
 	}
 	for _, g := range []struct {
 		points []model.InvestigationPoint
@@ -32,11 +51,11 @@ func WhyFromInvestigation(entityKey string, f model.InvestigationFindings) *mode
 	} {
 		for _, p := range g.points {
 			if p.EntityKey == entityKey {
-				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis})
+				return why(g.tone, g.code, map[string]any{"statement": p.Statement, "basis": p.Basis}), pct
 			}
 		}
 	}
-	return nil
+	return nil, pct
 }
 
 // whyOf 规则：源头被终止过几次 / 是最早出问题的；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；

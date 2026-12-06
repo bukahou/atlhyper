@@ -7,9 +7,9 @@ import type { ReactNode } from "react";
 import { Icon, type IconName } from "./icons";
 import { Dot, type Tone } from "./basic";
 
-export function Card({ title, aside, children, className, pad }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
+export function Card({ id, title, aside, children, className, pad }: { id?: string; title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
   return (
-    <section className={`card${pad ? " pad" : ""}${className ? ` ${className}` : ""}`}>
+    <section id={id} className={`card${pad ? " pad" : ""}${className ? ` ${className}` : ""}`}>
       {title !== undefined && (
         <header className="card-hd">
           <h2>{title}</h2>

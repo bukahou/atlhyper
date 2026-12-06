@@ -9,6 +9,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/slo"
 )
 
 var t0 = time.Date(2026, 11, 30, 5, 0, 0, 0, time.UTC)
@@ -84,9 +85,9 @@ func TestBuild_RolesOnsetsAndDelays(t *testing.T) {
 	if c.PropagationSeconds == nil || *c.PropagationSeconds != 90 {
 		t.Errorf("传播时长：%v", c.PropagationSeconds)
 	}
-	// 服务画 P95、节点画内存；Pod 没有资源历史
-	if s.Status != "ok" || s.Metric == nil || s.Metric.Key != "service.p95" || s.Values[8] == nil || *s.Values[8] != 100 {
-		t.Errorf("服务的曲线：%+v", s)
+	// 节点画内存（快照）；服务交给 WithHistory 按时间轴另取（不用快照）；Pod 没有资源历史
+	if s.Status != "unavailable" || s.Reason != model.ChainReasonNoHistory || s.Metric != nil {
+		t.Errorf("服务的曲线等着按时间轴另取：%+v", s)
 	}
 	if n.Metric == nil || n.Metric.Unit != "percent" || p.Status != "unavailable" || p.Reason != model.ChainReasonNoPodMetrics || p.Metric != nil {
 		t.Errorf("节点 / Pod：%+v / %+v", n.Metric, p)
@@ -137,8 +138,8 @@ func TestBuild_CurrentNoteAndMarkCount(t *testing.T) {
 	if n.Current == nil || n.Current.Value != 50 || n.Current.Unit != "percent" || n.Note != model.ChainNoteOnset {
 		t.Errorf("节点：%+v %q", n.Current, n.Note)
 	}
-	if s.Current == nil || s.Note != model.ChainNoteNoSignal {
-		t.Errorf("服务：%+v %q", s.Current, s.Note)
+	if s.Current != nil || s.Note != model.ChainNoteUnavailable {
+		t.Errorf("服务（曲线等 WithHistory 另取）：%+v %q", s.Current, s.Note)
 	}
 	if p.Current != nil || p.Note != model.ChainNoteKilled {
 		t.Errorf("Pod（没有曲线、被终止过）：%+v %q", p.Current, p.Note)
@@ -191,13 +192,13 @@ func TestBuild_IngressLaneErrorRate(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	detail := detailOf(svc.EntityKey, ing, other, svc)
 	snap := snapWithSeries()
-	series := cluster.SLOServiceTimeSeries{ServiceName: "shop/checkout"}
-	for i := -30; i <= 30; i++ {
-		series.Points = append(series.Points, cluster.SLOTimePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), ErrorRate: 2.5})
-	}
-	snap.OTel.SLOTimeSeries = []cluster.SLOServiceTimeSeries{series}
 	snap.Routes = cluster.HostRoutesFrom(map[string][]string{"shop.example.com": {"shop/checkout"}})
+	h := &fakeHistory{}
+	for i := -30; i <= 30; i++ {
+		h.ingressPoints = append(h.ingressPoints, slo.SLOHistoryPoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), ServiceKey: "shop/checkout", ErrorRate: 2.5})
+	}
 	c := Build(context.Background(), detail, nil, snap, nil, t0.Add(time.Hour))
+	WithHistory(context.Background(), c, detail, h, t0.Add(time.Hour))
 
 	l := lane(c, "checkout")
 	if l == nil || l.Type != "ingress" {
@@ -261,5 +262,23 @@ func TestBuild_EntityPresent(t *testing.T) {
 	c = Build(context.Background(), detailOf(here.EntityKey, gone), nil, nil, nil, t0.Add(time.Hour))
 	if !lane(c, "web-gone").Entity.Present {
 		t.Errorf("没有快照时当在：%+v", lane(c, "web-gone").Entity)
+	}
+}
+
+// 成员都是画不成曲线的种类（Job / 定时任务）时，链是空的：标出原因，页面指到下面的关键证据
+func TestMarkEmpty_NoDrawableMembers(t *testing.T) {
+	job := member("ops", "cronjob", "backup")
+	d := detailOf(job.EntityKey, job)
+	c := Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(time.Hour))
+	MarkEmpty(c, d)
+	if len(c.Lanes) != 0 || c.EmptyReason != model.ChainEmptyNoDrawableMembers {
+		t.Errorf("Job 事件：%d 行，原因 %q", len(c.Lanes), c.EmptyReason)
+	}
+	svc := member("shop", "service", "checkout")
+	d = detailOf(svc.EntityKey, svc)
+	c = Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(time.Hour))
+	MarkEmpty(c, d)
+	if c.EmptyReason != "" {
+		t.Errorf("有行时不标：%q", c.EmptyReason)
 	}
 }

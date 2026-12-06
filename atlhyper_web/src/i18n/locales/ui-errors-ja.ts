@@ -12,6 +12,9 @@ export const errorsJa: typeof errorsZh = {
   allServices: "すべてのサービス",
   states: { new: "新規", back: "再発", rising: "増加", ongoing: "継続", known: "既知" },
   classes: { server: "サーバー側", client: "呼び出し側の問題" },
+  clientRising: "呼び出し側の問題（4xx など）が増えています：{n} 種類でこの期間に計 {count} 回、過去 {days} 日の同じ時間帯の平均の {factor} 倍以上です。インシデントは起票せず、赤くもしません。認証やルーティングに問題があるときによく起きるので、一度確認してください。",
+  clientRisingShow: "呼び出し側の問題だけ見る",
+  related: { downstream: "下流の {service} でもエラー（同じ操作で、おそらく同じ失敗）", upstream: "上流の {service} が呼び出したときもエラー（同じ操作で、おそらく同じ失敗）", open: "そちらを見る" } as Record<string, string>,
   stats: {
     kinds: "エラーの種類",
     kindsUnit: "種類",
@@ -67,6 +70,8 @@ export const errorsJa: typeof errorsZh = {
   detail: {
     notFound: "このエラーは見つかりません。保存期間を過ぎたか、現れたばかりでまだ記録されていない可能性があります（1〜2 分後にもう一度確認してください）。",
     quiet: "この期間には発生していません",
+    regrouped: "このエラーは旧い分類方法で記録されたもので、分類方法が変わってからは一度も現れていません。同じエラーは今は別の種類として記録されている可能性があります。",
+    regroupedLink: "{service} の今のエラーを見る",
     actions: { traces: "トレースを見る", logs: "ログを見る", ask: "AtlHyper に聞く", known: "既知にする", isKnown: "既知にしました", knownToast: "既知にしました", failed: "設定できませんでした。もう一度お試しください", askQ: "{service} の「{type}」エラー（{operation}）はどういうものですか？なぜ起きていて、どう対処すればよいですか？", askQNoType: "{service} のエラー（{operation}）はどういうものですか？なぜ起きていて、どう対処すればよいですか？" },
     stats: {
       count: "この期間",

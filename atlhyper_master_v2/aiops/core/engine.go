@@ -142,7 +142,10 @@ func (e *engine) OnSnapshot(clusterID string) {
 	// 路径 B: 确定性异常直注（绕过冷启动）
 	deterministicResults := baseline.ExtractDeterministicAnomalies(snap)
 	if !e.detectorOn(model.DetectorContainer) {
-		deterministicResults = withoutContainerAnomalies(deterministicResults, keepOpen)
+		deterministicResults = withoutMetric(deterministicResults, containerAnomalyMetric, keepOpen)
+	}
+	if !e.detectorOn(model.DetectorJobFailed) {
+		deterministicResults = withoutMetric(deterministicResults, baseline.JobFailedMetric, keepOpen)
 	}
 	// Enhanced: OTel 确定性异常（APM 高错误率/高延迟、日志错误尖峰）
 	// otel==nil 时函数内部直接 return nil，不影响 Basic 层

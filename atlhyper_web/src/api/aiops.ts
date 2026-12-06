@@ -188,6 +188,8 @@ export interface Incident extends IncidentListGrouping {
   peakRisk: number;
   /** 峰值风险的等级（后端按实体风险同一分档判定：healthy / low / medium / high / critical） */
   peakRiskLevel: string;
+  /** 风险的来历（后端给）：severity = 条件 / 自带检测开的事件，峰值风险与成员风险是按严重度换算的常数，不当风险显示，写严重度 */
+  riskBasis: "engine" | "severity";
   startedAt: string;
   resolvedAt: string | null;
   /** 首次升级为「事件中」的时间；没升级过为 null */

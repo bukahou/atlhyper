@@ -2635,3 +2635,22 @@ func TestFieldManagersOf(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// 每个键报字节数（不传内容）；二进制的键同样列出、只给大小并标出是二进制
+func TestConvertConfigMap_KeySizes(t *testing.T) {
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-config", Namespace: "default"},
+		Data:       map[string]string{"config.yaml": "12345", "empty": ""},
+		BinaryData: map[string][]byte{"logo.png": make([]byte, 2048)},
+	}
+	result := ConvertConfigMap(cm)
+	if len(result.DataKeys) != 3 || result.KeySizes["config.yaml"] != 5 || result.KeySizes["empty"] != 0 || result.KeySizes["logo.png"] != 2048 {
+		t.Errorf("键与大小：%v %v", result.DataKeys, result.KeySizes)
+	}
+	if _, ok := result.KeySizes["empty"]; !ok {
+		t.Errorf("空值也报大小（0）")
+	}
+	if len(result.BinaryKeys) != 1 || result.BinaryKeys[0] != "logo.png" {
+		t.Errorf("二进制的键：%v", result.BinaryKeys)
+	}
+}

@@ -35,11 +35,11 @@ func quietBaselineAnomalies(results []*aiops.AnomalyResult, keep func(entityKey 
 	return out
 }
 
-// withoutContainerAnomalies 「容器出问题」关着时去掉这一类确定性异常（keep 的实体除外；其余确定性信号照常）
-func withoutContainerAnomalies(results []*aiops.AnomalyResult, keep func(entityKey string) bool) []*aiops.AnomalyResult {
+// withoutMetric 一项确定性检测（「容器出问题」「Job 失败」）关着时去掉它那一类确定性异常（keep 的实体除外；其余确定性信号照常）
+func withoutMetric(results []*aiops.AnomalyResult, metric string, keep func(entityKey string) bool) []*aiops.AnomalyResult {
 	out := results[:0:0]
 	for _, r := range results {
-		if r.MetricName != containerAnomalyMetric || keep(r.EntityKey) {
+		if r.MetricName != metric || keep(r.EntityKey) {
 			out = append(out, r)
 		}
 	}

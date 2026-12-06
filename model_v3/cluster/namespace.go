@@ -51,7 +51,11 @@ func (n *Namespace) IsTerminating() bool { return n.Status.Phase == "Terminating
 // ConfigMap K8s ConfigMap（只存 Key，不存 Value）
 type ConfigMap struct {
 	model_v3.CommonMeta
+	// DataKeys 全部的键（data 与 binaryData），不传值
 	DataKeys []string `json:"dataKeys,omitempty"`
+	// BinaryKeys 其中二进制（binaryData）的键；KeySizes 每个键的值有多少字节（不传内容）。旧版 Agent 不报
+	BinaryKeys []string         `json:"binaryKeys,omitempty"`
+	KeySizes   map[string]int64 `json:"keySizes,omitempty"`
 	// ResourceVersion 内容或元数据改过就会变（Master 据此发现「改了配置」，不传内容）
 	ResourceVersion string `json:"resourceVersion,omitempty"`
 	// FieldManagers 谁最近改过它（Master 判变更的来源用）；旧版 Agent 不报

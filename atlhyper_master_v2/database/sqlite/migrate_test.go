@@ -861,3 +861,26 @@ func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
 		t.Errorf("旧行应为空串：%q", got)
 	}
 }
+
+// 第 47 版：错误种类记下分法版本；已有的行升级后为 0（按旧分法记的），之后按新版本再出现时更新上来
+func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 46); err != nil {
+		t.Fatalf("迁到第 46 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen)
+		VALUES ('c1', '0123456789abcdef', 'gateway', 'shop', '', 'HTTP POST', '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT scheme FROM error_groups WHERE fingerprint = '0123456789abcdef'`); got != "0" {
+		t.Errorf("旧行的分法版本应为 0：%q", got)
+	}
+}

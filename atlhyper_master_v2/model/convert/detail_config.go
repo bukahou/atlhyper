@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -69,9 +70,20 @@ func ConfigMapDetail(src *cluster.ConfigMap, snap *cluster.ClusterSnapshot, last
 		}
 	}
 	return model.ConfigMapDetail{
-		Name: src.Name, Namespace: src.Namespace, Keys: sortedStrings(src.DataKeys),
+		Name: src.Name, Namespace: src.Namespace, Keys: sortedStrings(src.DataKeys), KeySizes: configMapKeySizes(src),
 		LastChange: stampPtr(lastChange), UsedBy: used, CreatedAt: stamp(src.CreatedAt),
 	}
+}
+
+// configMapKeySizes 每个键的大小（按键名排）；Agent 没报大小的键不列（旧版 Agent 时为空数组）
+func configMapKeySizes(src *cluster.ConfigMap) []model.ConfigMapKeySize {
+	out := []model.ConfigMapKeySize{}
+	for _, k := range sortedStrings(src.DataKeys) {
+		if n, ok := src.KeySizes[k]; ok {
+			out = append(out, model.ConfigMapKeySize{Key: k, Bytes: n, Binary: slices.Contains(src.BinaryKeys, k)})
+		}
+	}
+	return out
 }
 
 // SecretDetail Secret 抽屉：谁在用 = 引用它的工作负载 + 拉镜像用它的 ServiceAccount + 用它做证书的 Ingress

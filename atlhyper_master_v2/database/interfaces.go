@@ -197,6 +197,8 @@ type AIConversationRepository interface {
 	Delete(ctx context.Context, id int64) error
 	GetByID(ctx context.Context, id int64) (*AIConversation, error)
 	ListByUser(ctx context.Context, userID int64, limit, offset int) ([]*AIConversation, error)
+	// DeleteInactiveBefore 最后一次提问（updated_at）早于 before 的对话连同消息一起删，返回删了几个对话
+	DeleteInactiveBefore(ctx context.Context, before time.Time) (int64, error)
 }
 
 // AIMessageRepository AI 消息接口
@@ -527,6 +529,8 @@ type AIConversationDialect interface {
 	SelectByID(id int64) (query string, args []any)
 	SelectByUser(userID int64, limit, offset int) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIConversation, error)
+	// DeleteInactiveBefore 先删消息、再删对话的两条语句（参数都是 before 的时刻）
+	DeleteInactiveBefore() (deleteMessages, deleteConversations string)
 }
 
 // AIMessageDialect AI 消息 SQL 方言

@@ -26,6 +26,7 @@ func fullCondition(current bool) *model.AlertCondition {
 	if current {
 		c.Current = &model.ConditionCurrent{Value: 3.4, Unit: "percent", Ratio: 0.68, Breached: false, Entity: "shop/service/checkout", Matched: 1}
 		c.Overlap = &model.ConditionOverlap{Detector: model.DetectorProbeUnreachable, Enabled: true}
+		c.TargetRegrouped = &model.ConditionRegrouped{Service: "checkout", Namespace: "shop"}
 	}
 	return c
 }

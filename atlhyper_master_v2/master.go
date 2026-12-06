@@ -633,6 +633,8 @@ func NewMaster() (*Master, error) {
 			// AI 读到的内容档原文：到期只清内容、行保留（工具调用与结果要成对）
 			{name: "AI 对话工具结果原文", keep: cfg.Database.AIToolResultRetention, purge: db.AIMessage.ClearToolContentBefore},
 			{name: "AI 调查步骤摘要", keep: cfg.Database.AIToolResultRetention, purge: db.AIReport.ClearStepContentBefore},
+			// 对话从最后一次提问算：还在用的对话不会因为建得早被删
+			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
 		},

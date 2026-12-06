@@ -53,6 +53,12 @@ export function ErrorsTable({ list, filtered }: { list: ErrorGroupList; filtered
                     )}
                   </b>
                   <small>{errorSubline(it, c, it.sampleMessage)}</small>
+                  {/* 上下游各算一种的（后端按操作名对上，只给有 traces.read 的人）；行本身是链接，这里只写一句，点进详情能跳过去 */}
+                  {it.related.map((r) => (
+                    <small key={r.fingerprint} className="t-warn">
+                      {fill(s.related[r.direction] ?? "", { service: r.service })}
+                    </small>
+                  ))}
                 </span>
               ),
               service: <span className="mono mut">{it.service}</span>,

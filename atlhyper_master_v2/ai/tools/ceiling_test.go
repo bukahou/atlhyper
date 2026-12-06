@@ -213,10 +213,11 @@ func TestDefinitionForNoWithheldIsDefinition(t *testing.T) {
 	}
 }
 
-// describe ConfigMap 是形状：与页面 ConfigMap 详情同一份（键、谁在用、最近一次改动），不经 Agent、不含内容
+// describe ConfigMap 是形状：与页面 ConfigMap 详情同一份（键、每个键多大、谁在用、最近一次改动），不经 Agent、不含内容
 func TestDescribeConfigMapIsShape(t *testing.T) {
 	last := "2026-12-06T01:02:03Z"
 	detail := &model.ConfigMapDetail{Name: "web-config", Namespace: "shop", Keys: []string{"app.yaml", "LOG_LEVEL"},
+		KeySizes: []model.ConfigMapKeySize{{Key: "LOG_LEVEL", Bytes: 4}, {Key: "app.yaml", Bytes: 1200}},
 		LastChange: &last, UsedBy: []model.DetailRef{{Kind: "deployment", Namespace: "shop", Name: "web"}}, CreatedAt: "2026-12-01T00:00:00Z"}
 	runner := &recordingRunner{}
 	b, _ := ceilingBase(t, Deps{Commands: runner, ToolTimeout: time.Second, ConfigMaps: fakeConfigMaps{detail: detail}})
@@ -229,8 +230,8 @@ func TestDescribeConfigMapIsShape(t *testing.T) {
 			t.Fatalf("%s：%v", caller.Channel, err)
 		}
 		page, _ := json.Marshal(detail)
-		if res.ForModel != string(page) {
-			t.Errorf("%s：与页面不是同一份：\n%s\n%s", caller.Channel, res.ForModel, page)
+		if res.ForModel != string(page) || !strings.Contains(res.ForModel, `"keySizes":[{"key":"LOG_LEVEL","bytes":4,"binary":false}`) {
+			t.Errorf("%s：与页面不是同一份（带每个键的大小）：\n%s\n%s", caller.Channel, res.ForModel, page)
 		}
 		if res.Access != (toolkit.Access{Permission: toolkit.PermClusterRead, Sensitivity: toolkit.S0Shape}) {
 			t.Errorf("%s：档 %+v", caller.Channel, res.Access)

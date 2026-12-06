@@ -27,6 +27,8 @@ export function detectorHow(d: Detector, copy: NotifyCopy): string {
       const labels = (p.reasons ?? []).map((r: DetectorReason) => fill(b.reasons[r], { d: span(p.recentCrashSeconds ?? 0) }));
       return fill(b.how.container, { reasons: Array.from(new Set(labels)).join(b.reasonSep) });
     }
+    case "job_failed":
+      return fill(b.how.job_failed, { d: span(p.jobFailedWindowSeconds ?? 0) });
     case "agent_offline":
       return fill(b.how.agent_offline, { d: span(p.offlineSeconds ?? 0) });
     case "probe_unreachable":

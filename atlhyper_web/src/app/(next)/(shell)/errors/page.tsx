@@ -17,7 +17,8 @@ import { ERROR_CLASSES, ERROR_STATES } from "@/ui/errors/format";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
-import { Chip } from "@/ui/primitives/basic";
+import { Btn, Chip } from "@/ui/primitives/basic";
+import { Icon } from "@/ui/primitives/icons";
 import { PageHeader, Stat } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -77,13 +78,13 @@ export default function ErrorsPage() {
       />
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={list} requireCluster>
-        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} />}
+        {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}
       </QueryBlock>
     </main>
   );
 }
 
-function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolean }) {
+function ErrorsBody({ list, filtered, onShowClient }: { list: ErrorGroupList; filtered: boolean; onShowClient?: () => void }) {
   const { t } = useI18n();
   const s = t.ui.errors;
   const sm = list.summary;
@@ -91,8 +92,19 @@ function ErrorsBody({ list, filtered }: { list: ErrorGroupList; filtered: boolea
   // 标红只看服务端的：调用方的问题（4xx、被退回）新出现、变多不算出事
   const srv = sm.byClass.server.byState;
   const serverChanged = srv.new + srv.back + srv.rising > 0;
+  const cr = list.clientRising;
   return (
     <>
+      {/* 调用方的问题变多（后端按与服务端同一套门槛判）：单独一句黄色提示，不标红、不开事件 */}
+      {cr && (
+        <div className="owner-bar c12">
+          <Icon name="err" className="t-warn" />
+          <span className="grow t-warn">
+            {fill(s.clientRising, { n: cr.kinds, count: grouped(cr.occurrences), days: list.rules.baselineDays, factor: list.rules.risingFactor })}
+          </span>
+          {onShowClient && <Btn small onClick={onShowClient}>{s.clientRisingShow}</Btn>}
+        </div>
+      )}
       <Stat
         label={s.stats.kinds}
         value={grouped(sm.kinds)}

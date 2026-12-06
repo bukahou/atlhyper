@@ -24,6 +24,18 @@ type LaneEvidence struct {
 	TraceFocus string `json:"traceFocus"`
 	// ErrorGroup TraceFocus = error_group 时那一种错误的指纹；其余为空串
 	ErrorGroup string `json:"errorGroup"`
+	// InvestigationHeld 调查对这一环有结论、但把握低于 InvestigationWhyMinConfidence：「为什么」用规则那句，
+	// 调查的话只在调查卡里看；没有这种情况（没调查、对不上、把握够、没有 ai.analyze）为 null
+	InvestigationHeld *EvidenceHeld `json:"investigationHeld"`
+}
+
+// InvestigationWhyMinConfidence 调查结论的把握到这么多才放在证据栏顶上当「为什么」；低于它退回规则那句
+const InvestigationWhyMinConfidence = 0.7
+
+// EvidenceHeld 被压下的调查结论：把握与门槛（百分数，门槛随数据下发，页面不写死）
+type EvidenceHeld struct {
+	Pct    int `json:"pct"`
+	MinPct int `json:"minPct"`
 }
 
 // 服务一环的链路证据看什么（LaneEvidence.TraceFocus）

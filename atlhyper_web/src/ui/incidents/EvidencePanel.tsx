@@ -18,6 +18,7 @@ import { laneEvidenceQuery } from "@/queries/aiops";
 import { formatBytes } from "@/lib/format";
 import { msText, rpsText } from "@/ui/format/number";
 import { usePhraseText } from "@/ui/insight/usePhraseText";
+import { fill } from "@/ui/format/template";
 import { Btn, Dot } from "@/ui/primitives/basic";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 
@@ -71,6 +72,8 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
                 {text(x.why.phrase)}
               </p>
             )}
+            {/* 把握不够的调查结论不当「为什么」（门槛随数据下发），只提一句去调查卡里看 */}
+            {x.investigationHeld && <p className="mut2 sm">{fill(e.investigationHeld, { pct: x.investigationHeld.pct, min: x.investigationHeld.minPct })}</p>}
             {x.sections.length === 0 && <div className="empty">{e.empty}</div>}
             <div className="evidence-grid">
               {x.sections.map((s, i) => (

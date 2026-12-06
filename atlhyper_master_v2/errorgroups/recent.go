@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -64,7 +65,8 @@ func (s *Service) recordRecent(clusterID string, start, end time.Time, groups []
 }
 
 // RecentErrorCount 一种错误在「已刷新到」之前 window 里出现的次数（每分钟刷新，比现在晚约 2 分钟）。
-// 覆盖不到整个 window（刚启动、中间断过）或刷新停了时 ok = false；这段时间没出现时是 0，服务取库里记的；库里也没有这一种时 ok = false
+// 覆盖不到整个 window（刚启动、中间断过）或刷新停了时 ok = false；这段时间没出现时是 0，服务取库里记的；库里也没有这一种时 ok = false；
+// 库里这一种是按旧分法记的（分法变了以后没再出现）时 ok = false、Regrouped = true：现在的分法可能再也算不出这个指纹，读成 0 会让条件安静地失效
 func (s *Service) RecentErrorCount(ctx context.Context, clusterID, fingerprint string, window time.Duration) (model.ErrorRecentCount, bool, error) {
 	var out model.ErrorRecentCount
 	s.mu.Lock()
@@ -94,7 +96,17 @@ func (s *Service) RecentErrorCount(ctx context.Context, clusterID, fingerprint s
 		return out, false, nil
 	}
 	out.Service, out.Namespace = st.Service, st.Namespace
+	if Regrouped(st) {
+		out.Regrouped = true
+		return out, false, nil
+	}
 	return out, true, nil
+}
+
+// Regrouped 库里这一种是按旧分法记下的：最近一次记下时的分法版本低于现在的（加分法版本之前记的为 0）。
+// 按现在的分法再出现时刷新会把版本更新上来
+func Regrouped(g *database.ErrorGroup) bool {
+	return g != nil && g.Scheme < apm.ErrorGroupScheme
 }
 
 // ErrorCountSeries 一种错误在 [from, to) 里按 step 分桶的次数（告警条件回放用）。

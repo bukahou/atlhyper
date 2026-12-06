@@ -3998,6 +3998,11 @@ export interface components {
             rootCause: string;
             peakRisk: number;
             peakRiskLevel: string;
+            /**
+             * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
+             * @enum {string}
+             */
+            riskBasis: "engine" | "severity";
             startedAt: string;
             escalatedAt: string | null;
             resolvedAt: string | null;
@@ -4081,6 +4086,8 @@ export interface components {
             /** @description 出错的是调用别人的那一段 */
             call: boolean;
             operationHidden: boolean;
+            /** @description 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到） */
+            regrouped: boolean;
         };
         AIOpsIncidentCounts: {
             all: number;
@@ -4135,6 +4142,11 @@ export interface components {
             rootCause: string;
             peakRisk: number;
             peakRiskLevel: string;
+            /**
+             * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
+             * @enum {string}
+             */
+            riskBasis: "engine" | "severity";
             startedAt: string;
             escalatedAt: string | null;
             resolvedAt: string | null;
@@ -4354,9 +4366,14 @@ export interface components {
             errorRate: number;
             errorBudget: number;
         };
+        /** @description 入口的错误预算曲线：每一点的 errorBudget 是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），查看窗口只决定看哪一段；最后一点是现在，与表里的数相同 */
         SLOV2SLODomainHistoryResponse: {
             host: string;
             history: components["schemas"]["SLOV2SLODomainHistoryItem"][];
+            /** @description 目标窗口（天）：每一点往回看这么长 */
+            windowDays: number;
+            /** @description 一格多长（秒）；没有点时为 0 */
+            stepSeconds: number;
         };
         SLOV2LatencyBucket: {
             /** @description 上界（毫秒）；inf 时为最后一个有界桶的上界 */
@@ -5275,6 +5292,17 @@ export interface components {
             pct: number;
         };
         ErrorGroupItem: {
+            /** @description 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组 */
+            related: {
+                fingerprint: string;
+                service: string;
+                namespace: string;
+                /**
+                 * @description downstream 这一种是调用别人出的错，被调方自己也记了一种；upstream 这一种是收请求时出的错，调它的一方也记了一种
+                 * @enum {string}
+                 */
+                direction: "downstream" | "upstream";
+            }[];
             fingerprint: string;
             service: string;
             namespace: string;
@@ -5354,6 +5382,12 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 调用方的问题里有「变多」的（与服务端同一套门槛，见 rules）：页面单独一句黄色提示，不标红、不开事件；没有为 null，不受类别筛选影响 */
+            clientRising: {
+                kinds: number;
+                /** Format: int64 */
+                occurrences: number;
+            } | null;
             /** @description 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响） */
             services: {
                 name: string;
@@ -5452,6 +5486,8 @@ export interface components {
             group: components["schemas"]["ErrorGroupItem"];
             /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
             quiet: boolean;
+            /** @description 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：写「按旧的分法记的，现在查不到」，不写 0 次 */
+            regrouped: boolean;
             /** Format: date-time */
             from: string;
             /** Format: date-time */
@@ -5568,10 +5604,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "agent_offline" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -5588,6 +5624,8 @@ export interface components {
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */
             recentCrashSeconds?: number;
+            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
+            jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
             /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */
@@ -6350,6 +6388,11 @@ export interface components {
             } | null;
             /** @description 这条条件开立、还没关闭的事件；没有为空串 */
             incidentId: string;
+            /** @description 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null */
+            targetRegrouped: {
+                service: string;
+                namespace: string;
+            } | null;
             /** @description 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null */
             overlap: {
                 /** @enum {string} */
@@ -6931,6 +6974,13 @@ export interface components {
             seconds?: number;
         };
         LaneEvidence: {
+            /** @description 调查对这一环有结论、但把握低于门槛：why 用规则那句，调查的话只在调查卡里看；其余为 null */
+            investigationHeld: {
+                /** @description 调查的把握（百分数） */
+                pct: number;
+                /** @description 放在证据栏顶上要的最低把握（百分数，后端定） */
+                minPct: number;
+            } | null;
             /**
              * @description 服务一环的链路证据看什么（按事件的来源定）：latency 这段时间最慢的请求；error_group 告警条件盯的那一种错误（样例与次数走势）；不是服务一环为空串
              * @enum {string}
@@ -7038,6 +7088,11 @@ export interface components {
             series: (number | null)[];
         };
         IncidentChain: {
+            /**
+             * @description 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
+             * @enum {string}
+             */
+            emptyReason: "" | "no_drawable_members";
             /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
             rootDisagreement: boolean;
             /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
@@ -7839,6 +7894,13 @@ export interface components {
             name: string;
             namespace: string;
             keys: string[];
+            /** @description 每个键的值有多少字节（按键名排，不传内容；二进制的标出）；旧版 Agent 没报时为空数组 */
+            keySizes: {
+                key: string;
+                /** Format: int64 */
+                bytes: number;
+                binary: boolean;
+            }[];
             lastChange: string | null;
             usedBy: components["schemas"]["DetailRef"][];
             createdAt: string;

@@ -82,6 +82,9 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 			return alert.Alert{}, false
 		}
 		severity := template.SeverityText(incidentSeverity(transition.Severity))
+		if severityBased(transition) {
+			return openingAlert(transition, policy, alert.KindEscalated, fmt.Sprintf("严重度升高为%s", severity))
+		}
 		return openingAlert(transition, policy, alert.KindEscalated,
 			fmt.Sprintf("严重度升高为%s（峰值风险 %d）", severity, peakRisk))
 
@@ -150,6 +153,11 @@ func closingAlert(transition aiops.IncidentTransition, summary string, quiet boo
 	return base
 }
 
+// severityBased 条件（含自带检测）开的事件：峰值风险是按严重度换算的常数（aiops.RiskBasisOf），通知里不当风险写
+func severityBased(t aiops.IncidentTransition) bool {
+	return t.Condition != nil || t.Detector != nil
+}
+
 // incidentAlertBase 各种变化共用的部分。
 // 指纹用事件号（一个事件一条告警）；标题与标签用主体 —— 领头实体会随 Pod 重建变化，主体不会。
 // 标题写成「类型 命名空间/名字 + 什么问题」（aiops.DescribeEntity，与页面上的送达记录同一种说法）：
@@ -159,9 +167,11 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 	namespace, subjectType, _ := aiops.SplitEntityKey(transition.SubjectKey)
 	details := map[string]string{
 		alert.DetailIncidentID:     transition.IncidentID,
-		alert.DetailPeakRisk:       strconv.Itoa(riskPercent(transition.PeakRisk)),
 		alert.DetailRecurrence:     strconv.Itoa(transition.Recurrence),
 		alert.DetailOccurrences24h: strconv.Itoa(transition.Occurrences24h),
+	}
+	if !severityBased(transition) {
+		details[alert.DetailPeakRisk] = strconv.Itoa(riskPercent(transition.PeakRisk))
 	}
 	// 关闭类的变化不带成员与根因：没有值就不写，免得结束时把告警里已有的值冲成空
 	if transition.RootCause != "" {

@@ -8,7 +8,7 @@ import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useI18n } from "@/i18n/context";
-import { headlineSentence, impactLine, verdictMetaParts } from "@/lib/incident/view-format";
+import { headlineSentence, impactLine, peakText, verdictMetaParts } from "@/lib/incident/view-format";
 import type { ConditionTargetView } from "@/api/aiops";
 import { incidentDetailQuery } from "@/queries/aiops";
 import { isActive, SEVERITY_TONE } from "@/ui/incidents/format";
@@ -95,6 +95,7 @@ export default function IncidentDetailPage() {
           <Icon name="err" />
           <span className="grow">
             {watchingText(x.conditionTarget, s)}
+            {x.conditionTarget.errorGroup?.regrouped && <small className="t-warn" style={{ display: "block" }}>{s.watchingRegrouped}</small>}
             <small className="mut2" style={{ display: "block" }}>{s.watchingBasis}</small>
           </span>
           <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>
@@ -109,7 +110,7 @@ export default function IncidentDetailPage() {
       )}
       <AiLine className="c12">
         <b>{d.impact.then}{sentence}</b>
-        <span>{impactLine(x.impact, x.peakRisk, d)}</span>
+        <span>{impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)}</span>
       </AiLine>
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />

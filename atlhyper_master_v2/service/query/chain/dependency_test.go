@@ -8,7 +8,6 @@ import (
 	"AtlHyper/atlhyper_master_v2/insight"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
-	"AtlHyper/model_v3/cluster"
 )
 
 // 服务成员调用的下游各一行（成员自己不算、同一下游取调用最多的调用方），画调用的 P95；排在服务之后、Pod 之前
@@ -27,12 +26,6 @@ func TestBuild_DependencyLanes(t *testing.T) {
 			{Source: "other/x", Target: "postgresql:billing", CallCount: 999}, // 调用方不是成员
 		},
 	}
-	db := cluster.APMEdgeTimeSeries{Source: "shop/checkout", Target: "postgresql:orders"}
-	for i := -30; i <= 30; i++ {
-		db.Points = append(db.Points, cluster.APMEdgePoint{Timestamp: t0.Add(time.Duration(i) * time.Minute), P95Ms: 10 + float64(i)})
-	}
-	snap.OTel.APMEdgeSeries = []cluster.APMEdgeTimeSeries{db}
-
 	c := Build(context.Background(), detail, nil, snap, nil, t0.Add(time.Hour))
 	var types []string
 	for _, l := range c.Lanes {
@@ -45,11 +38,12 @@ func TestBuild_DependencyLanes(t *testing.T) {
 	if orders == nil || orders.Via != "shop/checkout" || orders.Entity.Kind != "database" || orders.Entity.Key != "_cluster/database/postgresql:orders" {
 		t.Fatalf("数据库那行：%+v", orders)
 	}
-	if orders.Metric == nil || orders.Metric.Key != model.ChainMetricDependencyP95 || orders.Values[8] == nil || *orders.Values[8] != 10 || orders.OnsetIndex != nil {
-		t.Errorf("数据库那行的曲线：%+v", orders)
+	// 曲线不取快照：等 WithHistory 按事件的时间轴另取
+	if orders.Metric != nil || orders.Status != "unavailable" || orders.Reason != model.ChainReasonNoHistory || orders.OnsetIndex != nil {
+		t.Errorf("数据库那行等着另取：%+v", orders)
 	}
-	if pay == nil || pay.Status != "unavailable" || pay.Reason != model.ChainReasonNoSeries || pay.Entity.Key != "shop/service/payment" {
-		t.Errorf("没有序列的下游：%+v", pay)
+	if pay == nil || pay.Status != "unavailable" || pay.Reason != model.ChainReasonNoHistory || pay.Entity.Key != "shop/service/payment" {
+		t.Errorf("服务那行等着另取：%+v", pay)
 	}
 
 	ev := Evidence(orders, snap)

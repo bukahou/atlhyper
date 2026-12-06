@@ -9,18 +9,20 @@ import (
 	"AtlHyper/model_v3/slo"
 )
 
-// 故障链按事件自己的时间轴取的历史曲线：快照只留最近 1 小时，更早的经 Agent 按格取。
-// 这一段已经过去（终点早于现在 settledAfter 以上）时结果不再变，缓存 settledTTL；还在进行的按 readerTTL
+// 故障链按事件自己的时间轴取的历史曲线（服务、入口、依赖一律经 Agent 按格取）。
+// 这一段已经过去（终点早于现在 settledAfter 以上）时结果不再变，缓存 settledTTL；还在进行的缓存 liveHistoryTTL：
+// 进行中的时间轴终点每格（1 或 5 分钟）才往后挪一次，页面每 30 秒刷新，缓存一分钟让同一格里的几次刷新不重查
 const (
-	settledTTL   = 10 * time.Minute
-	settledAfter = 2 * time.Minute
+	settledTTL     = 10 * time.Minute
+	settledAfter   = 2 * time.Minute
+	liveHistoryTTL = time.Minute
 )
 
 func (r *AgentEvidenceReader) historyTTL(to time.Time) time.Duration {
 	if to.Before(r.now().Add(-settledAfter)) {
 		return settledTTL
 	}
-	return readerTTL
+	return liveHistoryTTL
 }
 
 func stepSeconds(step time.Duration) int { return int(step / time.Second) }

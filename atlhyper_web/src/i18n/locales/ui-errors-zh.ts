@@ -10,6 +10,9 @@ export const errorsZh = {
   allServices: "全部服务",
   states: { new: "新出现", back: "又出现", rising: "变多", ongoing: "持续", known: "已知" } as Record<string, string>,
   classes: { server: "服务端的", client: "调用方的问题" } as Record<string, string>,
+  clientRising: "调用方的问题（4xx 等）变多了：{n} 种这段时间共 {count} 次，是过去 {days} 天同一时段平均的 {factor} 倍以上。不开事件、不标红；认证或路由出了问题时常常这样，值得看一眼。",
+  clientRisingShow: "只看调用方的问题",
+  related: { downstream: "下游 {service} 也出错（同一个操作，多半是同一次失败）", upstream: "上游 {service} 调它时也出错（同一个操作，多半是同一次失败）", open: "看那一种" } as Record<string, string>,
   stats: {
     kinds: "错误种类",
     kindsUnit: "种",
@@ -65,6 +68,8 @@ export const errorsZh = {
   detail: {
     notFound: "找不到这一种错误。可能已经过了保留期，或者刚出现、还没记下来（一两分钟后再看）。",
     quiet: "这段时间没有出现",
+    regrouped: "这种错误是按旧的分法记的，分法改了以后还没再出现过：同一批错误现在可能记在别的种类下。",
+    regroupedLink: "看 {service} 现在的错误",
     actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试", askQ: "{service} 的「{type}」错误（{operation}）是怎么回事？为什么会出现，该怎么处理？", askQNoType: "{service} 的错误（{operation}）是怎么回事？为什么会出现，该怎么处理？" },
     stats: {
       count: "这段时间",

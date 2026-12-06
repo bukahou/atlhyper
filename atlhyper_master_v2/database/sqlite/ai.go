@@ -35,6 +35,12 @@ func (d *aiConversationDialect) Delete(id int64) (string, []any) {
 	return "DELETE FROM ai_conversations WHERE id = ?", []any{id}
 }
 
+// DeleteInactiveBefore 最后一次提问早于 before 的对话：先删它们的消息、再删对话（时间都是 RFC 3339 的 UTC，按字符串比即按时间）
+func (d *aiConversationDialect) DeleteInactiveBefore() (string, string) {
+	return `DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE updated_at < ?)`,
+		`DELETE FROM ai_conversations WHERE updated_at < ?`
+}
+
 func (d *aiConversationDialect) SelectByID(id int64) (string, []any) {
 	return "SELECT id, user_id, cluster_id, title, message_count, total_input_tokens, total_output_tokens, total_tool_calls, created_at, updated_at FROM ai_conversations WHERE id = ?", []any{id}
 }

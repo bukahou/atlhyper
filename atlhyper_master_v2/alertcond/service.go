@@ -186,6 +186,23 @@ func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 	if key := model.ConditionOverlapDetector(c.Metric); key != "" && s.gate != nil {
 		c.Overlap = &model.ConditionOverlap{Detector: key, Enabled: s.gate.Enabled(key)}
 	}
+	c.TargetRegrouped = s.regroupedTarget(views.ctx, c)
+}
+
+// regroupedTarget 盯的那一种错误按旧分法记、分法变了以后没再出现时，它属于哪个服务；启用与停用的都看（停用的也要提示改盯）
+func (s *Service) regroupedTarget(ctx context.Context, c *model.AlertCondition) *model.ConditionRegrouped {
+	if c.Target.Kind != model.ConditionTargetErrorGroup || s.briefs == nil {
+		return nil
+	}
+	b, found, err := s.briefs.GroupBrief(ctx, c.ClusterID, c.Target.Name)
+	if err != nil {
+		log.Warn("读条件盯的错误种类失败", "condition", c.ID, "err", err)
+		return nil
+	}
+	if !found || !b.Regrouped {
+		return nil
+	}
+	return &model.ConditionRegrouped{Service: b.Service, Namespace: b.Namespace}
 }
 
 func toRow(id string, in model.ConditionInput, createdBy string, createdAt, updatedAt time.Time) (*database.AlertCondition, error) {

@@ -129,15 +129,21 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	return marshal(out)
 }
 
-// incidentRow 一起事件在列表里的样子（与事件页同一份字段，风险分是百分制）
+// incidentRow 一起事件在列表里的样子（与事件页同一份字段，风险分是百分制）。
+// 条件与自带检测开的事件：峰值风险是按严重度换算的常数（riskBasis = severity），不给数，看 severity
 func incidentRow(inc *aiops.Incident) map[string]any {
-	return map[string]any{
+	basis := aiops.RiskBasisOf(inc.Source)
+	row := map[string]any{
 		"id": inc.ID, "subject": aiops.DescribeEntity(inc.Subject), "subjectType": inc.SubjectType,
-		"severity": inc.Severity, "peakRisk": riskPct(inc.PeakRisk), "phase": phaseOf(inc.State), "state": inc.State,
+		"severity": inc.Severity, "riskBasis": basis, "phase": phaseOf(inc.State), "state": inc.State,
 		"startedAt": inc.StartedAt, "resolvedAt": inc.ResolvedAt, "source": inc.Source, "conditionName": inc.ConditionName, "conditionHidden": inc.ConditionHidden,
 		"ownerStatus": inc.OwnerStatus, "planRecovery": inc.PlanRecovery, "recurrence": inc.Recurrence,
 		"rootIncidentId": inc.RootIncidentID, "postmortemStatus": inc.PostmortemStatus,
 	}
+	if basis == aiops.RiskBasisEngine {
+		row["peakRisk"] = riskPct(inc.PeakRisk)
+	}
+	return row
 }
 
 // conclusionOf 事件最近一次调查的结论（与事件页的调查结论同一份）；还没查、正在查、查失败时只给状态

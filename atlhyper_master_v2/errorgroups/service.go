@@ -164,6 +164,7 @@ func (s *Service) item(g *apm.ErrorGroupStat, stored *storedView, baseline map[a
 	if it.Series == nil {
 		it.Series = []int64{}
 	}
+	it.Related = []model.ErrorRelation{}
 	// 被调的路径、对端（被调方的主机等）与样例信息是内容级：没有 traces.read 时置空并标明隐去
 	it.Operation, it.Peer, it.OperationHidden, it.PeerHidden = model.ErrorCallView(it.Call, canReadContent, g.Operation, g.Peer)
 	if canReadContent && len(g.Samples) > 0 {
@@ -215,9 +216,21 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	byService := map[string]int64{}
 	var errTraces, requests int64
 	seenService := map[string]bool{}
+	var related map[string][]model.ErrorRelation
+	if q.CanReadContent {
+		related = relatedOf(res.Groups)
+	}
 	for i := range res.Groups {
 		it := s.item(&res.Groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
+		it.Related = relatedFor(related, it.Fingerprint)
 		countClass(&out.Summary.ByClass, it)
+		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
+			if out.ClientRising == nil {
+				out.ClientRising = &model.ErrorClientRising{}
+			}
+			out.ClientRising.Kinds++
+			out.ClientRising.Occurrences += it.Count
+		}
 		if q.Class != "" && q.Class != it.Class {
 			continue // 汇总、按服务计数、每格次数都只算这一类
 		}
@@ -250,7 +263,13 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		}
 	}
 	out.Summary.TopServicePct = pct(out.Summary.TopServiceCount, out.Summary.Occurrences)
-	sort.SliceStable(out.Items, func(i, j int) bool { return out.Items[i].Count > out.Items[j].Count })
+	// 两类都列，服务端的排前面（同类里按次数从多到少）：调用方的问题次数常常多得多，混排会把真故障压在下面
+	sort.SliceStable(out.Items, func(i, j int) bool {
+		if si, sj := out.Items[i].Class == model.ErrorClassServer, out.Items[j].Class == model.ErrorClassServer; si != sj {
+			return si
+		}
+		return out.Items[i].Count > out.Items[j].Count
+	})
 	out.Services = s.serviceOptions(ctx, q, rules, byService)
 	return out, nil
 }
@@ -391,6 +410,10 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
 	out.Quiet = out.Group.Count == 0
+	out.Regrouped = out.Quiet && Regrouped(stored)
+	if q.CanReadContent {
+		out.Group.Related = s.relatedInWindow(ctx, q)
+	}
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
@@ -422,6 +445,19 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 	}
 	out.CodeWindow = codeWindowFor(codeStart, s.now())
 	return out, nil
+}
+
+// relatedInWindow 详情这一种在这段时间里上下游的关联：取与列表页同一个查询（同一份缓存）；取不到时只是没有这一块
+func (s *Service) relatedInWindow(ctx context.Context, q DetailQuery) []model.ErrorRelation {
+	rules := rulesFor(q.From, q.To)
+	all, err := s.query.errorGroups(ctx, q.ClusterID, command.QueryTracesParams{
+		TimeWindow: windowParams(q.From, q.To), Series: true, BaselineDays: baselineDaysFor(rules), Samples: 1, Limit: maxListGroups,
+	}, pageCacheTTL)
+	if err != nil {
+		log.Warn("取上下游关联失败", "cluster", q.ClusterID, "err", err)
+		return []model.ErrorRelation{}
+	}
+	return relatedFor(relatedOf(all.Groups), q.Fingerprint)
 }
 
 func bucketsBetween(from, to time.Time, step int) int {
@@ -525,7 +561,7 @@ func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string)
 		return nil, false, nil
 	}
 	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
-		Operation: g.Operation, Call: g.Peer != ""}, true, nil
+		Operation: g.Operation, Call: g.Peer != "", Regrouped: Regrouped(g)}, true, nil
 }
 
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）

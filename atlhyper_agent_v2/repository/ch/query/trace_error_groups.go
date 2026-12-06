@@ -200,6 +200,7 @@ func (r *traceRepository) GetErrorGroups(ctx context.Context, q repository.Error
 		From: from, To: to, StepSeconds: step,
 		Groups: []apm.ErrorGroupStat{}, Baseline: []apm.ErrorGroupBaseline{},
 		ServiceRequests: map[string]int64{}, Dimensions: []apm.ErrorDimension{},
+		Scheme: apm.ErrorGroupScheme,
 	}
 	where, args := errorGroupsWhere(q, from, to)
 

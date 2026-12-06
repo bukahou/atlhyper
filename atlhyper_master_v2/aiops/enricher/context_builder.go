@@ -53,14 +53,22 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   集群: %s
   开始时间: %s
   %s
-  峰值风险: %s（0-100） | 复发次数: %d`,
+  峰值风险: %s | 复发次数: %d`,
 		inc.ID,
 		aiops.IncidentStateLabel(inc.State), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
 		inc.StartedAt.Format("2006-01-02 15:04:05"),
 		describeActivePeriod(inc, timeline),
-		riskScore(inc.PeakRisk), inc.Recurrence,
+		peakRiskText(inc), inc.Recurrence,
 	)
+}
+
+// peakRiskText 峰值风险那一格：条件与自带检测开的事件按严重度定级，风险是换算的常数，不写数
+func peakRiskText(inc *database.AIOpsIncident) string {
+	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
+		return "无（这起事件由告警条件或自带检测开立，按严重度定级，没有引擎打分）"
+	}
+	return riskScore(inc.PeakRisk) + "（0-100）"
 }
 
 // describeActivePeriod 「异常持续」一行 + 恢复后的当前阶段

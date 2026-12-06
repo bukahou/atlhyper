@@ -41,7 +41,7 @@ export const sloZh = {
   detail: {
     through: "经过 {services}",
     budget: "错误预算",
-    budgetSub: "只按{window}的请求算的走势；达标与否按目标窗口，见上表",
+    budgetSub: "每一点 = 到那一刻为止、最近 {days} 天里还剩多少（与上表同一个口径，{step}一格）；{window}只决定看哪一段",
     latency: "延迟分布",
     latencySub: "{window}，每根柱子是一个耗时区间的请求数",
     codes: "响应结果",

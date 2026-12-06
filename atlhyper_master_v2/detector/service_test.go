@@ -40,7 +40,7 @@ func TestSwitchService(t *testing.T) {
 	}
 
 	l := s.List()
-	if len(l.Detectors) != len(model.DetectorKeys) || l.Detectors[0].Key != model.DetectorBaseline || l.Detectors[2].Params.OfflineSeconds != 60 {
+	if len(l.Detectors) != len(model.DetectorKeys) || l.Detectors[0].Key != model.DetectorBaseline || l.Detectors[3].Params.OfflineSeconds != 60 || l.Detectors[2].Key != model.DetectorJobFailed {
 		t.Fatalf("列表按页面顺序、带参数：%+v", l)
 	}
 
@@ -62,5 +62,21 @@ func TestSwitchService_LoadFails(t *testing.T) {
 	s := NewSwitchService(&fakeRepo{listErr: errors.New("库坏了")}, nil)
 	if err := s.Load(context.Background()); err == nil {
 		t.Error("读不出开关要报错（启动失败），不能当成全开")
+	}
+}
+
+// 「Job 失败」与别的自带检测同一套开关：默认开，能关，参数随列表给（判定失败后多久内算）
+func TestSwitch_JobFailed(t *testing.T) {
+	repo := &fakeRepo{rows: map[string]bool{}}
+	s := NewSwitchService(repo, map[model.DetectorKey]model.DetectorParams{model.DetectorJobFailed: {JobFailedWindowSeconds: 900}})
+	if err := s.Load(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Enabled(model.DetectorJobFailed) {
+		t.Error("默认开")
+	}
+	d, err := s.Set(context.Background(), model.DetectorJobFailed, false)
+	if err != nil || d.Enabled || d.Params.JobFailedWindowSeconds != 900 || d.Opens != model.DetectorOpensIncident {
+		t.Errorf("能关、带参数、开事件：%+v %v", d, err)
 	}
 }

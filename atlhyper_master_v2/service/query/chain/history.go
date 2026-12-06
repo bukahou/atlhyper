@@ -21,7 +21,7 @@ type HistoryReader interface {
 	EdgeSeries(ctx context.Context, clusterID, namespace string, from, to time.Time, step time.Duration) (*apm.EdgeSeries, error)
 }
 
-// historyTypes 快照盖不住时间轴时能另取历史的环（节点只有快照里的最近 1 小时）
+// historyTypes 按事件的时间轴另取历史的环（节点只有快照里的最近 1 小时）
 var historyTypes = map[string]bool{"ingress": true, "service": true, "dependency": true}
 
 // HistoryStats 一次 WithHistory 问了 Agent 几次、用了多久（记日志用）
@@ -69,7 +69,7 @@ func historyLimit(to time.Time, cells int, now time.Time) string {
 	return ""
 }
 
-// WithHistory 快照盖不住时间轴的事件（Build 标了 no_history 的服务、入口、依赖行）：按事件自己的时间轴、同样的格宽经 Agent 另取。
+// WithHistory 服务、入口、依赖行（Build 都标了 no_history）：按事件自己的时间轴、同样的格宽经 Agent 另取。
 // 每类各问一次：入口一次（各入口一起）、每个服务一次、依赖按调用方的命名空间各一次；依赖行按那一段的调用关系重新挑。
 // 取不到时写真实原因（不在线 / 超时 / 查询出错 / 没有数据 / 早于保留期 / 时间轴太长）。须在 WithExternal、WithRuntime 之前调用
 func WithHistory(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, hist HistoryReader, now time.Time) HistoryStats {

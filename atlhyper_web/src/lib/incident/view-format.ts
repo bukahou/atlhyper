@@ -86,8 +86,20 @@ export function headlineSentence(
   return sentence + tpl.end;
 }
 
-/** 影响数字：为 null 的项不显示；峰值风险来自事件本身，始终显示 */
-export function impactItems(impact: IncidentImpact, peakRisk: number, texts: IncidentDetailTranslations): string[] {
+/** 整起事件的「风险」那一项（后端给 riskBasis）：引擎打分的写峰值风险；条件 / 自带检测开的事件按严重度定级，写严重度 */
+export function peakText(
+  x: { riskBasis: "engine" | "severity"; peakRisk: number; source?: string },
+  severityLabel: string,
+  texts: IncidentDetailTranslations,
+): string {
+  if (x.riskBasis === "severity") {
+    return fillTemplate(x.source === "detector" ? texts.impact.detectorSeverity : texts.impact.conditionSeverity, { severity: severityLabel });
+  }
+  return fillTemplate(texts.impact.peakRisk, { risk: Math.round(x.peakRisk) });
+}
+
+/** 影响数字：为 null 的项不显示；整起事件的那一项（peakText）始终在最后 */
+export function impactItems(impact: IncidentImpact, peak: string, texts: IncidentDetailTranslations): string[] {
   const items: string[] = [];
   if (impact.desiredReplicas !== null && impact.availableReplicas !== null) {
     items.push(
@@ -97,7 +109,7 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
   if (impact.restartsTotal !== null) {
     items.push(fillTemplate(texts.impact.restarts, { count: impact.restartsTotal }));
   }
-  items.push(fillTemplate(texts.impact.peakRisk, { risk: Math.round(peakRisk) }));
+  items.push(peak);
   return items;
 }
 
@@ -105,12 +117,12 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
  * 顶上那句后面的一段：整起事件的峰值风险在前，现在的状态（副本、重启，标明「现在」）在后，分开写，
  * 不与「出事时」的结论接成一句（结论说的是出事时，副本数是现在的）
  */
-export function impactLine(impact: IncidentImpact, peakRisk: number, texts: IncidentDetailTranslations): string {
-  const items = impactItems(impact, peakRisk, texts);
-  const peak = items.pop() ?? "";
+export function impactLine(impact: IncidentImpact, peak: string, texts: IncidentDetailTranslations): string {
+  const items = impactItems(impact, peak, texts);
+  const whole = items.pop() ?? "";
   const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join("，") }) : "";
-  // 峰值是整起事件的，放在「现在」前面，免得读成现在的风险
-  return [peak, now].filter(Boolean).join(" · ");
+  // 整起事件的那一项放在「现在」前面，免得读成现在的风险
+  return [whole, now].filter(Boolean).join(" · ");
 }
 
 /** 结论第一行用到的事件字段 */

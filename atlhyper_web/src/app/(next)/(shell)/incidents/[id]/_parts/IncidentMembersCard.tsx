@@ -2,6 +2,7 @@
 
 /**
  * 成员：名字（点开到对应的资源 / 节点页）、风险最高的那个标出来、K8s 状态、重启次数、风险（百分制，后端给）。
+ * 条件 / 自带检测开的事件（riskBasis = severity）没有风险列：成员的风险是引擎另打的分，与这起事件的严重度对不上
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -27,7 +28,7 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
             { key: "name", header: d.colName, width: "minmax(140px,1.4fr)" },
             { key: "status", header: d.colStatus, width: "minmax(80px,auto)" },
             { key: "restarts", header: d.colRestarts, width: "48px", align: "right" },
-            { key: "risk", header: d.colRisk, width: "minmax(90px,1fr)" },
+            ...(detail.riskBasis === "severity" ? [] : [{ key: "risk", header: d.colRisk, width: "minmax(90px,1fr)" }]),
           ]}
           rows={detail.members.map((m) => {
             const href = m.present ? memberHref(m.entityType, m.namespace, m.name, m.host) : null;

@@ -97,7 +97,12 @@ interface SLOHistoryPoint {
 // 域名历史数据响应（对应 model.SLODomainHistoryResponse）
 export interface DomainSLOHistoryResponse {
   host: string;
+  /** errorBudget：到那一刻为止、目标窗口里的剩余预算（滚动，后端算好）；最后一点是现在，与表里的数相同 */
   history: SLOHistoryPoint[];
+  /** 目标窗口（天） */
+  windowDays: number;
+  /** 一格多长（秒）；没有点时为 0 */
+  stepSeconds: number;
 }
 
 // ==================== V2 API 类型（按真实域名分组） ====================

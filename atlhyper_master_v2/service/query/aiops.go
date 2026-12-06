@@ -333,9 +333,11 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 				// 证据本身照给：「为什么」退回规则，读不到调查的原因记日志
 				chainLog.Warn("读调查结论失败，「为什么」用规则", "incident", incidentID, "err", err)
 			} else if inv.Status == model.InvestigationDone && inv.Structured {
-				if why := chain.WhyFromInvestigation(entityKey, inv.Findings); why != nil {
+				why, held := chain.InvestigationWhy(entityKey, inv.Findings)
+				if why != nil {
 					ev.Why = why
 				}
+				ev.InvestigationHeld = held
 			}
 		}
 		return ev, nil
@@ -396,6 +398,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 		chain.WithHistory(ctx, c, detail, q.history, now) // 依赖行按那一段的调用关系挑，取证据时要与整条链同一组（同一份缓存）
 		chain.WithExternal(ctx, c, detail, signals, probeSeries, now)
 		chain.WithRuntime(ctx, c, detail, signals, nil, now)
+		chain.MarkEmpty(c, detail)
 		c.RootDisagreement = disagree
 		return c, snap, detail.ClusterID, nil
 	}
@@ -407,6 +410,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	}
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
+	chain.MarkEmpty(c, detail)
 	q.withChainChanges(ctx, c, detail, signals, snap)
 	return c, snap, detail.ClusterID, nil
 }

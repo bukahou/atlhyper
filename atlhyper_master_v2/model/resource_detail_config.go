@@ -4,12 +4,21 @@ package model
 
 // ConfigMapDetail ConfigMap 抽屉（只有键，内容另走 2 级的读内容接口）
 type ConfigMapDetail struct {
-	Name       string      `json:"name"`
-	Namespace  string      `json:"namespace"`
-	Keys       []string    `json:"keys"`
-	LastChange *string     `json:"lastChange"` // 最近一次改动（变更记录）；没有记录为 null
-	UsedBy     []DetailRef `json:"usedBy"`     // 引用它的工作负载（环境变量或挂载）
-	CreatedAt  string      `json:"createdAt"`
+	Name      string   `json:"name"`
+	Namespace string   `json:"namespace"`
+	Keys      []string `json:"keys"`
+	// KeySizes 每个键的值有多少字节（按键名排，不传内容；二进制的标出）；旧版 Agent 没报时为空数组
+	KeySizes   []ConfigMapKeySize `json:"keySizes"`
+	LastChange *string            `json:"lastChange"` // 最近一次改动（变更记录）；没有记录为 null
+	UsedBy     []DetailRef        `json:"usedBy"`     // 引用它的工作负载（环境变量或挂载）
+	CreatedAt  string             `json:"createdAt"`
+}
+
+// ConfigMapKeySize 一个键的大小
+type ConfigMapKeySize struct {
+	Key    string `json:"key"`
+	Bytes  int64  `json:"bytes"`
+	Binary bool   `json:"binary"`
 }
 
 // SecretDetail Secret 抽屉（只有键，内容另走 2 级的读内容接口）

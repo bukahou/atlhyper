@@ -47,3 +47,27 @@ func TestIncidentAlertTitleNamesTheProblem(t *testing.T) {
 		t.Errorf("关闭类不写问题：%v", closing.Details)
 	}
 }
+
+// 条件与自带检测开的事件：峰值风险是按严重度换算的常数，通知里不写
+func TestIncidentAlert_NoPeakRiskForSeverityBasedIncidents(t *testing.T) {
+	policy := database.DefaultNotifyPolicy()
+	cond := transition(aiops.TransitionEscalated, func(t *aiops.IncidentTransition) {
+		t.ReachedIncident = true
+		t.Condition = &aiops.ConditionTrigger{ID: "cond-1", Name: "示例条件", Metric: "pod.memory_limit_pct", Threshold: 90, Unit: "percent", Value: 95}
+	})
+	a, _ := IncidentAlert(cond, policy)
+	if _, ok := a.Details[alert.DetailPeakRisk]; ok {
+		t.Errorf("条件事件不写峰值风险：%v", a.Details)
+	}
+	raised := transition(aiops.TransitionSeverityRaised, func(t *aiops.IncidentTransition) {
+		t.ReachedIncident, t.ToState = true, aiops.StateIncident
+		t.Detector = &aiops.DetectorTrigger{Key: "probe_unreachable", Target: "a.example.com"}
+	})
+	if a, ok := IncidentAlert(raised, policy); ok && strings.Contains(a.Summary, "峰值风险") {
+		t.Errorf("自带检测的事件升级不写峰值风险：%q", a.Summary)
+	}
+	plain, _ := IncidentAlert(transition(aiops.TransitionEscalated, func(t *aiops.IncidentTransition) { t.ReachedIncident = true }), policy)
+	if _, ok := plain.Details[alert.DetailPeakRisk]; !ok {
+		t.Errorf("系统发现的照常写：%v", plain.Details)
+	}
+}

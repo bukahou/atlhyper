@@ -99,6 +99,7 @@ func ScaleIncidents(src []*aiops.Incident) []*aiops.Incident {
 		cp := *inc
 		cp.PeakRiskLevel = aiops.RiskLevel(inc.PeakRisk) // 分档按 0–1 的原值
 		cp.PeakRisk = toPercent(cp.PeakRisk)
+		cp.RiskBasis = aiops.RiskBasisOf(inc.Source)
 		result[i] = &cp
 	}
 	return result
@@ -129,6 +130,7 @@ func ScaleIncidentDetail(src *aiops.IncidentDetail) *aiops.IncidentDetail {
 	cp := *src
 	cp.PeakRiskLevel = aiops.RiskLevel(src.PeakRisk) // 分档按 0–1 的原值
 	cp.PeakRisk = toPercent(cp.PeakRisk)
+	cp.RiskBasis = aiops.RiskBasisOf(src.Source)
 	if src.Entities != nil {
 		cp.Entities = make([]*aiops.IncidentEntity, len(src.Entities))
 		for i, e := range src.Entities {

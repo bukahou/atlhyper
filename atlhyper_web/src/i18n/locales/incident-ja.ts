@@ -32,6 +32,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     replicas: "利用可能レプリカ {available} / {desired}",
     restarts: "コンテナ再起動 計 {count} 回",
     peakRisk: "インシデント全体のピークリスク {risk}（満点 100）",
+    conditionSeverity: "条件の重大度：{severity}（この種のインシデントは条件で重大度を決め、リスクスコアは付けません）",
+    detectorSeverity: "組み込み検出の重大度：{severity}（この種のインシデントは検出で重大度を決め、リスクスコアは付けません）",
     then: "発生時：",
     now: "現在：{items}",
   },

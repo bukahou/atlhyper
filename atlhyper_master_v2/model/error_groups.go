@@ -91,7 +91,24 @@ type ErrorGroupItem struct {
 	Known         bool          `json:"known"`
 	// IncidentID 这一回开始时同一时间段的事件；没有为空串
 	IncidentID string `json:"incidentId"`
+	// Related 同一次失败在上下游各算了一种：按操作名（与类别）对上的另一种；没有 traces.read 时为空数组（调用一侧的路径是内容级）
+	Related []ErrorRelation `json:"related"`
 }
+
+// ErrorRelation 同一次失败在另一侧记下的那一种
+type ErrorRelation struct {
+	Fingerprint string `json:"fingerprint"`
+	Service     string `json:"service"`
+	Namespace   string `json:"namespace"`
+	// Direction downstream：这一种是调用别人出的错，被调方自己也记了一种；upstream：这一种是收请求时出的错，调它的一方也记了一种
+	Direction string `json:"direction"`
+}
+
+// ErrorRelation.Direction 的取值
+const (
+	ErrorRelatedDownstream = "downstream"
+	ErrorRelatedUpstream   = "upstream"
+)
 
 // ErrorStateCounts 各状态的种数（筛选标签上的数）
 type ErrorStateCounts struct {
@@ -148,7 +165,7 @@ type ErrorGroupList struct {
 	Rules       ErrorGroupRules   `json:"rules"`
 	Summary     ErrorGroupSummary `json:"summary"`
 	PerStep     ErrorStepCounts   `json:"perStep"`
-	// Items 按次数从多到少（筛选后）
+	// Items 服务端的在前，同类里按次数从多到少（筛选后）
 	Items []ErrorGroupItem `json:"items"`
 	// Truncated 种类太多，只算了次数最多的那些
 	Truncated bool `json:"truncated"`
@@ -156,6 +173,15 @@ type ErrorGroupList struct {
 	ContentHidden bool `json:"contentHidden"`
 	// Services 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
 	Services []ErrorServiceCount `json:"services"`
+	// ClientRising 调用方的问题里有「变多」的（与服务端同一套门槛：Rules 的倍数与天数）：页面单独一句黄色提示，
+	// 不标红、不开事件（认证坏了、路由错了时 4xx 会突然变多）；没有或这段时间不判变多时为 null。不受类别筛选影响
+	ClientRising *ErrorClientRising `json:"clientRising"`
+}
+
+// ErrorClientRising 调用方的问题里变多的那几种：几种、这段时间共几次
+type ErrorClientRising struct {
+	Kinds       int   `json:"kinds"`
+	Occurrences int64 `json:"occurrences"`
 }
 
 // ErrorServiceCount 一个服务这段时间的出错次数
@@ -243,7 +269,10 @@ type ErrorDetailLocks struct {
 type ErrorGroupDetail struct {
 	Group ErrorGroupItem `json:"group"`
 	// Quiet 这段时间一次都没有出现：页面标「这段时间没有出现」，不显示状态
-	Quiet       bool               `json:"quiet"`
+	Quiet bool `json:"quiet"`
+	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
+	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
+	Regrouped   bool               `json:"regrouped"`
 	From        string             `json:"from"`
 	To          string             `json:"to"`
 	StepSeconds int                `json:"stepSeconds"`
@@ -286,6 +315,8 @@ type ErrorRecentCount struct {
 	Service   string
 	Namespace string
 	Count     int64
+	// Regrouped 库里这一种是按旧分法记的、分法变了以后没再出现：读不到（不是 0）
+	Regrouped bool
 }
 
 // ErrorCountSeries 一种错误按格的次数（告警条件回放用）：第 i 格是 [From + i·Step, From + (i+1)·Step)
@@ -303,6 +334,8 @@ type ErrorGroupBrief struct {
 	Type        string
 	Operation   string
 	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
+	// Regrouped 按旧分法记下的、分法变了以后没再出现（现在的分法不会再算出这个指纹，或还没再出现过）
+	Regrouped bool
 }
 
 // ErrorCallView 一种错误给调用者看的「出错的操作」与「调的是谁」。调用别人出的错，被调的路径（操作名）与对端

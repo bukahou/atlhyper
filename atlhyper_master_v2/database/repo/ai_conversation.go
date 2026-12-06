@@ -5,6 +5,7 @@ package repo
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -72,4 +73,27 @@ func (r *aiConversationRepo) ListByUser(ctx context.Context, userID int64, limit
 		convs = append(convs, conv)
 	}
 	return convs, rows.Err()
+}
+
+// DeleteInactiveBefore 两条删除在同一个事务里（先删消息再删对话），返回删了几个对话
+func (r *aiConversationRepo) DeleteInactiveBefore(ctx context.Context, before time.Time) (int64, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }() // 提交后再回滚是空操作
+	delMessages, delConversations := r.dialect.DeleteInactiveBefore()
+	at := database.Stamp(before)
+	if _, err := tx.ExecContext(ctx, delMessages, at); err != nil {
+		return 0, err
+	}
+	res, err := tx.ExecContext(ctx, delConversations, at)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return 0, err
+	}
+	return n, tx.Commit()
 }

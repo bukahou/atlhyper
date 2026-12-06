@@ -22,7 +22,8 @@ type fakeErrorGroups struct {
 func fullErrorItem() model.ErrorGroupItem {
 	return model.ErrorGroupItem{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Type: "TimeoutError", Operation: "POST /checkout", Class: model.ErrorClassServer,
 		SampleMessage: "context deadline exceeded", Count: 40, Series: []int64{0, 40}, Affected: model.ErrorAffected{Count: 38, Pct: 9.5},
-		FirstSeen: "2026-12-01T02:10:00Z", LastSeen: "2026-12-01T02:59:00Z", State: model.ErrorStateBack, Known: true, IncidentID: "inc-1"}
+		FirstSeen: "2026-12-01T02:10:00Z", LastSeen: "2026-12-01T02:59:00Z", State: model.ErrorStateBack, Known: true, IncidentID: "inc-1",
+		Related: []model.ErrorRelation{{Fingerprint: "fedcba9876543210", Service: "gateway", Namespace: "shop", Direction: model.ErrorRelatedUpstream}}}
 }
 
 func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error) {
@@ -37,6 +38,7 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},
 		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
 		Items:   []model.ErrorGroupItem{fullErrorItem()}, Truncated: false, ContentHidden: false,
+		ClientRising: &model.ErrorClientRising{Kinds: 1, Occurrences: 60},
 	}, nil
 }
 

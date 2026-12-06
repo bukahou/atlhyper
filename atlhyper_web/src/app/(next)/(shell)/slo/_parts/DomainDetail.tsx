@@ -21,6 +21,7 @@ import { barsGeometry } from "@/ui/charts/bars";
 import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import { grouped, msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { spanText } from "@/ui/format/time";
 import { Meter, type Tone } from "@/ui/primitives/basic";
 import { Card, PageHeader } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -65,7 +66,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
   const history = useQuery(sloDomainHistoryQuery(clusterId, domain.domain, window));
   const latency = useQuery(sloLatencyDistributionQuery(clusterId, domain.domain, window));
   const insight = useQuery(sloDomainInsightQuery(clusterId, domain.domain, window));
-  const points = (history.data ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
+  const points = (history.data?.history ?? []).map((p) => ({ t: Date.parse(p.timestamp), v: p.errorBudget }));
   const last = points.length > 0 ? points[points.length - 1].v : undefined;
   const lastLeft = last === undefined ? undefined : budgetLeft(last, t.ui.slo.budgetExhausted);
   const services = domain.services.map((x) => x.serviceName).filter(Boolean);
@@ -87,7 +88,13 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
       />
       <InsightLine query={insight} />
       {editing && <TargetModal domain={domain} windowOptions={windowOptions} onClose={() => setEditing(false)} />}
-      <ChartCard className="c5" title={s.budget} sub={fill(s.budgetSub, { window: windowName })} value={lastLeft?.value} unit={lastLeft?.unit}>
+      <ChartCard
+        className="c5"
+        title={s.budget}
+        sub={fill(s.budgetSub, { window: windowName, days: history.data?.windowDays ?? domain.target.windowDays, step: spanText(history.data?.stepSeconds ?? 0, t.ui.time.span) })}
+        value={lastLeft?.value}
+        unit={lastLeft?.unit}
+      >
         <QueryBlock signal="slo" query={history} requireCluster>
           {/* 刻度（0 / 50 / 100）照写百分数；超支时的读数（负数）写「已用完」 */}
           {() => <TimeChart points={points} yMax={100} format={(v) => (v < 0 ? budgetLeftText(v, t.ui.slo.budgetExhausted) : `${Math.round(v)}%`)} label={s.budget} empty={s.empty} />}

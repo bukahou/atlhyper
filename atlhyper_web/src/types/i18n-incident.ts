@@ -48,6 +48,10 @@ export interface IncidentDetailTranslations {
     replicas: string;
     restarts: string;
     peakRisk: string;
+    /** 条件开的事件：按严重度定级、不打风险分，写条件的严重度：{severity} */
+    conditionSeverity: string;
+    /** 自带检测开的事件：同上，写检测的严重度：{severity} */
+    detectorSeverity: string;
     /** 顶上那句结论前的「出事时：」（结论说的是出事时的样子） */
     then: string;
     /** 现在的状态那一段：{items} */

@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import type { ConfigMapDetail, LimitRangeDetail, NamespaceDetail, ResourceQuotaDetail, SecretDetail, ServiceAccountDetail } from "@/api/resource-detail";
 import { useI18n } from "@/i18n/context";
+import { formatBytes } from "@/lib/format";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -34,6 +35,17 @@ function KeyList({ keys, empty }: { keys: string[]; empty: string }) {
   );
 }
 
+/** ConfigMap 的键与每个键的大小（后端给字节数，不给内容）；旧版 Agent 没报大小时只列键 */
+function KeySizeList({ x, d }: { x: ConfigMapDetail; d: ReturnType<typeof useTexts>["d"] }) {
+  if (x.keySizes.length === 0) return <KeyList keys={x.keys} empty={d.noKeys} />;
+  return (
+    <>
+      <Kv rows={x.keySizes.map((k): [string, string] => [k.key, fill(k.binary ? d.keyBinary : d.keySize, { size: formatBytes(k.bytes, 1) })])} />
+      <p className="xs mut2">{d.keySizesNote}</p>
+    </>
+  );
+}
+
 export function ConfigMapBody({ x }: { x: ConfigMapDetail }) {
   const { s, d, now } = useTexts();
   return (
@@ -48,7 +60,7 @@ export function ConfigMapBody({ x }: { x: ConfigMapDetail }) {
         />
       </Section>
       <Section title={d.keys}>
-        <KeyList keys={x.keys} empty={d.noKeys} />
+        <KeySizeList x={x} d={d} />
       </Section>
       <Section title={d.usedBy}>
         <RefRows refs={x.usedBy} empty={d.nobody} />
