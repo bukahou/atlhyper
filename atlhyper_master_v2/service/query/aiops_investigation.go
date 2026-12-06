@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -174,6 +175,7 @@ type stepCall struct {
 	Access        *toolkit.Access       `json:"access"`
 	Label         string                `json:"label"`
 	Withheld      *model.AIToolWithheld `json:"withheld"`
+	Redactions    []scrub.Count         `json:"redactions"`
 }
 
 // runningRounds 进行中的分析已完成的各轮
@@ -183,7 +185,7 @@ func runningRounds(job enricher.AnalysisJob) []stepRound {
 		r := stepRound{Round: st.Round}
 		for _, c := range st.ToolCalls {
 			r.ToolCalls = append(r.ToolCalls, stepCall{Tool: c.Tool, Params: c.Params, ResultSummary: c.ResultSummary, Issues: c.Issues,
-				Access: c.Access, Label: c.Label, Withheld: c.Withheld})
+				Access: c.Access, Label: c.Label, Withheld: c.Withheld, Redactions: c.Redactions})
 		}
 		rounds = append(rounds, r)
 	}
@@ -221,7 +223,7 @@ func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.Inves
 				summary = append(summary[:stepSummaryMax], '…')
 			}
 			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary), Withheld: withheld,
-				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}}
+				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}, Redacted: scrub.Total(c.Redactions)}
 			if c.Tool == enricher.ReportName {
 				step.Changes = enricher.SubmittedChanges(c.Params)
 			}

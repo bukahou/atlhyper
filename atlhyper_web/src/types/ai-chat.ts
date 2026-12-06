@@ -34,6 +34,8 @@ interface ToolResultRecord {
   content: string;
   isError?: boolean;
   withheld?: ToolWithheld;
+  /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换时没有 */
+  redacted?: number;
 }
 
 export interface Message {
@@ -72,6 +74,8 @@ export interface StreamSegment {
   isError?: boolean;
   /** tool_result：这一步没交给 AI（没有执行）的原因与数据类别，文案前端出 */
   withheld?: ToolWithheld;
+  /** tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时没有 */
+  redacted?: number;
   notice?: StreamNotice;
   stats?: ChatStats; // done 时返回的统计信息
   /** error：错误码（与 AI 接口的 code 同一套，见 lib/ai-error），文案前端出 */

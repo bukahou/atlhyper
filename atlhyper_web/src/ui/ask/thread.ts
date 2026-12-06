@@ -14,6 +14,8 @@ export interface ThreadStep {
   failed: boolean;
   /** 结果没给出来的原因（后端给）；照常给时为 null */
   withheld: ToolWithheld | null;
+  /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换为 0 */
+  redacted: number;
 }
 
 export interface ThreadTurn {
@@ -47,7 +49,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
     if (!cur) continue;
     if (m.role === "assistant") {
       if (m.toolCalls && m.toolCalls.length > 0) {
-        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, target: c.target ?? "", result: null, failed: false, withheld: null });
+        for (const c of m.toolCalls) cur.steps.push({ callId: c.id, tool: c.name, target: c.target ?? "", result: null, failed: false, withheld: null, redacted: 0 });
       } else if (m.content) {
         cur.answer = m.content;
         cur.refs = m.refs ?? null;
@@ -58,6 +60,7 @@ export function turnsOf(messages: Message[]): ThreadTurn[] {
         step.withheld = m.toolResult.withheld ?? null;
         step.result = step.withheld ? "" : head(m.toolResult.content);
         step.failed = m.toolResult.isError === true;
+        step.redacted = m.toolResult.redacted ?? 0;
       }
       if (m.figure) cur.figures.push({ key: m.toolResult.callId, figure: m.figure });
     }
@@ -75,7 +78,7 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
     if (seg.type === "text") textByRound.set(round, (textByRound.get(round) ?? "") + (seg.content ?? ""));
     else if (seg.type === "tool_call") {
       roundsWithTools.add(round);
-      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", target: seg.target ?? "", result: null, failed: false, withheld: null });
+      turn.steps.push({ callId: seg.callId ?? `${round}-${turn.steps.length}`, tool: seg.tool ?? "", target: seg.target ?? "", result: null, failed: false, withheld: null, redacted: 0 });
     } else if (seg.type === "refs" && seg.refs) {
       turn.refs = seg.refs;
     } else if (seg.type === "notice" && seg.notice) {
@@ -88,6 +91,7 @@ export function liveTurn(question: string, at: string, segments: StreamSegment[]
         step.withheld = seg.withheld ?? null;
         step.result = step.withheld ? "" : head(seg.content ?? "");
         step.failed = seg.isError === true;
+        step.redacted = seg.redacted ?? 0;
       }
     }
   }

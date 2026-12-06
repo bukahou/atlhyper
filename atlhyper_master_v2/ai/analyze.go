@@ -137,11 +137,12 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		if err != nil {
 			return toolOutput{}, err
 		}
-		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep}, nil
+		return toolOutput{Text: res.ForModel, Access: res.Access, Label: res.Label, Keep: res.Keep, Redactions: res.Redactions}, nil
 	}
 	out, err := runToolLoop(ctx, llmClient, exec, loopParams{
-		SystemPrompt:  req.SystemPrompt,
-		UserPrompt:    req.UserPrompt,
+		SystemPrompt: req.SystemPrompt,
+		// 用户消息里有事件证据的原文（链路错误信息、K8s 事件消息）：交给模型之前过兜底
+		UserPrompt:    toolbase.ScrubPrompt(ctx, req.Channel, "prompt", req.UserPrompt),
 		MaxRounds:     maxRounds,
 		Tools:         tools,
 		MaxToolResult: toolResultMaxLen(roleCfg.ContextWindow),

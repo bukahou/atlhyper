@@ -10492,7 +10492,7 @@ components:
           items:
             type: object
             additionalProperties: false
-            required: [round, tool, target, summary, withheld, changes, rejections]
+            required: [round, tool, target, summary, withheld, changes, rejections, redacted]
             properties:
               round:
                 type: integer
@@ -10540,6 +10540,9 @@ components:
                     detail:
                       type: string
                       description: 为什么不行（回给模型的那句话）
+              redacted:
+                type: integer
+                description: 结果交给 AI 之前出口兜底换成占位的疑似凭据处数；没换为 0
         model:
           type: string
         tokensIn:
@@ -14097,6 +14100,9 @@ components:
           type: boolean
         withheld:
           $ref: '#/components/schemas/AIToolWithheld'
+        redacted:
+          type: integer
+          description: 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给
     AIToolWithheld:
       type: object
       additionalProperties: false

@@ -4840,6 +4840,8 @@ export interface components {
                     /** @description 为什么不行（回给模型的那句话） */
                     detail: string;
                 }[];
+                /** @description 结果交给 AI 之前出口兜底换成占位的疑似凭据处数；没换为 0 */
+                redacted: number;
             }[];
             model: string;
             tokensIn: number;
@@ -6597,6 +6599,8 @@ export interface components {
             content: string;
             isError?: boolean;
             withheld?: components["schemas"]["AIToolWithheld"];
+            /** @description 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给 */
+            redacted?: number;
         };
         /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
         AIToolWithheld: {

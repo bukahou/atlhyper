@@ -23,6 +23,7 @@ import { Markdown } from "@/ui/ask/Markdown";
 import { takePendingQuestion } from "@/ui/ask/pending";
 import { liveTurn, turnsOf, type ThreadTurn } from "@/ui/ask/thread";
 import { WithheldNote } from "@/ui/ask/WithheldNote";
+import { EgressNote } from "@/ui/ask/EgressNote";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -72,6 +73,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
                     <span className="xs">{st.result}</span>
                   </details>
                 )}
+                {st.redacted > 0 && <EgressNote redacted={st.redacted} />}
               </div>
               <em>{t.ui.ask.toolSources[st.tool] ?? ""}</em>
             </li>

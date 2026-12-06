@@ -45,6 +45,10 @@ export const askZh = {
     show_figure: "图",
   } as Record<string, string>,
   stepResult: "返回的内容",
+  // 结果交给 AI 之前出口兜底做了什么（计数由后端给）
+  egress: {
+    redacted: "遮挡了 {n} 处疑似凭据",
+  },
   // 一步的结果没给出来（原因与数据类别由后端给）
   withheld: {
     ceiling: "{what}不交给 AI",

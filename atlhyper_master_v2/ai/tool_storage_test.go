@@ -154,7 +154,7 @@ func TestS2NeverPersisted(t *testing.T) {
 		t.Errorf("接口 JSON：%s", b)
 	}
 	// 续聊回放：调用编号不变，内容是一句「不交给 AI」
-	replayed := s.replayMessages([]*database.AIMessage{s2}, allowEverything, time.Now())
+	replayed := s.replayMessages(context.Background(), []*database.AIMessage{s2}, allowEverything, time.Now())
 	if tr := replayed[0].ToolResult; tr == nil || tr.CallID != "c1" || tr.Content != "这部分内容不交给 AI：容器日志（这一步没有执行）" {
 		t.Errorf("回放：%+v", replayed[0].ToolResult)
 	}
@@ -181,7 +181,7 @@ func TestReplayUsesView(t *testing.T) {
 
 	// 降级：没有 workload.env.read 了
 	downgraded := func(p string) bool { return p != toolkit.PermWorkloadEnvRead }
-	history := s.replayMessages(msgs.saved, downgraded, time.Now())
+	history := s.replayMessages(context.Background(), msgs.saved, downgraded, time.Now())
 	var calls, results []string
 	for _, m := range history {
 		for _, tc := range m.ToolCalls {
@@ -205,13 +205,13 @@ func TestReplayUsesView(t *testing.T) {
 		t.Errorf("调用与结果要成对：calls=%v results=%v", calls, results)
 	}
 	// 阳性对照：权限照旧时原样回放
-	for _, m := range s.replayMessages(msgs.saved, allowEverything, time.Now()) {
+	for _, m := range s.replayMessages(context.Background(), msgs.saved, allowEverything, time.Now()) {
 		if m.ToolResult != nil && m.ToolResult.CallID == "c1" && !strings.Contains(m.ToolResult.Content, "LOG_LEVEL") {
 			t.Errorf("有权限时原样回放：%q", m.ToolResult.Content)
 		}
 	}
 	// 过了保留期：内容档换成原因，形状档照旧
-	for _, m := range s.replayMessages(msgs.saved, allowEverything, time.Now().Add(31*24*time.Hour)) {
+	for _, m := range s.replayMessages(context.Background(), msgs.saved, allowEverything, time.Now().Add(31*24*time.Hour)) {
 		if m.ToolResult == nil {
 			continue
 		}

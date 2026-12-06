@@ -5,6 +5,7 @@ package ai
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/common/truncate"
 	"context"
@@ -55,7 +56,7 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	}
 
 	// 4. 转换为 LLM 消息格式：工具结果按这一次提问人的权限与保留期裁剪
-	messages := s.replayMessages(dbMsgs, req.Allow, time.Now())
+	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
 
 	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
 	content := req.Message + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
@@ -303,10 +304,14 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 					ch <- &ChatChunk{Type: "figure", Round: callRound, CallID: tc.ID, Tool: tc.Name, Figure: res.Figure}
 				}
 			}
-			ch <- &ChatChunk{
+			chunk := &ChatChunk{
 				Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name,
 				Content: clipToolResult(result, 4000), IsError: isError, Withheld: withheld,
 			}
+			if res != nil {
+				chunk.Redacted = scrub.Total(res.Redactions)
+			}
+			ch <- chunk
 
 			// 落库的是干净的结果（按留存策略：凭据档只存占位）；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
 			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError}

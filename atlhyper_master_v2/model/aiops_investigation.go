@@ -101,6 +101,8 @@ type InvestigationStep struct {
 	Changes []InvestigationSubmittedChange `json:"changes"`
 	// Rejections 这一步因参数不合格被退回的各处（交报告被退回时）；没退回为空数组
 	Rejections []InvestigationRejection `json:"rejections"`
+	// Redacted 结果交给 AI 之前兜底换成占位的疑似凭据处数（类别只进审计与指标）；没换为 0
+	Redacted int `json:"redacted"`
 }
 
 // InvestigationSubmittedChange 交报告时一条建议里的改动

@@ -144,7 +144,8 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 	ctx, agent := startAgentSpan(ctx, apm.GenAIAgentBackground, roleCfg.Config, 0, "")
 	stream, err := llmClient.ChatStream(ctx, &llm.Request{
 		SystemPrompt: req.SystemPrompt,
-		Messages:     []llm.Message{{Role: "user", Content: req.UserPrompt}},
+		// 后台摘要的用户消息里有事件证据的原文：交给模型之前过兜底
+		Messages: []llm.Message{{Role: "user", Content: toolbase.ScrubPrompt(ctx, toolbase.ChannelBackground, "prompt", req.UserPrompt)}},
 	})
 	if err != nil {
 		agent.end(err)

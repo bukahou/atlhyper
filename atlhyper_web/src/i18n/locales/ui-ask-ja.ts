@@ -46,6 +46,9 @@ export const askJa: typeof askZh = {
     show_figure: "図",
   } as Record<string, string>,
   stepResult: "返ってきた内容",
+  egress: {
+    redacted: "認証情報らしき箇所を {n} か所伏せました",
+  },
   withheld: {
     ceiling: "{what}は AI に渡しません",
     viewAt: "リソースページで見る",

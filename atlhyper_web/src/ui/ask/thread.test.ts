@@ -50,7 +50,7 @@ describe("liveTurn", () => {
       { type: "text", round: 2, content: "内存不够" },
     ];
     const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
-    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null }]);
+    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null, redacted: 0 }]);
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
@@ -83,5 +83,22 @@ describe("引用的数据", () => {
   });
   it("正在输出：refs 分段", () => {
     expect(liveTurn("q", "t", [{ type: "text", round: 1, content: "a" }, { type: "refs", refs }]).refs).toEqual(refs);
+  });
+});
+
+describe("出口兜底的计数", () => {
+  it("历史与正在输出的一步都带后端给的遮挡处数；没给为 0", () => {
+    const turns = turnsOf([
+      msg({ id: 1, role: "user", content: "最近的错误日志" }),
+      msg({ id: 2, role: "assistant", content: "", toolCalls: [{ id: "c1", name: "query_logs", params: "{}", target: "" }, { id: "c2", name: "query_logs", params: "{}", target: "" }] }),
+      msg({ id: 3, role: "tool", toolResult: { callId: "c1", name: "query_logs", content: "dial <REDACTED:url_userinfo>", redacted: 2 } }),
+      msg({ id: 4, role: "tool", toolResult: { callId: "c2", name: "query_logs", content: "ok" } }),
+    ]);
+    expect(turns[0].steps.map((s) => s.redacted)).toEqual([2, 0]);
+    const live = liveTurn("q", "t", [
+      { type: "tool_call", round: 1, callId: "c1", tool: "query_logs" },
+      { type: "tool_result", round: 1, callId: "c1", content: "x", redacted: 1 },
+    ]);
+    expect(live.steps[0].redacted).toBe(1);
   });
 });
