@@ -8,7 +8,7 @@ import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { activeDurationText, durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { activeDurationText, durationLabel, isActive, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
 import { MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
@@ -27,11 +27,11 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
         { key: "incident", header: s.table.incident, width: "minmax(220px,2.2fr)" },
         { key: "severity", header: s.table.severity, width: "72px" },
         { key: "started", header: s.table.started, width: "150px" },
-        { key: "duration", header: s.table.duration, width: "150px" },
+        { key: "duration", header: s.table.duration, width: "minmax(170px,1fr)" },
         { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
         { key: "owner", header: s.owner.column, width: "minmax(80px,0.8fr)" },
         { key: "postmortem", header: s.postmortem.column, width: "72px" },
-        { key: "state", header: "", width: "96px", align: "right" },
+        { key: "state", header: s.table.state, width: "96px", align: "right" },
       ]}
       rows={incidents.map((x) => {
         const tone = SEVERITY_TONE[x.severity] ?? "";
@@ -50,7 +50,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 </small>
               </span>
             ),
-            severity: <Tag tone={tone}>{s.severity[x.severity] ?? x.severity}</Tag>,
+            severity: <Tag tone={tone} strong={severityStrong(x.severity)}>{s.severity[x.severity] ?? x.severity}</Tag>,
             // 复发过的：下面写复发几次、最近一次什么时候（列表按最近一次排）
             started:
               x.recurrence > 0 ? (
