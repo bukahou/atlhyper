@@ -211,4 +211,5 @@ export const sloKeys = {
     ["slo", "domain-history", { clusterId, host, window }] as const,
   latency: (clusterId: string, domain: string, window: string) =>
     ["slo", "latency", { clusterId, domain, window }] as const,
+  errors: (clusterId: string, host: string, window: string) => ["slo", "domain-errors", { clusterId, host, window }] as const,
 };

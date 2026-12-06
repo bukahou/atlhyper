@@ -2,13 +2,12 @@
 
 /**
  * 堆叠柱图（日志每分钟的条数这类）：底部是时间，悬停一根柱显示那一刻各层的数。
- * 层的颜色由调用方给（CSS 变量），数的写法也由调用方给。
+ * 层的颜色由调用方给（CSS 变量），数的写法也由调用方给。给了 onPick 时柱子可点，picked 那一根突出显示。
  */
 import { useState } from "react";
 import { clockText, seriesCrossesDays } from "@/ui/format/time";
 import { barsGeometry } from "./bars";
 
-const H = 120;
 const W = 600;
 
 export interface BarLayer {
@@ -17,8 +16,10 @@ export interface BarLayer {
   color: string;
 }
 
-export function StackedBars({ points, layers, times, label, empty, format, tickLabel }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string }) {
+export function StackedBars({ points, layers, times, label, empty, format, tickLabel, height = 120, picked, onPick }: { points: Record<string, number>[]; layers: BarLayer[]; times: string[]; label: string; empty: React.ReactNode; format: (v: number) => string; /** 底部刻度的写法；不给时按时刻（时:分，跨天时带月-日） */ tickLabel?: (time: string) => string; /** 柱区的高（默认 120） */ height?: number; picked?: number | null; onPick?: (i: number) => void }) {
   const [hover, setHover] = useState<number | null>(null);
+  const H = height;
+  const lit = hover ?? picked ?? null;
   const g = barsGeometry(
     points,
     layers.map((l) => l.key),
@@ -34,12 +35,12 @@ export function StackedBars({ points, layers, times, label, empty, format, tickL
   const h = hover === null ? null : points[hover];
   return (
     <div className="chart" style={{ position: "relative" }} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H + 18}`} preserveAspectRatio="none" role="img" aria-label={label} style={{ width: "100%", height: 138, display: "block" }}>
+      <svg viewBox={`0 0 ${W} ${H + 18}`} preserveAspectRatio="none" role="img" aria-label={label} style={{ width: "100%", height: H + 18, display: "block" }}>
         {g.bars.map((b, i) => (
-          <g key={i} onMouseEnter={() => setHover(i)}>
-            <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill="transparent" />
+          <g key={i} onMouseEnter={() => setHover(i)} onClick={onPick ? () => onPick(i) : undefined} style={onPick ? { cursor: "pointer" } : undefined}>
+            <rect x={b.x - 1} y={0} width={b.w + 2} height={H} fill={picked === i ? "var(--fg4)" : "transparent"} opacity={picked === i ? 0.18 : 1} />
             {b.segs.map((s) => (
-              <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: color.get(s.key), opacity: hover === null || hover === i ? 1 : 0.55 }} />
+              <rect key={s.key} x={b.x} y={s.y} width={b.w} height={Math.max(0.5, s.h)} rx={1.5} style={{ fill: color.get(s.key), opacity: lit === null || lit === i ? 1 : 0.55 }} />
             ))}
           </g>
         ))}

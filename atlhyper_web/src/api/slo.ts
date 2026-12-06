@@ -37,6 +37,14 @@ export const getSLODomainHistory = (params: SLODomainHistoryParams, signal?: Abo
   );
 };
 
+export type SLODomainErrors = components["schemas"]["SLODomainErrorsResponse"];
+export type SLOErrorBucket = components["schemas"]["SLOErrorBucket"];
+
+/** 入口在查看窗口里的 5xx（与 4xx）按时间的分布 */
+export const getSLODomainErrors = (params: SLODomainHistoryParams, signal?: AbortSignal) => {
+  return get<SLODomainErrors>("/api/v2/slo/domains/errors", { cluster_id: params.clusterId, host: params.host, time_range: params.timeRange }, signal);
+};
+
 /**
  * 获取域名延迟分布（bucket + 方法分布 + 状态码分布）
  */

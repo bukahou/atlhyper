@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 选中的入口：错误预算的走势（历史接口）、延迟分布（每个耗时区间的请求数）、响应结果（按状态码段的请求数）。
+ * 选中的入口：错误预算的走势（历史接口）、延迟分布（每个耗时区间的请求数）、响应结果（按状态码段的请求数）、出错的请求都在什么时候（SloErrorsCard）。
  * 这三块都是顶栏查看窗口里的数（说明里写明窗口）；达标与否、表里的预算按目标窗口，在上面的表里。
  */
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { Btn, UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 import { LockedAction } from "@/ui/states/Locked";
 import { TargetModal } from "./TargetModal";
+import { SloErrorsCard } from "./SloErrorsCard";
 import type { DomainSLOV2 } from "@/types/slo";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -135,6 +136,7 @@ export function DomainDetail({ id, domain, window, windowOptions }: { id?: strin
           }}
         </QueryBlock>
       </Card>
+      <SloErrorsCard domain={domain.domain} window={window} windowName={windowName} />
     </>
   );
 }

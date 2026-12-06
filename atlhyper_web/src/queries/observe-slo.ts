@@ -7,6 +7,7 @@
 import type { TimeRangeParams } from "@/lib/time-range";
 import { mutationOptions, queryOptions } from "@tanstack/react-query";
 import {
+  getSLODomainErrors,
   getSLODomainHistory,
   getSLODomains,
   getSLOLatencyDistribution,
@@ -54,6 +55,17 @@ export function sloLatencyDistributionQuery(clusterId: string, domain: string, w
     queryKey: sloKeys.latency(clusterId, domain, window),
     queryFn: ({ signal }) => getSLOLatencyDistribution({ clusterId, domain, timeRange: window }, signal),
     enabled: clusterId !== "" && domain !== "",
+  });
+}
+
+/** 某个域名在查看窗口里的 5xx 按时间的分布（入口详情；取快照，与页面一起按 slow 刷新） */
+export function sloDomainErrorsQuery(clusterId: string, host: string, window: string) {
+  return queryOptions({
+    queryKey: sloKeys.errors(clusterId, host, window),
+    queryFn: ({ signal }) => getSLODomainErrors({ clusterId, host, timeRange: window }, signal),
+    refetchInterval: REFRESH.slow,
+    staleTime: REFRESH.slow,
+    enabled: clusterId !== "" && host !== "",
   });
 }
 
