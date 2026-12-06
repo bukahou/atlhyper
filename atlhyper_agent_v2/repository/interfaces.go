@@ -288,6 +288,8 @@ type MetricsQueryRepository interface {
 	// GetNodeMetricsHistory 获取节点历史时序（按指标分组: cpu/memory/disk/temp）
 	// 返回格式与 NodeMetricsHistoryResponse.Data 一致
 	GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	// GetNodeDiskFullestHistory 每格最满的已挂载分区的用量（告警条件「磁盘」回放，与实时读数同一批分区）
+	GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error)
 }
 
 // CapacityQueryRepository 容量（S6）的两份原料：每天的最大用量、各容器的实际用量

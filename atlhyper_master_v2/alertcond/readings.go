@@ -208,14 +208,17 @@ func nodeValue(n *metrics.NodeMetrics, metric string) (float64, bool) {
 	case "node.memory":
 		return n.Memory.UsagePct, !missing(metrics.SectionMemory)
 	case "node.disk":
-		if missing(metrics.SectionDisks) || len(n.Disks) == 0 {
+		// 已挂载分区里最满的（回放取同一批分区）；没有挂载点的块设备只有读写计数、没有用量，不参与
+		if missing(metrics.SectionDisks) {
 			return 0, false
 		}
-		top := n.Disks[0].UsagePct
-		for _, d := range n.Disks[1:] {
-			top = max(top, d.UsagePct)
+		top, seen := 0.0, false
+		for _, d := range n.Disks {
+			if d.MountPoint != "" {
+				top, seen = max(top, d.UsagePct), true
+			}
 		}
-		return top, true
+		return top, seen
 	case "node.temperature":
 		// 没有任何温度传感器时，0 是「没采到」而不是 0 ℃
 		if missing(metrics.SectionTemperature) || (n.Temperature.CPUTempC == 0 && len(n.Temperature.Sensors) == 0) {

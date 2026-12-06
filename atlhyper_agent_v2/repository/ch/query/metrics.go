@@ -700,12 +700,8 @@ func applyScalarGauge(nm *metrics.NodeMetrics, name string, val float64, cnt uin
 	}
 }
 
-// fillDisks 填充磁盘指标
-func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
-	skips := newScanSkips("fillDisks")
-	defer skips.report()
-	// 容量 (gauge)
-	query := `
+// nodeDisksNowQuery 各已挂载分区最近一次的容量、剩余、inode、只读（容量 gauge）
+const nodeDisksNowQuery = `
 		SELECT Attributes['device'] AS device,
 		       Attributes['mountpoint'] AS mp,
 		       Attributes['fstype'] AS fs,
@@ -721,11 +717,16 @@ func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metric
 		)
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL 2 MINUTE
-		  AND Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')
+		  AND ` + mountedFilesystemCondition + `
 		GROUP BY device, mp, fs
 		HAVING total > 0
 	`
-	rows, err := r.client.Query(ctx, query, ip)
+
+// fillDisks 填充磁盘指标
+func (r *metricsRepository) fillDisks(ctx context.Context, ip string, nm *metrics.NodeMetrics) error {
+	skips := newScanSkips("fillDisks")
+	defer skips.report()
+	rows, err := r.client.Query(ctx, nodeDisksNowQuery, ip)
 	if err != nil {
 		return err
 	}
@@ -1363,14 +1364,7 @@ func isCounterMetric(metric string) bool {
 func (r *metricsRepository) GetNodeMetricsHistory(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error) {
 	hostID := r.resolveHostID(ctx, nodeName)
 	sec := sinceSeconds(since)
-
-	// 自动调整采样粒度
-	intervalSec := 60 // 默认 1 分钟
-	if since > 24*time.Hour {
-		intervalSec = 900 // 15 分钟
-	} else if since > 6*time.Hour {
-		intervalSec = 300 // 5 分钟
-	}
+	intervalSec := historyIntervalSec(since)
 
 	historyQueries := []struct {
 		key string

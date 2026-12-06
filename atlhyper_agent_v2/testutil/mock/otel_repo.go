@@ -169,11 +169,12 @@ func (m *LogQueryRepository) GetSummary(ctx context.Context) (*log.Summary, erro
 
 // MetricsQueryRepository mock
 type MetricsQueryRepository struct {
-	ListAllNodeMetricsFn    func(ctx context.Context) ([]metrics.NodeMetrics, error)
-	GetNodeMetricsFn        func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
-	GetNodeMetricsSeriesFn  func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
-	GetMetricsSummaryFn     func(ctx context.Context) (*metrics.Summary, error)
-	GetNodeMetricsHistoryFn func(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	ListAllNodeMetricsFn        func(ctx context.Context) ([]metrics.NodeMetrics, error)
+	GetNodeMetricsFn            func(ctx context.Context, nodeName string) (*metrics.NodeMetrics, error)
+	GetNodeMetricsSeriesFn      func(ctx context.Context, nodeName string, metric string, since time.Duration) ([]metrics.Point, error)
+	GetMetricsSummaryFn         func(ctx context.Context) (*metrics.Summary, error)
+	GetNodeMetricsHistoryFn     func(ctx context.Context, nodeName string, since time.Duration) (map[string][]metrics.Point, error)
+	GetNodeDiskFullestHistoryFn func(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error)
 }
 
 func (m *MetricsQueryRepository) ListAllNodeMetrics(ctx context.Context) ([]metrics.NodeMetrics, error) {
@@ -209,6 +210,13 @@ func (m *MetricsQueryRepository) GetNodeMetricsHistory(ctx context.Context, node
 		return m.GetNodeMetricsHistoryFn(ctx, nodeName, since)
 	}
 	return map[string][]metrics.Point{}, nil
+}
+
+func (m *MetricsQueryRepository) GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
+	if m.GetNodeDiskFullestHistoryFn != nil {
+		return m.GetNodeDiskFullestHistoryFn(ctx, nodeName, since)
+	}
+	return []metrics.Point{}, nil
 }
 
 // SLOQueryRepository mock

@@ -338,6 +338,24 @@ func TestExecute_QueryMetrics_GetSeries(t *testing.T) {
 	}
 }
 
+// 告警条件「磁盘」回放：按节点取每格最满的分区，since 照传
+func TestExecute_QueryMetrics_NodeDiskFullest(t *testing.T) {
+	var gotNode string
+	var gotSince time.Duration
+	metricsRepo := &mock.MetricsQueryRepository{
+		GetNodeDiskFullestHistoryFn: func(_ context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
+			gotNode, gotSince = nodeName, since
+			return []metrics.Point{{Value: 91.5}}, nil
+		},
+	}
+	svc := newTestService(nil, nil, metricsRepo)
+	result := svc.Execute(context.Background(), &command.Command{ID: "cmd-disk", Action: command.ActionQueryMetrics, Source: command.SourceWeb,
+		Params: map[string]any{"sub_action": command.MetricsNodeDiskFullest, "node_name": "worker-1", "since": "168h"}})
+	if !result.Success || gotNode != "worker-1" || gotSince != 168*time.Hour || !strings.Contains(result.Output, "91.5") {
+		t.Fatalf("%+v node=%q since=%v", result, gotNode, gotSince)
+	}
+}
+
 func TestExecute_QueryMetrics_MissingNodeName(t *testing.T) {
 	metricsRepo := &mock.MetricsQueryRepository{}
 	svc := newTestService(nil, nil, metricsRepo)

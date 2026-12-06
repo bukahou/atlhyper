@@ -65,6 +65,9 @@ const (
 	MetricsGetWorkloadSeries = "get_workload_series"
 	// MetricsVolumeSeries 一个命名空间里各 PVC（或给定的一个）按格的用量（告警条件回放）
 	MetricsVolumeSeries = "volume_series"
+	// MetricsNodeDiskFullest 一个节点每格里最满的已挂载分区的用量（告警条件「磁盘」回放；与实时读数同一批分区，
+	// 节点详情的磁盘曲线另是根分区，见 get_history）
+	MetricsNodeDiskFullest = "node_disk_fullest"
 )
 
 // 取值范围（Agent 侧仓库也按这些上限截断）
@@ -96,7 +99,7 @@ var (
 	tracesNeedService = setOf(TraceHTTPStats, TraceDBStats, TraceServiceSeries, TraceGenAICall, TraceGenAIContent)
 	tracesNeedTraceID = setOf(TraceGenAICall, TraceGenAIContent)
 	metricsSubActions = setOf(MetricsSummary, MetricsListAll, MetricsGetNode, MetricsGetSeries, MetricsGetHistory, MetricsCapacityDaily, MetricsCapacityUsage, MetricsGetRuntime,
-		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries)
+		MetricsGetPodSeries, MetricsGetWorkloadSeries, MetricsVolumeSeries, MetricsIngressSeries, MetricsNodeDiskFullest)
 	correlationModes = setOf("", "failure", "latency")
 	traceSorts       = setOf("", TraceSortDurationDesc)
 )
@@ -404,7 +407,7 @@ func (p QueryMetricsParams) Validate() error {
 		return fmt.Errorf("未知的指标查询 sub_action: %q", p.SubAction)
 	}
 	switch action {
-	case MetricsGetNode, MetricsGetHistory:
+	case MetricsGetNode, MetricsGetHistory, MetricsNodeDiskFullest:
 		if p.NodeName == "" {
 			return fmt.Errorf("%s 须给出 node_name", action)
 		}

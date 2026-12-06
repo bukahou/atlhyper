@@ -75,8 +75,7 @@ func diskDailyQuery() string {
 			FROM otel_metrics_gauge
 			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
 			  AND TimeUnix >= now() - INTERVAL ? SECOND
-			  AND Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')
-			  AND Attributes['mountpoint'] != ''
+			  AND ` + mountedFilesystemCondition + `
 			GROUP BY host, mp, dev, fs, day, bucket
 			HAVING total > 0 AND n_avail > 0
 		)

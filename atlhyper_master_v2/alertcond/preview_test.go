@@ -160,3 +160,35 @@ func TestPreview(t *testing.T) {
 		t.Errorf("Pod 没有历史：%+v %v", p, err)
 	}
 }
+
+// 磁盘条件：回放取每格最满的已挂载分区（与实时读数同一个口径），不是节点详情那条根分区的曲线
+func TestPreview_NodeDiskFullest(t *testing.T) {
+	h := newHarness(t)
+	t0 := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
+	cmds := &fakeCmds{outputs: map[string]any{
+		command.ActionQueryMetrics + ":n1": []metrics.Point{{Timestamp: t0, Value: 95}, {Timestamp: t0.Add(15 * time.Minute), Value: 60}},
+	}}
+	h.svc.SetHistory(cmds, time.Second)
+	in := errorRateInput(0)
+	in.Target, in.Metric, in.Threshold = model.ConditionTarget{Kind: "node", Name: "n1"}, "node.disk", ptr(90.0)
+	p, err := h.svc.Preview(context.Background(), in)
+	if err != nil || !p.Supported || p.FireCount != 1 || p.Fires[0].DurationSeconds != 900 {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if got := cmds.params[0]["sub_action"]; got != command.MetricsNodeDiskFullest {
+		t.Errorf("回放磁盘用最满分区的序列：%v", cmds.params[0])
+	}
+}
+
+// 实时读数：已挂载分区里最满的；没有挂载点的块设备（只有读写计数的行）没有用量，不参与，全是这种时没有读数
+func TestNodeValue_DiskFullestMounted(t *testing.T) {
+	n := &metrics.NodeMetrics{Disks: []metrics.NodeDisk{
+		{MountPoint: "/", UsagePct: 40}, {MountPoint: "/data", UsagePct: 92}, {Device: "dm-0"},
+	}}
+	if v, ok := nodeValue(n, "node.disk"); !ok || v != 92 {
+		t.Errorf("取最满的已挂载分区：%v %v", v, ok)
+	}
+	if v, ok := nodeValue(&metrics.NodeMetrics{Disks: []metrics.NodeDisk{{Device: "dm-0"}}}, "node.disk"); ok {
+		t.Errorf("没有已挂载分区时没有读数：%v", v)
+	}
+}
