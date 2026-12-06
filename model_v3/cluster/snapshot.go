@@ -35,6 +35,10 @@ type ClusterSnapshot struct {
 	Routes []HostRoute `json:"routes,omitempty"`
 	// HTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 或旧版 Agent 为空
 	HTTPRoutes []HTTPRoute `json:"httpRoutes,omitempty"`
+	// Gateways 集群里的 Gateway 对象（资源页列出）；没装 Gateway API、Agent 没有读权限或旧版 Agent 为空
+	Gateways []Gateway `json:"gateways,omitempty"`
+	// GatewaysNotCollected Agent 没有读 Gateway 的权限：这一类没采到（与「集群里没有 Gateway」分开）
+	GatewaysNotCollected bool `json:"gatewaysNotCollected,omitempty"`
 	// ArgoApps Argo CD 应用的同步策略（方案改的对象归 Argo 管时用）；Agent 读不到应用或集群没装 Argo 时为空
 	ArgoApps []ArgoApp `json:"argoApps,omitempty"`
 	// HPAs 集群里的 HPA（变更记录判扩缩容是谁调的、方案与资源页按它提醒）。不加 omitempty：

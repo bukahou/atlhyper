@@ -31,4 +31,6 @@ type ResourceKindCount struct {
 	Count int    `json:"count"`
 	// Abnormal 不正常的个数（与清单里状态点是黄 / 红的那些行一致）；这一类没有正常与否之分时为 null
 	Abnormal *int `json:"abnormal"`
+	// NotCollected Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）
+	NotCollected bool `json:"notCollected,omitempty"`
 }

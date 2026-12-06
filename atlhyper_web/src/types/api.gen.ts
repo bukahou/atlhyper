@@ -1645,6 +1645,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/gateways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gateway 列表（快照里的，形状级：监听、允许的域名、证书的名字、挂了几条路由、状态；证书没有内容） */
+        get: operations["listGateways"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/resource-quotas": {
         parameters: {
             query?: never;
@@ -3695,10 +3712,10 @@ export interface components {
             to: number;
         };
         /**
-         * @description 小写的 K8s 类型（18 类）
+         * @description 小写的 K8s 类型（21 类）
          * @enum {string}
          */
-        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "pod" | "service" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
+        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "hpa" | "pod" | "service" | "gateway" | "httproute" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
         /**
          * @description 基础设施的页签
          * @enum {string}
@@ -3721,6 +3738,8 @@ export interface components {
                     count: number;
                     /** @description 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null */
                     abnormal: number | null;
+                    /** @description Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）；采到了时没有这一项 */
+                    notCollected?: boolean;
                 }[];
             }[];
         };
@@ -4676,6 +4695,36 @@ export interface components {
             accepted: boolean | null;
             createdAt: string;
             age: string;
+        };
+        K8sGatewayItem: {
+            name: string;
+            namespace: string;
+            className: string;
+            listeners: components["schemas"]["K8sGatewayListenerItem"][];
+            /** @description 各监听允许的域名（去重；没写域名的监听接任意域名，不列） */
+            hostnames: string[];
+            /** @description 各监听引用的证书（namespace/name，去重；只有名字，没有内容） */
+            certificates: string[];
+            /** @description 挂在它上面的路由条数 */
+            attachedRoutes: number;
+            /** @description 状态正常（Accepted 与 Programmed 都是 True）；还没有状态为 null */
+            ready: boolean | null;
+            /**
+             * @description 名字前的状态色：ok / warn（不正常）；还没有状态为空串
+             * @enum {string}
+             */
+            tone: "" | "ok" | "warn";
+            createdAt: string;
+            age: string;
+        };
+        K8sGatewayListenerItem: {
+            name: string;
+            port: number;
+            protocol: string;
+            /** @description 允许的域名；空串 = 任意域名 */
+            hostname: string;
+            certificates: string[];
+            attachedRoutes: number;
         };
         K8sNetworkPolicyItem: {
             name: string;
@@ -13785,6 +13834,37 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sHTTPRouteItem"][];
                         total: number;
+                    };
+                };
+            };
+        };
+    };
+    listGateways: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sGatewayItem"][];
+                        total: number;
+                        /** @description Agent 没有读 Gateway 的权限，这一类没采到（data 为空不代表集群里没有） */
+                        notCollected: boolean;
                     };
                 };
             };

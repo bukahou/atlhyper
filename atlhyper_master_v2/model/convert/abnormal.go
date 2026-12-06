@@ -59,6 +59,13 @@ func AbnormalCounts(snap *cluster.ClusterSnapshot) map[string]*int {
 	}
 	count("pod", n)
 	n = 0
+	for _, g := range GatewayItems(snap.Gateways) {
+		if g.Tone == string(model.ToneWarn) {
+			n++
+		}
+	}
+	count("gateway", n)
+	n = 0
 	for i := range services {
 		if bad(ServiceStatus(&services[i]).Tone) {
 			n++

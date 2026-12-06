@@ -46,7 +46,7 @@ const SETTLE_SCOPE: Partial<Record<string, ClusterResourceKind>> = { deployment:
 
 export const toneOf = (tone: string | undefined): Tone => (tone === "warn" || tone === "crit" || tone === "ok" ? tone : "");
 
-export function KindTable<T>({ kind, title, query, columns, toRow, filter, total }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number }) {
+export function KindTable<T>({ kind, title, query, columns, toRow, filter, total, empty }: { kind: string; title: string; query: UseQueryResult<T[]>; columns: Column[]; toRow: (item: T) => KindRow; filter: KindFilter; /** 后端只给了一页时，分页前的总数 */ total?: number; /** 没有数据时的说法（默认「暂无」；没采到等另有原因时由清单给） */ empty?: ReactNode }) {
   const { t } = useI18n();
   const s = t.ui.resources;
   const router = useRouter();
@@ -82,7 +82,7 @@ export function KindTable<T>({ kind, title, query, columns, toRow, filter, total
         : fill(s.total, { count: all.length });
   return (
     <Card title={title} aside={<span>{aside}</span>} className="c12">
-      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={s.empty}>
+      <QueryBlock signal="k8s" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={empty ?? s.empty}>
         {() =>
           shown.length === 0 ? (
             <div className="empty">{s.noMatch}</div>

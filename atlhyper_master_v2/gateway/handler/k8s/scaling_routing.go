@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model/convert"
 	"AtlHyper/atlhyper_master_v2/service"
+	"AtlHyper/model_v3/cluster"
 )
 
 // HPAHandler HPA 列表
@@ -32,9 +33,32 @@ func (h *HTTPRouteHandler) List(w http.ResponseWriter, r *http.Request) {
 	listFromSnapshot(w, r, h.svc, "HTTPRoute", h.svc.GetHTTPRoutes, convert.HTTPRouteItems)
 }
 
+// GatewayHandler Gateway 列表
+type GatewayHandler struct{ svc service.Query }
+
+// NewGatewayHandler 创建 GatewayHandler
+func NewGatewayHandler(svc service.Query) *GatewayHandler { return &GatewayHandler{svc: svc} }
+
+// List GET /api/v2/gateways?cluster_id=xxx&namespace=xxx：与其余各类列表同一个形状，另带 notCollected（Agent 没有读权限、没采到）
+func (h *GatewayHandler) List(w http.ResponseWriter, r *http.Request) {
+	notCollected := false
+	get := func(ctx context.Context, clusterID, namespace string) ([]cluster.Gateway, error) {
+		list, nc, err := h.svc.GetGateways(ctx, clusterID, namespace)
+		notCollected = nc
+		return list, err
+	}
+	listFromSnapshotWith(w, r, h.svc, "Gateway", get, convert.GatewayItems, func() map[string]any { return map[string]any{"notCollected": notCollected} })
+}
+
 // listFromSnapshot 按命名空间取快照里的一类对象、转成列表项（与其余各类列表同一个响应形状）
 func listFromSnapshot[S, I any](w http.ResponseWriter, r *http.Request, svc service.Query, kind string,
 	get func(ctx context.Context, clusterID, namespace string) ([]S, error), toItems func([]S) []I) {
+	listFromSnapshotWith(w, r, svc, kind, get, toItems, nil)
+}
+
+// listFromSnapshotWith 同 listFromSnapshot，extra 给响应多带的字段（取数之后才调）
+func listFromSnapshotWith[S, I any](w http.ResponseWriter, r *http.Request, svc service.Query, kind string,
+	get func(ctx context.Context, clusterID, namespace string) ([]S, error), toItems func([]S) []I, extra func() map[string]any) {
 	if r.Method != http.MethodGet {
 		handler.WriteError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
@@ -53,6 +77,11 @@ func listFromSnapshot[S, I any](w http.ResponseWriter, r *http.Request, svc serv
 		return
 	}
 	items := toItems(list)
-	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": items, "total": len(items)})
+	body := map[string]any{"message": "获取成功", "data": items, "total": len(items)}
+	if extra != nil {
+		for k, v := range extra() {
+			body[k] = v
+		}
+	}
+	handler.WriteJSON(w, http.StatusOK, body)
 }
-

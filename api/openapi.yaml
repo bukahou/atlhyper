@@ -3545,6 +3545,39 @@ paths:
                       $ref: '#/components/schemas/K8sHTTPRouteItem'
                   total:
                     type: integer
+  /api/v2/gateways:
+    get:
+      operationId: listGateways
+      summary: Gateway 列表（快照里的，形状级：监听、允许的域名、证书的名字、挂了几条路由、状态；证书没有内容）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total, notCollected]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sGatewayItem'
+                  total:
+                    type: integer
+                  notCollected:
+                    type: boolean
+                    description: Agent 没有读 Gateway 的权限，这一类没采到（data 为空不代表集群里没有）
   /api/v2/resource-quotas:
     get:
       operationId: listResourceQuotas
@@ -8129,15 +8162,18 @@ components:
           format: int64
     ResourceKind:
       type: string
-      description: 小写的 K8s 类型（18 类）
+      description: 小写的 K8s 类型（21 类）
       enum:
       - deployment
       - statefulset
       - daemonset
       - job
       - cronjob
+      - hpa
       - pod
       - service
+      - gateway
+      - httproute
       - ingress
       - networkpolicy
       - persistentvolume
@@ -8224,6 +8260,9 @@ components:
                       type: integer
                       nullable: true
                       description: 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null
+                    notCollected:
+                      type: boolean
+                      description: Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）；采到了时没有这一项
     ViewStatus:
       type: object
       additionalProperties: false
@@ -10070,6 +10109,66 @@ components:
           type: string
         age:
           type: string
+    K8sGatewayItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, className, listeners, hostnames, certificates, attachedRoutes, ready, tone, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        className:
+          type: string
+        listeners:
+          type: array
+          items:
+            $ref: '#/components/schemas/K8sGatewayListenerItem'
+        hostnames:
+          type: array
+          description: 各监听允许的域名（去重；没写域名的监听接任意域名，不列）
+          items:
+            type: string
+        certificates:
+          type: array
+          description: 各监听引用的证书（namespace/name，去重；只有名字，没有内容）
+          items:
+            type: string
+        attachedRoutes:
+          type: integer
+          description: 挂在它上面的路由条数
+        ready:
+          type: boolean
+          nullable: true
+          description: 状态正常（Accepted 与 Programmed 都是 True）；还没有状态为 null
+        tone:
+          type: string
+          enum: ['', ok, warn]
+          description: 名字前的状态色：ok / warn（不正常）；还没有状态为空串
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sGatewayListenerItem:
+      type: object
+      additionalProperties: false
+      required: [name, port, protocol, hostname, certificates, attachedRoutes]
+      properties:
+        name:
+          type: string
+        port:
+          type: integer
+        protocol:
+          type: string
+        hostname:
+          type: string
+          description: 允许的域名；空串 = 任意域名
+        certificates:
+          type: array
+          items:
+            type: string
+        attachedRoutes:
+          type: integer
     K8sNetworkPolicyItem:
       type: object
       additionalProperties: false
