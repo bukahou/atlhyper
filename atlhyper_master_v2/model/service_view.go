@@ -84,6 +84,8 @@ type ServiceDetailView struct {
 	Abnormal []ServiceAbnormalMetric `json:"abnormal"`
 	// Ranges 每项有基线的指标平时的范围（不只异常的），按指标名排序
 	Ranges []ServiceMetricRange `json:"ranges"`
+	// EntryHosts 转到这个服务的对外入口（域名，排序；与目标线同一套对应规则）；不是入口背后的服务时为空数组
+	EntryHosts []string `json:"entryHosts"`
 	// LatencyTarget 延迟图的目标线：转到它的对外域名里最紧的 P95 目标（与 SLO 页同一套取法）；没有域名转到它时为 null
 	LatencyTarget *ServiceLatencyTarget `json:"latencyTarget"`
 	// Usage 「自己的资源」：Pod 现在的 CPU 与内存占上限的比例

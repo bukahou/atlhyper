@@ -194,6 +194,10 @@ func TestServiceDetail_LatencyTargetByServiceRule(t *testing.T) {
 	if d.LatencyTarget == nil || d.LatencyTarget.Host != "api.example.com" || d.LatencyTarget.P95Ms != 300 {
 		t.Errorf("目标线按对应规则找到域名：%+v", d.LatencyTarget)
 	}
+	// 入口背后的服务：写出来自哪些入口（与目标线同一套对应规则），没有别的服务调它时页面也说得出请求从哪来
+	if len(d.EntryHosts) != 1 || d.EntryHosts[0] != "api.example.com" {
+		t.Errorf("来自入口：%v", d.EntryHosts)
+	}
 }
 
 // 链路名的服务在所选时段里没有请求：最近 7 天见过（Agent 记下的对应里有）就照样能打开详情（没有链路数据的样子），

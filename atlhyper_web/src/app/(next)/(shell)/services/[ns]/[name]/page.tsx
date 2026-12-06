@@ -134,7 +134,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
         </Card>
       )}
       <ServicePodResources namespace={ns} workload={v.workload} />
-      <ServiceCalls callers={v.callers} callees={v.callees} />
+      <ServiceCalls callers={v.callers} callees={v.callees} entryHosts={v.entryHosts} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />
       <ServiceSlowTraces service={v.service.name} />
       <Card title={d.changes} className="c5" pad>

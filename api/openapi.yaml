@@ -15594,8 +15594,13 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, workload, series, operations, callers, callees, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
+        entryHosts:
+          type: array
+          description: 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组
+          items:
+            type: string
         ranges:
           type: array
           description: 每项有基线的指标平时的范围，按指标名排序

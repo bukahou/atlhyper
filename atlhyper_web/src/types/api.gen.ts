@@ -7406,6 +7406,8 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组 */
+            entryHosts: string[];
             /** @description 每项有基线的指标平时的范围，按指标名排序 */
             ranges: components["schemas"]["MetricRange"][];
             /** @description 「自己的资源」：这个服务的 Pod（按服务名对应规则认）现在的用量占上限的比例（快照里的 metrics-server 用量；每个容器都设了上限才算） */
