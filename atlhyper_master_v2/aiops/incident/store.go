@@ -56,6 +56,12 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
 	detail.TimelineView = BuildTimelineView(detail.Timeline)
+	if detail.RiskBasis == aiops.RiskBasisSeverity {
+		// 条件与自带检测的事件：时间线里的「风险 N」是按严重度换算的常数，不当风险写
+		for i := range detail.TimelineView {
+			detail.TimelineView[i].Risk = nil
+		}
+	}
 	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
 	return detail
@@ -151,6 +157,7 @@ func toAIOpsIncident(inc *database.AIOpsIncident) aiops.Incident {
 		Source:           inc.Source,
 		ConditionID:      inc.ConditionID,
 		Detector:         detectorOf(inc),
+		RiskBasis:        aiops.RiskBasisOf(inc.Source),
 	}
 }
 

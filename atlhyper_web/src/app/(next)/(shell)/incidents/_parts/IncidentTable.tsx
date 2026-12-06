@@ -62,11 +62,15 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
                 <span className="num">{shortDateTime(x.startedAt, now)}</span>
               ),
             duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum)}</span>,
-            risk: (
-              <MeterValue value={x.peakRisk} tone={RISK_TONE[x.peakRiskLevel] ?? ""}>
-                {Math.round(x.peakRisk)}
-              </MeterValue>
-            ),
+            // 条件 / 自带检测开的事件按严重度定级：峰值风险是换算的常数，不当风险画
+            risk:
+              x.riskBasis === "severity" ? (
+                <span className="mut2 sm">{s.table.riskBySeverity}</span>
+              ) : (
+                <MeterValue value={x.peakRisk} tone={RISK_TONE[x.peakRiskLevel] ?? ""}>
+                  {Math.round(x.peakRisk)}
+                </MeterValue>
+              ),
             owner: x.owner ? (
               <span>{x.owner.name || s.owner.someone}</span>
             ) : live ? (

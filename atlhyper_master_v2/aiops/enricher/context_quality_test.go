@@ -67,3 +67,12 @@ func TestBuildIncidentContext_ReadableNames(t *testing.T) {
 		}
 	}
 }
+
+// 条件开的事件：峰值风险是按严重度换算的常数，提示词里不当风险写
+func TestBuildIncidentContext_SeverityBasedRisk(t *testing.T) {
+	inc := &database.AIOpsIncident{ID: "inc-1", State: "stable", Severity: "high", PeakRisk: 0.7, StartedAt: time.Now(), RootCause: "ns/pod/a", Source: database.IncidentSourceCondition}
+	ctx := BuildIncidentContext(inc, nil, nil, nil)
+	if strings.Contains(ctx.IncidentSummary, "峰值风险: 70") || !strings.Contains(ctx.IncidentSummary, "按严重度定级") {
+		t.Errorf("条件事件不写峰值风险的数：%s", ctx.IncidentSummary)
+	}
+}

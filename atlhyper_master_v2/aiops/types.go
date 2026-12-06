@@ -517,15 +517,17 @@ type Incident struct {
 	RootCause        string  `json:"rootCause"` // 根因实体（故障链的源头）：建事件时风险最高的成员；之后只有开始出问题更早的成员才取代它
 	PeakRisk         float64 `json:"peakRisk"`
 	// PeakRiskLevel 峰值风险的等级（与实体风险同一分档，见 RiskLevel），出接口时填，前端只按它上色
-	PeakRiskLevel string     `json:"peakRiskLevel"`
-	StartedAt     time.Time  `json:"startedAt"`
-	EscalatedAt   *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
-	ResolvedAt    *time.Time `json:"resolvedAt"`
-	CloseReason   string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
-	DurationS     int64      `json:"durationS"`
-	Recurrence    int        `json:"recurrence"`
-	Summary       string     `json:"summary"`
-	CreatedAt     time.Time  `json:"createdAt"`
+	PeakRiskLevel string `json:"peakRiskLevel"`
+	// RiskBasis 峰值风险与成员风险的来历（RiskBasisOf）：severity 时风险是按严重度换算的常数，页面不当风险显示，写严重度
+	RiskBasis   string     `json:"riskBasis"`
+	StartedAt   time.Time  `json:"startedAt"`
+	EscalatedAt *time.Time `json:"escalatedAt"` // 首次升级到「事件中」的时刻；从未升级为 null
+	ResolvedAt  *time.Time `json:"resolvedAt"`
+	CloseReason string     `json:"closeReason"` // "" 未关闭 / "recovered" 观察期满 / "stale" 失联
+	DurationS   int64      `json:"durationS"`
+	Recurrence  int        `json:"recurrence"`
+	Summary     string     `json:"summary"`
+	CreatedAt   time.Time  `json:"createdAt"`
 	// Source detected（系统自己发现）/ condition（告警条件过线）/ detector（自带检测：从外面打不开、证书快到期）；
 	// ConditionID 是开立它的条件，Detector 是开立它的那项自带检测（其余来源为 null）
 	Source      string            `json:"source"`

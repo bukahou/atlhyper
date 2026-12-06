@@ -8722,7 +8722,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis]
       properties:
         id:
           type: string
@@ -8750,6 +8750,10 @@ components:
           type: number
         peakRiskLevel:
           type: string
+        riskBasis:
+          type: string
+          enum: [engine, severity]
+          description: 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
         startedAt:
           type: string
         escalatedAt:
@@ -8925,7 +8929,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar, conditionTarget]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget]
       properties:
         conditionTarget:
           nullable: true
@@ -8990,6 +8994,10 @@ components:
           type: number
         peakRiskLevel:
           type: string
+        riskBasis:
+          type: string
+          enum: [engine, severity]
+          description: 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
         startedAt:
           type: string
         escalatedAt:

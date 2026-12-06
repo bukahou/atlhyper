@@ -3998,6 +3998,11 @@ export interface components {
             rootCause: string;
             peakRisk: number;
             peakRiskLevel: string;
+            /**
+             * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
+             * @enum {string}
+             */
+            riskBasis: "engine" | "severity";
             startedAt: string;
             escalatedAt: string | null;
             resolvedAt: string | null;
@@ -4137,6 +4142,11 @@ export interface components {
             rootCause: string;
             peakRisk: number;
             peakRiskLevel: string;
+            /**
+             * @description 峰值风险与成员风险的来历：engine = 引擎打分；severity = 条件 / 自带检测开的事件，风险是按严重度换算的常数，不当风险显示，看 severity
+             * @enum {string}
+             */
+            riskBasis: "engine" | "severity";
             startedAt: string;
             escalatedAt: string | null;
             resolvedAt: string | null;

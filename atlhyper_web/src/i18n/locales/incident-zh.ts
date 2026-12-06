@@ -32,6 +32,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     replicas: "可用副本 {available} / {desired}",
     restarts: "容器重启共 {count} 次",
     peakRisk: "整起事件的峰值风险 {risk}（满分 100）",
+    conditionSeverity: "条件的严重度：{severity}（这类事件按条件定级，不打风险分）",
+    detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
     then: "出事时：",
     now: "现在：{items}",
   },

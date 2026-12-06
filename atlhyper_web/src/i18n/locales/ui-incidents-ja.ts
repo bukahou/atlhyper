@@ -24,7 +24,7 @@ export const incidentsJa: typeof incidentsZh = {
   },
   daily: { title: "直近 7 日", sub: "日ごとのインシデント数（開始時刻で）", warning: "それ以外", critical: "{sev}以上", empty: "直近 7 日にインシデントはありません。" },
   recurring: { title: "繰り返し起きているもの", sub: "30 日間でインシデントが最も多い対象", times: "30 日で {n} 回", empty: "30 日間に繰り返しインシデントになった対象はありません。" },
-  table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "直近に問題が起きた時刻順（再発も新しい 1 回として数えます）", incident: "インシデント", severity: "重大度", started: "開始", duration: "問題が続いた時間", lastActive: "再発 {n} 回 · 直近 {at}", episodesSum: "（{n} 区間の合計）", risk: "ピークリスク", state: "現在", empty: "インシデントはありません。" },
+  table: { loaded: "{total} 件中 {n} 件を表示", more: "さらに {n} 件読み込む", title: "すべてのインシデント", hint: "直近に問題が起きた時刻順（再発も新しい 1 回として数えます）", incident: "インシデント", severity: "重大度", started: "開始", duration: "問題が続いた時間", lastActive: "再発 {n} 回 · 直近 {at}", episodesSum: "（{n} 区間の合計）", risk: "ピークリスク", riskBySeverity: "重大度で判定（スコアなし）", state: "現在", empty: "インシデントはありません。" },
   severity: { critical: "重大", high: "高", medium: "中", low: "低" },
   state: { warning: "進行中", incident: "進行中", recovery: "回復観察中", stable: "回復済み", healthy: "回復済み" },
   subjectType: { deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob", pod: "Pod", service: "サービス", node: "ノード", ingress: "入口", dependency: "依存先", external: "外部", runtime: "ランタイム" },
