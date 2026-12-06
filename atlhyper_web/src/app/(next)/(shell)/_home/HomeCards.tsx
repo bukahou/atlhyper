@@ -18,7 +18,7 @@ import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams } from "@/ui/hooks/useUiRange";
-import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { activeDurationText, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
 import { LogHistogram } from "@/ui/logs/LogHistogram";
 import { Dot, Meter, UiLink, type Tone } from "@/ui/primitives/basic";
@@ -148,13 +148,13 @@ export function HomeIncidents({ clusterId }: { clusterId: string }) {
         {(d) =>
           d.incidents.map((x) => {
             const live = isActive(x.state);
-            const dur = durationLabel(x.durationS, t.ui.incidents.duration);
+            const dur = activeDurationText(x, t.ui.incidents.duration, t.ui.incidents.table.episodesSum);
             return (
               <UiLink key={x.id} className={`inc${live ? "" : " done"}`} href={paths.incident(x.id)}>
                 <Dot tone={live ? (SEVERITY_TONE[x.severity] ?? "") : ""} />
                 <b>{x.subjectName}</b>
                 <span>
-                  {shortDateTime(x.startedAt, now)} · {fill(live ? h.ongoing : h.recovered, { d: dur })}
+                  {shortDateTime(x.lastActiveAt, now)} · {fill(live ? h.ongoing : h.recovered, { d: dur })}
                 </span>
               </UiLink>
             );

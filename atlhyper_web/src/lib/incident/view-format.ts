@@ -8,7 +8,7 @@ import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { shortDateTime } from "@/ui/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { activeDurationText } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -116,6 +116,9 @@ export function impactLine(impact: IncidentImpact, peakRisk: number, texts: Inci
 interface VerdictMetaSource {
   state: string;
   durationS: number;
+  /** 各段出问题的时长相加与段数（后端给） */
+  activeSeconds: number;
+  episodes: number;
   startedAt: string;
   escalatedAt: string | null;
   recurrence: number;
@@ -123,7 +126,8 @@ interface VerdictMetaSource {
 
 /**
  * 结论第一行状态徽标之后的说明：已持续 · 开始 · 升级 · 复发。
- * 时长直接用后端的 durationS（恢复观察与关闭后不再增长），所以只有警告 / 事件中说「已持续」。
+ * 时长直接用后端的 activeSeconds（各段出问题的时长相加，恢复观察与关闭后不再增长），所以只有警告 / 事件中说「已持续」；
+ * 复发过的写明是几段相加。
  */
 export function verdictMetaParts(
   incident: VerdictMetaSource,
@@ -133,7 +137,7 @@ export function verdictMetaParts(
 ): string[] {
   const ongoing = incident.state === "warning" || incident.state === "incident";
   // 时长与日期与列表、时间线同一种写法
-  const duration = durationLabel(incident.durationS, durationText);
+  const duration = activeDurationText(incident, durationText, texts.episodesSum);
   return [
     fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration }),
     fillTemplate(texts.startedAtShort, { time: shortDateTime(incident.startedAt, now) }),

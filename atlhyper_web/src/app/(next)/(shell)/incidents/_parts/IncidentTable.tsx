@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * 全部事件：主体名与类型、严重度、开始、持续（后端给）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
+ * 全部事件：主体名与类型、严重度、开始（复发过的另写复发几次与最近一次）、实际出问题的时长（后端给的各段相加）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
  */
 import type { Incident } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
-import { durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
+import { activeDurationText, durationLabel, isActive, SEVERITY_TONE } from "@/ui/incidents/format";
 import { MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
 import { Table } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
@@ -26,8 +26,8 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
       columns={[
         { key: "incident", header: s.table.incident, width: "minmax(220px,2.2fr)" },
         { key: "severity", header: s.table.severity, width: "72px" },
-        { key: "started", header: s.table.started, width: "110px" },
-        { key: "duration", header: s.table.duration, width: "120px" },
+        { key: "started", header: s.table.started, width: "150px" },
+        { key: "duration", header: s.table.duration, width: "150px" },
         { key: "risk", header: s.table.risk, width: "minmax(110px,1fr)" },
         { key: "owner", header: s.owner.column, width: "minmax(80px,0.8fr)" },
         { key: "postmortem", header: s.postmortem.column, width: "72px" },
@@ -51,8 +51,17 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
               </span>
             ),
             severity: <Tag tone={tone}>{s.severity[x.severity] ?? x.severity}</Tag>,
-            started: <span className="num">{shortDateTime(x.startedAt, now)}</span>,
-            duration: <span className={`num${live ? " hot" : ""}`}>{durationLabel(x.durationS, s.duration)}</span>,
+            // 复发过的：下面写复发几次、最近一次什么时候（列表按最近一次排）
+            started:
+              x.recurrence > 0 ? (
+                <span className="two">
+                  <span className="num">{shortDateTime(x.startedAt, now)}</span>
+                  <small className={live ? "hot" : undefined}>{fill(s.table.lastActive, { n: x.recurrence, at: shortDateTime(x.lastActiveAt, now) })}</small>
+                </span>
+              ) : (
+                <span className="num">{shortDateTime(x.startedAt, now)}</span>
+              ),
+            duration: <span className={`num${live ? " hot" : ""}`}>{activeDurationText(x, s.duration, s.table.episodesSum)}</span>,
             risk: (
               <MeterValue value={x.peakRisk} tone={RISK_TONE[x.peakRiskLevel] ?? ""}>
                 {Math.round(x.peakRisk)}

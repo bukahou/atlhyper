@@ -11,6 +11,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   notEscalated: "未昇格",
   noRecurrence: "再発なし",
   recurredTimes: "再発 {count} 回",
+  episodesSum: "（{n} 区間の合計）",
   headline: {
     allMembers: "{total} 個の{noun}すべてで{what}",
     someMembers: "{total} 個の{noun}のうち {affected} 個で{what}",

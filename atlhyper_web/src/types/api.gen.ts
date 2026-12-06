@@ -1413,7 +1413,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 事件列表（按开始时间倒序）与各筛选的个数；处理人等操作人信息只给 commands.read */
+        /** 事件列表（按最近一次出问题的时刻倒序：最后一次复发，没复发过为开始时刻）与各筛选的个数；处理人等操作人信息只给 commands.read */
         get: operations["listAIOpsIncidents"];
         put?: never;
         post?: never;
@@ -3941,6 +3941,18 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             durationS: number;
             recurrence: number;
+            /**
+             * Format: date-time
+             * @description 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+             */
+            lastActiveAt: string;
+            /**
+             * Format: int64
+             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             */
+            activeSeconds: number;
+            /** @description 出问题的段数（= 复发次数 + 1） */
+            episodes: number;
             summary: string;
             createdAt: string;
             /**
@@ -4060,6 +4072,18 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             durationS: number;
             recurrence: number;
+            /**
+             * Format: date-time
+             * @description 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+             */
+            lastActiveAt: string;
+            /**
+             * Format: int64
+             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             */
+            activeSeconds: number;
+            /** @description 出问题的段数（= 复发次数 + 1） */
+            episodes: number;
             summary: string;
             createdAt: string;
             /** @enum {string} */

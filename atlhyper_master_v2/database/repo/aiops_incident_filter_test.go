@@ -73,3 +73,38 @@ func TestIncidentList_Filters(t *testing.T) {
 		PostmortemRequiredSeverities: []string{"critical", "high"}}), "c", "f")
 	check("等复盘（没给严重度）", ids(database.AIOpsIncidentQueryOpts{PostmortemPending: true, PostmortemPendingStatuses: []string{"none", "draft"}}), "f")
 }
+
+// 默认按最近一次出问题（最后一次复发，没复发过为开始时刻）排：早开始、今天刚复发的排在前面
+func TestIncidentList_OrdersByLastActivity(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	t0 := time.Date(2026, 12, 1, 5, 0, 0, 0, time.UTC)
+	for _, inc := range []struct {
+		id    string
+		start time.Time
+	}{{"old-recurred", t0}, {"mid", t0.Add(24 * time.Hour)}, {"new", t0.Add(48 * time.Hour)}} {
+		if err := db.AIOpsIncident.CreateIncident(ctx, &database.AIOpsIncident{ID: inc.id, ClusterID: "c1", State: "recovery", Severity: "high",
+			Subject: "ns/service/" + inc.id, StartedAt: inc.start, CreatedAt: inc.start}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, e := range []struct {
+		at   time.Time
+		kind string
+	}{{t0.Add(time.Hour), "recovery_started"}, {t0.Add(72 * time.Hour), "recurrence"}, {t0.Add(73 * time.Hour), "recovery_started"}} {
+		if err := db.AIOpsIncident.AddTimeline(ctx, &database.AIOpsIncidentTimeline{IncidentID: "old-recurred", Timestamp: e.at, EventType: e.kind}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := db.AIOpsIncident.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: "c1", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, inc := range list {
+		got = append(got, inc.ID)
+	}
+	if len(got) != 3 || got[0] != "old-recurred" || got[1] != "new" || got[2] != "mid" {
+		t.Errorf("最近复发的排第一，其余按开始时间：%v", got)
+	}
+}

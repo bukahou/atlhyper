@@ -406,6 +406,9 @@ func (r *aiopsIncidentRepo) ListByEntity(ctx context.Context, clusterID, entityK
 	return result, rows.Err()
 }
 
+// lastActiveExpr 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（时间都是 UTC 的 RFC 3339 串，按字符串比）
+const lastActiveExpr = `COALESCE((SELECT MAX(t.timestamp) FROM aiops_incident_timeline t WHERE t.incident_id = aiops_incidents.id AND t.event_type = 'recurrence'), started_at)`
+
 // buildIncidentListQuery 构建事件列表查询（动态 WHERE 条件）；columns 为方言给出的列清单，只统计数量时不用
 func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts, countOnly bool) (string, []any) {
 	var conditions []string
@@ -474,7 +477,7 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 		return "SELECT COUNT(*) FROM aiops_incidents" + where, args
 	}
 
-	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY started_at DESC`
+	query := `SELECT ` + columns + ` FROM aiops_incidents` + where + ` ORDER BY ` + lastActiveExpr + ` DESC, started_at DESC`
 
 	if opts.Limit > 0 {
 		query += fmt.Sprintf(" LIMIT %d", opts.Limit)
