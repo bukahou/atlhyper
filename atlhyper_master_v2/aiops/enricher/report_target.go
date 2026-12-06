@@ -28,6 +28,7 @@ const targetCheckUnreadable = "snapshot_unreadable"
 type reportTargets struct {
 	incidentID string
 	checker    TargetChecker
+	toolNames  []string // 正文里不许出现的工具名（来自注册表，含交报告工具自己）
 }
 
 // withTargetIssues 在一条改动格式上不合格的各处（issues，prefix 是这条改动在报告里的位置）之外，补上对象或容器不在集群里的那一处。

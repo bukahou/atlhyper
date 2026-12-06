@@ -58,3 +58,16 @@ func TestDraftPostmortem_NoDraftIsNoReport(t *testing.T) {
 		t.Errorf("没交稿应归为没交报告：%v（%s）", err, ai.ErrorCode(err))
 	}
 }
+
+// 复盘正文里出现工具名：退回
+func TestPostmortemTool_RejectsToolNames(t *testing.T) {
+	box := &postmortemBox{}
+	tool := newPostmortemTool(box, "query_logs")
+	raw := `{"sections":{"summary":"库内存超限","impact":"下单失败 13 分钟","rootCause":"上限太小","recovery":"调大上限","improvements":["query_logs 查不到日志时早点告警"]},"actionItems":[{"text":"加告警条件"}]}`
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw)); !errors.Is(err, toolkit.ErrInvalidParams) || !strings.Contains(err.Error(), "query_logs") {
+		t.Fatalf("应退回并说出是哪个名字：%v", err)
+	}
+	if box.take() != nil {
+		t.Fatal("不收")
+	}
+}

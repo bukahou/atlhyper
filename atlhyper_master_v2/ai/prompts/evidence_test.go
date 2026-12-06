@@ -131,3 +131,18 @@ func TestWritingRules_CoverEntityKeysAndCodeNames(t *testing.T) {
 		}
 	}
 }
+
+// 交报告、交复盘稿的两份提示词说清：说查过什么、没查到什么时也不写工具名（交上去会按注册表核对、退回）
+func TestSubmitPrompts_NoToolNameWhenSayingWhatWasChecked(t *testing.T) {
+	for role, p := range map[string]string{
+		"analysis":   BuildAnalysisPrompt(5, "submit_report"),
+		"postmortem": BuildPostmortemPrompt(5, 5, "submit_postmortem"),
+	} {
+		if !strings.Contains(p, "没查到什么时也一样") || !strings.Contains(p, "出现工具名会退回") {
+			t.Errorf("%s 提示词没说清查过什么时也不写工具名", role)
+		}
+	}
+	if strings.Contains(BuildChatPrompt(5), "出现工具名会退回") {
+		t.Error("对话没有交报告这一步，不写会退回")
+	}
+}

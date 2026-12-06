@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -45,7 +46,9 @@ func (b *postmortemBox) take() *postmortemParams {
 	return b.got
 }
 
-func newPostmortemTool(box *postmortemBox) *toolkit.Tool {
+// newPostmortemTool 交复盘稿的工具；toolNames 工具注册表里的名字（正文里出现就退回）
+func newPostmortemTool(box *postmortemBox, toolNames ...string) *toolkit.Tool {
+	names := append(slices.Clone(toolNames), PostmortemToolName)
 	return toolkit.MustDefine(toolkit.Spec[postmortemParams]{
 		Name:        PostmortemToolName,
 		Description: "复盘写完后调用它交稿（只交一次；之后不再调用别的工具）。只写有依据的内容；用与提示词相同的语言写。",
@@ -70,12 +73,37 @@ func newPostmortemTool(box *postmortemBox) *toolkit.Tool {
 			if err := model.ValidateActionItems(p.items()); err != nil {
 				return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
 			}
+			if issues := p.toolNameIssues(names); len(issues) > 0 {
+				return "", &toolkit.ParamIssuesError{Issues: issues}
+			}
 			box.mu.Lock()
 			defer box.mu.Unlock()
 			box.got = &p
 			return "复盘稿已收到。", nil
 		},
 	})
+}
+
+// toolNameIssues 复盘各段正文里出现的工具名，一处一条
+func (p *postmortemParams) toolNameIssues(names []string) []toolkit.ParamIssue {
+	var out []toolkit.ParamIssue
+	check := func(field, v string) {
+		for _, name := range toolkit.MentionedNames(v, names) {
+			out = append(out, toolkit.ParamIssue{Field: field, Category: toolkit.IssueInvalidValue, Detail: toolNameDetail(name), Value: name})
+		}
+	}
+	s := p.Sections
+	check("sections.summary", s.Summary)
+	check("sections.impact", s.Impact)
+	check("sections.rootCause", s.RootCause)
+	check("sections.recovery", s.Recovery)
+	for i, v := range s.Improvements {
+		check(fmt.Sprintf("sections.improvements[%d]", i), v)
+	}
+	for i, it := range p.ActionItems {
+		check(fmt.Sprintf("actionItems[%d].text", i), it.Text)
+	}
+	return out
 }
 
 func (p *postmortemParams) items() []model.PostmortemActionItem {
@@ -111,7 +139,7 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		Channel:   toolbase.ChannelPostmortem,
 		Actor:     e.requester(by),
 		Via:       toolbase.ViaIncident(incidentID),
-		Finish:    newPostmortemTool(box),
+		Finish:    newPostmortemTool(box, e.aiService.Tools().Names()...),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("起草复盘: %w", err)

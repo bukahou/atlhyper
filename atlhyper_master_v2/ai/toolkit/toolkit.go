@@ -350,8 +350,11 @@ func (r *Registry) Permissions() []string {
 	return all
 }
 
-// Names 已注册的工具名（按注册顺序）
+// Names 已注册的工具名（按注册顺序）；nil 注册表为空
 func (r *Registry) Names() []string {
+	if r == nil {
+		return nil
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return slices.Clone(r.order)
