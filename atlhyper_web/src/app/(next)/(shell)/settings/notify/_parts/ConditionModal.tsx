@@ -69,10 +69,10 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
   const kind = draft.target.kind;
   return (
     <Modal wide title={editing ? m.editTitle : m.createTitle} onClose={onClose} footer={<ModalActions onCancel={onClose} onConfirm={submit} confirm={t.ui.common.save} pending={save.isPending} disabled={!options} />}>
-      <Field label={m.name}>
-        <input className="input" value={draft.name} maxLength={60} placeholder={m.namePlaceholder} onChange={(e) => set({ name: e.target.value })} />
-      </Field>
-      <div className="pform">
+      <div className="pform three">
+        <Field label={m.name}>
+          <input className="input" value={draft.name} maxLength={60} placeholder={m.namePlaceholder} onChange={(e) => set({ name: e.target.value })} />
+        </Field>
         <Field label={m.kind}>
           <select className="input" value={kind} onChange={(e) => pickKind(e.target.value as Kind)} disabled={!!editing}>
             {KINDS.map((k) => <option key={k} value={k}>{c.kinds[k]}</option>)}
@@ -85,9 +85,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
         </Field>
       </div>
       {kind === "service" ? (
-        <div className="pform">
-          <ServiceTargetFields services={list?.services ?? []} namespace={draft.target.namespace} name={draft.target.name} onChange={setTarget} />
-        </div>
+        <ServiceTargetFields services={list?.services ?? []} namespace={draft.target.namespace} name={draft.target.name} onChange={setTarget} />
       ) : (
       <div className="pform">
         {!CLUSTER_WIDE.includes(kind) && (
@@ -107,7 +105,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
         </Field>
       </div>
       )}
-      <div className="pform three">
+      <div className="pform four">
         <Field label={m.op}>
           <select className="input" value={draft.op} onChange={(e) => set({ op: e.target.value as ConditionInput["op"] })}>
             <option value="gt">{c.ops.gt}</option>
@@ -122,18 +120,16 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
             {(options?.forSeconds ?? [draft.forSeconds]).map((s) => <option key={s} value={s}>{s === 0 ? c.immediately : spanText(s, t.ui.notify.duration)}</option>)}
           </select>
         </Field>
-      </div>
-      <div className="pform">
         <Field label={m.severity}>
           <select className="input" value={draft.severity} onChange={(e) => set({ severity: e.target.value as ConditionInput["severity"] })}>
             {(options?.severities ?? [draft.severity]).map((s) => <option key={s} value={s}>{t.ui.incidents.severity[s] ?? s}</option>)}
           </select>
         </Field>
-        <label className="row field">
-          <input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
-          <span>{m.enabled}</span>
-        </label>
       </div>
+      <label className="row sm">
+        <input type="checkbox" checked={draft.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+        <span>{m.enabled}</span>
+      </label>
       <ConditionPreviewLine input={{ ...draft, threshold: Number(thresholdText) }} />
       {editing?.overlap && (
         <Note>{fill(m.overlap, { name: c.builtin.names[editing.overlap.detector], state: editing.overlap.enabled ? m.overlapState.on : m.overlapState.off })}</Note>
