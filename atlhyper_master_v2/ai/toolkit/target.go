@@ -40,6 +40,8 @@ func CallTarget(params string) string {
 	switch {
 	case str("domain") != "":
 		return str("domain")
+	case str("host") != "": // query_routing 的对外域名
+		return str("host")
 	case str("incident_id") != "":
 		return str("incident_id")
 	case str("trace_id") != "":
