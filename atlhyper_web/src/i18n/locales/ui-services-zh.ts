@@ -19,6 +19,8 @@ export const servicesZh = {
     empty: "没有。集群里带选择器的 Service 都有链路数据。",
     noMatch: "这个命名空间里没有。",
     tag: "没有链路数据",
+    // 背后是同一个工作负载的几个 Service 并成一行（后端按选择器认到的工作负载并）
+    also: "同一组 Pod 还有：{names}",
   },
   cols: { service: "服务", namespace: "命名空间", rps: "请求量", error: "错误率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "变慢", affected: "受波及", ok: "正常", unknown: "未知", errors_over_target: "错误率超过目标", slow_over_target: "P95 超过目标" } as Record<string, string>,

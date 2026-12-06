@@ -21,7 +21,7 @@ const (
 type ServiceListView struct {
 	// Items 链路数据里的服务，按影响排序
 	Items []ServiceRow `json:"items"`
-	// Untraced 没有链路数据的服务：带选择器、链路里没有的 K8s Service，按命名空间、名字排序
+	// Untraced 没有链路数据的服务：带选择器、链路里没有的 K8s Service，背后是同一个工作负载的并成一行，按命名空间、名字排序
 	Untraced []ServiceRow `json:"untraced"`
 	// Facets 只数 Items
 	Facets ServiceFacets `json:"facets"`
@@ -48,6 +48,9 @@ type ServiceRow struct {
 	Status ViewStatus    `json:"status"`
 	// IncidentID 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
 	IncidentID string `json:"incidentId"`
+	// AlsoServices 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；
+	// 没有并的、链路里的服务为空数组
+	AlsoServices []string `json:"alsoServices"`
 }
 
 // ServiceSeries 与列表同一个时间窗的分桶曲线（约 30 点，桶长见 ServiceListView.SeriesStepSeconds；没有时为空数组）

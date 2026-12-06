@@ -7460,6 +7460,8 @@ export interface components {
         ServiceRow: {
             /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
             incidentId: string;
+            /** @description 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；没有并的、链路里的服务为空数组 */
+            alsoServices: string[];
             /** @description 链路数据里的服务名，或带选择器的 K8s Service 的名字 */
             name: string;
             namespace: string;
