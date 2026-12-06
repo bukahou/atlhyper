@@ -113,7 +113,7 @@ export const uiJa: UiTranslations = {
   },
   shell: {
     navLabel: "ページ",
-    nav: { home: "概要", incidents: "インシデント", services: "サービス", errors: "エラー", aiApps: "AI アプリ", infra: "インフラ", logs: "ログ", traces: "トレース", slo: "SLO" },
+    nav: { home: "概要", incidents: "インシデント", changes: "変更", services: "サービス", errors: "エラー", aiApps: "AI アプリ", infra: "インフラ", logs: "ログ", traces: "トレース", slo: "SLO" },
     wip: "開発中",
     wipHint: "このページは準備中です",
     threads: "調査",

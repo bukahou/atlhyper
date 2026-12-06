@@ -1,7 +1,7 @@
 import type { IconName } from "@/ui/primitives/icons";
 import { paths } from "@/ui/paths";
 
-export type NavKey = "home" | "incidents" | "services" | "errors" | "aiApps" | "infra" | "logs" | "traces" | "slo";
+export type NavKey = "home" | "incidents" | "changes" | "services" | "errors" | "aiApps" | "infra" | "logs" | "traces" | "slo";
 
 export interface NavItem {
   key: NavKey;
@@ -14,6 +14,7 @@ export interface NavItem {
 export const NAV: NavItem[] = [
   { key: "home", icon: "home", href: paths.home() },
   { key: "incidents", icon: "alert", href: paths.incidents() },
+  { key: "changes", icon: "history", href: paths.changes() },
   { key: "services", icon: "svc", href: paths.services() },
   { key: "errors", icon: "err", href: paths.errors() },
   { key: "aiApps", icon: "chip", href: paths.aiApps() },
