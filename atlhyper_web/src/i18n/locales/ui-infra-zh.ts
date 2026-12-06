@@ -93,12 +93,15 @@ export const infraZh = {
     },
     pods: {
       title: "这个节点上的 Pod",
-      aside: "{count} 个 · 按内存排序",
-      // 已结束的（K8s 还没清掉）也列在表里，但不算进节点的 Pod 数
-      asideFinished: "{count} 个在跑 · 另有 {finished} 个已结束 · 按内存排序",
-      cols: { pod: "Pod", ns: "命名空间", cpu: "CPU", memory: "内存", restarts: "重启", status: "" },
+      aside: "{count} 个 · 按{sort}排序",
+      // 已结束的（K8s 还没清掉）不算进节点的 Pod 数，表里默认折叠
+      asideFinished: "{count} 个在跑 · 另有 {finished} 个已结束 · 按{sort}排序",
+      cols: { pod: "Pod", ns: "命名空间", cpu: "CPU 用量", cpuPct: "CPU 占上限", memory: "内存用量", memoryPct: "内存占上限", restarts: "重启", status: "" },
+      sortHint: "按这一列从高到低排",
+      limitNote: "占上限 = 用量 ÷ 各容器的上限之和；有容器没设上限、或没有读数的留空。",
+      finishedShow: "另有 {n} 个已结束，展开",
+      finishedHide: "收起已结束的",
       empty: "这个节点上没有 Pod。",
-      noLimit: "没设上限",
       reasons: podReasonsZh,
       phases: { Running: "运行中", Pending: "等待中", Succeeded: "已完成", Failed: "失败", Unknown: "未知" } as Record<string, string>,
     },

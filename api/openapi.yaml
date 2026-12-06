@@ -5210,6 +5210,50 @@ paths:
                       $ref: '#/components/schemas/K8sPodItem'
                   total:
                     type: integer
+  /api/v2/pods/on-node:
+    get:
+      operationId: listNodePods
+      summary: 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列，按 sort 从高到低（没有值的在最后，同值按命名空间、名字）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: node
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: 不给时 memory；memory / cpu = 用量，memory_pct / cpu_pct = 占上限
+        schema:
+          type: string
+          enum: [memory, memory_pct, cpu, cpu_pct]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NodePods'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有上报数据（no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/deployments/detail:
     get:
       operationId: getDeploymentDetail
@@ -16213,6 +16257,58 @@ components:
           type: string
         usage:
           $ref: '#/components/schemas/K8sPodUsage'
+    NodePods:
+      type: object
+      additionalProperties: false
+      required: [sort, pods, finished]
+      properties:
+        sort:
+          type: string
+          enum: [memory, memory_pct, cpu, cpu_pct]
+        pods:
+          type: array
+          description: 没结束的
+          items:
+            $ref: '#/components/schemas/NodePodRow'
+        finished:
+          type: array
+          description: 已结束的（Succeeded / Failed，K8s 还没清掉），与 pods 同一种排序
+          items:
+            $ref: '#/components/schemas/NodePodRow'
+    NodePodRow:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, phase, statusLevel, restarts, cpu, memory]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        phase:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        statusReason:
+          type: string
+        restarts:
+          type: integer
+        cpu:
+          $ref: '#/components/schemas/NodePodUsage'
+        memory:
+          $ref: '#/components/schemas/NodePodUsage'
+    NodePodUsage:
+      type: object
+      additionalProperties: false
+      required: [text, limitPct]
+      properties:
+        text:
+          type: string
+          description: 用量：CPU 一律毫核（63m、1500m），内存按 1024 进位（72.43 MiB）；没有读数为空串
+        limitPct:
+          type: number
+          nullable: true
+          description: 占上限的百分比；有容器没设上限、或没有读数时为 null
     K8sServiceItem:
       type: object
       additionalProperties: false

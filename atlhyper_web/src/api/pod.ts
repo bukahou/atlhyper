@@ -46,6 +46,16 @@ export function getPodList(params: PodListParams, signal?: AbortSignal) {
   return get<PodListResponse>("/api/v2/pods", params, signal);
 }
 
+/** 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列（排序由后端做） */
+export type NodePods = components["schemas"]["NodePods"];
+export type NodePodRow = components["schemas"]["NodePodRow"];
+export type NodePodSort = NodePods["sort"];
+
+/** GET /api/v2/pods/on-node?cluster_id=xxx&node=xxx&sort=memory */
+export function getNodePods(params: { cluster_id: string; node: string; sort: NodePodSort }, signal?: AbortSignal) {
+  return get<{ message: string; data: NodePods }>("/api/v2/pods/on-node", params, signal);
+}
+
 /**
  * 获取 Pod 日志（需要 Operator 权限）
  * POST /api/v2/ops/pods/logs

@@ -2345,6 +2345,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/pods/on-node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列，按 sort 从高到低（没有值的在最后，同值按命名空间、名字） */
+        get: operations["listNodePods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/deployments/detail": {
         parameters: {
             query?: never;
@@ -7695,6 +7712,31 @@ export interface components {
             node: string;
             age?: string;
             usage: components["schemas"]["K8sPodUsage"];
+        };
+        NodePods: {
+            /** @enum {string} */
+            sort: "memory" | "memory_pct" | "cpu" | "cpu_pct";
+            /** @description 没结束的 */
+            pods: components["schemas"]["NodePodRow"][];
+            /** @description 已结束的（Succeeded / Failed，K8s 还没清掉），与 pods 同一种排序 */
+            finished: components["schemas"]["NodePodRow"][];
+        };
+        NodePodRow: {
+            name: string;
+            namespace: string;
+            phase: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            statusReason?: string;
+            restarts: number;
+            cpu: components["schemas"]["NodePodUsage"];
+            memory: components["schemas"]["NodePodUsage"];
+        };
+        NodePodUsage: {
+            /** @description 用量：CPU 一律毫核（63m、1500m），内存按 1024 进位（72.43 MiB）；没有读数为空串 */
+            text: string;
+            /** @description 占上限的百分比；有容器没设上限、或没有读数时为 null */
+            limitPct: number | null;
         };
         K8sServiceItem: {
             name: string;
@@ -15970,6 +16012,53 @@ export interface operations {
                         data: components["schemas"]["K8sPodItem"][];
                         total: number;
                     };
+                };
+            };
+        };
+    };
+    listNodePods: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                node: string;
+                /** @description 不给时 memory；memory / cpu = 用量，memory_pct / cpu_pct = 占上限 */
+                sort?: "memory" | "memory_pct" | "cpu" | "cpu_pct";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NodePods"];
+                    };
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有上报数据（no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

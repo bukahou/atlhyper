@@ -144,6 +144,7 @@ a.chip:hover,button.chip:hover{color:var(--fg);border-color:var(--line2)}
 .tblwrap{overflow-x:auto}
 .tr{display:grid;grid-template-columns:var(--cols);align-items:center;gap:18px;padding:0 16px;min-height:44px;border-top:1px solid var(--line);font-size:13px}
 .tr.th{min-height:30px;border-top:0;font-size:11.5px;color:var(--fg3)}
+.thsort{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap} .thsort:hover{color:var(--fg)} .thsort.on{color:var(--fg);font-weight:500}
 a.tr:hover{background:var(--raised)}
 .tr > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr .r{text-align:right}

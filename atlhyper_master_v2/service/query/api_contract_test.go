@@ -41,3 +41,19 @@ func TestHardwareHealth_SparseDataMatchesSpec(t *testing.T) {
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/observe/metrics/hardware", http.StatusOK, body)
 }
+
+func TestNodePods_MatchesSpec(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		nodePod("limited", "Running", "40m", "100Mi", "1000m", "200Mi"),
+		nodePod("done", "Succeeded", "", "", "", ""),
+	}}
+	out, err := NewK8sQuery(&snapStore{snap: snap}).GetNodePods(context.Background(), "c1", "node-a", model.NodePodSortCPUPct)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := json.Marshal(map[string]any{"message": "ok", "data": out})
+	if err != nil {
+		t.Fatal(err)
+	}
+	contract.AssertValid(t, http.MethodGet, "/api/v2/pods/on-node", http.StatusOK, body)
+}

@@ -79,3 +79,32 @@ func (h *PodHandler) List(w http.ResponseWriter, r *http.Request) {
 		"total":   len(items),
 	})
 }
+
+// OnNode 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列
+// GET /api/v2/pods/on-node?cluster_id=xxx&node=xxx&sort=memory|memory_pct|cpu|cpu_pct（不给时 memory）
+func (h *PodHandler) OnNode(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	clusterID, node := q.Get("cluster_id"), q.Get("node")
+	if clusterID == "" || node == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "cluster_id 与 node 必填")
+		return
+	}
+	sortKey := q.Get("sort")
+	if sortKey == "" {
+		sortKey = model.NodePodSortMemory
+	}
+	if !model.ValidNodePodSort(sortKey) {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "sort 只支持 memory、memory_pct、cpu、cpu_pct")
+		return
+	}
+	out, err := h.svc.GetNodePods(r.Context(), clusterID, node, sortKey)
+	if err != nil {
+		handler.WriteError(w, http.StatusInternalServerError, "查询 Pod 失败")
+		return
+	}
+	if out == nil {
+		handler.WriteViewError(w, http.StatusNotFound, handler.CodeNoSnapshot, "这个集群还没有上报数据")
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]any{"message": "获取成功", "data": out})
+}
