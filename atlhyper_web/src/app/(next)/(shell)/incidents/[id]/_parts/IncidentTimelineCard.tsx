@@ -47,7 +47,9 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "condition_matched" && x.detector
                       ? fill(d.timelineDetectorMatched, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key, host: x.detector.target })
-                      : x.kind === "condition_matched" && x.condition
+                      : x.kind === "condition_matched" && x.conditionHidden
+                        ? d.timelineConditionMatchedHidden
+                        : x.kind === "condition_matched" && x.condition
                         ? fill(d.timelineConditionMatched, { condition: x.condition })
                         : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
                   {x.note && <span className="mut2"> · “{x.note}”</span>}

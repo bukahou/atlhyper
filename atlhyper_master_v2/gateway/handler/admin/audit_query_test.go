@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -111,5 +112,26 @@ func TestAuditRetentionAndSummary(t *testing.T) {
 	got := summarizeRequest(long)
 	if !utf8.ValidString(got) || got != strings.Repeat("中", 100)+"..." {
 		t.Errorf("按字符截到 100 个：%q", got)
+	}
+}
+
+// 「做了什么」写具体：指令类的操作带上是哪一种（调副本数、重启、换镜像…），AI / MCP 的工具调用带上工具名
+func TestAuditListNamesOperationAndTool(t *testing.T) {
+	logs := []*database.AuditLog{
+		{ID: 1, Action: "execute", Resource: "deployment", Method: "POST", Path: "/api/v2/ops/deployments/scale"},
+		{ID: 2, Action: "execute", Resource: "deployment", Method: "POST", Path: "/api/v2/ops/deployments/restart"},
+		{ID: 3, Action: "read", Resource: "ai_tool", Method: "AI", Path: toolbase.AuditPathOf("query_cluster")},
+		{ID: 4, Action: "update", Resource: "alert_condition", Method: "PUT", Path: "/api/v2/notify/conditions/cond-1"},
+	}
+	rec := httptest.NewRecorder()
+	NewAuditHandler(auditQueryStub{logs: logs}, 0).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/audit/logs", nil))
+	body := rec.Body.String()
+	for _, want := range []string{`"operation":"scale"`, `"operation":"restart"`, `"tool":"query_cluster"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("应有 %s：%s", want, body)
+		}
+	}
+	if strings.Count(body, `"operation"`) != 2 || strings.Count(body, `"tool"`) != 1 {
+		t.Errorf("别的记录不带：%s", body)
 	}
 }

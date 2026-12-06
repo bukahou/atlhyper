@@ -446,7 +446,15 @@ type IncidentTransition struct {
 	Condition *ConditionTrigger
 	// Detector 自带检测（从外面打不开、证书快到期）开立 / 推进的事件：哪一项、哪个域名、现在的值；其余为 nil
 	Detector *DetectorTrigger
-	At       time.Time
+	// Problem 这一轮风险说明的是什么问题（与事件页的主证据同一个判断）；引擎发给订阅者前按主体风险补上，关闭类为 nil
+	Problem *IncidentProblem
+	At      time.Time
+}
+
+// IncidentProblem 一个问题：证据信号类型（Signal*）+ 原因码（容器异常是 K8s 原因，工作负载不可用是百分比，Job 失败是失败原因；可为空）
+type IncidentProblem struct {
+	Signal string
+	Reason string
 }
 
 // DetectorTrigger 一项自带检测这一次的判断（通知与时间线用）
@@ -525,6 +533,8 @@ type Incident struct {
 	Detector    *IncidentDetector `json:"detector"`
 	// ConditionName 条件的名字（查询层补；条件已删除为空串）
 	ConditionName string `json:"conditionName"`
+	// ConditionHidden 条件开的事件，看的人没有通知设置的权限：名字与阈值不给（ConditionName 为空串，不是条件已删除）
+	ConditionHidden bool `json:"conditionHidden"`
 	// PostmortemStatus 复盘状态（查询层补）：none / draft / confirmed / skipped；事件还在进行为空串
 	PostmortemStatus string `json:"postmortemStatus"`
 
@@ -811,6 +821,8 @@ type IncidentTimelineItem struct {
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
+	// ConditionHidden condition_matched：看的人没有通知设置的权限，条件名不给（Condition 为空串）
+	ConditionHidden bool `json:"conditionHidden,omitempty"`
 	// Detector condition_matched：自带检测并进来时是哪一项、哪个域名（用户条件为 nil）
 	Detector *IncidentDetector `json:"detector,omitempty"`
 	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）

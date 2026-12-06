@@ -123,12 +123,14 @@ const (
 	errorRenderFailed     = "render_failed" // 告警或说明已不在、消息渲染失败
 )
 
-// recordSendResult 记下一次发送的结果：成功即结束；失败则安排重试，重试用尽后放弃
+// recordSendResult 记下一次发送的结果：成功即结束；失败则安排重试，重试用尽后放弃。
+// 每次都把这一次发出去的消息写进送达记录（重试时按最新内容重新渲染，存的是最后一次发的）
 func (p *AlertPipeline) recordSendResult(job sendJob, sendErr error, now time.Time) {
 	batch := job.batch
 	batch.attempts++
+	message := &database.NotifyDeliveryMessage{Subject: job.message.Subject, Body: job.message.Body, Format: job.message.Format}
 	if sendErr == nil {
-		p.closeBatch(batch, database.NotifyDeliverySuccess, "", "", now)
+		p.closeBatchWith(batch, database.NotifyDeliveryResult{Status: database.NotifyDeliverySuccess, Attempts: batch.attempts, UpdatedAt: now, Message: message})
 		return
 	}
 
@@ -137,7 +139,7 @@ func (p *AlertPipeline) recordSendResult(job sendJob, sendErr error, now time.Ti
 	kind := channel.ErrorKindOf(sendErr)
 	if batch.attempts > len(retryBackoff) {
 		log.Warn("通知发送失败，重试已用尽，放弃", "receiver", job.receiver.Name, "attempts", batch.attempts, "kind", kind, "err", reason)
-		p.closeBatch(batch, database.NotifyDeliveryAbandoned, reason, kind, now)
+		p.closeBatchWith(batch, database.NotifyDeliveryResult{Status: database.NotifyDeliveryAbandoned, Attempts: batch.attempts, LastError: reason, ErrorKind: kind, UpdatedAt: now, Message: message})
 		return
 	}
 
@@ -147,13 +149,18 @@ func (p *AlertPipeline) recordSendResult(job sendJob, sendErr error, now time.Ti
 	nextAttemptAt := batch.nextAttemptAt
 	p.updateBatch(batch, database.NotifyDeliveryResult{
 		Status: database.NotifyDeliveryFailed, Attempts: batch.attempts, LastError: reason, ErrorKind: kind,
-		NextAttemptAt: &nextAttemptAt, UpdatedAt: now,
+		NextAttemptAt: &nextAttemptAt, UpdatedAt: now, Message: message,
 	})
 }
 
 // closeBatch 批次有了定论（成功 / 放弃）：写回送达记录并从内存里移除
 func (p *AlertPipeline) closeBatch(batch *batchState, status, reason, kind string, now time.Time) {
-	p.updateBatch(batch, database.NotifyDeliveryResult{Status: status, Attempts: batch.attempts, LastError: reason, ErrorKind: kind, UpdatedAt: now})
+	p.closeBatchWith(batch, database.NotifyDeliveryResult{Status: status, Attempts: batch.attempts, LastError: reason, ErrorKind: kind, UpdatedAt: now})
+}
+
+// closeBatchWith 同 closeBatch，结果里可带这一次发出去的消息（存进送达记录）
+func (p *AlertPipeline) closeBatchWith(batch *batchState, result database.NotifyDeliveryResult) {
+	p.updateBatch(batch, result)
 	delete(p.batches, batch.id)
 }
 

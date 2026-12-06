@@ -2,7 +2,7 @@ package ai
 
 import (
 	"context"
-	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -25,7 +25,7 @@ func runTwoRoundChat(t *testing.T) ([]*ChatChunk, *scriptedLLM, *memMsgRepo) {
 		Handler: func(context.Context, string, struct{}) (string, error) {
 			calls++
 			if calls == 2 {
-				return "", errors.New("集群不在线")
+				return "", fmt.Errorf("%w：集群 c9", toolkit.ErrNotFound)
 			}
 			return `{"risk":10}`, nil
 		},
@@ -210,5 +210,31 @@ func TestChat_ToolCallTarget(t *testing.T) {
 		if got := testToMessage(m); len(got.ToolCalls) != 1 || got.ToolCalls[0].Target != "shop/checkout" || got.ToolCalls[0].Name != "query_logs" {
 			t.Errorf("回看的消息里的工具调用要带对象：%+v", got.ToolCalls)
 		}
+	}
+}
+
+
+// 失败的工具结果带失败类别（与 AI 应用页同一套）：流里的分段与存下的消息都有，提问页按它写「对象不存在」等
+func TestChatLoop_ToolFailureKind(t *testing.T) {
+	chunks, _, msgs := runTwoRoundChat(t)
+	for _, c := range chunks {
+		if c.Type == "tool_result" && c.CallID == "c2" && c.ErrorKind != "not_found" {
+			t.Errorf("流里的分段：%+v", c)
+		}
+		if c.Type == "tool_result" && c.CallID == "c1" && c.ErrorKind != "" {
+			t.Errorf("成功的不带类别：%+v", c)
+		}
+	}
+	found := false
+	for _, m := range msgs.saved {
+		if m.Role == "tool" && strings.Contains(m.Content, `"callId":"c2"`) {
+			found = true
+			if !strings.Contains(m.Content, `"errorKind":"not_found"`) {
+				t.Errorf("存下的消息：%s", m.Content)
+			}
+		}
+	}
+	if !found {
+		t.Error("没有存下 c2 的结果")
 	}
 }

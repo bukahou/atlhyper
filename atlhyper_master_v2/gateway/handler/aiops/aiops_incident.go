@@ -144,6 +144,9 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !handler.CanSeeOperators(r) {
 		out = out.WithoutOperators()
 	}
+	if !handler.CanSeeConditionSpecifics(r) {
+		out = out.WithoutConditionSpecifics()
+	}
 	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
 	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
 	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})
@@ -201,10 +204,11 @@ func parsePeriod(period string) time.Time {
 	return now.AddDate(0, 0, -7)
 }
 
-// withoutOperatorsUnless 按看的人填处理人是不是自己；看不到「谁做的」的人，列表里的处理人只留认领时间
+// withoutOperatorsUnless 按看的人填处理人是不是自己；看不到「谁做的」的人，列表里的处理人只留认领时间；
+// 没有通知设置权限的人，条件开的事件不带条件名
 func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.Incident {
 	viewer, _ := middleware.GetUserID(r.Context())
-	seeOperators := handler.CanSeeOperators(r)
+	seeOperators, seeConditions := handler.CanSeeOperators(r), handler.CanSeeConditionSpecifics(r)
 	out := make([]*aiops.Incident, len(list))
 	for i, inc := range list {
 		if inc == nil {
@@ -213,6 +217,9 @@ func withoutOperatorsUnless(r *http.Request, list []*aiops.Incident) []*aiops.In
 		out[i] = inc.ForViewer(viewer)
 		if !seeOperators {
 			out[i] = out[i].WithoutOperators()
+		}
+		if !seeConditions {
+			out[i] = out[i].WithoutConditionSpecifics()
 		}
 	}
 	return out

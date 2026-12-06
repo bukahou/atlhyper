@@ -135,6 +135,8 @@ interface IncidentTimelineItem {
   note?: string | null;
   /** condition_matched：哪条告警条件 */
   condition?: string | null;
+  /** condition_matched：看的人没有通知设置权限，条件名不给（condition 为空） */
+  conditionHidden?: boolean;
   /** condition_matched：自带检测并进来时是哪一项、哪个域名 */
   detector?: { key: "probe_unreachable" | "cert_expiring"; target: string } | null;
   /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */

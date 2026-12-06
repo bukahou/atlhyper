@@ -79,6 +79,9 @@ type ToolResult struct {
 	Name    string `json:"name"`              // 函数名
 	Content string `json:"content"`           // 执行结果（失败时为错误说明）
 	IsError bool   `json:"isError,omitempty"` // 执行失败；认得的提供商（Claude）会把它告诉模型
+	// ErrorKind 执行失败的类别（not_found / invalid_params / permission_denied / unknown_tool / tool_error 等，
+	// 与 AI 应用页的工具错误同一套）；页面按它写，不交给模型
+	ErrorKind string `json:"errorKind,omitempty"`
 }
 
 // ToolDefinition 工具定义（Function Calling Schema）

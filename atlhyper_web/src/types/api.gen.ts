@@ -317,6 +317,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/notify/deliveries/{id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一条发送记录发出去的消息（标题、正文、格式，与发给接收人的完全相同）；改版前的记录 stored 为 false */
+        get: operations["getNotifyDeliveryMessage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/notify/receivers": {
         parameters: {
             query?: never;
@@ -3348,6 +3365,10 @@ export interface components {
              * @enum {string}
              */
             commandStatus?: "pending" | "running" | "success" | "failed" | "timeout";
+            /** @description 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现 */
+            operation?: string;
+            /** @description AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现 */
+            tool?: string;
             /** @description 这次操作的对象（kind 同 resource；集群级对象 namespace 为空串）；记不出来或改版前的记录为 null */
             target: {
                 kind: string;
@@ -3888,13 +3909,24 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
             params: {
                 [key: string]: string;
             };
+        };
+        NotifyDeliveryMessage: {
+            /** Format: int64 */
+            id: number;
+            /** @description 存过消息；改版前的记录、没渲染出消息就放弃的为 false（以下三项为空串） */
+            stored: boolean;
+            subject: string;
+            /** @description 发出去的正文原样（Slack 是 markdown，邮件是 html 或纯文本）；重试过的存最后一次发的 */
+            body: string;
+            /** @description text / markdown / html */
+            format: string;
         };
         NotifyDelivery: {
             /** Format: int64 */
@@ -3996,7 +4028,10 @@ export interface components {
              */
             source: "detected" | "condition" | "detector";
             conditionId: string;
+            /** @description 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串） */
             conditionName: string;
+            /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除） */
+            conditionHidden?: boolean;
             /** @description source = detector 时：开立它的那项自带检测与域名；其余为 null */
             detector: components["schemas"]["IncidentDetector"] | null;
             /**
@@ -4124,7 +4159,10 @@ export interface components {
             /** @enum {string} */
             source: "detected" | "condition" | "detector";
             conditionId: string;
+            /** @description 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串） */
             conditionName: string;
+            /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给 */
+            conditionHidden?: boolean;
             detector: components["schemas"]["IncidentDetector"] | null;
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
@@ -4167,6 +4205,7 @@ export interface components {
             signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "other";
             reason: string;
             affectedMembers: number;
+            /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
             detail: string;
             firstSeen: string;
             lastSeen: string;
@@ -4283,8 +4322,10 @@ export interface components {
             actor?: string;
             target?: string;
             note?: string;
-            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector */
+            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden */
             condition?: string;
+            /** @description condition_matched：看的人没有 notify.manage，条件名不给 */
+            conditionHidden?: boolean;
             /** @description condition_matched：自带检测并进来时是哪一项、哪个域名 */
             detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
@@ -6692,6 +6733,8 @@ export interface components {
             /** @description 工具返回的结果；withheld 存在时为空串（图也不给） */
             content: string;
             isError?: boolean;
+            /** @description 执行失败的类别（not_found 对象不存在 / invalid_params 参数不对 / permission_denied 没有权限 / unknown_tool / tool_error 其他）；成功或改版前的记录不给 */
+            errorKind?: string;
             withheld?: components["schemas"]["AIToolWithheld"];
             /** @description 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给 */
             redacted?: number;
@@ -9839,6 +9882,49 @@ export interface operations {
             };
             /** @description 参数不对 */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getNotifyDeliveryMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NotifyDeliveryMessage"];
+                    };
+                };
+            };
+            /** @description 编号不对 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 没有这条发送记录（已过保留期或编号不对） */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

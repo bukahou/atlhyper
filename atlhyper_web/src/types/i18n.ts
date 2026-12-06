@@ -459,6 +459,9 @@ interface AIOpsTranslations {
     // 按后端错误码给出可操作的提示（gateway/handler/aiops/ai_error.go）
     errorRoleUnassigned: string;
     errorBudgetExhausted: string;
+    /** 额度用完、带了详情时：{role} {period} {time} */
+    budgetExhausted: string;
+    budgetPeriods: Record<string, string>;
     errorConfig: string;
     errorAuth: string;
     errorRateLimited: string;

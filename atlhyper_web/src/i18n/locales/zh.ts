@@ -433,6 +433,8 @@ export const zh: Translations = {
       analysisFailed: "AI 分析失败，请稍后重试",
       errorRoleUnassigned: "该功能使用的 AI 角色尚未分配提供商：请到「AI 设置 → 角色分配」为其指定提供商",
       errorBudgetExhausted: "该 AI 角色的预算已用尽：请到「AI 设置」调整预算或配置备用提供商",
+      budgetExhausted: "「{role}」的 AI 额度用完了（{period}），{time} 恢复。要现在接着用，请管理员到「AI 设置」调整额度或配置备用提供商",
+      budgetPeriods: { daily: "每天的额度", monthly: "每月的额度" },
       errorConfig: "AI 配置有误：请到「AI 设置」检查提供商类型、地址与密钥",
       errorAuth: "提供商拒绝了 API Key，或没有使用该模型的权限：请到「AI 设置」检查密钥与模型",
       errorRateLimited: "提供商限流或配额已用尽：请稍后重试，或在「AI 设置」换用其他提供商",

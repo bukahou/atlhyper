@@ -126,12 +126,12 @@ describe("impactItems", () => {
   it("副本、重启、峰值风险都有", () => {
     expect(
       impactItems({ desiredReplicas: 3, availableReplicas: 0, restartsTotal: 18 }, 89.6, zhIncidentDetail),
-    ).toEqual(["可用副本 0 / 3", "容器重启共 18 次", "峰值风险 90（满分 100）"]);
+    ).toEqual(["可用副本 0 / 3", "容器重启共 18 次", "整起事件的峰值风险 90（满分 100）"]);
   });
 
   it("为 null 的项不显示；副本数缺一项也不显示", () => {
     expect(impactItems({ desiredReplicas: 3, availableReplicas: null, restartsTotal: null }, 40, zhIncidentDetail)).toEqual([
-      "峰值风险 40（满分 100）",
+      "整起事件的峰值风险 40（满分 100）",
     ]);
   });
 
@@ -188,7 +188,7 @@ describe("headlineSentence：不可用比例的补充句", () => {
 
 describe("impactLine", () => {
   it("现在的状态标明「现在」，与峰值风险分开", () => {
-    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, 70, zhIncidentDetail)).toBe("现在：可用副本 1 / 1，容器重启共 3 次 · 峰值风险 70（满分 100）");
-    expect(impactLine({ desiredReplicas: null, availableReplicas: null, restartsTotal: null }, 40, zhIncidentDetail)).toBe("峰值风险 40（满分 100）");
+    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, 70, zhIncidentDetail)).toBe("整起事件的峰值风险 70（满分 100） · 现在：可用副本 1 / 1，容器重启共 3 次");
+    expect(impactLine({ desiredReplicas: null, availableReplicas: null, restartsTotal: null }, 40, zhIncidentDetail)).toBe("整起事件的峰值风险 40（满分 100）");
   });
 });

@@ -125,7 +125,14 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
   return (
     <>
       <ServiceAbnormal items={v.abnormal} ranges={v.ranges} />
-      <ServiceChartsWithReleases detail={v} />
+      {v.service.traced ? (
+        <ServiceChartsWithReleases detail={v} />
+      ) : (
+        // 没有链路：三张空图收成一行说明
+        <Card className="c12">
+          <Empty>{d.noTraces}</Empty>
+        </Card>
+      )}
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} />
       <ServiceOperations operations={v.operations} limit={5} className="c7" />

@@ -32,6 +32,7 @@ type NotifyDeliveryReader interface {
 	List(ctx context.Context, opts database.NotifyDeliveryQueryOpts) ([]*database.NotifyDelivery, error)
 	Count(ctx context.Context, opts database.NotifyDeliveryQueryOpts) (int, error)
 	LatestByReceiver(ctx context.Context) ([]*database.NotifyDelivery, error)
+	GetMessage(ctx context.Context, id int64) (*database.NotifyDeliveryMessage, error)
 }
 
 // NotifyReceiverReader 接收人（只读）
@@ -100,6 +101,15 @@ func (q *NotifyQuery) ListNotifyDeliveries(ctx context.Context, opts model.Notif
 		return nil, 0, err
 	}
 	return convert.NotifyDeliveryItems(rows), total, nil
+}
+
+// GetNotifyDeliveryMessage 一条送达记录发出去的消息；没有这条记录时返回 (nil, nil)
+func (q *NotifyQuery) GetNotifyDeliveryMessage(ctx context.Context, id int64) (*model.NotifyDeliveryMessage, error) {
+	m, err := q.notify.Deliveries.GetMessage(ctx, id)
+	if err != nil || m == nil {
+		return nil, err
+	}
+	return &model.NotifyDeliveryMessage{ID: id, Stored: m.Body != "", Subject: m.Subject, Body: m.Body, Format: m.Format}, nil
 }
 
 // ListNotifyReceivers 全部接收人。凭据不在结果里

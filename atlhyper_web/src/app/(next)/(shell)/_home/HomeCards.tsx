@@ -59,7 +59,7 @@ export function HomeServices({ clusterId }: { clusterId: string }) {
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.services()}>{aside}</UiLink>} className="c7">
       <QueryBlock signal="traces" query={query} requireCluster isEmpty={(d) => d.items.length === 0} empty={fill(h.empty, { window: win })}>
-        {(d) => <ServicesTable rows={d.items.slice(0, HOME_SERVICES)} />}
+        {(d) => <ServicesTable compact rows={d.items.slice(0, HOME_SERVICES)} />}
       </QueryBlock>
     </Card>
   );
@@ -76,7 +76,21 @@ export function HomeIngress({ clusterId }: { clusterId: string }) {
   return (
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.slo()}>{fill(h.aside, { n: query.data?.domains.length ?? 0 })}</UiLink>} className="c5">
       <QueryBlock signal="slo" query={query} requireCluster isEmpty={(d) => d.domains.length === 0} empty={h.empty}>
-        {(d) => <DomainsTable compact domains={d.domains} windowDays={d.summary.windowDays} selected="" onSelect={(host) => router.push(paths.slo(host))} />}
+        {(d) => {
+          // 卡片里只列目标窗口里有请求的入口；没有请求的收成一行（已加载数据的即时筛选）
+          const withData = d.domains.filter((x) => x.targetSummary);
+          const quiet = d.domains.length - withData.length;
+          return (
+            <>
+              <DomainsTable compact domains={withData} windowDays={d.summary.windowDays} selected="" onSelect={(host) => router.push(paths.slo(host))} />
+              {quiet > 0 && (
+                <div className="xs mut2" style={{ padding: "8px 16px 12px" }}>
+                  <UiLink href={paths.slo()}>{fill(h.quiet, { n: quiet })}</UiLink>
+                </div>
+              )}
+            </>
+          );
+        }}
       </QueryBlock>
     </Card>
   );
@@ -99,7 +113,7 @@ export function HomeNodes({ clusterId }: { clusterId: string }) {
     <Card title={<Titled title={h.title} window={win} />} aside={<UiLink href={paths.infra()}>{fill(h.aside, { n: query.data?.length ?? 0 })}</UiLink>} className="c5">
       <QueryBlock signal="metrics" query={query} requireCluster isEmpty={(d) => d.length === 0} empty={h.empty}>
         {(nodes) => (
-          <div className="node-grid">
+          <div className={`node-grid${nodes.length === 4 || nodes.length === 2 ? " two-col" : ""}`}>
             {nodes.map((x) => {
               const missing = new Set(x.unavailable ?? []);
               const tone = toneOf(x.status.tone);

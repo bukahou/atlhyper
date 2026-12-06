@@ -103,7 +103,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	roleCfg, err := s.loadAIConfigForRole(ctx, RoleChat)
 	if err != nil {
 		log.Warn("对话没有可用的 AI 配置", "err", err)
-		sendError(ch, configErrorCode(err))
+		sendErrorFor(ch, configErrorCode(err), err)
 		return
 	}
 
@@ -287,6 +287,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			var stored *toolbase.Stored
 			var withheld *toolbase.Withheld
 			var held *toolbase.WithheldError
+			errorKind := ""
 			switch {
 			case errors.As(err, &held):
 				// 不交给 AI（没有执行）：模型拿到哪一类没交出、改看什么；页面按原因出文案；库里存占位（带要的权限与档）
@@ -296,6 +297,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 				stored = &toolbase.Stored{Access: held.Access, Label: held.Label, Withheld: &w, CreatedAt: time.Now()}
 			case isError:
 				result = fmt.Sprintf("Tool 执行失败: %v", err)
+				errorKind = toolErrorType(err)
 			default:
 				result = res.ForModel
 				cited = append(cited, res.Refs...)
@@ -306,7 +308,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			}
 			chunk := &ChatChunk{
 				Type: "tool_result", Round: callRound, CallID: tc.ID, Tool: tc.Name,
-				Content: clipToolResult(result, 4000), IsError: isError, Withheld: withheld,
+				Content: clipToolResult(result, 4000), IsError: isError, ErrorKind: errorKind, Withheld: withheld,
 			}
 			if res != nil {
 				chunk.Redacted, chunk.Narrowed = scrub.Total(res.Redactions), res.Narrowed.OrNil()
@@ -314,7 +316,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 			ch <- chunk
 
 			// 落库的是干净的结果（按留存策略：凭据档只存占位）；本次请求的记录里，本轮最后一条结果附上轮次预算（之后几轮原样保留，前缀不变）
-			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError}
+			toolResult := &llm.ToolResult{CallID: tc.ID, Name: tc.Name, Content: clipToolResult(result, maxToolResult), IsError: isError, ErrorKind: errorKind}
 			if res != nil {
 				st := res.Stored(time.Now())
 				st.Content = clipToolResult(st.Content, maxToolResult)
@@ -553,6 +555,17 @@ func decodeStoredMessage(m *database.AIMessage) llm.Message {
 // sendError 发送错误分段：错误码 + 通用说明（原始错误由调用处记日志，⛔ 不发给前端）
 func sendError(ch chan<- *ChatChunk, code string) {
 	ch <- &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
+}
+
+// sendErrorFor 同 sendError；额度用完时另带是哪个用途、哪个周期、什么时候恢复（从错误的结构化字段取）
+func sendErrorFor(ch chan<- *ChatChunk, code string, err error) {
+	chunk := &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
+	var exhausted *BudgetExhaustedError
+	if errors.As(err, &exhausted) {
+		e := exhausted.Exhaustion
+		chunk.Budget = &e
+	}
+	ch <- chunk
 }
 
 // clipToolResult 工具结果按字符截断后交给模型

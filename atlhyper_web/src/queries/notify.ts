@@ -7,7 +7,7 @@
  * 接收人与路由规则在 notify-routing.ts。
  */
 import { mutationOptions, queryOptions, type QueryClient } from "@tanstack/react-query";
-import { createNotifySilence, expireNotifySilence, getNotifyDeliveries, getNotifyPolicy, getNotifySilences, updateNotifyPolicy, type NotifyDeliveryListParams } from "@/api/notify";
+import { createNotifySilence, expireNotifySilence, getNotifyDeliveries, getNotifyDeliveryMessage, getNotifyPolicy, getNotifySilences, updateNotifyPolicy, type NotifyDeliveryListParams } from "@/api/notify";
 import type { NotifyPolicy, NotifySilenceBody, NotifySilenceState } from "@/types/notify";
 import { notifyKeys } from "./keys";
 import { isSameFilterOtherPage } from "./previous-data";
@@ -49,6 +49,16 @@ export function notifyDeliveriesQuery(filter: NotifyDeliveryListParams, canManag
     placeholderData: (previousPage, previousQuery) =>
       isSameFilterOtherPage(previousQuery, filter) ? previousPage : undefined,
     enabled: canManageNotifications,
+  });
+}
+
+/** 一条发送记录发出去的消息：点开时才取；发出去之后不再变（重试中的那条下次点开再取） */
+export function notifyDeliveryMessageQuery(id: number, enabled: boolean) {
+  return queryOptions({
+    queryKey: notifyKeys.deliveryMessage(id),
+    queryFn: async ({ signal }) => (await getNotifyDeliveryMessage(id, signal)).data.data,
+    staleTime: REFRESH.slow,
+    enabled,
   });
 }
 

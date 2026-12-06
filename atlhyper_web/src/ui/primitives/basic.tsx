@@ -21,8 +21,8 @@ export function Pill({ tone = "", pulse, children }: { tone?: Tone; pulse?: bool
   );
 }
 
-export function Tag({ tone = "", line, children }: { tone?: Tone; line?: boolean; children: ReactNode }) {
-  return <span className={`tag${tone ? ` ${tone}` : ""}${line ? " line" : ""}`}>{children}</span>;
+export function Tag({ tone = "", line, strong, children }: { tone?: Tone; line?: boolean; strong?: boolean; children: ReactNode }) {
+  return <span className={`tag${tone ? ` ${tone}` : ""}${line ? " line" : ""}${strong ? " strong" : ""}`}>{children}</span>;
 }
 
 /**

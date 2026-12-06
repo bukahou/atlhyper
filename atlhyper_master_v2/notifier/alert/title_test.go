@@ -75,3 +75,19 @@ func TestUpgradeTitleParams(t *testing.T) {
 		t.Errorf("别的代码原样：%v", got)
 	}
 }
+
+// 同一起事件的几份方案各有一条说明：发送记录的标题带上方案改的是什么、改的哪个对象，分得开
+func TestNoticeTitleParamsCarryPlan(t *testing.T) {
+	base := map[string]string{"type": "deployment", "target": "shop/api"}
+	n := Notice{Details: map[string]string{NoticeDetailPlanChange: "scale_replicas", NoticeDetailPlanTarget: "shop/deployment/api"}}
+	got := NoticeTitleParams(base, n)
+	if got["planChange"] != "scale_replicas" || got["planTarget"] != "shop/api" || got["target"] != "shop/api" {
+		t.Errorf("方案的说明：%v", got)
+	}
+	if _, ok := base["planChange"]; ok {
+		t.Error("不改事件告警自己的参数")
+	}
+	if got := NoticeTitleParams(base, Notice{Details: map[string]string{NoticeDetailActor: "alice"}}); len(got) != len(base) {
+		t.Errorf("认领之类不带方案：%v", got)
+	}
+}

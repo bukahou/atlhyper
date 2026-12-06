@@ -517,6 +517,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pCodeRead, "/api/v2/code/changes", codeChangesH.Changes)
 	r.routeAudited(mPost, pIncidentManage, "/api/v2/errors/{fingerprint}/known", "update", "error_group", errorGroupsH.MarkKnown)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries", notifyH.ListDeliveries)
+	r.route(mGet, pNotifyManage, "/api/v2/notify/deliveries/{id}/message", notifyH.GetDeliveryMessage)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/smtp", notifyH.GetSMTP)
 	r.routeAudited(mPut, pNotifyManage, "/api/v2/notify/smtp", "update", "notify_smtp", notifyH.UpdateSMTP)
 	r.route(mGet, pNotifyManage, "/api/v2/notify/receivers", notifyH.ListReceivers)

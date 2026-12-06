@@ -20,6 +20,9 @@ export function activeDurationText(x: { activeSeconds: number; episodes: number 
 
 export const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", high: "crit", medium: "warn", low: "" };
 
+/** 严重度徽标用实心的档（与「高」同色系，一眼分得开）：只有严重 */
+export const severityStrong = (severity: string) => severity === "critical";
+
 /** 还在异常中（warning / incident）——与后端「进行中」同一口径 */
 export const isActive = (state: string) => state === "warning" || state === "incident";
 

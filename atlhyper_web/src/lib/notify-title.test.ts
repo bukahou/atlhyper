@@ -19,3 +19,28 @@ describe("deliveryTitleText", () => {
     expect(deliveryTitleText({ alertTitle: "x", title: { code: "k8s_event", params: {} } }, titles)).toBe("x");
   });
 });
+
+describe("deliveryTitleText · 什么问题与方案", () => {
+  const t = { incident_problem: "{type} {target} {problem}", incident_condition: "{type} {target} 告警条件「{condition}」过线", incident_risk: "{type} {target} 风险异常" };
+  const params = { type: { deployment: "Deployment" } };
+  const extras = {
+    problem: (signal: string, cause: string) => (signal === "container_crash" ? "容器异常" : signal) + (cause ? `（${cause === "OOMKilled" ? "内存超限被终止" : cause}）` : ""),
+    planSuffix: " · 方案（{change} · {target}）",
+    planChanges: { scale_replicas: "调副本数" },
+  };
+  it("系统发现的：主证据写成话", () => {
+    const d = { alertTitle: "x", title: { code: "incident_problem" as const, params: { type: "deployment", target: "shop/api", signal: "container_crash", cause: "OOMKilled" } } };
+    expect(deliveryTitleText(d, t, params, extras)).toBe("Deployment shop/api 容器异常（内存超限被终止）");
+  });
+  it("告警条件的：写条件名", () => {
+    const d = { alertTitle: "x", title: { code: "incident_condition" as const, params: { type: "deployment", target: "shop/api", condition: "示例条件" } } };
+    expect(deliveryTitleText(d, t, params, extras)).toBe("Deployment shop/api 告警条件「示例条件」过线");
+  });
+  it("方案的说明：带上改动类型与对象，同一起事件的几份分得开", () => {
+    const base = { type: "deployment", target: "shop/api" };
+    const a = { alertTitle: "x", title: { code: "incident_risk" as const, params: { ...base, planChange: "scale_replicas", planTarget: "shop/api" } } };
+    const b = { alertTitle: "x", title: { code: "incident_risk" as const, params: { ...base, planChange: "set_resources", planTarget: "shop/api" } } };
+    expect(deliveryTitleText(a, t, params, extras)).toBe("Deployment shop/api 风险异常 · 方案（调副本数 · shop/api）");
+    expect(deliveryTitleText(b, t, params, extras)).not.toBe(deliveryTitleText(a, t, params, extras));
+  });
+});

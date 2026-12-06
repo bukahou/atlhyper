@@ -28,6 +28,8 @@ type stubNotifyService struct {
 	policy     *model.NotifyPolicy
 	alerts     []model.NotifyAlert
 	deliveries []model.NotifyDelivery
+	deliveryMessage   *model.NotifyDeliveryMessage
+	deliveryMessageID int64
 	receivers  map[int64]*model.NotifyReceiver
 	rules      map[int64]*model.NotifyRule
 	silences   map[int64]*model.NotifySilence
@@ -68,6 +70,10 @@ func (s *stubNotifyService) UpdateNotifySMTP(_ context.Context, req *model.Updat
 	s.smtp = &model.NotifySMTP{Configured: true, Host: req.Host, Port: req.Port, User: req.User, TLS: req.TLS,
 		FromAddress: req.FromAddress, PasswordConfigured: true, UpdatedAt: &updatedAt}
 	return nil
+}
+func (s *stubNotifyService) GetNotifyDeliveryMessage(_ context.Context, id int64) (*model.NotifyDeliveryMessage, error) {
+	s.deliveryMessageID = id
+	return s.deliveryMessage, nil
 }
 func (s *stubNotifyService) ListNotifyDeliveries(_ context.Context, opts model.NotifyDeliveryQuery) ([]model.NotifyDelivery, int, error) {
 	s.deliveryQuery = opts
@@ -523,4 +529,30 @@ func TestListReceivers_MatchesSpec(t *testing.T) {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/receivers", http.StatusOK, rec.Body.Bytes())
+}
+
+// 发送记录的正文：按编号取，响应与规格一致；不存在为 404，编号不对为 400
+func TestDeliveryMessage_MatchesSpec(t *testing.T) {
+	svc := newStubNotifyService()
+	svc.deliveryMessage = &model.NotifyDeliveryMessage{ID: 3, Stored: true, Subject: "[prod] 标题", Body: "正文", Format: "markdown"}
+	h := NewNotifyHandler(svc, svc)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/v2/notify/deliveries/{id}/message", h.GetDeliveryMessage)
+	call := func(path string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		return rec
+	}
+	rec := call("/api/v2/notify/deliveries/3/message")
+	if rec.Code != http.StatusOK || svc.deliveryMessageID != 3 {
+		t.Fatalf("status = %d（查的编号 %d）: %s", rec.Code, svc.deliveryMessageID, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/deliveries/{id}/message", http.StatusOK, rec.Body.Bytes())
+	svc.deliveryMessage = nil
+	if rec := call("/api/v2/notify/deliveries/4/message"); rec.Code != http.StatusNotFound {
+		t.Errorf("不存在应为 404，实际 %d", rec.Code)
+	}
+	if rec := call("/api/v2/notify/deliveries/x/message"); rec.Code != http.StatusBadRequest {
+		t.Errorf("编号不对应为 400，实际 %d", rec.Code)
+	}
 }

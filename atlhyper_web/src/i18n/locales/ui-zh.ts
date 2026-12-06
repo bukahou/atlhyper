@@ -351,16 +351,16 @@ export const uiZh = {
     enableNow: "启用",
     enableLater: "先不启用",
     rules: "规则",
-    ruleWhat: "什么样的告警",
+    ruleWhat: "什么样的通知",
     ruleTo: "发给",
     ruleRepeat: "没恢复时再提醒",
     ruleNamePlaceholder: "比如：严重的发给所有人",
     minSeverityHint: "低于这个的不走这条规则",
     sources: { incident: "事件", heartbeat: "Agent 失联", k8s_event: "K8s 事件", probe: "外部探测" },
     tryIt: "试一下",
-    tryLead: "不确定一条告警会发给谁？",
+    tryLead: "不确定一条通知会发给谁？",
     tryBody: "填上集群、来源和严重度，马上告诉你会匹配哪条规则、发给哪些人。",
-    tryTitle: "试一下：这样的告警会发给谁",
+    tryTitle: "试一下：这样的通知会发给谁",
     silenceAside: "静默只是不发通知，事件照常记录",
     timeLeft: "还剩",
     minutesLeft: "{n} 分钟",
@@ -375,11 +375,15 @@ export const uiZh = {
     // 发送记录的标题（按后端给的代码与参数；改版前的旧记录照原文）
     titles: {
       incident_risk: "{type} {target} 风险异常",
+      incident_problem: "{type} {target} {problem}",
+      incident_condition: "{type} {target} 告警条件「{condition}」过线",
       agent_offline: "Agent 离线（{cluster}）",
       probe_unreachable: "{host} 从外面打不开",
       cert_expiring: "{host} 的证书快到期",
       k8s_event: "{kind} {resource} {reason}",
     } as Record<string, string>,
+    // 方案结果等说明类记录在标题后加的一段（同一起事件几份方案的结果分得开）
+    titlePlanSuffix: " · 方案（{change} · {target}）",
     // 发送失败的类别（按 errorKind）；原文点开才看
     errorKinds: {
       "": "",
@@ -394,6 +398,9 @@ export const uiZh = {
       render_failed: "消息内容已不在或生成失败",
     } satisfies Record<NotifyDeliveryErrorKind, string>,
     showError: "原文",
+    showMessage: "发出去的内容",
+    messageNotStored: "这条记录没有存正文（存正文之前发的，或没发出去就放弃了）",
+    messageSubject: "标题：{subject}",
     lastDelivery: "最近一次",
     neverSent: "还没发过",
     prev: "上一页",
@@ -721,6 +728,9 @@ export const uiZh = {
     fail: "失败",
     nobody: "未登录",
     what: "{action}{resource}",
+    // 集群操作是哪一种（后端给 operation）；AI / MCP 的工具调用写工具名（后端给 tool）
+    operations: { scale: "调副本数", restart: "重启", image: "换镜像", cordon: "暂停调度", uncordon: "恢复调度", logs: "读日志", data: "读" } as Record<string, string>,
+    toolCall: { ai_tool: "AI 读取 · {tool}", mcp_tool: "MCP 调用 · {tool}" } as Record<string, string>,
     actions: { login: "登录", create: "新建", update: "修改", delete: "删除", execute: "执行", read: "读取", revoke: "吊销", preview: "回放" } satisfies Record<AuditActionName, string>,
     resources: {
       user: "用户", deployment: " Deployment", statefulset: " StatefulSet", daemonset: " DaemonSet", pod: " Pod", node: "节点", secret: " Secret 内容", configmap: " ConfigMap 内容",

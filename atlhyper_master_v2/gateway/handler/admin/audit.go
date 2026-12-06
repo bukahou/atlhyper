@@ -7,9 +7,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
+	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -48,6 +51,10 @@ type AuditLogResponse struct {
 	CommandID      string `json:"commandId,omitempty"` // 这次操作下发的指令；展开时按它取执行结果
 	// CommandStatus 下发的指令的执行状态（列表的「结果」按它显示）；没有指令时不出现
 	CommandStatus string `json:"commandStatus,omitempty"`
+	// Operation 集群操作是哪一种（scale / restart / image / cordon / uncordon / logs / data，取自操作接口路径的最后一段）；别的记录不出现
+	Operation string `json:"operation,omitempty"`
+	// Tool AI / MCP 的工具调用：哪个工具；别的记录不出现
+	Tool string `json:"tool,omitempty"`
 	// Target 这次操作的对象；记不出来（或改版前的记录）为 null
 	Target *database.AuditTarget `json:"target"`
 }
@@ -105,6 +112,8 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			DurationMs:     log.DurationMs,
 			CommandID:      log.CommandID,
 			CommandStatus:  log.CommandStatus,
+			Operation:      opsOperationOf(log.Path),
+			Tool:           toolOf(log.Path),
 			Target:         log.Target,
 		})
 	}
@@ -115,6 +124,23 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 		"total":         total,
 		"retentionDays": retentionDays(h.retention),
 	})
+}
+
+// opsPathPrefix 集群操作接口的路径前缀：/api/v2/ops/<种类>/<操作>
+const opsPathPrefix = "/api/v2/ops/"
+
+// opsOperationOf 集群操作的那一种（路径最后一段）；不是集群操作为空串
+func opsOperationOf(p string) string {
+	if !strings.HasPrefix(p, opsPathPrefix) {
+		return ""
+	}
+	return path.Base(p)
+}
+
+// toolOf AI / MCP 工具调用的工具名；不是工具调用为空串
+func toolOf(p string) string {
+	tool, _ := toolbase.ToolOfAuditPath(p)
+	return tool
 }
 
 // retentionDays 保留期折成天（不足一天按一天）；0 = 不清理

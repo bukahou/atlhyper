@@ -102,14 +102,15 @@ export function impactItems(impact: IncidentImpact, peakRisk: number, texts: Inc
 }
 
 /**
- * 顶上那句后面的一段：现在的状态（副本、重启，标明「现在」）与峰值风险分开写，
+ * 顶上那句后面的一段：整起事件的峰值风险在前，现在的状态（副本、重启，标明「现在」）在后，分开写，
  * 不与「出事时」的结论接成一句（结论说的是出事时，副本数是现在的）
  */
 export function impactLine(impact: IncidentImpact, peakRisk: number, texts: IncidentDetailTranslations): string {
   const items = impactItems(impact, peakRisk, texts);
   const peak = items.pop() ?? "";
   const now = items.length > 0 ? fillTemplate(texts.impact.now, { items: items.join("，") }) : "";
-  return [now, peak].filter(Boolean).join(" · ");
+  // 峰值是整起事件的，放在「现在」前面，免得读成现在的风险
+  return [peak, now].filter(Boolean).join(" · ");
 }
 
 /** 结论第一行用到的事件字段 */

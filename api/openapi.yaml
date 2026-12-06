@@ -665,6 +665,44 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/notify/deliveries/{id}/message:
+    get:
+      operationId: getNotifyDeliveryMessage
+      summary: 一条发送记录发出去的消息（标题、正文、格式，与发给接收人的完全相同）；改版前的记录 stored 为 false
+      x-permission: notify.manage
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NotifyDeliveryMessage'
+        '400':
+          description: 编号不对
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 没有这条发送记录（已过保留期或编号不对）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /api/v2/notify/receivers:
     get:
       operationId: listNotifyReceivers
@@ -7388,6 +7426,12 @@ components:
           type: string
           enum: [pending, running, success, failed, timeout]
           description: 下发的指令的执行状态（列表的「结果」按它显示；「只看失败」包括指令失败或超时的）。没有下发指令时不出现
+        operation:
+          type: string
+          description: 集群操作是哪一种（scale 调副本数 / restart 重启 / image 换镜像 / cordon / uncordon / logs 读日志 / data 读内容，取自操作接口路径的最后一段）；别的记录不出现
+        tool:
+          type: string
+          description: AI / MCP 的工具调用：哪个工具（如 query_cluster）；别的记录不出现
         target:
           type: object
           nullable: true
@@ -8579,12 +8623,31 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, agent_offline, probe_unreachable, cert_expiring, k8s_event]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, probe_unreachable, cert_expiring, k8s_event]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
             type: string
+    NotifyDeliveryMessage:
+      type: object
+      additionalProperties: false
+      required: [id, stored, subject, body, format]
+      properties:
+        id:
+          type: integer
+          format: int64
+        stored:
+          type: boolean
+          description: 存过消息；改版前的记录、没渲染出消息就放弃的为 false（以下三项为空串）
+        subject:
+          type: string
+        body:
+          type: string
+          description: 发出去的正文原样（Slack 是 markdown，邮件是 html 或纯文本）；重试过的存最后一次发的
+        format:
+          type: string
+          description: text / markdown / html
     NotifyDelivery:
       type: object
       additionalProperties: false
@@ -8726,6 +8789,10 @@ components:
           type: string
         conditionName:
           type: string
+          description: 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串）
+        conditionHidden:
+          type: boolean
+          description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除）
         detector:
           nullable: true
           description: source = detector 时：开立它的那项自带检测与域名；其余为 null
@@ -8957,6 +9024,10 @@ components:
           type: string
         conditionName:
           type: string
+          description: 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串）
+        conditionHidden:
+          type: boolean
+          description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给
         detector:
           nullable: true
           allOf:
@@ -9059,6 +9130,7 @@ components:
           type: integer
         detail:
           type: string
+          description: 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值）
         firstSeen:
           type: string
         lastSeen:
@@ -9291,7 +9363,10 @@ components:
           type: string
         condition:
           type: string
-          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector
+          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden
+        conditionHidden:
+          type: boolean
+          description: condition_matched：看的人没有 notify.manage，条件名不给
         detector:
           description: condition_matched：自带检测并进来时是哪一项、哪个域名
           allOf:
@@ -14258,6 +14333,9 @@ components:
           description: 工具返回的结果；withheld 存在时为空串（图也不给）
         isError:
           type: boolean
+        errorKind:
+          type: string
+          description: 执行失败的类别（not_found 对象不存在 / invalid_params 参数不对 / permission_denied 没有权限 / unknown_tool / tool_error 其他）；成功或改版前的记录不给
         withheld:
           $ref: '#/components/schemas/AIToolWithheld'
         redacted:

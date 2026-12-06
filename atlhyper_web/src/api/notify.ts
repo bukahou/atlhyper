@@ -6,7 +6,7 @@
  */
 
 import { del, get, post, put } from "./request";
-import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
+import type { NotifyAlertStatus, NotifyDelivery, NotifyDeliveryMessage, NotifyDeliveryStatus, NotifyPolicy, NotifyReceiver, NotifyReceiverBody, NotifyRule, NotifyRuleBody, NotifyRuleMatchRequest, NotifyRuleMatchResult, NotifySilence, NotifySilenceBody, NotifySilenceState, NotifySMTP, NotifySMTPBody } from "@/types/notify";
 
 // ============================================================
 // 查询参数
@@ -74,6 +74,11 @@ export function getNotifyDeliveries(params: NotifyDeliveryListParams, signal?: A
     status === "" ? { limit, offset } : { status, limit, offset },
     signal,
   );
+}
+
+/** GET /api/v2/notify/deliveries/{id}/message：这条记录发出去的消息（没有这条记录 404） */
+export function getNotifyDeliveryMessage(id: number, signal?: AbortSignal) {
+  return get<ItemResponse<NotifyDeliveryMessage>>(`/api/v2/notify/deliveries/${encodeURIComponent(String(id))}/message`, undefined, signal);
 }
 
 // ============================================================

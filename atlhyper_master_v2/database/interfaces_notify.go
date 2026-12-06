@@ -43,6 +43,8 @@ type NotifyDeliveryRepository interface {
 	DeleteBefore(ctx context.Context, before time.Time) (int64, error)
 	// LatestByReceiver 每个接收人最近的一条记录（没有接收人的不算）
 	LatestByReceiver(ctx context.Context) ([]*NotifyDelivery, error)
+	// GetMessage 一条记录发出去的消息；没有这条记录为 (nil, nil)，有记录但没存过消息时各项为空串
+	GetMessage(ctx context.Context, id int64) (*NotifyDeliveryMessage, error)
 }
 
 // NotifyReceiverRepository 接收人。配置整体加密落库，读出时解密
@@ -131,6 +133,7 @@ type NotifyDeliveryDialect interface {
 	Count(opts NotifyDeliveryQueryOpts) (query string, args []any)
 	DeleteBefore(before time.Time) (query string, args []any)
 	LatestByReceiver() (query string, args []any)
+	SelectMessage(id int64) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*NotifyDelivery, error)
 }
 

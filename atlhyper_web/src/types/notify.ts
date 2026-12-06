@@ -93,6 +93,8 @@ export const NOTIFY_DELIVERY_STATUSES: readonly NotifyDeliveryStatus[] = [
 
 /** 一条发送记录（由 api/openapi.yaml 生成）；接收人删除后记录仍可读，名称与类型随记录保存 */
 export type NotifyDelivery = components["schemas"]["NotifyDelivery"];
+/** 一条发送记录发出去的消息（标题、正文、格式）；改版前的记录 stored 为 false */
+export type NotifyDeliveryMessage = components["schemas"]["NotifyDeliveryMessage"];
 /** 失败的类别；没有失败为空串 */
 export type NotifyDeliveryErrorKind = NotifyDelivery["errorKind"];
 

@@ -14,24 +14,30 @@ import { paths } from "@/ui/paths";
 
 const toneOf = (t: string): Tone => (t === "warn" || t === "crit" || t === "ok" ? t : "");
 
-export function ServicesTable({ rows }: { rows: ServiceRow[] }) {
+/** compact：总览那张卡片（约半屏宽）里用：不单列命名空间（写在名字下面）、不列 P50，曲线列窄一些，免得出横向滚动条 */
+export function ServicesTable({ rows, compact = false }: { rows: ServiceRow[]; compact?: boolean }) {
   const { t } = useI18n();
   const s = t.ui.services;
   const ms = (v: number) => msText(v, s.units);
+  const full = [
+    { key: "name", header: s.cols.service, width: "minmax(150px,1.2fr)" },
+    { key: "namespace", header: s.cols.namespace, width: "96px" },
+    { key: "rps", header: s.cols.rps, width: "minmax(140px,1.3fr)" },
+    { key: "error", header: s.cols.error, width: "64px", align: "right" as const },
+    { key: "p50", header: s.cols.p50, width: "80px", align: "right" as const },
+    { key: "p95", header: s.cols.p95, width: "minmax(140px,1.3fr)" },
+    { key: "p99", header: s.cols.p99, width: "80px", align: "right" as const },
+    { key: "pods", header: s.cols.pods, width: "56px", align: "right" as const },
+    { key: "status", header: "", width: "minmax(64px,auto)", align: "right" as const },
+  ];
+  const narrow: Record<string, string> = { name: "minmax(130px,1.2fr)", rps: "minmax(96px,1fr)", p95: "minmax(96px,1fr)", p99: "72px" };
+  const columns = compact
+    ? full.filter((c) => c.key !== "namespace" && c.key !== "p50").map((c) => ({ ...c, width: narrow[c.key] ?? c.width }))
+    : full;
   return (
     <Table
       label={s.tableTitle}
-      columns={[
-        { key: "name", header: s.cols.service, width: "minmax(150px,1.2fr)" },
-        { key: "namespace", header: s.cols.namespace, width: "96px" },
-        { key: "rps", header: s.cols.rps, width: "minmax(140px,1.3fr)" },
-        { key: "error", header: s.cols.error, width: "64px", align: "right" },
-        { key: "p50", header: s.cols.p50, width: "80px", align: "right" },
-        { key: "p95", header: s.cols.p95, width: "minmax(140px,1.3fr)" },
-        { key: "p99", header: s.cols.p99, width: "80px", align: "right" },
-        { key: "pods", header: s.cols.pods, width: "56px", align: "right" },
-        { key: "status", header: "", width: "minmax(64px,auto)", align: "right" },
-      ]}
+      columns={columns}
       rows={rows.map((r) => {
         const tone = toneOf(r.status.tone);
         return {
@@ -41,7 +47,14 @@ export function ServicesTable({ rows }: { rows: ServiceRow[] }) {
             name: (
               <span className="nm">
                 <Dot tone={tone} />
-                <b>{r.name}</b>
+                {compact ? (
+                  <span className="two">
+                    <b>{r.name}</b>
+                    <small>{r.namespace}</small>
+                  </span>
+                ) : (
+                  <b>{r.name}</b>
+                )}
                 {r.incidentId && <Tag tone="crit">{s.root}</Tag>}
               </span>
             ),

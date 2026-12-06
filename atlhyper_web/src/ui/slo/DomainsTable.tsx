@@ -35,8 +35,8 @@ export function DomainsTable({
   const target = targetSpanText(windowDays, s.targetSpan);
   const columns = compact
     ? [
-        { key: "name", header: s.table.entry, width: "minmax(120px,1.1fr)" },
-        { key: "bars", header: s.table.bars24h, width: "minmax(100px,1.5fr)" },
+        { key: "name", header: s.table.entry, width: "minmax(170px,1.6fr)" },
+        { key: "bars", header: s.table.bars24h, width: "minmax(72px,1fr)" },
         { key: "availability", header: fill(s.table.availability, { target }), width: "84px", align: "right" as const },
         { key: "p95", header: fill(s.table.p95, { target }), width: "84px", align: "right" as const },
       ]

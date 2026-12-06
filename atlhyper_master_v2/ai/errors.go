@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 )
@@ -25,6 +26,15 @@ var (
 	// ErrReportRejected 模型交了报告，但每次都因参数不合格被退回，到收尾也没交上（也算 ErrNoReport）
 	ErrReportRejected = errors.New("交的报告都被退回了")
 )
+
+// BudgetExhaustedError 额度用完：哪个用途、哪个周期、什么时候恢复（errors.Is 对 ErrBudgetExhausted 为真）
+type BudgetExhaustedError struct {
+	budget.Exhaustion
+}
+
+func (e *BudgetExhaustedError) Error() string { return ErrBudgetExhausted.Error() }
+
+func (e *BudgetExhaustedError) Is(target error) bool { return target == ErrBudgetExhausted }
 
 // ReportRejectedError 交了报告但每次都被退回：退回了几次、最后一次退回的各处（errors.Is 对 ErrReportRejected 与 ErrNoReport 都为真）
 type ReportRejectedError struct {

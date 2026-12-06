@@ -74,3 +74,13 @@ describe("reduceChatStream", () => {
     expect(reduceChatStream(stopped, { type: "discardFinished" })).toBeNull();
   });
 });
+
+describe("出错的分段带上错误码与额度", () => {
+  it("错误码与额度用完的详情留在分段上（页面按它写，不靠那句兜底的话）", () => {
+    const budget = { role: "chat", period: "daily" as const, resetsAt: "2026-12-07T00:00:00Z" };
+    const state = reduceChatStream(startChatStream(1, 7, [], { id: 0, conversationId: 7, role: "user", content: "q", createdAt: "" } as never), {
+      type: "error", streamId: 1, message: "额度用完了", code: "ai_budget_exhausted", budget,
+    });
+    expect(state!.segments.at(-1)).toEqual({ type: "error", content: "额度用完了", code: "ai_budget_exhausted", budget });
+  });
+});

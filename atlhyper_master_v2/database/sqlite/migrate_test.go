@@ -838,3 +838,26 @@ func TestMigrate_AuditCluster_ExistingV43Database(t *testing.T) {
 		t.Errorf("已有的变更来源为空串：%q %v", origin, err)
 	}
 }
+
+// 第 46 版：送达记录存发出去的消息；已有的行升级后为空串（没有存正文）
+func TestMigrate_NotifyDeliveryMessage_ExistingV45Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 45); err != nil {
+		t.Fatalf("迁到第 45 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, attempts, last_error, created_at, updated_at)
+		VALUES ('b1', 'incident:x', 't', 'firing', 'success', 1, '', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT message_subject || '|' || message_body || '|' || message_format FROM notify_deliveries WHERE batch_id = 'b1'`); got != "||" {
+		t.Errorf("旧行应为空串：%q", got)
+	}
+}

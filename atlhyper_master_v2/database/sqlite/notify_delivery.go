@@ -31,9 +31,18 @@ func (d *notifyDeliveryDialect) Insert(delivery *database.NotifyDelivery) (strin
 }
 
 func (d *notifyDeliveryDialect) UpdateBatch(batchID string, result database.NotifyDeliveryResult) (string, []any) {
-	return `UPDATE notify_deliveries SET status = ?, attempts = ?, last_error = ?, error_kind = ?, next_attempt_at = ?, updated_at = ?
-		WHERE batch_id = ?`,
-		[]any{result.Status, result.Attempts, result.LastError, result.ErrorKind, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt), batchID}
+	args := []any{result.Status, result.Attempts, result.LastError, result.ErrorKind, nullableStamp(result.NextAttemptAt), utcStamp(result.UpdatedAt)}
+	message := ""
+	if m := result.Message; m != nil {
+		message = ", message_subject = ?, message_body = ?, message_format = ?"
+		args = append(args, m.Subject, m.Body, m.Format)
+	}
+	return `UPDATE notify_deliveries SET status = ?, attempts = ?, last_error = ?, error_kind = ?, next_attempt_at = ?, updated_at = ?` + message +
+		` WHERE batch_id = ?`, append(args, batchID)
+}
+
+func (d *notifyDeliveryDialect) SelectMessage(id int64) (string, []any) {
+	return "SELECT message_subject, message_body, message_format FROM notify_deliveries WHERE id = ?", []any{id}
 }
 
 func (d *notifyDeliveryDialect) SelectUnfinished() (string, []any) {

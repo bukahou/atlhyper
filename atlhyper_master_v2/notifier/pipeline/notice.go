@@ -45,7 +45,8 @@ func (p *AlertPipeline) dispatchNotice(n alert.Notice, current *settings, now ti
 		return
 	}
 	n.ID, n.ClusterID, n.Severity, n.Title = id, incident.ClusterID, incident.Severity, incident.Title
-	n.TitleCode, n.TitleParams = alert.TitlePhraseOf(*incident)
+	code, params := alert.TitlePhraseOf(*incident)
+	n.TitleCode, n.TitleParams = code, alert.NoticeTitleParams(params, n)
 	n.Subject = incident.Label(alert.LabelSubject)
 	if n.CreatedAt.IsZero() {
 		n.CreatedAt = now

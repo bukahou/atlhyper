@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -170,5 +171,22 @@ func TestCleanupAfterThirtyDays(t *testing.T) {
 	}
 	if silences, _ := h.db.NotifySilence.List(t.Context()); len(silences) != 0 {
 		t.Errorf("过期超过 30 天的静默应清理: %+v", silences)
+	}
+}
+
+// 发出去的消息存进送达记录（与发给接收人的完全相同），设置页的发送记录点开能看正文
+func TestSentMessageIsStoredOnDelivery(t *testing.T) {
+	h := newHarness(t)
+	h.addReceiver("值班频道")
+	h.submit(incidentAlert("api", "prod", alert.SeverityHigh))
+	h.advance(groupWait)
+	sent := h.wantSent(1)[0]
+	rows, err := h.db.NotifyDelivery.List(context.Background(), database.NotifyDeliveryQueryOpts{Fingerprint: "incident:api", Limit: 10})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("送达记录：%v %v", rows, err)
+	}
+	got, err := h.db.NotifyDelivery.GetMessage(context.Background(), rows[0].ID)
+	if err != nil || got == nil || got.Subject != sent.subject || got.Body != sent.body || got.Format != "markdown" {
+		t.Errorf("存下的消息 = %+v（%v），发出去的是 %+v", got, err, sent)
 	}
 }

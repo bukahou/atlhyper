@@ -64,6 +64,16 @@ type NotifyDelivery struct {
 	UpdatedAt    string       `json:"updatedAt"`
 }
 
+// NotifyDeliveryMessage 一条送达记录发出去的消息（与发给接收人的完全相同；可能带条件名、阈值，只给有通知设置权限的人）
+type NotifyDeliveryMessage struct {
+	ID int64 `json:"id"`
+	// Stored 存过消息：改版前的记录、没渲染出消息就放弃的为 false（以下三项为空串）
+	Stored  bool   `json:"stored"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+	Format  string `json:"format"` // text / markdown / html
+}
+
 // NotifyReceiver 一个接收人。
 //
 // ⛔ 凭据（Webhook 地址）不在其中：只说明是否已配置

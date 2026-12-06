@@ -71,8 +71,11 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		if d := transition.Detector; d != nil {
 			return openingAlert(transition, policy, alert.KindFiring, detectorCrossed(d))
 		}
-		return openingAlert(transition, policy, alert.KindFiring,
-			fmt.Sprintf("风险持续偏高，已升级为事件（峰值风险 %d）", peakRisk))
+		escalated := fmt.Sprintf("风险持续偏高，已升级为事件（峰值风险 %d）", peakRisk)
+		if p := transition.Problem; p != nil {
+			escalated = aiops.ProblemLabel(p.Signal, p.Reason) + "，" + escalated
+		}
+		return openingAlert(transition, policy, alert.KindFiring, escalated)
 
 	case aiops.TransitionSeverityRaised:
 		if transition.ToState != aiops.StateIncident {
@@ -149,7 +152,9 @@ func closingAlert(transition aiops.IncidentTransition, summary string, quiet boo
 
 // incidentAlertBase 各种变化共用的部分。
 // 指纹用事件号（一个事件一条告警）；标题与标签用主体 —— 领头实体会随 Pod 重建变化，主体不会。
-// 标题写成「类型 命名空间/名字 风险异常」（aiops.DescribeEntity，与页面上的送达记录同一种说法）
+// 标题写成「类型 命名空间/名字 + 什么问题」（aiops.DescribeEntity，与页面上的送达记录同一种说法）：
+// 告警条件写条件名，系统发现的写主证据（aiops.ProblemLabel），都没有时写「风险异常」；
+// 关闭类的变化没有这一轮的风险，不带问题（告警里已有的详情与标题由管道保留）
 func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 	namespace, subjectType, _ := aiops.SplitEntityKey(transition.SubjectKey)
 	details := map[string]string{
@@ -167,8 +172,15 @@ func incidentAlertBase(transition aiops.IncidentTransition) alert.Alert {
 		details[alert.DetailMembers] = listMembers(transition.Members)
 	}
 	title := aiops.DescribeEntity(transition.SubjectKey) + " 风险异常"
-	if d := transition.Detector; d != nil {
-		title = withDetector(details, transition, d)
+	switch {
+	case transition.Detector != nil:
+		title = withDetector(details, transition, transition.Detector)
+	case transition.Condition != nil:
+		details[alert.DetailConditionName] = transition.Condition.Name
+		title = aiops.DescribeEntity(transition.SubjectKey) + " 告警条件「" + transition.Condition.Name + "」过线"
+	case transition.Problem != nil:
+		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = transition.Problem.Signal, transition.Problem.Reason
+		title = aiops.DescribeEntity(transition.SubjectKey) + " " + aiops.ProblemLabel(transition.Problem.Signal, transition.Problem.Reason)
 	}
 	return alert.Alert{
 		Fingerprint: alert.IncidentFingerprint(transition.IncidentID),

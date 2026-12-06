@@ -50,7 +50,7 @@ describe("liveTurn", () => {
       { type: "text", round: 2, content: "内存不够" },
     ];
     const t = liveTurn("为什么慢？", "2026-12-01T03:00:00Z", segs);
-    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, withheld: null, redacted: 0, narrowed: null }]);
+    expect(t.steps).toEqual([{ callId: "c1", tool: "query_cluster", target: "shop/web-1", result: "ok", failed: true, failureKind: "", withheld: null, redacted: 0, narrowed: null }]);
     expect(t.answer).toBe("结论：内存不够");
     expect(t.figures).toHaveLength(1);
     expect(liveTurn("q", "t", segs.slice(0, 2)).answer).toBe("");
@@ -102,5 +102,21 @@ describe("出口兜底的计数", () => {
     expect(live.steps[0].redacted).toBe(1);
     expect(live.steps[0].narrowed).toEqual({ attributes: 3, fields: 0, rows: 1 });
     expect(turns[0].steps[1].narrowed).toBeNull();
+  });
+});
+
+describe("失败的类别", () => {
+  it("流里与历史里都按后端给的类别记下（页面写「对象不存在」等）", () => {
+    const live = liveTurn("q", "t", [
+      { type: "tool_call", round: 1, callId: "c1", tool: "query_cluster" },
+      { type: "tool_result", round: 1, callId: "c1", content: "x", isError: true, errorKind: "not_found" },
+    ]);
+    expect(live.steps[0].failureKind).toBe("not_found");
+    const history = turnsOf([
+      { id: 1, conversationId: 1, role: "user", content: "q", createdAt: "t" },
+      { id: 2, conversationId: 1, role: "assistant", content: "", toolCalls: [{ id: "c1", name: "query_cluster", params: "{}", target: "" }], createdAt: "t" },
+      { id: 3, conversationId: 1, role: "tool", content: "", toolResult: { callId: "c1", name: "query_cluster", content: "x", isError: true, errorKind: "not_found" }, createdAt: "t" },
+    ] as never);
+    expect(history[0].steps[0].failureKind).toBe("not_found");
   });
 });

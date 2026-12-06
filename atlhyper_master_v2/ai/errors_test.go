@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/database"
 )
@@ -53,5 +55,25 @@ func TestErrorCode(t *testing.T) {
 		if got := ErrorCode(c.err); got != c.want {
 			t.Errorf("ErrorCode(%v) = %q, want %q", c.err, got, c.want)
 		}
+	}
+}
+
+// 额度用完：错误码不变，错误分段另带是哪个用途、哪个周期、什么时候恢复
+func TestBudgetExhaustedChunk(t *testing.T) {
+	resets := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	err := fmt.Errorf("角色 chat: %w", &BudgetExhaustedError{Exhaustion: budget.Exhaustion{Role: "chat", Period: budget.PeriodDaily, ResetsAt: resets}})
+	if !errors.Is(err, ErrBudgetExhausted) || ErrorCode(err) != CodeBudgetExhausted {
+		t.Fatalf("仍认作额度用完：%v %s", err, ErrorCode(err))
+	}
+	ch := make(chan *ChatChunk, 1)
+	sendErrorFor(ch, configErrorCode(err), err)
+	got := <-ch
+	if got.Code != CodeBudgetExhausted || got.Budget == nil || got.Budget.Role != "chat" || got.Budget.Period != budget.PeriodDaily || !got.Budget.ResetsAt.Equal(resets) {
+		t.Errorf("错误分段：%+v", got)
+	}
+	ch2 := make(chan *ChatChunk, 1)
+	sendErrorFor(ch2, CodeConfig, errors.New("别的"))
+	if other := <-ch2; other.Budget != nil {
+		t.Errorf("别的失败不带额度：%+v", other)
 	}
 }

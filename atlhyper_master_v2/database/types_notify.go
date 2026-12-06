@@ -106,6 +106,15 @@ type NotifyDeliveryResult struct {
 	ErrorKind     string
 	NextAttemptAt *time.Time
 	UpdatedAt     time.Time
+	// Message 这一次发出去的消息；nil = 没渲染出消息（接收人已删、告警已不在等），已存的消息不动
+	Message *NotifyDeliveryMessage
+}
+
+// NotifyDeliveryMessage 发出去的消息（与发给接收人的完全相同）；没存过的记录为空串
+type NotifyDeliveryMessage struct {
+	Subject string
+	Body    string
+	Format  string // text / markdown / html（channel.Message.Format）
 }
 
 // NotifyDeliveryQueryOpts 送达记录的查询条件

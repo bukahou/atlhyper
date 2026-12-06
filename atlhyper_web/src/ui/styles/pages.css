@@ -35,6 +35,7 @@
 .kpi .spark{position:absolute;left:0;right:0;bottom:0;height:52px}
 .ing-ft{display:flex;justify-content:space-between;padding:10px 16px 12px;border-top:1px solid var(--line);font:400 11px var(--f-mono);color:var(--fg3)}
 .node-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:4px 16px 16px}
+.node-grid.two-col{grid-template-columns:repeat(2,minmax(0,1fr))}
 .node{display:block;border:1px solid var(--line);border-radius:10px;padding:10px 11px 9px;background:var(--bg);min-width:0}
 .node:hover{border-color:var(--line2)}
 .node.warn{border-color:rgba(245,165,36,.45)}

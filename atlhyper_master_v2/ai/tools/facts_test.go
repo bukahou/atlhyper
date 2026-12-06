@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -183,5 +184,31 @@ func TestQueryRoutingUsesSnapshotRules(t *testing.T) {
 	got = askTool(t, f, "query_routing", `{"namespace":"shop","name":"gateway"}`, allowAll)
 	if pathOf(got, "tracedName") != "gateway" {
 		t.Errorf("服务的对应：%v", got)
+	}
+}
+
+// 自定告警条件的名字与阈值：没有通知设置权限的调用人（对话里的 1 级、MCP 的低档账号）拿不到，与事件接口同一条规则
+func TestIncidentToolsHideConditionSpecifics(t *testing.T) {
+	const name, threshold = "示例条件名", "4 次 > 3 次"
+	f := newQuestionFixture()
+	f.incidents[0].Source, f.incidents[0].ConditionID, f.incidents[0].ConditionName = "condition", "cond-1", name
+	f.incidentDetail = &aiops.IncidentDetail{Incident: *f.incidents[0],
+		Evidence:     []aiops.IncidentEvidence{{Signal: aiops.SignalAlertCondition, Reason: "error_group.count_15m", Detail: "告警条件「" + name + "」：" + threshold}},
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemConditionMatched, Condition: name}}}
+	noNotify := func(p string) bool { return p != aiops.ConditionSpecificsPermission }
+	for _, c := range []struct{ tool, params string }{
+		{"get_recent_incidents", `{}`},
+		{"get_incident", `{"incident_id":"inc-0000000000000001"}`},
+	} {
+		raw, _ := json.Marshal(askTool(t, f, c.tool, c.params, noNotify))
+		if strings.Contains(string(raw), name) || strings.Contains(string(raw), threshold) {
+			t.Errorf("%s 没有通知设置权限时不应带条件名与阈值：%s", c.tool, raw)
+		}
+		if !strings.Contains(string(raw), `"conditionHidden":true`) {
+			t.Errorf("%s 要说明条件名被隐去：%s", c.tool, raw)
+		}
+		if full, _ := json.Marshal(askTool(t, f, c.tool, c.params, allowAll)); !strings.Contains(string(full), name) {
+			t.Errorf("%s 有权限时带条件名：%s", c.tool, full)
+		}
 	}
 }

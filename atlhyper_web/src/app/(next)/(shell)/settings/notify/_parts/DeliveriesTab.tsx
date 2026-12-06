@@ -15,6 +15,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import type { Mode } from "./mode";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
+import { DeliveryMessage } from "./DeliveryMessage";
 
 const PAGE = 20;
 
@@ -41,7 +42,7 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
       <QueryBlock query={page} isEmpty={(d) => d.items.length === 0} empty={n.empty}>
         {(d) => (
           <>
-            <List items={d.items} />
+            <List items={d.items} withMessage />
             {d.total > PAGE && (
               <div className="row" style={{ padding: "10px 16px 14px" }}>
                 <Btn small onClick={() => setOffset(Math.max(0, offset - PAGE))} disabled={offset === 0}>{u.prev}</Btn>
@@ -56,7 +57,7 @@ export function DeliveriesTab({ mode }: { mode: Mode }) {
   );
 }
 
-function List({ items }: { items: NotifyDelivery[] }) {
+function List({ items, withMessage = false }: { items: NotifyDelivery[]; withMessage?: boolean }) {
   const { t } = useI18n();
   const titleOf = useDeliveryTitle();
   const n = t.notifications;
@@ -81,6 +82,7 @@ function List({ items }: { items: NotifyDelivery[] }) {
                   <code>{d.lastError}</code>
                 </details>
               )}
+              {withMessage && d.receiverId !== 0 && <DeliveryMessage id={d.id} />}
             </span>
           </div>
         );
