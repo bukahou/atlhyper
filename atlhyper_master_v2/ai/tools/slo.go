@@ -30,7 +30,10 @@ func sloDescription() string {
 	return "查询对外入口（域名）的 SLO，与 SLO 页同一份：" + strings.Join(parts, "；") + "。" +
 		"达标与否与错误预算按每个入口自己的目标窗口算（「本周还剩多少预算」就看它）；结果的 summary 是全部入口的汇总（达标几个、预算最紧的入口、P95 最慢的入口）。" +
 		"给了 window 时另带这段时间的读数（inViewWindow），只作走势参考，不改变达标与预算。" +
-		"给了域名时另带这个域名的状态码分布与 5xx 按后端拆开各占多少。服务之间的调用质量用 query_traces 或 query_service。"
+		"给了域名时另带这个域名的状态码分布与 5xx 按后端拆开各占多少，以及 errorsOverTime（5xx 按时间的分布：每格的 5xx 与 4xx 个数，只列有 4xx / 5xx 的格；" +
+		"peaks 是 5xx 最多的几格与各占多少；target.bad 是目标窗口的坏请求数；backends 写明背后各服务有没有链路数据）：" +
+		"没给 window 时按这个入口的目标窗口分格（问「预算是哪段时间烧掉的」就看它），给了 window 时按那段时间；" +
+		"4xx 是调用方的问题，不算进错误预算。服务之间的调用质量用 query_traces 或 query_service。"
 }
 
 // sloReading 一组读数（延迟写明毫秒）
@@ -84,6 +87,8 @@ type sloDomain struct {
 	Backends              []sloBackend `json:"backends"`
 	ViewWindow            string       `json:"viewWindow,omitempty"`
 	InViewWindow          *sloReading  `json:"inViewWindow,omitempty"`
+	// ErrorsOverTime 给了域名时：5xx 按时间的分布（格只列有 4xx / 5xx 的）
+	ErrorsOverTime *model.SLODomainErrorsResponse `json:"errorsOverTime,omitempty"`
 }
 
 func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (string, error) {
@@ -104,7 +109,13 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 		if p.Domain != "" && !sloDomainMatches(src, p.Domain) {
 			continue
 		}
-		domains = append(domains, sloDomainOf(src, p.Window))
+		dom := sloDomainOf(src, p.Window)
+		if p.Domain != "" {
+			if dom.ErrorsOverTime, err = domainErrorsOverTime(ctx, d, clusterID, src.Domain, orDefaultString(p.Window, dom.TargetWindow)); err != nil {
+				return "", err
+			}
+		}
+		domains = append(domains, dom)
 		if len(domains) == maxSLOServices {
 			break
 		}
@@ -116,6 +127,28 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 		}
 	}
 	return marshal(out)
+}
+
+// domainErrorsOverTime 一个入口的 5xx 按时间的分布（页面同一个函数）；目标窗口没有对应的一档时按默认窗口。格只留有 4xx / 5xx 的，结果短一些
+func domainErrorsOverTime(ctx context.Context, d Deps, clusterID, host, window string) (*model.SLODomainErrorsResponse, error) {
+	if slomodel.CheckWindow(window) != nil {
+		window = slomodel.DefaultWindow
+	}
+	got, err := d.SLOView.GetSLODomainErrors(ctx, clusterID, host, window)
+	if err != nil {
+		return nil, fmt.Errorf("读 %s 的 5xx 分布失败: %w", host, err)
+	}
+	if got == nil {
+		return nil, nil
+	}
+	out := *got
+	out.Buckets = make([]model.SLOErrorBucket, 0, len(got.Buckets))
+	for _, b := range got.Buckets {
+		if b.Errors5xx > 0 || b.Errors4xx > 0 {
+			out.Buckets = append(out.Buckets, b)
+		}
+	}
+	return &out, nil
 }
 
 func sloDomainMatches(d *model.DomainSLOResponseV2, want string) bool {

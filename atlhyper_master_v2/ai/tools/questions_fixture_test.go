@@ -16,6 +16,8 @@ import (
 // questionFixture 推荐问题回归测试的夹具：页面接口返回的那一份（工具读同一个函数）
 type questionFixture struct {
 	slo            *model.SLODomainsResponseV2
+	sloErrors      *model.SLODomainErrorsResponse
+	sloErrorsAsked []string // 问过的「域名 窗口」
 	service        *model.ServiceDetailView
 	incidents      []*aiops.Incident
 	investigations map[string]*model.IncidentInvestigation
@@ -158,6 +160,13 @@ type fixturePages struct{ f *questionFixture }
 
 func (p fixturePages) GetSLODomains(context.Context, string, string) (*model.SLODomainsResponseV2, error) {
 	return p.f.slo, nil
+}
+func (p fixturePages) GetSLODomainErrors(_ context.Context, _, host, window string) (*model.SLODomainErrorsResponse, error) {
+	p.f.sloErrorsAsked = append(p.f.sloErrorsAsked, host+" "+window)
+	if p.f.sloErrors == nil {
+		return &model.SLODomainErrorsResponse{Host: host, Window: window, Buckets: []model.SLOErrorBucket{}, Peaks: []model.SLOErrorBucket{}, Backends: []model.SLOErrorBackend{}}, nil
+	}
+	return p.f.sloErrors, nil
 }
 func (p fixturePages) Forecasts(context.Context, string) (*model.CapacityForecastList, error) {
 	return p.f.capacity, nil
