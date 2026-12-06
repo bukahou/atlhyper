@@ -3392,6 +3392,13 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+            /** @description 对象只记了编号的告警条件、事件：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体）。 查不到（条件已删、事件已清理）或别的对象没有这一项 */
+            targetName?: {
+                /** @description 告警条件的名字，或事件主体的「命名空间/名字」（集群级对象只有名字） */
+                name: string;
+                /** @description 事件主体的类型（deployment / node 等）；告警条件为空串 */
+                subjectType: string;
+            };
         };
         GitHubConnection: {
             /** @description 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */

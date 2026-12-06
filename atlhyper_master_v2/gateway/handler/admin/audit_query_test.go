@@ -13,6 +13,8 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
 )
 
@@ -133,5 +135,45 @@ func TestAuditListNamesOperationAndTool(t *testing.T) {
 	}
 	if strings.Count(body, `"operation"`) != 2 || strings.Count(body, `"tool"`) != 1 {
 		t.Errorf("别的记录不带：%s", body)
+	}
+}
+
+func (s auditQueryStub) AuditTargetNames(_ context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName {
+	out := map[database.AuditTarget]model.AuditTargetName{}
+	for _, t := range targets {
+		switch {
+		case t.Kind == "alert_condition" && t.Name == "cond-1" && withConditionNames:
+			out[t] = model.AuditTargetName{Name: "支付慢"}
+		case t.Kind == "incident_owner" && t.Name == "inc-1":
+			out[t] = model.AuditTargetName{Name: "shop/api", SubjectType: "deployment"}
+		}
+	}
+	return out
+}
+
+// 「对象」一栏：告警条件补上条件名（有通知设置的权限时；没有只给编号），事件补上主体；查不到的不补
+func TestAuditListNamesTargets(t *testing.T) {
+	logs := []*database.AuditLog{
+		{ID: 1, Action: "update", Resource: "alert_condition", Method: "PUT", Path: "/api/v2/notify/conditions/cond-1", Target: &database.AuditTarget{Kind: "alert_condition", Name: "cond-1"}},
+		{ID: 2, Action: "update", Resource: "incident_owner", Method: "POST", Path: "/api/v2/aiops/incidents/inc-1/claim", Target: &database.AuditTarget{Kind: "incident_owner", Name: "inc-1"}},
+		{ID: 3, Action: "update", Resource: "incident_owner", Method: "POST", Path: "/api/v2/aiops/incidents/inc-gone/claim", Target: &database.AuditTarget{Kind: "incident_owner", Name: "inc-gone"}},
+	}
+	list := func(level int) string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/audit/logs", nil)
+		NewAuditHandler(auditQueryStub{logs: logs}, 0).List(rec, req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: level})))
+		return rec.Body.String()
+	}
+	body := list(middleware.RoleOperator)
+	for _, want := range []string{`"targetName":{"name":"支付慢","subjectType":""}`, `"targetName":{"name":"shop/api","subjectType":"deployment"}`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("应有 %s：%s", want, body)
+		}
+	}
+	if strings.Count(body, `"targetName"`) != 2 {
+		t.Errorf("查不到的不补：%s", body)
+	}
+	if body := list(middleware.RoleViewer); strings.Contains(body, "支付慢") || !strings.Contains(body, "shop/api") {
+		t.Errorf("没有通知设置的权限：条件名不给，事件的主体照给：%s", body)
 	}
 }

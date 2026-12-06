@@ -14,6 +14,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/service"
 	"AtlHyper/common/truncate"
@@ -57,6 +58,8 @@ type AuditLogResponse struct {
 	Tool string `json:"tool,omitempty"`
 	// Target 这次操作的对象；记不出来（或改版前的记录）为 null
 	Target *database.AuditTarget `json:"target"`
+	// TargetName 对象只记了编号的告警条件、事件：给人看的名字（条件名要有通知设置的权限）；查不到或别的对象不出现
+	TargetName *model.AuditTargetName `json:"targetName,omitempty"`
 }
 
 // List 获取审计日志列表
@@ -90,9 +93,24 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 		total = int64(len(logs))
 	}
 
+	// 只记了编号的条件与事件补上名字（条件名与通知设置同一个权限）
+	targets := make([]database.AuditTarget, 0, len(logs))
+	for _, log := range logs {
+		if log.Target != nil {
+			targets = append(targets, *log.Target)
+		}
+	}
+	names := h.svc.AuditTargetNames(ctx, targets, handler.CanSeeConditionSpecifics(r))
+
 	// 转换响应
 	responses := make([]AuditLogResponse, 0, len(logs)) // 没有记录时返回空数组，不是 null
 	for _, log := range logs {
+		var targetName *model.AuditTargetName
+		if log.Target != nil {
+			if n, ok := names[*log.Target]; ok {
+				targetName = &n
+			}
+		}
 		responses = append(responses, AuditLogResponse{
 			ID:             log.ID,
 			Timestamp:      log.Timestamp.Format(time.RFC3339),
@@ -115,6 +133,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 			Operation:      opsOperationOf(log.Path),
 			Tool:           toolOf(log.Path),
 			Target:         log.Target,
+			TargetName:     targetName,
 		})
 	}
 

@@ -85,6 +85,8 @@ type QuerySLO interface {
 // QueryAIOps AIOps 查询与 AI 增强
 type QueryAIOps interface {
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
+	// AuditTargetNames 审计「对象」一栏只记了编号的告警条件与事件 → 条件名（withConditionNames 为假时不给）与事件主体；查不到的不在结果里
+	AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)
