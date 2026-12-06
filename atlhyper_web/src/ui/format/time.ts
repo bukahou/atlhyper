@@ -62,6 +62,14 @@ export function clockText(t: number, withDate: boolean): string {
   return withDate ? `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${hm}` : hm;
 }
 
+/** 一段时间写成「12-04 03:00–09:00」：同一天日期只写一次，跨天时两头都带日期；写错的为空串 */
+export function rangeText(fromIso: string, toIso: string): string {
+  const a = Date.parse(fromIso);
+  const b = Date.parse(toIso);
+  if (Number.isNaN(a) || Number.isNaN(b)) return "";
+  return crossesDays(a, b) ? `${clockText(a, true)} – ${clockText(b, true)}` : `${clockText(a, true)}–${clockText(b, false)}`;
+}
+
 /** 一串时刻（毫秒）的首尾跨不跨天；空数组为 false */
 export function seriesCrossesDays(times: number[]): boolean {
   const ok = times.filter((t) => !Number.isNaN(t));

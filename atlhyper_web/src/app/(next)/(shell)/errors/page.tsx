@@ -2,7 +2,8 @@
 
 /**
  * 错误（/errors）：同一种错误合成一条。状态标签筛选（后端筛）、结论、四个数、每个时段的次数（新出现 / 又出现单独一种颜色）、全部错误。
- * 访客也能看（apm.summary.read）；错误信息原文要 traces.read，没有时后端置空。地址里的 ?service= 只看一个服务。
+ * 访客也能看（apm.summary.read）；错误信息原文要 traces.read，没有时后端置空。地址里的 ?service= 只看一个服务，
+ * ?from=&to= 只看那一段（不跟顶栏，见 usePageRange），?class= 先选服务端的 / 调用方的。
  */
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -16,7 +17,9 @@ import { InsightLine } from "@/ui/insight/InsightLine";
 import { ERROR_CLASSES, ERROR_STATES } from "@/ui/errors/format";
 import { fill } from "@/ui/format/template";
 import { grouped } from "@/ui/format/number";
-import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
+import { uiRangeParams } from "@/ui/hooks/useUiRange";
+import { usePageRange } from "@/ui/hooks/usePageRange";
+import { FixedRangeBar } from "@/ui/shell/FixedRangeBar";
 import { Btn, Chip } from "@/ui/primitives/basic";
 import { Icon } from "@/ui/primitives/icons";
 import { PageHeader, Stat } from "@/ui/primitives/layout";
@@ -32,10 +35,12 @@ export default function ErrorsPage() {
   useCrumbs([{ label: s.crumb }]);
   const router = useRouter();
   const { clusterId } = useCurrentCluster();
-  const [range] = useUiRange();
-  const service = useSearchParams().get("service") ?? "";
+  const { range, fixed } = usePageRange(t.ui.time.fixedRangeLock);
+  const sp = useSearchParams();
+  const service = sp.get("service") ?? "";
   const [state, setState] = useState<ErrorGroupState | "">("");
-  const [cls, setCls] = useState<ErrorGroupClass | "">("");
+  const [cls, setCls] = useState<ErrorGroupClass | "">(() => ERROR_CLASSES.find((c) => c === sp.get("class")) ?? "");
+  const keepRange = fixed ? { from: fixed.from, to: fixed.to } : {};
   const list = useQuery(
     errorListQuery(clusterId, uiRangeParams(range), { ...(state ? { state } : {}), ...(service ? { service } : {}), ...(cls ? { class: cls } : {}) }),
   );
@@ -64,7 +69,7 @@ export default function ErrorsPage() {
                 {s.classes[c]} <b>{byClass ? byClass[c].kinds : "—"}</b>
               </Chip>
             ))}
-            <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined))} aria-label={s.service}>
+            <select className="input sel" value={service} onChange={(e) => router.push(paths.errors(e.target.value || undefined, keepRange))} aria-label={s.service}>
               <option value="">{s.allServices}</option>
               {/* 当前筛的服务这段时间可能没出错，也留在下拉里 */}
               {[...(list.data?.services ?? []), ...(service && !list.data?.services.some((x) => x.name === service) ? [{ name: service, count: 0 }] : [])].map((x) => (
@@ -76,6 +81,7 @@ export default function ErrorsPage() {
           </div>
         }
       />
+      {fixed && <FixedRangeBar from={fixed.from} to={fixed.to} backHref={paths.errors(service || undefined)} />}
       <InsightLine query={insight} />
       <QueryBlock signal="traces" query={list} requireCluster>
         {(l) => <ErrorsBody list={l} filtered={state !== "" || cls !== ""} onShowClient={cls === "client" ? undefined : () => setCls("client")} />}

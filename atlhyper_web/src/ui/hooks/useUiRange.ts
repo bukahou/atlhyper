@@ -41,6 +41,14 @@ export function parseUiRange(raw: string, now: number = Date.now()): UiRange {
   return { kind: "preset", preset: (UI_RANGE_PRESETS as string[]).includes(raw) ? (raw as UiRangePreset) : "1h" };
 }
 
+/** 地址里带的一段时间（起止都是合法时刻、起早于止）→ 自定义范围；不成立时为 null */
+export function fixedRangeOf(from: string, to: string): Extract<UiRange, { kind: "custom" }> | null {
+  const a = Date.parse(from);
+  const b = Date.parse(to);
+  if (!from || !to || Number.isNaN(a) || Number.isNaN(b) || a >= b) return null;
+  return { kind: "custom", from, to };
+}
+
 export function useUiRange(): [UiRange, (raw: string) => void] {
   const raw = useSyncExternalStore(uiRangeStore.subscribe, uiRangeStore.getSnapshot, uiRangeStore.getServerSnapshot);
   return [parseUiRange(raw), uiRangeStore.set];

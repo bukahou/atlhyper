@@ -66,6 +66,9 @@ export const uiJa: UiTranslations = {
   time: {
     ago: { justNow: "たった今", seconds: "{n} 秒前", minutes: "{n} 分前", hours: "{n} 時間前", days: "{n} 日前" },
     span: { minutes: "{n} 分", hours: "{n} 時間", days: "{n} 日" },
+    fixedRange: "このページは {range} を表示しています（移動元から引き継いだ期間で、上部バーの期間には従いません）",
+    fixedRangeBack: "上部バーの期間に戻す",
+    fixedRangeLock: "このページは移動元から引き継いだ期間で表示しています。「上部バーの期間に戻す」を押すと上部バーの期間が使われます",
   },
   levels: {
     guest: "ゲスト",

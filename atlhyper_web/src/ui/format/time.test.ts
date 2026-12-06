@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, clockText, crossesDays, shortDateTime, spanText, windowText } from "./time";
+import { ago, clockText, crossesDays, rangeText, shortDateTime, spanText, windowText } from "./time";
 
 const text = { justNow: "刚刚", seconds: "{n} 秒前", minutes: "{n} 分钟前", hours: "{n} 小时前", days: "{n} 天前" };
 const now = new Date("2026-11-30T05:32:00Z");
@@ -58,5 +58,15 @@ describe("跨天的时间轴带日期", () => {
   it("刻度：跨天写月-日 时:分，否则只写时:分", () => {
     expect(clockText(at(13, 45), false)).toBe("13:45");
     expect(clockText(at(13, 45), true)).toBe("12-03 13:45");
+  });
+});
+
+describe("一段时间的起止", () => {
+  const local = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo - 1, d, h, mi).toISOString();
+  it("同一天：日期只写一次", () => {
+    expect(rangeText(local(2026, 12, 4, 3), local(2026, 12, 4, 9))).toBe("12-04 03:00–09:00");
+  });
+  it("跨天：两头都带日期", () => {
+    expect(rangeText(local(2026, 12, 3, 21), local(2026, 12, 4, 3))).toBe("12-03 21:00 – 12-04 03:00");
   });
 });
