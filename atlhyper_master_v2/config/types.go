@@ -53,6 +53,8 @@ type DatabaseConfig struct {
 	AIReportRetention       time.Duration `env:"MASTER_AI_REPORT_RETENTION" envDefault:"4320h"`       // 180 天
 	// AIToolResultRetention AI 读到的内容档原文（对话里的工具结果、调查步骤的结果摘要）留多久：到期只清内容、行保留
 	AIToolResultRetention time.Duration `env:"MASTER_AI_TOOL_RESULT_RETENTION" envDefault:"720h"` // 30 天
+	// AIConversationRetention AI 对话留多久：从最后一次提问算（还在用的不删），到期连同消息一起删
+	AIConversationRetention time.Duration `env:"MASTER_AI_CONVERSATION_RETENTION" envDefault:"4320h"` // 180 天
 }
 
 // EventConfig Event 持久化配置
