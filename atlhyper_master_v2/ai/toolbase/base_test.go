@@ -348,3 +348,31 @@ func defNames(defs []llm.ToolDefinition) string {
 	}
 	return strings.Join(names, ",")
 }
+
+// 分析通道里没写对象的调用（如按链路编号查日志）：审计的对象记成分析的那起事件；写了对象的照记它自己的
+func TestInvokeAuditTargetFallsBackToSessionSubject(t *testing.T) {
+	audit, seen := &memAudit{}, []*toolkit.Invocation{}
+	b := newBase(t, audit, &seen)
+	analysis := Caller{Actor: SystemActor(2), Channel: ChannelAnalysis, Allow: allowAll, Via: ViaIncident("inc-1"),
+		About: &toolkit.Ref{Kind: toolkit.RefIncident, Name: "inc-1"}}
+	for _, params := range []string{`{"action":"content"}`, `{"action":"content","name":"web-1"}`} {
+		if _, err := b.Invoke(context.Background(), analysis, Call{ClusterID: "c1", Name: "read", Params: params}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(audit.rows) != 2 {
+		t.Fatalf("审计 %d 行", len(audit.rows))
+	}
+	if got := audit.rows[0].Target; got == nil || got.Kind != toolkit.RefIncident || got.Name != "inc-1" {
+		t.Errorf("没写对象：记成分析的事件：%+v", got)
+	}
+	if got := audit.rows[1].Target; got == nil || got.Kind != toolkit.RefPod || got.Name != "web-1" {
+		t.Errorf("写了对象：记它自己的：%+v", got)
+	}
+	if _, err := b.Invoke(context.Background(), chatAlice, Call{ClusterID: "c1", Name: "read", Params: `{"action":"content"}`}); err != nil {
+		t.Fatal(err)
+	}
+	if got := audit.rows[2].Target; got != nil {
+		t.Errorf("对话没有会话对象：照旧不记：%+v", got)
+	}
+}
