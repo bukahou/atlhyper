@@ -334,6 +334,9 @@ type ErrorGroupBrief struct {
 	Type        string
 	Operation   string
 	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
+	Peer        string
+	Method      string
+	StatusCode  int // 最近一次记到的最常见的 HTTP 状态码；没有为 0
 	// Regrouped 按旧分法记下的、分法变了以后没再出现（现在的分法不会再算出这个指纹，或还没再出现过）
 	Regrouped bool
 }

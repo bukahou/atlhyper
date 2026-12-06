@@ -24,6 +24,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { LockedAction } from "@/ui/states/Locked";
 import { targetText, valueText, whatText } from "./condition-text";
 import { toConditionInput } from "./condition-input";
+import { ConditionErrorTarget } from "./ConditionErrorTarget";
 import { DetectorsCard } from "./DetectorsCard";
 import type { Mode } from "./mode";
 
@@ -58,7 +59,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
   const now = (cond: AlertCondition) => {
     if (!cond.enabled) return <span className="mut2">{c.off}</span>;
     const cur = cond.current;
-    if (!cur) return <span className={cond.targetRegrouped ? "t-warn" : "mut2"}>{cond.targetRegrouped ? c.regrouped : c.noData}</span>;
+    if (!cur) return <span className={cond.targetError?.regrouped ? "t-warn" : "mut2"}>{cond.targetError?.regrouped ? c.regrouped : c.noData}</span>;
     const text = valueText(cur.value, cur.unit, c);
     const of = cur.matched > 1 ? ` · ${fill(cond.op === "lt" ? c.lowestOf : c.worstOf, { n: cur.matched })}` : "";
     return (
@@ -102,20 +103,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
                     {cond.incidentId && <Link className="sm" href={paths.incident(cond.incidentId)}>{c.openIncident}</Link>}
                   </span>
                 ),
-                target:
-                  cond.target.kind === "error_group" ? (
-                    <span className="stack">
-                      <Link href={paths.error(cond.target.name)}>{targetText(cond.target, c)}</Link>
-                      {cond.targetRegrouped && (
-                        <>
-                          <small className="t-warn">{c.regrouped}</small>
-                          <Link className="sm" href={paths.errors(cond.targetRegrouped.service)}>{fill(c.regroupedHint, { service: cond.targetRegrouped.service })}</Link>
-                        </>
-                      )}
-                    </span>
-                  ) : (
-                    targetText(cond.target, c)
-                  ),
+                target: cond.target.kind === "error_group" ? <ConditionErrorTarget cond={cond} /> : targetText(cond.target, c),
                 what: whatText(cond, c, duration),
                 sev: <Tag tone={SEVERITY_TONE[cond.severity] ?? ""}>{sev[cond.severity] ?? cond.severity}</Tag>,
                 now: now(cond),

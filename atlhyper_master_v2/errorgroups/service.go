@@ -561,7 +561,7 @@ func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string)
 		return nil, false, nil
 	}
 	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
-		Operation: g.Operation, Call: g.Peer != "", Regrouped: Regrouped(g)}, true, nil
+		Operation: g.Operation, Call: g.Peer != "", Peer: g.Peer, Method: g.Method, StatusCode: g.StatusCode, Regrouped: Regrouped(g)}, true, nil
 }
 
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）

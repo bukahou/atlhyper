@@ -74,11 +74,11 @@ func TestConditionTarget_Regrouped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.TargetRegrouped == nil || c.TargetRegrouped.Service != "checkout" || c.TargetRegrouped.Namespace != "shop" {
-		t.Errorf("停用的条件也标出盯的指纹已按旧分法：%+v", c.TargetRegrouped)
+	if c.TargetError == nil || !c.TargetError.Regrouped || c.TargetError.Service != "checkout" || c.TargetError.Namespace != "shop" {
+		t.Errorf("停用的条件也标出盯的指纹已按旧分法：%+v", c.TargetError)
 	}
 	list, err := h.svc.List(ctx, "c1")
-	if err != nil || len(list.Conditions) != 1 || list.Conditions[0].TargetRegrouped == nil {
+	if err != nil || len(list.Conditions) != 1 || list.Conditions[0].TargetError == nil || !list.Conditions[0].TargetError.Regrouped {
 		t.Fatalf("列表里标出：%+v %v", list, err)
 	}
 	v, err := h.svc.DescribeTarget(ctx, c.ID)
@@ -87,7 +87,29 @@ func TestConditionTarget_Regrouped(t *testing.T) {
 	}
 
 	h.svc.SetErrorBriefs(fakeBriefs{fpTimeout: {Fingerprint: fpTimeout, Service: "checkout", Namespace: "shop", Operation: "POST /api/pay"}})
-	if c, _ := h.svc.Create(ctx, errorInput("error_group.count_5m", 3), "alice"); c.TargetRegrouped != nil {
-		t.Errorf("现在的分法不标：%+v", c.TargetRegrouped)
+	if c, _ := h.svc.Create(ctx, errorInput("error_group.count_5m", 3), "alice"); c.TargetError == nil || c.TargetError.Regrouped {
+		t.Errorf("现在的分法不标：%+v", c.TargetError)
+	}
+}
+
+// 条件列表里错误类条件的「看谁」：写出服务、操作、被调方、状态码与类型（内容完整；给谁看在 handler 按 traces.read 裁）
+func TestConditionList_TargetErrorNamesTheKind(t *testing.T) {
+	h := newHarness(t)
+	h.svc.SetErrorBriefs(fakeBriefs{fpTimeout: {Fingerprint: fpTimeout, Service: "checkout", Namespace: "shop", Type: "", Operation: "GET /v1/items/{id}",
+		Call: true, Peer: "inventory.example.com", Method: "GET", StatusCode: 503}})
+	ctx := context.Background()
+	if _, err := h.svc.Create(ctx, errorInput("error_group.count_5m", 3), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	list, err := h.svc.List(ctx, "c1")
+	if err != nil || len(list.Conditions) != 1 {
+		t.Fatalf("列表：%+v %v", list, err)
+	}
+	g := list.Conditions[0].TargetError
+	if g == nil || g.Service != "checkout" || g.Operation != "GET /v1/items/{id}" || !g.Call || g.Peer != "inventory.example.com" || g.Method != "GET" || g.StatusCode != 503 || g.Fingerprint != fpTimeout {
+		t.Errorf("看谁：%+v", g)
+	}
+	if hidden := g.ForReader(false); hidden.Operation != "" || !hidden.OperationHidden || hidden.Peer != "" || !hidden.PeerHidden || hidden.Method != "GET" || hidden.StatusCode != 503 {
+		t.Errorf("没有 traces.read：被调的路径与对端隐去，方法与状态码留下：%+v", hidden)
 	}
 }

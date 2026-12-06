@@ -4214,6 +4214,13 @@ export interface components {
             /** @description 出错的是调用别人的那一段 */
             call: boolean;
             operationHidden: boolean;
+            /** @description 出错那一段的 HTTP 方法；没有为空串 */
+            method: string;
+            /** @description 调的是谁；不是调用、或没有 traces.read 时为空串 */
+            peer: string;
+            peerHidden: boolean;
+            /** @description 最近一次记到的最常见的 HTTP 状态码；没有为 0 */
+            statusCode: number;
             /** @description 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到） */
             regrouped: boolean;
         };
@@ -6546,11 +6553,8 @@ export interface components {
             } | null;
             /** @description 这条条件开立、还没关闭的事件；没有为空串 */
             incidentId: string;
-            /** @description 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null */
-            targetRegrouped: {
-                service: string;
-                namespace: string;
-            } | null;
+            /** @description 盯的是一种错误时库里记着的那一种（服务、操作、被调方、状态码、类型；regrouped = 按旧分法记的，读不到，要改盯它现在的种类）；不是错误条件、或库里已没有这一种时为 null */
+            targetError: components["schemas"]["ConditionTargetError"] | null;
             /** @description 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null */
             overlap: {
                 /** @enum {string} */

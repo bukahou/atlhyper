@@ -159,6 +159,7 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, sc
 		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
 			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace,
 			ErrorType: g.ErrorType, Operation: g.Operation, Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: scheme,
+			StatusCode: g.StatusCode, Method: g.Method,
 		}); err != nil {
 			return fmt.Errorf("合入错误种类: %w", err)
 		}

@@ -228,6 +228,8 @@ export const uiZh = {
       off: "没启用",
       regrouped: "读不到这种错误（分法变了）",
       regroupedHint: "改盯 {service} 现在的种类",
+      errorService: "服务 {service}",
+      errorFingerprint: "指纹 {fingerprint}",
       worstOf: "{n} 个里最高",
       lowestOf: "{n} 个里最低",
       openIncident: "看事件",

@@ -31,6 +31,18 @@ func TestErrorGroupRepo(t *testing.T) {
 	if !got.FirstSeen.Equal(t0) || !got.LastSeen.Equal(t0.Add(20*time.Minute)) || got.Namespace != "shop2" || got.ErrorType != "" {
 		t.Errorf("合入后：%+v", got)
 	}
+	// 状态码与方法：这一段有的就记这一段的，没有的保留上一次的
+	coded := later
+	coded.StatusCode, coded.Method = 502, "GET"
+	if err := r.UpsertGroup(ctx, &coded); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.UpsertGroup(ctx, &later); err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _ := r.GetGroup(ctx, "c1", "fp1"); got.StatusCode != 502 || got.Method != "GET" {
+		t.Errorf("没有状态码的一段不抹掉上一次的：%+v", got)
+	}
 	if _, found, err := r.GetGroup(ctx, "c1", "nope"); found || err != nil {
 		t.Errorf("没有这一种：found=%v err=%v", found, err)
 	}

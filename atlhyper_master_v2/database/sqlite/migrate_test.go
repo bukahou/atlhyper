@@ -981,3 +981,26 @@ func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
 		t.Errorf("不该再有空的来源：%s 条", n)
 	}
 }
+
+// 第 51 版：错误种类记下状态码与方法；已有的行为 0 / 空串
+func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 50); err != nil {
+		t.Fatalf("迁到第 50 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO error_groups (cluster_id, fingerprint, service, namespace, error_type, operation, first_seen, last_seen)
+		VALUES ('c1', '0123456789abcdef', 'gateway', 'shop', '', 'HTTP POST', '2026-12-01T00:00:00Z', '2026-12-01T00:01:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT status_code || '|' || method FROM error_groups WHERE fingerprint = '0123456789abcdef'`); got != "0|" {
+		t.Errorf("旧行的状态码与方法应为 0 与空串：%q", got)
+	}
+}
