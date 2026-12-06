@@ -173,7 +173,7 @@ export const jaNotifications: NotificationsTranslations = {
     createTitle: "ルーティングルールを追加",
     editTitle: "ルーティングルールを編集",
     orderHint:
-      "アラートは上から順に照合され、有効かつ条件をすべて満たす最初のルールが適用されます。どれにも一致しない場合は通知ポリシーのデフォルト受信者に送信されます。",
+      "送る通知はルールと上から順に照合され、有効かつ条件をすべて満たす最初のルールが適用されます。どれにも一致しない場合は通知ポリシーのデフォルト受信者に送信されます。",
     position: "順序",
     name: "名前",
     enabled: "有効",
@@ -265,14 +265,14 @@ export const jaNotifications: NotificationsTranslations = {
   policy: {
     incidentSection: "インシデント通知",
     timingSection: "グループ化と再通知",
-    legacySection: "従来の K8s イベントアラート",
-    incidentAlertsEnabled: "インシデントアラート",
+    legacySection: "K8s イベントごとの通知（従来）",
+    incidentAlertsEnabled: "インシデントの通知を送る",
     incidentAlertsEnabledHint:
-      "AIOps インシデントのエスカレーション・再発・復旧時に通知します。無効にするとインシデントからアラートは生成されません。Agent オフラインアラートは影響を受けません。",
+      "AIOps インシデントのエスカレーション・再発・復旧時に通知します。無効にするとインシデントの通知は送られません。Agent オフラインの通知は影響を受けません。",
     minSeverity: "最低重要度",
-    minSeverityHint: "この重要度を下回るアラートは通知されません。一致するルーティングルールがない場合の判定に使われます。",
+    minSeverityHint: "この重要度を下回るものは通知されません。一致するルーティングルールがない場合の判定に使われます。",
     notifyResolved: "復旧通知",
-    notifyResolvedHint: "アラート終了時に復旧通知を送信します。",
+    notifyResolvedHint: "問題が終わったときに復旧通知を送信します。",
     warningFlapThreshold: "警告レベルの頻発しきい値",
     warningFlapThresholdHint: "「警告」止まりのインシデントは、同じ対象で 24 時間以内にこの回数発生したときに 1 回通知します。0 = 通知しない。",
     groupWaitSeconds: "グループ待機",
@@ -281,7 +281,7 @@ export const jaNotifications: NotificationsTranslations = {
     groupIntervalSecondsHint: "同じグループに新しい内容があるとき、少なくともこの間隔を空けて送信します。",
     repeatIntervalSeconds: "再通知間隔",
     repeatIntervalSecondsHint: "アラートが継続している間、この間隔で再通知します。",
-    k8sEventAlertsEnabled: "K8s イベントごとのアラート",
+    k8sEventAlertsEnabled: "K8s イベントごとに通知を送る",
     k8sEventAlertsEnabledHint:
       "デフォルトで無効：同じ問題が K8s Warning イベントとして個別に通知されるうえ、AIOps インシデントとしても通知されるため、併用すると重複します。インシデント通知を使わない場合にのみ有効にしてください。",
     defaultReceivers: "デフォルト受信者",
