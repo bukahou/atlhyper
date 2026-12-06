@@ -24,7 +24,17 @@ globalThis.localStorage = {
   length: 0,
 } as Storage;
 
+mem.set("token", "old-jwt-placeholder");
 const { useAuthStore } = await import("./authStore");
+
+describe("旧版本留下的令牌", () => {
+  it("加载时清掉 localStorage 里的旧令牌", () => {
+    // 模块加载时（上面的 import）已执行；beforeEach 会清 mem，所以这里单独看导入后的那一刻
+    expect(tokenAtImport).toBe(false);
+  });
+});
+
+const tokenAtImport = mem.has("token");
 
 /** 权限列表里有没有这一项（组件里用 useCan 读同一份列表） */
 const hasPermission = (permission: string) =>

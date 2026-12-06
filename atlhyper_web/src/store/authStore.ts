@@ -57,6 +57,13 @@ const storeUser = (user: UserInfo | null) => {
 
 const initialUser = readStoredUser();
 
+// 以前的版本把登录令牌存在 localStorage 里：现在不认了（没有会话编号），也不该留着
+try {
+  globalThis.localStorage?.removeItem("token");
+} catch {
+  // 读写不了 localStorage 时本来也没存过
+}
+
 export class LogoutFailedError extends Error {
   constructor() {
     super("logout failed");
