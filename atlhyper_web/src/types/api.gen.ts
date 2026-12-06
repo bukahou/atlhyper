@@ -5371,6 +5371,12 @@ export interface components {
             old: number[];
         };
         ErrorGroupList: {
+            /** @description 调用方的问题里有「变多」的（与服务端同一套门槛，见 rules）：页面单独一句黄色提示，不标红、不开事件；没有为 null，不受类别筛选影响 */
+            clientRising: {
+                kinds: number;
+                /** Format: int64 */
+                occurrences: number;
+            } | null;
             /** @description 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响） */
             services: {
                 name: string;

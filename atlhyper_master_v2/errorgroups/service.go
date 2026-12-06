@@ -218,6 +218,13 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	for i := range res.Groups {
 		it := s.item(&res.Groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
 		countClass(&out.Summary.ByClass, it)
+		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
+			if out.ClientRising == nil {
+				out.ClientRising = &model.ErrorClientRising{}
+			}
+			out.ClientRising.Kinds++
+			out.ClientRising.Occurrences += it.Count
+		}
 		if q.Class != "" && q.Class != it.Class {
 			continue // 汇总、按服务计数、每格次数都只算这一类
 		}

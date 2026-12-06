@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
@@ -89,5 +90,38 @@ func TestDetail_ClassFromStore(t *testing.T) {
 	}
 	if last := agent.calls[len(agent.calls)-1]; !last.Group || last.Class != apm.ErrorClassClient {
 		t.Errorf("查单个分组要带上类别：%+v", last)
+	}
+}
+
+// 调用方的问题按同一套「变多」门槛判：变多时列表给一个单独的提示（不标红、不开事件），服务端的照旧
+func TestList_ClientRising(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	from, to := t0.Add(-time.Hour), t0
+	keyAuth := apm.ErrorGroupKey{Service: "gateway", Operation: "GET /api/me", Class: apm.ErrorClassClient}
+	var baseline int64 = 14
+	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+		return apm.ErrorGroupsResult{From: from, To: to, StepSeconds: 1800,
+			Groups:       []apm.ErrorGroupStat{stat(keyAuth, 60, from), stat(keyTimeout, 2, from)},
+			BaselineDays: 7, Baseline: []apm.ErrorGroupBaseline{{ErrorGroupKey: keyAuth, Count: baseline}},
+			ServiceRequests: map[string]int64{}}
+	}}
+	s, r := newTestService(t, agent, t0)
+	ctx := context.Background()
+	old := t0.Add(-72 * time.Hour)
+	if err := r.UpsertGroup(ctx, &database.ErrorGroup{ClusterID: "c1", Fingerprint: Fingerprint(keyAuth), Service: keyAuth.Service, Namespace: "shop",
+		Operation: keyAuth.Operation, Class: keyAuth.Class, FirstSeen: old, LastSeen: old, Scheme: apm.ErrorGroupScheme}); err != nil {
+		t.Fatal(err)
+	}
+	l, err := s.List(ctx, ListQuery{ClusterID: "c1", From: from, To: to, Class: model.ErrorClassServer})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.ClientRising == nil || l.ClientRising.Kinds != 1 || l.ClientRising.Occurrences != 60 {
+		t.Fatalf("调用方的问题变多（只看服务端的时也给）：%+v", l.ClientRising)
+	}
+	baseline = 140
+	s.query = newAgentQuery(agent) // 不用缓存里的上一份
+	if l, _ := s.List(ctx, ListQuery{ClusterID: "c1", From: from, To: to}); l.ClientRising != nil {
+		t.Errorf("没到门槛：不提示：%+v", l.ClientRising)
 	}
 }

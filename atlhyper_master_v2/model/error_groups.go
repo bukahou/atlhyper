@@ -148,7 +148,7 @@ type ErrorGroupList struct {
 	Rules       ErrorGroupRules   `json:"rules"`
 	Summary     ErrorGroupSummary `json:"summary"`
 	PerStep     ErrorStepCounts   `json:"perStep"`
-	// Items 按次数从多到少（筛选后）
+	// Items 服务端的在前，同类里按次数从多到少（筛选后）
 	Items []ErrorGroupItem `json:"items"`
 	// Truncated 种类太多，只算了次数最多的那些
 	Truncated bool `json:"truncated"`
@@ -156,6 +156,15 @@ type ErrorGroupList struct {
 	ContentHidden bool `json:"contentHidden"`
 	// Services 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
 	Services []ErrorServiceCount `json:"services"`
+	// ClientRising 调用方的问题里有「变多」的（与服务端同一套门槛：Rules 的倍数与天数）：页面单独一句黄色提示，
+	// 不标红、不开事件（认证坏了、路由错了时 4xx 会突然变多）；没有或这段时间不判变多时为 null。不受类别筛选影响
+	ClientRising *ErrorClientRising `json:"clientRising"`
+}
+
+// ErrorClientRising 调用方的问题里变多的那几种：几种、这段时间共几次
+type ErrorClientRising struct {
+	Kinds       int   `json:"kinds"`
+	Occurrences int64 `json:"occurrences"`
 }
 
 // ErrorServiceCount 一个服务这段时间的出错次数

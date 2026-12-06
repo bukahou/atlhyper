@@ -37,6 +37,7 @@ func (f *fakeErrorGroups) List(_ context.Context, q errorgroups.ListQuery) (*mod
 		Summary: model.ErrorGroupSummary{Kinds: 1, Occurrences: 40, ErrorRequestPct: 9.5, TopService: "checkout", TopServiceCount: 40, TopServicePct: 100, ByState: model.ErrorStateCounts{Back: 1}},
 		PerStep: model.ErrorStepCounts{Fresh: []int64{0, 40}, Old: []int64{0, 0}},
 		Items:   []model.ErrorGroupItem{fullErrorItem()}, Truncated: false, ContentHidden: false,
+		ClientRising: &model.ErrorClientRising{Kinds: 1, Occurrences: 60},
 	}, nil
 }
 

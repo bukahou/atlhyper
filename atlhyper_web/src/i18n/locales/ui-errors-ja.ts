@@ -12,6 +12,8 @@ export const errorsJa: typeof errorsZh = {
   allServices: "すべてのサービス",
   states: { new: "新規", back: "再発", rising: "増加", ongoing: "継続", known: "既知" },
   classes: { server: "サーバー側", client: "呼び出し側の問題" },
+  clientRising: "呼び出し側の問題（4xx など）が増えています：{n} 種類でこの期間に計 {count} 回、過去 {days} 日の同じ時間帯の平均の {factor} 倍以上です。インシデントは起票せず、赤くもしません。認証やルーティングに問題があるときによく起きるので、一度確認してください。",
+  clientRisingShow: "呼び出し側の問題だけ見る",
   stats: {
     kinds: "エラーの種類",
     kindsUnit: "種類",

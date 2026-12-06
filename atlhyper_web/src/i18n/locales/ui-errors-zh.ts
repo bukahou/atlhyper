@@ -10,6 +10,8 @@ export const errorsZh = {
   allServices: "全部服务",
   states: { new: "新出现", back: "又出现", rising: "变多", ongoing: "持续", known: "已知" } as Record<string, string>,
   classes: { server: "服务端的", client: "调用方的问题" } as Record<string, string>,
+  clientRising: "调用方的问题（4xx 等）变多了：{n} 种这段时间共 {count} 次，是过去 {days} 天同一时段平均的 {factor} 倍以上。不开事件、不标红；认证或路由出了问题时常常这样，值得看一眼。",
+  clientRisingShow: "只看调用方的问题",
   stats: {
     kinds: "错误种类",
     kindsUnit: "种",

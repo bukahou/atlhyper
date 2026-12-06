@@ -11505,8 +11505,20 @@ components:
     ErrorGroupList:
       type: object
       additionalProperties: false
-      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services]
+      required: [from, to, stepSeconds, rules, summary, perStep, items, truncated, contentHidden, services, clientRising]
       properties:
+        clientRising:
+          type: object
+          nullable: true
+          description: 调用方的问题里有「变多」的（与服务端同一套门槛，见 rules）：页面单独一句黄色提示，不标红、不开事件；没有为 null，不受类别筛选影响
+          additionalProperties: false
+          required: [kinds, occurrences]
+          properties:
+            kinds:
+              type: integer
+            occurrences:
+              type: integer
+              format: int64
         services:
           type: array
           description: 「服务」下拉：这段时间出过错的服务与次数（多的在前，不受服务筛选影响）
