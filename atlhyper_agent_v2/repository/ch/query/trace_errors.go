@@ -92,19 +92,21 @@ func attachLogErrors(spans []apm.Span, logs []traceErrorLog) {
 	}
 }
 
-// queryTraceErrorLogs 拉取一条 trace 的全部 ERROR 日志（证据候选）。
+// traceErrorLogsQuery 一条 trace 的错误级日志：什么算错误用 logErrorCondition（与日志概要、筛选同一份）
+var traceErrorLogsQuery = `
+		SELECT Timestamp, SpanId, ServiceName, Body, LogAttributes
+		FROM otel_logs
+		WHERE TraceId = ? AND ` + logErrorCondition + `
+		ORDER BY Timestamp
+		LIMIT 50
+	`
+
+// queryTraceErrorLogs 拉取一条 trace 的全部错误级日志（证据候选）。
 // 失败时返回空切片而非错误 —— 证据链是增强信息，不应让整个详情查询失败。
 func (r *traceRepository) queryTraceErrorLogs(ctx context.Context, traceID string) []traceErrorLog {
 	skips := newScanSkips("queryTraceErrorLogs")
 	defer skips.report()
-	query := `
-		SELECT Timestamp, SpanId, ServiceName, Body, LogAttributes
-		FROM otel_logs
-		WHERE TraceId = ? AND SeverityText = 'ERROR'
-		ORDER BY Timestamp
-		LIMIT 50
-	`
-	rows, err := r.client.Query(ctx, query, traceID)
+	rows, err := r.client.Query(ctx, traceErrorLogsQuery, traceID)
 	if err != nil {
 		return nil
 	}
