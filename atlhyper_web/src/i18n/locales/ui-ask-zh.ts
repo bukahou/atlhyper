@@ -106,6 +106,8 @@ export const askZh = {
     steps: "查了 {n} 处数据",
     running: "正在查…",
     failed: "执行失败",
+    // 失败的类别（后端给）：没列到的写「执行失败」
+    failedKinds: { not_found: "对象不存在", invalid_params: "参数不对", permission_denied: "没有权限" } as Record<string, string>,
     answer: "结论",
     notices: {
       historyTrimmed: "较早的对话已按轮省略，以适应模型的上下文长度",

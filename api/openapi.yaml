@@ -14327,6 +14327,9 @@ components:
           description: 工具返回的结果；withheld 存在时为空串（图也不给）
         isError:
           type: boolean
+        errorKind:
+          type: string
+          description: 执行失败的类别（not_found 对象不存在 / invalid_params 参数不对 / permission_denied 没有权限 / unknown_tool / tool_error 其他）；成功或改版前的记录不给
         withheld:
           $ref: '#/components/schemas/AIToolWithheld'
         redacted:

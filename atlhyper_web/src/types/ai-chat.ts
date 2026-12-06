@@ -36,6 +36,8 @@ interface ToolResultRecord {
   /** withheld 存在时为空串 */
   content: string;
   isError?: boolean;
+  /** 执行失败的类别（not_found / invalid_params / permission_denied …）；成功或旧记录没有 */
+  errorKind?: string;
   withheld?: ToolWithheld;
   /** 交给 AI 之前兜底换成占位的疑似凭据处数（后端给）；没换时没有 */
   redacted?: number;
@@ -86,6 +88,8 @@ export interface StreamSegment {
   target?: string;
   /** tool_result：执行失败 */
   isError?: boolean;
+  /** tool_result 执行失败的类别（not_found / invalid_params / permission_denied …），页面按它写 */
+  errorKind?: string;
   /** tool_result：这一步没交给 AI（没有执行）的原因与数据类别，文案前端出 */
   withheld?: ToolWithheld;
   /** tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时没有 */

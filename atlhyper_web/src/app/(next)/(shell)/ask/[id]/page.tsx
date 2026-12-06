@@ -66,7 +66,7 @@ function Turn({ turn, live, first }: { turn: ThreadTurn; live: boolean; first: b
                 ) : st.withheld ? (
                   <WithheldNote withheld={st.withheld} />
                 ) : st.failed ? (
-                  <span>{s.failed}</span>
+                  <span>{s.failedKinds[st.failureKind] ?? s.failed}</span>
                 ) : (
                   // 工具返回的原始内容收起来，要看再展开
                   <details>

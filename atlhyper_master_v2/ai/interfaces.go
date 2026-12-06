@@ -97,6 +97,8 @@ type ChatChunk struct {
 	// Target tool_call：这次调用看的是什么对象（从参数取，与调查步骤同一个规则）；参数里没有对象时为空串
 	Target  string `json:"target,omitempty"`
 	IsError bool   `json:"isError,omitempty"` // tool_result：执行失败
+	// ErrorKind tool_result 执行失败时的类别（同 llm.ToolResult.ErrorKind），页面按它写「对象不存在」等
+	ErrorKind string `json:"errorKind,omitempty"`
 	// Withheld tool_result：这一步没交给 AI（没有执行）的原因、哪一类数据、到资源页哪个对象去看；页面按它出文案
 	Withheld *toolbase.Withheld `json:"withheld,omitempty"`
 	// Redacted tool_result：交给 AI 之前兜底换成占位的疑似凭据处数；没换时不给

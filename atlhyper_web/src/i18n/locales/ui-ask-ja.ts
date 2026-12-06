@@ -104,6 +104,7 @@ export const askJa: typeof askZh = {
     steps: "{n} か所のデータを確認",
     running: "調査中…",
     failed: "実行に失敗",
+    failedKinds: { not_found: "対象が存在しない", invalid_params: "パラメーターが不正", permission_denied: "権限がない" } as Record<string, string>,
     answer: "結論",
     notices: {
       historyTrimmed: "モデルのコンテキスト長に収めるため、古い会話をターン単位で省略しました",

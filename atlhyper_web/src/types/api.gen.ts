@@ -6729,6 +6729,8 @@ export interface components {
             /** @description 工具返回的结果；withheld 存在时为空串（图也不给） */
             content: string;
             isError?: boolean;
+            /** @description 执行失败的类别（not_found 对象不存在 / invalid_params 参数不对 / permission_denied 没有权限 / unknown_tool / tool_error 其他）；成功或改版前的记录不给 */
+            errorKind?: string;
             withheld?: components["schemas"]["AIToolWithheld"];
             /** @description 结果交给 AI 之前，出口兜底把几处疑似凭据换成了占位（不含原文；类别只进审计与指标）；没换时不给。原文过了保留期清掉后照给 */
             redacted?: number;
