@@ -526,11 +526,14 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
 }
 
-// auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘）
-var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_postmortem": true}
+// auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘、执行 AI 分析）
+var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_postmortem": true, "ai_analysis": true}
 
-// AuditTargetNames 审计「对象」一栏只记了编号的告警条件与事件 → 条件名（withConditionNames 为假时不给）与事件主体；
-// 查不到的（条件已删、事件已清理）不在结果里，页面照写编号。一页几十行、编号多有重复，同一个只查一次
+// auditPlanKind 审计里对象是方案的一类（执行、留下的对象是方案编号；新建记的是方案要改的对象，查不到方案，照写原样）
+const auditPlanKind = "action_plan"
+
+// AuditTargetNames 审计「对象」一栏只记了编号的告警条件、事件与方案 → 条件名（withConditionNames 为假时不给）、事件主体与方案标题；
+// 查不到的（条件已删、事件已清理、方案已清理）不在结果里，页面照写编号。一页几十行、编号多有重复，同一个只查一次
 func (q *AIOpsQuery) AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName {
 	out := map[database.AuditTarget]model.AuditTargetName{}
 	seen := map[database.AuditTarget]bool{}
@@ -551,6 +554,10 @@ func (q *AIOpsQuery) AuditTargetNames(ctx context.Context, targets []database.Au
 					name = d.SubjectNamespace + "/" + d.SubjectName
 				}
 				out[t] = model.AuditTargetName{Name: name, SubjectType: d.SubjectType}
+			}
+		case t.Kind == auditPlanKind && t.Namespace == "" && q.planTitles != nil:
+			if p, err := q.planTitles.Get(ctx, t.Name); err == nil && p != nil && p.Title != "" {
+				out[t] = model.AuditTargetName{Name: p.Title}
 			}
 		}
 	}

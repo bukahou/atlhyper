@@ -7635,15 +7635,15 @@ components:
           additionalProperties: false
           required: [name, subjectType]
           description: >-
-            对象只记了编号的告警条件、事件：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体）。
-            查不到（条件已删、事件已清理）或别的对象没有这一项
+            对象只记了编号的告警条件、事件、方案：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体，
+            含执行 AI 分析的那个事件；方案写标题）。查不到（条件已删、事件已清理、方案已清理）或别的对象没有这一项
           properties:
             name:
               type: string
-              description: 告警条件的名字，或事件主体的「命名空间/名字」（集群级对象只有名字）
+              description: 告警条件的名字、事件主体的「命名空间/名字」（集群级对象只有名字），或方案的标题
             subjectType:
               type: string
-              description: 事件主体的类型（deployment / node 等）；告警条件为空串
+              description: 事件主体的类型（deployment / node 等）；告警条件、方案为空串
     GitHubConnection:
       type: object
       additionalProperties: false
