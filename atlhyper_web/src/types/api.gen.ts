@@ -3634,6 +3634,10 @@ export interface components {
              * @description job_finished：开始到结束（取得到时才有）
              */
             durationSeconds?: number;
+            /** @description rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务 */
+            usualAtRelease?: {
+                [key: string]: components["schemas"]["ReleaseUsualRange"][];
+            };
             /** @description command：动作；快照比对的变更：认出的那条指令的动作 */
             action?: string;
             /** @description command：pending / running / success / failed / timeout */
@@ -3713,19 +3717,28 @@ export interface components {
         /** @description 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走 */
         ReleaseVerdict: {
             /**
-             * @description worse（发布后的错误率或 P99 高过平时范围的上沿）/ normal（都在平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（这个服务还没有学好的平时范围：判不了）
+             * @description 按发布那一刻记下的这个服务平时的范围判（记在发布的变更详情 usualAtRelease 里，结论不随基线后来的变化而变）： worse（发布后的错误率或 P99 高过当时平时范围的上沿）/ normal（都在当时平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（发布那一刻这个服务还没有学好的平时范围：判不了）/ not_recorded（这次发布没有记下当时的平时范围，是记这一项之前的发布：只给数）
              * @enum {string}
              */
-            status: "worse" | "normal" | "few_samples" | "no_baseline";
+            status: "worse" | "normal" | "few_samples" | "no_baseline" | "not_recorded";
             /** @description 判了的几项；样本不够、判不了时为空 */
             metrics: components["schemas"]["ReleaseVerdictMetric"][];
+        };
+        /** @description 发布那一刻一项指标平时的范围 */
+        ReleaseUsualRange: {
+            /** @enum {string} */
+            metric: "errorPct" | "p99Ms";
+            /** @description 平时范围的上沿（错误率是 0–100 的百分数，P99 是毫秒） */
+            high: number;
+            /** @description 当时基线还在学：这一项判不了 */
+            learning: boolean;
         };
         ReleaseVerdictMetric: {
             /** @enum {string} */
             metric: "errorPct" | "p99Ms";
             /** @description 发布后的值（错误率是 0–100 的百分数，P99 是毫秒） */
             after: number;
-            /** @description 这个服务平时范围的上沿（同一单位） */
+            /** @description 发布那一刻这个服务平时范围的上沿（同一单位） */
             high: number;
             worse: boolean;
         };

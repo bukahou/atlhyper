@@ -41,10 +41,19 @@ const (
 	ReleaseVerdictWorse      = "worse"       // 发布后的错误率或 P99 高过这个服务平时范围的上沿
 	ReleaseVerdictNormal     = "normal"      // 都在平时范围以内
 	ReleaseVerdictFewSamples = "few_samples" // 发布后的时长或请求数不满门槛：只给数，不下结论
-	ReleaseVerdictNoBaseline = "no_baseline" // 这个服务还没有学好的平时范围：判不了
+	ReleaseVerdictNoBaseline = "no_baseline" // 发布那一刻这个服务还没有学好的平时范围：判不了
+	// ReleaseVerdictNotRecorded 这次发布没有记下当时的平时范围（记下这一项之前的发布）：只给数
+	ReleaseVerdictNotRecorded = "not_recorded"
 )
 
-// ReleaseVerdict 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
+// ReleaseUsualRange 发布那一刻这个服务一项指标平时的范围（记在发布的变更记录里，之后一直拿它判变没变坏，结论不随基线后来的变化而变）
+type ReleaseUsualRange struct {
+	Metric   string  `json:"metric"`   // errorPct / p99Ms
+	High     float64 `json:"high"`     // 平时范围的上沿（错误率是 0–100 的百分数，P99 是毫秒）
+	Learning bool    `json:"learning"` // 当时基线还在学：这一项判不了
+}
+
+// ReleaseVerdict 发布后变没变坏：按发布那一刻这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
 type ReleaseVerdict struct {
 	Status string `json:"status"`
 	// Metrics 判了的几项（样本不够、判不了时为空）

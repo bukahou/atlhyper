@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -121,10 +122,12 @@ func TestServiceReleases_NoTrafficAndNoWorkload(t *testing.T) {
 	}
 }
 
-type fakeRanges struct{ ranges []model.ServiceMetricRange }
+type fakeRanges struct {
+	ranges map[string][]model.ServiceMetricRange
+}
 
-func (f fakeRanges) ServiceUsualRanges(context.Context, string, string, string) ([]model.ServiceMetricRange, error) {
-	return f.ranges, nil
+func (f fakeRanges) ServiceUsualRanges(_ context.Context, _, _, name string) ([]model.ServiceMetricRange, error) {
+	return f.ranges[name], nil
 }
 
 func svc99(spans int64, success, p95, p99 float64) apm.APMService {
@@ -133,45 +136,94 @@ func svc99(spans int64, success, p95, p99 float64) apm.APMService {
 	return s
 }
 
-// 「变坏」用这个服务平时的范围判（与服务详情「不正常的指标」同一个判据）：发布后的错误率或 P99 高过平时范围的上沿算变坏；
-// 发布后不满样本门槛（时长、请求数）只给数不下结论；基线还在学或没有基线时判不了
-func TestServiceReleases_Verdict(t *testing.T) {
-	r3, r2 := now.Add(-10*time.Minute), now.Add(-2*time.Hour)
-	usual := []model.ServiceMetricRange{
-		{Metric: "apm_error_rate", Unit: "pct", Baseline: 1, High: 3},
-		{Metric: "apm_p99_latency", Unit: "ms", Baseline: 200, High: 400},
+// changesWithDetails 时间窗里的几次发布，各自的详情由测试给（有没有记下发布那一刻的平时范围）
+type changesWithDetails struct{ items []model.ChangeItem }
+
+func (f changesWithDetails) ListChanges(context.Context, model.ChangeListQuery) (*model.ChangeListResponse, error) {
+	return &model.ChangeListResponse{Items: f.items}, nil
+}
+
+func rollout(id string, at time.Time, detail string) model.ChangeItem {
+	return model.ChangeItem{ID: id, At: at.Format(time.RFC3339), Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/web"}, Detail: json.RawMessage(detail), Origin: "argocd"}
+}
+
+// 「变坏」拿发布那一刻记下的平时范围判（结论不随之后基线的变化而变）：发布后的错误率或 P99 高过当时的上沿算变坏；
+// 没记下当时范围的旧发布只给数（not_recorded）；发布后不满样本门槛只给数；当时基线还在学或没有这个服务的判不了
+func TestServiceReleases_VerdictUsesRangeAtRelease(t *testing.T) {
+	r1, r2, r3, r4, r5 := now.Add(-10*time.Minute), now.Add(-2*time.Hour), now.Add(-4*time.Hour), now.Add(-6*time.Hour), now.Add(-8*time.Hour)
+	atRelease := `{"usualAtRelease":{"web":[{"metric":"errorPct","high":3,"learning":false},{"metric":"p99Ms","high":400,"learning":false}]}}`
+	items := []model.ChangeItem{
+		rollout("r1", r1, atRelease),       // 发布后才 10 分钟：样本不够
+		rollout("r2", r2, atRelease),       // P99 900 > 当时的上沿 400：变坏
+		rollout("r3", r3, `{"images":[]}`), // 没记下当时的范围（旧记录）
+		rollout("r4", r4, `{"usualAtRelease":{"web":[{"metric":"errorPct","high":3,"learning":true},{"metric":"p99Ms","high":400,"learning":true}]}}`), // 当时还在学
+		rollout("r5", r5, `{"usualAtRelease":{}}`), // 记了，但当时这个服务没有基线
 	}
-	fa := &fakeAPM{stats: map[string]apm.APMService{
-		stamp(r3.Add(-Side)): svc99(600, 0.99, 120, 300),
-		stamp(r3):            svc99(200, 0.95, 300, 380), // 发布后才 10 分钟：样本不够
-		stamp(r2.Add(-Side)): svc99(600, 0.99, 120, 300),
-		stamp(r2):            svc99(500, 0.99, 130, 900), // P99 900 > 上沿 400：变坏
-	}}
-	c := NewReleaseComparer(Deps{Snapshots: fakeSnap{}, Changes: &fakeChanges{}, APM: fa, Ranges: fakeRanges{usual}, Now: func() time.Time { return now }})
+	fa := &fakeAPM{stats: map[string]apm.APMService{}}
+	for _, at := range []time.Time{r1, r2, r3, r4, r5} {
+		fa.stats[stamp(at.Add(-Side))] = svc99(600, 0.99, 120, 300)
+	}
+	fa.stats[stamp(r1)] = svc99(200, 0.95, 300, 380)
+	fa.stats[stamp(r2)] = svc99(500, 0.99, 130, 900)
+	fa.stats[stamp(r3)] = svc99(500, 0.99, 130, 900)
+	fa.stats[stamp(r4)] = svc99(500, 0.99, 130, 900)
+	fa.stats[stamp(r5)] = svc99(500, 0.99, 130, 900)
+	c := NewReleaseComparer(Deps{Snapshots: fakeSnap{}, Changes: changesWithDetails{items}, APM: fa, Now: func() time.Time { return now }})
 	got, err := c.ServiceReleases(context.Background(), "c1", "shop", "web", now.Add(-24*time.Hour), now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.VerdictMinRequests != 30 || got.VerdictMinMinutes != 15 {
-		t.Errorf("样本门槛随接口下发：%d 个请求、%d 分钟", got.VerdictMinRequests, got.VerdictMinMinutes)
+	if got.VerdictMinRequests != 30 || got.VerdictMinMinutes != 15 || len(got.Releases) != 5 {
+		t.Fatalf("样本门槛随接口下发；五次发布：%+v", got)
 	}
-	if v := got.Releases[0].Compare.Verdict; v == nil || v.Status != model.ReleaseVerdictFewSamples || len(v.Metrics) != 0 {
-		t.Errorf("发布后不满 15 分钟：样本不够，不下结论 %+v", v)
-	}
-	if a := got.Releases[1].Compare.After; a.P99Ms != 900 {
-		t.Errorf("发布后的 P99 也给出 %+v", a)
+	status := func(i int) string { return got.Releases[i].Compare.Verdict.Status }
+	if status(0) != model.ReleaseVerdictFewSamples || len(got.Releases[0].Compare.Verdict.Metrics) != 0 {
+		t.Errorf("发布后不满 15 分钟：%+v", got.Releases[0].Compare.Verdict)
 	}
 	v := got.Releases[1].Compare.Verdict
-	if v == nil || v.Status != model.ReleaseVerdictWorse || len(v.Metrics) != 2 ||
-		v.Metrics[0].Metric != "errorPct" || v.Metrics[0].Worse || v.Metrics[0].High != 3 ||
+	if v.Status != model.ReleaseVerdictWorse || len(v.Metrics) != 2 || v.Metrics[0].Metric != "errorPct" || v.Metrics[0].Worse || v.Metrics[0].High != 3 ||
 		v.Metrics[1].Metric != "p99Ms" || !v.Metrics[1].Worse || v.Metrics[1].After != 900 || v.Metrics[1].High != 400 {
-		t.Errorf("P99 高过平时上沿：变坏 %+v", v)
+		t.Errorf("P99 高过发布那一刻的上沿：%+v", v)
 	}
+	if status(2) != model.ReleaseVerdictNotRecorded || len(got.Releases[2].Compare.Verdict.Metrics) != 0 {
+		t.Errorf("没记下当时范围的旧发布只给数：%+v", got.Releases[2].Compare.Verdict)
+	}
+	if a := got.Releases[2].Compare.After; a.P99Ms != 900 {
+		t.Errorf("旧发布照样给前后的数 %+v", a)
+	}
+	if status(3) != model.ReleaseVerdictNoBaseline || status(4) != model.ReleaseVerdictNoBaseline {
+		t.Errorf("当时还在学 / 当时没有基线：%s %s", status(3), status(4))
+	}
+}
 
-	learning := []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", High: 3, Learning: true}, {Metric: "apm_p99_latency", Unit: "ms", High: 400, Learning: true}}
-	c = NewReleaseComparer(Deps{Snapshots: fakeSnap{}, Changes: &fakeChanges{}, APM: fa, Ranges: fakeRanges{learning}, Now: func() time.Time { return now }})
-	got, _ = c.ServiceReleases(context.Background(), "c1", "shop", "web", now.Add(-24*time.Hour), now)
-	if v := got.Releases[1].Compare.Verdict; v == nil || v.Status != model.ReleaseVerdictNoBaseline {
-		t.Errorf("基线还在学：判不了 %+v", v)
+// 发布那一刻：按对应规则找出这个工作负载背后的链路服务，各记下错误率与 P99 平时的上沿、学没学完（只记判变坏要用的两项）
+func TestUsualAtRelease(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Name: "web", Namespace: "shop"}}}}
+	snap.Pods = []cluster.Pod{{Summary: cluster.PodSummary{Name: "web-1", Namespace: "shop", OwnerKind: "ReplicaSet", OwnerName: "web-abc"}}}
+	snap.ReplicaSets = []cluster.ReplicaSet{{}}
+	snap.ReplicaSets[0].Name, snap.ReplicaSets[0].Namespace, snap.ReplicaSets[0].OwnerKind, snap.ReplicaSets[0].OwnerName = "web-abc", "shop", "Deployment", "web"
+	snap.OTel = &cluster.OTelSnapshot{APMServices: []apm.APMService{{Name: "web", Namespace: "shop", SpanCount: 10}, {Name: "other", Namespace: "shop", SpanCount: 3}}}
+	ranges := fakeRanges{ranges: map[string][]model.ServiceMetricRange{"web": {
+		{Metric: "apm_error_rate", Unit: "pct", High: 1.5},
+		{Metric: "apm_p99_latency", Unit: "ms", High: 100.51, Learning: true},
+		{Metric: "apm_rps", Unit: "rps", High: 9},
+	}}}
+	b := NewReleaseBaselines(snapOf{snap}, ranges)
+	got := b.UsualAtRelease(context.Background(), "c1", "shop/deployment/web")
+	want := map[string][]model.ReleaseUsualRange{"web": {{Metric: "errorPct", High: 1.5}, {Metric: "p99Ms", High: 100.51, Learning: true}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
 	}
+	if got := b.UsualAtRelease(context.Background(), "c1", "shop/deployment/nobody"); got == nil || len(got) != 0 {
+		t.Errorf("认不出背后的服务：记下空的（表示看过了），不是没记：%+v", got)
+	}
+	if got := NewReleaseBaselines(snapOf{nil}, ranges).UsualAtRelease(context.Background(), "c1", "shop/deployment/web"); got != nil {
+		t.Errorf("读不到快照：不记（之后按没记下处理）：%+v", got)
+	}
+}
+
+type snapOf struct{ snap *cluster.ClusterSnapshot }
+
+func (s snapOf) GetSnapshot(context.Context, string) (*cluster.ClusterSnapshot, error) {
+	return s.snap, nil
 }

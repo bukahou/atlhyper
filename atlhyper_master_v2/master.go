@@ -60,6 +60,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
@@ -403,6 +404,9 @@ func NewMaster() (*Master, error) {
 
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
+
+	// 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判变没变坏）；快照回调在 Run 之后才开始
+	changeRecorder.WithReleaseBaselines(releasecompare.NewReleaseBaselines(svc, svc))
 
 	// 8. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
