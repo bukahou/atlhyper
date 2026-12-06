@@ -80,7 +80,8 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 	}
 	series := seriesSource(snap)
 	oldest := series.oldest()
-	// 快照只留最近 1 小时：盖不住整条时间轴时，服务、入口、依赖由 WithHistory 按时间轴另取，节点没有历史
+	// 服务、入口、依赖一律由 WithHistory 按事件自己的时间轴另取（每格是那一格自己的值；快照里的是最近 15 分钟的滚动汇总，
+	// 用它画最近的事件，过一小时再看同一起事件曲线会变样）。节点只有快照的最近 1 小时：盖不住整条时间轴时没有曲线
 	covered := !oldest.IsZero() && !from.Before(oldest)
 	podLanes := fetchPodLanes(ctx, pods, detail.ClusterID, detail.Members, from, to, step)
 	podsTooLong := pods != nil && podLanes == nil
@@ -117,7 +118,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		case m.EntityType == "pod":
 			got, fetched := podLanes[m.EntityKey]
 			fillPodLane(&lane, got, fetched, index)
-		case !covered:
+		case historyTypes[m.EntityType] || !covered:
 			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoHistory
 		case metric == nil:
 			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoSeries
@@ -140,7 +141,7 @@ func Build(ctx context.Context, detail *aiops.IncidentDetail, signals []aiops.Me
 		out.Lanes = append(out.Lanes, lane)
 	}
 
-	out.Lanes = append(out.Lanes, dependencyLanes(detail.Members, snap, n, index, times, covered)...)
+	out.Lanes = append(out.Lanes, dependencyLanes(detail.Members, snap, n, times)...)
 	withDelays(out, onset, detail.RootCause)
 	sortLanes(out.Lanes)
 	return out

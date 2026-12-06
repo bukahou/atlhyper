@@ -170,14 +170,17 @@ func TestHistory_ReasonsWhenNotDrawn(t *testing.T) {
 }
 
 // 快照盖住整条时间轴的事件照旧用快照，不经 Agent
-func TestHistory_RecentIncidentUsesSnapshot(t *testing.T) {
+// 最近 1 小时内的事件也按事件自己的时间轴另取（不用快照里「最近 15 分钟」的滚动汇总）：同一起事件什么时候看，曲线都一样
+func TestHistory_RecentIncidentDrawsItsOwnWindowToo(t *testing.T) {
 	svc := member("shop", "service", "checkout")
 	d := detailOf(svc.EntityKey, svc)
-	h := &fakeHistory{}
-	c := Build(context.Background(), d, nil, snapWithSeries(), nil, t0.Add(30*time.Minute))
-	WithHistory(context.Background(), c, d, h, t0.Add(30*time.Minute))
-	if h.services+h.ingress+len(h.edgeNamespaces) != 0 || lane(c, "checkout").Status != "ok" {
-		t.Errorf("快照盖得住：问了 Agent %d/%d/%d 次", h.services, h.ingress, len(h.edgeNamespaces))
+	h := &fakeHistory{servicePoints: []apm.TimePoint{{Timestamp: t0, P95Ms: 120}}}
+	now := t0.Add(30 * time.Minute)
+	c := Build(context.Background(), d, nil, snapWithSeries(), nil, now)
+	WithHistory(context.Background(), c, d, h, now)
+	l := lane(c, "checkout")
+	if h.services != 1 || l.Status != "ok" || l.Values[8] == nil || *l.Values[8] != 120 {
+		t.Errorf("快照盖得住也按时间轴另取：问了 %d 次，%+v", h.services, l)
 	}
 }
 

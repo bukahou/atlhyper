@@ -79,26 +79,9 @@ func dependencyEntity(t dependencyTarget) model.ChainEntity {
 	return model.ChainEntity{Key: aiops.EntityKey("", t.kind, t.edge.Target), Kind: t.kind, Name: t.edge.Target, Present: true}
 }
 
-// edgeSeries 快照里一条调用关系的每分钟 P95
-func edgeSeries(snap *cluster.ClusterSnapshot, source, target string) ([]point, bool) {
-	if snap == nil || snap.OTel == nil {
-		return nil, false
-	}
-	for _, ts := range snap.OTel.APMEdgeSeries {
-		if ts.Source != source || ts.Target != target {
-			continue
-		}
-		pts := make([]point, 0, len(ts.Points))
-		for _, p := range ts.Points {
-			pts = append(pts, point{p.Timestamp, p.P95Ms})
-		}
-		return pts, true
-	}
-	return nil, false
-}
-
-// dependencyLanes 依赖各一行：画调用这个下游的 P95。下游不是事件成员、没有异常信号，所以没有起点，曲线只供对照
-func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapshot, n int, index func(time.Time) *int, times []time.Time, covered bool) []model.ChainLane {
+// dependencyLanes 依赖各一行（按快照里现在的调用关系先列出来）：曲线由 WithHistory 按事件的时间轴另取，并按那一段的调用关系重新挑。
+// 下游不是事件成员、没有异常信号，所以没有起点，曲线只供对照
+func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapshot, n int, times []time.Time) []model.ChainLane {
 	if snap == nil || snap.OTel == nil {
 		return nil
 	}
@@ -107,24 +90,8 @@ func dependencyLanes(members []aiops.IncidentMember, snap *cluster.ClusterSnapsh
 		entity := dependencyEntity(t)
 		lane := model.ChainLane{
 			Key: "lane-dep-" + entity.Key, Type: "dependency", Entity: entity, Via: t.edge.Source,
-			Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{}, Status: "ok",
-		}
-		points, ok := edgeSeries(snap, t.edge.Source, t.edge.Target)
-		switch {
-		case !covered:
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoHistory
-		case !ok:
-			lane.Status, lane.Reason = "unavailable", model.ChainReasonNoSeries
-		default:
-			lane.Metric = &model.ChainMetric{Key: model.ChainMetricDependencyP95, Unit: "ms"}
-			for _, p := range points {
-				if i := index(p.at); i != nil {
-					v := p.v
-					if old := lane.Values[*i]; old == nil || v > *old {
-						lane.Values[*i] = &v
-					}
-				}
-			}
+			Values: make([]*float64, n), Role: model.ChainRoleContext, Marks: []model.ChainMark{},
+			Status: "unavailable", Reason: model.ChainReasonNoHistory,
 		}
 		lane.Current = currentOf(&lane, times)
 		lane.Note = noteOf(&lane)
