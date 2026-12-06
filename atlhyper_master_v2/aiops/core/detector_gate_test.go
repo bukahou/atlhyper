@@ -1,9 +1,11 @@
 package core
 
 import (
+	"slices"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/baseline"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -30,7 +32,7 @@ func TestWithoutContainerAnomalies(t *testing.T) {
 	in := []*aiops.AnomalyResult{
 		{MetricName: "container_anomaly"}, {MetricName: "memory_pressure"}, {MetricName: "critical_event"},
 	}
-	got := withoutContainerAnomalies(in, noneOpen)
+	got := withoutMetric(in, containerAnomalyMetric, noneOpen)
 	if len(got) != 2 || got[0].MetricName != "memory_pressure" || in[0].MetricName != "container_anomaly" {
 		t.Errorf("只去掉容器异常，不动原切片：%+v", got)
 	}
@@ -59,7 +61,21 @@ func TestDetectorOffKeepsOpenIncidents(t *testing.T) {
 		t.Errorf("有进行中事件的保留，其余压平：%+v %+v", got[0], got[1])
 	}
 	in := []*aiops.AnomalyResult{{EntityKey: "shop/pod/a", MetricName: "container_anomaly"}, {EntityKey: "shop/pod/b", MetricName: "container_anomaly"}}
-	if got := withoutContainerAnomalies(in, open); len(got) != 1 || got[0].EntityKey != "shop/pod/a" {
+	if got := withoutMetric(in, containerAnomalyMetric, open); len(got) != 1 || got[0].EntityKey != "shop/pod/a" {
 		t.Errorf("容器异常只留有进行中事件的：%+v", got)
+	}
+}
+
+// 「Job 失败」关着时去掉这一类确定性异常（有进行中事件的照常留着），其余确定性信号照常
+func TestJobFailedDetectorOff(t *testing.T) {
+	in := []*aiops.AnomalyResult{{EntityKey: "ops/job/backup-1", MetricName: baseline.JobFailedMetric}, {EntityKey: "ops/job/backup-2", MetricName: baseline.JobFailedMetric},
+		{EntityKey: "shop/pod/b", MetricName: "container_anomaly"}}
+	open := func(entity string) bool { return entity == "ops/job/backup-2" }
+	got := withoutMetric(in, baseline.JobFailedMetric, open)
+	if len(got) != 2 || got[0].EntityKey != "ops/job/backup-2" || got[1].MetricName != "container_anomaly" {
+		t.Errorf("只去掉没有进行中事件的 Job 失败：%+v", got)
+	}
+	if !slices.Contains(model.DetectorKeys, model.DetectorJobFailed) {
+		t.Error("设置页列出「Job 失败」")
 	}
 }

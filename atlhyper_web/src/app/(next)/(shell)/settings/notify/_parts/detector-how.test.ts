@@ -31,6 +31,12 @@ describe("detectorHow", () => {
     expect(zh).toContain("错误率至少 1.2 个百分点");
   });
 
+  it("Job 失败：写明判定失败后多久内算（时长取自后端参数）", () => {
+    const d: Detector = { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 15 分钟内算");
+    expect(detectorHow(d, uiJa.notify)).toContain("15 分以内");
+  });
+
   it("Agent 失联不足一分钟时写秒", () => {
     expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳");
   });

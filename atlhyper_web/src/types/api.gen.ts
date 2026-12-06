@@ -5593,10 +5593,10 @@ export interface components {
             seconds: number;
         };
         /**
-         * @description baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+         * @description baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
          * @enum {string}
          */
-        DetectorKey: "baseline" | "container" | "agent_offline" | "probe_unreachable" | "cert_expiring";
+        DetectorKey: "baseline" | "container" | "job_failed" | "agent_offline" | "probe_unreachable" | "cert_expiring";
         /** @description 怎么判断（只读），每项只填自己用到的 */
         DetectorParams: {
             /** @description 和平时比：偏离超过几倍标准差 */
@@ -5613,6 +5613,8 @@ export interface components {
             reasons?: ("CrashLoopBackOff" | "OOMKilled" | "ImagePullBackOff" | "ErrImagePull" | "CreateContainerConfigError" | "RecentCrash" | "NotReady")[];
             /** @description 容器出问题：运行中但这么久内崩溃过也算 */
             recentCrashSeconds?: number;
+            /** @description Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算） */
+            jobFailedWindowSeconds?: number;
             /** @description Agent 失联：心跳超过这么久没更新 */
             offlineSeconds?: number;
             /** @description 从外面打不开：默认连续失败几次（每个入口可以单独改） */

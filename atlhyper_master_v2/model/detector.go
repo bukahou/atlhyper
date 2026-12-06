@@ -8,6 +8,8 @@ const (
 	DetectorBaseline DetectorKey = "baseline"
 	// DetectorContainer 容器出问题：反复崩溃、内存超限被杀、拉不到镜像、配置错误、刚崩溃过、就绪检查没过
 	DetectorContainer DetectorKey = "container"
+	// DetectorJobFailed Job 失败：K8s 判定 Job 失败（Failed / FailureTarget 条件）后一段时间内出信号，主体归到它的定时任务（经 AIOps 引擎，开事件）
+	DetectorJobFailed DetectorKey = "job_failed"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
 	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）
@@ -20,6 +22,7 @@ const (
 var detectorLabels = map[DetectorKey]string{
 	DetectorBaseline:         "和平时比",
 	DetectorContainer:        "容器出问题",
+	DetectorJobFailed:        "Job 失败",
 	DetectorAgentOffline:     "Agent 失联",
 	DetectorProbeUnreachable: "从外面打不开",
 	DetectorCertExpiring:     "证书快到期",
@@ -34,7 +37,7 @@ func DetectorLabel(key string) string {
 }
 
 // DetectorKeys 页面上的顺序
-var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
+var DetectorKeys = []DetectorKey{DetectorBaseline, DetectorContainer, DetectorJobFailed, DetectorAgentOffline, DetectorProbeUnreachable, DetectorCertExpiring}
 
 // Detector 一项自带检测：开没开、怎么判（参数只读）
 type Detector struct {
@@ -51,7 +54,7 @@ const (
 )
 
 // DetectorOpens 每项过线后做什么：Agent 失联只发告警（通知模块的心跳来源），其余开事件
-// （和平时比、容器出问题经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
+// （和平时比、容器出问题、Job 失败经 AIOps 引擎；从外面打不开、证书快到期经告警条件模块的自带条件）
 func DetectorOpens(key DetectorKey) string {
 	if key == DetectorAgentOffline {
 		return DetectorOpensAlert
@@ -72,6 +75,8 @@ type DetectorParams struct {
 	// 容器出问题
 	Reasons            []string `json:"reasons,omitempty"`            // 算作出问题的容器状态代码
 	RecentCrashSeconds int      `json:"recentCrashSeconds,omitempty"` // 运行中但这么久内崩溃过也算
+	// Job 失败
+	JobFailedWindowSeconds int `json:"jobFailedWindowSeconds,omitempty"` // 判定失败后这么久内算（之后留在历史里的不算）
 	// Agent 失联
 	OfflineSeconds int `json:"offlineSeconds,omitempty"` // 心跳超过这么久没更新算失联
 	// 从外面打不开

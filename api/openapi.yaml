@@ -11934,8 +11934,8 @@ components:
           description: 只有 CPU 用（取 targets 的 cpuSeconds 之一），其余为 0
     DetectorKey:
       type: string
-      enum: [baseline, container, agent_offline, probe_unreachable, cert_expiring]
-      description: baseline 和平时比；container 容器出问题；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
+      enum: [baseline, container, job_failed, agent_offline, probe_unreachable, cert_expiring]
+      description: baseline 和平时比；container 容器出问题；job_failed Job 失败；agent_offline Agent 失联；probe_unreachable 从外面打不开；cert_expiring 证书快到期
     DetectorParams:
       type: object
       additionalProperties: false
@@ -11965,6 +11965,9 @@ components:
         recentCrashSeconds:
           type: integer
           description: 容器出问题：运行中但这么久内崩溃过也算
+        jobFailedWindowSeconds:
+          type: integer
+          description: Job 失败：K8s 判定失败后这么久内算（之后留在历史里的不算）
         offlineSeconds:
           type: integer
           description: Agent 失联：心跳超过这么久没更新
