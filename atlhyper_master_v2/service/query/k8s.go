@@ -56,12 +56,6 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			return result[i].Status.Restarts > result[j].Status.Restarts
 		})
 	}
-	// 格式化 metrics 单位（排序要用原始值，所以放在排序之后）
-	for i := range result {
-		result[i].Status.CPUUsage = FormatCPU(result[i].Status.CPUUsage)
-		result[i].Status.MemoryUsage = FormatMemory(result[i].Status.MemoryUsage)
-	}
-
 	// 分页
 	if opts.Offset > 0 && opts.Offset < len(result) {
 		result = result[opts.Offset:]

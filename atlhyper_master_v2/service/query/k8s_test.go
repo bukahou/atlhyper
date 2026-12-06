@@ -316,52 +316,16 @@ func TestGetPods_Pagination(t *testing.T) {
 	}
 }
 
-func TestGetPods_MetricsFormat(t *testing.T) {
+func TestGetPods_RawUsageForLaterParsing(t *testing.T) {
 	svc := newK8sSvcWithPods()
 
 	result, err := svc.GetPods(context.Background(), "cluster-1", model.PodQueryOpts{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-
-	// pod-1: 100000000n → 100m, 2097152Ki → 2.00Gi
-	if result[0].Status.CPUUsage != "100m" {
-		t.Errorf("pod-1 CPU: expected 100m, got %s", result[0].Status.CPUUsage)
-	}
-	if result[0].Status.MemoryUsage != "2.00Gi" {
-		t.Errorf("pod-1 Memory: expected 2.00Gi, got %s", result[0].Status.MemoryUsage)
-	}
-
-	// pod-2: 2500m → 2.50, 128Mi → 128Mi
-	if result[1].Status.CPUUsage != "2.50" {
-		t.Errorf("pod-2 CPU: expected 2.50, got %s", result[1].Status.CPUUsage)
-	}
-	if result[1].Status.MemoryUsage != "128Mi" {
-		t.Errorf("pod-2 Memory: expected 128Mi, got %s", result[1].Status.MemoryUsage)
-	}
-
-	// pod-3: 50m → 50m, 64Mi → 64Mi
-	if result[2].Status.CPUUsage != "50m" {
-		t.Errorf("pod-3 CPU: expected 50m, got %s", result[2].Status.CPUUsage)
-	}
-	if result[2].Status.MemoryUsage != "64Mi" {
-		t.Errorf("pod-3 Memory: expected 64Mi, got %s", result[2].Status.MemoryUsage)
-	}
-
-	// pod-4: "" → "", "" → ""
-	if result[3].Status.CPUUsage != "" {
-		t.Errorf("pod-4 CPU: expected empty, got %s", result[3].Status.CPUUsage)
-	}
-	if result[3].Status.MemoryUsage != "" {
-		t.Errorf("pod-4 Memory: expected empty, got %s", result[3].Status.MemoryUsage)
-	}
-
-	// pod-5: 1500000000n → 1.50, 2048Mi → 2.00Gi
-	if result[4].Status.CPUUsage != "1.50" {
-		t.Errorf("pod-5 CPU: expected 1.50, got %s", result[4].Status.CPUUsage)
-	}
-	if result[4].Status.MemoryUsage != "2.00Gi" {
-		t.Errorf("pod-5 Memory: expected 2.00Gi, got %s", result[4].Status.MemoryUsage)
+	// 用量不在查询层改写：占上限的百分比、节点合计等都按原始的 K8s 数量解析
+	if result[0].Status.CPUUsage != "100000000n" || result[0].Status.MemoryUsage != "2097152Ki" {
+		t.Errorf("pod-1 用量照原样：%q %q", result[0].Status.CPUUsage, result[0].Status.MemoryUsage)
 	}
 }
 

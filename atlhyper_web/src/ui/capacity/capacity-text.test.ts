@@ -13,11 +13,11 @@ const s = capacityZh;
 describe("容量的显示格式", () => {
   it("名字与副标题按种类", () => {
     expect(forecastLabel(base, s)).toBe("db 的存储卷");
-    expect(forecastSub(base, s)).toBe("data · 20 GB");
+    expect(forecastSub(base, s)).toBe("data · 20 GiB");
     expect(forecastLabel({ ...base, kind: "pod_slots" }, s)).toBe("集群还能再放多少 Pod");
     const disk: CapacityForecast = { ...base, key: "node_disk:node-06", kind: "node_disk", subject: { namespace: "", name: "node-06" }, mount: "/", fullPct: 90, capacityBytes: 454 * 1024 ** 3 };
     expect(forecastLabel(disk, s)).toBe("node-06 的系统盘（/）");
-    expect(forecastSub(disk, s)).toBe("454 GB · 用到 90% 算满（kubelet 默认的驱逐线）");
+    expect(forecastSub(disk, s)).toBe("454 GiB · 用到 90% 算满（kubelet 默认的驱逐线）");
   });
   it("多久用完：两个月以内按天，再往后按月", () => {
     expect(etaText(base, s)).toBe("约 17 天");
@@ -52,7 +52,7 @@ describe("容量的显示格式", () => {
   });
   it("量与量条", () => {
     expect(amountText("cpu", 0.45, s)).toBe("0.45 核");
-    expect(amountText("memory", 448 * 1024 ** 2, s)).toBe("448 MB");
+    expect(amountText("memory", 448 * 1024 ** 2, s)).toBe("448 MiB");
     const bar = resourceBar({ request: 512, limit: 1024, p95: 256, max: 300, verdict: "over" });
     expect(bar).toEqual({ usePct: 25, reqPct: 50, tone: "" });
     expect(resourceBar({ request: null, limit: null, p95: 100, max: 100, verdict: "no_request" }).reqPct).toBeNull();

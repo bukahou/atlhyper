@@ -51,8 +51,8 @@ func TestPodItem_FieldMapping(t *testing.T) {
 	if result.CPUText != "100m" {
 		t.Errorf("CPUText: got %q, want %q", result.CPUText, "100m")
 	}
-	if result.MemoryText != "256Mi" {
-		t.Errorf("MemoryText: got %q, want %q", result.MemoryText, "256Mi")
+	if result.MemoryText != "256 MiB" {
+		t.Errorf("MemoryText: got %q, want %q", result.MemoryText, "256 MiB")
 	}
 	if result.Node != "node-1" {
 		t.Errorf("Node: got %q, want %q", result.Node, "node-1")
