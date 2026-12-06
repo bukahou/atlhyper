@@ -41,6 +41,9 @@ export async function queryLogs(
     logs: page?.logs || [],
     total: page?.total || 0,
     facets: page?.facets || { services: [], severities: [], scopes: [] },
+    window: page?.window ?? null,
+    nextOffset: page?.nextOffset ?? null,
+    maxRows: page?.maxRows,
   };
 }
 
@@ -77,6 +80,7 @@ export async function queryLogHistogram(
     levels: histogram?.levels,
     services: histogram?.services,
     namespaces: histogram?.namespaces,
+    window: histogram?.window,
   };
 }
 

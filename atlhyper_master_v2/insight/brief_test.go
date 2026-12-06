@@ -141,6 +141,13 @@ func TestBrief_SharedAxis(t *testing.T) {
 			t.Errorf("%s 的曲线与轴不一样长：%d", k.Key, len(k.Series))
 		}
 	}
+	// 页面照写的窗口：曲线最近 60 分钟（到最后一分钟的末尾），四个数是最后一分钟
+	if b.Window.Minutes != 60 || b.Window.From.Format(time.RFC3339) != "2026-11-30T04:33:00Z" || b.Window.To.Format(time.RFC3339) != "2026-11-30T05:33:00Z" {
+		t.Errorf("曲线的窗口：%+v", b.Window)
+	}
+	if b.ValueWindow.Minutes != 1 || b.ValueWindow.From.Format(time.RFC3339) != "2026-11-30T05:32:00Z" {
+		t.Errorf("四个数的窗口：%+v", b.ValueWindow)
+	}
 }
 
 // 没有事件但有异常实体（还没到开事件）：标题不能说「一切正常」，语气是提醒

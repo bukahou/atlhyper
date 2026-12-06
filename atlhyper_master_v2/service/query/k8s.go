@@ -315,6 +315,35 @@ func (q *K8sQuery) GetNetworkPolicies(ctx context.Context, clusterID string, nam
 	return result, nil
 }
 
+// GetHPAs 快照里的 HPA（namespace 为空 = 全部）
+func (q *K8sQuery) GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, err
+	}
+	return inNamespace(snapshot.HPAs, namespace, func(h cluster.HorizontalPodAutoscaler) string { return h.Namespace }), nil
+}
+
+// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
+func (q *K8sQuery) GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, err
+	}
+	return inNamespace(snapshot.HTTPRoutes, namespace, func(r cluster.HTTPRoute) string { return r.Namespace }), nil
+}
+
+// inNamespace 只留某个命名空间的（namespace 为空 = 全部）；结果不是 nil
+func inNamespace[T any](items []T, namespace string, nsOf func(T) string) []T {
+	out := make([]T, 0, len(items))
+	for _, x := range items {
+		if namespace == "" || nsOf(x) == namespace {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // GetResourceQuotas 获取 ResourceQuota 列表
 func (q *K8sQuery) GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error) {
 	snapshot, err := q.store.GetSnapshot(clusterID)

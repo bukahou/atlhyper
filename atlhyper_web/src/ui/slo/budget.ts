@@ -19,3 +19,11 @@ export function budgetLeftText(pct: number, exhausted: string): string {
 export function targetSpanText(windowDays: number, t: { days: string; mixed: string }): string {
   return windowDays > 0 ? fill(t.days, { n: windowDays }) : t.mixed;
 }
+
+/**
+ * SLO 页选中哪个入口：地址里点名的优先；否则选后端给的预算最紧的（summary.tightestBudget，只在有数据的入口里挑）；
+ * 都没有数据时退回第一个
+ */
+export function selectedDomain<T extends { domain: string }>(domains: T[], host: string, tightest: string | undefined): T | undefined {
+  return domains.find((d) => d.domain === host) ?? domains.find((d) => d.domain === tightest) ?? domains[0];
+}

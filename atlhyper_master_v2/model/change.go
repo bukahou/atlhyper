@@ -35,6 +35,8 @@ type ChangeListResponse struct {
 	NextOffset *int `json:"nextOffset"`
 	// Filters 可以筛的种类与来源（页面的可选项）
 	Filters ChangeFilters `json:"filters"`
+	// Window 这一页取的哪段时间（没给时间窗时是默认的最近 24 小时；按对象看时是整个保留期）
+	Window DataWindow `json:"window"`
 }
 
 // ChangeFilters 变更时间线可以筛的种类与来源

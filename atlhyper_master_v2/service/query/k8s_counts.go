@@ -7,14 +7,14 @@ import (
 	"AtlHyper/model_v3/cluster"
 )
 
-// resourceLayout 18 类资源属于哪个页签、在左侧哪个分类下（顺序即显示顺序）
+// resourceLayout 20 类资源属于哪个页签、在左侧哪个分类下（顺序即显示顺序）
 var resourceLayout = []struct {
 	section string
 	kinds   []struct{ kind, group string }
 }{
-	{"workloads", []struct{ kind, group string }{{"deployment", "workloads"}, {"statefulset", "workloads"}, {"daemonset", "workloads"}, {"job", "workloads"}, {"cronjob", "workloads"}}},
+	{"workloads", []struct{ kind, group string }{{"deployment", "workloads"}, {"statefulset", "workloads"}, {"daemonset", "workloads"}, {"job", "workloads"}, {"cronjob", "workloads"}, {"hpa", "workloads"}}},
 	{"instances", []struct{ kind, group string }{{"pod", "pods"}}},
-	{"network", []struct{ kind, group string }{{"service", "network"}, {"ingress", "network"}, {"networkpolicy", "network"}}},
+	{"network", []struct{ kind, group string }{{"service", "network"}, {"httproute", "network"}, {"ingress", "network"}, {"networkpolicy", "network"}}},
 	{"storage", []struct{ kind, group string }{{"persistentvolume", "storage"}, {"persistentvolumeclaim", "storage"}}},
 	{"config", []struct{ kind, group string }{{"configmap", "config"}, {"secret", "config"}, {"serviceaccount", "config"}}},
 	{"policy", []struct{ kind, group string }{{"resourcequota", "config"}, {"limitrange", "config"}, {"namespace", "config"}}},
@@ -41,7 +41,7 @@ func resourceCounts(snap *cluster.ClusterSnapshot) *model.ResourceCounts {
 		"persistentvolume": len(snap.PersistentVolumes), "persistentvolumeclaim": len(snap.PersistentVolumeClaims),
 		"configmap": len(snap.ConfigMaps), "secret": len(snap.Secrets), "serviceaccount": len(snap.ServiceAccounts),
 		"resourcequota": len(snap.ResourceQuotas), "limitrange": len(snap.LimitRanges), "namespace": len(snap.Namespaces),
-		"event": len(snap.Events),
+		"event": len(snap.Events), "hpa": len(snap.HPAs), "httproute": len(snap.HTTPRoutes),
 	}
 	abnormal := abnormalCounts(snap)
 	out := &model.ResourceCounts{Groups: []model.ResourceGroupCount{}, Sections: []model.ResourceSection{}}

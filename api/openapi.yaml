@@ -3106,7 +3106,7 @@ paths:
   /api/v2/aiops/incidents:
     get:
       operationId: listAIOpsIncidents
-      summary: 事件列表（按开始时间倒序）与各筛选的个数；处理人等操作人信息只给 commands.read
+      summary: 事件列表（按最近一次出问题的时刻倒序：最后一次复发，没复发过为开始时刻）与各筛选的个数；处理人等操作人信息只给 commands.read
       x-permission: aiops.read
       parameters:
       - $ref: '#/components/parameters/ClusterId'
@@ -3445,6 +3445,66 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/K8sNetworkPolicyItem'
+                  total:
+                    type: integer
+  /api/v2/hpas:
+    get:
+      operationId: listHPAs
+      summary: HPA 列表（快照里的，形状级）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sHPAItem'
+                  total:
+                    type: integer
+  /api/v2/httproutes:
+    get:
+      operationId: listHTTPRoutes
+      summary: HTTPRoute 列表（快照里的，形状级；集群没装 Gateway API 或旧版 Agent 时为空）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sHTTPRouteItem'
                   total:
                     type: integer
   /api/v2/resource-quotas:
@@ -7671,7 +7731,10 @@ components:
       - total
       - nextOffset
       - filters
+      - window
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         filters:
           type: object
           additionalProperties: false
@@ -8596,7 +8659,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel]
       properties:
         id:
           type: string
@@ -8640,6 +8703,17 @@ components:
           type: integer
         recurrence:
           type: integer
+        lastActiveAt:
+          type: string
+          format: date-time
+          description: 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+        activeSeconds:
+          type: integer
+          format: int64
+          description: 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+        episodes:
+          type: integer
+          description: 出问题的段数（= 复发次数 + 1）
         summary:
           type: string
         createdAt:
@@ -8781,7 +8855,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar, conditionTarget]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, verdict, similar, conditionTarget]
       properties:
         conditionTarget:
           nullable: true
@@ -8861,6 +8935,17 @@ components:
           type: integer
         recurrence:
           type: integer
+        lastActiveAt:
+          type: string
+          format: date-time
+          description: 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+        activeSeconds:
+          type: integer
+          format: int64
+          description: 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+        episodes:
+          type: integer
+          description: 出问题的段数（= 复发次数 + 1）
         summary:
           type: string
         createdAt:
@@ -9771,6 +9856,76 @@ components:
         annotationCount:
           type: integer
         createdAt:
+          type: string
+    K8sHPAItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, target, minReplicas, maxReplicas, currentReplicas, desiredReplicas, metrics, lastScaleTime]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        target:
+          type: string
+          description: 扩缩的对象，Kind/名字（如 Deployment/web）
+        minReplicas:
+          type: integer
+        maxReplicas:
+          type: integer
+        currentReplicas:
+          type: integer
+        desiredReplicas:
+          type: integer
+        metrics:
+          type: array
+          description: 按什么扩缩
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, target]
+            properties:
+              name:
+                type: string
+                description: 资源或指标名（cpu、memory、指标名）
+              target:
+                type: string
+                description: 目标（Utilization 写成「80%」，其余是数量）
+        lastScaleTime:
+          type: string
+          description: 上次改副本数的时刻；从没调过为空串
+    K8sHTTPRouteItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, hostnames, parents, backends, rules, accepted, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        hostnames:
+          type: array
+          items:
+            type: string
+        parents:
+          type: array
+          description: 挂在哪些 Gateway 上（namespace/name）
+          items:
+            type: string
+        backends:
+          type: array
+          description: 转给哪些 Service（namespace/service:port）
+          items:
+            type: string
+        rules:
+          type: integer
+        accepted:
+          type: boolean
+          nullable: true
+          description: 挂的 Gateway 都接受了它；还没有状态为 null
+        createdAt:
+          type: string
+        age:
           type: string
     K8sNetworkPolicyItem:
       type: object
@@ -14577,11 +14732,29 @@ components:
         source:
           type: string
           enum: [rules, investigation]
+    DataWindow:
+      type: object
+      additionalProperties: false
+      required: [minutes, from, to]
+      description: 一块数据取的是哪段时间（页面照写，不在前端另写一份）；minutes 为 0 = 一个时刻的读数（现在）
+      properties:
+        minutes:
+          type: integer
+        from:
+          type: string
+          format: date-time
+        to:
+          type: string
+          format: date-time
     OverviewBrief:
       type: object
       additionalProperties: false
-      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable]
+      required: [state, pill, since, generatedAt, basis, tone, title, body, incidentId, suggestions, minutes, kpis, unavailable, window, valueWindow]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
+        valueWindow:
+          $ref: '#/components/schemas/DataWindow'
         state:
           type: string
           enum: [incident, calm]
@@ -14962,8 +15135,10 @@ components:
     ServiceListView:
       type: object
       additionalProperties: false
-      required: [items, untraced, facets, seriesStepSeconds]
+      required: [items, untraced, facets, seriesStepSeconds, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         seriesStepSeconds:
           type: integer
           description: 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求
@@ -17459,7 +17634,10 @@ components:
     LogQueryResult:
       type: object
       additionalProperties: false
-      required: [logs, total, facets]
+      required: [logs, total, facets, window, nextOffset, maxRows]
+      description: >-
+        日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间；
+        页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows）
       properties:
         logs:
           type: array
@@ -17467,8 +17645,29 @@ components:
             $ref: '#/components/schemas/LogEntry'
         total:
           type: integer
+          description: 这段时间里满足条件的总条数（可能多于能翻到的 maxRows）
         facets:
           $ref: '#/components/schemas/LogFacets'
+        window:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [from, to]
+          description: 这一页取的哪段时间；按链路查、不带时间窗时为 null
+          properties:
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+        nextOffset:
+          type: integer
+          nullable: true
+          description: 下一页（更早的）从第几条起；没有更早的、或已翻到 maxRows 时为 null
+        maxRows:
+          type: integer
+          description: 最多往前翻到第几条；更早的要缩小时间范围或加筛选
     LogHistogramBucket:
       type: object
       additionalProperties: false
@@ -17498,8 +17697,10 @@ components:
     LogHistogramResult:
       type: object
       additionalProperties: false
-      required: [buckets, intervalMs, points, total, levels, services, namespaces]
+      required: [buckets, intervalMs, points, total, levels, services, namespaces, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         services:
           type: array
           description: 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个）
@@ -17570,8 +17771,10 @@ components:
     LogSummary:
       type: object
       additionalProperties: false
-      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace]
+      required: [totalEntries, severityCounts, topServices, latestAt, serviceErrors, byNamespace, window]
       properties:
+        window:
+          $ref: '#/components/schemas/DataWindow'
         totalEntries:
           type: integer
         severityCounts:
@@ -17685,6 +17888,7 @@ components:
           type: string
         level:
           type: string
+          description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity
         scope:
           type: string
         trace_id:
@@ -17693,8 +17897,11 @@ components:
           type: string
         limit:
           type: integer
+          maximum: 500
         offset:
           type: integer
+          minimum: 0
+          description: 跳过最新的多少条（往前翻页时与上一页的 window 一起传）；offset + limit 不超过 2000
         since:
           type: string
           description: 相对时间窗（如 15m、1h、24h）
@@ -18650,6 +18857,7 @@ components:
       required:
       - message
       - data
+      - window
       properties:
         message:
           type: string
@@ -18657,6 +18865,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/NodeMetricsView'
+        window:
+          $ref: '#/components/schemas/DataWindow'
     NodeMetricsView:
       additionalProperties: false
       description: 节点指标 + 派生值 + 等级（listNodeMetrics 的一项）

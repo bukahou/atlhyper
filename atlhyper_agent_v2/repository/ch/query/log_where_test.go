@@ -72,3 +72,15 @@ func TestHistogramFacetsQueries_SameWhereAsHistogram(t *testing.T) {
 		t.Errorf("命名空间与 APM 服务同一取法：\n%s", ns)
 	}
 }
+
+// 选「其他」：不属于错误 / 警告 / 信息三类的 severity（含空串），与计数的归类同一张表
+func TestBuildWhere_LevelOtherExcludesClasses(t *testing.T) {
+	r := &logRepository{}
+	where, args, err := r.buildWhere(300, repository.LogQueryOptions{Level: "other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(where, "SeverityText NOT IN (") || len(args) != 6 {
+		t.Errorf("where=%q args=%v", where, args)
+	}
+}

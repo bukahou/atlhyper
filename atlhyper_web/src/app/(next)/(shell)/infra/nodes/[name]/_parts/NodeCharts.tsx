@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 六张图：CPU、内存、内存压力、磁盘读写、网络、温度。时间范围跟着顶栏（节点历史接口按小时取）。
+ * 七张图：CPU、内存、内存压力、磁盘读写、网络、温度，加一张整行宽的磁盘空间（系统盘的使用率，看哪天开始涨）。
+ * 时间范围跟着顶栏（节点历史接口按小时取）。
  */
 import { useQuery } from "@tanstack/react-query";
 import type { NodeSystemInfo } from "@/types/node-metrics";
@@ -46,10 +47,10 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
   };
   // 还在取、没取到、真的没有数据是三回事
   const empty = history.isError ? t.ui.states.loadFailed : history.isPending ? t.ui.states.loading : s.empty;
-  const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number) => {
+  const card = (key: string, title: string, sub: string, format: (v: number) => string, unit: string, yMax?: number, className?: string) => {
     const v = last(key);
     return (
-      <ChartCard key={key} signal="metrics" title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
+      <ChartCard key={key} className={className} signal="metrics" title={title} sub={sub} value={v === undefined ? undefined : format(v)} unit={unit}>
         <TimeChart points={series(key)} yMax={yMax} format={format} label={title} empty={empty} />
       </ChartCard>
     );
@@ -63,6 +64,7 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
       {card("diskIO", s.diskIO, s.diskIOSub, bytesRate, "")}
       {card("network", s.network, s.networkSub, bitsRate, "")}
       {card("temp", s.temp, s.tempSub, celsius, "")}
+      {card("disk", s.disk, s.diskSub, pct, "", 100, "c12")}
     </>
   );
 }

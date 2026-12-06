@@ -3,15 +3,16 @@
 /**
  * 日志（/logs）：搜索与筛选、每个时段的条数（按级别叠）、左侧的分布、日志正文（要 logs.read）。
  * 时间范围跟顶栏；筛选只在后端做（后端一次只接受一个级别、一个服务）。
+ * 列表实时刷新；展开一行或往前翻时暂停：时间窗固定成后端给的这一页的起止，往前翻的页都在同一段时间里，筛选或时间范围一变就回到实时。
  */
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
 import { insightQuery } from "@/queries/insight";
-import { logHistogramQuery, logListQuery } from "@/queries/observe-logs";
+import { logHistogramQuery, logPagesQuery } from "@/queries/observe-logs";
 import { InsightLine } from "@/ui/insight/InsightLine";
 import { uiRangeParams, useRangeCrossesDays, useUiRange } from "@/ui/hooks/useUiRange";
 import { Chip } from "@/ui/primitives/basic";
@@ -28,7 +29,6 @@ import { LogList } from "./_parts/LogList";
 import { AskButton } from "@/ui/ask/AskButton";
 
 const PAGE = 50;
-const MAX = 500;
 
 export default function LogsPage() {
   const { t } = useI18n();
@@ -46,25 +46,53 @@ export default function LogsPage() {
   // 从服务详情点「看日志」过来时（?service=）先按那个服务筛
   useInitialParam("service", setService);
   const [namespace, setNamespace] = useState("");
-  const [limit, setLimit] = useState(PAGE);
   // 按关键词数日志等于在读正文：没有 logs.read 时不带关键词（后端同样会拒）
   const canSearch = can("logs.read");
-  const filter = {
-    ...uiRangeParams(range),
+  const conditions = {
     ...(search && canSearch ? { search } : {}),
     ...(level ? { severities: [LEVEL_PARAM[level]] } : {}),
     ...(service ? { services: [service] } : {}),
     ...(namespace ? { namespace } : {}),
+  };
+  const filter = { ...uiRangeParams(range), ...conditions };
+  // 暂停时固定住的时间窗（后端给的这一页的起止），记下是在哪组条件下停的：条件或时间范围一变就回到实时
+  const filterKey = JSON.stringify(filter);
+  const [pinned, setPinned] = useState<{ from: string; to: string; key: string } | null>(null);
+  const pin = pinned?.key === filterKey ? pinned : null;
+  const pinnedParams = (w: { from: string; to: string }) => ({ ...conditions, startTime: w.from, endTime: w.to, limit: PAGE });
+  const canRead = ready && can("logs.read");
+  const queryClient = useQueryClient();
+  const list = useInfiniteQuery(logPagesQuery(clusterId, pin ? pinnedParams(pin) : { ...filter, limit: PAGE }, pin === null, canRead));
+  // 暂停：把正在看的这一页原样放进固定时间窗的缓存（不重取、行不跳），之后不再刷新
+  const pause = (): boolean => {
+    if (pin) return true;
+    const first = list.data?.pages[0];
+    if (!first?.window) return false;
+    const key = logPagesQuery(clusterId, pinnedParams(first.window), false, canRead).queryKey;
+    queryClient.setQueryData(key, { pages: [first], pageParams: [0] });
+    setPinned({ ...first.window, key: filterKey });
+    return true;
+  };
+  // 实时时点「加载更早的」：先暂停，换到固定时间窗那份之后再翻一页
+  const moreAfterPin = useRef(false);
+  useEffect(() => {
+    if (moreAfterPin.current && pin && list.hasNextPage && !list.isFetching) {
+      moreAfterPin.current = false;
+      void list.fetchNextPage();
+    }
+  });
+  const onMore = () => {
+    if (pin) void list.fetchNextPage();
+    else if (pause()) moreAfterPin.current = true;
   };
   const histogram = useQuery(logHistogramQuery(clusterId, filter));
   const rangeParams = uiRangeParams(range);
   const compareOn = service !== "" && can("apm.summary.read") && !!rangeParams.since;
   const compare = useQuery({ ...apmServiceSeriesQuery(clusterId, service, rangeParams), enabled: compareOn && clusterId !== "" });
   const insight = useQuery(insightQuery("logs", clusterId, "", true, uiRangeParams(range)));
-  const list = useQuery(logListQuery(clusterId, { ...filter, limit, offset: 0 }, ready && can("logs.read")));
   const reset = (fn: () => void) => {
     fn();
-    setLimit(PAGE);
+    setPinned(null);
   };
   const filtered = search !== "" || level !== "" || service !== "" || namespace !== "";
   return (
@@ -105,7 +133,7 @@ export default function LogsPage() {
         onService={(v) => reset(() => setService(v))}
         onNamespace={(v) => reset(() => setNamespace(v))}
       />
-      <LogList query={list} canMore={limit < MAX} onMore={() => setLimit((n) => Math.min(MAX, n + PAGE))} withDate={withDate} />
+      <LogList query={list} paused={pin?.to ?? null} onPause={() => void pause()} onMore={onMore} onResume={() => setPinned(null)} withDate={withDate} />
     </main>
   );
 }

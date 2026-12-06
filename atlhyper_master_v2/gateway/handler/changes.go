@@ -47,6 +47,7 @@ func (h *ChangesHandler) List(w http.ResponseWriter, r *http.Request) {
 		WriteInternalError(w, "读取变更失败", err)
 		return
 	}
+	out.Window = model.WindowBetween(in.From, in.To)
 	writeJSON(w, http.StatusOK, out)
 }
 

@@ -5,6 +5,7 @@ package observe
 import (
 	"errors"
 	"net/http"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -61,6 +62,7 @@ func (h *ObserveHandler) MetricsNodes(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"message": "获取成功",
 		"data":    views,
+		"window":  model.WindowAt(time.Now()), // 现在的读数（最新的快照）
 	})
 }
 

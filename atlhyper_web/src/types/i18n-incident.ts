@@ -17,6 +17,8 @@ export interface IncidentDetailTranslations {
   notEscalated: string;
   noRecurrence: string;
   recurredTimes: string;
+  /** 复发过的时长后面：几段相加 */
+  episodesSum: string;
   headline: {
     /** 成员全部中招：{total} {noun} {what} */
     allMembers: string;

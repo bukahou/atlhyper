@@ -543,6 +543,19 @@ type Incident struct {
 	PlanRecovery *IncidentPlanRecovery `json:"planRecovery"`
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
+
+	// IncidentEpisodes 实际出问题的几段：最近一次（开始或复发）的时刻、各段相加的时长、几段（查询层按时间线补）
+	IncidentEpisodes
+}
+
+// IncidentEpisodes 事件实际出问题的情况：开始与每次复发各起一段，进入恢复观察止一段
+type IncidentEpisodes struct {
+	// LastActiveAt 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它排）
+	LastActiveAt time.Time `json:"lastActiveAt"`
+	// ActiveSeconds 各段出问题的时长相加（不含两段之间已恢复的时间）；还在异常中的那段算到现在
+	ActiveSeconds int64 `json:"activeSeconds"`
+	// Episodes 几段（= 复发次数 + 1）
+	Episodes int `json:"episodes"`
 }
 
 // 处理人一栏的状态（Incident.OwnerStatus）

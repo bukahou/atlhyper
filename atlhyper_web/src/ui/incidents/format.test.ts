@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { delayLabel, durationLabel, isActive } from "./format";
+import { activeDurationText, delayLabel, durationLabel, isActive } from "./format";
 
 const u = { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" };
 
@@ -29,5 +29,15 @@ describe("delayLabel", () => {
     expect(delayLabel(90, d)).toBe("1 分 30 秒");
     expect(delayLabel(120, d)).toBe("2 分钟");
     expect(delayLabel(3900, d)).toBe("1 小时 5 分钟");
+  });
+});
+
+describe("activeDurationText", () => {
+  const u = { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" };
+  it("复发过：各段相加的时长，写明几段", () => {
+    expect(activeDurationText({ activeSeconds: (3 * 60 + 23) * 60, episodes: 4 }, u, "（{n} 段相加）")).toBe("3 小时 23 分钟（4 段相加）");
+  });
+  it("只有一段：只写时长", () => {
+    expect(activeDurationText({ activeSeconds: 580, episodes: 1 }, u, "（{n} 段相加）")).toBe("10 分钟");
   });
 });

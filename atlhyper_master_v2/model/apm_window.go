@@ -15,6 +15,8 @@ type APMWindow struct {
 	// Series 按同一个时间窗分桶的曲线（列表查各服务的，详情只查这个服务的），每点是那一桶里的请求；
 	// 给了时整份换掉快照里最近 1 小时的滚动采样
 	Series []cluster.APMServiceTimeSeries
+	// Range 数与曲线取的哪段时间（顶栏的时间窗；没给时是快照的最近 15 分钟）
+	Range *DataWindow
 }
 
 // ServiceSeriesOf 把 Agent 给的分桶曲线换成快照里的曲线形状（带上桶长）

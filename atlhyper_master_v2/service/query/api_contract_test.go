@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/metrics"
 )
@@ -18,7 +20,7 @@ var sparseNodes = []metrics.NodeMetrics{
 }
 
 func TestNodeMetricsViews_SparseDataMatchesSpec(t *testing.T) {
-	body, err := json.Marshal(map[string]any{"message": "ok", "data": nodeViews(t, sparseNodes...)})
+	body, err := json.Marshal(map[string]any{"message": "ok", "data": nodeViews(t, sparseNodes...), "window": model.WindowAt(time.Now())})
 	if err != nil {
 		t.Fatal(err)
 	}

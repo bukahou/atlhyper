@@ -51,6 +51,7 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 		Entities: toAIOpsEntities(entities),
 		Timeline: toAIOpsTimeline(timeline),
 	}
+	detail.IncidentEpisodes = ActivityOf(detail.Incident, timeline, time.Now())
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)
@@ -118,6 +119,7 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		result[i] = &v
 	}
 	s.annotateLinks(ctx, opts.ClusterID, result, opts.Grouped)
+	s.withActivity(ctx, result, time.Now())
 
 	return result, total, nil
 }

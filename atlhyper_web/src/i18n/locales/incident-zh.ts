@@ -11,6 +11,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   notEscalated: "未升级",
   noRecurrence: "未复发",
   recurredTimes: "复发 {count} 次",
+  episodesSum: "（{n} 段相加）",
   headline: {
     allMembers: "{total} 个{noun}全部{what}",
     someMembers: "{total} 个{noun}中有 {affected} 个{what}",

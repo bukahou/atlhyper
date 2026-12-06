@@ -12,6 +12,12 @@ export function durationLabel(seconds: number, u: { s: string; m: string; h: str
   return fill(u.d, { d: Math.floor(s / 86400), h: Math.floor((s % 86400) / 3600) });
 }
 
+/** 实际出问题的时长（后端给的各段相加）；复发过时写明是几段相加，不把中间恢复的时间算进去 */
+export function activeDurationText(x: { activeSeconds: number; episodes: number }, u: { s: string; m: string; h: string; d: string }, episodesSum: string): string {
+  const d = durationLabel(x.activeSeconds, u);
+  return x.episodes > 1 ? d + fill(episodesSum, { n: x.episodes }) : d;
+}
+
 export const SEVERITY_TONE: Record<string, Tone> = { critical: "crit", high: "crit", medium: "warn", low: "" };
 
 /** 还在异常中（warning / incident）——与后端「进行中」同一口径 */

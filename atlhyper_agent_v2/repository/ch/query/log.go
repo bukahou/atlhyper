@@ -137,8 +137,12 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 	}
 	if opts.Level != "" {
 		// 级别按类别展开（选「错误」= ERROR、SEVERE 与 FATAL），与各处的错误计数同一张表
-		sevs := log.SeveritiesOf(opts.Level)
-		conditions = append(conditions, "SeverityText IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(sevs)), ", ")+")")
+		// 「其他」= 不属于三类的（含没写级别的空串），与计数的归类同一张表
+		op, sevs := "IN", log.SeveritiesOf(opts.Level)
+		if strings.EqualFold(opts.Level, log.LevelOther) {
+			op, sevs = "NOT IN", log.ClassifiedSeverities()
+		}
+		conditions = append(conditions, "SeverityText "+op+" ("+strings.TrimSuffix(strings.Repeat("?, ", len(sevs)), ", ")+")")
 		for _, s := range sevs {
 			args = append(args, s)
 		}

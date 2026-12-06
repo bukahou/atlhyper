@@ -1413,7 +1413,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 事件列表（按开始时间倒序）与各筛选的个数；处理人等操作人信息只给 commands.read */
+        /** 事件列表（按最近一次出问题的时刻倒序：最后一次复发，没复发过为开始时刻）与各筛选的个数；处理人等操作人信息只给 commands.read */
         get: operations["listAIOpsIncidents"];
         put?: never;
         post?: never;
@@ -1586,6 +1586,40 @@ export interface paths {
         };
         /** NetworkPolicy 列表 */
         get: operations["listNetworkPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/hpas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HPA 列表（快照里的，形状级） */
+        get: operations["listHPAs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/httproutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HTTPRoute 列表（快照里的，形状级；集群没装 Gateway API 或旧版 Agent 时为空） */
+        get: operations["listHTTPRoutes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3444,6 +3478,7 @@ export interface components {
          */
         ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown";
         ChangeListResponse: {
+            window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
             filters: {
                 kinds: components["schemas"]["ChangeKind"][];
@@ -3941,6 +3976,18 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             durationS: number;
             recurrence: number;
+            /**
+             * Format: date-time
+             * @description 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+             */
+            lastActiveAt: string;
+            /**
+             * Format: int64
+             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             */
+            activeSeconds: number;
+            /** @description 出问题的段数（= 复发次数 + 1） */
+            episodes: number;
             summary: string;
             createdAt: string;
             /**
@@ -4060,6 +4107,18 @@ export interface components {
             closeReason: "" | "recovered" | "stale";
             durationS: number;
             recurrence: number;
+            /**
+             * Format: date-time
+             * @description 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排）
+             */
+            lastActiveAt: string;
+            /**
+             * Format: int64
+             * @description 实际出问题的时长：开始与每次复发各起一段、进入恢复观察止一段，各段相加（不含两段之间已恢复的时间；还在异常中的那段算到现在）
+             */
+            activeSeconds: number;
+            /** @description 出问题的段数（= 复发次数 + 1） */
+            episodes: number;
             summary: string;
             createdAt: string;
             /** @enum {string} */
@@ -4500,6 +4559,39 @@ export interface components {
             labelCount: number;
             annotationCount: number;
             createdAt: string;
+        };
+        K8sHPAItem: {
+            name: string;
+            namespace: string;
+            /** @description 扩缩的对象，Kind/名字（如 Deployment/web） */
+            target: string;
+            minReplicas: number;
+            maxReplicas: number;
+            currentReplicas: number;
+            desiredReplicas: number;
+            /** @description 按什么扩缩 */
+            metrics: {
+                /** @description 资源或指标名（cpu、memory、指标名） */
+                name: string;
+                /** @description 目标（Utilization 写成「80%」，其余是数量） */
+                target: string;
+            }[];
+            /** @description 上次改副本数的时刻；从没调过为空串 */
+            lastScaleTime: string;
+        };
+        K8sHTTPRouteItem: {
+            name: string;
+            namespace: string;
+            hostnames: string[];
+            /** @description 挂在哪些 Gateway 上（namespace/name） */
+            parents: string[];
+            /** @description 转给哪些 Service（namespace/service:port） */
+            backends: string[];
+            rules: number;
+            /** @description 挂的 Gateway 都接受了它；还没有状态为 null */
+            accepted: boolean | null;
+            createdAt: string;
+            age: string;
         };
         K8sNetworkPolicyItem: {
             name: string;
@@ -6848,7 +6940,17 @@ export interface components {
             /** @enum {string} */
             source: "rules" | "investigation";
         };
+        /** @description 一块数据取的是哪段时间（页面照写，不在前端另写一份）；minutes 为 0 = 一个时刻的读数（现在） */
+        DataWindow: {
+            minutes: number;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
         OverviewBrief: {
+            window: components["schemas"]["DataWindow"];
+            valueWindow: components["schemas"]["DataWindow"];
             /** @enum {string} */
             state: "incident" | "calm";
             /**
@@ -7057,6 +7159,7 @@ export interface components {
             services: string[];
         };
         ServiceListView: {
+            window: components["schemas"]["DataWindow"];
             /** @description 每行迷你曲线每点覆盖多长（秒）；曲线与列表同一个时间窗，每点是那一桶里的请求 */
             seriesStepSeconds: number;
             /** @description 链路数据里的服务，按影响排序 */
@@ -8064,10 +8167,23 @@ export interface components {
             severities: components["schemas"]["LogFacet"][];
             scopes: components["schemas"]["LogFacet"][];
         };
+        /** @description 日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间； 页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows） */
         LogQueryResult: {
             logs: components["schemas"]["LogEntry"][];
+            /** @description 这段时间里满足条件的总条数（可能多于能翻到的 maxRows） */
             total: number;
             facets: components["schemas"]["LogFacets"];
+            /** @description 这一页取的哪段时间；按链路查、不带时间窗时为 null */
+            window: {
+                /** Format: date-time */
+                from: string;
+                /** Format: date-time */
+                to: string;
+            } | null;
+            /** @description 下一页（更早的）从第几条起；没有更早的、或已翻到 maxRows 时为 null */
+            nextOffset: number | null;
+            /** @description 最多往前翻到第几条；更早的要缩小时间范围或加筛选 */
+            maxRows: number;
         };
         LogHistogramBucket: {
             timestamp: string;
@@ -8082,6 +8198,7 @@ export interface components {
             other: number;
         };
         LogHistogramResult: {
+            window: components["schemas"]["DataWindow"];
             /** @description 同一个时间窗、同样筛选条件下按服务的条数（从多到少，最多 10 个） */
             services: components["schemas"]["LogServiceCount"][];
             /** @description 同一个时间窗、同样筛选条件下按命名空间的条数（从多到少，最多 20 个） */
@@ -8113,6 +8230,7 @@ export interface components {
             count: number;
         };
         LogSummary: {
+            window: components["schemas"]["DataWindow"];
             totalEntries: number;
             severityCounts: {
                 [key: string]: number;
@@ -8166,11 +8284,13 @@ export interface components {
             query?: string;
             service?: string;
             namespace?: string;
+            /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
             trace_id?: string;
             span_id?: string;
             limit?: number;
+            /** @description 跳过最新的多少条（往前翻页时与上一页的 window 一起传）；offset + limit 不超过 2000 */
             offset?: number;
             /** @description 相对时间窗（如 15m、1h、24h） */
             since?: string;
@@ -8573,6 +8693,7 @@ export interface components {
         NodeMetricsListResponse: {
             message: string;
             data: components["schemas"]["NodeMetricsView"][];
+            window: components["schemas"]["DataWindow"];
         };
         /** @description 节点指标 + 派生值 + 等级（listNodeMetrics 的一项） */
         NodeMetricsView: {
@@ -13425,6 +13546,64 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["K8sNetworkPolicyItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listHPAs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sHPAItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listHTTPRoutes: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sHTTPRouteItem"][];
                         total: number;
                     };
                 };

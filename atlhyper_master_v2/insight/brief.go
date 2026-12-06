@@ -112,6 +112,10 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *ai
 	for i, m := range grid {
 		out.Minutes[i] = m.Format(time.RFC3339)
 	}
+	if n := len(grid); n > 0 {
+		end := grid[n-1].Add(time.Minute) // 每格是一分钟的开始，最后一格算到它的末尾
+		out.Window, out.ValueWindow = model.WindowBetween(grid[0], end), model.WindowBetween(grid[n-1], end)
+	}
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		incidentBrief(out, ov, detail)
 	} else {

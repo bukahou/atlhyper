@@ -3,6 +3,7 @@ package cluster
 import (
 	"slices"
 	"sort"
+	"time"
 )
 
 // HostRoute 一个对外域名与它背后的服务。Agent 把 Gateway API HTTPRoute 与 Ingress 合并成这一种形态，
@@ -10,6 +11,22 @@ import (
 type HostRoute struct {
 	Host     string   `json:"host"`
 	Backends []string `json:"backends"` // namespace/service，与 SLO 的 serviceKey 同一格式
+}
+
+// HTTPRoute Gateway API 的一条 HTTPRoute（资源页列出用，只有形状级的字段）
+type HTTPRoute struct {
+	Namespace string   `json:"namespace"`
+	Name      string   `json:"name"`
+	Hostnames []string `json:"hostnames"`
+	// Parents 挂在哪些 Gateway 上（namespace/name；parentRefs 没写命名空间的按 HTTPRoute 自己的补）
+	Parents []string `json:"parents"`
+	// Backends 转给哪些 Service（namespace/service:port，去重、排序；没写命名空间的按 HTTPRoute 自己的补）
+	Backends []string `json:"backends"`
+	// Rules 有几条规则
+	Rules int `json:"rules"`
+	// Accepted 挂的 Gateway 都接受了它（status.parents[].conditions 里 Accepted 全是 True）；还没有状态时为 nil
+	Accepted  *bool     `json:"accepted"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // HostRoutesFrom 域名 → 后端 整理成按域名排序的列表（后端也排序，输出稳定）；没有域名或没有后端的跳过

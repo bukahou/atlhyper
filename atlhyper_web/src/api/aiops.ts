@@ -198,6 +198,12 @@ export interface Incident extends IncidentListGrouping {
   durationS: number;
   /** 复发次数；警告级的反复也计入 */
   recurrence: number;
+  /** 最近一次出问题的时刻：最后一次复发，没复发过为开始时刻（列表默认按它从新到旧排） */
+  lastActiveAt: string;
+  /** 实际出问题的时长（秒）：开始与每次复发各起一段、进入恢复观察止一段，各段相加（后端算，⛔ 前端不另算） */
+  activeSeconds: number;
+  /** 出问题的段数（= 复发次数 + 1） */
+  episodes: number;
   createdAt: string;
 }
 

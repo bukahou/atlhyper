@@ -1,4 +1,4 @@
-import { QueryClient, QueryObserver } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // vi.mock 会被提升到文件顶部，替身必须用 vi.hoisted 一起提升
@@ -9,91 +9,14 @@ const datasource = vi.hoisted(() => ({
 vi.mock("./logs-fetch", () => datasource);
 
 import type { TimeRangeParams } from "@/lib/time-range";
-import { logHistogramQuery, logListQuery, traceLogsQuery } from "./observe-logs";
+import { logHistogramQuery, logPagesQuery, traceLogsQuery } from "./observe-logs";
 import { REFRESH } from "./refresh";
 
 const filter = { search: "timeout", services: ["gateway"], severities: ["ERROR"], scopes: [] };
 const lastHour: TimeRangeParams = { since: "1h" };
-const firstPage = { ...filter, ...lastHour, limit: 50, offset: 0 };
 
 beforeEach(() => {
   for (const reader of Object.values(datasource)) reader.mockReset();
-});
-
-describe("logListQuery", () => {
-  it("没有集群时不启用", () => {
-    expect(logListQuery("", firstPage, true).enabled).toBe(false);
-    expect(logListQuery("c1", firstPage, true).enabled).toBe(true);
-  });
-
-  it("日志正文需要 logs.read：没有权限（或权限还没加载完）时不启用", () => {
-    expect(logListQuery("c1", firstPage, false).enabled).toBe(false);
-    expect(logListQuery("", firstPage, false).enabled).toBe(false);
-  });
-
-  it("键里带集群与全部查询条件", () => {
-    expect(logListQuery("c1", firstPage, true).queryKey).toEqual([
-      "logs",
-      "list",
-      {
-        clusterId: "c1",
-        search: "timeout",
-        services: ["gateway"],
-        severities: ["ERROR"],
-        scopes: [],
-        since: "1h",
-        limit: 50,
-        offset: 0,
-      },
-    ]);
-  });
-
-  it("相对时间范围的键稳定：同一个范围两次生成的键相等，键里没有现算的时间戳", () => {
-    const first = logListQuery("c1", { ...filter, ...lastHour }, true).queryKey;
-    const second = logListQuery("c1", { ...filter, ...lastHour }, true).queryKey;
-    expect(first).toEqual(second);
-    expect(first[2]).not.toHaveProperty("startTime");
-    expect(first[2]).not.toHaveProperty("endTime");
-  });
-
-  it("键里没有直方图的桶宽：列表请求不依赖直方图的返回", () => {
-    expect(JSON.stringify(logListQuery("c1", firstPage, true).queryKey)).not.toContain("interval");
-  });
-
-  it("把查询条件与取消信号交给数据源", async () => {
-    const page = { logs: [], total: 0, facets: { services: [], severities: [], scopes: [] } };
-    datasource.queryLogs.mockResolvedValue(page);
-
-    expect(await new QueryClient().fetchQuery(logListQuery("c1", firstPage, true))).toBe(page);
-
-    const [clusterId, params, signal] = datasource.queryLogs.mock.calls[0];
-    expect(clusterId).toBe("c1");
-    expect(params).toEqual(firstPage);
-    expect(signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("15 秒轮询，保鲜时间等长", () => {
-    const options = logListQuery("c1", firstPage, true);
-    expect(options.refetchInterval).toBe(REFRESH.moderate);
-    expect(options.staleTime).toBe(REFRESH.moderate);
-  });
-
-  it("翻页时先沿用上一页，表格不闪空", async () => {
-    const pageOne = { logs: [{ body: "第一页" }], total: 80, facets: { services: [], severities: [], scopes: [] } };
-    datasource.queryLogs.mockResolvedValueOnce(pageOne).mockReturnValue(new Promise(() => {}));
-    const client = new QueryClient();
-    const observer = new QueryObserver(client, logListQuery("c1", firstPage, true));
-    const unsubscribe = observer.subscribe(() => {});
-    await vi.waitFor(() => expect(observer.getCurrentResult().data).toBe(pageOne));
-
-    observer.setOptions(logListQuery("c1", { ...firstPage, offset: 50 }, true));
-
-    expect(observer.getCurrentResult().data).toBe(pageOne);
-    expect(observer.getCurrentResult().isPlaceholderData).toBe(true);
-
-    unsubscribe();
-    client.clear();
-  });
 });
 
 describe("logHistogramQuery", () => {
@@ -150,3 +73,27 @@ describe("traceLogsQuery", () => {
   });
 });
 
+
+describe("logPagesQuery", () => {
+  const page = (nextOffset: number | null) => ({ logs: [], total: 3000, facets: { services: [], severities: [], scopes: [] }, window: { from: "a", to: "b" }, nextOffset, maxRows: 2000 });
+  it("往前翻按后端给的 nextOffset；没有（到头或到上限）就停", () => {
+    const q = logPagesQuery("c1", { ...filter, ...lastHour }, true, true);
+    expect(q.initialPageParam).toBe(0);
+    expect(q.getNextPageParam(page(50), [], 0, [])).toBe(50);
+    expect(q.getNextPageParam(page(null), [], 1950, [])).toBeUndefined();
+  });
+  it("实时的才轮询；暂停（时间窗固定）时不刷新", () => {
+    expect(logPagesQuery("c1", { ...filter, ...lastHour }, true, true).refetchInterval).toBe(REFRESH.moderate);
+    expect(logPagesQuery("c1", { ...filter, startTime: "a", endTime: "b" }, false, true).refetchInterval).toBe(false);
+  });
+  it("要 logs.read", () => {
+    expect(logPagesQuery("c1", { ...filter, ...lastHour }, true, false).enabled).toBe(false);
+  });
+  it("把查询条件、这一页的 offset 与取消信号交给数据源", async () => {
+    datasource.queryLogs.mockResolvedValue(page(100));
+    const client = new QueryClient();
+    await client.fetchInfiniteQuery({ ...logPagesQuery("c1", { ...filter, startTime: "a", endTime: "b", limit: 50 }, false, true), pages: 2 });
+    expect(datasource.queryLogs).toHaveBeenNthCalledWith(1, "c1", { ...filter, startTime: "a", endTime: "b", limit: 50, offset: 0 }, expect.any(AbortSignal));
+    expect(datasource.queryLogs).toHaveBeenNthCalledWith(2, "c1", { ...filter, startTime: "a", endTime: "b", limit: 50, offset: 100 }, expect.any(AbortSignal));
+  });
+});

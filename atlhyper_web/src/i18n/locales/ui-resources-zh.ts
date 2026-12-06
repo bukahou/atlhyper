@@ -1,5 +1,5 @@
 /**
- * K8s 资源清单（基础设施 · 18 类）的中文文案。日文在 ui-resources-ja.ts。
+ * K8s 资源清单（基础设施 · 20 类）的中文文案。日文在 ui-resources-ja.ts。
  */
 import { planChangeKindsZh } from "./plan-change-kinds";
 
@@ -7,7 +7,7 @@ export const resourcesZh = {
   title: "K8s 资源",
   kinds: {
     deployment: "Deployment", statefulset: "StatefulSet", daemonset: "DaemonSet", job: "Job", cronjob: "CronJob",
-    pod: "Pod", service: "Service", ingress: "Ingress", networkpolicy: "NetworkPolicy",
+    pod: "Pod", service: "Service", ingress: "Ingress", networkpolicy: "NetworkPolicy", hpa: "HPA", httproute: "HTTPRoute",
     persistentvolume: "PersistentVolume", persistentvolumeclaim: "PersistentVolumeClaim",
     configmap: "ConfigMap", secret: "Secret", serviceaccount: "ServiceAccount",
     resourcequota: "ResourceQuota", limitrange: "LimitRange", namespace: "Namespace", event: "K8s 事件",
@@ -22,6 +22,8 @@ export const resourcesZh = {
     service: "集群里访问一组 Pod 的固定地址。",
     ingress: "对外的入口：哪个域名、哪个路径，转给哪个服务。",
     networkpolicy: "谁能访问谁。",
+    hpa: "按负载自动调副本数的规则：扩缩谁、上下限、按什么扩。",
+    httproute: "Gateway API 的入口：哪个域名、挂在哪个 Gateway、转给哪些服务。",
     persistentvolume: "集群里的一块块存储。",
     persistentvolumeclaim: "应用申请的存储。",
     serviceaccount: "Pod 访问 K8s 接口时用的身份。",
@@ -58,6 +60,7 @@ export const resourcesZh = {
     secrets: "密钥", automount: "自动挂载令牌", created: "创建于", pods: "Pod", labels: "标签", phase: "状态",
     keys: "键", immutable: "不可改", secretType: "类型", limits: "已用 / 上限", appliesTo: "作用于", entries: "条目",
     time: "时间", severity: "级别", object: "对象", reason: "原因", message: "内容", count: "次数",
+    target: "扩缩谁", replicas: "现在 / 想要（上下限）", metrics: "按什么扩", lastScale: "上次调整", gateway: "挂在", accepted: "被接受",
   },
   workload: { ready: "都就绪", updating: "正在发布", degraded: "有的没就绪", down: "都没就绪", stopped: "副本为 0" } as Record<string, string>,
   job: { running: "进行中", succeeded: "成功", failed: "失败", pending: "还没开始" } as Record<string, string>,
@@ -83,6 +86,8 @@ export const resourcesZh = {
     "bootstrap.kubernetes.io/token": "节点加入令牌",
   } as Record<string, string>,
   abnormalNone: "这一类没有正常与否之分",
+  hpaReplicas: "{current} / {desired}（{min}–{max}）",
+  hpaNeverScaled: "没调过",
   // K8s 事件的原因（常见的写成话，认不得的照原样）
   eventReason: {
     BackOff: "等待重启（退避）",

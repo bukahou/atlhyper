@@ -77,6 +77,8 @@ export const infraZh = {
       memorySub: "{memory}",
       pressure: "内存压力",
       pressureSub: "有进程在等内存的时间占比",
+      disk: "磁盘空间",
+      diskSub: "系统盘（/）用了多少，与节点表、容量页同一块盘",
       diskIO: "磁盘读写",
       diskIOSub: "主磁盘，读 + 写",
       network: "网络",

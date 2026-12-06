@@ -43,6 +43,10 @@ type QueryK8s interface {
 	GetPersistentVolumes(ctx context.Context, clusterID string) ([]cluster.PersistentVolume, error)
 	GetPersistentVolumeClaims(ctx context.Context, clusterID string, namespace string) ([]cluster.PersistentVolumeClaim, error)
 	GetNetworkPolicies(ctx context.Context, clusterID string, namespace string) ([]cluster.NetworkPolicy, error)
+	// GetHPAs 快照里的 HPA（namespace 为空 = 全部）
+	GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error)
+	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
+	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
 	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
 	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
 	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)

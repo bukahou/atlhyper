@@ -7,11 +7,14 @@ import type { components } from "@/types/api.gen";
 import type { ObserveResponse } from "./observe-common";
 import type { LogEntry, LogFacets, LogHistogramResult } from "@/types/model/log";
 
-/** 日志查询结果（不含 histogram） */
+/** 日志查询结果（不含 histogram）：一页，带这一页的时间窗与下一页的 offset */
 export interface LogQueryResponse {
   logs: LogEntry[];
   total: number;
   facets: LogFacets;
+  window: { from: string; to: string } | null;
+  nextOffset: number | null;
+  maxRows: number;
 }
 
 /** 查询日志 (POST) */
@@ -61,6 +64,8 @@ export interface LogsSummary {
   latestAt: string | null;
   /** 按命名空间的条数（同一 5 分钟窗口；旧版 Agent 没有） */
   byNamespace?: { namespace: string; count: number }[] | null;
+  /** 数的是哪段时间（快照里每轮数的最近几分钟，后端给） */
+  window: { minutes: number; from: string; to: string };
 }
 
 /** 日志摘要（快照里最近 5 分钟；只有计数，0 级可看） */

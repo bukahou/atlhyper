@@ -71,6 +71,8 @@ export interface LogHistogramResult {
   /** 同一个时间窗、同样筛选条件下按服务、按命名空间的条数（从多到少；旧版 Agent 没有） */
   services?: { service: string; count: number }[] | null;
   namespaces?: { namespace: string; count: number }[] | null;
+  /** 柱图取的哪段时间（后端给） */
+  window?: { minutes: number; from: string; to: string };
 }
 
 // ============================================================
@@ -81,4 +83,10 @@ export interface LogQueryResult {
   logs: LogEntry[];
   total: number;
   facets: LogFacets;
+  /** 这一页取的哪段时间（后端把相对时间窗换成的绝对起止）；按链路查时为 null。暂停刷新、往前翻时原样传回 */
+  window?: { from: string; to: string } | null;
+  /** 下一页（更早的）的 offset；没有更早的、或已到 maxRows 时为 null */
+  nextOffset?: number | null;
+  /** 最多往前翻到第几条 */
+  maxRows?: number;
 }

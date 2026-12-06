@@ -128,6 +128,15 @@ func SeveritiesOf(level string) []string {
 	return []string{level}
 }
 
+// ClassifiedSeverities 归进错误 / 警告 / 信息三类的全部 severity（按类别名排好，筛「其他」时排除它们）
+func ClassifiedSeverities() []string {
+	var out []string
+	for _, class := range []string{LevelError, LevelWarn, LevelInfo} {
+		out = append(out, severityClasses[class]...)
+	}
+	return out
+}
+
 // Add 把一个级别的条数加进来（按 severityClasses 归类，其余算 other）
 func (c *LevelCounts) Add(severity string, n int64) {
 	switch classOf(severity) {
