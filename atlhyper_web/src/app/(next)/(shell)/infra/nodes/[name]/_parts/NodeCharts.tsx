@@ -13,6 +13,7 @@ import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import type { TimePoint } from "@/ui/charts/timechart";
 import { fill } from "@/ui/format/template";
 import { useUiRange, type UiRange } from "@/ui/hooks/useUiRange";
+import { tempLines } from "@/ui/infra/temp-lines";
 
 const PRESET_HOURS = { "15m": 1, "1h": 1, "24h": 24, "7d": 168 } as const;
 
@@ -56,6 +57,19 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
     );
   };
   const cores = system?.cpuCores ?? 0;
+  // 温度：每格的平均画主线，每格里的最高值另画一条细线（短时冲高不被平均抹平）；1 小时以内每格一个读数，只有一条
+  const temp = tempLines(history.data ?? {});
+  const tempCard = (
+    <ChartCard key="temp" signal="metrics" title={s.temp} sub={temp.peak ? `${s.tempSub} · ${s.tempAvgPeak}` : s.tempSub} value={last("temp") === undefined ? undefined : celsius(last("temp") ?? 0)}>
+      <TimeChart points={temp.avg} format={celsius} label={temp.peak ? s.tempAvg : s.temp} empty={empty} extra={temp.peak ? [{ label: s.tempPeak, points: temp.peak }] : []} />
+      {temp.peak && (
+        <div className="legend">
+          <span><i className="s1" />{s.tempAvg}</span>
+          <span><i className="s2" />{s.tempPeak}</span>
+        </div>
+      )}
+    </ChartCard>
+  );
   return (
     <>
       {card("cpu", s.cpu, cores > 0 ? fill(s.cpuSub, { cores }) : "", pct, "", 100)}
@@ -63,7 +77,7 @@ export function NodeCharts({ clusterId, name, system }: { clusterId: string; nam
       {card("memPressure", s.pressure, s.pressureSub, pct, "", 100)}
       {card("diskIO", s.diskIO, s.diskIOSub, bytesRate, "")}
       {card("network", s.network, s.networkSub, bitsRate, "")}
-      {card("temp", s.temp, s.tempSub, celsius, "")}
+      {tempCard}
       {card("disk", s.disk, s.diskSub, pct, "", 100, "c12")}
     </>
   );

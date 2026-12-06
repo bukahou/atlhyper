@@ -85,6 +85,9 @@ export const infraZh = {
       networkSub: "主网卡，收 + 发",
       temp: "温度",
       tempSub: "CPU 传感器里最热的一个（与节点表同一个）",
+      tempAvg: "每格的平均",
+      tempPeak: "每格的最高",
+      tempAvgPeak: "线是每格的平均，细线是每格里的最高（短时冲高看它）",
       empty: "这段时间没有读数。",
     },
     pods: {

@@ -86,6 +86,9 @@ export const infraJa: typeof infraZh = {
       networkSub: "メイン NIC、受信 + 送信",
       temp: "温度",
       tempSub: "CPU のセンサーのうち最も高いもの（ノード一覧と同じ）",
+      tempAvg: "区間ごとの平均",
+      tempPeak: "区間ごとの最高",
+      tempAvgPeak: "線は区間ごとの平均、細い線は区間内の最高（短時間の上昇はこちら）",
       empty: "この期間の測定値はありません。",
     },
     pods: {

@@ -14012,6 +14012,9 @@ components:
           type: string
         data:
           type: object
+          description: >-
+            按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）；
+            1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给
           additionalProperties:
             type: array
             items:
