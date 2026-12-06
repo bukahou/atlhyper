@@ -18263,6 +18263,7 @@ components:
       - error.active
       - error.quiet
       - error.with_incident
+      - error.with_incident_unnamed
       - error.kills
       - error.episodes
       - error.known

@@ -107,7 +107,7 @@ func TestInsight_SpanFollowsWindow(t *testing.T) {
 	}
 	r = week
 	r.Key = "0123456789abcdef"
-	x, err = buildError(ctx, f, r)
+	x, err = buildError(ctx, f, nil, r)
 	if got := spanOf(t, "错误详情", x, err); got != weekSec {
 		t.Errorf("错误详情 7 天 span = %v", got)
 	}

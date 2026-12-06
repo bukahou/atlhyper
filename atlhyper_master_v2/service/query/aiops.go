@@ -526,6 +526,17 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
 }
 
+// IncidentSubjectName 一起事件的主体名（错误详情的结论写「和 X 的事件同时」）；没有这起事件或没接上事件引擎时为空串
+func (q *AIOpsQuery) IncidentSubjectName(ctx context.Context, incidentID string) string {
+	if q.aiopsEngine == nil || incidentID == "" {
+		return ""
+	}
+	if d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID); d != nil {
+		return d.SubjectName
+	}
+	return ""
+}
+
 // auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘、执行 AI 分析）
 var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_postmortem": true, "ai_analysis": true}
 

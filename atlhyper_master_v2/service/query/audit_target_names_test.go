@@ -33,3 +33,17 @@ func TestAuditTargetNames_AnalysisAndPlan(t *testing.T) {
 		t.Errorf("对象不是方案编号的不给名字：%+v", got[created])
 	}
 }
+
+// 错误详情的结论写同时的事件的主体：取事件的主体名；没有这起事件、没接上事件引擎时为空串
+func TestIncidentSubjectName(t *testing.T) {
+	q := &AIOpsQuery{aiopsEngine: &chainEngine{detail: &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-1", SubjectNamespace: "shop", SubjectName: "checkout"}}}}
+	if got := q.IncidentSubjectName(context.Background(), "inc-1"); got != "checkout" {
+		t.Errorf("主体名：%q", got)
+	}
+	if got := (&AIOpsQuery{aiopsEngine: &chainEngine{}}).IncidentSubjectName(context.Background(), "gone"); got != "" {
+		t.Errorf("没有这起事件：%q", got)
+	}
+	if got := (&AIOpsQuery{}).IncidentSubjectName(context.Background(), "inc-1"); got != "" {
+		t.Errorf("没接上事件引擎：%q", got)
+	}
+}

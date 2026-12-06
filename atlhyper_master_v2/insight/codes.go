@@ -331,10 +331,12 @@ const (
 
 	CodeErrorActive       = "error.active"        // {startedAt, count}：这一回从什么时候开始、这段时间几次
 	CodeErrorQuiet        = "error.quiet"         // {lastAt}：这段时间没有出现，最近一次是什么时候
-	CodeErrorWithIncident = "error.with_incident" // {incidentId}：和这起事件同时
-	CodeErrorKills        = "error.kills"         // {n, firstAt}：同一段时间这个服务有几个容器被终止
-	CodeErrorEpisodes     = "error.episodes"      // {n}：以前一共出现过几回（含这一回）
-	CodeErrorKnown        = "error.known"         // {}：有人标了已知
+	CodeErrorWithIncident = "error.with_incident" // {subject}：和这起事件同时（写事件的主体）
+	// CodeErrorWithIncidentUnnamed {}：和一起事件同时（事件的主体查不到时）
+	CodeErrorWithIncidentUnnamed = "error.with_incident_unnamed"
+	CodeErrorKills               = "error.kills"    // {n, firstAt}：同一段时间这个服务有几个容器被终止
+	CodeErrorEpisodes            = "error.episodes" // {n}：以前一共出现过几回（含这一回）
+	CodeErrorKnown               = "error.known"    // {}：有人标了已知
 )
 
 // 资源抽屉里 Pod 的问题（bad_pod 的 issue 参数）
@@ -437,7 +439,7 @@ func AllCodes() []string {
 		CodeCapacityFullVolume, CodeCapacityFullNode, CodeCapacityFullPods, CodeCapacityOverRequested, CodeCapacityUnderRequested,
 		CodeCapacityFirstDisk, CodeCapacityFullDisk,
 		CodeErrorsNone, CodeErrorsSome, CodeErrorsFresh, CodeErrorsBack, CodeErrorsRising, CodeErrorsCalm, CodeErrorsTop, CodeErrorsClient,
-		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
+		CodeErrorActive, CodeErrorQuiet, CodeErrorWithIncident, CodeErrorWithIncidentUnnamed, CodeErrorKills, CodeErrorEpisodes, CodeErrorKnown,
 		CodeRuntimePoolSaturated, CodeRuntimeSaturatedSince, CodeRuntimePoolBusy, CodeRuntimeOK, CodeRuntimeGoroutines,
 		CodeRuntimePoolsOK, CodeRuntimePoolsNone,
 		CodeAIAppsNone, CodeAIAppsNotInstrumented, CodeAIAppsTotal, CodeAIAppsErrors, CodeAIAppsOK, CodeAIAppsTruncated,
