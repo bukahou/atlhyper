@@ -78,6 +78,8 @@ export const infraJa: typeof infraZh = {
       memorySub: "{memory}",
       pressure: "メモリ圧迫",
       pressureSub: "メモリ待ちのプロセスがいた時間の割合",
+      disk: "ディスク容量",
+      diskSub: "システムディスク（/）の使用率。ノード一覧・容量ページと同じディスク",
       diskIO: "ディスク読み書き",
       diskIOSub: "メインディスク、読み取り + 書き込み",
       network: "ネットワーク",
