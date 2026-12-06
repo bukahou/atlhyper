@@ -141,7 +141,7 @@ func (h *AuditHandler) List(w http.ResponseWriter, r *http.Request) {
 		"message":       "获取成功",
 		"data":          responses,
 		"total":         total,
-		"retentionDays": retentionDays(h.retention),
+		"retentionDays": handler.RetentionDays(h.retention),
 	})
 }
 
@@ -160,14 +160,6 @@ func opsOperationOf(p string) string {
 func toolOf(p string) string {
 	tool, _ := toolbase.ToolOfAuditPath(p)
 	return tool
-}
-
-// retentionDays 保留期折成天（不足一天按一天）；0 = 不清理
-func retentionDays(d time.Duration) int {
-	if d <= 0 {
-		return 0
-	}
-	return int((d + 24*time.Hour - 1) / (24 * time.Hour))
 }
 
 // summarizeRequest 摘要请求体（库里已脱敏）：按字符截，不把中日文切成乱码

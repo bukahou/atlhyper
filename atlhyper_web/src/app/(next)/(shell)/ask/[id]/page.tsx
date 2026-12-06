@@ -114,7 +114,7 @@ export default function AskThreadPage() {
   const list = useQuery(conversationListQuery(chatReady));
   const { clusterId } = useCurrentCluster();
   const { stream, sendAndStream, stopStreaming } = useChatStream(clusterId);
-  const title = list.data?.find((c) => c.id === convId)?.title ?? s.crumb;
+  const title = list.data?.conversations.find((c) => c.id === convId)?.title ?? s.crumb;
   const router = useRouter();
   const remove = useMutation(deleteConversationMutation());
   const [confirmingDelete, setConfirmingDelete] = useState(false);

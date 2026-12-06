@@ -62,7 +62,9 @@ type Server struct {
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
 	auditRetention time.Duration
-	httpServer     *http.Server
+	// conversationRetention AI 对话多久没再提问就删
+	conversationRetention time.Duration
+	httpServer            *http.Server
 }
 
 // Config Server 配置
@@ -91,6 +93,8 @@ type Config struct {
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
 	AuditRetention  time.Duration           // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
+	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
+	ConversationRetention time.Duration
 }
 
 // NewServer 创建 Server
@@ -119,6 +123,8 @@ func NewServer(cfg Config) *Server {
 		incidentFlow:   cfg.IncidentFlow,
 		podMetrics:     cfg.PodMetrics,
 		auditRetention: cfg.AuditRetention,
+
+		conversationRetention: cfg.ConversationRetention,
 	}
 }
 
@@ -142,6 +148,7 @@ func (s *Server) Start() error {
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
 	router.SetAuditRetention(s.auditRetention)
+	router.SetConversationRetention(s.conversationRetention)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

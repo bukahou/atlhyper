@@ -78,6 +78,7 @@ export const askJa: typeof askZh = {
   recent: "最近の調査",
   recentMeta: "{time} · メッセージ {n} 件",
   noRecent: "まだ調査していません。",
+  autoDelete: "{n} 日間質問のない会話は自動的に削除されます。",
   notReady: "AI がまだ設定されていません（対話にモデルが割り当てられていません）。先に設定してください。",
   settings: "設定へ",
   suggestions: [

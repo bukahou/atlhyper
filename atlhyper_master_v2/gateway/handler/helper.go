@@ -5,6 +5,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"AtlHyper/common/logger"
 )
@@ -47,4 +48,12 @@ func writeError(w http.ResponseWriter, status int, message string) {
 // ClusterIDFromQuery 提取集群 ID（查询参数 cluster_id；全部端点统一这一种写法）
 func ClusterIDFromQuery(r *http.Request) string {
 	return r.URL.Query().Get("cluster_id")
+}
+
+// RetentionDays 保留期折成天给页面照着说（不足一天按一天）；<= 0（不清理）为 0
+func RetentionDays(d time.Duration) int {
+	if d <= 0 {
+		return 0
+	}
+	return int((d + 24*time.Hour - 1) / (24 * time.Hour))
 }

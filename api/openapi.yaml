@@ -2078,7 +2078,7 @@ paths:
   /api/v2/ai/conversations:
     get:
       operationId: listAIConversations
-      summary: 自己的 AI 对话（新的在前）
+      summary: 自己的 AI 对话（新的在前），并给出多少天没再提问的对话会自动删除
       x-permission: ai.chat
       parameters:
       - {name: limit, in: query, description: 不给 = 20, schema: {type: integer, minimum: 1}}
@@ -2089,9 +2089,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AIConversation'
+                $ref: '#/components/schemas/AIConversationListResponse'
         '500':
           description: 读取失败
           content:
@@ -14210,6 +14208,19 @@ components:
           type: string
         model:
           type: string
+    AIConversationListResponse:
+      type: object
+      additionalProperties: false
+      required: [conversations, retentionDays]
+      properties:
+        conversations:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIConversation'
+        retentionDays:
+          type: integer
+          minimum: 0
+          description: 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理
     AIConversation:
       type: object
       additionalProperties: false

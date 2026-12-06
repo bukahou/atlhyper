@@ -60,12 +60,12 @@ import (
 	"AtlHyper/atlhyper_master_v2/mq"
 	"AtlHyper/atlhyper_master_v2/notifier"
 	"AtlHyper/atlhyper_master_v2/notifier/pipeline"
-	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
 	"AtlHyper/atlhyper_master_v2/postmortem"
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/runtimeview"
 	"AtlHyper/atlhyper_master_v2/selfprofile"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -611,6 +611,8 @@ func NewMaster() (*Master, error) {
 		IncidentFlow:    incidentFlow,
 		PodMetrics:      podMetrics,
 		AuditRetention:  cfg.Database.AuditRetention,
+
+		ConversationRetention: cfg.Database.AIConversationRetention,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 

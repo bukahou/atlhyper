@@ -41,7 +41,7 @@ func serveConv(ai *fakeConvAI, method, path string, p middleware.Principal) int 
 	req := httptest.NewRequest(method, path, nil)
 	req = req.WithContext(middleware.WithPrincipal(req.Context(), p))
 	rec := httptest.NewRecorder()
-	h := NewAIHandler(ai)
+	h := NewAIHandler(ai, 0)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/ai/conversations/{id}/messages", h.ConversationMessages)
 	mux.HandleFunc("DELETE /api/v2/ai/conversations/{id}", h.DeleteConversation)
@@ -92,7 +92,7 @@ func (m *messagesAI) GetMessages(context.Context, int64, int64, aiPkg.Permission
 // 对话的消息与删除：响应与规格一致
 func TestConversationEndpoints_MatchSpec(t *testing.T) {
 	owner := middleware.Principal{UserID: 1, Level: middleware.RoleOperator}
-	h := NewAIHandler(&messagesAI{})
+	h := NewAIHandler(&messagesAI{}, 0)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v2/ai/conversations/{id}/messages", h.ConversationMessages)
 	mux.HandleFunc("DELETE /api/v2/ai/conversations/{id}", h.DeleteConversation)

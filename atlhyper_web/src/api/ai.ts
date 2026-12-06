@@ -8,6 +8,7 @@
 import { del, get, post } from "./request";
 import { session, SESSION_EXPIRED_CODE } from "./session";
 import { env } from "@/config/env";
+import type { components } from "@/types/api.gen";
 import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
 import { deviceTimeZone } from "@/ui/format/time";
@@ -16,9 +17,12 @@ import { deviceTimeZone } from "@/ui/format/time";
 // CRUD 接口
 // ============================================================
 
+/** 对话列表与「多少天没再提问的对话会自动删除」 */
+export type ConversationList = Omit<components["schemas"]["AIConversationListResponse"], "conversations"> & { conversations: Conversation[] };
+
 /** 获取对话列表 */
 export function getConversations(limit = 20, offset = 0, signal?: AbortSignal) {
-  return get<Conversation[]>("/api/v2/ai/conversations", { limit, offset }, signal);
+  return get<ConversationList>("/api/v2/ai/conversations", { limit, offset }, signal);
 }
 
 /** 创建对话 */

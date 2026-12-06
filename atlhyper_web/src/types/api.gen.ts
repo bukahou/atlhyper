@@ -947,7 +947,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 自己的 AI 对话（新的在前） */
+        /** 自己的 AI 对话（新的在前），并给出多少天没再提问的对话会自动删除 */
         get: operations["listAIConversations"];
         put?: never;
         /** 新建一个对话 */
@@ -6689,6 +6689,11 @@ export interface components {
             name: string;
             model: string;
         };
+        AIConversationListResponse: {
+            conversations: components["schemas"]["AIConversation"][];
+            /** @description 多少天没再提问的对话会自动删除（取 MASTER_AI_CONVERSATION_RETENTION 的实际值，不足一天按一天）；0 = 不清理 */
+            retentionDays: number;
+        };
         AIConversation: {
             id: number;
             userId: number;
@@ -11959,7 +11964,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AIConversation"][];
+                    "application/json": components["schemas"]["AIConversationListResponse"];
                 };
             };
             /** @description 读取失败 */

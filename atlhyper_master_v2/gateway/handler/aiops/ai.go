@@ -23,11 +23,20 @@ var aiLog = logger.Module("AI-Handler")
 // AIHandler AI Handler
 type AIHandler struct {
 	aiService aiPkg.AIService
+	// conversationRetention 多久没再提问的对话自动删除（<= 0 不清理），随列表下发给页面照着说
+	conversationRetention time.Duration
 }
 
 // NewAIHandler 创建 AIHandler
-func NewAIHandler(aiService aiPkg.AIService) *AIHandler {
-	return &AIHandler{aiService: aiService}
+func NewAIHandler(aiService aiPkg.AIService, conversationRetention time.Duration) *AIHandler {
+	return &AIHandler{aiService: aiService, conversationRetention: conversationRetention}
+}
+
+// conversationListResponse GET /api/v2/ai/conversations
+type conversationListResponse struct {
+	Conversations []*aiPkg.Conversation `json:"conversations"`
+	// RetentionDays 多少天没再提问的对话会自动删除；0 = 不清理
+	RetentionDays int `json:"retentionDays"`
 }
 
 // ==================== 对话管理 ====================
@@ -100,8 +109,11 @@ func (h *AIHandler) listConversations(w http.ResponseWriter, r *http.Request) {
 		handler.WriteInternalError(w, "读取对话失败", err)
 		return
 	}
+	if convs == nil {
+		convs = []*aiPkg.Conversation{}
+	}
 
-	handler.WriteJSON(w, http.StatusOK, convs)
+	handler.WriteJSON(w, http.StatusOK, conversationListResponse{Conversations: convs, RetentionDays: handler.RetentionDays(h.conversationRetention)})
 }
 
 // ConversationMessages GET /api/v2/ai/conversations/{id}/messages

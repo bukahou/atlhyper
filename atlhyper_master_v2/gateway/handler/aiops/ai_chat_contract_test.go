@@ -2,6 +2,7 @@ package aiops
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -33,7 +34,7 @@ func (convListAI) CreateConversation(_ context.Context, _ int64, clusterID, titl
 
 // 对话列表、新建对话、发起深度分析的响应与规格一致
 func TestAIConversationsAndAnalyze_MatchSpec(t *testing.T) {
-	h := NewAIHandler(convListAI{})
+	h := NewAIHandler(convListAI{}, 180*24*time.Hour)
 	serve := func(handle http.HandlerFunc, method, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, "/api/v2/ai/conversations", strings.NewReader(body))
 		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
@@ -75,4 +76,25 @@ func TestAIConversationsAndAnalyze_MatchSpec(t *testing.T) {
 		t.Fatalf("没启用：%d", rec.Code)
 	}
 	contract.AssertValid(t, http.MethodPost, "/api/v2/aiops/ai/analyze", rec.Code, rec.Body.Bytes())
+}
+
+// 对话列表随带「几天没再提问的对话会自动删除」（取保留期的实际值，不足一天按一天；设成不清理时为 0，页面不写那一行）
+func TestConversationList_RetentionDays(t *testing.T) {
+	for retention, want := range map[time.Duration]int{180 * 24 * time.Hour: 180, 36 * time.Hour: 2, 0: 0, -time.Hour: 0} {
+		req := httptest.NewRequest(http.MethodGet, "/api/v2/ai/conversations", nil)
+		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
+		rec := httptest.NewRecorder()
+		NewAIHandler(convListAI{}, retention).Conversations(rec, req)
+		var body struct {
+			Conversations []map[string]any `json:"conversations"`
+			RetentionDays int              `json:"retentionDays"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("%v：%d %s", retention, rec.Code, rec.Body)
+		}
+		if body.RetentionDays != want || len(body.Conversations) != 1 {
+			t.Errorf("%v：%+v", retention, body)
+		}
+		contract.AssertResponse(t, http.MethodGet, "/api/v2/ai/conversations", rec.Code, rec.Body.Bytes())
+	}
 }

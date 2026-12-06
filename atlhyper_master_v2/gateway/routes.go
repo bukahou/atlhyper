@@ -133,6 +133,8 @@ type Router struct {
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
 	auditRetention time.Duration
+	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
+	conversationRetention time.Duration
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -143,6 +145,9 @@ func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester =
 
 // SetAuditRetention 审计记录保留多久（审计页照着说）
 func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
+
+// SetConversationRetention AI 对话多久没再提问就删（提问页照着说）
+func (r *Router) SetConversationRetention(d time.Duration) { r.conversationRetention = d }
 
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
@@ -446,7 +451,7 @@ func (r *Router) registerRoutes() {
 
 	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
 	if r.aiService != nil {
-		aiH := aiopsHandler.NewAIHandler(r.aiService)
+		aiH := aiopsHandler.NewAIHandler(r.aiService, r.conversationRetention)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
 		r.route(mPost, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations/{id}/messages", aiH.ConversationMessages)

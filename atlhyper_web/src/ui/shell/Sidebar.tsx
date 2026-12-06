@@ -89,7 +89,7 @@ export function Sidebar() {
       </div>
       <nav className="nav threads" aria-label={s.threads}>
         {canChat ? (
-          (threads.data ?? []).slice(0, 3).map((c) => (
+          (threads.data?.conversations ?? []).slice(0, 3).map((c) => (
             <UiLink key={c.id} href={paths.askConversation(String(c.id))}>
               <Icon name="spark" />
               <span>{c.title}</span>
