@@ -92,6 +92,7 @@ export default function TracesPage() {
       ) : (
         <TraceStats query={overview} />
       )}
+      {minMs && <p className="c12 sm mut2">{fill(s.filters.scope, { over: s.filters.over[minMs] })}</p>}
       {!can("traces.read") ? (
         <div className="c12">
           <Locked need="traces.read" />
