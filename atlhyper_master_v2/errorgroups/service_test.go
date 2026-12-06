@@ -38,6 +38,8 @@ type fakeAgent struct {
 	logs   []logmodel.Entry
 	calls  []command.QueryTracesParams
 	fail   bool
+	// oldScheme 装成旧版 Agent：结果里不带分法版本
+	oldScheme bool
 }
 
 func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
@@ -52,7 +54,11 @@ func (f *fakeAgent) ExecuteCommandSync(_ context.Context, req *model.CreateComma
 			return nil, err
 		}
 		f.calls = append(f.calls, p)
-		out = f.groups(p)
+		res := f.groups(p)
+		if !f.oldScheme && res.Scheme == 0 {
+			res.Scheme = apm.ErrorGroupScheme
+		}
+		out = res
 	case command.ActionQueryLogs:
 		out = logmodel.QueryResult{Logs: f.logs}
 	default:

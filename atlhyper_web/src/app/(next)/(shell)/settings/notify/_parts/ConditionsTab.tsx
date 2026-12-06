@@ -58,7 +58,7 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
   const now = (cond: AlertCondition) => {
     if (!cond.enabled) return <span className="mut2">{c.off}</span>;
     const cur = cond.current;
-    if (!cur) return <span className="mut2">{c.noData}</span>;
+    if (!cur) return <span className={cond.targetRegrouped ? "t-warn" : "mut2"}>{cond.targetRegrouped ? c.regrouped : c.noData}</span>;
     const text = valueText(cur.value, cur.unit, c);
     const of = cur.matched > 1 ? ` · ${fill(cond.op === "lt" ? c.lowestOf : c.worstOf, { n: cur.matched })}` : "";
     return (
@@ -103,7 +103,19 @@ function ConditionsView({ list, real, onEdit, onDelete }: { list: ConditionList;
                   </span>
                 ),
                 target:
-                  cond.target.kind === "error_group" ? <Link href={paths.error(cond.target.name)}>{targetText(cond.target, c)}</Link> : targetText(cond.target, c),
+                  cond.target.kind === "error_group" ? (
+                    <span className="stack">
+                      <Link href={paths.error(cond.target.name)}>{targetText(cond.target, c)}</Link>
+                      {cond.targetRegrouped && (
+                        <>
+                          <small className="t-warn">{c.regrouped}</small>
+                          <Link className="sm" href={paths.errors(cond.targetRegrouped.service)}>{fill(c.regroupedHint, { service: cond.targetRegrouped.service })}</Link>
+                        </>
+                      )}
+                    </span>
+                  ) : (
+                    targetText(cond.target, c)
+                  ),
                 what: whatText(cond, c, duration),
                 sev: <Tag tone={SEVERITY_TONE[cond.severity] ?? ""}>{sev[cond.severity] ?? cond.severity}</Tag>,
                 now: now(cond),

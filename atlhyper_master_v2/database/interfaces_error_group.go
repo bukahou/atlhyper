@@ -19,6 +19,8 @@ type ErrorGroup struct {
 	LastSeen    time.Time
 	KnownBy     string    // 标为已知的人；没标为空串
 	KnownAt     time.Time // 没标为零值
+	// Scheme 最近一次按哪一版分法记下（apm.ErrorGroupScheme）；加这一列之前记的为 0
+	Scheme int
 }
 
 // ErrorGroupEpisode 一种错误出现的一回：一段连续出现的时间

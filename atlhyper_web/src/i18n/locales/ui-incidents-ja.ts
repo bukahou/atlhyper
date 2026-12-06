@@ -53,7 +53,7 @@ export const incidentsJa: typeof incidentsZh = {
     pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分" },
   },
-  evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと速いリクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、速いリクエストの {fast}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
+  evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと速いリクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、速いリクエストの {fast}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   investigation: {
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",
@@ -233,6 +233,7 @@ export const incidentsJa: typeof incidentsZh = {
   watchingCallHidden: "外部呼び出しのエラー",
   watchingUnknownError: "エラー（フィンガープリント {fingerprint}）。記録はもう残っていません",
   viewError: "このエラーを見る",
+  watchingRegrouped: "このエラーは旧い分類方法で記録されています。分類方法が変わってから条件が読み取れなくなったため、対象を今の種類に変更してください。",
   watchingBasis: "条件が数えているのはこの種類のエラーの発生回数です（外部呼び出しで相手が 4xx を返したものも含む）。下のサービスのエラー率は、このサービスが受けたリクエストのうちサーバー側で失敗したものだけを数えるので、2 つの数字は基準が違います。",
   viewConditions: "アラート条件を見る",
   fromDetector: "このインシデントはシステム組み込みの検出「{name}」（{host}）から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",

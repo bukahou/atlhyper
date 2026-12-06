@@ -221,6 +221,8 @@ export const uiJa: UiTranslations = {
       colEnabled: "有効",
       noData: "データなし",
       off: "無効",
+      regrouped: "このエラーを読み取れません（分類方法が変更）",
+      regroupedHint: "{service} の今の種類に対象を変更",
       worstOf: "{n} 個中の最大",
       lowestOf: "{n} 個中の最小",
       openIncident: "インシデントを見る",

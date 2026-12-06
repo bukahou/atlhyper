@@ -4081,6 +4081,8 @@ export interface components {
             /** @description 出错的是调用别人的那一段 */
             call: boolean;
             operationHidden: boolean;
+            /** @description 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到） */
+            regrouped: boolean;
         };
         AIOpsIncidentCounts: {
             all: number;
@@ -5452,6 +5454,8 @@ export interface components {
             group: components["schemas"]["ErrorGroupItem"];
             /** @description 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态） */
             quiet: boolean;
+            /** @description 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：写「按旧的分法记的，现在查不到」，不写 0 次 */
+            regrouped: boolean;
             /** Format: date-time */
             from: string;
             /** Format: date-time */
@@ -6350,6 +6354,11 @@ export interface components {
             } | null;
             /** @description 这条条件开立、还没关闭的事件；没有为空串 */
             incidentId: string;
+            /** @description 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null */
+            targetRegrouped: {
+                service: string;
+                namespace: string;
+            } | null;
             /** @description 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null */
             overlap: {
                 /** @enum {string} */

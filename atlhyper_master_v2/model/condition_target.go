@@ -26,6 +26,8 @@ type ConditionTargetError struct {
 	Operation       string `json:"operation"`
 	Call            bool   `json:"call"`
 	OperationHidden bool   `json:"operationHidden"`
+	// Regrouped 这一种是按旧分法记的、分法变了以后没再出现：按它查次数与样例会查不到
+	Regrouped bool `json:"regrouped"`
 }
 
 // ConditionTargetOfError 由一种错误的名目拼出条件盯的对象（内容完整；给谁看由 ForReader 裁）
@@ -33,7 +35,7 @@ func ConditionTargetOfError(fingerprint string, brief *ErrorGroupBrief) *Conditi
 	v := &ConditionTargetView{Kind: ConditionTargetErrorGroup, Name: fingerprint}
 	if brief != nil {
 		v.ErrorGroup = &ConditionTargetError{Fingerprint: brief.Fingerprint, Service: brief.Service, Namespace: brief.Namespace,
-			Type: brief.Type, Operation: brief.Operation, Call: brief.Call}
+			Type: brief.Type, Operation: brief.Operation, Call: brief.Call, Regrouped: brief.Regrouped}
 	}
 	return v
 }

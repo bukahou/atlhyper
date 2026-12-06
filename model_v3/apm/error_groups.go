@@ -8,6 +8,11 @@ import "time"
 // 操作按 OperationOf 的规则（路由模板；调用别人的段为「方法 + 被调的路径」；编号折叠），对端按 PeerOf。
 // ⛔ 不按错误信息的文字归并：信息里有编号、地址，按文字归并就得用正则改写信息。
 
+// ErrorGroupScheme 错误分组的分法版本：分组键的规则（OperationOf 的操作名、PeerOf 的对端、类别）改了、
+// 同一批错误会算出不同的指纹时加一。Master 按它认出库里按旧分法记下、现在不会再出现的种类。
+// 1 = 服务 + 类型 + 操作；2 = 调用别人的段加对端、操作名折叠编号；3 = 加类别（调用方的问题）
+const ErrorGroupScheme = 3
+
 // ErrorGroupKey 同一种错误
 type ErrorGroupKey struct {
 	Service   string `json:"service"`
@@ -114,4 +119,6 @@ type ErrorGroupsResult struct {
 	ServiceRequests map[string]int64 `json:"serviceRequests"`
 	// Dimensions 只查单个分组时给：出错的 span 在 Pod / 版本 / 节点上的分布
 	Dimensions []ErrorDimension `json:"dimensions"`
+	// Scheme 这份结果按哪一版分法分的组（ErrorGroupScheme）；旧版 Agent 不给，为 0
+	Scheme int `json:"scheme,omitempty"`
 }

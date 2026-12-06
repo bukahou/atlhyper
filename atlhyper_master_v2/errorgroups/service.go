@@ -391,6 +391,7 @@ func (s *Service) Detail(ctx context.Context, q DetailQuery) (*model.ErrorGroupD
 		Locks: model.ErrorDetailLocks{Content: !q.CanReadContent, Logs: !q.CanReadLogs},
 	}
 	out.Quiet = out.Group.Count == 0
+	out.Regrouped = out.Quiet && Regrouped(stored)
 	if q.CanReadContent {
 		for _, sm := range stat.Samples {
 			if out.Stack == nil && sm.Stacktrace != "" {
@@ -525,7 +526,7 @@ func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string)
 		return nil, false, nil
 	}
 	return &model.ErrorGroupBrief{Fingerprint: g.Fingerprint, Service: g.Service, Namespace: g.Namespace, Type: g.ErrorType,
-		Operation: g.Operation, Call: g.Peer != ""}, true, nil
+		Operation: g.Operation, Call: g.Peer != "", Regrouped: Regrouped(g)}, true, nil
 }
 
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）

@@ -222,6 +222,8 @@ export const uiZh = {
       colEnabled: "启用",
       noData: "没有数据",
       off: "没启用",
+      regrouped: "读不到这种错误（分法变了）",
+      regroupedHint: "改盯 {service} 现在的种类",
       worstOf: "{n} 个里最高",
       lowestOf: "{n} 个里最低",
       openIncident: "看事件",

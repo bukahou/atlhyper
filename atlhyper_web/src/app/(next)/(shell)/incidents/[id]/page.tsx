@@ -95,6 +95,7 @@ export default function IncidentDetailPage() {
           <Icon name="err" />
           <span className="grow">
             {watchingText(x.conditionTarget, s)}
+            {x.conditionTarget.errorGroup?.regrouped && <small className="t-warn" style={{ display: "block" }}>{s.watchingRegrouped}</small>}
             <small className="mut2" style={{ display: "block" }}>{s.watchingBasis}</small>
           </span>
           <Btn small href={paths.error(x.conditionTarget.name)}>{s.viewError}</Btn>

@@ -25,6 +25,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
 import { Btn, MeterValue, Pill, Tag } from "@/ui/primitives/basic";
 import { Card, Empty, PageHeader, Stat } from "@/ui/primitives/layout";
+import { Icon } from "@/ui/primitives/icons";
 import { LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useCrumbs } from "@/ui/shell/crumbs";
@@ -109,6 +110,13 @@ function ErrorDetailBody({ d, clusterId, insight }: { d: ErrorGroupDetail; clust
           </div>
         }
       />
+      {d.regrouped && (
+        <div className="owner-bar c12">
+          <Icon name="err" />
+          <span className="grow">{x.regrouped}</span>
+          <Btn small href={paths.errors(g.service)}>{fill(x.regroupedLink, { service: g.service })}</Btn>
+        </div>
+      )}
       {insight}
       <Stat
         label={x.stats.count}

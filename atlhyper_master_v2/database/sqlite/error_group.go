@@ -10,16 +10,17 @@ type errorGroupDialect struct{}
 
 func (d *Dialect) ErrorGroup() database.ErrorGroupDialect { return &errorGroupDialect{} }
 
-const errorGroupCols = `cluster_id, fingerprint, service, namespace, error_type, operation, peer, class, first_seen, last_seen, known_by, known_at`
+const errorGroupCols = `cluster_id, fingerprint, service, namespace, error_type, operation, peer, class, first_seen, last_seen, known_by, known_at, scheme`
 
-// UpsertGroup 时间都是 RFC 3339 的 UTC 秒精度，按字符串比大小即按时间
+// UpsertGroup 时间都是 RFC 3339 的 UTC 秒精度，按字符串比大小即按时间；分法版本取较新的
 func (d *errorGroupDialect) UpsertGroup(g *database.ErrorGroup) (string, []any) {
-	return `INSERT INTO error_groups (` + errorGroupCols + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '')
+	return `INSERT INTO error_groups (` + errorGroupCols + `) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?)
 		ON CONFLICT(cluster_id, fingerprint) DO UPDATE SET
 			namespace = excluded.namespace,
 			first_seen = MIN(error_groups.first_seen, excluded.first_seen),
-			last_seen = MAX(error_groups.last_seen, excluded.last_seen)`,
-		[]any{g.ClusterID, g.Fingerprint, g.Service, g.Namespace, g.ErrorType, g.Operation, g.Peer, g.Class, utcStamp(g.FirstSeen), utcStamp(g.LastSeen)}
+			last_seen = MAX(error_groups.last_seen, excluded.last_seen),
+			scheme = MAX(error_groups.scheme, excluded.scheme)`,
+		[]any{g.ClusterID, g.Fingerprint, g.Service, g.Namespace, g.ErrorType, g.Operation, g.Peer, g.Class, utcStamp(g.FirstSeen), utcStamp(g.LastSeen), g.Scheme}
 }
 
 func (d *errorGroupDialect) SelectGroups(clusterID string, limit int) (string, []any) {
@@ -47,7 +48,7 @@ func (d *errorGroupDialect) UpsertRefreshedUntil(clusterID string, at time.Time)
 func (d *errorGroupDialect) ScanGroup(row interface{ Scan(...any) error }) (*database.ErrorGroup, error) {
 	g := &database.ErrorGroup{}
 	var first, last, knownAt string
-	if err := row.Scan(&g.ClusterID, &g.Fingerprint, &g.Service, &g.Namespace, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &first, &last, &g.KnownBy, &knownAt); err != nil {
+	if err := row.Scan(&g.ClusterID, &g.Fingerprint, &g.Service, &g.Namespace, &g.ErrorType, &g.Operation, &g.Peer, &g.Class, &first, &last, &g.KnownBy, &knownAt, &g.Scheme); err != nil {
 		return nil, err
 	}
 	g.FirstSeen, g.LastSeen = parseStamp(first), parseStamp(last)

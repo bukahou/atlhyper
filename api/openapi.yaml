@@ -8859,7 +8859,7 @@ components:
     ConditionTargetError:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, call, operationHidden]
+      required: [fingerprint, service, namespace, type, operation, call, operationHidden, regrouped]
       properties:
         fingerprint:
           type: string
@@ -8878,6 +8878,9 @@ components:
           description: 出错的是调用别人的那一段
         operationHidden:
           type: boolean
+        regrouped:
+          type: boolean
+          description: 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到）
     AIOpsIncidentCounts:
       type: object
       additionalProperties: false
@@ -11664,13 +11667,16 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
         quiet:
           type: boolean
           description: 这段时间一次都没有出现（页面标「这段时间没有出现」，不显示状态）
+        regrouped:
+          type: boolean
+          description: 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：写「按旧的分法记的，现在查不到」，不写 0 次
         from:
           type: string
           format: date-time
@@ -13492,7 +13498,7 @@ components:
     AlertCondition:
       type: object
       additionalProperties: false
-      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, overlap, createdBy, createdAt, updatedAt]
+      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, overlap, targetRegrouped, createdBy, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -13550,6 +13556,17 @@ components:
         incidentId:
           type: string
           description: 这条条件开立、还没关闭的事件；没有为空串
+        targetRegrouped:
+          type: object
+          nullable: true
+          description: 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null
+          additionalProperties: false
+          required: [service, namespace]
+          properties:
+            service:
+              type: string
+            namespace:
+              type: string
         overlap:
           type: object
           nullable: true

@@ -26,6 +26,18 @@ export function ErrorGroupEvidence({ fingerprint, from, to }: { fingerprint: str
   const now = useNow(60_000);
   const { clusterId } = useCurrentCluster();
   const query = useQuery(errorDetailQuery(clusterId, fingerprint, { startTime: from, endTime: to }));
+  // 按旧分法记的一种：这段时间查不到不是「0 次」，两块都写明并指到这个服务现在的错误
+  if (query.data?.regrouped) {
+    const service = query.data.group.service;
+    return (
+      <section>
+        <h3>{e.countTitle}</h3>
+        <div className="empty">
+          {e.regrouped} <UiLink href={paths.errors(service)}>{fill(e.regroupedLink, { service })}</UiLink>
+        </div>
+      </section>
+    );
+  }
   return (
     <>
       <section>

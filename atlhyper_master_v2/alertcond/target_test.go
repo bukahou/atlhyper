@@ -1,6 +1,8 @@
 package alertcond
 
 import (
+	"time"
+
 	"context"
 	"errors"
 	"testing"
@@ -57,5 +59,35 @@ func TestWatchingIncidents(t *testing.T) {
 	got, err := h.svc.WatchingIncidents(ctx, "c1")
 	if err != nil || got[fpTimeout] != "inc-0000000000000009" {
 		t.Errorf("反查：%v %v", got, err)
+	}
+}
+
+// 盯的那一种是按旧分法记的（分法变了以后没再出现）：条件列表与事件「盯的是」都标出来，启用与停用的都标
+func TestConditionTarget_Regrouped(t *testing.T) {
+	h := newHarness(t)
+	h.svc.SetErrorBriefs(fakeBriefs{fpTimeout: {Fingerprint: fpTimeout, Service: "checkout", Namespace: "shop", Operation: "HTTP POST", Regrouped: true}})
+	h.svc.SetErrors(&fakeErrors{ready: false, recent: map[time.Duration]model.ErrorRecentCount{}})
+	ctx := context.Background()
+	in := errorInput("error_group.count_5m", 3)
+	in.Enabled = ptr(false)
+	c, err := h.svc.Create(ctx, in, "alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TargetRegrouped == nil || c.TargetRegrouped.Service != "checkout" || c.TargetRegrouped.Namespace != "shop" {
+		t.Errorf("停用的条件也标出盯的指纹已按旧分法：%+v", c.TargetRegrouped)
+	}
+	list, err := h.svc.List(ctx, "c1")
+	if err != nil || len(list.Conditions) != 1 || list.Conditions[0].TargetRegrouped == nil {
+		t.Fatalf("列表里标出：%+v %v", list, err)
+	}
+	v, err := h.svc.DescribeTarget(ctx, c.ID)
+	if err != nil || v.ErrorGroup == nil || !v.ErrorGroup.Regrouped {
+		t.Errorf("事件「盯的是」标出：%+v %v", v, err)
+	}
+
+	h.svc.SetErrorBriefs(fakeBriefs{fpTimeout: {Fingerprint: fpTimeout, Service: "checkout", Namespace: "shop", Operation: "POST /api/pay"}})
+	if c, _ := h.svc.Create(ctx, errorInput("error_group.count_5m", 3), "alice"); c.TargetRegrouped != nil {
+		t.Errorf("现在的分法不标：%+v", c.TargetRegrouped)
 	}
 }

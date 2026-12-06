@@ -243,7 +243,10 @@ type ErrorDetailLocks struct {
 type ErrorGroupDetail struct {
 	Group ErrorGroupItem `json:"group"`
 	// Quiet 这段时间一次都没有出现：页面标「这段时间没有出现」，不显示状态
-	Quiet       bool               `json:"quiet"`
+	Quiet bool `json:"quiet"`
+	// Regrouped 这段时间查不到，而库里这一种是按旧分法记的（分法变了以后没再出现）：
+	// 页面写「按旧的分法记的，现在查不到」，不写「0 次」
+	Regrouped   bool               `json:"regrouped"`
 	From        string             `json:"from"`
 	To          string             `json:"to"`
 	StepSeconds int                `json:"stepSeconds"`
@@ -286,6 +289,8 @@ type ErrorRecentCount struct {
 	Service   string
 	Namespace string
 	Count     int64
+	// Regrouped 库里这一种是按旧分法记的、分法变了以后没再出现：读不到（不是 0）
+	Regrouped bool
 }
 
 // ErrorCountSeries 一种错误按格的次数（告警条件回放用）：第 i 格是 [From + i·Step, From + (i+1)·Step)
@@ -303,6 +308,8 @@ type ErrorGroupBrief struct {
 	Type        string
 	Operation   string
 	Call        bool // 出错的是调用别人的那一段（被调的路径对没有 traces.read 的人隐去，见 ErrorCallView）
+	// Regrouped 按旧分法记下的、分法变了以后没再出现（现在的分法不会再算出这个指纹，或还没再出现过）
+	Regrouped bool
 }
 
 // ErrorCallView 一种错误给调用者看的「出错的操作」与「调的是谁」。调用别人出的错，被调的路径（操作名）与对端

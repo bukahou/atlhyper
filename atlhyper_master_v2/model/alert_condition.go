@@ -147,10 +147,19 @@ type AlertCondition struct {
 	// IncidentID 这条条件开立、还没关闭的事件；没有为空串
 	IncidentID string `json:"incidentId"`
 	// Overlap 这个域名同时有同类的自带检测（探测条件才有；其余为 null）：同一个域名两边谁先过线谁开事件，另一边并进去
-	Overlap   *ConditionOverlap `json:"overlap"`
+	Overlap *ConditionOverlap `json:"overlap"`
+	// TargetRegrouped 盯的那一种错误是按旧分法记的、分法变了以后没再出现：读不到（不是 0），要改盯它现在的种类；
+	// 不是错误条件、或盯的是现在的分法时为 null
+	TargetRegrouped *ConditionRegrouped `json:"targetRegrouped"`
 	CreatedBy string            `json:"createdBy"`
 	CreatedAt string            `json:"createdAt"`
 	UpdatedAt string            `json:"updatedAt"`
+}
+
+// ConditionRegrouped 盯的那一种错误属于哪个服务（改盯时到这个服务的错误里找它现在的种类）
+type ConditionRegrouped struct {
+	Service   string `json:"service"`
+	Namespace string `json:"namespace"`
 }
 
 // ConditionOverlap 与条件同类的自带检测：哪一项、此刻开没开

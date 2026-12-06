@@ -65,6 +65,8 @@ export const errorsZh = {
   detail: {
     notFound: "找不到这一种错误。可能已经过了保留期，或者刚出现、还没记下来（一两分钟后再看）。",
     quiet: "这段时间没有出现",
+    regrouped: "这种错误是按旧的分法记的，分法改了以后还没再出现过：同一批错误现在可能记在别的种类下。",
+    regroupedLink: "看 {service} 现在的错误",
     actions: { traces: "看链路", logs: "看日志", ask: "问 AtlHyper", known: "标为已知", isKnown: "已标为已知", knownToast: "已标为已知", failed: "没标上，请重试", askQ: "{service} 的「{type}」错误（{operation}）是怎么回事？为什么会出现，该怎么处理？", askQNoType: "{service} 的错误（{operation}）是怎么回事？为什么会出现，该怎么处理？" },
     stats: {
       count: "这段时间",

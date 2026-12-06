@@ -128,7 +128,7 @@ func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bo
 	if err != nil {
 		return false, err
 	}
-	if err := s.merge(ctx, clusterID, end, res.Groups); err != nil {
+	if err := s.merge(ctx, clusterID, end, res.Scheme, res.Groups); err != nil {
 		return false, err
 	}
 	// 合入成功后立刻记进度：两步之间进程退出时这一段会被重算一次（窗口只有这一步）
@@ -142,8 +142,8 @@ func (s *Service) refreshSegment(ctx context.Context, clusterID string) (more bo
 	return true, nil
 }
 
-// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次；有没结束的一回就加次数，没有就开新的一回
-func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, groups []apm.ErrorGroupStat) error {
+// merge 先结束安静够久的回合，再合入这一段的每一种：种类的第一次 / 最近一次、按哪一版分法记的；有没结束的一回就加次数，没有就开新的一回
+func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, scheme int, groups []apm.ErrorGroupStat) error {
 	if _, err := s.repo.CloseQuietEpisodes(ctx, clusterID, end.Add(-model.ErrorQuietHours*time.Hour)); err != nil {
 		return fmt.Errorf("结束安静的回合: %w", err)
 	}
@@ -158,7 +158,7 @@ func (s *Service) merge(ctx context.Context, clusterID string, end time.Time, gr
 		fp := Fingerprint(g.ErrorGroupKey)
 		if err := s.repo.UpsertGroup(ctx, &database.ErrorGroup{
 			ClusterID: clusterID, Fingerprint: fp, Service: g.Service, Namespace: g.Namespace,
-			ErrorType: g.ErrorType, Operation: g.Operation, Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt,
+			ErrorType: g.ErrorType, Operation: g.Operation, Peer: g.Peer, Class: g.Class, FirstSeen: g.FirstAt, LastSeen: g.LastAt, Scheme: scheme,
 		}); err != nil {
 			return fmt.Errorf("合入错误种类: %w", err)
 		}
