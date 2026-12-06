@@ -29,6 +29,32 @@ type HTTPRoute struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// Gateway Gateway API 的一个 Gateway（资源页列出用，只有形状级的字段；证书只有名字，没有内容）
+type Gateway struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	ClassName string `json:"className"`
+	// Listeners 监听：端口、协议、允许的域名、引用的证书
+	Listeners []GatewayListener `json:"listeners"`
+	// AttachedRoutes 挂在它上面的路由条数（status.listeners[].attachedRoutes 相加；还没有状态为 0）
+	AttachedRoutes int32 `json:"attachedRoutes"`
+	// Ready 状态正常：status.conditions 里 Accepted 与 Programmed 都是 True；还没有状态（或没有这两个条件）为 nil
+	Ready     *bool     `json:"ready"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// GatewayListener Gateway 的一个监听
+type GatewayListener struct {
+	Name     string `json:"name"`
+	Port     int32  `json:"port"`
+	Protocol string `json:"protocol"`
+	// Hostname 允许的域名（可以是 *.example.com）；没写为空 = 任意域名
+	Hostname string `json:"hostname,omitempty"`
+	// Certificates TLS 引用的证书（namespace/name，只有名字；没写命名空间的按 Gateway 自己的补）
+	Certificates   []string `json:"certificates"`
+	AttachedRoutes int32    `json:"attachedRoutes"`
+}
+
 // HostRoutesFrom 域名 → 后端 整理成按域名排序的列表（后端也排序，输出稳定）；没有域名或没有后端的跳过
 func HostRoutesFrom(hostBackends map[string][]string) []HostRoute {
 	out := []HostRoute{}

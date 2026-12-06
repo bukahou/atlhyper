@@ -386,6 +386,10 @@ type RouteRepository interface {
 
 	// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
 	ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error)
+
+	// ListGateways 集群里的 Gateway 对象（资源页列出）；没装 Gateway API 时为空。
+	// collected = false：Agent 没有读权限，这一类没采到（不算出错）
+	ListGateways(ctx context.Context) (gateways []cluster.Gateway, collected bool, err error)
 }
 
 // ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分

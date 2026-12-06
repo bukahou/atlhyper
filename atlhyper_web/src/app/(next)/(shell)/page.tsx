@@ -9,6 +9,7 @@ import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { overviewBriefQuery } from "@/queries/insight";
 import { useCrumbs } from "@/ui/shell/crumbs";
+import { useRangeLock } from "@/ui/shell/range-lock";
 import { BriefHero } from "./_home/BriefHero";
 import { HomeChanges, HomeIncidents, HomeIngress, HomeLogs, HomeNodes, HomeServices } from "./_home/HomeCards";
 import { KpiCards } from "./_home/KpiCards";
@@ -16,6 +17,8 @@ import { KpiCards } from "./_home/KpiCards";
 export default function NextHome() {
   const { t } = useI18n();
   useCrumbs([{ label: t.ui.home.crumb }]);
+  // 各块用自己的时间窗：顶栏的时间范围在这里禁用
+  useRangeLock(t.ui.shell.rangeLockedHome);
   const { clusterId } = useCurrentCluster();
   const brief = useQuery(overviewBriefQuery(clusterId));
   return (

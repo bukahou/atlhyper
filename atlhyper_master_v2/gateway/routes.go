@@ -244,6 +244,7 @@ func (r *Router) registerRoutes() {
 	networkPolicyH := k8sHandler.NewNetworkPolicyHandler(r.service)
 	hpaH := k8sHandler.NewHPAHandler(r.service)
 	httpRouteH := k8sHandler.NewHTTPRouteHandler(r.service)
+	gatewayH := k8sHandler.NewGatewayHandler(r.service)
 	resourceQuotaH := k8sHandler.NewResourceQuotaHandler(r.service)
 	limitRangeH := k8sHandler.NewLimitRangeHandler(r.service)
 	serviceAccountH := k8sHandler.NewServiceAccountHandler(r.service)
@@ -310,6 +311,7 @@ func (r *Router) registerRoutes() {
 		"/api/v2/network-policies": networkPolicyH.List,
 		"/api/v2/hpas":             hpaH.List,
 		"/api/v2/httproutes":       httpRouteH.List,
+		"/api/v2/gateways":         gatewayH.List,
 		"/api/v2/resource-quotas":  resourceQuotaH.List,
 		"/api/v2/limit-ranges":     limitRangeH.List,
 		"/api/v2/service-accounts": serviceAccountH.List,
@@ -373,7 +375,7 @@ func (r *Router) registerRoutes() {
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
-	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
+	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier(), Ranges: r.service}))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))

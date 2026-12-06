@@ -58,6 +58,9 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	minutes := windowHoursParamMinutes(r, "hours", 24)
 	end := time.Now()
 	start := end.Add(-time.Duration(minutes) * time.Minute)
+	// 主磁盘是 LVM 卷时读写取不到：三层都写明原因（按最新快照判）
+	otel, _ := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
+	ioNote := diskIOUnavailable(otel, nodeName)
 
 	// 层 1: Ring Buffer（≤15min）— 10s 精度
 	if minutes <= 15 {
@@ -67,10 +70,11 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 			data := buildNodeHistoryFromTimeline(entries, nodeName)
 			if hasData(data) {
 				handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-					NodeName: nodeName,
-					Start:    start,
-					End:      end,
-					Data:     data,
+					NodeName:          nodeName,
+					Start:             start,
+					End:               end,
+					Data:              data,
+					DiskIOUnavailable: ioNote,
 				})
 				return
 			}
@@ -79,17 +83,17 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 
 	// 层 2: Concentrator 预聚合（≤60min）— 1min 精度
 	if minutes <= 60 {
-		otel, err := h.querySvc.GetOTelSnapshot(r.Context(), clusterID)
-		if err == nil && otel != nil && otel.NodeMetricsSeries != nil {
+		if otel != nil && otel.NodeMetricsSeries != nil {
 			for _, ns := range otel.NodeMetricsSeries {
 				if ns.NodeName == nodeName {
 					points := filterNodePointsByMinutes(ns.Points, minutes)
 					data := buildNodeHistoryFromConcentrator(points)
 					handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-						NodeName: nodeName,
-						Start:    start,
-						End:      end,
-						Data:     data,
+						NodeName:          nodeName,
+						Start:             start,
+						End:               end,
+						Data:              data,
+						DiskIOUnavailable: ioNote,
 					})
 					return
 				}
@@ -98,11 +102,11 @@ func (h *NodeMetricsHandler) getHistory(w http.ResponseWriter, r *http.Request, 
 	}
 
 	// 层 3: Command → Agent → ClickHouse（>60min）
-	h.getHistoryFromCH(w, r, clusterID, nodeName, start, end, minutes)
+	h.getHistoryFromCH(w, r, clusterID, nodeName, start, end, minutes, ioNote)
 }
 
 // getHistoryFromCH 通过 Command 管道从 ClickHouse 获取历史数据
-func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID, nodeName string, start, end time.Time, minutes int) {
+func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Request, clusterID, nodeName string, start, end time.Time, minutes int, ioNote string) {
 	params := command.QueryMetricsParams{
 		SubAction: command.MetricsGetHistory,
 		NodeName:  nodeName,
@@ -122,10 +126,11 @@ func (h *NodeMetricsHandler) getHistoryFromCH(w http.ResponseWriter, r *http.Req
 	}
 
 	handler.WriteJSON(w, http.StatusOK, model.NodeMetricsHistoryResponse{
-		NodeName: nodeName,
-		Start:    start,
-		End:      end,
-		Data:     data,
+		NodeName:          nodeName,
+		Start:             start,
+		End:               end,
+		Data:              data,
+		DiskIOUnavailable: ioNote,
 	})
 }
 
@@ -202,4 +207,21 @@ func hasData(data map[string][]model.TimeSeriesPoint) bool {
 		}
 	}
 	return false
+}
+
+// diskIOUnavailable 按最新快照里这个节点的主磁盘判读写取不取得到（取得到、或没有快照时为空，不下结论）
+func diskIOUnavailable(otel *cluster.OTelSnapshot, nodeName string) string {
+	if otel == nil {
+		return ""
+	}
+	for i := range otel.MetricsNodes {
+		if otel.MetricsNodes[i].NodeName != nodeName {
+			continue
+		}
+		if d := otel.MetricsNodes[i].GetPrimaryDisk(); d != nil && d.DeviceMapperVolume() {
+			return model.DiskIOUnavailableLVM
+		}
+		return ""
+	}
+	return ""
 }

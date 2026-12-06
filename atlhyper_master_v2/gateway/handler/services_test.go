@@ -76,6 +76,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 		Usage:      model.ServiceUsage{CPU: &model.ServiceUsageTop{Pod: "checkout-0", Pct: 20}, Memory: &model.ServiceUsageTop{Pod: "checkout-1", Pct: 97.7}, TightPct: 95},
 		Operations: []model.ServiceOperation{{Name: "POST /checkout", RPS: 3, P95Ms: 410}},
 		Callers:    []model.ServiceCall{{Name: "gateway", Namespace: "shop", Type: "service", RPS: 3}},
+		EntryHosts: []string{"shop.example.com"},
 		Callees:    []model.ServiceCall{{Name: "postgresql:inventory", Type: "database", RPS: 9, AvgMs: 4, TimeSharePct: 38}},
 		Events: []model.EventLog{{ClusterID: "c1", Category: "Warning", EventTime: "2026-12-01T00:00:00Z", Kind: "Pod", Message: "Readiness probe failed",
 			Name: "checkout-1", Namespace: "shop", Node: "node-a", Source: "kubelet", Count: 3, Reason: "Unhealthy", Severity: model.EventSeverityWarning, Time: "2026-12-01T00:00:00Z"}},

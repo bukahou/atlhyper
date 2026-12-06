@@ -525,3 +525,34 @@ func (q *AIOpsQuery) GetIncidentConditionTarget(ctx context.Context, inc *aiops.
 	}
 	return alertcond.DescribeIncidentTarget(ctx, q.targets, inc.Source, inc.ConditionID)
 }
+
+// auditIncidentKinds 审计里对象是事件编号的几类（处理人、复盘）
+var auditIncidentKinds = map[string]bool{"incident_owner": true, "incident_postmortem": true}
+
+// AuditTargetNames 审计「对象」一栏只记了编号的告警条件与事件 → 条件名（withConditionNames 为假时不给）与事件主体；
+// 查不到的（条件已删、事件已清理）不在结果里，页面照写编号。一页几十行、编号多有重复，同一个只查一次
+func (q *AIOpsQuery) AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName {
+	out := map[database.AuditTarget]model.AuditTargetName{}
+	seen := map[database.AuditTarget]bool{}
+	for _, t := range targets {
+		if seen[t] || t.Name == "" {
+			continue
+		}
+		seen[t] = true
+		switch {
+		case t.Kind == "alert_condition" && withConditionNames && q.conditions != nil:
+			if c, err := q.conditions.Get(ctx, t.Name); err == nil && c != nil {
+				out[t] = model.AuditTargetName{Name: c.Name}
+			}
+		case auditIncidentKinds[t.Kind] && q.aiopsEngine != nil:
+			if d := q.aiopsEngine.GetIncidentDetail(ctx, t.Name); d != nil {
+				name := d.SubjectName
+				if d.SubjectNamespace != "" {
+					name = d.SubjectNamespace + "/" + d.SubjectName
+				}
+				out[t] = model.AuditTargetName{Name: name, SubjectType: d.SubjectType}
+			}
+		}
+	}
+	return out
+}

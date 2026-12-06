@@ -1645,6 +1645,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/gateways": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gateway 列表（快照里的，形状级：监听、允许的域名、证书的名字、挂了几条路由、状态；证书没有内容） */
+        get: operations["listGateways"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/resource-quotas": {
         parameters: {
             query?: never;
@@ -3375,6 +3392,13 @@ export interface components {
                 namespace: string;
                 name: string;
             } | null;
+            /** @description 对象只记了编号的告警条件、事件：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体）。 查不到（条件已删、事件已清理）或别的对象没有这一项 */
+            targetName?: {
+                /** @description 告警条件的名字，或事件主体的「命名空间/名字」（集群级对象只有名字） */
+                name: string;
+                /** @description 事件主体的类型（deployment / node 等）；告警条件为空串 */
+                subjectType: string;
+            };
         };
         GitHubConnection: {
             /** @description 部署时给了 GitHub App 凭据；没给时其余 GitHub 接口都不存在 */
@@ -3494,10 +3518,10 @@ export interface components {
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
-         * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务按时起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）
+         * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/ none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。 作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
          * @enum {string}
          */
-        ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown";
+        ChangeOrigin: "atlhyper" | "argocd" | "restart" | "hpa" | "manual" | "schedule" | "unknown" | "none";
         ChangeListResponse: {
             window: components["schemas"]["DataWindow"];
             /** @description 可以筛的种类与来源（页面的可选项） */
@@ -3628,6 +3652,10 @@ export interface components {
             workload: string;
             /** @description 发布前后各比多长（分钟） */
             sideMinutes: number;
+            /** @description 下「变坏」结论的样本门槛：发布后至少这么多请求（与基线学平时范围用的请求数门槛相同） */
+            verdictMinRequests: number;
+            /** @description 下「变坏」结论的样本门槛：发布后至少这么长（分钟，与基线学平时范围用的窗口一样长） */
+            verdictMinMinutes: number;
             releases: components["schemas"]["ServiceRelease"][];
         };
         ServiceRelease: {
@@ -3645,6 +3673,27 @@ export interface components {
             status: "ok" | "failed";
             before: components["schemas"]["ReleaseWindow"] | null;
             after: components["schemas"]["ReleaseWindow"] | null;
+            /** @description 发布后变没变坏（查不到数时为 null） */
+            verdict: components["schemas"]["ReleaseVerdict"] | null;
+        };
+        /** @description 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走 */
+        ReleaseVerdict: {
+            /**
+             * @description worse（发布后的错误率或 P99 高过平时范围的上沿）/ normal（都在平时范围以内）/ few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/ no_baseline（这个服务还没有学好的平时范围：判不了）
+             * @enum {string}
+             */
+            status: "worse" | "normal" | "few_samples" | "no_baseline";
+            /** @description 判了的几项；样本不够、判不了时为空 */
+            metrics: components["schemas"]["ReleaseVerdictMetric"][];
+        };
+        ReleaseVerdictMetric: {
+            /** @enum {string} */
+            metric: "errorPct" | "p99Ms";
+            /** @description 发布后的值（错误率是 0–100 的百分数，P99 是毫秒） */
+            after: number;
+            /** @description 这个服务平时范围的上沿（同一单位） */
+            high: number;
+            worse: boolean;
         };
         ReleaseWindow: {
             /** Format: date-time */
@@ -3661,6 +3710,7 @@ export interface components {
             /** @description 错误率（0–100） */
             errorPct: number;
             p95Ms: number;
+            p99Ms: number;
         };
         ChangeIntPair: {
             /** Format: int64 */
@@ -3669,10 +3719,10 @@ export interface components {
             to: number;
         };
         /**
-         * @description 小写的 K8s 类型（18 类）
+         * @description 小写的 K8s 类型（21 类）
          * @enum {string}
          */
-        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "pod" | "service" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
+        ResourceKind: "deployment" | "statefulset" | "daemonset" | "job" | "cronjob" | "hpa" | "pod" | "service" | "gateway" | "httproute" | "ingress" | "networkpolicy" | "persistentvolume" | "persistentvolumeclaim" | "configmap" | "secret" | "serviceaccount" | "resourcequota" | "limitrange" | "namespace" | "event";
         /**
          * @description 基础设施的页签
          * @enum {string}
@@ -3695,6 +3745,8 @@ export interface components {
                     count: number;
                     /** @description 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null */
                     abnormal: number | null;
+                    /** @description Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）；采到了时没有这一项 */
+                    notCollected?: boolean;
                 }[];
             }[];
         };
@@ -4650,6 +4702,36 @@ export interface components {
             accepted: boolean | null;
             createdAt: string;
             age: string;
+        };
+        K8sGatewayItem: {
+            name: string;
+            namespace: string;
+            className: string;
+            listeners: components["schemas"]["K8sGatewayListenerItem"][];
+            /** @description 各监听允许的域名（去重；没写域名的监听接任意域名，不列） */
+            hostnames: string[];
+            /** @description 各监听引用的证书（namespace/name，去重；只有名字，没有内容） */
+            certificates: string[];
+            /** @description 挂在它上面的路由条数 */
+            attachedRoutes: number;
+            /** @description 状态正常（Accepted 与 Programmed 都是 True）；还没有状态为 null */
+            ready: boolean | null;
+            /**
+             * @description 名字前的状态色：ok / warn（不正常）；还没有状态为空串
+             * @enum {string}
+             */
+            tone: "" | "ok" | "warn";
+            createdAt: string;
+            age: string;
+        };
+        K8sGatewayListenerItem: {
+            name: string;
+            port: number;
+            protocol: string;
+            /** @description 允许的域名；空串 = 任意域名 */
+            hostname: string;
+            certificates: string[];
+            attachedRoutes: number;
         };
         K8sNetworkPolicyItem: {
             name: string;
@@ -6584,9 +6666,15 @@ export interface components {
             nodeName: string;
             start: string;
             end: string;
+            /** @description 按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）； 1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给 */
             data: {
                 [key: string]: components["schemas"]["NMTimeSeriesPoint"][];
             };
+            /**
+             * @description 主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷， 读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
+             * @enum {string}
+             */
+            diskIOUnavailable?: "lvm_volume";
         };
         NMTimeSeriesPoint: {
             timestamp: string;
@@ -7318,6 +7406,8 @@ export interface components {
             pct: number;
         };
         ServiceDetailView: {
+            /** @description 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组 */
+            entryHosts: string[];
             /** @description 每项有基线的指标平时的范围，按指标名排序 */
             ranges: components["schemas"]["MetricRange"][];
             /** @description 「自己的资源」：这个服务的 Pod（按服务名对应规则认）现在的用量占上限的比例（快照里的 metrics-server 用量；每个容器都设了上限才算） */
@@ -13753,6 +13843,37 @@ export interface operations {
                         message: string;
                         data: components["schemas"]["K8sHTTPRouteItem"][];
                         total: number;
+                    };
+                };
+            };
+        };
+    };
+    listGateways: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sGatewayItem"][];
+                        total: number;
+                        /** @description Agent 没有读 Gateway 的权限，这一类没采到（data 为空不代表集群里没有） */
+                        notCollected: boolean;
                     };
                 };
             };

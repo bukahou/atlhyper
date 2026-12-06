@@ -24,6 +24,11 @@ type moreStub struct {
 	secrets    []cluster.Secret
 	hpas       []cluster.HorizontalPodAutoscaler
 	httpRoutes []cluster.HTTPRoute
+	gateways   []cluster.Gateway
+}
+
+func (s moreStub) GetGateways(context.Context, string, string) ([]cluster.Gateway, bool, error) {
+	return s.gateways, s.gateways == nil, nil
 }
 
 func (s moreStub) GetHPAs(context.Context, string, string) ([]cluster.HorizontalPodAutoscaler, error) {
@@ -70,9 +75,9 @@ func TestK8sMoreLists_MatchSpec(t *testing.T) {
 	full.ingresses, full.pvs, full.pvcs = make([]cluster.Ingress, 1), make([]cluster.PersistentVolume, 1), make([]cluster.PersistentVolumeClaim, 1)
 	full.policies, full.quotas, full.limits = make([]cluster.NetworkPolicy, 1), make([]cluster.ResourceQuota, 1), make([]cluster.LimitRange, 1)
 	full.accounts, full.configmaps, full.namespaces, full.secrets = make([]cluster.ServiceAccount, 1), make([]cluster.ConfigMap, 1), make([]cluster.Namespace, 1), make([]cluster.Secret, 1)
-	full.hpas, full.httpRoutes = make([]cluster.HorizontalPodAutoscaler, 1), make([]cluster.HTTPRoute, 1)
+	full.hpas, full.httpRoutes, full.gateways = make([]cluster.HorizontalPodAutoscaler, 1), make([]cluster.HTTPRoute, 1), make([]cluster.Gateway, 1)
 	for _, p := range []any{&full.ingresses[0], &full.pvs[0], &full.pvcs[0], &full.policies[0], &full.quotas[0], &full.limits[0],
-		&full.accounts[0], &full.configmaps[0], &full.namespaces[0], &full.secrets[0], &full.hpas[0], &full.httpRoutes[0]} {
+		&full.accounts[0], &full.configmaps[0], &full.namespaces[0], &full.secrets[0], &full.hpas[0], &full.httpRoutes[0], &full.gateways[0]} {
 		contract.Fill(p)
 	}
 	cases := []struct {
@@ -91,6 +96,7 @@ func TestK8sMoreLists_MatchSpec(t *testing.T) {
 		{"/api/v2/secrets", func(s moreStub) http.HandlerFunc { return NewSecretHandler(s).List }},
 		{"/api/v2/hpas", func(s moreStub) http.HandlerFunc { return NewHPAHandler(s).List }},
 		{"/api/v2/httproutes", func(s moreStub) http.HandlerFunc { return NewHTTPRouteHandler(s).List }},
+		{"/api/v2/gateways", func(s moreStub) http.HandlerFunc { return NewGatewayHandler(s).List }},
 	}
 	for _, c := range cases {
 		contract.AssertResponse(t, http.MethodGet, c.path, http.StatusOK, listBody(t, c.list(full), c.path))

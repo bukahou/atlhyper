@@ -43,6 +43,7 @@ export type ClusterResourceKind =
   | "limit"
   | "sa"
   | "hpa"
+  | "gateway"
   | "httproute";
 
 /** 带 namespace 的资源里的某一个对象（详情弹窗指向的那一行） */

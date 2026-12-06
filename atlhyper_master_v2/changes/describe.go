@@ -152,13 +152,13 @@ func Describe(item model.ChangeItem) (title string, sub []string) {
 	return title, sub
 }
 
-// describeOrigin 来源那一行；指令、方案、设置的修改与没有来源的不写
+// describeOrigin 来源那一行；指令、方案、设置的修改与没有来源的（含作业认不出谁起的 none）不写
 func describeOrigin(kind, origin, actor string, d describedDetail) string {
 	switch kind {
 	case KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged:
 		return ""
 	}
-	if origin == "" {
+	if origin == "" || origin == OriginNone {
 		return ""
 	}
 	text := textOr(originText, origin)

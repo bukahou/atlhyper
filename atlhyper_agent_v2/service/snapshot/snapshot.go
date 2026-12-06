@@ -376,10 +376,25 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 				}
 				return cluster.HostRoutesFrom(hostBackends), nil
 			}))
-			// HTTPRoute 对象本身（资源页列出）：读失败时沿用上一次
+		// HTTPRoute 对象本身（资源页列出）：读失败时沿用上一次
 		collectors = append(collectors, collectorFor("httproutes", false, snapshot,
 			func(c *snap) *[]cluster.HTTPRoute { return &c.HTTPRoutes },
 			func() ([]cluster.HTTPRoute, error) { return s.routeRepo.ListHTTPRoutes(ctx) }))
+		// Gateway 对象（资源页列出）：没有读权限时标没采到（不算失败、不沿用）；其余读失败时沿用上一次
+		collectors = append(collectors, kindCollector{
+			kind: "gateways",
+			collect: func() error {
+				gateways, collected, err := s.routeRepo.ListGateways(ctx)
+				if err != nil {
+					return err
+				}
+				snapshot.Gateways, snapshot.GatewaysNotCollected = gateways, !collected
+				return nil
+			},
+			reuse: func(previous *cluster.ClusterSnapshot) {
+				snapshot.Gateways, snapshot.GatewaysNotCollected = previous.Gateways, previous.GatewaysNotCollected
+			},
+		})
 	}
 	if s.argoApps != nil {
 		// 没有读权限时报错、沿用上一次；没装 Argo 时为空

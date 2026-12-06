@@ -1,6 +1,6 @@
 // Package releasecompare 服务详情的发布标记与前后对比：服务背后的工作负载在一段时间里的发布（变更记录，与变更时间线同一份），
-// 每次发布前、后各一段时间的请求量、错误率、P95（按时间窗现查服务统计，与服务页顶栏同一条查询通道与缓存）。
-// 只给数，不下「变坏」的结论（门槛没有依据，由页面如实显示两边的数）
+// 每次发布前、后各一段时间的请求量、错误率、P95、P99（按时间窗现查服务统计，与服务页顶栏同一条查询通道与缓存），
+// 发布后变没变坏按这个服务平时的范围判（基线，与服务详情「不正常的指标」同一个判据）；样本不够时只给数
 package releasecompare
 
 import (
@@ -16,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/apmwindow"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 )
@@ -25,6 +26,13 @@ const Side = 30 * time.Minute
 
 // MaxCompared 一次最多比最新的几次发布（每次两个时间窗，各问 Agent 一次）
 const MaxCompared = 10
+
+// 下「变坏」结论的样本门槛：与基线学的那种窗口同一个长度（apm.SnapshotWindow）、同一个请求数门槛（aiops.MinServiceRequests）——
+// 拿发布后的一段与平时范围比，这一段至少要和学平时范围用的窗口一样长、一样多请求，比出来才可比
+var (
+	VerdictMinRequests = aiops.MinServiceRequests
+	VerdictMinDuration = apm.SnapshotWindow
+)
 
 // maxReleases 时间窗里最多列几次发布
 const maxReleases = 100
@@ -37,6 +45,11 @@ type SnapshotReader interface {
 	GetSnapshot(ctx context.Context, clusterID string) (*cluster.ClusterSnapshot, error)
 }
 
+// UsualRanges 服务每项指标平时的范围（service.Query 满足；与服务详情的 ranges 同一份）
+type UsualRanges interface {
+	ServiceUsualRanges(ctx context.Context, clusterID, namespace, name string) ([]model.ServiceMetricRange, error)
+}
+
 // ChangeLister 变更时间线（service.Query 满足）
 type ChangeLister interface {
 	ListChanges(ctx context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error)
@@ -47,7 +60,9 @@ type Deps struct {
 	Snapshots SnapshotReader
 	Changes   ChangeLister
 	APM       apmwindow.Querier
-	Now       func() time.Time
+	// Ranges 为空时不判变没变坏（判不了）
+	Ranges UsualRanges
+	Now    func() time.Time
 }
 
 // Comparer 服务的发布与前后对比
@@ -66,7 +81,8 @@ var ErrNoSnapshot = errors.New("这个集群还没有数据")
 
 // ServiceReleases 服务（链路里的服务名）在 [from, to] 里的发布，新的在前；最新的 MaxCompared 次带前后对比
 func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, name string, from, to time.Time) (*model.ServiceReleases, error) {
-	out := &model.ServiceReleases{SideMinutes: int(Side / time.Minute), Releases: []model.ServiceRelease{}}
+	out := &model.ServiceReleases{SideMinutes: int(Side / time.Minute), Releases: []model.ServiceRelease{},
+		VerdictMinRequests: VerdictMinRequests, VerdictMinMinutes: int(VerdictMinDuration / time.Minute)}
 	snap, err := c.d.Snapshots.GetSnapshot(ctx, clusterID)
 	if err != nil {
 		return nil, fmt.Errorf("读快照: %w", err)
@@ -87,6 +103,7 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 	items := changes.MergeRollouts(resp.Items)
 	sort.SliceStable(items, func(i, j int) bool { return items[i].At > items[j].At })
 	now := c.d.Now().UTC()
+	usual := c.usualRanges(ctx, clusterID, namespace, name)
 	for i, it := range items {
 		r := model.ServiceRelease{At: it.At, Change: it}
 		if i < MaxCompared {
@@ -95,6 +112,9 @@ func (c *Comparer) ServiceReleases(ctx context.Context, clusterID, namespace, na
 				continue
 			}
 			r.Compare = c.compare(ctx, clusterID, namespace, name, at, now)
+			if r.Compare.Status == model.ReleaseCompareOK {
+				r.Compare.Verdict = verdictOf(r.Compare.After, usual)
+			}
 		}
 		out.Releases = append(out.Releases, r)
 	}
@@ -139,9 +159,63 @@ func (c *Comparer) window(ctx context.Context, clusterID, namespace, name string
 			w.Requests = s.SpanCount
 			w.ErrorPct = round2((1 - s.SuccessRate) * 100)
 			w.P95Ms = round2(s.P95Ms)
+			w.P99Ms = round2(s.P99Ms)
 		}
 	}
 	return w, nil
 }
 
 func round2(v float64) float64 { return math.Round(v*100) / 100 }
+
+// usualRanges 这个服务平时的范围（错误率、P99）；读不到时为空（判不了，不影响给数）
+func (c *Comparer) usualRanges(ctx context.Context, clusterID, namespace, name string) map[string]model.ServiceMetricRange {
+	out := map[string]model.ServiceMetricRange{}
+	if c.d.Ranges == nil {
+		return out
+	}
+	ranges, err := c.d.Ranges.ServiceUsualRanges(ctx, clusterID, namespace, name)
+	if err != nil {
+		return out
+	}
+	for _, r := range ranges {
+		out[r.Metric] = r
+	}
+	return out
+}
+
+// verdictMetrics 拿发布后的哪几项与平时范围比：错误率（基线里是 apm_error_rate，已换成百分数）、P99（apm_p99_latency，毫秒）
+var verdictMetrics = []struct {
+	name, baseline string
+	after          func(*model.ReleaseWindow) float64
+}{
+	{"errorPct", "apm_error_rate", func(w *model.ReleaseWindow) float64 { return w.ErrorPct }},
+	{"p99Ms", aiops.MetricAPMP99Latency, func(w *model.ReleaseWindow) float64 { return w.P99Ms }},
+}
+
+// verdictOf 发布后变没变坏：发布后不满样本门槛 → 样本不够；没有学好的平时范围 → 判不了；
+// 有一项高过平时范围的上沿 → 变坏（只看往上走：错误率、延迟变低不算变坏）
+func verdictOf(after *model.ReleaseWindow, usual map[string]model.ServiceMetricRange) *model.ReleaseVerdict {
+	v := &model.ReleaseVerdict{Status: model.ReleaseVerdictNormal, Metrics: []model.ReleaseVerdictMetric{}}
+	from, err1 := time.Parse(time.RFC3339, after.From)
+	to, err2 := time.Parse(time.RFC3339, after.To)
+	if err1 != nil || err2 != nil || to.Sub(from) < VerdictMinDuration || after.Requests < int64(VerdictMinRequests) {
+		v.Status = model.ReleaseVerdictFewSamples
+		return v
+	}
+	for _, m := range verdictMetrics {
+		r, ok := usual[m.baseline]
+		if !ok || r.Learning {
+			continue
+		}
+		val := m.after(after)
+		worse := val > r.High
+		v.Metrics = append(v.Metrics, model.ReleaseVerdictMetric{Metric: m.name, After: val, High: r.High, Worse: worse})
+		if worse {
+			v.Status = model.ReleaseVerdictWorse
+		}
+	}
+	if len(v.Metrics) == 0 {
+		v.Status = model.ReleaseVerdictNoBaseline
+	}
+	return v
+}

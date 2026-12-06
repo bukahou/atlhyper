@@ -56,12 +56,6 @@ func (q *K8sQuery) GetPods(ctx context.Context, clusterID string, opts model.Pod
 			return result[i].Status.Restarts > result[j].Status.Restarts
 		})
 	}
-	// 格式化 metrics 单位（排序要用原始值，所以放在排序之后）
-	for i := range result {
-		result[i].Status.CPUUsage = FormatCPU(result[i].Status.CPUUsage)
-		result[i].Status.MemoryUsage = FormatMemory(result[i].Status.MemoryUsage)
-	}
-
 	// 分页
 	if opts.Offset > 0 && opts.Offset < len(result) {
 		result = result[opts.Offset:]
@@ -331,6 +325,15 @@ func (q *K8sQuery) GetHTTPRoutes(ctx context.Context, clusterID string, namespac
 		return nil, err
 	}
 	return inNamespace(snapshot.HTTPRoutes, namespace, func(r cluster.HTTPRoute) string { return r.Namespace }), nil
+}
+
+// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
+func (q *K8sQuery) GetGateways(ctx context.Context, clusterID string, namespace string) ([]cluster.Gateway, bool, error) {
+	snapshot, err := q.store.GetSnapshot(clusterID)
+	if err != nil || snapshot == nil {
+		return nil, false, err
+	}
+	return inNamespace(snapshot.Gateways, namespace, func(g cluster.Gateway) string { return g.Namespace }), snapshot.GatewaysNotCollected, nil
 }
 
 // inNamespace 只留某个命名空间的（namespace 为空 = 全部）；结果不是 nil

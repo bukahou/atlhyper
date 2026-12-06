@@ -22,6 +22,8 @@ const (
 	OriginManual   = "manual"   // 手动：kubectl 等交互式客户端
 	OriginSchedule = "schedule" // 定时任务按时起的 Job、它跑完
 	OriginUnknown  = "unknown"  // 认不出
+	// OriginNone 作业的开始与结束不是「谁改了什么」：既不是定时任务起的、也认不出是手动建的，不写来源（不在筛选里）
+	OriginNone = "none"
 )
 
 // Origins 全部取值（筛选校验用）
@@ -92,6 +94,9 @@ type originInput struct {
 // 或字段管理者是 Argo）→ HPA → 只改了重启注解 → 字段管理者是 kubectl 等 → 定时任务 → 认不出
 func (r *ChangeRecorder) origin(ctx context.Context, clusterID string, in originInput) change {
 	c := in.change
+	if isJobRun(c.kind) {
+		return jobRunOrigin(c)
+	}
 	from, to := in.since.Add(-fieldTimeSlack), in.until.Add(fieldTimeSlack)
 	recent := recentManagers(in.trace.managers, from, to)
 
@@ -138,13 +143,27 @@ func (r *ChangeRecorder) origin(ctx context.Context, clusterID string, in origin
 		c.detail["client"] = manual
 		return c
 	}
-	if c.kind == KindCronJobStarted || (c.kind == KindJobFinished && c.detail["cronJob"] != nil) {
-		c.origin = OriginSchedule
-		return c
-	}
 	c.origin = OriginUnknown
 	if others := otherClients(recent); len(others) > 0 {
 		c.detail["clients"] = others
+	}
+	return c
+}
+
+// isJobRun 作业的开始与结束（不是改了什么对象）
+func isJobRun(kind string) bool { return kind == KindCronJobStarted || kind == KindJobFinished }
+
+// jobRunOrigin 作业是谁起的：Job 上有 kubectl 等交互式客户端（建它的人）→ 手动（客户端）；定时任务起的 → 定时任务；
+// 都认不出 → 不写来源（作业的开始与结束不是「谁改了什么」，⛔ 不写「认不出是谁改的」）
+func jobRunOrigin(c change) change {
+	switch {
+	case c.jobClient != "":
+		c.origin = OriginManual
+		c.detail["client"] = c.jobClient
+	case c.cron:
+		c.origin = OriginSchedule
+	default:
+		c.origin = OriginNone
 	}
 	return c
 }
@@ -187,6 +206,16 @@ func recentManagers(managers []cluster.FieldManager, from, to time.Time) []strin
 	return out
 }
 
+// manualClientOf 字段管理者里登记过的交互式客户端（不论时刻）；没有为空
+func manualClientOf(managers []cluster.FieldManager) string {
+	names := make([]string, 0, len(managers))
+	for _, m := range managers {
+		names = append(names, m.Manager)
+	}
+	sort.Strings(names)
+	return firstOf(names, manualManagers)
+}
+
 func hasAny(names []string, set map[string]bool) bool { return firstOf(names, set) != "" }
 
 func firstOf(names []string, set map[string]bool) string {
@@ -217,13 +246,15 @@ func shortRevision(rev string) string {
 	return rev
 }
 
-// LegacyOrigin 早于记来源的记录：按详情里已有的依据补（HPA、定时任务），其余认不出
+// LegacyOrigin 早于记来源的记录：按详情里已有的依据补（HPA、定时任务）；Job 跑完的不写来源；其余认不出
 func LegacyOrigin(kind string, detail map[string]any) string {
 	switch {
 	case kind == KindScale && detail["scaledBy"] == ScaledByHPA:
 		return OriginHPA
 	case kind == KindCronJobStarted:
 		return OriginSchedule
+	case kind == KindJobFinished:
+		return OriginNone
 	}
 	return OriginUnknown
 }

@@ -19,6 +19,7 @@ import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
+import { auditTargetText } from "@/ui/settings/audit-target";
 import { AuditDetail } from "./_parts/AuditDetail";
 
 const PAGE = 50;
@@ -122,7 +123,7 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
           who: log.username || <span className="mut2">{a.nobody}</span>,
           what: whatText(log),
           // 对象：命名空间 / 名字（类型已在「做了什么」里）；记不出来的写 —
-          target: log.target ? <span className="mono">{log.target.namespace ? `${log.target.namespace} / ${log.target.name}` : log.target.name}</span> : <span className="mut2">—</span>,
+          target: log.target ? <TargetCell target={log.target} named={log.targetName} subjectTypes={t.ui.incidents.subjectType} /> : <span className="mut2">—</span>,
           // 下发了指令的按指令的执行结果显示（请求被接受不等于执行成功）；其余按请求本身
           result: log.commandStatus ? (
             <Tag tone={log.commandStatus === "failed" || log.commandStatus === "timeout" ? "crit" : ""}>{a.commandStatus[log.commandStatus]}</Tag>
@@ -135,5 +136,16 @@ function Records({ items, real, openId, onToggle }: { items: AuditLogItem[]; rea
         },
       }))}
     />
+  );
+}
+
+/** 「对象」：条件名 / 事件主体（后端给了时），编号写在下面一行小字 */
+function TargetCell({ target, named, subjectTypes }: { target: NonNullable<AuditLogItem["target"]>; named: AuditLogItem["targetName"]; subjectTypes: Record<string, string> }) {
+  const x = auditTargetText(target, named, subjectTypes);
+  return (
+    <span>
+      <span className={x.id ? "" : "mono"}>{x.main}</span>
+      {x.id && <small className="mono mut2" style={{ display: "block" }}>{x.id}</small>}
+    </span>
   );
 }

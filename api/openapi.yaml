@@ -3545,6 +3545,39 @@ paths:
                       $ref: '#/components/schemas/K8sHTTPRouteItem'
                   total:
                     type: integer
+  /api/v2/gateways:
+    get:
+      operationId: listGateways
+      summary: Gateway 列表（快照里的，形状级：监听、允许的域名、证书的名字、挂了几条路由、状态；证书没有内容）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total, notCollected]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sGatewayItem'
+                  total:
+                    type: integer
+                  notCollected:
+                    type: boolean
+                    description: Agent 没有读 Gateway 的权限，这一类没采到（data 为空不代表集群里没有）
   /api/v2/resource-quotas:
     get:
       operationId: listResourceQuotas
@@ -7445,6 +7478,20 @@ components:
               type: string
             name:
               type: string
+        targetName:
+          type: object
+          additionalProperties: false
+          required: [name, subjectType]
+          description: >-
+            对象只记了编号的告警条件、事件：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体）。
+            查不到（条件已删、事件已清理）或别的对象没有这一项
+          properties:
+            name:
+              type: string
+              description: 告警条件的名字，或事件主体的「命名空间/名字」（集群级对象只有名字）
+            subjectType:
+              type: string
+              description: 事件主体的类型（deployment / node 等）；告警条件为空串
     GitHubConnection:
       type: object
       additionalProperties: false
@@ -7758,7 +7805,9 @@ components:
       description: >-
         谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/
         restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/
-        schedule（定时任务按时起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）
+        schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/
+        none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。
+        作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
       enum:
       - atlhyper
       - argocd
@@ -7767,6 +7816,7 @@ components:
       - manual
       - schedule
       - unknown
+      - none
     ChangeListResponse:
       type: object
       additionalProperties: false
@@ -7997,7 +8047,7 @@ components:
     ServiceReleases:
       type: object
       additionalProperties: false
-      required: [workload, sideMinutes, releases]
+      required: [workload, sideMinutes, verdictMinRequests, verdictMinMinutes, releases]
       properties:
         workload:
           type: string
@@ -8005,6 +8055,12 @@ components:
         sideMinutes:
           type: integer
           description: 发布前后各比多长（分钟）
+        verdictMinRequests:
+          type: integer
+          description: 下「变坏」结论的样本门槛：发布后至少这么多请求（与基线学平时范围用的请求数门槛相同）
+        verdictMinMinutes:
+          type: integer
+          description: 下「变坏」结论的样本门槛：发布后至少这么长（分钟，与基线学平时范围用的窗口一样长）
         releases:
           type: array
           items:
@@ -8027,7 +8083,7 @@ components:
     ReleaseCompare:
       type: object
       additionalProperties: false
-      required: [status, before, after]
+      required: [status, before, after, verdict]
       properties:
         status:
           type: string
@@ -8041,10 +8097,49 @@ components:
           nullable: true
           allOf:
           - $ref: '#/components/schemas/ReleaseWindow'
+        verdict:
+          nullable: true
+          description: 发布后变没变坏（查不到数时为 null）
+          allOf:
+          - $ref: '#/components/schemas/ReleaseVerdict'
+    ReleaseVerdict:
+      type: object
+      additionalProperties: false
+      required: [status, metrics]
+      description: 发布后变没变坏：按这个服务平时的范围判（与服务详情「不正常的指标」同一个判据），只看错误率与 P99 往上走
+      properties:
+        status:
+          type: string
+          enum: [worse, normal, few_samples, no_baseline]
+          description: >-
+            worse（发布后的错误率或 P99 高过平时范围的上沿）/ normal（都在平时范围以内）/
+            few_samples（发布后的时长或请求数不满 verdictMinMinutes / verdictMinRequests：只给数，不下结论）/
+            no_baseline（这个服务还没有学好的平时范围：判不了）
+        metrics:
+          type: array
+          description: 判了的几项；样本不够、判不了时为空
+          items:
+            $ref: '#/components/schemas/ReleaseVerdictMetric'
+    ReleaseVerdictMetric:
+      type: object
+      additionalProperties: false
+      required: [metric, after, high, worse]
+      properties:
+        metric:
+          type: string
+          enum: [errorPct, p99Ms]
+        after:
+          type: number
+          description: 发布后的值（错误率是 0–100 的百分数，P99 是毫秒）
+        high:
+          type: number
+          description: 这个服务平时范围的上沿（同一单位）
+        worse:
+          type: boolean
     ReleaseWindow:
       type: object
       additionalProperties: false
-      required: [from, to, partial, requests, errorPct, p95Ms]
+      required: [from, to, partial, requests, errorPct, p95Ms, p99Ms]
       properties:
         from:
           type: string
@@ -8064,6 +8159,8 @@ components:
           description: 错误率（0–100）
         p95Ms:
           type: number
+        p99Ms:
+          type: number
     ChangeIntPair:
       type: object
       additionalProperties: false
@@ -8079,15 +8176,18 @@ components:
           format: int64
     ResourceKind:
       type: string
-      description: 小写的 K8s 类型（18 类）
+      description: 小写的 K8s 类型（21 类）
       enum:
       - deployment
       - statefulset
       - daemonset
       - job
       - cronjob
+      - hpa
       - pod
       - service
+      - gateway
+      - httproute
       - ingress
       - networkpolicy
       - persistentvolume
@@ -8174,6 +8274,9 @@ components:
                       type: integer
                       nullable: true
                       description: 不正常的个数（与清单里状态点是黄 / 红的行一致）；这一类没有正常与否之分时为 null
+                    notCollected:
+                      type: boolean
+                      description: Agent 没有读这一类的权限、没采到（个数为 0 不代表集群里没有）；采到了时没有这一项
     ViewStatus:
       type: object
       additionalProperties: false
@@ -10020,6 +10123,66 @@ components:
           type: string
         age:
           type: string
+    K8sGatewayItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, className, listeners, hostnames, certificates, attachedRoutes, ready, tone, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        className:
+          type: string
+        listeners:
+          type: array
+          items:
+            $ref: '#/components/schemas/K8sGatewayListenerItem'
+        hostnames:
+          type: array
+          description: 各监听允许的域名（去重；没写域名的监听接任意域名，不列）
+          items:
+            type: string
+        certificates:
+          type: array
+          description: 各监听引用的证书（namespace/name，去重；只有名字，没有内容）
+          items:
+            type: string
+        attachedRoutes:
+          type: integer
+          description: 挂在它上面的路由条数
+        ready:
+          type: boolean
+          nullable: true
+          description: 状态正常（Accepted 与 Programmed 都是 True）；还没有状态为 null
+        tone:
+          type: string
+          enum: ['', ok, warn]
+          description: 名字前的状态色：ok / warn（不正常）；还没有状态为空串
+        createdAt:
+          type: string
+        age:
+          type: string
+    K8sGatewayListenerItem:
+      type: object
+      additionalProperties: false
+      required: [name, port, protocol, hostname, certificates, attachedRoutes]
+      properties:
+        name:
+          type: string
+        port:
+          type: integer
+        protocol:
+          type: string
+        hostname:
+          type: string
+          description: 允许的域名；空串 = 任意域名
+        certificates:
+          type: array
+          items:
+            type: string
+        attachedRoutes:
+          type: integer
     K8sNetworkPolicyItem:
       type: object
       additionalProperties: false
@@ -14009,10 +14172,19 @@ components:
           type: string
         data:
           type: object
+          description: >-
+            按指标分组的曲线：cpu / memory / disk（百分比）、temp（CPU 温度，每格的平均）、memPressure、diskIO / network（字节每秒）；
+            1 小时以上（按格从 ClickHouse 取）另有 tempMax：每格里 CPU 温度的最高值（短时冲高在平均里会被抹平），1 小时以内每格只有一个读数、不给
           additionalProperties:
             type: array
             items:
               $ref: '#/components/schemas/NMTimeSeriesPoint'
+        diskIOUnavailable:
+          type: string
+          enum: [lvm_volume]
+          description: >-
+            主磁盘的读写取不到的原因（按最新快照判；取得到时没有这一项）：lvm_volume = 系统盘是 LVM 等 device-mapper 卷，
+            读写计数记在 dm-N 上、对不上这块盘，diskIO 为空
     NMTimeSeriesPoint:
       type: object
       additionalProperties: false
@@ -15422,8 +15594,13 @@ components:
     ServiceDetailView:
       type: object
       additionalProperties: false
-      required: [service, workload, series, operations, callers, callees, events, latencyTarget, abnormal, ranges, usage]
+      required: [service, workload, series, operations, callers, callees, entryHosts, events, latencyTarget, abnormal, ranges, usage]
       properties:
+        entryHosts:
+          type: array
+          description: 转到这个服务的对外入口（域名，排序；与延迟目标线同一套对应规则）；不是入口背后的服务时为空数组
+          items:
+            type: string
         ranges:
           type: array
           description: 每项有基线的指标平时的范围，按指标名排序

@@ -6,7 +6,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { getLimitRangeList, getNetworkPolicyList, getResourceQuotaList, getServiceAccountList } from "./cluster-fetch";
-import { getHPAList, getHTTPRouteList } from "@/api/scaling-routing";
+import { getHPAList, getGatewayList, getHTTPRouteList } from "@/api/scaling-routing";
 import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -84,6 +84,20 @@ export function httpRouteListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceList("httproute", clusterId),
     queryFn: async ({ signal }) => (await getHTTPRouteList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+/** Gateway：清单与「没采到」（Agent 没有读权限）一起给 */
+export function gatewayListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceList("gateway", clusterId),
+    queryFn: async ({ signal }) => {
+      const r = (await getGatewayList({ cluster_id: clusterId }, signal)).data;
+      return { items: r.data ?? [], notCollected: r.notCollected === true };
+    },
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

@@ -132,7 +132,8 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 		return nil, err
 	}
 	primary := disks.GetPrimaryDisk()
-	if primary == nil {
+	if primary == nil || primary.DeviceMapperVolume() {
+		// LVM 等卷：读写计数在 dm-N 上，对不上这块盘（Master 写明原因），不白查
 		return []metrics.Point{}, nil
 	}
 	return r.scanHistoryPoints(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec),

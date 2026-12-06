@@ -31,7 +31,10 @@ export function hardwareHealthQuery(clusterId: string) {
 export function nodeMetricsHistoryQuery(clusterId: string, nodeName: string, hours: number) {
   return queryOptions({
     queryKey: metricsKeys.nodeHistory(clusterId, nodeName, hours),
-    queryFn: async ({ signal }) => (await getNodeMetricsHistory(clusterId, nodeName, hours, signal)).data,
+    queryFn: async ({ signal }) => {
+      const r = await getNodeMetricsHistory(clusterId, nodeName, hours, signal);
+      return { series: r.data, diskIOUnavailable: r.diskIOUnavailable ?? null };
+    },
     refetchInterval: REFRESH.minute,
     staleTime: REFRESH.minute,
     enabled: clusterId !== "" && nodeName !== "",

@@ -759,15 +759,47 @@ func findStale(kinds []cluster.StaleKind, kind string) *cluster.StaleKind {
 
 // fakeRoutes 路由仓库：域名 → 后端
 type fakeRoutes struct {
-	hostBackends map[string][]string
-	httpRoutes   []cluster.HTTPRoute
+	hostBackends  map[string][]string
+	httpRoutes    []cluster.HTTPRoute
+	gateways      []cluster.Gateway
+	noGatewayRBAC bool
 }
 
 func (f fakeRoutes) GetServiceHostMap(context.Context) (map[string]string, error) { return nil, nil }
 func (f fakeRoutes) GetHostBackends(context.Context) (map[string][]string, error) {
 	return f.hostBackends, nil
 }
-func (f fakeRoutes) ListHTTPRoutes(context.Context) ([]cluster.HTTPRoute, error) { return f.httpRoutes, nil }
+func (f fakeRoutes) ListHTTPRoutes(context.Context) ([]cluster.HTTPRoute, error) {
+	return f.httpRoutes, nil
+}
+func (f fakeRoutes) ListGateways(context.Context) ([]cluster.Gateway, bool, error) {
+	if f.noGatewayRBAC {
+		return []cluster.Gateway{}, false, nil
+	}
+	return f.gateways, true, nil
+}
+
+// Gateway 对象进快照；Agent 没有读权限的集群上标「没采到」（不当成没有 Gateway，也不算采集失败）
+func TestCollect_Gateways(t *testing.T) {
+	svc := newTestService(func(s *snapshotService) {
+		s.routeRepo = fakeRoutes{gateways: []cluster.Gateway{{Namespace: "infra", Name: "edge"}}}
+	})
+	snap, err := svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Gateways) != 1 || snap.Gateways[0].Name != "edge" || snap.GatewaysNotCollected {
+		t.Errorf("快照带上 Gateway：%+v %v", snap.Gateways, snap.GatewaysNotCollected)
+	}
+	svc = newTestService(func(s *snapshotService) { s.routeRepo = fakeRoutes{noGatewayRBAC: true} })
+	snap, err = svc.Collect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Gateways) != 0 || !snap.GatewaysNotCollected || findStale(snap.StaleKinds, "gateways") != nil {
+		t.Errorf("没有读权限：标没采到、不算采集失败 %+v %v %+v", snap.Gateways, snap.GatewaysNotCollected, snap.StaleKinds)
+	}
+}
 
 // 快照带上对外域名 → 后端（HTTPRoute 与 Ingress 合并后的），Master 按它认域名
 func TestCollect_IncludesRoutes(t *testing.T) {

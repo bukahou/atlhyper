@@ -32,7 +32,8 @@ func TestGetPods_SortByMemory(t *testing.T) {
 	if len(names) != 4 || names[0] != "big" || names[1] != "mid" || names[2] != "small" || names[3] != "none" {
 		t.Errorf("按内存从高到低：%v", names)
 	}
-	if got[0].Status.MemoryUsage != "2.00Gi" {
-		t.Errorf("排序之后照样格式化：%q", got[0].Status.MemoryUsage)
+	// 查询层给原始的 K8s 数量（各处还要按它算占比），给人看的写法在转换层（convert.MemoryUsageText）
+	if got[0].Status.MemoryUsage != "2097152Ki" {
+		t.Errorf("用量照原样给出：%q", got[0].Status.MemoryUsage)
 	}
 }

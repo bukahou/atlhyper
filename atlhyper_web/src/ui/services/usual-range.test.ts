@@ -35,7 +35,7 @@ describe("服务指标的一个值", () => {
     expect(metricValueText("pct", 1.234, zh.units)).toBe("1.23%");
     expect(metricValueText("ms", 0.28, zh.units)).toBe("<1 毫秒");
     expect(metricValueText("rps", 0.002, zh.units)).toBe("<0.1/秒");
-    expect(metricValueText("bytes", 1536, zh.units)).toBe("2 KB");
+    expect(metricValueText("bytes", 1536, zh.units)).toBe("2 KiB");
     expect(metricValueText("count", 41.6, zh.units)).toBe("42");
   });
 });

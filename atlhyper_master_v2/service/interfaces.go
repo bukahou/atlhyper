@@ -47,6 +47,8 @@ type QueryK8s interface {
 	GetHPAs(ctx context.Context, clusterID string, namespace string) ([]cluster.HorizontalPodAutoscaler, error)
 	// GetHTTPRoutes 快照里的 HTTPRoute（namespace 为空 = 全部）
 	GetHTTPRoutes(ctx context.Context, clusterID string, namespace string) ([]cluster.HTTPRoute, error)
+	// GetGateways 快照里的 Gateway（namespace 为空 = 全部）；notCollected = Agent 没有读权限、这一类没采到
+	GetGateways(ctx context.Context, clusterID string, namespace string) (gateways []cluster.Gateway, notCollected bool, err error)
 	GetResourceQuotas(ctx context.Context, clusterID string, namespace string) ([]cluster.ResourceQuota, error)
 	GetLimitRanges(ctx context.Context, clusterID string, namespace string) ([]cluster.LimitRange, error)
 	GetServiceAccounts(ctx context.Context, clusterID string, namespace string) ([]cluster.ServiceAccount, error)
@@ -83,6 +85,8 @@ type QuerySLO interface {
 // QueryAIOps AIOps 查询与 AI 增强
 type QueryAIOps interface {
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
+	// AuditTargetNames 审计「对象」一栏只记了编号的告警条件与事件 → 条件名（withConditionNames 为假时不给）与事件主体；查不到的不在结果里
+	AuditTargetNames(ctx context.Context, targets []database.AuditTarget, withConditionNames bool) map[database.AuditTarget]model.AuditTargetName
 	GetAIOpsIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error)
 	// GetAIOpsIncidentCounts 事件列表各筛选的个数（全部 / 进行中 / 已恢复 / 没人认领 / 等复盘）
 	GetAIOpsIncidentCounts(ctx context.Context, clusterID string, grouped bool) (*aiops.IncidentCounts, error)

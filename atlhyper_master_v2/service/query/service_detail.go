@@ -37,6 +37,9 @@ func (q *ServicesQuery) GetServiceDetail(ctx context.Context, clusterID, namespa
 		risk = newServiceRiskIndex(snap, risks).of(namespace, name)
 	}
 	out := serviceDetail(snap, clusterID, namespace, name, risk)
+	if out != nil {
+		out.EntryHosts = entryHostsOf(snap, snap.BackendKeysOf(namespace, name))
+	}
 	if out != nil && q.aiopsEngine != nil {
 		baseline := q.aiopsEngine.GetBaseline(clusterID, serviceEntityKey(snap, namespace, name))
 		out.Abnormal, out.Ranges = abnormalMetrics(baseline), metricRanges(baseline)
@@ -98,6 +101,7 @@ func serviceDetail(snap *cluster.ClusterSnapshot, clusterID, ns, name string, ri
 		Series:     detailSeries(ts),
 		Operations: []model.ServiceOperation{},
 		Callers:    []model.ServiceCall{},
+		EntryHosts: []string{},
 		Abnormal:   []model.ServiceAbnormalMetric{},
 		Ranges:     []model.ServiceMetricRange{},
 		Callees:    []model.ServiceCall{},
@@ -303,5 +307,21 @@ func serviceUsage(pods []*cluster.Pod) model.ServiceUsage {
 			out.Memory = &model.ServiceUsageTop{Pod: p.Summary.Name, Pct: *v}
 		}
 	}
+	return out
+}
+
+// entryHostsOf 后端是这几个 K8s Service 之一的对外入口（去重、排序）
+func entryHostsOf(snap *cluster.ClusterSnapshot, backendKeys []string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, k := range backendKeys {
+		for _, h := range snap.HostsOf(k) {
+			if !seen[h] {
+				seen[h] = true
+				out = append(out, h)
+			}
+		}
+	}
+	sort.Strings(out)
 	return out
 }

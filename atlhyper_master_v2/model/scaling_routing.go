@@ -34,3 +34,32 @@ type HTTPRouteItem struct {
 	CreatedAt string `json:"createdAt"`
 	Age       string `json:"age"`
 }
+
+// GatewayItem Gateway 列表项（形状级：监听的端口与协议、允许的域名、证书的名字、挂了几条路由、状态）
+type GatewayItem struct {
+	Name      string                `json:"name"`
+	Namespace string                `json:"namespace"`
+	ClassName string                `json:"className"`
+	Listeners []GatewayListenerItem `json:"listeners"`
+	// Hostnames 各监听允许的域名（去重；没写域名的监听接任意域名，不列）
+	Hostnames []string `json:"hostnames"`
+	// Certificates 各监听引用的证书（namespace/name，去重；只有名字）
+	Certificates   []string `json:"certificates"`
+	AttachedRoutes int32    `json:"attachedRoutes"`
+	// Ready 状态正常（Accepted 与 Programmed 都是 True）；还没有状态为 null
+	Ready *bool `json:"ready"`
+	// Tone 名字前的状态色：ok / warn（不正常）；还没有状态为空串
+	Tone      string `json:"tone"`
+	CreatedAt string `json:"createdAt"`
+	Age       string `json:"age"`
+}
+
+// GatewayListenerItem Gateway 的一个监听
+type GatewayListenerItem struct {
+	Name           string   `json:"name"`
+	Port           int32    `json:"port"`
+	Protocol       string   `json:"protocol"`
+	Hostname       string   `json:"hostname"` // 空串 = 任意域名
+	Certificates   []string `json:"certificates"`
+	AttachedRoutes int32    `json:"attachedRoutes"`
+}

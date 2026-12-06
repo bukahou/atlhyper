@@ -884,3 +884,29 @@ func TestMigrate_ErrorGroupScheme_ExistingV46Database(t *testing.T) {
 		t.Errorf("旧行的分法版本应为 0：%q", got)
 	}
 }
+
+// 第 48 版：作业跑完的旧记录（来源记成认不出或没记）改成 none —— 作业的开始与结束不写「谁改的」
+func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 47); err != nil {
+		t.Fatalf("迁到第 47 版: %v", err)
+	}
+	for _, row := range []struct{ id, kind, origin string }{{"a", "job_finished", "unknown"}, {"b", "job_finished", ""}, {"c", "rollout", "unknown"}, {"d", "job_finished", "manual"}} {
+		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, source, origin) VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/job/x', 'k8s', ?)`, row.id, row.kind, row.origin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for id, want := range map[string]string{"a": "none", "b": "none", "c": "unknown", "d": "manual"} {
+		if got := scalar(t, db, `SELECT origin FROM change_events WHERE id = '`+id+`'`); got != want {
+			t.Errorf("%s 的来源应为 %q：%q", id, want, got)
+		}
+	}
+}

@@ -23,6 +23,7 @@ import { investigationFailureReason } from "@/ui/incidents/investigation-failure
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
+import { INVESTIGATION_ANCHOR } from "@/ui/incidents/EvidencePanel";
 import { setAskDraft } from "@/ui/ask/pending";
 import { QueryBlock } from "@/ui/states/QueryBlock";
 import { AskButton } from "@/ui/ask/AskButton";
@@ -118,6 +119,7 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
   const now = useNow(60_000);
   return (
     <Card
+      id={INVESTIGATION_ANCHOR}
       title={s.title}
       aside={
         <AskButton onClick={() => setAskDraft(fill(s.followUpQ, { id, subject }))}>{s.followUp}</AskButton>

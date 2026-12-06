@@ -63,6 +63,7 @@ type workloadState struct {
 
 type jobState struct {
 	cronJobKey string // 由 CronJob 创建时为 CronJob 的实体键
+	client     string // 建过、改过它的交互式客户端（kubectl 等，按字段管理者认；不看时刻：建它的那一次早于作业开始）
 	finished   bool
 	failed     bool
 	startTime  *time.Time
@@ -132,6 +133,7 @@ func newSnapshotState(snap *cluster.ClusterSnapshot) snapshotState {
 		if j.OwnerKind == "CronJob" && j.OwnerName != "" {
 			js.cronJobKey = aiops.EntityKey(j.Namespace, "cronjob", j.OwnerName)
 		}
+		js.client = manualClientOf(j.FieldManagers)
 		st.jobs[aiops.EntityKey(j.Namespace, "job", j.Name)] = js
 	}
 	for i := range snap.Nodes {

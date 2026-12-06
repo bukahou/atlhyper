@@ -14,6 +14,7 @@ import (
 type routeRepository struct {
 	client      sdk.K8sClient
 	ingressRepo repository.IngressRepository
+	gateways    gatewayLister
 }
 
 // NewRouteRepository 创建路由映射仓库
@@ -45,6 +46,11 @@ func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]str
 // ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
 func (r *routeRepository) ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error) {
 	return FetchHTTPRouteObjects(ctx, r.client.RestConfig())
+}
+
+// ListGateways 集群里的 Gateway 对象（资源页列出）；没有读权限时 collected = false（隔一阵提醒一次，不每轮报错）
+func (r *routeRepository) ListGateways(ctx context.Context) ([]cluster.Gateway, bool, error) {
+	return r.gateways.list(ctx, r.client.RestConfig())
 }
 
 // entries 两类路由资源合并（没装 Gateway API 不算出错）。任一类查询出错就返回错误：

@@ -2,7 +2,7 @@
 
 /**
  * 调用关系：谁调用它（每秒调用数）、它调用谁（时间花在哪：下游时长占它处理时间的比例）。
- * 服务点进去是那个服务的详情；数据库等没有详情页的只显示名字。
+ * 服务点进去是那个服务的详情；数据库等没有详情页的只显示名字。入口背后的服务（后端给 entryHosts）写出来自哪些入口，点了到 SLO 页那一行。
  */
 import type { ServiceCall } from "@/api/observe-services";
 import { useI18n } from "@/i18n/context";
@@ -21,7 +21,7 @@ function CallName({ c }: { c: ServiceCall }) {
   return c.type === "service" && c.namespace ? <UiLink href={paths.service(c.namespace, c.name)}>{body}</UiLink> : body;
 }
 
-export function ServiceCalls({ callers, callees }: { callers: ServiceCall[]; callees: ServiceCall[] }) {
+export function ServiceCalls({ callers, callees, entryHosts = [] }: { callers: ServiceCall[]; callees: ServiceCall[]; entryHosts?: string[] }) {
   const { t } = useI18n();
   const s = t.ui.services;
   const k = s.detail.calls;
@@ -30,7 +30,18 @@ export function ServiceCalls({ callers, callees }: { callers: ServiceCall[]; cal
     <Card title={k.title} aside={<UiLink href={paths.serviceMap()}>{k.mapLink} →</UiLink>} className="c5">
       <div className="card-bd deps">
         <h3>{k.callers}</h3>
-        {callers.length === 0 && <p className="sm mut2">{k.none}</p>}
+        {callers.length === 0 && entryHosts.length === 0 && <p className="sm mut2">{k.none}</p>}
+        {entryHosts.length > 0 && (
+          <p className="sm mut2">
+            {callers.length === 0 ? k.fromEntryOnly : k.fromEntryToo}
+            {entryHosts.map((h, i) => (
+              <span key={h}>
+                {i > 0 && k.entrySep}
+                <UiLink href={paths.slo(h)}>{h}</UiLink>
+              </span>
+            ))}
+          </p>
+        )}
         {callers.map((c) => (
           <div key={`${c.namespace}/${c.name}`} className="dep">
             <CallName c={c} />

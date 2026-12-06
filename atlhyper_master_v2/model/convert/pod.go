@@ -13,11 +13,11 @@ import (
 // PodItem 转换为列表项（扁平）
 func PodItem(src *cluster.Pod) model.PodItem {
 	deployment := inferDeployment(src)
-	cpuText := src.Status.CPUUsage
+	cpuText := CPUUsageText(src.Status.CPUUsage)
 	if cpuText == "" {
 		cpuText = "-"
 	}
-	memText := src.Status.MemoryUsage
+	memText := MemoryUsageText(src.Status.MemoryUsage)
 	if memText == "" {
 		memText = "-"
 	}

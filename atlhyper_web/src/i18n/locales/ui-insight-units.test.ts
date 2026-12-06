@@ -6,7 +6,7 @@ import { insightZh } from "./ui-insight-zh";
 const unitAfter: [RegExp, RegExp][] = [
   [/\{\w*Ms\}/g, /^\s*(毫秒|ミリ秒|ms\b|秒|s\b)/],
   [/\{\w*Seconds\}/g, /^\s*(秒|分|時間|小时|s\b)/],
-  [/\{\w*Bytes\}/g, /^\s*(字节|バイト|B\b|KB\b|MB\b|GB\b)/],
+  [/\{\w*Bytes\}/g, /^\s*(字节|バイト|B\b|KB\b|MB\b|GB\b|KiB\b|MiB\b|GiB\b)/],
   [/\{rps\}/g, /^\s*(\/秒|\/s\b|每秒)/],
 ];
 
