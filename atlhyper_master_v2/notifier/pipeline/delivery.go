@@ -63,7 +63,7 @@ func (p *AlertPipeline) renderBatch(batch *batchState, receiverType string, now 
 	}
 	items := p.renderItems(batch)
 	if len(items) == 0 {
-		return nil, "告警已不存在"
+		return nil, "要发的内容已不存在（问题已结束并清理）"
 	}
 	message, err := p.renderer.Render(receiverType, items, now)
 	if err != nil {

@@ -55,7 +55,7 @@ func TestGroupWaitMergesSameCluster(t *testing.T) {
 
 	h.advance(20 * time.Second) // 第一条满 30 秒：prod 组发出，带上晚到的那条
 	messages := h.wantSent(1)
-	if !strings.Contains(messages[0].subject, "[prod] 2 条告警（最高严重）") ||
+	if !strings.Contains(messages[0].subject, "[prod] 2 条通知（最高严重）") ||
 		!strings.Contains(messages[0].body, "Deployment shop/api") || !strings.Contains(messages[0].body, "Deployment shop/db") {
 		t.Errorf("prod 的两条应合并成一条: %+v", messages[0])
 	}

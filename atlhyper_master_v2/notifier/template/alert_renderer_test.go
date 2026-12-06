@@ -171,8 +171,8 @@ func TestRender_Group(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if msg.Subject != "[prod] 3 条告警（最高严重）" {
-			t.Errorf("%s：分组标题应为「[集群] N 条告警（最高严重度）」，实际 %q", receiverType, msg.Subject)
+		if msg.Subject != "[prod] 3 条通知（最高严重）" {
+			t.Errorf("%s：分组标题应为「[集群] N 条通知（最高严重度）」，实际 %q", receiverType, msg.Subject)
 		}
 		assertContains(t, msg.Body, "Deployment shop/api", "StatefulSet shop/db", "Agent 离线", "触发", "恢复", "1 小时")
 	}
@@ -206,7 +206,7 @@ func TestRender_LargeGroupIsTruncated(t *testing.T) {
 	if len([]rune(msg.Body)) > slackBodyLimit {
 		t.Errorf("Slack 正文超过上限：%d 个字符", len([]rune(msg.Body)))
 	}
-	assertContains(t, msg.Subject, "60 条告警")
+	assertContains(t, msg.Subject, "60 条通知")
 	assertContains(t, msg.Body, "另有 40 条")
 }
 

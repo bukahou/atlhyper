@@ -243,7 +243,7 @@ export const uiJa: UiTranslations = {
           cert_expiring: "入口の証明書の残りが {days} 日未満で、直近 {lookback} 日に更新の形跡がないとき",
         },
         withOpens: "{how}。{opens}",
-        opens: { incident: "しきい値を超えたらインシデントを起票（障害チェーンに入り、設定に従って自動調査）", alert: "この項目はアラートのみで、インシデントは起票しません" } as Record<string, string>,
+        opens: { incident: "しきい値を超えたらインシデントを起票（障害チェーンに入り、設定に従って自動調査）", alert: "この項目は通知のみで、インシデントは起票しません" } as Record<string, string>,
         reasons: {
           CrashLoopBackOff: podReasonsJa.CrashLoopBackOff,
           OOMKilled: podReasonsJa.OOMKilled,
@@ -254,7 +254,7 @@ export const uiJa: UiTranslations = {
           NotReady: "Readiness Probe に失敗",
         },
         reasonSep: "、",
-        note: "オフにすると、これを理由にインシデントを起票しなくなります（Agent との通信断はアラートを送らなくなります）。起票済みのものはそのまま最後まで進みます。K8s の重要イベント、ノードのリソース逼迫、Deployment 内の Pod の不調、トレースのエラー率や遅延の高騰、ログのエラー急増はここに含まれず、常に判定しています。",
+        note: "オフにすると、これを理由にインシデントを起票しなくなります（Agent との通信断は通知を送らなくなります）。起票済みのものはそのまま最後まで進みます。K8s の重要イベント、ノードのリソース逼迫、Deployment 内の Pod の不調、トレースのエラー率や遅延の高騰、ログのエラー急増はここに含まれず、常に判定しています。",
         enabledToast: "「{name}」をオンにしました",
         disabledToast: "「{name}」をオフにしました",
         failed: "保存できませんでした。もう一度お試しください",
@@ -944,7 +944,7 @@ export const uiJa: UiTranslations = {
   settings: {
     title: "設定",
     sections: {
-      notify: { title: "通知", desc: "いつアラートを出し、誰に、どう送るか" },
+      notify: { title: "通知", desc: "いつ通知を出し、誰に、どう送るか" },
       ai: { title: "AI", desc: "モデル・用途・予算、そして AtlHyper にどこまで任せるか" },
       members: { title: "メンバーと権限", desc: "誰が何を見られ、何をできるか" },
       clusters: { title: "クラスター", desc: "接続しているクラスターとトークン" },

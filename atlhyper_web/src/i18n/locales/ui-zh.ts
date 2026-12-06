@@ -245,7 +245,7 @@ export const uiZh = {
         },
         /** 判断方法后面接一句过线后做什么（后端给 opens） */
         withOpens: "{how}。{opens}",
-        opens: { incident: "过线开事件（进故障链、按设置自动调查）", alert: "这一项只发告警，不开事件" } as Record<string, string>,
+        opens: { incident: "过线开事件（进故障链、按设置自动调查）", alert: "这一项只发通知，不开事件" } as Record<string, string>,
         reasons: {
           CrashLoopBackOff: podReasonsZh.CrashLoopBackOff,
           OOMKilled: podReasonsZh.OOMKilled,
@@ -256,7 +256,7 @@ export const uiZh = {
           NotReady: "就绪检查没过",
         },
         reasonSep: "、",
-        note: "关掉后不再因此开事件（Agent 失联是不再发告警），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
+        note: "关掉后不再因此开事件（Agent 失联是不再发通知），已经开着的照常走完。K8s 的关键事件、节点资源紧张、Deployment 里的 Pod 不健康、链路错误率或延迟过高、日志错误突增不在这里，一直在判。",
         enabledToast: "已开启「{name}」",
         disabledToast: "已关闭「{name}」",
         failed: "没保存成功，请重试",
@@ -951,7 +951,7 @@ export const uiZh = {
   settings: {
     title: "设置",
     sections: {
-      notify: { title: "通知", desc: "什么时候告警、发给谁、怎么发" },
+      notify: { title: "通知", desc: "什么时候发通知、发给谁、怎么发" },
       ai: { title: "AI", desc: "模型、用途和预算，以及 AtlHyper 能做到哪一步" },
       members: { title: "成员与权限", desc: "谁能看什么、做什么" },
       clusters: { title: "集群", desc: "接入的集群和令牌" },

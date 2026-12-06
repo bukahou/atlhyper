@@ -95,7 +95,7 @@ func NewAlertRenderer(publicURL string, location *time.Location) (*AlertRenderer
 // Render 把一批告警渲染成发给某类接收人的一条消息。一条用单条模板，多条用分组模板
 func (r *AlertRenderer) Render(receiverType string, items []Item, now time.Time) (*channel.Message, error) {
 	if len(items) == 0 {
-		return nil, fmt.Errorf("没有可渲染的告警")
+		return nil, fmt.Errorf("没有可渲染的通知")
 	}
 	layout := "single"
 	if len(items) > 1 {
@@ -145,7 +145,7 @@ func (r *AlertRenderer) RenderTest(receiverName string, now time.Time) *channel.
 	}
 }
 
-// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条告警（最高严重度）
+// messageTitle 单条：[集群] 严重度 · 主体 · 一句话摘要；分组：[集群] N 条通知（最高严重度）
 func messageTitle(items []Item) string {
 	first := items[0].Alert
 	if len(items) == 1 {
@@ -155,7 +155,7 @@ func messageTitle(items []Item) string {
 	for _, item := range items[1:] {
 		highest = alert.MaxSeverity(highest, item.Alert.Severity)
 	}
-	return fmt.Sprintf("[%s] %d 条告警（最高%s）", first.ClusterID, len(items), SeverityText(highest))
+	return fmt.Sprintf("[%s] %d 条通知（最高%s）", first.ClusterID, len(items), SeverityText(highest))
 }
 
 // itemHead 严重度 · 主体 · 摘要。主体写成「类型 命名空间/名字」（aiops.DescribeEntity，与页面同一种说法；
