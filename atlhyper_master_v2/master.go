@@ -43,6 +43,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/atlhyper_master_v2/auth/oidc"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/codeframe"
 	"AtlHyper/atlhyper_master_v2/config"
@@ -51,6 +52,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/atlhyper_master_v2/gateway"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/mcpserver"
@@ -63,6 +65,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/probes"
 	"AtlHyper/atlhyper_master_v2/processor"
 	"AtlHyper/atlhyper_master_v2/profiles"
+	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/runtimeview"
 	"AtlHyper/atlhyper_master_v2/selfprofile"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -376,8 +379,16 @@ func NewMaster() (*Master, error) {
 	// 初始化 GitHub 集成写入服务
 	githubOps := operations.NewGitHubService(db.GitHubInstall, db.RepoServices)
 
-	// 初始化用户写入服务
-	userOps := operations.NewUserService(db.User, db.UserIdentity)
+	// 网页登录的会话：短期访问令牌 + 可轮换的刷新令牌（会话记在库里，退出、停用即时作废）
+	sessions := session.NewSessionManager(session.Config{
+		Secret: cfg.JWT.SecretKey, AccessTTL: cfg.Session.AccessTTL,
+		IdleTimeout: cfg.Session.IdleTimeout, MaxLifetime: cfg.Session.MaxLifetime,
+	}, db.AuthSessions)
+	log.Info("登录会话初始化完成", "accessTTL", cfg.Session.AccessTTL.String(),
+		"idleTimeout", cfg.Session.IdleTimeout.String(), "maxLifetime", cfg.Session.MaxLifetime.String())
+
+	// 初始化用户写入服务（停用账号时作废其全部登录）
+	userOps := operations.NewUserService(db.User, db.UserIdentity, sessions)
 
 	// 初始化集群注册表写入服务（登记、签发 Agent 令牌）
 	clusterRegistryOps := operations.NewClusterRegistryService(db.Cluster)
@@ -393,6 +404,9 @@ func NewMaster() (*Master, error) {
 
 	// 组合统一 Service
 	svc := service.NewService(q, cmdOps, adminOps, sloOps, githubOps, userOps, clusterRegistryOps, notifyOps, serviceAccountOps)
+
+	// 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判变没变坏）；快照回调在 Run 之后才开始
+	changeRecorder.WithReleaseBaselines(releasecompare.NewReleaseBaselines(svc, svc))
 
 	// 8. 初始化 AgentSDK
 	agentServer := agentsdk.NewServer(agentsdk.Config{
@@ -554,7 +568,7 @@ func NewMaster() (*Master, error) {
 			ClientIPHeader: cfg.Server.ClientIPHeader,
 			NewUserRole:    middleware.RoleMember,
 			Accounts:       svc,
-			IssueToken:     middleware.GenerateToken,
+			StartSession:   handler.StartSessionCookie(sessions, time.Now),
 			// 回调请求的主体是访客、一律 302：登录成功的人与结果由这里交给审计
 			OnLogin: func(ctx context.Context, userID int64, username string, role int) {
 				middleware.RecordAuditSubject(ctx, userID, username, role)
@@ -576,6 +590,7 @@ func NewMaster() (*Master, error) {
 	gw := gateway.NewServer(gateway.Config{
 		Port:            cfg.Server.GatewayPort,
 		Service:         svc,
+		Sessions:        sessions,
 		Database:        db,
 		AIService:       aiService,
 		AnalyzeTrigger:  aiopsEnricher,
@@ -596,6 +611,8 @@ func NewMaster() (*Master, error) {
 		IncidentFlow:    incidentFlow,
 		PodMetrics:      podMetrics,
 		AuditRetention:  cfg.Database.AuditRetention,
+
+		ConversationRetention: cfg.Database.AIConversationRetention,
 	})
 	log.Info("Gateway 初始化完成", "port", cfg.Server.GatewayPort)
 
@@ -637,6 +654,8 @@ func NewMaster() (*Master, error) {
 			{name: "AI 对话", keep: cfg.Database.AIConversationRetention, purge: db.AIConversation.DeleteInactiveBefore},
 			{name: "变更记录", keep: changes.Keep, purge: db.ChangeEvents.DeleteBefore},
 			{name: "剖析结果", keep: profiles.Retention, purge: db.Profile.DeleteBefore},
+			// 已结束（退出、作废、过期）的登录会话，连同它的刷新令牌
+			{name: "已结束的登录会话", keep: session.EndedRetention, purge: db.AuthSessions.DeleteEndedBefore},
 		},
 	}, nil
 }

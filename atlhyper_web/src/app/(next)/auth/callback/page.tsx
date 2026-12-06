@@ -2,7 +2,7 @@
 
 /**
  * 外部身份（OIDC）登录的回跳页：地址固定为 /auth/callback（主控换完票后 302 到这里，IdP 那边登记的回调不变）。
- * token / 错误码在 URL 片段里：成功 → 存 token → 取当前主体与权限 → 抹掉片段 → 回到 next；失败 → 说原因。
+ * 结果在 URL 片段里：成功（登录已建在 HttpOnly Cookie 里）→ 用它换访问令牌 → 取当前主体与权限 → 回到 next；失败 → 说原因。
  */
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -22,19 +22,22 @@ export default function AuthCallbackPage() {
   const handled = useRef(false);
   // 片段只在浏览器里读得到：挂载时读一次留在状态里（随后从地址栏抹掉）
   const [result] = useState<AuthCallbackResult | null>(() => (typeof window === "undefined" ? null : parseAuthCallbackFragment(window.location.hash)));
+  // 成功了但换不到访问令牌（Cookie 没存上、服务端出错）：按 application 说
+  const [exchangeFailed, setExchangeFailed] = useState(false);
   // 服务端渲染与水合那一帧读不到片段，统一显示「处理中」
   const hydrated = useHydrated();
-  const reason = hydrated && result?.kind === "error" ? result.reason : null;
+  const reason = hydrated && result?.kind === "error" ? result.reason : exchangeFailed ? "application" : null;
 
   useEffect(() => {
     if (handled.current || result === null) return;
     handled.current = true;
-    // 片段里有 token：读完立刻从地址栏和历史记录里抹掉
+    // 读完立刻从地址栏和历史记录里抹掉片段
     window.history.replaceState(null, "", window.location.pathname);
     if (result.kind === "error") return;
-    const { setToken, refreshMe } = useAuthStore.getState();
-    setToken(result.token);
-    void refreshMe().then(() => router.replace(safeReturnPath(result.next)));
+    void useAuthStore
+      .getState()
+      .completeExternalLogin()
+      .then((ok) => (ok ? router.replace(safeReturnPath(result.next)) : setExchangeFailed(true)));
   }, [router, result]);
 
   return (

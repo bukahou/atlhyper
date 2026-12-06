@@ -41,6 +41,7 @@ var serverLog = logger.Module("Gateway")
 type Server struct {
 	port           int
 	service        service.Service
+	sessions       Sessions
 	database       *database.DB
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
@@ -61,13 +62,16 @@ type Server struct {
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
 	auditRetention time.Duration
-	httpServer     *http.Server
+	// conversationRetention AI 对话多久没再提问就删
+	conversationRetention time.Duration
+	httpServer            *http.Server
 }
 
 // Config Server 配置
 type Config struct {
 	Port           int
 	Service        service.Service
+	Sessions       Sessions // 网页登录的会话（必填）
 	Database       *database.DB
 	AIService      ai.AIService                // 可选，nil 表示 AI 功能未启用
 	AnalyzeTrigger aiopsHandler.AnalyzeTrigger // 可选，nil 表示深度分析未启用
@@ -89,6 +93,8 @@ type Config struct {
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
 	AuditRetention  time.Duration           // 审计记录保留多久（审计页照着说；<= 0 表示不清理）
+	// ConversationRetention AI 对话多久没再提问就删（提问页照着说；<= 0 表示不清理）
+	ConversationRetention time.Duration
 }
 
 // NewServer 创建 Server
@@ -96,6 +102,7 @@ func NewServer(cfg Config) *Server {
 	return &Server{
 		port:           cfg.Port,
 		service:        cfg.Service,
+		sessions:       cfg.Sessions,
 		database:       cfg.Database,
 		aiService:      cfg.AIService,
 		analyzeTrigger: cfg.AnalyzeTrigger,
@@ -116,13 +123,15 @@ func NewServer(cfg Config) *Server {
 		incidentFlow:   cfg.IncidentFlow,
 		podMetrics:     cfg.PodMetrics,
 		auditRetention: cfg.AuditRetention,
+
+		conversationRetention: cfg.ConversationRetention,
 	}
 }
 
 // Start 启动 Server
 func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
-	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient)
+	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)
@@ -139,6 +148,7 @@ func (s *Server) Start() error {
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
 	router.SetAuditRetention(s.auditRetention)
+	router.SetConversationRetention(s.conversationRetention)
 
 	s.httpServer = &http.Server{
 		Addr:              fmt.Sprintf(":%d", s.port),

@@ -74,7 +74,9 @@ func TestLoad_Defaults(t *testing.T) {
 		{"EventAlert.CheckInterval", c.EventAlert.CheckInterval, 30 * time.Second},
 		{"Timeout.CommandPoll", c.Timeout.CommandPoll, 60 * time.Second},
 		{"JWT.SecretKey", c.JWT.SecretKey, "jwt-secret-placeholder-not-real"},
-		{"JWT.TokenExpiry", c.JWT.TokenExpiry, 24 * time.Hour},
+		{"Session.AccessTTL", c.Session.AccessTTL, 15 * time.Minute},
+		{"Session.IdleTimeout", c.Session.IdleTimeout, 7 * 24 * time.Hour},
+		{"Session.MaxLifetime", c.Session.MaxLifetime, 30 * 24 * time.Hour},
 		{"MCP.Port", c.MCP.Port, 0},
 		{"MCP.RateLimitPerMinute", c.MCP.RateLimitPerMinute, 120},
 		{"MCP.MaxResultChars", c.MCP.MaxResultChars, 20000},
@@ -121,8 +123,9 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_CONVERSATION_RETENTION": "6h",
 		"MASTER_EVENT_RETENTION_DAYS":      "7", "MASTER_EVENT_MAX_COUNT": "500", "MASTER_EVENT_CLEANUP_INTERVAL": "10m",
 		"MASTER_EVENT_ALERT_INTERVAL": "11s", "MASTER_TIMEOUT_COMMAND_POLL": "12s",
-		"MASTER_JWT_TOKEN_EXPIRY": "13h", "MASTER_ADMIN_DISPLAY_NAME": "Ops",
-		"MASTER_AI_TOOL_TIMEOUT": "14s", "MASTER_AI_BEDROCK_REGION": "us-east-1",
+		"MASTER_SESSION_ACCESS_TTL": "13m", "MASTER_SESSION_IDLE_TIMEOUT": "48h", "MASTER_SESSION_MAX_LIFETIME": "240h",
+		"MASTER_ADMIN_DISPLAY_NAME": "Ops",
+		"MASTER_AI_TOOL_TIMEOUT":    "14s", "MASTER_AI_BEDROCK_REGION": "us-east-1",
 		"MASTER_AI_GITHUB_PRIVATE_REPOS": "example-org/a, example-org/b",
 		"MASTER_AI_SEED_PROVIDER":        "ollama", "MASTER_AI_SEED_NAME": "local", "MASTER_AI_SEED_API_KEY": "key-placeholder",
 		"MASTER_AI_SEED_MODEL": "m", "MASTER_AI_SEED_BASE_URL": "http://ollama.example.com",
@@ -172,7 +175,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_EVENT_CLEANUP_INTERVAL":              {c.Event.CleanupInterval, 10 * time.Minute},
 		"MASTER_EVENT_ALERT_INTERVAL":                {c.EventAlert.CheckInterval, 11 * time.Second},
 		"MASTER_TIMEOUT_COMMAND_POLL":                {c.Timeout.CommandPoll, 12 * time.Second},
-		"MASTER_JWT_TOKEN_EXPIRY":                    {c.JWT.TokenExpiry, 13 * time.Hour},
+		"MASTER_SESSION_*":                           {c.Session, SessionConfig{AccessTTL: 13 * time.Minute, IdleTimeout: 48 * time.Hour, MaxLifetime: 240 * time.Hour}},
 		"MASTER_ADMIN_DISPLAY_NAME":                  {c.Admin.DisplayName, "Ops"},
 		"MASTER_AI_TOOL_TIMEOUT":                     {c.AI.ToolTimeout, 14 * time.Second},
 		"MASTER_AI_BEDROCK_REGION":                   {c.AI.BedrockRegion, "us-east-1"},
@@ -202,6 +205,10 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_JWT_SECRET":           {"MASTER_JWT_SECRET": ""},
 		"MASTER_ADMIN_PASSWORD":       {"MASTER_ADMIN_PASSWORD": ""},
 		"MASTER_AI_TOOL_TIMEOUT":      {"MASTER_AI_TOOL_TIMEOUT": "0s"},
+		// 登录的三个期限：格式写错、超出范围、互相矛盾都启动失败
+		"MASTER_SESSION_ACCESS_TTL":   {"MASTER_SESSION_ACCESS_TTL": "15"},
+		"MASTER_SESSION_IDLE_TIMEOUT": {"MASTER_SESSION_IDLE_TIMEOUT": "7d"},
+		"MASTER_SESSION_MAX_LIFETIME": {"MASTER_SESSION_MAX_LIFETIME": "-1h"},
 	}
 	for key, env := range cases {
 		t.Run(key, func(t *testing.T) {
@@ -232,5 +239,36 @@ func TestLoad_OIDCRequiresCredentials(t *testing.T) {
 	t.Setenv("MASTER_OIDC_COOKIE_SECRET", "too-short")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_OIDC_COOKIE_SECRET") {
 		t.Fatalf("Cookie 密钥过短应失败，实际 %v", err)
+	}
+}
+
+// 登录的三个期限：取值范围与相互关系（访问令牌 < 闲置 ≤ 最长），不合时启动失败并指出变量名
+func TestLoad_SessionLimits(t *testing.T) {
+	cases := []struct {
+		env  map[string]string
+		key  string
+		fail bool
+	}{
+		{map[string]string{"MASTER_SESSION_ACCESS_TTL": "30s"}, "MASTER_SESSION_ACCESS_TTL", true},
+		{map[string]string{"MASTER_SESSION_ACCESS_TTL": "2h"}, "MASTER_SESSION_ACCESS_TTL", true},
+		{map[string]string{"MASTER_SESSION_IDLE_TIMEOUT": "5m"}, "MASTER_SESSION_IDLE_TIMEOUT", true},
+		{map[string]string{"MASTER_SESSION_IDLE_TIMEOUT": "800h", "MASTER_SESSION_MAX_LIFETIME": "720h"}, "MASTER_SESSION_IDLE_TIMEOUT", true},
+		{map[string]string{"MASTER_SESSION_MAX_LIFETIME": "9000h"}, "MASTER_SESSION_MAX_LIFETIME", true},
+		{map[string]string{"MASTER_SESSION_ACCESS_TTL": "1h", "MASTER_SESSION_IDLE_TIMEOUT": "1h", "MASTER_SESSION_MAX_LIFETIME": "1h"}, "MASTER_SESSION_ACCESS_TTL", true},
+		{map[string]string{"MASTER_SESSION_ACCESS_TTL": "5m", "MASTER_SESSION_IDLE_TIMEOUT": "12h", "MASTER_SESSION_MAX_LIFETIME": "12h"}, "", false},
+	}
+	for _, c := range cases {
+		clearEnv(t)
+		setRequired(t)
+		for k, v := range c.env {
+			t.Setenv(k, v)
+		}
+		_, err := Load()
+		if c.fail && (err == nil || !strings.Contains(err.Error(), c.key)) {
+			t.Errorf("%v 应失败并指出 %s：%v", c.env, c.key, err)
+		}
+		if !c.fail && err != nil {
+			t.Errorf("%v 应能启动：%v", c.env, err)
+		}
 	}
 }

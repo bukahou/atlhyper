@@ -910,3 +910,74 @@ func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 49 版：网页登录的会话与刷新令牌两张表；已有的库（第 48 版，有用户）升级后表在、外键随用户删除生效
+func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 48); err != nil {
+		t.Fatalf("迁到第 48 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO users (id, username, password_hash, display_name, email, role, status, created_at, updated_at)
+		VALUES (5, 'u', 'placeholder-not-a-real-hash', '', '', 1, 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for table, want := range map[string]string{"auth_sessions": "users:CASCADE", "auth_refresh_tokens": "auth_sessions:CASCADE"} {
+		if got := scalar(t, db, `SELECT "table" || ':' || on_delete FROM pragma_foreign_key_list('`+table+`')`); got != want {
+			t.Errorf("%s 的外键 %q，期望 %q", table, got, want)
+		}
+	}
+	if _, err := db.Exec(`INSERT INTO auth_sessions (id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at) VALUES ('s1', 5, 'password', 'a', 'a', 'b', 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO auth_sessions (id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at) VALUES ('s2', 5, 'cookie', 'a', 'a', 'b', 'c')`); err == nil {
+		t.Error("登录方式只认 password / oidc")
+	}
+}
+
+// 第 50 版：记来源之前的变更（origin 为空串）按当时就有的依据补上来源 —— 与现在列表的显示、筛选是同一套判法：
+// HPA 调的扩缩容 → hpa，定时任务起 Job → schedule，Job 跑完 → none，其余 → unknown；已有来源的不动；详情不是 JSON 的也不出错
+func TestMigrate_ChangeLegacyOrigin_ExistingV49Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 49); err != nil {
+		t.Fatalf("迁到第 49 版: %v", err)
+	}
+	rows := []struct{ id, kind, detail, origin, want string }{
+		{"a", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"hpa"}`, "", "hpa"},
+		{"b", "scale", `{"replicas":{"from":1,"to":2},"scaledBy":"manual"}`, "", "unknown"},
+		{"c", "cronjob_started", `{"job":"x-1"}`, "", "schedule"},
+		{"d", "job_finished", `{"result":"succeeded"}`, "", "none"},
+		{"e", "rollout", `{}`, "", "unknown"},
+		{"f", "scale", `not json`, "", "unknown"},
+		{"g", "rollout", `{}`, "argocd", "argocd"},
+		{"h", "cronjob_started", `{}`, "manual", "manual"},
+	}
+	for _, r := range rows {
+		if _, err := db.Exec(`INSERT INTO change_events (id, cluster_id, at, kind, entity_key, detail, source, origin) VALUES (?, 'c1', '2026-12-01T00:00:00Z', ?, 'shop/x/y', ?, 'k8s', ?)`, r.id, r.kind, r.detail, r.origin); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for _, r := range rows {
+		if got := scalar(t, db, `SELECT origin FROM change_events WHERE id = ?`, r.id); got != r.want {
+			t.Errorf("%s（%s）的来源 %q，期望 %q", r.id, r.kind, got, r.want)
+		}
+	}
+	if n := scalar(t, db, `SELECT COUNT(*) FROM change_events WHERE origin = ''`); n != "0" {
+		t.Errorf("不该再有空的来源：%s 条", n)
+	}
+}

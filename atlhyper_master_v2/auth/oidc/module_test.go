@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/bukahou/akasha/pkg/oidcrp"
+
+	"AtlHyper/atlhyper_master_v2/database"
 )
 
 func testModule(acc *memAccounts) *Module {
@@ -20,8 +22,9 @@ func testModule(acc *memAccounts) *Module {
 		DisplayName: "Akasha",
 		NewUserRole: 0,
 		Accounts:    acc,
-		IssueToken: func(userID int64, username string, role int) (string, error) {
-			return "tok-" + username, nil
+		StartSession: func(w http.ResponseWriter, _ *http.Request, user *database.User) error {
+			http.SetCookie(w, &http.Cookie{Name: "session-test", Value: "for-" + user.Username})
+			return nil
 		},
 	})
 }
@@ -39,10 +42,12 @@ func fragment(t *testing.T, location string) url.Values {
 	return v
 }
 
-func TestOnAuthenticated_IssuesTokenViaFragment(t *testing.T) {
+// 登录成功：会话建在 Cookie 里（回调这一跳就写上），地址里不带任何令牌；页面到回调页后用刷新接口换访问令牌
+func TestOnAuthenticated_StartsSessionWithoutTokenInURL(t *testing.T) {
 	m := testModule(newMemAccounts())
 	req := httptest.NewRequest(http.MethodGet, "/api/v2/auth/oidc/callback", nil)
-	to, err := m.onAuthenticated(httptest.NewRecorder(), req, oidcrp.Result{
+	rec := httptest.NewRecorder()
+	to, err := m.onAuthenticated(rec, req, oidcrp.Result{
 		Identity: oidcrp.Identity{Subject: "sub-1", PreferredUsername: "alice"},
 		Next:     "/observe/logs",
 	})
@@ -50,8 +55,20 @@ func TestOnAuthenticated_IssuesTokenViaFragment(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := fragment(t, to)
-	if f.Get("token") != "tok-alice" || f.Get("next") != "/observe/logs" {
-		t.Errorf("片段不对：%v", f)
+	if f.Get("ok") != "1" || f.Get("next") != "/observe/logs" || f.Get("token") != "" || len(f) != 2 {
+		t.Errorf("片段只有 ok 与 next：%v", f)
+	}
+	if c := rec.Result().Cookies(); len(c) != 1 || c[0].Value != "for-alice" {
+		t.Errorf("会话应写在这一跳的 Cookie 里：%v", c)
+	}
+}
+
+// 建会话失败：交给 oidcrp 按 application 处理（不把内部原因带进页面），不写 Cookie
+func TestOnAuthenticated_SessionFailure(t *testing.T) {
+	m := testModule(newMemAccounts())
+	m.cfg.StartSession = func(http.ResponseWriter, *http.Request, *database.User) error { return errors.New("db down") }
+	if _, err := m.onAuthenticated(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/cb", nil), oidcrp.Result{Identity: oidcrp.Identity{Subject: "sub-1"}}); err == nil {
+		t.Error("建会话失败应返回错误")
 	}
 }
 
@@ -86,8 +103,8 @@ func TestOnAuthenticated_DisabledMapsToReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := fragment(t, to)
-	if f.Get("error") != "disabled" || f.Get("token") != "" {
-		t.Errorf("禁用账号应得 error=disabled 且无 token：%v", f)
+	if f.Get("error") != "disabled" || f.Get("ok") != "" {
+		t.Errorf("禁用账号应得 error=disabled、不算登录成功：%v", f)
 	}
 }
 

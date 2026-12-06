@@ -4,14 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
-	"AtlHyper/atlhyper_master_v2/config"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -69,6 +71,24 @@ func (a *recordingAudit) wait(t *testing.T) *database.AuditLog {
 	}
 }
 
+// stubSessions 访问令牌「test-access-<id>」认作替身里的那个用户（令牌的签发与核对在 auth/session 里测）；
+// 建会话、刷新、退出在这些路由测试里用不到
+type stubSessions struct {
+	handler.SessionAPI
+	svc *stubRouterSvc
+}
+
+func (s stubSessions) VerifyAccessToken(_ context.Context, token string) (*database.User, error) {
+	id, err := strconv.ParseInt(strings.TrimPrefix(token, "test-access-"), 10, 64)
+	if err != nil || s.svc.users[id] == nil {
+		return nil, session.ErrInvalidToken
+	}
+	return s.svc.users[id], nil
+}
+
+// testBearer 替身用户 id 的 Authorization 头
+func testBearer(userID int64) string { return "Bearer test-access-" + strconv.FormatInt(userID, 10) }
+
 type stubAI struct{ ai.AIService }
 type stubGitHub struct{ github.Client }
 
@@ -88,17 +108,13 @@ func testRouterWithSpecs(t *testing.T) (*Router, http.Handler) {
 // testRouterWithStub 同 testRouterWithSpecs，另返回 service 替身，供核对 handler 收到的参数
 func testRouterWithStub(t *testing.T) (*Router, http.Handler, *stubRouterSvc) {
 	t.Helper()
-	prev := config.GlobalConfig.JWT
-	config.GlobalConfig.JWT.SecretKey = "test-secret-not-real"
-	t.Cleanup(func() { config.GlobalConfig.JWT = prev })
-
 	svc := &stubRouterSvc{users: map[int64]*database.User{
 		1: {ID: 1, Username: "member", Role: middleware.RoleMember, Status: 1},
 		2: {ID: 2, Username: "viewer", Role: middleware.RoleViewer, Status: 1},
 		3: {ID: 3, Username: "operator", Role: middleware.RoleOperator, Status: 1},
 		4: {ID: 4, Username: "admin", Role: middleware.RoleAdmin, Status: 1},
 	}}
-	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{})
+	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc})
 	return r, r.Handler(), svc
 }
 
@@ -114,11 +130,7 @@ func call(t *testing.T, h http.Handler, method, path string, userID int64) int {
 	t.Helper()
 	req := httptest.NewRequest(method, path, nil)
 	if userID > 0 {
-		tok, err := middleware.GenerateToken(userID, "x", middleware.RoleAdmin) // token 里的角色不被信任
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Authorization", "Bearer "+tok)
+		req.Header.Set("Authorization", testBearer(userID))
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -235,10 +247,6 @@ func TestRoutes_UndeclaredMethodRejected(t *testing.T) {
 		}
 		declared[s.path][s.method] = true
 	}
-	tok, err := middleware.GenerateToken(4, "admin", middleware.RoleAdmin)
-	if err != nil {
-		t.Fatal(err)
-	}
 	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
 	for path, allowed := range declared {
 		for _, m := range methods {
@@ -246,7 +254,7 @@ func TestRoutes_UndeclaredMethodRejected(t *testing.T) {
 				continue
 			}
 			req := httptest.NewRequest(m, probePath(path), nil)
-			req.Header.Set("Authorization", "Bearer "+tok)
+			req.Header.Set("Authorization", testBearer(4))
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, req)
 			redirect := rec.Code == http.StatusTemporaryRedirect || rec.Code == http.StatusPermanentRedirect
@@ -283,7 +291,9 @@ func wildcardSiblingDeclares(declared map[string]map[string]bool, path, method s
 func TestRoutes_GuestCannotWrite(t *testing.T) {
 	r, h := testRouterWithSpecs(t)
 	openWrites := map[string]bool{
-		"POST /api/v2/user/login": true,
+		"POST /api/v2/user/login":           true,
+		"POST /api/v2/auth/session/refresh": true, // 凭 Cookie 里的刷新令牌，另有防跨站的请求头
+		"POST /api/v2/auth/session/logout":  true,
 	}
 	for _, s := range r.specs {
 		if s.method == http.MethodGet {
@@ -463,16 +473,12 @@ func TestRoutes_ServiceAccountsDeclared(t *testing.T) {
 // 签发访问令牌：路径里的账号 id 与当前管理员的用户名穿过审计与权限两层包装后到达 handler；
 // 审计记下的只有请求体与状态码，响应里的明文不进审计
 func TestRoutes_IssueAPITokenThroughAuditAndPermission(t *testing.T) {
-	_, _, svc := testRouterWithStub(t) // 设好测试用的 JWT 密钥与用户
+	_, _, svc := testRouterWithStub(t) // 设好测试用的用户
 	audit := &recordingAudit{records: make(chan *database.AuditLog, 1)}
-	h := NewRouter(svc, &database.DB{Audit: audit}, stubAI{}, nil, stubGitHub{}).Handler()
+	h := NewRouter(svc, &database.DB{Audit: audit}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc}).Handler()
 
-	tok, err := middleware.GenerateToken(4, "admin", middleware.RoleAdmin)
-	if err != nil {
-		t.Fatal(err)
-	}
 	req := httptest.NewRequest(http.MethodPost, "/api/v2/admin/service-accounts/7/tokens", strings.NewReader(`{"name":"prod"}`))
-	req.Header.Set("Authorization", "Bearer "+tok)
+	req.Header.Set("Authorization", testBearer(4))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 

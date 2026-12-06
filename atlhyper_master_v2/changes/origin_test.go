@@ -196,13 +196,10 @@ func TestOrigin_HPAScheduleAndAgentManager(t *testing.T) {
 	}
 }
 
-func TestShortRevisionAndLegacy(t *testing.T) {
+// 早于记来源的记录由迁移 50 补上来源（见 sqlite 的 TestMigrate_ChangeLegacyOrigin_ExistingV49Database）
+func TestShortRevision(t *testing.T) {
 	if shortRevision("abcdef0123456789abcdef0123456789abcdef01") != "abcdef0" || shortRevision("main") != "main" || shortRevision("1.2.3") != "1.2.3" {
 		t.Error("shortRevision")
-	}
-	if LegacyOrigin(KindScale, map[string]any{"scaledBy": "hpa"}) != OriginHPA || LegacyOrigin(KindRollout, map[string]any{}) != OriginUnknown ||
-		LegacyOrigin(KindCronJobStarted, nil) != OriginSchedule {
-		t.Error("LegacyOrigin")
 	}
 }
 
@@ -258,8 +255,5 @@ func TestOrigin_JobRuns(t *testing.T) {
 	e = one(t, feedEvents(t, nil, &cluster.ClusterSnapshot{Jobs: []cluster.Job{running}}, &cluster.ClusterSnapshot{Jobs: []cluster.Job{done}}))
 	if e.Origin != OriginNone || e.Detail != `{"result":"succeeded"}` {
 		t.Errorf("认不出谁起的 Job：不写来源：%+v", e)
-	}
-	if LegacyOrigin(KindJobFinished, map[string]any{}) != OriginNone {
-		t.Error("更早记下的 Job 跑完：不写来源")
 	}
 }

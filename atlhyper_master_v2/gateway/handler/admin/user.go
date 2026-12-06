@@ -43,13 +43,14 @@ type UserOps interface {
 type UserHandler struct {
 	querySvc UserQuery
 	opsSvc   UserOps
+	sessions handler.SessionStarter // 登录成功后建会话；只有登录用到
 	lockout  *loginLockout
 	now      func() time.Time
 }
 
-// NewUserHandler 创建 UserHandler
-func NewUserHandler(querySvc UserQuery, opsSvc UserOps) *UserHandler {
-	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, lockout: newLoginLockout(), now: time.Now}
+// NewUserHandler 创建 UserHandler；sessions 只在登录时用（用户管理的其余接口不需要）
+func NewUserHandler(querySvc UserQuery, opsSvc UserOps, sessions handler.SessionStarter) *UserHandler {
+	return &UserHandler{querySvc: querySvc, opsSvc: opsSvc, sessions: sessions, lockout: newLoginLockout(), now: time.Now}
 }
 
 // LoginFailure 登录失败（401 账号或密码不对 / 429 锁住了）：参数随响应下发，页面照着说
@@ -78,12 +79,6 @@ func (h *UserHandler) wrongCredentials(w http.ResponseWriter, username string) {
 type LoginRequest struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
-}
-
-// LoginResponse 登录响应
-type LoginResponse struct {
-	Token string   `json:"token"`
-	User  UserInfo `json:"user"`
 }
 
 // UserInfo 用户信息（不含密码）
@@ -205,10 +200,11 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 生成 Token
-	token, err := middleware.GenerateToken(user.ID, user.Username, user.Role)
+	// 建会话：刷新令牌进 Cookie，访问令牌进响应体
+	tokens, err := h.sessions.Start(r.Context(), user, database.AuthMethodPassword)
 	if err != nil {
-		handler.WriteError(w, http.StatusInternalServerError, "生成 Token 失败")
+		log.Error("建会话失败", "user", user.ID, "err", err)
+		handler.WriteError(w, http.StatusInternalServerError, "登录失败，请稍后重试")
 		return
 	}
 
@@ -217,19 +213,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		log.Warn("更新最近登录信息失败", "user", user.ID, "err", err)
 	}
 
-	handler.WriteJSON(w, http.StatusOK, map[string]interface{}{
-		"message": "登录成功",
-		"data": LoginResponse{
-			Token: token,
-			User: UserInfo{
-				ID:          user.ID,
-				Username:    user.Username,
-				DisplayName: user.DisplayName,
-				Email:       user.Email,
-				Role:        user.Role,
-			},
-		},
-	})
+	handler.WriteSession(w, tokens, "登录成功", h.now())
 }
 
 // Register 用户注册

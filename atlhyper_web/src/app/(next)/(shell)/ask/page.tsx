@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
 import { useSessionReady } from "@/hooks/useSessionReady";
-import { aiChatReadinessQuery, conversationListQuery, createConversationMutation } from "@/queries/ai-chat";
+import { aiChatReadinessQuery, conversationListQuery, conversationRetentionNote, createConversationMutation } from "@/queries/ai-chat";
 import { AskBox } from "@/ui/ask/AskBox";
 import { clearAskDraft, readAskDraft, setPendingQuestion } from "@/ui/ask/pending";
 import { fill } from "@/ui/format/template";
@@ -34,6 +34,7 @@ export default function AskNewPage() {
   const readiness = useQuery(aiChatReadinessQuery(canChat));
   const chatReady = canChat && readiness.data?.chatReady === true;
   const list = useQuery(conversationListQuery(chatReady));
+  const retentionNote = conversationRetentionNote(list.data?.retentionDays, s.autoDelete);
   const { clusterId } = useCurrentCluster();
   const router = useRouter();
   const create = useMutation(createConversationMutation());
@@ -101,10 +102,10 @@ export default function AskNewPage() {
         )}
         <h2 className="askn-h">{s.recent}</h2>
         <div className="card">
-          {(list.data ?? []).length === 0 ? (
+          {(list.data?.conversations ?? []).length === 0 ? (
             <div className="empty">{s.noRecent}</div>
           ) : (
-            (list.data ?? []).slice(0, 8).map((c) => (
+            (list.data?.conversations ?? []).slice(0, 8).map((c) => (
               <UiLink key={c.id} className="recent" href={paths.askConversation(c.id)}>
                 <Icon name="spark" />
                 <b>{c.title}</b>
@@ -113,6 +114,7 @@ export default function AskNewPage() {
             ))
           )}
         </div>
+        {retentionNote && <p className="sm mut2">{retentionNote}</p>}
       </div>
     </main>
   );

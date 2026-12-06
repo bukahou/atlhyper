@@ -19,13 +19,6 @@ export interface UserInfo {
   role: number; // 0=member, 1=viewer, 2=operator, 3=admin
 }
 
-// 登录响应
-export interface LoginResponse {
-  cluster_ids: string[];
-  token: string;
-  user: UserInfo;
-}
-
 // 用户列表项（匹配后端 UserDTO JSON 格式）
 /** 用户列表的一行（类型由 api/openapi.yaml 生成）：status 1=启用 0=禁用；lastLoginAt 没登录过没有；lastActiveAdmin 的不能删除、禁用、降级 */
 export type UserListItem = components["schemas"]["UserListItem"];

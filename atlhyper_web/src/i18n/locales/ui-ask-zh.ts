@@ -80,6 +80,7 @@ export const askZh = {
   recent: "最近的调查",
   recentMeta: "{time} · {n} 条消息",
   noRecent: "还没有调查过。",
+  autoDelete: "{n} 天没有再提问的对话会自动删除。",
   notReady: "AI 还没配置好（没给对话分配模型），先到设置里配置。",
   settings: "去设置",
   suggestions: [

@@ -29,8 +29,10 @@ type ChangeRecorder struct {
 	source   SnapshotSource
 	repo     database.ChangeEventRepository
 	commands CommandFinder // 可选：认出 AtlHyper 下发的指令造成的变更
-	now      func() time.Time
-	newID    func() string
+	// baselines 可选：发布那一刻记下工作负载背后各服务平时的范围
+	baselines ReleaseBaselines
+	now       func() time.Time
+	newID     func() string
 
 	mu   sync.Mutex
 	prev map[string]snapshotState
@@ -51,6 +53,22 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 func (r *ChangeRecorder) WithCommands(f CommandFinder) *ChangeRecorder {
 	r.commands = f
 	return r
+}
+
+// WithReleaseBaselines 发布那一刻记下工作负载背后各服务平时的范围（发布前后的对比之后一直拿它判）
+func (r *ChangeRecorder) WithReleaseBaselines(b ReleaseBaselines) *ChangeRecorder {
+	r.baselines = b
+	return r
+}
+
+// recordUsualAtRelease 发布的详情里记下当时的平时范围；别的种类、没接上、读不到时不记
+func (r *ChangeRecorder) recordUsualAtRelease(ctx context.Context, clusterID, kind, entityKey string, detail map[string]any) {
+	if kind != KindRollout || r.baselines == nil {
+		return
+	}
+	if usual := r.baselines.UsualAtRelease(ctx, clusterID, entityKey); usual != nil {
+		detail[DetailUsualAtRelease] = usual
+	}
 }
 
 // OnSnapshot 比对并记录；读不到快照或写库失败只留日志，不影响快照的其他处理
@@ -104,6 +122,7 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 	events := make([]database.ChangeEvent, 0, len(found))
 	for _, c := range found {
 		c = r.origin(ctx, clusterID, originInput{change: c, since: c.since, until: at, trace: traces[c.entityKey], restartOnly: c.restartOnly})
+		r.recordUsualAtRelease(ctx, clusterID, c.kind, c.entityKey, c.detail)
 		events = append(events, database.ChangeEvent{
 			ID: r.newID(), ClusterID: clusterID, At: at.UTC(), Kind: c.kind, EntityKey: c.entityKey,
 			Detail: encodeDetail(c.detail), Actor: c.actor, Source: SourceK8s, Origin: c.origin, CommandID: c.commandID,
@@ -119,6 +138,7 @@ func (r *ChangeRecorder) originOfMissed(ctx context.Context, clusterID string, e
 	detail := map[string]any{}
 	_ = json.Unmarshal([]byte(e.Detail), &detail)
 	c := r.origin(ctx, clusterID, originInput{change: change{kind: e.Kind, entityKey: e.EntityKey, detail: detail}, since: e.At, until: e.At, trace: trace})
+	r.recordUsualAtRelease(ctx, clusterID, e.Kind, e.EntityKey, c.detail)
 	e.Detail, e.Origin, e.Actor, e.CommandID = encodeDetail(c.detail), c.origin, c.actor, c.commandID
 }
 

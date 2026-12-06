@@ -101,11 +101,18 @@ type routeSpec struct {
 	auditAction, auditResource string
 }
 
+// Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
+type Sessions interface {
+	middleware.AccessVerifier
+	handler.SessionAPI
+}
+
 // Router 路由管理器
 type Router struct {
 	specs          []routeSpec
 	mux            *http.ServeMux
 	service        service.Service
+	sessions       Sessions
 	database       *database.DB
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
@@ -126,6 +133,8 @@ type Router struct {
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
 	auditRetention time.Duration
+	// conversationRetention AI 对话多久没再提问就删（提问页照着说）
+	conversationRetention time.Duration
 }
 
 // SetOIDC 注入外部身份登录模块（可选）
@@ -136,6 +145,9 @@ func (r *Router) SetNotifyTester(t adminHandler.NotifyTester) { r.notifyTester =
 
 // SetAuditRetention 审计记录保留多久（审计页照着说）
 func (r *Router) SetAuditRetention(d time.Duration) { r.auditRetention = d }
+
+// SetConversationRetention AI 对话多久没再提问就删（提问页照着说）
+func (r *Router) SetConversationRetention(d time.Duration) { r.conversationRetention = d }
 
 // SetPlanner 注入方案服务（可选；没有时方案列表为空、写操作 404）
 func (r *Router) SetPlanner(p actions.Planner) { r.planner = p }
@@ -177,10 +189,11 @@ func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 
 // NewRouter 创建路由管理器
-func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client) *Router {
+func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {
 	return &Router{
 		mux:            http.NewServeMux(),
 		service:        svc,
+		sessions:       sessions,
 		database:       db,
 		aiService:      aiSvc,
 		analyzeTrigger: trigger,
@@ -189,12 +202,12 @@ func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger
 }
 
 // Handler 返回包装了中间件的 Handler
-// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（解析主体）-> mux（各路由自带权限检查）
+// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）
 func (r *Router) Handler() http.Handler {
 	r.registerRoutes()
 	limitBody := middleware.LimitBody(maxRequestBodyBytes())
 	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
-	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.service)(r.mux)))))
+	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux)))))
 }
 
 func positiveOr(v, def int) int {
@@ -264,7 +277,8 @@ func (r *Router) registerRoutes() {
 	}
 
 	// 创建 Handlers — 管理 (package admin)
-	userH := adminHandler.NewUserHandler(r.service, r.service)
+	userH := adminHandler.NewUserHandler(r.service, r.service, r.sessions)
+	sessionH := handler.NewSessionHandler(r.sessions)
 	commandH := adminHandler.NewCommandHandler(r.service)
 	notifyH := adminHandler.NewNotifyHandler(r.service, r.service)
 	if r.notifyTester != nil {
@@ -284,6 +298,10 @@ func (r *Router) registerRoutes() {
 	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
 	r.open(mGet, "/api/v2/auth/permissions", handler.GetPermissionTable)
 	r.openAudited(mPost, "/api/v2/user/login", "login", "user", loginLimited(userH.Login)) // 记录成功 / 失败的登录尝试
+	// 登录的续期与退出：凭 Cookie 里的刷新令牌（路径只限这两个）。续期只在认出刷新令牌被重复使用时记审计；
+	// 不按登录的次数限（刷新令牌是 256 位随机数，没有可猜的；每次打开页面都要续一次），照全站的上限
+	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", sessionH.Refresh)
+	r.openAudited(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
 
 	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）
 	r.open(mGet, "/api/v2/auth/providers", r.oidc.Providers)
@@ -375,7 +393,7 @@ func (r *Router) registerRoutes() {
 	// 配置页签给环境变量：字面值按 workload.env.read 裁剪（与资源抽屉同一个中间件）
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}", middleware.RedactEnvValues(middleware.PermWorkloadEnvRead, handler.WithFromTo(servicesH.Detail)))
 	// 服务详情图上的发布标记与前后对比（按时间窗现查服务统计，与上面同一条查询通道与缓存）
-	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier(), Ranges: r.service}))
+	releasesH := handler.NewServiceReleasesHandler(releasecompare.NewReleaseComparer(releasecompare.Deps{Snapshots: r.service, Changes: r.service, APM: observeH.APMQuerier()}))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/services/{namespace}/{name}/releases", handler.WithFromTo(releasesH.List))
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/services/{name}/series", observeH.APMServiceSeries)
 	r.route(mGet, pAPMSummaryRead, "/api/v2/observe/traces/overview", handler.WithFromTo(observeH.TracesOverview))
@@ -434,7 +452,7 @@ func (r *Router) registerRoutes() {
 
 	// AI 对话（SSE 流式响应的 WriteTimeout 在 handler 内处理；删除会话在 handler 内另需 Operator）
 	if r.aiService != nil {
-		aiH := aiopsHandler.NewAIHandler(r.aiService)
+		aiH := aiopsHandler.NewAIHandler(r.aiService, r.conversationRetention)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
 		r.route(mPost, pAIChat, "/api/v2/ai/conversations", aiH.Conversations)
 		r.route(mGet, pAIChat, "/api/v2/ai/conversations/{id}/messages", aiH.ConversationMessages)
@@ -617,6 +635,12 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 // openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+}
+
+// openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）
+func (r *Router) openAuditedOnDemand(method, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
+		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(h))
 }
 
 // route 注册需要权限的路由

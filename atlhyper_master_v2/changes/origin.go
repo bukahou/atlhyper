@@ -245,16 +245,3 @@ func shortRevision(rev string) string {
 	}
 	return rev
 }
-
-// LegacyOrigin 早于记来源的记录：按详情里已有的依据补（HPA、定时任务）；Job 跑完的不写来源；其余认不出
-func LegacyOrigin(kind string, detail map[string]any) string {
-	switch {
-	case kind == KindScale && detail["scaledBy"] == ScaledByHPA:
-		return OriginHPA
-	case kind == KindCronJobStarted:
-		return OriginSchedule
-	case kind == KindJobFinished:
-		return OriginNone
-	}
-	return OriginUnknown
-}

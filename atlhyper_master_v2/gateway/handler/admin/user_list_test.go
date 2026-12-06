@@ -19,7 +19,7 @@ func TestUserList_LastLoginAndLastActiveAdmin(t *testing.T) {
 	at := time.Date(2026, 11, 30, 9, 12, 0, 0, time.FixedZone("JST", 9*3600))
 	users.users[2].LastLoginAt = &at
 	rec := httptest.NewRecorder()
-	NewUserHandler(users, users).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/user/list", nil))
+	NewUserHandler(users, users, nil).List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/user/list", nil))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}

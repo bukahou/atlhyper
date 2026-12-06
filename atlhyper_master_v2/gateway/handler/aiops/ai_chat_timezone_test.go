@@ -44,7 +44,7 @@ func TestChat_TimeZone(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v2/ai/chat", strings.NewReader(body))
 		req = req.WithContext(middleware.WithPrincipal(req.Context(), middleware.Principal{UserID: 1, Level: middleware.RoleViewer}))
 		rec := httptest.NewRecorder()
-		NewAIHandler(ai).Chat(rec, req)
+		NewAIHandler(ai, 0).Chat(rec, req)
 		if rec.Code != c.code {
 			t.Errorf("%s：%d %s", name, rec.Code, rec.Body)
 			continue

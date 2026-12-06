@@ -70,7 +70,7 @@ func TestUserHandler_LastActiveAdminProtected(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			users := lastAdminFixture()
-			rec := c.call(NewUserHandler(users, users))
+			rec := c.call(NewUserHandler(users, users, nil))
 			if rec.Code != http.StatusConflict || len(users.deleted) != 0 || len(users.updated) != 0 {
 				t.Errorf("status = %d deleted=%v updated=%d, want 409 且什么都没改", rec.Code, users.deleted, len(users.updated))
 			}
@@ -82,13 +82,13 @@ func TestUserHandler_LastActiveAdminProtected(t *testing.T) {
 func TestUserHandler_NonLastAdminAllowed(t *testing.T) {
 	users := lastAdminFixture()
 	users.users[3].Status = 1 // 第二个启用中的管理员
-	h := NewUserHandler(users, users)
+	h := NewUserHandler(users, users, nil)
 	if rec := post(h.UpdateRole, `{"userId":1,"role":2}`); rec.Code != http.StatusOK {
 		t.Errorf("还有别的管理员时降级应成功，status = %d: %s", rec.Code, rec.Body)
 	}
 
 	users = lastAdminFixture()
-	h = NewUserHandler(users, users)
+	h = NewUserHandler(users, users, nil)
 	if rec := post(h.Delete, `{"userId":3}`); rec.Code != http.StatusOK {
 		t.Errorf("已禁用的、名为 admin 的用户可以删除，status = %d: %s", rec.Code, rec.Body)
 	}
@@ -115,7 +115,7 @@ func TestUserHandler_RegisterRole(t *testing.T) {
 	}
 	for _, c := range cases {
 		users := lastAdminFixture()
-		rec := post(NewUserHandler(users, users).Register, c.body)
+		rec := post(NewUserHandler(users, users, nil).Register, c.body)
 		if rec.Code != c.wantCode && !(c.wantCode == http.StatusOK && rec.Code == http.StatusCreated) {
 			t.Errorf("%s: status = %d, want %d (%s)", c.body, rec.Code, c.wantCode, rec.Body)
 			continue

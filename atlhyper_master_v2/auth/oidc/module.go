@@ -20,7 +20,7 @@ import (
 var log = logger.Module("OIDC")
 
 const (
-	// webCallbackPath 前端回调页：token / 错误码经 URL 片段交付（片段不发往服务器、不进访问日志）
+	// webCallbackPath 前端回调页：成功与否、错误码、登录后回到哪经 URL 片段交付（片段不发往服务器、不进访问日志）；⛔ 不带令牌
 	webCallbackPath = "/auth/callback"
 	// retryInterval issuer 不可达时两次初始化尝试的最小间隔
 	retryInterval = 15 * time.Second
@@ -42,11 +42,11 @@ type Config struct {
 	// ClientIPHeader 记录登录地址时信任的头名，见 gateway/clientip
 	ClientIPHeader string
 
-	NewUserRole int             // 新账号的角色（成员 = 0）
-	Accounts    Accounts        // 必填
-	Admission   AdmissionPolicy // 留空 = AdmitAll
-	IssueToken  TokenIssuer     // 必填
-	OnLogin     LoginRecorder   // 可选
+	NewUserRole  int             // 新账号的角色（成员 = 0）
+	Accounts     Accounts        // 必填
+	Admission    AdmissionPolicy // 留空 = AdmitAll
+	StartSession SessionStarter  // 必填
+	OnLogin      LoginRecorder   // 可选
 }
 
 // Module OIDC 登录模块（对外 Facade）
@@ -167,9 +167,9 @@ func (m *Module) Callback(w http.ResponseWriter, r *http.Request) {
 	flow.Callback(w, r)
 }
 
-// onAuthenticated 身份已验签：查或建本地账号，签发 token，经片段交给前端
+// onAuthenticated 身份已验签：查或建本地账号，建会话（刷新令牌写进这一跳的 Cookie），片段只告诉前端成功了、回到哪
 // 账号层面的拒绝（禁用 / 准入）用跳转表达而非返回 error，以便前端显示准确原因
-func (m *Module) onAuthenticated(_ http.ResponseWriter, r *http.Request, res oidcrp.Result) (string, error) {
+func (m *Module) onAuthenticated(w http.ResponseWriter, r *http.Request, res oidcrp.Result) (string, error) {
 	user, err := m.resolver.resolve(r.Context(), res.Identity)
 	switch {
 	case errors.Is(err, errDisabled):
@@ -180,8 +180,7 @@ func (m *Module) onAuthenticated(_ http.ResponseWriter, r *http.Request, res oid
 		return "", err // oidcrp 记日志并走 onError(application)，不向用户泄漏细节
 	}
 
-	token, err := m.cfg.IssueToken(user.ID, user.Username, user.Role)
-	if err != nil {
+	if err := m.cfg.StartSession(w, r, user); err != nil {
 		return "", err
 	}
 	if err := m.cfg.Accounts.UpdateUserLastLogin(r.Context(), user.ID, clientip.FromRequest(r, m.cfg.ClientIPHeader)); err != nil {
@@ -192,7 +191,7 @@ func (m *Module) onAuthenticated(_ http.ResponseWriter, r *http.Request, res oid
 		m.cfg.OnLogin(r.Context(), user.ID, user.Username, user.Role)
 	}
 
-	v := url.Values{"token": {token}}
+	v := url.Values{"ok": {"1"}}
 	if isSafeNext(res.Next) { // Start 时已验过，这里再验一次
 		v.Set("next", res.Next)
 	}

@@ -22,6 +22,8 @@ var auditLog = logger.Module("Audit")
 type AuditConfig struct {
 	Action   string // 操作类型：login, create, delete, update, execute
 	Resource string // 资源类型：user, command, notify, cluster
+	// OnDemand 只在处理函数调了 KeepAuditRecord 时才记（高频、绝大多数不值得记的入口用，如刷新登录）
+	OnDemand bool
 }
 
 // AuditRepository 审计日志仓库接口（避免循环依赖）
@@ -80,6 +82,9 @@ func AuditWithClientIP(repo AuditRepository, config AuditConfig, clientIPHeader 
 			ctx, note := withAuditNote(r.Context())
 			r = r.WithContext(ctx)
 			next.ServeHTTP(rw, r)
+			if config.OnDemand && !note.kept() {
+				return
+			}
 			commandID := note.CommandID()
 			subject, outcome, targetNote, clusterID := note.snapshot()
 			target := auditTarget(r, config.Resource, targetNote)

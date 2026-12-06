@@ -13,6 +13,7 @@ import (
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -106,7 +107,7 @@ func TestAuditList_MatchesSpec(t *testing.T) {
 // 保留期折成天随列表下发；摘要按字符截，不把中文切坏
 func TestAuditRetentionAndSummary(t *testing.T) {
 	for d, want := range map[time.Duration]int{0: 0, -time.Hour: 0, 4320 * time.Hour: 180, 25 * time.Hour: 2} {
-		if got := retentionDays(d); got != want {
+		if got := handler.RetentionDays(d); got != want {
 			t.Errorf("retentionDays(%s) = %d, want %d", d, got, want)
 		}
 	}

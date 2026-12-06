@@ -23,6 +23,8 @@ const VIEW_ERROR_CODES = [
   "bad_credentials",
   "account_locked",
   "analysis_not_configured",
+  "login_required",
+  "session_expired",
 ] as const satisfies readonly ViewErrorCode[];
 
 // 规格里新增的代码没加进上面的清单时编译不过（否则页面认不出它，出错时不说原因）

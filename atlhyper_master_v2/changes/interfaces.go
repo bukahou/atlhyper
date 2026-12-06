@@ -3,7 +3,12 @@
 // AtlHyper 自己下发的写指令不在这里记（指令历史就是它的来源），查询时由 service 层合并。
 package changes
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/model"
+)
 
 // Keep 变更记录保留多久（主控的定期清理按它删）
 const Keep = 30 * 24 * time.Hour
@@ -38,3 +43,12 @@ const (
 	SourceK8s      = "k8s"
 	SourceAtlHyper = "atlhyper"
 )
+
+// DetailUsualAtRelease 发布详情里「发布那一刻各服务平时的范围」那一项（链路服务名 → 各项的上沿），发布前后的对比按它判变没变坏
+const DetailUsualAtRelease = "usualAtRelease"
+
+// ReleaseBaselines 发布那一刻工作负载背后各服务平时的范围（releasecompare 提供：判变坏比哪几项由它定）。
+// 返回 nil = 这次不记（读不到快照）；空的 map = 看过了、背后没有认得出的服务
+type ReleaseBaselines interface {
+	UsualAtRelease(ctx context.Context, clusterID, workloadKey string) map[string][]model.ReleaseUsualRange
+}

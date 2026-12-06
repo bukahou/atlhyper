@@ -109,6 +109,8 @@ export const uiJa: UiTranslations = {
       bad_credentials: "アカウントまたはパスワードが正しくありません",
       account_locked: "アカウントは一時的にロックされています",
       analysis_not_configured: "詳細分析にモデルがまだ割り当てられていません",
+      login_required: "ログインが必要です",
+      session_expired: "ログインの有効期限が切れました。もう一度ログインしてください",
     } satisfies Record<ViewErrorCode, string>,
   },
   shell: {
@@ -176,6 +178,7 @@ export const uiJa: UiTranslations = {
     members: "メンバーと権限 →",
     logout: "ログアウト",
     loggedOut: "ログアウトしました",
+    logoutFailed: "ログアウトできませんでした（ログインはまだ有効です）。しばらくしてからもう一度お試しください。",
     loginLink: "ログイン →",
   },
   palette: {
@@ -728,9 +731,9 @@ export const uiJa: UiTranslations = {
     what: "{resource}を{action}",
     operations: { scale: "レプリカ数を調整", restart: "再起動", image: "イメージを変更", cordon: "スケジュール停止", uncordon: "スケジュール再開", logs: "ログを読み取り", data: "読み取り" } as Record<string, string>,
     toolCall: { ai_tool: "AI の読み取り · {tool}", mcp_tool: "MCP 呼び出し · {tool}" } as Record<string, string>,
-    actions: { login: "ログイン", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
+    actions: { login: "ログイン", logout: "ログアウト", create: "作成", update: "変更", delete: "削除", execute: "実行", read: "読み取り", revoke: "失効", preview: "プレビュー" },
     resources: {
-      user: "ユーザー", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
+      user: "ユーザー", session: "ログイン", deployment: "Deployment ", statefulset: "StatefulSet ", daemonset: "DaemonSet ", pod: "Pod ", node: "ノード", secret: "Secret の内容", configmap: "ConfigMap の内容",
       cluster: "クラスター登録", cluster_token: "クラスター接続トークン", service_account: "サービスアカウント", api_token: "アクセストークン",
       ai_provider: "AI モデル", ai_budget: "AI 用途の設定", ai_settings: "AI 設定", ai_conversation: "AI 会話",
       ai_analysis: "AI 分析", ai_recommendation: "AI 提案", ai_summary: "AI 要約", ai_report: "AI レポート",

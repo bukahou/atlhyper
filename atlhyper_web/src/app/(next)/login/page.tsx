@@ -22,7 +22,7 @@ function LoginForm() {
   const l = t.ui.login;
   const router = useRouter();
   const next = safeReturnPath(useSearchParams().get("next"));
-  const signedInAs = useAuthStore((s) => (s.token ? s.user?.displayName || s.user?.username || "" : ""));
+  const signedInAs = useAuthStore((s) => s.user?.displayName || s.user?.username || "");
   const providers = useQuery(authProvidersQuery(true)).data ?? [];
   const signIn = useMutation(loginMutation());
   const applyLogin = useApplyLogin();

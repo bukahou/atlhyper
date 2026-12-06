@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,6 +13,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/gateway/handler"
 )
 
 // 连续错 5 次锁 15 分钟：锁住期间密码对了也不放行；过了时间能登；不存在的账号回答一样
@@ -146,5 +148,41 @@ func TestNewUserProblem(t *testing.T) {
 		if got != [2]string{c.field, c.problem} {
 			t.Errorf("%q/%q：%v，want %s/%s", c.username, c.password, got, c.field, c.problem)
 		}
+	}
+}
+
+// 密码登录成功：建会话，访问令牌进响应体（与规格一致），刷新令牌只进 Cookie（HttpOnly、Secure、SameSite=Strict、只随刷新与退出发出）
+func TestLogin_StartsSession(t *testing.T) {
+	h, db, _ := userHandlerOnRealDB(t)
+	hash, _ := bcrypt.GenerateFromPassword([]byte("placeholder-right-pass"), bcrypt.MinCost)
+	if err := db.User.Create(context.Background(), &database.User{Username: "carol", PasswordHash: string(hash), Role: 2, Status: 1}); err != nil {
+		t.Fatal(err)
+	}
+	rec := post(h.Login, `{"username":"carol","password":"placeholder-right-pass"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	contract.AssertResponse(t, http.MethodPost, "/api/v2/user/login", http.StatusOK, rec.Body.Bytes())
+	var body handler.SessionResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &body)
+	if body.Data.AccessToken == "" || body.Data.ExpiresIn != 900 || body.Data.User.Username != "carol" || body.Data.User.Role != 2 {
+		t.Errorf("响应体 %+v", body.Data)
+	}
+	var refresh *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == handler.SessionCookieName {
+			refresh = c
+		}
+	}
+	if refresh == nil || !refresh.HttpOnly || !refresh.Secure || refresh.SameSite != http.SameSiteStrictMode || refresh.Path != handler.SessionCookiePath {
+		t.Fatalf("Cookie %+v", refresh)
+	}
+	if strings.Contains(rec.Body.String(), refresh.Value) {
+		t.Error("刷新令牌不能出现在响应体里")
+	}
+	var sessions int
+	_ = db.Conn.QueryRow(`SELECT COUNT(*) FROM auth_sessions s JOIN users u ON u.id = s.user_id WHERE u.username = 'carol' AND s.method = 'password'`).Scan(&sessions)
+	if sessions != 1 {
+		t.Errorf("库里应有 carol 的一条密码登录：%d", sessions)
 	}
 }

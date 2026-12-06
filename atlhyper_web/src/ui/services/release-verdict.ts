@@ -1,5 +1,5 @@
 /**
- * 发布后变没变坏的那一句：判法与门槛都在后端（按这个服务平时的范围判，样本门槛随接口下发），这里只拼文案。
+ * 发布后变没变坏的那一句：判法与门槛都在后端（按发布那一刻记下的这个服务平时的范围判，样本门槛随接口下发），这里只拼文案。
  */
 import type { components } from "@/types/api.gen";
 import type { servicesZh } from "@/i18n/locales/ui-services-zh";
@@ -22,6 +22,8 @@ export function releaseVerdictText(v: Verdict | null | undefined, limits: { minu
       return { tone: "ok", text: fill(r.verdictNormal, { metrics: v.metrics.map((m) => r.verdictNames[m.metric] ?? m.metric).join(r.verdictNameSep) }) };
     case "few_samples":
       return { tone: "", text: fill(r.verdictFewSamples, { minutes: limits.minutes, requests: limits.requests }) };
+    case "not_recorded":
+      return { tone: "", text: r.verdictNotRecorded };
     default:
       return { tone: "", text: r.verdictNoBaseline };
   }
