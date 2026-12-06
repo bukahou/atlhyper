@@ -148,10 +148,11 @@ export const metricsKeys = {
 
 export const logsKeys = {
   all: ["logs"] as const,
-  list: (clusterId: string, params: LogQueryParams) =>
-    ["logs", "list", { clusterId, ...params }] as const,
   histogram: (clusterId: string, params: LogHistogramParams) =>
     ["logs", "histogram", { clusterId, ...params }] as const,
+  /** 日志页的列表（按页往前翻） */
+  pages: (clusterId: string, params: LogQueryParams) =>
+    ["logs", "pages", { clusterId, ...params }] as const,
   summary: (clusterId: string) => ["logs", "summary", { clusterId }] as const,
   /** 某条链路关联的日志（链路详情里的「日志」标签页） */
   traceLogs: (clusterId: string, traceId: string, limit: number) =>

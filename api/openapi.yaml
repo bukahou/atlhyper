@@ -17481,7 +17481,10 @@ components:
     LogQueryResult:
       type: object
       additionalProperties: false
-      required: [logs, total, facets]
+      required: [logs, total, facets, window, nextOffset, maxRows]
+      description: >-
+        日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间；
+        页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows）
       properties:
         logs:
           type: array
@@ -17489,8 +17492,29 @@ components:
             $ref: '#/components/schemas/LogEntry'
         total:
           type: integer
+          description: 这段时间里满足条件的总条数（可能多于能翻到的 maxRows）
         facets:
           $ref: '#/components/schemas/LogFacets'
+        window:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [from, to]
+          description: 这一页取的哪段时间；按链路查、不带时间窗时为 null
+          properties:
+            from:
+              type: string
+              format: date-time
+            to:
+              type: string
+              format: date-time
+        nextOffset:
+          type: integer
+          nullable: true
+          description: 下一页（更早的）从第几条起；没有更早的、或已翻到 maxRows 时为 null
+        maxRows:
+          type: integer
+          description: 最多往前翻到第几条；更早的要缩小时间范围或加筛选
     LogHistogramBucket:
       type: object
       additionalProperties: false
@@ -17707,6 +17731,7 @@ components:
           type: string
         level:
           type: string
+          description: 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity
         scope:
           type: string
         trace_id:
@@ -17715,8 +17740,11 @@ components:
           type: string
         limit:
           type: integer
+          maximum: 500
         offset:
           type: integer
+          minimum: 0
+          description: 跳过最新的多少条（往前翻页时与上一页的 window 一起传）；offset + limit 不超过 2000
         since:
           type: string
           description: 相对时间窗（如 15m、1h、24h）

@@ -71,6 +71,8 @@ const (
 const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
+	// MaxLogRows 日志列表往前翻最多到第几条（offset + limit 不超过它）：再往前请缩小时间范围或加筛选
+	MaxLogRows = 2000
 	maxIDLength   = 128
 	// maxUseNameLength 大模型调用的用途名（智能体名、入口段名）最多多少字节
 	maxUseNameLength = 256
@@ -344,6 +346,9 @@ func (p QueryLogsParams) Validate() error {
 	}
 	if p.Offset < 0 {
 		return errors.New("offset 不能为负")
+	}
+	if p.Offset+p.Limit > MaxLogRows {
+		return fmt.Errorf("最多往前翻到第 %d 条（offset + limit），收到 %d + %d", MaxLogRows, p.Offset, p.Limit)
 	}
 	if len(p.TraceID) > maxIDLength || len(p.SpanID) > maxIDLength {
 		return errors.New("trace_id / span_id 不超过 128 个字符")

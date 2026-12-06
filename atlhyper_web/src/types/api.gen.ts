@@ -8088,10 +8088,23 @@ export interface components {
             severities: components["schemas"]["LogFacet"][];
             scopes: components["schemas"]["LogFacet"][];
         };
+        /** @description 日志列表的一页（最新的在前）。相对时间窗（since，或都没给时默认 15 分钟）在 Master 换成绝对的起止，window 写明这一页取的哪段时间； 页面暂停刷新、往前翻时把它原样作为 start_time / end_time 传回，按 offset 翻页（offset + limit 不超过 maxRows） */
         LogQueryResult: {
             logs: components["schemas"]["LogEntry"][];
+            /** @description 这段时间里满足条件的总条数（可能多于能翻到的 maxRows） */
             total: number;
             facets: components["schemas"]["LogFacets"];
+            /** @description 这一页取的哪段时间；按链路查、不带时间窗时为 null */
+            window: {
+                /** Format: date-time */
+                from: string;
+                /** Format: date-time */
+                to: string;
+            } | null;
+            /** @description 下一页（更早的）从第几条起；没有更早的、或已翻到 maxRows 时为 null */
+            nextOffset: number | null;
+            /** @description 最多往前翻到第几条；更早的要缩小时间范围或加筛选 */
+            maxRows: number;
         };
         LogHistogramBucket: {
             timestamp: string;
@@ -8190,11 +8203,13 @@ export interface components {
             query?: string;
             service?: string;
             namespace?: string;
+            /** @description 级别类别（error / warn / info / other，other = 不属于前三类的，含没写级别的）或其中一个 severity */
             level?: string;
             scope?: string;
             trace_id?: string;
             span_id?: string;
             limit?: number;
+            /** @description 跳过最新的多少条（往前翻页时与上一页的 window 一起传）；offset + limit 不超过 2000 */
             offset?: number;
             /** @description 相对时间窗（如 15m、1h、24h） */
             since?: string;

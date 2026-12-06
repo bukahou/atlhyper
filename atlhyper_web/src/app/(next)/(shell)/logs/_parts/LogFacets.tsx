@@ -9,8 +9,8 @@ import { useI18n } from "@/i18n/context";
 import { grouped } from "@/ui/format/number";
 import { Meter, type Tone } from "@/ui/primitives/basic";
 
-/** 级别在后端的写法（筛选参数用） */
-export const LEVEL_PARAM: Record<string, string> = { error: "ERROR", warn: "WARN", info: "INFO" };
+/** 级别在后端的写法（筛选参数用）；「其他」= 不属于前三类的（后端按类别表排除） */
+export const LEVEL_PARAM: Record<string, string> = { error: "ERROR", warn: "WARN", info: "INFO", other: "other" };
 
 function Facet({ label, count, max, tone = "", on, onClick }: { label: string; count: number; max: number; tone?: Tone; on?: boolean; onClick?: () => void }) {
   const body = (
@@ -49,7 +49,7 @@ export function LogFacets({
   const { t } = useI18n();
   const s = t.ui.logs;
   const levels = histogram?.levels;
-  const lv: [string, number, Tone][] = levels ? [["error", levels.error, "crit"], ["warn", levels.warn, "warn"], ["info", levels.info, ""]] : [];
+  const lv: [string, number, Tone][] = levels ? [["error", levels.error, "crit"], ["warn", levels.warn, "warn"], ["info", levels.info, ""], ["other", levels.other, ""]] : [];
   const lvMax = Math.max(0, ...lv.map((x) => x[1]));
   const services = histogram?.services ?? [];
   const svcMax = Math.max(0, ...services.map((x) => x.count));

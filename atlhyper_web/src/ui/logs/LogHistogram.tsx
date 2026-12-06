@@ -47,6 +47,7 @@ export function LogHistogram({
             <span><i className="crit" />{s.levels.error}</span>
             <span><i className="warn" />{s.levels.warn}</span>
             <span><i className="s1" />{s.levels.info}</span>
+            <span><i />{s.levels.other}</span>
           </div>
           {total !== undefined && (
             <strong>

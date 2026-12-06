@@ -1,21 +1,22 @@
 "use client";
 
 /**
- * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」一次多取 50 条。
+ * 日志正文（要 logs.read）：最新的在上面，点一行展开看服务、来源、所在请求与字段；「加载更早的」按后端给的下一页往前翻（到上限为止）。
+ * 展开一行或往前翻时列表暂停刷新（时间窗按后端给的起止固定住），顶上写明并给「回到最新」。
  */
 import { useState } from "react";
 import { rowTime } from "@/ui/format/time";
-import type { UseQueryResult } from "@tanstack/react-query";
+import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import type { LogEntry, LogQueryResult } from "@/types/model/log";
 import { useI18n } from "@/i18n/context";
 import { useCan } from "@/hooks/useCan";
 import { fill } from "@/ui/format/template";
+import { grouped } from "@/ui/format/number";
 import { Btn, Tag } from "@/ui/primitives/basic";
 import { logLevelTone } from "@/ui/logs/log-level";
 import { Kv } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
-
 
 function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onToggle: () => void; withDate: boolean }) {
   const { t } = useI18n();
@@ -47,8 +48,27 @@ function Row({ e, open, onToggle, withDate }: { e: LogEntry; open: boolean; onTo
   );
 }
 
-/** withDate：顶栏的时间窗跨天时每行带日期 */
-export function LogList({ query, onMore, canMore, withDate }: { query: UseQueryResult<LogQueryResult>; onMore: () => void; canMore: boolean; withDate: boolean }) {
+type Pages = InfiniteData<LogQueryResult, unknown>;
+
+/**
+ * paused：暂停时这段时间的终点（后端给的 window.to），实时时为 null。
+ * onPause：展开一行时先暂停（已暂停时不做什么）；onMore：往前翻一页（实时时先暂停再翻）；onResume：回到最新
+ */
+export function LogList({
+  query,
+  paused,
+  onPause,
+  onMore,
+  onResume,
+  withDate,
+}: {
+  query: UseInfiniteQueryResult<Pages>;
+  paused: string | null;
+  onPause: () => void;
+  onMore: () => void;
+  onResume: () => void;
+  withDate: boolean;
+}) {
   const { t } = useI18n();
   const s = t.ui.logs;
   const can = useCan();
@@ -62,25 +82,42 @@ export function LogList({ query, onMore, canMore, withDate }: { query: UseQueryR
       </section>
     );
   }
-  const d = query.data;
+  const pages = query.data?.pages ?? [];
+  const rows = pages.flatMap((p) => p.logs);
+  const first = pages[0];
+  const last = pages[pages.length - 1];
+  const total = first?.total ?? 0;
+  // 后端不再给下一页、而这段时间里还有更多：到了能翻的上限
+  const capped = last !== undefined && last.nextOffset == null && rows.length < total;
   return (
     <section className="card c9">
       <header className="card-hd">
         <h2>{s.list.title}</h2>
-        <span>{d && d.total > d.logs.length ? fill(s.list.shown, { total: d.total, count: d.logs.length }) : s.list.hint}</span>
+        <span>{first && total > rows.length ? fill(s.list.shown, { total: grouped(total), count: grouped(rows.length) }) : s.list.hint}</span>
       </header>
-      <QueryBlock signal="logs" query={query} requireCluster isEmpty={(x) => x.logs.length === 0} empty={s.list.empty}>
-        {(x) => (
+      {paused !== null && (
+        <div className="card-bd alignrow">
+          <span className="mut">{fill(s.list.paused, { to: rowTime(paused, withDate) })}</span>
+          <Btn small onClick={() => { setOpen(null); onResume(); }}>{s.list.resume}</Btn>
+        </div>
+      )}
+      <QueryBlock signal="logs" query={query} requireCluster isEmpty={(d) => d.pages[0].logs.length === 0} empty={s.list.empty}>
+        {() => (
           <>
-            {x.logs.map((e, i) => {
+            {rows.map((e, i) => {
               const key = `${e.timestamp}-${e.spanId}-${i}`;
-              return <Row key={key} e={e} open={open === key} onToggle={() => setOpen(open === key ? null : key)} withDate={withDate} />;
+              const toggle = () => {
+                if (open !== key) onPause();
+                setOpen(open === key ? null : key);
+              };
+              return <Row key={key} e={e} open={open === key} onToggle={toggle} withDate={withDate} />;
             })}
-            {canMore && x.total > x.logs.length && (
+            {(query.hasNextPage || (paused === null && first?.nextOffset != null)) && (
               <div className="card-bd">
-                <Btn small onClick={onMore}>{s.list.more}</Btn>
+                <Btn small onClick={onMore} disabled={query.isFetchingNextPage}>{s.list.more}</Btn>
               </div>
             )}
+            {capped && <div className="card-bd mut2 sm">{fill(s.list.capped, { max: grouped(last.maxRows ?? rows.length) })}</div>}
           </>
         )}
       </QueryBlock>

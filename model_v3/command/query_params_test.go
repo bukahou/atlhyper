@@ -100,6 +100,8 @@ func TestQueryLogsParams_Validate(t *testing.T) {
 		{"未知子动作", QueryLogsParams{SubAction: "tail"}, false},
 		{"limit 超上限", QueryLogsParams{Limit: MaxLogLimit + 1}, false},
 		{"offset 为负", QueryLogsParams{Offset: -1}, false},
+		{"往前翻到上限为止", QueryLogsParams{Limit: 50, Offset: MaxLogRows - 50}, true},
+		{"往前翻超过上限", QueryLogsParams{Limit: 50, Offset: MaxLogRows - 49}, false},
 	}
 	for _, c := range cases {
 		if err := c.p.Validate(); (err == nil) != c.ok {

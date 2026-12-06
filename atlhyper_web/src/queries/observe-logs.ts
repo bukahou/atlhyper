@@ -4,9 +4,10 @@
  * 列表与直方图是两个独立的查询：直方图只有计数（所有人可见），列表是日志正文（需要 logs.read）。
  * 两者互不依赖 —— 列表的键里只有它自己的查询条件，直方图返回什么都不会让列表重新请求。
  */
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { getLogsSummary, queryLogHistogram, queryLogs } from "./logs-fetch";
 import type { LogHistogramParams, LogQueryParams } from "@/types/observe-query";
+import type { LogQueryResult } from "@/types/model/log";
 import { logsKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -19,19 +20,17 @@ export interface BrushedBuckets {
 }
 
 /**
- * 日志列表（正文 + 分面）。
- *
- * canReadLogs 由调用方用 useSessionReady() && useCan()("logs.read") 得到：
- * 没有权限、或权限还没加载完，都不发请求。权限一就绪查询立即启用，不用等下一轮轮询。
- *
- * 翻页、换筛选条件时先沿用上一份结果，表格不闪空。
+ * 日志页的列表：按后端给的 nextOffset 往前翻（翻页由后端做，到 maxRows 为止）。
+ * live = 实时：只取第一页、按 REFRESH.moderate 刷新；暂停时（params 里是固定的 startTime / endTime）不刷新，往前翻的页都在同一段时间里
  */
-export function logListQuery(clusterId: string, params: LogQueryParams, canReadLogs: boolean) {
-  return queryOptions({
-    queryKey: logsKeys.list(clusterId, params),
-    queryFn: ({ signal }) => queryLogs(clusterId, params, signal),
-    refetchInterval: REFRESH.moderate,
-    staleTime: REFRESH.moderate,
+export function logPagesQuery(clusterId: string, params: Omit<LogQueryParams, "offset">, live: boolean, canReadLogs: boolean) {
+  return infiniteQueryOptions({
+    queryKey: logsKeys.pages(clusterId, params),
+    queryFn: ({ signal, pageParam }) => queryLogs(clusterId, { ...params, offset: pageParam }, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last: LogQueryResult) => last.nextOffset ?? undefined,
+    refetchInterval: live ? REFRESH.moderate : false,
+    staleTime: live ? REFRESH.moderate : Infinity,
     placeholderData: keepPreviousData,
     enabled: clusterId !== "" && canReadLogs,
   });
