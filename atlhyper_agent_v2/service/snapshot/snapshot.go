@@ -376,6 +376,10 @@ func (s *snapshotService) kindCollectors(ctx context.Context, snapshot *cluster.
 				}
 				return cluster.HostRoutesFrom(hostBackends), nil
 			}))
+			// HTTPRoute 对象本身（资源页列出）：读失败时沿用上一次
+		collectors = append(collectors, collectorFor("httproutes", false, snapshot,
+			func(c *snap) *[]cluster.HTTPRoute { return &c.HTTPRoutes },
+			func() ([]cluster.HTTPRoute, error) { return s.routeRepo.ListHTTPRoutes(ctx) }))
 	}
 	if s.argoApps != nil {
 		// 没有读权限时报错、沿用上一次；没装 Argo 时为空

@@ -1594,6 +1594,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/hpas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HPA 列表（快照里的，形状级） */
+        get: operations["listHPAs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/httproutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** HTTPRoute 列表（快照里的，形状级；集群没装 Gateway API 或旧版 Agent 时为空） */
+        get: operations["listHTTPRoutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/resource-quotas": {
         parameters: {
             query?: never;
@@ -4524,6 +4558,39 @@ export interface components {
             labelCount: number;
             annotationCount: number;
             createdAt: string;
+        };
+        K8sHPAItem: {
+            name: string;
+            namespace: string;
+            /** @description 扩缩的对象，Kind/名字（如 Deployment/web） */
+            target: string;
+            minReplicas: number;
+            maxReplicas: number;
+            currentReplicas: number;
+            desiredReplicas: number;
+            /** @description 按什么扩缩 */
+            metrics: {
+                /** @description 资源或指标名（cpu、memory、指标名） */
+                name: string;
+                /** @description 目标（Utilization 写成「80%」，其余是数量） */
+                target: string;
+            }[];
+            /** @description 上次改副本数的时刻；从没调过为空串 */
+            lastScaleTime: string;
+        };
+        K8sHTTPRouteItem: {
+            name: string;
+            namespace: string;
+            hostnames: string[];
+            /** @description 挂在哪些 Gateway 上（namespace/name） */
+            parents: string[];
+            /** @description 转给哪些 Service（namespace/service:port） */
+            backends: string[];
+            rules: number;
+            /** @description 挂的 Gateway 都接受了它；还没有状态为 null */
+            accepted: boolean | null;
+            createdAt: string;
+            age: string;
         };
         K8sNetworkPolicyItem: {
             name: string;
@@ -13464,6 +13531,64 @@ export interface operations {
                     "application/json": {
                         message: string;
                         data: components["schemas"]["K8sNetworkPolicyItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listHPAs: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sHPAItem"][];
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    listHTTPRoutes: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                /** @description 不给时取全部命名空间 */
+                namespace?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["K8sHTTPRouteItem"][];
                         total: number;
                     };
                 };

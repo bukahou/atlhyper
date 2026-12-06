@@ -6,6 +6,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { getLimitRangeList, getNetworkPolicyList, getResourceQuotaList, getServiceAccountList } from "./cluster-fetch";
+import { getHPAList, getHTTPRouteList } from "@/api/scaling-routing";
 import { clusterKeys } from "./keys";
 import { REFRESH } from "./refresh";
 
@@ -59,6 +60,30 @@ export function serviceAccountListQuery(clusterId: string) {
   return queryOptions({
     queryKey: clusterKeys.resourceList("sa", clusterId),
     queryFn: ({ signal }) => getServiceAccountList({ cluster_id: clusterId }, signal),
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+// ============================================================
+// HPA / HTTPRoute（只有列表，抽屉用列表这一行的各列）
+// ============================================================
+
+export function hpaListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceList("hpa", clusterId),
+    queryFn: async ({ signal }) => (await getHPAList({ cluster_id: clusterId }, signal)).data.data ?? [],
+    refetchInterval: REFRESH.standard,
+    staleTime: REFRESH.standard,
+    enabled: clusterId !== "",
+  });
+}
+
+export function httpRouteListQuery(clusterId: string) {
+  return queryOptions({
+    queryKey: clusterKeys.resourceList("httproute", clusterId),
+    queryFn: async ({ signal }) => (await getHTTPRouteList({ cluster_id: clusterId }, signal)).data.data ?? [],
     refetchInterval: REFRESH.standard,
     staleTime: REFRESH.standard,
     enabled: clusterId !== "",

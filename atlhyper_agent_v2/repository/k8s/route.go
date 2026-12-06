@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/model"
 	"AtlHyper/atlhyper_agent_v2/repository"
 	"AtlHyper/atlhyper_agent_v2/sdk"
+	"AtlHyper/model_v3/cluster"
 )
 
 // routeRepository 路由映射仓库实现
@@ -39,6 +40,11 @@ func (r *routeRepository) GetHostBackends(ctx context.Context) (map[string][]str
 		return nil, err
 	}
 	return BuildHostBackends(entries), nil
+}
+
+// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
+func (r *routeRepository) ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error) {
+	return FetchHTTPRouteObjects(ctx, r.client.RestConfig())
 }
 
 // entries 两类路由资源合并（没装 Gateway API 不算出错）。任一类查询出错就返回错误：

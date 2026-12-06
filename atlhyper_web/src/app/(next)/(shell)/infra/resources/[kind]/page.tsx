@@ -2,7 +2,7 @@
 
 /**
  * K8s 资源清单（/infra/resources/{kind}）：页签、左侧分类与个数（后端给）、按名字筛与只看不正常的、这一类的清单。
- * 18 类都有清单；地址里的类型不在其中时显示「还在做」。
+ * 20 类都有清单；地址里的类型不在其中时显示「还在做」。
  */
 import { useState } from "react";
 import { useParams } from "next/navigation";
@@ -21,6 +21,7 @@ import { CronJobList, DaemonSetList, DeploymentList, JobList, StatefulSetList } 
 import { PodList, ServiceList } from "@/ui/resources/lists/pods-services";
 import { IngressList, NamespaceList, NetworkPolicyList, PVCList, PVList, ServiceAccountList } from "@/ui/resources/lists/network-storage";
 import { ConfigMapList, EventList, LimitRangeList, ResourceQuotaList, SecretList } from "@/ui/resources/lists/config-policy";
+import { HPAList, HTTPRouteList } from "@/ui/resources/lists/scaling-routing";
 import { useCrumbs } from "@/ui/shell/crumbs";
 import { paths } from "@/ui/paths";
 
@@ -33,8 +34,10 @@ const LISTS: Record<string, (p: { clusterId: string; filter: KindFilter }) => Re
   daemonset: DaemonSetList,
   job: JobList,
   cronjob: CronJobList,
+  hpa: HPAList,
   pod: PodList,
   service: ServiceList,
+  httproute: HTTPRouteList,
   ingress: IngressList,
   networkpolicy: NetworkPolicyList,
   persistentvolume: PVList,

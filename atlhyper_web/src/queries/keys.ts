@@ -41,7 +41,9 @@ export type ClusterResourceKind =
   | "netpol"
   | "quota"
   | "limit"
-  | "sa";
+  | "sa"
+  | "hpa"
+  | "httproute";
 
 /** 带 namespace 的资源里的某一个对象（详情弹窗指向的那一行） */
 export interface NamespacedTarget {

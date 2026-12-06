@@ -14,6 +14,8 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 		Pods:            make([]cluster.Pod, 9),
 		Services:        make([]cluster.Service, 4),
 		NetworkPolicies: make([]cluster.NetworkPolicy, 1),
+		HPAs:            make([]cluster.HorizontalPodAutoscaler, 2),
+		HTTPRoutes:      make([]cluster.HTTPRoute, 3),
 		ConfigMaps:      make([]cluster.ConfigMap, 5),
 		Namespaces:      make([]cluster.Namespace, 6),
 		Events:          make([]cluster.Event, 7),
@@ -26,7 +28,7 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 		groups[g.Key] = g.Count
 		order = append(order, g.Key)
 	}
-	want := map[string]int{"workloads": 6, "pods": 9, "network": 5, "storage": 0, "config": 11, "events": 7}
+	want := map[string]int{"workloads": 8, "pods": 9, "network": 8, "storage": 0, "config": 11, "events": 7}
 	for k, v := range want {
 		if groups[k] != v {
 			t.Errorf("页签 %s = %d，want %d", k, groups[k], v)
@@ -43,8 +45,15 @@ func TestResourceCounts_GroupsAndSections(t *testing.T) {
 	for _, s := range got.Sections {
 		kinds += len(s.Kinds)
 	}
-	if len(got.Sections) != 7 || kinds != 18 {
+	if len(got.Sections) != 7 || kinds != 20 {
 		t.Errorf("左侧 %d 个分类、%d 类", len(got.Sections), kinds)
+	}
+	// HPA 放在工作负载最后、HTTPRoute 放在网络里 Service 之后（这个集群的入口都走 Gateway API）
+	if h := got.Sections[0].Kinds[5]; h.Kind != "hpa" || h.Group != "workloads" || h.Count != 2 || h.Abnormal != nil {
+		t.Errorf("HPA：%+v", h)
+	}
+	if r := got.Sections[2].Kinds[1]; r.Kind != "httproute" || r.Group != "network" || r.Count != 3 || r.Abnormal != nil {
+		t.Errorf("HTTPRoute：%+v", r)
 	}
 	if ns := got.Sections[5].Kinds[2]; ns.Kind != "namespace" || ns.Group != "config" || ns.Count != 6 {
 		t.Errorf("命名空间放在「策略与空间」、属于「配置」页签：%+v", ns)

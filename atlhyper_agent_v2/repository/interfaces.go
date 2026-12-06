@@ -383,6 +383,9 @@ type RouteRepository interface {
 	// GetHostBackends 返回对外域名 → 它转给的后端 "namespace/service"（去重；没有后端的域名对应空切片）。
 	// 外部探测的目标就是这些域名；SLO 扣除探测请求时按它对上入口
 	GetHostBackends(ctx context.Context) (map[string][]string, error)
+
+	// ListHTTPRoutes 集群里的 HTTPRoute 对象（资源页列出）；没装 Gateway API 时为空
+	ListHTTPRoutes(ctx context.Context) ([]cluster.HTTPRoute, error)
 }
 
 // ProbeResponses 一个域名一段时间里探测收到回应的次数，按状态码类别分

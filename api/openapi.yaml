@@ -3447,6 +3447,66 @@ paths:
                       $ref: '#/components/schemas/K8sNetworkPolicyItem'
                   total:
                     type: integer
+  /api/v2/hpas:
+    get:
+      operationId: listHPAs
+      summary: HPA 列表（快照里的，形状级）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sHPAItem'
+                  total:
+                    type: integer
+  /api/v2/httproutes:
+    get:
+      operationId: listHTTPRoutes
+      summary: HTTPRoute 列表（快照里的，形状级；集群没装 Gateway API 或旧版 Agent 时为空）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: namespace
+        in: query
+        description: 不给时取全部命名空间
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data, total]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/K8sHTTPRouteItem'
+                  total:
+                    type: integer
   /api/v2/resource-quotas:
     get:
       operationId: listResourceQuotas
@@ -9793,6 +9853,76 @@ components:
         annotationCount:
           type: integer
         createdAt:
+          type: string
+    K8sHPAItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, target, minReplicas, maxReplicas, currentReplicas, desiredReplicas, metrics, lastScaleTime]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        target:
+          type: string
+          description: 扩缩的对象，Kind/名字（如 Deployment/web）
+        minReplicas:
+          type: integer
+        maxReplicas:
+          type: integer
+        currentReplicas:
+          type: integer
+        desiredReplicas:
+          type: integer
+        metrics:
+          type: array
+          description: 按什么扩缩
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, target]
+            properties:
+              name:
+                type: string
+                description: 资源或指标名（cpu、memory、指标名）
+              target:
+                type: string
+                description: 目标（Utilization 写成「80%」，其余是数量）
+        lastScaleTime:
+          type: string
+          description: 上次改副本数的时刻；从没调过为空串
+    K8sHTTPRouteItem:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, hostnames, parents, backends, rules, accepted, createdAt, age]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        hostnames:
+          type: array
+          items:
+            type: string
+        parents:
+          type: array
+          description: 挂在哪些 Gateway 上（namespace/name）
+          items:
+            type: string
+        backends:
+          type: array
+          description: 转给哪些 Service（namespace/service:port）
+          items:
+            type: string
+        rules:
+          type: integer
+        accepted:
+          type: boolean
+          nullable: true
+          description: 挂的 Gateway 都接受了它；还没有状态为 null
+        createdAt:
+          type: string
+        age:
           type: string
     K8sNetworkPolicyItem:
       type: object
