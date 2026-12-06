@@ -395,7 +395,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Channel:      toolbase.ChannelAnalysis,
 		Actor:        e.requester(req.Requester),
 		Via:          toolbase.ViaIncident(incident.ID),
-		Finish:       newReportTool(box, incident.ID, e.plans),
+		Finish:       newReportTool(box, incident.ID, e.plans, e.aiService.Tools().Names()...),
 		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
 	if err != nil {

@@ -37,10 +37,10 @@ func TestServices_Responses(t *testing.T) {
 		Items: []model.ServiceRow{{Name: "checkout", Namespace: "shop", Traced: true, RPS: 12.5, ErrorPct: 0.4, P50Ms: 20, P95Ms: 80, P99Ms: 120,
 			Pods:   &model.ServicePods{Ready: 2, Total: 3},
 			Series: model.ServiceSeries{RPS: []float64{1, 2}, P95Ms: []float64{70, 80}},
-			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}},
-			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}}},
+			Status: model.ViewStatus{Tone: model.ToneWarn, Code: model.ServiceAffected}, AlsoServices: []string{}},
+			{Name: "batch", Namespace: "ops", Traced: true, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{}}},
 		Untraced: []model.ServiceRow{{Name: "controller", Namespace: "ops", Pods: &model.ServicePods{Ready: 1, Total: 1},
-			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}}},
+			Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneUnknown, Code: model.ServiceUnknown}, AlsoServices: []string{"controller-metrics"}}},
 		Facets: model.ServiceFacets{Namespaces: []model.NamespaceFacet{{Name: "shop", Count: 1}, {Name: "ops", Count: 1}}},
 	}
 	for name, c := range map[string]struct {
@@ -68,7 +68,7 @@ func TestServiceDetail_Responses(t *testing.T) {
 		LatencyTarget: &model.ServiceLatencyTarget{Host: "shop.example.com", P95Ms: 300},
 		Abnormal:      []model.ServiceAbnormalMetric{{Metric: "apm_error_rate", Unit: "pct", Current: 5, Baseline: 0.1}},
 		Ranges:        []model.ServiceMetricRange{{Metric: "apm_error_rate", Unit: "pct", Baseline: 0.1, Low: 0, High: 0.4, Samples: 500, LearnAfter: 100}},
-		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}},
+		Service:       model.ServiceRow{Name: "checkout", Namespace: "shop", Pods: &model.ServicePods{Ready: 3, Total: 3}, Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}}, Status: model.ViewStatus{Tone: model.ToneOK, Code: model.ServiceOK}, AlsoServices: []string{}},
 		Workload: &model.ServiceWorkload{Kind: "deployment", Name: "checkout", Ready: 3, Desired: 3,
 			Containers: []model.ServiceContainerSpec{{Name: "app", Image: "app:v1", CPURequest: "200m", MemoryLimit: "512Mi", Envs: []model.DetailEnv{{Name: "MODE", Value: "prod"}, {Name: "PASS", ValueFrom: "secret:db"}}, EnvFromSecrets: []string{"checkout-secret"}}}, ConfigMaps: []string{"checkout-config"}, EnvCount: 6},
 		Series: model.ServiceDetailSeries{At: []string{"2026-12-01T00:00:00Z"}, RPS: []float64{1}, ErrorPct: []float64{0}, P50Ms: []float64{10}, P95Ms: []float64{20}, P99Ms: []float64{30},

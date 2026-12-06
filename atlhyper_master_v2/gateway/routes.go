@@ -317,6 +317,7 @@ func (r *Router) registerRoutes() {
 		"/api/v2/clusters": clusterH.List,
 		// 资源列表
 		"/api/v2/pods":             podH.List,
+		"/api/v2/pods/on-node":     podH.OnNode, // 节点详情的 Pod 表
 		"/api/v2/deployments":      deploymentH.List,
 		"/api/v2/daemonsets":       daemonsetH.List,
 		"/api/v2/statefulsets":     statefulsetH.List,

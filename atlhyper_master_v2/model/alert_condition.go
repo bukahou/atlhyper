@@ -148,18 +148,12 @@ type AlertCondition struct {
 	IncidentID string `json:"incidentId"`
 	// Overlap 这个域名同时有同类的自带检测（探测条件才有；其余为 null）：同一个域名两边谁先过线谁开事件，另一边并进去
 	Overlap *ConditionOverlap `json:"overlap"`
-	// TargetRegrouped 盯的那一种错误是按旧分法记的、分法变了以后没再出现：读不到（不是 0），要改盯它现在的种类；
-	// 不是错误条件、或盯的是现在的分法时为 null
-	TargetRegrouped *ConditionRegrouped `json:"targetRegrouped"`
-	CreatedBy       string              `json:"createdBy"`
-	CreatedAt       string              `json:"createdAt"`
-	UpdatedAt       string              `json:"updatedAt"`
-}
-
-// ConditionRegrouped 盯的那一种错误属于哪个服务（改盯时到这个服务的错误里找它现在的种类）
-type ConditionRegrouped struct {
-	Service   string `json:"service"`
-	Namespace string `json:"namespace"`
+	// TargetError 盯的是一种错误时：库里记着的那一种（服务、操作、被调方、状态码、类型；Regrouped = 按旧分法记的、
+	// 分法变了以后没再出现，读不到不是 0，要改盯它现在的种类）。不是错误条件、或库里已没有这一种时为 null
+	TargetError *ConditionTargetError `json:"targetError"`
+	CreatedBy   string                `json:"createdBy"`
+	CreatedAt   string                `json:"createdAt"`
+	UpdatedAt   string                `json:"updatedAt"`
 }
 
 // ConditionOverlap 与条件同类的自带检测：哪一项、此刻开没开
@@ -190,6 +184,16 @@ type ConditionOptions struct {
 type ConditionList struct {
 	Conditions []*AlertCondition `json:"conditions"`
 	Options    ConditionOptions  `json:"options"`
+	// Services 新建服务类条件时「看哪个服务」的选项（这个集群最近一小时链路里的服务）；没有快照时为空数组
+	Services []ConditionServiceOption `json:"services"`
+}
+
+// ConditionServiceOption 一个服务选项：链路里的服务名（服务类条件按它读数）与它背后的工作负载
+type ConditionServiceOption struct {
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	// Workload 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
+	Workload string `json:"workload"`
 }
 
 // ConditionOptionsNow 可选项（列表接口带上）

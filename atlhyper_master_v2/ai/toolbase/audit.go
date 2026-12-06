@@ -142,8 +142,12 @@ func AuditEntry(c Caller, call Call, rec AuditRecord) *database.AuditLog {
 	if c.Actor.Kind == ActorSystem {
 		entry.UserID = 0
 	}
-	if rec.Target != nil {
-		entry.Target = &database.AuditTarget{Kind: rec.Target.Kind, Namespace: rec.Target.Namespace, Name: rec.Target.Name}
+	target := rec.Target
+	if target == nil {
+		target = c.About
+	}
+	if target != nil {
+		entry.Target = &database.AuditTarget{Kind: target.Kind, Namespace: target.Namespace, Name: target.Name}
 	}
 	return entry
 }

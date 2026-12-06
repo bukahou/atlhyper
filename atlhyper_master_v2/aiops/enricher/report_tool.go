@@ -67,9 +67,10 @@ const (
 )
 
 // newReportTool 只给这一次分析用的交报告工具；交成功的报告放进 box。
-// targets 核对改动的对象与容器在不在集群里（nil = 不核对）；incidentID 只用于日志
-func newReportTool(box *reportBox, incidentID string, targets TargetChecker) *toolkit.Tool {
-	check := reportTargets{incidentID: incidentID, checker: targets}
+// targets 核对改动的对象与容器在不在集群里（nil = 不核对）；incidentID 只用于日志；
+// toolNames 工具注册表里的名字（正文里出现就退回：读的人看不懂内部叫法）
+func newReportTool(box *reportBox, incidentID string, targets TargetChecker, toolNames ...string) *toolkit.Tool {
+	check := reportTargets{incidentID: incidentID, checker: targets, toolNames: append(slices.Clone(toolNames), ReportName)}
 	return toolkit.MustDefine(toolkit.Spec[report]{
 		Name: ReportName,
 		Description: "调查完成后调用它交最终报告（只交一次；之后不再调用别的工具）。" +
@@ -162,6 +163,9 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 			// 给留了余量的目标：模型数不准字数，只说「改短」时常常改完还超
 			add(section, field, toolkit.IssueTooLong, fmt.Sprintf("超过 %d 字（有 %d 字）：请删到 %d 字以内再交（按字符数，一个汉字算一个）", n, c, n*4/5), "")
 		}
+		for _, name := range toolkit.MentionedNames(v, targets.toolNames) {
+			add(section, field, toolkit.IssueInvalidValue, toolNameDetail(name), name)
+		}
 	}
 	text(SectionSummary, "summary", r.Summary, maxBasis)
 	text(SectionRootCause, "rootCause.statement", r.RootCause.Statement, maxStatement)
@@ -194,6 +198,11 @@ func checkReport(r *report, clusterID string, targets reportTargets) error {
 		return &toolkit.ParamIssuesError{Issues: issues}
 	}
 	return nil
+}
+
+// toolNameDetail 正文里出现工具名时回给模型的那句（报告与复盘共用）
+func toolNameDetail(name string) string {
+	return fmt.Sprintf("正文里出现了工具名 %s：这是给人看的文字，改写成查的是什么、查到了什么（如「这段时间查不到这个服务的日志」），不写工具名", name)
 }
 
 // storedReport 交上来的报告存库的形态：结论与建议各一段 JSON

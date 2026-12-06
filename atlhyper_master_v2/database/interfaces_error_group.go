@@ -21,6 +21,9 @@ type ErrorGroup struct {
 	KnownAt     time.Time // 没标为零值
 	// Scheme 最近一次按哪一版分法记下（apm.ErrorGroupScheme）；加这一列之前记的为 0
 	Scheme int
+	// StatusCode / Method 最近一次合入时这一种里最常见的 HTTP 状态码与出错那一段的方法；那一段没有时保留上一次的（0 / 空串 = 从没记到）
+	StatusCode int
+	Method     string
 }
 
 // ErrorGroupEpisode 一种错误出现的一回：一段连续出现的时间

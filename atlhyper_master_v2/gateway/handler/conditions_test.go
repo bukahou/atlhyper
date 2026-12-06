@@ -26,13 +26,14 @@ func fullCondition(current bool) *model.AlertCondition {
 	if current {
 		c.Current = &model.ConditionCurrent{Value: 3.4, Unit: "percent", Ratio: 0.68, Breached: false, Entity: "shop/service/checkout", Matched: 1}
 		c.Overlap = &model.ConditionOverlap{Detector: model.DetectorProbeUnreachable, Enabled: true}
-		c.TargetRegrouped = &model.ConditionRegrouped{Service: "checkout", Namespace: "shop"}
+		c.TargetError = &model.ConditionTargetError{Fingerprint: "0123456789abcdef", Service: "checkout", Namespace: "shop", Operation: "GET /v1/items/{id}", Call: true, Peer: "inventory.example.com", Method: "GET", StatusCode: 503}
 	}
 	return c
 }
 
 func (f *fakeConditions) List(context.Context, string) (*model.ConditionList, error) {
-	return &model.ConditionList{Conditions: []*model.AlertCondition{fullCondition(true), fullCondition(false)}, Options: model.ConditionOptionsNow()}, f.err
+	return &model.ConditionList{Conditions: []*model.AlertCondition{fullCondition(true), fullCondition(false)}, Options: model.ConditionOptionsNow(),
+		Services: []model.ConditionServiceOption{{Namespace: "shop", Name: "checkout-dev", Workload: "Deployment/checkout"}}}, f.err
 }
 func (f *fakeConditions) Create(_ context.Context, _ model.ConditionInput, actor string) (*model.AlertCondition, error) {
 	f.actor = actor
@@ -77,6 +78,9 @@ func TestConditions_Responses(t *testing.T) {
 		t.Fatalf("列表：%d %s", rec.Code, rec.Body)
 	}
 	contract.AssertResponse(t, http.MethodGet, "/api/v2/notify/conditions", http.StatusOK, rec.Body.Bytes())
+	if strings.Contains(rec.Body.String(), "inventory.example.com") || strings.Contains(rec.Body.String(), "/v1/items/") || !strings.Contains(rec.Body.String(), `"statusCode":503`) {
+		t.Errorf("没有 traces.read 的请求：被调的路径与对端隐去，状态码留下：%s", rec.Body)
+	}
 	rec = serve(ok, http.MethodPost, "/api/v2/notify/conditions", conditionBody)
 	if rec.Code != http.StatusCreated || ok.actor != "unknown" {
 		t.Fatalf("新建：%d %s %q", rec.Code, rec.Body, ok.actor)

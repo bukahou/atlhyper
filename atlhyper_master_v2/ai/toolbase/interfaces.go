@@ -76,6 +76,9 @@ type Caller struct {
 	Allow toolkit.PermissionCheck
 	// Via 经由什么：conv:<id> / incident:<id> / token:<id>（审计与下发者里写）
 	Via string
+	// About 这一次会话所在的对象：分析 / 复盘 = 那起事件；对话与 MCP 为 nil。调用自己的参数里没写对象时（如按链路编号查日志），
+	// 审计的「对象」记它
+	About *toolkit.Ref
 	// ResultLimit 交给模型 / 客户端的字符上限（0 = 不截，由调用方自己截）
 	ResultLimit int
 	Origin      Origin

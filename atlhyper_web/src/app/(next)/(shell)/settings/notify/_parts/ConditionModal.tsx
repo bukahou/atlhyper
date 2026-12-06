@@ -19,6 +19,7 @@ import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { toConditionInput } from "./condition-input";
 import { ConditionPreviewLine } from "./ConditionPreviewLine";
 import { ErrorGroupPicker } from "./ErrorGroupPicker";
+import { ServiceTargetFields } from "./ServiceTargetFields";
 
 type Kind = ConditionTarget["kind"];
 const KINDS: Kind[] = ["service", "pod", "node", "pvc", "host", "error_group"];
@@ -30,7 +31,8 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
   const c = t.ui.notify.cond;
   const m = c.modal;
   const { clusterId } = useCurrentCluster();
-  const options = useQuery(conditionsQuery(clusterId, true)).data?.options;
+  const list = useQuery(conditionsQuery(clusterId, true)).data;
+  const options = list?.options;
   const save = useMutation(saveConditionMutation());
   const [draft, setDraft] = useState<ConditionInput>(
     editing
@@ -82,6 +84,11 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
           </select>
         </Field>
       </div>
+      {kind === "service" ? (
+        <div className="pform">
+          <ServiceTargetFields services={list?.services ?? []} namespace={draft.target.namespace} name={draft.target.name} onChange={setTarget} />
+        </div>
+      ) : (
       <div className="pform">
         {!CLUSTER_WIDE.includes(kind) && (
           <Field label={m.namespace}>
@@ -99,6 +106,7 @@ export function ConditionModal({ editing, onClose }: { editing: AlertCondition |
           )}
         </Field>
       </div>
+      )}
       <div className="pform three">
         <Field label={m.op}>
           <select className="input" value={draft.op} onChange={(e) => set({ op: e.target.value as ConditionInput["op"] })}>

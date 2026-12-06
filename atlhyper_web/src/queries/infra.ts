@@ -4,7 +4,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 import { getMetricsNodes, getMetricsSummary, getNodeDetail } from "@/api/observe-metrics";
-import { getPodList } from "@/api/pod";
+import { getNodePods, type NodePodSort } from "@/api/pod";
 import { getResourceCounts } from "@/api/resources";
 import { infraKeys } from "./keys";
 import { REFRESH } from "./refresh";
@@ -50,11 +50,11 @@ export function nodeDetailQuery(clusterId: string, nodeName: string) {
   });
 }
 
-/** 节点上的 Pod，按内存用量从高到低（后端排） */
-export function nodePodsQuery(clusterId: string, nodeName: string) {
+/** 节点上的 Pod：没结束的与已结束的分两组，按 sort 从高到低（后端排） */
+export function nodePodsQuery(clusterId: string, nodeName: string, sort: NodePodSort) {
   return queryOptions({
-    queryKey: infraKeys.nodePods(clusterId, nodeName),
-    queryFn: async ({ signal }) => (await getPodList({ cluster_id: clusterId, node: nodeName, sort: "memory" }, signal)).data.data ?? [],
+    queryKey: infraKeys.nodePods(clusterId, nodeName, sort),
+    queryFn: async ({ signal }) => (await getNodePods({ cluster_id: clusterId, node: nodeName, sort }, signal)).data.data,
     refetchInterval: REFRESH.fast,
     staleTime: REFRESH.fast,
     enabled: clusterId !== "" && nodeName !== "",

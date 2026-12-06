@@ -21,6 +21,7 @@ export const servicesJa: typeof servicesZh = {
     empty: "ありません。セレクター付きの Service はすべてトレースデータがあります。",
     noMatch: "この名前空間にはありません。",
     tag: "トレースデータなし",
+    also: "同じ Pod のほかの Service：{names}",
   },
   cols: { service: "サービス", namespace: "名前空間", rps: "リクエスト数", error: "エラー率", p50: "P50", p95: "P95", p99: "P99", pods: "Pod" },
   status: { slow: "遅延", affected: "影響あり", ok: "正常", unknown: "不明", errors_over_target: "エラー率が目標超え", slow_over_target: "P95 が目標超え" },

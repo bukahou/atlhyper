@@ -116,9 +116,10 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 		out.Items[i] = rows[i].row
 		out.Items[i].IncidentID = roots.idOf(snap, rows[i].row.Namespace, rows[i].row.Name)
 	}
-	for _, s := range untracedServices(snap) {
-		ns, name := s.Summary.Namespace, s.Summary.Name
-		out.Untraced = append(out.Untraced, serviceRow(ns, name, nil, nil, servicePods(snap, ns, name), riskOf.of(ns, name)))
+	for _, g := range groupByWorkload(snap, untracedServices(snap)) {
+		row := serviceRow(g.namespace, g.name, nil, nil, servicePods(snap, g.namespace, g.name), riskOf.of(g.namespace, g.name))
+		row.AlsoServices = g.also
+		out.Untraced = append(out.Untraced, row)
 	}
 	for ns, n := range nsCount {
 		out.Facets.Namespaces = append(out.Facets.Namespaces, model.NamespaceFacet{Name: ns, Count: n})
@@ -135,7 +136,7 @@ func serviceListView(snap *cluster.ClusterSnapshot, risks map[string]*aiops.Enti
 
 func serviceRow(ns, name string, a *apm.APMService, ts *cluster.APMServiceTimeSeries, pods *model.ServicePods, risk *aiops.EntityRisk) model.ServiceRow {
 	row := model.ServiceRow{
-		Name: name, Namespace: ns, Pods: pods,
+		Name: name, Namespace: ns, Pods: pods, AlsoServices: []string{},
 		Series: model.ServiceSeries{RPS: []float64{}, P95Ms: []float64{}},
 		Status: ServiceStatus(risk),
 	}
@@ -210,6 +211,65 @@ func untracedServices(snap *cluster.ClusterSnapshot) []*cluster.Service {
 			return out[i].Summary.Namespace < out[j].Summary.Namespace
 		}
 		return out[i].Summary.Name < out[j].Summary.Name
+	})
+	return out
+}
+
+// serviceGroup 背后是同一个工作负载的几个 K8s Service：name 是这一行用的名字，also 是其余的（按名字排）
+type serviceGroup struct {
+	namespace, name string
+	also            []string
+}
+
+// groupByWorkload 按 ResolveService 认到的工作负载把 Service 并组（选择器 → Pod → 工作负载，与服务列表其它地方同一个规则，
+// ⛔ 不看名字后缀）；认不出工作负载的各自一组。一组的名字取与工作负载同名的那个，没有时取名字排第一的；按命名空间、名字排
+func groupByWorkload(snap *cluster.ClusterSnapshot, services []*cluster.Service) []serviceGroup {
+	type acc struct {
+		workload string
+		names    []string
+	}
+	var groups []*acc
+	byKey := map[string]*acc{}
+	for _, svc := range services {
+		ns, name := svc.Summary.Namespace, svc.Summary.Name
+		t := snap.ResolveService(ns, name)
+		key := t.WorkloadKey()
+		if key == "" {
+			groups = append(groups, &acc{names: []string{ns + "/" + name}})
+			continue
+		}
+		if g, ok := byKey[ns+"/"+key]; ok {
+			g.names = append(g.names, ns+"/"+name)
+			continue
+		}
+		g := &acc{workload: ns + "/" + t.Workload, names: []string{ns + "/" + name}}
+		byKey[ns+"/"+key] = g
+		groups = append(groups, g)
+	}
+	out := make([]serviceGroup, 0, len(groups))
+	for _, g := range groups {
+		sort.Strings(g.names)
+		main := g.names[0]
+		for _, n := range g.names {
+			if n == g.workload {
+				main = n
+			}
+		}
+		ns, name, _ := strings.Cut(main, "/")
+		sg := serviceGroup{namespace: ns, name: name, also: []string{}}
+		for _, n := range g.names {
+			if n != main {
+				_, other, _ := strings.Cut(n, "/")
+				sg.also = append(sg.also, other)
+			}
+		}
+		out = append(out, sg)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].namespace != out[j].namespace {
+			return out[i].namespace < out[j].namespace
+		}
+		return out[i].name < out[j].name
 	})
 	return out
 }

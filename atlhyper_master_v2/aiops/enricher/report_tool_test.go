@@ -194,3 +194,24 @@ func TestReportTool_TooLongGivesTargetWithMargin(t *testing.T) {
 		t.Errorf("退回的话：%+v", issues)
 	}
 }
+
+// 正文里出现工具名（名字来自注册表）：退回，说清是哪一栏、哪个名字，让模型改写成查的是什么
+func TestReportTool_RejectsToolNamesInText(t *testing.T) {
+	box := &reportBox{}
+	tool := newReportTool(box, "", nil, "query_logs", "query_traces")
+	raw := strings.Replace(goodReport, "最近 24 小时没有变更", "query_logs 在该时段没有任何日志", 1)
+	_, err := tool.Call(context.Background(), "c1", allowAll, []byte(raw))
+	var issues *toolkit.ParamIssuesError
+	if !errors.As(err, &issues) || len(issues.Issues) != 1 {
+		t.Fatalf("应退回一处：%v", err)
+	}
+	if got := issues.Issues[0]; got.Field != "ruledOut[0].basis" || got.Section != SectionRuledOut || got.Category != toolkit.IssueInvalidValue || got.Value != "query_logs" || !strings.Contains(got.Detail, "query_logs") {
+		t.Errorf("退回的那一处：%+v", got)
+	}
+	if box.take() != nil {
+		t.Fatal("不收")
+	}
+	if _, err := tool.Call(context.Background(), "c1", allowAll, []byte(goodReport)); err != nil {
+		t.Fatalf("没有工具名的照收：%v", err)
+	}
+}

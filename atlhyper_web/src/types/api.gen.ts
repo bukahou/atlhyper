@@ -2345,6 +2345,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/pods/on-node": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列，按 sort 从高到低（没有值的在最后，同值按命名空间、名字） */
+        get: operations["listNodePods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/deployments/detail": {
         parameters: {
             query?: never;
@@ -4197,6 +4214,13 @@ export interface components {
             /** @description 出错的是调用别人的那一段 */
             call: boolean;
             operationHidden: boolean;
+            /** @description 出错那一段的 HTTP 方法；没有为空串 */
+            method: string;
+            /** @description 调的是谁；不是调用、或没有 traces.read 时为空串 */
+            peer: string;
+            peerHidden: boolean;
+            /** @description 最近一次记到的最常见的 HTTP 状态码；没有为 0 */
+            statusCode: number;
             /** @description 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到） */
             regrouped: boolean;
         };
@@ -5637,7 +5661,14 @@ export interface components {
             rules: components["schemas"]["ErrorGroupRules"];
             /** @description 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空 */
             kills: components["schemas"]["ErrorKill"][];
+            /** @description 有两个以上取值的维度，按取值列比例 */
             dimensions: components["schemas"]["ErrorDimension"][];
+            /** @description 只有一个取值、这段时间出错的请求全在它上面的维度（不列比例，页面写成一句） */
+            dimensionsOnly: {
+                /** @enum {string} */
+                field: "pod" | "version" | "node";
+                value: string;
+            }[];
             /** @description 样例里没有堆栈、认不出格式或没有 traces.read 时为 null */
             stack: components["schemas"]["ErrorStack"] | null;
             samples: components["schemas"]["ErrorSampleView"][];
@@ -6529,11 +6560,8 @@ export interface components {
             } | null;
             /** @description 这条条件开立、还没关闭的事件；没有为空串 */
             incidentId: string;
-            /** @description 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null */
-            targetRegrouped: {
-                service: string;
-                namespace: string;
-            } | null;
+            /** @description 盯的是一种错误时库里记着的那一种（服务、操作、被调方、状态码、类型；regrouped = 按旧分法记的，读不到，要改盯它现在的种类）；不是错误条件、或库里已没有这一种时为 null */
+            targetError: components["schemas"]["ConditionTargetError"] | null;
             /** @description 探测条件：这个域名同时有同类的自带检测（谁先过线谁开事件，另一边并进去）；其余为 null */
             overlap: {
                 /** @enum {string} */
@@ -6566,6 +6594,13 @@ export interface components {
         };
         ConditionList: {
             conditions: components["schemas"]["AlertCondition"][];
+            /** @description 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组 */
+            services: {
+                namespace: string;
+                name: string;
+                /** @description 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串 */
+                workload: string;
+            }[];
             options: {
                 metrics: {
                     key: components["schemas"]["ConditionMetric"];
@@ -6875,13 +6910,18 @@ export interface components {
             refs: components["schemas"]["AIChatChatRef"][];
             actions: components["schemas"]["AIChatAction"][];
         };
-        /** @description 回答下面「你还可以」的按钮（能不能点由前端按权限判断） */
+        /** @description 回答下面「你还可以」的按钮（能不能点由前端按权限判断）；只按引用的事件配，scale 不再新给（存下的旧回答里还有） */
         AIChatAction: {
             /** @enum {string} */
             code: "review_plan" | "view_chain" | "scale";
             target: {
                 kind: string;
+                /** @description 事件编号；scale 为 namespace/name 的 Deployment */
                 ref: string;
+                /** @description 按钮上写的对象名（事件为主体 ns/name，集群级对象只有名字）；旧回答里没有为空串 */
+                name: string;
+                /** @description 事件开始的时刻（RFC 3339，UTC）：同一个主体出过几起事件时靠它分；其余为空串 */
+                at: string;
             };
         };
         /** @description 回答里放的图（当时取的数据，回看时不重新取） */
@@ -7427,6 +7467,8 @@ export interface components {
         ServiceRow: {
             /** @description 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串 */
             incidentId: string;
+            /** @description 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；没有并的、链路里的服务为空数组 */
+            alsoServices: string[];
             /** @description 链路数据里的服务名，或带选择器的 K8s Service 的名字 */
             name: string;
             namespace: string;
@@ -7695,6 +7737,31 @@ export interface components {
             node: string;
             age?: string;
             usage: components["schemas"]["K8sPodUsage"];
+        };
+        NodePods: {
+            /** @enum {string} */
+            sort: "memory" | "memory_pct" | "cpu" | "cpu_pct";
+            /** @description 没结束的 */
+            pods: components["schemas"]["NodePodRow"][];
+            /** @description 已结束的（Succeeded / Failed，K8s 还没清掉），与 pods 同一种排序 */
+            finished: components["schemas"]["NodePodRow"][];
+        };
+        NodePodRow: {
+            name: string;
+            namespace: string;
+            phase: string;
+            /** @enum {string} */
+            statusLevel: "success" | "warning" | "error" | "info" | "default";
+            statusReason?: string;
+            restarts: number;
+            cpu: components["schemas"]["NodePodUsage"];
+            memory: components["schemas"]["NodePodUsage"];
+        };
+        NodePodUsage: {
+            /** @description 用量：CPU 一律毫核（63m、1500m），内存按 1024 进位（72.43 MiB）；没有读数为空串 */
+            text: string;
+            /** @description 占上限的百分比；有容器没设上限、或没有读数时为 null */
+            limitPct: number | null;
         };
         K8sServiceItem: {
             name: string;
@@ -15970,6 +16037,53 @@ export interface operations {
                         data: components["schemas"]["K8sPodItem"][];
                         total: number;
                     };
+                };
+            };
+        };
+    };
+    listNodePods: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                node: string;
+                /** @description 不给时 memory；memory / cpu = 用量，memory_pct / cpu_pct = 占上限 */
+                sort?: "memory" | "memory_pct" | "cpu" | "cpu_pct";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        message: string;
+                        data: components["schemas"]["NodePods"];
+                    };
+                };
+            };
+            /** @description 缺少或错误的参数 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 这个集群还没有上报数据（no_snapshot） */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
                 };
             };
         };

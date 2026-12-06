@@ -54,8 +54,9 @@ func (s *Service) List(ctx context.Context, clusterID string) (*model.ConditionL
 	if err != nil {
 		return nil, fmt.Errorf("读告警条件: %w", err)
 	}
-	out := &model.ConditionList{Conditions: make([]*model.AlertCondition, 0, len(rows)), Options: model.ConditionOptionsNow()}
 	views := s.newViews(ctx)
+	out := &model.ConditionList{Conditions: make([]*model.AlertCondition, 0, len(rows)), Options: model.ConditionOptionsNow(),
+		Services: serviceOptions(views.of(clusterID).snap)}
 	for _, r := range rows {
 		c, err := toModel(r)
 		if err != nil {
@@ -186,11 +187,11 @@ func (s *Service) decorate(c *model.AlertCondition, views *readingViews) {
 	if key := model.ConditionOverlapDetector(c.Metric); key != "" && s.gate != nil {
 		c.Overlap = &model.ConditionOverlap{Detector: key, Enabled: s.gate.Enabled(key)}
 	}
-	c.TargetRegrouped = s.regroupedTarget(views.ctx, c)
+	c.TargetError = s.targetError(views.ctx, c)
 }
 
-// regroupedTarget 盯的那一种错误按旧分法记、分法变了以后没再出现时，它属于哪个服务；启用与停用的都看（停用的也要提示改盯）
-func (s *Service) regroupedTarget(ctx context.Context, c *model.AlertCondition) *model.ConditionRegrouped {
+// targetError 盯的是一种错误时，库里记着的那一种（启用与停用的都给：停用的也要看得出盯的是什么、要不要改盯）；读不到时为 nil
+func (s *Service) targetError(ctx context.Context, c *model.AlertCondition) *model.ConditionTargetError {
 	if c.Target.Kind != model.ConditionTargetErrorGroup || s.briefs == nil {
 		return nil
 	}
@@ -199,10 +200,10 @@ func (s *Service) regroupedTarget(ctx context.Context, c *model.AlertCondition) 
 		log.Warn("读条件盯的错误种类失败", "condition", c.ID, "err", err)
 		return nil
 	}
-	if !found || !b.Regrouped {
+	if !found {
 		return nil
 	}
-	return &model.ConditionRegrouped{Service: b.Service, Namespace: b.Namespace}
+	return model.TargetErrorOf(b)
 }
 
 func toRow(id string, in model.ConditionInput, createdBy string, createdAt, updatedAt time.Time) (*database.AlertCondition, error) {

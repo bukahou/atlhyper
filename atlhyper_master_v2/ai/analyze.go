@@ -77,6 +77,9 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
 	}
 	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via}
+	if req.IncidentID != "" {
+		caller.About = &toolkit.Ref{Kind: toolkit.RefIncident, Name: req.IncidentID}
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

@@ -155,3 +155,31 @@ func TestServicesQuery_NoTraceData(t *testing.T) {
 		t.Error("没有快照时返回 nil")
 	}
 }
+
+// 没有链路数据、背后是同一个工作负载的几个 K8s Service（如 -headless、-metrics）并成一行：主名取与工作负载同名的，
+// 其余列在 alsoServices；按 Service 的选择器认到的工作负载并，⛔ 不看名字后缀
+func TestServiceListView_UntracedMergedByWorkload(t *testing.T) {
+	sel := map[string]string{"app": "collector"}
+	svc := func(name string, selector map[string]string) cluster.Service {
+		return cluster.Service{Summary: cluster.ServiceSummary{Namespace: "ops", Name: name}, Selector: selector}
+	}
+	snap := &cluster.ClusterSnapshot{
+		Services: []cluster.Service{svc("collector-headless", sel), svc("collector", sel), svc("collector-metrics", sel), svc("lonely", map[string]string{"app": "none"})},
+		Pods: []cluster.Pod{
+			{Summary: cluster.PodSummary{Namespace: "ops", Name: "collector-0", OwnerKind: "StatefulSet", OwnerName: "collector"}, Labels: sel},
+			{Summary: cluster.PodSummary{Namespace: "ops", Name: "collector-1", OwnerKind: "StatefulSet", OwnerName: "collector"}, Labels: sel},
+		},
+		StatefulSets: []cluster.StatefulSet{{Summary: cluster.StatefulSetSummary{Namespace: "ops", Name: "collector"}}},
+		OTel:         &cluster.OTelSnapshot{},
+	}
+	got := serviceListView(snap, nil, nil).Untraced
+	if len(got) != 2 {
+		t.Fatalf("同一个工作负载的 3 个 Service 并成一行，另一个照列：%+v", got)
+	}
+	if got[0].Name != "collector" || len(got[0].AlsoServices) != 2 || got[0].AlsoServices[0] != "collector-headless" || got[0].AlsoServices[1] != "collector-metrics" {
+		t.Errorf("主名与同一工作负载的其它 Service：%+v", got[0])
+	}
+	if got[1].Name != "lonely" || got[1].AlsoServices == nil || len(got[1].AlsoServices) != 0 {
+		t.Errorf("认不出工作负载的照旧一行：%+v", got[1])
+	}
+}

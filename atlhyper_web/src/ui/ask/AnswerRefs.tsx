@@ -12,6 +12,8 @@ import { formatBytes } from "@/lib/format";
 import { Sparkline } from "@/ui/charts/Sparkline";
 import { msText } from "@/ui/format/number";
 import { fill } from "@/ui/format/template";
+import { shortDateTime } from "@/ui/format/time";
+import { useNow } from "@/ui/hooks/useNow";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { parseResourceRef, paths } from "@/ui/paths";
 import { ScaleModal } from "@/ui/resources/ops/DeploymentOps";
@@ -99,6 +101,7 @@ export function AnswerActions({ actions }: { actions: ChatAction[] }) {
   const { t } = useI18n();
   const s = t.ui.ask.thread;
   const can = useCan();
+  const now = useNow(60_000);
   const [scaling, setScaling] = useState<{ namespace: string; name: string } | null>(null);
   if (actions.length === 0) return null;
   return (
@@ -106,7 +109,8 @@ export function AnswerActions({ actions }: { actions: ChatAction[] }) {
       <h2>{s.youCan}</h2>
       <div className="row wrap">
         {actions.map((a) => {
-          const label = fill(s.actions[a.code] ?? a.code, { ref: a.target.ref });
+          // 事件的按钮带主体与开始时刻（后端给），同名的也分得出是哪一起
+          const label = [fill(s.actions[a.code] ?? a.code, { ref: a.target.ref }), a.target.name, shortDateTime(a.target.at, now)].filter(Boolean).join(" · ");
           const key = `${a.code}/${a.target.ref}`;
           if (a.code === "scale") {
             const target = parseResourceRef(a.target.ref);

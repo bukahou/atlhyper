@@ -31,13 +31,17 @@ func (h *ConditionsHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.svc == nil {
-		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow()})
+		WriteJSON(w, http.StatusOK, model.ConditionList{Conditions: []*model.AlertCondition{}, Options: model.ConditionOptionsNow(), Services: []model.ConditionServiceOption{}})
 		return
 	}
 	list, err := h.svc.List(r.Context(), clusterID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, "读取告警条件失败")
 		return
+	}
+	content := CanReadTraceContent(r)
+	for _, c := range list.Conditions {
+		c.TargetError = c.TargetError.ForReader(content)
 	}
 	WriteJSON(w, http.StatusOK, list)
 }
@@ -50,6 +54,9 @@ func (h *ConditionsHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	c, err := h.svc.Create(r.Context(), in, actorOf(r))
+	if c != nil {
+		c.TargetError = c.TargetError.ForReader(CanReadTraceContent(r))
+	}
 	if err == nil && c != nil {
 		// 新条件的编号在响应里、不在路径上：交给审计当对象（与修改、删除同一种写法）
 		middleware.RecordAuditTarget(r.Context(), "", c.ID)
@@ -65,6 +72,9 @@ func (h *ConditionsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	middleware.RecordAuditCluster(r.Context(), in.ClusterID)
 	c, err := h.svc.Update(r.Context(), r.PathValue("id"), in)
+	if c != nil {
+		c.TargetError = c.TargetError.ForReader(CanReadTraceContent(r))
+	}
 	h.reply(w, http.StatusOK, c, err)
 }
 

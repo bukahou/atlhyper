@@ -30,6 +30,8 @@ type QueryK8s interface {
 	// 找不到对象返回 model.ErrPreviewTargetNotFound，还没有快照时返回 (nil, nil)
 	GetOpsPreview(ctx context.Context, clusterID string, req model.OpsPreviewRequest) (*model.OpsPreview, error)
 	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
+	// GetNodePods 节点详情的 Pod 表（没结束的与已结束的分两组，按 sortKey 排）；还没有快照时返回 (nil, nil)
+	GetNodePods(ctx context.Context, clusterID, nodeName, sortKey string) (*model.NodePods, error)
 	GetDeployments(ctx context.Context, clusterID string, namespace string) ([]cluster.Deployment, error)
 	GetServices(ctx context.Context, clusterID string, namespace string) ([]cluster.Service, error)
 	GetIngresses(ctx context.Context, clusterID string, namespace string) ([]cluster.Ingress, error)

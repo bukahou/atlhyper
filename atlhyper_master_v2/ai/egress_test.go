@@ -228,3 +228,23 @@ func TestNarrowingCountsReachPage(t *testing.T) {
 		t.Errorf("调查步骤：%+v", rec)
 	}
 }
+
+// 深度分析里没写对象的读取（按链路编号查日志）：审计的对象记成分析的那起事件
+func TestAnalyzeAuditTargetIsTheIncident(t *testing.T) {
+	model := &scriptedLLM{rounds: [][]*llm.Chunk{{callWith("c1", "query_logs", `{}`), done(1, 1)}, {text("报告"), done(1, 1)}}}
+	reg := narrowingTools()
+	sink := &memAuditSink{}
+	base, err := toolbase.NewToolBase(reg, sink, toolbase.Options{ContentRetention: 30 * 24 * time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &aiServiceImpl{providerRepo: &allRolesProviderRepo{}, tools: reg, base: base,
+		newClient: func(llm.Config) (llm.LLMClient, error) { return model, nil }}
+	if _, err := s.Analyze(context.Background(), &AnalyzeRequest{ClusterID: "c1", Channel: toolbase.ChannelAnalysis, Allow: allowEverything, IncidentID: "inc-1",
+		Actor: toolbase.SystemActor(2), Via: toolbase.ViaIncident("inc-1"), SystemPrompt: "系统", UserPrompt: "证据", MaxRounds: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if len(sink.rows) != 1 || sink.rows[0].Target == nil || sink.rows[0].Target.Kind != toolkit.RefIncident || sink.rows[0].Target.Name != "inc-1" {
+		t.Fatalf("审计的对象：%+v", sink.rows)
+	}
+}

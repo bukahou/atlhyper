@@ -136,7 +136,7 @@ type fakeRefResolver struct{ got []toolkit.Ref }
 func (f *fakeRefResolver) ResolveRefs(_ context.Context, _ string, _ PermissionCheck, refs []toolkit.Ref) model.ChatRefs {
 	f.got = refs
 	v := 1.0
-	return model.ChatRefs{Refs: []model.ChatRef{{Kind: "pod", Namespace: "data", Name: "db-0", Metric: model.ChatRefPodStatus, Value: &v, Points: []float64{}}}, Actions: []model.InsightAction{}}
+	return model.ChatRefs{Refs: []model.ChatRef{{Kind: "pod", Namespace: "data", Name: "db-0", Metric: model.ChatRefPodStatus, Value: &v, Points: []float64{}}}, Actions: []model.ChatAction{}}
 }
 
 // 成功的工具调用查过的对象：回答结束时取成引用，在 done 之前发 refs，并随最终回答存下；失败的调用不算

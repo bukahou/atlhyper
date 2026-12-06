@@ -5210,6 +5210,50 @@ paths:
                       $ref: '#/components/schemas/K8sPodItem'
                   total:
                     type: integer
+  /api/v2/pods/on-node:
+    get:
+      operationId: listNodePods
+      summary: 节点详情的 Pod 表：没结束的与已结束的分两组，用量与占上限分列，按 sort 从高到低（没有值的在最后，同值按命名空间、名字）
+      x-permission: cluster.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - name: node
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: 不给时 memory；memory / cpu = 用量，memory_pct / cpu_pct = 占上限
+        schema:
+          type: string
+          enum: [memory, memory_pct, cpu, cpu_pct]
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [message, data]
+                properties:
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/NodePods'
+        '400':
+          description: 缺少或错误的参数
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '404':
+          description: 这个集群还没有上报数据（no_snapshot）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/deployments/detail:
     get:
       operationId: getDeploymentDetail
@@ -9086,7 +9130,7 @@ components:
     ConditionTargetError:
       type: object
       additionalProperties: false
-      required: [fingerprint, service, namespace, type, operation, call, operationHidden, regrouped]
+      required: [fingerprint, service, namespace, type, operation, call, operationHidden, method, peer, peerHidden, statusCode, regrouped]
       properties:
         fingerprint:
           type: string
@@ -9105,6 +9149,17 @@ components:
           description: 出错的是调用别人的那一段
         operationHidden:
           type: boolean
+        method:
+          type: string
+          description: 出错那一段的 HTTP 方法；没有为空串
+        peer:
+          type: string
+          description: 调的是谁；不是调用、或没有 traces.read 时为空串
+        peerHidden:
+          type: boolean
+        statusCode:
+          type: integer
+          description: 最近一次记到的最常见的 HTTP 状态码；没有为 0
         regrouped:
           type: boolean
           description: 这一种是按旧分法记的、分法变了以后没再出现（按它查次数与样例会查不到）
@@ -11995,7 +12050,7 @@ components:
     ErrorGroupDetail:
       type: object
       additionalProperties: false
-      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, stack, samples, logs, episodes, locks, codeWindow]
+      required: [group, quiet, regrouped, from, to, stepSeconds, rules, kills, dimensions, dimensionsOnly, stack, samples, logs, episodes, locks, codeWindow]
       properties:
         group:
           $ref: '#/components/schemas/ErrorGroupItem'
@@ -12022,8 +12077,22 @@ components:
           description: 这个服务的 Pod（按服务名对应规则认）里，最近一次终止落在这段时间的容器；认不出这个服务的 Pod 时为空
         dimensions:
           type: array
+          description: 有两个以上取值的维度，按取值列比例
           items:
             $ref: '#/components/schemas/ErrorDimension'
+        dimensionsOnly:
+          type: array
+          description: 只有一个取值、这段时间出错的请求全在它上面的维度（不列比例，页面写成一句）
+          items:
+            type: object
+            additionalProperties: false
+            required: [field, value]
+            properties:
+              field:
+                type: string
+                enum: [pod, version, node]
+              value:
+                type: string
         stack:
           allOf:
           - $ref: '#/components/schemas/ErrorStack'
@@ -13829,7 +13898,7 @@ components:
     AlertCondition:
       type: object
       additionalProperties: false
-      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, overlap, targetRegrouped, createdBy, createdAt, updatedAt]
+      required: [id, clusterId, name, source, target, metric, op, threshold, forSeconds, severity, enabled, current, incidentId, overlap, targetError, createdBy, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -13887,17 +13956,11 @@ components:
         incidentId:
           type: string
           description: 这条条件开立、还没关闭的事件；没有为空串
-        targetRegrouped:
-          type: object
+        targetError:
           nullable: true
-          description: 盯的那一种错误是按旧分法记的、分法变了以后没再出现（读不到，要改盯它现在的种类）：它属于哪个服务；其余为 null
-          additionalProperties: false
-          required: [service, namespace]
-          properties:
-            service:
-              type: string
-            namespace:
-              type: string
+          description: 盯的是一种错误时库里记着的那一种（服务、操作、被调方、状态码、类型；regrouped = 按旧分法记的，读不到，要改盯它现在的种类）；不是错误条件、或库里已没有这一种时为 null
+          allOf:
+          - $ref: '#/components/schemas/ConditionTargetError'
         overlap:
           type: object
           nullable: true
@@ -13953,12 +14016,27 @@ components:
     ConditionList:
       type: object
       additionalProperties: false
-      required: [conditions, options]
+      required: [conditions, options, services]
       properties:
         conditions:
           type: array
           items:
             $ref: '#/components/schemas/AlertCondition'
+        services:
+          type: array
+          description: 新建服务类条件时「看哪个服务」的选项：这个集群最近一小时链路里的服务（条件按链路里的服务名读数），按命名空间、名字排；没有快照时为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [namespace, name, workload]
+            properties:
+              namespace:
+                type: string
+              name:
+                type: string
+              workload:
+                type: string
+                description: 背后的工作负载「类型/名字」（K8s 里的名字，可能与链路名不同）；认不出时为空串
         options:
           type: object
           additionalProperties: false
@@ -14596,7 +14674,7 @@ components:
       type: object
       additionalProperties: false
       required: [code, target]
-      description: 回答下面「你还可以」的按钮（能不能点由前端按权限判断）
+      description: 回答下面「你还可以」的按钮（能不能点由前端按权限判断）；只按引用的事件配，scale 不再新给（存下的旧回答里还有）
       properties:
         code:
           type: string
@@ -14604,12 +14682,19 @@ components:
         target:
           type: object
           additionalProperties: false
-          required: [kind, ref]
+          required: [kind, ref, name, at]
           properties:
             kind:
               type: string
             ref:
               type: string
+              description: 事件编号；scale 为 namespace/name 的 Deployment
+            name:
+              type: string
+              description: 按钮上写的对象名（事件为主体 ns/name，集群级对象只有名字）；旧回答里没有为空串
+            at:
+              type: string
+              description: 事件开始的时刻（RFC 3339，UTC）：同一个主体出过几起事件时靠它分；其余为空串
     AIChatFigure:
       type: object
       additionalProperties: false
@@ -15637,11 +15722,16 @@ components:
     ServiceRow:
       type: object
       additionalProperties: false
-      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status, incidentId]
+      required: [name, namespace, traced, rps, errorPct, p50Ms, p95Ms, p99Ms, pods, series, status, incidentId, alsoServices]
       properties:
         incidentId:
           type: string
           description: 它是某起进行中事件的源头时为那起事件的编号（列表上标「源头」），否则为空串
+        alsoServices:
+          type: array
+          description: 没有链路数据的服务按背后的工作负载并成一行时，同一个工作负载的其它 K8s Service（按名字排）；没有并的、链路里的服务为空数组
+          items:
+            type: string
         name:
           type: string
           description: 链路数据里的服务名，或带选择器的 K8s Service 的名字
@@ -16213,6 +16303,58 @@ components:
           type: string
         usage:
           $ref: '#/components/schemas/K8sPodUsage'
+    NodePods:
+      type: object
+      additionalProperties: false
+      required: [sort, pods, finished]
+      properties:
+        sort:
+          type: string
+          enum: [memory, memory_pct, cpu, cpu_pct]
+        pods:
+          type: array
+          description: 没结束的
+          items:
+            $ref: '#/components/schemas/NodePodRow'
+        finished:
+          type: array
+          description: 已结束的（Succeeded / Failed，K8s 还没清掉），与 pods 同一种排序
+          items:
+            $ref: '#/components/schemas/NodePodRow'
+    NodePodRow:
+      type: object
+      additionalProperties: false
+      required: [name, namespace, phase, statusLevel, restarts, cpu, memory]
+      properties:
+        name:
+          type: string
+        namespace:
+          type: string
+        phase:
+          type: string
+        statusLevel:
+          type: string
+          enum: [success, warning, error, info, default]
+        statusReason:
+          type: string
+        restarts:
+          type: integer
+        cpu:
+          $ref: '#/components/schemas/NodePodUsage'
+        memory:
+          $ref: '#/components/schemas/NodePodUsage'
+    NodePodUsage:
+      type: object
+      additionalProperties: false
+      required: [text, limitPct]
+      properties:
+        text:
+          type: string
+          description: 用量：CPU 一律毫核（63m、1500m），内存按 1024 进位（72.43 MiB）；没有读数为空串
+        limitPct:
+          type: number
+          nullable: true
+          description: 占上限的百分比；有容器没设上限、或没有读数时为 null
     K8sServiceItem:
       type: object
       additionalProperties: false

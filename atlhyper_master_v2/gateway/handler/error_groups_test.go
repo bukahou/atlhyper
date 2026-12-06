@@ -51,7 +51,7 @@ func (f *fakeErrorGroups) Detail(_ context.Context, q errorgroups.DetailQuery) (
 		Group: fullErrorItem(), From: "2026-12-01T02:00:00Z", To: "2026-12-01T03:00:00Z", StepSeconds: 1800,
 		Rules:      model.ErrorGroupRules{QuietHours: 24, RisingFactor: 3, BaselineDays: 7, RisingApplies: true},
 		Kills:      []model.ErrorKill{{At: "2026-12-01T02:20:00Z", Pod: "inventory-db-0", Container: "db", Reason: "OOMKilled"}},
-		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}},
+		Dimensions: []model.ErrorDimension{{Field: model.ErrorDimPod, Value: "checkout-1", Count: 20, Pct: 50}}, DimensionsOnly: []model.ErrorDimensionValue{{Field: "version", Value: "v1.2.0"}},
 		Stack: &model.ErrorStack{Frames: []model.ErrorStackFrame{{Function: "inventory.(*Client).Reserve", File: "/app/inventory/client.go", Line: 88, Class: "own"}},
 			LibFrames: 0, Truncated: false},
 		Samples:    []model.ErrorSampleView{{TraceID: "t1", SpanID: "s1", At: "2026-12-01T02:31:52Z", DurationMs: 1920, Pod: "checkout-1", Message: "timeout"}},
