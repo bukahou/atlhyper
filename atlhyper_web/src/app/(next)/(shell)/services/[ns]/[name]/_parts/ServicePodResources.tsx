@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 概览的「Pod 资源」：服务的工作负载（后端按服务名对应规则认）所有 Pod 最近 1 小时的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
+ * 概览的「Pod 资源」：服务的工作负载（后端按服务名对应规则认）所有 Pod 在顶栏时间范围里的 CPU 与内存。线是最高的 Pod，虚线是每个 Pod 的上限，
  * 平均值写在标题下。数据经 Agent 取 kubelet 统计；认不出工作负载、没有数据时照样占位并写明原因。
  */
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +15,8 @@ import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
 import { fill } from "@/ui/format/template";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
+import { useUiRange } from "@/ui/hooks/useUiRange";
+import { windowRangeOf } from "@/ui/hooks/windowRange";
 
 type Workload = NonNullable<ServiceDetailView["workload"]>;
 
@@ -47,7 +49,8 @@ function PodResourceChart({ namespace, workload, metric }: { namespace: string; 
   const { t } = useI18n();
   const p = t.ui.podSeries;
   const { clusterId } = useCurrentCluster();
-  const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, metric));
+  const [range] = useUiRange();
+  const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, metric, windowRangeOf(range)));
   const title = metric === "cpu" ? p.cpu : p.memory;
   const format = metric === "cpu" ? (v: number) => coresText(v, p.cores) : (v: number) => formatBytes(v, 0);
   const d = query.data;

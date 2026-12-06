@@ -8,7 +8,7 @@ export const podSeriesZh = {
   subStale: "最高的 Pod · 数据停在 {time}",
   limit: "上限 {value}",
   noLimit: "没设上限",
-  empty: "最近 1 小时没有 Pod 的资源数据（采集器的 kubelet 统计）。",
+  empty: "这段时间没有 Pod 的资源数据（采集器的 kubelet 统计）。",
   noWorkload: "认不出这个服务的工作负载，没法取 Pod 的资源。",
   cores: "核",
 };

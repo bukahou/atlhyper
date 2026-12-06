@@ -4,13 +4,14 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getWorkloadSeries, type PodSeriesMetric, type WorkloadKind } from "@/api/pod-series";
 import { REFRESH } from "./refresh";
+import type { WindowRange } from "./window-range";
 import { podSeriesKeys } from "./keys";
 
-/** 一个工作负载所有 Pod 最近 1 小时的曲线 */
-export function workloadSeriesQuery(clusterId: string, namespace: string, kind: WorkloadKind, name: string, metric: PodSeriesMetric) {
+/** 一个工作负载所有 Pod 在顶栏时间范围里的曲线（格宽由后端按范围定） */
+export function workloadSeriesQuery(clusterId: string, namespace: string, kind: WorkloadKind, name: string, metric: PodSeriesMetric, range: WindowRange) {
   return queryOptions({
-    queryKey: podSeriesKeys.workload(clusterId, namespace, kind, name, metric),
-    queryFn: ({ signal }) => getWorkloadSeries(clusterId, namespace, kind, name, metric, {}, signal),
+    queryKey: podSeriesKeys.workload(clusterId, namespace, kind, name, metric, range.key),
+    queryFn: ({ signal }) => getWorkloadSeries(clusterId, namespace, kind, name, metric, range.resolve(), signal),
     refetchInterval: REFRESH.slow,
     staleTime: REFRESH.slow,
     enabled: clusterId !== "" && namespace !== "" && name !== "",
