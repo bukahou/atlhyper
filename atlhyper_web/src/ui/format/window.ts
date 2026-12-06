@@ -17,7 +17,7 @@ export function windowText(w: { minutes: number }, t: WindowTexts): string {
   if (m === 0) return t.now;
   let span: string;
   if (m < 60) span = fill(t.m, { n: m });
-  else if (m % 1440 === 0) span = fill(t.d, { n: m / 1440 });
+  else if (m > 1440 && m % 1440 === 0) span = fill(t.d, { n: m / 1440 });
   else if (m % 60 === 0) span = fill(t.h, { n: m / 60 });
   else span = fill(t.hm, { h: Math.floor(m / 60), m: m % 60 });
   return fill(t.last, { span });
