@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"fmt"
 	"testing"
 
 	model_v3 "AtlHyper/model_v3"
@@ -69,5 +70,25 @@ func TestLimitRangeAndNamespaceDetail(t *testing.T) {
 	}
 	if len(ns.Quotas) != 1 || ns.Quotas[0].Status.Code != "near_limit" || ns.Quotas[0].Top == nil {
 		t.Errorf("配额 %+v", ns.Quotas)
+	}
+}
+
+// 每个键多大（按键名排，二进制的标出来）；旧版 Agent 没报大小时不编，sizes 为空
+func TestConfigMapDetail_KeySizes(t *testing.T) {
+	src := &cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"b.yaml", "a.png", "empty"},
+		BinaryKeys: []string{"a.png"}, KeySizes: map[string]int64{"b.yaml": 1200, "a.png": 4096, "empty": 0}}
+	d := ConfigMapDetail(src, configSnap(), nil)
+	want := []string{"a.png:4096:true", "b.yaml:1200:false", "empty:0:false"}
+	if len(d.KeySizes) != 3 {
+		t.Fatalf("每个键一行：%+v", d.KeySizes)
+	}
+	for i, k := range d.KeySizes {
+		if got := fmt.Sprintf("%s:%d:%v", k.Key, k.Bytes, k.Binary); got != want[i] {
+			t.Errorf("第 %d 行：%s，期望 %s", i, got, want[i])
+		}
+	}
+	old := ConfigMapDetail(&cluster.ConfigMap{CommonMeta: model_v3.CommonMeta{Name: "c", Namespace: "shop"}, DataKeys: []string{"x"}}, configSnap(), nil)
+	if old.KeySizes == nil || len(old.KeySizes) != 0 || len(old.Keys) != 1 {
+		t.Errorf("旧版 Agent 没报大小：键照给、大小为空数组：%+v", old)
 	}
 }

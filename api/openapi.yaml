@@ -16682,7 +16682,7 @@ components:
     ConfigMapDetail:
       type: object
       additionalProperties: false
-      required: [name, namespace, keys, lastChange, usedBy, createdAt]
+      required: [name, namespace, keys, keySizes, lastChange, usedBy, createdAt]
       properties:
         name:
           type: string
@@ -16692,6 +16692,21 @@ components:
           type: array
           items:
             type: string
+        keySizes:
+          type: array
+          description: 每个键的值有多少字节（按键名排，不传内容；二进制的标出）；旧版 Agent 没报时为空数组
+          items:
+            type: object
+            additionalProperties: false
+            required: [key, bytes, binary]
+            properties:
+              key:
+                type: string
+              bytes:
+                type: integer
+                format: int64
+              binary:
+                type: boolean
         lastChange:
           type: string
           nullable: true

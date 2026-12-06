@@ -1092,9 +1092,18 @@ func ConvertConfigMap(k8sCm *corev1.ConfigMap) cluster.ConfigMap {
 		FieldManagers:   fieldManagersOf(k8sCm.ManagedFields),
 	}
 
-	// 只存 key，不存 value
-	for key := range k8sCm.Data {
+	// 只存键与每个值的字节数，不存值；二进制的键同样只给大小
+	if n := len(k8sCm.Data) + len(k8sCm.BinaryData); n > 0 {
+		cm.KeySizes = make(map[string]int64, n)
+	}
+	for key, v := range k8sCm.Data {
 		cm.DataKeys = append(cm.DataKeys, key)
+		cm.KeySizes[key] = int64(len(v))
+	}
+	for key, v := range k8sCm.BinaryData {
+		cm.DataKeys = append(cm.DataKeys, key)
+		cm.BinaryKeys = append(cm.BinaryKeys, key)
+		cm.KeySizes[key] = int64(len(v))
 	}
 
 	return cm

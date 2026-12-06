@@ -7883,6 +7883,13 @@ export interface components {
             name: string;
             namespace: string;
             keys: string[];
+            /** @description 每个键的值有多少字节（按键名排，不传内容；二进制的标出）；旧版 Agent 没报时为空数组 */
+            keySizes: {
+                key: string;
+                /** Format: int64 */
+                bytes: number;
+                binary: boolean;
+            }[];
             lastChange: string | null;
             usedBy: components["schemas"]["DetailRef"][];
             createdAt: string;
