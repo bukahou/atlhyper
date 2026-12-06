@@ -90,3 +90,31 @@ func monthlyRolloverDue(resetAt *time.Time, now time.Time) bool {
 	ny, nm, _ := now.Date()
 	return time.Date(ny, nm, 1, 0, 0, 0, 0, time.UTC).After(time.Date(ry, rm, 1, 0, 0, 0, 0, time.UTC))
 }
+
+// 用完的是哪个周期的额度
+const (
+	PeriodDaily   = "daily"   // 每天的额度：UTC 次日 0 点恢复
+	PeriodMonthly = "monthly" // 每月的额度：UTC 下月 1 日 0 点恢复
+)
+
+// Exhaustion 额度用完了：哪个用途、哪个周期、什么时候恢复
+type Exhaustion struct {
+	Role     string    `json:"role"`
+	Period   string    `json:"period"`
+	ResetsAt time.Time `json:"resetsAt"`
+}
+
+// ExhaustionOf 当前周期额度用完时说清是哪个周期、什么时候恢复（与 HasRemaining 同一组限额）；还有余额或不限额为 nil。
+// 日与月都用完时按月（恢复得晚）
+func ExhaustionOf(b *database.AIRoleBudget, now time.Time) *Exhaustion {
+	if b == nil || HasRemaining(b) {
+		return nil
+	}
+	over := func(limit, used int) bool { return limit > 0 && used >= limit }
+	now = now.UTC()
+	y, m, d := now.Date()
+	if over(b.MonthlyInputTokenLimit, b.MonthlyInputTokensUsed) || over(b.MonthlyOutputTokenLimit, b.MonthlyOutputTokensUsed) || over(b.MonthlyCallLimit, b.MonthlyCallsUsed) {
+		return &Exhaustion{Role: b.Role, Period: PeriodMonthly, ResetsAt: time.Date(y, m+1, 1, 0, 0, 0, 0, time.UTC)}
+	}
+	return &Exhaustion{Role: b.Role, Period: PeriodDaily, ResetsAt: time.Date(y, m, d+1, 0, 0, 0, 0, time.UTC)}
+}

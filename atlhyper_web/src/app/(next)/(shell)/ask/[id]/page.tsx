@@ -11,6 +11,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useI18n } from "@/i18n/context";
 import { aiCodeMessage } from "@/lib/ai-error";
+import { budgetExhaustedText } from "@/lib/ai-budget-text";
 import { useCan } from "@/hooks/useCan";
 import { useChatStream } from "@/hooks/useChatStream";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
@@ -128,7 +129,13 @@ export default function AskThreadPage() {
   }
   // 出错按后端给的码出当前语言的说明（不显示后端那句中文兜底）
   const errorSeg = mine?.segments.find((x) => x.type === "error");
-  const error = errorSeg ? aiCodeMessage(errorSeg.code, t.aiops.ai) : undefined;
+  const error = errorSeg
+    ? errorSeg.budget
+      ? budgetExhaustedText(errorSeg.budget, t.aiops.ai, t.ui.ai.roles, (iso) => shortDateTime(iso, new Date()))
+      : errorSeg.code
+        ? aiCodeMessage(errorSeg.code, t.aiops.ai)
+        : errorSeg.content || aiCodeMessage(undefined, t.aiops.ai)
+    : undefined;
   // 右侧「引用的数据」跟着最近一个有引用的回答
   const sideRefs = [...turns].reverse().find((x) => x.refs)?.refs ?? null;
 

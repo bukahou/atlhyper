@@ -5,6 +5,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -71,7 +72,7 @@ func (s *aiServiceImpl) loadAIConfigForRole(ctx context.Context, role string) (*
 						return s.providerToRoleConfig(ctx, fallback), nil
 					}
 				}
-				return nil, fmt.Errorf("角色 %s: %w", role, ErrBudgetExhausted)
+				return nil, fmt.Errorf("角色 %s: %w", role, &BudgetExhaustedError{Exhaustion: *budget.ExhaustionOf(current, time.Now())})
 			}
 		}
 

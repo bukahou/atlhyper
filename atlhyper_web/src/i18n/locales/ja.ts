@@ -433,6 +433,8 @@ export const ja: Translations = {
       analysisFailed: "AI 分析に失敗しました。後でもう一度お試しください",
       errorRoleUnassigned: "この機能の AI ロールにプロバイダーが割り当てられていません。「AI 設定 → ロール割り当て」で指定してください",
       errorBudgetExhausted: "この AI ロールの予算を使い切りました。「AI 設定」で予算を調整するか、代替プロバイダーを設定してください",
+      budgetExhausted: "「{role}」の AI 利用枠を使い切りました（{period}）。{time} に回復します。すぐに使うには、管理者が「AI 設定」で利用枠を調整するか代替プロバイダーを設定してください",
+      budgetPeriods: { daily: "1 日の枠", monthly: "1 か月の枠" },
       errorConfig: "AI の設定に誤りがあります。「AI 設定」でプロバイダーの種類・アドレス・キーを確認してください",
       errorAuth: "プロバイダーが API Key を拒否したか、このモデルの利用権限がありません。「AI 設定」でキーとモデルを確認してください",
       errorRateLimited: "プロバイダーのレート制限またはクォータ上限に達しました。後でもう一度お試しいただくか、「AI 設定」で別のプロバイダーをご利用ください",

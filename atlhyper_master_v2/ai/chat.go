@@ -103,7 +103,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	roleCfg, err := s.loadAIConfigForRole(ctx, RoleChat)
 	if err != nil {
 		log.Warn("对话没有可用的 AI 配置", "err", err)
-		sendError(ch, configErrorCode(err))
+		sendErrorFor(ch, configErrorCode(err), err)
 		return
 	}
 
@@ -553,6 +553,17 @@ func decodeStoredMessage(m *database.AIMessage) llm.Message {
 // sendError 发送错误分段：错误码 + 通用说明（原始错误由调用处记日志，⛔ 不发给前端）
 func sendError(ch chan<- *ChatChunk, code string) {
 	ch <- &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
+}
+
+// sendErrorFor 同 sendError；额度用完时另带是哪个用途、哪个周期、什么时候恢复（从错误的结构化字段取）
+func sendErrorFor(ch chan<- *ChatChunk, code string, err error) {
+	chunk := &ChatChunk{Type: "error", Code: code, Content: errorSummary(code)}
+	var exhausted *BudgetExhaustedError
+	if errors.As(err, &exhausted) {
+		e := exhausted.Exhaustion
+		chunk.Budget = &e
+	}
+	ch <- chunk
 }
 
 // clipToolResult 工具结果按字符截断后交给模型

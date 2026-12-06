@@ -64,11 +64,20 @@ export interface Message {
 export type StreamNotice = "historyTrimmed" | "toolCallsCapped";
 
 // 流式渲染段（对齐后端 ai.ChatChunk）
+/** 额度用完（错误分段带的）：哪个用途、哪个周期（daily / monthly）、什么时候恢复（UTC，RFC 3339） */
+export interface ChatBudgetExhaustion {
+  role: string;
+  period: "daily" | "monthly";
+  resetsAt: string;
+}
+
 export interface StreamSegment {
   type: "text" | "tool_call" | "tool_result" | "figure" | "refs" | "notice" | "done" | "error";
   /** 第几次调模型（从 1 开始）：按它分轮 */
   round?: number;
   content?: string;
+  /** error 且额度用完：哪个用途、哪个周期、什么时候恢复 */
+  budget?: ChatBudgetExhaustion;
   /** tool_call 与 tool_result 按它配对（同一轮可能并行调用同名工具） */
   callId?: string;
   tool?: string;

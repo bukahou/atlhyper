@@ -25,7 +25,7 @@ export type ChatStreamEvent =
   | { type: "done"; streamId: number; stats: ChatStats | undefined }
   /** 正常结束后消息历史已重新取完：改回显示服务端历史 */
   | { type: "historyReloaded"; streamId: number }
-  | { type: "error"; streamId: number; message: string }
+  | { type: "error"; streamId: number; message: string; code?: string; budget?: StreamSegment["budget"] }
   | { type: "stopped"; streamId: number }
   /** 丢弃已经结束的流的残留；还在输出的流不动 —— 它属于自己的对话，切回去还能看到 */
   | { type: "discardFinished" };
@@ -68,7 +68,7 @@ export function reduceChatStream(current: ChatStreamState | null, event: ChatStr
       return {
         ...current,
         streaming: false,
-        segments: [...current.segments, { type: "error", content: event.message }],
+        segments: [...current.segments, { type: "error", content: event.message, ...(event.code ? { code: event.code } : {}), ...(event.budget ? { budget: event.budget } : {}) }],
       };
     case "stopped":
       return { ...current, streaming: false, stopped: true };

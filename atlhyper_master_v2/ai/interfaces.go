@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
@@ -87,6 +88,8 @@ type ChatChunk struct {
 	Content string `json:"content,omitempty"` // 文本内容 / 工具结果 / 错误说明（给人看的兜底文案）
 	// Code error：错误码（ErrorCodeConfig 或 llm.ErrorKind 的取值），前端按它出文案
 	Code string `json:"code,omitempty"`
+	// Budget error 且额度用完：哪个用途、哪个周期、什么时候恢复（页面据此写清楚）；别的失败为 nil
+	Budget *budget.Exhaustion `json:"budget,omitempty"`
 	// CallID 模型给的调用 ID：tool_call 与 tool_result 按它配对（同一轮可能并行调用同名工具）
 	CallID string `json:"callId,omitempty"`
 	Tool   string `json:"tool,omitempty"`   // tool 名称

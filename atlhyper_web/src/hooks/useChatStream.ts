@@ -76,7 +76,7 @@ export function useChatStream(clusterId: string) {
         },
         (failure) => {
           const message = chatStreamFailureMessage(failure, t.aiChatPage.streamErrors, (code) => aiKnownCodeMessage(code, t.aiops.ai));
-          dispatch({ type: "error", streamId, message });
+          dispatch({ type: "error", streamId, message, ...(failure.kind === "server" ? { code: failure.code, budget: failure.budget } : {}) });
           void refreshHistory(conversationId);
           if (abortRef.current === controller) abortRef.current = null;
         },
