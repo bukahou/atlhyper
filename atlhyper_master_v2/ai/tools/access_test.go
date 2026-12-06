@@ -111,8 +111,11 @@ func TestGitHubToolsNeedCodeRead(t *testing.T) {
 				t.Errorf("%s 要的权限 %q，want code.read", tool.Name(), c.Access.Permission)
 			}
 			want := toolkit.S1Content
-			if tool.Name() == "github_repos_for_service" {
+			switch {
+			case tool.Name() == "github_repos_for_service":
 				want = toolkit.S0Shape
+			case c.Label == toolkit.LabelCredentialFile: // 凭据类文件整份是凭据档
+				want = toolkit.S2Credential
 			}
 			if c.Access.Sensitivity != want {
 				t.Errorf("%s 的档 %s，want %s", tool.Name(), c.Access.Sensitivity, want)

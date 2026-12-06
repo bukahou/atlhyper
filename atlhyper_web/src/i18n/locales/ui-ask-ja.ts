@@ -66,6 +66,7 @@ export const askJa: typeof askZh = {
       traces: "トレース",
       workload_object: "リソースの元のオブジェクト",
       code: "コードとコミット",
+      credential_file: "認証情報のファイル（.env、秘密鍵、tfvars など）",
     } as Record<string, string>,
   },
   createFailed: "質問を始められませんでした。しばらくしてから再試行してください",

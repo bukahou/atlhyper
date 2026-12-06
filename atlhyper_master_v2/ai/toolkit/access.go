@@ -68,6 +68,9 @@ type AccessCase struct {
 	// Instead 这种用法在某个通道上被拦下时的替代办法（给模型的话）：渲染进工具说明末尾与被拦下时的结果。
 	// 只点名同一个工具里不会被拦的动作，别的数据写成「看什么」而不写工具名（各通道的工具清单不同）
 	Instead string
+	// Match 按不是枚举的参数细分（如按文件名）：给了时 When 与 Match 都满足才命中。
+	// 它命中的只是全部枚举组合里的一部分，用法表里必须另有不带 Match 的一条兜住（Define 按枚举组合核对覆盖时不算它）
+	Match func(fields map[string]any) bool
 }
 
 // matchCase 按参数的原始键值命中第一条用法
@@ -81,6 +84,9 @@ func matchCase(cases []AccessCase, fields map[string]any) (AccessCase, bool) {
 }
 
 func caseMatches(c AccessCase, fields map[string]any) bool {
+	if c.Match != nil && !c.Match(fields) {
+		return false
+	}
 	for k, want := range c.When {
 		got, ok := fields[k].(string)
 		if !ok || got != want {
@@ -121,8 +127,10 @@ func accessCases(tool, permission string, sensitivity Sensitivity, label string,
 		}
 	}
 	slices.Sort(keys)
+	// 覆盖按枚举组合核对：带 Match 的用法只命中其中一部分，不算
+	plain := slices.DeleteFunc(slices.Clone(cases), func(c AccessCase) bool { return c.Match != nil })
 	for _, combo := range enumCombos(schema, keys) {
-		if _, ok := matchCase(cases, combo); !ok {
+		if _, ok := matchCase(plain, combo); !ok {
 			return nil, nil, fmt.Errorf("工具 %s 的用法表没有覆盖 %s", tool, describeCombo(keys, combo))
 		}
 	}
@@ -193,11 +201,12 @@ const (
 	LabelTraces         = "traces"          // 链路（错误信息、瀑布图）
 	LabelWorkloadObject = "workload_object" // 资源原始对象（含 env 字面值）
 	LabelCode           = "code"            // 代码、提交
+	LabelCredentialFile = "credential_file" // 仓库里按文件名公认装凭据的文件（.env、私钥、tfvars …）
 )
 
 // Labels 全部稳定键
 func Labels() []string {
-	return []string{LabelContainerLogs, LabelConfigMapData, LabelLogs, LabelTraces, LabelWorkloadObject, LabelCode}
+	return []string{LabelContainerLogs, LabelConfigMapData, LabelLogs, LabelTraces, LabelWorkloadObject, LabelCode, LabelCredentialFile}
 }
 
 // labelNames 稳定键 → 给模型看的叫法（工具说明末尾「这里拿不到」、被拦下时的结果、回放都用这一份；页面的叫法在语言文件里）
@@ -208,6 +217,7 @@ var labelNames = map[string]string{
 	LabelTraces:         "链路",
 	LabelWorkloadObject: "资源的原始对象",
 	LabelCode:           "代码与提交",
+	LabelCredentialFile: "凭据类文件",
 }
 
 // LabelName 稳定键给模型看的叫法；空串或没登记的写「这部分内容」

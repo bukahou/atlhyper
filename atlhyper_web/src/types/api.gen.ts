@@ -6639,7 +6639,7 @@ export interface components {
          * @description 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
          * @enum {string}
          */
-        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code";
+        AIDataLabel: "" | "container_logs" | "configmap_data" | "logs" | "traces" | "workload_object" | "code" | "credential_file";
         /** @description 只改给了的字段；apiKey 不给 = 保持原有，baseUrl 给空串 = 恢复默认地址 */
         AIProviderUpdateRequest: {
             name?: string;

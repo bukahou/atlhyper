@@ -68,6 +68,7 @@ export const askZh = {
       traces: "链路",
       workload_object: "资源的原始对象",
       code: "代码与提交",
+      credential_file: "凭据类文件（.env、私钥、tfvars 等）",
     } as Record<string, string>,
   },
   createFailed: "没能开始这次提问，请稍后重试",

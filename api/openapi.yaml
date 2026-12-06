@@ -14161,7 +14161,7 @@ components:
     AIDataLabel:
       type: string
       description: 一种工具用法读的是哪类数据（与 ai/toolkit 的稳定键一致，测试核对）；形状类数据为空串
-      enum: ['', container_logs, configmap_data, logs, traces, workload_object, code]
+      enum: ['', container_logs, configmap_data, logs, traces, workload_object, code, credential_file]
     AIProviderUpdateRequest:
       type: object
       additionalProperties: false
