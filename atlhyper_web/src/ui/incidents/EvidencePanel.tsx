@@ -24,6 +24,9 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 
 const tone = (t: string) => (t === "warn" || t === "crit" ? t : "");
 
+/** 事件详情页上调查卡的锚点（证据栏提到调查时链过去） */
+export const INVESTIGATION_ANCHOR = "incident-investigation";
+
 export function EvidencePanel({ incidentId, lane, name, kind, namespace, present, window }: {
   incidentId: string;
   lane: string;
@@ -73,7 +76,11 @@ export function EvidencePanel({ incidentId, lane, name, kind, namespace, present
               </p>
             )}
             {/* 把握不够的调查结论不当「为什么」（门槛随数据下发），只提一句去调查卡里看 */}
-            {x.investigationHeld && <p className="mut2 sm">{fill(e.investigationHeld, { pct: x.investigationHeld.pct, min: x.investigationHeld.minPct })}</p>}
+            {x.investigationHeld && (
+              <p className="mut2 sm">
+                {fill(e.investigationHeld, { pct: x.investigationHeld.pct, min: x.investigationHeld.minPct })} <a href={`#${INVESTIGATION_ANCHOR}`}>{e.investigationLink}</a>
+              </p>
+            )}
             {x.sections.length === 0 && <div className="empty">{e.empty}</div>}
             <div className="evidence-grid">
               {x.sections.map((s, i) => (

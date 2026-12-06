@@ -45,3 +45,13 @@ describe("新界面文案", () => {
     expect(suspicious).toEqual([]);
   });
 });
+
+describe("指向页面别处的说法", () => {
+  it("证据栏提到调查卡时不写方向（调查卡的位置随布局变），改由链接带过去", () => {
+    const zh = uiZh.incidents.evidence;
+    const ja = uiJa.incidents.evidence;
+    for (const text of [zh.investigationHeld, ja.investigationHeld]) expect(text).not.toMatch(/上面|下面|上の|下の/);
+    expect(zh.investigationLink).toBeTruthy();
+    expect(ja.investigationLink).toBeTruthy();
+  });
+});
