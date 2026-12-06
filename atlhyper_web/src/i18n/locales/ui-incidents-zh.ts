@@ -229,6 +229,7 @@ export const incidentsZh = {
   },
   fromCondition: "这起事件来自你定的告警条件「{name}」：过了线就开立，不看和平时比。",
   fromDeletedCondition: "这起事件来自一条已经删除的告警条件。",
+  fromHiddenCondition: "这起事件来自一条自定的告警条件：过了线就开立，不看和平时比。条件的名字与阈值要有通知设置的权限才看得到。",
   watching: "盯的是：{what}（服务 {service}）",
   watchingCallHidden: "调用别人出的错",
   watchingUnknownError: "一种错误（指纹 {fingerprint}），库里已没有它的记录",

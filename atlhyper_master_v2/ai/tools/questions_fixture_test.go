@@ -26,6 +26,8 @@ type questionFixture struct {
 	snapshot       *cluster.ClusterSnapshot
 	// conditionTarget 事件详情里条件盯的对象
 	conditionTarget *model.ConditionTargetView
+	// incidentDetail 事件详情另给的证据与时间线（按编号对上时用它）
+	incidentDetail *aiops.IncidentDetail
 }
 
 func f64(v float64) *float64 { return &v }
@@ -184,6 +186,9 @@ func (p fixturePages) GetAIOpsIncidents(_ context.Context, opts aiops.IncidentQu
 	return out, len(out), nil
 }
 func (p fixturePages) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	if d := p.f.incidentDetail; d != nil && d.ID == id {
+		return d, nil
+	}
 	for _, inc := range p.f.incidents {
 		if inc.ID == id {
 			return &aiops.IncidentDetail{Incident: *inc}, nil

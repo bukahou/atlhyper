@@ -86,8 +86,8 @@ export default function IncidentDetailPage() {
       {x.source === "condition" && (
         <div className="owner-bar c12">
           <Icon name="bell" />
-          <span className="grow">{x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}</span>
-          <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>
+          <span className="grow">{x.conditionHidden ? s.fromHiddenCondition : x.conditionName ? fill(s.fromCondition, { name: x.conditionName }) : s.fromDeletedCondition}</span>
+          {!x.conditionHidden && <Btn small href={paths.notify("cond")}>{s.viewConditions}</Btn>}
         </div>
       )}
       {x.conditionTarget?.kind === "error_group" && (

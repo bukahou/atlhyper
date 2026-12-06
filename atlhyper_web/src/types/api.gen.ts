@@ -3996,7 +3996,10 @@ export interface components {
              */
             source: "detected" | "condition" | "detector";
             conditionId: string;
+            /** @description 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串） */
             conditionName: string;
+            /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除） */
+            conditionHidden?: boolean;
             /** @description source = detector 时：开立它的那项自带检测与域名；其余为 null */
             detector: components["schemas"]["IncidentDetector"] | null;
             /**
@@ -4124,7 +4127,10 @@ export interface components {
             /** @enum {string} */
             source: "detected" | "condition" | "detector";
             conditionId: string;
+            /** @description 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串） */
             conditionName: string;
+            /** @description 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给 */
+            conditionHidden?: boolean;
             detector: components["schemas"]["IncidentDetector"] | null;
             /** @enum {string} */
             postmortemStatus: "" | "none" | "draft" | "confirmed" | "skipped";
@@ -4167,6 +4173,7 @@ export interface components {
             signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "other";
             reason: string;
             affectedMembers: number;
+            /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
             detail: string;
             firstSeen: string;
             lastSeen: string;
@@ -4283,8 +4290,10 @@ export interface components {
             actor?: string;
             target?: string;
             note?: string;
-            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector */
+            /** @description condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden */
             condition?: string;
+            /** @description condition_matched：看的人没有 notify.manage，条件名不给 */
+            conditionHidden?: boolean;
             /** @description condition_matched：自带检测并进来时是哪一项、哪个域名 */
             detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */

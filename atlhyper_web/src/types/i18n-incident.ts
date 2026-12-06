@@ -99,6 +99,8 @@ export interface IncidentDetailTranslations {
   timelineUnknownKind: string;
   /** condition_matched：{condition} = 条件名 */
   timelineConditionMatched: string;
+  /** condition_matched：看的人没有通知设置权限，条件名不给 */
+  timelineConditionMatchedHidden: string;
   timelineDetectorMatched: string;
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;

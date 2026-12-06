@@ -93,3 +93,61 @@ func TestIncidentForViewer(t *testing.T) {
 		t.Errorf("详情：%+v（原对象 %+v）", got.Owner, d.Owner)
 	}
 }
+
+func TestIncidentWithoutConditionSpecifics(t *testing.T) {
+	src := &Incident{ID: "inc-1", Source: "condition", ConditionID: "cond-1", ConditionName: "示例条件"}
+	got := src.WithoutConditionSpecifics()
+	if got.ConditionName != "" || !got.ConditionHidden || got.ConditionID != "cond-1" {
+		t.Errorf("条件开的事件：名字清空、标上隐去、编号照旧，得到 %+v", got)
+	}
+	if src.ConditionName != "示例条件" || src.ConditionHidden {
+		t.Error("不应改原对象")
+	}
+	if d := (&Incident{ID: "inc-2", Source: "detected"}).WithoutConditionSpecifics(); d.ConditionHidden {
+		t.Error("不是条件开的事件不标隐去")
+	}
+}
+
+func TestIncidentDetailWithoutConditionSpecifics(t *testing.T) {
+	src := &IncidentDetail{
+		Incident: Incident{ID: "inc-1", Source: "condition", ConditionID: "cond-1", ConditionName: "示例条件"},
+		Evidence: []IncidentEvidence{
+			{Signal: SignalAlertCondition, Reason: "error_group.count_15m", Detail: "告警条件「示例条件」：4 次 > 3 次"},
+			{Signal: SignalContainerCrash, Reason: "OOMKilled", Detail: "容器 app: OOMKilled"},
+		},
+		TimelineView: []IncidentTimelineItem{
+			{Kind: TimelineItemConditionMatched, Condition: "另一条条件", Severity: "high"},
+			{Kind: TimelineItemConditionMatched, Detector: &IncidentDetector{Key: "probe_unreachable", Target: "shop.example.com"}},
+			{Kind: TimelineItemAnomaly, Count: 3},
+		},
+		Timeline: []*IncidentTimeline{
+			{EventType: TimelineAnomalyDetected, Detail: "告警条件「示例条件」：4 次 > 3 次"},
+			{EventType: TimelineConditionMatched, Detail: `{"conditionId":"cond-2","condition":"另一条条件","severity":"high"}`},
+			{EventType: TimelineStateChange, Detail: "状态变更: healthy → warning"},
+		},
+	}
+	got := src.WithoutConditionSpecifics()
+	if got.ConditionName != "" || !got.ConditionHidden {
+		t.Errorf("页头的条件名要隐去：%+v", got.Incident)
+	}
+	if got.Evidence[0].Detail != "" || got.Evidence[0].Reason != "error_group.count_15m" || got.Evidence[1].Detail != "容器 app: OOMKilled" {
+		t.Errorf("只清告警条件那一行的原文（指标种类照旧）：%+v", got.Evidence)
+	}
+	if v := got.TimelineView; v[0].Condition != "" || !v[0].ConditionHidden || v[1].Detector == nil || v[1].ConditionHidden {
+		t.Errorf("并入的条件名隐去、自带检测照旧：%+v", v)
+	}
+	if got.Timeline[0].Detail != "" || got.Timeline[2].Detail == "" {
+		t.Errorf("条件开的事件，发现异常那几条的原文清空、别的照旧：%q %q", got.Timeline[0].Detail, got.Timeline[2].Detail)
+	}
+	if d := got.Timeline[1].Detail; d != `{"conditionId":"cond-2","condition":"","severity":"high"}` {
+		t.Errorf("并入那一条的 JSON 去掉条件名：%s", d)
+	}
+	if src.Evidence[0].Detail == "" || src.Timeline[0].Detail == "" || src.TimelineView[0].Condition == "" || src.ConditionName == "" {
+		t.Error("不应改原对象")
+	}
+	detected := (&IncidentDetail{Incident: Incident{Source: "detected"},
+		Timeline: []*IncidentTimeline{{EventType: TimelineAnomalyDetected, Detail: "容器 app: OOMKilled"}}}).WithoutConditionSpecifics()
+	if detected.Timeline[0].Detail != "容器 app: OOMKilled" {
+		t.Error("系统自己发现的事件，发现异常的原文照旧（那是检测写的，不是条件）")
+	}
+}

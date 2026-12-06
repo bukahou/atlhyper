@@ -127,6 +127,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   },
   timelineUnknownKind: "その他の変化",
   timelineConditionMatched: "アラート条件「{condition}」が該当し、このインシデントに合流",
+  timelineConditionMatchedHidden: "設定済みのアラート条件が該当し、このインシデントに合流",
   timelineDetectorMatched: "組み込みの検出「{name}」（{host}）が該当し、このインシデントに合流",
   timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",
   timelineSeverityRaisedTo: "深刻度が {severity} に上昇",

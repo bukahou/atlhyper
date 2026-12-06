@@ -228,6 +228,7 @@ export const incidentsJa: typeof incidentsZh = {
   },
   fromCondition: "このインシデントは設定したアラート条件「{name}」から起票されました。普段との比較ではなく、しきい値を超えたことで起票しています。",
   fromDeletedCondition: "このインシデントは削除済みのアラート条件から起票されました。",
+  fromHiddenCondition: "このインシデントは設定済みのアラート条件から起票されました。しきい値を超えたことで起票しています。条件名としきい値は通知設定の権限がある場合のみ表示されます。",
   watching: "監視対象：{what}（サービス {service}）",
   watchingCallHidden: "外部呼び出しのエラー",
   watchingUnknownError: "エラー（フィンガープリント {fingerprint}）。記録はもう残っていません",

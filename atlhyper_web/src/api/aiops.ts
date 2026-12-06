@@ -164,6 +164,8 @@ export interface Incident extends IncidentListGrouping {
   source?: "detected" | "condition" | "detector";
   conditionId?: string;
   conditionName?: string;
+  /** 条件开的事件，看的人没有通知设置权限：名字与阈值不给（conditionName 为空，不是条件已删除） */
+  conditionHidden?: boolean;
   /** source = detector 时：哪一项、哪个域名；其余为 null */
   detector?: IncidentDetector | null;
   /** 复盘状态：none / draft / confirmed / skipped；还在进行为空串。旧版主控不给 */

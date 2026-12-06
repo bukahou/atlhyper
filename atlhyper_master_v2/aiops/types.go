@@ -525,6 +525,8 @@ type Incident struct {
 	Detector    *IncidentDetector `json:"detector"`
 	// ConditionName 条件的名字（查询层补；条件已删除为空串）
 	ConditionName string `json:"conditionName"`
+	// ConditionHidden 条件开的事件，看的人没有通知设置的权限：名字与阈值不给（ConditionName 为空串，不是条件已删除）
+	ConditionHidden bool `json:"conditionHidden"`
 	// PostmortemStatus 复盘状态（查询层补）：none / draft / confirmed / skipped；事件还在进行为空串
 	PostmortemStatus string `json:"postmortemStatus"`
 
@@ -811,6 +813,8 @@ type IncidentTimelineItem struct {
 	Note     string     `json:"note,omitempty"`     // handed_off：留言
 	// Condition condition_matched：哪条告警条件命中、并进了这起事件（严重度在 Severity）
 	Condition string `json:"condition,omitempty"`
+	// ConditionHidden condition_matched：看的人没有通知设置的权限，条件名不给（Condition 为空串）
+	ConditionHidden bool `json:"conditionHidden,omitempty"`
 	// Detector condition_matched：自带检测并进来时是哪一项、哪个域名（用户条件为 nil）
 	Detector *IncidentDetector `json:"detector,omitempty"`
 	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）

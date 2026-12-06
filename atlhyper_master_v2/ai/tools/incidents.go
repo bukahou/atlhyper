@@ -54,7 +54,7 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 	return toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
-			"开始与关闭时间、来源（系统发现 / 告警条件，条件开的带条件名）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复）、" +
+			"开始与关闭时间、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" +
 			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准；要看一起的证据、时间线与方案用 get_incident。",
 		Permission:  toolkit.PermAIOpsRead,
@@ -107,8 +107,12 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		list = list[:limit]
 	}
 	conclusions := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
+	conditions := conditionSpecificsAllowed(ctx)
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
+		if !conditions {
+			inc = inc.WithoutConditionSpecifics()
+		}
 		item := incidentRow(inc)
 		if conclusions {
 			item["conclusion"] = conclusionOf(ctx, d, inc.ID)
@@ -130,7 +134,7 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	return map[string]any{
 		"id": inc.ID, "subject": aiops.DescribeEntity(inc.Subject), "subjectType": inc.SubjectType,
 		"severity": inc.Severity, "peakRisk": riskPct(inc.PeakRisk), "phase": phaseOf(inc.State), "state": inc.State,
-		"startedAt": inc.StartedAt, "resolvedAt": inc.ResolvedAt, "source": inc.Source, "conditionName": inc.ConditionName,
+		"startedAt": inc.StartedAt, "resolvedAt": inc.ResolvedAt, "source": inc.Source, "conditionName": inc.ConditionName, "conditionHidden": inc.ConditionHidden,
 		"ownerStatus": inc.OwnerStatus, "planRecovery": inc.PlanRecovery, "recurrence": inc.Recurrence,
 		"rootIncidentId": inc.RootIncidentID, "postmortemStatus": inc.PostmortemStatus,
 	}
@@ -184,7 +188,15 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 	})
 }
 
+// conditionSpecificsAllowed 调用人能不能看自定告警条件的名字与阈值（与事件接口同一个权限：aiops.ConditionSpecificsPermission）
+func conditionSpecificsAllowed(ctx context.Context) bool {
+	return toolkit.FieldAllowed(ctx, toolkit.Access{Permission: aiops.ConditionSpecificsPermission, Sensitivity: toolkit.S0Shape})
+}
+
 func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentDetail) map[string]any {
+	if !conditionSpecificsAllowed(ctx) {
+		detail = detail.WithoutConditionSpecifics()
+	}
 	out := incidentRow(&detail.Incident)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
 	out["conditionTarget"] = d.Incidents.GetIncidentConditionTarget(ctx, &detail.Incident).ForReader(content)

@@ -8726,6 +8726,10 @@ components:
           type: string
         conditionName:
           type: string
+          description: 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串）
+        conditionHidden:
+          type: boolean
+          description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给（conditionName 为空串，不是条件已删除）
         detector:
           nullable: true
           description: source = detector 时：开立它的那项自带检测与域名；其余为 null
@@ -8957,6 +8961,10 @@ components:
           type: string
         conditionName:
           type: string
+          description: 条件的名字（条件已删除、或看的人没有 notify.manage 时为空串）
+        conditionHidden:
+          type: boolean
+          description: 条件开的事件，看的人没有 notify.manage：条件的名字与阈值不给
         detector:
           nullable: true
           allOf:
@@ -9059,6 +9067,7 @@ components:
           type: integer
         detail:
           type: string
+          description: 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值）
         firstSeen:
           type: string
         lastSeen:
@@ -9291,7 +9300,10 @@ components:
           type: string
         condition:
           type: string
-          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector
+          description: condition_matched：命中并并入这起事件的告警条件名（严重度在 severity）；自带检测并入时为空，见 detector；看的人没有 notify.manage 时为空，见 conditionHidden
+        conditionHidden:
+          type: boolean
+          description: condition_matched：看的人没有 notify.manage，条件名不给
         detector:
           description: condition_matched：自带检测并进来时是哪一项、哪个域名
           allOf:

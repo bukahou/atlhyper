@@ -127,6 +127,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   },
   timelineUnknownKind: "其他变化",
   timelineConditionMatched: "告警条件「{condition}」命中，并入这起事件",
+  timelineConditionMatchedHidden: "一条自定的告警条件命中，并入这起事件",
   timelineDetectorMatched: "自带检测「{name}」（{host}）命中，并入这起事件",
   timelineRecoverySubjectDeleted: "对象已删除，进入恢复观察",
   timelineSeverityRaisedTo: "严重度升到 {severity}",
