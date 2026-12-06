@@ -101,11 +101,18 @@ type routeSpec struct {
 	auditAction, auditResource string
 }
 
+// Sessions 网页登录的会话（auth/session.Manager 满足）：每个请求核对访问令牌；登录建会话，刷新、退出
+type Sessions interface {
+	middleware.AccessVerifier
+	handler.SessionAPI
+}
+
 // Router 路由管理器
 type Router struct {
 	specs          []routeSpec
 	mux            *http.ServeMux
 	service        service.Service
+	sessions       Sessions
 	database       *database.DB
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
@@ -177,10 +184,11 @@ func (r *Router) SetIncidentFlow(f incidentflow.Owners) { r.incidentFlow = f }
 func (r *Router) SetPodMetrics(p podmetrics.PodMetrics) { r.podMetrics = p }
 
 // NewRouter 创建路由管理器
-func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client) *Router {
+func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger aiopsHandler.AnalyzeTrigger, ghClient github.Client, sessions Sessions) *Router {
 	return &Router{
 		mux:            http.NewServeMux(),
 		service:        svc,
+		sessions:       sessions,
 		database:       db,
 		aiService:      aiSvc,
 		analyzeTrigger: trigger,
@@ -189,12 +197,12 @@ func NewRouter(svc service.Service, db *database.DB, aiSvc ai.AIService, trigger
 }
 
 // Handler 返回包装了中间件的 Handler
-// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（解析主体）-> mux（各路由自带权限检查）
+// 顺序: Logging -> CORS -> LimitBody（请求体上限）-> Authenticate（核对访问令牌、解析主体）-> mux（各路由自带权限检查）
 func (r *Router) Handler() http.Handler {
 	r.registerRoutes()
 	limitBody := middleware.LimitBody(maxRequestBodyBytes())
 	rateLimit := middleware.RateLimitByClientIP(positiveOr(config.GlobalConfig.Server.RateLimitPerMinute, 3000), config.GlobalConfig.Server.ClientIPHeader)
-	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.service)(r.mux)))))
+	return middleware.Logging(middleware.CORS(limitBody(rateLimit(middleware.Authenticate(r.sessions)(r.mux)))))
 }
 
 func positiveOr(v, def int) int {
@@ -264,7 +272,8 @@ func (r *Router) registerRoutes() {
 	}
 
 	// 创建 Handlers — 管理 (package admin)
-	userH := adminHandler.NewUserHandler(r.service, r.service)
+	userH := adminHandler.NewUserHandler(r.service, r.service, r.sessions)
+	sessionH := handler.NewSessionHandler(r.sessions)
 	commandH := adminHandler.NewCommandHandler(r.service)
 	notifyH := adminHandler.NewNotifyHandler(r.service, r.service)
 	if r.notifyTester != nil {
@@ -284,6 +293,9 @@ func (r *Router) registerRoutes() {
 	r.open(mGet, "/api/v2/auth/me", authMeH.Get)
 	r.open(mGet, "/api/v2/auth/permissions", handler.GetPermissionTable)
 	r.openAudited(mPost, "/api/v2/user/login", "login", "user", loginLimited(userH.Login)) // 记录成功 / 失败的登录尝试
+	// 登录的续期与退出：凭 Cookie 里的刷新令牌（路径只限这两个）。续期只在认出刷新令牌被重复使用时记审计
+	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", loginLimited(sessionH.Refresh))
+	r.openAudited(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
 
 	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）
 	r.open(mGet, "/api/v2/auth/providers", r.oidc.Providers)
@@ -617,6 +629,12 @@ func (r *Router) open(method, path string, h http.HandlerFunc) {
 // openAudited 注册无需主体、需要审计的路由（登录、第三方回跳）
 func (r *Router) openAudited(method, path, action, resource string, h http.HandlerFunc) {
 	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource}, r.audit(action, resource)(h))
+}
+
+// openAuditedOnDemand 注册无需主体、只在处理函数要求时才记审计的路由（见 middleware.KeepAuditRecord）
+func (r *Router) openAuditedOnDemand(method, path, action, resource string, h http.HandlerFunc) {
+	r.handle(routeSpec{method: method, path: path, audited: true, auditAction: action, auditResource: resource},
+		middleware.AuditWithClientIP(r.database.Audit, middleware.AuditConfig{Action: action, Resource: resource, OnDemand: true}, config.GlobalConfig.Server.ClientIPHeader)(h))
 }
 
 // route 注册需要权限的路由

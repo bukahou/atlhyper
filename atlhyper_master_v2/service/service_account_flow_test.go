@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/apitoken"
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -33,7 +34,8 @@ func TestServiceAccountFlow(t *testing.T) {
 		UserRepo: db.User, IdentityRepo: db.UserIdentity,
 		ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.UserIdentity), nil, nil,
+	sessions := session.NewSessionManager(session.Config{Secret: "service-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.UserIdentity, sessions), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 	authenticator := apitoken.NewAuthenticator(svc, svc, time.Now)
 

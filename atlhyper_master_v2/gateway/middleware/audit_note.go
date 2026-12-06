@@ -14,6 +14,7 @@ type auditNote struct {
 	outcome   *bool            // 结果不能从状态码看出时（外部身份回调一律 302），由处理函数说
 	target    *auditTargetNote // 对象在请求体里时，由处理函数交过来
 	clusterID string           // 改的是哪个集群的设置（变更时间线按集群列设置的修改）
+	keep      bool             // 按需审计的路由：处理函数说要记才记（见 KeepAuditRecord）
 }
 
 type auditTargetNote struct {
@@ -93,4 +94,20 @@ func RecordAuditTarget(ctx context.Context, namespace, name string) {
 		note.target = &auditTargetNote{namespace: namespace, name: name}
 		note.mu.Unlock()
 	}
+}
+
+// KeepAuditRecord 按需审计的路由（AuditConfig.OnDemand）这一次要记一条。
+// 如刷新登录：每次续期不记，认出刷新令牌被重复使用时才记。没经过审计中间件时什么也不做
+func KeepAuditRecord(ctx context.Context) {
+	if note, ok := ctx.Value(auditNoteKey{}).(*auditNote); ok {
+		note.mu.Lock()
+		note.keep = true
+		note.mu.Unlock()
+	}
+}
+
+func (n *auditNote) kept() bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.keep
 }

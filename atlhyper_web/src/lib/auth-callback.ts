@@ -1,7 +1,7 @@
 /**
  * 外部身份登录回调：解析 URL 片段
  *
- * 后端回调成功后 302 到 /auth/callback#token=<jwt>&next=<应用内路径>，
+ * 后端回调成功后 302 到 /auth/callback#ok=1&next=<应用内路径>（登录已建在 HttpOnly Cookie 里，地址里⛔ 不带令牌），
  * 失败时 /auth/callback#error=<原因码>。片段不发往服务器、不进访问日志。
  */
 
@@ -13,13 +13,12 @@ const AUTH_CALLBACK_REASONS = [
 type AuthCallbackReason = (typeof AUTH_CALLBACK_REASONS)[number];
 
 export type AuthCallbackResult =
-  | { kind: "success"; token: string; next: string }
+  | { kind: "success"; next: string }
   | { kind: "error"; reason: AuthCallbackReason };
 
 export function parseAuthCallbackFragment(hash: string): AuthCallbackResult {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
-  const token = params.get("token");
-  if (token) return { kind: "success", token, next: safeReturnPath(params.get("next")) };
+  if (params.get("ok") === "1") return { kind: "success", next: safeReturnPath(params.get("next")) };
 
   const reason = params.get("error") ?? "";
   return {

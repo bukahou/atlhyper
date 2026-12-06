@@ -1,6 +1,10 @@
 package handler
 
-import "net/http"
+import (
+	"net/http"
+
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+)
 
 // ViewErrorCode 新接口出错时的原因（与规格里的 ViewErrorCode 枚举一致）；前端只按它显示原因
 type ViewErrorCode string
@@ -37,6 +41,9 @@ const (
 	CodeAccountLocked  ViewErrorCode = "account_locked"
 	// CodeAnalysisNotConfigured 深度分析还没有分配模型（改档位要先分配）
 	CodeAnalysisNotConfigured ViewErrorCode = "analysis_not_configured"
+	// CodeLoginRequired 没登录；CodeSessionExpired 登录已失效（过期、退出、作废、停用）：认证中间件与刷新接口用，取值定义在中间件
+	CodeLoginRequired  ViewErrorCode = middleware.CodeLoginRequired
+	CodeSessionExpired ViewErrorCode = middleware.CodeSessionExpired
 )
 
 // ViewError 出错响应：{"error": "…", "code": "…"}

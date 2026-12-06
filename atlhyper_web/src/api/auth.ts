@@ -6,17 +6,14 @@
 
 import type { components } from "@/types/api.gen";
 import { post, get } from "./request";
-import type { LoginRequest, LoginResponse } from "@/types/auth";
+import type { LoginRequest } from "@/types/auth";
 
 // ============================================================
 // Master V2 响应类型
 // ============================================================
 
-// 登录响应
-interface LoginApiResponse {
-  message: string;
-  data: LoginResponse;
-}
+// 登录响应：访问令牌在响应体，刷新令牌在 HttpOnly Cookie 里（见 api/session）
+type LoginApiResponse = components["schemas"]["SessionResponse"];
 
 // 当前主体响应
 type AuthMeApiResponse = components["schemas"]["AuthMeResponse"];

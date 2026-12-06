@@ -230,9 +230,12 @@ export function UserPop({ anchor, onClose }: PopProps) {
             type="button"
             className="pl"
             onClick={() => {
-              logout();
-              toast(s.loggedOut);
               onClose();
+              // 服务端作废这次登录之后才算退出；作废不了时登录仍有效，照实说
+              logout().then(
+                () => toast(s.loggedOut),
+                () => toast.error(s.logoutFailed),
+              );
             }}
           >
             {s.logout}

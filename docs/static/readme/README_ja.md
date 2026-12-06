@@ -229,6 +229,9 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | はい | - | 管理者ユーザー名 |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者パスワード |
 | `MASTER_JWT_SECRET` | はい | - | JWT 署名キー |
+| `MASTER_SESSION_ACCESS_TTL` | いいえ | `15m` | Web のアクセストークンの有効期間。画面がリフレッシュトークン（`HttpOnly` Cookie）でバックグラウンド更新するため、使い続けている間はログアウトされません（1 分〜1 時間） |
+| `MASTER_SESSION_IDLE_TIMEOUT` | いいえ | `168h` | この期間使われなかったログインは期限切れ（10 分以上、`MASTER_SESSION_MAX_LIFETIME` 以下） |
+| `MASTER_SESSION_MAX_LIFETIME` | いいえ | `720h` | どれだけ使っていても、この期間を過ぎたら再ログインが必要（最長 1 年）。ログアウトやアカウント停止でログインは即座に無効になります |
 | `MASTER_GATEWAY_PORT` | いいえ | `8080` | Web/API ポート |
 | `MASTER_AGENTSDK_PORT` | いいえ | `8081` | Agent データポート |
 | `MASTER_MCP_PORT` | いいえ | `0` | 外部の AI クライアント向け MCP エンドポイントのポート（`/mcp`、Streamable HTTP、読み取り専用ツール）。`0` で無効。すべてのリクエストにサービスアカウントのアクセストークンが必要（管理 → サービスアカウントで発行） |

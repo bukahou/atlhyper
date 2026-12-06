@@ -5,7 +5,8 @@
  * SSE 流式对话使用原生 fetch + ReadableStream (Axios 不支持 SSE)
  */
 
-import { del, get, post, authErrorManager } from "./request";
+import { del, get, post } from "./request";
+import { session, SESSION_EXPIRED_CODE } from "./session";
 import { env } from "@/config/env";
 import { Conversation, Message, StreamSegment, ChatStats } from "@/types/ai-chat";
 import { readChatStream, type ChatStreamFailure } from "@/lib/chat-sse";
@@ -83,23 +84,26 @@ export function streamChat(
   onError: (failure: ChatStreamFailure) => void,
   signal?: AbortSignal,
 ) {
-  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  // 设备的时区：后端只附在这一次发给模型的消息里，回答里的时间按它写
+  const body = JSON.stringify({ ...params, timeZone: deviceTimeZone() });
+  const open = (token: string | null) =>
+    fetch(`${env.apiUrl}/api/v2/ai/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body,
+      signal,
+    });
 
-  fetch(`${env.apiUrl}/api/v2/ai/chat`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    // 设备的时区：后端只附在这一次发给模型的消息里，回答里的时间按它写
-    body: JSON.stringify({ ...params, timeZone: deviceTimeZone() }),
-    signal,
-  })
-    .then(async (response) => {
+  session
+    .ensure()
+    .then(async (token) => {
+      let response = await open(token);
+      if (response.status === 401 && (await response.clone().json().catch(() => null))?.code === SESSION_EXPIRED_CODE) {
+        // 令牌刚好失效：换一次再发（只重发一次；流还没开始，重发不会重复提问）
+        const renewed = await session.renew().catch(() => null);
+        if (renewed) response = await open(renewed);
+      }
       if (!response.ok) {
-        if (response.status === 401) {
-          authErrorManager.emit({ type: "unauthorized", message: "登录已过期，请重新登录" });
-        }
         onError({ kind: "http", status: response.status });
         return;
       }

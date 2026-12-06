@@ -58,15 +58,20 @@ func (d *userDialect) UpdateLastLogin(id int64, ip string) (string, []any) {
 }
 
 func (d *userDialect) ScanRow(rows *sql.Rows) (*database.User, error) {
+	return scanUser(rows)
+}
+
+// scanUser 按 userColumns 的顺序扫描一个用户；before 是排在用户列之前的其它列（联表查询用）
+func scanUser(row interface{ Scan(...any) error }, before ...any) (*database.User, error) {
 	user := &database.User{}
 	var createdAt, updatedAt string
 	var displayName, email sql.NullString
 	var lastLoginAt, lastLoginIP sql.NullString
-	err := rows.Scan(
+	dest := append(before,
 		&user.ID, &user.Username, &user.PasswordHash, &displayName, &email,
 		&user.Role, &user.Status, &user.Kind, &createdAt, &updatedAt, &lastLoginAt, &lastLoginIP,
 	)
-	if err != nil {
+	if err := row.Scan(dest...); err != nil {
 		return nil, err
 	}
 	user.DisplayName = displayName.String

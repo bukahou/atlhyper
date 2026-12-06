@@ -1,11 +1,16 @@
 import { create } from "zustand";
-import type { UserInfo, LoginResponse, Permission } from "@/types/auth";
+import type { UserInfo, Permission } from "@/types/auth";
 import { getMe } from "@/api/auth";
+import { connectSession, logoutSession, session } from "@/api/session";
+import type { SessionData } from "@/lib/session-token";
 
+/**
+ * 登录态：本地只记「是谁」（显示用，可以放 localStorage）；
+ * 访问令牌只在内存里（api/session），刷新令牌在 HttpOnly Cookie 里 —— ⛔ 两者都不进 localStorage。
+ * 页面刚打开时本地记着用户，第一个请求会先用 Cookie 换一张访问令牌；换不到就回到访客。
+ */
 interface AuthStore {
-  token: string | null;
   user: UserInfo | null;
-  clusterIds: string[];
   isAuthenticated: boolean;
   // 权限只来自 /api/v2/auth/me（后端唯一权限源）；加载前一律视为无权限
   permissions: Permission[];
@@ -14,100 +19,106 @@ interface AuthStore {
   pendingAction: (() => void) | null;
 
   // Actions
-  setLoginData: (data: LoginResponse) => void;
-  setToken: (token: string) => void;
+  /** 登录成功（密码登录的响应、外部登录回来后换到的令牌） */
+  setSession: (data: SessionData) => void;
   setUser: (user: UserInfo) => void;
-  setClusterIds: (clusterIds: string[]) => void;
-  logout: () => void;
+  /** 退出登录：服务端作废这次登录后才清本地；作废不了时抛错、登录态不变 */
+  logout: () => Promise<void>;
+  /** 登录已失效（换不到新令牌）：只清本地 */
+  expire: () => void;
+  /** 外部登录回来：登录已建在 Cookie 里，换一张访问令牌并取权限；换不到为 false */
+  completeExternalLogin: () => Promise<boolean>;
   refreshMe: () => Promise<void>;
   openLoginDialog: (pendingAction?: () => void) => void;
   closeLoginDialog: () => void;
   executePendingAction: () => void;
 }
 
-// 从 localStorage 初始化状态
-const getInitialState = () => {
-  if (typeof window === "undefined") {
-    return { token: null, user: null, clusterIds: [], isAuthenticated: false };
+const USER_KEY = "user";
+
+const readStoredUser = (): UserInfo | null => {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw && raw !== "undefined" && raw !== "null" ? (JSON.parse(raw) as UserInfo) : null;
+  } catch {
+    return null;
   }
-
-  const token = localStorage.getItem("token");
-  const userStr = localStorage.getItem("user");
-  const clusterIdsStr = localStorage.getItem("clusterIds");
-
-  const parseJSON = <T>(str: string | null, fallback: T): T => {
-    if (!str || str === "undefined" || str === "null") return fallback;
-    try { return JSON.parse(str); } catch { return fallback; }
-  };
-
-  return {
-    token,
-    user: parseJSON(userStr, null),
-    clusterIds: parseJSON(clusterIdsStr, []),
-    isAuthenticated: !!token,
-  };
 };
 
+const storeUser = (user: UserInfo | null) => {
+  try {
+    if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+    else localStorage.removeItem(USER_KEY);
+  } catch {
+    // 存不了（隐私模式等）只影响刷新页面后要不要先去换令牌
+  }
+};
+
+const initialUser = readStoredUser();
+
+export class LogoutFailedError extends Error {
+  constructor() {
+    super("logout failed");
+    this.name = "LogoutFailedError";
+  }
+}
+
 export const useAuthStore = create<AuthStore>((set, get) => ({
-  ...getInitialState(),
+  user: initialUser,
+  isAuthenticated: initialUser !== null,
   permissions: [],
   meLoaded: false,
   isLoginDialogOpen: false,
   pendingAction: null,
 
-  setLoginData: (data: LoginResponse) => {
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-    localStorage.setItem("clusterIds", JSON.stringify(data.cluster_ids || []));
-    set({
-      token: data.token,
-      user: data.user,
-      clusterIds: data.cluster_ids || [],
-      isAuthenticated: true,
-    });
+  setSession: (data: SessionData) => {
+    session.set(data.accessToken, data.expiresIn);
+    storeUser(data.user);
+    set({ user: data.user, isAuthenticated: true });
     void get().refreshMe();
   },
 
-  setToken: (token: string) => {
-    localStorage.setItem("token", token);
-    set({ token, isAuthenticated: true });
-  },
-
   setUser: (user: UserInfo) => {
-    localStorage.setItem("user", JSON.stringify(user));
+    storeUser(user);
     set({ user });
   },
 
-  setClusterIds: (clusterIds: string[]) => {
-    localStorage.setItem("clusterIds", JSON.stringify(clusterIds));
-    set({ clusterIds });
+  logout: async () => {
+    if (!(await logoutSession())) throw new LogoutFailedError();
+    get().expire();
   },
 
-  logout: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("clusterIds");
-    set({ token: null, user: null, clusterIds: [], isAuthenticated: false });
+  expire: () => {
+    session.clear();
+    storeUser(null);
+    set({ user: null, isAuthenticated: false });
     void get().refreshMe(); // 回到访客权限
+  },
+
+  completeExternalLogin: async () => {
+    const token = await session.renew().catch(() => null);
+    if (!token) return false;
+    await get().refreshMe();
+    return true;
   },
 
   refreshMe: async () => {
     try {
       const res = await getMe();
       const me = res.data.data;
-      if (!me.user && get().token) {
-        // 本地有 token 但后端不认（过期 / 禁用 / 已删除）→ 清掉本地登录态
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-        localStorage.removeItem("clusterIds");
-        set({ token: null, user: null, clusterIds: [], isAuthenticated: false });
+      if (!me.user && get().user) {
+        // 本地记着登录、后端不认（如在别处被停用）→ 清掉本地登录态
+        session.clear();
+        storeUser(null);
+        set({ user: null, isAuthenticated: false });
       } else if (me.user) {
-        localStorage.setItem("user", JSON.stringify(me.user));
-        set({ user: me.user });
+        storeUser(me.user);
+        set({ user: me.user, isAuthenticated: true });
       }
       set({ permissions: me.permissions ?? [], meLoaded: true });
     } catch {
-      // 拿不到权限时保持「无权限」：失败即关
+      // 拿不到权限时保持「无权限」：失败即关（登录态不动）
       set({ permissions: [], meLoaded: true });
     }
   },
@@ -128,3 +139,13 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 }));
+
+// 续期换到新令牌时更新显示的用户；换不到时回到访客
+connectSession({
+  isLoggedIn: () => useAuthStore.getState().user !== null,
+  onRenewed: (data) => {
+    storeUser(data.user);
+    useAuthStore.setState({ user: data.user, isAuthenticated: true });
+  },
+  onExpired: () => useAuthStore.getState().expire(),
+});

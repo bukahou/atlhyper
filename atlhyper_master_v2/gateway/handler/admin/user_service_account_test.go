@@ -8,7 +8,9 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
@@ -32,7 +34,8 @@ func userHandlerOnRealDB(t *testing.T) (*UserHandler, *database.DB, int64) {
 	q := query.NewQueryService(query.QueryServiceDeps{
 		UserRepo: db.User, IdentityRepo: db.UserIdentity, ServiceAccountRepo: db.ServiceAccount, APITokenRepo: db.APIToken,
 	})
-	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.UserIdentity), nil, nil,
+	sessions := session.NewSessionManager(session.Config{Secret: "admin-test-secret-placeholder", AccessTTL: 15 * time.Minute, IdleTimeout: 7 * 24 * time.Hour, MaxLifetime: 30 * 24 * time.Hour}, db.AuthSessions)
+	svc := service.NewService(q, nil, nil, nil, nil, operations.NewUserService(db.User, db.UserIdentity, sessions), nil, nil,
 		operations.NewServiceAccountService(db.ServiceAccount, db.APIToken))
 
 	ctx := context.Background()
@@ -44,7 +47,7 @@ func userHandlerOnRealDB(t *testing.T) (*UserHandler, *database.DB, int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return NewUserHandler(svc, svc), db, accountID
+	return NewUserHandler(svc, svc, sessions), db, accountID
 }
 
 func httptestGet(h http.HandlerFunc) *httptest.ResponseRecorder {

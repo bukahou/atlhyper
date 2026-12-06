@@ -69,10 +69,17 @@ type TimeoutConfig struct {
 	CommandPoll time.Duration `env:"MASTER_TIMEOUT_COMMAND_POLL" envDefault:"60s"` // 长轮询超时
 }
 
-// JWTConfig JWT 配置
+// JWTConfig 访问令牌（JWT）的签名密钥；也用作 API Key 等的加密密钥
 type JWTConfig struct {
-	SecretKey   string        `env:"MASTER_JWT_SECRET,required,notEmpty"`      // JWT 密钥（凭证：无默认值）
-	TokenExpiry time.Duration `env:"MASTER_JWT_TOKEN_EXPIRY" envDefault:"24h"` // Token 有效期
+	SecretKey string `env:"MASTER_JWT_SECRET,required,notEmpty"` // JWT 密钥（凭证：无默认值）
+}
+
+// SessionConfig 网页登录的会话：短期的访问令牌 + 可轮换的刷新令牌（会话记在库里，见 auth/session）。
+// 一直在用就一直续；闲置满 IdleTimeout 过期；满 MaxLifetime 必须重新登录。取值范围见 loader.go 的 validate
+type SessionConfig struct {
+	AccessTTL   time.Duration `env:"MASTER_SESSION_ACCESS_TTL" envDefault:"15m"`    // 访问令牌有效期
+	IdleTimeout time.Duration `env:"MASTER_SESSION_IDLE_TIMEOUT" envDefault:"168h"` // 闲置多久过期（7 天）
+	MaxLifetime time.Duration `env:"MASTER_SESSION_MAX_LIFETIME" envDefault:"720h"` // 最长多久必须重新登录（30 天）
 }
 
 // MCPConfig MCP 入口（给外部 AI 客户端调用只读工具；每个请求都要带访问令牌）
@@ -170,6 +177,7 @@ type AppConfig struct {
 	EventAlert EventAlertConfig
 	Timeout    TimeoutConfig
 	JWT        JWTConfig
+	Session    SessionConfig
 	MCP        MCPConfig
 	Telemetry  TelemetryConfig
 	Admin      AdminConfig

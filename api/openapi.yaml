@@ -2804,6 +2804,78 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AuthProvidersResponse'
+  /api/v2/auth/session/refresh:
+    post:
+      operationId: refreshSession
+      summary: >-
+        用 Cookie 里的刷新令牌换一对新的：访问令牌进响应体，新的刷新令牌进 Cookie（HttpOnly、Secure、SameSite=Strict，路径只限刷新与退出）。
+        每次都换一张新的刷新令牌；用过的那张过了宽限期再出现，整条登录作废并记审计。闲置与最长两个界限过了也换不到
+      x-permission: public
+      parameters:
+      - name: X-AtlHyper-Session
+        in: header
+        required: true
+        description: 防跨站：本站页面的脚本带上（值为 1）。跨源请求带自定义头要先预检，而网关的预检不放行这个头；浏览器给了 Sec-Fetch-Site 时还要求是 same-origin
+        schema:
+          type: string
+          enum: ['1']
+      responses:
+        '200':
+          description: 换到了（Set-Cookie 带新的刷新令牌）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '401':
+          description: 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；Cookie 已清，页面回到访客
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '403':
+          description: 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 暂时核对不了（code = internal）：不是身份无效，Cookie 不动，页面保留登录态稍后再试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/auth/session/logout:
+    post:
+      operationId: logoutSession
+      summary: 退出登录：作废 Cookie 里的那条登录（它的访问令牌随即失效），清掉 Cookie；没有 Cookie 也照样清
+      x-permission: public
+      parameters:
+      - name: X-AtlHyper-Session
+        in: header
+        required: true
+        description: 防跨站：本站页面的脚本带上（值为 1）。跨源请求带自定义头要先预检，而网关的预检不放行这个头；浏览器给了 Sec-Fetch-Site 时还要求是 same-origin
+        schema:
+          type: string
+          enum: ['1']
+      responses:
+        '200':
+          description: 已退出
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 暂时作废不了（code = internal）：登录仍有效，页面保留登录态，请稍后再退
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/user/login:
     post:
       operationId: passwordLogin
@@ -2824,11 +2896,11 @@ paths:
                   type: string
       responses:
         '200':
-          description: 登录成功
+          description: 登录成功：访问令牌进响应体，刷新令牌进 Cookie（同刷新接口）
           content:
             application/json:
               schema:
-                type: object
+                $ref: '#/components/schemas/SessionResponse'
         '400':
           description: 没填全
           content:
@@ -7393,11 +7465,11 @@ components:
     AuditActionName:
       type: string
       description: 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
-      enum: [login, create, update, delete, execute, read, revoke, preview]
+      enum: [login, logout, create, update, delete, execute, read, revoke, preview]
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -7786,6 +7858,8 @@ components:
       - bad_credentials
       - account_locked
       - analysis_not_configured
+      - login_required
+      - session_expired
     ChangeKind:
       type: string
       enum:
@@ -8392,6 +8466,30 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/UserLevel'
+    SessionResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      description: 登录、刷新成功
+      properties:
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/SessionData'
+    SessionData:
+      type: object
+      additionalProperties: false
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken:
+          type: string
+          description: 访问令牌（JWT，带会话编号）：放在页面内存里，请求时放进 Authorization 头；⛔ 不存 localStorage
+        expiresIn:
+          type: integer
+          minimum: 0
+          description: 访问令牌还能用几秒（页面按收到的时刻自己计时，快到时用刷新接口换新）
+        user:
+          $ref: '#/components/schemas/AuthMeUser'
     AuthMe:
       type: object
       additionalProperties: false

@@ -1268,6 +1268,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/session/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 用 Cookie 里的刷新令牌换一对新的：访问令牌进响应体，新的刷新令牌进 Cookie（HttpOnly、Secure、SameSite=Strict，路径只限刷新与退出）。 每次都换一张新的刷新令牌；用过的那张过了宽限期再出现，整条登录作废并记审计。闲置与最长两个界限过了也换不到 */
+        post: operations["refreshSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/session/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 退出登录：作废 Cookie 里的那条登录（它的访问令牌随即失效），清掉 Cookie；没有 Cookie 也照样清 */
+        post: operations["logoutSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/user/login": {
         parameters: {
             query?: never;
@@ -3350,12 +3384,12 @@ export interface components {
          * @description 审计记录的动作名（路由表与写审计的代码用到的全部取值；界面按它翻译，旧记录里可能有已不再使用的名字）
          * @enum {string}
          */
-        AuditActionName: "login" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview";
+        AuditActionName: "login" | "logout" | "create" | "update" | "delete" | "execute" | "read" | "revoke" | "preview";
         /**
          * @description 审计记录的对象名（同上）
          * @enum {string}
          */
-        AuditResourceName: "user" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
+        AuditResourceName: "user" | "session" | "deployment" | "statefulset" | "daemonset" | "pod" | "node" | "secret" | "configmap" | "cluster" | "cluster_token" | "service_account" | "api_token" | "ai_provider" | "ai_budget" | "ai_settings" | "ai_autonomy" | "ai_writing_language" | "ai_conversation" | "ai_analysis" | "ai_recommendation" | "ai_summary" | "ai_report" | "genai_content" | "notify_receiver" | "notify_rule" | "notify_rule_order" | "notify_rule_match" | "notify_silence" | "notify_smtp" | "notify_policy" | "notify_test" | "notify_detector" | "alert_condition" | "action_plan" | "incident_owner" | "incident_postmortem" | "error_group" | "probe_target" | "profile" | "github" | "github_repo_services" | "slo_target" | "mcp_tool" | "ai_tool" | "command";
         AuditLog: {
             id: number;
             /** Format: date-time */
@@ -3514,7 +3548,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured";
+        ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
         /** @enum {string} */
         ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
@@ -3807,6 +3841,18 @@ export interface components {
             displayName: string;
             email: string;
             role: components["schemas"]["UserLevel"];
+        };
+        /** @description 登录、刷新成功 */
+        SessionResponse: {
+            message: string;
+            data: components["schemas"]["SessionData"];
+        };
+        SessionData: {
+            /** @description 访问令牌（JWT，带会话编号）：放在页面内存里，请求时放进 Authorization 头；⛔ 不存 localStorage */
+            accessToken: string;
+            /** @description 访问令牌还能用几秒（页面按收到的时刻自己计时，快到时用刷新接口换新） */
+            expiresIn: number;
+            user: components["schemas"]["AuthMeUser"];
         };
         AuthMe: {
             user: components["schemas"]["AuthMeUser"] | null;
@@ -12896,6 +12942,97 @@ export interface operations {
             };
         };
     };
+    refreshSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 防跨站：本站页面的脚本带上（值为 1）。跨源请求带自定义头要先预检，而网关的预检不放行这个头；浏览器给了 Sec-Fetch-Site 时还要求是 same-origin */
+                "X-AtlHyper-Session": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 换到了（Set-Cookie 带新的刷新令牌） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description 换不到（code = session_expired）：没有 Cookie、令牌不认识、登录已结束（退出、作废、过期）或账号已停用；Cookie 已清，页面回到访客 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 暂时核对不了（code = internal）：不是身份无效，Cookie 不动，页面保留登录态稍后再试 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    logoutSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 防跨站：本站页面的脚本带上（值为 1）。跨源请求带自定义头要先预检，而网关的预检不放行这个头；浏览器给了 Sec-Fetch-Site 时还要求是 same-origin */
+                "X-AtlHyper-Session": "1";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 已退出 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description 没带 X-AtlHyper-Session，或浏览器标明不是同源发出的 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 暂时作废不了（code = internal）：登录仍有效，页面保留登录态，请稍后再退 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
     passwordLogin: {
         parameters: {
             query?: never;
@@ -12912,13 +13049,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 登录成功 */
+            /** @description 登录成功：访问令牌进响应体，刷新令牌进 Cookie（同刷新接口） */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": Record<string, never>;
+                    "application/json": components["schemas"]["SessionResponse"];
                 };
             };
             /** @description 没填全 */

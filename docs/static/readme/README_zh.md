@@ -229,6 +229,9 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
 | `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥 |
+| `MASTER_SESSION_ACCESS_TTL` | 否 | `15m` | 网页访问令牌的有效期；页面在后台用刷新令牌（`HttpOnly` Cookie）续期，一直在用就不会被踢（1 分钟到 1 小时） |
+| `MASTER_SESSION_IDLE_TIMEOUT` | 否 | `168h` | 登录闲置这么久就过期（不短于 10 分钟，不超过 `MASTER_SESSION_MAX_LIFETIME`） |
+| `MASTER_SESSION_MAX_LIFETIME` | 否 | `720h` | 不管多活跃，登录满这么久都要重新登录（不超过 1 年）。退出登录、停用账号时登录立即失效 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 数据端口 |
 | `MASTER_MCP_PORT` | 否 | `0` | MCP 入口端口，供外部 AI 客户端调用只读工具（`/mcp`，Streamable HTTP）；`0` 为不启用。每个请求都要带服务账号的访问令牌（管理 → 服务账号 签发） |

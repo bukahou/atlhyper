@@ -1,0 +1,78 @@
+// Package session 网页登录的会话：短期的访问令牌 + 可轮换的刷新令牌，会话记在库里。
+//
+//   - 访问令牌：JWT（HS256），只带用户与会话编号，有效期短（默认 15 分钟）；每个请求按会话编号读一次库
+//     （会话与用户联表、按主键），核对会话没作废、没到期，账号启用中，角色取库里当前的
+//   - 刷新令牌：不透明的随机串（atlr_ + 32 字节），库里只存 SHA-256；由网关放进 HttpOnly Cookie，
+//     ⛔ 不进响应体、localStorage、日志与审计。每次刷新换一张新的（轮换）
+//   - 会话的两个界限：闲置（默认 7 天，每次刷新往后推）与最长（默认 30 天，建会话时定下）
+//   - 用过的刷新令牌过了宽限期又出现 = 可能被盗：作废整条会话
+//   - 作废：退出登录作废当前这条；停用账号作废这个用户的全部
+//
+// 对外只有 Manager（Facade）；库的读写经 database.AuthSessionRepository。
+package session
+
+import (
+	"errors"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+// ReuseGrace 同一张刷新令牌在这么短的间隔里被用两次不算被盗：几个标签页同时打开、或刷新的响应没送到又重试。
+// 宽限期内再用照样换一张新的（只在这一次的令牌上开口子，不延长任何界限）
+const ReuseGrace = 30 * time.Second
+
+// EndedRetention 会话结束（作废或到期）后在库里再留多久：留着只为排查，过了就删（令牌随外键删）
+const EndedRetention = 24 * time.Hour
+
+// refreshTokenPrefix 刷新令牌的固定开头（与集群令牌 atlk_、访问令牌 atlp_ 区分）
+const refreshTokenPrefix = "atlr_"
+
+// 拒绝的原因（网关据此一律回 401，让页面回到访客；ErrUnavailable 回 503，页面不清登录态）
+var (
+	// ErrInvalidToken 令牌不认识：格式、签名、算法不对，过期，或没有会话编号（上线前签发的旧令牌）
+	ErrInvalidToken = errors.New("令牌无效或已过期")
+	// ErrSessionEnded 会话已作废，或过了闲置 / 最长界限
+	ErrSessionEnded = errors.New("登录已结束")
+	// ErrTokenReused 用过的刷新令牌过了宽限期又出现：整条会话已作废
+	ErrTokenReused = errors.New("刷新令牌被重复使用，这次登录已作废")
+	// ErrUserInactive 账号已停用、已删除，或不是人的账号
+	ErrUserInactive = errors.New("账号已停用或不存在")
+	// ErrUnavailable 读写会话失败（库出错）：不是身份无效
+	ErrUnavailable = errors.New("暂时无法核对登录")
+)
+
+// Refused 刷新被拒：带上那条会话的用户（认得出时），供记审计
+type Refused struct {
+	Err  error
+	User *database.User
+}
+
+func (e *Refused) Error() string { return e.Err.Error() }
+func (e *Refused) Unwrap() error { return e.Err }
+
+// Config 会话的期限与签名密钥
+type Config struct {
+	// Secret 访问令牌的签名密钥（MASTER_JWT_SECRET）
+	Secret string
+	// AccessTTL 访问令牌有效期
+	AccessTTL time.Duration
+	// IdleTimeout 闲置多久过期（每次刷新往后推）
+	IdleTimeout time.Duration
+	// MaxLifetime 最长多久必须重新登录
+	MaxLifetime time.Duration
+	// Now 时钟；nil 用 time.Now
+	Now func() time.Time
+}
+
+// Tokens 一次登录或刷新换来的令牌
+type Tokens struct {
+	AccessToken string
+	// AccessTTL 访问令牌还能用多久（交给页面，页面按收到的时刻自己计时，不依赖两边时钟对齐）
+	AccessTTL time.Duration
+	// RefreshToken 只交给网关写进 Cookie
+	RefreshToken string
+	// RefreshExpiresAt Cookie 的到期：闲置与最长两个界限里早的那个
+	RefreshExpiresAt time.Time
+	User             *database.User
+}

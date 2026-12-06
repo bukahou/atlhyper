@@ -16,7 +16,7 @@ func TestUserEndpoints_MatchSpec(t *testing.T) {
 	users := lastAdminFixture()
 	at := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
 	users.users[2].LastLoginAt = &at
-	h := NewUserHandler(users, users)
+	h := NewUserHandler(users, users, nil)
 
 	rec := httptest.NewRecorder()
 	h.List(rec, httptest.NewRequest(http.MethodGet, "/api/v2/user/list", nil))
@@ -64,7 +64,7 @@ func TestUserUpdates_RequireRoleAndStatus(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			users := lastAdminFixture()
-			rec := c.call(NewUserHandler(users, users))
+			rec := c.call(NewUserHandler(users, users, nil))
 			if rec.Code != http.StatusBadRequest || len(users.updated) != 0 {
 				t.Errorf("status = %d updated=%d, want 400 且什么都没改", rec.Code, len(users.updated))
 			}
@@ -72,7 +72,7 @@ func TestUserUpdates_RequireRoleAndStatus(t *testing.T) {
 	}
 
 	users := lastAdminFixture()
-	if rec := post(NewUserHandler(users, users).UpdateRole, `{"userId":2,"role":0}`); rec.Code != http.StatusOK ||
+	if rec := post(NewUserHandler(users, users, nil).UpdateRole, `{"userId":2,"role":0}`); rec.Code != http.StatusOK ||
 		len(users.updated) != 1 || users.updated[0].Role != 0 {
 		t.Errorf("明确给 0（Member）要照改：%d updated=%v", rec.Code, users.updated)
 	}

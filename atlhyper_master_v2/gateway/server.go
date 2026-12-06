@@ -41,6 +41,7 @@ var serverLog = logger.Module("Gateway")
 type Server struct {
 	port           int
 	service        service.Service
+	sessions       Sessions
 	database       *database.DB
 	aiService      ai.AIService
 	analyzeTrigger aiopsHandler.AnalyzeTrigger
@@ -68,6 +69,7 @@ type Server struct {
 type Config struct {
 	Port           int
 	Service        service.Service
+	Sessions       Sessions // 网页登录的会话（必填）
 	Database       *database.DB
 	AIService      ai.AIService                // 可选，nil 表示 AI 功能未启用
 	AnalyzeTrigger aiopsHandler.AnalyzeTrigger // 可选，nil 表示深度分析未启用
@@ -96,6 +98,7 @@ func NewServer(cfg Config) *Server {
 	return &Server{
 		port:           cfg.Port,
 		service:        cfg.Service,
+		sessions:       cfg.Sessions,
 		database:       cfg.Database,
 		aiService:      cfg.AIService,
 		analyzeTrigger: cfg.AnalyzeTrigger,
@@ -122,7 +125,7 @@ func NewServer(cfg Config) *Server {
 // Start 启动 Server
 func (s *Server) Start() error {
 	// 使用 Router 统一管理路由（见 routes.go）
-	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient)
+	router := NewRouter(s.service, s.database, s.aiService, s.analyzeTrigger, s.ghClient, s.sessions)
 	router.SetOIDC(s.oidc)
 	router.SetNotifyTester(s.notifyTester)
 	router.SetPlanner(s.planner)

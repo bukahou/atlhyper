@@ -910,3 +910,34 @@ func TestMigrate_JobRunOrigin_ExistingV47Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 49 版：网页登录的会话与刷新令牌两张表；已有的库（第 48 版，有用户）升级后表在、外键随用户删除生效
+func TestMigrate_AuthSessions_ExistingV48Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 48); err != nil {
+		t.Fatalf("迁到第 48 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO users (id, username, password_hash, display_name, email, role, status, created_at, updated_at)
+		VALUES (5, 'u', 'placeholder-not-a-real-hash', '', '', 1, 1, '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for table, want := range map[string]string{"auth_sessions": "users:CASCADE", "auth_refresh_tokens": "auth_sessions:CASCADE"} {
+		if got := scalar(t, db, `SELECT "table" || ':' || on_delete FROM pragma_foreign_key_list('`+table+`')`); got != want {
+			t.Errorf("%s 的外键 %q，期望 %q", table, got, want)
+		}
+	}
+	if _, err := db.Exec(`INSERT INTO auth_sessions (id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at) VALUES ('s1', 5, 'password', 'a', 'a', 'b', 'c')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO auth_sessions (id, user_id, method, created_at, last_used_at, idle_expires_at, expires_at) VALUES ('s2', 5, 'cookie', 'a', 'a', 'b', 'c')`); err == nil {
+		t.Error("登录方式只认 password / oidc")
+	}
+}
