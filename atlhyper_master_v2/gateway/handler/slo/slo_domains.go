@@ -95,3 +95,31 @@ func (h *SLOHandler) DomainHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	handler.WriteJSON(w, http.StatusOK, resp)
 }
+
+// DomainErrors GET /api/v2/slo/domains/errors：入口在查看窗口里的 5xx（与 4xx）按时间的分布（取快照，不另查 Agent）
+func (h *SLOHandler) DomainErrors(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	host := r.URL.Query().Get("host")
+	if host == "" {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "host required")
+		return
+	}
+	timeRange, _, err := sloWindowParam(r)
+	if err != nil {
+		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, err.Error())
+		return
+	}
+	clusterID, ok := requireCluster(w, r)
+	if !ok {
+		return
+	}
+	resp, err := h.querySvc.GetSLODomainErrors(r.Context(), clusterID, host, timeRange)
+	if err != nil {
+		handler.WriteInternalError(w, "读取入口的 5xx 分布失败", err)
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, resp)
+}

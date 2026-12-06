@@ -3347,6 +3347,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ViewError'
+  /api/v2/slo/domains/errors:
+    get:
+      operationId: getSLODomainErrors
+      summary: 一个域名在查看窗口里的 5xx（与 4xx）按时间的分布；格是 Agent 预先算好的那一档的格，个数扣过探测，与表里目标窗口的坏请求数同一个出处
+      x-permission: slo.read
+      parameters:
+      - $ref: '#/components/parameters/ClusterId'
+      - {name: host, in: query, required: true, schema: {type: string}}
+      - {name: time_range, in: query, description: SLO 窗口（不给 = 24h）, schema: {type: string, enum: [1h, 6h, 24h, 3d, 7d]}}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SLODomainErrorsResponse'
+        '400':
+          description: 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+        '500':
+          description: 读取失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/slo/domains/latency:
     get:
       operationId: getSLOLatencyDistribution
@@ -9730,6 +9758,122 @@ components:
         stepSeconds:
           type: integer
           description: 一格多长（秒）；没有点时为 0
+    SLODomainErrorsResponse:
+      type: object
+      additionalProperties: false
+      description: 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad
+      required: [host, window, from, to, stepSeconds, collected, buckets, total5xx, total4xx, requests, peaks, target, backends]
+      properties:
+        host:
+          type: string
+        window:
+          type: string
+          enum: [1h, 6h, 24h, 3d, 7d]
+          description: 查看窗口
+        from:
+          type: string
+          format: date-time
+          description: 这段时间的开头（现在减查看窗口）
+        to:
+          type: string
+          format: date-time
+          description: 这段时间的结尾（现在）
+        stepSeconds:
+          type: integer
+          description: 一格多长（秒）
+        collected:
+          type: boolean
+          description: 这一档这一轮快照里有没有；没有时 buckets 为空（不是「没有 5xx」）
+        buckets:
+          type: array
+          items:
+            $ref: '#/components/schemas/SLOErrorBucket'
+        total5xx:
+          type: integer
+          format: int64
+        total4xx:
+          type: integer
+          format: int64
+          description: 4xx 是调用方的问题，不算进错误预算
+        requests:
+          type: integer
+          format: int64
+        peaks:
+          type: array
+          description: 5xx 最多的几格（最多 3 格，从多到少；没有 5xx 时为空）
+          items:
+            $ref: '#/components/schemas/SLOErrorBucket'
+        target:
+          $ref: '#/components/schemas/SLOErrorsTarget'
+        backends:
+          type: array
+          description: 入口背后的服务（5xx 多的在前）
+          items:
+            $ref: '#/components/schemas/SLOErrorBackend'
+    SLOErrorBucket:
+      type: object
+      additionalProperties: false
+      required: [from, to, errors5xx, errors4xx, requests, sharePct]
+      properties:
+        from:
+          type: string
+          format: date-time
+          description: 这一格的开头（整格）
+        to:
+          type: string
+          format: date-time
+          description: 这一格的结尾（最后一格是现在）
+        errors5xx:
+          type: integer
+          format: int64
+        errors4xx:
+          type: integer
+          format: int64
+        requests:
+          type: integer
+          format: int64
+        sharePct:
+          type: number
+          description: 这一格的 5xx 占这段时间全部 5xx 的百分数（一位小数）
+    SLOErrorsTarget:
+      type: object
+      additionalProperties: false
+      description: 错误预算按的目标窗口
+      required: [windowDays, window, bad, sameWindow]
+      properties:
+        windowDays:
+          type: integer
+        window:
+          type: string
+          description: 目标窗口对应的那一档（7d 等）；没有同样长的一档时为空串
+        bad:
+          type: integer
+          format: int64
+          nullable: true
+          description: 目标窗口里的 5xx（与表里的坏请求数同一个数）；这一轮没采到时为 null
+        sameWindow:
+          type: boolean
+          description: 查看窗口就是目标窗口
+    SLOErrorBackend:
+      type: object
+      additionalProperties: false
+      required: [namespace, service, errors5xx, hasTraces, traceService]
+      properties:
+        namespace:
+          type: string
+        service:
+          type: string
+          description: K8s 里的服务名
+        errors5xx:
+          type: integer
+          format: int64
+          description: 这段时间的 5xx
+        hasTraces:
+          type: boolean
+          description: 有没有链路数据（没有时只能看到入口这一层的计数）
+        traceService:
+          type: string
+          description: 链路里的名字（错误页、链路页按它筛）；没有链路数据时为空串
     SLOV2LatencyBucket:
       type: object
       additionalProperties: false

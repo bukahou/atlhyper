@@ -1542,6 +1542,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/slo/domains/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 一个域名在查看窗口里的 5xx（与 4xx）按时间的分布；格是 Agent 预先算好的那一档的格，个数扣过探测，与表里目标窗口的坏请求数同一个出处 */
+        get: operations["getSLODomainErrors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/slo/domains/latency": {
         parameters: {
             query?: never;
@@ -4509,6 +4526,91 @@ export interface components {
             windowDays: number;
             /** @description 一格多长（秒）；没有点时为 0 */
             stepSeconds: number;
+        };
+        /** @description 入口在查看窗口里的 5xx（与 4xx）按时间的分布。格从查看窗口开头所在的整格到现在（没有请求的格是 0）；查看窗口就是目标窗口时各格的 5xx 相加等于 target.bad */
+        SLODomainErrorsResponse: {
+            host: string;
+            /**
+             * @description 查看窗口
+             * @enum {string}
+             */
+            window: "1h" | "6h" | "24h" | "3d" | "7d";
+            /**
+             * Format: date-time
+             * @description 这段时间的开头（现在减查看窗口）
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description 这段时间的结尾（现在）
+             */
+            to: string;
+            /** @description 一格多长（秒） */
+            stepSeconds: number;
+            /** @description 这一档这一轮快照里有没有；没有时 buckets 为空（不是「没有 5xx」） */
+            collected: boolean;
+            buckets: components["schemas"]["SLOErrorBucket"][];
+            /** Format: int64 */
+            total5xx: number;
+            /**
+             * Format: int64
+             * @description 4xx 是调用方的问题，不算进错误预算
+             */
+            total4xx: number;
+            /** Format: int64 */
+            requests: number;
+            /** @description 5xx 最多的几格（最多 3 格，从多到少；没有 5xx 时为空） */
+            peaks: components["schemas"]["SLOErrorBucket"][];
+            target: components["schemas"]["SLOErrorsTarget"];
+            /** @description 入口背后的服务（5xx 多的在前） */
+            backends: components["schemas"]["SLOErrorBackend"][];
+        };
+        SLOErrorBucket: {
+            /**
+             * Format: date-time
+             * @description 这一格的开头（整格）
+             */
+            from: string;
+            /**
+             * Format: date-time
+             * @description 这一格的结尾（最后一格是现在）
+             */
+            to: string;
+            /** Format: int64 */
+            errors5xx: number;
+            /** Format: int64 */
+            errors4xx: number;
+            /** Format: int64 */
+            requests: number;
+            /** @description 这一格的 5xx 占这段时间全部 5xx 的百分数（一位小数） */
+            sharePct: number;
+        };
+        /** @description 错误预算按的目标窗口 */
+        SLOErrorsTarget: {
+            windowDays: number;
+            /** @description 目标窗口对应的那一档（7d 等）；没有同样长的一档时为空串 */
+            window: string;
+            /**
+             * Format: int64
+             * @description 目标窗口里的 5xx（与表里的坏请求数同一个数）；这一轮没采到时为 null
+             */
+            bad: number | null;
+            /** @description 查看窗口就是目标窗口 */
+            sameWindow: boolean;
+        };
+        SLOErrorBackend: {
+            namespace: string;
+            /** @description K8s 里的服务名 */
+            service: string;
+            /**
+             * Format: int64
+             * @description 这段时间的 5xx
+             */
+            errors5xx: number;
+            /** @description 有没有链路数据（没有时只能看到入口这一层的计数） */
+            hasTraces: boolean;
+            /** @description 链路里的名字（错误页、链路页按它筛）；没有链路数据时为空串 */
+            traceService: string;
         };
         SLOV2LatencyBucket: {
             /** @description 上界（毫秒）；inf 时为最后一个有界桶的上界 */
@@ -13746,6 +13848,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SLOV2SLODomainHistoryResponse"];
+                };
+            };
+            /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+            /** @description 读取失败 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ViewError"];
+                };
+            };
+        };
+    };
+    getSLODomainErrors: {
+        parameters: {
+            query: {
+                /** @description 集群 ID */
+                cluster_id: components["parameters"]["ClusterId"];
+                host: string;
+                /** @description SLO 窗口（不给 = 24h） */
+                time_range?: "1h" | "6h" | "24h" | "3d" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SLODomainErrorsResponse"];
                 };
             };
             /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 host，或窗口不认识 */

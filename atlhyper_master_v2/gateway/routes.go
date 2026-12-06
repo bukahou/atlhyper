@@ -379,6 +379,7 @@ func (r *Router) registerRoutes() {
 
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/v2", sloH.DomainsV2) // V2: 按真实域名
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
+	r.route(mGet, pSLORead, "/api/v2/slo/domains/errors", sloH.DomainErrors)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
 	r.route(mGet, pSLORead, "/api/v2/slo/targets", sloH.Targets)
 
