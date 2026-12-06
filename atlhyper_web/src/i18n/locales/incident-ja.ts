@@ -31,7 +31,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   impact: {
     replicas: "利用可能レプリカ {available} / {desired}",
     restarts: "コンテナ再起動 計 {count} 回",
-    peakRisk: "ピークリスク {risk}（満点 100）",
+    peakRisk: "インシデント全体のピークリスク {risk}（満点 100）",
     then: "発生時：",
     now: "現在：{items}",
   },
