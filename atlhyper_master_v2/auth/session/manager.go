@@ -94,16 +94,16 @@ func (m *Manager) Refresh(ctx context.Context, refreshToken string) (*Tokens, er
 	return m.tokens(&rotated, use.User, next.Plaintext, now)
 }
 
-// End 退出登录：作废这张刷新令牌所在的会话，返回是谁（记审计用）；不认识的令牌什么也不做
+// End 退出登录：作废这张刷新令牌所在的会话，返回是谁（记审计用）；不认识的令牌、早已作废的会话什么也不做，返回 (nil, nil)
 func (m *Manager) End(ctx context.Context, refreshToken string) (*database.User, error) {
 	if refreshToken == "" {
 		return nil, nil
 	}
-	s, err := m.repo.RevokeByTokenHash(ctx, opaquetoken.Hash(refreshToken), m.now(), database.SessionRevokeLogout)
+	s, revoked, err := m.repo.RevokeByTokenHash(ctx, opaquetoken.Hash(refreshToken), m.now(), database.SessionRevokeLogout)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
 	}
-	if s == nil {
+	if s == nil || !revoked {
 		return nil, nil
 	}
 	_, user, err := m.repo.GetWithUser(ctx, s.ID)

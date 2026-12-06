@@ -77,8 +77,9 @@ type AuthSessionRepository interface {
 	UseRefreshToken(ctx context.Context, tokenHash string, now time.Time, decide func(*RefreshTokenUse) RefreshDecision) (*RefreshTokenUse, error)
 	// GetWithUser 一条会话与它的用户（访问令牌每次请求的核对：按主键的一条查询）；没有时返回 (nil, nil, nil)
 	GetWithUser(ctx context.Context, sessionID string) (*AuthSession, *User, error)
-	// RevokeByTokenHash 作废这枚刷新令牌所在的会话（已作废的保持第一次的时间与原因）；没有这枚令牌返回 (nil, nil)
-	RevokeByTokenHash(ctx context.Context, tokenHash string, at time.Time, reason string) (*AuthSession, error)
+	// RevokeByTokenHash 作废这枚刷新令牌所在的会话（已作废的保持第一次的时间与原因）；revoked = 这次调用把它作废了（之前已作废的为 false）。
+	// 没有这枚令牌返回 (nil, false, nil)
+	RevokeByTokenHash(ctx context.Context, tokenHash string, at time.Time, reason string) (s *AuthSession, revoked bool, err error)
 	// RevokeUser 作废这个用户还没作废的全部会话，返回作废了几条
 	RevokeUser(ctx context.Context, userID int64, at time.Time, reason string) (int64, error)
 	// DeleteEndedBefore 删除早于 before 就已结束（作废，或闲置 / 最长界限已过）的会话，令牌随外键删；返回删了几条会话

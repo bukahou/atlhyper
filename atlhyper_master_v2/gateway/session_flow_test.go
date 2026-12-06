@@ -188,6 +188,65 @@ func TestSessionFlow_ReuseRevokesAndAudits(t *testing.T) {
 	}
 }
 
+// 退出只在确实作废了一条会话时记审计（记在那个用户名下）：不带 Cookie、Cookie 认不出、同一个 Cookie 再退一次都照样回成功、清 Cookie，但不记
+func TestSessionFlow_LogoutAuditsOnlyEndedSession(t *testing.T) {
+	f := newSessionFlow(t)
+	noCookie := httptest.NewRequest(http.MethodPost, "/api/v2/auth/session/logout", nil)
+	noCookie.Header.Set(handler.SessionRequestHeader, handler.SessionRequestHeaderValue)
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"不带 Cookie":   f.do(noCookie),
+		"Cookie 认不出": f.post("/api/v2/auth/session/logout", "atlr_placeholder-not-a-session"),
+	} {
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Header().Get("Set-Cookie"), "Max-Age=0") {
+			t.Errorf("%s：照样回成功并清 Cookie：%d %q", name, rec.Code, rec.Header().Get("Set-Cookie"))
+		}
+	}
+	_, refresh := f.login()
+	if rec := f.post("/api/v2/auth/session/logout", refresh); rec.Code != http.StatusOK {
+		t.Fatalf("退出 %d", rec.Code)
+	}
+	if rec := f.post("/api/v2/auth/session/logout", refresh); rec.Code != http.StatusOK {
+		t.Fatalf("再退一次 %d", rec.Code)
+	}
+
+	var logouts []*database.AuditLog
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) { // 审计是异步写的：等到登录与那一次退出都写进来，再多等一会儿看有没有别的
+		logs, _ := f.db.Audit.List(context.Background(), database.AuditQueryOpts{Limit: 50})
+		logouts = logouts[:0]
+		sawLogin := false
+		for _, l := range logs {
+			switch l.Action {
+			case "logout":
+				logouts = append(logouts, l)
+			case "login":
+				sawLogin = true
+			}
+		}
+		if sawLogin && len(logouts) >= 1 {
+			time.Sleep(200 * time.Millisecond)
+			logs, _ = f.db.Audit.List(context.Background(), database.AuditQueryOpts{Limit: 50})
+			logouts = logouts[:0]
+			for _, l := range logs {
+				if l.Action == "logout" {
+					logouts = append(logouts, l)
+				}
+			}
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if len(logouts) != 1 {
+		for _, l := range logouts {
+			t.Logf("退出的审计：用户 %q 状态码 %d", l.Username, l.StatusCode)
+		}
+		t.Fatalf("只有作废了会话的那一次记审计：%d 条", len(logouts))
+	}
+	if l := logouts[0]; l.Username != "alice" || !l.Success {
+		t.Errorf("退出的审计记在 alice 名下：%+v", l)
+	}
+}
+
 // 预检不放行防跨站的请求头：跨源页面带不上它，刷新与退出就发不出去（这层防护靠的就是这一点）
 func TestCORS_DoesNotAllowSessionHeader(t *testing.T) {
 	f := newSessionFlow(t)
