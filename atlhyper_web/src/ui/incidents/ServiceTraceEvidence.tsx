@@ -51,7 +51,7 @@ export function ServiceTraceEvidence({ service, from, to }: { service: string; f
                   <li key={`${it.field}=${it.value}`}>
                     <span>
                       <span className="mono">{it.field} = {it.value}</span>
-                      <small>{fill(e.diffLine, { slow: Math.round(it.fgRatio * 100), fast: Math.round(it.bgRatio * 100) })}</small>
+                      <small>{fill(e.diffLine, { slow: Math.round(it.fgRatio * 100), all: Math.round(it.bgRatio * 100) })}</small>
                     </span>
                   </li>
                 ))}

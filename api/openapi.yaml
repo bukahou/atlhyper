@@ -6845,6 +6845,16 @@ paths:
       - $ref: '#/components/parameters/From'
       - $ref: '#/components/parameters/To'
       - $ref: '#/components/parameters/InsightSince'
+      - name: service
+        in: query
+        schema:
+          type: string
+        description: 只看这个服务（与错误页的 service 同样筛）
+      - name: class
+        in: query
+        schema:
+          $ref: '#/components/schemas/ErrorGroupClass'
+        description: 只看这一类（与错误页的 class 同样筛）：server 不再提调用方的问题，client 不说新出现 / 又出现 / 变多
       responses:
         '200':
           description: 成功
@@ -7625,15 +7635,15 @@ components:
           additionalProperties: false
           required: [name, subjectType]
           description: >-
-            对象只记了编号的告警条件、事件：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体）。
-            查不到（条件已删、事件已清理）或别的对象没有这一项
+            对象只记了编号的告警条件、事件、方案：给人看的名字（告警条件写条件名，要有通知设置的权限；事件写主体，
+            含执行 AI 分析的那个事件；方案写标题）。查不到（条件已删、事件已清理、方案已清理）或别的对象没有这一项
           properties:
             name:
               type: string
-              description: 告警条件的名字，或事件主体的「命名空间/名字」（集群级对象只有名字）
+              description: 告警条件的名字、事件主体的「命名空间/名字」（集群级对象只有名字），或方案的标题
             subjectType:
               type: string
-              description: 事件主体的类型（deployment / node 等）；告警条件为空串
+              description: 事件主体的类型（deployment / node 等）；告警条件、方案为空串
     GitHubConnection:
       type: object
       additionalProperties: false
@@ -14265,7 +14275,7 @@ components:
     AIProviderListResponse:
       type: object
       additionalProperties: false
-      required: [providers, settings, models]
+      required: [providers, settings, models, defaultProvider]
       properties:
         providers:
           type: array
@@ -14275,12 +14285,17 @@ components:
           $ref: '#/components/schemas/AISettings'
         models:
           type: array
+          description: 可选的厂商（顺序即下拉里的顺序）与各家的预设模型
           items:
             $ref: '#/components/schemas/AIProviderModelInfo'
+        defaultProvider:
+          type: string
+          enum: [gemini, openai, anthropic, ollama, bedrock]
+          description: 新建时默认选中的厂商：Claude 在 models 里时是 Claude，否则是 models 里的第一家
     AIProviderModelInfo:
       type: object
       additionalProperties: false
-      required: [provider, name, models]
+      required: [provider, name, models, keyRequirement]
       properties:
         provider:
           type: string
@@ -14291,6 +14306,10 @@ components:
           type: array
           items:
             type: string
+        keyRequirement:
+          type: string
+          enum: [required, clusterIdentity, selfHosted]
+          description: 新建时对密钥的要求。required 必须填；clusterIdentity 可以不填（留空走集群身份免密钥）；selfHosted 可以不填（自部署的服务不要密钥）
     AIProvider:
       type: object
       additionalProperties: false
@@ -18244,6 +18263,7 @@ components:
       - error.active
       - error.quiet
       - error.with_incident
+      - error.with_incident_unnamed
       - error.kills
       - error.episodes
       - error.known

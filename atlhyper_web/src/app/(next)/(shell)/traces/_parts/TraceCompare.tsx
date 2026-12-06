@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 慢的和快的差在哪（相关性分析，后端比对：慢 = 超过 P95；后端没有结果时为 null，显示空状态）：每一项给出它在慢请求与快请求里各占多少，按差别从大到小。
+ * 慢请求和全部请求差在哪（相关性分析，后端比对：慢 = 超过 P95，对照的是这段时间的全部请求（含慢的）；后端没有结果时为 null，显示空状态）：
+ * 每一项给出它在慢请求与全部请求里各占多少，按差别从大到小。
  */
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { CorrelationResult } from "@/types/model/apm";
@@ -17,13 +18,13 @@ export function TraceCompare({ query, noService }: { query: UseQueryResult<Corre
   const s = t.ui.traces.compare;
   const d = query.data;
   return (
-    <Card title={s.title} aside={d ? <span>{fill(s.counts, { slow: d.foregroundCount, fast: d.backgroundCount })}</span> : undefined} className="c5" pad>
+    <Card title={s.title} aside={d ? <span>{fill(s.counts, { slow: d.foregroundCount, all: d.backgroundCount })}</span> : undefined} className="c5" pad>
       {noService ? <Empty>{s.empty}</Empty> : <QueryBlock query={query} requireCluster isEmpty={(x) => !x || x.items.length === 0} empty={s.empty}>
         {(x) => x && (
           <>
             <div className="legend" style={{ marginBottom: 8 }}>
               <span><i className="crit" />{s.slow}</span>
-              <span><i className="s1" />{s.fast}</span>
+              <span><i className="s1" />{s.all}</span>
             </div>
             {x.items.slice(0, 5).map((it) => (
               <div key={`${it.field}=${it.value}`} style={{ display: "grid", gap: 4, marginBottom: 10 }}>

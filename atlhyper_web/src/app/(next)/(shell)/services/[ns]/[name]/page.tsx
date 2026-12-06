@@ -25,7 +25,7 @@ import { ServiceChartsWithReleases } from "./_parts/ServiceReleases";
 import { ServiceConfig } from "./_parts/ServiceConfig";
 import { ServiceEvents } from "./_parts/ServiceEvents";
 import { ServiceOperations } from "./_parts/ServiceOperations";
-import { ServicePodResources } from "./_parts/ServicePodResources";
+import { ServiceNoTracesNote, ServicePodResources } from "./_parts/ServicePodResources";
 import { ServiceProfiles } from "./_parts/ServiceProfiles";
 import { ServiceRuntimeTab } from "./_parts/ServiceRuntime";
 import { uiRangeParams, useUiRange } from "@/ui/hooks/useUiRange";
@@ -129,9 +129,7 @@ function ServiceBody({ detail: v, tab }: { detail: ServiceDetailView; tab: Servi
         <ServiceChartsWithReleases detail={v} />
       ) : (
         // 没有链路：三张空图收成一行说明
-        <Card className="c12">
-          <Empty>{d.noTraces}</Empty>
-        </Card>
+        <ServiceNoTracesNote namespace={ns} workload={v.workload} />
       )}
       <ServicePodResources namespace={ns} workload={v.workload} />
       <ServiceCalls callers={v.callers} callees={v.callees} entryHosts={v.entryHosts} />

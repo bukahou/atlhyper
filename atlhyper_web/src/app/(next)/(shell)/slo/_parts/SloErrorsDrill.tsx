@@ -2,7 +2,8 @@
 
 /**
  * 入口 5xx 分布的两句说明：错误预算按的窗口与那段时间的 5xx（与上表同一个数）；选中的那一格怎么往下看 ——
- * 背后的服务有链路数据时带着那一段时间跳到错误页（只看服务端的）与链路页，没有时写明只能看到入口这一层的计数。
+ * 背后的服务有链路数据时带着那一段时间跳到错误页与链路页，没有时写明只能看到入口这一层的计数。
+ * 这一格有 5xx 时错误页先选服务端的；只有 4xx 时先选调用方的（并说明两边的数为什么对不上）；都没有时不给链接。
  */
 import type { SLODomainErrors, SLOErrorBucket } from "@/api/slo";
 import { useI18n } from "@/i18n/context";
@@ -19,24 +20,48 @@ export function targetNote(d: SLODomainErrors, e: { sameWindow: string; otherWin
   return fill(d.target.sameWindow ? e.sameWindow : e.otherWindow, { days: d.target.windowDays, bad: grouped(bad) });
 }
 
-export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; backends: SLODomainErrors["backends"] }) {
+type ErrorBackend = SLODomainErrors["backends"][number];
+
+/**
+ * 选中的那一格往错误页的哪一类看、列哪几个后端：有 5xx → 服务端的，列 5xx 出在的后端（都没有时列全部）；
+ * 只有 4xx → 调用方的，列全部后端（4xx 不分后端计）；都没有 → 不往下看
+ */
+export function drillOf(bucket: SLOErrorBucket, backends: ErrorBackend[]): { errorClass: "server" | "client"; shown: ErrorBackend[] } | null {
+  if (bucket.errors5xx > 0) {
+    const withErrors = backends.filter((b) => b.errors5xx > 0);
+    return { errorClass: "server", shown: withErrors.length > 0 ? withErrors : backends };
+  }
+  if (bucket.errors4xx > 0) return { errorClass: "client", shown: backends };
+  return null;
+}
+
+export function SloErrorsDrill({ bucket, backends }: { bucket: SLOErrorBucket; backends: ErrorBackend[] }) {
   const { t } = useI18n();
   const e = t.ui.slo.errors;
-  // 5xx 出在哪几个后端就看哪几个；这段时间都没有 5xx 时列全部
-  const withErrors = backends.filter((b) => b.errors5xx > 0);
-  const shown = withErrors.length > 0 ? withErrors : backends;
-  const traced = shown.filter((b) => b.hasTraces && b.traceService);
-  const untraced = shown.filter((b) => !b.hasTraces);
+  const drill = drillOf(bucket, backends);
   const range = { from: bucket.from, to: bucket.to };
+  const head = <b className="sm">{fill(e.picked, { range: rangeText(bucket.from, bucket.to), n5: grouped(bucket.errors5xx), n4: grouped(bucket.errors4xx) })}</b>;
+  if (drill === null) {
+    return (
+      <div className="stack" style={{ gap: 4 }}>
+        {head}
+        <p className="xs mut2">{e.nothingPicked}</p>
+      </div>
+    );
+  }
+  const traced = drill.shown.filter((b) => b.hasTraces && b.traceService);
+  const untraced = drill.shown.filter((b) => !b.hasTraces);
+  const toErrors = drill.errorClass === "server" ? e.toErrors : e.toClientErrors;
   return (
     <div className="stack" style={{ gap: 4 }}>
-      <b className="sm">{fill(e.picked, { range: rangeText(bucket.from, bucket.to), n5: grouped(bucket.errors5xx), n4: grouped(bucket.errors4xx) })}</b>
+      {head}
       {traced.map((b) => (
         <div key={`${b.namespace}/${b.service}`} className="row wrap sm">
-          <UiLink href={paths.errors(b.traceService, { ...range, class: "server" })}>{fill(e.toErrors, { service: b.traceService })} →</UiLink>
+          <UiLink href={paths.errors(b.traceService, { ...range, class: drill.errorClass })}>{fill(toErrors, { service: b.traceService })} →</UiLink>
           <UiLink href={paths.traces(b.traceService, range)}>{fill(e.toTraces, { service: b.traceService })} →</UiLink>
         </div>
       ))}
+      {drill.errorClass === "client" && traced.length > 0 && <p className="xs mut2">{e.clientMismatch}</p>}
       {untraced.length > 0 && <p className="xs mut2">{fill(e.noTraces, { services: untraced.map((b) => b.service).join("、") })}</p>}
     </div>
   );

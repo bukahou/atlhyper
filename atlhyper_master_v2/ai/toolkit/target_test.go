@@ -10,6 +10,7 @@ func TestCallTarget(t *testing.T) {
 		{`{"service":"checkout","namespace":"shop"}`, "shop/checkout"},
 		{`{"kind":"Pod","namespace":"shop","name":"web-1"}`, "shop/web-1"},
 		{`{"domain":"shop.example.com"}`, "shop.example.com"},
+		{`{"host":"shop.example.com"}`, "shop.example.com"},
 		{`{"entity_type":"pod","entity_name":"web-1","namespace":"shop"}`, "shop/web-1"},
 		{`{"incident_id":"inc-1"}`, "inc-1"},
 		{`{"trace_id":"abc"}`, "abc"},

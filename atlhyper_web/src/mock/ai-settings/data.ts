@@ -190,16 +190,19 @@ export const mockProviderList: ProviderListResponse = {
     {
       provider: "gemini",
       name: "Google Gemini",
+      keyRequirement: "required",
       models: ["gemini-2.0-flash", "gemini-2.0-flash-thinking-exp", "gemini-1.5-pro"],
     },
     {
       provider: "openai",
       name: "OpenAI",
+      keyRequirement: "required",
       models: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"],
     },
     {
       provider: "anthropic",
       name: "Anthropic Claude",
+      keyRequirement: "clusterIdentity",
       models: [
         "claude-sonnet-4-20250514",
         "claude-opus-4-5-20251101",
@@ -212,9 +215,11 @@ export const mockProviderList: ProviderListResponse = {
     {
       provider: "bedrock",
       name: "AWS Bedrock",
+      keyRequirement: "required",
       models: ["qwen.qwen3-235b-a22b-2507-v1:0", "openai.gpt-oss-120b-1:0", "minimax.minimax-m2.5"],
     },
   ],
+  defaultProvider: "anthropic",
 };
 
 // Mock: AtlHyper 能做到哪一步（演示：批准后动手，白名单里一条）

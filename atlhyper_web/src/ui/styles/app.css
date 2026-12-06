@@ -350,6 +350,8 @@ button.pl{background:none;border:0;border-top:1px solid var(--line);width:100%;t
 .w5{font-weight:500}
 .pform.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:560px){.pform.three{grid-template-columns:1fr}}
+.pform.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:560px){.pform.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .t-warn{color:var(--warn)}
 .stack{display:grid;gap:4px;min-width:0}
 .token{display:block;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font:400 12.5px var(--f-mono);overflow-wrap:anywhere;user-select:all}

@@ -1,6 +1,7 @@
 package query
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -130,5 +131,17 @@ func TestAttachLogErrors_Negative(t *testing.T) {
 	}
 	if spans[1].Error != nil {
 		t.Error("无 exception 字段的日志不构成证据")
+	}
+}
+
+// 链路证据取的「错误级日志」与日志概要、筛选里的「错误」同一份判定（ERROR、SEVERE、FATAL）
+func TestTraceErrorLogsQuery_UsesLogErrorClass(t *testing.T) {
+	if !strings.Contains(traceErrorLogsQuery, "TraceId = ? AND "+logErrorCondition) {
+		t.Errorf("证据日志的级别条件应为 %s:\n%s", logErrorCondition, traceErrorLogsQuery)
+	}
+	for _, sev := range []string{"'ERROR'", "'SEVERE'", "'FATAL'"} {
+		if !strings.Contains(traceErrorLogsQuery, sev) {
+			t.Errorf("证据日志缺少级别 %s:\n%s", sev, traceErrorLogsQuery)
+		}
 	}
 }

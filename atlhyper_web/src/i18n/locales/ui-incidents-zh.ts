@@ -53,7 +53,7 @@ export const incidentsZh = {
     pickHint: "点一行，下面换成这一环的证据",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟" },
   },
-  evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢的和快的差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，快请求里 {fast}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
+  evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢请求和全部请求差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，全部请求里 {all}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   investigation: {
     title: "AtlHyper 的调查",
     none: "这起事件还没有调查过。",

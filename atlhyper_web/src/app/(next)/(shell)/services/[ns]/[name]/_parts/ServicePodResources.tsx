@@ -28,6 +28,31 @@ const clock = (iso: string) => {
 /** 核数：不到 1 核写毫核（K8s 的写法），否则保留两位 */
 const coresText = (v: number, unit: string) => (v < 1 ? `${Math.round(v * 1000)}m` : `${Math.round(v * 100) / 100} ${unit}`);
 
+/**
+ * 没有链路时那一行说明：三张图为什么是空的；下面的 Pod 资源这段时间有数据时再补一句「不受影响」
+ * （按下面 CPU 图同一个查询的结果，同一份缓存；没认出工作负载、还没读到或没有数据时不说）
+ */
+export function ServiceNoTracesNote({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
+  const { t } = useI18n();
+  const d = t.ui.services.detail;
+  return (
+    <Card className="c12">
+      <Empty>
+        {d.noTraces}
+        {workload && <PodsOkClause namespace={namespace} workload={workload} />}
+      </Empty>
+    </Card>
+  );
+}
+
+function PodsOkClause({ namespace, workload }: { namespace: string; workload: Workload }) {
+  const { t } = useI18n();
+  const { clusterId } = useCurrentCluster();
+  const [range] = useUiRange();
+  const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, "cpu", windowRangeOf(range)));
+  return (query.data?.points.length ?? 0) > 0 ? <>{t.ui.services.detail.noTracesPodsOk}</> : null;
+}
+
 export function ServicePodResources({ namespace, workload }: { namespace: string; workload: ServiceDetailView["workload"] }) {
   const { t } = useI18n();
   if (!workload) {

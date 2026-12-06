@@ -28,6 +28,8 @@ type Sources struct {
 	Trace    TraceSource
 	Capacity CapacitySource
 	Errors   ErrorsSource
+	// IncidentSubjects 错误详情的结论写同时的事件的主体；nil 时只说「和一起事件同时」
+	IncidentSubjects IncidentSubjectSource
 }
 
 // Service 按 scope 分派到对应的规则
@@ -63,7 +65,7 @@ func NewInsightService(src Sources) *Service {
 			return buildErrors(ctx, src.Errors, req)
 		}
 		s.rules[ScopeError] = func(ctx context.Context, req Request) (*model.Insight, error) {
-			return buildError(ctx, src.Errors, req)
+			return buildError(ctx, src.Errors, src.IncidentSubjects, req)
 		}
 	}
 	if src.Incidents != nil {

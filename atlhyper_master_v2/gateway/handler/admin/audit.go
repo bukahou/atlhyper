@@ -58,7 +58,7 @@ type AuditLogResponse struct {
 	Tool string `json:"tool,omitempty"`
 	// Target 这次操作的对象；记不出来（或改版前的记录）为 null
 	Target *database.AuditTarget `json:"target"`
-	// TargetName 对象只记了编号的告警条件、事件：给人看的名字（条件名要有通知设置的权限）；查不到或别的对象不出现
+	// TargetName 对象只记了编号的告警条件、事件、方案：给人看的名字（条件名要有通知设置的权限）；查不到或别的对象不出现
 	TargetName *model.AuditTargetName `json:"targetName,omitempty"`
 }
 

@@ -118,7 +118,9 @@ export const servicesZh = {
     operations: { title: "接口", count: "{count} 个 · 按 P95 从慢到快", top: "最慢的 {count} 个", all: "全部接口", empty: "这段时间没有接口数据。" },
     events: { title: "K8s 事件", all: "全部 K8s 事件", empty: "现在没有这个服务的事件。", noWorkload: "认不出这个服务的工作负载，没法取它的事件。" },
     changes: "最近的变更",
-    noTraces: "这个服务没有链路数据，请求量、错误率、延迟三张图都是空的。接上 OpenTelemetry 之后才有；下面的 Pod 资源来自 kubelet，照常有。",
+    noTraces: "这个服务没有链路数据，请求量、错误率、延迟三张图都是空的。接上 OpenTelemetry 之后才有。",
+    // 下面的 Pod 资源这段时间有数据时接在 noTraces 后面
+    noTracesPodsOk: "下面的 Pod 资源来自 kubelet 统计，不受影响。",
     changesNoWorkload: "认不出这个服务的工作负载，没法列它的变更。",
     slow: { title: "这段时间最慢的请求", all: "全部链路", empty: "这段时间没有这个服务的请求。" },
     config: {
