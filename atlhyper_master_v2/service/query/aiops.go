@@ -333,9 +333,11 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 				// 证据本身照给：「为什么」退回规则，读不到调查的原因记日志
 				chainLog.Warn("读调查结论失败，「为什么」用规则", "incident", incidentID, "err", err)
 			} else if inv.Status == model.InvestigationDone && inv.Structured {
-				if why := chain.WhyFromInvestigation(entityKey, inv.Findings); why != nil {
+				why, held := chain.InvestigationWhy(entityKey, inv.Findings)
+				if why != nil {
 					ev.Why = why
 				}
+				ev.InvestigationHeld = held
 			}
 		}
 		return ev, nil

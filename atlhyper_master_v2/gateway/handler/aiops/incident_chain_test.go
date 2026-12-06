@@ -89,7 +89,8 @@ func TestLaneEvidence_Responses(t *testing.T) {
 	full := &model.LaneEvidence{LaneKey: "lane-data/pod/db-0", Sections: []model.EvidenceSection{{Kind: model.EvidenceKindKV, Title: model.NewPhrase("evidence.containers", nil),
 		Items: []model.EvidenceItem{{Tone: model.ToneCrit, Text: model.NewPhrase("evidence.event", map[string]any{"reason": "OOMKilling", "count": 6}), Sub: &sub}},
 		Rows:  []model.EvidenceRow{{Label: model.NewPhrase("kv.restarts", map[string]any{"container": "db"}), Value: &v, Unit: "", Text: "", Tone: model.ToneWarn}}}},
-		Why: &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"}}
+		Why:               &model.EvidenceWhy{Tone: model.ToneCrit, Phrase: model.NewPhrase("why.root_first", nil), Source: "rules"},
+		InvestigationHeld: &model.EvidenceHeld{Pct: 60, MinPct: 70}}
 	for name, c := range map[string]struct {
 		query string
 		stub  *chainStub

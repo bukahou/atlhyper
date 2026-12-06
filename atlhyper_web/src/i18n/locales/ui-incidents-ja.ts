@@ -53,7 +53,7 @@ export const incidentsJa: typeof incidentsZh = {
     pickHint: "行をクリックすると、下にその段の証拠を表示します",
     delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分" },
   },
-  evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと速いリクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、速いリクエストの {fast}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
+  evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと速いリクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、速いリクエストの {fast}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", investigationHeld: "調査にもこの環についての結論がありますが、確度が {pct}%（{min}% 未満）のためここには載せていません。上の「AtlHyper の調査」で見てください。", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   investigation: {
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",

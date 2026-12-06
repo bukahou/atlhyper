@@ -14741,8 +14741,21 @@ components:
     LaneEvidence:
       type: object
       additionalProperties: false
-      required: [laneKey, sections, why, traceFocus, errorGroup]
+      required: [laneKey, sections, why, traceFocus, errorGroup, investigationHeld]
       properties:
+        investigationHeld:
+          type: object
+          nullable: true
+          description: 调查对这一环有结论、但把握低于门槛：why 用规则那句，调查的话只在调查卡里看；其余为 null
+          additionalProperties: false
+          required: [pct, minPct]
+          properties:
+            pct:
+              type: integer
+              description: 调查的把握（百分数）
+            minPct:
+              type: integer
+              description: 放在证据栏顶上要的最低把握（百分数，后端定）
         traceFocus:
           type: string
           enum: ['', latency, error_group]

@@ -6950,6 +6950,13 @@ export interface components {
             seconds?: number;
         };
         LaneEvidence: {
+            /** @description 调查对这一环有结论、但把握低于门槛：why 用规则那句，调查的话只在调查卡里看；其余为 null */
+            investigationHeld: {
+                /** @description 调查的把握（百分数） */
+                pct: number;
+                /** @description 放在证据栏顶上要的最低把握（百分数，后端定） */
+                minPct: number;
+            } | null;
             /**
              * @description 服务一环的链路证据看什么（按事件的来源定）：latency 这段时间最慢的请求；error_group 告警条件盯的那一种错误（样例与次数走势）；不是服务一环为空串
              * @enum {string}

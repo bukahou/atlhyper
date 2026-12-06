@@ -151,9 +151,9 @@ type AlertCondition struct {
 	// TargetRegrouped 盯的那一种错误是按旧分法记的、分法变了以后没再出现：读不到（不是 0），要改盯它现在的种类；
 	// 不是错误条件、或盯的是现在的分法时为 null
 	TargetRegrouped *ConditionRegrouped `json:"targetRegrouped"`
-	CreatedBy string            `json:"createdBy"`
-	CreatedAt string            `json:"createdAt"`
-	UpdatedAt string            `json:"updatedAt"`
+	CreatedBy       string              `json:"createdBy"`
+	CreatedAt       string              `json:"createdAt"`
+	UpdatedAt       string              `json:"updatedAt"`
 }
 
 // ConditionRegrouped 盯的那一种错误属于哪个服务（改盯时到这个服务的错误里找它现在的种类）
