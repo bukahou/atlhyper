@@ -9437,7 +9437,8 @@ components:
     SLOV2SLODomainHistoryResponse:
       type: object
       additionalProperties: false
-      required: [host, history]
+      description: 入口的错误预算曲线：每一点的 errorBudget 是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），查看窗口只决定看哪一段；最后一点是现在，与表里的数相同
+      required: [host, history, windowDays, stepSeconds]
       properties:
         host:
           type: string
@@ -9445,6 +9446,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SLOV2SLODomainHistoryItem'
+        windowDays:
+          type: integer
+          description: 目标窗口（天）：每一点往回看这么长
+        stepSeconds:
+          type: integer
+          description: 一格多长（秒）；没有点时为 0
     SLOV2LatencyBucket:
       type: object
       additionalProperties: false

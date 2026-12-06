@@ -78,7 +78,7 @@ describe("sloDomainHistoryQuery / sloLatencyDistributionQuery", () => {
   });
 
   it("把取消信号交给数据源", async () => {
-    datasource.getSLODomainHistory.mockResolvedValue({ host: "a.example.com", history: [] });
+    datasource.getSLODomainHistory.mockResolvedValue({ host: "a.example.com", history: [], windowDays: 7, stepSeconds: 0 });
     datasource.getSLOLatencyDistribution.mockResolvedValue({ domain: "a.example.com", buckets: [] });
     const client = new QueryClient();
 

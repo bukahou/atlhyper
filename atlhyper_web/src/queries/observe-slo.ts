@@ -43,8 +43,7 @@ export function sloDomainsForRangeQuery(clusterId: string, range: TimeRangeParam
 export function sloDomainHistoryQuery(clusterId: string, host: string, window: string) {
   return queryOptions({
     queryKey: sloKeys.domainHistory(clusterId, host, window),
-    queryFn: async ({ signal }) =>
-      (await getSLODomainHistory({ clusterId, host, timeRange: window }, signal)).history ?? [],
+    queryFn: async ({ signal }) => await getSLODomainHistory({ clusterId, host, timeRange: window }, signal),
     enabled: clusterId !== "" && host !== "",
   });
 }

@@ -4366,9 +4366,14 @@ export interface components {
             errorRate: number;
             errorBudget: number;
         };
+        /** @description 入口的错误预算曲线：每一点的 errorBudget 是到那一刻为止、目标窗口里的剩余预算（滚动，与表里同一个口径），查看窗口只决定看哪一段；最后一点是现在，与表里的数相同 */
         SLOV2SLODomainHistoryResponse: {
             host: string;
             history: components["schemas"]["SLOV2SLODomainHistoryItem"][];
+            /** @description 目标窗口（天）：每一点往回看这么长 */
+            windowDays: number;
+            /** @description 一格多长（秒）；没有点时为 0 */
+            stepSeconds: number;
         };
         SLOV2LatencyBucket: {
             /** @description 上界（毫秒）；inf 时为最后一个有界桶的上界 */

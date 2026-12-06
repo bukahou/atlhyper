@@ -41,7 +41,7 @@ export const sloJa: typeof sloZh = {
   detail: {
     through: "経由：{services}",
     budget: "エラーバジェット",
-    budgetSub: "{window}のリクエストだけで計算した推移。達成状況は目標期間で判定（上の表）",
+    budgetSub: "各点はその時点までの直近 {days} 日の残り（上の表と同じ基準、{step}ごと）。{window}は表示する区間だけを決めます",
     latency: "レイテンシ分布",
     latencySub: "{window}、棒 1 本が 1 つの所要時間帯のリクエスト数",
     codes: "レスポンス結果",

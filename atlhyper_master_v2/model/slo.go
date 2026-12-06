@@ -143,10 +143,13 @@ type SLODomainHistoryItem struct {
 	ErrorBudget  float64 `json:"errorBudget"`
 }
 
-// SLODomainHistoryResponse 域名历史响应
+// SLODomainHistoryResponse 域名的错误预算曲线：每一点的 ErrorBudget 是到那一刻为止、目标窗口里的剩余预算（滚动），最后一点是现在
 type SLODomainHistoryResponse struct {
 	Host    string                 `json:"host"`
 	History []SLODomainHistoryItem `json:"history"`
+	// WindowDays 目标窗口（天）：每一点往回看这么长；StepSeconds 一格多长（Agent 预先算好的那一档的格宽），没有点时为 0
+	WindowDays  int `json:"windowDays"`
+	StepSeconds int `json:"stepSeconds"`
 }
 
 // ==================== 延迟分布 API 类型 ====================
