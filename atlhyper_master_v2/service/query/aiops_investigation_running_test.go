@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -40,3 +41,29 @@ func TestGetIncidentInvestigation_RunningReturnsFinishedSteps(t *testing.T) {
 }
 
 func allowAllPerms(string) bool { return true }
+
+type fakeErrorNames map[string]string
+
+func (f fakeErrorNames) ErrorGroupName(_ context.Context, clusterID, fp string) (string, bool) {
+	n, ok := f[clusterID+"/"+fp]
+	return n, ok
+}
+
+// 按指纹查一种错误的那一步写出这种错误的名字（在事件所在的集群里查）；库里没有时写指纹的前 8 位。旧记录按参数读回时同样生效
+func TestGetIncidentInvestigation_ErrorStepNamed(t *testing.T) {
+	job := enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobRunning, StartedAt: time.Date(2026, 12, 2, 3, 0, 0, 0, time.UTC),
+		Steps: []ai.AnalyzeStep{{Round: 1, ToolCalls: []ai.ToolCallRecord{
+			{Tool: "query_errors", Params: `{"action":"detail","fingerprint":"01be612507c1cd57"}`, ResultSummary: "详情", Access: &toolkit.Access{Permission: "apm.summary.read", Sensitivity: toolkit.S0Shape}},
+			{Tool: "query_errors", Params: `{"action":"detail","fingerprint":"ffffffffffffffff"}`, ResultSummary: "没有", Access: &toolkit.Access{Permission: "apm.summary.read", Sensitivity: toolkit.S0Shape}},
+		}}}}
+	engine := &chainEngine{detail: &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-1", ClusterID: "c1"}}}
+	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job}, aiopsEngine: engine,
+		errorNames: fakeErrorNames{"c1/01be612507c1cd57": "shop/checkout · TimeoutError"}}
+	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Steps) != 2 || got.Steps[0].Target != "shop/checkout · TimeoutError" || got.Steps[1].Target != "ffffffff" {
+		t.Errorf("%+v", got.Steps)
+	}
+}

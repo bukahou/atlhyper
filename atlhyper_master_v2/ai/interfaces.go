@@ -50,6 +50,9 @@ type AIService interface {
 	// SetRefResolver 回答旁「引用的数据」与「你还可以」的取法（启动时由装配方注入；不注入 = 不出这两块）
 	SetRefResolver(r RefResolver)
 
+	// SetErrorGroupNames 步骤里按指纹查一种错误时写这种错误的名字（启动时注入；不注入 = 写指纹的前 8 位）
+	SetErrorGroupNames(n ErrorGroupNamer)
+
 	// Analyze 非交互式多轮 Tool Calling 分析（后台执行，无 SSE）
 	Analyze(ctx context.Context, req *AnalyzeRequest) (*AnalyzeResult, error)
 
@@ -78,6 +81,11 @@ type ChatRequest struct {
 // RefResolver 回答结束时把工具调用里查过的对象取成「现在的值 + 最近的曲线」，并按规则给按钮（ai/tools 实现）
 type RefResolver interface {
 	ResolveRefs(ctx context.Context, clusterID string, allow PermissionCheck, refs []toolkit.Ref) model.ChatRefs
+}
+
+// ErrorGroupNamer 错误指纹 → 这种错误在步骤里写的名字（errorgroups.Service 满足）；库里没有时 ok = false
+type ErrorGroupNamer interface {
+	ErrorGroupName(ctx context.Context, clusterID, fingerprint string) (string, bool)
 }
 
 // ChatChunk SSE 流式响应块

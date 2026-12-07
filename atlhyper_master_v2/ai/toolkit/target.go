@@ -51,6 +51,39 @@ func CallTarget(params string) string {
 			return str("repo") + "/" + path
 		}
 		return str("repo")
+	case str("fingerprint") != "": // query_errors 按指纹查一种错误：只有编号时写前 8 位（CallTargetNamed 换成名字）
+		return shortFingerprint(str("fingerprint"))
+	case str("namespace") != "" && str("namespace") != "_cluster": // 只给了命名空间：列一个命名空间里的资源、事件、错误
+		return str("namespace")
 	}
 	return ""
+}
+
+// fingerprintShown 只写指纹时写前几位
+const fingerprintShown = 8
+
+func shortFingerprint(fp string) string {
+	if len(fp) > fingerprintShown {
+		return fp[:fingerprintShown]
+	}
+	return fp
+}
+
+// CallTargetNamed 同 CallTarget；对象只是一个错误指纹时，由 name 换成这种错误的名字（name 为 nil 或取不到时仍是指纹的前 8 位）。
+// 名字在读回时现取，已存的步骤（只存了参数）同样写得出
+func CallTargetNamed(params string, name func(fingerprint string) (string, bool)) string {
+	target := CallTarget(params)
+	if name == nil || target == "" {
+		return target
+	}
+	var p struct {
+		Fingerprint string `json:"fingerprint"`
+	}
+	if json.Unmarshal([]byte(params), &p) != nil || p.Fingerprint == "" || target != shortFingerprint(p.Fingerprint) {
+		return target
+	}
+	if n, ok := name(p.Fingerprint); ok && n != "" {
+		return n
+	}
+	return target
 }

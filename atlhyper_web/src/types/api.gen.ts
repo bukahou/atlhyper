@@ -5235,7 +5235,7 @@ export interface components {
             steps: {
                 round: number;
                 tool: string;
-                /** @description 这一步看的是什么对象（命名空间/名字）；没有对象时为空串 */
+                /** @description 这一步看的是什么对象（命名空间/名字、域名、事件编号等；按指纹查一种错误时是这种错误的名字「命名空间/服务 · 类型或出错的操作」，库里没有时是指纹的前 8 位；只给了命名空间时是命名空间）；没有对象时为空串 */
                 target: string;
                 /** @description 结果摘要；withheld 不为 null 时为空串 */
                 summary: string;
@@ -7074,7 +7074,7 @@ export interface components {
             id: string;
             name: string;
             params: string;
-            /** @description 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取）；参数里没有对象时为空串 */
+            /** @description 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取；按指纹查一种错误时是这种错误的名字「命名空间/服务 · 类型或出错的操作」，库里没有时是指纹的前 8 位；只给了命名空间时是命名空间）；参数里没有对象时为空串 */
             target: string;
         };
         AIChatToolResult: {

@@ -31,8 +31,9 @@ type aiServiceImpl struct {
 	tools        *toolkit.Registry
 	convRepo     database.AIConversationRepository
 	msgRepo      database.AIMessageRepository
-	refs         RefResolver   // nil = 回答旁不出「引用的数据」与按钮
-	base         toolbase.Base // nil = 一个工具也不给（启动时由装配方注入）
+	refs         RefResolver     // nil = 回答旁不出「引用的数据」与按钮
+	errorNames   ErrorGroupNamer // nil = 按指纹查错误的那一步写指纹的前 8 位
+	base         toolbase.Base   // nil = 一个工具也不给（启动时由装配方注入）
 
 	bedrockRegion string // 来自 Master 配置，不来自数据库
 
@@ -94,7 +95,8 @@ func (s *aiServiceImpl) ownedConversation(ctx context.Context, userID, conversat
 
 // GetMessages 获取对话历史消息：工具结果按看的人现在的权限、保留期裁剪
 func (s *aiServiceImpl) GetMessages(ctx context.Context, userID, conversationID int64, allow PermissionCheck) ([]*Message, error) {
-	if _, err := s.ownedConversation(ctx, userID, conversationID); err != nil {
+	conv, err := s.ownedConversation(ctx, userID, conversationID)
+	if err != nil {
 		return nil, err
 	}
 	msgs, err := s.msgRepo.ListByConversation(ctx, conversationID)
@@ -105,6 +107,10 @@ func (s *aiServiceImpl) GetMessages(ctx context.Context, userID, conversationID 
 	result := make([]*Message, len(msgs))
 	for i, m := range msgs {
 		result[i] = s.toMessage(m, allow, now)
+		for j := range result[i].ToolCalls {
+			c := &result[i].ToolCalls[j]
+			c.Target = s.callTarget(ctx, conv.ClusterID, c.Params)
+		}
 	}
 	return result, nil
 }
@@ -186,6 +192,17 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 // Tools 工具注册表
 // SetRefResolver 见 AIService（启动时注入，运行中只读）
 func (s *aiServiceImpl) SetRefResolver(r RefResolver) { s.refs = r }
+
+// SetErrorGroupNames 见 AIService（启动时注入，运行中只读）
+func (s *aiServiceImpl) SetErrorGroupNames(n ErrorGroupNamer) { s.errorNames = n }
+
+// callTarget 一步「看的是什么」（toolkit.CallTarget）；对象只是错误指纹时在这个集群里换成这种错误的名字
+func (s *aiServiceImpl) callTarget(ctx context.Context, clusterID, params string) string {
+	if s.errorNames == nil {
+		return toolkit.CallTarget(params)
+	}
+	return toolkit.CallTargetNamed(params, func(fp string) (string, bool) { return s.errorNames.ErrorGroupName(ctx, clusterID, fp) })
+}
 
 func (s *aiServiceImpl) Tools() *toolkit.Registry {
 	return s.tools
