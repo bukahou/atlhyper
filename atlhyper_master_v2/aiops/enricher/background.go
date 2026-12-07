@@ -93,10 +93,9 @@ func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
-	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）；组里不是代表的不查
-	if wait, skip := bt.enricher.coGroupGate(evt); skip {
-		return
-	} else if wait > 0 {
+	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）
+	wait, grouped := bt.enricher.coGroupGate(evt)
+	if wait > 0 {
 		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
 		time.AfterFunc(wait, func() { bt.Submit(evt) })
 		return
@@ -117,6 +116,12 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		}
 	}
 	bt.mu.Unlock()
+
+	// 组里不是代表的：不查，时间线记一条（建事件与紧接着的升级只记一次：上面的去重先挡掉第二次）
+	if grouped != "" {
+		bt.enricher.skipGrouped(evt.IncidentID, grouped)
+		return
+	}
 
 	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
 	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查

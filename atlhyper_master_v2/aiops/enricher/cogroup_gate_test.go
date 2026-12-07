@@ -35,6 +35,7 @@ func TestBackgroundTrigger_GroupedMemberSkipped(t *testing.T) {
 	bt := &backgroundTrigger{enricher: e, seen: map[string]time.Time{}}
 
 	bt.process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
+	bt.process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerStateEscalated})
 	if svc.callCount != 0 {
 		t.Fatalf("组里不是代表的不自动调查（调了 %d 次）", svc.callCount)
 	}

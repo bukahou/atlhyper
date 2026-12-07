@@ -22,20 +22,20 @@ type CoGroupHolds interface {
 // SetCoGroups 接上归组规则：一组只自动调查代表那一起
 func (e *Enricher) SetCoGroups(h CoGroupHolds) { e.coGroups = h }
 
-// coGroupGate 这次自动调查：要不要先等（还说不准会不会归组、代表等窗口结束），或直接不查（组里不是代表的，时间线记一条）
-func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, bool) {
+// coGroupGate 这次自动调查：要先等多久（还说不准会不会归组、代表等窗口结束；0 = 不用等），
+// 以及它是不是组里不是代表的那几起（返回组编号，调用方不查并记一条；其余为空串）
+func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 	if e.coGroups == nil {
-		return 0, false
+		return 0, ""
 	}
 	h := e.coGroups.CoGroupHold(evt.IncidentID)
 	if h.GroupID != "" && !h.Representative {
-		e.skipGrouped(evt.IncidentID, h.GroupID)
-		return 0, true
+		return 0, h.GroupID
 	}
 	if wait := time.Until(h.Until); !h.Until.IsZero() && wait > 0 {
-		return wait, false
+		return wait, ""
 	}
-	return 0, false
+	return 0, ""
 }
 
 // skipGrouped 组里不是代表的这一起不自动调查：时间线记一条（调查在代表那一起、组里几起）。读不到组里几起时只少写这个数
