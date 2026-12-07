@@ -7633,7 +7633,7 @@ export interface components {
         IncidentChain: {
             /** @description 复发过的事件：时间轴是这一轮（从第 firstEpisode 段到最后一段），各段的起止；没复发过为 null */
             round: components["schemas"]["ChainRound"] | null;
-            /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内与这起事件有关的变更也列进 changes（带 beforeStartSeconds） */
+            /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内的变更也列出来（与这起事件有关的进 changes，无关的进 otherChanges；都带 beforeStartSeconds） */
             changesBeforeSeconds: number;
             /**
              * @description 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
@@ -7644,7 +7644,7 @@ export interface components {
             rootDisagreement: boolean;
             /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；早于开始的带 beforeStartSeconds；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
-            /** @description 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条） */
+            /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内其余的变更与作业（与这起事件的对象无关；早于开始的带 beforeStartSeconds；页面默认折叠；时间倒序，最多 30 条） */
             otherChanges: components["schemas"]["ChangeItem"][];
             /** @description 关于变更的结论句 */
             changeSummary: components["schemas"]["InsightPhrase"][];

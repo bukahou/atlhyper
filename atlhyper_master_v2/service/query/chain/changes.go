@@ -16,7 +16,7 @@ import (
 
 const (
 	maxChainChanges = 30
-	// beforeStart 开始前多久之内算「不久前」：与事件有关的变更列出来；源头所在命名空间的发布另给一句结论（源头开始前这么久之内）
+	// beforeStart 开始前多久之内算「不久前」：这段时间的变更也列出来（有关的列在外面、无关的折叠）；源头所在命名空间的发布另给一句结论（源头开始前这么久之内）
 	beforeStart    = time.Duration(model.ChainChangesBeforeSeconds) * time.Second
 	deployLookback = 24 * time.Hour
 )
@@ -24,8 +24,8 @@ const (
 // deployActions AtlHyper 下发的、会换掉 Pod 的写动作（与 K8s 侧的 rollout 同样算一次发布）
 var deployActions = map[string]bool{command.ActionUpdateImage: true, command.ActionSetResources: true, command.ActionRestart: true}
 
-// WithChanges 把时间轴内的变更放进链，并给出关于变更的结论。时间轴起点之前、开始前 beforeStart 之内与事件有关的也列进 Changes；
-// 列出的变更早于开始的写上早多久（BeforeStartSeconds）。
+// WithChanges 把时间轴内的变更放进链，并给出关于变更的结论。时间轴起点之前、开始前 beforeStart 之内的也列出来
+// （与事件有关的进 Changes，无关的进 OtherChanges）；列出的变更早于开始的写上早多久（BeforeStartSeconds）。
 // items 要覆盖事件开始前 24 小时到时间轴终点；startedAt 为开始（复发过的是这一轮的起点）；rootOnset 为源头开始出问题的时刻（没有时用事件开始），rootNS 为源头的命名空间。
 // recordingSince 为 AtlHyper 这次开始记录变更的时刻（零值 = 不知道）：落在回看范围里说明中间重启过，
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
@@ -53,7 +53,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 			continue
 		}
 		inWindow := !at.Before(from) && !at.After(to.Add(time.Minute))
-		shortlyBefore := at.Before(from) && !at.Before(startedAt.Add(-beforeStart)) && isRelated(it)
+		shortlyBefore := at.Before(from) && !at.Before(startedAt.Add(-beforeStart))
 		if inWindow || shortlyBefore {
 			listed = append(listed, it)
 		}

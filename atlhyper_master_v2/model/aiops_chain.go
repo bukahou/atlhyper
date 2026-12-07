@@ -16,8 +16,8 @@ type IncidentChain struct {
 	// PropagationSeconds 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
 	PropagationSeconds *int        `json:"propagationSeconds"`
 	Lanes              []ChainLane `json:"lanes"`
-	// Changes 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，带 Related），时间倒序；
-	// OtherChanges 时间轴内其余的（页面默认折叠）；同一个对象一次同步出的几次发布已合成一行。ChangeSummary 关于变更的结论句（按全部变更判）
+	// Changes 时间轴内与开始前 ChangesBeforeSeconds 之内、与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，带 Related），时间倒序；
+	// OtherChanges 同一段时间里其余的（页面默认折叠）；同一个对象一次同步出的几次发布已合成一行。ChangeSummary 关于变更的结论句（按全部变更判）
 	Changes       []ChangeItem `json:"changes"`
 	OtherChanges  []ChangeItem `json:"otherChanges"`
 	ChangeSummary []Phrase     `json:"changeSummary"`
@@ -28,11 +28,11 @@ type IncidentChain struct {
 	EmptyReason string `json:"emptyReason"`
 	// Round 复发过的事件：时间轴是这一轮（从第 FirstEpisode 段到最后一段），各段的起止；没复发过为 nil
 	Round *ChainRound `json:"round"`
-	// ChangesBeforeSeconds 时间轴起点之前，开始前多久之内与事件有关的变更也列进 Changes（= ChainChangesBeforeSeconds）
+	// ChangesBeforeSeconds 时间轴起点之前，开始前多久之内的变更也列出来：有关的进 Changes、无关的进 OtherChanges（= ChainChangesBeforeSeconds）
 	ChangesBeforeSeconds int `json:"changesBeforeSeconds"`
 }
 
-// ChainChangesBeforeSeconds 开始（复发过的是这一轮的起点）前多久之内的变更算「不久前」：与事件有关的列进故障链的变更（写出早多久），
+// ChainChangesBeforeSeconds 开始（复发过的是这一轮的起点）前多久之内的变更算「不久前」：列进故障链的变更（写出早多久；与事件无关的折叠），
 // 源头所在命名空间的发布另给一句结论
 const ChainChangesBeforeSeconds = 30 * 60
 

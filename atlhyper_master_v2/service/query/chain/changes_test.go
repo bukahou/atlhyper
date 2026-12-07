@@ -97,6 +97,23 @@ func TestWithChanges_RelatedAndMerged(t *testing.T) {
 	}
 }
 
+// 开始前不久（时间轴起点之前、开始前 ChainChangesBeforeSeconds 之内）与事件无关的：放进折叠的那一组并写出早多久；更早的照旧不列
+func TestWithChanges_UnrelatedShortlyBeforeFolded(t *testing.T) {
+	c := &model.IncidentChain{Window: model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}}
+	items := []model.ChangeItem{
+		change(changes.KindRollout, "edge", "gateway", t0.Add(-12*time.Minute), "{}"), // 开始前 12 分钟、无关
+		change(changes.KindRollout, "shop", "web", t0.Add(-20*time.Minute), "{}"),     // 开始前 20 分钟、有关
+		change(changes.KindScale, "batch", "worker", t0.Add(-45*time.Minute), "{}"),   // 太早
+	}
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, map[string]bool{"shop/deployment/web": true})
+	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" || c.Changes[0].BeforeStartSeconds == nil || *c.Changes[0].BeforeStartSeconds != 1200 {
+		t.Errorf("有关的照旧列在外面：%+v", c.Changes)
+	}
+	if len(c.OtherChanges) != 1 || c.OtherChanges[0].Entity.Name != "gateway" || c.OtherChanges[0].BeforeStartSeconds == nil || *c.OtherChanges[0].BeforeStartSeconds != 720 {
+		t.Errorf("无关的进折叠那一组、写出早多久，太早的不列：%+v", c.OtherChanges)
+	}
+}
+
 // 入口与外部探测那几行的域名、开立事件的告警条件与自带检测：这些设置改了也算与事件有关
 func TestRelatedKeys_SettingObjects(t *testing.T) {
 	c := &model.IncidentChain{Lanes: []model.ChainLane{

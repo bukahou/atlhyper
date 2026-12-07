@@ -36,7 +36,7 @@ export const incidentsJa: typeof incidentsZh = {
     root: "発生源",
     after: "{d} 後",
     changesTitle: "この間の変更とジョブ",
-    changesAside: "障害チェーンの時間軸内のものと、開始前 {before}以内でこのインシデントに関係するもの（関係しないものは折りたたみ）。結論は開始前 24 時間も見ています",
+    changesAside: "障害チェーンの時間軸内と開始前 {before}以内のもの（このインシデントの対象と関係しないものは折りたたみ）。結論は開始前 24 時間も見ています",
     beforeStart: "開始 {d}前",
     beforeRoundStart: "この一連の開始 {d}前",
     roundAxis: "時間軸はこの一連（第 {from}–{to} 区間）：{segments}",

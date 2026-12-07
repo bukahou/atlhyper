@@ -15910,7 +15910,7 @@ components:
           allOf: [{$ref: '#/components/schemas/ChainRound'}]
         changesBeforeSeconds:
           type: integer
-          description: 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内与这起事件有关的变更也列进 changes（带 beforeStartSeconds）
+          description: 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内的变更也列出来（与这起事件有关的进 changes，无关的进 otherChanges；都带 beforeStartSeconds）
         emptyReason:
           type: string
           enum: ['', no_drawable_members]
@@ -15925,7 +15925,7 @@ components:
             $ref: '#/components/schemas/ChangeItem'
         otherChanges:
           type: array
-          description: 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条）
+          description: 时间轴内、以及开始前 changesBeforeSeconds 之内其余的变更与作业（与这起事件的对象无关；早于开始的带 beforeStartSeconds；页面默认折叠；时间倒序，最多 30 条）
           items:
             $ref: '#/components/schemas/ChangeItem'
         changeSummary:

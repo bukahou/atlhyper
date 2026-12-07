@@ -34,7 +34,7 @@ export const incidentsZh = {
     root: "源头",
     after: "晚 {d}",
     changesTitle: "这段时间的变更和作业",
-    changesAside: "列故障链时间轴内的，加上开始前 {before}之内与这起事件有关的（无关的折叠）；结论还看了开始前 24 小时",
+    changesAside: "列故障链时间轴内与开始前 {before}之内的（与这起事件的对象无关的折叠）；结论还看了开始前 24 小时",
     beforeStart: "开始前 {d}",
     beforeRoundStart: "这一轮开始前 {d}",
     roundAxis: "时间轴是这一轮（第 {from}–{to} 段）：{segments}",
