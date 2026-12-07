@@ -247,7 +247,7 @@ export const uiJa: UiTranslations = {
           container: "コンテナに次のいずれかが起きたとき：{reasons}",
           job_failed: "K8s が Job を失敗と判定してから（再試行の上限、実行時間の上限など）{d}以内を対象とし、その後に履歴として残っているものは対象外。CronJob が作った Job は、インシデントをその CronJob に起票します",
           agent_offline: "Agent のハートビートが {d}以上更新されないとき",
-          probe_unreachable: "外部から同じ入口に {n} 回連続でアクセスできなかったとき（既定では {d}ごとに確認。入口ごとに SLO ページで変更できます）",
+          probe_unreachable: "外部から同じ入口に {n} 回連続でアクセスできなかったとき（既定では {d}ごとに確認。入口ごとに SLO ページで変更できます）。その後 {r}のあいだ毎回アクセスできて初めて回復とみなし、途中で 1 回でも失敗すると計測し直します（不安定な間はインシデントが続きます）",
           cert_expiring: "入口の証明書の残りが {days} 日未満で、直近 {lookback} 日に更新の形跡がないとき",
         },
         withOpens: "{how}。{opens}",

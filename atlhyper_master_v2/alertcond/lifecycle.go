@@ -53,15 +53,32 @@ type advance int
 const (
 	advNone    advance = iota
 	advHeld            // 没有事件时连续过线够了「持续多久」：该开事件（或并进同一对象已有的），阶段由调用方定
-	advRecover         // 事件进行中回到线内满 clearHold：进入恢复观察
+	advRecover         // 事件进行中回到线内满 exitRule.hold：进入恢复观察
 	advRecur           // 恢复观察中又连续过线够了：复发
 	advClose           // 观察期满：关闭
 )
 
+// exitRule 事件进行中怎样算回到线内
+type exitRule struct {
+	hold time.Duration // 回到线内持续多久进入恢复观察
+	// dirty 没过线、但这一刻（或两轮之间）有过一次不正常：严格恢复的指标不算回到线内，重新计时
+	dirty bool
+}
+
+// recoveryOf 事件进行中回到线内多久进入恢复观察；strict = 这段时间里每一次都要正常，不只是没过线。
+// 看探测连续失败（高于线）的：每一次都打得开满 ProbeRecoverSeconds（成功一次连续失败就清零，只看过没过线时
+// 时好时坏会被当成反复恢复）；其余回到线内满 clearHold
+func recoveryOf(metric, op string) (time.Duration, bool) {
+	if metric == "probe.consecutive_failures" && op != model.ConditionOpBelow {
+		return time.Duration(model.ProbeRecoverSeconds) * time.Second, true
+	}
+	return clearHold, false
+}
+
 // tick 持续与复发的判断（实时与回放共用这一个函数）：按这一刻有没有读数、过没过线推进计时与阶段。
 // since 是这次读数代表的那段时间的起点：实时 = now（一刻的读数）；回放 = 这一格的开头（一格的平均过线，算整格都过线）。
-// 第二个返回值为真表示这条状态可以丢掉了
-func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Duration) (advance, bool) {
+// exit 是事件进行中怎样算回到线内。第二个返回值为真表示这条状态可以丢掉了
+func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Duration, exit exitRule) (advance, bool) {
 	// 没有任何读数（如服务没有请求，错误率无从说起）：既不算过线也不算回到线内。
 	// 连续过线与回到线内的计时都断开，等下一次有读数重新算；已在恢复观察的，观察期满照常关闭（进入恢复时已有读数为证，不会卡住）
 	if !has {
@@ -75,15 +92,17 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 		if st.breachSince.IsZero() {
 			st.breachSince = since
 		}
-		st.clearSince = time.Time{}
 	} else {
 		st.breachSince = time.Time{}
-		if st.clearSince.IsZero() {
-			st.clearSince = since
-		}
+	}
+	unsettled := breached || exit.dirty
+	if unsettled {
+		st.clearSince = time.Time{}
+	} else if st.clearSince.IsZero() {
+		st.clearSince = since
 	}
 	held := breached && now.Sub(st.breachSince) >= hold
-	cleared := !breached && now.Sub(st.clearSince) >= clearHold
+	cleared := !unsettled && now.Sub(st.clearSince) >= exit.hold
 
 	switch st.phase {
 	case phaseIdle:
@@ -113,6 +132,21 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 	return advNone, false
 }
 
+// exitRule 这一轮事件进行中怎样算回到线内：条件删了或停用按一般的回到线内；严格恢复的指标里，最近一次没打开、
+// 或上次起算之后又失败过（两轮之间失败、这一轮又打得开），都重新计时
+func (st *condState) exitRule(c *model.AlertCondition, v verdict) exitRule {
+	if c == nil || !c.Enabled {
+		return exitRule{hold: clearHold}
+	}
+	hold, strict := recoveryOf(c.Metric, c.Op)
+	out := exitRule{hold: hold}
+	if strict && v.has {
+		last := v.worst.lastFailureAt
+		out.dirty = v.worst.failing || (!last.IsZero() && !st.clearSince.IsZero() && last.After(st.clearSince))
+	}
+	return out
+}
+
 // fire 没有事件时过线够久、自己开一起：进入事件进行中，从连续过线的起点算第一次
 func (st *condState) fire() {
 	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
@@ -132,7 +166,7 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 		// 那起事件已不在进行（恢复、关闭或换了一起）：不再挂着，按条件自己的进度接着判（仍满足就开自己的或并进新的）
 		st.phase, st.incidentID = phaseIdle, ""
 	}
-	adv, drop := st.tick(now, now, has, breached, hold)
+	adv, drop := st.tick(now, now, has, breached, hold, st.exitRule(c, v))
 	switch adv {
 	case advHeld:
 		st.subject, st.rootCause = v.subjectKey, v.worst.entityKey

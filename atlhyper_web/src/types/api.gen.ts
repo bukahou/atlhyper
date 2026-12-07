@@ -5906,6 +5906,8 @@ export interface components {
             failAfter?: number;
             /** @description 从外面打不开：默认多久打一次 */
             probeIntervalSeconds?: number;
+            /** @description 从外面打不开：之后多久里每一次都打得开才算恢复（中间失败一次重新计时） */
+            recoverSeconds?: number;
             /** @description 证书快到期：剩余不到几天 */
             certWarnDays?: number;
             /** @description 证书快到期：回看几天有没有续期 */

@@ -2,6 +2,7 @@ package model
 
 import (
 	"errors"
+	"time"
 
 	"AtlHyper/model_v3/probe"
 )
@@ -38,6 +39,9 @@ const (
 	ProbeBarCount              = 48                          // 最近 24 小时
 	ProbeCertWarnDays          = 7                           // 证书剩余不到几天算快到期
 	ProbeCertRenewLookbackDays = probe.CertRenewLookbackDays // 回看几天判断有没有续期（与 Agent 取数的回看期同一份）
+	// ProbeRecoverSeconds 打不开之后多久算恢复：这么长时间里每一次探测都打得开，中间失败一次重新计时
+	// （自带检测「从外面打不开」与看「从外面连续失败次数」的条件共用；时好时坏期间事件一直进行中）
+	ProbeRecoverSeconds = 600
 )
 
 // ProbeLast 最近一次探测
@@ -154,12 +158,14 @@ type ProbeHostStatus struct {
 	Down                bool
 	ConsecutiveFailures int
 	FailAfter           int
-	LastErrorType       string
-	LastStatusCode      int
-	CertKnown           bool
-	CertExpiring        bool
-	CertDaysLeft        int
-	CertNotAfter        string
+	// LastFailureAt 最近几次里最近一次没打开的时刻；最近几次都打得开时为零（恢复计时用：两轮判断之间失败过也看得到）
+	LastFailureAt  time.Time
+	LastErrorType  string
+	LastStatusCode int
+	CertKnown      bool
+	CertExpiring   bool
+	CertDaysLeft   int
+	CertNotAfter   string
 }
 
 // ProbeAttemptView 一次探测：打没打得开（按这个域名的期望判）、状态码、失败类别

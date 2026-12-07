@@ -141,10 +141,29 @@ func statusOf(t probe.Target, latest *probe.HostLatest, now time.Time) model.Pro
 	if it.Last != nil {
 		st.LastErrorType, st.LastStatusCode = it.Last.ErrorType, it.Last.StatusCode
 	}
+	st.LastFailureAt = lastFailureAt(latest, t.Expect)
 	if it.Cert != nil {
 		st.CertKnown, st.CertExpiring, st.CertDaysLeft, st.CertNotAfter = true, it.Cert.Expiring, it.Cert.DaysLeft, it.Cert.NotAfter
 	}
 	return st
+}
+
+// lastFailureAt 最近几次里最近一次没打开的时刻（新 → 旧找第一个）；都打得开、没有结果或时刻读不出时为零
+func lastFailureAt(latest *probe.HostLatest, expect string) time.Time {
+	if latest == nil {
+		return time.Time{}
+	}
+	for _, a := range latest.Attempts {
+		if succeeded(a.StatusCode, a.ErrorType, expect) {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, a.At)
+		if err != nil {
+			return time.Time{}
+		}
+		return at
+	}
+	return time.Time{}
 }
 
 // probeableHost 路由映射里的域名有通配的，不探测也不列

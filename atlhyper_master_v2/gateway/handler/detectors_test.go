@@ -26,7 +26,7 @@ func (f *fakeDetectors) List() model.DetectorList {
 		{Key: model.DetectorContainer, Opens: model.DetectorOpensIncident, Enabled: false, Params: model.DetectorParams{Reasons: []string{"OOMKilled"}, RecentCrashSeconds: 600}},
 		{Key: model.DetectorJobFailed, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{JobFailedWindowSeconds: 900}},
 		{Key: model.DetectorAgentOffline, Opens: model.DetectorOpensAlert, Enabled: true, Params: model.DetectorParams{OfflineSeconds: 60}},
-		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30}},
+		{Key: model.DetectorProbeUnreachable, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600}},
 		{Key: model.DetectorCertExpiring, Opens: model.DetectorOpensIncident, Enabled: true, Params: model.DetectorParams{CertWarnDays: 7, CertRenewLookbackDays: 3}},
 	}}
 }
@@ -39,7 +39,7 @@ func (f *fakeDetectors) Set(_ context.Context, key model.DetectorKey, enabled bo
 	return model.Detector{Key: key, Enabled: enabled, Opens: model.DetectorOpens(key), Params: model.DetectorParams{
 		Sigma: 3, WindowSamples: 60, WarmupSamples: 100, SigmaFloorPercent: 5, ErrorRateSigmaFloorPoints: 0.5,
 		Reasons: []string{"NotReady"}, RecentCrashSeconds: 600, JobFailedWindowSeconds: 900, OfflineSeconds: 60,
-		FailAfter: 3, ProbeIntervalSeconds: 30, CertWarnDays: 7, CertRenewLookbackDays: 3,
+		FailAfter: 3, ProbeIntervalSeconds: 30, RecoverSeconds: 600, CertWarnDays: 7, CertRenewLookbackDays: 3,
 	}}, nil
 }
 

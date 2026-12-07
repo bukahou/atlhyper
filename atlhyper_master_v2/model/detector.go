@@ -12,7 +12,8 @@ const (
 	DetectorJobFailed DetectorKey = "job_failed"
 	// DetectorAgentOffline Agent 失联：心跳超过一段时间没更新（通知模块的心跳告警）
 	DetectorAgentOffline DetectorKey = "agent_offline"
-	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）
+	// DetectorProbeUnreachable 从外面打不开：同一个入口的外部探测连续失败够次数（告警条件模块的自带条件，开事件）；
+	// 之后一段时间里每一次都打得开才算恢复
 	DetectorProbeUnreachable DetectorKey = "probe_unreachable"
 	// DetectorCertExpiring 证书快到期：剩余天数不足且回看期内没有续期迹象（告警条件模块的自带条件，开事件）
 	DetectorCertExpiring DetectorKey = "cert_expiring"
@@ -82,6 +83,7 @@ type DetectorParams struct {
 	// 从外面打不开
 	FailAfter            int `json:"failAfter,omitempty"`            // 默认连续失败几次（每个入口可以单独改）
 	ProbeIntervalSeconds int `json:"probeIntervalSeconds,omitempty"` // 默认多久打一次
+	RecoverSeconds       int `json:"recoverSeconds,omitempty"`       // 之后多久里每一次都打得开才算恢复（中间失败一次重新计时）
 	// 证书快到期
 	CertWarnDays          int `json:"certWarnDays,omitempty"`          // 剩余不到几天
 	CertRenewLookbackDays int `json:"certRenewLookbackDays,omitempty"` // 回看几天有没有续期

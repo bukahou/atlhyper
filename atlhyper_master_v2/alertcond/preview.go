@@ -37,6 +37,7 @@ func (s *Service) SetHistory(cmds CommandRunner, timeout time.Duration) {
 type sample struct {
 	at    time.Time
 	value float64
+	dirty bool // 这一格有过一次不正常（探测：有失败，没到门槛也算）
 }
 
 // Preview 照这条条件回放过去 7 天：用历史（按桶的平均）逐格判；过没过线、持续多久、复发与实时同一套函数（只是粒度粗）
@@ -64,7 +65,7 @@ func (s *Service) Preview(ctx context.Context, in model.ConditionInput) (*model.
 		return nil, err
 	}
 	out.Supported = true
-	steps, fires := replay(series, in.Op, *in.Threshold, *in.ForSeconds)
+	steps, fires := replay(series, in.Metric, in.Op, *in.Threshold, *in.ForSeconds)
 	out.EvaluatedPoints, out.StepSeconds, out.FireCount = steps.points, steps.seconds, len(fires)
 	if len(fires) > model.MaxPreviewFires {
 		fires = fires[len(fires)-model.MaxPreviewFires:] // 留最近的
@@ -173,7 +174,7 @@ func consecutiveFailures(series *model.ProbeSeries) []sample {
 		} else {
 			run = 0
 		}
-		out = append(out, sample{at: at, value: float64(run)})
+		out = append(out, sample{at: at, value: float64(run), dirty: p.Failed > 0})
 	}
 	return out
 }
@@ -281,10 +282,14 @@ type stepInfo struct{ points, seconds int }
 // replay 把各对象的历史按时间对齐（同一格里任一对象过线就算过线，有一个对象有读数就算有读数），
 // 逐格交给与实时同一个 tick 判持续与复发：开事件与复发各算一次触发。
 // 一格的平均过线算整格都过线；相邻两格之间缺了的格算没有读数（与实时没有读数一样：计时断开，不算回到线内）
-func replay(series [][]sample, op string, threshold float64, forSeconds int) (stepInfo, []model.ConditionFire) {
+func replay(series [][]sample, metric, op string, threshold float64, forSeconds int) (stepInfo, []model.ConditionFire) {
 	breachedAt := map[time.Time]bool{}
+	dirtyAt := map[time.Time]bool{} // 这一格有过不正常（严格恢复的指标：事件进行中不算回到线内）
 	for _, one := range series {
 		for _, sm := range one {
+			if sm.dirty {
+				dirtyAt[sm.at] = true
+			}
 			if model.ConditionBreached(op, sm.value, threshold) {
 				breachedAt[sm.at] = true
 			} else if _, ok := breachedAt[sm.at]; !ok {
@@ -306,6 +311,7 @@ func replay(series [][]sample, op string, threshold float64, forSeconds int) (st
 	}
 	width := time.Duration(max(step, 1)) * time.Second
 	hold := time.Duration(forSeconds) * time.Second
+	exitHold, strict := recoveryOf(metric, op)
 
 	var fires []model.ConditionFire
 	st := &condState{}
@@ -313,13 +319,13 @@ func replay(series [][]sample, op string, threshold float64, forSeconds int) (st
 	for i, at := range times {
 		if i > 0 && at.Sub(times[i-1]) > width {
 			gapAt := times[i-1].Add(width)
-			if _, drop := st.tick(gapAt, gapAt, false, false, hold); drop {
+			if _, drop := st.tick(gapAt, gapAt, false, false, hold, exitRule{hold: exitHold}); drop {
 				st = &condState{}
 			}
 			open = -1
 		}
 		breached := breachedAt[at]
-		adv, drop := st.tick(at.Add(width), at, true, breached, hold)
+		adv, drop := st.tick(at.Add(width), at, true, breached, hold, exitRule{hold: exitHold, dirty: strict && dirtyAt[at]})
 		switch adv {
 		case advHeld:
 			st.fire()

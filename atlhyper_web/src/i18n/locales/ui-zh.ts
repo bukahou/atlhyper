@@ -249,7 +249,7 @@ export const uiZh = {
           container: "容器出现以下任一情况：{reasons}",
           job_failed: "K8s 判定 Job 失败（重试次数用完、超过运行时限等）后 {d}内算，之后留在历史里的不算；定时任务建的 Job，事件开在它的定时任务上",
           agent_offline: "Agent 超过 {d}没有上报心跳",
-          probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）",
+          probe_unreachable: "从外面打开同一个入口，连续 {n} 次失败（默认每 {d}一次，每个入口可以在 SLO 页单独改）；之后 {r}里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）",
           cert_expiring: "入口的证书还剩不到 {days} 天，而且最近 {lookback} 天没有续期的迹象",
         },
         /** 判断方法后面接一句过线后做什么（后端给 opens） */
