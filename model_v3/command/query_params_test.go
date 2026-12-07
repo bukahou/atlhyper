@@ -120,6 +120,8 @@ func TestQueryMetricsParams_Validate(t *testing.T) {
 		{"get_node 缺节点", QueryMetricsParams{SubAction: MetricsGetNode}, false},
 		{"get_series 缺指标", QueryMetricsParams{SubAction: MetricsGetSeries, NodeName: "n1"}, false},
 		{"get_history", QueryMetricsParams{SubAction: MetricsGetHistory, NodeName: "n1", Since: "24h"}, true},
+		{"node_disk_fullest 缺节点", QueryMetricsParams{SubAction: MetricsNodeDiskFullest, Since: "168h"}, false},
+		{"node_disk_fullest", QueryMetricsParams{SubAction: MetricsNodeDiskFullest, NodeName: "n1", Since: "168h"}, true},
 		{"capacity_daily", QueryMetricsParams{SubAction: MetricsCapacityDaily, Since: "192h"}, true},
 		{"capacity_usage 超过 8 天", QueryMetricsParams{SubAction: MetricsCapacityUsage, Since: "240h"}, false},
 		{"capacity_usage 不给窗口", QueryMetricsParams{SubAction: MetricsCapacityUsage}, true},

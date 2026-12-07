@@ -337,6 +337,7 @@ func NewMaster() (*Master, error) {
 		ProbeStatus:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
 		ErrorGroups:        errorGroups,
+		ErrorGroupNames:    errorGroups,
 		Store:              store,
 		Bus:                bus,
 		EventRepo:          db.Event,
@@ -525,6 +526,7 @@ func NewMaster() (*Master, error) {
 	aiService.SetToolBase(toolBase)
 	// 回答旁「引用的数据」与「你还可以」：快照里的现值与曲线、事件状态、有没有等批准的方案
 	aiService.SetRefResolver(aitools.NewRefResolver(store, aiopsEngine, planner, podMetrics))
+	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
 	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，调用开放名单里的只读工具

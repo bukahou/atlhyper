@@ -71,6 +71,7 @@ func TestAISettingsEndpoints_MatchSpec(t *testing.T) {
 		{http.MethodGet, "/api/v2/ai/budgets", "", h.BudgetsHandler, 200, true},
 		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"ollama","model":"llama3","baseUrl":"http://ollama.example.com:11434"}`, h.ProvidersHandler, 201, false},
 		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"nope","model":"x"}`, h.ProvidersHandler, 400, false},
+		{http.MethodPost, "/api/v2/ai/providers", `{"name":"备用","provider":"gemini","apiKey":"k","model":"x"}`, h.ProvidersHandler, 400, false},
 	} {
 		rec := call(c.handle, c.method, c.path, c.body)
 		if rec.Code != c.status {

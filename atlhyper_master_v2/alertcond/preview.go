@@ -127,13 +127,12 @@ func (s *Service) history(ctx context.Context, in model.ConditionInput) ([][]sam
 		g.SetLimit(previewParallel) // 「所有节点」：有上限地并发，原来逐个串行，节点多时超过网关时限
 		for i, node := range nodes {
 			g.Go(func() error {
-				p := command.QueryMetricsParams{SubAction: command.MetricsGetHistory, NodeName: node, Since: since}
-				var res map[string][]metrics.Point
-				if err := s.query(gctx, in.ClusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
+				pts, err := s.nodeHistory(gctx, in.ClusterID, node, in.Metric, since)
+				if err != nil {
 					return err
 				}
 				var one []sample
-				for _, pt := range res[nodeHistoryKey[in.Metric]] {
+				for _, pt := range pts {
 					one = append(one, sample{at: pt.Timestamp, value: pt.Value})
 				}
 				out[i] = one
@@ -216,8 +215,25 @@ func rollingCounts(series *model.ErrorCountSeries, windowSeconds int) []sample {
 	return out
 }
 
-// nodeHistoryKey 条件指标 → 节点历史里的键
-var nodeHistoryKey = map[string]string{"node.cpu": "cpu", "node.memory": "memory", "node.disk": "disk", "node.temperature": "temp"}
+// nodeHistoryKey 条件指标 → 节点历史里的键（磁盘不在这里：见 nodeHistory）
+var nodeHistoryKey = map[string]string{"node.cpu": "cpu", "node.memory": "memory", "node.temperature": "temp"}
+
+// nodeHistory 一个节点这项指标的历史。磁盘的实时读数是最满的已挂载分区，节点历史里的 disk 是根分区，
+// 回放另取「每格最满的分区」那条，与实时同一个口径
+func (s *Service) nodeHistory(ctx context.Context, clusterID, node, metric, since string) ([]metrics.Point, error) {
+	if metric == "node.disk" {
+		p := command.QueryMetricsParams{SubAction: command.MetricsNodeDiskFullest, NodeName: node, Since: since}
+		var pts []metrics.Point
+		err := s.query(ctx, clusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &pts)
+		return pts, err
+	}
+	p := command.QueryMetricsParams{SubAction: command.MetricsGetHistory, NodeName: node, Since: since}
+	var res map[string][]metrics.Point
+	if err := s.query(ctx, clusterID, command.ActionQueryMetrics, p.ToParams(), p.Validate(), &res); err != nil {
+		return nil, err
+	}
+	return res[nodeHistoryKey[metric]], nil
+}
 
 // serviceValue 回放：服务曲线上一个点的读数（门槛与实时同一个 serviceMetric）
 func serviceValue(pt apm.TimePoint, metric string) (float64, bool) {

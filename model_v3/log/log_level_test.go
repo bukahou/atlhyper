@@ -8,7 +8,8 @@ import (
 // 一个级别类别对应的全部 severity（筛选、计数、结论共用这一张表）
 func TestSeveritiesOf(t *testing.T) {
 	for in, want := range map[string][]string{
-		"error": {"ERROR", "SEVERE", "FATAL"}, "ERROR": {"ERROR", "SEVERE", "FATAL"}, "SEVERE": {"ERROR", "SEVERE", "FATAL"}, "FATAL": {"ERROR", "SEVERE", "FATAL"},
+		"error": {"ERROR", "SEVERE", "FATAL", "CRITICAL"}, "ERROR": {"ERROR", "SEVERE", "FATAL", "CRITICAL"}, "SEVERE": {"ERROR", "SEVERE", "FATAL", "CRITICAL"},
+		"FATAL": {"ERROR", "SEVERE", "FATAL", "CRITICAL"}, "CRITICAL": {"ERROR", "SEVERE", "FATAL", "CRITICAL"},
 		"warn": {"WARN", "WARNING"}, "WARNING": {"WARN", "WARNING"}, "INFO": {"INFO"}, "DEBUG": {"DEBUG"},
 	} {
 		if got := SeveritiesOf(in); !reflect.DeepEqual(got, want) {
@@ -21,7 +22,8 @@ func TestSeveritiesOf(t *testing.T) {
 	c.Add("WARNING", 3)
 	c.Add("TRACE", 1)
 	c.Add("FATAL", 4)
-	if c.Error != 7 || c.Warn != 3 || c.Other != 1 {
+	c.Add("CRITICAL", 5)
+	if c.Error != 12 || c.Warn != 3 || c.Other != 1 {
 		t.Errorf("%+v", c)
 	}
 }
@@ -29,7 +31,7 @@ func TestSeveritiesOf(t *testing.T) {
 // 一条日志属于哪个级别类别（页面按它配色，不再各自认 severity）
 func TestLevelOf(t *testing.T) {
 	for in, want := range map[string]string{
-		"ERROR": LevelError, "SEVERE": LevelError, "FATAL": LevelError, "error": LevelError,
+		"ERROR": LevelError, "SEVERE": LevelError, "FATAL": LevelError, "CRITICAL": LevelError, "critical": LevelError, "error": LevelError,
 		"WARN": LevelWarn, "WARNING": LevelWarn, "INFO": LevelInfo,
 		"DEBUG": LevelOther, "TRACE": LevelOther, "": LevelOther,
 	} {

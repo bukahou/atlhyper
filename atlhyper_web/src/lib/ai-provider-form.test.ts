@@ -1,13 +1,31 @@
 import { describe, expect, it } from "vitest";
 import type { AIProvider, ProviderModelInfo } from "@/api/ai-provider";
-import { initialProviderForm, presetModelsOf, providerCreateBody, providerFormProblems, providerUpdateChanges, withCustomModelToggled, withProviderVendor } from "./ai-provider-form";
+import { initialProviderForm, presetModelsOf, providerCreateBody, providerFormProblems, providerUpdateChanges, vendorOptions, withCustomModelToggled, withProviderVendor } from "./ai-provider-form";
 
 const models = [
-  { provider: "gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required" },
-  { provider: "openai", models: ["gpt-a"], keyRequirement: "required" },
-  { provider: "anthropic", models: ["claude-a"], keyRequirement: "clusterIdentity" },
-  { provider: "ollama", models: [], keyRequirement: "selfHosted" },
+  { provider: "gemini", models: ["gemini-a", "gemini-b"], keyRequirement: "required", creatable: true },
+  { provider: "openai", models: ["gpt-a"], keyRequirement: "required", creatable: true },
+  { provider: "anthropic", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
+  { provider: "ollama", models: [], keyRequirement: "selfHosted", creatable: true },
 ] as unknown as ProviderModelInfo[];
+
+describe("vendorOptions", () => {
+  const catalog = [
+    { provider: "gemini", name: "Google Gemini", models: ["gemini-a"], keyRequirement: "required", creatable: false },
+    { provider: "openai", name: "OpenAI", models: ["gpt-a"], keyRequirement: "required", creatable: true },
+    { provider: "anthropic", name: "Anthropic Claude", models: ["claude-a"], keyRequirement: "clusterIdentity", creatable: true },
+    { provider: "bedrock", name: "AWS Bedrock", models: ["b-a"], keyRequirement: "required", creatable: false },
+  ] as unknown as ProviderModelInfo[];
+
+  it("新建：只列后端说新建时可选的厂商", () => {
+    expect(vendorOptions(catalog, null).map((v) => v.provider)).toEqual(["openai", "anthropic"]);
+  });
+
+  it("编辑已接入的不可新建厂商：仍列出它自己（按清单的顺序），别的不可新建厂商不列", () => {
+    expect(vendorOptions(catalog, savedProvider({ provider: "bedrock" })).map((v) => v.provider)).toEqual(["openai", "anthropic", "bedrock"]);
+    expect(vendorOptions(catalog, savedProvider({ provider: "openai" })).map((v) => v.provider)).toEqual(["openai", "anthropic"]);
+  });
+});
 
 function savedProvider(overrides: Partial<AIProvider>): AIProvider {
   return {

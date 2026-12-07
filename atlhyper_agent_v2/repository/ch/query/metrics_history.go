@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"AtlHyper/model_v3/metrics"
 )
@@ -12,6 +13,47 @@ import (
 
 // maxNodeHistoryPoints 一项历史最多读多少个时间桶（7 天按 15 分钟一桶是 672 个）
 const maxNodeHistoryPoints = 5000
+
+// mountedFilesystemCondition 已挂载的真实文件系统（不算内存盘、容器的叠加层、只读镜像）。
+// 节点的分区（实时）、主磁盘挑选、容量、告警条件「磁盘」的回放都按这一批分区
+const mountedFilesystemCondition = `Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs') AND Attributes['mountpoint'] != ''`
+
+// historyIntervalSec 节点历史每格多长：≤6h 1 分钟（最多 360 格），≤24h 5 分钟（288 格），更长 15 分钟
+func historyIntervalSec(since time.Duration) int {
+	switch {
+	case since > 24*time.Hour:
+		return 900
+	case since > 6*time.Hour:
+		return 300
+	}
+	return 60
+}
+
+// diskFullestHistoryQuery 每格里各已挂载分区（与实时读数同一批）已用比例的最大值：
+// 先按分区算这一格的平均（同一格里的容量与剩余配对），再取最满的那个
+func diskFullestHistoryQuery(intervalSec int, sinceSec int64) string {
+	return fmt.Sprintf(`
+		SELECT ts, max(pct) AS fullest
+		FROM (
+			SELECT toStartOfInterval(TimeUnix, INTERVAL %d SECOND) AS ts,
+			       Attributes['mountpoint'] AS mp,
+			       Attributes['device'] AS dev,
+			       avgIf(Value, MetricName = 'node_filesystem_size_bytes') AS total,
+			       avgIf(Value, MetricName = 'node_filesystem_avail_bytes') AS avail,
+			       countIf(MetricName = 'node_filesystem_avail_bytes') AS n_avail,
+			       (1 - avail / total) * 100 AS pct
+			FROM otel_metrics_gauge
+			WHERE MetricName IN ('node_filesystem_size_bytes', 'node_filesystem_avail_bytes')
+			  AND ResourceAttributes['net.host.name'] = ?
+			  AND TimeUnix >= now() - INTERVAL %d SECOND
+			  AND `+mountedFilesystemCondition+`
+			GROUP BY ts, mp, dev
+			HAVING total > 0 AND n_avail > 0
+		)
+		GROUP BY ts
+		ORDER BY ts
+		LIMIT %d`, intervalSec, sinceSec, maxNodeHistoryPoints)
+}
 
 // memPressureHistoryQuery 每桶「有进程在等内存」的时间占比（PSI memory some 的秒数计数器的速率）
 func memPressureHistoryQuery(intervalSec int, sinceSec int64) string {
@@ -72,7 +114,7 @@ const primaryDiskDeviceQuery = `
 		WHERE MetricName = 'node_filesystem_size_bytes'
 		  AND ResourceAttributes['net.host.name'] = ?
 		  AND TimeUnix >= now() - INTERVAL %d SECOND
-		  AND Attributes['fstype'] NOT IN ('tmpfs', 'devtmpfs', 'overlay', 'squashfs')
+		  AND ` + mountedFilesystemCondition + `
 		GROUP BY mp, dev
 		LIMIT 200`
 
@@ -138,4 +180,12 @@ func (r *metricsRepository) queryDiskIOHistory(ctx context.Context, ip string, s
 	}
 	return r.scanHistoryPoints(ctx, "queryDiskIOHistory", diskIOHistoryQuery(intervalSec, sinceSec),
 		func(v float64) float64 { return roundTo(v, 2) }, ip, normalizeBlockDevice(primary.Device))
+}
+
+// GetNodeDiskFullestHistory 告警条件「磁盘」回放：每格最满的已挂载分区的用量（百分比）。
+// 节点详情的磁盘曲线（get_history 的 disk）是根分区，含义不同，不共用
+func (r *metricsRepository) GetNodeDiskFullestHistory(ctx context.Context, nodeName string, since time.Duration) ([]metrics.Point, error) {
+	hostID := r.resolveHostID(ctx, nodeName)
+	return r.scanHistoryPoints(ctx, "queryDiskFullestHistory", diskFullestHistoryQuery(historyIntervalSec(since), sinceSeconds(since)),
+		func(v float64) float64 { return roundTo(clamp(v, 0, 100), 2) }, hostID)
 }

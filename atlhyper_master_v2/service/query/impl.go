@@ -111,6 +111,12 @@ type AIOpsQuery struct {
 	aiopsAI      incidentAnalyzer // nil = AI 增强没启用
 	aiReportRepo database.AIReportRepository
 	toolView     toolbase.ViewPolicy // 调查步骤读回的规则（与对话消息同一份；零值 = 不过期，权限与占位照裁）
+	errorNames   ErrorGroupNamer     // 可选：调查步骤按指纹查错误时写这种错误的名字；nil = 写指纹的前 8 位
+}
+
+// ErrorGroupNamer 错误指纹 → 这种错误在步骤里写的名字（errorgroups.Service 满足）；库里没有时 ok = false
+type ErrorGroupNamer interface {
+	ErrorGroupName(ctx context.Context, clusterID, fingerprint string) (string, bool)
 }
 
 // incidentPlanLister 挂在事件上的方案（database.ActionPlanRepository 满足）
@@ -285,6 +291,7 @@ type QueryServiceDeps struct {
 	ProbeStatus      ProbeStatusReader                     // 可选（Ingress 抽屉的证书），nil = 证书都是「探测里没有」
 	RuntimeSeries    chain.RuntimeSeriesReader             // 可选（故障链「运行时」一行的曲线），nil = 运行时一行没有曲线
 	ErrorGroups      ErrorSearchSource                     // 可选（⌘K 搜错误），nil = 不搜错误
+	ErrorGroupNames  ErrorGroupNamer                       // 可选（调查步骤里按指纹查错误时写名字），nil = 写指纹的前 8 位
 	ActionPlanRepo   database.ActionPlanRepository         // 可选（变更时间线里的方案执行 / 已改回），nil = 不列
 	Evidence         EvidenceSources                       // 可选（故障链证据：探测、接口与语句统计、日志、剖析、容量），没接的那类环只有快照里的几节
 	AIToolView       toolbase.ViewPolicy                   // 调查步骤读回的规则（内容档的保留期），与 AI 对话同一份
@@ -337,5 +344,6 @@ func NewQueryService(deps QueryServiceDeps) *QueryService {
 	q.AIOpsQuery.hardware = q.OTelQuery
 	q.AIOpsQuery.startedAt = deps.About.StartedAt
 	q.AIOpsQuery.toolView = deps.AIToolView
+	q.AIOpsQuery.errorNames = deps.ErrorGroupNames
 	return q
 }

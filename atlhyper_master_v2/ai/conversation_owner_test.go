@@ -106,3 +106,26 @@ func TestStoredFigure(t *testing.T) {
 		t.Error("没有图时为 nil")
 	}
 }
+
+type fakeErrorNames map[string]string
+
+func (f fakeErrorNames) ErrorGroupName(_ context.Context, clusterID, fp string) (string, bool) {
+	n, ok := f[clusterID+"/"+fp]
+	return n, ok
+}
+
+// 读回对话时，按指纹查一种错误的那一步写出这种错误的名字（在对话所在的集群里查）；查不到时写指纹的前 8 位
+func TestGetMessages_ErrorStepTargetNamed(t *testing.T) {
+	convs := &fakeConvRepo{convs: map[int64]*database.AIConversation{convOfA: {ID: convOfA, UserID: ownerID, ClusterID: "c1"}}}
+	msgs := &fakeMsgRepo{msgs: map[int64][]*database.AIMessage{convOfA: {{ConversationID: convOfA, Role: "assistant", Content: "查",
+		ToolCalls: `[{"ID":"a","Name":"query_errors","Params":"{\"action\":\"detail\",\"fingerprint\":\"01be612507c1cd57\"}"},` +
+			`{"ID":"b","Name":"query_errors","Params":"{\"action\":\"detail\",\"fingerprint\":\"ffffffffffffffff\"}"}]`}}}}
+	s := &aiServiceImpl{convRepo: convs, msgRepo: msgs, errorNames: fakeErrorNames{"c1/01be612507c1cd57": "shop/checkout · TimeoutError"}}
+	got, err := s.GetMessages(context.Background(), ownerID, convOfA, allowEverything)
+	if err != nil || len(got) != 1 || len(got[0].ToolCalls) != 2 {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got[0].ToolCalls[0].Target != "shop/checkout · TimeoutError" || got[0].ToolCalls[1].Target != "ffffffff" {
+		t.Errorf("%+v", got[0].ToolCalls)
+	}
+}

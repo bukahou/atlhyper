@@ -2,7 +2,6 @@ package chain
 
 import (
 	"sort"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/insight"
@@ -88,10 +87,10 @@ func LogsSection(logs []logmodel.Entry, err error, allowed bool) model.EvidenceS
 			break
 		}
 		tone := model.ToneOK
-		switch strings.ToUpper(l.Severity) {
-		case "ERROR", "FATAL", "CRITICAL":
+		switch logmodel.LevelOf(l.Severity) { // 什么算错误 / 警告：model_v3/log 的级别类别表（与 Agent 的计数、筛选同一份）
+		case logmodel.LevelError:
 			tone = model.ToneCrit
-		case "WARN", "WARNING":
+		case logmodel.LevelWarn:
 			tone = model.ToneWarn
 		}
 		sub := model.NewPhrase(insight.CodeEvidenceLogAt, map[string]any{"at": l.Timestamp.UTC().Format(time.RFC3339), "level": l.Severity})

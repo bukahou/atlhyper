@@ -14,6 +14,7 @@ import {
   providerCreateBody,
   providerFormProblems,
   providerUpdateChanges,
+  vendorOptions,
   withCustomModelToggled,
   withProviderVendor,
 } from "@/lib/ai-provider-form";
@@ -58,7 +59,7 @@ export function ProviderModal({ editing, models, defaultProvider, onClose }: { e
               const picked = models.find((v) => v.provider === e.target.value);
               if (picked) setDraft(withProviderVendor(draft, picked.provider, models));
             }}>
-            {models.map((v) => <option key={v.provider} value={v.provider}>{v.name}</option>)}
+            {vendorOptions(models, editing).map((v) => <option key={v.provider} value={v.provider}>{v.name}</option>)}
           </select>
         </Field>
         <Field label={m.name}>

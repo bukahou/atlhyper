@@ -22,7 +22,7 @@ const stepSummaryMax = 200
 // GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过。
 // 各步的结果摘要按看的人现在的权限（allow）与保留期裁剪；allow 为 nil 时一律裁（只读结论的调用方不用步骤）
 func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error) {
-	view := stepView{policy: q.toolView, allow: allow, now: time.Now()}
+	view := stepView{policy: q.toolView, allow: allow, now: time.Now(), target: q.stepTargets(ctx, incidentID)}
 	out := &model.IncidentInvestigation{Status: model.InvestigationNone, Findings: emptyFindings(), Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}}
 	var analyses []*database.AIReport // 这起事件的深度分析，新的在前
 	if q.aiReportRepo != nil {
@@ -199,6 +199,7 @@ type stepView struct {
 	policy toolbase.ViewPolicy
 	allow  toolkit.PermissionCheck
 	now    time.Time
+	target func(params string) string // nil = toolkit.CallTarget
 }
 
 // summaryOf 一步的结果摘要按规则裁剪后的样子（被裁时摘要为空、带原因）。
@@ -214,6 +215,36 @@ func (v stepView) summaryOf(c stepCall, createdAt time.Time) (string, *model.AIT
 	return viewed.Content, viewed.Withheld
 }
 
+// targetOf 一步「看的是什么」：接了名字来源时对象只是错误指纹的换成这种错误的名字
+func (v stepView) targetOf(params string) string {
+	if v.target != nil {
+		return v.target(params)
+	}
+	return toolkit.CallTarget(params)
+}
+
+// stepTargets 调查步骤「看的是什么」：对象只是错误指纹时，在事件所在的集群里换成这种错误的名字（集群第一次用到时才取）
+func (q *AIOpsQuery) stepTargets(ctx context.Context, incidentID string) func(params string) string {
+	if q.errorNames == nil || q.aiopsEngine == nil {
+		return nil
+	}
+	cluster, looked := "", false
+	return func(params string) string {
+		return toolkit.CallTargetNamed(params, func(fp string) (string, bool) {
+			if !looked {
+				looked = true
+				if d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID); d != nil {
+					cluster = d.ClusterID
+				}
+			}
+			if cluster == "" {
+				return "", false
+			}
+			return q.errorNames.ErrorGroupName(ctx, cluster, fp)
+		})
+	}
+}
+
 // flatten 每轮几次工具调用摊平成一步一个工具
 func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.InvestigationStep {
 	out := []model.InvestigationStep{}
@@ -224,7 +255,7 @@ func (v stepView) flatten(rounds []stepRound, createdAt time.Time) []model.Inves
 			if len(summary) > stepSummaryMax {
 				summary = append(summary[:stepSummaryMax], '…')
 			}
-			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: toolkit.CallTarget(c.Params), Summary: string(summary), Withheld: withheld,
+			step := model.InvestigationStep{Round: r.Round, Tool: c.Tool, Target: v.targetOf(c.Params), Summary: string(summary), Withheld: withheld,
 				Changes: []model.InvestigationSubmittedChange{}, Rejections: []model.InvestigationRejection{}, Redacted: scrub.Total(c.Redactions), Narrowed: c.Narrowed}
 			if c.Tool == enricher.ReportName {
 				step.Changes = enricher.SubmittedChanges(c.Params)

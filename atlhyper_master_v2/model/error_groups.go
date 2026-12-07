@@ -349,6 +349,26 @@ type ErrorGroupBrief struct {
 	Regrouped bool
 }
 
+// StepTargetName AI 的步骤（调查、提问页）里按指纹查这种错误时「看的是什么」：服务 · 错误类型；没有类型时服务 · 出错的操作；
+// 调用别人出的错没有类型时只写方法（被调的路径与对端属内容级，步骤对没有 traces.read 的人也显示）
+func (b *ErrorGroupBrief) StepTargetName() string {
+	what := b.Type
+	if what == "" {
+		what = b.Operation
+		if b.Call {
+			what = b.Method
+		}
+	}
+	svc := b.Service
+	if b.Namespace != "" {
+		svc = b.Namespace + "/" + b.Service
+	}
+	if what == "" {
+		return svc
+	}
+	return svc + " · " + what
+}
+
 // ErrorCallView 一种错误给调用者看的「出错的操作」与「调的是谁」。调用别人出的错，被调的路径（操作名）与对端
 // 来自链路段的属性，属内容级（外部接口的路径里可能带令牌、设备标识、存储键）：没有 traces.read 时都隐去，
 // 只留「是调用」这件事（与方法、状态码）。错误列表、错误详情、⌘K 搜索都经这一处

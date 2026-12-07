@@ -5235,7 +5235,7 @@ export interface components {
             steps: {
                 round: number;
                 tool: string;
-                /** @description 这一步看的是什么对象（命名空间/名字）；没有对象时为空串 */
+                /** @description 这一步看的是什么对象（命名空间/名字、域名、事件编号等；按指纹查一种错误时是这种错误的名字「命名空间/服务 · 类型或出错的操作」，库里没有时是指纹的前 8 位；只给了命名空间时是命名空间）；没有对象时为空串 */
                 target: string;
                 /** @description 结果摘要；withheld 不为 null 时为空串 */
                 summary: string;
@@ -6762,6 +6762,8 @@ export interface components {
              * @enum {string}
              */
             keyRequirement: "required" | "clusterIdentity" | "selfHosted";
+            /** @description 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable） */
+            creatable: boolean;
         };
         AIProvider: {
             id: number;
@@ -7072,7 +7074,7 @@ export interface components {
             id: string;
             name: string;
             params: string;
-            /** @description 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取）；参数里没有对象时为空串 */
+            /** @description 这次调用看的是什么对象（命名空间/名字、域名、事件编号等，从参数取；按指纹查一种错误时是这种错误的名字「命名空间/服务 · 类型或出错的操作」，库里没有时是指纹的前 8 位；只给了命名空间时是命名空间）；参数里没有对象时为空串 */
             target: string;
         };
         AIChatToolResult: {
@@ -8593,7 +8595,7 @@ export interface components {
             };
         };
         /**
-         * @description 日志的级别类别（ERROR / SEVERE / FATAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other）；页面按它配色
+         * @description 日志的级别类别（ERROR / SEVERE / FATAL / CRITICAL 算 error，WARN / WARNING 算 warn，INFO 算 info，其余算 other，大小写不论）；页面按它配色
          * @enum {string}
          */
         LogLevel: "error" | "warn" | "info" | "other";
@@ -12047,13 +12049,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格 */
+            /** @description 某一项不合格；选了新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 保存失败 */
@@ -12367,13 +12369,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格 */
+            /** @description 某一项不合格；把厂商换成新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable），厂商不变时不拦 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 没有这个模型 */

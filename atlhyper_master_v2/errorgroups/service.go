@@ -574,5 +574,18 @@ func (s *Service) GroupBrief(ctx context.Context, clusterID, fingerprint string)
 		Operation: g.Operation, Call: g.Peer != "", Peer: g.Peer, Method: g.Method, StatusCode: g.StatusCode, Regrouped: Regrouped(g)}, true, nil
 }
 
+// ErrorGroupName 一种错误在 AI 步骤里写的名字（model.ErrorGroupBrief.StepTargetName）；库里没有或读失败时 ok = false
+func (s *Service) ErrorGroupName(ctx context.Context, clusterID, fingerprint string) (string, bool) {
+	b, found, err := s.GroupBrief(ctx, clusterID, fingerprint)
+	if err != nil {
+		log.Warn("读错误种类的名字失败", "cluster", clusterID, "fingerprint", fingerprint, "err", err)
+		return "", false
+	}
+	if !found {
+		return "", false
+	}
+	return b.StepTargetName(), true
+}
+
 // SetWatchers 接上告警条件：错误分组能反查「哪起事件在盯它」（条件过线晚于这一回开始时，回合里记不到那起事件）
 func (s *Service) SetWatchers(w ConditionWatchers) { s.watchers = w }
