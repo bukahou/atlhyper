@@ -96,14 +96,73 @@ func (e *Enricher) skipRecurrence(ctx context.Context, evt triggerEvent) bool {
 	skip := aiops.InvestigationSkip{Reason: reason, LastAt: last.at.UTC(), Runs: recentRuns(now, runs),
 		AfterSeconds: model.AutoReinvestigateAfterSeconds, PerDay: model.AutoInvestigationsPerDay}
 	log.Info("复发没有重新自动调查", "incident", evt.IncidentID, "reason", reason, "lastAt", skip.LastAt, "runs24h", skip.Runs, "recurrence", evt.Recurrence)
+	e.recordSkip(ctx, evt.IncidentID, now, skip)
+	return true
+}
+
+// recordSkip 没有自动调查的那一条写进事件时间线（写不进只留日志：跳过本身照样生效）
+func (e *Enricher) recordSkip(ctx context.Context, incidentID string, now time.Time, skip aiops.InvestigationSkip) {
 	detail, err := json.Marshal(skip)
 	if err != nil {
-		log.Warn("复发没有重新调查的记录没写进时间线", "incident", evt.IncidentID, "err", err)
-		return true
+		log.Warn("没有自动调查的记录没写进时间线", "incident", incidentID, "err", err)
+		return
 	}
-	entry := &database.AIOpsIncidentTimeline{IncidentID: evt.IncidentID, Timestamp: now.UTC(), EventType: aiops.TimelineInvestigationSkipped, Detail: string(detail)}
+	entry := &database.AIOpsIncidentTimeline{IncidentID: incidentID, Timestamp: now.UTC(), EventType: aiops.TimelineInvestigationSkipped, Detail: string(detail)}
 	if err := e.incidentRepo.AddTimeline(ctx, entry); err != nil {
-		log.Warn("复发没有重新调查的记录没写进时间线", "incident", evt.IncidentID, "err", err)
+		log.Warn("没有自动调查的记录没写进时间线", "incident", incidentID, "err", err)
 	}
+}
+
+// subjectLookback 按对象数自动调查次数时，往回看多久开始的事件（次数只算 24 小时内的，事件可能开得更早）
+const subjectLookback = 7 * 24 * time.Hour
+
+// sameDetection 两起事件是不是同一个对象、同一条检测开的：同一主体，同一来源，同一条告警条件 / 同一项自带检测对同一个域名
+func sameDetection(a, b *database.AIOpsIncident) bool {
+	return a.ClusterID == b.ClusterID && a.Subject == b.Subject && a.Source == b.Source &&
+		a.ConditionID == b.ConditionID && a.DetectorKey == b.DetectorKey && a.DetectorTarget == b.DetectorTarget
+}
+
+// skipSubjectCap 新开的一起要不要跳过自动调查：同一个对象、同一条检测（跨事件，含这一起）24 小时内已自动调查
+// AutoInvestigationsPerDay 次就跳过，时间线记一条（按对象算的每天上限）。次数从库里的调查记录算；读不到时照常查（只留日志）
+func (e *Enricher) skipSubjectCap(ctx context.Context, evt triggerEvent) bool {
+	if e.reportRepo == nil {
+		return false
+	}
+	inc, err := e.incidentRepo.GetByID(ctx, evt.IncidentID)
+	if err != nil || inc == nil || inc.Subject == "" {
+		if err != nil {
+			log.Warn("读这起事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
+		}
+		return false
+	}
+	now := time.Now()
+	siblings, err := e.incidentRepo.ListByEntity(ctx, inc.ClusterID, inc.Subject, now.Add(-subjectLookback))
+	if err != nil {
+		log.Warn("读同一对象的事件失败，照常自动调查", "incident", evt.IncidentID, "err", err)
+		return false
+	}
+	seen := map[string]bool{}
+	var runs []autoRun
+	for _, other := range append([]*database.AIOpsIncident{inc}, siblings...) {
+		if other == nil || seen[other.ID] || !sameDetection(inc, other) {
+			continue
+		}
+		seen[other.ID] = true
+		reports, err := e.reportRepo.ListByIncident(ctx, other.ID)
+		if err != nil {
+			log.Warn("读同一对象的调查记录失败，照常自动调查", "incident", evt.IncidentID, "other", other.ID, "err", err)
+			return false
+		}
+		runs = append(runs, autoRunsOf(reports)...)
+	}
+	n := recentRuns(now, runs)
+	if n < model.AutoInvestigationsPerDay {
+		return false
+	}
+	sort.SliceStable(runs, func(i, j int) bool { return runs[i].at.After(runs[j].at) })
+	skip := aiops.InvestigationSkip{Reason: aiops.InvestigationSkipDailyCap, Scope: aiops.InvestigationScopeSubject, LastAt: runs[0].at.UTC(), Runs: n,
+		AfterSeconds: model.AutoReinvestigateAfterSeconds, PerDay: model.AutoInvestigationsPerDay}
+	log.Info("新开的事件没有自动调查：同一对象同一条检测 24 小时内次数够了", "incident", evt.IncidentID, "subject", inc.Subject, "runs24h", n, "lastAt", skip.LastAt)
+	e.recordSkip(ctx, evt.IncidentID, now, skip)
 	return true
 }

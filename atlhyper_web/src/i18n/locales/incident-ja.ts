@@ -147,6 +147,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   timelineInvestigationSkipped: {
     interval: "再発しましたが自動調査はやり直していません：前回の自動調査は {time}、まだ {after}経っていません",
     daily_cap: "再発しましたが自動調査はやり直していません：24 時間で既に {n} 回自動調査しました（上限 {perDay} 回）。前回は {time}",
+    daily_cap_subject: "このインシデントは自動調査していません：同じ対象・同じ検出で 24 時間に既に {n} 回自動調査しました（インシデントをまたいで数えます。上限 {perDay} 回）。前回は {time}",
   },
   timelineFollowedBy: "回復後 {stable}安定してから再び問題が起きたため（{within}以上安定した後は別のインシデント）、新しいインシデントを起票し、このインシデントはここで終了",
   timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",

@@ -71,7 +71,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			p.Change = "set_resources"
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
-			sk.Reason = aiops.InvestigationSkipDailyCap
+			sk.Reason, sk.Scope = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject
 		}
 	}
 	var stats aiops.IncidentStats

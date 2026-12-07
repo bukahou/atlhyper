@@ -51,7 +51,7 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     : x.kind === "followed_by" && x.followedBy
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip
-                    ? fill(d.timelineInvestigationSkipped[x.skip.reason] ?? d.timelineKind.investigation_skipped, {
+                    ? fill(d.timelineInvestigationSkipped[x.skip.scope === "subject" ? "daily_cap_subject" : x.skip.reason] ?? d.timelineKind.investigation_skipped, {
                         time: shortDateTime(x.skip.lastAt, now),
                         after: spanText(x.skip.afterSeconds, t.ui.notify.duration),
                         n: x.skip.runs,

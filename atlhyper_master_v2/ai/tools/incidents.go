@@ -143,6 +143,10 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if basis == aiops.RiskBasisEngine {
 		row["peakRisk"] = riskPct(inc.PeakRisk)
 	}
+	if inc.Recurrence > 0 {
+		// 复发过的：现在第几段、这一段从什么时候开始（判断「事件什么时候开始」按这一段）
+		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
+	}
 	return row
 }
 

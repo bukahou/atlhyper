@@ -4545,6 +4545,11 @@ export interface components {
             afterSeconds: number;
             /** @description 当时 24 小时内的上限 */
             perDay: number;
+            /**
+             * @description 次数按什么算：没有 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起没有自动调查时）
+             * @enum {string}
+             */
+            scope?: "subject";
         };
         IncidentDetector: {
             /** @enum {string} */

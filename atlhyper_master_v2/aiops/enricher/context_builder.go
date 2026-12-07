@@ -41,7 +41,9 @@ func BuildIncidentContext(
 
 // buildSummary 构建事件概要
 // 异常时长与恢复观察期分开写：recovery 要观察 48h 才关闭，DurationS 一直累计到当前时刻，
-// 曾被模型当成持续时间（18 分钟的异常写成「约 2.4 小时」）
+// 曾被模型当成持续时间（18 分钟的异常写成「约 2.4 小时」）。
+// 复发过的写明最早什么时候开始、现在第几段、这一段从什么时候开始、前几段各自的起止：
+// 只给最早那次时，模型把这一段之前不久的变更当成「比事件开始晚几个小时」排除掉
 func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
 	if inc == nil {
 		return "事件概要: 无数据"
@@ -51,16 +53,54 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
   ID: %s
   状态: %s | 严重度: %s
   集群: %s
-  开始时间: %s
+  %s
   %s
   峰值风险: %s | 复发次数: %d`,
 		inc.ID,
 		aiops.IncidentStateLabel(inc.State), aiops.SeverityLabel(inc.Severity),
 		inc.ClusterID,
-		inc.StartedAt.Format("2006-01-02 15:04:05"),
+		describeStart(inc, timeline),
 		describeActivePeriod(inc, timeline),
 		peakRiskText(inc), inc.Recurrence,
 	)
+}
+
+const summaryTime = "2006-01-02 15:04:05"
+
+// describeStart 「开始时间」一行；复发过的按段写
+func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
+	segments := segmentsOf(inc, timeline)
+	if len(segments) <= 1 {
+		return "开始时间: " + inc.StartedAt.Format(summaryTime)
+	}
+	cur := segments[len(segments)-1]
+	var b strings.Builder
+	fmt.Fprintf(&b, "最早开始: %s（这起事件第一次出问题）\n", inc.StartedAt.Format(summaryTime))
+	fmt.Fprintf(&b, "  现在是第 %d 段（恢复观察中又出问题算同一起事件的下一段）\n", len(segments))
+	fmt.Fprintf(&b, "  这一段开始: %s（判断这一段什么时候开始、哪些变更与作业在它之前，以这一段的开始为准）\n", cur.StartedAt.In(inc.StartedAt.Location()).Format(summaryTime))
+	b.WriteString("  前几段:")
+	for i, seg := range segments[:len(segments)-1] {
+		start := seg.StartedAt.In(inc.StartedAt.Location())
+		if seg.EndedAt == nil {
+			fmt.Fprintf(&b, "\n    第 %d 段: %s → 没记下恢复", i+1, start.Format("15:04:05"))
+			continue
+		}
+		end := seg.EndedAt.In(inc.StartedAt.Location())
+		fmt.Fprintf(&b, "\n    第 %d 段: %s → %s（%s）", i+1, start.Format("15:04:05"), end.Format("15:04:05"), formatDuration(int64(end.Sub(start)/time.Second)))
+	}
+	return b.String()
+}
+
+// segmentsOf 事件出问题的各段（与事件页同一个算法：incident.SegmentsOf）
+func segmentsOf(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) []incident.Segment {
+	return incident.SegmentsOf(aiops.Incident{State: aiops.EntityState(inc.State), Recurrence: inc.Recurrence, StartedAt: inc.StartedAt,
+		DurationS: inc.DurationS, ResolvedAt: inc.ResolvedAt}, timeline)
+}
+
+// segmentStart 这一段（最后一段）的开始；没复发过就是事件的开始。按时间关联的证据窗口从它算
+func segmentStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) time.Time {
+	segments := segmentsOf(inc, timeline)
+	return segments[len(segments)-1].StartedAt
 }
 
 // peakRiskText 峰值风险那一格：条件与自带检测开的事件按严重度定级，风险是换算的常数，不写数
@@ -76,17 +116,24 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 	end, recovered := incident.ActiveWindow(timeline)
 	inRecoveryPhase := inc.State == string(aiops.StateRecovery) || inc.State == string(aiops.StateStable)
 
+	start := inc.StartedAt
+	label := "异常持续"
+	if inc.Recurrence > 0 {
+		start, label = segmentStart(inc, timeline).In(inc.StartedAt.Location()), "这一段异常持续"
+	}
 	switch {
 	case recovered:
-		active := fmt.Sprintf("异常持续: %s（%s → %s）",
-			formatDuration(int64(end.Sub(inc.StartedAt).Seconds())),
-			inc.StartedAt.Format("15:04:05"), end.Format("15:04:05"))
+		active := fmt.Sprintf("%s: %s（%s → %s）", label,
+			formatDuration(int64(end.Sub(start).Seconds())),
+			start.Format("15:04:05"), end.Format("15:04:05"))
 		if inc.ResolvedAt != nil {
 			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", inc.ResolvedAt.Format("2006-01-02 15:04"))
 		}
 		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
+	case inc.Recurrence > 0:
+		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), start.Format("15:04:05"))
 	default:
 		return fmt.Sprintf("异常持续: %s（进行中）", formatDuration(inc.DurationS))
 	}

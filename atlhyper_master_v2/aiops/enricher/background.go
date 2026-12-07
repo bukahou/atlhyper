@@ -81,6 +81,16 @@ func (bt *backgroundTrigger) worker() {
 	}
 }
 
+// skipAuto 这次自动调查要不要跳过：复发后的升级按这一起事件的间隔与次数，新开的一起按同一对象同一条检测的每天上限
+func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if evt.Recurrence > 0 {
+		return bt.enricher.skipRecurrence(ctx, evt)
+	}
+	return bt.enricher.skipSubjectCap(ctx, evt)
+}
+
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 1. 去重：同一事件 5 分钟内不重复触发
@@ -99,14 +109,10 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	}
 	bt.mu.Unlock()
 
-	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出
-	if evt.Recurrence > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		skip := bt.enricher.skipRecurrence(ctx, evt)
-		cancel()
-		if skip {
-			return
-		}
+	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出；
+	// 新开的一起：同一个对象、同一条检测 24 小时内（跨事件算）自动调查够次数也不再查
+	if bt.skipAuto(evt) {
+		return
 	}
 
 	// 2. 预算配置里的最低严重度 + 余额（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）

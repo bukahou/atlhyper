@@ -695,7 +695,12 @@ type InvestigationSkip struct {
 	// AfterSeconds / PerDay 当时的间隔与上限（之后改了参数，记录照旧读得通）
 	AfterSeconds int `json:"afterSeconds"`
 	PerDay       int `json:"perDay"`
+	// Scope 次数按什么算：空 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起用）
+	Scope string `json:"scope,omitempty"`
 }
+
+// InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）
+const InvestigationScopeSubject = "subject"
 
 // TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
 var TimelinePlanKinds = []string{
