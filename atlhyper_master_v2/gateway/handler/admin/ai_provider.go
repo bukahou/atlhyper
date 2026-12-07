@@ -67,12 +67,13 @@ type ProviderListResponse struct {
 	DefaultProvider string              `json:"defaultProvider"` // 新建时默认选中的厂商（models 里的一家）
 }
 
-// ProviderModelInfo 一家可选的厂商：显示名、预设模型、新建时对密钥的要求
+// ProviderModelInfo 一家厂商：显示名、预设模型、新建时对密钥的要求、新建时可不可选
 type ProviderModelInfo struct {
 	Provider       string   `json:"provider"`
 	Name           string   `json:"name"`
 	Models         []string `json:"models"`
 	KeyRequirement string   `json:"keyRequirement"`
+	Creatable      bool     `json:"creatable"`
 }
 
 // ProviderCreateRequest プロバイダー作成リクエスト
@@ -195,6 +196,10 @@ func (h *AIProviderHandler) createProvider(w http.ResponseWriter, r *http.Reques
 		handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
 		return
 	}
+	if !vendorCreatable(req.Provider) {
+		writeVendorNotCreatable(w)
+		return
+	}
 	key, err := normalizeAPIKey(req.Provider, req.APIKey)
 	if err != nil {
 		handler.WriteError(w, http.StatusBadRequest, err.Error())
@@ -267,9 +272,14 @@ func (h *AIProviderHandler) updateProvider(w http.ResponseWriter, r *http.Reques
 	if req.Name != nil {
 		provider.Name = *req.Name
 	}
-	if req.Provider != nil {
+	if req.Provider != nil && *req.Provider != provider.Provider {
 		if !slices.Contains(supportedProviders, *req.Provider) {
 			handler.WriteError(w, http.StatusBadRequest, "unsupported provider type")
+			return
+		}
+		// 换厂商与新建同一个规则；厂商不变的修改（已接入的不可新建厂商）放行
+		if !vendorCreatable(*req.Provider) {
+			writeVendorNotCreatable(w)
 			return
 		}
 		provider.Provider = *req.Provider
@@ -730,11 +740,17 @@ func (h *AIProviderHandler) loadModelsGrouped(ctx context.Context) []ProviderMod
 				Name:           v.name,
 				Models:         ms,
 				KeyRequirement: v.keyRequirement,
+				Creatable:      v.creatable,
 			})
 		}
 	}
 
 	return result
+}
+
+// writeVendorNotCreatable 选了新建时不可选的厂商
+func writeVendorNotCreatable(w http.ResponseWriter) {
+	handler.WriteFieldProblem(w, "provider", problemVendorNotCreatable, nil, "this provider can no longer be added")
 }
 
 // isValidBaseURL 校验 BaseURL 格式

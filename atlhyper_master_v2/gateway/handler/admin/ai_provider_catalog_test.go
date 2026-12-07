@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"AtlHyper/atlhyper_master_v2/database"
@@ -32,6 +33,7 @@ type catalogResponse struct {
 	Models          []struct {
 		Provider       string `json:"provider"`
 		KeyRequirement string `json:"keyRequirement"`
+		Creatable      bool   `json:"creatable"`
 	} `json:"models"`
 }
 
@@ -65,7 +67,7 @@ func TestListProviders_DefaultVendorFallsBackToFirstListed(t *testing.T) {
 	}
 }
 
-// 列表里每家厂商「要不要密钥」与新建时的校验是同一份判定
+// 列表里每家厂商「要不要密钥」与新建时的校验是同一份判定（只对新建时可选的厂商）
 func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 	resp := listCatalog(t, supportedProviders)
 	if len(resp.Models) != len(supportedProviders) {
@@ -76,6 +78,9 @@ func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 			t.Errorf("%s 没有给出要不要密钥", m.Provider)
 			continue
 		}
+		if !m.Creatable {
+			continue
+		}
 		h := NewAIProviderHandler(&stubProviderSvc{})
 		rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
 			`{"name":"n","provider":"`+m.Provider+`","model":"x","baseUrl":"http://llm.example.com"}`)
@@ -83,5 +88,54 @@ func TestListProviders_KeyRequirementMatchesCreateValidation(t *testing.T) {
 		if gotCreated := rec.Code == http.StatusCreated; gotCreated != wantCreated {
 			t.Errorf("%s：清单写 %s，不填密钥新建得到 %d", m.Provider, m.KeyRequirement, rec.Code)
 		}
+	}
+}
+
+// 列表里每家都给出「新建时可选」，与新建接口的判定是同一份：可选的不因厂商被拒，不可选的一律 400 + not_creatable。
+// 已停用的 Gemini、Bedrock 仍在清单里（已接入的照常显示、编辑），只是不可新建
+func TestListProviders_CreatableMatchesCreateValidation(t *testing.T) {
+	resp := listCatalog(t, supportedProviders)
+	creatable := map[string]bool{}
+	for _, m := range resp.Models {
+		creatable[m.Provider] = m.Creatable
+		h := NewAIProviderHandler(&stubProviderSvc{})
+		rec := postJSON(t, h.ProvidersHandler, http.MethodPost, "/api/v2/ai/providers",
+			`{"name":"n","provider":"`+m.Provider+`","apiKey":"sk-placeholder-0000","model":"x","baseUrl":"http://llm.example.com"}`)
+		if gotCreated := rec.Code == http.StatusCreated; gotCreated != m.Creatable {
+			t.Errorf("%s：清单写 creatable=%v，带密钥新建得到 %d %s", m.Provider, m.Creatable, rec.Code, rec.Body)
+		}
+		if !m.Creatable {
+			assertNotCreatable(t, rec)
+		}
+	}
+	want := map[string]bool{"gemini": false, "openai": true, "anthropic": true, "ollama": true, "bedrock": false}
+	for id, ok := range want {
+		if got, listed := creatable[id]; !listed || got != ok {
+			t.Errorf("%s：creatable=%v（列出=%v），应为 %v", id, got, listed, ok)
+		}
+	}
+}
+
+// 默认厂商必须是新建时可选的：清单里排在前面的是不可新建的厂商时，也跳过它们
+func TestListProviders_DefaultVendorIsCreatable(t *testing.T) {
+	if !vendorCreatable(defaultProviderVendor) {
+		t.Fatalf("默认厂商 %s 不可新建", defaultProviderVendor)
+	}
+	if resp := listCatalog(t, []string{"gemini", "bedrock", "ollama"}); resp.DefaultProvider != "ollama" {
+		t.Errorf("默认厂商 = %q，应为第一家可新建的 ollama", resp.DefaultProvider)
+	}
+}
+
+// assertNotCreatable 不可新建的厂商：400、稳定的原因代码，提示标在厂商一栏
+func assertNotCreatable(t *testing.T, rec *httptest.ResponseRecorder) {
+	t.Helper()
+	var body struct {
+		Code    string `json:"code"`
+		Field   string `json:"field"`
+		Problem string `json:"problem"`
+	}
+	if rec.Code != http.StatusBadRequest || json.Unmarshal(rec.Body.Bytes(), &body) != nil ||
+		body.Code != "invalid_params" || body.Field != "provider" || body.Problem != "not_creatable" {
+		t.Errorf("应 400 + invalid_params / provider / not_creatable，得到 %d %s", rec.Code, rec.Body)
 	}
 }

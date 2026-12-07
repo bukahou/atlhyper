@@ -20,6 +20,14 @@ export function presetModelsOf(models: ProviderModelInfo[], provider: string): s
   return models.find((entry) => entry.provider === provider)?.models ?? [];
 }
 
+/**
+ * 厂商下拉里列哪几家：新建时只列后端说新建时可选的；编辑已接入的不可新建厂商时，另列出它自己（按清单的顺序），
+ * 换成别家时只能换成可新建的（规则在后端，这里照着 creatable 列）
+ */
+export function vendorOptions(models: ProviderModelInfo[], editing: AIProvider | null): ProviderModelInfo[] {
+  return models.filter((entry) => entry.creatable || entry.provider === editing?.provider);
+}
+
 /** 打开弹窗时的表单：编辑时按已有的 Provider 填，新建时给一张带默认厂商（后端随列表给）与它第一个模型的空表 */
 export function initialProviderForm(
   editingProvider: AIProvider | null,

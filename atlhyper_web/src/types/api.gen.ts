@@ -6762,6 +6762,8 @@ export interface components {
              * @enum {string}
              */
             keyRequirement: "required" | "clusterIdentity" | "selfHosted";
+            /** @description 新建时可不可选。false 的厂商已接入的照常显示、能改（厂商不变）、能删，只是不能新建或把别家换成它（接口回 400 FieldError，field 为 provider，problem 为 not_creatable） */
+            creatable: boolean;
         };
         AIProvider: {
             id: number;
@@ -12047,13 +12049,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格 */
+            /** @description 某一项不合格；选了新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable） */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 保存失败 */
@@ -12367,13 +12369,13 @@ export interface operations {
                     "application/json": components["schemas"]["AIProvider"];
                 };
             };
-            /** @description 某一项不合格 */
+            /** @description 某一项不合格；把厂商换成新建时不可选的厂商时为 FieldError（field 为 provider，problem 为 not_creatable），厂商不变时不拦 */
             400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["FieldError"] | components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 没有这个模型 */
