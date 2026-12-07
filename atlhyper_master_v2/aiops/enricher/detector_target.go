@@ -1,0 +1,93 @@
+package enricher
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/probe"
+)
+
+// ProbeTargetReader 一个域名生效的探测配置（probes.Service 满足）
+type ProbeTargetReader interface {
+	EffectiveTarget(ctx context.Context, clusterID, host string) (probe.Target, error)
+}
+
+// SetProbeTargets 接上探测配置：自带检测开的事件，调查与复盘的上下文写出检测目标的路径、期望与门槛
+func (e *Enricher) SetProbeTargets(r ProbeTargetReader) { e.probeTargets = r }
+
+// detectorTargetView 开立事件的自带检测：哪一项、检测目标（域名）与这个域名生效的探测配置
+type detectorTargetView struct {
+	key    model.DetectorKey
+	host   string
+	target *probe.Target // 读不到或没接上探测配置时为 nil
+}
+
+// readDetectorTarget 不是自带检测开的事件为 nil；读探测配置失败只记日志（上下文写「这一次没读到」）
+func (e *Enricher) readDetectorTarget(ctx context.Context, inc *database.AIOpsIncident) *detectorTargetView {
+	if inc.Source != database.IncidentSourceDetector || inc.DetectorTarget == "" {
+		return nil
+	}
+	v := &detectorTargetView{key: model.DetectorKey(inc.DetectorKey), host: inc.DetectorTarget}
+	if v.key != model.DetectorProbeUnreachable || e.probeTargets == nil {
+		return v
+	}
+	t, err := e.probeTargets.EffectiveTarget(ctx, inc.ClusterID, inc.DetectorTarget)
+	if err != nil {
+		log.Warn("读检测目标的探测配置失败，上下文写没读到", "incident", inc.ID, "host", inc.DetectorTarget, "err", err)
+		return v
+	}
+	v.target = &t
+	return v
+}
+
+// describeDetectorTarget 上下文里「开立这起事件的自带检测」一节：口径取各检测自己的常量（与设置页「怎么判断」同一份）。
+// ⛔ 不写工具名（这一节也进后台摘要，后台没有工具）
+func describeDetectorTarget(v *detectorTargetView, subject string) string {
+	if v == nil {
+		return ""
+	}
+	head := fmt.Sprintf("这起事件由自带检测「%s」开立", model.DetectorLabel(string(v.key)))
+	var text string
+	switch v.key {
+	case model.DetectorProbeUnreachable:
+		recovery := "之后 " + secondsText(model.ProbeRecoverSeconds) + " 里每一次都打得开才算恢复，中间失败一次重新计时（时好时坏时事件一直进行中）。"
+		if t := v.target; t != nil {
+			text = fmt.Sprintf("%s，检测目标是对外域名 %s：每 %d 秒从集群外面访问一次（路径 %s），回 %s 算打得开，其余状态码与没收到回应都算没打开。"+
+				"判定口径：连续 %d 次没打开算打不开（开事件或复发）；%s",
+				head, v.host, t.IntervalSeconds, t.Path, expectText(t.Expect), t.FailAfter, recovery)
+		} else {
+			text = fmt.Sprintf("%s，检测目标是对外域名 %s；它的探测配置（路径、期望、间隔、连续失败几次）这一次没读到（不是没有）。"+
+				"判定口径：连续失败够门槛算打不开（开事件或复发）；%s", head, v.host, recovery)
+		}
+	case model.DetectorCertExpiring:
+		text = fmt.Sprintf("%s，检测目标是对外域名 %s 的 TLS 证书（从集群外面探测时取到的）。"+
+			"判定口径：剩余不到 %d 天、且最近 %d 天里到期时间没有往后推（没有续期迹象）算快到期。",
+			head, v.host, model.ProbeCertWarnDays, model.ProbeCertRenewLookbackDays)
+	default:
+		return fmt.Sprintf("%s，检测目标是 %s。", head, v.host)
+	}
+	if subject != "" && subject != v.host {
+		text += fmt.Sprintf("\n事件主体 %s 是这个域名背后的入口（按背后的服务命名，不是域名）；从外面的探测结果与入口的请求数据都按域名 %s 查。", subject, v.host)
+	}
+	return text
+}
+
+// expectText 期望写成话
+func expectText(expect string) string {
+	if expect == probe.Expect2xx3xx {
+		return "2xx 或 3xx"
+	}
+	return "2xx"
+}
+
+// secondsText 秒数写成「N 分钟」或「N 秒」
+func secondsText(seconds int) string {
+	d := time.Duration(seconds) * time.Second
+	if d >= time.Minute && d%time.Minute == 0 {
+		return fmt.Sprintf("%d 分钟", int(d.Minutes()))
+	}
+	return fmt.Sprintf("%d 秒", seconds)
+}

@@ -329,3 +329,71 @@ func TestList_ProbeExportReason(t *testing.T) {
 		}
 	}
 }
+
+// 一个域名生效的探测配置（调查的上下文写检测目标用）：配置过的取库里的，否则默认值
+func TestEffectiveTarget(t *testing.T) {
+	s, repo := newTestService(nil)
+	repo.rows["api.example.com"] = &database.ProbeTarget{ClusterID: "c1", Host: "api.example.com", Path: "/healthz", Expect: probe.Expect2xx, IntervalSeconds: 60, FailAfter: 5}
+	got, err := s.EffectiveTarget(context.Background(), "c1", "api.example.com")
+	if err != nil || got.Path != "/healthz" || got.Expect != probe.Expect2xx || got.FailAfter != 5 || got.IntervalSeconds != 60 {
+		t.Errorf("配置过的：%+v %v", got, err)
+	}
+	if got, err := s.EffectiveTarget(context.Background(), "c1", "shop.example.com"); err != nil || got != probe.DefaultTarget("shop.example.com") {
+		t.Errorf("没配置过的：%+v %v", got, err)
+	}
+	repo.err = errors.New("db down")
+	if _, err := s.EffectiveTarget(context.Background(), "c1", "shop.example.com"); err == nil {
+		t.Error("读不出配置要报错（⛔ 不当成默认值）")
+	}
+}
+
+// 认不认得这个域名：路由里的、配置过的认得；别的不认得
+func TestProbeHostKnown(t *testing.T) {
+	s, repo := newTestService(nil)
+	repo.rows["old.example.com"] = &database.ProbeTarget{ClusterID: "c1", Host: "old.example.com", Path: "/", Expect: probe.DefaultExpect, IntervalSeconds: 30, FailAfter: 3}
+	for host, want := range map[string]bool{"shop.example.com": true, "old.example.com": true, "nowhere.example.com": false} {
+		if got, err := s.ProbeHostKnown(context.Background(), "c1", host); err != nil || got != want {
+			t.Errorf("%s：%v %v", host, got, err)
+		}
+	}
+}
+
+// 证据里带这个域名生效的配置、现在的状态与连续失败几次（与探测页同一个判断）
+func TestProbeHost_TargetAndState(t *testing.T) {
+	s, _ := newTestService(&fakeCmds{})
+	got, err := s.ProbeHost(context.Background(), "c1", "shop.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Target != probe.DefaultTarget("shop.example.com") || got.State != model.ProbeStateOK || got.ConsecutiveFailures != 0 {
+		t.Errorf("配置与状态：%+v", got)
+	}
+	none, _ := s.ProbeHost(context.Background(), "c1", "api.example.com")
+	if none.State != model.ProbeStateUnknown {
+		t.Errorf("没有结果：%s", none.State)
+	}
+}
+
+// 按时长选格宽：与探测页曲线的几档同一张表（格数都在 Agent 的上限内）
+func TestSeriesBucketFor(t *testing.T) {
+	for span, want := range map[time.Duration]time.Duration{
+		5 * time.Minute: time.Minute, time.Hour: time.Minute, 2 * time.Hour: 5 * time.Minute, 6 * time.Hour: 5 * time.Minute,
+		24 * time.Hour: 30 * time.Minute, 3 * 24 * time.Hour: 3 * time.Hour, 7 * 24 * time.Hour: 3 * time.Hour,
+	} {
+		if got := SeriesBucketFor(span); got != want {
+			t.Errorf("%v：%v，want %v", span, got, want)
+		}
+	}
+}
+
+// 一格的状态：与状态条同一个判断
+func TestPointState(t *testing.T) {
+	for _, c := range []struct {
+		count, failed int64
+		want          string
+	}{{0, 0, model.ProbeBarNone}, {10, 0, model.ProbeBarOK}, {10, 3, model.ProbeBarPartial}, {10, 10, model.ProbeBarDown}} {
+		if got := PointState(c.count, c.failed); got != c.want {
+			t.Errorf("%d/%d：%s，want %s", c.failed, c.count, got, c.want)
+		}
+	}
+}

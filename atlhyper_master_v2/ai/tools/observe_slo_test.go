@@ -32,21 +32,25 @@ func TestQuerySLO_StatusCodesAndBackends(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got struct {
-		Domains     []struct{ Domain string }   `json:"domains"`
-		StatusCodes []model.StatusCodeBreakdown `json:"statusCodes"`
-		Backends    []model.SLOBackendErrors    `json:"errors5xxByBackend"`
+		Domains []struct {
+			Domain      string                      `json:"domain"`
+			Window      string                      `json:"statusCodesWindow"`
+			StatusCodes []model.StatusCodeBreakdown `json:"statusCodes"`
+			Backends    []model.SLOBackendErrors    `json:"errors5xxByBackend"`
+		} `json:"domains"`
 	}
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v：%s", err, out)
 	}
 	if len(got.Domains) != 1 || got.Domains[0].Domain != "shop.example.com" {
-		t.Errorf("只给这个域名：%+v", got.Domains)
+		t.Fatalf("只给这个域名：%+v", got.Domains)
 	}
-	if len(got.StatusCodes) != 2 || got.StatusCodes[1].Code != "5xx" || got.StatusCodes[1].Count != 65 {
-		t.Errorf("这个域名合起来的状态码：%+v", got.StatusCodes)
+	dom := got.Domains[0]
+	if dom.Window != "24h" || len(dom.StatusCodes) != 2 || dom.StatusCodes[1].Code != "5xx" || dom.StatusCodes[1].Count != 65 {
+		t.Errorf("这个域名合起来的状态码：%+v", dom)
 	}
-	if len(got.Backends) != 2 || got.Backends[0].Service != "web" || got.Backends[0].SharePct != 100 || got.Backends[0].Errors5xx != 65 {
-		t.Errorf("5xx 按后端拆开：%+v", got.Backends)
+	if len(dom.Backends) != 2 || dom.Backends[0].Service != "web" || dom.Backends[0].SharePct != 100 || dom.Backends[0].Errors5xx != 65 {
+		t.Errorf("5xx 按后端拆开：%+v", dom.Backends)
 	}
 }
 
@@ -76,11 +80,11 @@ func TestQuerySLO_ErrorsOverTime(t *testing.T) {
 	var got struct {
 		Domains []struct {
 			ErrorsOverTime *struct {
-				Window   string                 `json:"window"`
-				Total5xx int64                  `json:"total5xx"`
-				Buckets  []model.SLOErrorBucket `json:"buckets"`
-				Peaks    []model.SLOErrorBucket `json:"peaks"`
-				Target   model.SLOErrorsTarget  `json:"target"`
+				Window   string                  `json:"window"`
+				Total5xx int64                   `json:"total5xx"`
+				Buckets  []model.SLOErrorBucket  `json:"buckets"`
+				Peaks    []model.SLOErrorBucket  `json:"peaks"`
+				Target   model.SLOErrorsTarget   `json:"target"`
 				Backends []model.SLOErrorBackend `json:"backends"`
 			} `json:"errorsOverTime"`
 		} `json:"domains"`

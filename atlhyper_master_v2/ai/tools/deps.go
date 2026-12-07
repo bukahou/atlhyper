@@ -76,6 +76,7 @@ type Deps struct {
 	Services  ServiceDetailReader // 服务详情页：P95、时间花在哪个下游、最慢的接口、对应的工作负载
 	Incidents IncidentReader      // 事件页：列表（阶段、处理人、按方案恢复）、详情、调查结论
 	Plans     PlanReader          // 事件里的方案：谁批准、改了什么、结果；为 nil 时事件详情不带方案
+	Probes    ProbeReader         // 探测页：外部探测的最近几次、按格的次数与失败数
 
 	GitHub      github.Client // nil = 不注册 GitHub 工具
 	GitHubScope *GitHubRepoScope

@@ -4105,6 +4105,8 @@ export interface components {
             errorKind: "" | "timeout" | "unreachable" | "rejected" | "auth" | "config" | "other" | "receiver_deleted" | "receiver_disabled" | "render_failed";
             /** @description 对应的事件；不是事件的告警为空串 */
             incidentId: string;
+            /** @description kind = reoccurring 时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 null */
+            reoccurrences: number | null;
             createdAt: string;
             updatedAt: string;
         };

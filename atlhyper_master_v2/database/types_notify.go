@@ -95,21 +95,23 @@ const (
 
 // NotifyDelivery 送达记录：一条告警发给一个接收人的一次通知
 type NotifyDelivery struct {
-	ID            int64
-	BatchID       string // 同一条消息里的告警共用一个批次号
-	Fingerprint   string
-	AlertTitle    string
-	TitleCode     string            // 标题代码（alert.Title*）；旧行为空，界面照 AlertTitle 原文显示
-	TitleParams   map[string]string // 标题的参数
-	ReceiverID    int64             // 0 = 没有接收人
-	ReceiverName  string
-	ReceiverType  string
-	Kind          string // firing / escalated / recurred / flapping / resolved / repeat
-	Status        string
-	Attempts      int
-	LastError     string
-	ErrorKind     string // 失败的类别（channel.SendError*）；没有失败为空
-	IncidentID    string // 对应的事件；不是事件的告警为空
+	ID           int64
+	BatchID      string // 同一条消息里的告警共用一个批次号
+	Fingerprint  string
+	AlertTitle   string
+	TitleCode    string            // 标题代码（alert.Title*）；旧行为空，界面照 AlertTitle 原文显示
+	TitleParams  map[string]string // 标题的参数
+	ReceiverID   int64             // 0 = 没有接收人
+	ReceiverName string
+	ReceiverType string
+	Kind         string // firing / escalated / recurred / flapping / resolved / repeat
+	Status       string
+	Attempts     int
+	LastError    string
+	ErrorKind    string // 失败的类别（channel.SendError*）；没有失败为空
+	IncidentID   string // 对应的事件；不是事件的告警为空
+	// Reoccurrences 种类为反复出现时这一轮反复的第几次（与发出去的消息同一个数）；其余种类与改版前的记录为 0
+	Reoccurrences int
 	NextAttemptAt *time.Time
 	CreatedAt     time.Time
 	UpdatedAt     time.Time

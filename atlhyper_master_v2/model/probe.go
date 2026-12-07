@@ -176,10 +176,15 @@ type ProbeAttemptView struct {
 	ErrorType  string // 收到回应为空串；否则 dns / connect / tls / timeout / other
 }
 
-// ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据用，不直接对外）
+// ProbeHostEvidence 一个域名最近几次探测与证书（故障链外部一环的证据、AI 读探测结果用，不直接对外）
 type ProbeHostEvidence struct {
 	Host     string
 	Attempts []ProbeAttemptView // 新 → 旧
 	Last     *ProbeLast         // 最近一次（耗时分段）；没探测过为 nil
 	Cert     *ProbeCert         // 没拿到证书为 nil
+	// Target 这个域名生效的探测配置（配置过的取库里的，否则默认值）
+	Target probe.Target
+	// State 现在的状态（ProbeState*，与探测页同一个判断）；ConsecutiveFailures 从最近一次往回连续几次没打开
+	State               string
+	ConsecutiveFailures int
 }

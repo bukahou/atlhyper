@@ -52,7 +52,7 @@ type queryLogsParams struct {
 }
 
 type querySLOParams struct {
-	Domain string `json:"domain,omitempty" jsonschema:"入口的域名或服务标识（namespace/service），不填返回全部"`
+	Domain string `json:"domain,omitempty" jsonschema:"入口的域名；也可以写背后的服务：namespace/service、事件主体的 namespace/ingress/name、只有名字。不填返回全部"`
 	Window string `json:"window,omitempty" jsonschema:"时间窗口（不填为默认窗口）"`
 }
 

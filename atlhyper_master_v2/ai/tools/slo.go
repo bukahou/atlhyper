@@ -30,7 +30,9 @@ func sloDescription() string {
 	return "查询对外入口（域名）的 SLO，与 SLO 页同一份：" + strings.Join(parts, "；") + "。" +
 		"达标与否与错误预算按每个入口自己的目标窗口算（「本周还剩多少预算」就看它）；结果的 summary 是全部入口的汇总（达标几个、预算最紧的入口、P95 最慢的入口）。" +
 		"给了 window 时另带这段时间的读数（inViewWindow），只作走势参考，不改变达标与预算。" +
-		"给了域名时另带这个域名的状态码分布与 5xx 按后端拆开各占多少，以及 errorsOverTime（5xx 按时间的分布：每格的 5xx 与 4xx 个数，只列有 4xx / 5xx 的格；" +
+		"domain 可以写域名，也可以写入口背后的服务（命名空间/服务名、事件主体的写法 命名空间/ingress/名字、只有名字）：按服务对上时给它服务的全部域名，结果的 resolvedFrom 是给的写法；" +
+		"只有名字且不止一个命名空间里有时不给读数，ambiguous 为 true、candidates 列出候选（域名与后端），换成其中的域名再查；什么都对不上时查不到（不是请求数为 0）。" +
+		"给了 domain 时每个入口另带状态码分布（statusCodes）与 5xx 按后端拆开各占多少（errors5xxByBackend），以及 errorsOverTime（5xx 按时间的分布：每格的 5xx 与 4xx 个数，只列有 4xx / 5xx 的格；" +
 		"peaks 是 5xx 最多的几格与各占多少；target.bad 是目标窗口的坏请求数；backends 写明背后各服务有没有链路数据）：" +
 		"没给 window 时按这个入口的目标窗口分格（问「预算是哪段时间烧掉的」就看它），给了 window 时按那段时间；" +
 		"4xx 是调用方的问题，不算进错误预算。服务之间的调用质量用 query_traces 或 query_service。"
@@ -89,6 +91,10 @@ type sloDomain struct {
 	InViewWindow          *sloReading  `json:"inViewWindow,omitempty"`
 	// ErrorsOverTime 给了域名时：5xx 按时间的分布（格只列有 4xx / 5xx 的）
 	ErrorsOverTime *model.SLODomainErrorsResponse `json:"errorsOverTime,omitempty"`
+	// 给了域名时：这个入口在查看窗口里合起来的状态码分布与 5xx 按后端拆开
+	StatusCodesWindow  string                      `json:"statusCodesWindow,omitempty"`
+	StatusCodes        []model.StatusCodeBreakdown `json:"statusCodes,omitempty"`
+	Errors5xxByBackend []model.SLOBackendErrors    `json:"errors5xxByBackend,omitempty"`
 }
 
 func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (string, error) {
@@ -103,15 +109,22 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 	if page == nil {
 		return "", fmt.Errorf("%w：%s", ErrNoClusterData, clusterID)
 	}
-	domains := make([]sloDomain, 0, len(page.Domains))
-	for i := range page.Domains {
-		src := &page.Domains[i]
-		if p.Domain != "" && !sloDomainMatches(src, p.Domain) {
-			continue
-		}
+	picked, err := pickSLODomains(page.Domains, p.Domain)
+	if err != nil {
+		return "", err
+	}
+	if picked.ambiguous {
+		return marshal(map[string]any{"ambiguous": true, "given": p.Domain, "candidates": picked.candidates,
+			"hint": "这个名字在集群里不止一个入口：换成候选里的域名（或 命名空间/名字）再查"})
+	}
+	domains := make([]sloDomain, 0, len(picked.domains))
+	for _, src := range picked.domains {
 		dom := sloDomainOf(src, p.Window)
 		if p.Domain != "" {
 			if dom.ErrorsOverTime, err = domainErrorsOverTime(ctx, d, clusterID, src.Domain, orDefaultString(p.Window, dom.TargetWindow)); err != nil {
+				return "", err
+			}
+			if err := withDomainStatusCodes(ctx, d, clusterID, window, &dom); err != nil {
 				return "", err
 			}
 		}
@@ -121,10 +134,8 @@ func querySLO(ctx context.Context, d Deps, clusterID string, p querySLOParams) (
 		}
 	}
 	out := map[string]any{"summary": page.Summary, "domains": domains, "count": len(domains)}
-	if p.Domain != "" && d.Snapshots != nil {
-		if err := withDomainStatusCodes(ctx, d, clusterID, window, p.Domain, out); err != nil {
-			return "", err
-		}
+	if picked.resolvedFrom != "" {
+		out["resolvedFrom"] = picked.resolvedFrom
 	}
 	return marshal(out)
 }
@@ -149,18 +160,6 @@ func domainErrorsOverTime(ctx context.Context, d Deps, clusterID, host, window s
 		}
 	}
 	return &out, nil
-}
-
-func sloDomainMatches(d *model.DomainSLOResponseV2, want string) bool {
-	if strings.EqualFold(d.Domain, want) {
-		return true
-	}
-	for _, s := range d.Services {
-		if s.ServiceKey == want || s.Namespace+"/"+s.ServiceName == want {
-			return true
-		}
-	}
-	return false
 }
 
 func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
@@ -189,8 +188,11 @@ func sloDomainOf(src *model.DomainSLOResponseV2, viewWindow string) sloDomain {
 	return out
 }
 
-// withDomainStatusCodes 给了域名时：这个域名合起来的状态码分布与 5xx 按后端拆开（SLO 页入口详情同一个合并函数）
-func withDomainStatusCodes(ctx context.Context, d Deps, clusterID, window, domain string, out map[string]any) error {
+// withDomainStatusCodes 一个入口（按对上的域名）合起来的状态码分布与 5xx 按后端拆开（SLO 页入口详情同一个合并函数）
+func withDomainStatusCodes(ctx context.Context, d Deps, clusterID, window string, dom *sloDomain) error {
+	if d.Snapshots == nil {
+		return nil
+	}
 	snapshot, err := d.Snapshots.GetSnapshot(clusterID)
 	if err != nil {
 		return fmt.Errorf("读取快照失败: %w", err)
@@ -205,12 +207,12 @@ func withDomainStatusCodes(ctx context.Context, d Deps, clusterID, window, domai
 	}
 	var mappings []*model.SLORouteMapping
 	if d.SLORoutes != nil {
-		if mappings, err = d.SLORoutes.GetSLORouteMappingsByDomain(ctx, clusterID, domain); err != nil {
+		if mappings, err = d.SLORoutes.GetSLORouteMappingsByDomain(ctx, clusterID, dom.Domain); err != nil {
 			return fmt.Errorf("读取路由映射失败: %w", err)
 		}
 	}
-	keys := sloview.ServiceKeysForDomain(domain, sloview.IngressForLookup(windowed, otel.SLOIngress), mappings)
-	dist := sloview.LatencyDistribution(domain, source, keys, nil)
-	out["statusCodesWindow"], out["statusCodes"], out["errors5xxByBackend"] = window, dist.StatusCodes, dist.Backends
+	keys := sloview.ServiceKeysForDomain(dom.Domain, sloview.IngressForLookup(windowed, otel.SLOIngress), mappings)
+	dist := sloview.LatencyDistribution(dom.Domain, source, keys, nil)
+	dom.StatusCodesWindow, dom.StatusCodes, dom.Errors5xxByBackend = window, dist.StatusCodes, dist.Backends
 	return nil
 }

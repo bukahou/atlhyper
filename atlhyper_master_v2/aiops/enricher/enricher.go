@@ -115,6 +115,7 @@ type Enricher struct {
 	plans         PlanSink                 // 可选：分析建议 → 方案
 	planSource    PlanLister               // 可选：事件里的方案（批准、执行与结果）进上下文
 	targets       ConditionTargetDescriber // 可选：条件开的事件，条件盯的对象进上下文
+	probeTargets  ProbeTargetReader        // 可选：自带检测开的事件，检测目标的探测配置进上下文
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
 }
 

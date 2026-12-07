@@ -164,3 +164,24 @@ func TestNotifyItems_EmptyIsNotNil(t *testing.T) {
 		t.Error("批量转换对 nil 输入应返回空切片")
 	}
 }
+
+// 「反复出现」的送达记录给出第几次；其余种类与改版前的旧记录（库里为 0）为 null，⛔ 不编一个数
+func TestNotifyDeliveryItem_Reoccurrences(t *testing.T) {
+	got := NotifyDeliveryItem(&database.NotifyDelivery{ID: 1, Kind: "reoccurring", Reoccurrences: 3, CreatedAt: notifyAt, UpdatedAt: notifyAt})
+	if got.Reoccurrences == nil || *got.Reoccurrences != 3 {
+		t.Errorf("反复出现的次数：%v", got.Reoccurrences)
+	}
+	for _, src := range []*database.NotifyDelivery{
+		{ID: 2, Kind: "reoccurring"}, // 旧记录
+		{ID: 3, Kind: "firing"},
+	} {
+		got := NotifyDeliveryItem(src)
+		if got.Reoccurrences != nil {
+			t.Errorf("%s：%v", src.Kind, *got.Reoccurrences)
+		}
+		encoded, _ := json.Marshal(got)
+		if !strings.Contains(string(encoded), `"reoccurrences":null`) {
+			t.Errorf("没有次数时写 null：%s", encoded)
+		}
+	}
+}

@@ -63,17 +63,24 @@ func buildBars(buckets []probe.Bucket, expect string, now time.Time) []model.Pro
 }
 
 func barState(b probe.Bucket, ok bool, expect string) string {
-	if !ok || b.Count == 0 {
+	if !ok {
 		return model.ProbeBarNone
 	}
 	good := b.Class2
 	if expect == probe.Expect2xx3xx {
 		good += b.Class3
 	}
+	return PointState(b.Count, max(0, b.Count-good))
+}
+
+// PointState 一格的状态（状态条与 AI 读的按格结果同一个判断）：没有探测 / 都打得开 / 有失败 / 全部失败
+func PointState(count, failed int64) string {
 	switch {
-	case good >= b.Count:
+	case count <= 0:
+		return model.ProbeBarNone
+	case failed <= 0:
 		return model.ProbeBarOK
-	case good == 0:
+	case failed >= count:
 		return model.ProbeBarDown
 	}
 	return model.ProbeBarPartial
