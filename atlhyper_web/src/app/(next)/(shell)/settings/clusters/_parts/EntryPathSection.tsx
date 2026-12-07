@@ -46,10 +46,18 @@ export function EntryPathSection({ clusters, real }: { clusters: ClusterRegistry
       <EntryPathDeclared view={v} clusterId={clusterId} real={real} />
     </div>
   );
-  if (clusters.length === 0) return null;
   return (
     <Card title={e.title} aside={picker}>
-      {real ? <QueryBlock query={query}>{body}</QueryBlock> : body(MOCK_ENTRY_PATH)}
+      {clusterId === "" ? (
+        // 还没有集群：照样渲染，说明这一节做什么
+        <div className="card-bd">
+          <p className="sm mut">{e.lead}</p>
+        </div>
+      ) : real ? (
+        <QueryBlock query={query}>{body}</QueryBlock>
+      ) : (
+        body(MOCK_ENTRY_PATH)
+      )}
     </Card>
   );
 }
