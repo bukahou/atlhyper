@@ -19,8 +19,10 @@ export interface IncidentDetailTranslations {
   recurredTimes: string;
   /** 复发过的时长后面：几段相加 */
   episodesSum: string;
-  /** 复发过的：这一段（第 {n} 段）从 {time} 开始 */
+  /** 复发过的：最后一段（第 {n} 段）从 {time} 开始 */
   segmentStartedAt: string;
+  /** 这一轮不止一段、又不是从事件开始起：这一轮（第 {from}–{to} 段）从 {time} 开始 */
+  roundStartedAt: string;
   /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
   previousIncident: { text: string; gapUnknown: string; view: string };
   /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */

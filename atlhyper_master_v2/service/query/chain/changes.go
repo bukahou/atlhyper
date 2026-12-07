@@ -15,16 +15,18 @@ import (
 )
 
 const (
-	maxChainChanges   = 30
-	deployBeforeOnset = 30 * time.Minute // 源头开始前多久之内的发布算「不久前」
-	deployLookback    = 24 * time.Hour
+	maxChainChanges = 30
+	// beforeStart 开始前多久之内算「不久前」：与事件有关的变更列出来；源头所在命名空间的发布另给一句结论（源头开始前这么久之内）
+	beforeStart    = time.Duration(model.ChainChangesBeforeSeconds) * time.Second
+	deployLookback = 24 * time.Hour
 )
 
 // deployActions AtlHyper 下发的、会换掉 Pod 的写动作（与 K8s 侧的 rollout 同样算一次发布）
 var deployActions = map[string]bool{command.ActionUpdateImage: true, command.ActionSetResources: true, command.ActionRestart: true}
 
-// WithChanges 把时间轴内的变更放进链，并给出关于变更的结论。
-// items 要覆盖事件开始前 24 小时到时间轴终点；rootOnset 为源头开始出问题的时刻（没有时用事件开始），rootNS 为源头的命名空间。
+// WithChanges 把时间轴内的变更放进链，并给出关于变更的结论。时间轴起点之前、开始前 beforeStart 之内与事件有关的也列进 Changes；
+// 列出的变更早于开始的写上早多久（BeforeStartSeconds）。
+// items 要覆盖事件开始前 24 小时到时间轴终点；startedAt 为开始（复发过的是这一轮的起点）；rootOnset 为源头开始出问题的时刻（没有时用事件开始），rootNS 为源头的命名空间。
 // recordingSince 为 AtlHyper 这次开始记录变更的时刻（零值 = 不知道）：落在回看范围里说明中间重启过，
 // 停机期间的改配置、扩缩容可能没记下（发布按 ReplicaSet 补记了，回滚补不出来），这时不说「没有变更」「没有发布」
 // related 为与这起事件有关的对象（变更对象键）：有关的进 Changes（默认列出），其余进 OtherChanges（页面折叠）；nil = 都算有关。
@@ -39,7 +41,8 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	c.Changes = []model.ChangeItem{}
 	c.OtherChanges = []model.ChangeItem{}
 	c.ChangeSummary = []model.Phrase{}
-	var inWindow []model.ChangeItem
+	isRelated := func(it model.ChangeItem) bool { return related == nil || related[it.Entity.Key] }
+	var listed []model.ChangeItem
 	var lastDeploy *model.ChangeItem
 	var lastDeployAt time.Time
 	deployIn24h := false
@@ -49,8 +52,10 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 		if err != nil {
 			continue
 		}
-		if !at.Before(from) && !at.After(to.Add(time.Minute)) {
-			inWindow = append(inWindow, it)
+		inWindow := !at.Before(from) && !at.After(to.Add(time.Minute))
+		shortlyBefore := at.Before(from) && !at.Before(startedAt.Add(-beforeStart)) && isRelated(it)
+		if inWindow || shortlyBefore {
+			listed = append(listed, it)
 		}
 		if !isDeploy(it) {
 			continue
@@ -58,12 +63,16 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 		if !at.Before(startedAt.Add(-deployLookback)) && !at.After(startedAt) {
 			deployIn24h = true
 		}
-		if it.Entity.Namespace == rootNS && !at.After(onset) && onset.Sub(at) <= deployBeforeOnset && at.After(lastDeployAt) {
+		if it.Entity.Namespace == rootNS && !at.After(onset) && onset.Sub(at) <= beforeStart && at.After(lastDeployAt) {
 			lastDeploy, lastDeployAt = &items[i], at
 		}
 	}
-	for _, it := range changes.MergeRollouts(inWindow) {
-		if related == nil || related[it.Entity.Key] {
+	for _, it := range changes.MergeRollouts(listed) {
+		if at, err := time.Parse(time.RFC3339, it.At); err == nil && at.Before(startedAt) {
+			secs := int64(startedAt.Sub(at) / time.Second)
+			it.BeforeStartSeconds = &secs
+		}
+		if isRelated(it) {
 			c.Changes = append(c.Changes, it)
 		} else {
 			c.OtherChanges = append(c.OtherChanges, it)
@@ -76,7 +85,7 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 		}
 	}
 	gap := !recordingSince.IsZero() && recordingSince.After(startedAt.Add(-deployLookback)) && !recordingSince.After(to.Add(time.Minute))
-	if len(inWindow) == 0 && !gap {
+	if len(listed) == 0 && !gap {
 		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesNoneInWindow, nil))
 	}
 	switch {

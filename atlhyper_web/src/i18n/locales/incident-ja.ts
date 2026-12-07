@@ -12,7 +12,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "再発なし",
   recurredTimes: "再発 {count} 回",
   episodesSum: "（{n} 区間の合計）",
-  segmentStartedAt: "この区間（第 {n} 区間）は {time} 開始",
+  segmentStartedAt: "最後の区間（第 {n} 区間）は {time} 開始",
+  roundStartedAt: "この一連（第 {from}–{to} 区間）は {time} 開始",
   previousIncident: {
     text: "同じ対象の前のインシデントは、このインシデント開始の {gap}前に回復しています（{start} 開始、{end} 回復）。回復後十分に安定してから再び問題が起きたため、新しいインシデントとして起票しました",
     gapUnknown: "同じ対象の前のインシデントは {start} 開始。回復後十分に安定してから再び問題が起きたため、新しいインシデントとして起票しました",

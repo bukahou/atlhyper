@@ -26,6 +26,28 @@ type IncidentChain struct {
 	// EmptyReason 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；
 	// 有行或没有成员时为空串
 	EmptyReason string `json:"emptyReason"`
+	// Round 复发过的事件：时间轴是这一轮（从第 FirstEpisode 段到最后一段），各段的起止；没复发过为 nil
+	Round *ChainRound `json:"round"`
+	// ChangesBeforeSeconds 时间轴起点之前，开始前多久之内与事件有关的变更也列进 Changes（= ChainChangesBeforeSeconds）
+	ChangesBeforeSeconds int `json:"changesBeforeSeconds"`
+}
+
+// ChainChangesBeforeSeconds 开始（复发过的是这一轮的起点）前多久之内的变更算「不久前」：与事件有关的列进故障链的变更（写出早多久），
+// 源头所在命名空间的发布另给一句结论
+const ChainChangesBeforeSeconds = 30 * 60
+
+// ChainRound 故障链时间轴覆盖的这一轮
+type ChainRound struct {
+	FirstEpisode int                 `json:"firstEpisode"`
+	LastEpisode  int                 `json:"lastEpisode"`
+	Segments     []ChainRoundSegment `json:"segments"`
+}
+
+// ChainRoundSegment 这一轮里的一段：第几段（从 1 算）、起止（UTC 的 RFC 3339；还在异常中的 EndedAt 为 nil）
+type ChainRoundSegment struct {
+	Episode   int     `json:"episode"`
+	StartedAt string  `json:"startedAt"`
+	EndedAt   *string `json:"endedAt"`
 }
 
 // ChainEmptyNoDrawableMembers 链为空：成员都是画不成曲线的种类（IncidentChain.EmptyReason）

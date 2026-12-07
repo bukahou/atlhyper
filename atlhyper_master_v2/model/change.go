@@ -57,6 +57,8 @@ type ChangeItem struct {
 	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
 	// Related 只在故障链里：为什么与这起事件有关（入口路径上的组件）；其余为空
 	Related *Phrase `json:"related,omitempty"`
+	// BeforeStartSeconds 只在故障链里：比开始（复发过的是这一轮的起点）早多久（秒）；不早于开始为空
+	BeforeStartSeconds *int64 `json:"beforeStartSeconds,omitempty"`
 }
 
 // SettingField 一项设置改前改后的值（只给有审计权限的人）；From 为 null = 更早的值没有记录（默认值或已过保留期）

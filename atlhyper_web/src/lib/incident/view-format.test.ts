@@ -162,14 +162,26 @@ describe("verdictMetaParts", () => {
   // 日期与时长与列表、时间线同一种写法（shortDateTime、durationLabel）
   it("进行中：已持续 · 开始 · 升级 · 未复发", () => {
     expect(
-      verdictMetaParts({ state: "incident", durationS: 12 * 60, activeSeconds: 12 * 60, episodes: 1, startedAt, lastActiveAt: startedAt, escalatedAt, recurrence: 0 }, zhIncidentDetail, dur, now),
+      verdictMetaParts({ state: "incident", durationS: 12 * 60, activeSeconds: 12 * 60, episodes: 1, startedAt, lastActiveAt: startedAt, roundStartedAt: startedAt, roundFirstEpisode: 1, escalatedAt, recurrence: 0 }, zhIncidentDetail, dur, now),
     ).toEqual(["已持续 12 分钟", "11-15 14:53 开始", "11-15 14:58 升级", "未复发"]);
   });
 
   it("恢复观察 / 已关闭：时长已定下，说「持续了」；未升级；复发次数；复发过的时长是各段相加（不算中间恢复的时间）", () => {
     expect(
-      verdictMetaParts({ state: "recovery", durationS: 95 * 60 + 40, activeSeconds: 75 * 60, episodes: 4, startedAt, lastActiveAt, escalatedAt: null, recurrence: 3 }, zhIncidentDetail, dur, now),
-    ).toEqual(["持续了 1 小时 15 分钟（4 段相加）", "11-15 14:53 开始", "这一段（第 4 段）11-15 16:20 开始", "未升级", "复发 3 次"]);
+      verdictMetaParts({ state: "recovery", durationS: 95 * 60 + 40, activeSeconds: 75 * 60, episodes: 4, startedAt, lastActiveAt, roundStartedAt: startedAt, roundFirstEpisode: 1, escalatedAt: null, recurrence: 3 }, zhIncidentDetail, dur, now),
+    ).toEqual(["持续了 1 小时 15 分钟（4 段相加）", "11-15 14:53 开始", "最后一段（第 4 段）11-15 16:20 开始", "未升级", "复发 3 次"]);
+  });
+
+  it("这一轮不止一段、又不是从事件开始起：写出这一轮从第几段到第几段、几点开始，最后一段照样写", () => {
+    const roundStartedAt = new Date(2026, 10, 15, 15, 40).toISOString();
+    const x = { state: "recovery", durationS: 95 * 60, activeSeconds: 60 * 60, episodes: 8, startedAt, lastActiveAt, roundStartedAt, roundFirstEpisode: 2, escalatedAt: null, recurrence: 7 };
+    expect(verdictMetaParts(x, zhIncidentDetail, dur, now)).toEqual([
+      "持续了 1 小时 0 分钟（8 段相加）", "11-15 14:53 开始", "这一轮（第 2–8 段）11-15 15:40 开始", "最后一段（第 8 段）11-15 16:20 开始", "未升级", "复发 7 次",
+    ]);
+    expect(verdictMetaParts(x, jaIncidentDetail, dur, now)[2]).toBe("この一連（第 2–8 区間）は 11-15 15:40 開始");
+    // 这一轮只有最后一段：不重复写
+    expect(verdictMetaParts({ ...x, roundStartedAt: lastActiveAt, roundFirstEpisode: 8 }, zhIncidentDetail, dur, now)).not.toContain("这一轮（第 8–8 段）11-15 16:20 开始");
+    expect(verdictMetaParts({ ...x, roundStartedAt: lastActiveAt, roundFirstEpisode: 8 }, zhIncidentDetail, dur, now).filter((p) => p.startsWith("这一轮"))).toEqual([]);
   });
 });
 

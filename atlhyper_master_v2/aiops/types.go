@@ -574,6 +574,17 @@ type IncidentEpisodes struct {
 	ActiveSeconds int64 `json:"activeSeconds"`
 	// Episodes 几段（= 复发次数 + 1）
 	Episodes int `json:"episodes"`
+	// RoundStartedAt 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到 model.IncidentRecurWithinSeconds 的几段算同一轮
+	// （incident.RoundStart）；没复发过为开始时刻。判断「什么时候开始、哪些变更在它之前」按它
+	RoundStartedAt time.Time `json:"roundStartedAt"`
+	// RoundFirstEpisode 这一轮从第几段起（从 1 算，到最后一段为止）；没复发过为 1
+	RoundFirstEpisode int `json:"roundFirstEpisode"`
+}
+
+// IncidentSegment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
+type IncidentSegment struct {
+	StartedAt time.Time
+	EndedAt   *time.Time
 }
 
 // 处理人一栏的状态（Incident.OwnerStatus）
@@ -746,6 +757,8 @@ type IncidentDetail struct {
 	// Previous / Next 恢复后稳定够久又出问题时前后另开的那一起（这一起接在谁后面 / 后面另开了谁）；没有为 null
 	Previous *IncidentNeighbor `json:"previous"`
 	Next     *IncidentNeighbor `json:"next"`
+	// Segments 各段的起止（从早到晚；故障链按这一轮画、写出各段，不出详情接口）
+	Segments []IncidentSegment `json:"-"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

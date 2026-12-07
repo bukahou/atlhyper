@@ -3760,6 +3760,11 @@ export interface components {
             origin: components["schemas"]["ChangeOrigin"];
             /** @description 只在故障链里：入口事件路径上的组件为什么与这起事件有关（changes.related_entry_*）；其余不给 */
             related?: components["schemas"]["InsightPhrase"];
+            /**
+             * Format: int64
+             * @description 只在故障链里：比开始（复发过的是这一轮的起点）早多久（秒）；不早于开始时不给
+             */
+            beforeStartSeconds?: number;
         };
         ChangeEntity: {
             /** @description namespace/type/name（集群级对象用 _cluster 占位） */
@@ -4311,6 +4316,13 @@ export interface components {
             activeSeconds: number;
             /** @description 出问题的段数（= 复发次数 + 1） */
             episodes: number;
+            /**
+             * Format: date-time
+             * @description 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛（1 小时）的几段算同一轮；没复发过为开始时刻。判断「什么时候开始、哪些变更在它之前」按它
+             */
+            roundStartedAt: string;
+            /** @description 这一轮从第几段起（从 1 算，到最后一段为止）；没复发过为 1 */
+            roundFirstEpisode: number;
             summary: string;
             createdAt: string;
             /**
@@ -4463,6 +4475,13 @@ export interface components {
             activeSeconds: number;
             /** @description 出问题的段数（= 复发次数 + 1） */
             episodes: number;
+            /**
+             * Format: date-time
+             * @description 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛（1 小时）的几段算同一轮；没复发过为开始时刻。判断「什么时候开始、哪些变更在它之前」按它
+             */
+            roundStartedAt: string;
+            /** @description 这一轮从第几段起（从 1 算，到最后一段为止）；没复发过为 1 */
+            roundFirstEpisode: number;
             summary: string;
             createdAt: string;
             /** @enum {string} */
@@ -7605,6 +7624,10 @@ export interface components {
             series: (number | null)[];
         };
         IncidentChain: {
+            /** @description 复发过的事件：时间轴是这一轮（从第 firstEpisode 段到最后一段），各段的起止；没复发过为 null */
+            round: components["schemas"]["ChainRound"] | null;
+            /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内与这起事件有关的变更也列进 changes（带 beforeStartSeconds） */
+            changesBeforeSeconds: number;
             /**
              * @description 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
              * @enum {string}
@@ -7612,7 +7635,7 @@ export interface components {
             emptyReason: "" | "no_drawable_members";
             /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
             rootDisagreement: boolean;
-            /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
+            /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；早于开始的带 beforeStartSeconds；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
             /** @description 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条） */
             otherChanges: components["schemas"]["ChangeItem"][];
@@ -7625,6 +7648,25 @@ export interface components {
             /** @description 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null */
             propagationSeconds: number | null;
             lanes: components["schemas"]["ChainLane"][];
+        };
+        ChainRound: {
+            /** @description 这一轮从第几段起（从 1 算） */
+            firstEpisode: number;
+            /** @description 最后一段是第几段 */
+            lastEpisode: number;
+            /** @description 这一轮的各段（从早到晚） */
+            segments: components["schemas"]["ChainRoundSegment"][];
+        };
+        ChainRoundSegment: {
+            /** @description 第几段（从 1 算） */
+            episode: number;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description 进入恢复观察的时刻；还在异常中为 null
+             */
+            endedAt: string | null;
         };
         ChainWindow: {
             /** Format: date-time */

@@ -208,6 +208,10 @@ export interface Incident extends IncidentListGrouping {
   activeSeconds: number;
   /** 出问题的段数（= 复发次数 + 1） */
   episodes: number;
+  /** 这一轮的起点：从最后一段往前，与上一段的恢复相隔不到同一起的门槛的几段算同一轮（后端算）；没复发过为开始时刻 */
+  roundStartedAt: string;
+  /** 这一轮从第几段起（从 1 算）；没复发过为 1 */
+  roundFirstEpisode: number;
   createdAt: string;
 }
 
