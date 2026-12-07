@@ -12,6 +12,17 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "未复发",
   recurredTimes: "复发 {count} 次",
   episodesSum: "（{n} 段相加）",
+  segmentStartedAt: "这一段（第 {n} 段）{time} 开始",
+  previousIncident: {
+    text: "同一对象的上一起在这一起开始前 {gap}恢复（{start} 开始，{end} 恢复）；恢复后稳定够久又出问题，另开了这一起",
+    gapUnknown: "同一对象的上一起 {start} 开始；恢复后稳定够久又出问题，另开了这一起",
+    view: "看上一起",
+  },
+  nextIncident: {
+    text: "这一起恢复后稳定了 {gap}又出问题，另开了一起（{start} 开始），这一起到此结束",
+    gapUnknown: "这一起之后同一对象又出问题，另开了一起（{start} 开始），这一起到此结束",
+    view: "看后一起",
+  },
   headline: {
     allMembers: "{total} 个{noun}全部{what}",
     someMembers: "{total} 个{noun}中有 {affected} 个{what}",
@@ -127,6 +138,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     plan_rolled_back: "方案已改回",
     plan_rollback_failed: "方案改回失败",
     investigation_skipped: "复发了，没有重新自动调查",
+    followed_by: "另开了一起，这一起结束",
   },
   timelineUnknownKind: "其他变化",
   timelineConditionMatched: "告警条件「{condition}」命中，并入这起事件",
@@ -136,6 +148,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     interval: "复发了，没有重新自动调查：上次自动调查在 {time}，还不到 {after}",
     daily_cap: "复发了，没有重新自动调查：24 小时内已自动调查 {n} 次（最多 {perDay} 次），上次在 {time}",
   },
+  timelineFollowedBy: "恢复后稳定了 {stable}又出问题（稳定超过 {within}算新的一起），另开了一起，这一起到此结束",
   timelineRecoverySubjectDeleted: "对象已删除，进入恢复观察",
   timelineSeverityRaisedTo: "严重度升到 {severity}",
   timelineSeverity: "严重度 {severity}",

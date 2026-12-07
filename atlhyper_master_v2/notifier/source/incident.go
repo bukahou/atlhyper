@@ -53,7 +53,8 @@ func (s *IncidentSource) OnTransition(transition aiops.IncidentTransition) {
 //	recovery_started，事件升级过                    → 结束，发恢复通知
 //	recurred，事件升级过                            → 复发
 //	recurred，没升级过，近 24 小时发生次数 ≥ 阈值   → 反复
-//	closed                                          → 结束（告警若仍在持续），发恢复通知
+//	closed                                          → 结束（告警若仍在持续），发恢复通知；另开了一起时写明
+//	                                                  （另开的那一起是新的事件号、新的告警，发正常的「触发」）
 //	closed_stale                                    → 结束，不发恢复通知
 //	其余（created、不到阈值的 recurred 等）         → 不产生告警
 //
@@ -119,6 +120,10 @@ func IncidentAlert(transition aiops.IncidentTransition, policy *database.NotifyP
 		return closingAlert(transition, "风险已回落，进入恢复观察", false), true
 
 	case aiops.TransitionClosed:
+		if transition.NextIncidentID != "" {
+			// 这一起的告警在进入恢复观察时已经结束；这里只在它还在持续时收尾，另开的那一起发自己的「触发」
+			return closingAlert(transition, "恢复后稳定够久又出问题，另开了一起事件，这一起已结束", false), true
+		}
 		return closingAlert(transition, "观察期内未再出现，事件已关闭", false), true
 
 	case aiops.TransitionClosedStale:

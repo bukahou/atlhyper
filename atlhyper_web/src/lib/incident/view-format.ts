@@ -133,12 +133,14 @@ interface VerdictMetaSource {
   activeSeconds: number;
   episodes: number;
   startedAt: string;
+  /** 这一段（最后一段）的开始：复发过时是最后一次复发那一段开始出问题的时刻（后端给） */
+  lastActiveAt: string;
   escalatedAt: string | null;
   recurrence: number;
 }
 
 /**
- * 结论第一行状态徽标之后的说明：已持续 · 开始 · 升级 · 复发。
+ * 结论第一行状态徽标之后的说明：已持续 · 开始 ·（复发过的）这一段的开始 · 升级 · 复发。
  * 时长直接用后端的 activeSeconds（各段出问题的时长相加，恢复观察与关闭后不再增长），所以只有警告 / 事件中说「已持续」；
  * 复发过的写明是几段相加。
  */
@@ -154,6 +156,7 @@ export function verdictMetaParts(
   return [
     fillTemplate(ongoing ? texts.ongoingFor : texts.lastedFor, { duration }),
     fillTemplate(texts.startedAtShort, { time: shortDateTime(incident.startedAt, now) }),
+    ...(incident.episodes > 1 ? [fillTemplate(texts.segmentStartedAt, { n: incident.episodes, time: shortDateTime(incident.lastActiveAt, now) })] : []),
     incident.escalatedAt === null
       ? texts.notEscalated
       : fillTemplate(texts.escalatedAtShort, { time: shortDateTime(incident.escalatedAt, now) }),

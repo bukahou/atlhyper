@@ -9254,8 +9254,18 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next]
       properties:
+        previous:
+          nullable: true
+          description: 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentNeighbor'
+        next:
+          nullable: true
+          description: 这一起后面另开了哪一起（恢复后稳定够久又出问题）；没有为 null
+          allOf:
+          - $ref: '#/components/schemas/IncidentNeighbor'
         conditionTarget:
           nullable: true
           description: 告警条件开的事件：条件盯的对象；不是条件开的为 null
@@ -9673,7 +9683,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped]
+          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by]
         risk:
           type: integer
           nullable: true
@@ -9715,6 +9725,45 @@ components:
           description: investigation_skipped：复发了、但没有重新自动调查的原因与上次自动调查的时刻
           allOf:
           - $ref: '#/components/schemas/InvestigationSkip'
+        followedBy:
+          description: followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复）
+          allOf:
+          - $ref: '#/components/schemas/FollowedByDetail'
+    FollowedByDetail:
+      type: object
+      additionalProperties: false
+      required: [nextIncidentId, stableSeconds, recurWithinSeconds]
+      properties:
+        nextIncidentId:
+          type: string
+          description: 另开的那一起
+        stableSeconds:
+          type: integer
+          format: int64
+          description: 从恢复到新的一段开始稳定了多久（秒）
+        recurWithinSeconds:
+          type: integer
+          description: 当时的门槛：恢复后多久之内再出问题仍算同一起（秒）
+    IncidentNeighbor:
+      type: object
+      additionalProperties: false
+      required: [id, startedAt, endedAt, gapSeconds]
+      properties:
+        id:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 异常结束（最后一次进入恢复观察）的时刻；还在异常中为 null
+        gapSeconds:
+          type: integer
+          format: int64
+          nullable: true
+          description: 两起之间稳定了多久：前一起恢复 → 后一起开始（前一起没记下恢复时刻时为 null）
     InvestigationSkip:
       type: object
       additionalProperties: false

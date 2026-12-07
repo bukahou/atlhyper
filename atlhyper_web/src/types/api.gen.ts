@@ -4265,6 +4265,10 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /** @description 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null */
+            previous: components["schemas"]["IncidentNeighbor"] | null;
+            /** @description 这一起后面另开了哪一起（恢复后稳定够久又出问题）；没有为 null */
+            next: components["schemas"]["IncidentNeighbor"] | null;
             /** @description 告警条件开的事件：条件盯的对象；不是条件开的为 null */
             conditionTarget: components["schemas"]["ConditionTargetView"] | null;
             /** @description 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起）；读库失败为 null（页面说读不到，不说成以前没出过） */
@@ -4477,7 +4481,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4498,6 +4502,34 @@ export interface components {
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
             /** @description investigation_skipped：复发了、但没有重新自动调查的原因与上次自动调查的时刻 */
             skip?: components["schemas"]["InvestigationSkip"];
+            /** @description followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复） */
+            followedBy?: components["schemas"]["FollowedByDetail"];
+        };
+        FollowedByDetail: {
+            /** @description 另开的那一起 */
+            nextIncidentId: string;
+            /**
+             * Format: int64
+             * @description 从恢复到新的一段开始稳定了多久（秒）
+             */
+            stableSeconds: number;
+            /** @description 当时的门槛：恢复后多久之内再出问题仍算同一起（秒） */
+            recurWithinSeconds: number;
+        };
+        IncidentNeighbor: {
+            id: string;
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description 异常结束（最后一次进入恢复观察）的时刻；还在异常中为 null
+             */
+            endedAt: string | null;
+            /**
+             * Format: int64
+             * @description 两起之间稳定了多久：前一起恢复 → 后一起开始（前一起没记下恢复时刻时为 null）
+             */
+            gapSeconds: number | null;
         };
         InvestigationSkip: {
             /**

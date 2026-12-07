@@ -111,7 +111,9 @@ export type IncidentTimelineKind =
   | "plan_rolled_back"
   | "plan_rollback_failed"
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
-  | "investigation_skipped";
+  | "investigation_skipped"
+  /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
+  | "followed_by";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 interface IncidentTimelineItem {
@@ -145,6 +147,8 @@ interface IncidentTimelineItem {
   plan?: IncidentTimelinePlan | null;
   /** investigation_skipped：为什么没有重新自动调查（距上次太近 / 24 小时内次数够了）、上次在几点、当时的间隔与上限 */
   skip?: { reason: "interval" | "daily_cap"; lastAt: string; runs: number; afterSeconds: number; perDay: number } | null;
+  /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
+  followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
 }
 
 /** 时间线里方案那几条的内容 */
@@ -181,6 +185,18 @@ export interface IncidentDetailView {
   verdict: import("@/lib/incident/view-format").IncidentVerdict;
   /** 同一主体在这起之前出过的事件；null = 读不到（不是没出过） */
   similar: IncidentSimilar | null;
+  /** 这一起接在哪一起后面（那一起恢复后稳定够久又出问题，另开了这一起）；没有为 null */
+  previous: IncidentNeighbor | null;
+  /** 这一起后面另开了哪一起；没有为 null */
+  next: IncidentNeighbor | null;
+}
+
+/** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
+export interface IncidentNeighbor {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  gapSeconds: number | null;
 }
 
 /** 同一主体在这起开始前 windowDays 天里出过的事件（不含这一起），后端算好 */

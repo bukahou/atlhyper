@@ -497,6 +497,8 @@ type AIOpsIncident struct {
 	// DetectorKey / DetectorTarget Source = detector 时：开立它的那项自带检测与域名
 	DetectorKey    string
 	DetectorTarget string
+	// PreviousIncidentID 恢复后稳定够久又出问题时另开的这一起接在哪一起后面；没有为空串（后一起按这一列反查）
+	PreviousIncidentID string
 }
 
 // 事件的来源

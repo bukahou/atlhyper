@@ -154,6 +154,7 @@ describe("impactItems", () => {
 describe("verdictMetaParts", () => {
   const startedAt = new Date(2026, 10, 15, 14, 53).toISOString();
   const escalatedAt = new Date(2026, 10, 15, 14, 58).toISOString();
+  const lastActiveAt = new Date(2026, 10, 15, 16, 20).toISOString();
 
   const now = new Date(2026, 11, 1, 9, 0);
   const dur = incidentsZh.duration;
@@ -161,14 +162,14 @@ describe("verdictMetaParts", () => {
   // 日期与时长与列表、时间线同一种写法（shortDateTime、durationLabel）
   it("进行中：已持续 · 开始 · 升级 · 未复发", () => {
     expect(
-      verdictMetaParts({ state: "incident", durationS: 12 * 60, activeSeconds: 12 * 60, episodes: 1, startedAt, escalatedAt, recurrence: 0 }, zhIncidentDetail, dur, now),
+      verdictMetaParts({ state: "incident", durationS: 12 * 60, activeSeconds: 12 * 60, episodes: 1, startedAt, lastActiveAt: startedAt, escalatedAt, recurrence: 0 }, zhIncidentDetail, dur, now),
     ).toEqual(["已持续 12 分钟", "11-15 14:53 开始", "11-15 14:58 升级", "未复发"]);
   });
 
   it("恢复观察 / 已关闭：时长已定下，说「持续了」；未升级；复发次数；复发过的时长是各段相加（不算中间恢复的时间）", () => {
     expect(
-      verdictMetaParts({ state: "recovery", durationS: 95 * 60 + 40, activeSeconds: 75 * 60, episodes: 4, startedAt, escalatedAt: null, recurrence: 3 }, zhIncidentDetail, dur, now),
-    ).toEqual(["持续了 1 小时 15 分钟（4 段相加）", "11-15 14:53 开始", "未升级", "复发 3 次"]);
+      verdictMetaParts({ state: "recovery", durationS: 95 * 60 + 40, activeSeconds: 75 * 60, episodes: 4, startedAt, lastActiveAt, escalatedAt: null, recurrence: 3 }, zhIncidentDetail, dur, now),
+    ).toEqual(["持续了 1 小时 15 分钟（4 段相加）", "11-15 14:53 开始", "这一段（第 4 段）11-15 16:20 开始", "未升级", "复发 3 次"]);
   });
 });
 

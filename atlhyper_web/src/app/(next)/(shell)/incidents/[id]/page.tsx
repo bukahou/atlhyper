@@ -31,6 +31,7 @@ import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
+import { neighborLines } from "@/lib/incident/neighbors";
 import { useNow } from "@/ui/hooks/useNow";
 
 export default function IncidentDetailPage() {
@@ -69,6 +70,7 @@ export default function IncidentDetailPage() {
   const live = isActive(x.state);
   const typeLabel = s.subjectType[x.subjectType] ?? x.subjectType;
   const sentence = headlineSentence({ verdict: x.verdict, subjectTypeLabel: typeLabel, reasonTexts }, d);
+  const neighbors = neighborLines(x, d, s.duration, now);
   return (
     <main className="content">
       <PageHeader
@@ -106,6 +108,20 @@ export default function IncidentDetailPage() {
           <Icon name="bell" />
           <span className="grow">{fill(s.fromDetector, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key, host: x.detector.target })}</span>
           <Btn small href={paths.notify("cond")}>{s.viewDetectors}</Btn>
+        </div>
+      )}
+      {neighbors.previous && (
+        <div className="owner-bar c12">
+          <Icon name="clock" />
+          <span className="grow">{neighbors.previous.text}</span>
+          <Btn small href={paths.incident(neighbors.previous.id)}>{d.previousIncident.view}</Btn>
+        </div>
+      )}
+      {neighbors.next && (
+        <div className="owner-bar c12">
+          <Icon name="clock" />
+          <span className="grow">{neighbors.next.text}</span>
+          <Btn small href={paths.incident(neighbors.next.id)}>{d.nextIncident.view}</Btn>
         </div>
       )}
       <AiLine className="c12">

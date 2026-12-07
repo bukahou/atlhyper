@@ -1090,3 +1090,38 @@ func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
 		t.Errorf("新列应可写：%v", err)
 	}
 }
+
+// 第 54 版的库迁上来：已有的事件没有前一起（空串）；空库迁到最新后新列可写、可按它反查后一起
+func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 54); err != nil {
+		t.Fatalf("迁到第 54 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+		VALUES ('inc-old', 'c1', 'recovery', 'high', 'shop/ingress/web', '', 0.7, '2026-12-07T07:03:00Z', '2026-12-07T07:03:00Z', 'detector')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT previous_incident_id FROM aiops_incidents WHERE id = 'inc-old'`); got != "" {
+		t.Errorf("已有的事件：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, previous_incident_id)
+		VALUES ('inc-new', 'c1', 'warning', 'high', 'shop/ingress/web', '', 0.7, '2026-12-07T11:11:00Z', '2026-12-07T11:11:00Z', 'detector', 'inc-old')`); err != nil {
+		t.Fatalf("新列应可写：%v", err)
+	}
+	if got := scalar(t, empty, `SELECT id FROM aiops_incidents WHERE previous_incident_id = 'inc-old'`); got != "inc-new" {
+		t.Errorf("按前一起反查：%q", got)
+	}
+}
