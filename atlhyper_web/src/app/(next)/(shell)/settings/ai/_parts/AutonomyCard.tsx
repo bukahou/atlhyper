@@ -7,9 +7,10 @@
 import type { AIAutonomy } from "@/api/ai-autonomy";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
-import { shortDateTime, spanText } from "@/ui/format/time";
+import { shortDateTime } from "@/ui/format/time";
 import { Tag } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
+import { autoInvestigationText } from "./role-text";
 
 export const LEVELS = [0, 1, 2, 3] as const;
 export type Level = (typeof LEVELS)[number];
@@ -17,11 +18,8 @@ export type Level = (typeof LEVELS)[number];
 export function AutonomyCard({ autonomy, canWrite, onPick }: { autonomy: AIAutonomy; canWrite: boolean; onPick: (level: Level) => void }) {
   const { t } = useI18n();
   const s = t.ui.ai.autonomy;
-  // 自动调查的档位才有：复发时多久内不重查、24 小时内最多几次（数由后端给）
-  const recurrence =
-    autonomy.level > 0
-      ? fill(s.recurrence, { after: spanText(autonomy.limits.reinvestigateAfterSeconds, t.ui.notify.duration), n: autonomy.limits.autoInvestigationsPerDay })
-      : "";
+  // 自动调查的档位才有：什么时候查、复发时多久内不重查、24 小时内最多几次（数由后端给）
+  const recurrence = autonomy.level > 0 ? autoInvestigationText(autonomy.limits, s, t.ui.notify.duration) : "";
   return (
     <Card title={s.title} aside={<span>{s.aside}</span>}>
       <div className="lvls">
