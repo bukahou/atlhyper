@@ -187,7 +187,7 @@ export const insightJa: typeof insightZh = {
     "evidence.error_operations": "エラーになったリクエストのエンドポイント（サービス側、{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：エラーの {sharePct}%、それ自体のエラー率 {errorPct}%",
     "evidence.no_errors": "この期間、エラーになったリクエストはありません。",
-    "evidence.ingress_errors_not_in_service": "入口側ではこの {span} のレスポンスの {errorPct}% が 5xx ですが、サービス側では {fromAt} – {toAt} にエラーになったリクエストがありません。入口はエラーを返していますが、サービスはエラーになるリクエストを受け取っていません。リクエストがサービスまで届いていない可能性があります。",
+    "evidence.ingress_errors_not_in_service": "入口側ではこの {span}のレスポンスの {errorPct}% が 5xx ですが、サービス側では {fromAt} – {toAt} にエラーになったリクエストがありません。入口はエラーを返していますが、サービスはエラーになるリクエストを受け取っていません。リクエストがサービスまで届いていない可能性があります。",
     "evidence.runtime_peak": "この期間の最大値",
     "evidence.profile_latest": "直近のプロファイル",
     "evidence.profile": "{profileKind} のプロファイル、{at} に取得",

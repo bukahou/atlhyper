@@ -24,3 +24,13 @@ describe("跟顶栏时间的结论句", () => {
     expect(Object.keys(insightJa.span).sort()).toEqual(["days", "hours", "minutes"]);
   });
 });
+
+// 时间窗写成「6 小时」「6 時間」插进句子：后面紧跟中日文时不再隔空格（否则读成「这 6 小时 有」）
+describe("{span} 后面紧跟中日文", () => {
+  for (const [lang, codes] of [["中文", insightZh.codes], ["日文", insightJa.codes]] as const) {
+    it(`${lang}：{span} 与后面的中日文之间没有空格`, () => {
+      const bad = Object.entries(codes).filter(([, text]) => /\{span\} [぀-ヿ一-鿿]/.test(text)).map(([code]) => code);
+      expect(bad).toEqual([]);
+    });
+  }
+});

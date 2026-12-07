@@ -910,7 +910,7 @@ export const uiZh = {
       errors: {
         cancelled: "登录没有完成：在登录页取消了，或这个账号没有被允许登录。",
         state: "这次登录已经过期，或者在别的标签页里完成了。请重新登录。",
-        upstream: "暂时连不上身份服务，请稍后再试。",
+        upstream: "身份服务没能完成这次登录（连不上或它返回了错误），请稍后再试。",
         disabled: "这个账号已被管理员停用。",
         rejected: "这个身份没有获准登录 AtlHyper。",
         application: "登录没处理完，请稍后再试。",

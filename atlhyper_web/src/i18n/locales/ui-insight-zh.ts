@@ -188,7 +188,7 @@ export const insightZh = {
     "evidence.error_operations": "出错的请求是哪个接口（服务这一层，{fromAt} – {toAt}）",
     "evidence.error_operation": "{operation}：占出错请求的 {sharePct}%，它自己的错误率 {errorPct}%",
     "evidence.no_errors": "这段时间没有出错的请求。",
-    "evidence.ingress_errors_not_in_service": "入口这一层这 {span} 有 {errorPct}% 的响应是 5xx，服务自己这一层在 {fromAt} – {toAt} 却没有出错的请求：入口返回了错误，但服务没有收到出错的请求，请求可能没到服务。",
+    "evidence.ingress_errors_not_in_service": "入口这一层这 {span}有 {errorPct}% 的响应是 5xx，服务自己这一层在 {fromAt} – {toAt} 却没有出错的请求：入口返回了错误，但服务没有收到出错的请求，请求可能没到服务。",
     "evidence.runtime_peak": "这段时间的最高值",
     "evidence.profile_latest": "最近一次剖析",
     "evidence.profile": "{profileKind} 剖析，{at} 抓的",
