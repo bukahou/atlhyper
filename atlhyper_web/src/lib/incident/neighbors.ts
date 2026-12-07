@@ -4,10 +4,8 @@
 import type { IncidentNeighbor } from "@/types/incident-view";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { shortDateTime } from "@/ui/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
 import { fillTemplate } from "./view-format";
-
-type DurationUnits = { s: string; m: string; h: string; d: string };
 
 export interface NeighborLine {
   id: string;

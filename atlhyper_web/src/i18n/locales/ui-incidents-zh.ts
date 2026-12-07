@@ -58,7 +58,7 @@ export const incidentsZh = {
     emptyNoDrawable: "这类事件（如 Job 失败）没有可以画成曲线的成员，失败原因与各容器怎么结束的在下面的「关键证据」里。",
     toEvidence: "看下面的关键证据 ↓",
     pickHint: "点一行，下面换成这一环的证据",
-    delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟" },
+    delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时" },
   },
   evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢请求和全部请求差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，全部请求里 {all}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   investigation: {
@@ -336,5 +336,5 @@ export const incidentsZh = {
     } as Record<string, string>,
   },
   similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
-  duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", d: "{d} 天 {h} 小时" },
+  duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
 };

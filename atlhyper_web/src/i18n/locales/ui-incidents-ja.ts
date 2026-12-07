@@ -60,7 +60,7 @@ export const incidentsJa: typeof incidentsZh = {
     emptyNoDrawable: "この種のインシデント（Job の失敗など）には曲線にできるメンバーがありません。失敗の理由と各コンテナの終わり方は下の「主な根拠」にあります。",
     toEvidence: "下の主な根拠を見る ↓",
     pickHint: "行をクリックすると、下にその段の証拠を表示します",
-    delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分" },
+    delay: { s: "{n} 秒", ms: "{m} 分 {s} 秒", m: "{m} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間" },
   },
   evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと全リクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、全リクエストの {all}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", investigationHeld: "調査にもこの環についての結論がありますが、確度が {pct}%（{min}% 未満）のためここには載せていません。", investigationLink: "「AtlHyper の調査」を見る", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   investigation: {
@@ -334,5 +334,5 @@ export const incidentsJa: typeof incidentsZh = {
     } as Record<string, string>,
   },
   similar: { title: "過去の類似インシデント", aside: "同じ対象 · 過去 {days} 日", summary: "この対象で {count} 件発生、平均継続 {avg}。最近のもの：", none: "過去 {days} 日間、この対象でのインシデントはありません。", unavailable: "この対象の過去のインシデントを読み込めません。" },
-  duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", d: "{d} 日 {h} 時間" },
+  duration: { s: "{n} 秒", m: "{n} 分", h: "{h} 時間 {m} 分", hOnly: "{h} 時間", d: "{d} 日 {h} 時間", dOnly: "{d} 日" },
 };

@@ -8,7 +8,7 @@ import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import type { components } from "@/types/api.gen";
 import type { IncidentImpact, IncidentSignal } from "@/types/incident-view";
 import { shortDateTime } from "@/ui/format/time";
-import { activeDurationText } from "@/ui/incidents/format";
+import { activeDurationText, type DurationUnits } from "@/ui/incidents/format";
 
 /** 把模板里的 {key} 换成对应的值；没提供的占位原样保留，方便发现漏填 */
 export function fillTemplate(template: string, values: Record<string, string | number>): string {
@@ -150,7 +150,7 @@ interface VerdictMetaSource {
 export function verdictMetaParts(
   incident: VerdictMetaSource,
   texts: IncidentDetailTranslations,
-  durationText: { s: string; m: string; h: string; d: string },
+  durationText: DurationUnits,
   now: Date,
 ): string[] {
   const ongoing = incident.state === "warning" || incident.state === "incident";
