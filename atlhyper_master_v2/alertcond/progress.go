@@ -75,6 +75,13 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 	if p.DetectorKey != "" {
 		st.detector = &aiops.DetectorTrigger{Key: p.DetectorKey, Target: p.DetectorTarget}
 	}
+	if ph == phaseRecovering {
+		// 判同一起还是另开一起按真正的恢复时刻：库里事件记下的为准（停机重算观察期时进度里的会被改成重启时刻）
+		st.recoveredAt = st.recovering
+		if at := recoveredAtOf(open[p.IncidentID]); !at.IsZero() {
+			st.recoveredAt = at
+		}
+	}
 	if now.Sub(p.EvaluatedAt) > outageTolerance {
 		st.breachSince, st.clearSince = time.Time{}, time.Time{}
 		if ph == phaseRecovering {
@@ -82,6 +89,14 @@ func stateFromProgress(p *database.AlertConditionProgress, now time.Time, open m
 		}
 	}
 	return st, true
+}
+
+// recoveredAtOf 恢复观察中的事件真正进入恢复观察的时刻（开始 + 进入观察时记下的异常时长）；不在恢复观察或没记时长为零
+func recoveredAtOf(inc *aiops.Incident) time.Time {
+	if inc == nil || inc.State != aiops.StateRecovery || inc.DurationS <= 0 {
+		return time.Time{}
+	}
+	return inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
 }
 
 // saveProgress 这一轮之后还有进度的条件整体存进库；上一轮和这一轮都没有时不写

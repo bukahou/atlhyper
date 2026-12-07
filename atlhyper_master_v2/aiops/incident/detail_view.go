@@ -288,6 +288,13 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 		if item.Plan.Auto {
 			item.Actor = "" // 不是人批准的：不当操作人
 		}
+	case t.EventType == aiops.TimelineFollowedBy:
+		var d aiops.FollowedByDetail
+		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		item.Kind, item.Risk, item.FollowedBy = aiops.TimelineItemFollowedBy, nil, &d
 	case t.EventType == aiops.TimelineInvestigationSkipped:
 		var d aiops.InvestigationSkip
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {

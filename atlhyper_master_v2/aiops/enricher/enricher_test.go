@@ -34,6 +34,9 @@ func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIO
 func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AIOpsIncident, error) {
 	return m.incident, nil
 }
+func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
+	return nil, nil
+}
 func (m *mockIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	return nil
 }

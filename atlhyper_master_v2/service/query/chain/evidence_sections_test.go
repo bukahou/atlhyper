@@ -105,7 +105,7 @@ func TestIngressSections(t *testing.T) {
 		{ServiceName: "web-dev", OperationName: "GET /ok", SpanCount: 50},
 		{ServiceName: "other", OperationName: "GET /x", SpanCount: 5, ErrorCount: 5},
 	}
-	secs := IngressSections(ing, time.Hour, ops, nil, "web-dev")
+	secs := IngressSections(ing, time.Hour, ops, nil, "web-dev", t0, t0.Add(time.Hour))
 	if len(secs) != 2 || secs[0].Title.Params["span"] != 3600 {
 		t.Fatalf("两节、状态分布带窗口：%+v", secs)
 	}
@@ -120,13 +120,32 @@ func TestIngressSections(t *testing.T) {
 			t.Errorf("只给比例：%+v", it)
 		}
 	}
-	quiet := IngressSections(nil, time.Hour, nil, errors.New("timeout"), "web-dev")
+	quiet := IngressSections(nil, time.Hour, nil, errors.New("timeout"), "web-dev", t0, t0.Add(time.Hour))
 	if quiet[0].Items[0].Text.Code != insight.CodeEvidenceNoData || quiet[1].Items[0].Text.Code != insight.CodeEvidenceQueryFailed {
 		t.Errorf("没有数据 / 查询出错：%+v", quiet)
 	}
-	none := IngressSections(ing, time.Hour, []apm.OperationStats{{ServiceName: "web-dev", SpanCount: 3}}, nil, "web-dev")
+	ok := &slo.IngressSLO{ServiceKey: ing.ServiceKey, TotalRequests: 200, StatusCodes: []slo.StatusCodeCount{{Code: "2xx", Count: 200}}}
+	none := IngressSections(ok, time.Hour, []apm.OperationStats{{ServiceName: "web-dev", SpanCount: 3}}, nil, "web-dev", t0, t0.Add(time.Hour))
 	if none[1].Items[0].Text.Code != insight.CodeEvidenceNoErrors {
-		t.Errorf("没有出错：%+v", none[1])
+		t.Errorf("入口也没有 5xx：没有出错 %+v", none[1])
+	}
+}
+
+// 入口这一层有 5xx、服务自己这一层没有出错的请求：写出这件事本身（入口返回了错误，服务没收到出错的请求），
+// 不再只写「没有出错的请求」；两块的时间窗各自写明（状态分布是截至现在的 span，接口是故障链的时间轴）
+func TestIngressSections_IngressErrorsNotInService(t *testing.T) {
+	ing := &slo.IngressSLO{ServiceKey: "shop-web-80@kubernetes", TotalRequests: 30, StatusCodes: []slo.StatusCodeCount{{Code: "5xx", Count: 10}, {Code: "2xx", Count: 20}}}
+	from, to := t0, t0.Add(40*time.Minute)
+	secs := IngressSections(ing, 24*time.Hour, []apm.OperationStats{{ServiceName: "web-dev", OperationName: "GET /", SpanCount: 30}}, nil, "web-dev", from, to)
+	if p := secs[1].Title.Params; p["fromAt"] != utc(from) || p["toAt"] != utc(to) {
+		t.Errorf("接口那一节写明时间窗：%+v", secs[1].Title)
+	}
+	it := secs[1].Items
+	if len(it) != 1 || it[0].Text.Code != insight.CodeEvidenceIngressErrorsNotInService || it[0].Tone != model.ToneWarn {
+		t.Fatalf("入口有 5xx、服务没有出错：%+v", it)
+	}
+	if p := it[0].Text.Params; p["errorPct"] != 33.3 || p["span"] != 86400 || p["fromAt"] != utc(from) || p["toAt"] != utc(to) {
+		t.Errorf("两块各自的窗口与比例：%+v", p)
 	}
 }
 

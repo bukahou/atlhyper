@@ -19,6 +19,12 @@ export interface IncidentDetailTranslations {
   recurredTimes: string;
   /** 复发过的时长后面：几段相加 */
   episodesSum: string;
+  /** 复发过的：这一段（第 {n} 段）从 {time} 开始 */
+  segmentStartedAt: string;
+  /** 这一起接在前一起后面：{gap} 前一起恢复到这一起开始稳定了多久、{start} {end} 前一起的起止；gapUnknown 是不知道稳定了多久时 */
+  previousIncident: { text: string; gapUnknown: string; view: string };
+  /** 这一起后面另开了一起：{gap} 这一起恢复到后一起开始稳定了多久、{start} 后一起的开始 */
+  nextIncident: { text: string; gapUnknown: string; view: string };
   headline: {
     /** 成员全部中招：{total} {noun} {what} */
     allMembers: string;
@@ -106,8 +112,10 @@ export interface IncidentDetailTranslations {
   /** condition_matched：看的人没有通知设置权限，条件名不给 */
   timelineConditionMatchedHidden: string;
   timelineDetectorMatched: string;
-  /** investigation_skipped：按原因（interval / daily_cap）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
+  /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
   timelineInvestigationSkipped: Record<string, string>;
+  /** followed_by：{stable} 恢复后稳定了多久、{within} 多久之内算同一起；{view} 是看后一起的链接文字 */
+  timelineFollowedBy: string;
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;

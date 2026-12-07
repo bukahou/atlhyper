@@ -442,6 +442,12 @@ type IncidentTransition struct {
 	EpisodeStartedAt time.Time
 	// SubjectGone 这次进入恢复观察是因为主体的对象已被删除（不是风险回落）
 	SubjectGone bool
+	// PreviousIncidentID 建事件（与紧接着的升级）：恢复后稳定够久又出问题、另开的这一起接在哪一起后面；其余为空
+	PreviousIncidentID string
+	// NextIncidentID 关闭：恢复后稳定够久又出问题，另开了这一起，旧的到此结束；其余为空
+	NextIncidentID string
+	// StableSeconds 与 NextIncidentID 一起：从恢复到新的一段开始稳定了多久
+	StableSeconds int64
 	// Condition 告警条件开立 / 推进的事件：哪条条件、现在的值（通知按它写，⛔ 不从文字里取）；状态机的变化为 nil
 	Condition *ConditionTrigger
 	// Detector 自带检测（从外面打不开、证书快到期）开立 / 推进的事件：哪一项、哪个域名、现在的值；其余为 nil
@@ -654,7 +660,26 @@ const (
 	// TimelineInvestigationSkipped 复发了、但没有重新自动调查（距上次自动调查太近，或 24 小时内次数够了）；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"
+	// TimelineFollowedBy 恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭，原因为已恢复）；
+	// Detail 为 FollowedByDetail 的 JSON。展示条目的种类与它同名
+	TimelineFollowedBy = "followed_by"
 )
+
+// FollowedByDetail 另开了一起那一条：后一起的编号、从恢复到后一起开始稳定了多久、当时「多久之内算同一起」的门槛
+type FollowedByDetail struct {
+	NextIncidentID     string `json:"nextIncidentId"`
+	StableSeconds      int64  `json:"stableSeconds"`
+	RecurWithinSeconds int    `json:"recurWithinSeconds"`
+}
+
+// IncidentNeighbor 同一对象前后相接的另一起（恢复后稳定够久又出问题另开的）：编号与起止
+type IncidentNeighbor struct {
+	ID        string     `json:"id"`
+	StartedAt time.Time  `json:"startedAt"`
+	EndedAt   *time.Time `json:"endedAt"` // 异常结束（最后一次进入恢复观察）的时刻；还在异常中为 null
+	// GapSeconds 两起之间稳定了多久：前一起恢复 → 后一起开始（前一起没记下恢复时刻时为 null）
+	GapSeconds *int64 `json:"gapSeconds"`
+}
 
 // 复发时没有重新自动调查的原因（InvestigationSkip.Reason）
 const (
@@ -670,7 +695,12 @@ type InvestigationSkip struct {
 	// AfterSeconds / PerDay 当时的间隔与上限（之后改了参数，记录照旧读得通）
 	AfterSeconds int `json:"afterSeconds"`
 	PerDay       int `json:"perDay"`
+	// Scope 次数按什么算：空 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起用）
+	Scope string `json:"scope,omitempty"`
 }
+
+// InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）
+const InvestigationScopeSubject = "subject"
 
 // TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
 var TimelinePlanKinds = []string{
@@ -713,6 +743,9 @@ type IncidentDetail struct {
 	Verdict IncidentVerdict `json:"verdict"`
 	// Similar 同一主体在这起之前出过的事件（查询层补；查不到为 nil）
 	Similar *IncidentSimilar `json:"similar"`
+	// Previous / Next 恢复后稳定够久又出问题时前后另开的那一起（这一起接在谁后面 / 后面另开了谁）；没有为 null
+	Previous *IncidentNeighbor `json:"previous"`
+	Next     *IncidentNeighbor `json:"next"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）
@@ -807,6 +840,7 @@ const (
 	TimelineItemHandedOff        = "handed_off"
 	TimelineItemReleased         = "released"
 	TimelineItemConditionMatched = "condition_matched"
+	TimelineItemFollowedBy       = TimelineFollowedBy
 	// TimelineItemInvestigationSkipped 复发了、但没有重新自动调查（内容在 Skip）
 	TimelineItemInvestigationSkipped = TimelineInvestigationSkipped
 )
@@ -852,6 +886,8 @@ type IncidentTimelineItem struct {
 	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
 	// Skip investigation_skipped：为什么没有重新自动调查、上次在几点
 	Skip *InvestigationSkip `json:"skip,omitempty"`
+	// FollowedBy followed_by：另开的后一起、恢复后稳定了多久、当时的门槛
+	FollowedBy *FollowedByDetail `json:"followedBy,omitempty"`
 }
 
 // IncidentTimelinePlan 方案那几条时间线展示记录的内容

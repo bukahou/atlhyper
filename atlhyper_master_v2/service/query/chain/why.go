@@ -58,7 +58,7 @@ func investigationWhy(entityKey string, f model.InvestigationFindings) (*model.E
 	return nil, pct
 }
 
-// whyOf 规则：源头被终止过几次 / 是最早出问题的；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
+// whyOf 规则：源头被终止过几次 / 是集群里最早出问题的；外部探测比源头早时说外部先发现；其余说比源头晚（或早）多久；节点没有压力且其它 Pod 都正常就排除它；
 // 什么信号都没有的说明只是事件成员
 func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 	why := func(tone model.Tone, code string, params map[string]any) *model.EvidenceWhy {
@@ -79,6 +79,9 @@ func whyOf(lane *model.ChainLane, node *nodeHealth) *model.EvidenceWhy {
 			return why(model.ToneCrit, insight.CodeWhyRootKilled, map[string]any{"count": killed})
 		}
 		return why(model.ToneCrit, insight.CodeWhyRootFirst, nil)
+	case lane.Type == "external" && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
+		// 外部探测是从外面看到的症状，不是链上的一环：比源头早时写「先发现」，源头仍是集群里最早出问题的一环
+		return why(model.ToneWarn, insight.CodeWhyExternalFirst, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil && *lane.DelayFromRootSeconds < 0:
 		return why(model.ToneWarn, insight.CodeWhyBeforeRoot, map[string]any{"leadSeconds": -*lane.DelayFromRootSeconds})
 	case lane.Role == model.ChainRolePropagated && lane.DelayFromRootSeconds != nil:

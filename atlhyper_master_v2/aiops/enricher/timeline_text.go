@@ -51,7 +51,15 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		return text
 	case aiops.TimelineItemReleased:
 		return who(it.Actor) + " 放手了这起事件"
+	case aiops.TimelineItemFollowedBy:
+		if f := it.FollowedBy; f != nil {
+			return fmt.Sprintf("恢复后稳定了 %s 又出问题（超过 %s 算新的一起），另开了一起事件 %s，这一起到此结束",
+				formatDuration(f.StableSeconds), formatDuration(int64(f.RecurWithinSeconds)), f.NextIncidentID)
+		}
 	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Scope == aiops.InvestigationScopeSubject {
+			return fmt.Sprintf("新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 %d 次（跨事件算）", it.Skip.Runs)
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipDailyCap {
 			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
 		}

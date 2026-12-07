@@ -14,15 +14,19 @@ import (
 // maxErrorOperations 出错的接口最多列几个
 const maxErrorOperations = 3
 
-// IngressSections 入口一环的两节：响应状态分布（入口 SLO，span 是用的那一档窗口）；出错的请求是哪个接口
-// （traced 是后端服务在链路里的名字；只给比例，不给次数）
-func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.OperationStats, opsErr error, traced string) []model.EvidenceSection {
+// IngressSections 入口一环的两节：响应状态分布（入口这一层的 SLO，截至现在的 span 那一档窗口）；出错的请求是哪个接口
+// （服务自己这一层的链路，from–to 是故障链的时间轴；traced 是后端服务在链路里的名字；只给比例，不给次数）。
+// 两块来源与时间窗不同，各自写明窗口；入口有 5xx、服务这一层却没有出错的请求时写出这件事（请求可能没到服务），不只写「没有出错的请求」
+func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.OperationStats, opsErr error, traced string, from, to time.Time) []model.EvidenceSection {
 	split := kv(insight.CodeEvidenceStatusSplit)
 	split.Title = model.NewPhrase(insight.CodeEvidenceStatusSplit, map[string]any{"span": int(span.Seconds())})
-	var total int64
+	var total, fiveXX int64
 	if ing != nil {
 		for _, c := range ing.StatusCodes {
 			total += c.Count
+			if c.Code == "5xx" {
+				fiveXX += c.Count
+			}
 		}
 	}
 	if total == 0 {
@@ -45,7 +49,9 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 		}
 	}
 
+	window := map[string]any{"fromAt": utc(from), "toAt": utc(to)}
 	errs := list(insight.CodeEvidenceErrorOperations)
+	errs.Title = model.NewPhrase(insight.CodeEvidenceErrorOperations, window)
 	switch {
 	case opsErr != nil:
 		errs = withItem(errs, model.ToneWarn, insight.CodeEvidenceQueryFailed, nil)
@@ -57,6 +63,12 @@ func IngressSections(ing *slo.IngressSLO, span time.Duration, ops []apm.Operatio
 				mine = append(mine, o)
 				errTotal += o.ErrorCount
 			}
+		}
+		if errTotal == 0 && fiveXX > 0 {
+			errs = withItem(errs, model.ToneWarn, insight.CodeEvidenceIngressErrorsNotInService, map[string]any{
+				"span": int(span.Seconds()), "errorPct": round1(float64(fiveXX) * 100 / float64(total)), "fromAt": window["fromAt"], "toAt": window["toAt"],
+			})
+			break
 		}
 		if errTotal == 0 {
 			errs = withItem(errs, model.ToneOK, insight.CodeEvidenceNoErrors, nil)

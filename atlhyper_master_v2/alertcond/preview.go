@@ -280,9 +280,25 @@ func (s *Service) query(ctx context.Context, clusterID, action string, params ma
 type stepInfo struct{ points, seconds int }
 
 // replay 把各对象的历史按时间对齐（同一格里任一对象过线就算过线，有一个对象有读数就算有读数），
-// 逐格交给与实时同一个 tick 判持续与复发：开事件与复发各算一次触发。
+// 逐格交给与实时同一个 tick 判持续与复发：开事件（含恢复后稳定够久另开的一起）与复发各算一次触发。
 // 一格的平均过线算整格都过线；相邻两格之间缺了的格算没有读数（与实时没有读数一样：计时断开，不算回到线内）
 func replay(series [][]sample, metric, op string, threshold float64, forSeconds int) (stepInfo, []model.ConditionFire) {
+	info, run := replayRun(series, metric, op, threshold, forSeconds)
+	fires := make([]model.ConditionFire, len(run))
+	for i, f := range run {
+		fires[i] = f.ConditionFire
+	}
+	return info, fires
+}
+
+// replayFire 回放里的一次触发；newIncident = 开的是新的一起（没有事件时开，或恢复后稳定够久另开），否则是同一起复发
+type replayFire struct {
+	model.ConditionFire
+	newIncident bool
+}
+
+// replayRun 回放的逐格推进（见 replay）
+func replayRun(series [][]sample, metric, op string, threshold float64, forSeconds int) (stepInfo, []replayFire) {
 	breachedAt := map[time.Time]bool{}
 	dirtyAt := map[time.Time]bool{} // 这一格有过不正常（严格恢复的指标：事件进行中不算回到线内）
 	for _, one := range series {
@@ -313,7 +329,7 @@ func replay(series [][]sample, metric, op string, threshold float64, forSeconds 
 	hold := time.Duration(forSeconds) * time.Second
 	exitHold, strict := recoveryOf(metric, op)
 
-	var fires []model.ConditionFire
+	var fires []replayFire
 	st := &condState{}
 	open := -1 // 还在累计持续时长的那次触发
 	for i, at := range times {
@@ -327,11 +343,12 @@ func replay(series [][]sample, metric, op string, threshold float64, forSeconds 
 		breached := breachedAt[at]
 		adv, drop := st.tick(at.Add(width), at, true, breached, hold, exitRule{hold: exitHold, dirty: strict && dirtyAt[at]})
 		switch adv {
-		case advHeld:
+		case advHeld, advReopen:
 			st.fire()
-			fallthrough
+			fires = append(fires, replayFire{ConditionFire: model.ConditionFire{At: st.breachSince.UTC().Format(time.RFC3339)}, newIncident: true})
+			open = len(fires) - 1
 		case advRecur:
-			fires = append(fires, model.ConditionFire{At: st.breachSince.UTC().Format(time.RFC3339)})
+			fires = append(fires, replayFire{ConditionFire: model.ConditionFire{At: st.breachSince.UTC().Format(time.RFC3339)}})
 			open = len(fires) - 1
 		}
 		if open >= 0 {

@@ -12,6 +12,17 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "再発なし",
   recurredTimes: "再発 {count} 回",
   episodesSum: "（{n} 区間の合計）",
+  segmentStartedAt: "この区間（第 {n} 区間）は {time} 開始",
+  previousIncident: {
+    text: "同じ対象の前のインシデントは、このインシデント開始の {gap}前に回復しています（{start} 開始、{end} 回復）。回復後十分に安定してから再び問題が起きたため、新しいインシデントとして起票しました",
+    gapUnknown: "同じ対象の前のインシデントは {start} 開始。回復後十分に安定してから再び問題が起きたため、新しいインシデントとして起票しました",
+    view: "前のインシデント",
+  },
+  nextIncident: {
+    text: "回復から {gap}安定した後に再び問題が起きたため、新しいインシデントを起票しました（{start} 開始）。このインシデントはここで終了です",
+    gapUnknown: "この後同じ対象で再び問題が起きたため、新しいインシデントを起票しました（{start} 開始）。このインシデントはここで終了です",
+    view: "次のインシデント",
+  },
   headline: {
     allMembers: "{total} 個の{noun}すべてで{what}",
     someMembers: "{total} 個の{noun}のうち {affected} 個で{what}",
@@ -127,6 +138,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     plan_rolled_back: "プランを元に戻した",
     plan_rollback_failed: "プランの戻し失敗",
     investigation_skipped: "再発したが自動調査はやり直していない",
+    followed_by: "新しいインシデントを起票し、このインシデントは終了",
   },
   timelineUnknownKind: "その他の変化",
   timelineConditionMatched: "アラート条件「{condition}」が該当し、このインシデントに合流",
@@ -135,7 +147,9 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   timelineInvestigationSkipped: {
     interval: "再発しましたが自動調査はやり直していません：前回の自動調査は {time}、まだ {after}経っていません",
     daily_cap: "再発しましたが自動調査はやり直していません：24 時間で既に {n} 回自動調査しました（上限 {perDay} 回）。前回は {time}",
+    daily_cap_subject: "このインシデントは自動調査していません：同じ対象・同じ検出で 24 時間に既に {n} 回自動調査しました（インシデントをまたいで数えます。上限 {perDay} 回）。前回は {time}",
   },
+  timelineFollowedBy: "回復後 {stable}安定してから再び問題が起きたため（{within}以上安定した後は別のインシデント）、新しいインシデントを起票し、このインシデントはここで終了",
   timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",
   timelineSeverityRaisedTo: "深刻度が {severity} に上昇",
   timelineSeverity: "深刻度 {severity}",

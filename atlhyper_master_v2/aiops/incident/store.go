@@ -64,7 +64,53 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	}
 	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
+	s.withNeighbors(ctx, detail, inc.PreviousIncidentID)
 	return detail
+}
+
+// withNeighbors 恢复后稳定够久又出问题时前后另开的那一起：这一起接在谁后面（库里记的前一起）、后面另开了谁（按前一起反查）。
+// 读不到时那一边为空（只留日志）；前一起已被清理（保留期满删除）时同样为空
+func (s *Store) withNeighbors(ctx context.Context, detail *aiops.IncidentDetail, previousID string) {
+	if previousID != "" {
+		prev, err := s.repo.GetByID(ctx, previousID)
+		if err != nil {
+			log.Warn("读前一起事件失败", "id", detail.ID, "previous", previousID, "err", err)
+		}
+		if prev != nil {
+			detail.Previous = neighborOf(prev, detail.StartedAt)
+		}
+	}
+	next, err := s.repo.GetFollowing(ctx, detail.ID)
+	if err != nil {
+		log.Warn("读后一起事件失败", "id", detail.ID, "err", err)
+	}
+	if next == nil {
+		return
+	}
+	detail.Next = neighborOf(next, time.Time{})
+	if ended := anomalyEnd(detail.Incident); ended != nil {
+		gap := int64(next.StartedAt.Sub(*ended) / time.Second)
+		detail.Next.GapSeconds = &gap
+	}
+}
+
+// neighborOf 前后相接的一起：编号、开始、异常结束（还在异常中为 nil）；followingStart 非零时（它是前一起）算到这一起开始稳定了多久
+func neighborOf(row *database.AIOpsIncident, followingStart time.Time) *aiops.IncidentNeighbor {
+	n := &aiops.IncidentNeighbor{ID: row.ID, StartedAt: row.StartedAt, EndedAt: anomalyEnd(toAIOpsIncident(row))}
+	if n.EndedAt != nil && !followingStart.IsZero() {
+		gap := int64(followingStart.Sub(*n.EndedAt) / time.Second)
+		n.GapSeconds = &gap
+	}
+	return n
+}
+
+// anomalyEnd 异常结束（最后一次进入恢复观察）的时刻：已不在异常中且记了时长时 = 开始 + 时长；还在异常中为 nil
+func anomalyEnd(inc aiops.Incident) *time.Time {
+	if inc.State == aiops.StateWarning || inc.State == aiops.StateIncident || inc.DurationS <= 0 {
+		return nil
+	}
+	end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
+	return &end
 }
 
 // sourceOf 事件的源头（见 Source）：候选是实体表里的成员

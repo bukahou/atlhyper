@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 事件实体的角色
@@ -51,6 +52,10 @@ func (s *Store) ApplyTransition(ctx context.Context, transition aiops.IncidentTr
 	case aiops.TransitionRecurred:
 		writes = s.recurredWrites(transition, risk)
 	case aiops.TransitionClosed:
+		if transition.NextIncidentID != "" {
+			writes = s.followedByWrites(transition)
+			break
+		}
 		writes = s.closedWrites(transition, aiops.CloseReasonRecovered, "事件已关闭: 恢复观察期满")
 	case aiops.TransitionClosedStale:
 		writes = s.closedWrites(transition, aiops.CloseReasonStale, "事件已关闭: 主体长时间没有数据（对象已删除或 Agent 断连）")
@@ -77,6 +82,8 @@ func (s *Store) createdWrites(t aiops.IncidentTransition, risk *aiops.SubjectRis
 		StartedAt: t.At,
 		CreatedAt: t.At,
 		Source:    database.IncidentSourceDetected,
+
+		PreviousIncidentID: t.PreviousIncidentID,
 	}
 	switch {
 	case t.Condition != nil:
@@ -212,9 +219,28 @@ func (s *Store) recurredWrites(t aiops.IncidentTransition, risk *aiops.SubjectRi
 		s.severityWrite(t),
 	}
 	writes = append(writes, s.leadWrites(t, risk)...)
-	writes = append(writes, s.timelineWrite(id, t.At, aiops.TimelineRecurrence, t.RootCause,
+	// 「复发」记在这一段开始出问题的时刻（与建事件时事件的开始时间同一个口径）：按段算的开始、调查的时间窗都从它取
+	at := t.At
+	if !t.EpisodeStartedAt.IsZero() && t.EpisodeStartedAt.Before(at) {
+		at = t.EpisodeStartedAt
+	}
+	writes = append(writes, s.timelineWrite(id, at, aiops.TimelineRecurrence, t.RootCause,
 		fmt.Sprintf("复发 (风险 %s)", displayRisk(t.RFinal))))
 	return append(writes, s.leadSignalWrites(id, t.At, risk)...)
+}
+
+// followedByWrites 恢复后稳定够久又出问题、另开了一起：这一起按已恢复关闭（异常时长沿用进入恢复观察时记下的），
+// 时间线记一条为什么结束、后一起是谁
+func (s *Store) followedByWrites(t aiops.IncidentTransition) []pendingWrite {
+	id := t.IncidentID
+	raw, _ := json.Marshal(aiops.FollowedByDetail{NextIncidentID: t.NextIncidentID, StableSeconds: t.StableSeconds,
+		RecurWithinSeconds: model.IncidentRecurWithinSeconds}) // 字段都是字符串与整数，编码不会失败
+	log.Info("恢复后稳定够久又出问题，另开一起，旧的一起到此结束", "id", id, "next", t.NextIncidentID, "stableSeconds", t.StableSeconds)
+	return []pendingWrite{
+		s.peakRiskWrite(t),
+		{"关闭事件 " + id, func(ctx context.Context) error { return s.repo.Resolve(ctx, id, t.At, aiops.CloseReasonRecovered) }},
+		s.timelineWrite(id, t.At, aiops.TimelineFollowedBy, t.RootCause, string(raw)),
+	}
 }
 
 // closedWrites 关闭：至今的峰值风险、结束时间与关闭原因、时间线。严重度是峰值，关闭时保留

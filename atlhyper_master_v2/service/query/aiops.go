@@ -379,6 +379,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if err != nil {
 		return nil, nil, "", err
 	}
+	// 复发过的只看这一段：时间轴、各环起点、变更与作业都从这一段的开始算
+	detail, signals = chain.CurrentSegment(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
 	detail, disagree := chain.SourceDetail(detail, signals)
 	var snap *cluster.ClusterSnapshot

@@ -11,6 +11,9 @@ import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
+import { followedByText } from "@/lib/incident/neighbors";
+import { UiLink } from "@/ui/primitives/basic";
+import { paths } from "@/ui/paths";
 
 export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -45,8 +48,10 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? planText
                     : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
+                    : x.kind === "followed_by" && x.followedBy
+                    ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip
-                    ? fill(d.timelineInvestigationSkipped[x.skip.reason] ?? d.timelineKind.investigation_skipped, {
+                    ? fill(d.timelineInvestigationSkipped[x.skip.scope === "subject" ? "daily_cap_subject" : x.skip.reason] ?? d.timelineKind.investigation_skipped, {
                         time: shortDateTime(x.skip.lastAt, now),
                         after: spanText(x.skip.afterSeconds, t.ui.notify.duration),
                         n: x.skip.runs,
@@ -59,6 +64,12 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                         : x.kind === "condition_matched" && x.condition
                         ? fill(d.timelineConditionMatched, { condition: x.condition })
                         : (d.timelineKind[x.kind] ?? d.timelineUnknownKind)}
+                  {x.kind === "followed_by" && x.followedBy && (
+                    <>
+                      {" · "}
+                      <UiLink href={paths.incident(x.followedBy.nextIncidentId)} className="mono">{d.nextIncident.view}</UiLink>
+                    </>
+                  )}
                   {x.note && <span className="mut2"> · “{x.note}”</span>}
                   {extra.length > 0 && <span className="mut2"> · {extra.join(" · ")}</span>}
                 </span>

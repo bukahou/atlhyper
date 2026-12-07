@@ -111,7 +111,7 @@ func (s *Service) restore() {
 			st.detector = &aiops.DetectorTrigger{Key: inc.Detector.Key, Target: inc.Detector.Target}
 		}
 		if inc.State == aiops.StateRecovery {
-			st.phase, st.recovering = phaseRecovering, now
+			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
 		}
 		s.states[id] = st
 	}
@@ -124,7 +124,7 @@ func (st *condState) alignWithIncident(inc *aiops.Incident, now time.Time) bool 
 	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
 	switch {
 	case inc.State == aiops.StateRecovery && st.phase == phaseFiring:
-		st.phase, st.recovering = phaseRecovering, now
+		st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, recoveredAtOf(inc)
 	case ongoing && st.phase == phaseRecovering:
 		st.phase, st.recovering = phaseFiring, time.Time{}
 		st.recurrence = max(st.recurrence, inc.Recurrence)

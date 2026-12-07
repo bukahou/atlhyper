@@ -311,6 +311,8 @@ type AIOpsIncidentRepository interface {
 	DeleteResolvedBefore(ctx context.Context, before time.Time) (int64, error)
 	CreateIncident(ctx context.Context, inc *AIOpsIncident) error
 	GetByID(ctx context.Context, id string) (*AIOpsIncident, error)
+	// GetFollowing 接在这一起后面另开的那一起（恢复后稳定够久又出问题）；没有为 nil, nil
+	GetFollowing(ctx context.Context, id string) (*AIOpsIncident, error)
 	// UpdateState 只改状态；严重度是峰值，由 RaiseSeverity 单独维护
 	UpdateState(ctx context.Context, id, state string) error
 	// RaiseSeverity 严重度与峰值风险只升不降：传入更低的值不改动
@@ -640,6 +642,7 @@ type AIOpsIncidentDialect interface {
 	DeleteResolvedChildren() []string
 	InsertIncident(inc *AIOpsIncident) (string, []any)
 	SelectByID(id string) (string, []any)
+	SelectFollowing(id string) (string, []any)
 	UpdateState(id, state string) (string, []any)
 	RaiseSeverity(id, severity string, peakRisk float64) (string, []any)
 	MarkEscalated(id string, escalatedAt time.Time) (string, []any)

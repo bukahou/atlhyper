@@ -16,37 +16,64 @@ func ActivityOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline, 
 	if inc.Recurrence == 0 {
 		return aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, ActiveSeconds: max(inc.DurationS, 0), Episodes: 1}
 	}
+	segments := SegmentsOf(inc, timeline)
+	out := aiops.IncidentEpisodes{LastActiveAt: segments[len(segments)-1].StartedAt, Episodes: len(segments)}
+	var total time.Duration
+	for _, seg := range segments {
+		end := now
+		if seg.EndedAt != nil {
+			end = *seg.EndedAt
+		}
+		if end.After(seg.StartedAt) {
+			total += end.Sub(seg.StartedAt)
+		}
+	}
+	out.ActiveSeconds = int64(total / time.Second)
+	return out
+}
+
+// Segment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
+type Segment struct {
+	StartedAt time.Time
+	EndedAt   *time.Time
+}
+
+// SegmentsOf 事件出问题的各段（从早到晚，至少一段）：事件的开始与每次复发（时间线里「复发」记在那一段开始出问题的时刻）各起一段，
+// 进入恢复观察止一段；漏记了恢复的，上一段算到下一次复发为止；失联关闭时还在异常中的那段止于关闭时刻。
+// 没复发过的不读时间线：进入恢复观察的时刻 = 开始 + durationS
+func SegmentsOf(inc aiops.Incident, timeline []*database.AIOpsIncidentTimeline) []Segment {
+	ongoing := inc.State == aiops.StateWarning || inc.State == aiops.StateIncident
+	if inc.Recurrence == 0 {
+		seg := Segment{StartedAt: inc.StartedAt}
+		if !ongoing && inc.DurationS > 0 {
+			end := inc.StartedAt.Add(time.Duration(inc.DurationS) * time.Second)
+			seg.EndedAt = &end
+		}
+		return []Segment{seg}
+	}
 	sorted := make([]*database.AIOpsIncidentTimeline, len(timeline))
 	copy(sorted, timeline)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Timestamp.Before(sorted[j].Timestamp) })
 
-	out := aiops.IncidentEpisodes{LastActiveAt: inc.StartedAt, Episodes: 1}
-	from, open := inc.StartedAt, true
-	var total time.Duration
+	out := []Segment{{StartedAt: inc.StartedAt}}
 	for _, t := range sorted {
+		cur := &out[len(out)-1]
 		switch {
 		case t.EventType == aiops.TimelineRecurrence:
-			if open { // 漏记了恢复：上一段算到复发为止
-				total += t.Timestamp.Sub(from)
+			if cur.EndedAt == nil { // 漏记了恢复：上一段算到复发为止
+				end := t.Timestamp
+				cur.EndedAt = &end
 			}
-			from, open = t.Timestamp, true
-			out.LastActiveAt = t.Timestamp
-			out.Episodes++
-		case open && isRecoveryEntry(t) && !t.Timestamp.Before(from):
-			total += t.Timestamp.Sub(from)
-			open = false
+			out = append(out, Segment{StartedAt: t.Timestamp})
+		case cur.EndedAt == nil && isRecoveryEntry(t) && !t.Timestamp.Before(cur.StartedAt):
+			end := t.Timestamp
+			cur.EndedAt = &end
 		}
 	}
-	if open {
-		end := now
-		if inc.ResolvedAt != nil {
-			end = *inc.ResolvedAt
-		}
-		if end.After(from) {
-			total += end.Sub(from)
-		}
+	if last := &out[len(out)-1]; last.EndedAt == nil && inc.ResolvedAt != nil {
+		end := *inc.ResolvedAt
+		last.EndedAt = &end
 	}
-	out.ActiveSeconds = int64(total / time.Second)
 	return out
 }
 

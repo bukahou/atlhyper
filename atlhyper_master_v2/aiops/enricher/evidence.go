@@ -83,7 +83,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		ev.eventsQueried = true
 		ev.events, ev.eventsFailed = collectWindowEvents(ctx, e.events, incident.ClusterID, entities, from, to)
 	}
-	ev.concurrent = e.collectConcurrent(ctx, incident)
+	ev.concurrent = e.collectConcurrent(ctx, incident, segmentStart(incident, timeline))
 	if e.planSource != nil {
 		plans, err := e.planSource.List(ctx, incident.ClusterID, incidentID)
 		if err != nil {

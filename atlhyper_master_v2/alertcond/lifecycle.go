@@ -35,7 +35,9 @@ type condState struct {
 	phase       phase
 	breachSince time.Time // 连续过线的起点；没过线为零
 	clearSince  time.Time // 连续在线内的起点；过线时为零
-	recovering  time.Time // 进入恢复观察的时刻
+	recovering  time.Time // 进入恢复观察的时刻（观察期从它算；停机太久时从重启后重新算）
+	// recoveredAt 真正进入恢复观察的时刻（停机不改它）：再出问题时据此判同一起还是另开一起；零 = 不知道
+	recoveredAt time.Time
 	incidentID  string
 	recurrence  int
 	occurrences []time.Time // 建事件与每次复发的时刻（算近 24 小时次数）
@@ -55,6 +57,7 @@ const (
 	advHeld            // 没有事件时连续过线够了「持续多久」：该开事件（或并进同一对象已有的），阶段由调用方定
 	advRecover         // 事件进行中回到线内满 exitRule.hold：进入恢复观察
 	advRecur           // 恢复观察中又连续过线够了：复发
+	advReopen          // 恢复观察中又连续过线够了，但恢复后已稳定够久：旧的一起到此结束，另开一起
 	advClose           // 观察期满：关闭
 )
 
@@ -112,10 +115,13 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 		return advNone, !breached
 	case phaseFiring:
 		if cleared {
-			st.phase, st.recovering = phaseRecovering, now
+			st.phase, st.recovering, st.recoveredAt = phaseRecovering, now, now
 			return advRecover, false
 		}
 	case phaseRecovering:
+		if held && !model.SameIncidentAfterRecovery(st.recoveredSince(), st.breachSince) {
+			return advReopen, false
+		}
 		if held {
 			st.phase, st.recurrence = phaseFiring, st.recurrence+1
 			st.occurrences = append(st.occurrences, st.breachSince)
@@ -150,6 +156,28 @@ func (st *condState) exitRule(c *model.AlertCondition, v verdict) exitRule {
 // fire 没有事件时过线够久、自己开一起：进入事件进行中，从连续过线的起点算第一次
 func (st *condState) fire() {
 	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
+	st.recurrence, st.recovering, st.recoveredAt = 0, time.Time{}, time.Time{}
+}
+
+// recoveredSince 判同一起还是另开一起用的恢复时刻：真正的恢复时刻，不知道时用观察期的起点
+func (st *condState) recoveredSince() time.Time {
+	if !st.recoveredAt.IsZero() {
+		return st.recoveredAt
+	}
+	return st.recovering
+}
+
+// reopen 恢复后稳定够久又出问题：旧的一起到此结束（关闭，指向后一起），另开一起（指向前一起），复发次数从 0 算
+func (st *condState) reopen(now time.Time, c *model.AlertCondition, v verdict, trigger *aiops.ConditionTrigger) []emit {
+	prev, stable := st.incidentID, st.breachSince.Sub(st.recoveredSince())
+	closing := st.emit(aiops.TransitionClosed, now, c, v, trigger)
+	st.rootCause = v.worst.entityKey
+	st.fire()
+	st.incidentID = incident.NewIncidentID(now)
+	closing.transition.NextIncidentID, closing.transition.StableSeconds = st.incidentID, int64(stable/time.Second)
+	created, escalated := st.emit(aiops.TransitionCreated, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)
+	created.transition.PreviousIncidentID, escalated.transition.PreviousIncidentID = prev, prev
+	return []emit{closing, created, escalated}
 }
 
 // step 实时推进一步，返回要发出的事件变化（按顺序）；第二个返回值为真表示这条状态可以丢掉了。
@@ -182,6 +210,8 @@ func (st *condState) step(now time.Time, c *model.AlertCondition, v verdict, tri
 	case advRecur:
 		st.rootCause = v.worst.entityKey
 		return []emit{st.emit(aiops.TransitionRecurred, now, c, v, trigger), st.emit(aiops.TransitionEscalated, now, c, v, trigger)}, false
+	case advReopen:
+		return st.reopen(now, c, v, trigger), false
 	case advClose:
 		return []emit{st.emit(aiops.TransitionClosed, now, c, v, trigger)}, true
 	}

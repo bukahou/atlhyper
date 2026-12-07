@@ -193,7 +193,7 @@ const (
 	CodeKVP95             = "kv.p95"
 	// 为什么说是它 / 为什么排除它
 	CodeWhyRootKilled   = "why.root_killed"        // {count}：源头被终止 / 退避了几次
-	CodeWhyRootFirst    = "why.root_first"         // {}：链上最早出问题的一环
+	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（链上的成员中；外部探测不算）
 	CodeWhyPropagated   = "why.propagated"         // {delaySeconds}：比源头晚多久
 	CodeWhyNodeRuledOut = "why.node_ruled_out"     // {ok}：节点没有压力、其它 Pod 都正常
 	CodeWhyNoSignal     = "why.no_signal"          // {}：没有它自己的异常信号
@@ -201,6 +201,8 @@ const (
 	CodeWhyBeforeRoot   = "why.before_root"        // {leadSeconds}：比源头还早开始出问题
 	CodeWhyExternalOK   = "why.external_reachable" // {count}：这段时间从外面探测一直打得开，排除外部
 	CodeWhyExternalNone = "why.external_no_data"   // {}：没有这个域名的探测结果
+	// CodeWhyExternalFirst 外部一环 {leadSeconds}：外部探测比集群里最早出问题的一环（源头）早这么久先发现；外部是从外面看到的症状，不是链上的一环
+	CodeWhyExternalFirst = "why.external_first"
 	// 证据补全：各环新增的节（标题、条目、kv 名称）
 	CodeEvidenceQueryFailed     = "evidence.query_failed"     // {}：这一节的数没取到（查询出错）
 	CodeEvidenceNoData          = "evidence.no_data"          // {}：这段时间没有数据
@@ -219,13 +221,16 @@ const (
 	CodeEvidenceCertNone        = "evidence.cert_none"        // {}
 	CodeEvidenceProbePhases     = "evidence.probe_phases"     // 外部：最近一次的耗时分段
 	CodeEvidenceStatusSplit     = "evidence.status_split"     // {span}：入口的响应状态分布
-	CodeEvidenceErrorOperations = "evidence.error_operations" // 入口：出错的请求是哪个接口
+	CodeEvidenceErrorOperations = "evidence.error_operations" // {fromAt, toAt}：入口：出错的请求是哪个接口（服务这一层、这段时间）
 	CodeEvidenceErrorOperation  = "evidence.error_operation"  // {operation, sharePct, errorPct}：只给比例
 	CodeEvidenceNoErrors        = "evidence.no_errors"        // {}
 	CodeEvidenceRuntimePeak     = "evidence.runtime_peak"     // 运行时：这段时间的最高值
 	CodeEvidenceProfileLatest   = "evidence.profile_latest"   // 运行时：最近一次剖析（profiles.read）
 	CodeEvidenceProfile         = "evidence.profile"          // {profileKind, at}；sub 是那次剖析的结论（profile.* 代码）
 	CodeEvidenceProfileNone     = "evidence.profile_none"     // {}
+	// CodeEvidenceIngressErrorsNotInService 入口一环 {span, errorPct, fromAt, toAt}：入口这一层这段时间有 5xx，
+	// 服务自己这一层（链路）这段时间没有出错的请求：请求可能没到服务
+	CodeEvidenceIngressErrorsNotInService = "evidence.ingress_errors_not_in_service"
 	// CodeEvidenceProfileForIncident 服务 / 运行时一环：这起事件为它抓的剖析（抓剖析的方案；profiles.read）
 	CodeEvidenceProfileForIncident = "evidence.profile_for_incident"
 	// CodeEvidenceProfileStack 那次剖析停得最多的一处 {where, count}（where 是函数名）
@@ -415,12 +420,12 @@ func AllCodes() []string {
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
-		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone,
+		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalFirst,
 		CodeEvidenceQueryFailed, CodeEvidenceNoData, CodeEvidenceAt,
 		CodeEvidenceProbeAttempts, CodeEvidenceProbeWindow, CodeEvidenceProbeOK, CodeEvidenceProbeBadStatus, CodeEvidenceProbeError,
 		CodeEvidenceProbeDNS, CodeEvidenceDNSOK, CodeEvidenceDNSFailed, CodeEvidenceCert, CodeEvidenceCertDays, CodeEvidenceCertRenewing,
 		CodeEvidenceCertNone, CodeEvidenceProbePhases, CodeEvidenceStatusSplit, CodeEvidenceErrorOperations, CodeEvidenceErrorOperation,
-		CodeEvidenceNoErrors, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,
+		CodeEvidenceNoErrors, CodeEvidenceIngressErrorsNotInService, CodeEvidenceRuntimePeak, CodeEvidenceProfileLatest, CodeEvidenceProfile, CodeEvidenceProfileNone,
 		CodeEvidenceProfileForIncident, CodeEvidenceProfileStack, CodePlanReasonSlowCPULow, CodePlanReasonSlowCPULowNoUsual,
 		CodeEvidenceSlowCalls, CodeEvidenceDBCall, CodeEvidenceOpCall, CodeEvidenceLogsAtOnset, CodeEvidenceLogLine, CodeEvidenceLogAt,
 		CodeEvidencePodMemory, CodeEvidenceMemoryAtKill, CodeEvidenceMemoryUsage, CodeEvidenceMemorySuggest, CodeEvidenceMemoryNoEstimate,

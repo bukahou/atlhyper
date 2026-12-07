@@ -135,7 +135,7 @@ func (q *AIOpsQuery) moreEvidence(ctx context.Context, ev *model.LaneEvidence, c
 			ops, err = src.Agent.Operations(ctx, clusterID, from, to)
 			warn("operations", err)
 		}
-		ev.Sections = append(ev.Sections, chain.IngressSections(ing, slo.WindowDuration(window), ops, err, tracedName(snap, lane.Entity.Namespace, lane.Entity.Name))...)
+		ev.Sections = append(ev.Sections, chain.IngressSections(ing, slo.WindowDuration(window), ops, err, tracedName(snap, lane.Entity.Namespace, lane.Entity.Name), from, to)...)
 	case "runtime":
 		var data *apm.RuntimeData
 		var err error

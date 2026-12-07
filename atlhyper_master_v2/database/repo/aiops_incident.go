@@ -45,6 +45,20 @@ func (r *aiopsIncidentRepo) GetByID(ctx context.Context, id string) (*database.A
 	return r.dialect.ScanIncident(rows)
 }
 
+// GetFollowing 接在这一起后面另开的那一起；没有为 nil, nil
+func (r *aiopsIncidentRepo) GetFollowing(ctx context.Context, id string) (*database.AIOpsIncident, error) {
+	query, args := r.dialect.SelectFollowing(id)
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		return nil, rows.Err()
+	}
+	return r.dialect.ScanIncident(rows)
+}
+
 // UpdateState 更新事件状态（不动严重度）
 func (r *aiopsIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	query, args := r.dialect.UpdateState(id, state)
