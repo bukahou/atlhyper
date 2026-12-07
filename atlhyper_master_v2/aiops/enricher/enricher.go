@@ -202,7 +202,7 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 	default:
 		return
 	}
-	e.bgTrigger.Submit(transition.IncidentID, transition.Severity, trigger)
+	e.bgTrigger.Submit(triggerEvent{IncidentID: transition.IncidentID, Severity: transition.Severity, Trigger: trigger, Recurrence: transition.Recurrence})
 }
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
@@ -282,11 +282,11 @@ func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*Summarize
 	}
 
 	// 无已有报告，调 LLM 生成
-	result, incident, completeResult, err := e.summarizeCore(ctx, incidentID)
+	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}
-	e.saveBackgroundReport(ctx, incident, result, "manual", completeResult)
+	e.saveBackgroundReport(ctx, ev, result, "manual", completeResult)
 	return result, nil
 }
 
@@ -300,17 +300,17 @@ func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger 
 		return nil, fmt.Errorf("后台分析并发上限（%d），跳过", maxConcurrentAnalysis)
 	}
 
-	result, incident, completeResult, err := e.summarizeCore(ctx, incidentID)
+	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
 	if err != nil {
 		return nil, err
 	}
-	e.saveBackgroundReport(ctx, incident, result, trigger, completeResult)
+	e.saveBackgroundReport(ctx, ev, result, trigger, completeResult)
 	return result, nil
 }
 
-// summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）
+// summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）；缓存命中时证据为 nil（不另存报告）
 // 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
-func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *database.AIOpsIncident, *ai.CompleteResult, error) {
+func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *incidentEvidence, *ai.CompleteResult, error) {
 	// 1. 查缓存
 	if cached := e.getCache(incidentID); cached != nil {
 		log.Debug("缓存命中", "incident", incidentID)
@@ -357,7 +357,7 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 		e.setCache(incidentID, result)
 	}
 
-	return result, incident, completeResult, nil
+	return result, ev, completeResult, nil
 }
 
 // ==================== Analysis（analysis 角色）====================
@@ -412,7 +412,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		log.Warn("深度分析没有交报告", "incident", incidentID, "toolCalls", result.ToolCalls, "hasText", result.Response != "")
 		return fmt.Errorf("%w（已使用 %d tokens，%d 轮 tool calls）", ai.ErrNoReport, result.InputTokens+result.OutputTokens, result.ToolCalls)
 	}
-	if err := e.saveAnalysisReport(ctx, req, incident, result, rep); err != nil {
+	if err := e.saveAnalysisReport(ctx, req, ev, result, rep); err != nil {
 		return err
 	}
 
@@ -426,10 +426,11 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 
 // saveAnalysisReport 保存深度分析报告：rep 是 submit_report 交的结构化报告（为 nil 时从最后那段文字解析，旧的做法）。
 // 存下后先作废这起事件更早报告里还待批准的方案，再按这份建方案
-func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, incident *database.AIOpsIncident, result *ai.AnalyzeResult, rep *report) error {
+func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, ev *incidentEvidence, result *ai.AnalyzeResult, rep *report) error {
 	if e.reportRepo == nil {
 		return nil
 	}
+	incident := ev.incident
 	incidentID := req.IncidentID
 
 	var parsed *SummarizeResponse
@@ -471,6 +472,8 @@ func (e *Enricher) saveAnalysisReport(ctx context.Context, req AnalysisRequest, 
 		InputTokens:        result.InputTokens,
 		OutputTokens:       result.OutputTokens,
 		DurationMs:         result.Duration.Milliseconds(),
+		IncidentSeverity:   incident.Severity,
+		IncidentMembers:    len(ev.entities),
 		CreatedAt:          time.Now(),
 	}
 
@@ -731,10 +734,11 @@ func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
 }
 
 // saveBackgroundReport 持久化 background 分析报告
-func (e *Enricher) saveBackgroundReport(ctx context.Context, incident *database.AIOpsIncident, result *SummarizeResponse, trigger string, cr *ai.CompleteResult) {
-	if e.reportRepo == nil || incident == nil {
+func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidence, result *SummarizeResponse, trigger string, cr *ai.CompleteResult) {
+	if e.reportRepo == nil || ev == nil || ev.incident == nil {
 		return
 	}
+	incident := ev.incident
 
 	recsJSON, _ := json.Marshal(result.Recommendations)
 	similarsJSON, _ := json.Marshal(result.SimilarIncidents)
@@ -748,6 +752,8 @@ func (e *Enricher) saveBackgroundReport(ctx context.Context, incident *database.
 		RootCauseAnalysis: result.RootCauseAnalysis,
 		Recommendations:   string(recsJSON),
 		SimilarIncidents:  string(similarsJSON),
+		IncidentSeverity:  incident.Severity,
+		IncidentMembers:   len(ev.entities),
 		CreatedAt:         time.Now(),
 	}
 

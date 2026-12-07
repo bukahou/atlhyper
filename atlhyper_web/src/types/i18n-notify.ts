@@ -253,6 +253,12 @@ interface NotifyPolicyTabTranslations {
   groupIntervalSecondsHint: string;
   repeatIntervalSeconds: string;
   repeatIntervalSecondsHint: string;
+  reoccurWindowSeconds: string;
+  reoccurWindowSecondsHint: string;
+  reoccurSettleSeconds: string;
+  reoccurSettleSecondsHint: string;
+  reoccurNoticeIntervalSeconds: string;
+  reoccurNoticeIntervalSecondsHint: string;
   k8sEventAlertsEnabled: string;
   k8sEventAlertsEnabledHint: string;
   defaultReceivers: string;

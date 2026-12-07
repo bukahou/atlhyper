@@ -79,6 +79,9 @@ function PolicyForm({ saved, receivers, real }: { saved: NotifyPolicy; receivers
           {row(p.groupWaitSeconds, p.groupWaitSecondsHint, num("groupWaitSeconds"))}
           {row(p.groupIntervalSeconds, p.groupIntervalSecondsHint, num("groupIntervalSeconds"))}
           {row(p.repeatIntervalSeconds, p.repeatIntervalSecondsHint, num("repeatIntervalSeconds"))}
+          {row(p.reoccurWindowSeconds, p.reoccurWindowSecondsHint, num("reoccurWindowSeconds"))}
+          {row(p.reoccurSettleSeconds, p.reoccurSettleSecondsHint, num("reoccurSettleSeconds"))}
+          {row(p.reoccurNoticeIntervalSeconds, p.reoccurNoticeIntervalSecondsHint, num("reoccurNoticeIntervalSeconds"))}
           {row(
             p.defaultReceivers,
             p.defaultReceiversHint,

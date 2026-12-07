@@ -192,6 +192,9 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 	if item.Kind == alert.KindFlapping {
 		add("近 24 小时发生次数", a.Detail(alert.DetailOccurrences24h))
 	}
+	if item.Kind == alert.KindReoccurring {
+		add("这一轮反复第几次", a.Detail(alert.DetailReoccurrences))
+	}
 	add("最后心跳", r.formatStamp(a.Detail(alert.DetailLastHeartbeat)))
 	add("事件原因", a.Detail(alert.DetailEventReason))
 	add("事件次数", a.Detail(alert.DetailEventCount))
@@ -254,6 +257,8 @@ func KindText(kind alert.Kind) string {
 		return "恢复"
 	case alert.KindRepeat:
 		return "重复提醒"
+	case alert.KindReoccurring:
+		return "反复出现"
 	default:
 		return string(kind)
 	}

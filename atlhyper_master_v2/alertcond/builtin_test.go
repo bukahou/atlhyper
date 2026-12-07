@@ -41,8 +41,11 @@ func down(n int) model.ProbeHostStatus {
 
 func up() model.ProbeHostStatus { return model.ProbeHostStatus{Host: shopHost, Known: true} }
 
+// probeRecover 打不开的事件每一次都打得开多久进入恢复观察
+const probeRecover = time.Duration(model.ProbeRecoverSeconds) * time.Second
+
 // 打不开：探测模块判了 Down 就开事件（不另等，与原来的告警同一个口径）、critical、来源是自带检测；
-// 打得开了回到线内 5 分钟进入恢复观察、观察期满关闭；进度带着哪一项、哪个域名存进库
+// 每一次都打得开满 ProbeRecoverSeconds 进入恢复观察、观察期满关闭；进度带着哪一项、哪个域名存进库
 func TestBuiltin_UnreachableLifecycle(t *testing.T) {
 	h, probes, _ := builtinHarness(t, down(3))
 	h.advance(0)
@@ -67,9 +70,9 @@ func TestBuiltin_UnreachableLifecycle(t *testing.T) {
 
 	probes.statuses = []model.ProbeHostStatus{up()}
 	h.advance(30 * time.Second)
-	h.advance(5 * time.Minute)
+	h.advance(probeRecover)
 	if k := h.sink.kinds(); len(k) != 3 || k[2] != aiops.TransitionRecoveryStarted || h.sink.transitions[2].Detector == nil {
-		t.Fatalf("打得开 5 分钟进入恢复观察：%v", k)
+		t.Fatalf("每一次都打得开满时长进入恢复观察：%v", k)
 	}
 	h.advance(observation)
 	if k := h.sink.kinds(); len(k) != 4 || k[3] != aiops.TransitionClosed {
@@ -153,7 +156,7 @@ func TestBuiltin_SwitchedOff(t *testing.T) {
 	}
 	probes.statuses = []model.ProbeHostStatus{up()}
 	h.advance(30 * time.Second)
-	h.advance(5 * time.Minute)
+	h.advance(probeRecover)
 	if k := h.sink.kinds(); len(k) != 3 || k[2] != aiops.TransitionRecoveryStarted {
 		t.Fatalf("打得开了照常恢复：%v", k)
 	}
@@ -236,7 +239,7 @@ func TestBuiltin_Restore(t *testing.T) {
 	}
 	probes.statuses = []model.ProbeHostStatus{up()}
 	h.advance(30 * time.Second)
-	h.advance(5 * time.Minute)
+	h.advance(probeRecover)
 	if k := h.sink.kinds(); len(k) != 3 || k[2] != aiops.TransitionRecoveryStarted || h.sink.transitions[2].IncidentID != incID || h.sink.transitions[2].Detector == nil {
 		t.Fatalf("接着管的那起进入恢复观察：%v", k)
 	}

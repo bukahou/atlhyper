@@ -27,18 +27,18 @@ func series(start time.Time, step time.Duration, values ...float64) []sample {
 func TestReplay(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
 	one := series(t0, time.Hour, 1, 9, 9, 1, 9, 1)
-	steps, fires := replay([][]sample{one}, "gt", 5, 300)
+	steps, fires := replay([][]sample{one}, "", "gt", 5, 300)
 	if steps.points != 6 || steps.seconds != 3600 || len(fires) != 2 || fires[0].DurationSeconds != 7200 || fires[0].At != "2026-11-25T01:00:00Z" {
 		t.Fatalf("连续过线算一次：%+v %+v", steps, fires)
 	}
-	if _, fires := replay([][]sample{one}, "gt", 5, 7200); len(fires) != 1 {
+	if _, fires := replay([][]sample{one}, "", "gt", 5, 7200); len(fires) != 1 {
 		t.Errorf("要持续 2 小时：只有一段够长 %+v", fires)
 	}
 	other := series(t0, time.Hour, 1, 1, 1, 9, 1, 1)
-	if _, fires := replay([][]sample{one, other}, "gt", 5, 0); len(fires) != 1 || fires[0].DurationSeconds != 4*3600 {
+	if _, fires := replay([][]sample{one, other}, "", "gt", 5, 0); len(fires) != 1 || fires[0].DurationSeconds != 4*3600 {
 		t.Errorf("同一时刻任一对象过线就算：%+v", fires)
 	}
-	if _, fires := replay([][]sample{series(t0, time.Hour, 50, 20, 10)}, "lt", 30, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
+	if _, fires := replay([][]sample{series(t0, time.Hour, 50, 20, 10)}, "", "lt", 30, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
 		t.Errorf("低于线：%+v", fires)
 	}
 }
@@ -77,7 +77,7 @@ func realtimeStarts(samples []sample, step time.Duration, op string, threshold f
 func TestReplay_SameLifecycleAsRealtime(t *testing.T) {
 	t0 := time.Date(2026, 11, 25, 0, 0, 0, 0, time.UTC)
 	gap := []sample{{at: t0, value: 9}, {at: t0.Add(time.Hour), value: 9}, {at: t0.Add(4 * time.Hour), value: 9}}
-	if _, fires := replay([][]sample{gap}, "gt", 5, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
+	if _, fires := replay([][]sample{gap}, "", "gt", 5, 0); len(fires) != 1 || fires[0].DurationSeconds != 7200 {
 		t.Errorf("没有读数的那段不算回到线内：%+v", fires)
 	}
 	for name, one := range map[string][]sample{
@@ -86,7 +86,7 @@ func TestReplay_SameLifecycleAsRealtime(t *testing.T) {
 		"短的过线":    series(t0, time.Hour, 1, 9, 1, 9, 9, 9, 1),
 	} {
 		for _, forSeconds := range []int{0, 1800, 5400, 9000} {
-			_, fires := replay([][]sample{one}, "gt", 5, forSeconds)
+			_, fires := replay([][]sample{one}, "", "gt", 5, forSeconds)
 			var got []string
 			for _, f := range fires {
 				got = append(got, f.At)

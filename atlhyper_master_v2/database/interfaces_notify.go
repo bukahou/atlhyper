@@ -24,6 +24,8 @@ type NotifyAlertRepository interface {
 	// Get 不存在时返回 (nil, nil)
 	Get(ctx context.Context, fingerprint string) (*NotifyAlert, error)
 	ListFiring(ctx context.Context) ([]*NotifyAlert, error)
+	// ListHeldResolved 已结束、恢复通知还压着等稳定的（重启后接着等）
+	ListHeldResolved(ctx context.Context) ([]*NotifyAlert, error)
 	List(ctx context.Context, opts NotifyAlertQueryOpts) ([]*NotifyAlert, error)
 	Count(ctx context.Context, opts NotifyAlertQueryOpts) (int, error)
 	// DeleteResolvedBefore 删除在给定时刻之前结束的告警
@@ -118,6 +120,7 @@ type NotifyAlertDialect interface {
 	Upsert(alert *NotifyAlert) (query string, args []any)
 	SelectByFingerprint(fingerprint string) (query string, args []any)
 	SelectFiring() (query string, args []any)
+	SelectHeldResolved() (query string, args []any)
 	List(opts NotifyAlertQueryOpts) (query string, args []any)
 	Count(opts NotifyAlertQueryOpts) (query string, args []any)
 	DeleteResolvedBefore(before time.Time) (query string, args []any)

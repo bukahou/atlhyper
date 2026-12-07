@@ -4,7 +4,7 @@ package model
 
 // UpdateNotifyPolicyRequest 保存通知策略。
 //
-// 整体替换：九个字段都必须给出。用指针是为了分辨「没传」与「传了 false / 0」——
+// 整体替换：十二个字段都必须给出。用指针是为了分辨「没传」与「传了 false / 0」——
 // 少传一个开关不应被当成把它关掉
 type UpdateNotifyPolicyRequest struct {
 	IncidentAlertsEnabled *bool    `json:"incidentAlertsEnabled"`
@@ -16,6 +16,10 @@ type UpdateNotifyPolicyRequest struct {
 	RepeatIntervalSeconds *int     `json:"repeatIntervalSeconds"`
 	K8sEventAlertsEnabled *bool    `json:"k8sEventAlertsEnabled"`
 	DefaultReceiverIDs    *[]int64 `json:"defaultReceiverIds"`
+
+	ReoccurWindowSeconds         *int `json:"reoccurWindowSeconds"`
+	ReoccurSettleSeconds         *int `json:"reoccurSettleSeconds"`
+	ReoccurNoticeIntervalSeconds *int `json:"reoccurNoticeIntervalSeconds"`
 }
 
 // NotifyDeliveryQuery 送达记录的查询条件

@@ -55,6 +55,27 @@ func TestBuildItem(t *testing.T) {
 	}
 }
 
+// 恢复计时用的最近一次失败：最近几次里新 → 旧第一个没打开的；都打得开时为零（期望不同，算不算失败不同）
+func TestStatusOf_LastFailureAt(t *testing.T) {
+	def := probe.DefaultTarget("shop.example.com")
+	l := &probe.HostLatest{Attempts: attempts(200, 503, 200, 0)}
+	l.Attempts[1].At = now.Add(-30 * time.Second).Format(time.RFC3339)
+	l.Attempts[3].At = now.Add(-90 * time.Second).Format(time.RFC3339)
+	if st := statusOf(def, l, now); !st.LastFailureAt.Equal(now.Add(-30*time.Second)) || st.ConsecutiveFailures != 0 || st.Down {
+		t.Errorf("最近一次打得开、之前失败过：%+v", st)
+	}
+	if st := statusOf(def, &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.IsZero() {
+		t.Errorf("都打得开：%v", st.LastFailureAt)
+	}
+	only2xx := probe.Target{Host: "a.example.com", Path: "/", Expect: probe.Expect2xx, IntervalSeconds: 30, FailAfter: 3}
+	if st := statusOf(only2xx, &probe.HostLatest{Attempts: attempts(200, 302)}, now); !st.LastFailureAt.Equal(now) {
+		t.Errorf("只认 2xx 时 3xx 算失败：%v", st.LastFailureAt)
+	}
+	if st := statusOf(def, nil, now); !st.LastFailureAt.IsZero() || st.Known {
+		t.Errorf("没有结果：%+v", st)
+	}
+}
+
 func TestBuildCert(t *testing.T) {
 	at := func(d time.Duration) string { return now.Add(d).Format(time.RFC3339) }
 	day := 24 * time.Hour

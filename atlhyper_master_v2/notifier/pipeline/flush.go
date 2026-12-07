@@ -58,6 +58,12 @@ func (p *AlertPipeline) flushGroup(key groupKey, group *groupState, current *set
 			if item.kind != alert.KindRepeat {
 				state.lastNotifiedKind, state.lastNotifiedSeverity = item.kind, state.alert.Severity
 			}
+			if item.kind == alert.KindReoccurring {
+				state.reoccurNotifiedAt = now
+			}
+		}
+		if state.alert.Status == alert.StatusResolved {
+			state.settledAt = now // 恢复通知交给批次：之后很快又触发的算反复
 		}
 		p.persist(state)
 		if state.alert.Status == alert.StatusResolved {

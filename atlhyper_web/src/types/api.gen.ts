@@ -4089,10 +4089,10 @@ export interface components {
             receiverName: string;
             receiverType: string;
             /**
-             * @description 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+             * @description 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
              * @enum {string}
              */
-            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
             /** @enum {string} */
             status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
             attempts: number;
@@ -4475,7 +4475,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4494,6 +4494,23 @@ export interface components {
             detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
+            /** @description investigation_skipped：复发了、但没有重新自动调查的原因与上次自动调查的时刻 */
+            skip?: components["schemas"]["InvestigationSkip"];
+        };
+        InvestigationSkip: {
+            /**
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次
+             * @enum {string}
+             */
+            reason: "interval" | "daily_cap";
+            /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
+            lastAt: string;
+            /** @description 24 小时内已自动调查几次 */
+            runs: number;
+            /** @description 当时的间隔（秒） */
+            afterSeconds: number;
+            /** @description 当时 24 小时内的上限 */
+            perDay: number;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -5029,6 +5046,12 @@ export interface components {
             repeatIntervalSeconds: number;
             k8sEventAlertsEnabled: boolean;
             defaultReceiverIds: number[];
+            /** @description 同一个告警恢复通知发出后这么久内又触发算反复（第 2 次起合并成「反复出现，已第 N 次」）；0 = 不合并 */
+            reoccurWindowSeconds: number;
+            /** @description 反复中的恢复通知要稳定这么久才发；0 = 不压 */
+            reoccurSettleSeconds: number;
+            /** @description 「反复出现，已第 N 次」至多这么久一条（严重度升高、成员变多不受限） */
+            reoccurNoticeIntervalSeconds: number;
         };
         NotifyReceiverRef: {
             id: number;
@@ -5130,6 +5153,9 @@ export interface components {
             repeatIntervalSeconds: number | null;
             k8sEventAlertsEnabled: boolean | null;
             defaultReceiverIds: number[] | null;
+            reoccurWindowSeconds: number | null;
+            reoccurSettleSeconds: number | null;
+            reoccurNoticeIntervalSeconds: number | null;
         };
         NotifyUpdateNotifySMTPRequest: {
             host: string;
@@ -5906,6 +5932,8 @@ export interface components {
             failAfter?: number;
             /** @description 从外面打不开：默认多久打一次 */
             probeIntervalSeconds?: number;
+            /** @description 从外面打不开：之后多久里每一次都打得开才算恢复（中间失败一次重新计时） */
+            recoverSeconds?: number;
             /** @description 证书快到期：剩余不到几天 */
             certWarnDays?: number;
             /** @description 证书快到期：回看几天有没有续期 */
@@ -6736,6 +6764,10 @@ export interface components {
             maxTargetsPerRun: number;
             /** @description 改动后观察多久 */
             watchMinutes: number;
+            /** @description 同一起事件复发时，距上次自动调查不到这么久不再自动查（严重度升高或成员变多时照常；人点的重新调查不受限） */
+            reinvestigateAfterSeconds: number;
+            /** @description 同一起事件 24 小时内最多自动调查几次（一次 = 后台分析与它带出的深度分析） */
+            autoInvestigationsPerDay: number;
         };
         /** @description 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改） */
         AISettings: {

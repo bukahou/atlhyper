@@ -51,6 +51,11 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		return text
 	case aiops.TimelineItemReleased:
 		return who(it.Actor) + " 放手了这起事件"
+	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipDailyCap {
+			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
+		}
+		return "复发了，没有重新自动调查：距上次自动调查还在间隔内"
 	case aiops.TimelineItemConditionMatched:
 		if d := it.Detector; d != nil {
 			return fmt.Sprintf("自带检测「%s」（%s）命中，并进这起事件（严重度 %s）", model.DetectorLabel(d.Key), d.Target, aiops.SeverityLabel(it.Severity))

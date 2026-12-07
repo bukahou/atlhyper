@@ -34,13 +34,16 @@ const (
 	maxNotifyGroupInterval  = 86400
 	minNotifyRepeatInterval = 300
 	maxNotifyRepeatInterval = 604800
+	// 反复合并的三个时长（秒）：0 = 不合并 / 不压恢复 / 每次都发
+	minNotifyReoccur = 0
+	maxNotifyReoccur = 86400
 )
 
 func invalidNotify(format string, args ...any) error {
 	return fmt.Errorf("%w：%s", ErrInvalidNotifyInput, fmt.Sprintf(format, args...))
 }
 
-// ValidateNotifyPolicy 校验策略：九个字段都必须给出，取值在范围内。
+// ValidateNotifyPolicy 校验策略：十二个字段都必须给出，取值在范围内。
 // 默认接收人是否都存在由 service 对照库里的数据检查
 func ValidateNotifyPolicy(req *UpdateNotifyPolicyRequest) error {
 	switch {
@@ -62,6 +65,18 @@ func ValidateNotifyPolicy(req *UpdateNotifyPolicyRequest) error {
 		return invalidNotify("缺少 k8sEventAlertsEnabled")
 	case req.DefaultReceiverIDs == nil:
 		return invalidNotify("缺少 defaultReceiverIds")
+	case req.ReoccurWindowSeconds == nil:
+		return invalidNotify("缺少 reoccurWindowSeconds")
+	case req.ReoccurSettleSeconds == nil:
+		return invalidNotify("缺少 reoccurSettleSeconds")
+	case req.ReoccurNoticeIntervalSeconds == nil:
+		return invalidNotify("缺少 reoccurNoticeIntervalSeconds")
+	}
+	for field, value := range map[string]int{"reoccurWindowSeconds": *req.ReoccurWindowSeconds, "reoccurSettleSeconds": *req.ReoccurSettleSeconds,
+		"reoccurNoticeIntervalSeconds": *req.ReoccurNoticeIntervalSeconds} {
+		if err := validateNotifyRange(field, value, minNotifyReoccur, maxNotifyReoccur); err != nil {
+			return err
+		}
 	}
 	if err := validateNotifySeverity("minSeverity", *req.MinSeverity); err != nil {
 		return err

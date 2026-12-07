@@ -2,6 +2,7 @@ package alertcond
 
 import (
 	"slices"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
@@ -19,6 +20,9 @@ type reading struct {
 	namespace string
 	name      string
 	value     float64
+	// 探测连续失败的读数才有：最近一次没打开（没到门槛也算）、最近几次里最近一次失败的时刻（严格恢复用）
+	failing       bool
+	lastFailureAt time.Time
 }
 
 // readings 快照里条件对象的当前值；没采到的对象不出现（⛔ 不当成 0）
@@ -249,6 +253,9 @@ func probeReadings(statuses []model.ProbeHostStatus, snap *cluster.ClusterSnapsh
 			return nil
 		}
 		r := reading{entityKey: aiops.EntityKey("", "external", st.Host), kind: "external", name: st.Host, value: v}
+		if metric == "probe.consecutive_failures" {
+			r.failing, r.lastFailureAt = st.ConsecutiveFailures > 0, st.LastFailureAt
+		}
 		if backends := hostBackends(snap, st.Host); len(backends) > 0 {
 			ns, svc := slo.SplitServiceKey(backends[0])
 			r.entityKey, r.kind, r.namespace, r.name = aiops.IngressEntityKey(backends[0]), "ingress", ns, svc

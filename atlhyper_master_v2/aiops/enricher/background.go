@@ -32,6 +32,8 @@ type triggerEvent struct {
 	IncidentID string
 	Severity   string
 	Trigger    string // TriggerIncidentCreated / TriggerStateEscalated
+	// Recurrence 这起事件复发过几次（大于 0 时按 recurrence_gate 节流）
+	Recurrence int
 }
 
 // newBackgroundTrigger 创建后台触发器
@@ -54,15 +56,11 @@ func newBackgroundTrigger(enricher *Enricher, budgetRepo db.AIRoleBudgetReposito
 }
 
 // Submit 提交触发事件（非阻塞）
-func (bt *backgroundTrigger) Submit(incidentID, severity, trigger string) {
+func (bt *backgroundTrigger) Submit(evt triggerEvent) {
 	select {
-	case bt.queue <- triggerEvent{
-		IncidentID: incidentID,
-		Severity:   severity,
-		Trigger:    trigger,
-	}:
+	case bt.queue <- evt:
 	default:
-		log.Warn("后台分析队列已满，丢弃事件", "incident", incidentID)
+		log.Warn("后台分析队列已满，丢弃事件", "incident", evt.IncidentID)
 	}
 }
 
@@ -100,6 +98,16 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		}
 	}
 	bt.mu.Unlock()
+
+	// 复发后的升级：同一起事件刚自动调查过（或 24 小时内次数够了）不整套重跑，深度分析也不带出
+	if evt.Recurrence > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		skip := bt.enricher.skipRecurrence(ctx, evt)
+		cancel()
+		if skip {
+			return
+		}
+	}
 
 	// 2. 预算配置里的最低严重度 + 余额（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）
 	if bt.budgets != nil {

@@ -37,6 +37,12 @@ describe("detectorHow", () => {
     expect(detectorHow(d, uiJa.notify)).toContain("15 分以内");
   });
 
+  it("从外面打不开写出恢复要多久（后端给的秒数）", () => {
+    const d: Detector = { key: "probe_unreachable", enabled: true, opens: "incident", params: { failAfter: 3, probeIntervalSeconds: 30, recoverSeconds: 600 } };
+    expect(detectorHow(d, uiZh.notify)).toContain("之后 10 分钟里每一次都打得开才算恢复");
+    expect(detectorHow(d, uiJa.notify)).toContain("その後 10 分のあいだ毎回アクセスできて初めて回復");
+  });
+
   it("Agent 失联不足一分钟时写秒", () => {
     expect(detectorHow({ key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } }, uiZh.notify)).toBe("Agent 超过 45 秒没有上报心跳");
   });

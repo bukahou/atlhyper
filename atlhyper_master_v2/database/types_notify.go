@@ -15,7 +15,12 @@ type NotifyPolicy struct {
 	RepeatIntervalSeconds int
 	K8sEventAlertsEnabled bool    // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 // 没有规则命中时发给谁；空 = 全部已启用的接收人
-	UpdatedAt             time.Time
+	// 反复的合并：恢复通知发出后这么久内又触发算反复（0 = 不合并）；反复中的恢复要稳定这么久才发；
+	// 「反复出现，已第 N 次」至多这么久一条
+	ReoccurWindowSeconds         int
+	ReoccurSettleSeconds         int
+	ReoccurNoticeIntervalSeconds int
+	UpdatedAt                    time.Time
 }
 
 // DefaultNotifyPolicy 策略的出厂值；库里还没有策略行时即为生效值
@@ -30,6 +35,10 @@ func DefaultNotifyPolicy() *NotifyPolicy {
 		RepeatIntervalSeconds: 14400,
 		K8sEventAlertsEnabled: false,
 		DefaultReceiverIDs:    []int64{},
+
+		ReoccurWindowSeconds:         3600,
+		ReoccurSettleSeconds:         1800,
+		ReoccurNoticeIntervalSeconds: 1800,
 	}
 }
 
@@ -57,6 +66,14 @@ type NotifyAlert struct {
 	NotifyCount          int    // 累计发出的通知数（不含「没有接收人」）
 	SuppressedBy         string // 被什么抑制，如 cluster-offline；空 = 没有
 	SilencedBy           int64  // 命中的静默 id；0 = 没有
+
+	// 反复的合并：Reoccurrences 恢复通知发出（或压着）后短时间内又触发的次数（这一轮反复里的第几次）；
+	// ReoccurNotifiedAt 最近一次发「反复出现」的时刻；ResolveHeldUntil 恢复通知压到这时再发（nil = 没压着）；
+	// SettledAt 这次结束、不再有通知要发的时刻（恢复通知交出去，或压着的恢复到点后不用发）
+	Reoccurrences     int
+	ReoccurNotifiedAt *time.Time
+	ResolveHeldUntil  *time.Time
+	SettledAt         *time.Time
 }
 
 // NotifyAlertQueryOpts 告警列表的查询条件

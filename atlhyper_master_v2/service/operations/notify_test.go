@@ -69,6 +69,7 @@ func fullPolicyRequest(change func(*model.UpdateNotifyPolicyRequest)) *model.Upd
 		IncidentAlertsEnabled: notifyBool(true), MinSeverity: &minSeverity, NotifyResolved: notifyBool(true),
 		WarningFlapThreshold: notifyInt(3), GroupWaitSeconds: notifyInt(30), GroupIntervalSeconds: notifyInt(300),
 		RepeatIntervalSeconds: notifyInt(14400), K8sEventAlertsEnabled: notifyBool(false), DefaultReceiverIDs: &[]int64{},
+		ReoccurWindowSeconds: notifyInt(3600), ReoccurSettleSeconds: notifyInt(1800), ReoccurNoticeIntervalSeconds: notifyInt(1800),
 	}
 	if change != nil {
 		change(req)
@@ -86,12 +87,14 @@ func TestUpdateNotifyPolicy(t *testing.T) {
 	err := svc.UpdateNotifyPolicy(ctx, fullPolicyRequest(func(r *model.UpdateNotifyPolicyRequest) {
 		high := "high"
 		r.MinSeverity, r.NotifyResolved, r.DefaultReceiverIDs = &high, notifyBool(false), &[]int64{receiverID}
+		r.ReoccurWindowSeconds, r.ReoccurSettleSeconds, r.ReoccurNoticeIntervalSeconds = notifyInt(600), notifyInt(0), notifyInt(900)
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	stored, _ := db.NotifyPolicy.Get(ctx)
-	if stored.MinSeverity != "high" || stored.NotifyResolved || len(stored.DefaultReceiverIDs) != 1 || stored.DefaultReceiverIDs[0] != receiverID {
+	if stored.MinSeverity != "high" || stored.NotifyResolved || len(stored.DefaultReceiverIDs) != 1 || stored.DefaultReceiverIDs[0] != receiverID ||
+		stored.ReoccurWindowSeconds != 600 || stored.ReoccurSettleSeconds != 0 || stored.ReoccurNoticeIntervalSeconds != 900 {
 		t.Errorf("策略没有按请求保存: %+v", stored)
 	}
 

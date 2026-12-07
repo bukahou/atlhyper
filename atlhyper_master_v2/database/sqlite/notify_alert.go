@@ -14,11 +14,11 @@ type notifyAlertDialect struct{}
 
 const notifyAlertColumns = `fingerprint, source, cluster_id, severity, status, kind, title, summary, labels, details,
 	starts_at, ends_at, updated_at, last_notified_at, last_notified_kind, last_notified_severity,
-	notify_count, suppressed_by, silenced_by`
+	notify_count, suppressed_by, silenced_by, reoccurrences, reoccur_notified_at, resolve_held_until, settled_at`
 
 func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any) {
 	query := `INSERT INTO alerts (` + notifyAlertColumns + `)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(fingerprint) DO UPDATE SET
 			source = excluded.source, cluster_id = excluded.cluster_id, severity = excluded.severity,
 			status = excluded.status, kind = excluded.kind, title = excluded.title, summary = excluded.summary,
@@ -26,7 +26,9 @@ func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any)
 			starts_at = excluded.starts_at, ends_at = excluded.ends_at, updated_at = excluded.updated_at,
 			last_notified_at = excluded.last_notified_at, last_notified_kind = excluded.last_notified_kind,
 			last_notified_severity = excluded.last_notified_severity, notify_count = excluded.notify_count,
-			suppressed_by = excluded.suppressed_by, silenced_by = excluded.silenced_by`
+			suppressed_by = excluded.suppressed_by, silenced_by = excluded.silenced_by,
+			reoccurrences = excluded.reoccurrences, reoccur_notified_at = excluded.reoccur_notified_at,
+			resolve_held_until = excluded.resolve_held_until, settled_at = excluded.settled_at`
 	labels, details := alert.Labels, alert.Details
 	if labels == nil {
 		labels = map[string]string{}
@@ -40,6 +42,7 @@ func (d *notifyAlertDialect) Upsert(alert *database.NotifyAlert) (string, []any)
 		utcStamp(alert.StartsAt), nullableStamp(alert.EndsAt), utcStamp(alert.UpdatedAt),
 		nullableStamp(alert.LastNotifiedAt), alert.LastNotifiedKind, alert.LastNotifiedSeverity,
 		alert.NotifyCount, alert.SuppressedBy, alert.SilencedBy,
+		alert.Reoccurrences, nullableStamp(alert.ReoccurNotifiedAt), nullableStamp(alert.ResolveHeldUntil), nullableStamp(alert.SettledAt),
 	}
 }
 
@@ -49,6 +52,10 @@ func (d *notifyAlertDialect) SelectByFingerprint(fingerprint string) (string, []
 
 func (d *notifyAlertDialect) SelectFiring() (string, []any) {
 	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE status = 'firing' ORDER BY starts_at, fingerprint", nil
+}
+
+func (d *notifyAlertDialect) SelectHeldResolved() (string, []any) {
+	return "SELECT " + notifyAlertColumns + " FROM alerts WHERE status = 'resolved' AND resolve_held_until IS NOT NULL ORDER BY starts_at, fingerprint", nil
 }
 
 func (d *notifyAlertDialect) List(opts database.NotifyAlertQueryOpts) (string, []any) {
@@ -87,11 +94,12 @@ func (d *notifyAlertDialect) DeleteResolvedBefore(before time.Time) (string, []a
 func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, error) {
 	alert := &database.NotifyAlert{}
 	var labels, details, startsAt, updatedAt string
-	var endsAt, lastNotifiedAt sql.NullString
+	var endsAt, lastNotifiedAt, reoccurNotifiedAt, resolveHeldUntil, settledAt sql.NullString
 	err := rows.Scan(&alert.Fingerprint, &alert.Source, &alert.ClusterID, &alert.Severity, &alert.Status, &alert.Kind,
 		&alert.Title, &alert.Summary, &labels, &details,
 		&startsAt, &endsAt, &updatedAt, &lastNotifiedAt, &alert.LastNotifiedKind, &alert.LastNotifiedSeverity,
-		&alert.NotifyCount, &alert.SuppressedBy, &alert.SilencedBy)
+		&alert.NotifyCount, &alert.SuppressedBy, &alert.SilencedBy,
+		&alert.Reoccurrences, &reoccurNotifiedAt, &resolveHeldUntil, &settledAt)
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +109,9 @@ func (d *notifyAlertDialect) ScanRow(rows *sql.Rows) (*database.NotifyAlert, err
 	alert.EndsAt = parseNullableStamp(endsAt)
 	alert.UpdatedAt = parseStamp(updatedAt)
 	alert.LastNotifiedAt = parseNullableStamp(lastNotifiedAt)
+	alert.ReoccurNotifiedAt = parseNullableStamp(reoccurNotifiedAt)
+	alert.ResolveHeldUntil = parseNullableStamp(resolveHeldUntil)
+	alert.SettledAt = parseNullableStamp(settledAt)
 	return alert, nil
 }
 

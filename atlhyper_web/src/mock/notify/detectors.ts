@@ -14,7 +14,7 @@ export const MOCK_DETECTORS: DetectorList = {
     },
     { key: "job_failed", enabled: true, opens: "incident", params: { jobFailedWindowSeconds: 900 } },
     { key: "agent_offline", enabled: true, opens: "alert", params: { offlineSeconds: 45 } },
-    { key: "probe_unreachable", enabled: true, opens: "incident", params: { failAfter: 3, probeIntervalSeconds: 30 } },
+    { key: "probe_unreachable", enabled: true, opens: "incident", params: { failAfter: 3, probeIntervalSeconds: 30, recoverSeconds: 600 } },
     { key: "cert_expiring", enabled: true, opens: "incident", params: { certWarnDays: 7, certRenewLookbackDays: 3 } },
   ],
 };

@@ -34,6 +34,12 @@ export interface NotifyPolicy {
   k8sEventAlertsEnabled: boolean;
   /** 没有规则命中时发给谁；空 = 全部已启用的接收人 */
   defaultReceiverIds: number[];
+  /** 恢复通知发出后多久内又触发算反复（秒）；0 = 不合并 */
+  reoccurWindowSeconds: number;
+  /** 反复中的恢复通知要稳定多久才发（秒） */
+  reoccurSettleSeconds: number;
+  /** 「反复出现」至多多久一条（秒） */
+  reoccurNoticeIntervalSeconds: number;
 }
 
 // ============================================================
@@ -42,7 +48,7 @@ export interface NotifyPolicy {
 
 export type NotifyAlertStatus = "firing" | "resolved";
 /** 告警最近一次变化 */
-type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved";
+type NotifyAlertKind = "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "reoccurring";
 
 export interface NotifyAlert {
   fingerprint: string;
