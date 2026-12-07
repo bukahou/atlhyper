@@ -144,6 +144,12 @@ func (m *Manager) OnIncidentLink(link aiops.IncidentLink) {
 	m.pipeline.SubmitLink(alert.IncidentFingerprint(link.IncidentID), root, link.Subject)
 }
 
+// OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员：只入队（组员的通知合成组的那一条）
+func (m *Manager) OnIncidentCoGroup(member aiops.IncidentCoGroupMember) {
+	m.pipeline.SubmitCoGroupMember(alert.IncidentFingerprint(member.IncidentID), alert.CoGroupFingerprint(member.GroupID),
+		member.GroupID, member.Subject, member.Rule)
+}
+
 // OnIncidentActivity 事件处理的一步：只入队
 func (m *Manager) OnIncidentActivity(activity aiops.IncidentActivity) {
 	m.pipeline.SubmitNotice(source.ActivityNotice(activity))

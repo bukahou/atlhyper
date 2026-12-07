@@ -7,6 +7,11 @@ func IncidentFingerprint(incidentID string) string {
 	return string(SourceIncident) + ":" + incidentID
 }
 
+// CoGroupFingerprint 同一时刻一起出问题的一组合成的那一条告警的指纹：一组一条（按代表的事件号）
+func CoGroupFingerprint(representativeID string) string {
+	return string(SourceIncident) + ":cogroup:" + representativeID
+}
+
 // HeartbeatFingerprint Agent 心跳告警的指纹：一个集群一条
 func HeartbeatFingerprint(clusterID string) string {
 	return string(SourceHeartbeat) + ":" + clusterID

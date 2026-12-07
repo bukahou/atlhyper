@@ -13,15 +13,23 @@ const (
 	TitleProbeUnreachable = "probe_unreachable" // {host}
 	TitleCertExpiring     = "cert_expiring"     // {host}
 	TitleK8sEvent         = "k8s_event"         // {kind} {resource} {reason}
+	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …）；条件的另带 {condition}
+	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
+	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
+	TitleCoGroupCondition        = "cogroup_condition"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
-var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent}
+var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
 	switch a.Source {
 	case SourceIncident:
+		if check := a.Details[DetailCoGroupCheck]; check != "" { // 同一时刻一起出问题的一组合成的那一条
+			return coGroupTitle(a, check)
+		}
 		if a.Details[DetailProbeCheck] != "" { // 自带检测（外部探测）开立的事件：按域名写
 			return probeTitle(a)
 		}
@@ -47,6 +55,19 @@ func TitlePhraseOf(a Alert) (string, map[string]string) {
 		return TitleK8sEvent, map[string]string{"kind": a.Details[DetailEventKind], "resource": resource, "reason": a.Details[DetailEventReason]}
 	}
 	return "", map[string]string{}
+}
+
+// coGroupTitle 一组合成的那一条的标题：哪一项检测、几起、前几个对象
+func coGroupTitle(a Alert, check string) (string, map[string]string) {
+	params := map[string]string{"count": a.Details[DetailCoGroupSize], "targets": a.Details[DetailCoGroupTargets]}
+	switch check {
+	case ProbeCheckUnreachable:
+		return TitleCoGroupProbeUnreachable, params
+	case ProbeCheckCertExpiring:
+		return TitleCoGroupCertExpiring, params
+	}
+	params["condition"] = a.Details[DetailConditionName]
+	return TitleCoGroupCondition, params
 }
 
 // probeTitle 外部探测两项的标题：哪一项、哪个域名

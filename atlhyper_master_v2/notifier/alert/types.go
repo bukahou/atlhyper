@@ -78,7 +78,16 @@ const (
 	DetailConditionName = "conditionName"
 	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
 	DetailReoccurrences = "reoccurrences"
+	// DetailCoGroup 组员的告警：它所在的组合成的那一条告警的指纹（管道写；有它就不单独发，读回时据此接着合并）
+	DetailCoGroup = "coGroup"
+	// 组合成的那一条：哪一项检测（unreachable / cert_expiring / condition）、组里几起、各起的对象（逗号分隔，过多时截断）
+	DetailCoGroupCheck   = "coGroupCheck"
+	DetailCoGroupSize    = "coGroupSize"
+	DetailCoGroupTargets = "coGroupTargets"
 )
+
+// CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
+const CoGroupCheckCondition = "condition"
 
 // 外部探测告警的两项
 const (

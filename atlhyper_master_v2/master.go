@@ -457,6 +457,7 @@ func NewMaster() (*Master, error) {
 	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
+	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")

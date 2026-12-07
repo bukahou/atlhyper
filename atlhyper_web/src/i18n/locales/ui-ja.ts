@@ -393,6 +393,9 @@ export const uiJa: UiTranslations = {
       probe_unreachable: "{host} に外部から接続できません",
       cert_expiring: "{host} の証明書の期限が近づいています",
       k8s_event: "{kind} {resource} {reason}",
+      cogroup_probe_unreachable: "{count} 件の入口が同時に外部から開けない（{targets}）",
+      cogroup_cert_expiring: "{count} 件のドメインの証明書が同時に期限間近（{targets}）",
+      cogroup_condition: "{count} 件の対象が同時にアラート条件「{condition}」を超過（{targets}）",
     } as Record<string, string>,
     titlePlanSuffix: " · プラン（{change} · {target}）",
     errorKinds: {

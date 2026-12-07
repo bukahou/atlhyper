@@ -60,3 +60,11 @@ describe("deliveryKindText", () => {
     expect(deliveryKindText({ kind: "firing", reoccurrences: null }, zhNotifications.kind, uiZh.notify.kindNth)).toBe("触发");
   });
 });
+
+describe("deliveryTitleText · 同一时刻一起出问题的一组", () => {
+  it("组合成的那一条：几个、前几个对象，中日文", () => {
+    const d = { alertTitle: "x", title: { code: "cogroup_probe_unreachable" as const, params: { count: "16", targets: "a.example.com, b.example.com …" } } };
+    expect(deliveryTitleText(d, uiZh.notify.titles)).toBe("16 个入口同时从外面打不开（a.example.com, b.example.com …）");
+    expect(deliveryTitleText(d, uiJa.notify.titles)).toBe("16 件の入口が同時に外部から開けない（a.example.com, b.example.com …）");
+  });
+});
