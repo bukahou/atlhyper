@@ -46,3 +46,23 @@ func TestExposedTools_AnalyzeIncidentStaysOut(t *testing.T) {
 		t.Error("analyze_incident 不是只读，开放它应失败")
 	}
 }
+
+// 读探测结果的 query_probes 注册进了工具表，但不在开放名单里：MCP 上看不到（开放只看名单，不看注册了什么）
+func TestExposedTools_ProbesStayOut(t *testing.T) {
+	if slices.Contains(exposedTools, "query_probes") {
+		t.Fatal("query_probes 不应在开放名单里")
+	}
+	registry, base := catalogBase(t)
+	if _, ok := registry.Lookup("query_probes"); !ok {
+		t.Fatal("query_probes 应已注册进工具表")
+	}
+	tools, err := exposedFor(registry, base, exposedTools, func(string) bool { return true })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tool := range tools {
+		if tool.tool.Name() == "query_probes" {
+			t.Error("query_probes 出现在 MCP 上")
+		}
+	}
+}

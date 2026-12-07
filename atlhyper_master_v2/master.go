@@ -298,6 +298,7 @@ func NewMaster() (*Master, error) {
 	conditions.SetErrorBriefs(errorGroups) // 错误条件盯的是哪一种（服务、类型、操作）：事件详情与调查的上下文写出来
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
 	aiopsEnricher.SetConditionTargets(conditions)
+	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
 
 	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
@@ -506,6 +507,7 @@ func NewMaster() (*Master, error) {
 		Services:  svc,
 		Incidents: svc,
 		Plans:     planner,
+		Probes:    probeSvc,
 	}
 	// 代码改动（错误详情、变更时间线）：读哪些仓库与 AI 的代码工具同一份范围（公开的 + 名单里的私有仓库）
 	codeChanges := codechanges.NewCodeChangeService(codechanges.Deps{Repos: svc, Changes: svc, Snapshots: store})

@@ -98,7 +98,11 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if p.Name != "" {
 					return marshal(serviceMapping(snap, p.Namespace, p.Name))
 				}
-				return marshal(hostRoutes(snap, p.Host))
+				routes := hostRoutes(snap, p.Host)
+				if p.Host != "" && routes["count"] == 0 && len(snap.Routes) > 0 {
+					return "", fmt.Errorf("%w：集群里没有对外域名 %q（host 写域名；按服务查给 namespace 与 name）", toolkit.ErrNotFound, p.Host)
+				}
+				return marshal(routes)
 			},
 		}),
 	}

@@ -38,6 +38,8 @@ type incidentEvidence struct {
 	plans         []*model.ActionPlan       // 挂在这起事件上的方案（谁批准、改了什么、结果）
 	// conditionTarget 告警条件开的事件：条件盯的对象（已按分析的权限裁好）；不是条件开的为 nil
 	conditionTarget *model.ConditionTargetView
+	// detector 自带检测开的事件：哪条检测、检测目标与它的探测配置；不是自带检测开的为 nil
+	detector *detectorTargetView
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -94,6 +96,8 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 		content := e.analysisAllow != nil && e.analysisAllow(toolkit.PermTracesRead)
 		ev.conditionTarget = alertcond.DescribeIncidentTarget(ctx, e.targets, incident.Source, incident.ConditionID).ForReader(content)
 	}
+
+	ev.detector = e.readDetectorTarget(ctx, incident)
 
 	if e.store != nil && incident.ClusterID != "" {
 		if snap, err := e.store.GetSnapshot(incident.ClusterID); err == nil {
@@ -162,6 +166,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 
 	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
+	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
 	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
