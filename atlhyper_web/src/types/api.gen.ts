@@ -4475,7 +4475,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4494,6 +4494,23 @@ export interface components {
             detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
+            /** @description investigation_skipped：复发了、但没有重新自动调查的原因与上次自动调查的时刻 */
+            skip?: components["schemas"]["InvestigationSkip"];
+        };
+        InvestigationSkip: {
+            /**
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次
+             * @enum {string}
+             */
+            reason: "interval" | "daily_cap";
+            /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
+            lastAt: string;
+            /** @description 24 小时内已自动调查几次 */
+            runs: number;
+            /** @description 当时的间隔（秒） */
+            afterSeconds: number;
+            /** @description 当时 24 小时内的上限 */
+            perDay: number;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -6738,6 +6755,10 @@ export interface components {
             maxTargetsPerRun: number;
             /** @description 改动后观察多久 */
             watchMinutes: number;
+            /** @description 同一起事件复发时，距上次自动调查不到这么久不再自动查（严重度升高或成员变多时照常；人点的重新调查不受限） */
+            reinvestigateAfterSeconds: number;
+            /** @description 同一起事件 24 小时内最多自动调查几次（一次 = 后台分析与它带出的深度分析） */
+            autoInvestigationsPerDay: number;
         };
         /** @description 工具超时等限制见 /api/v2/ai/autonomy 的 limits（只认部署配置，页面不能改） */
         AISettings: {

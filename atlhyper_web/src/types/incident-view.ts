@@ -109,7 +109,9 @@ export type IncidentTimelineKind =
   | "plan_succeeded"
   | "plan_failed"
   | "plan_rolled_back"
-  | "plan_rollback_failed";
+  | "plan_rollback_failed"
+  /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
+  | "investigation_skipped";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
 interface IncidentTimelineItem {
@@ -141,6 +143,8 @@ interface IncidentTimelineItem {
   detector?: { key: "probe_unreachable" | "cert_expiring"; target: string } | null;
   /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
   plan?: IncidentTimelinePlan | null;
+  /** investigation_skipped：为什么没有重新自动调查（距上次太近 / 24 小时内次数够了）、上次在几点、当时的间隔与上限 */
+  skip?: { reason: "interval" | "daily_cap"; lastAt: string; runs: number; afterSeconds: number; perDay: number } | null;
 }
 
 /** 时间线里方案那几条的内容 */

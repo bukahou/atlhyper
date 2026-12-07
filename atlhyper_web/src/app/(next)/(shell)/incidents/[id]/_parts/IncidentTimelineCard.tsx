@@ -7,7 +7,7 @@ import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
 import { fillTemplate } from "@/lib/incident/view-format";
 import { fill } from "@/ui/format/template";
-import { shortDateTime } from "@/ui/format/time";
+import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
@@ -45,6 +45,13 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? planText
                     : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
+                    : x.kind === "investigation_skipped" && x.skip
+                    ? fill(d.timelineInvestigationSkipped[x.skip.reason] ?? d.timelineKind.investigation_skipped, {
+                        time: shortDateTime(x.skip.lastAt, now),
+                        after: spanText(x.skip.afterSeconds, t.ui.notify.duration),
+                        n: x.skip.runs,
+                        perDay: x.skip.perDay,
+                      })
                     : x.kind === "condition_matched" && x.detector
                       ? fill(d.timelineDetectorMatched, { name: t.ui.notify.cond.builtin.names[x.detector.key] ?? x.detector.key, host: x.detector.target })
                       : x.kind === "condition_matched" && x.conditionHidden

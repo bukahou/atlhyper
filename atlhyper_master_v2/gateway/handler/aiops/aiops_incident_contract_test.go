@@ -70,6 +70,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		if p := detail.TimelineView[i].Plan; p != nil {
 			p.Change = "set_resources"
 		}
+		if sk := detail.TimelineView[i].Skip; sk != nil {
+			sk.Reason = aiops.InvestigationSkipDailyCap
+		}
 	}
 	var stats aiops.IncidentStats
 	contract.Fill(&stats)

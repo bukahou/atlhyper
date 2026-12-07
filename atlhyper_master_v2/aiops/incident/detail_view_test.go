@@ -284,3 +284,22 @@ func TestBuildTimelineView_RecoveryWithoutRisk(t *testing.T) {
 		t.Errorf("恢复观察不带风险数：%+v", view)
 	}
 }
+
+// 复发没有重新自动调查：读回原因与上次的时刻；读不出来的按原文
+func TestBuildTimelineView_InvestigationSkipped(t *testing.T) {
+	view := BuildTimelineView([]*aiops.IncidentTimeline{
+		entry(0, aiops.TimelineInvestigationSkipped, `{"reason":"interval","lastAt":"2026-12-07T02:11:00Z","runs":1,"afterSeconds":21600,"perDay":3}`),
+		entry(time.Minute, aiops.TimelineInvestigationSkipped, `不是 JSON`),
+	})
+	if len(view) != 2 {
+		t.Fatalf("%+v", view)
+	}
+	s := view[0]
+	if s.Kind != aiops.TimelineItemInvestigationSkipped || s.Risk != nil || s.Skip == nil || s.Skip.Reason != aiops.InvestigationSkipInterval ||
+		!s.Skip.LastAt.Equal(time.Date(2026, 12, 7, 2, 11, 0, 0, time.UTC)) || s.Skip.AfterSeconds != 21600 || s.Skip.PerDay != 3 || s.Skip.Runs != 1 {
+		t.Errorf("没重新调查：%+v %+v", s, s.Skip)
+	}
+	if view[1].Kind != aiops.TimelineItemNote || view[1].Skip != nil {
+		t.Errorf("读不出来的按原文：%+v", view[1])
+	}
+}

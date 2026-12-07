@@ -408,6 +408,9 @@ type AIReport struct {
 	// RequestedBy 手动发起的人（自动触发为空）；Note 发起时补充的说明（没有为空）
 	RequestedBy string
 	Note        string
+	// IncidentSeverity / IncidentMembers 调查时事件的严重度与成员数（复发时判断严重度升高、成员变多用）；旧报告为空串 / 0
+	IncidentSeverity string
+	IncidentMembers  int
 
 	// 生成元数据
 	ProviderName string

@@ -651,7 +651,26 @@ const (
 	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
 	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
 	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
+	// TimelineInvestigationSkipped 复发了、但没有重新自动调查（距上次自动调查太近，或 24 小时内次数够了）；
+	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
+	TimelineInvestigationSkipped = "investigation_skipped"
 )
+
+// 复发时没有重新自动调查的原因（InvestigationSkip.Reason）
+const (
+	InvestigationSkipInterval = "interval"  // 距上次自动调查不到 AfterSeconds
+	InvestigationSkipDailyCap = "daily_cap" // 24 小时内已自动调查 PerDay 次
+)
+
+// InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
+type InvestigationSkip struct {
+	Reason string    `json:"reason"`
+	LastAt time.Time `json:"lastAt"` // 上次自动调查的时刻
+	Runs   int       `json:"runs"`   // 24 小时内已自动调查几次
+	// AfterSeconds / PerDay 当时的间隔与上限（之后改了参数，记录照旧读得通）
+	AfterSeconds int `json:"afterSeconds"`
+	PerDay       int `json:"perDay"`
+}
 
 // TimelinePlanKinds 方案那几种时间线类型（展示条目的种类与它同名）
 var TimelinePlanKinds = []string{
@@ -788,6 +807,8 @@ const (
 	TimelineItemHandedOff        = "handed_off"
 	TimelineItemReleased         = "released"
 	TimelineItemConditionMatched = "condition_matched"
+	// TimelineItemInvestigationSkipped 复发了、但没有重新自动调查（内容在 Skip）
+	TimelineItemInvestigationSkipped = TimelineInvestigationSkipped
 )
 
 // OwnerChangeDetail 认领 / 转交 / 放手那一条时间线的内容（结构化，读回时不解析文字）
@@ -829,6 +850,8 @@ type IncidentTimelineItem struct {
 	Detector *IncidentDetector `json:"detector,omitempty"`
 	// Plan plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 Actor）
 	Plan *IncidentTimelinePlan `json:"plan,omitempty"`
+	// Skip investigation_skipped：为什么没有重新自动调查、上次在几点
+	Skip *InvestigationSkip `json:"skip,omitempty"`
 }
 
 // IncidentTimelinePlan 方案那几条时间线展示记录的内容

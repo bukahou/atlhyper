@@ -238,7 +238,7 @@ export const mockAutonomy: AIAutonomy = {
     { change: "restart", targetKinds: ["Deployment", "StatefulSet", "DaemonSet"] },
     { change: "scale", targetKinds: ["Deployment", "StatefulSet"] },
   ],
-  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10 },
+  limits: { maxRounds: 8, maxToolsPerRound: 5, toolTimeoutSeconds: 30, chatMinLevel: 1, maxTargetsPerRun: 1, watchMinutes: 10, reinvestigateAfterSeconds: 21600, autoInvestigationsPerDay: 3 },
   updatedAt: "",
   updatedBy: "",
 };

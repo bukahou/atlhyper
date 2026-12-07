@@ -78,7 +78,17 @@ type AutonomyLimits struct {
 	ChatMinLevel       int `json:"chatMinLevel"`       // 谁能提问：最低角色等级
 	MaxTargetsPerRun   int `json:"maxTargetsPerRun"`   // 一次最多动几个对象（同一对象等观察期过了才能动下一个）
 	WatchMinutes       int `json:"watchMinutes"`       // 改动后观察多久
+	// ReinvestigateAfterSeconds / AutoInvestigationsPerDay 同一起事件复发时自动调查的节流（见 AutoReinvestigateAfterSeconds）
+	ReinvestigateAfterSeconds int `json:"reinvestigateAfterSeconds"`
+	AutoInvestigationsPerDay  int `json:"autoInvestigationsPerDay"`
 }
+
+// 同一起事件复发时自动调查的节流：一次自动调查 = 后台分析与它带出的深度分析；人点的重新调查不受限。
+// 严重度比上次自动调查时高、或成员比上次多时照常查
+const (
+	AutoReinvestigateAfterSeconds = 6 * 3600 // 上次自动调查之后这么久内再复发，不自动重查
+	AutoInvestigationsPerDay      = 3        // 同一起事件 24 小时内最多自动调查几次
+)
 
 // AIAutonomy 设置 · AI 的「AtlHyper 能做到哪一步」与「限制」
 type AIAutonomy struct {

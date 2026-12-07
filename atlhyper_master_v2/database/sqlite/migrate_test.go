@@ -1004,3 +1004,28 @@ func TestMigrate_ErrorGroupStatus_ExistingV50Database(t *testing.T) {
 		t.Errorf("旧行的状态码与方法应为 0 与空串：%q", got)
 	}
 }
+
+// 第 52 版：已有的调查报告升级后「调查时的严重度与成员数」为空串与 0（不知道），新报告能写能读
+func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 51); err != nil {
+		t.Fatalf("迁到第 51 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO ai_reports (incident_id, cluster_id, role, trigger, created_at) VALUES ('inc-1', 'c1', 'background', 'state_escalated', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT incident_severity || '|' || incident_members FROM ai_reports WHERE incident_id = 'inc-1'`); got != "|0" {
+		t.Errorf("旧报告应为空串与 0：%q", got)
+	}
+	if _, err := db.Exec(`UPDATE ai_reports SET incident_severity = 'high', incident_members = 3 WHERE incident_id = 'inc-1'`); err != nil {
+		t.Errorf("新列应可写：%v", err)
+	}
+}

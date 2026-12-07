@@ -29,3 +29,18 @@ func TestAIReport_RequesterAndNoteRoundTrip(t *testing.T) {
 		t.Errorf("读回：%+v / %+v", got[0], got[1])
 	}
 }
+
+// 报告记下调查时事件的严重度与成员数，按事件读回
+func TestAIReport_IncidentShapeRoundTrip(t *testing.T) {
+	db := openTestDB(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	if err := db.AIReport.Create(ctx, &database.AIReport{IncidentID: "inc-1", ClusterID: "c1", Role: "background", Trigger: "state_escalated",
+		IncidentSeverity: "critical", IncidentMembers: 4, CreatedAt: at}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.AIReport.ListByIncident(ctx, "inc-1")
+	if err != nil || len(got) != 1 || got[0].IncidentSeverity != "critical" || got[0].IncidentMembers != 4 {
+		t.Fatalf("读回：%+v %v", got, err)
+	}
+}

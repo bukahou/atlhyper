@@ -35,6 +35,7 @@ type AutonomyService struct {
 // NewAutonomyService 创建档位服务；limits 里的轮次、每轮几处、工具超时、谁能提问由调用方从各自的出处给
 func NewAutonomyService(repo database.AIAutonomyRepository, budgets database.AIRoleBudgetRepository, limits model.AutonomyLimits) *AutonomyService {
 	limits.MaxTargetsPerRun, limits.WatchMinutes = 1, int(defaultWatch.Minutes())
+	limits.ReinvestigateAfterSeconds, limits.AutoInvestigationsPerDay = model.AutoReinvestigateAfterSeconds, model.AutoInvestigationsPerDay
 	return &AutonomyService{repo: repo, budgets: budgets, limits: limits, now: time.Now}
 }
 

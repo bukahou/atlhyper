@@ -106,6 +106,8 @@ export interface IncidentDetailTranslations {
   /** condition_matched：看的人没有通知设置权限，条件名不给 */
   timelineConditionMatchedHidden: string;
   timelineDetectorMatched: string;
+  /** investigation_skipped：按原因（interval / daily_cap）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
+  timelineInvestigationSkipped: Record<string, string>;
   /** recovery_started 且原因是对象已删除时的文案 */
   timelineRecoverySubjectDeleted: string;
   timelineSeverityRaisedTo: string;
