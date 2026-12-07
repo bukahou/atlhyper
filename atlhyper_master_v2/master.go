@@ -51,6 +51,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/gateway"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -242,6 +243,8 @@ func NewMaster() (*Master, error) {
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
+	// 6.1.1 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
+	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)
 
 	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
@@ -611,6 +614,7 @@ func NewMaster() (*Master, error) {
 		Profiles:        profileSvc,
 		Detectors:       detectors,
 		Probes:          probeSvc,
+		EntryPaths:      entryPaths,
 		Postmortems:     postmortems,
 		IncidentFlow:    incidentFlow,
 		PodMetrics:      podMetrics,

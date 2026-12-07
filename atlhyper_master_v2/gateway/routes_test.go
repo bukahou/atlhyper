@@ -163,6 +163,9 @@ func TestRoutes_LevelZeroCannotReachSensitive(t *testing.T) {
 		{"PUT", "/api/v2/admin/clusters/c1"},
 		{"POST", "/api/v2/admin/clusters/c1/token"},
 		{"DELETE", "/api/v2/admin/clusters/c1"},
+		{"GET", "/api/v2/admin/clusters/c1/entry-path"},
+		{"POST", "/api/v2/admin/clusters/c1/entry-path/components"},
+		{"DELETE", "/api/v2/admin/clusters/c1/entry-path/components/3"},
 		{"GET", "/api/v2/admin/service-accounts"},
 		{"POST", "/api/v2/admin/service-accounts"},
 		{"PUT", "/api/v2/admin/service-accounts/7"},
@@ -196,6 +199,10 @@ func TestRoutes_LevelBoundaries(t *testing.T) {
 		{"GET", "/api/v2/admin/clusters", 3, http.StatusForbidden},
 		{"POST", "/api/v2/admin/clusters/c1/token", 3, http.StatusForbidden},
 		{"DELETE", "/api/v2/admin/clusters/c1", 3, http.StatusForbidden},
+		// 入口路径与集群注册表同一权限：Operator 看不到、也改不了
+		{"GET", "/api/v2/admin/clusters/c1/entry-path", 3, http.StatusForbidden},
+		{"POST", "/api/v2/admin/clusters/c1/entry-path/components", 3, http.StatusForbidden},
+		{"DELETE", "/api/v2/admin/clusters/c1/entry-path/components/3", 3, http.StatusForbidden},
 		// 服务账号与访问令牌和用户管理同一权限：Operator 看不到、也签发不了
 		{"GET", "/api/v2/admin/service-accounts", 3, http.StatusForbidden},
 		{"POST", "/api/v2/admin/service-accounts/7/tokens", 3, http.StatusForbidden},
@@ -401,6 +408,10 @@ func TestRoutes_ClusterRegistryDeclared(t *testing.T) {
 		"PUT /api/v2/admin/clusters/{clusterId}":        true,
 		"POST /api/v2/admin/clusters/{clusterId}/token": true,
 		"DELETE /api/v2/admin/clusters/{clusterId}":     true,
+		// 入口路径：看与改都与集群注册表同一权限，写方法审计
+		"GET /api/v2/admin/clusters/{clusterId}/entry-path":                    false,
+		"POST /api/v2/admin/clusters/{clusterId}/entry-path/components":        true,
+		"DELETE /api/v2/admin/clusters/{clusterId}/entry-path/components/{id}": true,
 	}
 	found := map[string]bool{}
 	for _, s := range r.specs {

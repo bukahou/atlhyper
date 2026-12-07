@@ -40,6 +40,7 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.NotifySMTP = newNotifySMTPRepo(db.Conn, dialect.NotifySMTP())
 	db.NotifyNotice = newNotifyNoticeRepo(db.Conn, dialect.NotifyNotice())
 	db.ProbeTarget = newProbeTargetRepo(db.Conn, dialect.ProbeTarget())
+	db.EntryComponents = newEntryComponentRepo(db.Conn, dialect.EntryComponent())
 	db.NotifyDetector = newNotifyDetectorRepo(db.Conn, dialect.NotifyDetector())
 	db.Profile = newProfileRepo(db.Conn, dialect.Profile())
 	db.CapacityResult = newCapacityResultRepo(db.Conn, dialect.CapacityResult())

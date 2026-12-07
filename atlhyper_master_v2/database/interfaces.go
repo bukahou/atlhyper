@@ -34,14 +34,16 @@ type DB struct {
 	CapacityResult CapacityResultRepository // 容量的计算结果，接口定义见 interfaces_capacity.go
 	ErrorGroups    ErrorGroupRepository     // 错误合并的种类与每一回，接口定义见 interfaces_error_group.go
 	ProbeTarget    ProbeTargetRepository    // 外部探测的配置，接口定义见 interfaces_probe_target.go
-	Cluster        ClusterRepository
-	Command        CommandHistoryRepository
-	Settings       SettingsRepository
-	AIConversation AIConversationRepository
-	AIMessage      AIMessageRepository
-	AIProvider     AIProviderRepository
-	AIModel        AIProviderModelRepository
-	SLO            SLORepository
+	// EntryComponents 入口路径上的共用组件（按集群的清单，接口定义见 interfaces_entry_component.go）
+	EntryComponents EntryComponentRepository
+	Cluster         ClusterRepository
+	Command         CommandHistoryRepository
+	Settings        SettingsRepository
+	AIConversation  AIConversationRepository
+	AIMessage       AIMessageRepository
+	AIProvider      AIProviderRepository
+	AIModel         AIProviderModelRepository
+	SLO             SLORepository
 
 	AIOpsBaseline AIOpsBaselineRepository
 	AIOpsGraph    AIOpsGraphRepository
@@ -398,6 +400,7 @@ type Dialect interface {
 	NotifySMTP() NotifySMTPDialect
 	NotifyNotice() NotifyNoticeDialect
 	ProbeTarget() ProbeTargetDialect
+	EntryComponent() EntryComponentDialect
 	NotifyDetector() NotifyDetectorDialect
 	Profile() ProfileDialect
 	CapacityResult() CapacityResultDialect

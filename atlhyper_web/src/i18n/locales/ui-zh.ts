@@ -761,7 +761,7 @@ export const uiZh = {
       notify_silence: "静默", notify_smtp: "发件设置", notify_policy: "通知策略", notify_test: "测试发送",
       github: " GitHub 连接", github_repo_services: "仓库对应的服务", slo_target: " SLO 目标", mcp_tool: " MCP 工具", ai_tool: " AI 工具", command: "指令",
       ai_autonomy: "「AtlHyper 能做到哪一步」", ai_writing_language: "「AI 用什么语言写」", genai_content: "大模型调用的内容", notify_detector: "系统自带的检测", alert_condition: "告警条件",
-      action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", profile: "剖析",
+      action_plan: "方案", incident_owner: "事件处理人", incident_postmortem: "复盘", error_group: "错误", probe_target: "「从外面看」的设置", entry_component: "入口路径上的组件", profile: "剖析",
     } satisfies Record<AuditResourceName, string>,
     sources: { web: "网页", mcp: "MCP", api: "API", ai: "AtlHyper" },
     detail: {

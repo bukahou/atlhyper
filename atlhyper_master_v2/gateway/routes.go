@@ -15,6 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
@@ -129,6 +130,7 @@ type Router struct {
 	errorGroups    errorgroups.ErrorGroups
 	codeChanges    codechanges.CodeChanges
 	probes         probes.Probes
+	entryPaths     entrypath.EntryPaths // 可选，nil = 入口路径接口 503
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
@@ -178,6 +180,9 @@ func (r *Router) SetErrorGroups(e errorgroups.ErrorGroups) { r.errorGroups = e }
 
 // SetProbes 注入外部探测（S1）；nil = 接口 404
 func (r *Router) SetProbes(p probes.Probes) { r.probes = p }
+
+// SetEntryPaths 注入入口路径（设置 → 集群 → 入口路径）；nil = 接口 503
+func (r *Router) SetEntryPaths(p entrypath.EntryPaths) { r.entryPaths = p }
 
 // SetPostmortems 注入复盘（A4）；nil = 复盘接口 404
 func (r *Router) SetPostmortems(p postmortem.Postmortems) { r.postmortems = p }
@@ -604,6 +609,11 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPut, pClustersManage, "/api/v2/admin/clusters/{clusterId}", "update", "cluster", clusterRegistryH.UpdateProfile)
 	r.routeAudited(mDelete, pClustersManage, "/api/v2/admin/clusters/{clusterId}", "delete", "cluster", clusterRegistryH.Unregister)
 	r.routeAudited(mPost, pClustersManage, "/api/v2/admin/clusters/{clusterId}/token", "create", "cluster_token", clusterRegistryH.IssueToken)
+	// 入口路径（集群设置里的一节）：看与改都与集群注册表同一权限；声明、删除记审计
+	entryPathH := adminHandler.NewEntryPathHandler(r.entryPaths)
+	r.route(mGet, pClustersManage, "/api/v2/admin/clusters/{clusterId}/entry-path", entryPathH.View)
+	r.routeAudited(mPost, pClustersManage, "/api/v2/admin/clusters/{clusterId}/entry-path/components", "create", database.AuditResourceEntryComponent, entryPathH.Declare)
+	r.routeAudited(mDelete, pClustersManage, "/api/v2/admin/clusters/{clusterId}/entry-path/components/{id}", "delete", database.AuditResourceEntryComponent, entryPathH.Remove)
 
 	// GitHub 集成
 	if r.ghClient != nil {

@@ -1125,3 +1125,38 @@ func TestMigrate_IncidentPrevious_ExistingV54Database(t *testing.T) {
 		t.Errorf("按前一起反查：%q", got)
 	}
 }
+
+// 第 56 版：入口路径上的共用组件（按集群的一张清单）；在第 55 版的已有库上升级，空库直接建
+func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 55); err != nil {
+		t.Fatalf("迁到第 55 版: %v", err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	for _, d := range []*sql.DB{db, func() *sql.DB {
+		empty := openTestDB(t)
+		if err := migrate(empty); err != nil {
+			t.Fatalf("空库: %v", err)
+		}
+		return empty
+	}()} {
+		ins := `INSERT INTO cluster_entry_components (cluster_id, namespace, kind, name, note, created_by, created_at)
+			VALUES ('c1', 'edge', 'Deployment', 'tunnel', '', 'alice', '2026-12-07T10:00:00Z')`
+		if _, err := d.Exec(ins); err != nil {
+			t.Fatalf("新表应可写：%v", err)
+		}
+		if _, err := d.Exec(ins); err == nil {
+			t.Error("同一集群的同一项应被唯一约束挡住")
+		}
+		if got := scalar(t, d, `SELECT COUNT(*) FROM cluster_entry_components WHERE cluster_id = 'c1'`); got != "1" {
+			t.Errorf("条数：%q", got)
+		}
+	}
+}
