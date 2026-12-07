@@ -2,15 +2,18 @@
 
 /**
  * 全部事件：主体名与类型、严重度、开始（复发过的另写复发几次与最近一次）、实际出问题的时长（后端给的各段相加）、峰值风险（百分制，后端给）、状态。点一行打开那起事件。
+ * 同一时刻一起出问题的一组只占一行（代表那一起，后端折叠好并带上组里各起）：下面一行「另有 N 起同时发生」，点开列出其余几起。
  */
+import { useState } from "react";
 import type { Incident } from "@/api/aiops";
+import { listFoldText } from "@/lib/incident/cogroup";
 import { useI18n } from "@/i18n/context";
 import { fill } from "@/ui/format/template";
 import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { activeDurationText, durationLabel, isActive, SEVERITY_TONE, severityStrong } from "@/ui/incidents/format";
 import { MeterValue, Tag, type Tone } from "@/ui/primitives/basic";
-import { Table } from "@/ui/primitives/table";
+import { Table, type Row } from "@/ui/primitives/table";
 import { paths } from "@/ui/paths";
 
 /** 峰值风险的颜色按后端给的等级（⛔ 不在前端按分数分档） */
@@ -20,6 +23,39 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
   const { t } = useI18n();
   const s = t.ui.incidents;
   const now = useNow(60_000);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // 代表那一行下面：「另有 N 起同时发生」一行（点开 / 收起），展开时列出组里其余几起
+  const foldRows = (x: Incident): Row[] => {
+    const text = listFoldText(x.coGroup, s.coGroup);
+    if (!text || !x.coGroup) return [];
+    const expanded = !!open[x.id];
+    const rows: Row[] = [
+      {
+        key: `${x.id}-fold`,
+        onClick: () => setOpen((o) => ({ ...o, [x.id]: !expanded })),
+        cells: { incident: <small className="mut2">{text} · {expanded ? s.coGroup.collapse : s.coGroup.expand}</small> },
+      },
+    ];
+    if (!expanded) return rows;
+    for (const m of x.coGroup.members) {
+      if (m.incidentId === x.id) continue;
+      rows.push({
+        key: `${x.id}-m-${m.incidentId}`,
+        href: paths.incident(m.incidentId),
+        cells: {
+          incident: (
+            <span className="two">
+              <span>{m.subjectName || m.subject}</span>
+              <small>{s.subjectType[m.subjectType] ?? m.subjectType}</small>
+            </span>
+          ),
+          severity: <Tag tone={SEVERITY_TONE[m.severity] ?? ""}>{s.severity[m.severity] ?? m.severity}</Tag>,
+          state: <Tag tone={isActive(m.state) ? "crit" : ""}>{s.state[m.state] ?? m.state}</Tag>,
+        },
+      });
+    }
+    return rows;
+  };
   return (
     <Table
       label={s.table.title}
@@ -33,10 +69,10 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
         { key: "postmortem", header: s.postmortem.column, width: "72px" },
         { key: "state", header: s.table.state, width: "96px", align: "right" },
       ]}
-      rows={incidents.map((x) => {
+      rows={incidents.flatMap((x) => {
         const tone = SEVERITY_TONE[x.severity] ?? "";
         const live = isActive(x.state);
-        return {
+        const main: Row = {
           key: x.id,
           href: paths.incident(x.id),
           cells: {
@@ -83,6 +119,7 @@ export function IncidentTable({ incidents }: { incidents: Incident[] }) {
             state: <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>,
           },
         };
+        return [main, ...foldRows(x)];
       })}
     />
   );
