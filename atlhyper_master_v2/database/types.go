@@ -78,6 +78,7 @@ var AuditActionsByKind = map[string][]string{
 // 审计的资源类型里属于「设置」的几种（路由登记与变更时间线共用这一份）
 const (
 	AuditResourceProbeTarget    = "probe_target"    // 探测配置（按集群）
+	AuditResourceEntryComponent = "entry_component" // 入口路径上声明的共用组件（按集群）
 	AuditResourceSLOTarget      = "slo_target"      // SLO 目标（按集群）
 	AuditResourceAlertCondition = "alert_condition" // 告警条件（按集群）
 	AuditResourceDetector       = "notify_detector" // 自带检测的开关（不分集群）

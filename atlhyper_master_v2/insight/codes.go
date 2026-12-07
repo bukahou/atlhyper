@@ -276,6 +276,12 @@ const (
 	CodeChangesDeployBeforeOnset = "changes.deploy_before_onset" // {namespace, name, at, minutes}：源头开始前不久同命名空间有发布
 	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
 	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
+	// 入口事件的变更为什么有关（ChangeItem.related）：路径上的组件
+	CodeChangesRelatedEntryDeclared        = "changes.related_entry_declared"         // {}：入口路径上的共用组件（集群设置里声明的）
+	CodeChangesRelatedEntryDeclaredNote    = "changes.related_entry_declared_note"    // {note}：同上，带声明时写的说明
+	CodeChangesRelatedEntryGateway         = "changes.related_entry_gateway"          // {namespace, name}：这个入口挂的网关
+	CodeChangesRelatedEntryGatewayWorkload = "changes.related_entry_gateway_workload" // {namespace, name}：这个入口挂的网关背后的工作负载
+	CodeChangesRelatedEntryRoute           = "changes.related_entry_route"            // {kind, namespace, name}：这个入口的路由对象
 	// SLO 页
 	CodeSLONone         = "slo.none"          // {}：还没有入口
 	CodeSLOOK           = "slo.ok"            // {total, span}：目标窗口里有请求的入口都达标（span 是目标窗口，各入口不同时为 mixed）
@@ -436,6 +442,8 @@ func AllCodes() []string {
 		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
 		CodeEvidenceDependencyNow,
 		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
+		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
+		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,
 		CodeSLOExhaust, CodeSLOCertExpiring, CodeSLOBudgetExhausted,
 		CodeSLODomainNone, CodeSLODomainNotCollected, CodeSLODomainOK, CodeSLODomainBelow, CodeSLODomainSlow, CodeSLODomainBurning,

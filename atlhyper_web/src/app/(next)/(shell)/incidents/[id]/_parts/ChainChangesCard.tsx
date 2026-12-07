@@ -26,7 +26,13 @@ export function ChainChangesCard({ id }: { id: string }) {
   const phrase = usePhraseText();
   const query = useQuery(incidentChainQuery(id));
   const [showOthers, setShowOthers] = useState(false);
-  const row = (ch: ChangeItem) => <ChangeRow key={ch.id} item={ch} now={now} showEntity />;
+  // 入口事件路径上的组件：后端写了为什么有关，放在这一行下面
+  const row = (ch: ChangeItem) => (
+    <div key={ch.id}>
+      <ChangeRow item={ch} now={now} showEntity />
+      {ch.related && <p className="sm mut">{fill(c.relatedBecause, { why: phrase(ch.related) })}</p>}
+    </div>
+  );
   return (
     <Card title={c.changesTitle} aside={<span>{c.changesAside}</span>} className="c12">
       <QueryBlock query={query}>

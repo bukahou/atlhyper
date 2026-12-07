@@ -111,3 +111,40 @@ func TestRelatedKeys_SettingObjects(t *testing.T) {
 		}
 	}
 }
+
+// 入口事件：路径上的组件（声明的、网关背后的）的变更算有关，带上为什么；没有理由的照旧（其余事件的关联规则不变）
+func TestWithEntryPath(t *testing.T) {
+	window := model.ChainWindow{From: t0.Add(-8 * time.Minute).Format(time.RFC3339), To: t0.Add(25 * time.Minute).Format(time.RFC3339)}
+	items := []model.ChangeItem{
+		change(changes.KindRollout, "edge", "tunnel", t0.Add(-2*time.Minute), "{}"), // 隧道：故障前 2 分钟滚动更新
+		change(changes.KindRollout, "shop", "web", t0.Add(time.Minute), "{}"),       // 主体背后的工作负载
+		change(changes.KindScale, "batch", "worker", t0.Add(3*time.Minute), "{}"),   // 无关
+	}
+	related := map[string]bool{"shop/deployment/web": true}
+	declared := model.NewPhrase(insight.CodeChangesRelatedEntryDeclaredNote, map[string]any{"note": "公网流量先经过它"})
+
+	// 没有声明：隧道仍在折叠里
+	c := &model.IncidentChain{Window: window}
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, related)
+	WithEntryPath(c, map[string]model.Phrase{})
+	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" || c.Changes[0].Related != nil || len(c.OtherChanges) != 2 {
+		t.Errorf("没有声明时照旧：%+v / %+v", c.Changes, c.OtherChanges)
+	}
+
+	// 声明了隧道：它进「有关」并写出为什么；按时间倒序
+	c = &model.IncidentChain{Window: window}
+	WithChanges(c, items, nil, t0, "shop", time.Time{}, related)
+	WithEntryPath(c, map[string]model.Phrase{"edge/deployment/tunnel": declared})
+	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "tunnel" {
+		t.Fatalf("隧道进有关、时间倒序：%+v", c.Changes)
+	}
+	if r := c.Changes[1].Related; r == nil || r.Code != insight.CodeChangesRelatedEntryDeclaredNote || r.Params["note"] != "公网流量先经过它" {
+		t.Errorf("写出为什么有关：%+v", r)
+	}
+	if c.Changes[0].Related != nil {
+		t.Error("主体背后的工作负载照旧，不另写理由")
+	}
+	if len(c.OtherChanges) != 1 || c.OtherChanges[0].Entity.Name != "worker" {
+		t.Errorf("其余的仍折叠：%+v", c.OtherChanges)
+	}
+}

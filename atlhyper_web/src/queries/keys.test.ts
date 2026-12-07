@@ -68,6 +68,11 @@ describe("adminKeys", () => {
   it("权限表不属于任何集群", () => {
     expect(adminKeys.permissionTable()).toEqual(["admin", "permission-table"]);
   });
+
+  it("入口路径按集群分缓存：切换集群不串", () => {
+    expect(adminKeys.entryPath("c1")).toEqual(["admin", "entry-path", { clusterId: "c1" }]);
+    expect(adminKeys.entryPath("c1")).not.toEqual(adminKeys.entryPath("c2"));
+  });
 });
 
 describe("观测信号的键", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 设置 · 集群：集群卡片（状态、Agent 版本与最近上报、接入令牌的前缀与签发时间）、怎么接入一个新集群。
+ * 设置 · 集群：集群卡片（状态、Agent 版本与最近上报、接入令牌的前缀与签发时间）、入口路径、怎么接入一个新集群。
  * 需要 clusters.manage；没有时整页演示数据 + 横幅。令牌不到期（总纲待定 7），卡片显示签发时间。
  */
 import { useState } from "react";
@@ -22,6 +22,7 @@ import { LockedAction } from "@/ui/states/Locked";
 import { SettingsFrame, useSettingsMode } from "@/ui/settings/SettingsFrame";
 import { ClusterCards } from "./_parts/ClusterCards";
 import { ClusterModal } from "./_parts/ClusterModal";
+import { EntryPathSection } from "./_parts/EntryPathSection";
 
 type Dialog =
   | { kind: "register"; cluster: ClusterRegistryItem | null }
@@ -66,6 +67,8 @@ export default function ClustersPage() {
   return (
     <SettingsFrame section="clusters" mode={mode} actions={actions}>
       {real ? <QueryBlock query={registry}>{cards}</QueryBlock> : cards(MOCK_CLUSTER_REGISTRY)}
+      {/* 入口路径：选中的集群从外面进来经过哪些组件（自动推的 + 声明的） */}
+      <EntryPathSection clusters={real ? (registry.data ?? []) : MOCK_CLUSTER_REGISTRY} real={real} />
       <Card title={c.howto}>
         <div className="card-bd">
           <ol className="howto">

@@ -92,6 +92,33 @@ func WithChanges(c *model.IncidentChain, items []model.ChangeItem, rootOnset *ti
 	}
 }
 
+// WithEntryPath 入口事件：路径上组件（reasons 的键为变更对象键）的变更算有关并写出为什么——已在「有关」里的补上理由，
+// 折叠里的挪进「有关」；其余不动。在 WithChanges 之后调用；reasons 为空时什么也不改
+func WithEntryPath(c *model.IncidentChain, reasons map[string]model.Phrase) {
+	if len(reasons) == 0 {
+		return
+	}
+	for i := range c.Changes {
+		if r, ok := reasons[c.Changes[i].Entity.Key]; ok {
+			c.Changes[i].Related = &r
+		}
+	}
+	others := c.OtherChanges[:0]
+	for _, it := range c.OtherChanges {
+		if r, ok := reasons[it.Entity.Key]; ok {
+			it.Related = &r
+			c.Changes = append(c.Changes, it)
+		} else {
+			others = append(others, it)
+		}
+	}
+	c.OtherChanges = others
+	sort.SliceStable(c.Changes, func(i, j int) bool { return c.Changes[i].At > c.Changes[j].At })
+	if len(c.Changes) > maxChainChanges {
+		c.Changes = c.Changes[:maxChainChanges]
+	}
+}
+
 // isDeploy 是不是一次发布：K8s 侧的 rollout，或 AtlHyper 下发的换镜像 / 改资源 / 重启
 func isDeploy(it model.ChangeItem) bool {
 	switch it.Kind {

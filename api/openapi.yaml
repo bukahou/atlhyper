@@ -3215,6 +3215,96 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v2/admin/clusters/{clusterId}/entry-path:
+    get:
+      operationId: getClusterEntryPath
+      summary: 集群设置 → 入口路径：从快照里的路由与网关对象推出来的一段（只读）、集群设置里声明的共用组件、加的时候可选的工作负载与上限
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryPathResponse'
+        '404':
+          description: 集群没有登记、也没有在上报
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/admin/clusters/{clusterId}/entry-path/components:
+    post:
+      operationId: declareEntryComponent
+      summary: 声明一个入口路径上的共用组件（声明表示这个集群所有从外面进来的入口都经过它）；记审计
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryComponentInput'
+      responses:
+        '201':
+          description: 已声明
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryComponentResponse'
+        '400':
+          description: 不合格：field 为 namespace / kind / name / note（problem 为 required / format / not_allowed / too_long / duplicate）或 items（problem 为 limit，params.max 为上限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FieldError'
+        '404':
+          description: 集群没有登记、也没有在上报
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
+  /api/v2/admin/clusters/{clusterId}/entry-path/components/{id}:
+    delete:
+      operationId: removeEntryComponent
+      summary: 删一个声明的共用组件；记审计
+      x-permission: clusters.manage
+      parameters:
+      - name: clusterId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: 已删除
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: 这个集群没有这一项
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ViewError'
   /api/v2/aiops/incidents:
     get:
       operationId: listAIOpsIncidents
@@ -7553,7 +7643,7 @@ components:
     AuditResourceName:
       type: string
       description: 审计记录的对象名（同上）
-      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
+      enum: [user, session, deployment, statefulset, daemonset, pod, node, secret, configmap, cluster, cluster_token, service_account, api_token, ai_provider, ai_budget, ai_settings, ai_autonomy, ai_writing_language, ai_conversation, ai_analysis, ai_recommendation, ai_summary, ai_report, genai_content, notify_receiver, notify_rule, notify_rule_order, notify_rule_match, notify_silence, notify_smtp, notify_policy, notify_test, notify_detector, alert_condition, action_plan, incident_owner, incident_postmortem, error_group, probe_target, entry_component, profile, github, github_repo_services, slo_target, mcp_tool, ai_tool, command]
     AuditLog:
       type: object
       additionalProperties: false
@@ -7896,6 +7986,114 @@ components:
           description: 给人看的错误说明（程序判断看 code，不看这段文字）
         code:
           $ref: '#/components/schemas/ViewErrorCode'
+    WorkloadRef:
+      type: object
+      additionalProperties: false
+      required: [namespace, kind, name]
+      properties:
+        namespace: {type: string}
+        kind: {$ref: '#/components/schemas/EntryComponentKind'}
+        name: {type: string}
+    EntryComponentKind:
+      type: string
+      description: 能声明的工作负载种类（后端唯一一份：model.EntryComponentKinds）
+      enum: [Deployment, DaemonSet, StatefulSet]
+    EntryComponent:
+      type: object
+      additionalProperties: false
+      description: 集群设置里声明的一个入口路径上的共用组件
+      required: [id, namespace, kind, name, note, createdBy, createdAt]
+      properties:
+        id: {type: integer, format: int64}
+        namespace: {type: string}
+        kind: {$ref: '#/components/schemas/EntryComponentKind'}
+        name: {type: string}
+        note: {type: string, description: 声明时写的说明；没写为空串}
+        createdBy: {type: string}
+        createdAt: {type: string, format: date-time}
+    EntryComponentInput:
+      type: object
+      additionalProperties: false
+      required: [namespace, kind, name]
+      properties:
+        namespace: {type: string}
+        kind: {type: string, description: 取值见 EntryPathOptions.kinds（后端校验）}
+        name: {type: string}
+        note: {type: string, description: 可选的说明（长度上限见 EntryPathOptions.noteMaxLength）}
+    EntryGateway:
+      type: object
+      additionalProperties: false
+      description: 从路由对象推出的一个网关（Gateway API）
+      required: [namespace, name, className, routes, hosts, workload, workloadUnknown]
+      properties:
+        namespace: {type: string}
+        name: {type: string}
+        className: {type: string, description: 网关的类；快照里没有这个 Gateway 对象时为空串}
+        routes: {type: array, items: {type: string}, description: 挂在它上面的 HTTPRoute（namespace/name）}
+        hosts: {type: array, items: {type: string}, description: 这些路由的域名}
+        workload:
+          description: 网关背后的工作负载：带 Gateway API 标签（gateway-name）的 Service 按选择器选中的 Pod 同属的那一个；推不出为 null
+          nullable: true
+          allOf: [{$ref: '#/components/schemas/WorkloadRef'}]
+        workloadUnknown:
+          type: string
+          description: 推不出的原因：no_service（没有带 Gateway API 标签的 Service）/ no_selector（Service 没有选择器，端点由网关实现自己管）/ no_pods（选中的 Pod 没有或不同属一个工作负载）；推出来了为空串
+          enum: ['', no_service, no_selector, no_pods]
+    EntryIngress:
+      type: object
+      additionalProperties: false
+      description: 原生 Ingress（没有网关对象）
+      required: [namespace, name, className, hosts]
+      properties:
+        namespace: {type: string}
+        name: {type: string}
+        className: {type: string}
+        hosts: {type: array, items: {type: string}}
+    EntryPathDerived:
+      type: object
+      additionalProperties: false
+      description: 从快照里的路由与网关对象推出来的一段（只读）
+      required: [hasSnapshot, gatewaysNotCollected, gateways, ingresses]
+      properties:
+        hasSnapshot: {type: boolean, description: 有没有这个集群的快照；没有时下面都为空}
+        gatewaysNotCollected: {type: boolean, description: Agent 没有读 Gateway 的权限（网关只有路由里写的名字，没有类）}
+        gateways: {type: array, items: {$ref: '#/components/schemas/EntryGateway'}}
+        ingresses: {type: array, items: {$ref: '#/components/schemas/EntryIngress'}}
+    EntryPathOptions:
+      type: object
+      additionalProperties: false
+      required: [kinds, maxItems, noteMaxLength]
+      properties:
+        kinds: {type: array, items: {$ref: '#/components/schemas/EntryComponentKind'}}
+        maxItems: {type: integer}
+        noteMaxLength: {type: integer}
+    EntryPathView:
+      type: object
+      additionalProperties: false
+      required: [clusterId, derived, declared, candidates, options]
+      properties:
+        clusterId: {type: string}
+        derived: {$ref: '#/components/schemas/EntryPathDerived'}
+        declared: {type: array, items: {$ref: '#/components/schemas/EntryComponent'}}
+        candidates:
+          type: array
+          description: 加的时候可选的工作负载（快照里的 Deployment / DaemonSet / StatefulSet，已声明的不列；按命名空间、种类、名字排）
+          items: {$ref: '#/components/schemas/WorkloadRef'}
+        options: {$ref: '#/components/schemas/EntryPathOptions'}
+    EntryPathResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message: {type: string}
+        data: {$ref: '#/components/schemas/EntryPathView'}
+    EntryComponentResponse:
+      type: object
+      additionalProperties: false
+      required: [message, data]
+      properties:
+        message: {type: string}
+        data: {$ref: '#/components/schemas/EntryComponent'}
     FieldError:
       type: object
       additionalProperties: false
@@ -8048,6 +8246,9 @@ components:
           - atlhyper
         origin:
           $ref: '#/components/schemas/ChangeOrigin'
+        related:
+          description: 只在故障链里：入口事件路径上的组件为什么与这起事件有关（changes.related_entry_*）；其余不给
+          allOf: [{$ref: '#/components/schemas/InsightPhrase'}]
     ChangeEntity:
       type: object
       additionalProperties: false
@@ -15687,7 +15888,7 @@ components:
           description: 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示
         changes:
           type: array
-          description: 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行
+          description: 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行
           items:
             $ref: '#/components/schemas/ChangeItem'
         otherChanges:
@@ -18348,6 +18549,11 @@ components:
       - changes.deploy_before_onset
       - changes.no_deploy_24h
       - changes.recording_gap
+      - changes.related_entry_declared
+      - changes.related_entry_declared_note
+      - changes.related_entry_gateway
+      - changes.related_entry_gateway_workload
+      - changes.related_entry_route
       - slo.none
       - slo.ok
       - slo.no_traffic

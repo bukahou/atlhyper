@@ -5,6 +5,7 @@ package tools
 
 import (
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
 	"time"
 
@@ -67,6 +68,8 @@ type Deps struct {
 	ConfigMaps ConfigMapDetailReader
 	// SLORoutes 域名对应哪些后端（与 SLO 页同一份路由映射）；为 nil 时按快照里的显示名认
 	SLORoutes SLORouteReader
+	// EntryPaths 入口从外面进来经过的组件（与故障链、调查同一个出处）；为 nil 时 query_routing 不带这一块
+	EntryPaths entrypath.IncidentPaths
 
 	// 以下是页面已有结论的同一个出处（页面接口调的就是这些函数）；为 nil 时对应工具不注册
 	SLOView   SLOViewReader       // SLO 页：目标、目标窗口的可用性与 P95、错误预算、达标与否

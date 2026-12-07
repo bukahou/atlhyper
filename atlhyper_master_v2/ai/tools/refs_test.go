@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,16 +196,58 @@ func TestIngressRefCard(t *testing.T) {
 			{ServiceName: "other/x", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 100, ErrorRate: 50}}},
 		}},
 	}
-	card, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop.example.com"})
-	if !ok || card.Name != "shop.example.com" || card.Metric != model.ChatRefIngressErrors || card.Unit != "percent" ||
+	cards := ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop.example.com"})
+	if len(cards) != 1 {
+		t.Fatalf("按域名一张：%+v", cards)
+	}
+	card := cards[0]
+	if card.Name != "shop.example.com" || card.Metric != model.ChatRefIngressErrors || card.Unit != "percent" ||
 		len(card.Points) != 2 || card.Points[0] != 2 || card.Points[1] != 0 || card.Value == nil || *card.Value != 0 {
 		t.Fatalf("按域名：%+v", card)
 	}
-	byKey, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop/api"})
-	if !ok || byKey.Name != "shop.example.com" || len(byKey.Points) != 1 || byKey.Points[0] != 8 {
+	byKeys := ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop/api"})
+	if len(byKeys) != 1 {
+		t.Fatalf("按后端服务键一张：%+v", byKeys)
+	}
+	byKey := byKeys[0]
+	if byKey.Name != "shop.example.com" || len(byKey.Points) != 1 || byKey.Points[0] != 8 {
 		t.Errorf("按后端服务键对成域名、只取这个后端：%+v", byKey)
 	}
-	if _, ok := ingressRefCard(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "nowhere.example.com"}); ok {
+	if cards := ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "nowhere.example.com"}); len(cards) != 0 {
 		t.Error("对不上的入口不出卡片")
+	}
+}
+
+// 入口卡片按 query_slo 同一条规则认入口：事件主体的写法（命名空间/ingress/名字）、命名空间/名字都对成工具实际对上的域名；
+// 一个服务挂几个域名时每个域名一张；只给名字、不止一个命名空间里有时（工具给候选）不出卡片
+func TestIngressRefCards_SameRuleAsQuerySLO(t *testing.T) {
+	at := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{
+		Routes: cluster.HostRoutesFrom(map[string][]string{
+			"shop.example.com": {"shop/web"}, "www.example.com": {"shop/web"}, "api.example.com": {"shop/api"}, "web.example.org": {"blog/web"},
+		}),
+		OTel: &cluster.OTelSnapshot{SLOTimeSeries: []cluster.SLOServiceTimeSeries{
+			{ServiceName: "shop/web", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 2, ErrorRate: 10}}},
+			{ServiceName: "shop/api", Points: []cluster.SLOTimePoint{{Timestamp: at, RPS: 1, ErrorRate: 0}}},
+		}},
+	}
+	names := func(cards []model.ChatRef) string {
+		out := []string{}
+		for _, c := range cards {
+			out = append(out, c.Name)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := names(ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop/ingress/web"})); got != "shop.example.com,www.example.com" {
+		t.Errorf("事件主体的写法：对成这个服务的两个域名，实际 %q", got)
+	}
+	if got := names(ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "shop/api"})); got != "api.example.com" {
+		t.Errorf("命名空间/名字：%q", got)
+	}
+	if got := names(ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "web"})); got != "" {
+		t.Errorf("只给名字、两个命名空间里都有：工具给候选，不出卡片，实际 %q", got)
+	}
+	if got := names(ingressRefCards(snap, toolkit.Ref{Kind: toolkit.RefIngress, Name: "SHOP.example.com"})); got != "shop.example.com" {
+		t.Errorf("域名大小写与工具一样不计：%q", got)
 	}
 }

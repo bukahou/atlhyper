@@ -16,7 +16,7 @@ type IncidentChain struct {
 	// PropagationSeconds 最早出问题的一环到最晚的一环隔了多久；不到两环有起点时为 null
 	PropagationSeconds *int        `json:"propagationSeconds"`
 	Lanes              []ChainLane `json:"lanes"`
-	// Changes 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载），时间倒序；
+	// Changes 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，带 Related），时间倒序；
 	// OtherChanges 时间轴内其余的（页面默认折叠）；同一个对象一次同步出的几次发布已合成一行。ChangeSummary 关于变更的结论句（按全部变更判）
 	Changes       []ChangeItem `json:"changes"`
 	OtherChanges  []ChangeItem `json:"otherChanges"`

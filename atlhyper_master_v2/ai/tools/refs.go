@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -68,6 +69,14 @@ func (r *RefResolver) ResolveRefs(ctx context.Context, clusterID string, allow t
 			continue
 		}
 		seen[ref] = true
+		if ref.Kind == toolkit.RefIngress {
+			// 一个写法可能对上几个域名（与 query_slo 同一条规则），每个域名一张
+			if allow(toolkit.PermSLORead) && snap != nil {
+				cards := ingressRefCards(snap, ref)
+				out.Refs = append(out.Refs, cards[:min(len(cards), maxChatRefs-len(out.Refs))]...)
+			}
+			continue
+		}
 		if c, ok := r.resolveOne(ctx, clusterID, snap, allow, ref, subjects); ok {
 			out.Refs = append(out.Refs, c)
 		}
@@ -98,10 +107,6 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 		if allow(toolkit.PermClusterRead) && snap != nil {
 			return deploymentRefCard(snap, ref)
 		}
-	case toolkit.RefIngress:
-		if allow(toolkit.PermSLORead) && snap != nil {
-			return ingressRefCard(snap, ref)
-		}
 	case toolkit.RefIncident:
 		if allow(toolkit.PermAIOpsRead) && r.incidents != nil {
 			if d := r.incidents.GetIncidentDetail(ctx, ref.Name); d != nil {
@@ -114,27 +119,59 @@ func (r *RefResolver) resolveOne(ctx context.Context, clusterID string, snap *cl
 	return model.ChatRef{}, false
 }
 
-// ingressRefCard 入口的错误率与最近的曲线：参数是域名时取它背后的后端，是后端服务键时对成经过它的域名；
-// 各后端每分钟的错误率按请求量（RPS）合成一条
-func ingressRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatRef, bool) {
+// ingressRefCards 入口卡片：按 query_slo 同一条规则（pickSLODomains）从快照的入口路由认出工具实际对上的域名，每个域名一张；
+// 给的是域名时取它背后的全部后端，给的是服务的写法时只取对上的那些后端。对不上、或只给名字且不止一个命名空间里有时没有卡片
+func ingressRefCards(snap *cluster.ClusterSnapshot, ref toolkit.Ref) []model.ChatRef {
 	if snap.OTel == nil {
-		return model.ChatRef{}, false
+		return nil
 	}
-	host, backends := "", []string(nil)
+	picked, err := pickSLODomains(entryDomainsOf(snap), ref.Name)
+	if err != nil || picked.ambiguous {
+		return nil
+	}
+	namespace, name := backendQuery(ref.Name)
+	var cards []model.ChatRef
+	for _, dom := range picked.domains {
+		backends := []string{}
+		for _, s := range dom.Services {
+			if picked.resolvedFrom == "" || backendMatches(s, ref.Name, namespace, name) {
+				backends = append(backends, s.ServiceKey)
+			}
+		}
+		cards = append(cards, ingressRefCard(snap, dom.Domain, backends))
+	}
+	return cards
+}
+
+// entryDomainsOf 快照里的入口路由整理成 query_slo 认入口用的形状（域名 → 后端；Agent 没带合并好的路由时从 Ingress 推，带上路由对象名）
+func entryDomainsOf(snap *cluster.ClusterSnapshot) []model.DomainSLOResponseV2 {
+	ingressOf := map[string]string{} // 域名 + 后端 → Ingress 名字（只在从 Ingress 推时）
+	if len(snap.Routes) == 0 {
+		for i := range snap.Ingresses {
+			ing := &snap.Ingresses[i]
+			for _, rule := range ing.Spec.Rules {
+				for _, p := range rule.Paths {
+					if p.Backend != nil && p.Backend.Service != nil {
+						ingressOf[rule.Host+" "+ing.Summary.Namespace+"/"+p.Backend.Service.Name] = ing.Summary.Name
+					}
+				}
+			}
+		}
+	}
+	var out []model.DomainSLOResponseV2
 	for _, r := range snap.EntryRoutes() {
-		if r.Host == ref.Name {
-			host, backends = r.Host, r.Backends
-			break
+		dom := model.DomainSLOResponseV2{Domain: r.Host}
+		for _, b := range r.Backends {
+			ns, svc, _ := strings.Cut(b, "/")
+			dom.Services = append(dom.Services, model.ServiceSLO{ServiceKey: b, Namespace: ns, ServiceName: svc, IngressName: ingressOf[r.Host+" "+b]})
 		}
+		out = append(out, dom)
 	}
-	if host == "" {
-		if hosts := snap.HostsOf(ref.Name); len(hosts) > 0 {
-			host, backends = hosts[0], []string{ref.Name}
-		}
-	}
-	if host == "" {
-		return model.ChatRef{}, false
-	}
+	return out
+}
+
+// ingressRefCard 一个域名的错误率与最近的曲线：各后端每分钟的错误率按请求量（RPS）合成一条
+func ingressRefCard(snap *cluster.ClusterSnapshot, host string, backends []string) model.ChatRef {
 	type acc struct{ errs, rps float64 }
 	byMinute := map[time.Time]*acc{}
 	for i := range snap.OTel.SLOTimeSeries {
@@ -168,9 +205,9 @@ func ingressRefCard(snap *cluster.ClusterSnapshot, ref toolkit.Ref) (model.ChatR
 	}
 	card := model.ChatRef{Kind: toolkit.RefIngress, Name: host, Metric: model.ChatRefIngressErrors, Unit: "percent", Points: []float64{}}
 	if len(points) == 0 {
-		return card, true
+		return card
 	}
-	return withSeries(card, points), true
+	return withSeries(card, points)
 }
 
 // serviceRefCard P95 与最近的曲线（快照里每分钟的预聚合；只给了服务名时命名空间从这里认）

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // Evaluate 评估一个集群里所有主体的状态转换
@@ -169,10 +170,26 @@ func (sm *StateMachine) transition(
 	}
 
 	var kind aiops.TransitionKind
+	var adjust []func(*aiops.IncidentTransition)
+	reopen := from == aiops.StateRecovery && to == aiops.StateWarning && reopensAfterRecovery(entry, onset)
+	if reopen {
+		// 升级过的事件恢复后稳定够久又出问题：旧的一起按已恢复收尾（指向后一起），下面按新事件另开一起（指向前一起）
+		prev, next, stable := entry.IncidentID, sm.newIncidentID(now), onset-entry.RecoveryStartedAt
+		entry.CurrentState = aiops.StateStable
+		sm.emit(ctx, aiops.TransitionClosed, entry, aiops.StateRecovery, nil, now, func(t *aiops.IncidentTransition) {
+			t.NextIncidentID, t.StableSeconds = next, stable
+		})
+		entry.CurrentState, entry.RecoveryStartedAt = to, 0
+		from = aiops.StateHealthy
+		adjust = append(adjust, func(t *aiops.IncidentTransition) { t.PreviousIncidentID = prev })
+		entry.IncidentID = next
+	}
 	switch {
 	case from == aiops.StateHealthy && to == aiops.StateWarning:
 		kind = aiops.TransitionCreated
-		entry.IncidentID = sm.newIncidentID(now)
+		if !reopen {
+			entry.IncidentID = sm.newIncidentID(now)
+		}
 		entry.PeakRisk = risk.RFinal
 		entry.Severity = ""
 		entry.ReachedIncident = false
@@ -203,7 +220,7 @@ func (sm *StateMachine) transition(
 		followRoot(entry, risk, now)
 	}
 
-	sm.emit(ctx, kind, entry, from, risk, now)
+	sm.emit(ctx, kind, entry, from, risk, now, adjust...)
 
 	log.Info("状态转换",
 		"cluster", entry.ClusterID,
@@ -213,6 +230,16 @@ func (sm *StateMachine) transition(
 		"to", to,
 		"rFinal", risk.RFinal,
 	)
+}
+
+// reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
+// （model.SameIncidentAfterRecovery：恢复后稳定满 model.IncidentRecurWithinSeconds 才另开）；只到警告的照旧并在同一起，
+// 「反复」按这一起的复发次数数。恢复时刻不知道时不另开
+func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
+	if !entry.ReachedIncident || entry.RecoveryStartedAt == 0 {
+		return false
+	}
+	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))
 }
 
 // raiseSeverity 本轮风险对应的严重度高于已记录的峰值时升档，返回是否升了

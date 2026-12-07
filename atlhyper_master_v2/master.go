@@ -51,6 +51,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database/repo"
 	"AtlHyper/atlhyper_master_v2/database/sqlite"
 	"AtlHyper/atlhyper_master_v2/datahub"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/gateway"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
@@ -242,6 +243,8 @@ func NewMaster() (*Master, error) {
 
 	// 6.1 外部探测：配置存这里（Agent 拉），结果经指令通道查 Agent
 	probeSvc := probes.NewProbeService(db.ProbeTarget, db.SLO, cmdOps, store)
+	// 6.1.1 入口路径：声明的共用组件存库，网关那一段每次从快照推（集群设置、故障链的变更关联、调查的上下文共用）
+	entryPaths := entrypath.NewEntryPathService(db.EntryComponents, store, db.Cluster)
 
 	// 6.2 Pod 的资源曲线（C2）：经 Agent 取 kubelet 统计；服务详情、故障链的 Pod 一环、回答里的 Pod 卡片共用
 	agentQueries := agentquery.NewAgentQueryRunner(cmdOps)
@@ -299,6 +302,7 @@ func NewMaster() (*Master, error) {
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
 	aiopsEnricher.SetConditionTargets(conditions)
 	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
+	aiopsEnricher.SetEntryPaths(entryPaths) // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
 
 	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
@@ -334,6 +338,7 @@ func NewMaster() (*Master, error) {
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
+		EntryPaths:         entryPaths,
 		History:            agentEvidence,
 		ProbeStatus:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
@@ -483,6 +488,7 @@ func NewMaster() (*Master, error) {
 
 	// 11.6 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
 	toolDeps := aitools.Deps{
+		EntryPaths:  entryPaths,
 		Clusters:    svc,
 		Overview:    svc,
 		Commands:    cmdOps,
@@ -611,6 +617,7 @@ func NewMaster() (*Master, error) {
 		Profiles:        profileSvc,
 		Detectors:       detectors,
 		Probes:          probeSvc,
+		EntryPaths:      entryPaths,
 		Postmortems:     postmortems,
 		IncidentFlow:    incidentFlow,
 		PodMetrics:      podMetrics,

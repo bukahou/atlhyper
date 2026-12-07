@@ -12,6 +12,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/capacity"
 	"AtlHyper/atlhyper_master_v2/codechanges"
 	"AtlHyper/atlhyper_master_v2/detector"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/errorgroups"
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"AtlHyper/atlhyper_master_v2/podmetrics"
@@ -58,6 +59,7 @@ type Server struct {
 	errorGroups    errorgroups.ErrorGroups
 	codeChanges    codechanges.CodeChanges
 	probes         probes.Probes
+	entryPaths     entrypath.EntryPaths
 	postmortems    postmortem.Postmortems
 	incidentFlow   incidentflow.Owners
 	podMetrics     podmetrics.PodMetrics
@@ -89,6 +91,7 @@ type Config struct {
 	ErrorGroups     errorgroups.ErrorGroups // 可选，nil 表示错误合并没有接上
 	CodeChanges     codechanges.CodeChanges // 可选，nil 表示代码改动没有接上
 	Probes          probes.Probes           // 可选，nil 表示外部探测没有接上
+	EntryPaths      entrypath.EntryPaths    // 可选，nil 表示入口路径没有接上
 	Postmortems     postmortem.Postmortems  // 可选，nil 表示复盘没有接上
 	IncidentFlow    incidentflow.Owners     // 可选，nil 表示事件处理流程没有接上
 	PodMetrics      podmetrics.PodMetrics   // 可选，nil 表示 Pod 的资源曲线没有接上
@@ -119,6 +122,7 @@ func NewServer(cfg Config) *Server {
 		errorGroups:    cfg.ErrorGroups,
 		codeChanges:    cfg.CodeChanges,
 		probes:         cfg.Probes,
+		entryPaths:     cfg.EntryPaths,
 		postmortems:    cfg.Postmortems,
 		incidentFlow:   cfg.IncidentFlow,
 		podMetrics:     cfg.PodMetrics,
@@ -144,6 +148,7 @@ func (s *Server) Start() error {
 	router.SetErrorGroups(s.errorGroups)
 	router.SetCodeChanges(s.codeChanges)
 	router.SetProbes(s.probes)
+	router.SetEntryPaths(s.entryPaths)
 	router.SetPostmortems(s.postmortems)
 	router.SetIncidentFlow(s.incidentFlow)
 	router.SetPodMetrics(s.podMetrics)
