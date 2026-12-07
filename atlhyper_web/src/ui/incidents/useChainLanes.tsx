@@ -36,8 +36,10 @@ export function useChainLanes(compact = false): (chain: IncidentChain) => ChainC
     const format = (v: number) =>
       percent ? `${Math.round(v)}%` : unit === "bytes" ? formatBytes(v, 0) : unit === "count" ? String(Math.round(v)) : msText(v, t.ui.services.units);
     // 与源头的先后：源头自己 / 晚 X / 比源头早 X（起点比源头还早的照实写，不夹成 0）
+    // 外部一行不是链上的一环（从外面看到的症状）：比源头早时写「从外面先发现」
+    const before = l.type === "external" ? c.externalBefore : c.before;
     const relation =
-      l.role === "root" ? c.root : delay == null ? "" : delay < 0 ? fill(c.before, { d: delayLabel(-delay, c.delay) }) : fill(c.after, { d: delayLabel(delay, c.delay) });
+      l.role === "root" ? c.root : delay == null ? "" : delay < 0 ? fill(before, { d: delayLabel(-delay, c.delay) }) : fill(c.after, { d: delayLabel(delay, c.delay) });
     const onsetText = l.onsetIndex != null && times[l.onsetIndex] ? fill(c.onsetAt, { time: clock(times[l.onsetIndex]) }) : "";
     const note =
       l.note === "killed"

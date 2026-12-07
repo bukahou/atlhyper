@@ -18284,6 +18284,7 @@ components:
       - why.before_root
       - why.external_reachable
       - why.external_no_data
+      - why.external_first
       - evidence.query_failed
       - evidence.no_data
       - evidence.at
@@ -18302,6 +18303,7 @@ components:
       - evidence.probe_phases
       - evidence.status_split
       - evidence.error_operations
+      - evidence.ingress_errors_not_in_service
       - evidence.error_operation
       - evidence.no_errors
       - evidence.runtime_peak

@@ -97,3 +97,20 @@ func TestInvestigationWhy_BelowConfidenceThreshold(t *testing.T) {
 		t.Errorf("对不上这一环：都不给：%+v %+v", why, held)
 	}
 }
+
+// 外部探测比源头早出问题：外部是从外面看到的症状、不是链上的一环，写成「外部先发现，比集群里最早出问题的一环早多久」，
+// 不与源头的「集群里最早出问题的一环」打架
+func TestWhy_ExternalEarlierThanRoot(t *testing.T) {
+	idx, lead := 2, 212
+	delay := -lead
+	ext := &model.ChainLane{Type: "external", Role: model.ChainRoleContext, OnsetIndex: &idx, DelayFromRootSeconds: &delay}
+	why := ExternalWhy(ext, ProbeWindow{})
+	if why == nil || why.Phrase.Code != insight.CodeWhyExternalFirst || why.Phrase.Params["leadSeconds"] != lead || why.Tone != model.ToneWarn {
+		t.Fatalf("外部先发现：%+v", why)
+	}
+	later := 30
+	ext.DelayFromRootSeconds = &later
+	if why := ExternalWhy(ext, ProbeWindow{}); why != nil && why.Phrase.Code == insight.CodeWhyExternalFirst {
+		t.Errorf("外部晚于源头：不说先发现 %+v", why)
+	}
+}

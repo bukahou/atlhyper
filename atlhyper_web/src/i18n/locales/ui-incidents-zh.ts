@@ -37,7 +37,7 @@ export const incidentsZh = {
     changesAside: "列故障链时间轴内、与这起事件的对象有关的；结论还看了开始前 24 小时",
     otherChangesShow: "另有 {n} 条与这起事件的对象无关，展开",
     otherChangesHide: "收起与这起事件无关的变更",
-    before: "比源头早 {d}",
+    before: "比源头早 {d}", externalBefore: "从外面先发现，比源头早 {d}",
     killed: "这段时间被终止过",
     markCount: "{label} ×{n}",
     noSignal: "没有异常信号",
