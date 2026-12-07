@@ -189,7 +189,13 @@ export interface IncidentDetailView {
   previous: IncidentNeighbor | null;
   /** 这一起后面另开了哪一起；没有为 null */
   next: IncidentNeighbor | null;
+  /** 恢复后再出问题算不算同一起（后端按推进事件时同一条规则判）：reopen = 稳定满 recurWithinSeconds 另开一起；same = 一直记在这一起（只到过警告） */
+  recurRule: IncidentRecurRule;
+  /** 另开一起的门槛（秒） */
+  recurWithinSeconds: number;
 }
+
+export type IncidentRecurRule = "reopen" | "same";
 
 /** 同一对象前后相接的另一起：编号、开始、异常结束（还在异常中为 null）、两起之间稳定了多久（秒，后端算好；不知道为 null） */
 export interface IncidentNeighbor {

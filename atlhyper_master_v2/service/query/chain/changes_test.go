@@ -34,8 +34,8 @@ func TestWithChanges(t *testing.T) {
 		change(changes.KindCommand, "shop", "api", t0.Add(-50*time.Minute), `{"action":"scale"}`), // 不是发布
 	}
 	WithChanges(c, items, &onset, t0, "shop", time.Time{}, nil)
-	if len(c.Changes) != 1 || c.Changes[0].Entity.Name != "web" {
-		t.Errorf("时间轴内只有调副本那一条（起点前 10 分钟的发布在时间轴外，只进结论）：%+v", c.Changes)
+	if len(c.Changes) != 2 || c.Changes[0].Entity.Name != "web" || c.Changes[1].Entity.Name != "checkout" || c.Changes[1].BeforeStartSeconds == nil || *c.Changes[1].BeforeStartSeconds != 600 {
+		t.Errorf("时间轴内的调副本，加上开始前 10 分钟的发布（在时间轴外，但不久前、有关，列出来并写出早多久）：%+v", c.Changes)
 	}
 	got := codes(c.ChangeSummary)
 	if len(got) != 1 || got[0] != insight.CodeChangesDeployBeforeOnset || c.ChangeSummary[0].Params["name"] != "checkout" {

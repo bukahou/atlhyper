@@ -47,6 +47,9 @@ func phaseOf(state aiops.EntityState) string {
 	return phaseActive
 }
 
+// recurWithinText 同一轮的门槛写成给模型看的时长（与推进事件时同一个常数）
+var recurWithinText = fmt.Sprintf("%d 分钟", model.IncidentRecurWithinSeconds/60)
+
 // riskPct 风险分写成百分制（与页面同一个写法）
 func riskPct(r float64) int { return int(math.Round(r * 100)) }
 
@@ -56,6 +59,8 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复）、" +
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" +
+			"复发过的多给 segments（共几段）、segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
+			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
 			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准；要看一起的证据、时间线与方案用 get_incident。",
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
@@ -144,8 +149,9 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 		row["peakRisk"] = riskPct(inc.PeakRisk)
 	}
 	if inc.Recurrence > 0 {
-		// 复发过的：现在第几段、这一段从什么时候开始（判断「事件什么时候开始」按这一段）
+		// 复发过的：共几段、最后一段的开始；这一轮的起点与从第几段起（判断「事件什么时候开始」按这一轮）
 		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
+		row["roundStartedAt"], row["roundFirstSegment"] = inc.RoundStartedAt, inc.RoundFirstEpisode
 	}
 	return row
 }

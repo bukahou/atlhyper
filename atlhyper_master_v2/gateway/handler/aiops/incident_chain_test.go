@@ -62,6 +62,10 @@ func TestIncidentChain_Responses(t *testing.T) {
 	full.Timestamps = []string{"2026-11-30T05:00:00Z"}
 	full.Window.From, full.Window.To = "2026-11-30T05:00:00Z", "2026-11-30T05:00:00Z"
 	full.EmptyReason = model.ChainEmptyNoDrawableMembers
+	before := int64(720)
+	ch.BeforeStartSeconds = &before // 早于开始才有
+	ended := "2026-11-30T05:09:00Z"
+	full.Round.Segments = []model.ChainRoundSegment{{Episode: 2, StartedAt: "2026-11-30T05:00:00Z", EndedAt: &ended}, {Episode: 3, StartedAt: "2026-11-30T05:30:00Z"}}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int

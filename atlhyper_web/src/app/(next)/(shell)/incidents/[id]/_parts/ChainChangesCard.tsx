@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 这段时间的变更和作业：故障链时间轴内的变更（C5），加上后端给的结论（这段时间有没有变更、源头开始前不久有没有发布）。
+ * 这段时间的变更和作业：故障链时间轴内的变更（C5）与开始前不久有关的变更（写出早多久），加上后端给的结论（这段时间有没有变更、源头开始前不久有没有发布）。
  * 数据与故障链同一个接口、同一份缓存。
  */
 import { useState } from "react";
@@ -14,6 +14,8 @@ import { usePhraseText } from "@/ui/insight/usePhraseText";
 import { Btn, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { ChangeRow } from "@/ui/resources/ChangeRow";
+import { beforeStartText } from "@/lib/incident/round";
+import { windowText } from "@/ui/format/time";
 import { fill } from "@/ui/format/template";
 import { paths } from "@/ui/paths";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -26,15 +28,18 @@ export function ChainChangesCard({ id }: { id: string }) {
   const phrase = usePhraseText();
   const query = useQuery(incidentChainQuery(id));
   const [showOthers, setShowOthers] = useState(false);
-  // 入口事件路径上的组件：后端写了为什么有关，放在这一行下面
+  const round = query.data?.round != null;
+  // 早于开始的写出早多久；入口事件路径上的组件：后端写了为什么有关。都放在这一行下面
   const row = (ch: ChangeItem) => (
     <div key={ch.id}>
       <ChangeRow item={ch} now={now} showEntity />
+      {ch.beforeStartSeconds !== undefined && <p className="sm mut">{beforeStartText(ch.beforeStartSeconds, round, c, t.ui.incidents.duration)}</p>}
       {ch.related && <p className="sm mut">{fill(c.relatedBecause, { why: phrase(ch.related) })}</p>}
     </div>
   );
+  const aside = query.data ? fill(c.changesAside, { before: windowText(query.data.changesBeforeSeconds, t.ui.insight.span) }) : "";
   return (
-    <Card title={c.changesTitle} aside={<span>{c.changesAside}</span>} className="c12">
+    <Card title={c.changesTitle} aside={<span>{aside}</span>} className="c12">
       <QueryBlock query={query}>
         {(x) => (
           <div className="card-bd">

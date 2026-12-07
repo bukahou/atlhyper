@@ -37,9 +37,9 @@ func (e *Enricher) SetEventSource(reader EventHistoryReader) {
 	e.events = reader
 }
 
-// eventWindow 这一段开始前 15min → 异常结束后 5min（仍在异常中则到 now）；复发过的按这一段（最后一段）的开始算
+// eventWindow 开始前 15min → 异常结束后 5min（仍在异常中则到 now）；复发过的按这一轮的起点算
 func eventWindow(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline, now time.Time) (from, to time.Time) {
-	from = segmentStart(inc, timeline).Add(-eventWindowBefore)
+	from = roundStart(inc, timeline).Add(-eventWindowBefore)
 	if end, recovered := incident.ActiveWindow(timeline); recovered {
 		return from, end.Add(eventWindowAfter)
 	}
@@ -127,7 +127,7 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 	return b.String()
 }
 
-// collectConcurrent 同集群、这一段开始时间（复发过的是最后一段的开始）前后 15 分钟内的其他事件。
+// collectConcurrent 同集群、开始时间（复发过的是这一轮的起点）前后 15 分钟内的其他事件。
 // started_at 以 RFC3339 字符串比较：上下界与库中同为 UTC
 func (e *Enricher) collectConcurrent(ctx context.Context, inc *database.AIOpsIncident, start time.Time) []*database.AIOpsIncident {
 	start = start.UTC()

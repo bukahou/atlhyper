@@ -2,7 +2,7 @@
 
 /**
  * 故障链卡片：事件成员一环一行（服务 → Pod → 节点），共用时间轴；点一行，下面换成这一环的证据（默认是源头）。
- * 曲线、起点、比源头晚多久、取不到曲线的原因、证据与判断都由后端给。
+ * 曲线、起点、比源头晚多久、取不到曲线的原因、证据与判断都由后端给。复发过的事件时间轴是这一轮，图下写出这一轮的各段起止。
  */
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -13,6 +13,7 @@ import { ChainChart } from "@/ui/charts/ChainChart";
 import { fill } from "@/ui/format/template";
 import { EvidencePanel } from "@/ui/incidents/EvidencePanel";
 import { delayLabel } from "@/ui/incidents/format";
+import { roundAxisText } from "@/lib/incident/round";
 import { useChainLanes } from "@/ui/incidents/useChainLanes";
 import { Card } from "@/ui/primitives/layout";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -50,6 +51,7 @@ export function IncidentChainCard({ id }: { id: string }) {
           return (
             <>
               <ChainChart lanes={lanes(x)} times={x.timestamps} label={c.title} selected={index} onSelect={(k) => setPicked(x.lanes[k].entity.key)} />
+              {x.round && <p className="sm mut">{roundAxisText(x.round, c)}</p>}
               <div className="chain-ft">
                 <span className="legend">
                   <span><i className="crit" />{c.legend.onset}</span>

@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 )
 
@@ -52,6 +53,8 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 		Timeline: toAIOpsTimeline(timeline),
 	}
 	detail.IncidentEpisodes = ActivityOf(detail.Incident, timeline, time.Now())
+	detail.Segments = SegmentsOf(detail.Incident, timeline)
+	detail.RecurRule, detail.RecurWithinSeconds = detail.Incident.RecurRule(), model.IncidentRecurWithinSeconds
 	detail.Evidence = BuildEvidence(signals)
 	detail.Headline = BuildHeadline(detail.Evidence, len(detail.Entities))
 	detail.EvidenceStatus = BuildEvidenceStatus(detail.Evidence, detail.Timeline)

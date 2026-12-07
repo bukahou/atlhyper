@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -232,11 +233,11 @@ func (sm *StateMachine) transition(
 	)
 }
 
-// reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
+// reopensAfterRecovery 恢复观察中再出问题时要不要另开一起：按 aiops.RecurRuleOf 只看升级到过「事件中」的事件，与告警条件开的事件同一条规则
 // （model.SameIncidentAfterRecovery：恢复后稳定满 model.IncidentRecurWithinSeconds 才另开）；只到警告的照旧并在同一起，
 // 「反复」按这一起的复发次数数。恢复时刻不知道时不另开
 func reopensAfterRecovery(entry *aiops.StateMachineEntry, onset int64) bool {
-	if !entry.ReachedIncident || entry.RecoveryStartedAt == 0 {
+	if aiops.RecurRuleOf(database.IncidentSourceDetected, entry.ReachedIncident) != aiops.RecurRuleReopen || entry.RecoveryStartedAt == 0 {
 		return false
 	}
 	return !model.SameIncidentAfterRecovery(time.Unix(entry.RecoveryStartedAt, 0), time.Unix(onset, 0))

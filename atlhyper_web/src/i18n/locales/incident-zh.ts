@@ -12,7 +12,12 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   noRecurrence: "未复发",
   recurredTimes: "复发 {count} 次",
   episodesSum: "（{n} 段相加）",
-  segmentStartedAt: "这一段（第 {n} 段）{time} 开始",
+  segmentStartedAt: "最后一段（第 {n} 段）{time} 开始",
+  roundStartedAt: "这一轮（第 {from}–{to} 段）{time} 开始",
+  recurRule: {
+    reopen: "恢复后稳定满 {within}再出问题，会另开一起新事件；不到 {within}算这一起的复发",
+    same: "这起事件只到过警告：再出问题会一直记在这一起；升级到「事件中」之后才按 {within}另开",
+  },
   previousIncident: {
     text: "同一对象的上一起在这一起开始前 {gap}恢复（{start} 开始，{end} 恢复）；恢复后稳定够久又出问题，另开了这一起",
     gapUnknown: "同一对象的上一起 {start} 开始；恢复后稳定够久又出问题，另开了这一起",

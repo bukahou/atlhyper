@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 一起事件（/incidents/{id}）：主体与严重度、状态说明、顶上那句（按后端的主证据与影响数字拼）、影响数字、
+ * 一起事件（/incidents/{id}）：主体与严重度、状态说明（含再出问题算不算同一起）、顶上那句（按后端的主证据与影响数字拼）、影响数字、
  * 故障链（点一环看证据）、AtlHyper 的调查、关键证据、成员、归并关系、时间线。
  */
 import { useParams } from "next/navigation";
@@ -32,6 +32,7 @@ import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
 import { useReasonTexts } from "@/ui/incidents/reason-texts";
 import { neighborLines } from "@/lib/incident/neighbors";
+import { recurRuleText } from "@/lib/incident/round";
 import { useNow } from "@/ui/hooks/useNow";
 
 export default function IncidentDetailPage() {
@@ -82,7 +83,13 @@ export default function IncidentDetailPage() {
             <Tag tone={live ? "crit" : ""}>{s.state[x.state] ?? x.state}</Tag>
           </span>
         }
-        desc={[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
+        desc={
+          <>
+            {[typeLabel + (x.subjectNamespace ? ` · ${x.subjectNamespace}` : ""), ...verdictMetaParts(x, d, s.duration, now)].join(" · ")}
+            {/* 再出问题算不算同一起：规则与门槛由后端给 */}
+            <small className="mut2" style={{ display: "block" }}>{recurRuleText(x, d, t.ui.insight.span)}</small>
+          </>
+        }
       />
       <OwnerBar incidentId={id} owner={x.owner} ownerStatus={x.ownerStatus} planRecovery={x.planRecovery} active={live} waitingSeconds={x.waitingSeconds} />
       {x.source === "condition" && (

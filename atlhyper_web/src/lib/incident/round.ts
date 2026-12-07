@@ -1,0 +1,43 @@
+/**
+ * 故障链时间轴覆盖的这一轮、变更比开始早多久、再出问题算不算同一起，写成一句（纯函数）：段号、起止、秒数与规则都是后端给的，这里只填模板。
+ */
+import type { IncidentChain } from "@/api/aiops";
+import type { IncidentRecurRule } from "@/types/incident-view";
+import type { IncidentDetailTranslations } from "@/types/i18n-incident";
+import { clockText, rangeText, windowText } from "@/ui/format/time";
+import { durationLabel } from "@/ui/incidents/format";
+import { fillTemplate } from "./view-format";
+
+type RoundTexts = { roundAxis: string; roundAxisOne: string; roundSegment: string; roundSegmentOpen: string };
+type BeforeTexts = { beforeStart: string; beforeRoundStart: string };
+type DurationUnits = { s: string; m: string; h: string; d: string };
+
+/** 图下那一句：时间轴是这一轮（第几段到第几段）与各段的起止；没复发过为空串 */
+export function roundAxisText(round: IncidentChain["round"], texts: RoundTexts): string {
+  if (!round) return "";
+  const segments = round.segments
+    .map((s) =>
+      s.endedAt
+        ? fillTemplate(texts.roundSegment, { n: s.episode, range: rangeText(s.startedAt, s.endedAt) })
+        : fillTemplate(texts.roundSegmentOpen, { n: s.episode, start: clockText(Date.parse(s.startedAt), true) }),
+    )
+    .join(" · ");
+  return round.firstEpisode === round.lastEpisode
+    ? fillTemplate(texts.roundAxisOne, { n: round.lastEpisode, segments })
+    : fillTemplate(texts.roundAxis, { from: round.firstEpisode, to: round.lastEpisode, segments });
+}
+
+/** 一条变更比开始早多久：复发过的（链上有这一轮）说「这一轮开始前」；不早于开始（后端不给）为空串 */
+export function beforeStartText(seconds: number | undefined, round: boolean, texts: BeforeTexts, units: DurationUnits): string {
+  if (seconds === undefined) return "";
+  return fillTemplate(round ? texts.beforeRoundStart : texts.beforeStart, { d: durationLabel(seconds, units) });
+}
+
+/** 事件标题下那句说明：恢复后再出问题算不算同一起（按这起事件适用的那一种；门槛由后端给） */
+export function recurRuleText(
+  x: { recurRule: IncidentRecurRule; recurWithinSeconds: number },
+  texts: IncidentDetailTranslations,
+  span: { minutes: string; hours: string; days: string },
+): string {
+  return fillTemplate(texts.recurRule[x.recurRule] ?? texts.recurRule.reopen, { within: windowText(x.recurWithinSeconds, span) });
+}

@@ -379,8 +379,8 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	if err != nil {
 		return nil, nil, "", err
 	}
-	// 复发过的只看这一段：时间轴、各环起点、变更与作业都从这一段的开始算
-	detail, signals = chain.CurrentSegment(detail, signals)
+	// 复发过的只看这一轮：时间轴、各环起点、变更与作业都从这一轮的起点算
+	detail, signals = chain.CurrentRound(detail, signals)
 	// 链上各处（角色、时延、运行时与外部行、变更结论）用同一个源头
 	detail, disagree := chain.SourceDetail(detail, signals)
 	var snap *cluster.ClusterSnapshot
@@ -469,8 +469,8 @@ type changeLister interface {
 	ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error)
 }
 
-// withChainChanges 取事件开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）。
-// 入口事件（主体是入口，或 probeHosts 非空）路径上组件的变更也算有关
+// withChainChanges 取事件（复发过的是这一轮）开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）。
+// 入口事件（主体是入口，或 probeHosts 非空）路径上组件的变更也算有关（在 WithChanges 之前并进有关的对象，开始前不久的也列得出）
 func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, probeHosts []string) {
 	if q.changes == nil {
 		return
@@ -494,11 +494,15 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 	rootNS, _, _ := aiops.SplitEntityKey(detail.RootCause)
 	related := chain.RelatedKeys(c, detail.Subject, snap)
 	chain.AddSettingKeys(related, detail.ConditionID, detail.Detector)
-	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	var entryReasons map[string]model.Phrase
 	if q.entryPaths != nil {
-		path := q.entryPaths.ForIncident(ctx, detail.ClusterID, detail.Subject, probeHosts, snap)
-		chain.WithEntryPath(c, path.RelatedReasons())
+		entryReasons = q.entryPaths.ForIncident(ctx, detail.ClusterID, detail.Subject, probeHosts, snap).RelatedReasons()
+		for k := range entryReasons {
+			related[k] = true
+		}
 	}
+	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	chain.WithEntryPath(c, entryReasons)
 }
 
 // GetAIOpsIncidentStats 获取事件统计
