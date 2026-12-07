@@ -1,0 +1,61 @@
+// atlhyper_master_v2/aiops/incident/cogroup_view.go
+// 同一时刻一起出问题的一组：详情与列表里这一起属于哪一组、组里有哪些
+package incident
+
+import (
+	"context"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// coGroupOf 一组的样子；withMembers 时带上组里各起的摘要。读不到这一组时为 nil（只留日志）
+func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows []*database.AIOpsIncident, withMembers bool) *aiops.IncidentCoGroup {
+	if len(rows) == 0 {
+		return nil
+	}
+	g := &aiops.IncidentCoGroup{ID: groupID, Representative: incidentID == groupID, Size: len(rows),
+		WindowSeconds: model.CoGroupWindowSeconds, Members: []aiops.IncidentLinkRef{}}
+	if withMembers {
+		for _, row := range rows {
+			g.Members = append(g.Members, refOf(toAIOpsIncident(row)))
+		}
+	}
+	return g
+}
+
+// coGroupRows 一组里的各起；读不到时为空（只留日志）
+func (s *Store) coGroupRows(ctx context.Context, groupID string) []*database.AIOpsIncident {
+	rows, err := s.repo.ListCoGroup(ctx, groupID)
+	if err != nil {
+		log.Warn("读同时发生的一组失败", "group", groupID, "err", err)
+		return nil
+	}
+	return rows
+}
+
+// annotateCoGroups 列表里的每条事件带上它属于哪一组；grouped（折叠视图）时代表那一条再带上组里各起
+func (s *Store) annotateCoGroups(ctx context.Context, rows []*database.AIOpsIncident, incidents []*aiops.Incident, grouped bool) {
+	cache := map[string][]*database.AIOpsIncident{}
+	for i, row := range rows {
+		if row.CoGroupID == "" {
+			continue
+		}
+		members, ok := cache[row.CoGroupID]
+		if !ok {
+			members = s.coGroupRows(ctx, row.CoGroupID)
+			cache[row.CoGroupID] = members
+		}
+		incidents[i].CoGroup = s.coGroupOf(ctx, row.ID, row.CoGroupID, members, grouped && row.ID == row.CoGroupID)
+	}
+}
+
+// refOf 事件的摘要（关联的另一端）
+func refOf(view aiops.Incident) aiops.IncidentLinkRef {
+	return aiops.IncidentLinkRef{
+		IncidentID: view.ID, Subject: view.Subject, SubjectType: view.SubjectType,
+		SubjectNamespace: view.SubjectNamespace, SubjectName: view.SubjectName,
+		State: view.State, Severity: view.Severity,
+	}
+}

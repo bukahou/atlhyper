@@ -44,12 +44,17 @@ func (s *Service) OnIncidentTransition(t aiops.IncidentTransition) {
 func (s *Service) onRecovered(incidentID string) {
 	ctx, cancel := context.WithTimeout(s.ctx, draftTimeout)
 	defer cancel()
-	_, row, err := s.load(ctx, incidentID)
+	d, row, err := s.load(ctx, incidentID)
 	if err != nil {
 		log.Warn("读事件失败，没有补复盘记录", "incident", incidentID, "err", err)
 		return
 	}
 	if row.Status != model.PostmortemNone || s.drafter == nil || s.level == nil {
+		return
+	}
+	if g := d.CoGroup; g != nil && !g.Representative {
+		// 同一时刻一起出问题的一组只自动起草代表那一起（人仍可以在这一起起草）
+		log.Info("同一组只自动起草代表的复盘，这一起不起草", "incident", incidentID, "group", g.ID)
 		return
 	}
 	a, err := s.level.GetAutonomy(ctx)

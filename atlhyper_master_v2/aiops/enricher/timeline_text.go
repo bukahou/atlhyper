@@ -57,6 +57,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 				formatDuration(f.StableSeconds), formatDuration(int64(f.RecurWithinSeconds)), f.NextIncidentID)
 		}
 	case aiops.TimelineItemInvestigationSkipped:
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
+			return fmt.Sprintf("这一起与另外 %d 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起（%s）", max(it.Skip.GroupSize-1, 0), it.Skip.GroupIncidentID)
+		}
 		if it.Skip != nil && it.Skip.Scope == aiops.InvestigationScopeSubject {
 			return fmt.Sprintf("新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 %d 次（跨事件算）", it.Skip.Runs)
 		}

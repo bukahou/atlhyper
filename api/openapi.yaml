@@ -9241,7 +9241,7 @@ components:
     AIOpsIncident:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, peakRiskLevel, riskBasis]
       properties:
         id:
           type: string
@@ -9344,6 +9344,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        coGroup:
+          nullable: true
+          description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
           enum: [claimed, unclaimed, plan_recovered, self_recovered]
@@ -9466,7 +9471,7 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, coGroup, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
       properties:
         recurRule:
           type: string
@@ -9619,6 +9624,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AIOpsIncidentLinkRef'
+        coGroup:
+          nullable: true
+          description: 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root）
+          allOf:
+          - $ref: '#/components/schemas/AIOpsIncidentCoGroup'
         ownerStatus:
           type: string
           enum: [claimed, unclaimed, plan_recovered, self_recovered]
@@ -9990,6 +10000,28 @@ components:
           format: int64
           nullable: true
           description: 两起之间稳定了多久：前一起恢复 → 后一起开始（前一起没记下恢复时刻时为 null）
+    AIOpsIncidentCoGroup:
+      type: object
+      additionalProperties: false
+      required: [id, representative, size, windowSeconds, members]
+      properties:
+        id:
+          type: string
+          description: 组编号 = 代表那一起的事件号（一组只自动调查、自动起草复盘代表那一起）
+        representative:
+          type: boolean
+          description: 这一起是不是代表
+        size:
+          type: integer
+          description: 组里一共几起（含代表）
+        windowSeconds:
+          type: integer
+          description: 开立时间相隔多久之内算同时（同一个集群、同一条检测）
+        members:
+          type: array
+          description: 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组
+          items:
+            $ref: '#/components/schemas/AIOpsIncidentLinkRef'
     InvestigationSkip:
       type: object
       additionalProperties: false
@@ -9997,8 +10029,8 @@ components:
       properties:
         reason:
           type: string
-          enum: [interval, daily_cap]
-          description: interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次
+          enum: [interval, daily_cap, grouped]
+          description: interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）
         lastAt:
           type: string
           description: 上次自动调查的时刻（UTC 的 RFC 3339）
@@ -10015,6 +10047,12 @@ components:
           type: string
           enum: [subject]
           description: 次数按什么算：没有 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起没有自动调查时）
+        groupIncidentId:
+          type: string
+          description: reason = grouped：调查在哪一起（组的代表）
+        groupSize:
+          type: integer
+          description: reason = grouped：组里一共几起（读不到时不给）
     IncidentDetector:
       type: object
       additionalProperties: false
@@ -12016,8 +12054,11 @@ components:
     Postmortem:
       type: object
       additionalProperties: false
-      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt]
+      required: [incidentId, clusterId, status, required, ready, times, sections, actionItems, draftedBy, draftStale, drafting, draftError, confirmedBy, confirmedAt, updatedAt, groupedWith]
       properties:
+        groupedWith:
+          type: string
+          description: 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串
         draftStale:
           type: boolean
           description: 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿）

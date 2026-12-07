@@ -26,6 +26,7 @@ type mockIncidentRepo struct {
 	byEntity []*database.AIOpsIncident
 	listed   []*database.AIOpsIncident       // List 的返回
 	listOpts database.AIOpsIncidentQueryOpts // List 收到的条件
+	coGroup  []*database.AIOpsIncident       // ListCoGroup 的返回
 }
 
 func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIOpsIncident) error {
@@ -35,6 +36,13 @@ func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AI
 	return m.incident, nil
 }
 func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
+	return nil, nil
+}
+func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error { return nil }
+func (m *mockIncidentRepo) ListCoGroup(context.Context, string) ([]*database.AIOpsIncident, error) {
+	return m.coGroup, nil
+}
+func (m *mockIncidentRepo) ListForCoGroups(context.Context, time.Time) ([]*database.AIOpsIncident, error) {
 	return nil, nil
 }
 func (m *mockIncidentRepo) UpdateState(ctx context.Context, id, state string) error {

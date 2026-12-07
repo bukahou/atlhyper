@@ -126,6 +126,9 @@ type Postmortem struct {
 	ConfirmedBy string `json:"confirmedBy"`
 	ConfirmedAt string `json:"confirmedAt"`
 	UpdatedAt   string `json:"updatedAt"`
+	// GroupedWith 这一起与同一时刻一起出问题的几起归成了一组、它不是代表：复盘在代表那一起（事件号）；其余为空串。
+	// 只自动起草代表的，人仍可以在这一起起草
+	GroupedWith string `json:"groupedWith"`
 }
 
 // PostmortemUpdate 改正文与后续事项（不改状态）

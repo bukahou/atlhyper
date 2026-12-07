@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/baseline"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
@@ -53,6 +54,10 @@ type engine struct {
 	// 拓扑归并：各集群当前有效的关联与关联变化的订阅者
 	links           linkState
 	linkSubscribers []func(aiops.IncidentLink)
+
+	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
+	coGroups           *cogroup.Tracker
+	coGroupSubscribers []func(aiops.IncidentCoGroupMember)
 
 	// 异常结果缓存（供风险详情查询）
 	anomalyCache map[string][]*aiops.AnomalyResult // clusterID -> anomalies
@@ -209,6 +214,7 @@ func (e *engine) evaluateSubjects(
 // 顺序不能反：订阅者（AI 后台分析、通知）拿到变化后会回头读这条事件。
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
+	e.trackCoGroup(ctx, transition) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}
@@ -487,6 +493,8 @@ func (e *engine) Start(ctx context.Context) error {
 
 	// 5. 恢复拓扑归并的有效关联（订阅者据此重建抑制）
 	e.reloadLinks()
+	// 6. 恢复同一时刻一起出问题的组（订阅者据此把一组的通知合成一条）
+	e.reloadCoGroups()
 
 	e.wg.Add(1)
 	go e.flushLoop(e.bgCtx)

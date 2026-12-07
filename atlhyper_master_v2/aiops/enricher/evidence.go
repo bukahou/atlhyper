@@ -43,6 +43,8 @@ type incidentEvidence struct {
 	detector *detectorTargetView
 	// entryPath 入口事件从外面到入口经过的组件；不是入口事件或没接上为 nil
 	entryPath *entrypath.Path
+	// coGroup 同一时刻一起出问题的那一组（含这一起，按开立先后）；不在组里为 nil
+	coGroup []*database.AIOpsIncident
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -101,6 +103,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	}
 
 	ev.detector = e.readDetectorTarget(ctx, incident)
+	ev.coGroup = e.readCoGroup(ctx, incident)
 
 	if e.store != nil && incident.ClusterID != "" {
 		if snap, err := e.store.GetSnapshot(incident.ClusterID); err == nil {
@@ -174,6 +177,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
 	pc.EntryPath = ev.entryPath.DescribeForModel()
+	pc.CoGroup = describeCoGroup(ev.incident, ev.coGroup)
 	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
@@ -194,7 +198,7 @@ func (ev *incidentEvidence) localized() *incidentEvidence {
 	out := *ev
 	in := func(inc *database.AIOpsIncident) *database.AIOpsIncident {
 		c := *inc
-		c.StartedAt = c.StartedAt.In(loc)
+		c.StartedAt, c.CreatedAt = c.StartedAt.In(loc), c.CreatedAt.In(loc)
 		if c.ResolvedAt != nil {
 			r := c.ResolvedAt.In(loc)
 			c.ResolvedAt = &r
@@ -209,7 +213,7 @@ func (ev *incidentEvidence) localized() *incidentEvidence {
 		return dst
 	}
 	out.incident = in(ev.incident)
-	out.historical, out.concurrent = list(ev.historical), list(ev.concurrent)
+	out.historical, out.concurrent, out.coGroup = list(ev.historical), list(ev.concurrent), list(ev.coGroup)
 	out.timeline = make([]*database.AIOpsIncidentTimeline, len(ev.timeline))
 	for i, t := range ev.timeline {
 		c := *t

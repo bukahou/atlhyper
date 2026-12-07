@@ -20,7 +20,10 @@ import { shortDateTime } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
 import { delayLabel } from "@/ui/incidents/format";
 import { investigationFailureReason } from "@/ui/incidents/investigation-failure";
-import { Btn, Tag } from "@/ui/primitives/basic";
+import { Btn, Tag, UiLink } from "@/ui/primitives/basic";
+import type { IncidentCoGroup } from "@/types/incident-grouping";
+import { coGroupLines } from "@/lib/incident/cogroup";
+import { paths } from "@/ui/paths";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
 import { INVESTIGATION_ANCHOR } from "@/ui/incidents/EvidencePanel";
@@ -108,7 +111,19 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
   );
 }
 
-export function InvestigationCard({ id, subject }: { id: string; subject: string }) {
+/** 同一组里不是代表的这一起：没有自动调查，写明调查在代表那一起（可点）；其余为 null */
+function GroupedNote({ coGroup }: { coGroup: IncidentCoGroup | null }) {
+  const { t } = useI18n();
+  if (!coGroup || coGroup.representative) return null;
+  const lines = coGroupLines(coGroup, t.ui.incidents.coGroup, t.ui.insight.span);
+  return (
+    <span className="mut2">
+      {lines.head} <UiLink href={paths.incident(coGroup.id)}>{lines.representative?.name ?? coGroup.id}</UiLink>
+    </span>
+  );
+}
+
+export function InvestigationCard({ id, subject, coGroup }: { id: string; subject: string; coGroup: IncidentCoGroup | null }) {
   const { t } = useI18n();
   const s = t.ui.incidents.investigation;
   const can = useCan();
@@ -149,9 +164,13 @@ export function InvestigationCard({ id, subject }: { id: string; subject: string
                 return (
                   <div className="card-bd">
                     <div className="row wrap">
-                      <span className="mut2">
-                        {x.status === "failed" ? fill(s.failed, { reason: investigationFailureReason(x, s, (code) => aiCodeMessage(code, t.aiops.ai)) }) : s.none}
-                      </span>
+                      {x.status !== "failed" && coGroup && !coGroup.representative ? (
+                        <GroupedNote coGroup={coGroup} />
+                      ) : (
+                        <span className="mut2">
+                          {x.status === "failed" ? fill(s.failed, { reason: investigationFailureReason(x, s, (code) => aiCodeMessage(code, t.aiops.ai)) }) : s.none}
+                        </span>
+                      )}
                       <Btn small variant="primary" icon="spark" onClick={() => start.mutate(undefined, { onError: () => toast.error(s.startFailed) })} disabled={start.isPending}>
                         {x.status === "failed" ? s.retry : s.start}
                       </Btn>

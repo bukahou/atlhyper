@@ -12,6 +12,7 @@ import { useNow } from "@/ui/hooks/useNow";
 import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
+import { groupedSkipText } from "@/lib/incident/cogroup";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 
@@ -50,6 +51,8 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "followed_by" && x.followedBy
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
+                    : x.kind === "investigation_skipped" && x.skip?.reason === "grouped"
+                    ? groupedSkipText(x.skip, d)
                     : x.kind === "investigation_skipped" && x.skip
                     ? fill(d.timelineInvestigationSkipped[x.skip.scope === "subject" ? "daily_cap_subject" : x.skip.reason] ?? d.timelineKind.investigation_skipped, {
                         time: shortDateTime(x.skip.lastAt, now),
@@ -68,6 +71,12 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     <>
                       {" · "}
                       <UiLink href={paths.incident(x.followedBy.nextIncidentId)} className="mono">{d.nextIncident.view}</UiLink>
+                    </>
+                  )}
+                  {x.kind === "investigation_skipped" && x.skip?.reason === "grouped" && x.skip.groupIncidentId && (
+                    <>
+                      {" · "}
+                      <UiLink href={paths.incident(x.skip.groupIncidentId)} className="mono">{t.ui.incidents.coGroup.view}</UiLink>
                     </>
                   )}
                   {x.note && <span className="mut2"> · “{x.note}”</span>}

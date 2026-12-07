@@ -58,6 +58,14 @@ type Engine interface {
 	// Start 时会把库里恢复的有效关联逐条发一次，订阅者据此重建状态。约束同 SubscribeTransitions
 	SubscribeLinks(fn func(IncidentLink))
 
+	// SubscribeCoGroups 订阅「同一时刻一起出问题的一组」的组员变化（须在 Start 之前调用）：组成时每起各发一条，之后加入的各发一条。
+	// Start 时会把库里没关闭的组员逐条发一次。约束同 SubscribeTransitions
+	SubscribeCoGroups(fn func(IncidentCoGroupMember))
+
+	// CoGroupHold 这一起事件的自动调查等到什么时候再定：在组里不是代表的不用等（不自动调查）；代表等到窗口结束；
+	// 还说不准会不会归组的等到说得准。不是检测开的、或已出了窗口的不用等
+	CoGroupHold(incidentID string) CoGroupHold
+
 	// Start 启动引擎（加载 DB 状态 + 定时 flush + Recovery 检查）
 	Start(ctx context.Context) error
 

@@ -296,3 +296,34 @@ func TestPostmortem_DraftStaleAfterNewInvestigation(t *testing.T) {
 		t.Errorf("起草之后有了新结论：%+v", p.DraftedBy)
 	}
 }
+
+// 同一时刻一起出问题的一组：只自动起草代表的复盘；其余的不自动起草，复盘位置写复盘在代表那一起；人仍可以在这一起起草
+func TestPostmortem_CoGroupOnlyRepresentativeDrafts(t *testing.T) {
+	member := detail(aiops.StateRecovery, "critical")
+	member.CoGroup = &aiops.IncidentCoGroup{ID: "inc-rep", Size: 3}
+	dr := &fakeDrafter{}
+	s, _ := newService(t, member, dr, 1)
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s.wg.Wait()
+	p, err := s.Get(context.Background(), "inc-1")
+	if err != nil || dr.calls != 0 || p.Status != model.PostmortemNone || p.GroupedWith != "inc-rep" {
+		t.Fatalf("组员不自动起草、写明复盘在代表那一起：%+v %v calls=%d", p, err, dr.calls)
+	}
+	if _, err := s.Draft(context.Background(), "inc-1", toolbase.Actor{}); err != nil {
+		t.Fatalf("人点起草不受限：%v", err)
+	}
+	s.wg.Wait()
+	if dr.calls != 1 {
+		t.Errorf("人点的起草照常：%d", dr.calls)
+	}
+
+	rep := detail(aiops.StateRecovery, "critical")
+	rep.CoGroup = &aiops.IncidentCoGroup{ID: "inc-1", Representative: true, Size: 3}
+	dr2 := &fakeDrafter{}
+	s2, _ := newService(t, rep, dr2, 1)
+	s2.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s2.wg.Wait()
+	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.GroupedWith != "" {
+		t.Errorf("代表照常自动起草：calls=%d %+v", dr2.calls, p)
+	}
+}

@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
+import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
+import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
+import { coGroupLines, groupedSkipText, listFoldText } from "./cogroup";
+import type { IncidentCoGroup } from "@/types/incident-grouping";
+
+const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
+const member = (id: string, name: string) => ({ incidentId: id, subject: `_cluster/host/${name}`, subjectType: "host", subjectName: name, state: "incident", severity: "high" });
+const group = (representative: boolean): IncidentCoGroup => ({
+  id: "inc-a", representative, size: 16, windowSeconds: 120,
+  members: [member("inc-a", "a.example.com"), member("inc-b", "b.example.com")],
+});
+
+describe("coGroupLines", () => {
+  it("代表：这一组的调查在这里；组员：与另外 N−1 起同时发生、调查见代表（带代表的名字与编号）", () => {
+    const rep = coGroupLines(group(true), incidentsZh.coGroup, span);
+    expect(rep.head).toBe("这一组的调查在这里：同一时刻同一条检测在 16 起事件的对象上一起触发，只自动调查、自动起草复盘这一起");
+    expect(rep.aside).toBe("同一个集群、同一条检测、2 分钟之内开立的归成一组：只是同时发生，不一定是谁引起了谁");
+    expect(rep.representative).toBeNull();
+    const m = coGroupLines(group(false), incidentsZh.coGroup, span);
+    expect(m.head).toBe("这一起与另外 15 起同时发生，调查与复盘见代表那一起：");
+    expect(m.representative).toEqual({ id: "inc-a", name: "a.example.com" });
+    expect(coGroupLines(group(false), incidentsJa.coGroup, span).head).toContain("15 件");
+  });
+});
+
+describe("groupedSkipText", () => {
+  it("时间线里 grouped 那一条：另外几起、调查在代表那一起", () => {
+    expect(groupedSkipText({ groupSize: 16, groupIncidentId: "inc-a" }, zhIncidentDetail)).toBe("这一起与另外 15 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起");
+    expect(groupedSkipText({ groupIncidentId: "inc-a" }, zhIncidentDetail)).toBe("这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起");
+  });
+});
+
+describe("listFoldText", () => {
+  it("列表里代表那一行：另有 N−1 起同时发生；不是代表或没给组员时为空", () => {
+    expect(listFoldText(group(true), incidentsZh.coGroup)).toBe("另有 15 起同时发生");
+    expect(listFoldText(group(false), incidentsZh.coGroup)).toBe("");
+    expect(listFoldText(null, incidentsZh.coGroup)).toBe("");
+  });
+});

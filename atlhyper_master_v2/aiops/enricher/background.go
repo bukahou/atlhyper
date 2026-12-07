@@ -93,6 +93,15 @@ func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
 
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
+	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）；组里不是代表的不查
+	if wait, skip := bt.enricher.coGroupGate(evt); skip {
+		return
+	} else if wait > 0 {
+		log.Info("自动调查先等：同一时刻同一条检测开的事件可能归成一组", "incident", evt.IncidentID, "wait", wait.String())
+		time.AfterFunc(wait, func() { bt.Submit(evt) })
+		return
+	}
+
 	// 1. 去重：同一事件 5 分钟内不重复触发
 	bt.mu.Lock()
 	if last, ok := bt.seen[evt.IncidentID]; ok && time.Since(last) < 5*time.Minute {

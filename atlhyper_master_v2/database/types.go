@@ -500,6 +500,8 @@ type AIOpsIncident struct {
 	DetectorTarget string
 	// PreviousIncidentID 恢复后稳定够久又出问题时另开的这一起接在哪一起后面；没有为空串（后一起按这一列反查）
 	PreviousIncidentID string
+	// CoGroupID 同一时刻一起出问题的那一组（= 代表那一起的事件号，代表自己也记）；不在组里为空串
+	CoGroupID string
 }
 
 // 事件的来源
@@ -562,7 +564,8 @@ type AIOpsIncidentQueryOpts struct {
 	To        time.Time
 	Limit     int
 	Offset    int
-	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算）
+	// ExcludeLinked 不列出归到过源头下的受影响事件（拓扑归并的折叠视图；解除了的也算），
+	// 也不列出同一时刻一起出问题那一组里代表以外的几起（折叠到代表下面）
 	ExcludeLinked bool
 	// Phase active = state 为 warning / incident；resolved = recovery / stable；空 = 不限
 	Phase string

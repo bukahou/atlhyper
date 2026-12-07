@@ -562,8 +562,46 @@ type Incident struct {
 	// WaitingSeconds 进行中、没人认领时：第一条通知发出去多久了（查询层补）；有人认领、已恢复或还没发出过通知为 null
 	WaitingSeconds *int64 `json:"waitingSeconds"`
 
+	// CoGroup 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 nil。
+	// 只表示同时发生，不是因果上的源头（那是 Root）
+	CoGroup *IncidentCoGroup `json:"coGroup"`
+
 	// IncidentEpisodes 实际出问题的几段：最近一次（开始或复发）的时刻、各段相加的时长、几段（查询层按时间线补）
 	IncidentEpisodes
+}
+
+// IncidentCoGroup 同一时刻一起出问题的一组：同一个集群、同一条检测（同一项自带检测，或同一条告警条件）、
+// 开立时间彼此相隔不超过 model.CoGroupWindowSeconds、至少 model.CoGroupMinIncidents 起（规则在 aiops/cogroup）。
+// 一组只自动调查、自动起草复盘代表那一起，通知合成一条
+type IncidentCoGroup struct {
+	// ID 组编号 = 代表那一起的事件号（调查与复盘在它那里）
+	ID string `json:"id"`
+	// Representative 这一起是不是代表
+	Representative bool `json:"representative"`
+	// Size 组里一共几起（含代表）
+	Size int `json:"size"`
+	// WindowSeconds 开立时间相隔多久之内算同时（= model.CoGroupWindowSeconds）
+	WindowSeconds int `json:"windowSeconds"`
+	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
+	Members []IncidentLinkRef `json:"members"`
+}
+
+// IncidentCoGroupMember 一起事件归进了某一组（发给订阅者：通知模块据此把一组的通知合成一条）。
+// 启动时把库里没关闭的组员逐条再发一次
+type IncidentCoGroupMember struct {
+	ClusterID  string
+	IncidentID string
+	GroupID    string // 代表的事件号
+	Subject    string
+	// Rule 哪条检测：detector:<项> / condition:<编号>（cogroup.RuleOf）
+	Rule string
+}
+
+// CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表
+type CoGroupHold struct {
+	Until          time.Time
+	GroupID        string
+	Representative bool
 }
 
 // IncidentEpisodes 事件实际出问题的情况：开始与每次复发各起一段，进入恢复观察止一段
@@ -696,6 +734,8 @@ type IncidentNeighbor struct {
 const (
 	InvestigationSkipInterval = "interval"  // 距上次自动调查不到 AfterSeconds
 	InvestigationSkipDailyCap = "daily_cap" // 24 小时内已自动调查 PerDay 次
+	// InvestigationSkipGrouped 这一起与同一条检测同一时刻触发的另外几起归成了一组，只自动调查代表那一起（GroupIncidentID）
+	InvestigationSkipGrouped = "grouped"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -708,6 +748,9 @@ type InvestigationSkip struct {
 	PerDay       int `json:"perDay"`
 	// Scope 次数按什么算：空 = 这一起事件；subject = 同一个对象、同一条检测（跨事件算，新开的一起用）
 	Scope string `json:"scope,omitempty"`
+	// GroupIncidentID / GroupSize reason = grouped：调查在哪一起（组的代表）、组里一共几起
+	GroupIncidentID string `json:"groupIncidentId,omitempty"`
+	GroupSize       int    `json:"groupSize,omitempty"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

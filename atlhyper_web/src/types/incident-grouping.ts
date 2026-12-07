@@ -16,7 +16,7 @@ interface IncidentPathStep {
 }
 
 /** 关联的另一端事件的概要：列表里源头的 impacted 条目 */
-interface IncidentLinkSummary {
+export interface IncidentLinkSummary {
   incidentId: string;
   /** 主体键，如 shop/service/api */
   subject: string;
@@ -47,6 +47,24 @@ export interface IncidentListGrouping {
   linkedCount: number;
   /** 只在 grouped=true 且本条是源头时给出，否则为空数组 */
   impacted: IncidentLinkSummary[];
+  /** 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。旧版主控不给 */
+  coGroup?: IncidentCoGroup | null;
+}
+
+/**
+ * 同一时刻一起出问题的一组：同一个集群、同一条检测、开立时间相隔很短的几起（规则在后端）。
+ * 只是同时发生，不是因果上的源头（那是 root）；一组只自动调查、自动起草复盘代表那一起
+ */
+export interface IncidentCoGroup {
+  /** 组编号 = 代表那一起的事件号 */
+  id: string;
+  representative: boolean;
+  /** 组里一共几起（含代表） */
+  size: number;
+  /** 开立时间相隔多久之内算同时 */
+  windowSeconds: number;
+  /** 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给 */
+  members: IncidentLinkSummary[];
 }
 
 /** 详情新增的两项 */

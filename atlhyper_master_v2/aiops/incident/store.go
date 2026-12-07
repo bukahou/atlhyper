@@ -68,6 +68,9 @@ func (s *Store) GetIncident(ctx context.Context, incidentID string) *aiops.Incid
 	detail.Members = baseMembers(detail.Entities, sourceOf(inc.RootCause, entities, signals))
 	s.annotateDetailLinks(ctx, detail)
 	s.withNeighbors(ctx, detail, inc.PreviousIncidentID)
+	if inc.CoGroupID != "" {
+		detail.CoGroup = s.coGroupOf(ctx, inc.ID, inc.CoGroupID, s.coGroupRows(ctx, inc.CoGroupID), true)
+	}
 	return detail
 }
 
@@ -174,6 +177,7 @@ func (s *Store) GetIncidents(ctx context.Context, opts aiops.IncidentQueryOpts) 
 		result[i] = &v
 	}
 	s.annotateLinks(ctx, opts.ClusterID, result, opts.Grouped)
+	s.annotateCoGroups(ctx, incidents, result, opts.Grouped)
 	s.withActivity(ctx, result, time.Now())
 
 	return result, total, nil

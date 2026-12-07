@@ -4346,6 +4346,8 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
+            coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
              * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了）；没接处理流程时不给
              * @enum {string}
@@ -4505,6 +4507,8 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
+            coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
@@ -4696,12 +4700,24 @@ export interface components {
              */
             gapSeconds: number | null;
         };
+        AIOpsIncidentCoGroup: {
+            /** @description 组编号 = 代表那一起的事件号（一组只自动调查、自动起草复盘代表那一起） */
+            id: string;
+            /** @description 这一起是不是代表 */
+            representative: boolean;
+            /** @description 组里一共几起（含代表） */
+            size: number;
+            /** @description 开立时间相隔多久之内算同时（同一个集群、同一条检测） */
+            windowSeconds: number;
+            /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
+            members: components["schemas"]["AIOpsIncidentLinkRef"][];
+        };
         InvestigationSkip: {
             /**
-             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap";
+            reason: "interval" | "daily_cap" | "grouped";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -4715,6 +4731,10 @@ export interface components {
              * @enum {string}
              */
             scope?: "subject";
+            /** @description reason = grouped：调查在哪一起（组的代表） */
+            groupIncidentId?: string;
+            /** @description reason = grouped：组里一共几起（读不到时不给） */
+            groupSize?: number;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -5689,6 +5709,8 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
         };
         Postmortem: {
+            /** @description 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
+            groupedWith: string;
             /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
             incidentId: string;

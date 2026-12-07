@@ -38,6 +38,11 @@ func filledIncident() aiops.Incident {
 	for i := range inc.Impacted {
 		inc.Impacted[i].Severity = "medium"
 	}
+	if inc.CoGroup != nil {
+		for i := range inc.CoGroup.Members {
+			inc.CoGroup.Members[i].Severity = "high"
+		}
+	}
 	return inc
 }
 

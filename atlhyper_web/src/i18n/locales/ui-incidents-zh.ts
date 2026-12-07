@@ -337,4 +337,16 @@ export const incidentsZh = {
   },
   similar: { title: "以前出过类似的", aside: "同一对象 · 往前 {days} 天", summary: "这个对象出过 {count} 起，平均持续 {avg}。最近的：", none: "往前 {days} 天里这个对象没出过事件。", unavailable: "读不到这个对象以前的事件。" },
   duration: { s: "{n} 秒", m: "{n} 分钟", h: "{h} 小时 {m} 分钟", hOnly: "{h} 小时", d: "{d} 天 {h} 小时", dOnly: "{d} 天" },
+  coGroup: {
+    title: "同一时刻一起出问题",
+    head: "这一组的调查在这里：同一时刻同一条检测在 {n} 起事件的对象上一起触发，只自动调查、自动起草复盘这一起",
+    member: "这一起与另外 {others} 起同时发生，调查与复盘见代表那一起：",
+    aside: "同一个集群、同一条检测、{window}之内开立的归成一组：只是同时发生，不一定是谁引起了谁",
+    repTag: "代表",
+    fold: "另有 {others} 起同时发生",
+    expand: "展开",
+    collapse: "收起",
+    postmortem: "这一起与同一时刻一起出问题的几起归成一组，只自动起草代表那一起的复盘：",
+    view: "看代表那一起",
+  },
 };

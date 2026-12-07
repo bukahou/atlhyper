@@ -126,6 +126,8 @@ func (m *mockAIOpsEngine) SubscribeTransitions(func(aiops.IncidentTransition)) {
 func (m *mockAIOpsEngine) RecordExternalTransition(context.Context, aiops.IncidentTransition, *aiops.SubjectRisk) {
 }
 func (m *mockAIOpsEngine) SubscribeLinks(func(aiops.IncidentLink)) {}
+func (m *mockAIOpsEngine) SubscribeCoGroups(func(aiops.IncidentCoGroupMember)) {}
+func (m *mockAIOpsEngine) CoGroupHold(string) aiops.CoGroupHold { return aiops.CoGroupHold{} }
 func (m *mockAIOpsEngine) Start(ctx context.Context) error         { return nil }
 func (m *mockAIOpsEngine) Stop() error                             { return nil }
 
