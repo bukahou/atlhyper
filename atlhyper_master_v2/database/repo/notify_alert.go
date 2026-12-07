@@ -39,6 +39,11 @@ func (r *notifyAlertRepo) ListFiring(ctx context.Context) ([]*database.NotifyAle
 	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
 }
 
+func (r *notifyAlertRepo) ListHeldResolved(ctx context.Context) ([]*database.NotifyAlert, error) {
+	query, args := r.dialect.SelectHeldResolved()
+	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)
+}
+
 func (r *notifyAlertRepo) List(ctx context.Context, opts database.NotifyAlertQueryOpts) ([]*database.NotifyAlert, error) {
 	query, args := r.dialect.List(opts)
 	return queryNotifyRows(ctx, r.db, r.dialect.ScanRow, query, args...)

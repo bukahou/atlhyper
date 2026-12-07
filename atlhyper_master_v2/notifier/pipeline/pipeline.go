@@ -296,7 +296,7 @@ func (p *AlertPipeline) process(item submission) {
 		incoming = &built
 	}
 
-	p.apply(*incoming, now)
+	p.apply(*incoming, now, reoccurTimingOf(current))
 	if err != nil {
 		// 告警已经落下，待通知的标记还在：下一轮读到配置后再路由
 		log.Error("读取通知配置失败，稍后重试路由", "err", err)
@@ -319,6 +319,7 @@ func (p *AlertPipeline) tick() {
 	}
 	p.refreshHolds(current, now)
 	p.scheduleRepeats(current, now)
+	p.releaseHeldRecoveries(now)
 	p.routePending(current, now)
 	p.flushDueGroups(current, now)
 	p.sendDueBatches(current, now)

@@ -31,6 +31,16 @@ func (p *AlertPipeline) restoreFromStore() {
 		}
 		p.alerts[row.Fingerprint] = state
 	}
+	// 反复中的恢复通知还压着的：接着等，到点照常发（见 reoccur.go）
+	held, err := p.repos.Alerts.ListHeldResolved(ctx)
+	if err != nil {
+		log.Error("恢复压着的恢复通知失败", "err", err)
+	}
+	for _, row := range held {
+		state := stateFromRow(row)
+		state.lastAttemptAt = now
+		p.alerts[row.Fingerprint] = state
+	}
 
 	deliveries, err := p.repos.Deliveries.ListUnfinished(ctx)
 	if err != nil {

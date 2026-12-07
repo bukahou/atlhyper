@@ -34,6 +34,9 @@ const (
 	KindFlapping  Kind = "flapping"  // 警告级反复到阈值
 	KindResolved  Kind = "resolved"  // 恢复
 	KindRepeat    Kind = "repeat"    // 重复提醒
+	// KindReoccurring 恢复通知发出（或压着等稳定）后短时间内又触发，已是这一轮反复的第 N 次（N 在 DetailReoccurrences）：
+	// 不再一来一回成对地发，改发这一种，有最小间隔
+	KindReoccurring Kind = "reoccurring"
 )
 
 // Opens 这种变化是否代表「告警开始了」。
@@ -73,6 +76,8 @@ const (
 	DetailProblemSignal = "problemSignal"
 	DetailProblemReason = "problemReason"
 	DetailConditionName = "conditionName"
+	// DetailReoccurrences 这一轮反复里第几次又触发（管道写，KindReoccurring 的通知按它写「已第 N 次」）
+	DetailReoccurrences = "reoccurrences"
 )
 
 // 外部探测告警的两项

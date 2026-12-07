@@ -26,6 +26,9 @@ const policy: NotifyPolicy = {
   repeatIntervalSeconds: 14400,
   k8sEventAlertsEnabled: false,
   defaultReceiverIds: [],
+  reoccurWindowSeconds: 3600,
+  reoccurSettleSeconds: 1800,
+  reoccurNoticeIntervalSeconds: 1800,
 };
 const delivery = { id: 1, fingerprint: "incident:inc-123", status: "success" };
 const silence = { id: 1, clusterId: "prod", namespace: "shop", subject: "", state: "active" };

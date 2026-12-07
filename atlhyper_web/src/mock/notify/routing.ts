@@ -25,6 +25,9 @@ export const MOCK_NOTIFY_POLICY: NotifyPolicy = {
   repeatIntervalSeconds: 14400,
   k8sEventAlertsEnabled: false,
   defaultReceiverIds: [],
+  reoccurWindowSeconds: 3600,
+  reoccurSettleSeconds: 1800,
+  reoccurNoticeIntervalSeconds: 1800,
 };
 
 export const MOCK_NOTIFY_RECEIVERS: NotifyReceiver[] = [

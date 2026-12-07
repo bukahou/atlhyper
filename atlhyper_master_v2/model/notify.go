@@ -15,6 +15,10 @@ type NotifyPolicy struct {
 	RepeatIntervalSeconds int     `json:"repeatIntervalSeconds"` // 重复提醒间隔
 	K8sEventAlertsEnabled bool    `json:"k8sEventAlertsEnabled"` // 旧的逐条 K8s 事件告警
 	DefaultReceiverIDs    []int64 `json:"defaultReceiverIds"`    // 没有规则命中时发给谁；空 = 全部已启用的接收人
+	// 反复的合并：恢复通知发出后多久内又触发算反复（0 = 不合并）、反复中的恢复要稳定多久才发、「反复出现」至多多久一条
+	ReoccurWindowSeconds         int `json:"reoccurWindowSeconds"`
+	ReoccurSettleSeconds         int `json:"reoccurSettleSeconds"`
+	ReoccurNoticeIntervalSeconds int `json:"reoccurNoticeIntervalSeconds"`
 }
 
 // NotifyAlert 一条告警

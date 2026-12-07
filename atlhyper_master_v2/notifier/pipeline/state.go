@@ -22,6 +22,11 @@ type alertState struct {
 	notifyCount          int
 	suppressedBy         string
 	silencedBy           int64
+	// 反复的合并（见 reoccur.go）：这一轮反复的次数、最近一次发「反复出现」的时刻、恢复通知压到何时、这次结束后不再有通知的时刻
+	reoccurrences     int
+	reoccurNotifiedAt time.Time
+	resolveHeldUntil  time.Time
+	settledAt         time.Time
 
 	// 只在内存里
 	lastAttemptAt time.Time  // 最近一次为它做通知决定的时刻；重复提醒从这里起算
@@ -45,6 +50,8 @@ func (s *alertState) row() *database.NotifyAlert {
 		StartsAt: s.alert.StartsAt, EndsAt: s.alert.EndsAt, UpdatedAt: s.alert.UpdatedAt,
 		LastNotifiedKind: string(s.lastNotifiedKind), LastNotifiedSeverity: string(s.lastNotifiedSeverity),
 		NotifyCount: s.notifyCount, SuppressedBy: s.suppressedBy, SilencedBy: s.silencedBy,
+		Reoccurrences: s.reoccurrences, ReoccurNotifiedAt: optionalTime(s.reoccurNotifiedAt),
+		ResolveHeldUntil: optionalTime(s.resolveHeldUntil), SettledAt: optionalTime(s.settledAt),
 	}
 	if !s.lastNotifiedAt.IsZero() {
 		notifiedAt := s.lastNotifiedAt
@@ -76,7 +83,25 @@ func stateFromRow(row *database.NotifyAlert) *alertState {
 	if row.LastNotifiedAt != nil {
 		state.lastNotifiedAt = *row.LastNotifiedAt
 	}
+	state.reoccurrences = row.Reoccurrences
+	state.reoccurNotifiedAt = timeOrZero(row.ReoccurNotifiedAt)
+	state.resolveHeldUntil = timeOrZero(row.ResolveHeldUntil)
+	state.settledAt = timeOrZero(row.SettledAt)
 	return state
+}
+
+func optionalTime(at time.Time) *time.Time {
+	if at.IsZero() {
+		return nil
+	}
+	return &at
+}
+
+func timeOrZero(at *time.Time) time.Time {
+	if at == nil {
+		return time.Time{}
+	}
+	return *at
 }
 
 // groupKey 分组的键：同一条规则（0 = 默认策略）+ 同一个集群

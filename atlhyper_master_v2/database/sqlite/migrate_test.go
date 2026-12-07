@@ -1029,3 +1029,32 @@ func TestMigrate_AIReportIncidentShape_ExistingV51Database(t *testing.T) {
 		t.Errorf("新列应可写：%v", err)
 	}
 }
+
+// 第 53 版：已有的策略行取反复合并的出厂值，已有的告警次数为 0、三个时刻为空
+func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 52); err != nil {
+		t.Fatalf("迁到第 52 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO notify_policy (id, updated_at) VALUES (1, '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO alerts (fingerprint, source, cluster_id, severity, status, kind, title, starts_at, updated_at)
+		VALUES ('incident:x', 'incident', 'c1', 'high', 'resolved', 'resolved', 't', '2026-12-01T00:00:00Z', '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT reoccur_window_seconds || '|' || reoccur_settle_seconds || '|' || reoccur_notice_interval_seconds FROM notify_policy WHERE id = 1`); got != "3600|1800|1800" {
+		t.Errorf("已有的策略取出厂值：%q", got)
+	}
+	if got := scalar(t, db, `SELECT reoccurrences || '|' || COALESCE(reoccur_notified_at, '') || COALESCE(resolve_held_until, '') || COALESCE(settled_at, '') FROM alerts WHERE fingerprint = 'incident:x'`); got != "0|" {
+		t.Errorf("已有的告警：%q", got)
+	}
+}

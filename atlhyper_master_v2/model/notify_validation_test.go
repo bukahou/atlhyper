@@ -16,6 +16,7 @@ func validPolicyRequest() *UpdateNotifyPolicyRequest {
 		IncidentAlertsEnabled: boolPtr(true), MinSeverity: strPtr("low"), NotifyResolved: boolPtr(true),
 		WarningFlapThreshold: intPtr(3), GroupWaitSeconds: intPtr(30), GroupIntervalSeconds: intPtr(300),
 		RepeatIntervalSeconds: intPtr(14400), K8sEventAlertsEnabled: boolPtr(false), DefaultReceiverIDs: &[]int64{},
+		ReoccurWindowSeconds: intPtr(3600), ReoccurSettleSeconds: intPtr(1800), ReoccurNoticeIntervalSeconds: intPtr(1800),
 	}
 }
 
@@ -41,6 +42,12 @@ func TestValidateNotifyPolicy(t *testing.T) {
 		{"重复间隔超上限", func(r *UpdateNotifyPolicyRequest) { r.RepeatIntervalSeconds = intPtr(604801) }, false},
 		{"缺字段：开关没传不能当成关", func(r *UpdateNotifyPolicyRequest) { r.IncidentAlertsEnabled = nil }, false},
 		{"缺字段：默认接收人", func(r *UpdateNotifyPolicyRequest) { r.DefaultReceiverIDs = nil }, false},
+		{"反复：0 = 不合并", func(r *UpdateNotifyPolicyRequest) {
+			r.ReoccurWindowSeconds, r.ReoccurSettleSeconds, r.ReoccurNoticeIntervalSeconds = intPtr(0), intPtr(0), intPtr(0)
+		}, true},
+		{"反复：多久内超上限", func(r *UpdateNotifyPolicyRequest) { r.ReoccurWindowSeconds = intPtr(86401) }, false},
+		{"反复：稳定多久为负", func(r *UpdateNotifyPolicyRequest) { r.ReoccurSettleSeconds = intPtr(-1) }, false},
+		{"缺字段：反复的最小间隔", func(r *UpdateNotifyPolicyRequest) { r.ReoccurNoticeIntervalSeconds = nil }, false},
 		{"默认接收人有重复", func(r *UpdateNotifyPolicyRequest) { r.DefaultReceiverIDs = &[]int64{1, 1} }, false},
 		{"默认接收人 id 非正", func(r *UpdateNotifyPolicyRequest) { r.DefaultReceiverIDs = &[]int64{0} }, false},
 	}

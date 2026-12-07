@@ -4089,10 +4089,10 @@ export interface components {
             receiverName: string;
             receiverType: string;
             /**
-             * @description 对应的变化；repeat = 重复提醒；其余是事件处理过程中的说明
+             * @description 对应的变化；repeat = 重复提醒；reoccurring = 恢复后不久又触发（这一轮反复的第 2 次起，至多每隔一段发一条）；其余是事件处理过程中的说明
              * @enum {string}
              */
-            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
+            kind: "firing" | "escalated" | "recurred" | "flapping" | "resolved" | "repeat" | "reoccurring" | "owner_claimed" | "owner_handed_off" | "owner_released" | "plan_auto_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed";
             /** @enum {string} */
             status: "pending" | "success" | "failed" | "abandoned" | "no-receiver";
             attempts: number;
@@ -5046,6 +5046,12 @@ export interface components {
             repeatIntervalSeconds: number;
             k8sEventAlertsEnabled: boolean;
             defaultReceiverIds: number[];
+            /** @description 同一个告警恢复通知发出后这么久内又触发算反复（第 2 次起合并成「反复出现，已第 N 次」）；0 = 不合并 */
+            reoccurWindowSeconds: number;
+            /** @description 反复中的恢复通知要稳定这么久才发；0 = 不压 */
+            reoccurSettleSeconds: number;
+            /** @description 「反复出现，已第 N 次」至多这么久一条（严重度升高、成员变多不受限） */
+            reoccurNoticeIntervalSeconds: number;
         };
         NotifyReceiverRef: {
             id: number;
@@ -5147,6 +5153,9 @@ export interface components {
             repeatIntervalSeconds: number | null;
             k8sEventAlertsEnabled: boolean | null;
             defaultReceiverIds: number[] | null;
+            reoccurWindowSeconds: number | null;
+            reoccurSettleSeconds: number | null;
+            reoccurNoticeIntervalSeconds: number | null;
         };
         NotifyUpdateNotifySMTPRequest: {
             host: string;

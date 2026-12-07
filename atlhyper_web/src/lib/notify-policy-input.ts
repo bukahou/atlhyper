@@ -17,6 +17,9 @@ export const NOTIFY_POLICY_RANGES = {
   groupWaitSeconds: { min: 0, max: 600 },
   groupIntervalSeconds: { min: 30, max: 86_400 },
   repeatIntervalSeconds: { min: 300, max: 604_800 },
+  reoccurWindowSeconds: { min: 0, max: 86_400 },
+  reoccurSettleSeconds: { min: 0, max: 86_400 },
+  reoccurNoticeIntervalSeconds: { min: 0, max: 86_400 },
 } as const satisfies Record<string, IntegerRange>;
 
 export type NotifyPolicyNumberField = keyof typeof NOTIFY_POLICY_RANGES;
@@ -56,6 +59,9 @@ export function policyNumberDraft(policy: NotifyPolicy): NotifyPolicyNumberDraft
     groupWaitSeconds: String(policy.groupWaitSeconds),
     groupIntervalSeconds: String(policy.groupIntervalSeconds),
     repeatIntervalSeconds: String(policy.repeatIntervalSeconds),
+    reoccurWindowSeconds: String(policy.reoccurWindowSeconds),
+    reoccurSettleSeconds: String(policy.reoccurSettleSeconds),
+    reoccurNoticeIntervalSeconds: String(policy.reoccurNoticeIntervalSeconds),
   };
 }
 
