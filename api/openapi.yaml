@@ -9466,8 +9466,15 @@ components:
     AIOpsIncidentDetail:
       type: object
       additionalProperties: false
-      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next]
+      required: [id, clusterId, state, severity, subject, subjectType, subjectNamespace, subjectName, rootCause, peakRisk, startedAt, escalatedAt, resolvedAt, closeReason, durationS, recurrence, lastActiveAt, activeSeconds, episodes, roundStartedAt, roundFirstEpisode, summary, createdAt, source, conditionId, conditionName, detector, postmortemStatus, rootIncidentId, root, linkedCount, impacted, owner, planRecovery, waitingSeconds, entities, timeline, headline, evidenceStatus, subjectPresent, impact, evidence, members, timelineView, peakRiskLevel, riskBasis, verdict, similar, conditionTarget, previous, next, recurRule, recurWithinSeconds]
       properties:
+        recurRule:
+          type: string
+          enum: [reopen, same]
+          description: 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
+        recurWithinSeconds:
+          type: integer
+          description: 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起
         previous:
           nullable: true
           description: 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null

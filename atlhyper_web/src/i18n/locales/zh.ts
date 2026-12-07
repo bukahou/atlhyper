@@ -366,12 +366,6 @@ export const zh: Translations = {
       recovery: "恢复观察",
       stable: "已关闭",
     },
-    stateDesc: {
-      warning: "检测到异常，风险正在积累；尚未升级为事件",
-      incident: "风险持续超过阈值，已升级为事件",
-      recovery: "风险已回落，进入观察期；观察期内再次异常记为复发，期满未复发则关闭",
-      stable: "观察期满未复发，或主体失联，事件已关闭",
-    },
     severityLevel: {
       low: "低",
       medium: "中",

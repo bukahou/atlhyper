@@ -377,12 +377,6 @@ interface AIOpsTranslations {
     recovery: string;
     stable: string;
   };
-  stateDesc: {
-    warning: string;
-    incident: string;
-    recovery: string;
-    stable: string;
-  };
 
   // 严重度
   severityLevel: {

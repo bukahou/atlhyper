@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
-import { beforeStartText, roundAxisText } from "./round";
+import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
+import { jaIncidentDetail } from "@/i18n/locales/incident-ja";
+import { insightZh } from "@/i18n/locales/ui-insight-zh";
+import { insightJa } from "@/i18n/locales/ui-insight-ja";
+import { beforeStartText, recurRuleText, roundAxisText } from "./round";
 
 const at = (h: number, m: number) => new Date(2026, 11, 7, h, m).toISOString();
 
@@ -35,5 +39,22 @@ describe("beforeStartText", () => {
     expect(beforeStartText(300, false, incidentsZh.chain, incidentsZh.duration)).toBe("开始前 5 分钟");
     expect(beforeStartText(720, true, incidentsJa.chain, incidentsJa.duration)).toBe("この一連の開始 12 分前");
     expect(beforeStartText(undefined, true, incidentsZh.chain, incidentsZh.duration)).toBe("");
+  });
+});
+
+describe("recurRuleText", () => {
+  it("会另开的与一直并着的各一句；时长由后端给的门槛格式化", () => {
+    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 3600 }, zhIncidentDetail, insightZh.span)).toBe(
+      "恢复后稳定满 1 小时再出问题，会另开一起新事件；不到 1 小时算这一起的复发",
+    );
+    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600 }, zhIncidentDetail, insightZh.span)).toBe(
+      "这起事件只到过警告：再出问题会一直记在这一起；升级到「事件中」之后才按 1 小时另开",
+    );
+    expect(recurRuleText({ recurRule: "reopen", recurWithinSeconds: 1800 }, zhIncidentDetail, insightZh.span)).toBe(
+      "恢复后稳定满 30 分钟再出问题，会另开一起新事件；不到 30 分钟算这一起的复发",
+    );
+    expect(recurRuleText({ recurRule: "same", recurWithinSeconds: 3600 }, jaIncidentDetail, insightJa.span)).toBe(
+      "このインシデントは警告止まりです。再び問題が起きてもこのインシデントに記録し続けます。「インシデント中」に上がってからは 1 時間で区切って別のインシデントにします",
+    );
   });
 });

@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
+	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -119,7 +120,8 @@ func (st *condState) tick(now, since time.Time, has, breached bool, hold time.Du
 			return advRecover, false
 		}
 	case phaseRecovering:
-		if held && !model.SameIncidentAfterRecovery(st.recoveredSince(), st.breachSince) {
+		// 条件与自带检测的事件开立即升级：按 aiops.RecurRuleOf 一律是「稳定够久另开」
+		if held && aiops.RecurRuleOf(st.source(), true) == aiops.RecurRuleReopen && !model.SameIncidentAfterRecovery(st.recoveredSince(), st.breachSince) {
 			return advReopen, false
 		}
 		if held {
@@ -157,6 +159,14 @@ func (st *condState) exitRule(c *model.AlertCondition, v verdict) exitRule {
 func (st *condState) fire() {
 	st.phase, st.occurrences = phaseFiring, []time.Time{st.breachSince}
 	st.recurrence, st.recovering, st.recoveredAt = 0, time.Time{}, time.Time{}
+}
+
+// source 这条进度开的事件的来源：自带检测，或用户定的告警条件
+func (st *condState) source() string {
+	if st.detector != nil {
+		return database.IncidentSourceDetector
+	}
+	return database.IncidentSourceCondition
 }
 
 // recoveredSince 判同一起还是另开一起用的恢复时刻：真正的恢复时刻，不知道时用观察期的起点

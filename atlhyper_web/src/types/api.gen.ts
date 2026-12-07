@@ -4416,6 +4416,13 @@ export interface components {
             suffix?: "no_available_replicas" | "unavailable_percent";
         };
         AIOpsIncidentDetail: {
+            /**
+             * @description 这起事件恢复后再出问题算不算同一起（与推进事件时同一条规则）：reopen = 恢复后稳定满 recurWithinSeconds 再出问题另开一起，不到算这一起的复发（告警条件与自带检测开的、风险状态机开的升级到过「事件中」的）；same = 再出问题一直记在这一起（风险状态机开的、只到过警告的）
+             * @enum {string}
+             */
+            recurRule: "reopen" | "same";
+            /** @description 另开一起的门槛：恢复后稳定满这么久（秒）再出问题算新的一起 */
+            recurWithinSeconds: number;
             /** @description 这一起接在哪一起后面：同一对象那一起恢复后稳定满 IncidentRecurWithinSeconds 又出问题，另开了这一起；没有为 null */
             previous: components["schemas"]["IncidentNeighbor"] | null;
             /** @description 这一起后面另开了哪一起（恢复后稳定够久又出问题）；没有为 null */

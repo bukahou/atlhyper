@@ -759,6 +759,10 @@ type IncidentDetail struct {
 	Next     *IncidentNeighbor `json:"next"`
 	// Segments 各段的起止（从早到晚；故障链按这一轮画、写出各段，不出详情接口）
 	Segments []IncidentSegment `json:"-"`
+	// RecurRule 这起事件恢复后再出问题算不算同一起（RecurRuleReopen / RecurRuleSame，Incident.RecurRule）；
+	// RecurWithinSeconds 另开的门槛（model.IncidentRecurWithinSeconds），页面据此写说明
+	RecurRule          string `json:"recurRule"`
+	RecurWithinSeconds int    `json:"recurWithinSeconds"`
 }
 
 // 证据的情况（IncidentDetail.EvidenceStatus）

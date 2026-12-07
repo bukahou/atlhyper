@@ -366,12 +366,6 @@ export const ja: Translations = {
       recovery: "復旧観察",
       stable: "クローズ",
     },
-    stateDesc: {
-      warning: "異常を検出、リスクが蓄積中。まだインシデントに昇格していません",
-      incident: "リスクが閾値を超え続け、インシデントに昇格しました",
-      recovery: "リスクが低下し観察期間中。期間内の再異常は再発として記録され、再発なく満了するとクローズします",
-      stable: "観察期間が再発なく満了したか、対象が消失したため、インシデントはクローズされました",
-    },
     severityLevel: {
       low: "低",
       medium: "中",
