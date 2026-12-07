@@ -1,11 +1,13 @@
 package query
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"AtlHyper/atlhyper_agent_v2/repository"
+	"AtlHyper/model_v3/log"
 )
 
 // 起止时间写错时报错：不能变成「不加时间条件」的全表扫描
@@ -43,14 +45,15 @@ func TestBuildWhere_Namespace(t *testing.T) {
 	}
 }
 
-// 选「错误」：ERROR、SEVERE、FATAL 都算（与计数同一张表），参数化
+// 选「错误」：ERROR、SEVERE、FATAL、CRITICAL 都算（与计数同一张表），参数化
 func TestBuildWhere_LevelExpandsToClass(t *testing.T) {
 	r := &logRepository{}
 	where, args, err := r.buildWhere(300, repository.LogQueryOptions{Level: "ERROR"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, "SeverityText IN (?, ?, ?)") || args[len(args)-3] != "ERROR" || args[len(args)-2] != "SEVERE" || args[len(args)-1] != "FATAL" {
+	if !strings.Contains(where, "SeverityText IN (?, ?, ?, ?)") || len(args) < 4 ||
+		!slices.Equal(args[len(args)-4:], []any{"ERROR", "SEVERE", "FATAL", "CRITICAL"}) {
 		t.Errorf("where=%q args=%v", where, args)
 	}
 }
@@ -80,7 +83,7 @@ func TestBuildWhere_LevelOtherExcludesClasses(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(where, "SeverityText NOT IN (") || len(args) != 6 {
+	if !strings.Contains(where, "SeverityText NOT IN (") || len(args) != len(log.ClassifiedSeverities()) {
 		t.Errorf("where=%q args=%v", where, args)
 	}
 }

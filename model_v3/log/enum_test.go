@@ -5,14 +5,14 @@ import "testing"
 // TestExpectedSeverityTexts_CoversAgentSQL 保证预期集合覆盖 Agent 聚合 SQL 里
 // 实际参与计数的全部字符串 (repository/ch/query/log.go GetSummary):
 //
-//	countIf(SeverityText IN ('ERROR', 'SEVERE', 'FATAL'))
-//	countIf(SeverityText IN ('WARN', 'WARNING'))
+//	countIf(SeverityText IN (级别类别表里 error 的全部))
+//	countIf(SeverityText IN (级别类别表里 warn 的全部))
 //	countIf(SeverityText = 'INFO')
 //	countIf(SeverityText = 'DEBUG')
 //
 // 两边不同步时自检会对正常数据误报, 或对漂移漏报。
 func TestExpectedSeverityTexts_CoversAgentSQL(t *testing.T) {
-	usedBySQL := []string{"ERROR", "SEVERE", "FATAL", "WARN", "WARNING", "INFO", "DEBUG"}
+	usedBySQL := append(ClassifiedSeverities(), "DEBUG")
 	set := make(map[string]struct{}, len(ExpectedSeverityTexts))
 	for _, s := range ExpectedSeverityTexts {
 		set[s] = struct{}{}

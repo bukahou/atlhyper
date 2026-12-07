@@ -136,7 +136,7 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		args = append(args, opts.Namespace)
 	}
 	if opts.Level != "" {
-		// 级别按类别展开（选「错误」= ERROR、SEVERE 与 FATAL），与各处的错误计数同一张表
+		// 级别按类别展开（选「错误」= ERROR、SEVERE、FATAL 与 CRITICAL），与各处的错误计数同一张表
 		// 「其他」= 不属于三类的（含没写级别的空串），与计数的归类同一张表
 		op, sevs := "IN", log.SeveritiesOf(opts.Level)
 		if strings.EqualFold(opts.Level, log.LevelOther) {

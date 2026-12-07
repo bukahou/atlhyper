@@ -134,12 +134,12 @@ func TestAttachLogErrors_Negative(t *testing.T) {
 	}
 }
 
-// 链路证据取的「错误级日志」与日志概要、筛选里的「错误」同一份判定（ERROR、SEVERE、FATAL）
+// 链路证据取的「错误级日志」与日志概要、筛选里的「错误」同一份判定（ERROR、SEVERE、FATAL、CRITICAL）
 func TestTraceErrorLogsQuery_UsesLogErrorClass(t *testing.T) {
 	if !strings.Contains(traceErrorLogsQuery, "TraceId = ? AND "+logErrorCondition) {
 		t.Errorf("证据日志的级别条件应为 %s:\n%s", logErrorCondition, traceErrorLogsQuery)
 	}
-	for _, sev := range []string{"'ERROR'", "'SEVERE'", "'FATAL'"} {
+	for _, sev := range []string{"'ERROR'", "'SEVERE'", "'FATAL'", "'CRITICAL'"} {
 		if !strings.Contains(traceErrorLogsQuery, sev) {
 			t.Errorf("证据日志缺少级别 %s:\n%s", sev, traceErrorLogsQuery)
 		}

@@ -2,6 +2,7 @@ package chain
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -195,6 +196,23 @@ func TestDependencySections(t *testing.T) {
 	s := LogsSection(logs, nil, true)
 	if len(s.Items) != 2 || s.Items[0].Text.Params["body"] != "dial tcp: i/o timeout" || s.Items[0].Tone != model.ToneCrit || s.Items[0].Sub.Params["level"] != "ERROR" {
 		t.Errorf("日志：%+v", s.Items)
+	}
+}
+
+// 日志的配色与 Agent 的错误计数、筛选同一张级别类别表（model_v3/log）：错误类的每个级别都标红、警告类的都标黄，大小写不论
+func TestLogsSection_ToneFollowsLevelClasses(t *testing.T) {
+	for level, want := range map[string]model.Tone{logmodel.LevelError: model.ToneCrit, logmodel.LevelWarn: model.ToneWarn, logmodel.LevelInfo: model.ToneOK} {
+		for _, sev := range logmodel.SeveritiesOf(level) {
+			for _, written := range []string{sev, strings.ToLower(sev)} {
+				s := LogsSection([]logmodel.Entry{{Severity: written, Body: "x"}}, nil, true)
+				if len(s.Items) != 1 || s.Items[0].Tone != want {
+					t.Errorf("%s：%+v，应为 %v", written, s.Items, want)
+				}
+			}
+		}
+	}
+	if s := LogsSection([]logmodel.Entry{{Severity: "DEBUG", Body: "x"}}, nil, true); s.Items[0].Tone != model.ToneOK {
+		t.Errorf("其余级别不标色：%+v", s.Items)
 	}
 }
 
