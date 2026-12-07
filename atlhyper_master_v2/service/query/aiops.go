@@ -413,7 +413,7 @@ func (q *AIOpsQuery) incidentChain(ctx context.Context, incidentID string, now t
 	chain.WithExternal(ctx, c, detail, signals, probeSeries, now) // 没有探测来源时只排出这一行（与取证据时的链一致）
 	chain.WithRuntime(ctx, c, detail, signals, q.runtime, now)
 	chain.MarkEmpty(c, detail)
-	q.withChainChanges(ctx, c, detail, signals, snap)
+	q.withChainChanges(ctx, c, detail, signals, snap, hosts)
 	return c, snap, detail.ClusterID, nil
 }
 
@@ -469,8 +469,9 @@ type changeLister interface {
 	ListChanges(ctx context.Context, in model.ChangeListQuery) (*model.ChangeListResponse, error)
 }
 
-// withChainChanges 取事件开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）
-func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot) {
+// withChainChanges 取事件开始前 24 小时到时间轴终点的变更，交给故障链（读不到时这一块为空，不影响链本身；不带操作人）。
+// 入口事件（主体是入口，或 probeHosts 非空）路径上组件的变更也算有关
+func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChain, detail *aiops.IncidentDetail, signals []aiops.MemberSignal, snap *cluster.ClusterSnapshot, probeHosts []string) {
 	if q.changes == nil {
 		return
 	}
@@ -494,6 +495,10 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 	related := chain.RelatedKeys(c, detail.Subject, snap)
 	chain.AddSettingKeys(related, detail.ConditionID, detail.Detector)
 	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	if q.entryPaths != nil {
+		path := q.entryPaths.ForIncident(ctx, detail.ClusterID, detail.Subject, probeHosts, snap)
+		chain.WithEntryPath(c, path.RelatedReasons())
+	}
 }
 
 // GetAIOpsIncidentStats 获取事件统计

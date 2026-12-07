@@ -3758,6 +3758,8 @@ export interface components {
              */
             source: "k8s" | "atlhyper";
             origin: components["schemas"]["ChangeOrigin"];
+            /** @description 只在故障链里：入口事件路径上的组件为什么与这起事件有关（changes.related_entry_*）；其余不给 */
+            related?: components["schemas"]["InsightPhrase"];
         };
         ChangeEntity: {
             /** @description namespace/type/name（集群级对象用 _cluster 占位） */
@@ -7610,7 +7612,7 @@ export interface components {
             emptyReason: "" | "no_drawable_members";
             /** @description 源头不是事件记下的根因实体（另有成员开始出问题更早，以最早的为准）；页面不显示 */
             rootDisagreement: boolean;
-            /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
+            /** @description 时间轴内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
             /** @description 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条） */
             otherChanges: components["schemas"]["ChangeItem"][];

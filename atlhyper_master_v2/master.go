@@ -302,6 +302,7 @@ func NewMaster() (*Master, error) {
 	errorGroups.SetWatchers(conditions)    // 错误分组反查盯着它的条件开的事件
 	aiopsEnricher.SetConditionTargets(conditions)
 	aiopsEnricher.SetProbeTargets(probeSvc) // 自带检测开的事件：检测目标的路径、期望与门槛进调查的上下文
+	aiopsEnricher.SetEntryPaths(entryPaths) // 入口事件：从外面到入口经过的组件（自动推的与声明的）进调查的上下文
 
 	// 7.3.2 按需剖析（S3）：帧的归属与错误合并的堆栈同一份规则（codeframe）
 	profileSvc := profiles.NewProfileService(db.Profile, cmdOps, store, profiles.Classifier{
@@ -337,6 +338,7 @@ func NewMaster() (*Master, error) {
 		DeliveryRepo:       db.NotifyDelivery,
 		PodSeries:          podMetrics,
 		ProbeSeries:        probeSvc,
+		EntryPaths:         entryPaths,
 		History:            agentEvidence,
 		ProbeStatus:        probeSvc,
 		RuntimeSeries:      runtimeview.NewRuntimeReader(agentQueries),
@@ -486,6 +488,7 @@ func NewMaster() (*Master, error) {
 
 	// 11.6 注册 AI 工具（定义都在 ai/tools；可选依赖缺失的工具不注册，清单里也就没有它）
 	toolDeps := aitools.Deps{
+		EntryPaths:  entryPaths,
 		Clusters:    svc,
 		Overview:    svc,
 		Commands:    cmdOps,

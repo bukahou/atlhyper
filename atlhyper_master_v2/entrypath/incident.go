@@ -14,9 +14,9 @@ import (
 
 // ObjectRef 一个路由对象
 type ObjectRef struct {
-	Kind      string // HTTPRoute / Ingress
-	Namespace string
-	Name      string
+	Kind      string `json:"kind"` // HTTPRoute / Ingress
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
 }
 
 // Path 一起入口事件从外面到入口经过的组件

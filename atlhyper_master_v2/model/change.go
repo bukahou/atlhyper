@@ -55,6 +55,8 @@ type ChangeItem struct {
 	Actor  string          `json:"actor"`  // 操作人；K8s 侧发现的、或调用方无权看时为空
 	Source string          `json:"source"` // k8s / atlhyper：记录从哪来
 	Origin string          `json:"origin"` // 谁做的（changes.Origin*）
+	// Related 只在故障链里：为什么与这起事件有关（入口路径上的组件）；其余为空
+	Related *Phrase `json:"related,omitempty"`
 }
 
 // SettingField 一项设置改前改后的值（只给有审计权限的人）；From 为 null = 更早的值没有记录（默认值或已过保留期）

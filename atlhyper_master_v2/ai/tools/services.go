@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -69,6 +70,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Name: "query_routing",
 			Description: "入口与服务名的对应，与服务页、事件页同一套规则：对外域名（HTTPRoute 与 Ingress 合起来）转给哪些 K8s Service；" +
 				"一个服务（链路里的服务名或 K8s Service 名）对应哪个工作负载、哪些 Pod、链路里叫什么、哪些域名转给它。" +
+				"按域名查时还带 entryPath：这个入口从外面进来经过的组件（路由对象、路由挂的网关，以及集群设置里声明的网关之前的共用组件）。" +
 				"查「入口怎么对外暴露」「链路里的服务对应哪个 Deployment」时用它；⛔ 不要把链路里的服务名当成 Pod 标签去查。",
 			Permission:  toolkit.PermClusterRead,
 			Sensitivity: toolkit.S0Shape,
@@ -81,7 +83,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				}
 				return nil
 			},
-			Handler: func(_ context.Context, clusterID string, p queryRoutingParams) (string, error) {
+			Handler: func(ctx context.Context, clusterID string, p queryRoutingParams) (string, error) {
 				if d.Snapshots == nil {
 					return "", errNotWired("集群快照")
 				}
@@ -101,6 +103,9 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				routes := hostRoutes(snap, p.Host)
 				if p.Host != "" && routes["count"] == 0 && len(snap.Routes) > 0 {
 					return "", fmt.Errorf("%w：集群里没有对外域名 %q（host 写域名；按服务查给 namespace 与 name）", toolkit.ErrNotFound, p.Host)
+				}
+				if p.Host != "" && d.EntryPaths != nil {
+					routes["entryPath"] = entryPathForModel(d.EntryPaths.ForIncident(ctx, clusterID, "", []string{strings.ToLower(p.Host)}, snap))
 				}
 				return marshal(routes)
 			},
@@ -198,6 +203,25 @@ type routedBackend struct {
 func backendOf(snap *cluster.ClusterSnapshot, key string) routedBackend {
 	ns, name, _ := strings.Cut(key, "/")
 	return routedBackend{Service: key, Workload: snap.ResolveService(ns, name).WorkloadKey(), TracedName: snap.TracedName(ns, name)}
+}
+
+// entryPathForModel 这个域名从外面进来经过的组件（与调查上下文那一节同一个出处）
+func entryPathForModel(p *entrypath.Path) map[string]any {
+	if p == nil {
+		return nil
+	}
+	declared := make([]map[string]string, 0, len(p.Declared))
+	for _, c := range p.Declared {
+		declared = append(declared, map[string]string{"namespace": c.Namespace, "kind": c.Kind, "name": c.Name, "note": c.Note})
+	}
+	note := "declared 是集群设置里声明的、网关之前的共用组件，表示这个集群所有从外面进来的入口都经过它；gateways 与 routes 从 K8s 对象关系得出"
+	switch {
+	case p.DeclaredUnavailable:
+		note += "；声明的清单这一次没读到（不是没有）"
+	case len(p.Declared) == 0:
+		note += "；declared 为空 = 网关之前经过什么没有声明，路由与网关对象看不出网关之前还经过哪些组件"
+	}
+	return map[string]any{"routes": p.Routes, "gateways": p.Gateways, "declared": declared, "note": note}
 }
 
 func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {

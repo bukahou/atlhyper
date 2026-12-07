@@ -39,6 +39,7 @@ export const incidentsJa: typeof incidentsZh = {
     changesAside: "障害チェーンの時間軸内で、このインシデントの対象に関係するもの。結論は開始前 24 時間も見ています",
     otherChangesShow: "このインシデントの対象と関係ないものがほかに {n} 件、展開する",
     otherChangesHide: "このインシデントと関係ない変更をたたむ",
+    relatedBecause: "関係する理由：{why}",
     before: "起点より {d} 前", externalBefore: "外から先に検知、起点より {d} 前",
     killed: "この間に強制終了あり",
     markCount: "{label} ×{n}",

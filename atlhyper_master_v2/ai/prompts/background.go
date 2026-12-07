@@ -34,6 +34,8 @@ type IncidentPromptContext struct {
 	ConditionTarget string
 	// DetectorTarget 自带检测开的事件：哪条检测、检测目标（域名、路径、期望）与判定口径
 	DetectorTarget string
+	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
+	EntryPath string
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -99,6 +101,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.ConditionTarget != "" {
 		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
+	}
+	if ctx.EntryPath != "" {
+		content += "## 从外面到这个入口经过的组件\n" + ctx.EntryPath + "\n\n"
 	}
 	content += ctx.IncidentSummary + "\n\n" +
 		ctx.RootCauseEntity + "\n\n" +

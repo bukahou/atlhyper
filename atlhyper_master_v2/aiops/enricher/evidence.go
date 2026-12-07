@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/alertcond"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 )
@@ -40,6 +41,8 @@ type incidentEvidence struct {
 	conditionTarget *model.ConditionTargetView
 	// detector 自带检测开的事件：哪条检测、检测目标与它的探测配置；不是自带检测开的为 nil
 	detector *detectorTargetView
+	// entryPath 入口事件从外面到入口经过的组件；不是入口事件或没接上为 nil
+	entryPath *entrypath.Path
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -104,6 +107,9 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 			ev.snapshot = snap
 		}
 	}
+	if e.entryPaths != nil {
+		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
+	}
 	return ev, nil
 }
 
@@ -167,6 +173,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
+	pc.EntryPath = ev.entryPath.DescribeForModel()
 	pc.Plans = buildPlans(ev.plans, ev.location)
 
 	// 快照证据各自有条数上限，不参与截断
