@@ -15,6 +15,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { paths } from "@/ui/paths";
 import type { Mode } from "./mode";
 import { useDeliveryTitle } from "@/ui/settings/delivery-title";
+import { deliveryKindText } from "@/lib/notify-title";
 import { DeliveryMessage } from "./DeliveryMessage";
 
 const PAGE = 20;
@@ -67,7 +68,7 @@ function List({ items, withMessage = false }: { items: NotifyDelivery[]; withMes
     <>
       {items.map((d) => {
         const bad = d.status === "failed" || d.status === "abandoned" || d.status === "no-receiver";
-        const parts = [shortDateTime(d.createdAt, now), `${n.kind[d.kind]} · ${n.deliveries.statusLabel[d.status]}`];
+        const parts = [shortDateTime(d.createdAt, now), `${deliveryKindText(d, n.kind, u.kindNth)} · ${n.deliveries.statusLabel[d.status]}`];
         if (d.attempts > 1) parts.push(fill(u.attempts, { n: d.attempts }));
         if (d.errorKind) parts.push(u.errorKinds[d.errorKind]);
         return (

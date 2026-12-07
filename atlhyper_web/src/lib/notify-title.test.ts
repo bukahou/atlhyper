@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { deliveryTitleText } from "./notify-title";
+import { deliveryKindText, deliveryTitleText } from "./notify-title";
+import { zhNotifications } from "@/i18n/locales/notify-zh";
+import { jaNotifications } from "@/i18n/locales/notify-ja";
+import { uiZh } from "@/i18n/locales/ui-zh";
+import { uiJa } from "@/i18n/locales/ui-ja";
 
 const titles = { probe_unreachable: "{host} 从外面打不开" };
 
@@ -42,5 +46,17 @@ describe("deliveryTitleText · 什么问题与方案", () => {
     const b = { alertTitle: "x", title: { code: "incident_risk" as const, params: { ...base, planChange: "set_resources", planTarget: "shop/api" } } };
     expect(deliveryTitleText(a, t, params, extras)).toBe("Deployment shop/api 风险异常 · 方案（调副本数 · shop/api）");
     expect(deliveryTitleText(b, t, params, extras)).not.toBe(deliveryTitleText(a, t, params, extras));
+  });
+});
+
+// 送达记录的种类：「反复出现」带上第几次（独立字段，⛔ 不从消息文字里解析）；旧记录没有这个数时只写种类
+describe("deliveryKindText", () => {
+  it("反复出现 · 第 N 次（中日文）", () => {
+    expect(deliveryKindText({ kind: "reoccurring", reoccurrences: 3 }, zhNotifications.kind, uiZh.notify.kindNth)).toBe("反复出现 · 第 3 次");
+    expect(deliveryKindText({ kind: "reoccurring", reoccurrences: 3 }, jaNotifications.kind, uiJa.notify.kindNth)).toBe("再発の繰り返し · 3 回目");
+  });
+  it("没有次数（旧记录）或别的种类：只写种类", () => {
+    expect(deliveryKindText({ kind: "reoccurring", reoccurrences: null }, zhNotifications.kind, uiZh.notify.kindNth)).toBe("反复出现");
+    expect(deliveryKindText({ kind: "firing", reoccurrences: null }, zhNotifications.kind, uiZh.notify.kindNth)).toBe("触发");
   });
 });

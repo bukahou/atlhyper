@@ -1058,3 +1058,35 @@ func TestMigrate_NotifyReoccur_ExistingV52Database(t *testing.T) {
 		t.Errorf("已有的告警：%q", got)
 	}
 }
+
+// 第 54 版：送达记录加「这一轮反复的第几次」，已有的记录为 0（读出来是「没有这个数」）；空库也迁得上去
+func TestMigrate_DeliveryReoccurrences_ExistingV53Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 53); err != nil {
+		t.Fatalf("迁到第 53 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, created_at, updated_at)
+		VALUES ('b-1', 'incident:x', 't', 'reoccurring', 'success', '2026-12-07T00:00:00Z', '2026-12-07T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT reoccurrences FROM notify_deliveries WHERE batch_id = 'b-1'`); got != "0" {
+		t.Errorf("已有的送达记录：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO notify_deliveries (batch_id, fingerprint, alert_title, kind, status, reoccurrences, created_at, updated_at)
+		VALUES ('b-2', 'incident:y', 't', 'reoccurring', 'success', 4, '2026-12-07T00:00:00Z', '2026-12-07T00:00:00Z')`); err != nil {
+		t.Errorf("新列应可写：%v", err)
+	}
+}

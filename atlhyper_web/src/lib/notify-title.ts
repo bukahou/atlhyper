@@ -32,3 +32,13 @@ export function deliveryTitleText(
   }
   return text;
 }
+
+/**
+ * 送达记录的种类：「反复出现」有次数时带上第几次（次数是后端给的独立字段，⛔ 不从消息文字里解析）；
+ * 改版前的旧记录没有次数，只写种类
+ */
+export function deliveryKindText(d: Pick<NotifyDelivery, "kind" | "reoccurrences">, kinds: Record<string, string>, nth: string): string {
+  const kind = kinds[d.kind] ?? d.kind;
+  if (d.kind !== "reoccurring" || d.reoccurrences == null) return kind;
+  return fill(nth, { kind, n: d.reoccurrences });
+}

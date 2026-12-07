@@ -384,6 +384,7 @@ export const uiJa: UiTranslations = {
     sent: "送信履歴",
     sentAside: "失敗したものは自動で再試行します。30 日間保持",
     attempts: "{n} 回試行",
+    kindNth: "{kind} · {n} 回目",
     titles: {
       incident_risk: "{type} {target} のリスク異常",
       incident_problem: "{type} {target} {problem}",

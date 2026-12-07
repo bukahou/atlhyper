@@ -387,6 +387,8 @@ export const uiZh = {
     sent: "发送记录",
     sentAside: "失败的会自动重试；保留 30 天",
     attempts: "试了 {n} 次",
+    // 送达记录里「反复出现」带上这一轮反复的第几次（次数由后端给）
+    kindNth: "{kind} · 第 {n} 次",
     // 发送记录的标题（按后端给的代码与参数；改版前的旧记录照原文）
     titles: {
       incident_risk: "{type} {target} 风险异常",

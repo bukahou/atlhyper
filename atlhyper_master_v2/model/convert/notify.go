@@ -72,23 +72,33 @@ func NotifyDeliveryItem(src *database.NotifyDelivery) model.NotifyDelivery {
 		title = &model.NotifyTitle{Code: src.TitleCode, Params: params}
 	}
 	return model.NotifyDelivery{
-		ID:           src.ID,
-		BatchID:      src.BatchID,
-		Fingerprint:  src.Fingerprint,
-		AlertTitle:   src.AlertTitle,
-		Title:        title,
-		ReceiverID:   src.ReceiverID,
-		ReceiverName: src.ReceiverName,
-		ReceiverType: src.ReceiverType,
-		Kind:         src.Kind,
-		Status:       src.Status,
-		Attempts:     src.Attempts,
-		LastError:    src.LastError,
-		ErrorKind:    src.ErrorKind,
-		IncidentID:   src.IncidentID,
-		CreatedAt:    formatUTC(src.CreatedAt),
-		UpdatedAt:    formatUTC(src.UpdatedAt),
+		ID:            src.ID,
+		BatchID:       src.BatchID,
+		Fingerprint:   src.Fingerprint,
+		AlertTitle:    src.AlertTitle,
+		Title:         title,
+		ReceiverID:    src.ReceiverID,
+		ReceiverName:  src.ReceiverName,
+		ReceiverType:  src.ReceiverType,
+		Kind:          src.Kind,
+		Status:        src.Status,
+		Attempts:      src.Attempts,
+		LastError:     src.LastError,
+		ErrorKind:     src.ErrorKind,
+		IncidentID:    src.IncidentID,
+		Reoccurrences: reoccurrencesOf(src),
+		CreatedAt:     formatUTC(src.CreatedAt),
+		UpdatedAt:     formatUTC(src.UpdatedAt),
 	}
+}
+
+// reoccurrencesOf 反复出现的第几次；库里为 0（其余种类、改版前的记录）时没有这个数
+func reoccurrencesOf(src *database.NotifyDelivery) *int {
+	if src.Reoccurrences <= 0 {
+		return nil
+	}
+	n := src.Reoccurrences
+	return &n
 }
 
 // NotifyDeliveryItems 批量转换
