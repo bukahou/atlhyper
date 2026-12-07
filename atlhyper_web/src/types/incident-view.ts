@@ -146,7 +146,17 @@ interface IncidentTimelineItem {
   /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
   plan?: IncidentTimelinePlan | null;
   /** investigation_skipped：为什么没有重新自动调查（距上次太近 / 24 小时内次数够了）、上次在几点、当时的间隔与上限 */
-  skip?: { reason: "interval" | "daily_cap"; lastAt: string; runs: number; afterSeconds: number; perDay: number; scope?: "subject" } | null;
+  skip?: {
+    reason: "interval" | "daily_cap" | "grouped";
+    lastAt: string;
+    runs: number;
+    afterSeconds: number;
+    perDay: number;
+    scope?: "subject";
+    /** reason = grouped：调查在哪一起（组的代表）、组里一共几起 */
+    groupIncidentId?: string;
+    groupSize?: number;
+  } | null;
   /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
 }

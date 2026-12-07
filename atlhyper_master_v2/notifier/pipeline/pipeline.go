@@ -47,6 +47,8 @@ const (
 	SuppressedByClusterOffline = "cluster-offline"
 	// SuppressedByRootIncident 抑制原因：拓扑归并里它归到的源头事件的告警正在持续
 	SuppressedByRootIncident = "root-incident"
+	// SuppressedByCoGroup 抑制原因：它与同一时刻一起出问题的几起归成了一组，通知合成组的那一条（见 cogroup.go）
+	SuppressedByCoGroup = "co-group"
 )
 
 // retryBackoff 发送失败后的重试间隔：30 秒、2 分钟、10 分钟；三次重试都失败即放弃
@@ -92,10 +94,11 @@ type Config struct {
 
 // submission 队列里的一项：一条告警、一个「拿到当前策略后再产出告警」的构造函数、一条拓扑关联变化，或一条说明
 type submission struct {
-	alert  *alert.Alert
-	build  func(policy *database.NotifyPolicy) (alert.Alert, bool)
-	link   *linkUpdate
-	notice *alert.Notice
+	alert    *alert.Alert
+	build    func(policy *database.NotifyPolicy) (alert.Alert, bool)
+	link     *linkUpdate
+	coMember *coMemberUpdate
+	notice   *alert.Notice
 }
 
 // linkUpdate 拓扑归并的关联变化：child 归到 root（root 为空 = 解除）。subject 是受影响事件的主体，用于源头消息的影响范围
@@ -133,6 +136,8 @@ type AlertPipeline struct {
 
 	// inhibitors 拓扑归并：受影响告警指纹 → 归到的源头（与受影响主体）。源头告警持续时，受影响告警被抑制
 	inhibitors map[string]linkUpdate
+	// coMembers 同一时刻一起出问题的一组：组员告警指纹 → 组（组员一律不单独发，组合成一条）
+	coMembers map[string]coMemberUpdate
 
 	// noReceiverWarnings 「没有任何可用的接收人」日志的限频（按集群）
 	noReceiverWarnings *repeatLogLimiter
@@ -166,6 +171,7 @@ func NewAlertPipeline(cfg Config) *AlertPipeline {
 		groups:          make(map[groupKey]*groupState),
 		batches:         make(map[string]*batchState),
 		inhibitors:      make(map[string]linkUpdate),
+		coMembers:       make(map[string]coMemberUpdate),
 
 		noReceiverWarnings: newRepeatLogLimiter(noReceiverWarnWindow, cfg.Now),
 	}
@@ -234,6 +240,11 @@ func (p *AlertPipeline) SubmitLink(child, root, subject string) bool {
 	return p.offer(submission{link: &linkUpdate{child: child, root: root, subject: subject}})
 }
 
+// SubmitCoGroupMember 提交一条组员变化：member 归进 group（同一时刻一起出问题的一组）。只做入队
+func (p *AlertPipeline) SubmitCoGroupMember(member, group, representative, subject, rule string) bool {
+	return p.offer(submission{coMember: &coMemberUpdate{member: member, group: group, representative: representative, subject: subject, rule: rule}})
+}
+
 // Dropped 因队列已满（或管道已停止）而丢弃的提交总数
 func (p *AlertPipeline) Dropped() uint64 { return p.dropped.Load() }
 
@@ -271,6 +282,10 @@ func (p *AlertPipeline) process(item submission) {
 		p.applyLink(*item.link)
 		return
 	}
+	if item.coMember != nil {
+		p.applyCoMember(*item.coMember)
+		return
+	}
 	now := p.now()
 	current, err := p.loadSettings()
 
@@ -296,6 +311,7 @@ func (p *AlertPipeline) process(item submission) {
 		incoming = &built
 	}
 
+	p.stampCoGroup(incoming)
 	p.apply(*incoming, now, reoccurTimingOf(current))
 	if err != nil {
 		// 告警已经落下，待通知的标记还在：下一轮读到配置后再路由
@@ -318,6 +334,7 @@ func (p *AlertPipeline) tick() {
 		return
 	}
 	p.refreshHolds(current, now)
+	p.syncCoGroups(now, reoccurTimingOf(current))
 	p.scheduleRepeats(current, now)
 	p.releaseHeldRecoveries(now)
 	p.routePending(current, now)

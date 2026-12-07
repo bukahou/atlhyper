@@ -18,7 +18,7 @@ type aIOpsIncidentDialect struct{}
 var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
-	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id",
+	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -39,6 +39,26 @@ func (d *aIOpsIncidentDialect) InsertIncident(inc *database.AIOpsIncident) (stri
 // SelectFollowing 接在这一起后面另开的那一起（按前一起反查；不止一起时取最早开始的）
 func (d *aIOpsIncidentDialect) SelectFollowing(id string) (string, []any) {
 	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE previous_incident_id = ? AND previous_incident_id != '' ORDER BY started_at LIMIT 1`, []any{id}
+}
+
+// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的）
+func (d *aIOpsIncidentDialect) SetCoGroup(groupID string, incidentIDs []string) (string, []any) {
+	args := []any{groupID}
+	for _, id := range incidentIDs {
+		args = append(args, id)
+	}
+	return `UPDATE aiops_incidents SET cogroup_id = ? WHERE id IN (?` + strings.Repeat(", ?", len(incidentIDs)-1) + `)`, args
+}
+
+// SelectCoGroup 一组里的各起，按开立先后
+func (d *aIOpsIncidentDialect) SelectCoGroup(groupID string) (string, []any) {
+	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE cogroup_id = ? AND cogroup_id != '' ORDER BY created_at, subject, id`, []any{groupID}
+}
+
+// SelectForCoGroups 启动时放回归组判断要的事件：since 之后开立的（窗口判断），以及没关闭、在组里的
+func (d *aIOpsIncidentDialect) SelectForCoGroups(since time.Time) (string, []any) {
+	return `SELECT ` + d.IncidentColumns("") + ` FROM aiops_incidents WHERE created_at >= ? OR (cogroup_id != '' AND resolved_at IS NULL) ORDER BY created_at`,
+		[]any{database.Stamp(since)}
 }
 
 func (d *aIOpsIncidentDialect) SelectByID(id string) (string, []any) {
@@ -201,7 +221,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	var escalatedAt, resolvedAt, rootCause, summary sql.NullString
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
-		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID)
+		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID)
 	if err != nil {
 		return nil, err
 	}

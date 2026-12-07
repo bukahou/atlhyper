@@ -4198,10 +4198,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason}。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition";
             params: {
                 [key: string]: string;
             };
@@ -4346,6 +4346,8 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
+            coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
              * @description 处理人一栏显示哪种（claimed 有人认领 / unclaimed 进行中没人认领 / plan_recovered 没人认领、按方案恢复（有达标的方案）/ self_recovered 没人认领、也没有达标的方案就恢复了）；没接处理流程时不给
              * @enum {string}
@@ -4505,6 +4507,8 @@ export interface components {
             root: components["schemas"]["AIOpsIncidentLinkRef"] | null;
             linkedCount: number;
             impacted: components["schemas"]["AIOpsIncidentLinkRef"][];
+            /** @description 同一时刻一起出问题的那一组（同一条检测在几个对象上同时触发）；不在组里为 null。只表示同时发生，不是因果上的源头（那是 root） */
+            coGroup: components["schemas"]["AIOpsIncidentCoGroup"] | null;
             /**
              * @description 处理人一栏显示哪种；没接处理流程时不给
              * @enum {string}
@@ -4696,12 +4700,24 @@ export interface components {
              */
             gapSeconds: number | null;
         };
+        AIOpsIncidentCoGroup: {
+            /** @description 组编号 = 代表那一起的事件号（一组只自动调查、自动起草复盘代表那一起） */
+            id: string;
+            /** @description 这一起是不是代表 */
+            representative: boolean;
+            /** @description 组里一共几起（含代表） */
+            size: number;
+            /** @description 开立时间相隔多久之内算同时（同一个集群、同一条检测） */
+            windowSeconds: number;
+            /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
+            members: components["schemas"]["AIOpsIncidentLinkRef"][];
+        };
         InvestigationSkip: {
             /**
-             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap";
+            reason: "interval" | "daily_cap" | "grouped";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -4715,6 +4731,10 @@ export interface components {
              * @enum {string}
              */
             scope?: "subject";
+            /** @description reason = grouped：调查在哪一起（组的代表） */
+            groupIncidentId?: string;
+            /** @description reason = grouped：组里一共几起（读不到时不给） */
+            groupSize?: number;
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -5689,6 +5709,8 @@ export interface components {
             actionItems: components["schemas"]["PostmortemActionItem"][];
         };
         Postmortem: {
+            /** @description 这一起与同一时刻一起出问题的几起归成一组、它不是代表：复盘在代表那一起（事件号），只自动起草代表的；其余为空串 */
+            groupedWith: string;
             /** @description 起草之后又有了新的调查结论，稿子可能过时（只对待确认的稿） */
             draftStale: boolean;
             incidentId: string;
@@ -7633,7 +7655,7 @@ export interface components {
         IncidentChain: {
             /** @description 复发过的事件：时间轴是这一轮（从第 firstEpisode 段到最后一段），各段的起止；没复发过为 null */
             round: components["schemas"]["ChainRound"] | null;
-            /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内与这起事件有关的变更也列进 changes（带 beforeStartSeconds） */
+            /** @description 时间轴起点之前，开始（复发过的是这一轮的起点）前多久之内的变更也列出来（与这起事件有关的进 changes，无关的进 otherChanges；都带 beforeStartSeconds） */
             changesBeforeSeconds: number;
             /**
              * @description 链为空的原因：no_drawable_members = 成员都是画不成曲线的种类（Job、定时任务等），页面指到下面的关键证据；有行或没有成员时为空串
@@ -7644,7 +7666,7 @@ export interface components {
             rootDisagreement: boolean;
             /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内与这起事件有关的变更与作业（对象是事件的主体、成员所属的工作负载、依赖的工作负载；入口事件还有入口路径上的组件，这几条带 related；早于开始的带 beforeStartSeconds；时间倒序，最多 30 条；不带操作人）。同一个对象一分钟内的几次发布合成一行 */
             changes: components["schemas"]["ChangeItem"][];
-            /** @description 时间轴内其余的变更与作业（页面默认折叠；时间倒序，最多 30 条） */
+            /** @description 时间轴内、以及开始前 changesBeforeSeconds 之内其余的变更与作业（与这起事件的对象无关；早于开始的带 beforeStartSeconds；页面默认折叠；时间倒序，最多 30 条） */
             otherChanges: components["schemas"]["ChangeItem"][];
             /** @description 关于变更的结论句 */
             changeSummary: components["schemas"]["InsightPhrase"][];

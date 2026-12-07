@@ -5,12 +5,11 @@ import type { IncidentChain } from "@/api/aiops";
 import type { IncidentRecurRule } from "@/types/incident-view";
 import type { IncidentDetailTranslations } from "@/types/i18n-incident";
 import { clockText, rangeText, windowText } from "@/ui/format/time";
-import { durationLabel } from "@/ui/incidents/format";
+import { durationLabel, type DurationUnits } from "@/ui/incidents/format";
 import { fillTemplate } from "./view-format";
 
 type RoundTexts = { roundAxis: string; roundAxisOne: string; roundSegment: string; roundSegmentOpen: string };
 type BeforeTexts = { beforeStart: string; beforeRoundStart: string };
-type DurationUnits = { s: string; m: string; h: string; d: string };
 
 /** 图下那一句：时间轴是这一轮（第几段到第几段）与各段的起止；没复发过为空串 */
 export function roundAxisText(round: IncidentChain["round"], texts: RoundTexts): string {

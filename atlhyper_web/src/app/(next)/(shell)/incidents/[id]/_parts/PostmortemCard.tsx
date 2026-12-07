@@ -20,7 +20,7 @@ import { durationLabel } from "@/ui/incidents/format";
 import { postmortemMarkdown } from "@/ui/incidents/postmortem-md";
 import { paths } from "@/ui/paths";
 import { ConfirmModal } from "@/ui/overlays/ConfirmModal";
-import { Btn, Tag, type Tone } from "@/ui/primitives/basic";
+import { Btn, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Locked, LockedAction } from "@/ui/states/Locked";
 import { QueryBlock } from "@/ui/states/QueryBlock";
@@ -89,6 +89,11 @@ function PostmortemBody({ p, incident }: { p: Postmortem; incident: PostmortemIn
 
   return (
     <div className="pm">
+      {p.groupedWith && (
+        <p className="pm-note">
+          {t.ui.incidents.coGroup.postmortem} <UiLink href={paths.incident(p.groupedWith)}>{t.ui.incidents.coGroup.view}</UiLink>
+        </p>
+      )}
       <div className="pm-times">
         {TIMES.map((k) => {
           const v = p.times[FIELD[k]];

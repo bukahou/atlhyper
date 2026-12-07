@@ -36,6 +36,8 @@ type IncidentPromptContext struct {
 	DetectorTarget string
 	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
 	EntryPath string
+	// CoGroup 同一时刻同一条检测在几个对象上一起触发、归成一组时：组里各起的对象与检测目标、探测从哪里发出；不在组里为空
+	CoGroup string
 }
 
 // PromptPair 系统提示词 + 用户消息
@@ -98,6 +100,9 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.DetectorTarget != "" {
 		content += "## 开立这起事件的自带检测\n" + ctx.DetectorTarget + "\n\n"
+	}
+	if ctx.CoGroup != "" {
+		content += "## 同一时刻一起触发的一组\n" + ctx.CoGroup + "\n\n"
 	}
 	if ctx.ConditionTarget != "" {
 		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"

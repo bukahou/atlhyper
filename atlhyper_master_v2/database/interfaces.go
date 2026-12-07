@@ -315,6 +315,12 @@ type AIOpsIncidentRepository interface {
 	GetByID(ctx context.Context, id string) (*AIOpsIncident, error)
 	// GetFollowing 接在这一起后面另开的那一起（恢复后稳定够久又出问题）；没有为 nil, nil
 	GetFollowing(ctx context.Context, id string) (*AIOpsIncident, error)
+	// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的；groupID = 代表的事件号）
+	SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error
+	// ListCoGroup 一组里的各起（含代表），按开立先后；没有这一组为空
+	ListCoGroup(ctx context.Context, groupID string) ([]*AIOpsIncident, error)
+	// ListForCoGroups 启动时放回归组判断要的事件：since 之后开立的，以及没关闭、在组里的
+	ListForCoGroups(ctx context.Context, since time.Time) ([]*AIOpsIncident, error)
 	// UpdateState 只改状态；严重度是峰值，由 RaiseSeverity 单独维护
 	UpdateState(ctx context.Context, id, state string) error
 	// RaiseSeverity 严重度与峰值风险只升不降：传入更低的值不改动
@@ -646,6 +652,9 @@ type AIOpsIncidentDialect interface {
 	InsertIncident(inc *AIOpsIncident) (string, []any)
 	SelectByID(id string) (string, []any)
 	SelectFollowing(id string) (string, []any)
+	SetCoGroup(groupID string, incidentIDs []string) (string, []any)
+	SelectCoGroup(groupID string) (string, []any)
+	SelectForCoGroups(since time.Time) (string, []any)
 	UpdateState(id, state string) (string, []any)
 	RaiseSeverity(id, severity string, peakRisk float64) (string, []any)
 	MarkEscalated(id string, escalatedAt time.Time) (string, []any)

@@ -119,6 +119,7 @@ type Enricher struct {
 	probeTargets  ProbeTargetReader        // 可选：自带检测开的事件，检测目标的探测配置进上下文
 	entryPaths    entrypath.IncidentPaths  // 可选：入口事件从外面到入口经过的组件进上下文
 	writing       WritingLanguageSource    // 可选：后台调查与复盘的写作语言（不接按默认语言）
+	coGroups      CoGroupHolds             // 可选：同一时刻一起出问题的一组只自动调查代表（不接时各查各的）
 }
 
 // PlanLister 挂在一起事件上的方案（actions.Planner 满足）

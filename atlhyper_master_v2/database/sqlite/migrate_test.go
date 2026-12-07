@@ -1160,3 +1160,38 @@ func TestMigrate_EntryComponents_ExistingV55Database(t *testing.T) {
 		}
 	}
 }
+
+// 第 57 版：事件记下属于哪一组（同一时刻一起出问题的）；在第 56 版的已有库上升级，已有的事件不在任何组里
+func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 56); err != nil {
+		t.Fatalf("迁到第 56 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source)
+		VALUES ('inc-old', 'c1', 'recovery', 'high', '_cluster/host/a.example.com', '', 0.7, '2026-12-07T13:10:14Z', '2026-12-07T13:10:14Z', 'detector')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT cogroup_id FROM aiops_incidents WHERE id = 'inc-old'`); got != "" {
+		t.Errorf("已有的事件不在任何组里：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_id)
+		VALUES ('inc-new', 'c1', 'warning', 'high', '_cluster/host/b.example.com', '', 0.7, '2026-12-07T13:10:14Z', '2026-12-07T13:10:14Z', 'detector', 'inc-rep')`); err != nil {
+		t.Fatalf("新列应可写：%v", err)
+	}
+	if got := scalar(t, empty, `SELECT id FROM aiops_incidents WHERE cogroup_id = 'inc-rep'`); got != "inc-new" {
+		t.Errorf("按组查：%q", got)
+	}
+}

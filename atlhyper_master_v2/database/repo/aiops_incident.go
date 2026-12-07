@@ -59,6 +59,48 @@ func (r *aiopsIncidentRepo) GetFollowing(ctx context.Context, id string) (*datab
 	return r.dialect.ScanIncident(rows)
 }
 
+// SetCoGroup 把几起事件记进同一组
+func (r *aiopsIncidentRepo) SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error {
+	if len(incidentIDs) == 0 {
+		return nil
+	}
+	query, args := r.dialect.SetCoGroup(groupID, incidentIDs)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
+// ListCoGroup 一组里的各起，按开立先后
+func (r *aiopsIncidentRepo) ListCoGroup(ctx context.Context, groupID string) ([]*database.AIOpsIncident, error) {
+	if groupID == "" {
+		return nil, nil
+	}
+	query, args := r.dialect.SelectCoGroup(groupID)
+	return r.queryIncidents(ctx, query, args)
+}
+
+// ListForCoGroups 启动时放回归组判断要的事件
+func (r *aiopsIncidentRepo) ListForCoGroups(ctx context.Context, since time.Time) ([]*database.AIOpsIncident, error) {
+	query, args := r.dialect.SelectForCoGroups(since)
+	return r.queryIncidents(ctx, query, args)
+}
+
+func (r *aiopsIncidentRepo) queryIncidents(ctx context.Context, query string, args []any) ([]*database.AIOpsIncident, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []*database.AIOpsIncident
+	for rows.Next() {
+		inc, err := r.dialect.ScanIncident(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, inc)
+	}
+	return out, rows.Err()
+}
+
 // UpdateState 更新事件状态（不动严重度）
 func (r *aiopsIncidentRepo) UpdateState(ctx context.Context, id, state string) error {
 	query, args := r.dialect.UpdateState(id, state)
@@ -454,8 +496,11 @@ func buildIncidentListQuery(columns string, opts database.AIOpsIncidentQueryOpts
 			// 只看进行中的：源头也在进行中才折叠到它下面。归组只在进行中的事件之间做，源头一进恢复观察，
 			// 受影响的那起就解除关联、自己接着进行；这时源头不在这份清单里，再折叠它就哪里都不算了
 			conditions = append(conditions, "id NOT IN (SELECT l.incident_id FROM aiops_incident_links l JOIN aiops_incidents r ON r.id = l.root_incident_id WHERE r."+activeStates+")")
+			// 同一时刻一起出问题的一组：代表也在进行中才折叠到它下面（代表恢复了、这一起还在进行时单独列出）
+			conditions = append(conditions, "NOT (cogroup_id != '' AND cogroup_id != id AND cogroup_id IN (SELECT r.id FROM aiops_incidents r WHERE r."+activeStates+"))")
 		} else {
 			conditions = append(conditions, "id NOT IN (SELECT incident_id FROM aiops_incident_links)") // 解除了的也算归并过
+			conditions = append(conditions, "(cogroup_id = '' OR cogroup_id = id)")
 		}
 	}
 	switch opts.Phase {

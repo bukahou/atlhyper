@@ -29,7 +29,7 @@ func (f fixedEntryPath) ForIncident(context.Context, string, string, []string, *
 }
 
 // 反复的入口事件：时间轴从这一轮的起点（第 2 段）算；这一轮开始前 12 分钟入口路径上组件的那次改动列在「有关」里，
-// 写出它在这一轮开始之前多久（不只算进一句结论）；同一时刻与事件无关的改动不列
+// 写出它在这一轮开始之前多久（不只算进一句结论）；同一时刻与事件无关的改动放进折叠的那一组，同样写出早多久
 func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 	t0 := time.Date(2026, 12, 7, 7, 3, 0, 0, time.UTC)
 	round := time.Date(2026, 12, 7, 11, 11, 0, 0, time.UTC)
@@ -86,10 +86,10 @@ func TestIncidentChain_ChangesShortlyBeforeRound(t *testing.T) {
 	if len(c.Changes) != 2 {
 		t.Errorf("有关的只有路径上的两次（太早的那次不列）：%+v", c.Changes)
 	}
+	if len(c.OtherChanges) != 1 || c.OtherChanges[0].Entity.Name != "worker" || c.OtherChanges[0].BeforeStartSeconds == nil || *c.OtherChanges[0].BeforeStartSeconds != 12*60 {
+		t.Errorf("这一轮开始前不久、与事件无关的放进折叠的那一组，写出早多久：%+v", c.OtherChanges)
+	}
 	for _, ch := range append(append([]model.ChangeItem{}, c.Changes...), c.OtherChanges...) {
-		if ch.Entity.Name == "worker" {
-			t.Errorf("时间轴之前、与事件无关的不列：%+v", ch)
-		}
 		if ch.At == last.Add(2*time.Minute).UTC().Format(time.RFC3339) && ch.BeforeStartSeconds != nil {
 			t.Errorf("开始之后的不写「开始前」：%+v", ch)
 		}

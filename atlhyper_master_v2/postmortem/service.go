@@ -162,6 +162,9 @@ func (s *Service) view(ctx context.Context, d *aiops.IncidentDetail, row *databa
 		Ready: recovered(d.State), ActionItems: []model.PostmortemActionItem{}, DraftError: row.DraftError, ConfirmedBy: row.ConfirmedBy,
 		UpdatedAt: row.UpdatedAt.UTC().Format(time.RFC3339)}
 	out.Sections.Improvements = []string{}
+	if g := d.CoGroup; g != nil && !g.Representative {
+		out.GroupedWith = g.ID
+	}
 	if err := json.Unmarshal([]byte(row.SectionsJSON), &out.Sections); err != nil {
 		return nil, fmt.Errorf("复盘正文: %w", err)
 	}

@@ -23,6 +23,8 @@ type AlertManager interface {
 	OnIncidentTransition(transition aiops.IncidentTransition)
 	// OnIncidentLink AIOps 引擎的拓扑归并订阅回调：受影响事件归到源头时，源头告警持续期间它的告警被抑制。只入队
 	OnIncidentLink(link aiops.IncidentLink)
+	// OnIncidentCoGroup 同一时刻一起出问题的一组多了一个组员：组员的告警不单独发，组合成一条（全组都结束才发恢复）。只入队
+	OnIncidentCoGroup(member aiops.IncidentCoGroupMember)
 	// OnIncidentActivity 事件处理的一步（认领、转交、放手、方案的结果）：跟着事件告警的路由发一条说明。只入队
 	OnIncidentActivity(activity aiops.IncidentActivity)
 	// TestReceiver 给指定接收人发一条测试消息（不管它是否启用）。

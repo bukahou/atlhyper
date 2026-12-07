@@ -27,6 +27,7 @@ import { NextStepsCard } from "./_parts/NextStepsCard";
 import { OwnerBar } from "./_parts/OwnerBar";
 import { PostmortemCard } from "./_parts/PostmortemCard";
 import { IncidentLinksCard } from "./_parts/IncidentLinksCard";
+import { IncidentCoGroupCard } from "./_parts/IncidentCoGroupCard";
 import { IncidentMembersCard } from "./_parts/IncidentMembersCard";
 import { IncidentTimelineCard } from "./_parts/IncidentTimelineCard";
 import { IncidentSimilarCard } from "./_parts/IncidentSimilarCard";
@@ -135,9 +136,10 @@ export default function IncidentDetailPage() {
         <b>{d.impact.then}{sentence}</b>
         <span>{impactLine(x.impact, peakText(x, s.severity[x.severity] ?? x.severity, d), d)}</span>
       </AiLine>
+      <IncidentCoGroupCard detail={x} />
       <IncidentChainCard id={id} />
       <ChainChangesCard id={id} />
-      <InvestigationCard id={id} subject={x.subjectName} />
+      <InvestigationCard id={id} subject={x.subjectName} coGroup={x.coGroup ?? null} />
       <NextStepsCard incidentId={id} recovered={!live} />
       <PostmortemCard incident={{ id, subjectName: x.subjectName, severityLabel: s.severity[x.severity] ?? x.severity, startedAt: x.startedAt }} />
       <IncidentEvidenceCard detail={x} />

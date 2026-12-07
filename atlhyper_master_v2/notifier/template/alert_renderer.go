@@ -202,6 +202,7 @@ func (r *AlertRenderer) itemView(item Item, now time.Time, escape func(string) s
 	add("最近一次失败", probeErrorText(a.Detail(alert.DetailProbeError)))
 	add("证书还剩天数", a.Detail(alert.DetailCertDaysLeft))
 	add("证书到期时间", r.formatStamp(a.Detail(alert.DetailCertNotAfter)))
+	add("同时出问题的对象", a.Detail(alert.DetailCoGroupTargets))
 	add("开始时间", r.formatTime(a.StartsAt))
 	add("影响范围", impactedText(item.Impacted))
 

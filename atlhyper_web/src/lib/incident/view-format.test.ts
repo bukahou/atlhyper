@@ -176,7 +176,7 @@ describe("verdictMetaParts", () => {
     const roundStartedAt = new Date(2026, 10, 15, 15, 40).toISOString();
     const x = { state: "recovery", durationS: 95 * 60, activeSeconds: 60 * 60, episodes: 8, startedAt, lastActiveAt, roundStartedAt, roundFirstEpisode: 2, escalatedAt: null, recurrence: 7 };
     expect(verdictMetaParts(x, zhIncidentDetail, dur, now)).toEqual([
-      "持续了 1 小时 0 分钟（8 段相加）", "11-15 14:53 开始", "这一轮（第 2–8 段）11-15 15:40 开始", "最后一段（第 8 段）11-15 16:20 开始", "未升级", "复发 7 次",
+      "持续了 1 小时（8 段相加）", "11-15 14:53 开始", "这一轮（第 2–8 段）11-15 15:40 开始", "最后一段（第 8 段）11-15 16:20 开始", "未升级", "复发 7 次",
     ]);
     expect(verdictMetaParts(x, jaIncidentDetail, dur, now)[2]).toBe("この一連（第 2–8 区間）は 11-15 15:40 開始");
     // 这一轮只有最后一段：不重复写

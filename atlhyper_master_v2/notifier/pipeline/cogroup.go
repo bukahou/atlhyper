@@ -1,0 +1,207 @@
+// atlhyper_master_v2/notifier/pipeline/cogroup.go
+// 同一时刻一起出问题的一组（aiops/cogroup）：组员的告警一律不单独发（记为被组合并），组合成一条告警——
+// 有组员在持续就持续（组员严重度升高照发升级），全组都结束才结束（部分恢复不发）。
+// 组的那一条与别的告警走同一条路（路由、分组、反复合并、重复提醒）
+package pipeline
+
+import (
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/notifier/alert"
+)
+
+// coGroupTargetLimit 组的那一条里最多列几个对象，其余写「…」
+const coGroupTargetLimit = 5
+
+// coMemberUpdate 一条组员变化：member（组员告警的指纹）归进 group（组那一条的指纹）
+type coMemberUpdate struct {
+	member         string
+	group          string
+	representative string // 代表的事件号（调查与复盘在它那里）
+	subject        string // 组员事件的主体（还没有告警的组员按它写对象）
+	rule           string // 哪条检测（detector:<项> / condition:<编号>）
+}
+
+// applyCoMember 记下组员；它已有告警时打上组（之后读回仍不单独发），压不压住在下一轮统一判断
+func (p *AlertPipeline) applyCoMember(u coMemberUpdate) {
+	p.coMembers[u.member] = u
+	if state := p.alerts[u.member]; state != nil && state.alert.Details[alert.DetailCoGroup] != u.group {
+		state.alert.Details = withDetail(state.alert.Details, alert.DetailCoGroup, u.group)
+		p.persist(state)
+	}
+}
+
+// stampCoGroup 组员的新提交带上组：替换告警内容时不丢（重启后、组员变化还没到时按库里读回的接着认）
+func (p *AlertPipeline) stampCoGroup(a *alert.Alert) {
+	group := ""
+	if u, ok := p.coMembers[a.Fingerprint]; ok {
+		group = u.group
+	} else if state := p.alerts[a.Fingerprint]; state != nil {
+		group = state.alert.Details[alert.DetailCoGroup]
+	}
+	if group != "" {
+		a.Details = withDetail(a.Details, alert.DetailCoGroup, group)
+	}
+}
+
+// coGroupOf 这条告警所在的组（组那一条的指纹）；不在组里为空串
+func (p *AlertPipeline) coGroupOf(state *alertState) string {
+	if u, ok := p.coMembers[state.alert.Fingerprint]; ok {
+		return u.group
+	}
+	return state.alert.Details[alert.DetailCoGroup]
+}
+
+// coGroupView 一组这一轮的样子
+type coGroupView struct {
+	fingerprint string
+	subjects    map[string]string // 组员告警指纹 → 主体（没有告警的组员也在）
+	firing      []*alertState
+}
+
+// syncCoGroups 每一轮按组员告警的状态维护组的那一条：有组员在持续 → 持续（组员变多或严重度升高时更新，升高照发升级）；
+// 全组都结束 → 结束（发一条恢复）
+func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
+	groups := map[string]*coGroupView{}
+	view := func(fp string) *coGroupView {
+		if groups[fp] == nil {
+			groups[fp] = &coGroupView{fingerprint: fp, subjects: map[string]string{}}
+		}
+		return groups[fp]
+	}
+	for member, u := range p.coMembers {
+		view(u.group).subjects[member] = u.subject
+	}
+	for _, fp := range p.sortedFingerprints() {
+		state := p.alerts[fp]
+		if state.alert.Details[alert.DetailCoGroupCheck] != "" {
+			view(fp) // 组的那一条（重启后组员变化还没到、组员又都已结束时，靠它收尾）
+		}
+		group := state.alert.Details[alert.DetailCoGroup]
+		if group == "" {
+			continue
+		}
+		g := view(group)
+		if _, ok := g.subjects[fp]; !ok {
+			g.subjects[fp] = state.alert.Label(alert.LabelSubject)
+		}
+		if state.alert.Status == alert.StatusFiring {
+			g.firing = append(g.firing, state)
+		}
+	}
+	for _, fp := range sortedKeys(groups) {
+		g := groups[fp]
+		current := p.alerts[fp]
+		switch {
+		case len(g.firing) > 0:
+			next := p.coGroupAlert(g)
+			if current == nil || current.alert.Status != alert.StatusFiring {
+				log.Info("同一时刻一起出问题的一组：组员的通知合成一条，组员各自不发", "group", fp, "members", len(g.subjects), "firing", len(g.firing))
+				p.apply(next, now, timing)
+				continue
+			}
+			if next.Severity.Rank() > current.alert.Severity.Rank() || next.Details[alert.DetailCoGroupSize] != current.alert.Details[alert.DetailCoGroupSize] {
+				p.apply(next, now, timing)
+			}
+		case current != nil && current.alert.Status == alert.StatusFiring:
+			closing := current.alert
+			closing.Details = withDetail(closing.Details, alert.DetailCoGroupSize, strconv.Itoa(len(g.subjects)))
+			closing.Status, closing.Kind, closing.Summary, closing.EndsAt = alert.StatusResolved, alert.KindResolved, "这一组全部恢复", nil
+			p.apply(closing, now, timing)
+		}
+	}
+}
+
+// coGroupAlert 组的那一条：标题写哪一项检测在几个对象上同时触发，列出前几个对象；事件号是代表的（链接与送达记录指向它）；
+// 严重度取持续中的组员里最高的，开始取它们里最早的；路由用的标签跟代表（或第一个组员），不带主体
+func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
+	lead := g.firing[0]
+	representative := strings.TrimPrefix(g.fingerprint, alert.CoGroupFingerprint(""))
+	if rep := p.alerts[alert.IncidentFingerprint(representative)]; rep != nil {
+		lead = rep
+	}
+	severity, startsAt := lead.alert.Severity, lead.alert.StartsAt
+	for _, state := range g.firing {
+		severity = alert.MaxSeverity(severity, state.alert.Severity)
+		if state.alert.StartsAt.Before(startsAt) {
+			startsAt = state.alert.StartsAt
+		}
+	}
+	targets := p.coGroupTargets(g)
+	count := len(g.subjects)
+	listed := strings.Join(targets[:min(len(targets), coGroupTargetLimit)], ", ")
+	if len(targets) > coGroupTargetLimit {
+		listed += " …"
+	}
+	check, title := coGroupCheckTitle(lead.alert, count)
+	details := map[string]string{
+		alert.DetailIncidentID: representative, alert.DetailCoGroupCheck: check,
+		alert.DetailCoGroupSize: strconv.Itoa(count), alert.DetailCoGroupTargets: listed,
+	}
+	if name := lead.alert.Details[alert.DetailConditionName]; name != "" {
+		details[alert.DetailConditionName] = name
+	}
+	labels := map[string]string{}
+	for key, value := range lead.alert.Labels {
+		if key != alert.LabelSubject {
+			labels[key] = value
+		}
+	}
+	return alert.Alert{
+		Fingerprint: g.fingerprint, Source: alert.SourceIncident, ClusterID: lead.alert.ClusterID, Severity: severity,
+		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: title, StartsAt: startsAt, Labels: labels, Details: details,
+		Summary: fmt.Sprintf("同一时刻：%s（共 %d 个）；只自动调查代表那一起", listed, count),
+	}
+}
+
+// coGroupTargets 组里各起的对象（外部探测写域名，其余写主体），按名字排
+func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
+	out := make([]string, 0, len(g.subjects))
+	for member, subject := range g.subjects {
+		name := aiops.DescribeEntity(subject)
+		if state := p.alerts[member]; state != nil && state.alert.Details[alert.DetailProbeHost] != "" {
+			name = state.alert.Details[alert.DetailProbeHost]
+		}
+		if name == "" {
+			name = strings.TrimPrefix(member, alert.IncidentFingerprint(""))
+		}
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// coGroupCheckTitle 组那一条是哪一项检测、标题（发出去的消息用；送达记录按代码与参数写成各自语言）
+func coGroupCheckTitle(member alert.Alert, count int) (string, string) {
+	switch member.Details[alert.DetailProbeCheck] {
+	case alert.ProbeCheckUnreachable:
+		return alert.ProbeCheckUnreachable, fmt.Sprintf("%d 个入口同时从外面打不开", count)
+	case alert.ProbeCheckCertExpiring:
+		return alert.ProbeCheckCertExpiring, fmt.Sprintf("%d 个域名的证书同时快到期", count)
+	}
+	return alert.CoGroupCheckCondition, fmt.Sprintf("%d 个对象同时触发告警条件「%s」", count, member.Details[alert.DetailConditionName])
+}
+
+// withDetail 改一项详情（复制一份，不改传入的）
+func withDetail(details map[string]string, key, value string) map[string]string {
+	out := make(map[string]string, len(details)+1)
+	for k, v := range details {
+		out[k] = v
+	}
+	out[key] = value
+	return out
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}

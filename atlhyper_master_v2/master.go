@@ -287,6 +287,7 @@ func NewMaster() (*Master, error) {
 	planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
 	aiopsEnricher.SetPlanSink(planner)
 	aiopsEnricher.SetPlanSource(planner) // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
+	aiopsEnricher.SetCoGroups(aiopsEngine) // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
@@ -456,6 +457,7 @@ func NewMaster() (*Master, error) {
 	// 事件变化交给通知模块。回调只入队：引擎在持有状态机锁时调用它
 	aiopsEngine.SubscribeTransitions(alertMgr.OnIncidentTransition)
 	aiopsEngine.SubscribeLinks(alertMgr.OnIncidentLink)
+	aiopsEngine.SubscribeCoGroups(alertMgr.OnIncidentCoGroup)
 	// 方案有了结果、3 档自己执行时发一条说明（跟着事件告警的路由）
 	planner.SubscribeActivity(alertMgr.OnIncidentActivity)
 	log.Info("通知模块初始化完成")

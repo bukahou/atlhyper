@@ -5,6 +5,7 @@ package incident
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -147,12 +148,7 @@ func (s *Store) linkRefs(ctx context.Context, links []aiops.IncidentLink, withPa
 		if err != nil || inc == nil {
 			continue
 		}
-		view := toAIOpsIncident(inc)
-		ref := aiops.IncidentLinkRef{
-			IncidentID: view.ID, Subject: view.Subject, SubjectType: view.SubjectType,
-			SubjectNamespace: view.SubjectNamespace, SubjectName: view.SubjectName,
-			State: view.State, Severity: view.Severity,
-		}
+		ref := refOf(toAIOpsIncident(inc))
 		if withPath {
 			at := link.At
 			ref.Path, ref.LinkedAt = link.Path, &at
@@ -160,4 +156,22 @@ func (s *Store) linkRefs(ctx context.Context, links []aiops.IncidentLink, withPa
 		refs = append(refs, ref)
 	}
 	return refs
+}
+
+// ApplyCoGroup 把几起事件记进同一组（同一时刻一起出问题的；经写入队列，排在建事件那一行之后）
+func (s *Store) ApplyCoGroup(ctx context.Context, groupID string, incidentIDs []string) {
+	ids := append([]string(nil), incidentIDs...)
+	s.submit(ctx, pendingWrite{"记下同时发生的一组 " + groupID, func(ctx context.Context) error {
+		return s.repo.SetCoGroup(ctx, groupID, ids)
+	}})
+}
+
+// CoGroupRows 启动时放回归组判断要的事件（since 之后开立的、没关闭的组员）；读不到时为空（只留日志）
+func (s *Store) CoGroupRows(ctx context.Context, since time.Time) []*database.AIOpsIncident {
+	rows, err := s.repo.ListForCoGroups(ctx, since)
+	if err != nil {
+		log.Warn("读同时发生的组失败，之后开立的事件照常归组，已有的组员通知不合并", "err", err)
+		return nil
+	}
+	return rows
 }
