@@ -851,7 +851,7 @@ export const uiZh = {
       backHome: "回到总览",
       tryAgain: "重新登录",
       errors: {
-        cancelled: "你取消了登录。",
+        cancelled: "登录没有完成：在登录页取消了，或这个账号没有被允许登录。",
         state: "这次登录已经过期，或者在别的标签页里完成了。请重新登录。",
         upstream: "暂时连不上身份服务，请稍后再试。",
         disabled: "这个账号已被管理员停用。",
