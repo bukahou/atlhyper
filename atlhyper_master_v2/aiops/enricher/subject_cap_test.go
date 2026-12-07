@@ -78,3 +78,27 @@ func TestTimelineText_SubjectCap(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// 风险状态机开的事件（来源 detected，没有条件与自带检测）另开一起时：「同一条检测」= 同一主体、同一来源，跨事件照样限次数
+func TestBackgroundTrigger_SubjectDailyCapForDetectedIncidents(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	detected := func(id string) *database.AIOpsIncident {
+		return &database.AIOpsIncident{ID: id, ClusterID: "cluster-1", State: "stable", Severity: "high", Subject: "shop/deployment/api",
+			Source: database.IncidentSourceDetected, StartedAt: now.Add(-10 * time.Hour)}
+	}
+	inc := detected("inc-new")
+	inc.State, inc.StartedAt, inc.PreviousIncidentID = "warning", now.Add(-time.Minute), "inc-b"
+	repo := &timelineRepo{mockIncidentRepo: mockIncidentRepo{incident: inc, entities: makeTestEntities(), timeline: makeTestTimeline(),
+		byEntity: []*database.AIOpsIncident{inc, detected("inc-a"), detected("inc-b")}}}
+	reports := &reportsByIncident{runs: map[string][]*database.AIReport{
+		"inc-a": {autoReport("inc-a", TriggerIncidentCreated, now.Add(-9*time.Hour)), autoReport("inc-a", TriggerStateEscalated, now.Add(-8*time.Hour))},
+		"inc-b": {autoReport("inc-b", TriggerIncidentCreated, now.Add(-3*time.Hour))},
+	}}
+	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	bt := &backgroundTrigger{enricher: NewEnricher(repo, reports, svc), seen: map[string]time.Time{}}
+
+	bt.process(triggerEvent{IncidentID: inc.ID, Severity: "high", Trigger: TriggerIncidentCreated})
+	if svc.callCount != 0 || len(repo.added) != 1 || repo.added[0].EventType != aiops.TimelineInvestigationSkipped {
+		t.Errorf("同一主体的状态机事件 24 小时内已 3 次：跳过并记时间线（调了 %d 次、时间线 %+v）", svc.callCount, repo.added)
+	}
+}

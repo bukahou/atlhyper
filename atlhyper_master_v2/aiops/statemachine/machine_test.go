@@ -401,13 +401,13 @@ func TestIncidentToRecovery_AfterTenMinutes(t *testing.T) {
 
 // ==================== 复发 ====================
 
-// 升级过的事件：观察期内风险一回到 0.2 以上立即复发
+// 升级过的事件：恢复后不到 1 小时风险一回到 0.2 以上立即复发（满 1 小时另开一起，见 reopen_test.go）
 func TestRecurrence_EscalatedIncidentImmediate(t *testing.T) {
 	f := newFixture(t)
 	f.openIncident(svc, 0.6)
 	f.recover(svc, 10*time.Minute)
 
-	f.clock.Advance(20 * time.Hour)
+	f.clock.Advance(30 * time.Minute)
 	f.evaluate(selfRisk(svc, 0.3))
 
 	if f.state(svc) != aiops.StateWarning {
@@ -467,21 +467,21 @@ func TestRecurrence_NeverEscalatedBlipIgnored(t *testing.T) {
 	}
 }
 
-// 近 24 小时发生次数：超过 24 小时的滑出
+// 近 24 小时发生次数：超过 24 小时的滑出（只到警告的事件隔几小时仍并在同一起，按它数）
 func TestOccurrences24h_SlidesOut(t *testing.T) {
 	f := newFixture(t)
-	f.openIncident(svc, 0.6) // 建事件：第 0 小时
-	f.recover(svc, 10*time.Minute)
+	f.openWarning(svc, 0.3) // 建事件：第 0 小时
+	f.recover(svc, 5*time.Minute)
 
 	f.clock.Set(testEpoch.Add(10 * time.Hour))
-	f.evaluate(selfRisk(svc, 0.3)) // 第 10 小时复发
+	f.hold(2*time.Minute, selfRisk(svc, 0.3)) // 第 10 小时复发
 	if got := f.handler.last(t); got.Kind != aiops.TransitionRecurred || got.Occurrences24h != 2 {
 		t.Fatalf("第 10 小时复发：近 24 小时应为 2 次，实际 %+v", got)
 	}
 	f.recover(svc, 5*time.Minute)
 
 	f.clock.Set(testEpoch.Add(30 * time.Hour))
-	f.evaluate(selfRisk(svc, 0.3)) // 第 30 小时复发：建事件那次已滑出
+	f.hold(2*time.Minute, selfRisk(svc, 0.3)) // 第 30 小时复发：建事件那次已滑出
 
 	got := f.handler.last(t)
 	if got.Kind != aiops.TransitionRecurred || got.Recurrence != 2 {
@@ -866,8 +866,8 @@ func TestFullLifecycle(t *testing.T) {
 	f := newFixture(t)
 	f.openIncident(svc, 0.6)
 	f.recover(svc, 10*time.Minute)
-	f.clock.Advance(time.Hour)
-	f.evaluate(selfRisk(svc, 0.75)) // 复发，同时落入 high
+	f.clock.Advance(30 * time.Minute)
+	f.evaluate(selfRisk(svc, 0.75)) // 恢复后不到 1 小时：复发，同时落入 high
 	f.recover(svc, 5*time.Minute)
 	f.clock.Advance(48 * time.Hour)
 	f.sm.CheckRecoveryToStable(f.ctx)
@@ -912,7 +912,7 @@ func TestEpisodeStartedAt_CarriedThroughAndResetOnRecurrence(t *testing.T) {
 		t.Errorf("恢复的变化仍带这一轮的起点，实际 %v", got.EpisodeStartedAt)
 	}
 
-	f.clock.Advance(time.Hour)
+	f.clock.Advance(30 * time.Minute)
 	f.evaluate(selfRisk(svc, 0.3))
 	recurred := f.handler.last(t)
 	if recurred.Kind != aiops.TransitionRecurred || !recurred.EpisodeStartedAt.Equal(recurred.At) {
