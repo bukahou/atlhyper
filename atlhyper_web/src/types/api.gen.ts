@@ -7462,7 +7462,7 @@ export interface components {
         /** @description 一步工具结果没给出来的原因（对话消息与调查步骤共用；文案由页面按 reason 与 label 出） */
         AIToolWithheld: {
             /**
-             * @description ceiling = 这类数据不交给 AI（工具没有执行）；sensitivity = 凭据类内容 AI 当时读到了、但不保存，只留占位（旧记录）；permission = 看的人现在的权限不够；expired = 过了保留期，原文已清
+             * @description ceiling = 这类数据不交给 AI（工具没有执行）；sensitivity = AI 当时读到了、但正文不保存，只留占位（容器日志；凭据档的旧记录）；permission = 看的人现在的权限不够；expired = 过了保留期，原文已清
              * @enum {string}
              */
             reason: "ceiling" | "sensitivity" | "permission" | "expired";

@@ -68,6 +68,7 @@ func BuildAnalysisUserPrompt(ctx *IncidentPromptContext) string {
 	var b strings.Builder
 	b.WriteString("请对以下事件进行深度调查分析:\n\n")
 	b.WriteString(renderIncidentEvidence(ctx))
+	b.WriteString(renderPreviousRuns(ctx))
 	b.WriteString("\n\n请开始调查。使用 Tool 查询集群数据以获取更多信息。")
 	return b.String()
 }

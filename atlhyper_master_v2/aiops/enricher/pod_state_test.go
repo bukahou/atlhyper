@@ -65,3 +65,28 @@ func TestBuildPodStateContext_NoTerminationMessage(t *testing.T) {
 		t.Errorf("终止信息的文字不交给 AI：\n%s", got)
 	}
 }
+
+// 被结束后又重启过的容器：列出来，提示可以读它上一次运行的日志（原因与时刻在容器状态一节里，这里不重复）；
+// 没重启过、没被结束过的不列；没有快照为空
+func TestBuildPreviousRunHint(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		podWith("shop", "web-1",
+			cluster.PodContainerDetail{Name: "app", State: "running", RestartCount: 3, LastTerminationReason: "OOMKilled", LastTerminationTime: "2026-12-08T09:00:00Z"},
+			cluster.PodContainerDetail{Name: "sidecar", State: "running"},
+			cluster.PodContainerDetail{Name: "fresh", State: "running", RestartCount: 1}),
+		podWith("shop", "web-2", cluster.PodContainerDetail{Name: "app", State: "running", RestartCount: 2, LastTerminationReason: "Error"}),
+	}}
+	entities := []*database.AIOpsIncidentEntity{{EntityKey: "shop/pod/web-1"}, {EntityKey: "shop/service/web"}}
+	got := buildPreviousRunHint(snap, entities)
+	if !strings.Contains(got, "Pod shop/web-1 的容器 app") {
+		t.Errorf("要列出被结束后重启的容器：\n%s", got)
+	}
+	for _, bad := range []string{"sidecar", "fresh", "web-2", "OOMKilled"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("不该有 %q：\n%s", bad, got)
+		}
+	}
+	if buildPreviousRunHint(nil, entities) != "" || buildPreviousRunHint(&cluster.ClusterSnapshot{Pods: []cluster.Pod{podWith("shop", "web-1", cluster.PodContainerDetail{Name: "app"})}}, entities) != "" {
+		t.Error("没有快照、没有被结束过的容器时为空")
+	}
+}

@@ -14,8 +14,8 @@ type Sensitivity int
 const (
 	sensitivityUnset Sensitivity = iota // 没标：Define 报错
 	S0Shape                             // 形状：状态、计数、风险、变更、名字
-	S1Content                           // 内容：日志正文与属性、链路错误信息、env 字面值、代码、提交、对象原文
-	S2Credential                        // 凭据：ConfigMap 内容、容器日志（Secret 维持永远读不到）
+	S1Content                           // 内容：日志正文与属性（含容器日志）、链路错误信息、env 字面值、代码、提交、对象原文
+	S2Credential                        // 凭据：ConfigMap 内容、仓库里的凭据类文件（Secret 维持永远读不到）
 )
 
 var sensitivityNames = map[Sensitivity]string{S0Shape: "S0", S1Content: "S1", S2Credential: "S2"}

@@ -71,7 +71,7 @@ export const askJa: typeof askZh = {
   withheld: {
     ceiling: "{what}は AI に渡しません",
     viewAt: "リソースページで見る",
-    sensitivity: "{what}は認証情報に当たる内容のため、保存していません",
+    sensitivity: "{what}は本文を保存せず、何を読んだかだけを記録しています",
     permission: "現在の権限では{what}を表示できません",
     expired: "{what}は保存期間（{days} 日）を過ぎたため、何を調べたかだけ残しています",
     dataLabel: {

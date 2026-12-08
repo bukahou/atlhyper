@@ -6,7 +6,7 @@ type AIToolWithheldReason string
 const (
 	// AIToolWithheldCeiling 这类数据不交给 AI：档超过这个通道的上限，工具没有执行
 	AIToolWithheldCeiling AIToolWithheldReason = "ceiling"
-	// AIToolWithheldSensitivity 凭据类内容不保存：AI 当时读到了，库里只留占位（通道还放行凭据档时存下的旧记录）
+	// AIToolWithheldSensitivity 正文不保存：AI 当时读到了，库里只留占位（容器日志；以及通道还放行凭据档时存下的旧记录）
 	AIToolWithheldSensitivity AIToolWithheldReason = "sensitivity"
 	AIToolWithheldPermission  AIToolWithheldReason = "permission" // 读回时当前权限不够（只在读回时算，不存）
 	AIToolWithheldExpired     AIToolWithheldReason = "expired"    // 过了保留期，原文已清

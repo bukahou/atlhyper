@@ -251,8 +251,17 @@ func TestRetentionByLevel(t *testing.T) {
 		t.Errorf("被拦下的调用要记审计")
 	}
 	// 留存规则（通道放行凭据档时）：只存占位，原因是「不保存」
-	if keep := retentionFor(channels[ChannelChat], toolkit.S2Credential, time.Hour); keep.Store {
+	if keep := retentionFor(channels[ChannelChat], toolkit.S2Credential, toolkit.LabelConfigMapData, time.Hour); keep.Store {
 		t.Error("凭据档不存原文")
+	}
+	// 容器日志是内容档，但正文只交给同步等待方：各通道都只存占位；别的内容档照存、到期清（阳性对照）
+	for _, ch := range []Channel{ChannelChat, ChannelAnalysis, ChannelPostmortem, ChannelMCP} {
+		if keep := retentionFor(channels[ch], toolkit.S1Content, toolkit.LabelContainerLogs, time.Hour); keep.Store {
+			t.Errorf("%s：容器日志的正文不落库：%+v", ch, keep)
+		}
+	}
+	if keep := retentionFor(channels[ChannelChat], toolkit.S1Content, toolkit.LabelLogs, time.Hour); !keep.Store || keep.Expires != time.Hour {
+		t.Errorf("日志正文照存、到期清：%+v", keep)
 	}
 	stored := (&Result{Access: toolkit.Access{Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelContainerLogs}).Stored(fixedNow)
 	if stored.Content != "" || stored.Withheld == nil || stored.Withheld.Reason != WithheldSensitivity || stored.Withheld.Label != toolkit.LabelContainerLogs {

@@ -225,7 +225,7 @@ func analyzeBudgetHint(remaining int, closingNext bool, closingCount int, finish
 	return fmt.Sprintf("[系统提示] 剩余调查轮次: %d。如果信息已足够，请直接返回最终分析报告，不要调用工具。", remaining)
 }
 
-// stepRecord 一次调用记进调查步骤：凭据档不存摘要（只留占位），其余照存；带上权限与档，读回时按它裁
+// stepRecord 一次调用记进调查步骤：留存策略说不存的（凭据档、容器日志）不存摘要、只留占位，其余照存；带上权限与档，读回时按它裁
 func stepRecord(tc llm.ToolCall, result string, issues []toolkit.ParamIssue, out toolOutput) ToolCallRecord {
 	access := out.Access
 	rec := ToolCallRecord{Tool: tc.Name, Params: tc.Params, Issues: issues, Access: &access, Label: out.Label, Redactions: out.Redactions, Narrowed: out.Narrowed.OrNil()}

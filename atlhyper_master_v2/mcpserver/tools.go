@@ -46,7 +46,7 @@ const (
 // 工具调用失败的类别（调用方按它判断，⛔ 不看说明文字）：与底座同名的几类就是底座的那一份
 const (
 	CodePermissionDenied = toolbase.CodePermissionDenied
-	// CodeWithheld 这类数据不交给 AI（凭据档：容器日志、ConfigMap 内容）：没有执行，说明里写了改看什么
+	// CodeWithheld 这类数据不交给 AI（凭据档：ConfigMap 内容、凭据类文件）：没有执行，说明里写了改看什么
 	CodeWithheld        = toolbase.CodeWithheld
 	CodeInvalidParams   = toolbase.CodeInvalidParams
 	CodeClusterRequired = "cluster_required"  // 有多个集群，必须用 cluster_id 指定

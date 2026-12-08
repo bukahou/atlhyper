@@ -40,13 +40,13 @@ func TestPromptNamesItsFinishTool(t *testing.T) {
 	}
 }
 
-// 取证优先级不承诺容器日志（模型通道以后拿不到凭据档），SLO 用 P95 与目标、预算
+// 取证优先级不承诺容器日志（对话里没有 pod.logs.read 的人读不到；分析与复盘只在有被结束后重启的容器时由消息里那一节提示），SLO 用 P95 与目标、预算
 func TestAnalysisPromptNoContainerLogs(t *testing.T) {
 	p := prompts.BuildAnalysisPrompt(5, "submit_report")
 	if strings.Contains(p, "容器日志") || strings.Contains(p, "P99）") || !strings.Contains(p, "P95 对目标") || !strings.Contains(p, "告警条件盯的对象") {
 		t.Errorf("分析提示词：%s", p)
 	}
-	// 容器日志不交给 AI：深度分析、复盘、对话的提示词都不让模型去读容器日志；
+	// 系统提示词逐字稳定、不分谁在问：深度分析、复盘、对话的系统提示词都不笼统地让模型去读容器日志；
 	// 要日志时指明是应用上报的日志（与资源的现状、事件分开说），不笼统写「日志」让模型以为能读容器的输出
 	for name, text := range map[string]string{
 		"analysis":   p,

@@ -45,7 +45,7 @@ func ReplayText(w Withheld) string {
 	if w.Reason == WithheldCeiling {
 		return ErrWithheld.Error() + "：" + toolkit.LabelName(w.Label) + "（这一步没有执行）"
 	}
-	reason := "属于凭据类内容，不保存"
+	reason := "正文不保存，只记了读的是什么"
 	switch w.Reason {
 	case WithheldPermission:
 		reason = "提问人现在的权限看不到"

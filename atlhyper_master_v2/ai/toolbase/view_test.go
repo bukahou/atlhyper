@@ -63,7 +63,7 @@ func TestViewKeepsStoredPlaceholder(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 	for reason, want := range map[WithheldReason]string{
-		WithheldSensitivity: "凭据",
+		WithheldSensitivity: "正文不保存",
 		WithheldPermission:  "权限",
 		WithheldExpired:     "30 天",
 	} {
