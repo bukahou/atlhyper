@@ -57,18 +57,18 @@ func budgetTrigger(e *Enricher, db *database.DB) *backgroundTrigger {
 	return &backgroundTrigger{enricher: e, budgets: budget.NewLedger(db.AIRoleBudget), location: time.UTC, seen: map[string]time.Time{}}
 }
 
-// 后台分析的额度用完：不调模型，时间线记一条 investigation_skipped（budget，哪个用途、每天 / 每月、哪一项）；
+// 后台分析的额度用完、没配备用提供商：不调模型，时间线记一条 investigation_skipped（budget，哪个用途、每天 / 每月、哪一项）；
 // 同一起再触发不重复记；重启后接着定时算已定（不再试）
 func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-b")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
 
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc, _ := routedAI(t, db) // 没配备用提供商
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-b", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 0 {
-		t.Fatalf("额度用完不调模型（调了 %d 次）", svc.callCount)
+	if n := routeCallsTotal(); n != 0 {
+		t.Fatalf("额度用完不调模型（调了 %d 次）", n)
 	}
 	skips := budgetSkipsOf(t, db, "inc-b")
 	if len(skips) != 1 || skips[0].Budget == nil || skips[0].Budget.Role != "background" || skips[0].Budget.Period != budget.PeriodDaily ||
@@ -82,28 +82,27 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 		t.Errorf("同一起同一原因只记一次（%d 条）", n)
 	}
 
-	again := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
-	restartWith(t, db, again)
-	if again.callCount != 0 {
-		t.Errorf("记过额度用完的，重启后不再试（调了 %d 次）", again.callCount)
+	restartWith(t, db, ai.NewService(ai.ServiceConfig{}, db.AIProvider, db.AIModel, db.AIRoleBudget, db.AIConversation, db.AIMessage))
+	if n := routeCallsTotal(); n != 0 {
+		t.Errorf("记过额度用完的，重启后不再试（调了 %d 次）", n)
 	}
 	if n := len(budgetSkipsOf(t, db, "inc-b")); n != 1 {
 		t.Errorf("重启后不重复记（%d 条）", n)
 	}
 }
 
-// 后台分析做完、深度分析的额度用完：记一条 budget（深度分析、每月、输出 token）
+// 后台分析做完、深度分析的额度用完（没配备用提供商）：记一条 budget（深度分析、每月、输出 token）
 func TestAutoDeepAnalysis_BudgetSkipRecorded(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-d")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
 	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", MonthlyOutputTokenLimit: 1000, MonthlyOutputTokensUsed: 1200, AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
 
-	svc := newMockAIService(`{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`)
+	svc, _ := routedAI(t, db) // 没配备用提供商
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-d", Severity: "high", Trigger: TriggerIncidentCreated})
-	if svc.callCount != 1 {
-		t.Fatalf("后台分析照常调一次（%d 次）", svc.callCount)
+	if n := routeCallsTo("primary"); n != 1 {
+		t.Fatalf("后台分析照常调一次（%d 次）", n)
 	}
 	if _, running := e.AnalysisStatus("inc-d"); running {
 		t.Fatal("深度分析额度用完，不应发起")

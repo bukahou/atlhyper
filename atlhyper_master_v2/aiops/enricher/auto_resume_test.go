@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -34,7 +35,7 @@ func (h trackerHolds) CoGroupHold(id string) aiops.CoGroupHold {
 }
 
 // restartWith 模拟主控重启：从库里放回归组（与引擎启动时同一个读法），新的触发器（去重表是空的），接着定重启前没定下来的
-func restartWith(t *testing.T, db *database.DB, svc *mockAIService) *backgroundTrigger {
+func restartWith(t *testing.T, db *database.DB, svc ai.AIService) *backgroundTrigger {
 	t.Helper()
 	ctx := context.Background()
 	rows, err := db.AIOpsIncident.ListForCoGroups(ctx, time.Now().Add(-2*time.Duration(model.CoGroupWindowSeconds)*time.Second))
