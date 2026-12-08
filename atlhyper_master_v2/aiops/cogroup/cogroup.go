@@ -154,11 +154,13 @@ func (t *Tracker) GroupOf(incidentID string) string {
 	return t.groupOf[incidentID]
 }
 
-// Release 事件关闭：不再记着它属于哪一组（组的关系在库里）
-func (t *Tracker) Release(incidentID string) {
+// Release 事件关闭：不再记着它属于哪一组（组的关系在库里），返回它原来所在的组（不在组里为空串）
+func (t *Tracker) Release(incidentID string) string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+	group := t.groupOf[incidentID]
 	delete(t.groupOf, incidentID)
+	return group
 }
 
 // Restore 启动时从库里放回：近期开立的（窗口判断用）与没关闭的事件属于哪一组
