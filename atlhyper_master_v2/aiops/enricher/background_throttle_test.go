@@ -57,6 +57,8 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-busy")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
+	// 只看后台分析：深度分析设成手动，不随后自动带出（否则它在自己的协程里跑到测试结束之后）
+	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 	release := fillBackgroundSlots(e)
@@ -78,6 +80,9 @@ func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
 	}
 	if n := len(failuresOf(t, db, "inc-busy")); n != 0 {
 		t.Errorf("等到了就不记没查完（%d 条）", n)
+	}
+	if _, started := e.AnalysisStatus("inc-busy"); started {
+		t.Error("深度分析设成手动，不应自动带出")
 	}
 }
 
