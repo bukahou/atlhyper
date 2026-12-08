@@ -142,7 +142,7 @@ func isDeploy(it model.ChangeItem) bool {
 	return false
 }
 
-// RelatedKeys 与这起事件有关的对象（变更对象键）：事件的主体；故障链各环的对象，以及 Pod 所属、服务背后的工作负载（按快照认）；节点
+// RelatedKeys 与这起事件有关的对象（变更对象键）：事件的主体；故障链各环的对象，以及 Pod 的属主链、服务背后的工作负载（按快照认）；节点
 func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSnapshot) map[string]bool {
 	out := map[string]bool{}
 	if subject != "" {
@@ -161,9 +161,11 @@ func RelatedKeys(c *model.IncidentChain, subject string, snap *cluster.ClusterSn
 		switch e.Kind {
 		case "pod":
 			out[aiops.EntityKey(e.Namespace, "pod", e.Name)] = true
-			if snap != nil {
-				kind, name := snap.PodWorkload(e.Namespace, e.Name)
-				workload(e.Namespace, kind, name)
+			// 按属主链：ReplicaSet → Deployment、StatefulSet、DaemonSet、Job → CronJob
+			if scope, ok := changes.PodScopeOf(snap, e.Namespace, e.Name); ok {
+				for _, k := range scope.Keys {
+					out[k] = true
+				}
 			}
 		case "service", "ingress", "runtime":
 			out[aiops.EntityKey(e.Namespace, "service", e.Name)] = true
@@ -188,5 +190,32 @@ func AddSettingKeys(related map[string]bool, conditionID string, detector *aiops
 		if detector.Target != "" {
 			related[aiops.EntityKey("", "host", detector.Target)] = true
 		}
+	}
+}
+
+// WithUnrecordedOwners 故障链里 Pod 的属主是 AtlHyper 不记录变更的对象（自定义资源等）时，结论里写明是哪一个：
+// 这时「有关」的变更只看得到 Pod 本身，⛔ 让空的「有关」被读成「它没改过」。同一个属主只写一次；没有快照时不加
+func WithUnrecordedOwners(c *model.IncidentChain, snap *cluster.ClusterSnapshot) {
+	if snap == nil {
+		return
+	}
+	seen := map[string]bool{}
+	for _, l := range c.Lanes {
+		e := l.Entity
+		if e.Kind != "pod" {
+			continue
+		}
+		scope, ok := changes.PodScopeOf(snap, e.Namespace, e.Name)
+		if !ok || scope.Unrecorded == nil {
+			continue
+		}
+		key := e.Namespace + "/" + scope.Unrecorded.Kind + "/" + scope.Unrecorded.Name
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		c.ChangeSummary = append(c.ChangeSummary, model.NewPhrase(insight.CodeChangesOwnerUnrecorded, map[string]any{
+			"pod": e.Name, "kind": scope.Unrecorded.Kind, "namespace": e.Namespace, "name": scope.Unrecorded.Name,
+		}))
 	}
 }

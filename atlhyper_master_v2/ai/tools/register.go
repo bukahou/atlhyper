@@ -23,7 +23,7 @@ func coreTools(d Deps) []*toolkit.Tool {
 	tools = append(tools, aiopsTools(d)...)
 	tools = append(tools, observeTools(d)...)
 	tools = append(tools, probeTool(d))
-	tools = append(tools, changesTool(d.Changes, d.Incidents))
+	tools = append(tools, changesTool(d.Changes, d.Incidents, d.Snapshots))
 	tools = append(tools, errorsTool(d))
 	tools = append(tools, infraTools(d)...)
 	tools = append(tools, serviceTools(d)...)

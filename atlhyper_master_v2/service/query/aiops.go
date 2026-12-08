@@ -502,6 +502,7 @@ func (q *AIOpsQuery) withChainChanges(ctx context.Context, c *model.IncidentChai
 		}
 	}
 	chain.WithChanges(c, resp.Items, rootOnset, detail.StartedAt, rootNS, q.startedAt, related)
+	chain.WithUnrecordedOwners(c, snap)
 	chain.WithEntryPath(c, entryReasons)
 }
 

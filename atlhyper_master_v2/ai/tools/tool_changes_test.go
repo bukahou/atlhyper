@@ -29,7 +29,7 @@ func (f *fakeChangesReader) ListChanges(_ context.Context, q model.ChangeListQue
 func TestListChanges_DefaultsAndNoActor(t *testing.T) {
 	r := &fakeChangesReader{}
 	now := time.Date(2026, 11, 30, 5, 10, 0, 0, time.UTC)
-	out, err := listChanges(context.Background(), r, "c1", changesParams{Kinds: []string{"rollout"}}, now, nil)
+	out, err := listChanges(context.Background(), r, nil, "c1", changesParams{Kinds: []string{"rollout"}}, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestListChanges_WrittenAsWords(t *testing.T) {
 		item("2026-12-04T14:00:00Z", "node_cordoned", "_cluster/node/n1", `{}`, "k8s"),
 	}}
 	now := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
-	out, err := listChanges(context.Background(), r, "c1", changesParams{}, now, nil)
+	out, err := listChanges(context.Background(), r, nil, "c1", changesParams{}, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestListChanges_WrittenAsWords(t *testing.T) {
 
 func TestListChanges_None(t *testing.T) {
 	r := &fakeChangesReader{items: []model.ChangeItem{}}
-	out, err := listChanges(context.Background(), r, "c1", changesParams{Entity: "shop/deployment/api", SinceMinutes: 60}, time.Now(), nil)
+	out, err := listChanges(context.Background(), r, nil, "c1", changesParams{Entity: "shop/deployment/api", SinceMinutes: 60}, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestListChanges_RelativeToIncidentRound(t *testing.T) {
 		{At: "2026-11-30T02:19:00Z", Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/api"}, Detail: []byte(`{"images":[]}`)},
 	}}
 	anchor := time.Date(2026, 11, 30, 5, 30, 0, 0, time.UTC)
-	out, err := listChanges(context.Background(), r, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), &anchor)
+	out, err := listChanges(context.Background(), r, nil, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), &anchor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestListChanges_RelativeToIncidentRound(t *testing.T) {
 			t.Errorf("缺「%s」：\n%s", want, out)
 		}
 	}
-	plain, _ := listChanges(context.Background(), r, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), nil)
+	plain, _ := listChanges(context.Background(), r, nil, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), nil)
 	if strings.Contains(plain, "这一轮") {
 		t.Errorf("没给事件只写时刻：\n%s", plain)
 	}

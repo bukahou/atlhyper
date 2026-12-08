@@ -83,6 +83,9 @@ func describeOwner(pod *cluster.Pod, replicaSets map[string]*cluster.ReplicaSet)
 	if kind == "" || name == "" {
 		return ""
 	}
+	if !cluster.IsBuiltinKind(kind) {
+		return fmt.Sprintf("所属: %s %s/%s（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）", kind, ns, name)
+	}
 	if kind != "ReplicaSet" {
 		return fmt.Sprintf("所属: %s %s/%s", kind, ns, name)
 	}

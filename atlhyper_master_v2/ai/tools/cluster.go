@@ -89,6 +89,8 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		Description: "经集群里的 AtlHyper Agent 读取 Kubernetes 的实时数据（只读）：资源对象与最近的事件。" +
 			"排查具体资源的当前状态时用；同一回复里可以并行调用多次。" +
 			"看 Pod 的状态、重启次数、上次被终止的原因与退出码、资源上下限，用 describe（给整理好的要点）；要原始对象时才用 get。" +
+			"按对象实际的类型查：Pod 归谁管看上下文 Pod 一节的「所属」或 describe 这个 Pod，⛔ 不要拿 Pod 名当 Deployment 名；" +
+			"所属是自定义资源（operator 管的对象）时它不在可查的类型里，查 Pod 本身与同命名空间的其他对象。" +
 			"系统命名空间（" + strings.Join(command.AISystemNamespaces, "、") + "）不在可查范围：不带命名空间的列表与事件里也没有它们的行。",
 		Permission: toolkit.PermWorkloadEnvRead,
 		Cases:      queryClusterCases,
@@ -127,6 +129,9 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			// get / describe 的原始对象在 runCommand 里已按名单收窄（终止信息的文字、last-applied 注解）
 			if err == nil && p.Kind == "Pod" && p.Action == "describe" {
 				return describePod(out) // 要点里只有终止的原因与退出码
+			}
+			if errors.Is(err, toolkit.ErrNotFound) {
+				err = withActualKindHint(err, d.Snapshots, clusterID, p)
 			}
 			return out, err
 		},

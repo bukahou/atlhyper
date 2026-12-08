@@ -236,6 +236,7 @@ export const insightZh = {
     "changes.deploy_before_onset": "源头开始前 {minutes} 分钟，{namespace}/{name} 刚发布过（{at}），先看这次发布。",
     "changes.no_deploy_24h": "开始前 24 小时里没有发布，不像是发布引起的。",
     "changes.recording_gap": "{at} AtlHyper 重启过：之前停机的那段时间，改配置、扩缩容可能没记下，不能断定这段时间没有变更。",
+    "changes.owner_unrecorded": "Pod {pod} 由 {kind} {namespace}/{name} 管理，AtlHyper 不记录 {kind} 的变更：有关的变更只看得到这个 Pod 本身，没列出不等于它没改过。",
     "changes.related_entry_declared": "入口路径上的共用组件（在集群设置里声明的）",
     "changes.related_entry_declared_note": "入口路径上的共用组件（在集群设置里声明的：{note}）",
     "changes.related_entry_gateway": "这个入口挂的网关 {namespace}/{name}",
