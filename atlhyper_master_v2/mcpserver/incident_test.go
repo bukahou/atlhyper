@@ -27,7 +27,9 @@ func (fakeIncidents) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiop
 	if id != "inc-a" {
 		return nil, nil
 	}
-	return &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-a", ClusterID: "c1", Subject: "_cluster/host/a.example.com", Severity: "high"}}, nil
+	return &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-a", ClusterID: "c1", Subject: "_cluster/host/a.example.com", Severity: "high"},
+		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemInvestigationFailed, Actor: "bob", Note: "看一下 DNS",
+			Failure: &aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: "manual", ErrorCode: "ai_budget_exhausted", RejectedParts: []string{}}}}}, nil
 }
 
 func (fakeIncidents) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
@@ -126,5 +128,35 @@ func TestMCP_GetIncidentWithConclusionByLevel(t *testing.T) {
 	missing := callTool(t, h.mustConnect(t, tokenLevel2), "get_incident", map[string]any{"incident_id": "inc-nope"})
 	if !missing.IsError || missing.Meta[MetaErrorCode] != CodeInvalidParams {
 		t.Errorf("不存在的事件编号：%v %s", missing.Meta, resultText(missing))
+	}
+}
+
+// 时间线里谁做的（调查没有完成那一条的谁点的、补充说明，与认领转交同一类）只给能看操作人的调用方（与事件接口同一个权限）：
+// 0 级只拿到这一条与原因，1 级起带上人与说明
+func TestMCP_GetIncidentTimelineOperatorsByLevel(t *testing.T) {
+	h := newIncidentHarness(t)
+	item := func(token string) map[string]any {
+		t.Helper()
+		result := callTool(t, h.mustConnect(t, token), "get_incident", map[string]any{"incident_id": "inc-a"})
+		var out map[string]any
+		if err := json.Unmarshal([]byte(resultText(result)), &out); err != nil {
+			t.Fatalf("%s：%v %s", token, err, resultText(result))
+		}
+		tl, _ := out["timeline"].([]any)
+		if len(tl) != 1 {
+			t.Fatalf("%s：时间线 %v", token, out["timeline"])
+		}
+		it, _ := tl[0].(map[string]any)
+		return it
+	}
+	zero := item(tokenLevel0)
+	if zero["kind"] != aiops.TimelineItemInvestigationFailed || zero["actor"] != nil || zero["note"] != nil {
+		t.Errorf("0 级不带人与说明：%v", zero)
+	}
+	if f, _ := zero["failure"].(map[string]any); f["errorCode"] != "ai_budget_exhausted" {
+		t.Errorf("0 级照样有原因：%v", zero)
+	}
+	if one := item(tokenLevel1); one["actor"] != "bob" || one["note"] != "看一下 DNS" {
+		t.Errorf("1 级带上人与说明：%v", one)
 	}
 }

@@ -134,7 +134,10 @@ type planGetter interface {
 // incidentAnalyzer 事件的 AI 摘要与深度分析状态（实现：aiops/enricher.Enricher）
 type incidentAnalyzer interface {
 	Summarize(ctx context.Context, incidentID string) (*enricher.SummarizeResponse, error)
+	// AnalysisStatus 正在查的那一次与它的各步（内存）
 	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
+	// LatestAnalysisFailure 最近一次没查完的深度分析（事件时间线里记下的；没有为 nil）
+	LatestAnalysisFailure(ctx context.Context, incidentID string) (*aiops.InvestigationFailedDetail, error)
 }
 
 // NewAIOpsQuery 创建 AIOpsQuery

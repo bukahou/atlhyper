@@ -4,6 +4,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"context"
 	"sync"
@@ -162,8 +163,10 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 
 	log.Info("后台自动分析触发", "incident", evt.IncidentID, "trigger", evt.Trigger)
 
+	startedAt := time.Now()
 	result, err := bt.enricher.SummarizeBackground(ctx, evt.IncidentID, evt.Trigger)
 	if err != nil {
+		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
 		switch bt.unconfigured.levelFor(err) {
 		case failureLevelWarnOnce:
 			log.Warn("后台分析跳过：AI 未配置（background 角色未分配提供商）。在「AI 设置」里配置后自动恢复，之后不再重复提示",

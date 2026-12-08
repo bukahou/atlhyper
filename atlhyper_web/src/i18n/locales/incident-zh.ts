@@ -144,6 +144,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     plan_rollback_failed: "方案改回失败",
     investigation_skipped: "复发了，没有重新自动调查",
     followed_by: "另开了一起，这一起结束",
+    investigation_failed: "调查没有完成",
   },
   timelineUnknownKind: "其他变化",
   timelineConditionMatched: "告警条件「{condition}」命中，并入这起事件",
@@ -155,6 +156,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     daily_cap_subject: "这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 {n} 次（跨事件算，最多 {perDay} 次），上次在 {time}",
     grouped: "这一起与另外 {others} 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起",
     grouped_unknown: "这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起",
+  },
+  timelineInvestigationFailed: {
+    auto: "自动调查没有完成：{reason}",
+    manual: "{actor} 发起的调查没有完成：{reason}",
   },
   timelineFollowedBy: "恢复后稳定了 {stable}又出问题（稳定超过 {within}算新的一起），另开了一起，这一起到此结束",
   timelineRecoverySubjectDeleted: "对象已删除，进入恢复观察",

@@ -77,7 +77,7 @@ type IncidentInvestigation struct {
 	LastFailure *InvestigationFailure `json:"lastFailure"`
 }
 
-// InvestigationFailure 没查完的那一次（只在主控内存里，重启后不在）
+// InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
 type InvestigationFailure struct {
 	ErrorCode string `json:"errorCode"` // ai 的错误分类
 	StartedAt string `json:"startedAt"`

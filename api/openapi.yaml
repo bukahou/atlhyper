@@ -9919,7 +9919,7 @@ components:
           type: string
         kind:
           type: string
-          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by]
+          enum: [created, escalated, severity_raised, recovery_started, recurred, closed, closed_stale, anomaly, note, claimed, handed_off, released, condition_matched, plan_approved, plan_executed, plan_succeeded, plan_failed, plan_rolled_back, plan_rollback_failed, investigation_skipped, followed_by, investigation_failed]
         risk:
           type: integer
           nullable: true
@@ -9965,6 +9965,41 @@ components:
           description: followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复）
           allOf:
           - $ref: '#/components/schemas/FollowedByDetail'
+        failure:
+          description: investigation_failed：调查没产出结论就结束了（每次一条）；人点的谁点的在 actor、那一次的补充说明在 note（没有看操作人权限时不给）
+          allOf:
+          - $ref: '#/components/schemas/IncidentInvestigationFailure'
+    IncidentInvestigationFailure:
+      type: object
+      additionalProperties: false
+      required: [role, trigger, auto, errorCode, startedAt, reportRejections, rejectedParts]
+      properties:
+        role:
+          type: string
+          enum: [analysis, background]
+          description: analysis = 深度分析（人点的调查、自动带出的深度分析；调查卡上的结论来自它）；background = 后台分析（自动调查的第一步）
+        trigger:
+          type: string
+          enum: [manual, auto_escalation, incident_created, state_escalated]
+        auto:
+          type: boolean
+          description: 自动发起的（不是人点的）
+        errorCode:
+          type: string
+          description: 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套）
+        startedAt:
+          type: string
+          format: date-time
+          description: 这一次开始的时刻（时间线这一条的 at 是结束的时刻）
+        reportRejections:
+          type: integer
+          description: 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0）
+        rejectedParts:
+          type: array
+          description: 最后一次被退回时不合格的栏；其余为空数组
+          items:
+            type: string
+            enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
     FollowedByDetail:
       type: object
       additionalProperties: false
@@ -11703,7 +11738,7 @@ components:
           nullable: true
           additionalProperties: false
           required: [errorCode, startedAt, requestedBy, note, reportRejections, rejectedParts]
-          description: 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。只在主控内存里，重启后为 null
+          description: 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢）
           properties:
             errorCode:
               type: string

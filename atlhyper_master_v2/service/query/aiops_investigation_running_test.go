@@ -12,12 +12,21 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-type runningAnalyzer struct{ job enricher.AnalysisJob }
+// runningAnalyzer 内存里的那一次（job）与时间线里记下的最近一次没查完（failed，可为 nil）
+type runningAnalyzer struct {
+	job    enricher.AnalysisJob
+	failed *aiops.InvestigationFailedDetail
+}
 
 func (runningAnalyzer) Summarize(context.Context, string) (*enricher.SummarizeResponse, error) {
 	return nil, nil
 }
-func (a runningAnalyzer) AnalysisStatus(string) (enricher.AnalysisJob, bool) { return a.job, true }
+func (a runningAnalyzer) AnalysisStatus(string) (enricher.AnalysisJob, bool) {
+	return a.job, a.job.IncidentID != ""
+}
+func (a runningAnalyzer) LatestAnalysisFailure(context.Context, string) (*aiops.InvestigationFailedDetail, error) {
+	return a.failed, nil
+}
 
 // 进行中也给已完成的步骤（每步一个工具，对象从参数里取）
 func TestGetIncidentInvestigation_RunningReturnsFinishedSteps(t *testing.T) {

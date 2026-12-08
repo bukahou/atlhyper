@@ -258,6 +258,11 @@ func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 		defer cancel()
 
 		err := e.runAnalysis(ctx, req)
+		if err != nil {
+			// 先落库再标结束：调查结果看到「不在进行中」时，没查完的那一条已经读得到
+			job, _ := e.jobs.get(req.IncidentID)
+			e.recordFailure(req.IncidentID, failureOf(aiops.InvestigationRoleAnalysis, req.Trigger, req.RequestedBy, req.Note, job.StartedAt, err), err)
+		}
 		e.jobs.finish(req.IncidentID, err)
 		if err != nil {
 			log.Error("深度分析失败", "incident", req.IncidentID, "code", ai.ErrorCode(err), "err", err)
@@ -268,7 +273,8 @@ func (e *Enricher) TriggerAnalysis(req AnalysisRequest) bool {
 	return true
 }
 
-// AnalysisStatus 某事件最近一次深度分析的状态（查不到 = 未触发过，或 Master 重启后已丢失）
+// AnalysisStatus 某事件最近一次深度分析的状态（内存，重启即丢失）：用来看是否正在查与这一次的各步；
+// 没查完的那一次以时间线里记下的为准（LatestAnalysisFailure）
 func (e *Enricher) AnalysisStatus(incidentID string) (AnalysisJob, bool) {
 	return e.jobs.get(incidentID)
 }

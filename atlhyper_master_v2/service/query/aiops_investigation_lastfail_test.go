@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -20,9 +21,9 @@ func TestGetIncidentInvestigation_FailedRerunKeepsConclusion(t *testing.T) {
 			Findings: `{"summary":"s","rootCause":{"statement":"隧道断了"},"confirmed":[],"ruledOut":[],"open":[],"confidence":0.8}`, Proposals: "[]"},
 		{ID: 41, Role: "analysis", Trigger: "auto_escalation", CreatedAt: at.Add(-time.Hour), RootCauseAnalysis: "更早的结论"},
 	}
-	job := enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeBudgetExhausted, StartedAt: at.Add(2 * time.Hour),
-		RequestedBy: "bob", Note: "看一下 DNS"}
-	q := &AIOpsQuery{aiReportRepo: reportsOf{list: list}, aiopsAI: runningAnalyzer{job: job}}
+	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: enricher.TriggerManual,
+		ErrorCode: ai.CodeBudgetExhausted, StartedAt: at.Add(2 * time.Hour), RejectedParts: []string{}}, RequestedBy: "bob", Note: "看一下 DNS"}
+	q := &AIOpsQuery{aiReportRepo: reportsOf{list: list}, aiopsAI: runningAnalyzer{failed: failed}}
 	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
@@ -39,13 +40,14 @@ func TestGetIncidentInvestigation_FailedRerunKeepsConclusion(t *testing.T) {
 	}
 
 	// 失败早于当前结论（之后又查成了一次）：不提
-	q.aiopsAI = runningAnalyzer{job: enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeTimeout, StartedAt: at.Add(-30 * time.Minute)}}
+	q.aiopsAI = runningAnalyzer{failed: &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis,
+		ErrorCode: ai.CodeTimeout, StartedAt: at.Add(-30 * time.Minute)}}}
 	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms); got.Status != model.InvestigationDone || got.LastFailure != nil {
 		t.Errorf("更早的失败不提：%+v", got.LastFailure)
 	}
 
 	// 从没查出过结论：照旧 failed，lastFailure 为空
-	q = &AIOpsQuery{aiopsAI: runningAnalyzer{job: job}}
+	q = &AIOpsQuery{aiopsAI: runningAnalyzer{failed: failed}}
 	if got, _ := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms); got.Status != model.InvestigationFailed || got.Note != "看一下 DNS" || got.LastFailure != nil {
 		t.Errorf("没有结论时照旧：%+v", got)
 	}

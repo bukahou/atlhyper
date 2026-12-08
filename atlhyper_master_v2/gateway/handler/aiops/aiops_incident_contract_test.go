@@ -78,6 +78,9 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		if sk := detail.TimelineView[i].Skip; sk != nil {
 			sk.Reason, sk.Scope = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject
 		}
+		if f := detail.TimelineView[i].Failure; f != nil {
+			f.Role, f.Trigger, f.RejectedParts = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}
+		}
 	}
 	detail.RecurRule = aiops.RecurRuleSame
 	var stats aiops.IncidentStats

@@ -1,6 +1,6 @@
 // atlhyper_master_v2/aiops/enricher/auto_resume.go
 // 重启后接着定重启前还没定下来的自动调查：等待（同一时刻开立的同类、代表等窗口结束）、排队与查到一半的只在内存里，
-// 重启就没了。「定下来了」从库里推：有自动调查的报告，或时间线记过「没有自动调查」
+// 重启就没了。「定下来了」从库里推：有自动调查的报告，或时间线记过「没有自动调查」「自动调查没有完成」
 package enricher
 
 import (
@@ -59,7 +59,8 @@ func holdsForCoGroup(inc *database.AIOpsIncident) bool {
 	return inc.Source == database.IncidentSourceDetector || inc.Source == database.IncidentSourceCondition
 }
 
-// autoDecided 这起事件的自动调查定下来了没有：有自动调查的报告，或时间线记过「没有自动调查」
+// autoDecided 这起事件的自动调查定下来了没有：有自动调查的报告，或时间线记过「没有自动调查」或「自动调查没有完成」。
+// 重启前被打断、没来得及记失败的不算已定（再试一次）
 func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, error) {
 	if e.reportRepo != nil {
 		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
@@ -77,6 +78,12 @@ func (e *Enricher) autoDecided(ctx context.Context, incidentID string) (bool, er
 	for _, row := range timeline {
 		if row.EventType == aiops.TimelineInvestigationSkipped {
 			return true, nil
+		}
+		// 自动调查没查完、已记下（重试会反复撞上限、反复花钱；人可以点重新调查）。人点的没查完不算自动调查已定
+		if row.EventType == aiops.TimelineInvestigationFailed {
+			if f, err := aiops.ParseInvestigationFailed(row.Detail); err == nil && f.Auto {
+				return true, nil
+			}
 		}
 	}
 	return false, nil

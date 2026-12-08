@@ -117,10 +117,14 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	}
 	conclusions := conclusionAllowed(ctx)
 	conditions := conditionSpecificsAllowed(ctx)
+	operators := operatorsAllowed(ctx)
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
 		if !conditions {
 			inc = inc.WithoutConditionSpecifics()
+		}
+		if !operators {
+			inc = inc.WithoutOperators()
 		}
 		item := incidentRow(inc)
 		if conclusions {
@@ -211,9 +215,18 @@ func conditionSpecificsAllowed(ctx context.Context) bool {
 	return toolkit.FieldAllowed(ctx, toolkit.Access{Permission: aiops.ConditionSpecificsPermission, Sensitivity: toolkit.S0Shape})
 }
 
+// operatorsAllowed 调用人能不能看「谁做的」（处理人、时间线里的操作人与留言、调查没有完成那一条的谁点的与补充说明）：
+// 与事件接口同一个权限（网关的 PermOperatorsRead = commands.read）
+func operatorsAllowed(ctx context.Context) bool {
+	return toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermCommandsRead, Sensitivity: toolkit.S0Shape})
+}
+
 func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentDetail) map[string]any {
 	if !conditionSpecificsAllowed(ctx) {
 		detail = detail.WithoutConditionSpecifics()
+	}
+	if !operatorsAllowed(ctx) {
+		detail = detail.WithoutOperators()
 	}
 	out := incidentRow(&detail.Incident)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
