@@ -18,7 +18,7 @@ type aIOpsIncidentDialect struct{}
 var incidentColumns = []string{
 	"id", "cluster_id", "state", "severity", "subject", "root_cause", "peak_risk",
 	"started_at", "escalated_at", "resolved_at", "close_reason", "duration_s", "recurrence", "summary", "created_at",
-	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id",
+	"source", "condition_id", "detector_key", "detector_target", "previous_incident_id", "cogroup_id", "cogroup_rule",
 }
 
 func (d *aIOpsIncidentDialect) IncidentColumns(prefix string) string {
@@ -48,6 +48,11 @@ func (d *aIOpsIncidentDialect) SetCoGroup(groupID string, incidentIDs []string) 
 		args = append(args, id)
 	}
 	return `UPDATE aiops_incidents SET cogroup_id = ? WHERE id IN (?` + strings.Repeat(", ?", len(incidentIDs)-1) + `)`, args
+}
+
+// SetCoGroupRule 记下一起事件按副本归组的规则
+func (d *aIOpsIncidentDialect) SetCoGroupRule(incidentID, rule string) (string, []any) {
+	return `UPDATE aiops_incidents SET cogroup_rule = ? WHERE id = ?`, []any{rule, incidentID}
 }
 
 // SelectCoGroup 一组里的各起，按开立先后
@@ -221,7 +226,7 @@ func (d *aIOpsIncidentDialect) ScanIncident(rows *sql.Rows) (*database.AIOpsInci
 	var escalatedAt, resolvedAt, rootCause, summary sql.NullString
 	err := rows.Scan(&inc.ID, &inc.ClusterID, &inc.State, &inc.Severity, &inc.Subject, &rootCause, &inc.PeakRisk,
 		&startedAt, &escalatedAt, &resolvedAt, &inc.CloseReason, &inc.DurationS, &inc.Recurrence, &summary, &createdAt,
-		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID)
+		&inc.Source, &inc.ConditionID, &inc.DetectorKey, &inc.DetectorTarget, &inc.PreviousIncidentID, &inc.CoGroupID, &inc.CoGroupRule)
 	if err != nil {
 		return nil, err
 	}

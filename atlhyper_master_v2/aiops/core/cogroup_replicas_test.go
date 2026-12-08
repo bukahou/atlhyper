@@ -79,3 +79,60 @@ func TestCoGroups_ReplicasFromStateMachine(t *testing.T) {
 		t.Errorf("重启后组员再发、认得出是副本组：%+v", again)
 	}
 }
+
+// 重启不改变归组的结果：重启前开立、还没归组的状态机事件，重启后与窗口内开立的同规则事件照样归成一组；
+// 窗口外的、容器名不同的不归；放回的组员带完整的规则（不是只认得出是副本组）
+func TestCoGroups_ReplicaRuleSurvivesRestart(t *testing.T) {
+	repo := openIncidentRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	snap := replicaSnapStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		killedPod("cache-0", "cache"), killedPod("cache-1", "cache"), killedPod("cache-2", "cache"), killedPod("web-0", "web"), killedPod("old-0", "old"), killedPod("old-1", "old"),
+	}}}
+	fresh := func() (*engine, *[]aiops.IncidentCoGroupMember) {
+		e := newIncidentEngine(repo)
+		e.coGroups = cogroup.NewTracker()
+		e.store = snap
+		var got []aiops.IncidentCoGroupMember
+		e.SubscribeCoGroups(func(m aiops.IncidentCoGroupMember) { got = append(got, m) })
+		return e, &got
+	}
+	before, _ := fresh()
+	before.OnTransition(ctx, podCrashCreated("inc-1", "cache-0", now.Add(-20*time.Minute)), nil)
+	before.OnTransition(ctx, podCrashCreated("inc-old", "old-0", now.Add(-50*time.Minute)), nil)
+
+	after, members := fresh()
+	after.reloadCoGroups()
+	after.OnTransition(ctx, podCrashCreated("inc-2", "cache-1", now), nil)
+	after.OnTransition(ctx, podCrashCreated("inc-3", "web-0", now), nil)
+	after.OnTransition(ctx, podCrashCreated("inc-late", "old-1", now), nil)
+
+	d := after.GetIncidentDetail(ctx, "inc-2")
+	if d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Kind != model.CoGroupKindReplicas {
+		t.Fatalf("重启前开立的与重启后开立的同规则事件成组：%+v", d)
+	}
+	want := cogroup.ReplicaRule("shop", aiops.SignalContainerCrash, "OOMKilled", "cache")
+	if len(*members) != 2 || (*members)[0].Rule != want {
+		t.Errorf("组成时发给订阅者，带完整规则：%+v", *members)
+	}
+	for _, id := range []string{"inc-3", "inc-late", "inc-old"} {
+		if other := after.GetIncidentDetail(ctx, id); other == nil || other.CoGroup != nil {
+			t.Errorf("%s：容器名不同、窗口外的不成组：%+v", id, other)
+		}
+	}
+
+	again, restored := fresh()
+	again.reloadCoGroups()
+	if len(*restored) != 2 {
+		t.Fatalf("再重启：组员放回：%+v", *restored)
+	}
+	for _, m := range *restored {
+		if m.Rule != want || !m.Restored {
+			t.Errorf("放回的组员带完整规则：%+v", m)
+		}
+	}
+	again.OnTransition(ctx, podCrashCreated("inc-4", "cache-2", now.Add(time.Minute)), nil)
+	if d := again.GetIncidentDetail(ctx, "inc-4"); d == nil || d.CoGroup == nil || d.CoGroup.ID != "inc-1" || d.CoGroup.Size != 3 {
+		t.Errorf("再重启后窗口内同规则的加入原来的组：%+v", d)
+	}
+}

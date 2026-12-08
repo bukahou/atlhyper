@@ -166,6 +166,13 @@ func (s *Store) ApplyCoGroup(ctx context.Context, groupID string, incidentIDs []
 	}})
 }
 
+// ApplyCoGroupRule 记下一起事件按副本归组的规则（排进同一个写入队列，在记组之前）
+func (s *Store) ApplyCoGroupRule(ctx context.Context, incidentID, rule string) {
+	s.submit(ctx, pendingWrite{"记下事件 " + incidentID + " 的归组规则", func(ctx context.Context) error {
+		return s.repo.SetCoGroupRule(ctx, incidentID, rule)
+	}})
+}
+
 // CoGroupRows 启动时放回归组判断要的事件（since 之后开立的、没关闭的组员）；读不到时为空（只留日志）
 func (s *Store) CoGroupRows(ctx context.Context, since time.Time) []*database.AIOpsIncident {
 	rows, err := s.repo.ListForCoGroups(ctx, since)

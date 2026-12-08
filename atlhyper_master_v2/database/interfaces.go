@@ -317,6 +317,8 @@ type AIOpsIncidentRepository interface {
 	GetFollowing(ctx context.Context, id string) (*AIOpsIncident, error)
 	// SetCoGroup 把几起事件记进同一组（同一时刻一起出问题的；groupID = 代表的事件号）
 	SetCoGroup(ctx context.Context, groupID string, incidentIDs []string) error
+	// SetCoGroupRule 记下一起事件按副本归组的规则（重启后放回时照它判断）
+	SetCoGroupRule(ctx context.Context, incidentID, rule string) error
 	// ListCoGroup 一组里的各起（含代表），按开立先后；没有这一组为空
 	ListCoGroup(ctx context.Context, groupID string) ([]*AIOpsIncident, error)
 	// ListForCoGroups 启动时放回归组判断要的事件：since 之后开立的，以及没关闭、在组里的
@@ -653,6 +655,7 @@ type AIOpsIncidentDialect interface {
 	SelectByID(id string) (string, []any)
 	SelectFollowing(id string) (string, []any)
 	SetCoGroup(groupID string, incidentIDs []string) (string, []any)
+	SetCoGroupRule(incidentID, rule string) (string, []any)
 	SelectCoGroup(groupID string) (string, []any)
 	SelectForCoGroups(since time.Time) (string, []any)
 	UpdateState(id, state string) (string, []any)

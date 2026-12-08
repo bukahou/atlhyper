@@ -64,3 +64,20 @@ func TestRegroup_BlockedByRules(t *testing.T) {
 		t.Error("深度分析是手动模式：不自动重查")
 	}
 }
+
+// 自动重查没做成（失败）的那一次，重启后也算这一组用过（失败记录在时间线里，带触发 auto_regroup）
+func TestRegroup_FailedRunCountsAfterRestart(t *testing.T) {
+	db, e := regroupSetup(t, "auto")
+	e.reinvestigateOnRegroup("inc-1")
+	if _, started := e.AnalysisStatus("inc-1"); !started {
+		t.Fatal("阳性对照：第一次要自动重查")
+	}
+	waitAnalysisDone(t, e, "inc-1")
+
+	restarted := NewEnricher(db.AIOpsIncident, db.AIReport, failingAnalyzeService{mockAIService: newMockAIService(`{}`), err: errors.New("桩")})
+	restarted.bgTrigger = budgetTrigger(restarted, db)
+	restarted.reinvestigateOnRegroup("inc-1")
+	if _, started := restarted.AnalysisStatus("inc-1"); started {
+		t.Error("失败的那一次重启后也算用过：不再自动重查")
+	}
+}
