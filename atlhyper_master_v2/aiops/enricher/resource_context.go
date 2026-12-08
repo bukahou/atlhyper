@@ -74,6 +74,7 @@ type nodeResource struct {
 	// historyUntil 这个时刻之前的点来自节点历史（historyStep 一点）；零 = 没用节点历史
 	historyUntil time.Time
 	historyStep  time.Duration
+	historyAll   bool // 这一段的点全部来自节点历史（快照里一点都没有）
 	// gapNote 盖不住的那一段为什么还是拿不到（没接上、太早、查失败 / 超时、没有数据）；空 = 已由节点历史补上
 	gapNote    string
 	memAvail   trendSummary // 可用内存百分比

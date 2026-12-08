@@ -145,3 +145,15 @@ func TestNodeHistory_FailureWritten(t *testing.T) {
 		t.Errorf("太早的不查（查了 %d 次）：\n%s", len(far.asked), got)
 	}
 }
+
+// 这一段完全不在快照里（隔了几个小时的复盘）：全部来自节点历史，⛔ 写成「之后的是快照里」
+func TestNodeHistory_AllFromHistory(t *testing.T) {
+	round := resRound.Add(-3 * time.Hour)
+	from := round.Add(-2 * time.Hour)
+	hist := &fakeNodeHistory{series: map[string]map[string][]metrics.Point{"n1": historyUsed(from, round.Add(31*time.Minute), 40, 70)}}
+	got := gatherResources(context.Background(), resourceInput{entities: podEntities("cache-0"), round: round, now: resRound.Add(10 * time.Minute),
+		snap: resourceSnapshot(), podSeries: &fakePodSeries{}, nodeHistory: hist}).renderNodes(time.UTC)
+	if len(hist.asked) != 1 || !strings.Contains(got, "全部来自节点历史（每 1 分钟一点）") || strings.Contains(got, "快照里") || strings.Contains(got, "拿不到") {
+		t.Errorf("全部来自节点历史：\n%s", got)
+	}
+}

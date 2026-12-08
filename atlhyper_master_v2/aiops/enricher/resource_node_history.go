@@ -151,8 +151,10 @@ func (r *nodeResource) mergeHistory(data map[string][]metrics.Point, from time.T
 	for _, p := range data["cpu"] {
 		cpuAt[p.Timestamp] = p.Value
 	}
+	// 快照里一点都没有时 gapUntil 就是时间段终点（含）；否则只补到快照最早一点之前
+	all := len(r.memPts) == 0
 	for _, p := range data["memory"] {
-		if p.Timestamp.Before(from) || !p.Timestamp.Before(r.gapUntil) {
+		if p.Timestamp.Before(from) || p.Timestamp.After(r.gapUntil) || (!all && p.Timestamp.Equal(r.gapUntil)) {
 			continue
 		}
 		c, ok := cpuAt[p.Timestamp]
@@ -166,7 +168,7 @@ func (r *nodeResource) mergeHistory(data map[string][]metrics.Point, from time.T
 		r.gapNote = "节点历史里这一段没有数据"
 		return
 	}
-	r.historyUntil, r.historyStep = r.gapUntil, minStep(mem)
+	r.historyUntil, r.historyStep, r.historyAll = r.gapUntil, minStep(mem), all
 	r.memPts, r.cpuPts = append(mem, r.memPts...), append(cpu, r.cpuPts...)
 	r.gapUntil = time.Time{}
 	if first := mem[0].at; first.After(from.Add(r.historyStep + time.Minute)) {
