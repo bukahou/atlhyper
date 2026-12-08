@@ -1,0 +1,130 @@
+package mcpserver
+
+import (
+	"context"
+	"encoding/json"
+	"net/http/httptest"
+	"slices"
+	"testing"
+
+	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/auth/apitoken"
+	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
+)
+
+// fakeIncidents 一起事件 inc-a（有调查结论；之后又查了一次没查完），别的编号都没有
+type fakeIncidents struct{}
+
+func (fakeIncidents) GetAIOpsIncidents(context.Context, aiops.IncidentQueryOpts) ([]*aiops.Incident, int, error) {
+	return nil, 0, nil
+}
+
+func (fakeIncidents) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiops.IncidentDetail, error) {
+	if id != "inc-a" {
+		return nil, nil
+	}
+	return &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-a", ClusterID: "c1", Subject: "_cluster/host/a.example.com", Severity: "high"}}, nil
+}
+
+func (fakeIncidents) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
+	return &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 43, StartedAt: "2026-12-07T13:30:00Z", Structured: true,
+		Findings: model.InvestigationFindings{Summary: "入口一起打不开", RootCause: model.InvestigationRoot{Statement: "隧道断了"}, Confidence: 0.8,
+			Confirmed: []model.InvestigationPoint{{Statement: "几个域名同时失败", Basis: "探测"}}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
+		Steps: []model.InvestigationStep{{Round: 1, Tool: "query_probes", Target: "a.example.com", Summary: "连续失败"}},
+		LastFailure: &model.InvestigationFailure{ErrorCode: "ai_budget_exhausted", StartedAt: "2026-12-07T15:30:00Z", RequestedBy: "bob", Note: "看一下 DNS",
+			RejectedParts: []string{}}}, nil
+}
+
+func (fakeIncidents) GetIncidentConditionTarget(context.Context, *aiops.Incident) *model.ConditionTargetView {
+	return nil
+}
+
+// newIncidentHarness 真实的工具目录与开放名单、真实的权限表（0 / 1 / 2 级令牌），两个集群在上报
+func newIncidentHarness(t *testing.T) *harness {
+	t.Helper()
+	reg := toolkit.NewRegistry()
+	aitools.Register(reg, aitools.Deps{Incidents: fakeIncidents{}})
+	h := &harness{
+		clusters: &fakeClusters{ids: []string{"c1", "c2"}},
+		audit:    &auditRecorder{},
+		auth: &fakeAuthenticator{callers: map[string]apitoken.Caller{
+			tokenLevel0: {UserID: 7, Username: "svc-zero", Level: 0, TokenName: "t0"},
+			tokenLevel1: {UserID: 8, Username: "svc-one", Level: 1, TokenName: "t1"},
+			tokenLevel2: {UserID: 9, Username: "svc-two", Level: 2, TokenName: "t2"},
+		}},
+	}
+	base, err := toolbase.NewToolBase(reg, h.audit, toolbase.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := newServer(Config{
+		Version: "test", Tools: reg, Base: base, Authenticator: h.auth, Clusters: h.clusters, Audit: h.audit,
+		Allowed: func(level int, permission string) bool {
+			return middleware.Allowed(level, middleware.Permission(permission))
+		},
+		Levels: []int{0, 1, 2}, MaxResultRunes: 20000,
+	}, exposedTools)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewServer(server.Handler())
+	t.Cleanup(ts.Close)
+	h.url = ts.URL + "/mcp"
+	return h
+}
+
+// MCP 读一起事件：名单里有 get_incident（0 级就看得到；不用指定集群）；调查结论只给有网页调查接口同样权限（ai.analyze）的调用方：
+// 2 级拿得到结论（根因、把握、做过的各步、时间、最近一次没查完）；0 级 / 1 级拿到事件、结论为空并标明无权限；
+// 不存在的事件编号是参数错（不是空结果）
+func TestMCP_GetIncidentWithConclusionByLevel(t *testing.T) {
+	if !slices.Contains(exposedTools, "get_incident") {
+		t.Fatal("开放名单里要有 get_incident")
+	}
+	h := newIncidentHarness(t)
+	for _, token := range []string{tokenLevel0, tokenLevel1, tokenLevel2} {
+		if !slices.Contains(toolNames(t, h.mustConnect(t, token)), "get_incident") {
+			t.Errorf("%s 看不到 get_incident", token)
+		}
+	}
+
+	read := func(token string) map[string]any {
+		t.Helper()
+		result := callTool(t, h.mustConnect(t, token), "get_incident", map[string]any{"incident_id": "inc-a"})
+		if result.IsError {
+			t.Fatalf("%s：%s", token, resultText(result))
+		}
+		var out map[string]any
+		if err := json.Unmarshal([]byte(resultText(result)), &out); err != nil {
+			t.Fatalf("%s：%v %s", token, err, resultText(result))
+		}
+		return out
+	}
+
+	full := read(tokenLevel2)
+	conclusion, ok := full["conclusion"].(map[string]any)
+	if !ok || conclusion["rootCause"] != "隧道断了" || conclusion["confidencePct"] != float64(80) || conclusion["at"] != "2026-12-07T13:30:00Z" {
+		t.Fatalf("2 级拿得到结论：%v", full)
+	}
+	if steps, _ := conclusion["steps"].([]any); len(steps) != 1 {
+		t.Errorf("做过的各步：%v", conclusion["steps"])
+	}
+	if last, _ := conclusion["lastFailure"].(map[string]any); last["errorCode"] != "ai_budget_exhausted" || last["note"] != "看一下 DNS" {
+		t.Errorf("最近一次没查完：%v", conclusion["lastFailure"])
+	}
+
+	for _, token := range []string{tokenLevel0, tokenLevel1} {
+		out := read(token)
+		if out["id"] != "inc-a" || out["conclusion"] != nil || out["conclusionHidden"] != true {
+			t.Errorf("%s：拿到事件、结论为空并标明无权限：%v", token, out)
+		}
+	}
+
+	missing := callTool(t, h.mustConnect(t, tokenLevel2), "get_incident", map[string]any{"incident_id": "inc-nope"})
+	if !missing.IsError || missing.Meta[MetaErrorCode] != CodeInvalidParams {
+		t.Errorf("不存在的事件编号：%v %s", missing.Meta, resultText(missing))
+	}
+}

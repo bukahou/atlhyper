@@ -88,6 +88,10 @@ type InvestigationFailure struct {
 	RejectedParts    []string `json:"rejectedParts"`
 }
 
+// InvestigationPermission 读调查结论（大模型写的根因与判断）要的权限：网页的调查接口、事件证据里引用的结论、
+// AI 与 MCP 工具里的结论字段都认它这一份（与网关的权限名同一个字符串，见 gateway 的对照测试）
+const InvestigationPermission = "ai.analyze"
+
 // InvestigationHistoryMax 调查结果里最多带几份以前的深度分析
 const InvestigationHistoryMax = 10
 

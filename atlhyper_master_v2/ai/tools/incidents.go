@@ -115,7 +115,7 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	if len(list) > limit {
 		list = list[:limit]
 	}
-	conclusions := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
+	conclusions := conclusionAllowed(ctx)
 	conditions := conditionSpecificsAllowed(ctx)
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
@@ -177,38 +177,19 @@ func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
 	return out
 }
 
-// conclusionOf 事件最近一次调查的结论（与事件页的调查结论同一份）；还没查、正在查、查失败时只给状态
-func conclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any {
-	var allow func(string) bool
-	if inv, ok := toolkit.InvocationFrom(ctx); ok {
-		allow = inv.Allow
-	}
-	invest, err := d.Incidents.GetIncidentInvestigation(ctx, incidentID, allow)
-	if err != nil || invest == nil {
-		return map[string]any{"status": "unavailable"}
-	}
-	out := map[string]any{"status": invest.Status, "at": invest.StartedAt}
-	if f := invest.Findings; f.RootCause.Statement != "" {
-		out["rootCause"] = f.RootCause.Statement
-		out["confidencePct"] = int(math.Round(f.Confidence * 100))
-		if f.Summary != "" {
-			out["summary"] = f.Summary
-		}
-	}
-	return out
-}
-
 func incidentDetailTool(d Deps) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[incidentDetailParams]{
 		Name: "get_incident",
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
 			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+
-			"有权限时带调查结论（根因、把握、证实 / 排除 / 还不确定）与方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
+			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
+			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍；事件盯的是一种错误时再用 query_errors 按指纹看。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
+		NoCluster:   true, // 按事件编号查，不用指定集群
 		Handler: func(ctx context.Context, _ string, p incidentDetailParams) (string, error) {
 			if d.Incidents == nil {
 				return "", errNotWired("事件")
@@ -242,38 +223,14 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	out["evidence"] = ev[:min(len(ev), maxIncidentEvidence)]
 	tl := detail.TimelineView
 	out["timeline"] = tl[max(0, len(tl)-maxIncidentTimeline):]
-	if toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape}) {
+	if conclusionAllowed(ctx) {
 		out["conclusion"] = fullConclusionOf(ctx, d, detail.ID)
 	} else {
-		out["conclusionHidden"] = true
+		out["conclusion"], out["conclusionHidden"] = nil, true
 	}
 	if d.Plans != nil && toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermCommandsRead, Sensitivity: toolkit.S0Shape}) {
 		out["plans"] = plansOf(ctx, d, detail)
 	}
-	return out
-}
-
-func fullConclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any {
-	out := conclusionOf(ctx, d, incidentID)
-	if _, ok := out["rootCause"]; !ok {
-		return out
-	}
-	var allow func(string) bool
-	if inv, ok := toolkit.InvocationFrom(ctx); ok {
-		allow = inv.Allow
-	}
-	invest, err := d.Incidents.GetIncidentInvestigation(ctx, incidentID, allow)
-	if err != nil || invest == nil {
-		return out
-	}
-	statements := func(points []model.InvestigationPoint) []string {
-		s := make([]string, 0, len(points))
-		for _, p := range points {
-			s = append(s, p.Statement)
-		}
-		return s
-	}
-	out["confirmed"], out["ruledOut"], out["open"] = statements(invest.Findings.Confirmed), statements(invest.Findings.RuledOut), statements(invest.Findings.Open)
 	return out
 }
 

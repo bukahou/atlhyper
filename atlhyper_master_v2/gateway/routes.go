@@ -40,6 +40,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/github"
 	"AtlHyper/atlhyper_master_v2/insight"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/releasecompare"
 	"AtlHyper/atlhyper_master_v2/service"
 )
@@ -418,7 +419,7 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/overview", aiopsIncidentH.Overview)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/chain", aiopsIncidentH.Chain)
 	r.route(mGet, pAIOpsRead, "/api/v2/aiops/incidents/{id}/evidence", aiopsIncidentH.Evidence)
-	r.route(mGet, pAIAnalyze, "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
+	r.route(mGet, middleware.Permission(model.InvestigationPermission), "/api/v2/aiops/incidents/{id}/investigation", aiopsIncidentH.Investigation)
 
 	// 方案（A1）：看要 aiops.read；批准、只要方案要 cluster.operate 并审计
 	plansH := handler.NewPlansHandler(r.planner)

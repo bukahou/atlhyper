@@ -58,9 +58,9 @@ type EvidenceSection struct {
 
 // 证据里按权限裁剪的几类内容要的权限（与网关的权限名同一份，见 gateway 的对照测试）
 const (
-	EvidencePermInvestigation = "ai.analyze"    // 「为什么」用调查结论（大模型写的话）
-	EvidencePermLogs          = "logs.read"     // 依赖一环：同一时刻的日志正文
-	EvidencePermProfiles      = "profiles.read" // 运行时一环：最近一次剖析（函数名）
+	EvidencePermInvestigation = InvestigationPermission // 「为什么」用调查结论（大模型写的话）
+	EvidencePermLogs          = "logs.read"             // 依赖一环：同一时刻的日志正文
+	EvidencePermProfiles      = "profiles.read"         // 运行时一环：最近一次剖析（函数名）
 )
 
 // EvidenceAccess 调用人的权限（网关给）：查询层据此决定取不取、给不给内容级的节。Can 为 nil 时一律没有
