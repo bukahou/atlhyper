@@ -144,6 +144,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     plan_rollback_failed: "プランの戻し失敗",
     investigation_skipped: "再発したが自動調査はやり直していない",
     followed_by: "新しいインシデントを起票し、このインシデントは終了",
+    investigation_failed: "調査が完了しなかった",
   },
   timelineUnknownKind: "その他の変化",
   timelineConditionMatched: "アラート条件「{condition}」が該当し、このインシデントに合流",
@@ -155,6 +156,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     daily_cap_subject: "このインシデントは自動調査していません：同じ対象・同じ検出で 24 時間に既に {n} 回自動調査しました（インシデントをまたいで数えます。上限 {perDay} 回）。前回は {time}",
     grouped: "このインシデントは同じ検出で同時に発火したほかの {others} 件とグループにまとめられ、代表のインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
+  },
+  timelineInvestigationFailed: {
+    auto: "自動調査が完了しませんでした：{reason}",
+    manual: "{actor} が開始した調査が完了しませんでした：{reason}",
   },
   timelineFollowedBy: "回復後 {stable}安定してから再び問題が起きたため（{within}以上安定した後は別のインシデント）、新しいインシデントを起票し、このインシデントはここで終了",
   timelineRecoverySubjectDeleted: "オブジェクトが削除されたため回復観察へ",

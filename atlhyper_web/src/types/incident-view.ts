@@ -4,6 +4,7 @@
  * 后端只给结构化的码与数值；一句话结论、信号名称、状态名都由前端按 i18n 渲染。
  * 风险一律 0–100 整数；时间一律 UTC（RFC 3339），前端按浏览器时区显示。
  */
+import type { components } from "@/types/api.gen";
 
 /** 信号类型：由基线 / 风险模块的指标名归类（契约「信号类型」表） */
 export type IncidentSignal =
@@ -113,10 +114,12 @@ export type IncidentTimelineKind =
   /** 复发了、但没有重新自动调查（原因与上次的时刻在 skip） */
   | "investigation_skipped"
   /** 恢复后稳定够久又出问题，另开了一起，这一起到此结束（后一起与稳定了多久在 followedBy） */
-  | "followed_by";
+  | "followed_by"
+  /** 调查没产出结论就结束了（原因在 failure；人点的谁点的在 actor、补充说明在 note） */
+  | "investigation_failed";
 
 /** 时间线展示形态：状态与严重度的变化 + 合并后的检测记录 */
-interface IncidentTimelineItem {
+export interface IncidentTimelineItem {
   at: string;
   kind: IncidentTimelineKind;
   /** @unit 百分制 [0, 100]；anomaly 条目没有 */
@@ -159,6 +162,8 @@ interface IncidentTimelineItem {
   } | null;
   /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
+  /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */
+  failure?: components["schemas"]["IncidentInvestigationFailure"] | null;
 }
 
 /** 时间线里方案那几条的内容 */

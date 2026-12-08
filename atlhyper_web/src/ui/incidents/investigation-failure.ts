@@ -3,6 +3,7 @@
  * 其余按错误码的通用说法。次数与栏由后端给，这里只翻成话（按错误码判，不看文案）。
  */
 import type { IncidentInvestigation } from "@/api/aiops";
+import type { IncidentTimelineItem } from "@/types/incident-view";
 import { fill } from "@/ui/format/template";
 
 interface FailureTexts {
@@ -42,4 +43,19 @@ export function lastFailureLines(
   const head = fill(s.lastFailed, { reason: byCode(f.errorCode || undefined), time: shownAt });
   if (!f.note) return { head, note: null };
   return { head, note: f.requestedBy ? fill(s.lastFailedNote, { who: f.requestedBy, note: f.note }) : fill(s.lastFailedNoteNoWho, { note: f.note }) };
+}
+
+/**
+ * 时间线里「调查没有完成」那一条：自动的写「自动调查没有完成：<原因>」，人点的写「<谁> 发起的调查没有完成：<原因>」
+ * （看不到操作人时 actor 被后端裁掉，写 someone）。原因按错误码翻（不看文案）；补充说明由时间线照常附在后面
+ */
+export function failedTimelineText(
+  f: NonNullable<IncidentTimelineItem["failure"]>,
+  actor: string | null | undefined,
+  s: { auto: string; manual: string },
+  byCode: (code?: string) => string,
+  someone: string,
+): string {
+  const reason = byCode(f.errorCode || undefined);
+  return f.auto ? fill(s.auto, { reason }) : fill(s.manual, { actor: actor || someone, reason });
 }

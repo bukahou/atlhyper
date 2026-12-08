@@ -13,6 +13,8 @@ import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
 import { groupedSkipText } from "@/lib/incident/cogroup";
+import { failedTimelineText } from "@/ui/incidents/investigation-failure";
+import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
 import { paths } from "@/ui/paths";
 
@@ -43,12 +45,14 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
             return (
               <li key={`${x.at}-${x.kind}-${i}`}>
                 <time>{shortDateTime(x.at, now)}</time>
-                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" ? " warn" : planText ? " acc" : ""}`} />
+                <i className={`dot${x.kind === "escalated" || x.kind === "severity_raised" ? " crit" : x.kind === "anomaly" || x.kind === "investigation_failed" ? " warn" : planText ? " acc" : ""}`} />
                 <span>
                   {planText
                     ? planText
                     : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
+                    : x.kind === "investigation_failed" && x.failure
+                    ? failedTimelineText(x.failure, x.actor, d.timelineInvestigationFailed, (code) => aiCodeMessage(code, t.aiops.ai), t.ui.incidents.owner.someone)
                     : x.kind === "followed_by" && x.followedBy
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip?.reason === "grouped"

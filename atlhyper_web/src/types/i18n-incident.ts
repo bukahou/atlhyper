@@ -118,6 +118,8 @@ export interface IncidentDetailTranslations {
   timelineDetectorMatched: string;
   /** investigation_skipped：按原因（interval / daily_cap；按对象算的每天上限是 daily_cap_subject；grouped 同一组只查代表，{others} 另外几起，组里几起不知道时用 grouped_unknown）；{time} 上次自动调查、{after} 间隔、{n} 24 小时内次数、{perDay} 上限 */
   timelineInvestigationSkipped: Record<string, string>;
+  /** investigation_failed：auto = 自动调查没有完成，manual = 人点的（{actor} 谁点的）；{reason} 按错误码翻的原因 */
+  timelineInvestigationFailed: { auto: string; manual: string };
   /** followed_by：{stable} 恢复后稳定了多久、{within} 多久之内算同一起；{view} 是看后一起的链接文字 */
   timelineFollowedBy: string;
   /** recovery_started 且原因是对象已删除时的文案 */
