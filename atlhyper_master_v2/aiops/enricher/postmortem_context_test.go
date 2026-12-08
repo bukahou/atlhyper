@@ -102,7 +102,7 @@ func TestDraftPostmortem_ContextReadableWithPlans(t *testing.T) {
 		"升级为事件中", "严重度升到 严重", "风险回落，进入恢复观察",
 		"bukahou 批准了方案", "执行完成，开始观察", "观察期满，达标，改动保留",
 		"Pod atlhyper-dev/plan-sandbox-b56f49589-4lhhm（角色：根因）",
-		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "12-04 23:32 bukahou 批准",
+		"把内存上限从 16Mi 调到 64Mi", "请求内存改成 32Mi", "上限内存改成 64Mi", "2026-12-04T23:32:50+09:00 bukahou 批准",
 		"根因：内存上限 16Mi 不够（把握 88%）", "还不确定：定时占内存的命令像是故意的（启动 20 秒后每 30 秒执行一次）",
 		"Pod atlhyper-dev/plan-sandbox-sts-0", "进行中",
 	} {

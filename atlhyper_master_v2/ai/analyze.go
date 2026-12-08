@@ -76,7 +76,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 	if req.Channel != toolbase.ChannelAnalysis && req.Channel != toolbase.ChannelPostmortem {
 		return nil, fmt.Errorf("分析请求的通道不对：%q", req.Channel)
 	}
-	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via}
+	caller := toolbase.Caller{Actor: req.Actor, Channel: req.Channel, Allow: req.Allow, Via: req.Via, TimeZone: req.TimeZone}
 	if req.IncidentID != "" {
 		caller.About = &toolkit.Ref{Kind: toolkit.RefIncident, Name: req.IncidentID}
 	}

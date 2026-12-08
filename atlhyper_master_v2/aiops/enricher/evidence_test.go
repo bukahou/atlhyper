@@ -15,14 +15,14 @@ import (
 
 // 功能三①：异常时长与 48h 观察期分开写（曾把累计到当前时刻的 2.4h 当成持续时间）
 func TestBuildSummary_SeparatesActiveAndObservation(t *testing.T) {
-	t0 := time.Date(2026, 10, 14, 18, 21, 34, 0, time.Local)
+	t0 := time.Date(2026, 10, 14, 18, 21, 34, 0, time.FixedZone("JST", 9*3600))
 	inc := &database.AIOpsIncident{ID: "inc-1", State: "recovery", Severity: "low", StartedAt: t0, DurationS: 9000}
 	timeline := []*database.AIOpsIncidentTimeline{
 		{Timestamp: t0, EventType: aiops.TimelineStateChange, Detail: "状态变更: healthy → warning"},
 		{Timestamp: t0.Add(17*time.Minute + 40*time.Second), EventType: aiops.TimelineRecoveryStarted, Detail: "状态变更 → recovery (风险 0)"},
 	}
 	got := buildSummary(inc, timeline)
-	for _, want := range []string{"异常持续: 17 分钟（18:21:34 → 18:39:14）", "恢复观察期", "距开始 2.5 小时", "48h"} {
+	for _, want := range []string{"异常持续: 17 分钟（2026-10-14T18:21:34+09:00 → 2026-10-14T18:39:14+09:00）", "恢复观察期", "距开始 2.5 小时", "48h"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
 		}
@@ -128,7 +128,7 @@ func TestPromptContext_DisplayTimeZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	pc := ev.promptContext(0)
-	if !strings.Contains(pc.IncidentSummary, "2026-12-04 14:02:02") || strings.Contains(pc.IncidentSummary, "05:02:02") {
+	if !strings.Contains(pc.IncidentSummary, "2026-12-04T14:02:02+09:00") || strings.Contains(pc.IncidentSummary, "05:02:02") {
 		t.Errorf("事件开始按东京时间写：\n%s", pc.IncidentSummary)
 	}
 	if !strings.Contains(pc.TimelineText, "14:03:02") || pc.TimeZone != "Asia/Tokyo（UTC+09:00）" {

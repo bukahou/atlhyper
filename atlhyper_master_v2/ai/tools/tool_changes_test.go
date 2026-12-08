@@ -29,7 +29,7 @@ func (f *fakeChangesReader) ListChanges(_ context.Context, q model.ChangeListQue
 func TestListChanges_DefaultsAndNoActor(t *testing.T) {
 	r := &fakeChangesReader{}
 	now := time.Date(2026, 11, 30, 5, 10, 0, 0, time.UTC)
-	out, err := listChanges(context.Background(), r, "c1", changesParams{Kinds: []string{"rollout"}}, now)
+	out, err := listChanges(context.Background(), r, "c1", changesParams{Kinds: []string{"rollout"}}, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestListChanges_WrittenAsWords(t *testing.T) {
 		item("2026-12-04T14:00:00Z", "node_cordoned", "_cluster/node/n1", `{}`, "k8s"),
 	}}
 	now := time.Date(2026, 12, 4, 15, 0, 0, 0, time.UTC)
-	out, err := listChanges(context.Background(), r, "c1", changesParams{}, now)
+	out, err := listChanges(context.Background(), r, "c1", changesParams{}, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestListChanges_WrittenAsWords(t *testing.T) {
 
 func TestListChanges_None(t *testing.T) {
 	r := &fakeChangesReader{items: []model.ChangeItem{}}
-	out, err := listChanges(context.Background(), r, "c1", changesParams{Entity: "shop/deployment/api", SinceMinutes: 60}, time.Now())
+	out, err := listChanges(context.Background(), r, "c1", changesParams{Entity: "shop/deployment/api", SinceMinutes: 60}, time.Now(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func TestChangesText_SettingsAndOrigin(t *testing.T) {
 		{At: "2026-11-30T05:00:00Z", Kind: "scale", Origin: "argocd", Entity: model.ChangeEntity{Key: "shop/deployment/checkout"},
 			Detail: []byte(`{"replicas":{"from":2,"to":1},"argoApp":"shop","argoAutomated":false,"argoRevision":"abc1234"}`)},
 	}}
-	got := changesText("", 60, out)
+	got := changesText("", 60, out, nil)
 	for _, want := range []string{
 		"对外域名 shop.example.com · 修改了外部探测的配置",
 		"Deployment shop/checkout · 副本数从 2 调到 1（来源：Argo CD 手动同步 shop（提交 abc1234））",
@@ -121,5 +121,28 @@ func TestChangesText_SettingsAndOrigin(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
 		}
+	}
+}
+
+// 按一起事件看：每条写明在这起事件这一轮开始前 / 后多久（后端算好，模型不自己拿时刻相减）
+func TestListChanges_RelativeToIncidentRound(t *testing.T) {
+	r := &fakeChangesReader{total: 3, items: []model.ChangeItem{
+		{At: "2026-11-30T05:40:00Z", Kind: "scale", Entity: model.ChangeEntity{Key: "shop/deployment/web"}, Detail: []byte(`{"from":1,"to":2}`)},
+		{At: "2026-11-30T05:30:00Z", Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/web"}, Detail: []byte(`{"images":[]}`)},
+		{At: "2026-11-30T02:19:00Z", Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/api"}, Detail: []byte(`{"images":[]}`)},
+	}}
+	anchor := time.Date(2026, 11, 30, 5, 30, 0, 0, time.UTC)
+	out, err := listChanges(context.Background(), r, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), &anchor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"这一轮开始后 10 分钟", "这一轮开始时", "这一轮开始前 3 小时 11 分钟"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("缺「%s」：\n%s", want, out)
+		}
+	}
+	plain, _ := listChanges(context.Background(), r, "c1", changesParams{SinceMinutes: 600}, time.Date(2026, 11, 30, 6, 0, 0, 0, time.UTC), nil)
+	if strings.Contains(plain, "这一轮") {
+		t.Errorf("没给事件只写时刻：\n%s", plain)
 	}
 }

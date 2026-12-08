@@ -6,6 +6,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/common/truncate"
 	"context"
@@ -106,7 +107,6 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		return fmt.Sprintf("（共 %d 条，因长度限制省略）", total)
 	}
 
-	const ts = "01-02 15:04"
 	var b strings.Builder
 	for _, ev := range rows {
 		target := ev.InvolvedName
@@ -115,7 +115,7 @@ func renderEvents(rows []*database.ClusterEvent, total int, failed bool, loc *ti
 		}
 		fmt.Fprintf(&b, "- [%s %s] %s（累计 %d 次，首次 %s，最近 %s）\n  %s\n",
 			ev.InvolvedKind, target, ev.Reason, ev.Count,
-			ev.FirstTimestamp.In(loc).Format(ts), ev.LastTimestamp.In(loc).Format(ts),
+			modeltime.Stamp(ev.FirstTimestamp, loc), modeltime.Stamp(ev.LastTimestamp, loc),
 			truncate.Runes(strings.TrimSpace(ev.Message), maxEventMessageRunes, "…"))
 	}
 	if omitted := total - len(rows); omitted > 0 {
@@ -163,8 +163,8 @@ func buildConcurrent(self *database.AIOpsIncident, others []*database.AIOpsIncid
 	for _, inc := range others {
 		namespaces[namespaceOf(inc.RootCause)] = true
 		local := *inc
-		local.StartedAt = inc.StartedAt.In(self.StartedAt.Location())
-		b.WriteString(concurrentLine(&local, "15:04:05"))
+		local.StartedAt = modeltime.In(inc.StartedAt, self.StartedAt.Location())
+		b.WriteString(concurrentLine(&local))
 	}
 	if n := len(namespaces); n >= 2 {
 		fmt.Fprintf(&b, "  同时段 %d 个不同命名空间出现事件\n", n)

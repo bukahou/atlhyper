@@ -4,6 +4,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/entrypath"
 	"AtlHyper/atlhyper_master_v2/model"
 	"context"
@@ -185,6 +186,17 @@ func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 // SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
 func (e *Enricher) SetTimeZone(loc *time.Location) { e.location = loc }
 
+// displayZone 交给模型的时间用的时区（没设时按 UTC，与上下文的说明一致）
+func (e *Enricher) displayZone() *time.Location {
+	if e.location == nil {
+		return time.UTC
+	}
+	return e.location
+}
+
+// forModel 交给模型的用户消息：里面的 RFC 3339 时刻统一换到显示时区（各节已按它写，这里兜住快照等处带来的 UTC）
+func (e *Enricher) forModel(prompt string) string { return modeltime.Localize(prompt, e.displayZone()) }
+
 // location 是运维时区（MASTER_TIMEZONE），深度分析的定时窗口按它解读
 func (e *Enricher) EnableBackgroundTrigger(budgetRepo database.AIRoleBudgetRepository, location *time.Location) {
 	e.bgTrigger = newBackgroundTrigger(e, budgetRepo, location)
@@ -333,7 +345,7 @@ func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*Summa
 	}
 	incident, historical := ev.incident, ev.historical
 	prompt := e.buildPromptWithTruncation(ev)
-	prompt.User += e.writingLanguageLine(ctx)
+	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
 
 	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）
 	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
@@ -384,7 +396,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		}
 		userPrompt += prompts.BuildReinvestigationNote(req.RequestedBy, req.Note, prev)
 	}
-	userPrompt += e.writingLanguageLine(ctx)
+	userPrompt = e.forModel(userPrompt + e.writingLanguageLine(ctx))
 
 	// 3. 调用 ai.AIService.Analyze（多轮 Tool Calling；模型调用 submit_report 交报告即收尾）
 	box := &reportBox{}
@@ -399,6 +411,7 @@ func (e *Enricher) runAnalysis(ctx context.Context, req AnalysisRequest) error {
 		Channel:      toolbase.ChannelAnalysis,
 		Actor:        e.requester(req.Requester),
 		Via:          toolbase.ViaIncident(incident.ID),
+		TimeZone:     e.displayZone(),
 		Finish:       newReportTool(box, incident.ID, e.plans, e.aiService.Tools().Names()...),
 		OnStep:       func(step ai.AnalyzeStep) { e.jobs.addStep(incidentID, step) },
 	})
@@ -507,15 +520,11 @@ func (e *Enricher) previousConclusion(ctx context.Context, incidentID string) (*
 	if err != nil {
 		return nil, fmt.Errorf("读事件 %s 以前的分析报告: %w", incidentID, err)
 	}
-	loc := e.location
-	if loc == nil {
-		loc = time.UTC
-	}
 	for _, r := range reports {
 		if r.Role != "analysis" {
 			continue
 		}
-		prev := &prompts.PreviousConclusion{At: r.CreatedAt.In(loc).Format("01-02 15:04"), RootCause: r.RootCauseAnalysis, Confidence: -1}
+		prev := &prompts.PreviousConclusion{At: modeltime.Stamp(r.CreatedAt, e.location), RootCause: r.RootCauseAnalysis, Confidence: -1}
 		if r.Findings != "" {
 			var f model.InvestigationFindings
 			if err := json.Unmarshal([]byte(r.Findings), &f); err != nil {

@@ -32,21 +32,21 @@ func TestBuildSummary_RecurredNamesRound(t *testing.T) {
 	inc, timeline, _ := recurredIncident()
 	got := buildSummary(inc, timeline)
 	for _, want := range []string{
-		"最早开始: 2026-12-07 07:03:00",
+		"最早开始: 2026-12-07T07:03:00+00:00",
 		"共 3 段",
-		"这一轮开始: 2026-12-07 11:11:00（第 2–3 段",
+		"这一轮开始: 2026-12-07T11:11:00+00:00（第 2–3 段",
 		"以这一轮的开始为准",
-		"最后一段开始: 2026-12-07 11:37:00（第 3 段）",
-		"第 1 段: 07:03:00 → 07:10:00（7 分钟）",
-		"第 2 段: 11:11:00 → 11:20:00（9 分钟）",
-		"第 3 段: 11:37:00 → 还在异常中",
+		"最后一段开始: 2026-12-07T11:37:00+00:00（第 3 段）",
+		"第 1 段: 2026-12-07T07:03:00+00:00 → 2026-12-07T07:10:00+00:00（7 分钟）",
+		"第 2 段: 2026-12-07T11:11:00+00:00 → 2026-12-07T11:20:00+00:00（9 分钟）",
+		"第 3 段: 2026-12-07T11:37:00+00:00 → 还在异常中",
 		"这一轮异常持续",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
 		}
 	}
-	for _, bad := range []string{"开始时间: 2026-12-07 07:03:00", "以这一段的开始为准"} {
+	for _, bad := range []string{"开始时间: 2026-12-07T07:03:00+00:00", "以这一段的开始为准"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("不该有 %q：\n%s", bad, got)
 		}
@@ -59,7 +59,7 @@ func TestBuildSummary_RoundIsLastSegment(t *testing.T) {
 	inc.Recurrence = 1
 	inc.DurationS = int64(round.Add(9*time.Minute).Sub(inc.StartedAt) / time.Second)
 	got := buildSummary(inc, timeline[:4])
-	if !strings.Contains(got, "这一轮开始: 2026-12-07 11:11:00（第 2 段") || strings.Contains(got, "最后一段开始") {
+	if !strings.Contains(got, "这一轮开始: 2026-12-07T11:11:00+00:00（第 2 段") || strings.Contains(got, "最后一段开始") {
 		t.Errorf("这一轮只有第 2 段：\n%s", got)
 	}
 }

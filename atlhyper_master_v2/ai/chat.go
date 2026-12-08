@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -59,7 +60,7 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 	messages := s.replayMessages(ctx, dbMsgs, req.Allow, time.Now())
 
 	// 5. 追加用户消息（现在的时刻、设备时区与回答的语言只附在发给模型的这一条里，落库的是原话）
-	content := req.Message + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
+	content := modeltime.Localize(req.Message, askerZone(req.TimeZone)) + prompts.AskerLine(req.TimeZone, time.Now(), req.Language)
 	messages = append(messages, llm.Message{
 		Role:    "user",
 		Content: content,
@@ -82,6 +83,8 @@ func (s *aiServiceImpl) Chat(ctx context.Context, req *ChatRequest) (<-chan *Cha
 		Channel: toolbase.ChannelChat,
 		Allow:   req.Allow,
 		Via:     toolbase.ViaConversation(req.ConversationID),
+		// 工具返回的时间与提问时那一行同一个时区（没给设备时区时那一行写 UTC）
+		TimeZone: askerZone(req.TimeZone),
 	}
 	chatCtx, cancel := context.WithTimeout(ctx, chatTimeout)
 	ch := make(chan *ChatChunk, 64)
@@ -596,4 +599,12 @@ func (s *aiServiceImpl) invokeTool(ctx context.Context, c toolbase.Caller, clust
 		return r.ForModel, nil
 	})
 	return res, err
+}
+
+// askerZone 提问人的时区：没给设备时区时按 UTC（与提问时那一行同一个说法）
+func askerZone(loc *time.Location) *time.Location {
+	if loc == nil {
+		return time.UTC
+	}
+	return loc
 }

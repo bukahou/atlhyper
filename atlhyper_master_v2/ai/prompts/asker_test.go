@@ -14,7 +14,7 @@ func TestAskerLineHasCurrentTime(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 5, 13, 36, 0, 0, time.UTC)
 	line := AskerTimeZone(tokyo, now)
-	for _, want := range []string{"2026-12-05 22:36", "Asia/Tokyo", "UTC+09:00"} {
+	for _, want := range []string{"2026-12-05T22:36:00+09:00", "Asia/Tokyo", "UTC+09:00"} {
 		if !strings.Contains(line, want) {
 			t.Errorf("提问人那一行要有 %q：%q", want, line)
 		}
@@ -24,7 +24,7 @@ func TestAskerLineHasCurrentTime(t *testing.T) {
 // 回答跟提问人的界面语言；没有设备时区时按 UTC 写明现在的时刻
 func TestAskerLineLanguage(t *testing.T) {
 	now := time.Date(2026, 12, 5, 13, 36, 0, 0, time.UTC)
-	if line := AskerLine(nil, now, "ja"); !strings.Contains(line, "日本語") || !strings.Contains(line, "2026-12-05 13:36") || !strings.Contains(line, "UTC") {
+	if line := AskerLine(nil, now, "ja"); !strings.Contains(line, "日本語") || !strings.Contains(line, "2026-12-05T13:36:00+00:00") || !strings.Contains(line, "UTC") {
 		t.Errorf("日文界面：%q", line)
 	}
 	if line := AskerLine(nil, now, "fr"); strings.Contains(line, "回答用") {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -17,31 +18,24 @@ import (
 func describeStart(inc *database.AIOpsIncident, timeline []*database.AIOpsIncidentTimeline) string {
 	segments := segmentsOf(inc, timeline)
 	if len(segments) <= 1 {
-		return "开始时间: " + inc.StartedAt.Format(summaryTime)
+		return "开始时间: " + stamp(inc.StartedAt)
 	}
 	loc := inc.StartedAt.Location()
 	first := incident.RoundStart(segments)
 	last := len(segments) - 1
-	// 跨天的段带日期，否则同一个「13:45」分不清是哪天
-	clock := func(t time.Time) string {
-		t = t.In(loc)
-		if y, m, d := t.Date(); y != inc.StartedAt.Year() || m != inc.StartedAt.Month() || d != inc.StartedAt.Day() {
-			return t.Format("01-02 15:04:05")
-		}
-		return t.Format("15:04:05")
-	}
+	clock := func(t time.Time) string { return modeltime.Stamp(t, loc) }
 	within := formatDuration(model.IncidentRecurWithinSeconds)
 	var b strings.Builder
-	fmt.Fprintf(&b, "最早开始: %s（这起事件第一次出问题）\n", inc.StartedAt.Format(summaryTime))
+	fmt.Fprintf(&b, "最早开始: %s（这起事件第一次出问题）\n", stamp(inc.StartedAt))
 	fmt.Fprintf(&b, "  共 %d 段（恢复观察中又出问题算同一起事件的下一段）\n", len(segments))
-	roundStart := segments[first].StartedAt.In(loc).Format(summaryTime)
+	roundStart := clock(segments[first].StartedAt)
 	if first == last {
 		fmt.Fprintf(&b, "  这一轮开始: %s（第 %d 段：与上一段的恢复相隔 %s以上，这一轮只有这一段；判断什么时候开始、哪些变更与作业在它之前，以这一轮的开始为准）\n",
 			roundStart, first+1, within)
 	} else {
 		fmt.Fprintf(&b, "  这一轮开始: %s（第 %d–%d 段：各段与上一段的恢复相隔不到 %s，是同一个毛病反复；判断什么时候开始、哪些变更与作业在它之前，以这一轮的开始为准）\n",
 			roundStart, first+1, last+1, within)
-		fmt.Fprintf(&b, "  最后一段开始: %s（第 %d 段）\n", segments[last].StartedAt.In(loc).Format(summaryTime), last+1)
+		fmt.Fprintf(&b, "  最后一段开始: %s（第 %d 段）\n", clock(segments[last].StartedAt), last+1)
 	}
 	b.WriteString("  各段:")
 	for i, seg := range segments {

@@ -7,7 +7,7 @@ import "fmt"
 // IncidentPromptContext LLM 输入上下文（纯文本，不含领域类型）
 // 由 aiops 包构建后传入，prompts 包不依赖 aiops
 type IncidentPromptContext struct {
-	// TimeZone 下面各节的时间是哪个时区（如「Asia/Tokyo（UTC+09:00）」）；空 = 没换算（UTC）
+	// TimeZone 下面各节与工具返回的时间是哪个时区（modeltime.ZoneNote，如「Asia/Tokyo（UTC+09:00）」）；空 = 不写这一行
 	TimeZone          string
 	IncidentSummary   string // 事件基本信息
 	TimelineText      string // 时间线叙述
@@ -96,7 +96,8 @@ func BuildBackgroundPrompt(ctx *IncidentPromptContext) *PromptPair {
 func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	content := ""
 	if ctx.TimeZone != "" {
-		content = "时区：下面的时间都是 " + ctx.TimeZone + "；工具返回的时间是 UTC（带 Z），写进正文前换算成这个时区。\n\n"
+		content = "时区：下面与工具返回的时间都是 " + ctx.TimeZone + "，写成带偏移的完整时刻；正文里按这个时区写成「月-日 时:分」，不写别的时区。" +
+			"多久之前、持续多久用给出的时长与「开始前 / 后多久」，不自己拿两个时刻相减。\n\n"
 	}
 	if ctx.DetectorTarget != "" {
 		content += "## 开立这起事件的自带检测\n" + ctx.DetectorTarget + "\n\n"

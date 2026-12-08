@@ -5,7 +5,9 @@ package enricher
 import (
 	"fmt"
 	"strings"
+	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
@@ -18,7 +20,8 @@ const (
 
 // buildJobStateContext 事件中 Job 类实体的状态：结果（失败时 K8s 的原因、信息与时刻）、失败次数与重试上限、
 // 还留着的 Pod 里各容器的状态（与 Pod 容器状态同一种写法）。没有快照或找不到 Job 时为空串
-func buildJobStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
+// loc 是显示时区（失败的时刻按它写）
+func buildJobStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, loc *time.Location) string {
 	if snap == nil {
 		return ""
 	}
@@ -47,14 +50,14 @@ func buildJobStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		if job.OwnerKind == "CronJob" && job.OwnerName != "" {
 			b.WriteString("  属于定时任务 " + job.OwnerName + "\n")
 		}
-		b.WriteString("  " + describeJobResult(job) + "\n")
+		b.WriteString("  " + describeJobResult(job, loc) + "\n")
 		writeJobPods(&b, snap, job)
 	}
 	return b.String()
 }
 
 // describeJobResult 一行：结果 | 失败的 Pod 数 | 重试上限
-func describeJobResult(job *cluster.Job) string {
+func describeJobResult(job *cluster.Job, loc *time.Location) string {
 	var result string
 	if f, ok := job.Failure(); ok {
 		result = "结果 失败：" + f.Reason
@@ -62,7 +65,7 @@ func describeJobResult(job *cluster.Job) string {
 			result += "（" + msg + "）"
 		}
 		if !f.At.IsZero() {
-			result += " @ " + f.At.Format("2006-01-02T15:04:05Z07:00")
+			result += " @ " + modeltime.Stamp(f.At, loc)
 		}
 	} else if job.IsComplete() {
 		result = "结果 完成"

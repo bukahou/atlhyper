@@ -80,7 +80,7 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 		if target == "" {
 			target = row.Subject
 		}
-		fmt.Fprintf(&b, "- %s：对象 %s，检测目标 %s，%s 开立\n", row.ID, aiops.DescribeEntity(row.Subject), target, row.CreatedAt.Format("01-02 15:04:05"))
+		fmt.Fprintf(&b, "- %s：对象 %s，检测目标 %s，%s 开立\n", row.ID, aiops.DescribeEntity(row.Subject), target, stamp(row.CreatedAt))
 	}
 	if inc.Source == database.IncidentSourceDetector && model.DetectorKey(inc.DetectorKey) == model.DetectorProbeUnreachable {
 		b.WriteString("这些探测都是从集群里的 Agent 发出、经公网访问各域名的：几个域名同时打不开，多半是它们共用的一段（集群的出口网络、DNS、入口网关或隧道、证书等）出了问题，而不是各个服务各自坏了。\n")

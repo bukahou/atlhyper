@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/alertcond"
@@ -173,7 +175,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	}
 	pc.ConcurrentIncidents = buildConcurrent(ev.incident, applyFraction(ev.concurrent, lv.concurrent), len(ev.concurrent))
 
-	pc.TimeZone = timeZoneLabel(ev.location, ev.incident.StartedAt)
+	pc.TimeZone = modeltime.ZoneNote(ev.location, ev.incident.StartedAt)
 	pc.ConditionTarget = describeConditionTarget(ev.conditionTarget)
 	pc.DetectorTarget = describeDetectorTarget(ev.detector, ev.incident.Subject)
 	pc.EntryPath = ev.entryPath.DescribeForModel()
@@ -184,23 +186,20 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	if ev.snapshot != nil {
 		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities, ev.incident.StartedAt.Location())
 		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
-		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities)
+		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}
 	return pc
 }
 
-// localized 一份时间换成显示时区的副本（只换写法，时刻不变）；库里取出来的原值不改。没设时区时原样返回
+// localized 一份时间换成显示时区的副本（只换写法，时刻不变）；库里取出来的原值不改。没设时区时按 UTC
 func (ev *incidentEvidence) localized() *incidentEvidence {
 	loc := ev.location
-	if loc == nil {
-		return ev
-	}
 	out := *ev
 	in := func(inc *database.AIOpsIncident) *database.AIOpsIncident {
 		c := *inc
-		c.StartedAt, c.CreatedAt = c.StartedAt.In(loc), c.CreatedAt.In(loc)
+		c.StartedAt, c.CreatedAt = modeltime.In(c.StartedAt, loc), modeltime.In(c.CreatedAt, loc)
 		if c.ResolvedAt != nil {
-			r := c.ResolvedAt.In(loc)
+			r := modeltime.In(*c.ResolvedAt, loc)
 			c.ResolvedAt = &r
 		}
 		return &c
@@ -217,16 +216,8 @@ func (ev *incidentEvidence) localized() *incidentEvidence {
 	out.timeline = make([]*database.AIOpsIncidentTimeline, len(ev.timeline))
 	for i, t := range ev.timeline {
 		c := *t
-		c.Timestamp = c.Timestamp.In(loc)
+		c.Timestamp = modeltime.In(c.Timestamp, loc)
 		out.timeline[i] = &c
 	}
 	return &out
-}
-
-// timeZoneLabel 时区的说明（名字 + 那一刻的偏移，如「Asia/Tokyo（UTC+09:00）」）；没设时区时为空
-func timeZoneLabel(loc *time.Location, at time.Time) string {
-	if loc == nil {
-		return ""
-	}
-	return loc.String() + "（UTC" + at.In(loc).Format("-07:00") + "）"
 }
