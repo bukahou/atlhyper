@@ -272,5 +272,3 @@ func parseHHMM(s string) int {
 func meetsMinSeverity(incidentSeverity, minSeverity string) bool {
 	return severity.AtLeast(incidentSeverity, minSeverity)
 }
-
-// isBudgetAvailable 检查预算是否还有余额（多维度：input/output × 日/月）
