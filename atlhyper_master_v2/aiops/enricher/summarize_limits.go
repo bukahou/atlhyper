@@ -3,8 +3,9 @@
 package enricher
 
 import (
-	"fmt"
 	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai"
 )
 
 // 可缓存的事件状态（已结束，数据不再变化）
@@ -21,6 +22,7 @@ type cachedResult struct {
 
 // ==================== Rate Limit ====================
 
+// checkRateLimit 同一起事件在冷却时间内做完过一次后台分析（人点的或自动的）就不再调模型：*ai.CooldownError
 func (e *Enricher) checkRateLimit(incidentID string) error {
 	e.rateMu.Lock()
 	defer e.rateMu.Unlock()
@@ -35,7 +37,7 @@ func (e *Enricher) checkRateLimit(incidentID string) error {
 	if last, ok := e.lastCalls[incidentID]; ok {
 		remaining := e.cooldown - now.Sub(last)
 		if remaining > 0 {
-			return fmt.Errorf("请等待 %d 秒后再试", int(remaining.Seconds())+1)
+			return &ai.CooldownError{Remaining: remaining}
 		}
 	}
 	return nil

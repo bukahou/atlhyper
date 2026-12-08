@@ -49,6 +49,8 @@ func TestErrorCode(t *testing.T) {
 		{fmt.Errorf("x: %w", llm.ErrStreamIncomplete), "ai_interrupted"},
 		{&llm.KindError{Kind: llm.ErrKindConnectionLost}, "ai_interrupted"},
 		{&llm.KindError{Kind: llm.ErrKindUnreachable}, "ai_unreachable"},
+		{fmt.Errorf("x: %w", &CooldownError{Remaining: 30 * time.Second}), "ai_cooldown"},            // 后台分析自己的节流，不是模型出错
+		{fmt.Errorf("x: %w: %w", ErrBackgroundBusy, context.DeadlineExceeded), "ai_background_busy"}, // 等空位到时限：不算超时
 		{nil, ""},
 	}
 	for _, c := range cases {
@@ -75,5 +77,18 @@ func TestBudgetExhaustedChunk(t *testing.T) {
 	sendErrorFor(ch2, CodeConfig, errors.New("别的"))
 	if other := <-ch2; other.Budget != nil {
 		t.Errorf("别的失败不带额度：%+v", other)
+	}
+}
+
+// 后台分析的两种节流：错误码各自的，给模型的说法不写成「调用模型失败」；冷却的错误文字照旧（人点的经对话工具看到它）
+func TestThrottleErrors(t *testing.T) {
+	cool := &CooldownError{Remaining: 29500 * time.Millisecond}
+	if !errors.Is(cool, ErrCooldown) || cool.Error() != "请等待 30 秒后再试" {
+		t.Errorf("冷却：%v", cool)
+	}
+	for _, code := range []string{CodeCooldown, CodeBackgroundBusy} {
+		if got := ErrorSummary(code); got == errorSummary(CodeUpstream) || got == "" {
+			t.Errorf("%s 的说法：%q", code, got)
+		}
 	}
 }

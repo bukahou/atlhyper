@@ -168,13 +168,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	result, err := bt.enricher.SummarizeBackground(ctx, evt.IncidentID, evt.Trigger)
 	if err != nil {
 		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
-		switch bt.unconfigured.levelFor(err) {
-		case failureLevelWarnOnce:
-			log.Warn("后台分析跳过：AI 未配置（background 角色未分配提供商）。在「AI 设置」里配置后自动恢复，之后不再重复提示",
-				"incident", evt.IncidentID)
-		case failureLevelError:
-			log.Error("后台分析失败", "incident", evt.IncidentID, "err", err)
-		}
+		bt.logFailure(evt.IncidentID, err)
 		return
 	}
 	bt.unconfigured.succeeded()

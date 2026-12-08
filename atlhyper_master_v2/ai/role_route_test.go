@@ -35,8 +35,10 @@ func (routeProviderRepo) GetByID(_ context.Context, id int64) (*database.AIProvi
 	return nil, nil
 }
 
-func (routeProviderRepo) IncrementUsage(context.Context, int64, int64, int64, float64) error { return nil }
-func (routeProviderRepo) UpdateStatus(context.Context, int64, string, string) error          { return nil }
+func (routeProviderRepo) IncrementUsage(context.Context, int64, int64, int64, float64) error {
+	return nil
+}
+func (routeProviderRepo) UpdateStatus(context.Context, int64, string, string) error { return nil }
 
 // routeBudgetRepo 固定的一份预算（当前周期内，不跨日清零）；nil = 没有预算记录
 type routeBudgetRepo struct {

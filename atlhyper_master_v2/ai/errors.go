@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -25,7 +26,22 @@ var (
 	ErrNoReport = errors.New("模型没有交报告")
 	// ErrReportRejected 模型交了报告，但每次都因参数不合格被退回，到收尾也没交上（也算 ErrNoReport）
 	ErrReportRejected = errors.New("交的报告都被退回了")
+	// ErrCooldown 同一起事件刚做完一次后台分析（冷却时间内），这次不调模型：后台分析自己的节流，不是模型出错
+	ErrCooldown = errors.New("同一起事件刚分析过")
+	// ErrBackgroundBusy 同时进行的后台分析已满，等空位等到了时限：后台分析自己的节流，不是模型出错
+	ErrBackgroundBusy = errors.New("同时进行的后台分析已满")
 )
+
+// CooldownError 同一起事件刚分析过：还要等多久（errors.Is 对 ErrCooldown 为真）
+type CooldownError struct {
+	Remaining time.Duration
+}
+
+func (e *CooldownError) Error() string {
+	return fmt.Sprintf("请等待 %d 秒后再试", int(e.Remaining.Seconds())+1)
+}
+
+func (e *CooldownError) Is(target error) bool { return target == ErrCooldown }
 
 // BudgetExhaustedError 额度用完：哪个用途、哪个周期、什么时候恢复（errors.Is 对 ErrBudgetExhausted 为真）
 type BudgetExhaustedError struct {
@@ -69,6 +85,8 @@ const (
 	CodeUpstream        = "ai_upstream"         // 其余的模型调用失败（提供商自身出错等）
 	CodeNoReport        = "ai_no_report"        // 深度分析结束时没有交报告（模型没调交报告的工具）
 	CodeReportRejected  = "ai_report_rejected"  // 交了报告但每次都被退回，没交上
+	CodeCooldown        = "ai_cooldown"         // 后台分析：同一起事件刚分析过，冷却时间内不再调模型
+	CodeBackgroundBusy  = "ai_background_busy"  // 后台分析：同时进行的已满，没等到空位
 )
 
 // ErrorCode 把错误归为稳定的错误码；nil → ""。
@@ -85,6 +103,10 @@ func ErrorCode(err error) string {
 		return CodeReportRejected
 	case errors.Is(err, ErrNoReport):
 		return CodeNoReport
+	case errors.Is(err, ErrCooldown):
+		return CodeCooldown
+	case errors.Is(err, ErrBackgroundBusy):
+		return CodeBackgroundBusy
 	}
 	switch llm.Classify(err) {
 	case llm.ErrKindAuth, llm.ErrKindForbidden:
@@ -123,6 +145,10 @@ func ErrorSummary(code string) string {
 		return "模型没有交报告"
 	case CodeReportRejected:
 		return "交的报告都被退回"
+	case CodeCooldown:
+		return "同一起事件刚分析过"
+	case CodeBackgroundBusy:
+		return "同时进行的后台分析已满"
 	default:
 		return errorSummary(code)
 	}

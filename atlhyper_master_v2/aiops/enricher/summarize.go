@@ -72,12 +72,12 @@ func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*Summarize
 
 // SummarizeBackground 后台自动分析（指定 trigger 类型）
 func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger string) (*SummarizeResponse, error) {
-	// 并发上限检查
+	// 同时进行的已满：等空位，等待受 ctx 的时限约束（自动触发由一个协程按队列做，正常不会满）；没等到为 ai.ErrBackgroundBusy
 	select {
 	case e.concurrencySem <- struct{}{}:
 		defer func() { <-e.concurrencySem }()
-	default:
-		return nil, fmt.Errorf("后台分析并发上限（%d），跳过", maxConcurrentAnalysis)
+	case <-ctx.Done():
+		return nil, fmt.Errorf("%w（%d 个），没等到空位: %w", ai.ErrBackgroundBusy, maxConcurrentAnalysis, ctx.Err())
 	}
 
 	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
