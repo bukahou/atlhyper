@@ -62,3 +62,24 @@ func TestCoGroups_FormPersistAndSurviveRestart(t *testing.T) {
 		t.Errorf("关闭后不再记着：%+v", h)
 	}
 }
+
+// 组员的事件关闭：发给订阅者一条「关闭了」（带组），之后不再记着；不在组里的关闭不发
+func TestCoGroups_ClosedMemberPublished(t *testing.T) {
+	repo := openIncidentRepo(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	e := newIncidentEngine(repo)
+	e.coGroups = cogroup.NewTracker()
+	var got []aiops.IncidentCoGroupMember
+	e.SubscribeCoGroups(func(m aiops.IncidentCoGroupMember) { got = append(got, m) })
+	for _, x := range []struct{ id, host string }{{"inc-a", "a.example.com"}, {"inc-b", "b.example.com"}, {"inc-c", "c.example.com"}} {
+		e.OnTransition(ctx, probeCreated(x.id, x.host, now), nil)
+	}
+	e.OnTransition(ctx, probeCreated("inc-z", "z.example.com", now.Add(time.Hour)), nil)
+	got = nil
+	e.OnTransition(ctx, aiops.IncidentTransition{Kind: aiops.TransitionClosed, IncidentID: "inc-b", ClusterID: "c1", At: now.Add(2 * time.Hour)}, nil)
+	e.OnTransition(ctx, aiops.IncidentTransition{Kind: aiops.TransitionClosedStale, IncidentID: "inc-z", ClusterID: "c1", At: now.Add(2 * time.Hour)}, nil)
+	if len(got) != 1 || got[0].IncidentID != "inc-b" || got[0].GroupID != "inc-a" || !got[0].Closed {
+		t.Errorf("组员关闭发一条（带组），不在组里的不发：%+v", got)
+	}
+}

@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -142,6 +143,10 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	// ④ 兜底：公认的凭据形状就地换成占位、只计数（⛔ 不据此改变流程；存库、流给页面的也是换过的这一份）
 	res.ForModel, res.Redactions = scrub.Text(res.ForModel)
 	rec.Redactions = res.Redactions
+	// 时间换到这一次会话的时区、带偏移：模型不再自己换算（截断之前换，免得截在半个时间上）
+	if c.TimeZone != nil {
+		res.ForModel = modeltime.Localize(res.ForModel, c.TimeZone)
+	}
 	b.egress.record(ctx, c.Channel, call.Name, res.Redactions)
 	if c.ResultLimit > 0 && len([]rune(res.ForModel)) > c.ResultLimit {
 		res.ForModel, res.Truncated = truncate.Runes(res.ForModel, c.ResultLimit, "…(已截断)"), true

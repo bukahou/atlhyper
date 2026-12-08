@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
@@ -145,7 +147,7 @@ func buildPlans(plans []*model.ActionPlan, loc *time.Location) string {
 				continue
 			}
 			if at, err := time.Parse(time.RFC3339, st.At); err == nil {
-				text = at.In(loc).Format("01-02 15:04") + " " + text
+				text = modeltime.Stamp(at, loc) + " " + text
 			}
 			steps = append(steps, text)
 		}

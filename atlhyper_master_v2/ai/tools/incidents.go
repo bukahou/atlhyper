@@ -53,12 +53,16 @@ var recurWithinText = fmt.Sprintf("%d 分钟", model.IncidentRecurWithinSeconds/
 // riskPct 风险分写成百分制（与页面同一个写法）
 func riskPct(r float64) int { return int(math.Round(r * 100)) }
 
+// coGroupFieldText 两个查事件的工具里 coGroup 字段的说明
+const coGroupFieldText = "在同一时刻一起出问题的一组里的带 coGroup（id 是组编号、即代表那一起的事件号，representative 这一起是不是代表，size 组里几起，详情另给 members 各起的事件号）：" +
+	"同一条检测在几个对象上几乎同时触发，只是同时发生，不是因果上的源头（因果上的源头看 rootIncidentId）；一组只自动调查代表那一起，调查结论看代表的。"
+
 func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[recentIncidentsParams]{
 		Name: "get_recent_incidents",
 		Description: "事件列表，与事件页同一份：每起的主体、严重度、峰值风险分（0–100）、阶段（active 进行中 / recovering 恢复观察 / closed 已关闭）、" +
 			"开始与关闭时间、来源（系统发现 / 告警条件，条件开的带条件名；调用人没有通知设置权限时条件名隐去，conditionHidden 为真）、处理人状态（有人认领 / 没人认领 / 按方案恢复 / 自己恢复）、" +
-			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" +
+			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" + coGroupFieldText +
 			"复发过的多给 segments（共几段）、segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
 			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准；要看一起的证据、时间线与方案用 get_incident。",
@@ -111,7 +115,7 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 	if len(list) > limit {
 		list = list[:limit]
 	}
-	conclusions := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape})
+	conclusions := conclusionAllowed(ctx)
 	conditions := conditionSpecificsAllowed(ctx)
 	items := make([]map[string]any, 0, len(list))
 	for _, inc := range list {
@@ -148,6 +152,9 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	if basis == aiops.RiskBasisEngine {
 		row["peakRisk"] = riskPct(inc.PeakRisk)
 	}
+	if g := inc.CoGroup; g != nil {
+		row["coGroup"] = coGroupOf(g)
+	}
 	if inc.Recurrence > 0 {
 		// 复发过的：共几段、最后一段的开始；这一轮的起点与从第几段起（判断「事件什么时候开始」按这一轮）
 		row["segments"], row["segmentStartedAt"] = inc.Episodes, inc.LastActiveAt
@@ -156,23 +163,16 @@ func incidentRow(inc *aiops.Incident) map[string]any {
 	return row
 }
 
-// conclusionOf 事件最近一次调查的结论（与事件页的调查结论同一份）；还没查、正在查、查失败时只给状态
-func conclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any {
-	var allow func(string) bool
-	if inv, ok := toolkit.InvocationFrom(ctx); ok {
-		allow = inv.Allow
-	}
-	invest, err := d.Incidents.GetIncidentInvestigation(ctx, incidentID, allow)
-	if err != nil || invest == nil {
-		return map[string]any{"status": "unavailable"}
-	}
-	out := map[string]any{"status": invest.Status, "at": invest.StartedAt}
-	if f := invest.Findings; f.RootCause.Statement != "" {
-		out["rootCause"] = f.RootCause.Statement
-		out["confidencePct"] = int(math.Round(f.Confidence * 100))
-		if f.Summary != "" {
-			out["summary"] = f.Summary
+// coGroupOf 同一时刻一起出问题的那一组（与事件接口的 coGroup 同一份）：组编号（= 代表的事件号）、这一起是不是代表、组里几起；
+// 接口给了组里各起时带上它们的事件号
+func coGroupOf(g *aiops.IncidentCoGroup) map[string]any {
+	out := map[string]any{"id": g.ID, "representative": g.Representative, "size": g.Size}
+	if len(g.Members) > 0 {
+		ids := make([]string, 0, len(g.Members))
+		for _, m := range g.Members {
+			ids = append(ids, m.IncidentID)
 		}
+		out["members"] = ids
 	}
 	return out
 }
@@ -182,12 +182,14 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 		Name: "get_incident",
 		Refs: func(p incidentDetailParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 		Description: fmt.Sprintf("一起事件的详情，与事件详情页同一份：阶段、严重度、峰值风险分（0–100）、开始与关闭时间、"+
-			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+
-			"有权限时带调查结论（根因、把握、证实 / 排除 / 还不确定）与方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
+			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+
+			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
+			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
 			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍；事件盯的是一种错误时再用 query_errors 按指纹看。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
+		NoCluster:   true, // 按事件编号查，不用指定集群
 		Handler: func(ctx context.Context, _ string, p incidentDetailParams) (string, error) {
 			if d.Incidents == nil {
 				return "", errNotWired("事件")
@@ -221,38 +223,14 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	out["evidence"] = ev[:min(len(ev), maxIncidentEvidence)]
 	tl := detail.TimelineView
 	out["timeline"] = tl[max(0, len(tl)-maxIncidentTimeline):]
-	if toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermAIAnalyze, Sensitivity: toolkit.S0Shape}) {
+	if conclusionAllowed(ctx) {
 		out["conclusion"] = fullConclusionOf(ctx, d, detail.ID)
 	} else {
-		out["conclusionHidden"] = true
+		out["conclusion"], out["conclusionHidden"] = nil, true
 	}
 	if d.Plans != nil && toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermCommandsRead, Sensitivity: toolkit.S0Shape}) {
 		out["plans"] = plansOf(ctx, d, detail)
 	}
-	return out
-}
-
-func fullConclusionOf(ctx context.Context, d Deps, incidentID string) map[string]any {
-	out := conclusionOf(ctx, d, incidentID)
-	if _, ok := out["rootCause"]; !ok {
-		return out
-	}
-	var allow func(string) bool
-	if inv, ok := toolkit.InvocationFrom(ctx); ok {
-		allow = inv.Allow
-	}
-	invest, err := d.Incidents.GetIncidentInvestigation(ctx, incidentID, allow)
-	if err != nil || invest == nil {
-		return out
-	}
-	statements := func(points []model.InvestigationPoint) []string {
-		s := make([]string, 0, len(points))
-		for _, p := range points {
-			s = append(s, p.Statement)
-		}
-		return s
-	}
-	out["confirmed"], out["ruledOut"], out["open"] = statements(invest.Findings.Confirmed), statements(invest.Findings.RuledOut), statements(invest.Findings.Open)
 	return out
 }
 

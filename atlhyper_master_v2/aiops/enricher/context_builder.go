@@ -9,6 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+
 	"AtlHyper/atlhyper_master_v2/ai/prompts"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
@@ -65,7 +67,8 @@ func buildSummary(inc *database.AIOpsIncident, timeline []*database.AIOpsInciden
 	)
 }
 
-const summaryTime = "2006-01-02 15:04:05"
+// stamp 交给模型的时刻（modeltime.Stamp）：证据里的时间已在 localized 里换到显示时区，按它自己的时区写、带偏移
+func stamp(t time.Time) string { return modeltime.Stamp(t, t.Location()) }
 
 // peakRiskText 峰值风险那一格：条件与自带检测开的事件按严重度定级，风险是换算的常数，不写数
 func peakRiskText(inc *database.AIOpsIncident) string {
@@ -85,7 +88,7 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 	if inc.Recurrence > 0 {
 		segments := segmentsOf(inc, timeline)
 		first := incident.RoundStart(segments)
-		start, label = segments[first].StartedAt.In(inc.StartedAt.Location()), "这一轮异常持续"
+		start, label = modeltime.In(segments[first].StartedAt, inc.StartedAt.Location()), "这一轮异常持续"
 		if first < len(segments)-1 {
 			note = "，中间短暂恢复过，各段见上"
 		}
@@ -94,15 +97,15 @@ func describeActivePeriod(inc *database.AIOpsIncident, timeline []*database.AIOp
 	case recovered:
 		active := fmt.Sprintf("%s: %s（%s → %s%s）", label,
 			formatDuration(int64(end.Sub(start).Seconds())),
-			start.Format("15:04:05"), end.Format("15:04:05"), note)
+			stamp(start), modeltime.Stamp(end, start.Location()), note)
 		if inc.ResolvedAt != nil {
-			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", inc.ResolvedAt.Format("2006-01-02 15:04"))
+			return active + fmt.Sprintf("\n  当前: 已关闭（%s）", stamp(*inc.ResolvedAt))
 		}
 		return active + fmt.Sprintf("\n  当前: 恢复观察期（距开始 %s；48h 内无复发才关闭）", formatDuration(inc.DurationS))
 	case inRecoveryPhase:
 		return "异常持续: 未记录（时间线中没有恢复时刻）"
 	case inc.Recurrence > 0:
-		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), start.Format("15:04:05"))
+		return fmt.Sprintf("%s: %s（进行中，从 %s 起）", label, formatDuration(int64(time.Since(start)/time.Second)), stamp(start))
 	default:
 		return fmt.Sprintf("异常持续: %s（进行中）", formatDuration(inc.DurationS))
 	}
@@ -164,7 +167,7 @@ func buildTimeline(timeline []*database.AIOpsIncidentTimeline) string {
 		b.WriteString(fmt.Sprintf("  ... 省略前 %d 条记录\n", total-MaxTimelineEntries))
 	}
 	for _, t := range entries {
-		b.WriteString(fmt.Sprintf("  %s %s：%s\n", t.Timestamp.Format("01-02 15:04:05"), aiops.DescribeEntity(t.EntityKey), timelineText(t)))
+		b.WriteString(fmt.Sprintf("  %s %s：%s\n", stamp(t.Timestamp), aiops.DescribeEntity(t.EntityKey), timelineText(t)))
 	}
 	return b.String()
 }
@@ -186,7 +189,7 @@ func buildHistorical(incidents []*database.AIOpsIncident) string {
 	for i, inc := range entries {
 		duration := formatDuration(inc.DurationS)
 		b.WriteString(fmt.Sprintf("  %d. %s (%s) — %s, 持续 %s\n",
-			i+1, inc.ID, inc.StartedAt.Format("2006-01-02"), aiops.DescribeEntity(inc.RootCause), duration))
+			i+1, inc.ID, stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), duration))
 	}
 	if total > MaxHistoricalEntries {
 		b.WriteString(fmt.Sprintf("  ... 省略 %d 个事件\n", total-MaxHistoricalEntries))
@@ -216,7 +219,7 @@ func buildOTelContext(otel *cluster.OTelSnapshot, entities []*database.AIOpsInci
 		if t.HasError && containsService(affectedServices, t.RootService) {
 			traceLines = append(traceLines, fmt.Sprintf(
 				"- [%s] %s %s · 耗时 %.0f 毫秒 · %d 段 · 错误：%s",
-				t.Timestamp.In(loc).Format("15:04:05"),
+				modeltime.Stamp(t.Timestamp, loc),
 				t.RootService, t.RootOperation,
 				t.DurationMs, t.SpanCount, t.ErrorMessage,
 			))

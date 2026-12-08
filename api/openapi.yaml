@@ -11579,7 +11579,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure]
       properties:
         status:
           type: string
@@ -11698,6 +11698,34 @@ components:
           items:
             type: string
             enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
+        lastFailure:
+          type: object
+          nullable: true
+          additionalProperties: false
+          required: [errorCode, startedAt, requestedBy, note, reportRejections, rejectedParts]
+          description: 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。只在主控内存里，重启后为 null
+          properties:
+            errorCode:
+              type: string
+              description: 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected）
+            startedAt:
+              type: string
+              format: date-time
+            requestedBy:
+              type: string
+              description: 谁发起的；自动触发为空串
+            note:
+              type: string
+              description: 这一次带的补充说明；没有为空串
+            reportRejections:
+              type: integer
+              description: 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0）
+            rejectedParts:
+              type: array
+              description: 最后一次被退回时不合格的栏；其余为空数组
+              items:
+                type: string
+                enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
     InvestigationHistoryItem:
       type: object
       additionalProperties: false

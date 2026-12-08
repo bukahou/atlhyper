@@ -205,6 +205,8 @@ type AnalyzeRequest struct {
 	Actor toolbase.Actor
 	// Via 经由什么（incident:<事件编号>）
 	Via string
+	// TimeZone 工具返回交给模型时时间换到哪个时区（显示时区，与上下文同一个）；nil = 原样
+	TimeZone *time.Location
 
 	// Finish 交报告的工具（只给这次分析用，不进注册表）：模型调用它且参数通过校验即收尾，结果由它的处理函数收下。
 	// 为 nil 时按「某轮不调工具」收尾，最终文字在 Response

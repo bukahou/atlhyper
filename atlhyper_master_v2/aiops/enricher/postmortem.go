@@ -131,14 +131,15 @@ func (e *Enricher) DraftPostmortem(ctx context.Context, incidentID string, times
 		Agent:        apm.GenAIAgentPostmortem,
 		IncidentID:   incidentID,
 		SystemPrompt: prompts.BuildPostmortemPrompt(model.MaxPostmortemItems, ai.MaxToolCallsPerRound, PostmortemToolName),
-		UserPrompt: prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
+		UserPrompt: e.forModel(prompts.BuildPostmortemUserPrompt(ev.promptContext(0), prompts.PostmortemTimes{
 			Detect: times.DetectSeconds, Notify: times.NotifySeconds, Ack: times.AckSeconds, Recover: times.RecoverSeconds}, findings) +
-			e.writingLanguageLine(ctx),
+			e.writingLanguageLine(ctx)),
 		MaxRounds: postmortemMaxRounds,
 		Allow:     e.analysisAllow,
 		Channel:   toolbase.ChannelPostmortem,
 		Actor:     e.requester(by),
 		Via:       toolbase.ViaIncident(incidentID),
+		TimeZone:  e.displayZone(),
 		Finish:    newPostmortemTool(box, e.aiService.Tools().Names()...),
 	})
 	if err != nil {

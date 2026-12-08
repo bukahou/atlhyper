@@ -139,11 +139,11 @@ func who(name string) string {
 }
 
 // concurrentLine 同时段的一起事件：开始时刻、根因实体、峰值风险、状态（都写叫法）
-func concurrentLine(inc *database.AIOpsIncident, layout string) string {
+func concurrentLine(inc *database.AIOpsIncident) string {
 	risk := "峰值风险 " + riskScore(inc.PeakRisk)
 	if aiops.RiskBasisOf(inc.Source) == aiops.RiskBasisSeverity {
 		risk = "严重度 " + aiops.SeverityLabel(inc.Severity) + "（条件定的）"
 	}
 	return fmt.Sprintf("  - %s %s | %s | %s\n",
-		inc.StartedAt.Format(layout), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State))
+		stamp(inc.StartedAt), aiops.DescribeEntity(inc.RootCause), risk, aiops.IncidentStateLabel(inc.State))
 }

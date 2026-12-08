@@ -595,6 +595,8 @@ type IncidentCoGroupMember struct {
 	Subject    string
 	// Rule 哪条检测：detector:<项> / condition:<编号>（cogroup.RuleOf）
 	Rule string
+	// Closed 这个组员的事件关闭了（只带 ClusterID、IncidentID、GroupID）：组的关系不再变，订阅者可以不再记着它
+	Closed bool
 }
 
 // CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表

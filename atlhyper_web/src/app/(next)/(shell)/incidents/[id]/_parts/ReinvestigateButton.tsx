@@ -14,11 +14,12 @@ import { Modal, ModalActions } from "@/ui/overlays/Modal";
 import { Btn } from "@/ui/primitives/basic";
 import { Field } from "@/ui/primitives/layout";
 
-export function ReinvestigateButton({ id, maxLength }: { id: string; maxLength: number }) {
+/** initialNote：上一次没查完时带的补充说明（输入框先填上它，不用重写） */
+export function ReinvestigateButton({ id, maxLength, initialNote }: { id: string; maxLength: number; initialNote?: string }) {
   const { t } = useI18n();
   const s = t.ui.incidents.investigation;
   const [open, setOpen] = useState(false);
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState(initialNote ?? "");
   const start = useMutation(triggerAnalysisMutation(id));
   const length = [...note.trim()].length;
   return (

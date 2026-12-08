@@ -700,6 +700,8 @@ func (m *Master) Run(ctx context.Context) error {
 		if err := m.aiopsEngine.Start(ctx); err != nil {
 			return fmt.Errorf("failed to start aiops engine: %w", err)
 		}
+		// 重启前还在等（或排队、查到一半）的自动调查接着定：须在引擎放回组之后、告警条件开始判断之前
+		m.aiopsEnricher.ResumeAutoInvestigations(ctx)
 	}
 
 	// 方案：接着处理重启前没做完的，开始观察循环

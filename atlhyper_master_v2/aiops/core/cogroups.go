@@ -27,14 +27,16 @@ func ruleOfTransition(t aiops.IncidentTransition) string {
 	return ""
 }
 
-// trackCoGroup 每次事件变化：新开立的交给归组规则（组成或加入就落库、发给订阅者）；关闭的不再记着
+// trackCoGroup 每次事件变化：新开立的交给归组规则（组成或加入就落库、发给订阅者）；关闭的不再记着（组员关闭也发给订阅者）
 func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition) {
 	if e.coGroups == nil {
 		return
 	}
 	switch t.Kind {
 	case aiops.TransitionClosed, aiops.TransitionClosedStale:
-		e.coGroups.Release(t.IncidentID)
+		if group := e.coGroups.Release(t.IncidentID); group != "" {
+			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: t.ClusterID, IncidentID: t.IncidentID, GroupID: group, Closed: true})
+		}
 		return
 	case aiops.TransitionCreated:
 	default:

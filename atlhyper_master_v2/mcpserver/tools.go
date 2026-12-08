@@ -25,6 +25,7 @@ var exposedTools = []string{
 	"get_cluster_overview",
 	"get_cluster_risk",
 	"get_recent_incidents",
+	"get_incident",
 	"get_entity_detail",
 	"query_slo",
 	"get_event_history",

@@ -81,7 +81,10 @@ type Caller struct {
 	About *toolkit.Ref
 	// ResultLimit 交给模型 / 客户端的字符上限（0 = 不截，由调用方自己截）
 	ResultLimit int
-	Origin      Origin
+	// TimeZone 交给模型的结果里的时间换到哪个时区（modeltime.Localize）：对话 = 提问人的时区，分析 / 复盘 = 显示时区；
+	// nil = 原样（MCP：客户端自己按 UTC 读）
+	TimeZone *time.Location
+	Origin   Origin
 }
 
 // Call 模型（或 MCP 客户端）发起的一次调用

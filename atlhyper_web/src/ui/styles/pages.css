@@ -451,6 +451,7 @@ a.logs-top{display:block} a.logs-top:hover{border-color:var(--line2)}
 
 /* AtlHyper 的调查 */
 .inv{display:grid;gap:14px;padding:4px 16px 16px}
+.inv-lastfail{border-left:3px solid var(--warn);padding:2px 0 2px 10px;margin-bottom:10px}
 .inv-root{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px}
 .inv-root b{font-size:15px;line-height:1.5}
 .inv-sum{font-size:13.5px;line-height:1.7;color:var(--fg2);max-width:60em}

@@ -18,22 +18,91 @@ import (
 // coGroupTargetLimit 组的那一条里最多列几个对象，其余写「…」
 const coGroupTargetLimit = 5
 
-// coMemberUpdate 一条组员变化：member（组员告警的指纹）归进 group（组那一条的指纹）
+// defaultCoMemberLimit 组员表最多记几个组员（一组至少 3 个）。平时只有没关闭的组员与还没收尾的组，远到不了
+const defaultCoMemberLimit = 5000
+
+// coMemberUpdate 一条组员变化：member（组员告警的指纹）归进 group（组那一条的指纹），或这个组员的事件关闭了
 type coMemberUpdate struct {
 	member         string
 	group          string
 	representative string // 代表的事件号（调查与复盘在它那里）
 	subject        string // 组员事件的主体（还没有告警的组员按它写对象）
 	rule           string // 哪条检测（detector:<项> / condition:<编号>）
+	// closed 组员的事件关闭了（关闭是最终的：之后不会再复发、不会再有新告警）
+	closed bool
+	// seq 记下的先后（到了上限时先腾出最早记下的那一组）
+	seq uint64
 }
 
-// applyCoMember 记下组员；它已有告警时打上组（之后读回仍不单独发），压不压住在下一轮统一判断
+// applyCoMember 记下组员；它已有告警时打上组（之后读回仍不单独发），压不压住在下一轮统一判断。
+// 组员关闭只做标记：这一组整个收尾后（见 pruneCoMembers）才清掉，组还在持续时个数不变
 func (p *AlertPipeline) applyCoMember(u coMemberUpdate) {
+	if u.closed {
+		if known, ok := p.coMembers[u.member]; ok {
+			known.closed = true
+			p.coMembers[u.member] = known
+		}
+		return
+	}
+	if known, ok := p.coMembers[u.member]; ok {
+		u.seq, u.closed = known.seq, known.closed
+	} else {
+		p.makeRoomForCoMember()
+		p.coMemberSeq++
+		u.seq = p.coMemberSeq
+	}
 	p.coMembers[u.member] = u
 	if state := p.alerts[u.member]; state != nil && state.alert.Details[alert.DetailCoGroup] != u.group {
 		state.alert.Details = withDetail(state.alert.Details, alert.DetailCoGroup, u.group)
 		p.persist(state)
 	}
+}
+
+// makeRoomForCoMember 组员表到了上限：腾出最早记下的那一组。它的组员已有告警的，告警上记着组，照样被合并；
+// 还没有告警的组员之后升级时不再认得这一组，会单独发
+func (p *AlertPipeline) makeRoomForCoMember() {
+	if len(p.coMembers) < p.coMemberLimit {
+		return
+	}
+	oldest, seq := "", uint64(0)
+	for _, u := range p.coMembers {
+		if oldest == "" || u.seq < seq {
+			oldest, seq = u.group, u.seq
+		}
+	}
+	removed := p.dropCoGroup(oldest)
+	log.Warn("同一时刻一起出问题的组员表到了上限，腾出最早记下的一组", "limit", p.coMemberLimit, "group", oldest, "members", removed)
+}
+
+// pruneCoMembers 收尾了的组从组员表里清掉：组员的事件都关闭了，组的那一条也不在了（恢复已发出，或从来没发过）
+func (p *AlertPipeline) pruneCoMembers() {
+	open := map[string]bool{}
+	for _, u := range p.coMembers {
+		if !u.closed {
+			open[u.group] = true
+		}
+	}
+	done := map[string]bool{}
+	for _, u := range p.coMembers {
+		if !open[u.group] && p.alerts[u.group] == nil {
+			done[u.group] = true
+		}
+	}
+	for group := range done {
+		p.dropCoGroup(group)
+	}
+}
+
+// dropCoGroup 组员表里去掉这一组，返回去掉了几个
+func (p *AlertPipeline) dropCoGroup(group string) int {
+	n := 0
+	for member, u := range p.coMembers {
+		if u.group == group {
+			delete(p.coMembers, member)
+			n++
+		}
+	}
+	return n
 }
 
 // stampCoGroup 组员的新提交带上组：替换告警内容时不丢（重启后、组员变化还没到时按库里读回的接着认）

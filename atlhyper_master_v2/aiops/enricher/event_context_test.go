@@ -90,7 +90,7 @@ func TestRenderEvents_CountSemanticsAndStates(t *testing.T) {
 	row := evRow("Pod", "ns", "p", "Unhealthy",
 		time.Date(2026, 10, 9, 4, 45, 26, 0, time.UTC), time.Date(2026, 10, 14, 9, 24, 10, 0, time.UTC), 6)
 	got := renderEvents([]*database.ClusterEvent{row}, 1, false, jst)
-	for _, want := range []string{"[Pod ns/p] Unhealthy（累计 6 次，首次 10-09 13:45，最近 10-14 18:24）", "Unhealthy message"} {
+	for _, want := range []string{"[Pod ns/p] Unhealthy（累计 6 次，首次 2026-10-09T13:45:26+09:00，最近 2026-10-14T18:24:10+09:00）", "Unhealthy message"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)
 		}
