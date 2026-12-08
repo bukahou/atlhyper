@@ -42,9 +42,12 @@ func spanText(d time.Duration) string {
 // sourceText 这台节点的点从哪来：快照里每分钟一点；用了节点历史时写明哪一段来自它、多久一点；还缺一段时写明缺哪段、为什么
 func (n nodeResource) sourceText(from time.Time, loc *time.Location) string {
 	var b strings.Builder
-	if n.historyUntil.IsZero() {
+	switch {
+	case n.historyUntil.IsZero():
 		b.WriteString("每分钟一点")
-	} else {
+	case n.historyAll:
+		fmt.Fprintf(&b, "全部来自节点历史（每 %s一点）", spanText(n.historyStep))
+	default:
 		fmt.Fprintf(&b, "%s 之前的来自节点历史（每 %s一点），之后的是快照里每分钟一点", modeltime.Stamp(n.historyUntil, loc), spanText(n.historyStep))
 	}
 	if !n.gapUntil.IsZero() {
