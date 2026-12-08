@@ -6,6 +6,7 @@ package enricher
 import (
 	"fmt"
 
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -67,6 +68,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 			return fmt.Sprintf("复发了，没有重新自动调查：24 小时内已自动调查 %d 次", it.Skip.Runs)
 		}
 		return "复发了，没有重新自动调查：距上次自动调查还在间隔内"
+	case aiops.TimelineItemInvestigationFailed:
+		if f := it.Failure; f != nil {
+			return failedTimelineText(f, it.Actor, it.Note)
+		}
 	case aiops.TimelineItemConditionMatched:
 		if d := it.Detector; d != nil {
 			return fmt.Sprintf("自带检测「%s」（%s）命中，并进这起事件（严重度 %s）", model.DetectorLabel(d.Key), d.Target, aiops.SeverityLabel(it.Severity))
@@ -126,6 +131,19 @@ func captureTimelineText(it aiops.IncidentTimelineItem) string {
 	text := "没抓到协程剖析（" + target + "）"
 	if it.Plan.Code != "" {
 		text += "：" + planCodeText(it.Plan.Code)
+	}
+	return text
+}
+
+// failedTimelineText 调查没有完成：自动的写「自动调查」，人点的写谁点的与补充说明；原因写说法，不给错误码
+func failedTimelineText(f *aiops.InvestigationFailure, actor, note string) string {
+	reason := ai.ErrorSummary(f.ErrorCode)
+	if f.Auto {
+		return "自动调查没有完成：" + reason
+	}
+	text := who(actor) + " 发起的调查没有完成：" + reason
+	if note != "" {
+		text += "（补充说明：" + note + "）"
 	}
 	return text
 }

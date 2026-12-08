@@ -116,6 +116,18 @@ func configErrorCode(err error) string {
 	}
 }
 
+// ErrorSummary 错误码的简短中文说明（给模型的事件时间线里写「调查没有完成」的原因）：在 errorSummary 之外认得深度分析的两种
+func ErrorSummary(code string) string {
+	switch code {
+	case CodeNoReport:
+		return "模型没有交报告"
+	case CodeReportRejected:
+		return "交的报告都被退回"
+	default:
+		return errorSummary(code)
+	}
+}
+
 // errorSummary 错误码对应的简短中文说明：对话错误分段的兜底文案、AI 设置页的提供商状态。
 // 原始错误（可能含内部地址、响应体、请求 ID）只进日志
 func errorSummary(code string) string {

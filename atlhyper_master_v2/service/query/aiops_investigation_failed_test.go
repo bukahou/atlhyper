@@ -9,6 +9,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/enricher"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -25,7 +26,9 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 				Issues: []toolkit.ParamIssue{{Field: "proposals[1].change.limits.memory", Category: toolkit.IssueInvalidValue, Section: enricher.SectionChange, Value: "64MiB",
 					Detail: `写成 "64MiB"，不是 K8s 的数量写法；K8s 的写法是 64Mi`}}}}},
 		}}
-	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job}}
+	failed := &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: enricher.TriggerManual,
+		ErrorCode: ai.CodeReportRejected, StartedAt: job.StartedAt, ReportRejections: 6, RejectedParts: []string{enricher.SectionChange}}, RequestedBy: "bob", Note: "dd 是故意的"}
+	q := &AIOpsQuery{aiopsAI: runningAnalyzer{job: job, failed: failed}}
 	got, err := q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +52,9 @@ func TestGetIncidentInvestigation_FailedShowsStepsAndRejections(t *testing.T) {
 	}
 
 	// 别的原因失败：不带退回
-	q.aiopsAI = runningAnalyzer{job: enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeTimeout, StartedAt: job.StartedAt}}
+	q.aiopsAI = runningAnalyzer{job: enricher.AnalysisJob{IncidentID: "inc-1", State: enricher.JobFailed, ErrorCode: ai.CodeTimeout, StartedAt: job.StartedAt},
+		failed: &aiops.InvestigationFailedDetail{InvestigationFailure: aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, ErrorCode: ai.CodeTimeout,
+			StartedAt: job.StartedAt, RejectedParts: []string{}}}}
 	got, err = q.GetIncidentInvestigation(context.Background(), "inc-1", allowAllPerms)
 	if err != nil || got.ReportRejections != 0 || got.RejectedParts == nil || len(got.RejectedParts) != 0 || got.Steps == nil {
 		t.Errorf("超时失败：%+v（%v）", got, err)

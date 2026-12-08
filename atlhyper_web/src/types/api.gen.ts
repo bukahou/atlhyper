@@ -4650,7 +4650,7 @@ export interface components {
         AIOpsIncidentTimelineItem: {
             at: string;
             /** @enum {string} */
-            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by";
+            kind: "created" | "escalated" | "severity_raised" | "recovery_started" | "recurred" | "closed" | "closed_stale" | "anomaly" | "note" | "claimed" | "handed_off" | "released" | "condition_matched" | "plan_approved" | "plan_executed" | "plan_succeeded" | "plan_failed" | "plan_rolled_back" | "plan_rollback_failed" | "investigation_skipped" | "followed_by" | "investigation_failed";
             risk?: number | null;
             severity?: string;
             count?: number;
@@ -4673,6 +4673,30 @@ export interface components {
             skip?: components["schemas"]["InvestigationSkip"];
             /** @description followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复） */
             followedBy?: components["schemas"]["FollowedByDetail"];
+            /** @description investigation_failed：调查没产出结论就结束了（每次一条）；人点的谁点的在 actor、那一次的补充说明在 note（没有看操作人权限时不给） */
+            failure?: components["schemas"]["IncidentInvestigationFailure"];
+        };
+        IncidentInvestigationFailure: {
+            /**
+             * @description analysis = 深度分析（人点的调查、自动带出的深度分析；调查卡上的结论来自它）；background = 后台分析（自动调查的第一步）
+             * @enum {string}
+             */
+            role: "analysis" | "background";
+            /** @enum {string} */
+            trigger: "manual" | "auto_escalation" | "incident_created" | "state_escalated";
+            /** @description 自动发起的（不是人点的） */
+            auto: boolean;
+            /** @description 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套） */
+            errorCode: string;
+            /**
+             * Format: date-time
+             * @description 这一次开始的时刻（时间线这一条的 at 是结束的时刻）
+             */
+            startedAt: string;
+            /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
+            reportRejections: number;
+            /** @description 最后一次被退回时不合格的栏；其余为空数组 */
+            rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
         };
         FollowedByDetail: {
             /** @description 另开的那一起 */
@@ -5527,7 +5551,7 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
-            /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。只在主控内存里，重启后为 null */
+            /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
                 /** @description 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected） */
                 errorCode: string;

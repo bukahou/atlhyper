@@ -1,6 +1,7 @@
 package aiops
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -149,5 +150,25 @@ func TestIncidentDetailWithoutConditionSpecifics(t *testing.T) {
 		Timeline: []*IncidentTimeline{{EventType: TimelineAnomalyDetected, Detail: "容器 app: OOMKilled"}}}).WithoutConditionSpecifics()
 	if detected.Timeline[0].Detail != "容器 app: OOMKilled" {
 		t.Error("系统自己发现的事件，发现异常的原文照旧（那是检测写的，不是条件）")
+	}
+}
+
+// 调查没有完成那一条：原文里的谁点的、补充说明去掉（错误码与人点的还是自动照留）；展示里的 actor / note 同样清空
+func TestIncidentDetailWithoutOperators_InvestigationFailed(t *testing.T) {
+	raw := `{"role":"analysis","trigger":"manual","auto":false,"errorCode":"ai_budget_exhausted","startedAt":"2026-12-08T09:00:00Z","requestedBy":"bob","note":"看一下 DNS"}`
+	src := &IncidentDetail{
+		Timeline:     []*IncidentTimeline{{EventType: TimelineInvestigationFailed, Detail: raw}},
+		TimelineView: []IncidentTimelineItem{{Kind: TimelineItemInvestigationFailed, Actor: "bob", Note: "看一下 DNS", Failure: &InvestigationFailure{ErrorCode: "ai_budget_exhausted"}}},
+	}
+	got := src.WithoutOperators()
+	d := got.Timeline[0].Detail
+	if strings.Contains(d, "bob") || strings.Contains(d, "DNS") || !strings.Contains(d, `"errorCode":"ai_budget_exhausted"`) || !strings.Contains(d, `"trigger":"manual"`) {
+		t.Errorf("原文去掉谁与说明、留下原因：%s", d)
+	}
+	if it := got.TimelineView[0]; it.Actor != "" || it.Note != "" || it.Failure == nil || it.Failure.ErrorCode != "ai_budget_exhausted" {
+		t.Errorf("展示：%+v", it)
+	}
+	if src.Timeline[0].Detail != raw {
+		t.Error("不应改原对象")
 	}
 }

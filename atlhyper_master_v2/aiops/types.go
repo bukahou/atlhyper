@@ -950,6 +950,8 @@ type IncidentTimelineItem struct {
 	Skip *InvestigationSkip `json:"skip,omitempty"`
 	// FollowedBy followed_by：另开的后一起、恢复后稳定了多久、当时的门槛
 	FollowedBy *FollowedByDetail `json:"followedBy,omitempty"`
+	// Failure investigation_failed：哪一步、人点的还是自动、原因、开始时刻（谁点的与补充说明在 Actor / Note）
+	Failure *InvestigationFailure `json:"failure,omitempty"`
 }
 
 // IncidentTimelinePlan 方案那几条时间线展示记录的内容

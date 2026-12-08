@@ -174,6 +174,7 @@ var timelineLabel = map[string]string{
 	TimelineConditionMatched:     "告警条件命中",
 	TimelineInvestigationSkipped: "复发没有重新自动调查",
 	TimelineFollowedBy:           "另开了一起",
+	TimelineInvestigationFailed:  "调查没有完成",
 }
 
 // TimelineLabel 时间线条目类型的叫法；没登记的原样返回

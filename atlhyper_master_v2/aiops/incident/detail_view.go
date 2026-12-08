@@ -302,6 +302,14 @@ func timelineItem(t *aiops.IncidentTimeline) aiops.IncidentTimelineItem {
 			break
 		}
 		item.Kind, item.Risk, item.Skip = aiops.TimelineItemInvestigationSkipped, nil, &d
+	case t.EventType == aiops.TimelineInvestigationFailed:
+		d, err := aiops.ParseInvestigationFailed(t.Detail)
+		if err != nil {
+			item.Kind, item.Detail, item.Risk = aiops.TimelineItemNote, t.Detail, nil
+			break
+		}
+		// 谁点的、补充说明放进 Actor / Note：与认领转交按同一个权限裁
+		item.Kind, item.Risk, item.Failure, item.Actor, item.Note = aiops.TimelineItemInvestigationFailed, nil, &d.InvestigationFailure, d.RequestedBy, d.Note
 	case t.EventType == aiops.TimelineClaimed || t.EventType == aiops.TimelineHandedOff || t.EventType == aiops.TimelineReleased:
 		var d aiops.OwnerChangeDetail
 		if err := json.Unmarshal([]byte(t.Detail), &d); err != nil {
