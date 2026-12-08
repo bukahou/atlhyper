@@ -235,6 +235,7 @@ export const insightJa: typeof insightZh = {
     "changes.deploy_before_onset": "起点の {minutes} 分前に {namespace}/{name} がデプロイされています（{at}）。まずこのデプロイを確認してください。",
     "changes.no_deploy_24h": "開始前 24 時間にデプロイはなく、デプロイが原因ではなさそうです。",
     "changes.recording_gap": "{at} に AtlHyper が再起動しました。停止中の設定変更やスケールは記録されていない可能性があり、この間に変更がなかったとは言えません。",
+    "changes.owner_unrecorded": "Pod {pod} は {kind} {namespace}/{name} が管理しています。AtlHyper は {kind} の変更を記録しないため、関連する変更はこの Pod 自体の分しか見えず、一覧にないからといって変更がなかったとは言えません。",
     "changes.related_entry_declared": "入口経路上の共用コンポーネント（クラスタ設定で宣言）",
     "changes.related_entry_declared_note": "入口経路上の共用コンポーネント（クラスタ設定で宣言：{note}）",
     "changes.related_entry_gateway": "この入口が接続しているゲートウェイ {namespace}/{name}",

@@ -18787,6 +18787,7 @@ components:
       - changes.deploy_before_onset
       - changes.no_deploy_24h
       - changes.recording_gap
+      - changes.owner_unrecorded
       - changes.related_entry_declared
       - changes.related_entry_declared_note
       - changes.related_entry_gateway

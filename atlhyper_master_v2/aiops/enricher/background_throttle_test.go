@@ -2,6 +2,7 @@ package enricher
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -18,6 +19,8 @@ func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
 	ctx := context.Background()
 	createBudgetIncident(t, db, "inc-cd")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
+	// 只看后台分析这一段：深度分析设成手动（冷却挡下后照常判断要不要带出深度分析，见下一条）
+	putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "manual"})
 	svc := newMockAIService(throttleSummary)
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 
@@ -112,5 +115,42 @@ func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
 	}
 	if decided, err := e.autoDecided(ctx, "inc-full"); err != nil || decided {
 		t.Errorf("没等到空位的不算自动调查已定：%v %v", decided, err)
+	}
+}
+
+// 冷却挡下（摘要刚由别的一次做完）当作摘要刚做完：照常按严重度判断要不要带出自动深度分析（额度、模式的规则不变）；
+// 严重度不够时不带。时间线上不出现新条目
+func TestAutoInvestigation_CooldownStillLeadsToDeepAnalysis(t *testing.T) {
+	for _, c := range []struct {
+		name, severity string
+		want           bool
+	}{
+		{"严重度够", "high", true},
+		{"严重度不够", "medium", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			db := openResumeDB(t)
+			createBudgetIncident(t, db, "inc-cd2")
+			putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
+			putBudget(t, db, &database.AIRoleBudget{Role: "analysis", AutoTriggerMinSeverity: "high", AutoTriggerMode: "auto"})
+			svc := failingAnalyzeService{mockAIService: newMockAIService(throttleSummary), err: errors.New("桩：深度分析不真的跑")}
+			e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+
+			e.recordCall("inc-cd2") // 同一起的后台分析刚做完（例如人刚点过）
+			budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd2", Severity: c.severity, Trigger: TriggerStateEscalated})
+			if svc.callCount != 0 {
+				t.Fatalf("冷却时间内不调后台模型（调了 %d 次）", svc.callCount)
+			}
+			job, started := e.AnalysisStatus("inc-cd2")
+			if started != c.want {
+				t.Fatalf("带没带出深度分析：%v，应为 %v", started, c.want)
+			}
+			if started {
+				if job.RequestedBy != "" {
+					t.Errorf("带出的是自动深度分析（没有发起人）：%+v", job)
+				}
+				waitAnalysisDone(t, e, "inc-cd2")
+			}
+		})
 	}
 }

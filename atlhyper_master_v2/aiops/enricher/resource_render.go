@@ -1,0 +1,96 @@
+// atlhyper_master_v2/aiops/enricher/resource_render.go
+// 资源证据写成给模型的话：时间按显示时区写、带偏移；拿不到的写明拿不到
+package enricher
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai/modeltime"
+	"AtlHyper/atlhyper_master_v2/aiops"
+)
+
+// renderNodes 「节点这段时间的资源」一节；没有 Pod / 节点对象时为空
+func (r *resourceEvidence) renderNodes(loc *time.Location) string {
+	if r == nil || (len(r.nodes) == 0 && len(r.pods) == 0) {
+		return ""
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "时间段：%s – %s（这一轮起点前 %d 分钟到后 %d 分钟，不晚于现在）\n",
+		modeltime.Stamp(r.from, loc), modeltime.Stamp(r.to, loc), int(resourceLookBefore/time.Minute), int(resourceLookAfter/time.Minute))
+	for _, n := range r.nodes {
+		b.WriteString(n.render(loc))
+	}
+	if len(r.pods) > 0 {
+		b.WriteString("事件 Pod 自己的内存：\n")
+		for _, p := range r.pods {
+			b.WriteString("- " + p.render(loc) + "\n")
+		}
+	}
+	return strings.TrimRight(b.String(), "\n")
+}
+
+func (n nodeResource) render(loc *time.Location) string {
+	name := "节点（认不出）"
+	if n.node != "" {
+		name = "节点 " + n.node
+	}
+	if len(n.pods) > 0 {
+		descs := make([]string, len(n.pods))
+		for i, p := range n.pods {
+			descs[i] = aiops.DescribeEntity(p)
+		}
+		name += "（" + strings.Join(descs, "、") + " 在这台节点上）"
+	}
+	if n.missing != "" {
+		return fmt.Sprintf("%s：这台节点这段时间的资源数据拿不到（%s）\n", name, modeltime.Localize(n.missing, loc))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s：每分钟一点，共 %d 点（%s – %s）", name, n.memAvail.points, modeltime.Stamp(n.memAvail.firstAt, loc), modeltime.Stamp(n.memAvail.lastAt, loc))
+	if !n.partialFrom.IsZero() {
+		b.WriteString("；更早的已不在快照里")
+	}
+	b.WriteString("\n")
+	gib := func(pct float64) string {
+		if n.totalBytes <= 0 {
+			return ""
+		}
+		return fmt.Sprintf("（约 %.1f GiB）", float64(n.totalBytes)*pct/100/(1<<30))
+	}
+	m := n.memAvail
+	arrow := " → "
+	if n.totalBytes > 0 {
+		arrow = "→ " // 前面是全角括号
+	}
+	fmt.Fprintf(&b, "- 可用内存：起 %.1f%%%s%s止 %.1f%%%s；最低 %.1f%%（%s）、最高 %.1f%%（%s）；%s\n",
+		m.first, gib(m.first), arrow, m.last, gib(m.last), m.min, modeltime.Stamp(m.minAt, loc), m.max, modeltime.Stamp(m.maxAt, loc), m.trend)
+	c := n.cpu
+	fmt.Fprintf(&b, "- CPU 使用率：起 %.1f%% → 止 %.1f%%；最低 %.1f%%（%s）、最高 %.1f%%（%s）；%s\n",
+		c.first, c.last, c.min, modeltime.Stamp(c.minAt, loc), c.max, modeltime.Stamp(c.maxAt, loc), c.trend)
+	return b.String()
+}
+
+func (p podMemory) render(loc *time.Location) string {
+	name := aiops.DescribeEntity(p.pod)
+	switch {
+	case p.unwired:
+		return name + "：这份上下文里没有 Pod 的内存曲线（没有接上）"
+	case p.failed:
+		return name + "：读这个 Pod 的内存曲线失败（这段时间的内存走势不知道）"
+	case p.empty:
+		return name + "：这个 Pod 没有内存曲线（没采到），它这段时间的内存走势不知道"
+	}
+	s := p.sum
+	line := fmt.Sprintf("%s：内存起 %s → 止 %s；最低 %s（%s）、最高 %s（%s）；%s", name, gibText(s.first), gibText(s.last),
+		gibText(s.min), modeltime.Stamp(s.minAt, loc), gibText(s.max), modeltime.Stamp(s.maxAt, loc), s.trend)
+	if p.limit != nil {
+		line += "；上限 " + gibText(*p.limit)
+	}
+	if p.maxRatio != nil {
+		line += fmt.Sprintf("，最高占上限 %.1f%%", *p.maxRatio)
+	}
+	return line
+}
+
+func gibText(bytes float64) string { return fmt.Sprintf("%.1f GiB", bytes/(1<<30)) }

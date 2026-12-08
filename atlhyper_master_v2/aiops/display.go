@@ -23,6 +23,13 @@ var entityTypeLabel = map[string]string{
 	"setting":         "设置",
 }
 
+// IsKnownEntityType 实体键里的类型是不是 AtlHyper 认得的那几种（K8s 内置的工作负载、配置与 AtlHyper 自己的对象）；
+// 不是的多半是自定义资源
+func IsKnownEntityType(entityType string) bool {
+	_, ok := entityTypeLabel[entityType]
+	return ok
+}
+
 // DescribeEntity 实体键 → 「类型 命名空间/名字」（节点等集群级对象不带命名空间）；不是实体键时原样返回
 func DescribeEntity(entityKey string) string {
 	ns, typ, name := SplitEntityKey(entityKey)

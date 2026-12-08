@@ -56,16 +56,18 @@ func TestPodOwner_Resolution(t *testing.T) {
 			pod("web-7d9f-a", "ReplicaSet", "web-7d9f"),
 			pod("api-5c4b-b", "ReplicaSet", "api-5c4b"), // RS 不在快照
 			pod("db-0", "StatefulSet", "db"),
+			pod("store-0", "StoreCluster", "store-0"), // 自定义资源
 		},
 	}
 	entities := []*database.AIOpsIncidentEntity{
-		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"},
+		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"}, {EntityKey: "ns/pod/store-0"},
 	}
 	got := buildPodStateContext(snap, entities)
 	for _, want := range []string{
 		"所属: Deployment ns/web（经 ReplicaSet web-7d9f）",
 		"所属: ReplicaSet api-5c4b（上级未知）",
 		"所属: StatefulSet ns/db",
+		"所属: StoreCluster ns/store-0（自定义资源：AtlHyper 不记录它的变更，查对象的工具也读不了它；查变更与对象时按 Pod 查）",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺 %q：\n%s", want, got)

@@ -276,6 +276,7 @@ const (
 	CodeChangesDeployBeforeOnset = "changes.deploy_before_onset" // {namespace, name, at, minutes}：源头开始前不久同命名空间有发布
 	CodeChangesNoDeploy24h       = "changes.no_deploy_24h"       // {}：开始前 24 小时没有发布
 	CodeChangesRecordingGap      = "changes.recording_gap"       // {at}：这段时间里 AtlHyper 重启过，变更记录可能有缺口
+	CodeChangesOwnerUnrecorded   = "changes.owner_unrecorded"    // {pod, kind, namespace, name}：Pod 的属主是 AtlHyper 不记录变更的对象（自定义资源等）
 	// 入口事件的变更为什么有关（ChangeItem.related）：路径上的组件
 	CodeChangesRelatedEntryDeclared        = "changes.related_entry_declared"         // {}：入口路径上的共用组件（集群设置里声明的）
 	CodeChangesRelatedEntryDeclaredNote    = "changes.related_entry_declared_note"    // {note}：同上，带声明时写的说明
@@ -441,7 +442,7 @@ func AllCodes() []string {
 		// 证据里剖析那一条的结论与剖析页同一套代码
 		model.ProfileNoteBlockedOnDB, model.ProfileNoteBlockedMost, model.ProfileNoteTopOwn, model.ProfileNoteTopLib,
 		CodeEvidenceDependencyNow,
-		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap,
+		CodeChangesNoneInWindow, CodeChangesDeployBeforeOnset, CodeChangesNoDeploy24h, CodeChangesRecordingGap, CodeChangesOwnerUnrecorded,
 		CodeChangesRelatedEntryDeclared, CodeChangesRelatedEntryDeclaredNote, CodeChangesRelatedEntryGateway,
 		CodeChangesRelatedEntryGatewayWorkload, CodeChangesRelatedEntryRoute,
 		CodeSLONone, CodeSLOOK, CodeSLONoTraffic, CodeSLOQuietDomains, CodeSLONotCollected, CodeSLOBreaching, CodeSLOAtRisk, CodeSLOTightest, CodeSLOSlowest,

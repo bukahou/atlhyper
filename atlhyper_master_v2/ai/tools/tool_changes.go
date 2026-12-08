@@ -6,6 +6,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/changes"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 const (
@@ -30,14 +32,14 @@ type ChangesReader interface {
 }
 
 type changesParams struct {
-	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，如 shop/deployment/checkout；节点写 _cluster/node/<名称>"`
+	Entity       string   `json:"entity,omitempty" jsonschema:"只看这个对象：namespace/type/name，type 写对象实际的类型（如 shop/deployment/checkout、shop/statefulset/db）；节点写 _cluster/node/<名称>。Pod 写 namespace/pod/<名字>，会按它的属主（Deployment、StatefulSet、DaemonSet、Job 等）一起查；不知道属主时按 Pod 查，不要拿 Pod 名当 Deployment 名"`
 	Kinds        []string `json:"kinds,omitempty" jsonschema:"只看这些种类：rollout（发布）、scale（扩缩容）、config_changed（改了 ConfigMap / Secret）、cronjob_started、job_finished、node_cordoned、node_uncordoned、command（AtlHyper 下发的写指令）、setting_changed（AtlHyper 自己的设置：外部探测、SLO 目标、告警条件、自带检测、AI 档位）"`
 	SinceMinutes int      `json:"since_minutes,omitempty" jsonschema:"回看多少分钟，不填为 180"`
 	Limit        int      `json:"limit,omitempty" jsonschema:"最多返回条数，不填为 30"`
 	IncidentID   string   `json:"incident_id,omitempty" jsonschema:"按这起事件看：每条写明在它这一轮开始前 / 后多久（已算好，直接引用）；不填只写时刻"`
 }
 
-func changesTool(reader ChangesReader, incidents IncidentReader) *toolkit.Tool {
+func changesTool(reader ChangesReader, incidents IncidentReader, snapshots SnapshotReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[changesParams]{
 		Name: "list_changes",
 		Refs: func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
@@ -58,7 +60,12 @@ func changesTool(reader ChangesReader, incidents IncidentReader) *toolkit.Tool {
 			if err != nil {
 				return "", err
 			}
-			return listChanges(ctx, reader, clusterID, p, time.Now(), anchor)
+			var snap *cluster.ClusterSnapshot
+			if p.Entity != "" && snapshots != nil {
+				// 读不到快照时 snap 为 nil：只查给的对象本身，Pod 写明认不出属主
+				snap, _ = snapshots.GetSnapshot(clusterID)
+			}
+			return listChanges(ctx, reader, snap, clusterID, p, time.Now(), anchor)
 		},
 	})
 }
@@ -85,32 +92,126 @@ func incidentRoundStart(ctx context.Context, incidents IncidentReader, incidentI
 	return &at, nil
 }
 
-// anchor 不为 nil 时每条写明在这起事件这一轮开始前 / 后多久
-func listChanges(ctx context.Context, reader ChangesReader, clusterID string, p changesParams, now time.Time, anchor *time.Time) (string, error) {
+// anchor 不为 nil 时每条写明在这起事件这一轮开始前 / 后多久；snap 用来按对象的属主链认要查什么（nil = 只查给的对象本身）
+func listChanges(ctx context.Context, reader ChangesReader, snap *cluster.ClusterSnapshot, clusterID string, p changesParams, now time.Time, anchor *time.Time) (string, error) {
 	minutes := orDefault(p.SinceMinutes, defaultChangesMinutes)
 	q := model.ChangeListQuery{
 		ClusterID: clusterID,
 		From:      now.Add(-time.Duration(minutes) * time.Minute).UTC(),
 		To:        now.UTC(),
-		EntityKey: p.Entity,
 		Kinds:     p.Kinds,
 		Limit:     orDefault(p.Limit, defaultChangesLimit),
 	}
-	out, err := reader.ListChanges(ctx, q)
+	if p.Entity == "" {
+		out, err := reader.ListChanges(ctx, q)
+		if err != nil {
+			return "", fmt.Errorf("查询变更失败: %w", err)
+		}
+		return changesText("", minutes, out, anchor), nil
+	}
+	scope := resolveChangeScope(snap, p.Entity)
+	own, err := listChangesOf(ctx, reader, q, scope.keys)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	for _, n := range scope.notes {
+		b.WriteString(n + "\n")
+	}
+	if !scope.unrecorded {
+		b.WriteString(scopedChangesText(scope, minutes, own, anchor))
+		return b.String(), nil
+	}
+	if len(scope.keys) > 0 {
+		if len(own.Items) == 0 {
+			fmt.Fprintf(&b, "这个 Pod 本身最近 %d 分钟没有 AtlHyper 下发的操作\n", minutes)
+		} else {
+			b.WriteString(changesText("这个 Pod 本身", minutes, own, anchor) + "\n")
+		}
+	}
+	nsq := q
+	nsq.Namespace = scope.namespace
+	others, err := reader.ListChanges(ctx, nsq)
 	if err != nil {
 		return "", fmt.Errorf("查询变更失败: %w", err)
 	}
-	return changesText(p.Entity, minutes, out, anchor), nil
+	others = withoutItems(others, own)
+	if len(others.Items) == 0 {
+		fmt.Fprintf(&b, "同命名空间 %s 最近 %d 分钟没有记到别的变更", scope.namespace, minutes)
+	} else {
+		b.WriteString(changesText("同命名空间 "+scope.namespace+" 里其他对象", minutes, others, anchor))
+	}
+	return strings.TrimRight(b.String(), "\n"), nil
+}
+
+// listChangesOf 几个对象的变更合在一起（按时间倒序、最多 q.Limit 条；total 相加）
+func listChangesOf(ctx context.Context, reader ChangesReader, q model.ChangeListQuery, keys []string) (*model.ChangeListResponse, error) {
+	merged := &model.ChangeListResponse{Items: []model.ChangeItem{}}
+	for _, key := range keys {
+		kq := q
+		kq.EntityKey = key
+		out, err := reader.ListChanges(ctx, kq)
+		if err != nil {
+			return nil, fmt.Errorf("查询变更失败: %w", err)
+		}
+		merged.Items = append(merged.Items, out.Items...)
+		merged.Total += out.Total
+	}
+	sort.SliceStable(merged.Items, func(i, j int) bool { return merged.Items[i].At > merged.Items[j].At })
+	if len(merged.Items) > q.Limit {
+		merged.Items = merged.Items[:q.Limit]
+	}
+	return merged, nil
+}
+
+// withoutItems 去掉已经列过的（同命名空间那一段不重复 Pod 本身的）
+func withoutItems(all, listed *model.ChangeListResponse) *model.ChangeListResponse {
+	seen := map[string]bool{}
+	for _, it := range listed.Items {
+		seen[it.ID] = true
+	}
+	out := &model.ChangeListResponse{Items: []model.ChangeItem{}, Total: all.Total}
+	for _, it := range all.Items {
+		if it.ID != "" && seen[it.ID] {
+			out.Total--
+			continue
+		}
+		out.Items = append(out.Items, it)
+	}
+	return out
+}
+
+// scopedChangesText 按对象查到的变更：查了不止一个对象时写出查了哪些；没查到时写明，集群里现在没有这个对象时也写明
+func scopedChangesText(scope changeScope, minutes int, out *model.ChangeListResponse, anchor *time.Time) string {
+	if len(out.Items) > 0 {
+		text := changesText(scope.subject, minutes, out, anchor)
+		if scope.checked != "" {
+			text = strings.Replace(text, "（新的在前）", "（查了 "+scope.checked+"；新的在前）", 1)
+		}
+		return text
+	}
+	switch {
+	case scope.missing:
+		return fmt.Sprintf("%s最近 %d 分钟没有变更记录（集群里现在没有 %s：名字或类型可能不对，或已经删掉）", spaced(scope.subject), minutes, scope.subject)
+	case scope.checked != "":
+		return fmt.Sprintf("%s最近 %d 分钟没有变更（查了 %s）", spaced(scope.subject), minutes, scope.checked)
+	}
+	return fmt.Sprintf("%s最近 %d 分钟没有变更", spaced(scope.subject), minutes)
+}
+
+// spaced 开头那句的对象后面接「最近…」：以全角括号结尾时不再加空格
+func spaced(subject string) string {
+	if subject == "" || strings.HasSuffix(subject, "）") {
+		return subject
+	}
+	return subject + " "
 }
 
 // changesText 变更写成话给模型：每条「时间 · 对象 · 改了什么」，说法与变更列表同一份（changes.Describe）。
 // 不给种类代码、详情的字段名与来源代码 —— 给了会被原样写进调查与复盘的正文（如「变更记录标注 resourcesChanged」）；
-// 对象写「类型 命名空间/名字」，调别的工具时按类型、命名空间、名字传
-func changesText(entity string, minutes int, out *model.ChangeListResponse, anchor *time.Time) string {
-	scope := ""
-	if entity != "" {
-		scope = aiops.DescribeEntity(entity) + " "
-	}
+// 对象写「类型 命名空间/名字」，调别的工具时按类型、命名空间、名字传。scope 是开头那句的对象（已写好的话），空 = 不限对象
+func changesText(scope string, minutes int, out *model.ChangeListResponse, anchor *time.Time) string {
+	scope = spaced(scope)
 	if len(out.Items) == 0 {
 		return fmt.Sprintf("%s最近 %d 分钟没有变更", scope, minutes)
 	}

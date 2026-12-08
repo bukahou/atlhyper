@@ -8,6 +8,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -169,6 +170,10 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	if err != nil {
 		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
 		bt.logFailure(evt.IncidentID, err)
+		// 冷却挡下 = 同一起的摘要刚由别的一次做完（如人刚点过）：当作摘要已有，照常判断要不要带出深度分析
+		if errors.Is(err, ai.ErrCooldown) {
+			bt.maybeTriggerAnalysis(evt)
+		}
 		return
 	}
 	bt.unconfigured.succeeded()
