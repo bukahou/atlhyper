@@ -60,7 +60,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		}
 	case aiops.TimelineItemInvestigationSkipped:
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
-			return fmt.Sprintf("这一起与另外 %d 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起（%s）", max(it.Skip.GroupSize-1, 0), it.Skip.GroupIncidentID)
+			return groupedSkipText(it.Skip)
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
 			b := it.Skip.Budget

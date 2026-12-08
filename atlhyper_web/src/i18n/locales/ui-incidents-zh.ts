@@ -63,6 +63,7 @@ export const incidentsZh = {
   evidence: { errorGroup: { countTitle: "这种错误每个时段出现几次", countUnit: "{n} 次", total: "这段时间共 {n} 次 · 看这种错误", samplesTitle: "这种错误的样例请求", regrouped: "按旧的分法记的，现在查不到：分法改了以后，同一批错误可能记在别的种类下。", regroupedLink: "看 {service} 现在的错误" }, traces: { slowTitle: "这段时间最慢的请求", slowEmpty: "这段时间没有这个服务的链路。", diffTitle: "慢请求和全部请求差在哪", diffEmpty: "慢请求里没有明显超标的属性。", diffLine: "慢请求里 {slow}%，全部请求里 {all}%" }, logs: { title: "容器日志", open: "看这个 Pod 的日志" }, title: "这一环的证据", investigationHeld: "调查对这一环也有结论，但把握只有 {pct}%（不到 {min}%），没有放在这里。", investigationLink: "看「AtlHyper 的调查」", empty: "快照里没有这一环的原始证据（对象可能已经不在了）。" },
   investigation: {
     title: "AtlHyper 的调查",
+    groupJoined: "这份结论之后又有 {n} 起同类事件加入这一组，这份结论可能过时；可以在下面重新调查",
     none: "这起事件还没有调查过。",
     noneBudget: "这起事件还没有调查过：{reason}",
     start: "开始调查",
@@ -357,5 +358,13 @@ export const incidentsZh = {
     collapse: "收起",
     postmortem: "这一起与同一时刻一起出问题的几起归成一组，只自动起草代表那一起的复盘：",
     view: "看代表那一起",
+    // 同一组副本先后出同样的事（风险状态机开的）：替换上面同名的几句
+    replicas: {
+      title: "同一组副本先后出同样的事",
+      head: "这一组的调查在这里：同一组副本先后有 {n} 起出了同样的问题，只自动调查、自动起草复盘这一起",
+      member: "这一起与同一组副本的另外 {others} 起先后出了同样的问题，调查与复盘见代表那一起：",
+      aside: "同一个命名空间、同一种问题、同一个容器名，{window}之内先后开立的归成一组",
+      fold: "另有 {others} 起先后出了同样的问题",
+    },
   },
 };

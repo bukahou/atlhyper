@@ -64,6 +64,7 @@ export const incidentsJa: typeof incidentsZh = {
   },
   evidence: { errorGroup: { countTitle: "このエラーの時間帯ごとの発生回数", countUnit: "{n} 回", total: "この期間で計 {n} 回 · このエラーを見る", samplesTitle: "このエラーのサンプルリクエスト", regrouped: "旧い分類方法で記録されたため、今は照会できません。分類方法が変わった後、同じエラーは別の種類として記録されている可能性があります。", regroupedLink: "{service} の今のエラーを見る" }, traces: { slowTitle: "この期間で最も遅いリクエスト", slowEmpty: "この期間、このサービスのトレースはありません。", diffTitle: "遅いリクエストと全リクエストの違い", diffEmpty: "遅いリクエストに目立って多い属性はありません。", diffLine: "遅いリクエストの {slow}%、全リクエストの {all}%" }, logs: { title: "コンテナのログ", open: "この Pod のログを見る" }, title: "この段の証拠", investigationHeld: "調査にもこの環についての結論がありますが、確度が {pct}%（{min}% 未満）のためここには載せていません。", investigationLink: "「AtlHyper の調査」を見る", empty: "スナップショットにこの段の証拠がありません（対象がもう存在しない可能性があります）。" },
   investigation: {
+    groupJoined: "この結論の後に同種のインシデントが {n} 件このグループに加わったため、この結論は古くなっている可能性があります。下から再調査できます",
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",
     noneBudget: "このインシデントはまだ調査していません：{reason}",
@@ -353,6 +354,13 @@ export const incidentsJa: typeof incidentsZh = {
     expand: "展開",
     collapse: "たたむ",
     postmortem: "このインシデントは同時に起きたほかのインシデントとグループにまとめられ、振り返りは代表のものだけ自動で起草します：",
+    replicas: {
+      title: "同じレプリカ群で同じ問題が相次いで発生",
+      head: "このグループの調査はここです：同じレプリカ群で {n} 件が相次いで同じ問題を起こしたため、このインシデントだけを自動調査し、振り返りも自動で起草します",
+      member: "このインシデントは同じレプリカ群のほかの {others} 件と相次いで同じ問題を起こしました。調査と振り返りは代表のインシデントを見てください：",
+      aside: "同じ名前空間・同じ問題・同じコンテナ名で、{window}以内に相次いで起票されたものを 1 グループにまとめます",
+      fold: "ほかに {others} 件が相次いで同じ問題",
+    },
     view: "代表のインシデントを見る",
   },
 };

@@ -89,6 +89,9 @@ const (
 // CoGroupCheckCondition 组合成的那一条：由同一条告警条件开立（自带检测两项用 ProbeCheck* 的值）
 const CoGroupCheckCondition = "condition"
 
+// CoGroupCheckReplicas 同一组副本先后出同样的事（风险状态机开的事件）合成的那一条
+const CoGroupCheckReplicas = "replicas"
+
 // 外部探测告警的两项
 const (
 	ProbeCheckUnreachable  = "unreachable"

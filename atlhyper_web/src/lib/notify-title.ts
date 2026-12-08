@@ -3,7 +3,7 @@ import { fill } from "@/ui/format/template";
 
 /** 标题里要另外写成话的部分：主证据（信号类型 + 原因码）、方案的说明另带的后缀 */
 export interface DeliveryTitleExtras {
-  /** incident_problem：signal / cause → 话（与事件详情的关键证据同一套叫法） */
+  /** incident_problem、cogroup_replicas：signal / cause → 话（与事件详情的关键证据同一套叫法） */
   problem?: (signal: string, cause: string) => string;
   /** 方案的说明（参数里有 planChange）在标题后加的一段：{change} {target} */
   planSuffix?: string;
@@ -25,7 +25,7 @@ export function deliveryTitleText(
   if (!d.title || !template) return d.alertTitle;
   const raw = d.title.params;
   const params: Record<string, string> = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, paramTexts[k]?.[v] ?? v]));
-  if (d.title.code === "incident_problem" && extras.problem) params.problem = extras.problem(raw.signal ?? "", raw.cause ?? "");
+  if ((d.title.code === "incident_problem" || d.title.code === "cogroup_replicas") && extras.problem) params.problem = extras.problem(raw.signal ?? "", raw.cause ?? "");
   let text = fill(template, params);
   if (raw.planChange && extras.planSuffix) {
     text += fill(extras.planSuffix, { change: extras.planChanges?.[raw.planChange] ?? raw.planChange, target: raw.planTarget ?? "" });

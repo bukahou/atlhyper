@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -42,14 +43,15 @@ func (e *Enricher) coGroupGate(evt triggerEvent) (time.Duration, string) {
 func (e *Enricher) skipGrouped(incidentID, groupID string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	size := 0
+	size, kind := 0, ""
 	if rows, err := e.incidentRepo.ListCoGroup(ctx, groupID); err != nil {
 		log.Warn("读同时发生的一组失败，时间线不写组里几起", "incident", incidentID, "group", groupID, "err", err)
 	} else {
 		size = len(rows)
+		kind, _ = incident.CoGroupKindOf(rows)
 	}
-	log.Info("同一时刻一起出问题的一组只自动调查代表那一起，这一起不查", "incident", incidentID, "group", groupID, "size", size)
-	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipGrouped, GroupIncidentID: groupID, GroupSize: size})
+	log.Info("一组只自动调查代表那一起，这一起不查", "incident", incidentID, "group", groupID, "size", size, "kind", kind)
+	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipGrouped, GroupIncidentID: groupID, GroupSize: size, GroupKind: kind})
 }
 
 // readCoGroup 这一起所在的组（含它自己，按开立先后）；不在组里或读不到为 nil
@@ -65,11 +67,14 @@ func (e *Enricher) readCoGroup(ctx context.Context, inc *database.AIOpsIncident)
 	return rows
 }
 
-// describeCoGroup 上下文里「同一时刻一起触发的一组」一节：这条检测在哪几个对象上一起触发（对象与各自的检测目标）、
+// describeCoGroup 上下文里「归成一组的几起事件」一节（同一时刻一起触发的；同一组副本先后出同样的事见 describeReplicaGroup）：这条检测在哪几个对象上一起触发（对象与各自的检测目标）、
 // 探测从哪里发出，让模型找共同的原因。不在组里为空串。⛔ 不写工具名（这一节也进后台摘要）
 func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident) string {
 	if len(rows) < 2 {
 		return ""
+	}
+	if kind, _ := incident.CoGroupKindOf(rows); kind == model.CoGroupKindReplicas {
+		return describeReplicaGroup(inc, rows)
 	}
 	var b strings.Builder
 	first := rows[0].CreatedAt
@@ -99,4 +104,35 @@ func ruleLabel(inc *database.AIOpsIncident) string {
 		return "自带检测「" + model.DetectorLabel(inc.DetectorKey) + "」"
 	}
 	return "同一条告警条件（" + inc.ConditionID + "）"
+}
+
+// describeReplicaGroup 「同一组副本先后出同样的事」：各起的对象与开立时刻、前后相隔多久；代表上请它把几起放在一起看
+func describeReplicaGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident) string {
+	var b strings.Builder
+	span := rows[len(rows)-1].CreatedAt.Sub(rows[0].CreatedAt).Round(time.Minute)
+	fmt.Fprintf(&b, "同一组副本先后出同样的事（同一个命名空间、同一种问题、同一个容器名）：下面 %d 起在 %s之内先后开立，归成一组：\n", len(rows), minutesText(span))
+	for _, row := range rows {
+		fmt.Fprintf(&b, "- %s：对象 %s，%s 开立（比第一起晚 %s）\n", row.ID, aiops.DescribeEntity(row.Subject), stamp(row.CreatedAt),
+			minutesText(row.CreatedAt.Sub(rows[0].CreatedAt).Round(time.Minute)))
+	}
+	if inc.ID == inc.CoGroupID {
+		b.WriteString("这一起是代表：这一组只自动调查这一次。请把这几起放在一起看（谁先谁后、相隔多久、在不在同一台节点、各自被结束的原因见「同命名空间同类的其他 Pod」一节），" +
+			"找它们共同的原因，不要只看这一个 Pod。")
+	} else {
+		fmt.Fprintf(&b, "这一组的代表是 %s（自动调查在它那里）；这一次是人点的调查，同样请先看共同的原因。", inc.CoGroupID)
+	}
+	return b.String()
+}
+
+// minutesText 「N 分钟」（不到 1 分钟写「1 分钟」）
+func minutesText(d time.Duration) string {
+	return fmt.Sprintf("%d 分钟", max(int(d/time.Minute), 1))
+}
+
+// groupedSkipText 时间线里「归成一组、只自动调查代表」那一条给模型的写法（按组的种类）
+func groupedSkipText(skip *aiops.InvestigationSkip) string {
+	if skip.GroupKind == model.CoGroupKindReplicas {
+		return fmt.Sprintf("这一起与另外 %d 起是同一组副本先后出同样的事，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+	}
+	return fmt.Sprintf("这一起与另外 %d 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
 }

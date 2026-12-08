@@ -24,7 +24,7 @@ import { delayLabel } from "@/ui/incidents/format";
 import { investigationFailureReason, lastFailureLines } from "@/ui/incidents/investigation-failure";
 import { Btn, Tag, UiLink } from "@/ui/primitives/basic";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
-import { coGroupLines } from "@/lib/incident/cogroup";
+import { coGroupLines, staleConclusionText } from "@/lib/incident/cogroup";
 import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { paths } from "@/ui/paths";
 import { Card } from "@/ui/primitives/layout";
@@ -67,8 +67,14 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
   const now = useNow(60_000);
   const f = x.findings;
   const last = lastFailureLines(x.lastFailure, shortDateTime(x.startedAt, now), s, (code) => aiCodeMessage(code, t.aiops.ai));
+  const stale = staleConclusionText(x.groupJoinedAfter, s.groupJoined);
   return (
     <div className="inv">
+      {stale && (
+        <div className="inv-lastfail" role="status">
+          <p className="mut2">{stale}</p>
+        </div>
+      )}
       {last && (
         <div className="inv-lastfail" role="status">
           <p className="mut2">{last.head}</p>

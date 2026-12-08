@@ -36,6 +36,11 @@ describe("deliveryTitleText · 什么问题与方案", () => {
     const d = { alertTitle: "x", title: { code: "incident_problem" as const, params: { type: "deployment", target: "shop/api", signal: "container_crash", cause: "OOMKilled" } } };
     expect(deliveryTitleText(d, t, params, extras)).toBe("Deployment shop/api 容器异常（内存超限被终止）");
   });
+  it("同一组副本先后出同样的事：几个 Pod、什么问题（与系统发现的同一套叫法）", () => {
+    const tr = { cogroup_replicas: "{count} 个 Pod 先后出同样的问题：{problem}（{targets}）" };
+    const d = { alertTitle: "x", title: { code: "cogroup_replicas" as const, params: { count: "3", targets: "shop/cache-0, shop/cache-1", signal: "container_crash", cause: "OOMKilled" } } };
+    expect(deliveryTitleText(d, tr, params, extras)).toBe("3 个 Pod 先后出同样的问题：容器异常（内存超限被终止）（shop/cache-0, shop/cache-1）");
+  });
   it("告警条件的：写条件名", () => {
     const d = { alertTitle: "x", title: { code: "incident_condition" as const, params: { type: "deployment", target: "shop/api", condition: "示例条件" } } };
     expect(deliveryTitleText(d, t, params, extras)).toBe("Deployment shop/api 告警条件「示例条件」过线");

@@ -122,11 +122,11 @@ func TestHold(t *testing.T) {
 		t.Errorf("只有它自己：等一小会儿：%+v", h)
 	}
 	tr.Observe(opened("inc-2", "s2", probe, t0.Add(10*time.Second)))
-	if h := tr.Hold("inc-2"); !h.Until.Equal(t0.Add(10*time.Second + window)) {
+	if h := tr.Hold("inc-2"); !h.Until.Equal(t0.Add(10*time.Second + simultaneousLimits.window)) {
 		t.Errorf("窗口内有同类、还没成组：等到它自己的窗口结束：%+v", h)
 	}
 	tr.Observe(opened("inc-3", "s3", probe, t0.Add(20*time.Second)))
-	if h := tr.Hold("inc-1"); h.GroupID != "inc-1" || !h.Representative || !h.Until.Equal(t0.Add(window)) {
+	if h := tr.Hold("inc-1"); h.GroupID != "inc-1" || !h.Representative || !h.Until.Equal(t0.Add(simultaneousLimits.window)) {
 		t.Errorf("代表：等到窗口结束：%+v", h)
 	}
 	if h := tr.Hold("inc-3"); h.GroupID != "inc-1" || h.Representative || !h.Until.IsZero() {

@@ -27,8 +27,9 @@ func ruleOfTransition(t aiops.IncidentTransition) string {
 	return ""
 }
 
-// trackCoGroup 每次事件变化：新开立的交给归组规则（组成或加入就落库、发给订阅者）；关闭的不再记着（组员关闭也发给订阅者）
-func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition) {
+// trackCoGroup 每次事件变化：新开立的交给归组规则（组成或加入就落库、发给订阅者）；关闭的不再记着（组员关闭也发给订阅者）。
+// 检测开的按「同一时刻同一条检测」归；状态机开的按「同一组副本先后出同样的事」归（cogroup_replicas.go）
+func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	if e.coGroups == nil {
 		return
 	}
@@ -43,6 +44,9 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition) {
 		return
 	}
 	rule := ruleOfTransition(t)
+	if rule == "" {
+		rule = e.replicaRule(t, risk)
+	}
 	change := e.coGroups.Observe(cogroup.Opened{IncidentID: t.IncidentID, ClusterID: t.ClusterID, Rule: rule, Subject: t.SubjectKey, OpenedAt: t.At})
 	if change == nil {
 		return
@@ -86,11 +90,14 @@ func (e *engine) reloadCoGroups() {
 	members := 0
 	for _, row := range rows {
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
+		if rule == "" && row.CoGroupID != "" {
+			rule = cogroup.RestoredReplicaRule // 状态机开的事件只会归进副本组
+		}
 		opened = append(opened, cogroup.Opened{IncidentID: row.ID, ClusterID: row.ClusterID, Rule: rule, Subject: row.Subject,
 			OpenedAt: row.CreatedAt, GroupID: row.CoGroupID})
 		if row.CoGroupID != "" && row.ResolvedAt == nil {
 			members++
-			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: row.ClusterID, IncidentID: row.ID, GroupID: row.CoGroupID, Subject: row.Subject, Rule: rule})
+			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: row.ClusterID, IncidentID: row.ID, GroupID: row.CoGroupID, Subject: row.Subject, Rule: rule, Restored: true})
 		}
 	}
 	e.coGroups.Restore(opened)
