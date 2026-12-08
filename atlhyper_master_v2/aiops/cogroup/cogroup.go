@@ -53,8 +53,8 @@ func ReplicaRule(namespace, signal, reason, container string) string {
 	return replicaPrefix + namespace + "/" + signal + "/" + reason + "/" + container
 }
 
-// RestoredReplicaRule 重启后从库里放回的副本组组员的规则：组的关系在库里，但命名空间 / 信号 / 原因 / 容器名没存，
-// 只认得出是副本组（通知照副本组写）；重启前开立、还没归组的不会再和之后开立的归成一组
+// RestoredReplicaRule 规则落库之前归进副本组的事件重启后放回时的规则：只认得出是副本组（通知照副本组写）。
+// 之后开立的事件的规则存在库里（aiops_incidents.cogroup_rule），放回时用存下的那一条
 const RestoredReplicaRule = replicaPrefix
 
 // IsReplicaRule 是不是副本组的规则

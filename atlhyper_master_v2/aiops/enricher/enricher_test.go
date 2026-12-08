@@ -40,7 +40,8 @@ func (m *mockIncidentRepo) GetByID(ctx context.Context, id string) (*database.AI
 func (m *mockIncidentRepo) GetFollowing(context.Context, string) (*database.AIOpsIncident, error) {
 	return nil, nil
 }
-func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error { return nil }
+func (m *mockIncidentRepo) SetCoGroup(context.Context, string, []string) error   { return nil }
+func (m *mockIncidentRepo) SetCoGroupRule(context.Context, string, string) error { return nil }
 func (m *mockIncidentRepo) ListCoGroup(context.Context, string) ([]*database.AIOpsIncident, error) {
 	return m.coGroup, nil
 }

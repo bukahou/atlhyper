@@ -33,7 +33,7 @@ var (
 )
 
 // channels 通道表：判断只在这一处。
-// 四个通道的上限都是内容档：凭据档（容器日志、ConfigMap 内容）一律不交给 AI、不经 MCP；内容档按调用者的权限。
+// 四个通道的上限都是内容档：凭据档（ConfigMap 内容、凭据类文件）一律不交给 AI、不经 MCP；内容档（含容器日志）按调用者的权限。
 // MCP 不另设上限：服务账号几级就读到几级
 var channels = map[Channel]channelPolicy{
 	ChannelChat:       {ceiling: toolkit.S1Content, writes: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
@@ -52,9 +52,13 @@ func policyOf(ch Channel) channelPolicy {
 	return unknownChannel
 }
 
-// retentionFor 按档定留存（只此一处）：形状随对话；内容到期清原文；凭据只存占位；不存的通道一律不存
-func retentionFor(p channelPolicy, s toolkit.Sensitivity, contentRetention time.Duration) Retention {
-	if !p.persists {
+// unstoredLabels 这几种用法的正文只交给同步等待方（模型、MCP 客户端、流给页面的这一次），库里只存占位：
+// 经 Agent 现场读的读类指令输出（容器日志），与网页看 Pod 日志同一条规则 —— 不论档
+var unstoredLabels = map[string]bool{toolkit.LabelContainerLogs: true}
+
+// retentionFor 按档与用法定留存（只此一处）：形状随对话；内容到期清原文；凭据与 unstoredLabels 只存占位；不存的通道一律不存
+func retentionFor(p channelPolicy, s toolkit.Sensitivity, label string, contentRetention time.Duration) Retention {
+	if !p.persists || unstoredLabels[label] {
 		return Retention{}
 	}
 	switch s {

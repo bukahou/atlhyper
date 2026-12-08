@@ -189,6 +189,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	if ev.snapshot != nil {
 		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities, ev.incident.StartedAt.Location())
 		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
+		pc.PreviousRuns = buildPreviousRunHint(ev.snapshot, ev.entities)
 		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}
 	// 拿不到快照时也写（写明拿不到）

@@ -27,7 +27,7 @@ func (r *countingRunner) ExecuteCommandSync(context.Context, *model.CreateComman
 	return &command.Result{Success: true, Output: "<REDACTED>-container-output"}, nil
 }
 
-// realQueryCluster 用真实的 query_cluster 起一个 MCP 入口：1 级能看原始对象、事件，2 级另有读容器日志与 Secret 类内容的权限
+// realQueryCluster 用真实的 query_cluster 起一个 MCP 入口：1 级能看原始对象、事件，2 级另有读容器日志与 ConfigMap 内容的权限
 func realQueryCluster(t *testing.T) (*harness, *countingRunner) {
 	t.Helper()
 	runner := &countingRunner{}
@@ -60,8 +60,8 @@ func realQueryCluster(t *testing.T) (*harness, *countingRunner) {
 	return h, runner
 }
 
-// MCP 的清单由底座给：读容器日志、读 ConfigMap 内容不在枚举里，说明写明拿不到什么；
-// 硬调被拦下的用法回错误码 withheld（有权限的）或 permission_denied（没权限的），都不下发、都记审计
+// MCP 的清单由底座给：读 ConfigMap 内容不在枚举里，说明写明拿不到什么；读容器日志（含上一次运行）在。
+// 硬调被拦下的用法回错误码 withheld；2 级读得到容器日志；1 级读容器日志回 permission_denied；都记审计
 func TestMCPWithheldCode(t *testing.T) {
 	h, runner := realQueryCluster(t)
 	two := h.mustConnect(t, tokenLevel2)
@@ -78,21 +78,19 @@ func TestMCPWithheldCode(t *testing.T) {
 		} `json:"properties"`
 	}
 	_ = json.Unmarshal(raw, &schema)
-	if actions := schema.Properties["action"].Enum; slices.Contains(actions, "get_logs") || slices.Contains(actions, "get_configmap") || !slices.Contains(actions, "describe") {
+	if actions := schema.Properties["action"].Enum; !slices.Contains(actions, "get_logs") || slices.Contains(actions, "get_configmap") || !slices.Contains(actions, "describe") {
 		t.Errorf("枚举：%v", actions)
 	}
-	if _, ok := schema.Properties["tail_lines"]; ok {
-		t.Error("只配读容器日志的参数应拿掉")
+	for _, p := range []string{"tail_lines", "previous", clusterArgument} {
+		if _, ok := schema.Properties[p]; !ok {
+			t.Errorf("参数 %s 要在", p)
+		}
 	}
-	if _, ok := schema.Properties[clusterArgument]; !ok {
-		t.Error("cluster_id 要在")
-	}
-	if !strings.Contains(tool.Description, "这里拿不到（不交给 AI）：容器日志、ConfigMap 内容。") {
+	if !strings.Contains(tool.Description, "这里拿不到（不交给 AI）：ConfigMap 内容。") || strings.Contains(tool.Description, "容器日志、") {
 		t.Errorf("说明：%s", tool.Description)
 	}
 
 	for _, args := range []map[string]any{
-		{"action": "get_logs", "kind": "Pod", "namespace": "shop", "name": "web-1", "tail_lines": 50},
 		{"action": "get_configmap", "kind": "ConfigMap", "namespace": "shop", "name": "web-config"},
 		{"action": "get", "kind": "ConfigMap", "namespace": "shop", "name": "web-config"},
 	} {
@@ -104,24 +102,34 @@ func TestMCPWithheldCode(t *testing.T) {
 			t.Errorf("被拦下的结果里不该有内容：%s", resultText(result))
 		}
 	}
-	one := h.mustConnect(t, tokenLevel1)
-	result := callTool(t, one, "query_cluster", map[string]any{"action": "get_logs", "kind": "Pod", "namespace": "shop", "name": "web-1"})
-	if !result.IsError || result.Meta[MetaErrorCode] != CodePermissionDenied {
-		t.Errorf("1 级硬调读容器日志先报权限不足：meta=%v", result.Meta)
-	}
 	if runner.n != 0 {
 		t.Errorf("被拦下的调用下发了 %d 条指令", runner.n)
+	}
+	logs := callTool(t, two, "query_cluster", map[string]any{"action": "get_logs", "kind": "Pod", "namespace": "shop", "name": "web-1", "previous": true, "tail_lines": 50})
+	if logs.IsError || !strings.Contains(resultText(logs), "container-output") || runner.n != 1 {
+		t.Errorf("2 级读容器日志：isError=%v meta=%v text=%s 下发 %d", logs.IsError, logs.Meta, resultText(logs), runner.n)
+	}
+	one := h.mustConnect(t, tokenLevel1)
+	result := callTool(t, one, "query_cluster", map[string]any{"action": "get_logs", "kind": "Pod", "namespace": "shop", "name": "web-1", "previous": true})
+	if !result.IsError || result.Meta[MetaErrorCode] != CodePermissionDenied {
+		t.Errorf("1 级读容器日志报权限不足：meta=%v", result.Meta)
+	}
+	if runner.n != 1 {
+		t.Errorf("1 级的调用不该下发：共 %d 条", runner.n)
 	}
 	entries := h.audit.all()
 	if len(entries) != 4 {
 		t.Fatalf("审计 %d 行，want 4", len(entries))
 	}
 	for i, e := range entries {
-		want := CodeWithheld
-		if i == 3 {
+		want, status := CodeWithheld, 403
+		switch i {
+		case 2:
+			want, status = "", 200
+		case 3:
 			want = CodePermissionDenied
 		}
-		if e.Success || e.ErrorMessage != want || e.StatusCode != 403 || e.Source != auditSource {
+		if e.Success != (want == "") || e.ErrorMessage != want || e.StatusCode != status || e.Source != auditSource {
 			t.Errorf("第 %d 行审计：%+v", i, e)
 		}
 	}

@@ -56,7 +56,7 @@ func TestQueryClusterAccessTable(t *testing.T) {
 		want   toolkit.Access
 		label  string
 	}{
-		{`{"action":"get_logs","kind":"Pod","namespace":"ns","name":"p"}`, toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelContainerLogs},
+		{`{"action":"get_logs","kind":"Pod","namespace":"ns","name":"p","previous":true}`, toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S1Content}, toolkit.LabelContainerLogs},
 		{`{"action":"get_configmap","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelConfigMapData},
 		{`{"action":"get","kind":"ConfigMap","namespace":"ns","name":"c"}`, toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, toolkit.LabelConfigMapData},
 		// ConfigMap 的现状是形状（与页面 ConfigMap 详情对 0 级给的同一份）

@@ -17,13 +17,13 @@ func (r *resourceEvidence) renderNodes(loc *time.Location) string {
 		return ""
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "时间段：%s – %s（这一轮起点前 %d 分钟到后 %d 分钟，不晚于现在）\n",
-		modeltime.Stamp(r.from, loc), modeltime.Stamp(r.to, loc), int(resourceLookBefore/time.Minute), int(resourceLookAfter/time.Minute))
+	fmt.Fprintf(&b, "节点的时间段：%s – %s（这一轮起点前 %s到后 %s，不晚于现在）\n",
+		modeltime.Stamp(r.nodeFrom, loc), modeltime.Stamp(r.to, loc), spanText(nodeLookBefore), spanText(resourceLookAfter))
 	for _, n := range r.nodes {
-		b.WriteString(n.render(loc))
+		b.WriteString(n.render(r.nodeFrom, loc))
 	}
 	if len(r.pods) > 0 {
-		b.WriteString("事件 Pod 自己的内存：\n")
+		fmt.Fprintf(&b, "事件 Pod 自己的内存（这一轮起点前后各 %s，%s – %s）：\n", spanText(resourceLookBefore), modeltime.Stamp(r.from, loc), modeltime.Stamp(r.to, loc))
 		for _, p := range r.pods {
 			b.WriteString("- " + p.render(loc) + "\n")
 		}
@@ -31,7 +31,29 @@ func (r *resourceEvidence) renderNodes(loc *time.Location) string {
 	return strings.TrimRight(b.String(), "\n")
 }
 
-func (n nodeResource) render(loc *time.Location) string {
+// spanText 时长写成「2 小时」「30 分钟」
+func spanText(d time.Duration) string {
+	if d >= time.Hour && d%time.Hour == 0 {
+		return fmt.Sprintf("%d 小时", int(d/time.Hour))
+	}
+	return fmt.Sprintf("%d 分钟", int(d/time.Minute))
+}
+
+// sourceText 这台节点的点从哪来：快照里每分钟一点；用了节点历史时写明哪一段来自它、多久一点；还缺一段时写明缺哪段、为什么
+func (n nodeResource) sourceText(from time.Time, loc *time.Location) string {
+	var b strings.Builder
+	if n.historyUntil.IsZero() {
+		b.WriteString("每分钟一点")
+	} else {
+		fmt.Fprintf(&b, "%s 之前的来自节点历史（每 %s一点），之后的是快照里每分钟一点", modeltime.Stamp(n.historyUntil, loc), spanText(n.historyStep))
+	}
+	if !n.gapUntil.IsZero() {
+		fmt.Fprintf(&b, "；%s – %s 拿不到（%s）", modeltime.Stamp(from, loc), modeltime.Stamp(n.gapUntil, loc), n.gapNote)
+	}
+	return b.String()
+}
+
+func (n nodeResource) render(from time.Time, loc *time.Location) string {
 	name := "节点（认不出）"
 	if n.node != "" {
 		name = "节点 " + n.node
@@ -47,11 +69,8 @@ func (n nodeResource) render(loc *time.Location) string {
 		return fmt.Sprintf("%s：这台节点这段时间的资源数据拿不到（%s）\n", name, modeltime.Localize(n.missing, loc))
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s：每分钟一点，共 %d 点（%s – %s）", name, n.memAvail.points, modeltime.Stamp(n.memAvail.firstAt, loc), modeltime.Stamp(n.memAvail.lastAt, loc))
-	if !n.partialFrom.IsZero() {
-		b.WriteString("；更早的已不在快照里")
-	}
-	b.WriteString("\n")
+	fmt.Fprintf(&b, "%s：共 %d 点（%s – %s）；%s\n", name, n.memAvail.points, modeltime.Stamp(n.memAvail.firstAt, loc), modeltime.Stamp(n.memAvail.lastAt, loc),
+		n.sourceText(from, loc))
 	gib := func(pct float64) string {
 		if n.totalBytes <= 0 {
 			return ""

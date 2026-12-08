@@ -502,6 +502,8 @@ type AIOpsIncident struct {
 	PreviousIncidentID string
 	// CoGroupID 同一时刻一起出问题的那一组（= 代表那一起的事件号，代表自己也记）；不在组里为空串
 	CoGroupID string
+	// CoGroupRule 状态机开的事件按副本归组的规则（开立时按快照算出；重启后放回时照它判断）；检测开的、认不出的为空串
+	CoGroupRule string
 }
 
 // 事件的来源

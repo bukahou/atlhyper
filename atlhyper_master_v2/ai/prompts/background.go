@@ -21,6 +21,8 @@ type IncidentPromptContext struct {
 
 	// 事件涉及 Pod 的容器状态（来自 Agent 快照：当前状态 / 重启次数 / 上次退出）
 	PodStates string
+	// PreviousRuns 事件 Pod 里被结束后又重启过的容器（每行一个）：只在能调工具的深度分析与复盘里提示可以读上一次运行的日志；没有为空
+	PreviousRuns string
 	// 事件涉及 Job 的状态（来自 Agent 快照：为什么失败、留着的 Pod 怎么结束的）
 	JobStates string
 
@@ -48,6 +50,18 @@ type IncidentPromptContext struct {
 // resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
 const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
 	"以及同命名空间同类对象这段时间的状态（有没有也重启、也被结束、也开了事件）；拿不到的数据照实写拿不到，不要写成查过了。"
+
+// previousRunMethod 被结束后又重启的容器：上一次运行的日志现在还读得到（写在消息里；后台摘要不能调工具，不写）
+const previousRunMethod = "这些容器被结束的原因与时刻见上面「Pod 容器状态」一节。被结束前那一次运行最后的日志现在还读得到：" +
+	"读容器日志时选上一次运行（previous=true），看它被结束之前在做什么、报了什么错；容器再重启一次，这一段就读不到了。"
+
+// renderPreviousRuns 「被结束后又重启的容器」一节；没有为空串
+func renderPreviousRuns(ctx *IncidentPromptContext) string {
+	if ctx.PreviousRuns == "" {
+		return ""
+	}
+	return "\n\n## 被结束后又重启的容器\n" + ctx.PreviousRuns + previousRunMethod
+}
 
 // PromptPair 系统提示词 + 用户消息
 type PromptPair struct {

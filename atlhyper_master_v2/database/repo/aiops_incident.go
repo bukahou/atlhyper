@@ -69,6 +69,13 @@ func (r *aiopsIncidentRepo) SetCoGroup(ctx context.Context, groupID string, inci
 	return err
 }
 
+// SetCoGroupRule 记下一起事件按副本归组的规则
+func (r *aiopsIncidentRepo) SetCoGroupRule(ctx context.Context, incidentID, rule string) error {
+	query, args := r.dialect.SetCoGroupRule(incidentID, rule)
+	_, err := r.db.ExecContext(ctx, query, args...)
+	return err
+}
+
 // ListCoGroup 一组里的各起，按开立先后
 func (r *aiopsIncidentRepo) ListCoGroup(ctx context.Context, groupID string) ([]*database.AIOpsIncident, error) {
 	if groupID == "" {

@@ -40,6 +40,7 @@ func BuildPostmortemUserPrompt(ctx *IncidentPromptContext, times PostmortemTimes
 	var b strings.Builder
 	b.WriteString("请为以下已经恢复的事件起草复盘:\n\n")
 	b.WriteString(renderIncidentEvidence(ctx))
+	b.WriteString(renderPreviousRuns(ctx))
 	b.WriteString("\n\n[四个时间]\n")
 	for _, row := range []struct {
 		name string

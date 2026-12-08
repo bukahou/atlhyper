@@ -73,7 +73,7 @@ export const askZh = {
   withheld: {
     ceiling: "{what}不交给 AI",
     viewAt: "到资源页查看",
-    sensitivity: "{what}属于凭据类内容，不保存",
+    sensitivity: "{what}的正文不保存，只记下读了什么",
     permission: "你现在的权限看不到{what}",
     expired: "{what}已过保留期（{days} 天），只留下查了什么",
     dataLabel: {

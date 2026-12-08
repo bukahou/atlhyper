@@ -135,7 +135,7 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		return finish(nil, err, access.Sensitivity, false)
 	}
 	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label, Narrowed: inv.Narrowed(),
-		Keep: retentionFor(p, access.Sensitivity, b.view.ContentRetention)}
+		Keep: retentionFor(p, access.Sensitivity, label, b.view.ContentRetention)}
 	// 带图的结果：图给页面，模型只拿到那一句
 	if forModel, fig, ok := toolkit.SplitFigure(out); ok {
 		res.ForModel, res.Figure = forModel, fig

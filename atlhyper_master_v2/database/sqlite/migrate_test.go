@@ -1195,3 +1195,41 @@ func TestMigrate_IncidentCoGroup_ExistingV56Database(t *testing.T) {
 		t.Errorf("按组查：%q", got)
 	}
 }
+
+// 第 58 版：事件记下按副本归组的规则（重启后照样归组）；在第 57 版的已有库上升级，已有的事件为空串
+func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 57); err != nil {
+		t.Fatalf("迁到第 57 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_id)
+		VALUES ('inc-old', 'c1', 'warning', 'medium', 'shop/pod/cache-0', 'shop/pod/cache-0', 0.7, '2026-12-08T09:00:00Z', '2026-12-08T09:00:00Z', 'detected', 'inc-old')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT cogroup_rule FROM aiops_incidents WHERE id = 'inc-old'`); got != "" {
+		t.Errorf("已有的事件规则为空串：%q", got)
+	}
+	if got := scalar(t, db, `SELECT cogroup_id FROM aiops_incidents WHERE id = 'inc-old'`); got != "inc-old" {
+		t.Errorf("已有的组照旧：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO aiops_incidents (id, cluster_id, state, severity, subject, root_cause, peak_risk, started_at, created_at, source, cogroup_rule)
+		VALUES ('inc-new', 'c1', 'warning', 'medium', 'shop/pod/cache-1', '', 0.7, '2026-12-08T09:00:00Z', '2026-12-08T09:00:00Z', 'detected', 'replica:shop/x/y/cache')`); err != nil {
+		t.Fatalf("新列应可写：%v", err)
+	}
+	if got := scalar(t, empty, `SELECT cogroup_rule FROM aiops_incidents WHERE id = 'inc-new'`); got != "replica:shop/x/y/cache" {
+		t.Errorf("读回：%q", got)
+	}
+}

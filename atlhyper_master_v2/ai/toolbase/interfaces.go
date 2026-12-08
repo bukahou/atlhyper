@@ -135,7 +135,7 @@ type WithheldReason = model.AIToolWithheldReason
 
 const (
 	WithheldCeiling     = model.AIToolWithheldCeiling     // 档超过这个通道的上限：没有执行，内容没交给 AI
-	WithheldSensitivity = model.AIToolWithheldSensitivity // 档超过这个通道的留存：AI 读到了，库里只留占位
+	WithheldSensitivity = model.AIToolWithheldSensitivity // 正文不保存（凭据档，或容器日志这类只交给同步等待方的）：AI 读到了，库里只留占位
 	WithheldPermission  = model.AIToolWithheldPermission  // 读回时当前权限不够（只在读回时算，不存）
 	WithheldExpired     = model.AIToolWithheldExpired     // 过了保留期，原文已清
 )
@@ -163,7 +163,7 @@ func (e *WithheldError) Error() string {
 // Unwrap 按 errors.Is(err, ErrWithheld) 判断
 func (e *WithheldError) Unwrap() error { return ErrWithheld }
 
-// Retention 留存策略（policy.go 按档给出）
+// Retention 留存策略（policy.go 按档与用法给出）
 type Retention struct {
 	Store   bool          // false = 只存占位
 	Expires time.Duration // >0 = 到期清原文；0 = 随对话

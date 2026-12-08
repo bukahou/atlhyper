@@ -1,14 +1,14 @@
 // atlhyper_master_v2/aiops/enricher/resource_context.go
 // 调查上下文：事件对象所在节点在这一轮起点前后的资源走势、事件 Pod 自己的内存曲线
 //
-// 节点数据取快照里 Agent 预聚合的每分钟一点（最近约 1 小时，不另查）；Pod 的内存曲线经 Agent 取 kubelet 统计
+// 节点数据先取快照里 Agent 预聚合的每分钟一点（最近约 1 小时），盖不住的那一段经 Agent 查节点历史（resource_node_history.go）；
+// Pod 的内存曲线经 Agent 取 kubelet 统计
 // （与事件页 Pod 一环同一个出处，有短缓存）。数从这里算好（起止、最低 / 最高、走势），模型直接引用；
 // 拿不到的写明拿不到 —— 模型曾只凭节点风险分是 0 就写「不是节点层面的问题」，也曾把没画出来的内存曲线当成查过了
 package enricher
 
 import (
 	"context"
-	"fmt"
 	"sort"
 	"time"
 
@@ -20,9 +20,10 @@ import (
 )
 
 const (
-	// 看这一轮起点前后多久（终点不晚于现在）
+	// 看这一轮起点前后多久（终点不晚于现在）：节点往前看 nodeLookBefore，Pod 的内存曲线前后各 30 分钟
 	resourceLookBefore = 30 * time.Minute
 	resourceLookAfter  = 30 * time.Minute
+	nodeLookBefore     = 2 * time.Hour
 	maxResourceNodes   = 3 // 最多看几台节点
 	maxResourcePods    = 2 // 最多读几个事件 Pod 的内存曲线（每个一次 Agent 查询）
 	podSeriesTimeout   = 10 * time.Second
@@ -44,13 +45,16 @@ type resourceInput struct {
 	now       time.Time
 	snap      *cluster.ClusterSnapshot
 	podSeries PodSeriesReader // nil = 没接上
+	// nodeHistory 经 Agent 的节点历史（快照盖不住时查）；nil = 没接上
+	nodeHistory AgentQuerySource
 	// incidents 这段时间开立的事件（认同类 Pod 有没有开事件）；incidentsUnknown = 读不出（不说「没有事件」）
 	incidents        []*database.AIOpsIncident
 	incidentsUnknown bool
 }
 
-// resourceEvidence 资源证据（时间是原值，渲染时换时区）
+// resourceEvidence 资源证据（时间是原值，渲染时换时区）：节点看 [nodeFrom, to]，Pod 的内存曲线看 [from, to]
 type resourceEvidence struct {
+	nodeFrom time.Time
 	from, to time.Time
 	nodes    []nodeResource
 	pods     []podMemory
@@ -61,11 +65,20 @@ type nodeResource struct {
 	node    string   // 空 = 认不出节点
 	pods    []string // 在这台节点上的事件 Pod（实体键）
 	missing string   // 拿不到的原因；空 = 有数据
-	// partialFrom 快照里最早一点晚于时间段起点时为它（起点到它之间拿不到）
-	partialFrom time.Time
-	memAvail    trendSummary // 可用内存百分比
-	cpu         trendSummary
-	totalBytes  int64
+	// 收集中的点（按时间排好；快照的与节点历史的合在一起），summarize 之后算成 memAvail / cpu
+	memPts, cpuPts []trendPoint
+	// gapUntil 快照盖不住的那一段是 [时间段起点, gapUntil)；零 = 快照盖得住
+	gapUntil time.Time
+	// snapNote 快照为什么一点都没有（没有快照、没有这台节点的指标、这段时间已不在快照里）
+	snapNote string
+	// historyUntil 这个时刻之前的点来自节点历史（historyStep 一点）；零 = 没用节点历史
+	historyUntil time.Time
+	historyStep  time.Duration
+	// gapNote 盖不住的那一段为什么还是拿不到（没接上、太早、查失败 / 超时、没有数据）；空 = 已由节点历史补上
+	gapNote    string
+	memAvail   trendSummary // 可用内存百分比
+	cpu        trendSummary
+	totalBytes int64
 }
 
 type podMemory struct {
@@ -80,12 +93,16 @@ type podMemory struct {
 
 // gatherResources 收集节点与 Pod 的资源证据、同类 Pod 的状态
 func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
-	ev := &resourceEvidence{from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter)}
+	ev := &resourceEvidence{nodeFrom: in.round.Add(-nodeLookBefore), from: in.round.Add(-resourceLookBefore), to: in.round.Add(resourceLookAfter)}
 	if ev.to.After(in.now) {
 		ev.to = in.now
 	}
 	pods := incidentPods(in.entities)
-	ev.nodes = nodeResources(in.snap, in.entities, pods, ev.from, ev.to)
+	ev.nodes = nodeResources(in.snap, in.entities, pods, ev.nodeFrom, ev.to)
+	fillFromNodeHistory(ctx, in.nodeHistory, in.clusterID, ev.nodes, ev.nodeFrom, ev.to, in.now)
+	for i := range ev.nodes {
+		ev.nodes[i].summarize()
+	}
 	for i, key := range pods {
 		if i == maxResourcePods {
 			break
@@ -176,45 +193,6 @@ func podNode(snap *cluster.ClusterSnapshot, podKey string) string {
 	return ""
 }
 
-// fillNodeTrend 快照里这台节点每分钟一点的序列，取时间段内的算走势
-func fillNodeTrend(r *nodeResource, snap *cluster.ClusterSnapshot, from, to time.Time) {
-	if snap == nil || snap.OTel == nil {
-		r.missing = "没有读到集群快照"
-		return
-	}
-	var series *cluster.NodeMetricsTimeSeries
-	for i := range snap.OTel.NodeMetricsSeries {
-		if snap.OTel.NodeMetricsSeries[i].NodeName == r.node {
-			series = &snap.OTel.NodeMetricsSeries[i]
-		}
-	}
-	if series == nil || len(series.Points) == 0 {
-		r.missing = "快照里没有这台节点的指标"
-		return
-	}
-	var mem, cpu []trendPoint
-	for _, p := range series.Points {
-		if p.Timestamp.Before(from) || p.Timestamp.After(to) {
-			continue
-		}
-		mem = append(mem, trendPoint{p.Timestamp, 100 - p.MemPct})
-		cpu = append(cpu, trendPoint{p.Timestamp, p.CPUPct})
-	}
-	if len(mem) == 0 {
-		r.missing = fmt.Sprintf("快照里只留最近一段（最早一点在 %s），这段时间的已不在了", series.Points[0].Timestamp.UTC().Format(time.RFC3339))
-		return
-	}
-	if first := mem[0].at; first.After(from.Add(2 * time.Minute)) {
-		r.partialFrom = first
-	}
-	r.memAvail, r.cpu = summarizeTrend(mem), summarizeTrend(cpu)
-	for _, n := range snap.OTel.MetricsNodes {
-		if n.NodeName == r.node {
-			r.totalBytes = n.Memory.TotalBytes
-		}
-	}
-}
-
 // readPodMemory 一个事件 Pod 在时间段里的内存曲线（经 Agent，有短缓存）
 func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey string, from, to time.Time) podMemory {
 	out := podMemory{pod: podKey}
@@ -254,7 +232,7 @@ func readPodMemory(ctx context.Context, src PodSeriesReader, clusterID, podKey s
 func (e *Enricher) collectResources(ctx context.Context, inc *database.AIOpsIncident, entities []*database.AIOpsIncidentEntity,
 	timeline []*database.AIOpsIncidentTimeline, snap *cluster.ClusterSnapshot) *resourceEvidence {
 	round, now := roundStart(inc, timeline), time.Now()
-	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, now: now, snap: snap, podSeries: e.podSeries}
+	in := resourceInput{clusterID: inc.ClusterID, entities: entities, round: round, now: now, snap: snap, podSeries: e.podSeries, nodeHistory: e.nodeHistory}
 	if len(incidentPods(entities)) > 0 {
 		list, err := e.incidentRepo.List(ctx, database.AIOpsIncidentQueryOpts{ClusterID: inc.ClusterID, From: round.Add(-peerIncidentLookback).UTC(), To: now.UTC(), Limit: 200})
 		if err != nil {

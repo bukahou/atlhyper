@@ -59,6 +59,46 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 	return b.String()
 }
 
+// buildPreviousRunHint 事件 Pod（与容器状态一节同一批，最多 maxPodStateEntries 个）里被结束后又重启过的容器，每行一个；
+// 原因与时刻在容器状态一节里，这里不重复。没有快照或没有这样的容器时为空串
+func buildPreviousRunHint(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) string {
+	var b strings.Builder
+	for _, pod := range snapshotIncidentPods(snap, entities) {
+		for _, c := range pod.Containers {
+			if c.RestartCount > 0 && c.LastTerminationReason != "" {
+				fmt.Fprintf(&b, "- Pod %s/%s 的容器 %s\n", pod.Summary.Namespace, pod.Summary.Name, c.Name)
+			}
+		}
+	}
+	return b.String()
+}
+
+// snapshotIncidentPods 事件里的 Pod 类实体在快照里的 Pod（按实体顺序，最多 maxPodStateEntries 个）
+func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity) []*cluster.Pod {
+	if snap == nil {
+		return nil
+	}
+	pods := make(map[string]*cluster.Pod, len(snap.Pods))
+	for i := range snap.Pods {
+		p := &snap.Pods[i]
+		pods[p.Summary.Namespace+"/"+p.Summary.Name] = p
+	}
+	var out []*cluster.Pod
+	for _, e := range entities {
+		ns, entityType, name := aiops.SplitEntityKey(e.EntityKey)
+		if entityType != "pod" {
+			continue
+		}
+		if pod := pods[ns+"/"+name]; pod != nil {
+			out = append(out, pod)
+		}
+		if len(out) == maxPodStateEntries {
+			break
+		}
+	}
+	return out
+}
+
 // describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间）。
 // ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
 func describeContainer(c cluster.PodContainerDetail) string {

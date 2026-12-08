@@ -15,7 +15,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// regroupOnce 这次运行里已经为哪些组自动重查过（库里的报告与没查完的记录是另一道：重启后靠它们认）
+// regroupOnce 这次运行里已经为哪些组自动重查过（库里的报告与时间线里没查完的记录是另一道：重启后靠它们认）
 type regroupOnce struct {
 	mu   sync.Mutex
 	done map[string]bool
@@ -43,6 +43,21 @@ func (e *Enricher) OnCoGroupMember(m aiops.IncidentCoGroupMember) {
 	go e.reinvestigateOnRegroup(m.GroupID)
 }
 
+// regroupFailedBefore 代表的时间线里已有一次没查完的自动重查（重启后也算这一组用过）；读不到时不算（只留日志）
+func (e *Enricher) regroupFailedBefore(ctx context.Context, groupID string) bool {
+	failures, err := e.failuresOf(ctx, groupID)
+	if err != nil {
+		log.Warn("读代表没查完的调查失败，照常判断要不要重查", "group", groupID, "err", err)
+		return false
+	}
+	for _, f := range failures {
+		if f.Trigger == TriggerAutoRegroup {
+			return true
+		}
+	}
+	return false
+}
+
 // reinvestigateOnRegroup 代表已有深度分析的结论、这一组还没自动重查过：照自动带出深度分析的规则重查一次。
 // 代表还没有结论时不用（它的调查进行时读的就是整组）
 func (e *Enricher) reinvestigateOnRegroup(groupID string) {
@@ -66,7 +81,7 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 			return // 这一组已自动重查过
 		}
 	}
-	if !concluded {
+	if !concluded || e.regroupFailedBefore(ctx, groupID) {
 		return
 	}
 	if n := recentRuns(time.Now(), autoRunsOf(reports)); n >= model.AutoInvestigationsPerDay {

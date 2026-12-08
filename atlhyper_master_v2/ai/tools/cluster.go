@@ -19,33 +19,32 @@ import (
 // （model_v3/command/aiscope.go）。发给模型的 schema 枚举来自这里，服务端按同一份 schema 校验 ⇒ 名单外的一律在执行前拦下。
 var queryClusterActions = []string{"get", "list", "describe", "get_logs", "get_events", "get_configmap"}
 
+// 给 AI 的容器日志行数：不填为 defaultTailLines，最多 maxTailLines（网页看 Pod 日志另有自己的上限）
 const (
 	defaultTailLines = 100
-	maxTailLines     = 1000
+	maxTailLines     = 200
 )
 
 type queryClusterParams struct {
-	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；ConfigMap 给有哪些键、每个键多大（字节数）、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件"`
+	Action        string `json:"action" jsonschema:"操作：describe 看对象的现状 —— Pod 给整理好的要点（状态、各容器重启次数、上次被终止的原因与退出码、资源申请与上限），看 Pod 状态优先用它；ConfigMap 给有哪些键、每个键多大（字节数）、谁在用、最近一次改动（不含内容）；其他类型与 get 相同。get 读原始对象（字段多、篇幅长，要原始字段时才用）；list 列出资源；get_events 读最近约 1 小时的 K8s 事件；get_logs 读 Pod 里一个容器最后的若干行日志（previous=true 读上一次运行，即被结束前那个容器的；容器被结束过、又重启了才有）"`
 	Kind          string `json:"kind" jsonschema:"资源类型（按 Kubernetes 的写法，如 Pod、Deployment、PersistentVolumeClaim）"`
 	Namespace     string `json:"namespace,omitempty" jsonschema:"命名空间。list 可不填以查询全部命名空间；get / describe 需要填写；集群级资源（Node、PersistentVolume、Namespace）不填"`
 	Name          string `json:"name,omitempty" jsonschema:"资源名称（list 与 get_events 可不填）"`
 	LabelSelector string `json:"label_selector,omitempty" jsonschema:"标签选择器，如 app=nginx（list 时过滤）"`
 	Container     string `json:"container,omitempty" jsonschema:"容器名称（get_logs 时多容器 Pod 需要指定）"`
-	TailLines     int    `json:"tail_lines,omitempty" jsonschema:"返回日志的尾行数（get_logs 用，不填为 100）"`
+	TailLines     int    `json:"tail_lines,omitempty" jsonschema:"返回日志的尾行数（get_logs 用，不填为 100，最多 200）"`
+	Previous      bool   `json:"previous,omitempty" jsonschema:"读上一次运行（被结束前那个容器）的日志（get_logs 用；不填读当前运行的）"`
 	InvolvedKind  string `json:"involved_kind,omitempty" jsonschema:"关联资源类型（get_events 时过滤，如 Pod、Node、Deployment）"`
 	InvolvedName  string `json:"involved_name,omitempty" jsonschema:"关联资源名称（get_events 时过滤）"`
 }
 
 // 被拦下时的替代办法（给模型的话，渲染进说明末尾与被拦下时的结果；只点名本工具里不会被拦的动作）
-const (
-	insteadOfContainerLogs = "要看容器为什么退出：describe（kind=Pod）给各容器上次被终止的原因、退出码与重启次数，get_events 给相关的 K8s 事件；" +
-		"应用的报错看错误分组与应用经 OpenTelemetry 上报的日志。"
-	insteadOfConfigMapData = "要看 ConfigMap 有哪些键、每个键多大、谁在用、最近一次改动：describe（kind=ConfigMap）；内容请用户到资源页查看。"
-)
+const insteadOfConfigMapData = "要看 ConfigMap 有哪些键、每个键多大、谁在用、最近一次改动：describe（kind=ConfigMap）；内容请用户到资源页查看。"
 
 // queryClusterCases query_cluster 每种用法要的权限与数据档（有序，命中第一条）
 var queryClusterCases = []toolkit.AccessCase{
-	{When: map[string]string{"action": "get_logs"}, Access: toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelContainerLogs, Instead: insteadOfContainerLogs},
+	// 容器日志与日志正文同档（内容）；权限与网页看 Pod 日志相同；正文不落库（toolbase 的留存规则按稳定键认）
+	{When: map[string]string{"action": "get_logs"}, Access: toolkit.Access{Permission: toolkit.PermPodLogsRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelContainerLogs},
 	{When: map[string]string{"action": "get_configmap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData, Instead: insteadOfConfigMapData},
 	// ConfigMap 的原始对象就是它的内容
 	{When: map[string]string{"action": "get", "kind": "ConfigMap"}, Access: toolkit.Access{Permission: toolkit.PermSecretRead, Sensitivity: toolkit.S2Credential}, Label: toolkit.LabelConfigMapData, Instead: insteadOfConfigMapData},
@@ -59,18 +58,12 @@ var queryClusterCases = []toolkit.AccessCase{
 	{When: map[string]string{"action": "describe"}, Access: toolkit.Access{Permission: toolkit.PermWorkloadEnvRead, Sensitivity: toolkit.S1Content}, Label: toolkit.LabelWorkloadObject},
 }
 
-// queryClusterViewAt 被拦下时人在资源页上去哪儿看：读容器日志 → 那个 Pod；读 ConfigMap 内容 → 那个 ConfigMap
+// queryClusterViewAt 被拦下时人在资源页上去哪儿看：读 ConfigMap 内容 → 那个 ConfigMap
 func queryClusterViewAt(p queryClusterParams, c toolkit.AccessCase) *toolkit.ViewTarget {
-	if p.Namespace == "" || p.Name == "" {
+	if p.Namespace == "" || p.Name == "" || c.Label != toolkit.LabelConfigMapData {
 		return nil
 	}
-	switch c.Label {
-	case toolkit.LabelContainerLogs:
-		return &toolkit.ViewTarget{Kind: "pod", Namespace: p.Namespace, Name: p.Name}
-	case toolkit.LabelConfigMapData:
-		return &toolkit.ViewTarget{Kind: "configmap", Namespace: p.Namespace, Name: p.Name}
-	}
-	return nil
+	return &toolkit.ViewTarget{Kind: "configmap", Namespace: p.Namespace, Name: p.Name}
 }
 
 func queryClusterTool(d Deps) *toolkit.Tool {
@@ -95,10 +88,11 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 		Permission: toolkit.PermWorkloadEnvRead,
 		Cases:      queryClusterCases,
 		ViewAt:     queryClusterViewAt,
-		// 只有读容器日志用的参数：读容器日志被拦下的通道上，清单里一起去掉
+		// 只有读容器日志用的参数：读容器日志被拦下的通道上（没登记的通道按形状档），清单里一起去掉
 		UsedOnlyWith: map[string]toolkit.ParamValue{
 			"container":  {Param: "action", Value: "get_logs"},
 			"tail_lines": {Param: "action", Value: "get_logs"},
+			"previous":   {Param: "action", Value: "get_logs"},
 		},
 		Refine: func(s *jsonschema.Schema) {
 			s.Properties["action"].Enum = anySlice(queryClusterActions)
@@ -170,7 +164,8 @@ func queryClusterCommand(p queryClusterParams) (string, map[string]any, error) {
 		if tail == 0 {
 			tail = defaultTailLines
 		}
-		return command.ActionGetLogs, command.GetLogsParams{Container: p.Container, TailLines: int64(tail)}.ToParams(), nil
+		// 与网页看 Pod 日志同一条指令（Agent 认 Previous）
+		return command.ActionGetLogs, command.GetLogsParams{Container: p.Container, TailLines: int64(tail), Previous: p.Previous}.ToParams(), nil
 	case "get_configmap":
 		return command.ActionGetConfigMap, map[string]any{}, nil
 	default:

@@ -13,8 +13,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 )
 
-// coGroupRestoreSince 启动时放回多久之内开立的（窗口判断最多用到两个窗口）
-const coGroupRestoreSince = 2 * time.Duration(model.CoGroupWindowSeconds) * time.Second
+// coGroupRestoreSince 启动时放回多久之内开立的（窗口判断最多用到两个窗口；取两种组里较长的那个窗口）
+const coGroupRestoreSince = 2 * time.Duration(max(model.CoGroupWindowSeconds, model.ReplicaGroupWindowSeconds)) * time.Second
 
 // ruleOfTransition 开立这起事件的检测（自带检测 / 告警条件）；系统自己发现的为空串
 func ruleOfTransition(t aiops.IncidentTransition) string {
@@ -45,7 +45,10 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 	}
 	rule := ruleOfTransition(t)
 	if rule == "" {
-		rule = e.replicaRule(t, risk)
+		// 副本组的规则开立时按快照算出、存下（重启后放回时照它判断，不用再认容器名）
+		if rule = e.replicaRule(t, risk); rule != "" {
+			e.incidentStore.ApplyCoGroupRule(ctx, t.IncidentID, rule)
+		}
 	}
 	change := e.coGroups.Observe(cogroup.Opened{IncidentID: t.IncidentID, ClusterID: t.ClusterID, Rule: rule, Subject: t.SubjectKey, OpenedAt: t.At})
 	if change == nil {
@@ -90,8 +93,11 @@ func (e *engine) reloadCoGroups() {
 	members := 0
 	for _, row := range rows {
 		rule := cogroup.RuleOf(row.Source, row.ConditionID, row.DetectorKey)
+		if rule == "" {
+			rule = row.CoGroupRule
+		}
 		if rule == "" && row.CoGroupID != "" {
-			rule = cogroup.RestoredReplicaRule // 状态机开的事件只会归进副本组
+			rule = cogroup.RestoredReplicaRule // 规则落库之前归的组：状态机开的事件只会归进副本组
 		}
 		opened = append(opened, cogroup.Opened{IncidentID: row.ID, ClusterID: row.ClusterID, Rule: rule, Subject: row.Subject,
 			OpenedAt: row.CreatedAt, GroupID: row.CoGroupID})

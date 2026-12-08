@@ -64,14 +64,13 @@ func ceilingBase(t *testing.T, d Deps) (toolbase.Base, *auditRows) {
 	return b, audit
 }
 
-// 凭据档的三种用法在四个通道上都不执行：回「不交给 AI」（原因、哪一类、改看什么、到资源页哪个对象去看），Agent 没收到指令，审计有失败行
+// 凭据档的两种用法（ConfigMap 内容）在四个通道上都不执行：回「不交给 AI」（原因、哪一类、改看什么、到资源页哪个对象去看），Agent 没收到指令，审计有失败行
 func TestInvokeWithholdsS2OnEveryChannel(t *testing.T) {
 	usages := []struct {
 		params string
 		label  string
 		view   model.AIToolViewAt
 	}{
-		{`{"action":"get_logs","kind":"Pod","namespace":"shop","name":"web-1"}`, toolkit.LabelContainerLogs, model.AIToolViewAt{Kind: "pod", Namespace: "shop", Name: "web-1"}},
 		{`{"action":"get_configmap","kind":"ConfigMap","namespace":"shop","name":"web-config"}`, toolkit.LabelConfigMapData, model.AIToolViewAt{Kind: "configmap", Namespace: "shop", Name: "web-config"}},
 		{`{"action":"get","kind":"ConfigMap","namespace":"shop","name":"web-config"}`, toolkit.LabelConfigMapData, model.AIToolViewAt{Kind: "configmap", Namespace: "shop", Name: "web-config"}},
 	}
@@ -104,14 +103,14 @@ func TestInvokeWithholdsS2OnEveryChannel(t *testing.T) {
 	}
 }
 
-// 权限在前：没有读容器日志的权限 → 权限不足（不是不交给 AI）；有权限 → 不交给 AI。两种都记审计
+// 权限在前：没有读 ConfigMap 内容的权限 → 权限不足（不是不交给 AI）；有权限 → 不交给 AI。两种都记审计
 func TestInvokeChecksPermissionBeforeCeiling(t *testing.T) {
-	params := `{"action":"get_logs","kind":"Pod","namespace":"shop","name":"web-1"}`
+	params := `{"action":"get_configmap","kind":"ConfigMap","namespace":"shop","name":"web-config"}`
 	for _, caller := range everyChannel() {
 		runner := &recordingRunner{}
 		b, audit := ceilingBase(t, Deps{Commands: runner, ToolTimeout: time.Second})
 		noLogs := caller
-		noLogs.Allow = func(p string) bool { return p != toolkit.PermPodLogsRead }
+		noLogs.Allow = func(p string) bool { return p != toolkit.PermSecretRead }
 		_, err := b.Invoke(context.Background(), noLogs, toolbase.Call{ClusterID: "c1", Name: "query_cluster", Params: params})
 		if !errors.Is(err, toolkit.ErrPermissionDenied) || errors.Is(err, toolbase.ErrWithheld) {
 			t.Errorf("%s 没权限：%v", caller.Channel, err)
@@ -151,18 +150,18 @@ func queryClusterDef(t *testing.T, defs []llm.ToolDefinition) (llm.ToolDefinitio
 	return llm.ToolDefinition{}, schemaView{}
 }
 
-// 给模型与 MCP 的清单：读容器日志、读 ConfigMap 内容两个动作从枚举里拿掉，只配读容器日志用的参数一起拿掉；说明末尾写明拿不到什么、改看什么
+// 给模型与 MCP 的清单：读 ConfigMap 内容的动作从枚举里拿掉；说明末尾写明拿不到什么、改看什么
 func TestDefinitionsDropWithheldEnumValues(t *testing.T) {
 	b, _ := ceilingBase(t, Deps{})
 	for _, caller := range everyChannel() {
 		def, s := queryClusterDef(t, b.Definitions(caller))
 		actions := s.Properties["action"].Enum
-		for _, gone := range []string{"get_logs", "get_configmap"} {
+		for _, gone := range []string{"get_configmap"} {
 			if slices.Contains(actions, gone) {
 				t.Errorf("%s：枚举里还有 %s：%v", caller.Channel, gone, actions)
 			}
 		}
-		for _, kept := range []string{"get", "list", "describe", "get_events"} {
+		for _, kept := range []string{"get", "list", "describe", "get_events", "get_logs"} {
 			if !slices.Contains(actions, kept) {
 				t.Errorf("%s：枚举里少了 %s：%v", caller.Channel, kept, actions)
 			}
@@ -170,13 +169,7 @@ func TestDefinitionsDropWithheldEnumValues(t *testing.T) {
 		if !slices.Contains(s.Properties["kind"].Enum, "ConfigMap") {
 			t.Errorf("%s：describe ConfigMap 可用，kind 里要留 ConfigMap", caller.Channel)
 		}
-		for _, p := range []string{"container", "tail_lines"} {
-			if _, ok := s.Properties[p]; ok {
-				t.Errorf("%s：只配读容器日志的参数 %s 应拿掉", caller.Channel, p)
-			}
-		}
-		if !strings.Contains(def.Description, "这里拿不到（不交给 AI）：容器日志、ConfigMap 内容。") ||
-			!strings.Contains(def.Description, insteadOfContainerLogs) || !strings.Contains(def.Description, insteadOfConfigMapData) {
+		if !strings.Contains(def.Description, "这里拿不到（不交给 AI）：ConfigMap 内容。") || !strings.Contains(def.Description, insteadOfConfigMapData) {
 			t.Errorf("%s 的说明：%s", caller.Channel, def.Description)
 		}
 	}
