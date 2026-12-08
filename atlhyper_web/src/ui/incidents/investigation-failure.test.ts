@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import type { IncidentInvestigation } from "@/api/aiops";
-import { investigationFailureReason } from "./investigation-failure";
+import { investigationFailureReason, lastFailureLines } from "./investigation-failure";
 
 type Failure = Pick<IncidentInvestigation, "errorCode" | "reportRejections" | "rejectedParts">;
 const byCode = (code?: string) => `code:${code ?? "none"}`;
@@ -27,5 +27,23 @@ describe("investigationFailureReason", () => {
       expect(incidentsZh.investigation.parts[part]).toBeTruthy();
       expect(incidentsJa.investigation.parts[part]).toBeTruthy();
     }
+  });
+});
+
+describe("lastFailureLines", () => {
+  type Last = NonNullable<IncidentInvestigation["lastFailure"]>;
+  const base: Last = { errorCode: "ai_budget_exhausted", startedAt: "2026-12-07T15:30:00Z", requestedBy: "bob", note: "看一下 DNS", reportRejections: 0, rejectedParts: [] };
+  it("有结论之后再查没查完：写原因（按错误码）、下面仍是哪一次的结论，补充说明不丢", () => {
+    const got = lastFailureLines(base, "12-07 22:30", incidentsZh.investigation, byCode);
+    expect(got?.head).toBe("最近一次重新调查没有完成：code:ai_budget_exhausted。下面仍是 12-07 22:30 的结论。");
+    expect(got?.note).toBe("那一次 bob 补充的说明：看一下 DNS");
+    const ja = lastFailureLines(base, "12-07 22:30", incidentsJa.investigation, byCode);
+    expect(ja?.head).toContain("code:ai_budget_exhausted");
+    expect(ja?.note).toContain("看一下 DNS");
+  });
+  it("没说明、自动发起的：不写说明；没有失败为 null", () => {
+    expect(lastFailureLines({ ...base, note: "", requestedBy: "" }, "t", incidentsZh.investigation, byCode)?.note).toBeNull();
+    expect(lastFailureLines({ ...base, requestedBy: "" }, "t", incidentsZh.investigation, byCode)?.note).toBe("那一次补充的说明：看一下 DNS");
+    expect(lastFailureLines(null, "t", incidentsZh.investigation, byCode)).toBeNull();
   });
 });

@@ -73,6 +73,19 @@ type IncidentInvestigation struct {
 	ReportRejections int `json:"reportRejections"`
 	// RejectedParts 最后一次被退回时不合格的栏（summary / rootCause / confirmed / ruledOut / open / confidence / proposals / change / structure）；其余为空数组
 	RejectedParts []string `json:"rejectedParts"`
+	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
+	LastFailure *InvestigationFailure `json:"lastFailure"`
+}
+
+// InvestigationFailure 没查完的那一次（只在主控内存里，重启后不在）
+type InvestigationFailure struct {
+	ErrorCode string `json:"errorCode"` // ai 的错误分类
+	StartedAt string `json:"startedAt"`
+	// RequestedBy 谁发起的（自动触发为空串）；Note 这一次带的补充说明（没有为空串）
+	RequestedBy      string   `json:"requestedBy"`
+	Note             string   `json:"note"`
+	ReportRejections int      `json:"reportRejections"`
+	RejectedParts    []string `json:"rejectedParts"`
 }
 
 // InvestigationHistoryMax 调查结果里最多带几份以前的深度分析

@@ -21,3 +21,25 @@ export function investigationFailureReason(
   if (x.rejectedParts.length === 0) return fill(s.rejectedNoParts, { n: x.reportRejections });
   return fill(s.rejected, { n: x.reportRejections, parts: x.rejectedParts.map((p) => s.parts[p] ?? p).join(s.partsSep) });
 }
+
+interface LastFailureTexts {
+  lastFailed: string;
+  lastFailedNote: string;
+  lastFailedNoteNoWho: string;
+}
+
+/**
+ * 有结论之后再查没查完（lastFailure 由后端给）：「最近一次重新调查没有完成：<原因>。下面仍是 <时间> 的结论。」
+ * 与那一次带的补充说明（没有为 null）；没有失败为 null。原因按错误码翻（不看文案）；shownAt 是显示着的那份结论的时间（已格式化）
+ */
+export function lastFailureLines(
+  f: IncidentInvestigation["lastFailure"],
+  shownAt: string,
+  s: LastFailureTexts,
+  byCode: (code?: string) => string,
+): { head: string; note: string | null } | null {
+  if (!f) return null;
+  const head = fill(s.lastFailed, { reason: byCode(f.errorCode || undefined), time: shownAt });
+  if (!f.note) return { head, note: null };
+  return { head, note: f.requestedBy ? fill(s.lastFailedNote, { who: f.requestedBy, note: f.note }) : fill(s.lastFailedNoteNoWho, { note: f.note }) };
+}

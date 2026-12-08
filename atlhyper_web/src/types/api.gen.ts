@@ -5527,6 +5527,21 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。只在主控内存里，重启后为 null */
+            lastFailure: {
+                /** @description 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected） */
+                errorCode: string;
+                /** Format: date-time */
+                startedAt: string;
+                /** @description 谁发起的；自动触发为空串 */
+                requestedBy: string;
+                /** @description 这一次带的补充说明；没有为空串 */
+                note: string;
+                /** @description 交的报告被退回了几次（errorCode = ai_report_rejected 时大于 0） */
+                reportRejections: number;
+                /** @description 最后一次被退回时不合格的栏；其余为空数组 */
+                rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            } | null;
         };
         InvestigationHistoryItem: {
             /** Format: int64 */

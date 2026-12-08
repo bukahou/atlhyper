@@ -48,7 +48,16 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 				out.RequestedBy, out.Note = job.RequestedBy, job.Note
 				out.Steps = view.flatten(runningRounds(job), job.StartedAt)
 				return withHistory(out, analyses)
-			case job.State == "failed" && (latest == nil || job.StartedAt.After(latest.CreatedAt)):
+			case job.State == "failed" && latest != nil && job.StartedAt.After(latest.CreatedAt):
+				// 有过结论之后再查没查完：结论仍是上一份，失败另外写明（补充说明随失败给出，不丢）
+				shown, err := investigationOf(latest, view)
+				if err != nil {
+					return nil, err
+				}
+				shown.LastFailure = &model.InvestigationFailure{ErrorCode: job.ErrorCode, StartedAt: job.StartedAt.UTC().Format(time.RFC3339),
+					RequestedBy: job.RequestedBy, Note: job.Note, ReportRejections: job.ReportRejections, RejectedParts: append([]string{}, job.RejectedParts...)}
+				return withHistory(shown, analyses[1:])
+			case job.State == "failed" && latest == nil:
 				out.Status, out.ErrorCode, out.StartedAt = model.InvestigationFailed, job.ErrorCode, job.StartedAt.UTC().Format(time.RFC3339)
 				out.RequestedBy, out.Note = job.RequestedBy, job.Note
 				out.Steps = view.flatten(runningRounds(job), job.StartedAt) // 失败的那一次只有这份记录：照样给出各步与退回的各处
