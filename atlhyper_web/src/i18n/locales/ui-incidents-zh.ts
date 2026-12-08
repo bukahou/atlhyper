@@ -64,6 +64,7 @@ export const incidentsZh = {
   investigation: {
     title: "AtlHyper 的调查",
     none: "这起事件还没有调查过。",
+    noneBudget: "这起事件还没有调查过：{reason}",
     start: "开始调查",
     startFailed: "没能开始调查，请稍后重试",
     running: "正在调查，{time} 开始。查完会在这里给出根因、证实了 / 排除了 / 还不确定的判断和下一步。",

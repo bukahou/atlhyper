@@ -2,7 +2,7 @@
 
 /**
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
- * 没查过时可以开始调查；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。失败时按原因说明（交的报告被退回时写退回了几次、
+ * 没查过时可以开始调查（自动调查因额度用完没调用时写明是哪一项）；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。失败时按原因说明（交的报告被退回时写退回了几次、
  * 哪几栏不合格），并展开这一次的各步（交上去的改动与退回的各处）。查完或失败时可以补充说明后重新调查，
  * 卡上写明这一次是谁、带了什么说明发起的，以前的几次收在「以前的调查」里。有结论之后再查没查完：结论仍是上一份，
  * 上面一行写明最近一次没查完的原因与那一次的补充说明（重新调查的输入框带着它）。要 ai.analyze，没有时原地上锁。
@@ -24,6 +24,7 @@ import { investigationFailureReason, lastFailureLines } from "@/ui/incidents/inv
 import { Btn, Tag, UiLink } from "@/ui/primitives/basic";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 import { coGroupLines } from "@/lib/incident/cogroup";
+import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { paths } from "@/ui/paths";
 import { Card } from "@/ui/primitives/layout";
 import { Locked } from "@/ui/states/Locked";
@@ -176,7 +177,11 @@ export function InvestigationCard({ id, subject, coGroup }: { id: string; subjec
                         <GroupedNote coGroup={coGroup} />
                       ) : (
                         <span className="mut2">
-                          {x.status === "failed" ? fill(s.failed, { reason: investigationFailureReason(x, s, (code) => aiCodeMessage(code, t.aiops.ai)) }) : s.none}
+                          {x.status === "failed"
+                            ? fill(s.failed, { reason: investigationFailureReason(x, s, (code) => aiCodeMessage(code, t.aiops.ai)) })
+                            : x.budgetSkip
+                              ? fill(s.noneBudget, { reason: budgetSkipText(x.budgetSkip, t.aiops.detail, t.ui.ai.roles, (iso) => shortDateTime(iso, now)) })
+                              : s.none}
                         </span>
                       )}
                       <Btn small variant="primary" icon="spark" onClick={() => start.mutate(undefined, { onError: () => toast.error(s.startFailed) })} disabled={start.isPending}>
