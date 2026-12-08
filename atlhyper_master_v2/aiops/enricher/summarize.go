@@ -1,0 +1,244 @@
+// atlhyper_master_v2/aiops/enricher/summarize.go
+// 后台分析（事件摘要，background 角色）：人点的与自动触发的都走 summarizeCore；报告存成 background
+package enricher
+
+import (
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/prompts"
+	"AtlHyper/atlhyper_master_v2/database"
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+)
+
+// SummarizeResponse 事件摘要响应
+type SummarizeResponse struct {
+	IncidentID        string           `json:"incidentId"`
+	Summary           string           `json:"summary"`
+	RootCauseAnalysis string           `json:"rootCauseAnalysis"`
+	Recommendations   []Recommendation `json:"recommendations"`
+	SimilarIncidents  []SimilarMatch   `json:"similarIncidents"`
+	GeneratedAt       int64            `json:"generatedAt"`
+	ReportID          int64            `json:"reportId,omitempty"`
+	FromCache         bool             `json:"fromCache"`
+}
+
+// Recommendation 处置建议
+type Recommendation struct {
+	Priority int    `json:"priority"`
+	Action   string `json:"action"`
+	Reason   string `json:"reason"`
+	Impact   string `json:"impact"`
+}
+
+// SimilarMatch 相似事件匹配
+type SimilarMatch struct {
+	IncidentID string `json:"incidentId"`
+	RootCause  string `json:"rootCause"`
+	OccurredAt string `json:"occurredAt"`
+}
+
+// Token 预估常量
+const (
+	MaxPromptChars = 16000 // Prompt 最大字符数（~4000 tokens）
+)
+
+// ==================== Summarize（background 角色）====================
+
+// Summarize 生成事件 AI 摘要（用户手动触发）
+// 优先查询已有报告，无报告时才调 LLM
+func (e *Enricher) Summarize(ctx context.Context, incidentID string) (*SummarizeResponse, error) {
+	// 优先查询已有 background 报告
+	if e.reportRepo != nil {
+		reports, err := e.reportRepo.ListByIncident(ctx, incidentID)
+		if err == nil && len(reports) > 0 {
+			for _, r := range reports {
+				if r.Role == "background" {
+					return reportToSummarizeResponse(r), nil
+				}
+			}
+		}
+	}
+
+	// 无已有报告，调 LLM 生成
+	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	e.saveBackgroundReport(ctx, ev, result, "manual", completeResult)
+	return result, nil
+}
+
+// SummarizeBackground 后台自动分析（指定 trigger 类型）
+func (e *Enricher) SummarizeBackground(ctx context.Context, incidentID, trigger string) (*SummarizeResponse, error) {
+	// 并发上限检查
+	select {
+	case e.concurrencySem <- struct{}{}:
+		defer func() { <-e.concurrencySem }()
+	default:
+		return nil, fmt.Errorf("后台分析并发上限（%d），跳过", maxConcurrentAnalysis)
+	}
+
+	result, ev, completeResult, err := e.summarizeCore(ctx, incidentID)
+	if err != nil {
+		return nil, err
+	}
+	e.saveBackgroundReport(ctx, ev, result, trigger, completeResult)
+	return result, nil
+}
+
+// summarizeCore 核心分析流程（通过 ai.AIService.Complete 调用 LLM）；缓存命中时证据为 nil（不另存报告）
+// 流程: 缓存 → Rate Limit → 查数据 → 构建 Prompt → LLM → 解析 → 缓存
+func (e *Enricher) summarizeCore(ctx context.Context, incidentID string) (*SummarizeResponse, *incidentEvidence, *ai.CompleteResult, error) {
+	// 1. 查缓存
+	if cached := e.getCache(incidentID); cached != nil {
+		log.Debug("缓存命中", "incident", incidentID)
+		return cached, nil, nil, nil
+	}
+
+	// 2. Rate Limit 检查
+	if err := e.checkRateLimit(incidentID); err != nil {
+		return nil, nil, nil, err
+	}
+
+	// 3. 查齐证据 + 构建 Prompt（超限逐档截断）
+	ev, err := e.assembleIncidentContext(ctx, incidentID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	incident, historical := ev.incident, ev.historical
+	prompt := e.buildPromptWithTruncation(ev)
+	prompt.User = e.forModel(prompt.User + e.writingLanguageLine(ctx))
+
+	// 6. 通过 ai.AIService 调用 LLM（预算扣减在 Complete 内部处理）
+	completeResult, err := e.aiService.Complete(ctx, &ai.CompleteRequest{
+		Role:         ai.RoleBackground,
+		SystemPrompt: prompt.System,
+		UserPrompt:   prompt.User,
+	})
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("LLM 调用失败: %w", err)
+	}
+
+	log.Debug("LLM 响应", "incident", incidentID, "len", len(completeResult.Response))
+
+	// 7. 解析结构化输出
+	result, err := parseResponse(completeResult.Response, incidentID, historical)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+
+	// 8. 更新 rate limit
+	e.recordCall(incidentID)
+
+	// 9. 缓存（已完结事件）
+	if cacheableStates[incident.State] {
+		e.setCache(incidentID, result)
+	}
+
+	return result, ev, completeResult, nil
+}
+
+// ==================== Prompt 构建 ====================
+
+// buildPromptWithTruncation 构建 Prompt，超限时逐档截断（档位见 evidence.go truncLevels）
+func (e *Enricher) buildPromptWithTruncation(ev *incidentEvidence) *prompts.PromptPair {
+	maxChars := MaxPromptChars
+	warnChars := maxChars * 3 / 4
+
+	var prompt *prompts.PromptPair
+	var totalChars int
+	for level := range truncLevels {
+		prompt = prompts.BuildBackgroundPrompt(ev.promptContext(level))
+		totalChars = len(prompt.System) + len(prompt.User)
+		if level == 0 && totalChars > warnChars {
+			log.Warn("Prompt 较长", "chars", totalChars, "warn_threshold", warnChars)
+		}
+		if totalChars <= maxChars {
+			if level > 0 {
+				log.Info("Prompt 截断成功", "chars", totalChars, "level", level)
+			}
+			return prompt
+		}
+		if level == 0 {
+			log.Warn("Prompt 超限，开始截断", "chars", totalChars, "max", maxChars)
+		}
+	}
+
+	log.Warn("Prompt 截断后仍超限（兜底返回）", "chars", totalChars)
+	return prompt
+}
+
+// ==================== 报告持久化 ====================
+
+// reportToSummarizeResponse 将 DB 报告转换为 SummarizeResponse
+func reportToSummarizeResponse(r *database.AIReport) *SummarizeResponse {
+	resp := &SummarizeResponse{
+		IncidentID:        r.IncidentID,
+		Summary:           r.Summary,
+		RootCauseAnalysis: r.RootCauseAnalysis,
+		GeneratedAt:       r.CreatedAt.UnixMilli(),
+		ReportID:          r.ID,
+		FromCache:         true,
+	}
+
+	if r.Recommendations != "" {
+		var recs []Recommendation
+		if err := json.Unmarshal([]byte(r.Recommendations), &recs); err == nil {
+			resp.Recommendations = recs
+		}
+	}
+	if resp.Recommendations == nil {
+		resp.Recommendations = []Recommendation{}
+	}
+
+	if r.SimilarIncidents != "" {
+		var sims []SimilarMatch
+		if err := json.Unmarshal([]byte(r.SimilarIncidents), &sims); err == nil {
+			resp.SimilarIncidents = sims
+		}
+	}
+	if resp.SimilarIncidents == nil {
+		resp.SimilarIncidents = []SimilarMatch{}
+	}
+
+	return resp
+}
+
+// saveBackgroundReport 持久化 background 分析报告
+func (e *Enricher) saveBackgroundReport(ctx context.Context, ev *incidentEvidence, result *SummarizeResponse, trigger string, cr *ai.CompleteResult) {
+	if e.reportRepo == nil || ev == nil || ev.incident == nil {
+		return
+	}
+	incident := ev.incident
+
+	recsJSON, _ := json.Marshal(result.Recommendations)
+	similarsJSON, _ := json.Marshal(result.SimilarIncidents)
+
+	report := &database.AIReport{
+		IncidentID:        incident.ID,
+		ClusterID:         incident.ClusterID,
+		Role:              "background",
+		Trigger:           trigger,
+		Summary:           result.Summary,
+		RootCauseAnalysis: result.RootCauseAnalysis,
+		Recommendations:   string(recsJSON),
+		SimilarIncidents:  string(similarsJSON),
+		IncidentSeverity:  incident.Severity,
+		IncidentMembers:   len(ev.entities),
+		CreatedAt:         time.Now(),
+	}
+
+	if cr != nil {
+		report.ProviderName = cr.ProviderName
+		report.Model = cr.Model
+		report.InputTokens = cr.InputTokens
+		report.OutputTokens = cr.OutputTokens
+		report.DurationMs = cr.Duration.Milliseconds()
+	}
+
+	if err := e.reportRepo.Create(ctx, report); err != nil {
+		log.Warn("保存 AI 报告失败", "incident", incident.ID, "err", err)
+	}
+}
