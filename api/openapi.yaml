@@ -9972,7 +9972,7 @@ components:
     IncidentInvestigationFailure:
       type: object
       additionalProperties: false
-      required: [role, trigger, auto, errorCode, startedAt, reportRejections, rejectedParts]
+      required: [role, trigger, auto, errorCode, startedAt, reportRejections, rejectedParts, rejections]
       properties:
         role:
           type: string
@@ -10000,6 +10000,33 @@ components:
           items:
             type: string
             enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
+        rejections:
+          type: array
+          description: 报告都被退回而没查完时，每一次交报告被退回的各处（按先后，最多 40 处）；其余为空数组。detail 按读调查结论的权限（ai.analyze）给
+          items:
+            $ref: '#/components/schemas/InvestigationRejectedPoint'
+    InvestigationRejectedPoint:
+      type: object
+      additionalProperties: false
+      required: [round, field, section, category, detail]
+      description: 交的报告被退回的一处
+      properties:
+        round:
+          type: integer
+          description: 第几轮交的（从 1 数；旧的做法只存了最后一次时为 0）
+        field:
+          type: string
+          description: 在交上去的参数里的位置，如 proposals[0].change.image；结构校验没过时为空串
+        section:
+          type: string
+          enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
+          description: 属于哪一栏（structure = 结构不合、分不出栏）
+        category:
+          type: string
+          enum: [schema, too_long, empty, too_many, out_of_range, invalid_value]
+        detail:
+          type: string
+          description: 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串
     FollowedByDetail:
       type: object
       additionalProperties: false
@@ -11618,7 +11645,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt]
       properties:
         status:
           type: string
@@ -11741,7 +11768,7 @@ components:
           type: object
           nullable: true
           additionalProperties: false
-          required: [errorCode, startedAt, requestedBy, note, reportRejections, rejectedParts]
+          required: [errorCode, startedAt, requestedBy, note, reportRejections, rejectedParts, rejections]
           description: 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢）
           properties:
             errorCode:
@@ -11765,6 +11792,20 @@ components:
               items:
                 type: string
                 enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
+            rejections:
+              type: array
+              description: 报告都被退回时，每一次交报告被退回的各处；其余为空数组
+              items:
+                $ref: '#/components/schemas/InvestigationRejectedPoint'
+        rejections:
+          type: array
+          description: status = failed、报告都被退回、这一次的各步已不在（主控重启后）时：随没查完那一条存下的被退回各处；其余为空数组（各步还在时看各步里的 rejections）
+          items:
+            $ref: '#/components/schemas/InvestigationRejectedPoint'
+        rejectedAt:
+          type: string
+          enum: ['', steps, rejections]
+          description: 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步）；rejections = 上面的 rejections；空串 = 看不到（不是因为报告被退回，或旧记录没存）。页面据此决定原因那句话指不指向下面
         budgetSkip:
           description: status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null
           nullable: true

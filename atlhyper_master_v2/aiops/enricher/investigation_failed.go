@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
+	"AtlHyper/common/truncate"
 )
 
 // recordTimeout 记失败用自己的时限：分析超时结束时，分析的 context 已经过期
@@ -36,11 +38,13 @@ func failureRecorded(f aiops.InvestigationFailedDetail, err error) bool {
 	return !(f.Auto && errors.Is(err, ai.ErrRoleNotAssigned))
 }
 
-// recordFailure 没查完的那一次写进事件时间线（时刻是结束的时候）；写不进只留日志
+// recordFailure 没查完的那一次写进事件时间线（时刻是结束的时候）；写不进只留日志。
+// 报告都被退回的深度分析，被退回的各处随这一条存下（rejectedPoints）
 func (e *Enricher) recordFailure(incidentID string, f aiops.InvestigationFailedDetail, err error) {
 	if !failureRecorded(f, err) {
 		return
 	}
+	f.Rejections = e.rejectedPoints(incidentID, f, err)
 	ctx, cancel := context.WithTimeout(context.Background(), recordTimeout)
 	defer cancel()
 	detail, mErr := json.Marshal(f)
@@ -89,4 +93,49 @@ func (e *Enricher) failuresOf(ctx context.Context, incidentID string) ([]aiops.I
 		out = append(out, f)
 	}
 	return out, nil
+}
+
+// 随没查完的那一条存下的被退回各处：最多几处（超出时留最后的那些）、每处的原因最多几个字
+const (
+	maxStoredRejections = 40
+	maxRejectionDetail  = 300
+)
+
+// rejectedPoints 报告都被退回而没查完时，每一次交报告被退回的各处（第几轮、位置、栏、类别、原因）：
+// 取这一次深度分析在内存里的各步（失败时先落库再标结束，这时各步还在）；各步里没有时退回到错误里最后一次的各处（轮次记 0）。
+// 别的失败为空数组。工具返回的摘要不存
+func (e *Enricher) rejectedPoints(incidentID string, f aiops.InvestigationFailedDetail, err error) []aiops.InvestigationRejectedPoint {
+	out := []aiops.InvestigationRejectedPoint{}
+	var rejected *ai.ReportRejectedError
+	if f.Role != aiops.InvestigationRoleAnalysis || !errors.As(err, &rejected) {
+		return out
+	}
+	if job, ok := e.jobs.get(incidentID); ok && job.StartedAt.Equal(f.StartedAt) {
+		for _, step := range job.Steps {
+			for _, call := range step.ToolCalls {
+				if call.Tool == ReportName {
+					out = appendPoints(out, step.Round, call.Issues)
+				}
+			}
+		}
+	}
+	if len(out) == 0 {
+		out = appendPoints(out, 0, rejected.Issues)
+	}
+	if len(out) > maxStoredRejections {
+		out = out[len(out)-maxStoredRejections:]
+	}
+	return out
+}
+
+func appendPoints(out []aiops.InvestigationRejectedPoint, round int, issues []toolkit.ParamIssue) []aiops.InvestigationRejectedPoint {
+	for _, is := range issues {
+		section := is.Section
+		if section == "" {
+			section = SectionStructure
+		}
+		out = append(out, aiops.InvestigationRejectedPoint{Round: round, Field: is.Field, Section: section, Category: is.Category,
+			Detail: truncate.Runes(is.Detail, maxRejectionDetail, "…")})
+	}
+	return out
 }

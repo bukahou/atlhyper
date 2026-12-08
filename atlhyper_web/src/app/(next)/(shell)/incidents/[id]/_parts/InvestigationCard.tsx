@@ -3,7 +3,8 @@
 /**
  * AtlHyper 的调查：根因与把握、证实了 / 排除了 / 还不确定三栏（每条带依据）、下一步的改动、调查过程。
  * 没查过时可以开始调查（自动调查因额度用完没调用时写明是哪一项）；正在查时显示进行中与已完成的步骤（查询 3 秒一刷）。失败时按原因说明（交的报告被退回时写退回了几次、
- * 哪几栏不合格），并展开这一次的各步（交上去的改动与退回的各处）。查完或失败时可以补充说明后重新调查，
+ * 哪几栏不合格），并展开这一次的各步（交上去的改动与退回的各处）；各步已不在（主控重启后）时列出随失败存下的被退回各处，
+ * 原因那句话指不指向下面由后端给的 rejectedAt 定。查完或失败时可以补充说明后重新调查，
  * 卡上写明这一次是谁、带了什么说明发起的，以前的几次收在「以前的调查」里。有结论之后再查没查完：结论仍是上一份，
  * 上面一行写明最近一次没查完的原因与那一次的补充说明（重新调查的输入框带着它）。要 ai.analyze，没有时原地上锁。
  */
@@ -34,6 +35,7 @@ import { QueryBlock } from "@/ui/states/QueryBlock";
 import { AskButton } from "@/ui/ask/AskButton";
 import { InvestigationHistory } from "./InvestigationHistory";
 import { InvestigationSteps } from "./InvestigationSteps";
+import { RejectedPoints } from "./RejectedPoints";
 import { ReinvestigateButton } from "./ReinvestigateButton";
 
 /** 这一次是谁、带了什么说明发起的；自动发起的不写 */
@@ -71,6 +73,7 @@ function Findings({ x, id }: { x: IncidentInvestigation; id: string }) {
         <div className="inv-lastfail" role="status">
           <p className="mut2">{last.head}</p>
           {last.note && <p className="xs mut2">{last.note}</p>}
+          <RejectedPoints points={x.lastFailure?.rejections ?? []} />
         </div>
       )}
       <div className="inv-root">
@@ -191,6 +194,7 @@ export function InvestigationCard({ id, subject, coGroup }: { id: string; subjec
                     </div>
                     {x.status === "failed" && <Requester x={x} />}
                     {x.status === "failed" && <InvestigationSteps steps={x.steps} open />}
+                    {x.status === "failed" && <RejectedPoints points={x.rejections} open />}
                     <InvestigationHistory history={x.history} />
                   </div>
                 );

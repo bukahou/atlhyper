@@ -5,6 +5,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
+	"AtlHyper/atlhyper_master_v2/model"
 )
 
 // 裁剪规则只在这里定（自定告警条件的名字与阈值见 CanSeeConditionSpecifics）：
@@ -27,6 +28,11 @@ func CanReadTraceContent(r *http.Request) bool { return callerCan(r, middleware.
 // CanSeeConditionSpecifics 这次请求的人能不能看自定告警条件的名字与阈值（aiops.ConditionSpecificsPermission，与通知设置同档）
 func CanSeeConditionSpecifics(r *http.Request) bool {
 	return callerCan(r, middleware.Permission(aiops.ConditionSpecificsPermission))
+}
+
+// CanReadInvestigation 这次请求的人能不能读调查结论（model.InvestigationPermission）：事件时间线里被退回各处的原因按它裁
+func CanReadInvestigation(r *http.Request) bool {
+	return callerCan(r, middleware.Permission(model.InvestigationPermission))
 }
 
 // CanSeeAIReasoning 这次请求的人能不能看方案里 AI 写的标题与理由

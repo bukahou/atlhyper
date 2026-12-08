@@ -228,6 +228,9 @@ func incidentDetailForModel(ctx context.Context, d Deps, detail *aiops.IncidentD
 	if !operatorsAllowed(ctx) {
 		detail = detail.WithoutOperators()
 	}
+	if !conclusionAllowed(ctx) {
+		detail = detail.WithoutInvestigationText() // 被退回各处的原因与调查结论同一个权限
+	}
 	out := incidentRow(&detail.Incident)
 	content := toolkit.FieldAllowed(ctx, toolkit.Access{Permission: toolkit.PermTracesRead, Sensitivity: toolkit.S1Content})
 	out["conditionTarget"] = d.Incidents.GetIncidentConditionTarget(ctx, &detail.Incident).ForReader(content)

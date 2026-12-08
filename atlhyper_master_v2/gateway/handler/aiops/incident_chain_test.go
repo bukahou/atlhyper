@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/api/contract"
 	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -125,6 +126,8 @@ func TestLaneEvidence_Responses(t *testing.T) {
 	}
 }
 
+var rejectedPoints = []aiops.InvestigationRejectedPoint{{Round: 2, Field: "proposals[0].change.image", Section: "change", Category: "invalid_value", Detail: "写成 shop/web:latest"}}
+
 func TestInvestigation_Responses(t *testing.T) {
 	full := &model.IncidentInvestigation{Status: model.InvestigationDone, ReportID: 7, StartedAt: "2026-11-30T05:21:00Z", Trigger: "auto", DurationMs: 41000, Structured: true,
 		Findings: model.InvestigationFindings{Summary: "s", RootCause: model.InvestigationRoot{Statement: "内存不够", EntityKey: "data/pod/db-0"},
@@ -149,7 +152,9 @@ func TestInvestigation_Responses(t *testing.T) {
 		RejectedParts: []string{},
 		// 之后又查了一次没查完：结论仍是这一份
 		LastFailure: &model.InvestigationFailure{ErrorCode: "ai_budget_exhausted", StartedAt: "2026-11-30T06:00:00Z", RequestedBy: "bob", Note: "看一下 DNS",
-			RejectedParts: []string{"change"}, ReportRejections: 1}}
+			RejectedParts: []string{"change"}, ReportRejections: 1, Rejections: rejectedPoints},
+		// 形状核对用：done 时实际为空数组，各处只在 failed 且各步不在时给
+		Rejections: rejectedPoints, RejectedAt: model.RejectedAtList}
 	// 交的报告都被退回：失败也带各步（交上去的改动与退回的各处）、退回次数与不合格的栏
 	rejected := &model.IncidentInvestigation{Status: model.InvestigationFailed, ErrorCode: "ai_report_rejected", StartedAt: "2026-12-04T13:21:00Z",
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
@@ -157,11 +162,12 @@ func TestInvestigation_Responses(t *testing.T) {
 		Steps: []model.InvestigationStep{{Round: 7, Tool: "submit_report", Summary: "执行失败",
 			Changes:    []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources","limits":{"memory":"64MiB"}}`}},
 			Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.limits.memory", Category: "invalid_value", Detail: "写成 \"64MiB\"……"}}}},
-		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}}
+		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}, Rejections: []aiops.InvestigationRejectedPoint{}, RejectedAt: model.RejectedAtSteps}
 	// 还没查过：自动调查因额度用完没调用，带上哪一项
 	skipped := &model.IncidentInvestigation{Status: model.InvestigationNone,
 		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
 		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
+		Rejections: []aiops.InvestigationRejectedPoint{},
 		BudgetSkip: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
 	for name, c := range map[string]struct {
 		stub *chainStub

@@ -4697,6 +4697,24 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            /** @description 报告都被退回而没查完时，每一次交报告被退回的各处（按先后，最多 40 处）；其余为空数组。detail 按读调查结论的权限（ai.analyze）给 */
+            rejections: components["schemas"]["InvestigationRejectedPoint"][];
+        };
+        /** @description 交的报告被退回的一处 */
+        InvestigationRejectedPoint: {
+            /** @description 第几轮交的（从 1 数；旧的做法只存了最后一次时为 0） */
+            round: number;
+            /** @description 在交上去的参数里的位置，如 proposals[0].change.image；结构校验没过时为空串 */
+            field: string;
+            /**
+             * @description 属于哪一栏（structure = 结构不合、分不出栏）
+             * @enum {string}
+             */
+            section: "summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure";
+            /** @enum {string} */
+            category: "schema" | "too_long" | "empty" | "too_many" | "out_of_range" | "invalid_value";
+            /** @description 为什么不行（程序写的话，会带上模型交的值、集群里的对象名）；看的人没有 ai.analyze 时为空串 */
+            detail: string;
         };
         FollowedByDetail: {
             /** @description 另开的那一起 */
@@ -5567,7 +5585,16 @@ export interface components {
                 reportRejections: number;
                 /** @description 最后一次被退回时不合格的栏；其余为空数组 */
                 rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+                /** @description 报告都被退回时，每一次交报告被退回的各处；其余为空数组 */
+                rejections: components["schemas"]["InvestigationRejectedPoint"][];
             } | null;
+            /** @description status = failed、报告都被退回、这一次的各步已不在（主控重启后）时：随没查完那一条存下的被退回各处；其余为空数组（各步还在时看各步里的 rejections） */
+            rejections: components["schemas"]["InvestigationRejectedPoint"][];
+            /**
+             * @description 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步）；rejections = 上面的 rejections；空串 = 看不到（不是因为报告被退回，或旧记录没存）。页面据此决定原因那句话指不指向下面
+             * @enum {string}
+             */
+            rejectedAt: "" | "steps" | "rejections";
             /** @description status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null */
             budgetSkip: components["schemas"]["AIBudgetExhaustion"] | null;
         };
