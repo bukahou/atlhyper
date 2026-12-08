@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import { coGroupLines, groupedSkipText, listFoldText } from "./cogroup";
+import { coGroupLines, coGroupTitle, groupedSkipText, listFoldText } from "./cogroup";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 
 const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
@@ -37,5 +37,28 @@ describe("listFoldText", () => {
     expect(listFoldText(group(true), incidentsZh.coGroup)).toBe("另有 15 起同时发生");
     expect(listFoldText(group(false), incidentsZh.coGroup)).toBe("");
     expect(listFoldText(null, incidentsZh.coGroup)).toBe("");
+  });
+});
+
+// 同一组副本先后出同样的事（风险状态机开的）：页面、列表、时间线按这一种写，不写成「同一时刻同一条检测」
+describe("副本组", () => {
+  const replicas = (representative: boolean): IncidentCoGroup => ({
+    id: "inc-1", representative, kind: "replicas", size: 3, windowSeconds: 1800,
+    members: [member("inc-1", "cache-0"), member("inc-2", "cache-1"), member("inc-3", "cache-2")],
+  });
+  it("代表、组员、右上角、列表折叠（中日文）", () => {
+    const rep = coGroupLines(replicas(true), incidentsZh.coGroup, span);
+    expect(rep.head).toBe("这一组的调查在这里：同一组副本先后有 3 起出了同样的问题，只自动调查、自动起草复盘这一起");
+    expect(rep.aside).toBe("同一个命名空间、同一种问题、同一个容器名，30 分钟之内先后开立的归成一组");
+    expect(rep.head).not.toContain("同一时刻");
+    const m = coGroupLines(replicas(false), incidentsZh.coGroup, span);
+    expect(m.head).toBe("这一起与同一组副本的另外 2 起先后出了同样的问题，调查与复盘见代表那一起：");
+    expect(listFoldText(replicas(true), incidentsZh.coGroup)).toBe("另有 2 起先后出了同样的问题");
+    expect(coGroupLines(replicas(true), incidentsJa.coGroup, span).head).toContain("3 件");
+    expect(coGroupTitle(replicas(true), incidentsZh.coGroup)).toBe("同一组副本先后出同样的事");
+    expect(coGroupTitle(group(true), incidentsZh.coGroup)).toBe("同一时刻一起出问题");
+  });
+  it("时间线 grouped：按组的种类写", () => {
+    expect(groupedSkipText({ groupSize: 3, groupIncidentId: "inc-1", groupKind: "replicas" }, zhIncidentDetail)).toBe("这一起与同一组副本的另外 2 起先后出了同样的问题，归成一组，只自动调查代表那一起");
   });
 });

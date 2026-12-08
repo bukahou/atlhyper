@@ -39,6 +39,7 @@ func filledIncident() aiops.Incident {
 		inc.Impacted[i].Severity = "medium"
 	}
 	if inc.CoGroup != nil {
+		inc.CoGroup.Kind = "replicas"
 		for i := range inc.CoGroup.Members {
 			inc.CoGroup.Members[i].Severity = "high"
 		}
@@ -76,7 +77,7 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 			p.Change = "set_resources"
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
-			sk.Reason, sk.Scope = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject
+			sk.Reason, sk.Scope, sk.GroupKind = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject, "replicas"
 			if sk.Budget != nil {
 				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
 			}

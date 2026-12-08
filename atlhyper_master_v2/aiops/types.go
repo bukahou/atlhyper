@@ -581,7 +581,9 @@ type IncidentCoGroup struct {
 	Representative bool `json:"representative"`
 	// Size 组里一共几起（含代表）
 	Size int `json:"size"`
-	// WindowSeconds 开立时间相隔多久之内算同时（= model.CoGroupWindowSeconds）
+	// Kind 哪一种组（model.CoGroupKind*）：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事
+	Kind string `json:"kind"`
+	// WindowSeconds 开立时间相隔多久之内算一组（simultaneous = model.CoGroupWindowSeconds，replicas = model.ReplicaGroupWindowSeconds）
 	WindowSeconds int `json:"windowSeconds"`
 	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
 	Members []IncidentLinkRef `json:"members"`
@@ -757,6 +759,8 @@ type InvestigationSkip struct {
 	// GroupIncidentID / GroupSize reason = grouped：调查在哪一起（组的代表）、组里一共几起
 	GroupIncidentID string `json:"groupIncidentId,omitempty"`
 	GroupSize       int    `json:"groupSize,omitempty"`
+	// GroupKind reason = grouped：哪一种组（model.CoGroupKind*）；旧记录没有，按同一时刻那一种写
+	GroupKind string `json:"groupKind,omitempty"`
 	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
 	Budget *budget.Exhaustion `json:"budget,omitempty"`
 }

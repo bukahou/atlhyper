@@ -4,24 +4,26 @@ import "AtlHyper/atlhyper_master_v2/aiops"
 
 // 送达记录的标题代码：界面按代码与参数写成各自语言的句子（Title 原文只用于发出去的消息）
 const (
-	TitleIncidentRisk     = "incident_risk"     // {type} {target}（说不出是什么问题时）
+	TitleIncidentRisk = "incident_risk" // {type} {target}（说不出是什么问题时）
 	// TitleIncidentProblem {type} {target} {signal} {cause}：signal 是主证据的信号类型，cause 是原因码（可为空）
 	TitleIncidentProblem = "incident_problem"
 	// TitleIncidentCondition {type} {target} {condition}：告警条件开立 / 推进的事件，condition 是条件名
 	TitleIncidentCondition = "incident_condition"
-	TitleAgentOffline     = "agent_offline"     // {cluster}
-	TitleProbeUnreachable = "probe_unreachable" // {host}
-	TitleCertExpiring     = "cert_expiring"     // {host}
-	TitleK8sEvent         = "k8s_event"         // {kind} {resource} {reason}
+	TitleAgentOffline      = "agent_offline"     // {cluster}
+	TitleProbeUnreachable  = "probe_unreachable" // {host}
+	TitleCertExpiring      = "cert_expiring"     // {host}
+	TitleK8sEvent          = "k8s_event"         // {kind} {resource} {reason}
 	// 同一时刻一起出问题的一组合成的那一条：{count} 几起，{targets} 前几个对象（逗号分隔，多于几个时末尾是 …）；条件的另带 {condition}
 	TitleCoGroupProbeUnreachable = "cogroup_probe_unreachable"
 	TitleCoGroupCertExpiring     = "cogroup_cert_expiring"
 	TitleCoGroupCondition        = "cogroup_condition"
+	// TitleCoGroupReplicas 同一组副本先后出同样的事合成的那一条：{count} {targets}，{signal} {cause} 同 incident_problem
+	TitleCoGroupReplicas = "cogroup_replicas"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
 var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
-	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition}
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -65,6 +67,9 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 		return TitleCoGroupProbeUnreachable, params
 	case ProbeCheckCertExpiring:
 		return TitleCoGroupCertExpiring, params
+	case CoGroupCheckReplicas:
+		params["signal"], params["cause"] = a.Details[DetailProblemSignal], a.Details[DetailProblemReason]
+		return TitleCoGroupReplicas, params
 	}
 	params["condition"] = a.Details[DetailConditionName]
 	return TitleCoGroupCondition, params

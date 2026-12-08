@@ -5,13 +5,14 @@
 package pipeline
 
 import (
-	"fmt"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/notifier/alert"
 )
 
@@ -131,6 +132,7 @@ type coGroupView struct {
 	fingerprint string
 	subjects    map[string]string // 组员告警指纹 → 主体（没有告警的组员也在）
 	firing      []*alertState
+	replicas    bool // 同一组副本先后出同样的事（风险状态机开的）
 }
 
 // syncCoGroups 每一轮按组员告警的状态维护组的那一条：有组员在持续 → 持续（组员变多或严重度升高时更新，升高照发升级）；
@@ -144,12 +146,15 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 		return groups[fp]
 	}
 	for member, u := range p.coMembers {
-		view(u.group).subjects[member] = u.subject
+		g := view(u.group)
+		g.subjects[member] = u.subject
+		g.replicas = g.replicas || cogroup.IsReplicaRule(u.rule)
 	}
 	for _, fp := range p.sortedFingerprints() {
 		state := p.alerts[fp]
-		if state.alert.Details[alert.DetailCoGroupCheck] != "" {
-			view(fp) // 组的那一条（重启后组员变化还没到、组员又都已结束时，靠它收尾）
+		if check := state.alert.Details[alert.DetailCoGroupCheck]; check != "" {
+			g := view(fp) // 组的那一条（重启后组员变化还没到、组员又都已结束时，靠它收尾）
+			g.replicas = g.replicas || check == alert.CoGroupCheckReplicas
 		}
 		group := state.alert.Details[alert.DetailCoGroup]
 		if group == "" {
@@ -203,14 +208,20 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	}
 	targets := p.coGroupTargets(g)
 	count := len(g.subjects)
+	if g.replicas && count >= model.ReplicaGroupHighAtIncidents {
+		severity = alert.MaxSeverity(severity, alert.SeverityHigh) // 一台接一台出同样的事，已经不是单个副本的问题
+	}
 	listed := strings.Join(targets[:min(len(targets), coGroupTargetLimit)], ", ")
 	if len(targets) > coGroupTargetLimit {
 		listed += " …"
 	}
-	check, title := coGroupCheckTitle(lead.alert, count)
+	check, title := coGroupCheckTitle(lead.alert, count, g.replicas)
 	details := map[string]string{
 		alert.DetailIncidentID: representative, alert.DetailCoGroupCheck: check,
 		alert.DetailCoGroupSize: strconv.Itoa(count), alert.DetailCoGroupTargets: listed,
+	}
+	if g.replicas {
+		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = lead.alert.Details[alert.DetailProblemSignal], lead.alert.Details[alert.DetailProblemReason]
 	}
 	if name := lead.alert.Details[alert.DetailConditionName]; name != "" {
 		details[alert.DetailConditionName] = name
@@ -224,7 +235,7 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	return alert.Alert{
 		Fingerprint: g.fingerprint, Source: alert.SourceIncident, ClusterID: lead.alert.ClusterID, Severity: severity,
 		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: title, StartsAt: startsAt, Labels: labels, Details: details,
-		Summary: fmt.Sprintf("同一时刻：%s（共 %d 个）；只自动调查代表那一起", listed, count),
+		Summary: coGroupSummary(listed, count, g.replicas),
 	}
 }
 
@@ -243,17 +254,6 @@ func (p *AlertPipeline) coGroupTargets(g *coGroupView) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// coGroupCheckTitle 组那一条是哪一项检测、标题（发出去的消息用；送达记录按代码与参数写成各自语言）
-func coGroupCheckTitle(member alert.Alert, count int) (string, string) {
-	switch member.Details[alert.DetailProbeCheck] {
-	case alert.ProbeCheckUnreachable:
-		return alert.ProbeCheckUnreachable, fmt.Sprintf("%d 个入口同时从外面打不开", count)
-	case alert.ProbeCheckCertExpiring:
-		return alert.ProbeCheckCertExpiring, fmt.Sprintf("%d 个域名的证书同时快到期", count)
-	}
-	return alert.CoGroupCheckCondition, fmt.Sprintf("%d 个对象同时触发告警条件「%s」", count, member.Details[alert.DetailConditionName])
 }
 
 // withDetail 改一项详情（复制一份，不改传入的）

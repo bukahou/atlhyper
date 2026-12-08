@@ -15,8 +15,9 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 	if len(rows) == 0 {
 		return nil
 	}
+	kind, window := CoGroupKindOf(rows)
 	g := &aiops.IncidentCoGroup{ID: groupID, Representative: incidentID == groupID, Size: len(rows),
-		WindowSeconds: model.CoGroupWindowSeconds, Members: []aiops.IncidentLinkRef{}}
+		Kind: kind, WindowSeconds: window, Members: []aiops.IncidentLinkRef{}}
 	if withMembers {
 		for _, row := range rows {
 			g.Members = append(g.Members, refOf(toAIOpsIncident(row)))
@@ -58,4 +59,14 @@ func refOf(view aiops.Incident) aiops.IncidentLinkRef {
 		SubjectNamespace: view.SubjectNamespace, SubjectName: view.SubjectName,
 		State: view.State, Severity: view.Severity,
 	}
+}
+
+// CoGroupKindOf 一组是哪一种、窗口多长：检测（自带检测 / 告警条件）开的是同一时刻一起触发；风险状态机开的是同一组副本先后出同样的事
+func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
+	for _, row := range rows {
+		if row.Source != database.IncidentSourceDetector && row.Source != database.IncidentSourceCondition {
+			return model.CoGroupKindReplicas, model.ReplicaGroupWindowSeconds
+		}
+	}
+	return model.CoGroupKindSimultaneous, model.CoGroupWindowSeconds
 }

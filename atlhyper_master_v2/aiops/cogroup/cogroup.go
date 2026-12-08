@@ -10,6 +10,7 @@ package cogroup
 
 import (
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,10 +19,54 @@ import (
 )
 
 const (
-	window = time.Duration(model.CoGroupWindowSeconds) * time.Second
 	// settle 只有它自己时自动调查先等多久：同一轮判断里一起开立的事件是一条一条发出来的，等它们都到了再定
 	settle = 5 * time.Second
+	// replicaPrefix 副本组的规则前缀（ReplicaRule）
+	replicaPrefix = "replica:"
 )
+
+// limits 一种规则的窗口与起数
+type limits struct {
+	window     time.Duration
+	min        int
+	waitWindow bool // 代表的自动调查等到窗口结束（同一时刻一起开立的那种）；副本组只等 settle，后来的组员加入后另行重查
+}
+
+var (
+	simultaneousLimits = limits{window: time.Duration(model.CoGroupWindowSeconds) * time.Second, min: model.CoGroupMinIncidents, waitWindow: true}
+	replicaLimits      = limits{window: time.Duration(model.ReplicaGroupWindowSeconds) * time.Second, min: model.ReplicaGroupMinIncidents}
+)
+
+func limitsOf(rule string) limits {
+	if IsReplicaRule(rule) {
+		return replicaLimits
+	}
+	return simultaneousLimits
+}
+
+// ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、信号、原因、容器名；
+// 认不出信号或容器名时为空串（不归组）
+func ReplicaRule(namespace, signal, reason, container string) string {
+	if signal == "" || container == "" {
+		return ""
+	}
+	return replicaPrefix + namespace + "/" + signal + "/" + reason + "/" + container
+}
+
+// RestoredReplicaRule 重启后从库里放回的副本组组员的规则：组的关系在库里，但命名空间 / 信号 / 原因 / 容器名没存，
+// 只认得出是副本组（通知照副本组写）；重启前开立、还没归组的不会再和之后开立的归成一组
+const RestoredReplicaRule = replicaPrefix
+
+// IsReplicaRule 是不是副本组的规则
+func IsReplicaRule(rule string) bool { return strings.HasPrefix(rule, replicaPrefix) }
+
+// KindOf 规则对应的组的种类（model.CoGroupKind*）
+func KindOf(rule string) string {
+	if IsReplicaRule(rule) {
+		return model.CoGroupKindReplicas
+	}
+	return model.CoGroupKindSimultaneous
+}
 
 // RuleOf 一起事件是哪条检测开的：自带检测 detector:<项>，告警条件 condition:<编号>；系统自己发现的为空串（不归组）
 func RuleOf(source, conditionID, detectorKey string) string {
@@ -64,11 +109,25 @@ type Tracker struct {
 	recent  map[string][]*Opened // 集群 + 检测 → 窗口内开立的（按开立先后）
 	groupOf map[string]string    // 事件号 → 组（没关闭的）
 	repAt   map[string]time.Time // 组 → 代表开立的时刻
+	ruleOf  map[string]string    // 组 → 规则（窗口与代表等多久按它）
+	// exclude 组成或加入时不算进来的事件（已挂到因果源头下的）；nil = 都算
+	exclude func(clusterID, incidentID string) bool
+}
+
+// SetExclude 组成或加入时不算进来的事件（如已挂到因果源头下的）；在开始记之前设置
+func (t *Tracker) SetExclude(fn func(clusterID, incidentID string) bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.exclude = fn
+}
+
+func (t *Tracker) excluded(o *Opened) bool {
+	return t.exclude != nil && t.exclude(o.ClusterID, o.IncidentID)
 }
 
 // NewTracker 创建一个空的 Tracker
 func NewTracker() *Tracker {
-	return &Tracker{recent: map[string][]*Opened{}, groupOf: map[string]string{}, repAt: map[string]time.Time{}}
+	return &Tracker{recent: map[string][]*Opened{}, groupOf: map[string]string{}, repAt: map[string]time.Time{}, ruleOf: map[string]string{}}
 }
 
 func bucketOf(o Opened) string { return o.ClusterID + "\x00" + o.Rule }
@@ -81,15 +140,19 @@ func (t *Tracker) Observe(o Opened) *Change {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	key := bucketOf(o)
-	t.prune(key, o.OpenedAt)
+	lim := limitsOf(o.Rule)
+	t.prune(key, o.OpenedAt, lim.window)
 	entry := o
 	entry.GroupID = ""
 	list := append(t.recent[key], &entry)
 	t.recent[key] = list
+	if t.excluded(&entry) {
+		return nil
+	}
 
 	// 窗口内已有一组：加入（代表开立后窗口之内）
 	for _, other := range list {
-		if other.GroupID != "" && entry.OpenedAt.Sub(t.repAt[other.GroupID]) <= window {
+		if other.GroupID != "" && entry.OpenedAt.Sub(t.repAt[other.GroupID]) <= lim.window {
 			t.assign(&entry, other.GroupID)
 			return &Change{GroupID: other.GroupID, Assigned: []string{entry.IncidentID}, Subjects: []string{entry.Subject}}
 		}
@@ -97,16 +160,17 @@ func (t *Tracker) Observe(o Opened) *Change {
 	// 还不在任何组里的、与它相隔不超过窗口的（都不晚于它，彼此相隔也不超过窗口）凑够数：组成一组
 	var members []*Opened
 	for _, other := range list {
-		if other.GroupID == "" && !other.OpenedAt.After(entry.OpenedAt) && entry.OpenedAt.Sub(other.OpenedAt) <= window {
+		if other.GroupID == "" && !other.OpenedAt.After(entry.OpenedAt) && entry.OpenedAt.Sub(other.OpenedAt) <= lim.window && !t.excluded(other) {
 			members = append(members, other)
 		}
 	}
-	if len(members) < model.CoGroupMinIncidents {
+	if len(members) < lim.min {
 		return nil
 	}
 	sortOpened(members)
 	rep := members[0]
 	t.repAt[rep.IncidentID] = rep.OpenedAt
+	t.ruleOf[rep.IncidentID] = o.Rule
 	change := &Change{GroupID: rep.IncidentID}
 	for _, m := range members {
 		t.assign(m, rep.IncidentID)
@@ -122,7 +186,7 @@ func (t *Tracker) assign(o *Opened, groupID string) {
 }
 
 // prune 去掉开立早于 now − 窗口两倍的（再也影响不到新开立的事件：加入只看代表开立后窗口之内，组成只看窗口之内）
-func (t *Tracker) prune(key string, now time.Time) {
+func (t *Tracker) prune(key string, now time.Time, window time.Duration) {
 	list := t.recent[key]
 	kept := list[:0]
 	for _, o := range list {
@@ -172,6 +236,7 @@ func (t *Tracker) Restore(rows []Opened) {
 			t.groupOf[row.IncidentID] = row.GroupID
 			if row.GroupID == row.IncidentID {
 				t.repAt[row.GroupID] = row.OpenedAt
+				t.ruleOf[row.GroupID] = row.Rule
 			}
 		}
 		if row.Rule == "" {
@@ -198,7 +263,10 @@ func (t *Tracker) Hold(incidentID string) Hold {
 	defer t.mu.Unlock()
 	if g := t.groupOf[incidentID]; g != "" {
 		if g == incidentID {
-			return Hold{Until: t.repAt[g].Add(window), GroupID: g, Representative: true}
+			if lim := limitsOf(t.ruleOf[g]); lim.waitWindow {
+				return Hold{Until: t.repAt[g].Add(lim.window), GroupID: g, Representative: true}
+			}
+			return Hold{Until: t.repAt[g].Add(settle), GroupID: g, Representative: true}
 		}
 		return Hold{GroupID: g}
 	}
@@ -207,9 +275,10 @@ func (t *Tracker) Hold(incidentID string) Hold {
 			if o.IncidentID != incidentID {
 				continue
 			}
+			lim := limitsOf(o.Rule)
 			for _, other := range list {
-				if other != o && other.GroupID == "" && absDuration(other.OpenedAt.Sub(o.OpenedAt)) <= window {
-					return Hold{Until: o.OpenedAt.Add(window)}
+				if lim.waitWindow && other != o && other.GroupID == "" && absDuration(other.OpenedAt.Sub(o.OpenedAt)) <= lim.window {
+					return Hold{Until: o.OpenedAt.Add(lim.window)}
 				}
 			}
 			return Hold{Until: o.OpenedAt.Add(settle)}

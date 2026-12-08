@@ -59,6 +59,8 @@ export interface IncidentCoGroup {
   /** 组编号 = 代表那一起的事件号 */
   id: string;
   representative: boolean;
+  /** 哪一种组：simultaneous 同一时刻同一条检测一起触发；replicas 同一组副本先后出同样的事。旧版主控不给，按 simultaneous */
+  kind?: "simultaneous" | "replicas";
   /** 组里一共几起（含代表） */
   size: number;
   /** 开立时间相隔多久之内算同时 */

@@ -214,7 +214,7 @@ func (e *engine) evaluateSubjects(
 // 顺序不能反：订阅者（AI 后台分析、通知）拿到变化后会回头读这条事件。
 func (e *engine) OnTransition(ctx context.Context, transition aiops.IncidentTransition, risk *aiops.SubjectRisk) {
 	e.incidentStore.ApplyTransition(ctx, transition, risk)
-	e.trackCoGroup(ctx, transition) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
+	e.trackCoGroup(ctx, transition, risk) // 建事件那一行落库之后再记组，组员变化先于这次变化发给订阅者
 	if transition.Problem == nil {
 		transition.Problem = incident.ProblemOf(risk) // 通知标题写「什么问题」：与事件页的主证据同一个判断
 	}

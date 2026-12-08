@@ -6,7 +6,7 @@
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { coGroupLines } from "@/lib/incident/cogroup";
+import { coGroupLines, coGroupTitle } from "@/lib/incident/cogroup";
 import { Dot, Tag, UiLink } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { SEVERITY_TONE } from "@/ui/incidents/format";
@@ -19,7 +19,7 @@ export function IncidentCoGroupCard({ detail }: { detail: IncidentDetail }) {
   if (!g) return null;
   const lines = coGroupLines(g, c, t.ui.insight.span);
   return (
-    <Card title={c.title} aside={<span>{lines.aside}</span>} className="c12">
+    <Card title={coGroupTitle(g, c)} aside={<span>{lines.aside}</span>} className="c12">
       <div className="card-bd">
         <p className="sm">
           {lines.head}

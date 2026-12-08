@@ -396,6 +396,7 @@ export const uiJa: UiTranslations = {
       cogroup_probe_unreachable: "{count} 件の入口が同時に外部から開けない（{targets}）",
       cogroup_cert_expiring: "{count} 件のドメインの証明書が同時に期限間近（{targets}）",
       cogroup_condition: "{count} 件の対象が同時にアラート条件「{condition}」を超過（{targets}）",
+      cogroup_replicas: "{count} 件の Pod で同じ問題が相次いで発生：{problem}（{targets}）",
     } as Record<string, string>,
     titlePlanSuffix: " · プラン（{change} · {target}）",
     errorKinds: {

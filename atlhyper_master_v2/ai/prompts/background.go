@@ -36,7 +36,7 @@ type IncidentPromptContext struct {
 	DetectorTarget string
 	// EntryPath 入口事件：从外面到这个入口经过的组件（自动推的网关一段与集群设置里声明的）；其余事件为空
 	EntryPath string
-	// CoGroup 同一时刻同一条检测在几个对象上一起触发、归成一组时：组里各起的对象与检测目标、探测从哪里发出；不在组里为空
+	// CoGroup 归成一组时（同一时刻同一条检测一起触发的，或同一组副本先后出同样的事的）：组里各起的对象、时刻与该怎么看；不在组里为空
 	CoGroup string
 	// NodeResources 事件对象所在节点在这一轮起点前后的内存可用量与 CPU 走势（后端算好的起止、最低 / 最高、走势），
 	// 以及事件 Pod 自己的内存曲线；拿不到的写明拿不到。没有 Pod / 节点对象时为空
@@ -112,7 +112,7 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 		content += "## 开立这起事件的自带检测\n" + ctx.DetectorTarget + "\n\n"
 	}
 	if ctx.CoGroup != "" {
-		content += "## 同一时刻一起触发的一组\n" + ctx.CoGroup + "\n\n"
+		content += "## 归成一组的几起事件\n" + ctx.CoGroup + "\n\n"
 	}
 	if ctx.ConditionTarget != "" {
 		content += "## 告警条件盯的对象\n" + ctx.ConditionTarget + "\n\n"
