@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/api/contract"
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/gateway/middleware"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/atlhyper_master_v2/service"
@@ -157,12 +158,18 @@ func TestInvestigation_Responses(t *testing.T) {
 			Changes:    []model.InvestigationSubmittedChange{{Proposal: 0, Change: `{"kind":"set_resources","limits":{"memory":"64MiB"}}`}},
 			Rejections: []model.InvestigationRejection{{Field: "proposals[0].change.limits.memory", Category: "invalid_value", Detail: "写成 \"64MiB\"……"}}}},
 		ReportRejections: 6, RejectedParts: []string{"change", "confirmed", "structure"}}
+	// 还没查过：自动调查因额度用完没调用，带上哪一项
+	skipped := &model.IncidentInvestigation{Status: model.InvestigationNone,
+		Findings:  model.InvestigationFindings{Confirmed: []model.InvestigationPoint{}, RuledOut: []model.InvestigationPoint{}, Open: []model.InvestigationPoint{}},
+		Proposals: []model.InvestigationProposal{}, Steps: []model.InvestigationStep{}, History: []model.InvestigationHistoryItem{}, RejectedParts: []string{}, NoteMaxLength: 500,
+		BudgetSkip: &budget.Exhaustion{Role: "analysis", Period: budget.PeriodDaily, Limit: budget.LimitCalls, ResetsAt: time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)}}
 	for name, c := range map[string]struct {
 		stub *chainStub
 		code int
 	}{
 		"成功":    {&chainStub{inv: full}, http.StatusOK},
 		"报告被退回": {&chainStub{inv: rejected}, http.StatusOK},
+		"额度用完":  {&chainStub{inv: skipped}, http.StatusOK},
 		"读取失败":  {&chainStub{err: errors.New("db")}, http.StatusInternalServerError},
 	} {
 		mux := http.NewServeMux()
@@ -176,8 +183,9 @@ func TestInvestigation_Responses(t *testing.T) {
 		case "成功":
 			// 调查提不了抓剖析（交报告工具里没有这四项），改动里不会出现
 			contract.AssertResponse(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes(),
+				"budgetSkip.role", "budgetSkip.period", "budgetSkip.limit", "budgetSkip.resetsAt", // 只在 status = none 时有，见「额度用完」
 				"proposals[].change.service", "proposals[].change.pod", "proposals[].change.profileKind", "proposals[].change.seconds")
-		case "报告被退回":
+		case "报告被退回", "额度用完":
 			contract.AssertValid(t, http.MethodGet, "/api/v2/aiops/incidents/{id}/investigation", http.StatusOK, rec.Body.Bytes())
 		}
 	}

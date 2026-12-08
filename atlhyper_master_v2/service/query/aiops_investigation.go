@@ -20,7 +20,7 @@ import (
 // 步骤摘要的长度上限（详情留在报告里）
 const stepSummaryMax = 200
 
-// GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过。
+// GetIncidentInvestigation 事件最近一次调查：正在查 / 查完的结论（结构化或旧的文字）/ 失败 / 还没查过（自动调查因额度用完没调用时带上哪一项）。
 // 各步的结果摘要按看的人现在的权限（allow）与保留期裁剪；allow 为 nil 时一律裁（只读结论的调用方不用步骤）
 func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error) {
 	view := stepView{policy: q.toolView, allow: allow, now: time.Now(), target: q.stepTargets(ctx, incidentID)}
@@ -75,6 +75,15 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 		}
 	}
 	if latest == nil {
+		if q.aiopsAI != nil {
+			skip, err := q.aiopsAI.LatestBudgetSkip(ctx, incidentID)
+			if err != nil {
+				return nil, fmt.Errorf("读事件 %s 没有自动调查的原因: %w", incidentID, err)
+			}
+			if skip != nil {
+				out.BudgetSkip = skip.Budget
+			}
+		}
 		return withHistory(out, nil)
 	}
 	shown, err := investigationOf(latest, view)

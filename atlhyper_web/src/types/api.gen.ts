@@ -4669,7 +4669,7 @@ export interface components {
             detector?: components["schemas"]["IncidentDetector"];
             /** @description plan_*：哪个方案、改什么、改哪个对象、结果的说明代码（批准人在 actor） */
             plan?: components["schemas"]["AIOpsIncidentTimelinePlan"];
-            /** @description investigation_skipped：复发了、但没有重新自动调查的原因与上次自动调查的时刻 */
+            /** @description investigation_skipped：没有（重新）自动调查的原因（距上次太近、次数够了、归成一组、额度用完）与相关的时刻 */
             skip?: components["schemas"]["InvestigationSkip"];
             /** @description followed_by：恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭原因为已恢复） */
             followedBy?: components["schemas"]["FollowedByDetail"];
@@ -4738,10 +4738,10 @@ export interface components {
         };
         InvestigationSkip: {
             /**
-             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）
+             * @description interval = 距上次自动调查不到 afterSeconds；daily_cap = 24 小时内已自动调查 perDay 次；grouped = 与同一条检测同一时刻触发的另外几起归成一组，只自动调查代表那一起（groupIncidentId）；budget = 调用前额度已用完、没有调用（用完的是哪一项在 budget；同一起事件同一个用途只记一次）
              * @enum {string}
              */
-            reason: "interval" | "daily_cap" | "grouped";
+            reason: "interval" | "daily_cap" | "grouped" | "budget";
             /** @description 上次自动调查的时刻（UTC 的 RFC 3339） */
             lastAt: string;
             /** @description 24 小时内已自动调查几次 */
@@ -4759,6 +4759,8 @@ export interface components {
             groupIncidentId?: string;
             /** @description reason = grouped：组里一共几起（读不到时不给） */
             groupSize?: number;
+            /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
+            budget?: components["schemas"]["AIBudgetExhaustion"];
         };
         IncidentDetector: {
             /** @enum {string} */
@@ -5566,6 +5568,25 @@ export interface components {
                 /** @description 最后一次被退回时不合格的栏；其余为空数组 */
                 rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
             } | null;
+            /** @description status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null */
+            budgetSkip: components["schemas"]["AIBudgetExhaustion"] | null;
+        };
+        /** @description 额度用完了：哪个用途、哪个周期、哪一项、什么时候恢复 */
+        AIBudgetExhaustion: {
+            /** @description 用途（AI 角色：background = 事件摘要 / 后台分析，analysis = 深度分析，chat = 提问） */
+            role: string;
+            /**
+             * @description daily = 每天的额度（UTC 次日 0 点恢复）；monthly = 每月的额度（UTC 下月 1 日 0 点恢复）。日、月都用完时为 monthly
+             * @enum {string}
+             */
+            period: "daily" | "monthly";
+            /**
+             * @description 用完的是哪一项（同一周期几项都用完时按次数、输入 token、输出 token 的顺序取第一项）
+             * @enum {string}
+             */
+            limit: "calls" | "input_tokens" | "output_tokens";
+            /** Format: date-time */
+            resetsAt: string;
         };
         InvestigationHistoryItem: {
             /** Format: int64 */

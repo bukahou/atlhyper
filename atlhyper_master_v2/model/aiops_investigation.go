@@ -3,14 +3,17 @@
 // 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
 package model
 
-import "AtlHyper/model_v3/command"
+import (
+	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/model_v3/command"
+)
 
 // 调查的状态
 const (
 	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
 	InvestigationDone    = "done"
 	InvestigationFailed  = "failed" // 带 errorCode
-	InvestigationNone    = "none"   // 还没查过（AI 没开或事件没到触发严重度）
+	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
 )
 
 // InvestigationFindings 结构化结论
@@ -75,6 +78,9 @@ type IncidentInvestigation struct {
 	RejectedParts []string `json:"rejectedParts"`
 	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
 	LastFailure *InvestigationFailure `json:"lastFailure"`
+	// BudgetSkip status = none 时：自动调查因额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
+	// 什么时候恢复）；其余为 null
+	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
 }
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）

@@ -5,6 +5,7 @@ package aiops
 import (
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 )
 
@@ -708,7 +709,7 @@ const (
 	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
 	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
 	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
-	// TimelineInvestigationSkipped 复发了、但没有重新自动调查（距上次自动调查太近，或 24 小时内次数够了）；
+	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"
 	// TimelineFollowedBy 恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭，原因为已恢复）；
@@ -738,6 +739,9 @@ const (
 	InvestigationSkipDailyCap = "daily_cap" // 24 小时内已自动调查 PerDay 次
 	// InvestigationSkipGrouped 这一起与同一条检测同一时刻触发的另外几起归成了一组，只自动调查代表那一起（GroupIncidentID）
 	InvestigationSkipGrouped = "grouped"
+	// InvestigationSkipBudget 调用前额度已用完（后台分析的，或后台分析做完后深度分析的），没有调用；用完的是哪一项在 Budget。
+	// 同一起事件、同一个用途只记一次
+	InvestigationSkipBudget = "budget"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）
@@ -753,6 +757,8 @@ type InvestigationSkip struct {
 	// GroupIncidentID / GroupSize reason = grouped：调查在哪一起（组的代表）、组里一共几起
 	GroupIncidentID string `json:"groupIncidentId,omitempty"`
 	GroupSize       int    `json:"groupSize,omitempty"`
+	// Budget reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复
+	Budget *budget.Exhaustion `json:"budget,omitempty"`
 }
 
 // InvestigationScopeSubject 每天上限按同一个对象、同一条检测算（跨事件）

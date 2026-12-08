@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -60,6 +61,10 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 	case aiops.TimelineItemInvestigationSkipped:
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
 			return fmt.Sprintf("这一起与另外 %d 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起（%s）", max(it.Skip.GroupSize-1, 0), it.Skip.GroupIncidentID)
+		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
+			b := it.Skip.Budget
+			return fmt.Sprintf("额度用完了，没有自动调查（%s%s的%s上限）", budgetWords[b.Role], budgetWords[b.Period], budgetWords[b.Limit])
 		}
 		if it.Skip != nil && it.Skip.Scope == aiops.InvestigationScopeSubject {
 			return fmt.Sprintf("新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 %d 次（跨事件算）", it.Skip.Runs)
@@ -146,6 +151,13 @@ func failedTimelineText(f *aiops.InvestigationFailure, actor, note string) strin
 		text += "（补充说明：" + note + "）"
 	}
 	return text
+}
+
+// budgetWords 额度用完那一条给模型的叫法：用途、周期、哪一项（不给代码）
+var budgetWords = map[string]string{
+	ai.RoleBackground: "后台分析", ai.RoleAnalysis: "深度分析",
+	budget.PeriodDaily: "每天", budget.PeriodMonthly: "每月",
+	budget.LimitCalls: "调用次数", budget.LimitInputTokens: "输入 token", budget.LimitOutputTokens: "输出 token",
 }
 
 // who 操作人；记录里没有名字时写「有人」
