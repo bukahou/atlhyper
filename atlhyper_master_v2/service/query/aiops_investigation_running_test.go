@@ -27,6 +27,9 @@ func (a runningAnalyzer) AnalysisStatus(string) (enricher.AnalysisJob, bool) {
 func (a runningAnalyzer) LatestAnalysisFailure(context.Context, string) (*aiops.InvestigationFailedDetail, error) {
 	return a.failed, nil
 }
+func (runningAnalyzer) LatestBudgetSkip(context.Context, string) (*aiops.InvestigationSkip, error) {
+	return nil, nil
+}
 
 // 进行中也给已完成的步骤（每步一个工具，对象从参数里取）
 func TestGetIncidentInvestigation_RunningReturnsFinishedSteps(t *testing.T) {

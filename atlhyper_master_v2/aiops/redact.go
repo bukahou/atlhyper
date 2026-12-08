@@ -51,6 +51,37 @@ func (d *IncidentDetail) WithoutOperators() *IncidentDetail {
 	return &cp
 }
 
+// WithoutInvestigationText 详情去掉调查过程里程序转述的模型内容的副本（没有读调查结论的权限时，网关与 AI 工具按
+// model.InvestigationPermission 调）：调查没有完成那一条里被退回各处的原因清空（位置、栏、类别照留），原文与展示都裁。不改原对象
+func (d *IncidentDetail) WithoutInvestigationText() *IncidentDetail {
+	cp := *d
+	if d.Timeline != nil {
+		cp.Timeline = make([]*IncidentTimeline, len(d.Timeline))
+		for i, t := range d.Timeline {
+			if t == nil {
+				continue
+			}
+			tc := *t
+			if t.EventType == TimelineInvestigationFailed {
+				tc.Detail = investigationFailedWithoutText(t.Detail)
+			}
+			cp.Timeline[i] = &tc
+		}
+	}
+	if d.TimelineView != nil {
+		cp.TimelineView = make([]IncidentTimelineItem, len(d.TimelineView))
+		for i, it := range d.TimelineView {
+			if it.Failure != nil {
+				f := *it.Failure
+				f.Rejections = WithoutRejectionText(f.Rejections)
+				it.Failure = &f
+			}
+			cp.TimelineView[i] = it
+		}
+	}
+	return &cp
+}
+
 // ForViewer 按看的人填处理人的 Mine 的副本（处理人复制一份；不改原对象）
 func (inc *Incident) ForViewer(userID int64) *Incident {
 	cp := *inc

@@ -77,9 +77,13 @@ func TestIncidentEndpoints_MatchSpec(t *testing.T) {
 		}
 		if sk := detail.TimelineView[i].Skip; sk != nil {
 			sk.Reason, sk.Scope = aiops.InvestigationSkipDailyCap, aiops.InvestigationScopeSubject
+			if sk.Budget != nil {
+				sk.Budget.Period, sk.Budget.Limit = "daily", "calls"
+			}
 		}
 		if f := detail.TimelineView[i].Failure; f != nil {
 			f.Role, f.Trigger, f.RejectedParts = aiops.InvestigationRoleAnalysis, "manual", []string{"change"}
+			f.Rejections = []aiops.InvestigationRejectedPoint{{Round: 1, Field: "summary", Section: "summary", Category: "too_long", Detail: "x"}}
 		}
 	}
 	detail.RecurRule = aiops.RecurRuleSame

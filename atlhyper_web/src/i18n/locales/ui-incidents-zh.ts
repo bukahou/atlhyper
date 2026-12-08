@@ -64,6 +64,7 @@ export const incidentsZh = {
   investigation: {
     title: "AtlHyper 的调查",
     none: "这起事件还没有调查过。",
+    noneBudget: "这起事件还没有调查过：{reason}",
     start: "开始调查",
     startFailed: "没能开始调查，请稍后重试",
     running: "正在调查，{time} 开始。查完会在这里给出根因、证实了 / 排除了 / 还不确定的判断和下一步。",
@@ -71,8 +72,13 @@ export const incidentsZh = {
     lastFailed: "最近一次重新调查没有完成：{reason}。下面仍是 {time} 的结论。",
     lastFailedNote: "那一次 {who} 补充的说明：{note}",
     lastFailedNoteNoWho: "那一次补充的说明：{note}",
-    rejected: "交的报告被退回了 {n} 次，最后一次不合格的是：{parts}。每次交了什么、为什么被退回，见下面的调查过程",
-    rejectedNoParts: "交的报告被退回了 {n} 次。每次交了什么、为什么被退回，见下面的调查过程",
+    rejected: "交的报告被退回了 {n} 次，最后一次不合格的是：{parts}",
+    rejectedNoParts: "交的报告被退回了 {n} 次",
+    // 被退回的各处在下面哪里看得到（后端给 rejectedAt；看不到时不接这一句）
+    rejectedSee: { steps: "。每次交了什么、为什么被退回，见下面的调查过程", rejections: "。每一处为什么被退回，见下面" } as Record<string, string>,
+    rejectedList: "被退回的各处（{n} 处）",
+    rejectedRound: "第 {round} 轮",
+    rejectedLastRound: "最后一次交",
     partsSep: "、",
     // 报告的各栏（后端给的栏名，前端只翻成话）
     parts: {

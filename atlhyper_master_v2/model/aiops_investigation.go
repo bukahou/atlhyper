@@ -3,14 +3,18 @@
 // 结论的结构只在这里定义一处：分析时交报告工具 submit_report 的参数 schema 也由它生成
 package model
 
-import "AtlHyper/model_v3/command"
+import (
+	"AtlHyper/atlhyper_master_v2/ai/budget"
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/command"
+)
 
 // 调查的状态
 const (
 	InvestigationRunning = "running" // 正在查（带已完成的步骤为空，前端显示进行中）
 	InvestigationDone    = "done"
 	InvestigationFailed  = "failed" // 带 errorCode
-	InvestigationNone    = "none"   // 还没查过（AI 没开或事件没到触发严重度）
+	InvestigationNone    = "none"   // 还没查过（AI 没开、事件没到触发严重度、额度用完等，额度用完时带 budgetSkip）
 )
 
 // InvestigationFindings 结构化结论
@@ -75,6 +79,14 @@ type IncidentInvestigation struct {
 	RejectedParts []string `json:"rejectedParts"`
 	// LastFailure 在显示的这份结论之后又查了一次、没查完（status = done 时才可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null
 	LastFailure *InvestigationFailure `json:"lastFailure"`
+	// Rejections status = failed 且报告都被退回、各步已不在（重启后）时：随没查完那一条存下的被退回各处；其余为空数组。
+	// 原因（detail）按读调查结论的权限给
+	Rejections []aiops.InvestigationRejectedPoint `json:"rejections"`
+	// RejectedAt 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步），rejections = 上面的 Rejections，空串 = 看不到（页面据此决定原因那句话指不指向下面）
+	RejectedAt string `json:"rejectedAt"`
+	// BudgetSkip status = none 时：自动调查因额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
+	// 什么时候恢复）；其余为 null
+	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
 }
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）
@@ -86,7 +98,16 @@ type InvestigationFailure struct {
 	Note             string   `json:"note"`
 	ReportRejections int      `json:"reportRejections"`
 	RejectedParts    []string `json:"rejectedParts"`
+	// Rejections 报告都被退回时，每一次交报告被退回的各处；其余为空数组（原因按读调查结论的权限给）
+	Rejections []aiops.InvestigationRejectedPoint `json:"rejections"`
 }
+
+// 被退回的各处在调查结果里哪里看得到（IncidentInvestigation.RejectedAt）
+const (
+	RejectedAtSteps = "steps"      // 各步里（没重启，这一次的各步还在）
+	RejectedAtList  = "rejections" // Rejections（各步已不在，读随没查完那一条存下的）
+	RejectedAtNone  = ""           // 看不到（不是因为报告被退回，或旧记录没存）
+)
 
 // InvestigationPermission 读调查结论（大模型写的根因与判断）要的权限：网页的调查接口、事件证据里引用的结论、
 // AI 与 MCP 工具里的结论字段都认它这一份（与网关的权限名同一个字符串，见 gateway 的对照测试）

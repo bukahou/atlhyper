@@ -66,6 +66,7 @@ export const incidentsJa: typeof incidentsZh = {
   investigation: {
     title: "AtlHyper の調査",
     none: "このインシデントはまだ調査していません。",
+    noneBudget: "このインシデントはまだ調査していません：{reason}",
     start: "調査を始める",
     startFailed: "調査を開始できませんでした。しばらくしてから再試行してください",
     running: "{time} から調査中です。終わるとここに根本原因、確認済み / 除外 / 未確定の判断と次の一手が出ます。",
@@ -73,8 +74,12 @@ export const incidentsJa: typeof incidentsZh = {
     lastFailed: "直近の再調査は完了しませんでした：{reason}。以下は引き続き {time} の結論です。",
     lastFailedNote: "そのとき {who} が補足した説明：{note}",
     lastFailedNoteNoWho: "そのときの補足説明：{note}",
-    rejected: "提出したレポートが {n} 回差し戻されました。最後に不適合だった欄：{parts}。毎回何を提出し、なぜ差し戻されたかは下の調査の経過で確認できます",
-    rejectedNoParts: "提出したレポートが {n} 回差し戻されました。毎回何を提出し、なぜ差し戻されたかは下の調査の経過で確認できます",
+    rejected: "提出したレポートが {n} 回差し戻されました。最後に不適合だった欄：{parts}",
+    rejectedNoParts: "提出したレポートが {n} 回差し戻されました",
+    rejectedSee: { steps: "。毎回何を提出し、なぜ差し戻されたかは下の調査の経過で確認できます", rejections: "。それぞれの差し戻し理由は下の一覧で確認できます" } as Record<string, string>,
+    rejectedList: "差し戻された箇所（{n} 件）",
+    rejectedRound: "第 {round} ラウンド",
+    rejectedLastRound: "最後の提出",
     partsSep: "、",
     parts: {
       summary: "要約",

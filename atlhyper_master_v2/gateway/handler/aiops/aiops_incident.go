@@ -147,6 +147,9 @@ func (h *AIOpsIncidentHandler) Detail(w http.ResponseWriter, r *http.Request) {
 	if !handler.CanSeeConditionSpecifics(r) {
 		out = out.WithoutConditionSpecifics()
 	}
+	if !handler.CanReadInvestigation(r) {
+		out = out.WithoutInvestigationText()
+	}
 	// 条件盯的对象：调用别人出的错，被调的路径按 traces.read 裁（与错误页同一条规则）
 	target := h.svc.GetIncidentConditionTarget(r.Context(), &detail.Incident).ForReader(handler.CanReadTraceContent(r))
 	handler.WriteJSON(w, http.StatusOK, incidentDetailResponse{IncidentDetail: out, ConditionTarget: target})

@@ -29,7 +29,8 @@ func (fakeIncidents) GetAIOpsIncidentDetail(_ context.Context, id string) (*aiop
 	}
 	return &aiops.IncidentDetail{Incident: aiops.Incident{ID: "inc-a", ClusterID: "c1", Subject: "_cluster/host/a.example.com", Severity: "high"},
 		TimelineView: []aiops.IncidentTimelineItem{{Kind: aiops.TimelineItemInvestigationFailed, Actor: "bob", Note: "看一下 DNS",
-			Failure: &aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: "manual", ErrorCode: "ai_budget_exhausted", RejectedParts: []string{}}}}}, nil
+			Failure: &aiops.InvestigationFailure{Role: aiops.InvestigationRoleAnalysis, Trigger: "manual", ErrorCode: "ai_budget_exhausted", RejectedParts: []string{},
+				Rejections: []aiops.InvestigationRejectedPoint{{Round: 2, Field: "proposals[0].change.image", Section: "change", Category: "invalid_value", Detail: "写成 shop/web:latest"}}}}}}, nil
 }
 
 func (fakeIncidents) GetIncidentInvestigation(_ context.Context, id string, _ func(string) bool) (*model.IncidentInvestigation, error) {
@@ -158,5 +159,23 @@ func TestMCP_GetIncidentTimelineOperatorsByLevel(t *testing.T) {
 	}
 	if one := item(tokenLevel1); one["actor"] != "bob" || one["note"] != "看一下 DNS" {
 		t.Errorf("1 级带上人与说明：%v", one)
+	}
+	// 被退回各处的原因与调查结论同一个权限（2 级）：位置、栏、类别照给
+	rejection := func(it map[string]any) map[string]any {
+		f, _ := it["failure"].(map[string]any)
+		list, _ := f["rejections"].([]any)
+		if len(list) != 1 {
+			t.Fatalf("被退回的各处：%v", f)
+		}
+		p, _ := list[0].(map[string]any)
+		return p
+	}
+	for _, token := range []string{tokenLevel0, tokenLevel1} {
+		if p := rejection(item(token)); p["detail"] != "" || p["field"] != "proposals[0].change.image" || p["category"] != "invalid_value" || p["section"] != "change" {
+			t.Errorf("%s 不给原因、照给位置：%v", token, p)
+		}
+	}
+	if p := rejection(item(tokenLevel2)); p["detail"] != "写成 shop/web:latest" {
+		t.Errorf("2 级给原因：%v", p)
 	}
 }

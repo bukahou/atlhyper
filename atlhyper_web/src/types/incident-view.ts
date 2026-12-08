@@ -148,18 +148,8 @@ export interface IncidentTimelineItem {
   detector?: { key: "probe_unreachable" | "cert_expiring"; target: string } | null;
   /** plan_*：哪个方案、改什么、改哪个对象、结果的说明代码 */
   plan?: IncidentTimelinePlan | null;
-  /** investigation_skipped：为什么没有重新自动调查（距上次太近 / 24 小时内次数够了）、上次在几点、当时的间隔与上限 */
-  skip?: {
-    reason: "interval" | "daily_cap" | "grouped";
-    lastAt: string;
-    runs: number;
-    afterSeconds: number;
-    perDay: number;
-    scope?: "subject";
-    /** reason = grouped：调查在哪一起（组的代表）、组里一共几起 */
-    groupIncidentId?: string;
-    groupSize?: number;
-  } | null;
+  /** investigation_skipped：为什么没有（重新）自动调查（距上次太近 / 24 小时内次数够了 / 归成一组 / 额度用完）、上次在几点、当时的间隔与上限（结构见规格） */
+  skip?: components["schemas"]["InvestigationSkip"] | null;
   /** followed_by：另开的后一起、恢复后稳定了多久（秒）、当时「多久之内算同一起」的门槛（秒） */
   followedBy?: { nextIncidentId: string; stableSeconds: number; recurWithinSeconds: number } | null;
   /** investigation_failed：哪一步、人点的还是自动、原因（错误码）、开始时刻与退回的情况（结构见规格） */

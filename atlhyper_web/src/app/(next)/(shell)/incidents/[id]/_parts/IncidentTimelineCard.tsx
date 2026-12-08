@@ -1,7 +1,8 @@
 "use client";
 
 /**
- * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测；认领转交与方案的几步写成谁做了什么。
+ * 时间线（后端合并好的变化与检测）：时刻、种类、附带的风险 / 严重度 / 合并了几条检测；认领转交与方案的几步写成谁做了什么；
+ * 没有自动调查的写明原因（额度用完时写哪个用途、哪一项、什么时候恢复）。
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
@@ -13,6 +14,7 @@ import { Card, Empty } from "@/ui/primitives/layout";
 import { planTimelineText } from "@/ui/incidents/owner-text";
 import { followedByText } from "@/lib/incident/neighbors";
 import { groupedSkipText } from "@/lib/incident/cogroup";
+import { budgetSkipText } from "@/lib/incident/budget-skip";
 import { failedTimelineText } from "@/ui/incidents/investigation-failure";
 import { aiCodeMessage } from "@/lib/ai-error";
 import { UiLink } from "@/ui/primitives/basic";
@@ -52,11 +54,13 @@ export function IncidentTimelineCard({ detail }: { detail: IncidentDetail }) {
                     : owner[x.kind]
                     ? fill(owner[x.kind], { actor: x.actor || t.ui.incidents.owner.someone, target: x.target || t.ui.incidents.owner.someoneElse })
                     : x.kind === "investigation_failed" && x.failure
-                    ? failedTimelineText(x.failure, x.actor, d.timelineInvestigationFailed, (code) => aiCodeMessage(code, t.aiops.ai), t.ui.incidents.owner.someone)
+                    ? failedTimelineText(x.failure, x.actor, d.timelineInvestigationFailed, (code) => aiCodeMessage(code, t.aiops.ai), t.ui.incidents.owner.someone, t.ui.incidents.investigation)
                     : x.kind === "followed_by" && x.followedBy
                     ? followedByText(x.followedBy, d, t.ui.incidents.duration)
                     : x.kind === "investigation_skipped" && x.skip?.reason === "grouped"
                     ? groupedSkipText(x.skip, d)
+                    : x.kind === "investigation_skipped" && x.skip?.reason === "budget" && x.skip.budget
+                    ? budgetSkipText(x.skip.budget, d, t.ui.ai.roles, (iso) => shortDateTime(iso, now))
                     : x.kind === "investigation_skipped" && x.skip
                     ? fill(d.timelineInvestigationSkipped[x.skip.scope === "subject" ? "daily_cap_subject" : x.skip.reason] ?? d.timelineKind.investigation_skipped, {
                         time: shortDateTime(x.skip.lastAt, now),

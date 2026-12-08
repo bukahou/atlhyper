@@ -156,7 +156,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     daily_cap_subject: "这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 {n} 次（跨事件算，最多 {perDay} 次），上次在 {time}",
     grouped: "这一起与另外 {others} 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起",
     grouped_unknown: "这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起",
+    budget: "额度用完了，没有自动调查（「{role}」{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
   },
+  budgetSkipPeriods: { daily: "每天", monthly: "每月" },
+  budgetSkipLimits: { calls: "调用次数", input_tokens: "输入 token", output_tokens: "输出 token" },
   timelineInvestigationFailed: {
     auto: "自动调查没有完成：{reason}",
     manual: "{actor} 发起的调查没有完成：{reason}",
