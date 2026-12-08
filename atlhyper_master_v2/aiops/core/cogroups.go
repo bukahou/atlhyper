@@ -97,7 +97,7 @@ func (e *engine) reloadCoGroups() {
 			OpenedAt: row.CreatedAt, GroupID: row.CoGroupID})
 		if row.CoGroupID != "" && row.ResolvedAt == nil {
 			members++
-			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: row.ClusterID, IncidentID: row.ID, GroupID: row.CoGroupID, Subject: row.Subject, Rule: rule})
+			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: row.ClusterID, IncidentID: row.ID, GroupID: row.CoGroupID, Subject: row.Subject, Rule: rule, Restored: true})
 		}
 	}
 	e.coGroups.Restore(opened)

@@ -186,18 +186,23 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 
 // maybeTriggerAnalysis 检查是否需要触发 analysis 深度分析
 func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
+	bt.maybeTriggerAnalysisAs(evt, TriggerAutoEscalation)
+}
+
+// maybeTriggerAnalysisAs 同上，记成 trigger 这种自动触发（模式、定时窗口、严重度、额度与备用提供商的规则相同）；返回带没带出
+func (bt *backgroundTrigger) maybeTriggerAnalysisAs(evt triggerEvent, trigger string) bool {
 	if bt.budgets == nil {
-		return
+		return false
 	}
 
 	// 读取 analysis 角色的自动触发阈值（同时完成跨日 / 跨月清零）
 	current, err := bt.budgets.Current(context.Background(), "analysis")
 	if err != nil {
 		log.Warn("读取深度分析预算失败，本次不自动触发", "incident", evt.IncidentID, "err", err)
-		return
+		return false
 	}
 	if current == nil {
-		return
+		return false
 	}
 
 	// 触发模式判断
@@ -208,28 +213,28 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 	switch mode {
 	case "manual":
 		log.Info("深度分析设为手动模式，跳过自动触发", "incident", evt.IncidentID)
-		return
+		return false
 	case "schedule":
 		if !isWithinSchedule(current.ScheduleStartTime, current.ScheduleEndTime, time.Now().In(bt.location)) {
 			log.Info("深度分析不在定时窗口内，跳过",
 				"incident", evt.IncidentID,
 				"window", current.ScheduleStartTime+"~"+current.ScheduleEndTime)
-			return
+			return false
 		}
 	}
 
 	minSeverity := current.AutoTriggerMinSeverity
 	if minSeverity == "" || minSeverity == "off" {
-		return
+		return false
 	}
 
 	if !meetsMinSeverity(evt.Severity, minSeverity) {
-		return
+		return false
 	}
 
 	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
 	if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleAnalysis) {
-		return
+		return false
 	}
 
 	log.Info("触发 analysis 深度分析",
@@ -239,7 +244,7 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 		"mode", mode)
 
 	// 通过 Enricher.TriggerAnalysis 异步执行深度分析
-	bt.enricher.TriggerAnalysis(AnalysisRequest{IncidentID: evt.IncidentID, Trigger: TriggerAutoEscalation})
+	return bt.enricher.TriggerAnalysis(AnalysisRequest{IncidentID: evt.IncidentID, Trigger: trigger})
 }
 
 // isWithinSchedule 检查当前时间是否在定时窗口内（HH:MM 格式，支持跨午夜）

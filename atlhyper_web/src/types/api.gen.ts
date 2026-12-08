@@ -4682,8 +4682,11 @@ export interface components {
              * @enum {string}
              */
             role: "analysis" | "background";
-            /** @enum {string} */
-            trigger: "manual" | "auto_escalation" | "incident_created" | "state_escalated";
+            /**
+             * @description auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+             * @enum {string}
+             */
+            trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated";
             /** @description 自动发起的（不是人点的） */
             auto: boolean;
             /** @description 没查完的原因（ai 的错误分类，与调查结果的 errorCode 同一套） */
@@ -5581,6 +5584,8 @@ export interface components {
             reportRejections: number;
             /** @description 最后一次被退回时不合格的栏（去重、按出现的先后；structure = 结构不合、分不出栏）；其余为空数组 */
             rejectedParts: ("summary" | "rootCause" | "confirmed" | "ruledOut" | "open" | "confidence" | "proposals" | "change" | "structure")[];
+            /** @description 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0 */
+            groupJoinedAfter: number;
             /** @description 在显示的这份结论之后又查了一次、没查完（只在 status = done 时可能有）：结论仍是这一份，失败的那一次写在这里；没有为 null。与事件时间线里 investigation_failed 那一条同一出处（重启不丢） */
             lastFailure: {
                 /** @description 没查完的原因（ai 的错误分类，如 ai_budget_exhausted、ai_timeout、ai_report_rejected） */

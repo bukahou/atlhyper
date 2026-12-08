@@ -4,6 +4,7 @@ package incident
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
@@ -18,8 +19,10 @@ func (s *Store) coGroupOf(ctx context.Context, incidentID, groupID string, rows 
 	kind, window := CoGroupKindOf(rows)
 	g := &aiops.IncidentCoGroup{ID: groupID, Representative: incidentID == groupID, Size: len(rows),
 		Kind: kind, WindowSeconds: window, Members: []aiops.IncidentLinkRef{}}
-	if withMembers {
-		for _, row := range rows {
+	g.OpenedAt = make(map[string]time.Time, len(rows))
+	for _, row := range rows {
+		g.OpenedAt[row.ID] = row.CreatedAt
+		if withMembers {
 			g.Members = append(g.Members, refOf(toAIOpsIncident(row)))
 		}
 	}

@@ -9980,7 +9980,8 @@ components:
           description: analysis = 深度分析（人点的调查、自动带出的深度分析；调查卡上的结论来自它）；background = 后台分析（自动调查的第一步）
         trigger:
           type: string
-          enum: [manual, auto_escalation, incident_created, state_escalated]
+          enum: [manual, auto_escalation, auto_regroup, incident_created, state_escalated]
+          description: auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
         auto:
           type: boolean
           description: 自动发起的（不是人点的）
@@ -11653,7 +11654,7 @@ components:
     IncidentInvestigation:
       type: object
       additionalProperties: false
-      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt]
+      required: [status, errorCode, reportId, startedAt, trigger, durationMs, structured, findings, proposals, steps, model, tokensIn, tokensOut, requestedBy, note, noteMaxLength, history, reportRejections, rejectedParts, lastFailure, budgetSkip, rejections, rejectedAt, groupJoinedAfter]
       properties:
         status:
           type: string
@@ -11772,6 +11773,9 @@ components:
           items:
             type: string
             enum: [summary, rootCause, confirmed, ruledOut, open, confidence, proposals, change, structure]
+        groupJoinedAfter:
+          type: integer
+          description: 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（之后没有自动重查、或重查没做成时页面标「这份结论可能过时」）；其余为 0
         lastFailure:
           type: object
           nullable: true

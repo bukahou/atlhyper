@@ -587,6 +587,8 @@ type IncidentCoGroup struct {
 	WindowSeconds int `json:"windowSeconds"`
 	// Members 组里各起（含代表，按开立先后）：详情总给；列表只在折叠视图、且这一起是代表时给，其余为空数组
 	Members []IncidentLinkRef `json:"members"`
+	// OpenedAt 组里各起开立的时刻（事件号 → 时刻；只在服务端用：调查结论之后又有几起加入）
+	OpenedAt map[string]time.Time `json:"-"`
 }
 
 // IncidentCoGroupMember 一起事件归进了某一组（发给订阅者：通知模块据此把一组的通知合成一条）。
@@ -600,6 +602,8 @@ type IncidentCoGroupMember struct {
 	Rule string
 	// Closed 这个组员的事件关闭了（只带 ClusterID、IncidentID、GroupID）：组的关系不再变，订阅者可以不再记着它
 	Closed bool
+	// Restored 启动时从库里放回的（不是这一刻新加入的）
+	Restored bool
 }
 
 // CoGroupHold 一起事件的自动调查等到什么时候再定（Until 为零 = 不用等），以及它在不在组里、是不是代表

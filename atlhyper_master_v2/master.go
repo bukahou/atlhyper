@@ -290,6 +290,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetPlanSource(planner) // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
 	aiopsEnricher.SetCoGroups(aiopsEngine) // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
+	aiopsEngine.SubscribeCoGroups(aiopsEnricher.OnCoGroupMember) // 代表有结论后又有组员加入：自动重查一次
 	// 7.3 告警条件（A5）：用户定的线，过线并持续够久就经引擎开立事件（与系统发现的事件走同一条路）
 	conditions := alertcond.NewConditionService(db.AlertConditions, aiopsEngine, store)
 	conditions.SetHistory(cmdOps, conditionHistoryTimeout) // 回放「过去 7 天会触发几次」经 Agent 查历史

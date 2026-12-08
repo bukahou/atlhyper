@@ -87,6 +87,8 @@ type IncidentInvestigation struct {
 	// BudgetSkip status = none 时：自动调查因额度用完没有调用（时间线里记的最近那一条：哪个用途、每天 / 每月、哪一项、
 	// 什么时候恢复）；其余为 null
 	BudgetSkip *budget.Exhaustion `json:"budgetSkip"`
+	// GroupJoinedAfter 这一起是一组的代表、显示的这份结论之后又有几起加入这一组（没有自动重查或重查没做成时页面标「可能过时」）；其余为 0
+	GroupJoinedAfter int `json:"groupJoinedAfter"`
 }
 
 // InvestigationFailure 没查完的那一次（从事件时间线里 investigation_failed 那一条读，重启不丢）

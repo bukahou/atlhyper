@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { incidentsZh } from "@/i18n/locales/ui-incidents-zh";
 import { incidentsJa } from "@/i18n/locales/ui-incidents-ja";
 import { zhIncidentDetail } from "@/i18n/locales/incident-zh";
-import { coGroupLines, coGroupTitle, groupedSkipText, listFoldText } from "./cogroup";
+import { coGroupLines, coGroupTitle, groupedSkipText, listFoldText, staleConclusionText } from "./cogroup";
 import type { IncidentCoGroup } from "@/types/incident-grouping";
 
 const span = { minutes: "{n} 分钟", hours: "{n} 小时", days: "{n} 天" };
@@ -60,5 +60,14 @@ describe("副本组", () => {
   });
   it("时间线 grouped：按组的种类写", () => {
     expect(groupedSkipText({ groupSize: 3, groupIncidentId: "inc-1", groupKind: "replicas" }, zhIncidentDetail)).toBe("这一起与同一组副本的另外 2 起先后出了同样的问题，归成一组，只自动调查代表那一起");
+  });
+});
+
+// 代表的结论之后又有组员加入：结论上方一句「可能过时」（数由后端给）；没有为空
+describe("staleConclusionText", () => {
+  it("之后又有 N 起加入（中日文）；0 时为空", () => {
+    expect(staleConclusionText(2, incidentsZh.investigation.groupJoined)).toBe("这份结论之后又有 2 起同类事件加入这一组，这份结论可能过时；可以在下面重新调查");
+    expect(staleConclusionText(2, incidentsJa.investigation.groupJoined)).toContain("2 件");
+    expect(staleConclusionText(0, incidentsZh.investigation.groupJoined)).toBe("");
   });
 });

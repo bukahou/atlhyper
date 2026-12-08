@@ -54,6 +54,7 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 			if err != nil {
 				return nil, err
 			}
+			shown.GroupJoinedAfter = q.groupJoinedAfter(ctx, incidentID, latest.CreatedAt)
 			shown.LastFailure = &model.InvestigationFailure{ErrorCode: failed.ErrorCode, StartedAt: failed.StartedAt.UTC().Format(time.RFC3339),
 				RequestedBy: failed.RequestedBy, Note: failed.Note, ReportRejections: failed.ReportRejections, RejectedParts: slices.Clone(failed.RejectedParts),
 				Rejections: view.rejections(failed.Rejections)}
@@ -85,7 +86,26 @@ func (q *AIOpsQuery) GetIncidentInvestigation(ctx context.Context, incidentID st
 	if err != nil {
 		return nil, err
 	}
+	shown.GroupJoinedAfter = q.groupJoinedAfter(ctx, incidentID, latest.CreatedAt)
 	return withHistory(shown, analyses[1:])
+}
+
+// groupJoinedAfter 这一起是一组的代表时，结论（at）之后又开立了几起组员；不在组里、不是代表、没接上引擎为 0
+func (q *AIOpsQuery) groupJoinedAfter(ctx context.Context, incidentID string, at time.Time) int {
+	if q.aiopsEngine == nil {
+		return 0
+	}
+	d := q.aiopsEngine.GetIncidentDetail(ctx, incidentID)
+	if d == nil || d.CoGroup == nil || !d.CoGroup.Representative {
+		return 0
+	}
+	n := 0
+	for id, opened := range d.CoGroup.OpenedAt {
+		if id != incidentID && opened.After(at) {
+			n++
+		}
+	}
+	return n
 }
 
 // rejectionsBelow 失败那一次被退回的各处在下面哪里看得到：各步还在（里面有交报告被退回的）就看各步、不另列；

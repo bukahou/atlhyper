@@ -38,6 +38,7 @@ type Enricher struct {
 	aiService    ai.AIService                // 通过接口调用 AI 能力
 	store        datahub.Store               // 数据存储（读取 OTelSnapshot，可选）
 	podSeries    PodSeriesReader             // 可选：事件 Pod 的内存曲线进调查上下文
+	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
 
 	// 后台自动触发器（可选）
@@ -179,6 +180,7 @@ const (
 	TriggerStateEscalated  = "state_escalated"  // 后台分析：事件升级时
 	TriggerManual          = "manual"           // 深度分析：用户点「深入调查」
 	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：事件升级后按角色预算配置自动触发
+	TriggerAutoRegroup     = "auto_regroup"     // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
 
 // Stop 停止后台任务

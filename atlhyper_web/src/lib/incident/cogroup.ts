@@ -53,3 +53,8 @@ export function listFoldText(g: IncidentCoGroup | null | undefined, texts: CoGro
   if (!g || !g.representative || g.size < 2) return "";
   return fillTemplate(textsFor(g, texts).fold, { others: g.size - 1 });
 }
+
+/** 代表的结论之后又有组员加入：结论上方那一句（几起由后端给）；0 时为空串 */
+export function staleConclusionText(n: number | undefined, template: string): string {
+  return n && n > 0 ? fillTemplate(template, { n }) : "";
+}
