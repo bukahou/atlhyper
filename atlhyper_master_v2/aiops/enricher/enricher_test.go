@@ -5,6 +5,7 @@ package enricher
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -467,7 +468,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err == nil {
 		t.Fatal("second call should be rate limited")
 	}
-	if !strings.Contains(err.Error(), "请等待") {
+	if !errors.Is(err, ai.ErrCooldown) {
 		t.Fatalf("expected rate limit error, got: %v", err)
 	}
 	if svc.callCount != 1 {
@@ -479,7 +480,7 @@ func TestRateLimit_Cooldown(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "事件不存在") {
 		// inc-test-002 不存在于 mock repo，但不应该被 rate limit 拒绝
 		// 应该先通过 rate limit，然后在查数据阶段失败
-		if err != nil && strings.Contains(err.Error(), "请等待") {
+		if errors.Is(err, ai.ErrCooldown) {
 			t.Fatal("different incident should not be rate limited")
 		}
 	}
