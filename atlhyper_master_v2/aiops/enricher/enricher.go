@@ -38,6 +38,7 @@ type Enricher struct {
 	aiService    ai.AIService                // 通过接口调用 AI 能力
 	store        datahub.Store               // 数据存储（读取 OTelSnapshot，可选）
 	podSeries    PodSeriesReader             // 可选：事件 Pod 的内存曲线进调查上下文
+	nodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
 	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
 

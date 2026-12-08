@@ -262,6 +262,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
 	aiopsEnricher.SetStore(store)          // OTel 上下文丰富：读取 OTelSnapshot
 	aiopsEnricher.SetPodMetrics(podMetrics) // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
+	aiopsEnricher.SetNodeHistory(agentQueries) // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
 	aiopsEnricher.SetEventSource(db.Event) // 持久化 K8s event 进入分析上下文
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)
