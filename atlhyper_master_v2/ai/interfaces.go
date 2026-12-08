@@ -58,6 +58,11 @@ type AIService interface {
 
 	// Complete 单轮 LLM 调用（无 Tool，用于 background 摘要等）
 	Complete(ctx context.Context, req *CompleteRequest) (*CompleteResult, error)
+
+	// RouteRole 这个用途现在调用会用哪个提供商（与 Complete / Analyze / Chat 调用时同一处判断）：
+	// 额度用完而备用提供商可用时用备用（Fallback = true）；额度用完且没有可用的备用为 *BudgetExhaustedError；
+	// 没分配提供商为 ErrRoleNotAssigned。自动调查在调用之前用它定「能不能查」，⛔ 不另写一份额度判断
+	RouteRole(ctx context.Context, role string) (*RoleRoute, error)
 }
 
 // ChatRequest 发送消息请求

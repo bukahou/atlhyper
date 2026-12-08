@@ -4,6 +4,7 @@
 package enricher
 
 import (
+	"AtlHyper/atlhyper_master_v2/ai"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"context"
@@ -130,8 +131,8 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
-	// 2. 预算配置里的最低严重度 + 余额（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
-	// 严重度够、额度用完的在时间线记一条（budget_skip.go）
+	// 2. 预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
+	// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）
 	if bt.budgets != nil {
 		current, err := bt.budgets.Current(context.Background(), "background")
 		if err != nil {
@@ -152,9 +153,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 				return
 			}
 		}
-		if !budget.HasRemaining(current) {
-			log.Warn("后台分析预算已用尽，跳过", "incident", evt.IncidentID)
-			bt.enricher.skipBudget(evt.IncidentID, budget.ExhaustionOf(current, time.Now()))
+		if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleBackground) {
 			return
 		}
 	}
@@ -169,13 +168,7 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	result, err := bt.enricher.SummarizeBackground(ctx, evt.IncidentID, evt.Trigger)
 	if err != nil {
 		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
-		switch bt.unconfigured.levelFor(err) {
-		case failureLevelWarnOnce:
-			log.Warn("后台分析跳过：AI 未配置（background 角色未分配提供商）。在「AI 设置」里配置后自动恢复，之后不再重复提示",
-				"incident", evt.IncidentID)
-		case failureLevelError:
-			log.Error("后台分析失败", "incident", evt.IncidentID, "err", err)
-		}
+		bt.logFailure(evt.IncidentID, err)
 		return
 	}
 	bt.unconfigured.succeeded()
@@ -229,10 +222,8 @@ func (bt *backgroundTrigger) maybeTriggerAnalysis(evt triggerEvent) {
 		return
 	}
 
-	// analysis 预算前置检查
-	if !budget.HasRemaining(current) {
-		log.Warn("analysis 预算已用尽，跳过深度分析", "incident", evt.IncidentID)
-		bt.enricher.skipBudget(evt.IncidentID, budget.ExhaustionOf(current, time.Now()))
+	// 能不能调（额度、备用提供商）：与人点的调查同一处判断
+	if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleAnalysis) {
 		return
 	}
 
@@ -281,5 +272,3 @@ func parseHHMM(s string) int {
 func meetsMinSeverity(incidentSeverity, minSeverity string) bool {
 	return severity.AtLeast(incidentSeverity, minSeverity)
 }
-
-// isBudgetAvailable 检查预算是否还有余额（多维度：input/output × 日/月）

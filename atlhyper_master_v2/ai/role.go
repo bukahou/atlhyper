@@ -38,6 +38,23 @@ type RoleConfig struct {
 	ContextWindow int    // 有效上下文窗口（模型默认值 or 用户覆盖值）
 	ProviderID    int64  // Provider ID（用于统计）
 	ProviderName  string // Provider 名称（用于日志/报告）
+	Fallback      bool   // 这个用途的额度用完了，用的是它的备用提供商
+}
+
+// RoleRoute 一个用途现在调用会用哪个提供商（RouteRole 的结果）
+type RoleRoute struct {
+	ProviderID   int64
+	ProviderName string
+	Fallback     bool // 额度用完了，用的是备用提供商
+}
+
+// RouteRole 见 AIService：与 Complete / Analyze / Chat 调用时同一处判断（loadAIConfigForRole），只是不建客户端、不调用
+func (s *aiServiceImpl) RouteRole(ctx context.Context, role string) (*RoleRoute, error) {
+	cfg, err := s.loadAIConfigForRole(ctx, role)
+	if err != nil {
+		return nil, err
+	}
+	return &RoleRoute{ProviderID: cfg.ProviderID, ProviderName: cfg.ProviderName, Fallback: cfg.Fallback}, nil
 }
 
 // loadAIConfigForRole 按角色加载 AI 配置
@@ -69,7 +86,9 @@ func (s *aiServiceImpl) loadAIConfigForRole(ctx context.Context, role string) (*
 					if err == nil && fallback != nil {
 						log.Warn("角色预算耗尽，使用降级 Provider",
 							"role", role, "fallback", fallback.Name)
-						return s.providerToRoleConfig(ctx, fallback), nil
+						cfg := s.providerToRoleConfig(ctx, fallback)
+						cfg.Fallback = true
+						return cfg, nil
 					}
 				}
 				return nil, fmt.Errorf("角色 %s: %w", role, &BudgetExhaustedError{Exhaustion: *budget.ExhaustionOf(current, time.Now())})

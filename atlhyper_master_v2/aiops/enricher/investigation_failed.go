@@ -33,8 +33,12 @@ func failureOf(role, trigger, requestedBy, note string, startedAt time.Time, err
 	return f
 }
 
-// failureRecorded 这次失败记不记：自动发起、AI 没配（角色没分配提供商）的不记——那是配置状态，不是一次没查完的调查
+// failureRecorded 这次失败记不记：自动发起、AI 没配（角色没分配提供商）的不记——那是配置状态，不是一次没查完的调查；
+// 后台分析自己的节流挡下的（冷却时间内、没等到空位）也不记——没有调模型，不是没查完，重启后也就不算已定
 func failureRecorded(f aiops.InvestigationFailedDetail, err error) bool {
+	if errors.Is(err, ai.ErrCooldown) || errors.Is(err, ai.ErrBackgroundBusy) {
+		return false
+	}
 	return !(f.Auto && errors.Is(err, ai.ErrRoleNotAssigned))
 }
 

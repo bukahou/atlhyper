@@ -1,0 +1,111 @@
+package enricher
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"AtlHyper/atlhyper_master_v2/ai"
+	"AtlHyper/atlhyper_master_v2/database"
+)
+
+const throttleSummary = `{"summary":"s","rootCauseAnalysis":"r","recommendations":[]}`
+
+// 同一起事件刚做完后台分析（冷却时间内，例如人刚点过）又自动触发：错误码是自己的（不是调用模型失败），
+// 不调模型、不记「自动调查没有完成」，重启后不算已定（接着定时照常查）
+func TestAutoInvestigation_CooldownNotRecorded(t *testing.T) {
+	db := openResumeDB(t)
+	ctx := context.Background()
+	createBudgetIncident(t, db, "inc-cd")
+	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
+	svc := newMockAIService(throttleSummary)
+	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+
+	e.recordCall("inc-cd") // 同一起的后台分析刚做完
+	if _, err := e.SummarizeBackground(ctx, "inc-cd", TriggerIncidentCreated); ai.ErrorCode(err) != ai.CodeCooldown {
+		t.Fatalf("冷却挡下的错误码应是 %s：%v（%s）", ai.CodeCooldown, err, ai.ErrorCode(err))
+	}
+
+	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-cd", Severity: "high", Trigger: TriggerIncidentCreated})
+	if svc.callCount != 0 {
+		t.Fatalf("冷却时间内不调模型（调了 %d 次）", svc.callCount)
+	}
+	if n := len(failuresOf(t, db, "inc-cd")); n != 0 {
+		t.Errorf("冷却挡下的不记没查完（%d 条）", n)
+	}
+	if decided, err := e.autoDecided(ctx, "inc-cd"); err != nil || decided {
+		t.Errorf("冷却挡下的不算自动调查已定：%v %v", decided, err)
+	}
+
+	again := newMockAIService(throttleSummary)
+	restartWith(t, db, again)
+	if again.callCount != 1 || autoReportsOf(t, db, "inc-cd") != 1 {
+		t.Errorf("重启后接着定时照常查一次（调了 %d 次）", again.callCount)
+	}
+}
+
+// fillBackgroundSlots 占满后台分析的空位；返回放掉一个空位的函数
+func fillBackgroundSlots(e *Enricher) func() {
+	for range maxConcurrentAnalysis {
+		e.concurrencySem <- struct{}{}
+	}
+	return func() { <-e.concurrencySem }
+}
+
+// 同时进行的后台分析已满：等空位再查（不是直接放弃）；空出来之后这一次照常做完、存下自动调查的报告
+func TestBackgroundBusy_WaitsForSlot(t *testing.T) {
+	db := openResumeDB(t)
+	createBudgetIncident(t, db, "inc-busy")
+	putBudget(t, db, &database.AIRoleBudget{Role: "background", AutoTriggerMinSeverity: "medium"})
+	svc := newMockAIService(throttleSummary)
+	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	release := fillBackgroundSlots(e)
+
+	done := make(chan struct{})
+	go func() {
+		budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-busy", Severity: "high", Trigger: TriggerIncidentCreated})
+		close(done)
+	}()
+	time.Sleep(100 * time.Millisecond)
+	release()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("空出位子后应接着做完")
+	}
+	if svc.callCount != 1 || autoReportsOf(t, db, "inc-busy") != 1 {
+		t.Errorf("等到空位后照常查一次（调了 %d 次）", svc.callCount)
+	}
+	if n := len(failuresOf(t, db, "inc-busy")); n != 0 {
+		t.Errorf("等到了就不记没查完（%d 条）", n)
+	}
+}
+
+// 等空位等到了时限：错误码是自己的（不是调用模型失败），不调模型、不记没查完，重启后不算已定
+func TestBackgroundBusy_TimeoutNotRecorded(t *testing.T) {
+	db := openResumeDB(t)
+	ctx := context.Background()
+	createBudgetIncident(t, db, "inc-full")
+	svc := newMockAIService(throttleSummary)
+	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
+	release := fillBackgroundSlots(e)
+	defer release()
+
+	waitCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	startedAt := time.Now()
+	_, err := e.SummarizeBackground(waitCtx, "inc-full", TriggerIncidentCreated)
+	if ai.ErrorCode(err) != ai.CodeBackgroundBusy {
+		t.Fatalf("没等到空位的错误码应是 %s：%v（%s）", ai.CodeBackgroundBusy, err, ai.ErrorCode(err))
+	}
+	if svc.callCount != 0 {
+		t.Errorf("没等到空位不调模型（调了 %d 次）", svc.callCount)
+	}
+	e.recordFailure("inc-full", failureOf("background", TriggerIncidentCreated, "", "", startedAt, err), err)
+	if n := len(failuresOf(t, db, "inc-full")); n != 0 {
+		t.Errorf("没等到空位的不记没查完（%d 条）", n)
+	}
+	if decided, err := e.autoDecided(ctx, "inc-full"); err != nil || decided {
+		t.Errorf("没等到空位的不算自动调查已定：%v %v", decided, err)
+	}
+}

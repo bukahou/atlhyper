@@ -144,6 +144,11 @@ func (m *mockAIService) SetToolBase(toolbase.Base)             {}
 func (m *mockAIService) Analyze(ctx context.Context, req *ai.AnalyzeRequest) (*ai.AnalyzeResult, error) {
 	return nil, nil
 }
+
+// RouteRole 桩：一律能调（额度与备用提供商的判断用真的 AI 服务测，见 budget_fallback_test.go）
+func (m *mockAIService) RouteRole(context.Context, string) (*ai.RoleRoute, error) {
+	return &ai.RoleRoute{ProviderID: 1, ProviderName: "test"}, nil
+}
 func (m *mockAIService) Complete(ctx context.Context, req *ai.CompleteRequest) (*ai.CompleteResult, error) {
 	m.callCount++
 	if m.completeErr != nil {
