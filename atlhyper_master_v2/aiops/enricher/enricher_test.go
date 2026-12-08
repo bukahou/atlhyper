@@ -26,8 +26,9 @@ type mockIncidentRepo struct {
 	signals  []*database.AIOpsIncidentSignal
 	byEntity []*database.AIOpsIncident
 	listed   []*database.AIOpsIncident       // List 的返回
-	listOpts database.AIOpsIncidentQueryOpts // List 收到的条件
-	coGroup  []*database.AIOpsIncident       // ListCoGroup 的返回
+	listOpts database.AIOpsIncidentQueryOpts // List 第一次收到的条件（同时段那一次；之后认同类 Pod 有没有开事件的那次不覆盖）
+	listN    int
+	coGroup  []*database.AIOpsIncident // ListCoGroup 的返回
 }
 
 func (m *mockIncidentRepo) CreateIncident(ctx context.Context, inc *database.AIOpsIncident) error {
@@ -69,7 +70,10 @@ func (m *mockIncidentRepo) UpdatePeakRisk(ctx context.Context, id string, peakRi
 }
 func (m *mockIncidentRepo) IncrementRecurrence(ctx context.Context, id string) error { return nil }
 func (m *mockIncidentRepo) List(ctx context.Context, opts database.AIOpsIncidentQueryOpts) ([]*database.AIOpsIncident, error) {
-	m.listOpts = opts
+	if m.listN == 0 {
+		m.listOpts = opts
+	}
+	m.listN++
 	return m.listed, nil
 }
 func (m *mockIncidentRepo) Count(ctx context.Context, opts database.AIOpsIncidentQueryOpts) (int, error) {

@@ -261,6 +261,7 @@ func NewMaster() (*Master, error) {
 	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 ai/llm）
 	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
 	aiopsEnricher.SetStore(store)          // OTel 上下文丰富：读取 OTelSnapshot
+	aiopsEnricher.SetPodMetrics(podMetrics) // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
 	aiopsEnricher.SetEventSource(db.Event) // 持久化 K8s event 进入分析上下文
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)

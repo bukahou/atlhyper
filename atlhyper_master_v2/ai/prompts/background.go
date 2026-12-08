@@ -38,7 +38,16 @@ type IncidentPromptContext struct {
 	EntryPath string
 	// CoGroup 同一时刻同一条检测在几个对象上一起触发、归成一组时：组里各起的对象与检测目标、探测从哪里发出；不在组里为空
 	CoGroup string
+	// NodeResources 事件对象所在节点在这一轮起点前后的内存可用量与 CPU 走势（后端算好的起止、最低 / 最高、走势），
+	// 以及事件 Pod 自己的内存曲线；拿不到的写明拿不到。没有 Pod / 节点对象时为空
+	NodeResources string
+	// PeerPods 同命名空间、同容器名的其他 Pod 这段时间的状态（重启、被结束的原因、有没有开事件）；没有时为空
+	PeerPods string
 }
+
+// resourceMethod 排除某一层之前先看节点走势与同类对象（写在消息里：系统提示词逐字不变，缓存才不失效）
+const resourceMethod = "做法：写「原因未确定」或排除某一层（如「不是节点层面的问题」）之前，先看上面节点的资源走势，" +
+	"以及同命名空间同类对象这段时间的状态（有没有也重启、也被结束、也开了事件）；拿不到的数据照实写拿不到，不要写成查过了。"
 
 // PromptPair 系统提示词 + 用户消息
 type PromptPair struct {
@@ -135,6 +144,15 @@ func renderIncidentEvidence(ctx *IncidentPromptContext) string {
 	}
 	if ctx.ConcurrentIncidents != "" {
 		content += "\n\n## 同时段其他事件\n" + ctx.ConcurrentIncidents
+	}
+	if ctx.NodeResources != "" {
+		content += "\n\n## 节点这段时间的资源（这一轮起点前后）\n" + ctx.NodeResources
+	}
+	if ctx.PeerPods != "" {
+		content += "\n\n## 同命名空间同类的其他 Pod\n" + ctx.PeerPods
+	}
+	if ctx.NodeResources != "" || ctx.PeerPods != "" {
+		content += "\n\n" + resourceMethod
 	}
 	if ctx.Plans != "" {
 		content += "\n\n## 这起事件里的方案（谁批准、改了什么、经过与结果）\n" + ctx.Plans

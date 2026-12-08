@@ -47,6 +47,8 @@ type incidentEvidence struct {
 	entryPath *entrypath.Path
 	// coGroup 同一时刻一起出问题的那一组（含这一起，按开立先后）；不在组里为 nil
 	coGroup []*database.AIOpsIncident
+	// resources 事件对象所在节点这段时间的资源走势、事件 Pod 的内存曲线、同类 Pod 的状态
+	resources *resourceEvidence
 }
 
 // assembleIncidentContext 查齐一个事件的全部证据
@@ -115,6 +117,7 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 	if e.entryPaths != nil {
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
+	ev.resources = e.collectResources(ctx, incident, entities, timeline, ev.snapshot)
 	return ev, nil
 }
 
@@ -188,6 +191,9 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
 		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}
+	// 拿不到快照时也写（写明拿不到）
+	pc.NodeResources = ev.resources.renderNodes(ev.incident.StartedAt.Location())
+	pc.PeerPods = ev.resources.renderPeers(ev.incident.StartedAt.Location())
 	return pc
 }
 
