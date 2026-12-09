@@ -51,6 +51,11 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
   return reason;
 }
 
+/** 成员状态怎么显示：后端给的状态代码有话的写成话（如 Terminating → 正在被删除），其余照 K8s 的叫法原样 */
+export function memberStatusText(status: string, texts: IncidentDetailTranslations): string {
+  return texts.memberStatus[status] ?? status;
+}
+
 /** 结论用哪个模板、填什么：后端按证据与影响数字选好（IncidentDetail.verdict），这里只取模板填空 */
 export type IncidentVerdict = components["schemas"]["AIOpsIncidentVerdict"];
 

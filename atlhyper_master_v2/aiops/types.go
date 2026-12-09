@@ -7,6 +7,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/budget"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
+	"AtlHyper/model_v3/cluster"
 )
 
 // ==================== 依赖图类型 ====================
@@ -149,8 +150,8 @@ type AnomalyResult struct {
 	Note string `json:"note,omitempty"`
 }
 
-// ReasonPodTerminating 原因码：Pod 正在被删除（K8s 没有这个原因，取 kubectl 状态一列的叫法）
-const ReasonPodTerminating = "Terminating"
+// ReasonPodTerminating 原因码：Pod 正在被删除（K8s 没有这个原因，取 kubectl 状态一列的叫法，与 Pod 的显示状态同一个值）
+const ReasonPodTerminating = cluster.PodStatusTerminating
 
 // EntityBaseline 实体基线汇总（API 响应）
 type EntityBaseline struct {
@@ -897,7 +898,7 @@ type IncidentMember struct {
 	RFinal     float64 `json:"rFinal"`  // 0–100
 	IsLead     bool    `json:"isLead"`  // 源头：事件的根因实体；另有成员开始出问题更早时取最早的（与故障链的源头同一个判断）
 	Present    bool    `json:"present"` // 当前快照里还在；false 时以下三项为空
-	Status     string  `json:"status"`
+	Status     string  `json:"status"`  // K8s 的叫法（Pod 为 DisplayStatus，正在被删除时是 Terminating）
 	// StatusTone 状态的配色分组：ok / pending / bad；不在快照里为空串
 	StatusTone string `json:"statusTone"`
 	Restarts   *int   `json:"restarts"`

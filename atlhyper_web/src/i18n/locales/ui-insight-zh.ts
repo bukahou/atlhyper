@@ -151,6 +151,7 @@ export const insightZh = {
     "evidence.no_events": "没有它的 K8s 事件",
     "evidence.pod_status": "{name}：{status}",
     "evidence.others_ok": "{total} 个 Pod 里 {ok} 个正常运行",
+    "evidence.pod_being_deleted": "{name}：正在被删除",
     "evidence.pod_deletion": "正在被删除",
     "evidence.pod_terminating": "{at} 发起删除，宽限 {graceSeconds}，到 {deadlineAt} 仍未结束会被强制结束",
     "kv.memory_limit": "{container} 内存上限",

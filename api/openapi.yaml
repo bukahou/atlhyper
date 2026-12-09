@@ -9806,6 +9806,7 @@ components:
           description: 状态的配色分组；不在快照里或这类成员没有状态时为空串
         status:
           type: string
+          description: K8s 的叫法（与 kubectl 的 STATUS 一列相近）；正在被删除的 Pod 为 Terminating
         restarts:
           type: integer
           nullable: true
@@ -18702,6 +18703,7 @@ components:
       - evidence.others_ok
       - evidence.pod_deletion
       - evidence.pod_terminating
+      - evidence.pod_being_deleted
       - kv.memory_limit
       - kv.memory_request
       - kv.restarts
