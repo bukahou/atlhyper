@@ -11,11 +11,10 @@ import (
 
 // SLOContext SLO 上下文（从 SLO 仓库获取）
 type SLOContext struct {
-	MaxBurnRate     float64
-	ErrorGrowthRate float64
+	MaxBurnRate float64
 }
 
-// Aggregate 聚合 ClusterRisk
+// Aggregate 聚合 ClusterRisk = w1 × 最高的 R_final × 100 + w2 × SLO 燃烧因子 × 100（默认权重下最高 80）
 func Aggregate(
 	clusterID string,
 	entityRisks map[string]*aiops.EntityRisk,
@@ -43,25 +42,18 @@ func Aggregate(
 		}
 	}
 
-	// 3. 错误增长率 factor
-	errorGrowthFactor := 0.0
-	if sloCtx != nil && sloCtx.ErrorGrowthRate > 0 {
-		errorGrowthFactor = 1.0 / (1.0 + math.Exp(-2.0*(sloCtx.ErrorGrowthRate-0.5)))
-	}
-
-	// 4. 聚合
+	// 3. 聚合
 	risk := config.ClusterWeightMax*maxRFinal*100 +
-		config.ClusterWeightSLO*sloBurnFactor*100 +
-		config.ClusterWeightGrowth*errorGrowthFactor*100
+		config.ClusterWeightSLO*sloBurnFactor*100
 
 	if risk > 100 {
 		risk = 100
 	}
 
-	// 5. Top 5 实体
+	// 4. Top 5 实体
 	topEntities := topN(entityRisks, 5)
 
-	// 6. 异常计数（有局部风险的实体即为异常）
+	// 5. 异常计数（有局部风险的实体即为异常）
 	anomalyCount := 0
 	for key := range finalRisks {
 		if entityRisks[key] != nil && entityRisks[key].RLocal > 0 {

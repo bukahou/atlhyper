@@ -189,7 +189,7 @@ func (e *engine) OnSnapshot(clusterID string) {
 
 		// 4. 状态机评估（以主体为单位）
 		if e.sm != nil {
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), clusterRisk)
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID))
 		}
 	}
 }
@@ -200,11 +200,10 @@ func (e *engine) evaluateSubjects(
 	clusterID string,
 	snap *cluster.ClusterSnapshot,
 	entityRisks map[string]*aiops.EntityRisk,
-	clusterRisk *aiops.ClusterRisk,
 ) {
 	subjects := subject.ResolveSubjects(snap)
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
-	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks, clusterRisk)
+	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)
 	e.updateLinks(clusterID, subjects, now)

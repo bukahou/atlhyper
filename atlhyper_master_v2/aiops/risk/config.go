@@ -28,10 +28,9 @@ type RiskConfig struct {
 	// Stage 3: 传播参数
 	SelfWeight float64 // α，默认 0.6 (自身 60%，传播 40%)
 
-	// ClusterRisk 聚合权重
-	ClusterWeightMax    float64 // w1，默认 0.5
-	ClusterWeightSLO    float64 // w2，默认 0.3
-	ClusterWeightGrowth float64 // w3，默认 0.2
+	// ClusterRisk 聚合权重：两项都满时集群风险为 (w1 + w2) × 100
+	ClusterWeightMax float64 // w1，默认 0.5
+	ClusterWeightSLO float64 // w2，默认 0.3
 }
 
 // DefaultRiskConfig 返回默认配置
@@ -90,11 +89,10 @@ func DefaultRiskConfig() *RiskConfig {
 				"log_error_spike": {Weight: 0.40, Channel: ChannelDeterministic},
 			},
 		},
-		TemporalHalfLife:    300,
-		SelfWeight:          0.6,
-		ClusterWeightMax:    0.5,
-		ClusterWeightSLO:    0.3,
-		ClusterWeightGrowth: 0.2,
+		TemporalHalfLife: 300,
+		SelfWeight:       0.6,
+		ClusterWeightMax: 0.5,
+		ClusterWeightSLO: 0.3,
 	}
 }
 
