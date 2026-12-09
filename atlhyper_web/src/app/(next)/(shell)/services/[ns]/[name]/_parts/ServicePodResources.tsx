@@ -9,24 +9,13 @@ import type { ServiceDetailView } from "@/api/observe-services";
 import type { PodSeriesMetric } from "@/api/pod-series";
 import { useI18n } from "@/i18n/context";
 import { useCurrentCluster } from "@/hooks/useCurrentCluster";
-import { formatBytes } from "@/lib/format";
 import { workloadSeriesQuery } from "@/queries/pod-series";
-import { ChartCard, TimeChart } from "@/ui/charts/TimeChart";
-import { fill } from "@/ui/format/template";
+import { PodSeriesCard } from "@/ui/charts/PodSeriesCard";
 import { Card, Empty } from "@/ui/primitives/layout";
-import { QueryBlock } from "@/ui/states/QueryBlock";
 import { useUiRange } from "@/ui/hooks/useUiRange";
 import { windowRangeOf } from "@/ui/hooks/windowRange";
 
 type Workload = NonNullable<ServiceDetailView["workload"]>;
-
-const clock = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
-
-/** 核数：不到 1 核写毫核（K8s 的写法），否则保留两位 */
-const coresText = (v: number, unit: string) => (v < 1 ? `${Math.round(v * 1000)}m` : `${Math.round(v * 100) / 100} ${unit}`);
 
 /**
  * 没有链路时那一行说明：三张图为什么是空的；下面的 Pod 资源这段时间有数据时再补一句「不受影响」
@@ -71,32 +60,8 @@ export function ServicePodResources({ namespace, workload }: { namespace: string
 }
 
 function PodResourceChart({ namespace, workload, metric }: { namespace: string; workload: Workload; metric: PodSeriesMetric }) {
-  const { t } = useI18n();
-  const p = t.ui.podSeries;
   const { clusterId } = useCurrentCluster();
   const [range] = useUiRange();
   const query = useQuery(workloadSeriesQuery(clusterId, namespace, workload.kind, workload.name, metric, windowRangeOf(range)));
-  const title = metric === "cpu" ? p.cpu : p.memory;
-  const format = metric === "cpu" ? (v: number) => coresText(v, p.cores) : (v: number) => formatBytes(v, 0);
-  const d = query.data;
-  const last = d && d.points.length > 0 ? d.points[d.points.length - 1] : undefined;
-  const parts: string[] = [];
-  if (d?.freshness.stale && d.freshness.lastAt) parts.push(fill(p.subStale, { time: clock(d.freshness.lastAt) }));
-  else if (last) parts.push(fill(p.sub, { avg: format(last.value) }));
-  if (d && d.limit === null) parts.push(p.noLimit);
-  return (
-    <ChartCard className="c6" title={title} sub={parts.join(" · ")} value={last ? format(last.max) : undefined}>
-      <QueryBlock query={query} requireCluster>
-        {(v) => (
-          <TimeChart
-            points={v.points.map((pt) => ({ t: Date.parse(pt.at), v: pt.max }))}
-            format={format}
-            label={title}
-            empty={p.empty}
-            refLine={v.limit !== null ? { value: v.limit, label: fill(p.limit, { value: format(v.limit) }) } : undefined}
-          />
-        )}
-      </QueryBlock>
-    </ChartCard>
-  );
+  return <PodSeriesCard query={query} metric={metric} scope="workload" className="c6" />;
 }

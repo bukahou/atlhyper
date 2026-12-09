@@ -9,6 +9,19 @@ export type PodSeriesPoint = components["schemas"]["PodSeriesPoint"];
 export type PodSeriesMetric = components["schemas"]["PodSeriesMetric"];
 export type WorkloadKind = "deployment" | "statefulset" | "daemonset";
 
+/** 一个 Pod 的曲线；不在快照里的旧 Pod 也能查，只是没有上限。不给 window 时看最近 1 小时 */
+export async function getPodSeries(
+  clusterId: string,
+  namespace: string,
+  name: string,
+  metric: PodSeriesMetric,
+  window: { from?: string; to?: string } = {},
+  signal?: AbortSignal,
+): Promise<PodSeriesView> {
+  const path = `/api/v2/observe/metrics/pods/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/series`;
+  return (await get<PodSeriesView>(path, { cluster_id: clusterId, metric, ...window }, signal)).data;
+}
+
 /** 不给 window 时看最近 1 小时 */
 export async function getWorkloadSeries(
   clusterId: string,

@@ -1,11 +1,18 @@
 "use client";
 
 /**
- * Pod 抽屉自己的块：属于谁、节点与地址、各容器（状态、上次退出、申请与上限、健康检查）、环境变量。
+ * Pod 抽屉自己的块：属于谁、节点与地址、CPU 与内存曲线（顶栏的时间范围）、各容器（状态、上次退出、申请与上限、健康检查）、环境变量。
  * 环境变量的字面值由后端按权限裁剪（没权限时 valueHidden），这里只照着显示。
  */
+import { useQuery } from "@tanstack/react-query";
+import type { PodSeriesMetric } from "@/api/pod-series";
 import type { PodDetail } from "@/api/resource-detail";
 import { useI18n } from "@/i18n/context";
+import { useCurrentCluster } from "@/hooks/useCurrentCluster";
+import { podSeriesQuery } from "@/queries/pod-series";
+import { PodSeriesCard } from "@/ui/charts/PodSeriesCard";
+import { useUiRange } from "@/ui/hooks/useUiRange";
+import { windowRangeOf } from "@/ui/hooks/windowRange";
 import { fill } from "@/ui/format/template";
 import { shortDateTime, spanText } from "@/ui/format/time";
 import { useNow } from "@/ui/hooks/useNow";
@@ -38,6 +45,12 @@ export function PodBody({ x }: { x: PodDetail }) {
             [d.memory, mem !== null ? <MeterValue value={mem} tone={mem >= 90 ? "crit" : mem >= 75 ? "warn" : ""}>{Math.round(mem)}%</MeterValue> : null],
           ]}
         />
+      </Section>
+      <Section title={t.ui.podSeries.drawerTitle}>
+        <div className="col">
+          <PodResourceChart namespace={x.namespace} name={x.name} metric="cpu" />
+          <PodResourceChart namespace={x.namespace} name={x.name} metric="memory" />
+        </div>
       </Section>
       <Section title={d.containers}>
         {x.containers.map((c) => (
@@ -80,4 +93,11 @@ export function PodBody({ x }: { x: PodDetail }) {
       </Section>
     </>
   );
+}
+
+function PodResourceChart({ namespace, name, metric }: { namespace: string; name: string; metric: PodSeriesMetric }) {
+  const { clusterId } = useCurrentCluster();
+  const [range] = useUiRange();
+  const query = useQuery(podSeriesQuery(clusterId, namespace, name, metric, windowRangeOf(range)));
+  return <PodSeriesCard query={query} metric={metric} scope="pod" className="" />;
 }
