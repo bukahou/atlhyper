@@ -21,7 +21,7 @@ var notifyT0 = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 
 func openNotifyTestDB(t *testing.T) *database.DB {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	return openTestDB(t)

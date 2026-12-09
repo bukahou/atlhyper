@@ -20,9 +20,16 @@ func clearEnv(t *testing.T) {
 	}
 }
 
+// testJWTSecret 测试用占位 JWT 密钥（⛔ 不是真实密钥；≥ 32 字节）
+const testJWTSecret = "jwt-secret-placeholder-not-real-0123456789"
+
+// testEncryptionKey 测试用占位加密密钥（⛔ 不是真实密钥；≥ 32 字节）
+const testEncryptionKey = "encryption-key-placeholder-not-real-0123456789"
+
 func setRequired(t *testing.T) {
 	t.Helper()
-	t.Setenv("MASTER_JWT_SECRET", "jwt-secret-placeholder-not-real")
+	t.Setenv("MASTER_JWT_SECRET", testJWTSecret)
+	t.Setenv("MASTER_ENCRYPTION_KEY", testEncryptionKey)
 	t.Setenv("MASTER_ADMIN_USERNAME", "admin-placeholder")
 	t.Setenv("MASTER_ADMIN_PASSWORD", "password-placeholder")
 }
@@ -73,7 +80,9 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Event.CleanupInterval", c.Event.CleanupInterval, time.Hour},
 		{"EventAlert.CheckInterval", c.EventAlert.CheckInterval, 30 * time.Second},
 		{"Timeout.CommandPoll", c.Timeout.CommandPoll, 60 * time.Second},
-		{"JWT.SecretKey", c.JWT.SecretKey, "jwt-secret-placeholder-not-real"},
+		{"JWT.SecretKey", c.JWT.SecretKey, testJWTSecret},
+		{"Encryption.Key", c.Encryption.Key, testEncryptionKey},
+		{"Encryption.PreviousKeys", len(c.Encryption.PreviousKeys), 0},
 		{"Session.AccessTTL", c.Session.AccessTTL, 15 * time.Minute},
 		{"Session.IdleTimeout", c.Session.IdleTimeout, 7 * 24 * time.Hour},
 		{"Session.MaxLifetime", c.Session.MaxLifetime, 30 * 24 * time.Hour},
@@ -138,6 +147,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_MCP_PORT":          "8090", "MASTER_MCP_RATE_LIMIT_PER_MINUTE": "30", "MASTER_MCP_MAX_RESULT_CHARS": "5000",
 		"OTEL_EXPORTER_OTLP_ENDPOINT": "http://collector.example.com:4317", "OTEL_SERVICE_NAME": "atlhyper-test",
 		"POD_NAMESPACE": "atlhyper-dev", "POD_NAME": "atlhyper-controller-0",
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS": "old-key-placeholder-a, old-key-placeholder-b",
 	}
 	for k, v := range env {
 		t.Setenv(k, v)
@@ -182,6 +192,7 @@ func TestLoad_EnvOverrides(t *testing.T) {
 		"MASTER_AI_GITHUB_PRIVATE_REPOS":             {[]string(c.AI.GitHubPrivateRepos), []string{"example-org/a", "example-org/b"}},
 		"MASTER_AI_SEED_*":                           {c.AI.Seed, AISeed{Provider: "ollama", Name: "local", APIKey: "key-placeholder", Model: "m", BaseURL: "http://ollama.example.com"}},
 		"MASTER_MCP_*":                               {c.MCP, MCPConfig{Port: 8090, RateLimitPerMinute: 30, MaxResultChars: 5000}},
+		"MASTER_ENCRYPTION_PREVIOUS_KEYS":            {[]string(c.Encryption.PreviousKeys), []string{"old-key-placeholder-a", "old-key-placeholder-b"}},
 		"GITHUB_APP_ID":                              {c.GitHub.AppID, int64(42)},
 		"GITHUB_APP_SLUG":                            {c.GitHub.AppSlug, "slug"},
 		"GITHUB_PRIVATE_KEY_PATH":                    {c.GitHub.PrivateKeyPath, "/k.pem"},
@@ -203,6 +214,7 @@ func TestLoad_InvalidValuesFail(t *testing.T) {
 		"MASTER_TIMEOUT_COMMAND_POLL": {"MASTER_TIMEOUT_COMMAND_POLL": "60"},
 		"MASTER_OIDC_COOKIE_SECURE":   {"MASTER_OIDC_COOKIE_SECURE": "ture"},
 		"MASTER_JWT_SECRET":           {"MASTER_JWT_SECRET": ""},
+		"MASTER_ENCRYPTION_KEY":       {"MASTER_ENCRYPTION_KEY": ""},
 		"MASTER_ADMIN_PASSWORD":       {"MASTER_ADMIN_PASSWORD": ""},
 		"MASTER_AI_TOOL_TIMEOUT":      {"MASTER_AI_TOOL_TIMEOUT": "0s"},
 		// 登录的三个期限：格式写错、超出范围、互相矛盾都启动失败
@@ -242,6 +254,30 @@ func TestLoad_OIDCRequiresCredentials(t *testing.T) {
 	}
 }
 
+// JWT 签名密钥是凭证：至少 32 字节，过短时启动失败并指出变量名；正好 32 字节可以启动
+func TestLoad_JWTSecretMinLength(t *testing.T) {
+	cases := []struct {
+		secret string
+		fail   bool
+	}{
+		{strings.Repeat("x", 31), true},
+		{"too-short-placeholder", true},
+		{strings.Repeat("x", 32), false},
+	}
+	for _, c := range cases {
+		clearEnv(t)
+		setRequired(t)
+		t.Setenv("MASTER_JWT_SECRET", c.secret)
+		_, err := Load()
+		if c.fail && (err == nil || !strings.Contains(err.Error(), "MASTER_JWT_SECRET")) {
+			t.Errorf("%d 字节的 JWT 密钥应失败并指出 MASTER_JWT_SECRET：%v", len(c.secret), err)
+		}
+		if !c.fail && err != nil {
+			t.Errorf("%d 字节的 JWT 密钥应能启动：%v", len(c.secret), err)
+		}
+	}
+}
+
 // 登录的三个期限：取值范围与相互关系（访问令牌 < 闲置 ≤ 最长），不合时启动失败并指出变量名
 func TestLoad_SessionLimits(t *testing.T) {
 	cases := []struct {
@@ -270,5 +306,15 @@ func TestLoad_SessionLimits(t *testing.T) {
 		if !c.fail && err != nil {
 			t.Errorf("%v 应能启动：%v", c.env, err)
 		}
+	}
+}
+
+// 加密密钥是凭证：至少 32 字节，过短时启动失败并指出变量名
+func TestLoad_EncryptionKeyTooShortFails(t *testing.T) {
+	clearEnv(t)
+	setRequired(t)
+	t.Setenv("MASTER_ENCRYPTION_KEY", "too-short-placeholder")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_ENCRYPTION_KEY") {
+		t.Fatalf("加密密钥过短应失败，实际 %v", err)
 	}
 }

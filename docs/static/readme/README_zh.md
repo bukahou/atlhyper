@@ -195,6 +195,7 @@ Agent ──▶ 定时心跳 ──▶ Master（连接状态维护）
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
@@ -228,7 +229,9 @@ go run main.go
 |------|------|--------|------|
 | `MASTER_ADMIN_USERNAME` | 是 | - | 管理员用户名 |
 | `MASTER_ADMIN_PASSWORD` | 是 | - | 管理员密码 |
-| `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥 |
+| `MASTER_JWT_SECRET` | 是 | - | JWT 签名密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_KEY` | 是 | - | 已存凭据（模型服务 API Key、通知设置）的加密密钥，至少 32 字节 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | 否 | - | 轮换 `MASTER_ENCRYPTION_KEY` 时只用于解密的旧密钥（逗号分隔）；启动时自动改用当前密钥重新加密 |
 | `MASTER_SESSION_ACCESS_TTL` | 否 | `15m` | 网页访问令牌的有效期；页面在后台用刷新令牌（`HttpOnly` Cookie）续期，一直在用就不会被踢（1 分钟到 1 小时） |
 | `MASTER_SESSION_IDLE_TIMEOUT` | 否 | `168h` | 登录闲置这么久就过期（不短于 10 分钟，不超过 `MASTER_SESSION_MAX_LIFETIME`） |
 | `MASTER_SESSION_MAX_LIFETIME` | 否 | `720h` | 不管多活跃，登录满这么久都要重新登录（不超过 1 年）。退出登录、停用账号时登录立即失效 |
@@ -297,7 +300,7 @@ atlhyper/
 ├── model_v3/               # 共享模型 (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # 工具包 (logger/crypto/gzip)
 ├── cmd/                    # 入口程序
-└── docs/                   # 文档
+└── docs/                   # 截图与译文
 ```
 
 ---

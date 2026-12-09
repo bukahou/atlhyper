@@ -171,6 +171,10 @@ func (d *aiProviderDialect) SelectAll() (string, []any) {
 	return selectAIProviderColumns + ` FROM ai_providers WHERE deleted_at IS NULL ORDER BY id ASC`, nil
 }
 
+func (d *aiProviderDialect) SelectAllIncludingDeleted() (string, []any) {
+	return selectAIProviderColumns + ` FROM ai_providers ORDER BY id ASC`, nil
+}
+
 func (d *aiProviderDialect) UpdateRoles(id int64, rolesJSON string) (string, []any) {
 	return `UPDATE ai_providers SET roles = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
 		[]any{rolesJSON, utcStamp(time.Now()), id}
@@ -184,6 +188,10 @@ const selectAIProviderColumns = `SELECT id, name, provider, api_key, model, base
 func (d *aiProviderDialect) IncrementUsage(id int64, requests, tokens int64, cost float64) (string, []any) {
 	return `UPDATE ai_providers SET total_requests = total_requests + ?, total_tokens = total_tokens + ?, total_cost = total_cost + ?, last_used_at = ? WHERE id = ?`,
 		[]any{requests, tokens, cost, utcStamp(time.Now()), id}
+}
+
+func (d *aiProviderDialect) UpdateAPIKey(id int64, sealedAPIKey string) (string, []any) {
+	return `UPDATE ai_providers SET api_key = ? WHERE id = ?`, []any{sealedAPIKey, id}
 }
 
 func (d *aiProviderDialect) UpdateStatus(id int64, status, errorMsg string) (string, []any) {
