@@ -14921,7 +14921,7 @@ components:
     AIRoleBudget:
       type: object
       additionalProperties: false
-      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
+      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, dailyCacheReadTokensUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, monthlyCacheReadTokensUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
       properties:
         role:
           type: string
@@ -14934,10 +14934,14 @@ components:
           type: integer
         dailyInputTokensUsed:
           type: integer
+          description: 今天的输入 token，不含读缓存（读缓存见 dailyCacheReadTokensUsed）
         dailyOutputTokensUsed:
           type: integer
         dailyCallsUsed:
           type: integer
+        dailyCacheReadTokensUsed:
+          type: integer
+          description: 今天从缓存读的输入 token；单独记，不计入输入上限，没有上限
         dailyResetAt:
           type: string
         monthlyInputTokenLimit:
@@ -14948,8 +14952,12 @@ components:
           type: integer
         monthlyInputTokensUsed:
           type: integer
+          description: 本月的输入 token，不含读缓存（读缓存见 monthlyCacheReadTokensUsed）
         monthlyOutputTokensUsed:
           type: integer
+        monthlyCacheReadTokensUsed:
+          type: integer
+          description: 本月从缓存读的输入 token；单独记，不计入输入上限，没有上限
         monthlyInputTone:
           type: string
           enum: [crit, warn, '']

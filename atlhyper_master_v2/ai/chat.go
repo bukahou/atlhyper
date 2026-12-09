@@ -152,6 +152,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 	var toolRounds int        // 统计有 Tool 调用的轮次（用户关心的）
 	var totalInputTokens int  // 累计输入 Token
 	var totalOutputTokens int // 累计输出 Token
+	var totalCacheRead int    // 累计输入里读缓存的部分（预算单独记）
 	callRound := 0            // 第几次调模型（流里的 round）
 	var cited []toolkit.Ref   // 成功的工具调用查过的对象（按先后），回答结束时取成「引用的数据」
 
@@ -165,7 +166,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		}
 		acctCtx := context.WithoutCancel(ctx)
 		s.accumulateConversationStats(acctCtx, convID, totalInputTokens, totalOutputTokens, totalToolCalls)
-		s.RecordUsage(acctCtx, RoleChat, roleCfg.ProviderID, totalInputTokens, totalOutputTokens)
+		s.RecordUsage(acctCtx, RoleChat, roleCfg.ProviderID, llm.Usage{InputTokens: totalInputTokens, OutputTokens: totalOutputTokens, CacheReadInputTokens: totalCacheRead})
 	})
 	defer settleUsage()
 
@@ -193,6 +194,7 @@ func (s *aiServiceImpl) chatLoop(ctx context.Context, clusterID string, convID i
 		if res.Usage != nil {
 			totalInputTokens += res.Usage.InputTokens
 			totalOutputTokens += res.Usage.OutputTokens
+			totalCacheRead += res.Usage.CacheReadInputTokens
 		}
 		if err != nil {
 			agentErr = err

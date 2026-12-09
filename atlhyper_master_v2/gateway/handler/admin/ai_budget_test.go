@@ -158,3 +158,22 @@ func TestUsageTone(t *testing.T) {
 		}
 	}
 }
+
+// 读缓存的日 / 月用量单独给出（不计入输入用量、没有上限）
+func TestListBudgets_CacheReadSeparate(t *testing.T) {
+	svc := &stubBudgetSvc{budgets: []*database.AIRoleBudget{{Role: "chat", MonthlyInputTokensUsed: 200, DailyCacheReadTokensUsed: 700, MonthlyCacheReadTokensUsed: 9000}}}
+	rec := postJSON(t, NewAIProviderHandler(svc).BudgetsHandler, http.MethodGet, "/api/v2/ai/budgets", "")
+	var resp struct {
+		Data []struct {
+			MonthlyInputTokensUsed     int `json:"monthlyInputTokensUsed"`
+			DailyCacheReadTokensUsed   int `json:"dailyCacheReadTokensUsed"`
+			MonthlyCacheReadTokensUsed int `json:"monthlyCacheReadTokensUsed"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || len(resp.Data) != 1 {
+		t.Fatalf("%v %s", err, rec.Body.String())
+	}
+	if d := resp.Data[0]; d.MonthlyInputTokensUsed != 200 || d.DailyCacheReadTokensUsed != 700 || d.MonthlyCacheReadTokensUsed != 9000 {
+		t.Errorf("读缓存：%+v", d)
+	}
+}

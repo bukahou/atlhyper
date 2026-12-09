@@ -114,7 +114,7 @@ type Chunk struct {
 //   - InputTokens 含缓存读与缓存写的部分（三者单价不同，这里合计）
 //   - ReasoningOutputTokens 是 OutputTokens 里的一部分；提供商不单列推理时为 0
 //
-// 预算只用 InputTokens 与 OutputTokens 两个数
+// 预算按输入（扣掉读缓存）、输出、读缓存三项记，读缓存不计入输入上限（换算在 ai 的 budgetChargeOf）
 type Usage struct {
 	InputTokens              int `json:"inputTokens"`
 	OutputTokens             int `json:"outputTokens"`

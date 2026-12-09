@@ -7168,15 +7168,21 @@ export interface components {
             dailyInputTokenLimit: number;
             dailyOutputTokenLimit: number;
             dailyCallLimit: number;
+            /** @description 今天的输入 token，不含读缓存（读缓存见 dailyCacheReadTokensUsed） */
             dailyInputTokensUsed: number;
             dailyOutputTokensUsed: number;
             dailyCallsUsed: number;
+            /** @description 今天从缓存读的输入 token；单独记，不计入输入上限，没有上限 */
+            dailyCacheReadTokensUsed: number;
             dailyResetAt?: string;
             monthlyInputTokenLimit: number;
             monthlyOutputTokenLimit: number;
             monthlyCallLimit: number;
+            /** @description 本月的输入 token，不含读缓存（读缓存见 monthlyCacheReadTokensUsed） */
             monthlyInputTokensUsed: number;
             monthlyOutputTokensUsed: number;
+            /** @description 本月从缓存读的输入 token；单独记，不计入输入上限，没有上限 */
+            monthlyCacheReadTokensUsed: number;
             /**
              * @description 月输入用量的配色（占上限 ≥ 90% crit、≥ 70% warn，门槛在后端）；不限时为空串
              * @enum {string}

@@ -267,7 +267,7 @@ type AIRoleBudgetRepository interface {
 	ListAll(ctx context.Context) ([]*AIRoleBudget, error)
 	Upsert(ctx context.Context, budget *AIRoleBudget) error
 	Delete(ctx context.Context, role string) error
-	IncrementUsage(ctx context.Context, role string, inputTokens, outputTokens int) error
+	IncrementUsage(ctx context.Context, role string, usage AIBudgetUsage) error
 	ResetDailyUsage(ctx context.Context, role string) error
 	ResetMonthlyUsage(ctx context.Context, role string) error
 }
@@ -592,7 +592,7 @@ type AIRoleBudgetDialect interface {
 	SelectByRole(role string) (query string, args []any)
 	SelectAll() (query string, args []any)
 	Delete(role string) (query string, args []any)
-	IncrementUsage(role string, inputTokens, outputTokens int) (query string, args []any)
+	IncrementUsage(role string, usage AIBudgetUsage) (query string, args []any)
 	ResetDailyUsage(role string) (query string, args []any)
 	ResetMonthlyUsage(role string) (query string, args []any)
 	ScanRow(rows *sql.Rows) (*AIRoleBudget, error)

@@ -54,7 +54,9 @@ func (r *routeBudgetRepo) Get(context.Context, string) (*database.AIRoleBudget, 
 	return &copied, nil
 }
 
-func (r *routeBudgetRepo) IncrementUsage(context.Context, string, int, int) error { return nil }
+func (r *routeBudgetRepo) IncrementUsage(context.Context, string, database.AIBudgetUsage) error {
+	return nil
+}
 
 // 这个用途现在调用用哪个提供商：RouteRole（自动调查调用前问的）与真调用（Complete，人点的调查同样经它）是同一处判断——
 // 主额度还有用主的；用完、备用可用用备用；用完、备用不可用（没配或已删除）为额度用完，两边给的 Exhaustion 相同；没分配两边都是 ErrRoleNotAssigned
