@@ -156,7 +156,10 @@ func (c *clientImpl) ListCommits(ctx context.Context, repo, branch string, limit
 	if limit <= 0 {
 		limit = 10
 	}
-	path := fmt.Sprintf("/repos/%s/commits?sha=%s&per_page=%d", repo, url.QueryEscape(branch), limit)
+	path, err := listCommitsURLPath(repo, branch, limit)
+	if err != nil {
+		return nil, err
+	}
 	data, err := c.apiGet(ctx, path)
 	if err != nil {
 		return nil, err
@@ -265,6 +268,30 @@ func compareURLPath(repo, base, head string) (string, error) {
 	return p + "/compare/" + base + "..." + head, nil
 }
 
+// listCommitsURLPath 一个分支最近的提交
+func listCommitsURLPath(repo, branch string, limit int) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	q := url.Values{}
+	q.Set("sha", branch)
+	q.Set("per_page", strconv.Itoa(limit))
+	return p + "/commits?" + q.Encode(), nil
+}
+
+// commitURLPath 一个提交（只认提交号）
+func commitURLPath(repo, sha string) (string, error) {
+	p, err := repoPath(repo)
+	if err != nil {
+		return "", err
+	}
+	if !shaPattern.MatchString(sha) {
+		return "", fmt.Errorf("提交号不合格: %q", sha)
+	}
+	return p + "/commits/" + sha, nil
+}
+
 // commitsInRangeURLPath 一个分支在 [since, until] 里的提交
 func commitsInRangeURLPath(repo, branch string, since, until time.Time, limit int) (string, error) {
 	p, err := repoPath(repo)
@@ -341,4 +368,22 @@ func (c *clientImpl) ListCommitsInRange(ctx context.Context, repo, branch string
 		out = append(out, g.toCommit())
 	}
 	return out, nil
+}
+
+// GetCommit 一个提交，带完整说明
+func (c *clientImpl) GetCommit(ctx context.Context, repo, sha string) (*Commit, error) {
+	path, err := commitURLPath(repo, sha)
+	if err != nil {
+		return nil, err
+	}
+	data, err := c.apiGet(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	var g ghCommit
+	if err := json.Unmarshal(data, &g); err != nil {
+		return nil, err
+	}
+	out := g.toCommit()
+	return &out, nil
 }

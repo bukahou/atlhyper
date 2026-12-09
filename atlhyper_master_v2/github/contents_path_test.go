@@ -49,3 +49,41 @@ func TestCommitsInRangeURLPath(t *testing.T) {
 		t.Errorf("got %q, %v", got, err)
 	}
 }
+
+// 读一个提交只认提交号；仓库名两段各自转义
+func TestCommitURLPath(t *testing.T) {
+	if got, err := commitURLPath("owner/repo", "e1353a9"); err != nil || got != "/repos/owner/repo/commits/e1353a9" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	for _, bad := range []string{"main", "../x", "E1353A9", "e1353a", ""} {
+		if _, err := commitURLPath("owner/repo", bad); err == nil {
+			t.Errorf("%q 应拒绝", bad)
+		}
+	}
+	if _, err := commitURLPath("owner/repo/x", "e1353a9"); err == nil {
+		t.Error("仓库名格式不对应拒绝")
+	}
+}
+
+// 说明的标题行：第一行、去掉首尾空白
+func TestCommitTitle(t *testing.T) {
+	for msg, want := range map[string]string{
+		"release: 一次发布 (#1)\n\n* 改了 A\n* 改了 B": "release: 一次发布 (#1)",
+		"  单行说明  ": "单行说明",
+		"":         "",
+	} {
+		if got := (Commit{Message: msg}).Title(); got != want {
+			t.Errorf("Title(%q) = %q，want %q", msg, got, want)
+		}
+	}
+}
+
+// 列最近的提交：仓库名两段各自转义、分支名按查询参数转义
+func TestListCommitsURLPath(t *testing.T) {
+	if got, err := listCommitsURLPath("owner/repo", "feat/x&y", 5); err != nil || got != "/repos/owner/repo/commits?per_page=5&sha=feat%2Fx%26y" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	if _, err := listCommitsURLPath("owner/repo/x", "main", 5); err == nil {
+		t.Error("仓库名格式不对应拒绝")
+	}
+}

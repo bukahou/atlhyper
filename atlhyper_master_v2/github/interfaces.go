@@ -24,6 +24,8 @@ type Client interface {
 	CompareCommits(ctx context.Context, repo, base, head string) (*CommitRange, error)
 	// ListCommitsInRange 一个分支（空 = 默认分支）在 [since, until] 里的提交，新的在前
 	ListCommitsInRange(ctx context.Context, repo, branch string, since, until time.Time, limit int) ([]Commit, error)
+	// GetCommit 一个提交（提交号 7–40 位十六进制），带完整说明
+	GetCommit(ctx context.Context, repo, sha string) (*Commit, error)
 	SearchCode(ctx context.Context, repo, query string) ([]CodeSearchResult, error)
 }
 

@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/google/jsonschema-go/jsonschema"
-
 	"AtlHyper/atlhyper_master_v2/ai/toolbase/scrub"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/github"
@@ -16,7 +14,6 @@ import (
 const (
 	defaultGitHubBranch = "main"
 	maxFileRunes        = 10000
-	maxRecentCommits    = 30
 )
 
 // 不知道仓库时先用 github_repos_for_service 按服务找
@@ -29,11 +26,6 @@ type githubReadFileParams struct {
 type githubSearchParams struct {
 	Repo  string `json:"repo" jsonschema:"仓库全名 owner/repo（不知道时先用 github_repos_for_service）"`
 	Query string `json:"query" jsonschema:"搜索关键字（GitHub 代码搜索语法）"`
-}
-
-type githubCommitsParams struct {
-	Repo  string `json:"repo" jsonschema:"仓库全名 owner/repo（不知道时先用 github_repos_for_service）"`
-	Limit int    `json:"limit,omitempty" jsonschema:"返回最近 N 条（不填为 10）"`
 }
 
 type githubReposForServiceParams struct {
@@ -105,30 +97,8 @@ func githubTools(client github.Client, scope *GitHubRepoScope, repoServices Repo
 				return marshal(map[string]any{"repo": p.Repo, "query": p.Query, "results": results, "count": len(results)})
 			},
 		}),
-		toolkit.MustDefine(toolkit.Spec[githubCommitsParams]{
-			Name:        "github_recent_commits",
-			Description: fmt.Sprintf("查看仓库 %s 分支最近的提交。了解最近的代码变更时用。", defaultGitHubBranch),
-			Permission:  toolkit.PermCodeRead,
-			Sensitivity: toolkit.S1Content, // 提交说明与作者名
-			Label:       toolkit.LabelCode,
-			Refine: func(s *jsonschema.Schema) {
-				s.Properties["limit"].Minimum = ptr(1.0)
-				s.Properties["limit"].Maximum = ptr(float64(maxRecentCommits))
-			},
-			Handler: func(ctx context.Context, _ string, p githubCommitsParams) (string, error) {
-				if err := check(ctx, p.Repo); err != nil {
-					return "", err
-				}
-				commits, err := client.ListCommits(ctx, p.Repo, defaultGitHubBranch, orDefault(p.Limit, 10))
-				if err != nil {
-					return "", fmt.Errorf("获取提交记录失败: %w", err)
-				}
-				if len(commits) == 0 {
-					return fmt.Sprintf("仓库 '%s' 没有提交记录", p.Repo), nil
-				}
-				return marshal(map[string]any{"repo": p.Repo, "commits": commits, "count": len(commits)})
-			},
-		}),
+		recentCommitsTool(client, check),
+		readCommitTool(client, check),
 	}
 }
 

@@ -276,8 +276,7 @@ func commitsOf(in []github.Commit, oldestFirst bool) []model.CodeCommit {
 		if len(sha) > 7 {
 			sha = sha[:7]
 		}
-		title, _, _ := strings.Cut(c.Message, "\n")
-		out = append(out, model.CodeCommit{SHA: sha, Title: strings.TrimSpace(title), Author: c.Author, At: stamp(c.Date), URL: c.URL})
+		out = append(out, model.CodeCommit{SHA: sha, Title: c.Title(), Author: c.Author, At: stamp(c.Date), URL: c.URL})
 	}
 	if oldestFirst {
 		for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
