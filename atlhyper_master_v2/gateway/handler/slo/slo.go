@@ -4,7 +4,7 @@
 // 各职责分布在:
 //
 //	slo_domains.go   — DomainsV2 / DomainDetail / DomainHistory（组装在 service/query/sloview）
-//	slo_targets.go   — Targets
+//	slo_targets.go   — UpdateTarget（目标写入与校验）
 //	slo_latency.go   — LatencyDistribution
 package slo
 

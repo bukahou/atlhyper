@@ -389,7 +389,6 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/errors", sloH.DomainErrors)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
-	r.route(mGet, pSLORead, "/api/v2/slo/targets", sloH.Targets)
 
 	probesH := handler.NewProbesHandler(r.probes)
 	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
@@ -565,7 +564,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences", "create", "notify_silence", notifyH.CreateSilence)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences/{id}/expire", "update", "notify_silence", notifyH.ExpireSilence)
 
-	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.Targets)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.UpdateTarget)
 
 	// AIOps AI 增强（有 LLM 调用成本）
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)

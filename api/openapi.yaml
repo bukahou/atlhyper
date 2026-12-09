@@ -3569,33 +3569,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewError'
   /api/v2/slo/targets:
-    get:
-      operationId: listSLOTargets
-      summary: 各域名的 SLO 目标
-      x-permission: slo.read
-      parameters:
-      - $ref: '#/components/parameters/ClusterId'
-      responses:
-        '200':
-          description: 成功
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SLOV2SLOTargetResponse'
-        '400':
-          description: 缺 cluster_id（code = invalid_params）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
-        '500':
-          description: 读取失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ViewError'
     put:
       operationId: updateSLOTarget
       summary: 设一个域名的 SLO 目标（没有就建）
@@ -10464,30 +10437,6 @@ components:
           type: string
         count:
           type: integer
-    SLOV2SLOTargetResponse:
-      type: object
-      additionalProperties: false
-      required: [id, clusterId, host, windowDays, availabilityTarget, p95LatencyTarget, createdAt, updatedAt]
-      properties:
-        id:
-          type: integer
-        clusterId:
-          type: string
-        host:
-          type: string
-        windowDays:
-          type: integer
-          description: 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验）
-        availabilityTarget:
-          type: number
-          description: 百分比，(0, 100]
-        p95LatencyTarget:
-          type: integer
-          description: 毫秒
-        createdAt:
-          type: string
-        updatedAt:
-          type: string
     SLOV2UpdateSLOTargetRequest:
       type: object
       additionalProperties: false

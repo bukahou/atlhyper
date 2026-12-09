@@ -74,10 +74,8 @@ type QueryOTel interface {
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
 }
 
-// QuerySLO SLO 服务网格查询 + SLO 目标/路由映射查询
+// QuerySLO SLO 路由映射查询（SLO 目标只在查询层内部读：入口列表、服务详情与服务地图的目标线）
 type QuerySLO interface {
-	// SLO 目标查询（返回 model 类型，非 database 类型）
-	GetSLOTargets(ctx context.Context, clusterID string) ([]model.SLOTargetResponse, error)
 	// SLO 路由映射查询（返回 model 类型，非 database 类型）
 	GetSLORouteMappingByServiceKey(ctx context.Context, clusterID, serviceKey string) (*model.SLORouteMapping, error)
 	GetSLORouteMappingsByDomain(ctx context.Context, clusterID, domain string) ([]*model.SLORouteMapping, error)

@@ -239,6 +239,21 @@ func TestRoutes_WritePermissionIndependentOfRead(t *testing.T) {
 	}
 }
 
+// SLO 目标只剩写：页面从 SLO 入口列表里每个域名自带的目标取值，没有单独读目标的接口（GET 由 ServeMux 405）
+func TestRoutes_SLOTargetsWriteOnly(t *testing.T) {
+	r, h := testRouterWithSpecs(t)
+	for _, s := range r.specs {
+		if s.path == "/api/v2/slo/targets" && s.method != http.MethodPut {
+			t.Errorf("不应登记 %s %s", s.method, s.path)
+		}
+	}
+	for _, userID := range []int64{0, 4} {
+		if got := call(t, h, http.MethodGet, "/api/v2/slo/targets?cluster_id=c1", userID); got != http.StatusMethodNotAllowed {
+			t.Errorf("user %d GET /api/v2/slo/targets = %d, want 405", userID, got)
+		}
+	}
+}
+
 // 路由按（方法，路径）注册：没声明的方法由 ServeMux 直接 405（带 Allow 头），到不了 handler。
 // 例外有两种，落到的都仍是一条已声明（自带权限检查）的路由：
 //  1. ServeMux 的子树补斜杠重定向：/x 没声明该方法、而 /x/ 声明了，就 307 到 /x/

@@ -1668,8 +1668,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 各域名的 SLO 目标 */
-        get: operations["listSLOTargets"];
+        get?: never;
         /** 设一个域名的 SLO 目标（没有就建） */
         put: operations["updateSLOTarget"];
         post?: never;
@@ -4982,19 +4981,6 @@ export interface components {
         SLOV2StatusCodeBreakdown: {
             code: string;
             count: number;
-        };
-        SLOV2SLOTargetResponse: {
-            id: number;
-            clusterId: string;
-            host: string;
-            /** @description 滚动窗口天数；可选值由 SLO 入口列表下发（后端校验） */
-            windowDays: number;
-            /** @description 百分比，(0, 100] */
-            availabilityTarget: number;
-            /** @description 毫秒 */
-            p95LatencyTarget: number;
-            createdAt: string;
-            updatedAt: string;
         };
         SLOV2UpdateSLOTargetRequest: {
             /** @description 不给 = 第一个集群 */
@@ -14553,47 +14539,6 @@ export interface operations {
                 };
             };
             /** @description 缺 cluster_id（ViewError，code = invalid_params），缺 domain，或窗口不认识 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-            /** @description 读取失败 */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ViewError"];
-                };
-            };
-        };
-    };
-    listSLOTargets: {
-        parameters: {
-            query: {
-                /** @description 集群 ID */
-                cluster_id: components["parameters"]["ClusterId"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SLOV2SLOTargetResponse"][];
-                };
-            };
-            /** @description 缺 cluster_id（code = invalid_params） */
             400: {
                 headers: {
                     [name: string]: unknown;

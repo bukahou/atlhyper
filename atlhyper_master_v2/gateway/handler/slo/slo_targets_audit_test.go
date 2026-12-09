@@ -37,7 +37,7 @@ func TestTargets_UpdateRecordsAuditTarget(t *testing.T) {
 	h := NewSLOHandler(nil, ops)
 	repo := &capturingAudit{records: make(chan *database.AuditLog, 1)}
 	mux := http.NewServeMux()
-	mux.HandleFunc("PUT /api/v2/slo/targets", middleware.Audit(repo, middleware.AuditConfig{Action: "update", Resource: "slo_target"})(h.Targets))
+	mux.HandleFunc("PUT /api/v2/slo/targets", middleware.Audit(repo, middleware.AuditConfig{Action: "update", Resource: "slo_target"})(h.UpdateTarget))
 	rec := httptest.NewRecorder()
 	body := `{"clusterId":"c1","host":"shop.example.com","windowDays":7,"availabilityTarget":99.9,"p95LatencyTarget":300}`
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v2/slo/targets", strings.NewReader(body)))

@@ -19,7 +19,6 @@ type sloMoreQuery struct {
 	service.Query
 	history *model.SLODomainHistoryResponse
 	errors  *model.SLODomainErrorsResponse
-	targets []model.SLOTargetResponse
 	otel    *cluster.OTelSnapshot
 }
 
@@ -28,9 +27,6 @@ func (q sloMoreQuery) GetSLODomainHistory(context.Context, string, string, strin
 }
 func (q sloMoreQuery) GetSLODomainErrors(context.Context, string, string, string) (*model.SLODomainErrorsResponse, error) {
 	return q.errors, nil
-}
-func (q sloMoreQuery) GetSLOTargets(context.Context, string) ([]model.SLOTargetResponse, error) {
-	return q.targets, nil
 }
 func (q sloMoreQuery) GetOTelSnapshot(context.Context, string) (*cluster.OTelSnapshot, error) {
 	return q.otel, nil
@@ -52,13 +48,10 @@ func (o *sloTargetOps) UpsertSLOTarget(_ context.Context, req *model.UpdateSLOTa
 	return nil
 }
 
-// 历史、延迟分布、目标（读与写）的响应与规格一致
+// 历史、延迟分布、目标（写）的响应与规格一致
 func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 	var history model.SLODomainHistoryResponse
 	contract.Fill(&history)
-	var target model.SLOTargetResponse
-	contract.Fill(&target)
-	target.WindowDays = 7
 	otel := &cluster.OTelSnapshot{SLOIngress: []slomodel.IngressSLO{{
 		ServiceKey: "shop-web", TotalRequests: 10, RPS: 1, P50Ms: 5, P95Ms: 20, P99Ms: 40, AvgMs: 8,
 		StatusCodes:    []slomodel.StatusCodeCount{{Code: "200", Count: 10}},
@@ -74,7 +67,7 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 			b[i].From, b[i].To = ts, ts
 		}
 	}
-	q := sloMoreQuery{history: &history, errors: &errorsResp, targets: []model.SLOTargetResponse{target}, otel: otel}
+	q := sloMoreQuery{history: &history, errors: &errorsResp, otel: otel}
 	ops := &sloTargetOps{}
 	h := NewSLOHandler(q, ops)
 
@@ -104,15 +97,9 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 	}
 	contract.AssertValid(t, http.MethodGet, "/api/v2/slo/domains/latency", http.StatusOK, rec.Body.Bytes())
 
-	rec = get(h.Targets, "/api/v2/slo/targets?cluster_id=c1")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("targets：%d %s", rec.Code, rec.Body)
-	}
-	contract.AssertResponse(t, http.MethodGet, "/api/v2/slo/targets", http.StatusOK, rec.Body.Bytes())
-
 	put := func(body string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		h.Targets(rec, httptest.NewRequest(http.MethodPut, "/api/v2/slo/targets", strings.NewReader(body)))
+		h.UpdateTarget(rec, httptest.NewRequest(http.MethodPut, "/api/v2/slo/targets", strings.NewReader(body)))
 		return rec
 	}
 	// 不带集群：400，⛔ 不回落到「第一个集群」（多集群时是随机的）
@@ -123,7 +110,6 @@ func TestSLOHistoryLatencyTargets_MatchSpec(t *testing.T) {
 		{h.DomainHistory, "/api/v2/slo/domains/history?host=shop.example.com", "/api/v2/slo/domains/history"},
 		{h.DomainErrors, "/api/v2/slo/domains/errors?host=shop.example.com", "/api/v2/slo/domains/errors"},
 		{h.LatencyDistribution, "/api/v2/slo/domains/latency?domain=shop.example.com", "/api/v2/slo/domains/latency"},
-		{h.Targets, "/api/v2/slo/targets", "/api/v2/slo/targets"},
 	} {
 		rec := get(c.handle, c.target)
 		if rec.Code != http.StatusBadRequest {
