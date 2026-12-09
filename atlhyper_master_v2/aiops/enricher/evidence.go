@@ -188,7 +188,7 @@ func (ev *incidentEvidence) promptContext(level int) *prompts.IncidentPromptCont
 	// 快照证据各自有条数上限，不参与截断
 	if ev.snapshot != nil {
 		pc.RecentErrorTraces, pc.SLOContext = buildOTelContext(ev.snapshot.OTel, ev.entities, ev.incident.StartedAt.Location())
-		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities) // A10：容器状态作为证据
+		pc.PodStates = buildPodStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt) // A10：容器状态作为证据
 		pc.PreviousRuns = buildPreviousRunHint(ev.snapshot, ev.entities)
 		pc.JobStates = buildJobStateContext(ev.snapshot, ev.entities, ev.incident.StartedAt.Location())
 	}

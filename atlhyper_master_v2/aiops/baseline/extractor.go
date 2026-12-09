@@ -168,14 +168,14 @@ func extractNodePressure(snap *cluster.ClusterSnapshot, now int64) []*aiops.Anom
 
 // extractContainerAnomalies 从容器状态提取确定性异常
 // 每个 Pod 只报告最严重的一个容器异常；滚动更新中被替换的 Pod 不报「没就绪」（其余原因照报）；
-// 正常跑完的 Pod（Succeeded）不报：容器都已正常退出，上一次终止的原因（如中途 OOM 后原地重启）会一直留在状态里，
-// 而 Pod 留在 Job 的历史里多久就会被判多久
+// 已经结束的 Pod（Succeeded / Failed）不报：容器都已结束，结束的原因会一直留在状态里，而 Pod 留在历史里多久就会被判多久
+// （Job 的失败由 Job 失败那一条报）
 func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiops.AnomalyResult {
 	var results []*aiops.AnomalyResult
 	replaced := replacedPods(snap)
 	for i := range snap.Pods {
 		pod := &snap.Pods[i]
-		if pod.IsSucceeded() {
+		if pod.IsFinished() {
 			continue
 		}
 		key := aiops.EntityKey(pod.Summary.Namespace, "pod", pod.Summary.Name)
@@ -184,7 +184,7 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiop
 		var worstReason, worstContainer string
 		var worstScore float64
 		for j := range pod.Containers {
-			reason := classifyContainerAnomaly(&pod.Containers[j])
+			reason := classifyContainerAnomaly(&pod.Containers[j], time.Unix(now, 0))
 			if reason == "" || (beingReplaced && reason == "NotReady") {
 				continue
 			}
@@ -213,9 +213,10 @@ func extractContainerAnomalies(snap *cluster.ClusterSnapshot, now int64) []*aiop
 	return results
 }
 
-// classifyContainerAnomaly 判断容器异常原因
-// 返回空字符串表示无异常
-func classifyContainerAnomaly(c *cluster.PodContainerDetail) string {
+// classifyContainerAnomaly 判断容器异常原因（now 为这次检测的时刻）；返回空字符串表示无异常。
+// 上一次结束的原因（lastState）会一直留在状态里直到下一次结束：只有结束时刻在 RecentCrashWindow 内才当作这次的原因，
+// 已经结束的容器只看这一次结束的原因（state.terminated.reason）
+func classifyContainerAnomaly(c *cluster.PodContainerDetail, now time.Time) string {
 	// waiting 状态异常（最明确的信号）
 	if c.State == "waiting" {
 		switch c.StateReason {
@@ -226,20 +227,17 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail) string {
 		}
 	}
 
-	// terminated 且因 OOMKilled 终止
-	if c.State == "terminated" && c.LastTerminationReason == "OOMKilled" {
+	// 这一次因内存超限被结束（不是上一次：Pod 被删除时强制结束等，这一次的原因另有其事）
+	if c.State == "terminated" && c.StateReason == "OOMKilled" {
 		return "OOMKilled"
 	}
 
-	// running + 近期崩溃：容器刚重启回来，快照恰好抓到 running 瞬间
-	// 检查 LastTerminationTime 在 RecentCrashWindow 内，避免对历史重启持续告警
-	if c.State == "running" && c.RestartCount > 0 && c.LastTerminationReason != "" {
-		if isRecentTermination(c.LastTerminationTime) {
-			if c.LastTerminationReason == "OOMKilled" {
-				return "OOMKilled"
-			}
-			return "RecentCrash"
+	// running + 近期崩溃：容器刚重启回来，快照恰好抓到 running 瞬间；结束时刻不在 RecentCrashWindow 内的不算
+	if c.State == "running" && c.RestartCount > 0 && c.LastTerminationWithin(now.Add(-RecentCrashWindow), now.Add(clockSkew)) {
+		if c.LastTerminationReason == "OOMKilled" {
+			return "OOMKilled"
 		}
+		return "RecentCrash"
 	}
 
 	// 就绪探针失败：容器 running 但 Ready=false
@@ -253,21 +251,12 @@ func classifyContainerAnomaly(c *cluster.PodContainerDetail) string {
 // RecentCrashWindow 运行中的容器上次终止在这段时间内，算「刚崩溃过」
 const RecentCrashWindow = 10 * time.Minute
 
+// clockSkew 结束时刻由 K8s 写、检测时刻由 Master 取，两边的钟差这么多以内照样算在这段时间里
+const clockSkew = time.Minute
+
 // ContainerAnomalyReasons 容器异常的全部原因代码（classifyContainerAnomaly 能返回的值；设置页「怎么判断」用）
 var ContainerAnomalyReasons = []string{
 	"CrashLoopBackOff", "OOMKilled", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "RecentCrash", "NotReady",
-}
-
-// isRecentTermination 判断上次终止时间是否在 RecentCrashWindow 内
-func isRecentTermination(lastTermTime string) bool {
-	if lastTermTime == "" {
-		return false
-	}
-	t, err := time.Parse(time.RFC3339, lastTermTime)
-	if err != nil {
-		return false
-	}
-	return time.Since(t) < RecentCrashWindow
 }
 
 // deterministicScore 异常原因 → 固定分数

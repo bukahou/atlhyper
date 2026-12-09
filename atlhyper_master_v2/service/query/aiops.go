@@ -322,7 +322,7 @@ func (q *AIOpsQuery) GetLaneEvidence(ctx context.Context, incidentID, entityKey 
 			continue
 		}
 		lane := &c.Lanes[i]
-		ev := chain.Evidence(lane, snap)
+		ev := chain.Evidence(lane, snap, c.Window)
 		q.moreEvidence(ctx, ev, c, lane, snap, clusterID, now, access)
 		if lane.Type == "service" {
 			ev.TraceFocus, ev.ErrorGroup = q.traceFocus(ctx, incidentID, lane)

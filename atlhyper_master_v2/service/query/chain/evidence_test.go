@@ -16,7 +16,8 @@ func evidenceSnap() *cluster.ClusterSnapshot {
 		return cluster.Pod{Summary: cluster.PodSummary{Name: name, Namespace: "data", NodeName: node}, Status: cluster.PodStatus{Phase: phase}}
 	}
 	db := pod("inventory-db-0", "worker-1", "Running")
-	db.Containers = []cluster.PodContainerDetail{{Name: "postgres", Limits: map[string]string{"memory": "512Mi"}, RestartCount: 6, LastTerminationReason: "OOMKilled"}}
+	db.Containers = []cluster.PodContainerDetail{{Name: "postgres", Limits: map[string]string{"memory": "512Mi"}, RestartCount: 6, LastTerminationReason: "OOMKilled",
+		LastTerminationTime: t0.Add(5 * time.Minute).Format(time.RFC3339)}}
 	ref := func(name string) model_v3.ResourceRef {
 		return model_v3.ResourceRef{Kind: "Pod", Namespace: "data", Name: name}
 	}
@@ -35,6 +36,9 @@ func evidenceSnap() *cluster.ClusterSnapshot {
 	}
 }
 
+// evidenceWindow 故障链的时间轴：t0 前后各 30 分钟
+var evidenceWindow = model.ChainWindow{From: t0.Add(-30 * time.Minute).Format(time.RFC3339), To: t0.Add(30 * time.Minute).Format(time.RFC3339)}
+
 func laneOf(typ, ns, name, role string) *model.ChainLane {
 	return &model.ChainLane{Key: "lane-x", Type: typ, Entity: model.ChainEntity{Key: ns + "/" + typ + "/" + name, Kind: typ, Namespace: ns, Name: name}, Role: role}
 }
@@ -42,7 +46,7 @@ func laneOf(typ, ns, name, role string) *model.ChainLane {
 func TestEvidence_Pod(t *testing.T) {
 	l := laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot)
 	l.Marks = []model.ChainMark{{Index: 3, Kind: "oom_killed"}, {Index: 5, Kind: "oom_killed"}}
-	e := Evidence(l, evidenceSnap())
+	e := Evidence(l, evidenceSnap(), evidenceWindow)
 	if len(e.Sections) != 2 || e.Sections[0].Kind != model.EvidenceKindList || e.Sections[1].Kind != model.EvidenceKindKV {
 		t.Fatalf("节：%+v", e.Sections)
 	}
@@ -60,7 +64,7 @@ func TestEvidence_Pod(t *testing.T) {
 }
 
 func TestEvidence_Node(t *testing.T) {
-	ok := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), evidenceSnap())
+	ok := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), evidenceSnap(), evidenceWindow)
 	if len(ok.Sections) != 2 || len(ok.Sections[0].Rows) != 2 {
 		t.Fatalf("只列 Ready 与压力类的状况：%+v", ok.Sections)
 	}
@@ -70,7 +74,7 @@ func TestEvidence_Node(t *testing.T) {
 	if ok.Why == nil || ok.Why.Phrase.Code != insight.CodeWhyNodeRuledOut || ok.Why.Tone != model.ToneOK {
 		t.Errorf("没有压力、Pod 都正常 → 排除：%+v", ok.Why)
 	}
-	bad := Evidence(laneOf("node", "", "worker-2", model.ChainRoleContext), evidenceSnap())
+	bad := Evidence(laneOf("node", "", "worker-2", model.ChainRoleContext), evidenceSnap(), evidenceWindow)
 	if bad.Sections[0].Rows[1].Tone != model.ToneCrit || len(bad.Sections[1].Items) != 2 || bad.Sections[1].Items[0].Text.Params["status"] != "Failed" {
 		t.Errorf("有压力、有 Pod 失败：%+v", bad.Sections)
 	}
@@ -83,14 +87,40 @@ func TestEvidence_ServiceAndPropagated(t *testing.T) {
 	l := laneOf("service", "shop", "checkout", model.ChainRolePropagated)
 	d, i := 90, 9
 	l.DelayFromRootSeconds, l.OnsetIndex = &d, &i
-	e := Evidence(l, evidenceSnap())
+	e := Evidence(l, evidenceSnap(), evidenceWindow)
 	if len(e.Sections) != 1 || len(e.Sections[0].Rows) != 3 || e.Sections[0].Rows[1].Value != nil || e.Sections[0].Rows[1].Text != "—" || *e.Sections[0].Rows[2].Value != 120 {
 		t.Errorf("服务现在的数（没请求时不算错误率）：%+v", e.Sections)
 	}
 	if e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyPropagated || e.Why.Phrase.Params["delaySeconds"] != 90 {
 		t.Errorf("比源头晚：%+v", e.Why)
 	}
-	if e := Evidence(laneOf("pod", "data", "gone", model.ChainRoleRoot), nil); len(e.Sections) != 0 || e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootFirst {
+	if e := Evidence(laneOf("pod", "data", "gone", model.ChainRoleRoot), nil, evidenceWindow); len(e.Sections) != 0 || e.Why == nil || e.Why.Phrase.Code != insight.CodeWhyRootFirst {
 		t.Errorf("没有快照只有判断：%+v", e)
+	}
+}
+
+// 上一次被终止的原因：结束时刻在这次的时间轴里才标红；早于这段的写明时刻、不标红（不是这次的原因）；时刻不知道的只提醒
+func TestEvidence_PodLastTerminationOutsideWindow(t *testing.T) {
+	snap := evidenceSnap()
+	c := &snap.Pods[0].Containers[0]
+	lastRow := func() model.EvidenceRow {
+		t.Helper()
+		e := Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), snap, evidenceWindow)
+		rows := e.Sections[1].Rows
+		return rows[len(rows)-1]
+	}
+	stale := t0.Add(-3*time.Hour - 34*time.Minute).Format(time.RFC3339)
+	c.LastTerminationTime = stale
+	if r := lastRow(); r.Label.Code != insight.CodeKVLastTerminationEarlier || r.Label.Params["at"] != stale || r.Text != "OOMKilled" || r.Tone != model.ToneOK {
+		t.Errorf("早于时间轴：%+v", r)
+	}
+	c.LastTerminationTime = ""
+	if r := lastRow(); r.Label.Code != insight.CodeKVLastTermination || r.Tone != model.ToneWarn {
+		t.Errorf("时刻不知道：%+v", r)
+	}
+	// 阳性对照：时间轴里的照旧标红
+	c.LastTerminationTime = t0.Format(time.RFC3339)
+	if r := lastRow(); r.Label.Code != insight.CodeKVLastTermination || r.Tone != model.ToneCrit {
+		t.Errorf("时间轴里：%+v", r)
 	}
 }

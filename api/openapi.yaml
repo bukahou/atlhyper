@@ -18705,6 +18705,7 @@ components:
       - kv.memory_request
       - kv.restarts
       - kv.last_termination
+      - kv.last_termination_earlier
       - kv.condition
       - kv.rps
       - kv.error_rate
