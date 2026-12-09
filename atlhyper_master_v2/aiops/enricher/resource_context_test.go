@@ -191,6 +191,44 @@ func TestPeerPods(t *testing.T) {
 	}
 }
 
+// 同类 Pod 重启 0 次、没有上一次结束的记录：只说这个实例上没有（⛔ 不写成没有被结束过），给创建时刻；
+// 创建晚于这一轮起点（被删掉重建过）时写明之前实例的结束记录看不到。阳性对照：被结束过的照常写原因与时刻
+func TestPeerPods_NoTerminationRecord(t *testing.T) {
+	snap := resourceSnapshot()
+	rebuilt := cachePod("cache-1", "n2", 0, "")
+	rebuilt.Summary.CreatedAt = resRound.Add(3 * time.Minute)
+	steady := cachePod("cache-2", "n3", 0, "")
+	steady.Summary.CreatedAt = resRound.Add(-24 * time.Hour)
+	killed := cachePod("cache-3", "n1", 2, "OOMKilled")
+	snap.Pods = append(snap.Pods, rebuilt, steady, killed)
+	ev := gatherResources(context.Background(), resourceInput{entities: podEntities("cache-0"), round: resRound, now: resRound.Add(10 * time.Minute), snap: snap, podSeries: &fakePodSeries{}})
+	got := ev.renderPeers(time.UTC)
+	line := func(name string) string {
+		for _, l := range strings.Split(got, "\n") {
+			if strings.HasPrefix(l, "- Pod shop/"+name+"（") {
+				return l
+			}
+		}
+		t.Fatalf("没有 %s 这一行：\n%s", name, got)
+		return ""
+	}
+	r := line("cache-1")
+	for _, want := range []string{"重启 0 次", "没有上一次结束的记录（只说明这个 Pod 实例上没有", "Pod 创建于 2026-12-08T02:03:00+00:00", "晚于这一轮起点", "之前实例的结束记录在这里看不到"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("重建过的同类 Pod 缺 %q：\n%s", want, r)
+		}
+	}
+	if s := line("cache-2"); !strings.Contains(s, "Pod 创建于 2026-12-07T02:00:00+00:00") || strings.Contains(s, "重建") {
+		t.Errorf("创建早于这一轮起点的只写创建时刻：\n%s", s)
+	}
+	if k := line("cache-3"); !strings.Contains(k, "上次被结束：OOMKilled") || strings.Contains(k, "Pod 创建于") {
+		t.Errorf("被结束过的照常写：\n%s", k)
+	}
+	if strings.Contains(got, "没有被结束过") {
+		t.Errorf("不得写成没有被结束过：\n%s", got)
+	}
+}
+
 // 做法要求写在消息里（⛔ 系统提示词，它逐字不变）：排除某一层之前先看节点走势与同类对象
 func TestResourceSections_InMessageNotSystem(t *testing.T) {
 	pc := &prompts.IncidentPromptContext{NodeResources: "节点 n1：…", PeerPods: "共 1 个：…"}

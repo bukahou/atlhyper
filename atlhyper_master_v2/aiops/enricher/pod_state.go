@@ -20,7 +20,8 @@ import (
 const maxPodStateEntries = 5 // 最多带几个 Pod
 
 // buildPodStateContext 事件中 Pod 类实体的容器状态；无快照或找不到 Pod 时返回空串。
-// startedAt 为事件开始：上一次退出早于它（超过 baseline.RecentCrashWindow）的写明不是这次的原因；零值不写
+// startedAt 为事件开始：上一次退出早于它（超过 baseline.RecentCrashWindow）的写明不是这次的原因；零值不写。
+// 有容器重启 0 次、没有上一次结束的记录时写 Pod 的创建时刻，创建晚于 startedAt 时写明之前实例的结束记录看不到
 func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AIOpsIncidentEntity, startedAt time.Time) string {
 	if snap == nil {
 		return ""
@@ -57,6 +58,9 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		}
 		if d, ok := pod.Deletion(); ok {
 			b.WriteString("  " + aiops.DescribePodDeletion(d) + "\n")
+		}
+		if anyNoTerminationRecord(pod.Containers) {
+			b.WriteString("  " + aiops.DescribePodInstance(pod.Summary.CreatedAt, startedAt, "这次事件开始") + "\n")
 		}
 		for _, c := range pod.Containers {
 			b.WriteString(describeContainer(c, startedAt))
@@ -105,7 +109,7 @@ func snapshotIncidentPods(snap *cluster.ClusterSnapshot, entities []*database.AI
 	return out
 }
 
-// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间）。startedAt 不为零时，上次退出早于
+// describeContainer 一行描述：当前状态 | 重启次数 | 上次退出（原因 @ 时间；重启 0 次且没有记录时写只说明这个实例上没有）。startedAt 不为零时，上次退出早于
 // startedAt − baseline.RecentCrashWindow 的加一句「早于这次事件开始，不是这次的原因」（上一次退出的原因一直留在状态里，直到下一次退出）。
 // ⛔ 不带终止信息的文字：容器可以把日志尾部写成终止信息（terminationMessagePolicy: FallbackToLogsOnError），属于凭据档，不交给 AI
 func describeContainer(c cluster.PodContainerDetail, startedAt time.Time) string {
@@ -122,8 +126,20 @@ func describeContainer(c cluster.PodContainerDetail, startedAt time.Time) string
 		if at, ok := c.LastTerminatedAt(); ok && !startedAt.IsZero() && at.Before(startedAt.Add(-baseline.RecentCrashWindow)) {
 			line += "（早于这次事件开始，不是这次的原因）"
 		}
+	} else if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
+		line += " | " + aiops.NoTerminationRecord
 	}
 	return line + "\n"
+}
+
+// anyNoTerminationRecord 有容器重启 0 次且没有上一次结束的记录（这时要写 Pod 的创建时刻：重建过的 Pod 从 0 算）
+func anyNoTerminationRecord(containers []cluster.PodContainerDetail) bool {
+	for _, c := range containers {
+		if aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason) {
+			return true
+		}
+	}
+	return false
 }
 
 // describeOwner Pod 的归属工作负载：Pod → ReplicaSet → Deployment 按快照逐级解析。

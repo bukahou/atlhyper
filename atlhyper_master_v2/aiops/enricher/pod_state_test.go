@@ -136,3 +136,42 @@ func TestBuildPodStateContext_PodBeingDeleted(t *testing.T) {
 		t.Errorf("只有正在删除的那个 Pod 写：\n%s", got)
 	}
 }
+
+// 重启 0 次、没有上一次结束的记录：只说这个 Pod 实例上没有（⛔ 不写成没有被结束过），并给 Pod 的创建时刻；
+// 创建晚于事件开始时写明是在那之后创建的（可能被删掉重建过），之前实例的结束记录看不到。
+// 阳性对照：创建早于事件开始的只写创建时刻；容器有结束记录的 Pod 不加这一行
+func TestBuildPodStateContext_NoTerminationRecord(t *testing.T) {
+	started := time.Date(2026, 12, 8, 2, 20, 0, 0, time.UTC)
+	rebuilt := podWith("db", "store-1", cluster.PodContainerDetail{Name: "store", State: "running"})
+	rebuilt.Summary.CreatedAt = started.Add(3*time.Hour + 37*time.Minute)
+	steady := podWith("db", "store-2", cluster.PodContainerDetail{Name: "store", State: "running"})
+	steady.Summary.CreatedAt = started.Add(-48 * time.Hour)
+	killed := podWith("db", "store-3", cluster.PodContainerDetail{Name: "store", State: "running", RestartCount: 1,
+		LastTerminationReason: "OOMKilled", LastTerminationTime: started.Add(time.Minute).Format(time.RFC3339)})
+	killed.Summary.CreatedAt = started.Add(-48 * time.Hour)
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{rebuilt, steady, killed}}
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "db/pod/store-1"}, {EntityKey: "db/pod/store-2"}, {EntityKey: "db/pod/store-3"}}, started)
+
+	sections := map[string]string{}
+	for _, part := range strings.Split(got, "db/pod/")[1:] {
+		name, body, _ := strings.Cut(part, ":\n")
+		sections[name] = body
+	}
+	r := sections["store-1"]
+	for _, want := range []string{"重启 0 次", "没有上一次结束的记录（只说明这个 Pod 实例上没有", "Pod 创建于 2026-12-08T05:57:00Z", "晚于这次事件开始", "可能被删掉重建过", "之前实例的结束记录在这里看不到"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("重建过的 Pod 缺 %q：\n%s", want, r)
+		}
+	}
+	s := sections["store-2"]
+	if !strings.Contains(s, "没有上一次结束的记录") || !strings.Contains(s, "Pod 创建于 2026-12-06T02:20:00Z") || strings.Contains(s, "重建") {
+		t.Errorf("创建早于事件开始的只写创建时刻：\n%s", s)
+	}
+	k := sections["store-3"]
+	if !strings.Contains(k, "上次退出: OOMKilled") || strings.Contains(k, "Pod 创建于") || strings.Contains(k, "没有上一次结束的记录") {
+		t.Errorf("有结束记录的照常写、不加创建时刻：\n%s", k)
+	}
+	if strings.Contains(got, "没有被结束过") {
+		t.Errorf("不得写成没有被结束过：\n%s", got)
+	}
+}

@@ -24,6 +24,8 @@ const (
 )
 
 type peerEvidence struct {
+	// since 这一轮起点：同类 Pod 创建晚于它（被删掉重建过）时，之前实例的结束记录看不到
+	since      time.Time
 	subject    string   // 事件 Pod（实体键）
 	containers []string // 同类的依据：事件 Pod 的容器名
 	missing    bool     // 事件 Pod 不在现在的快照里，认不出同类
@@ -36,6 +38,7 @@ type peerEvidence struct {
 type peerPod struct {
 	key        string
 	node       string
+	createdAt  time.Time
 	containers []cluster.PodContainerDetail // 与事件 Pod 同名的那几个容器
 	incidents  []*database.AIOpsIncident
 }
@@ -92,7 +95,7 @@ func collectPeers(snap *cluster.ClusterSnapshot, pods []string, incidents []*dat
 			continue
 		}
 		key := aiops.EntityKey(ns, "pod", p.Summary.Name)
-		peers = append(peers, peerPod{key: key, node: p.Summary.NodeName, containers: same, incidents: incidentsOn(incidents, key)})
+		peers = append(peers, peerPod{key: key, node: p.Summary.NodeName, createdAt: p.Summary.CreatedAt, containers: same, incidents: incidentsOn(incidents, key)})
 	}
 	sort.SliceStable(peers, func(i, j int) bool {
 		if a, b := peers[i].troubled(), peers[j].troubled(); a != b {
@@ -140,28 +143,37 @@ func (r *resourceEvidence) renderPeers(loc *time.Location) string {
 		fmt.Fprintf(&b, "%s共 %d 个（有重启、被结束过或开了事件的在前）：", head, p.total)
 	}
 	for _, peer := range p.pods {
-		b.WriteString("\n- " + peer.render(loc, p.incidentsUnknown))
+		b.WriteString("\n- " + peer.render(loc, p.since, p.incidentsUnknown))
 	}
 	return b.String()
 }
 
-func (p peerPod) render(loc *time.Location, incidentsUnknown bool) string {
+// render 一行。容器重启 0 次、没有上一次结束的记录时只说这个实例上没有，并接上 Pod 的创建时刻（创建晚于 since 时写明之前实例的记录看不到）
+func (p peerPod) render(loc *time.Location, since time.Time, incidentsUnknown bool) string {
 	line := aiops.DescribeEntity(p.key)
 	if p.node != "" {
 		line += "（节点 " + p.node + "）"
 	}
 	var parts []string
+	noRecord := false
 	for _, c := range p.containers {
 		s := fmt.Sprintf("容器 %s 当前 %s，重启 %d 次", c.Name, stateText(c), c.RestartCount)
-		if c.LastTerminationReason != "" {
+		switch {
+		case c.LastTerminationReason != "":
 			s += "，上次被结束：" + c.LastTerminationReason
 			if c.LastTerminationTime != "" {
 				s += " @ " + modeltime.Localize(c.LastTerminationTime, loc)
 			}
-		} else {
-			s += "，没有被结束过"
+		case aiops.HasNoTerminationRecord(c.RestartCount, c.LastTerminationReason):
+			s += "，" + aiops.NoTerminationRecord
+			noRecord = true
+		default:
+			s += "，重启过，但上一次结束的记录里没有原因"
 		}
 		parts = append(parts, s)
+	}
+	if noRecord {
+		parts = append(parts, modeltime.Localize(aiops.DescribePodInstance(p.createdAt, since, "这一轮起点"), loc))
 	}
 	line += "：" + strings.Join(parts, "；")
 	if incidentsUnknown {
