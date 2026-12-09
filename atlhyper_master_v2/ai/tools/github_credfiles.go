@@ -9,7 +9,7 @@ import (
 // github_read_file 的用法表按它把这类文件定为凭据档（整份不交给 AI），工具说明也从它渲染。
 // 这是禁止名单：仓库里的文件类型穷举不完，对代码与清单不另设允许名单
 var credentialFilePatterns = []string{
-	".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "*.tfvars", "*.tfstate",
+	".env", ".env.*", "*.env", "*.pem", "*.key", "*.p12", "*.pfx", "*.tfvars", "*.tfstate",
 	"id_rsa", "id_ed25519", "*.kubeconfig", "credentials.json",
 }
 

@@ -19,10 +19,11 @@ func TestIsCredentialFile(t *testing.T) {
 		"certs/server.pem": true, "tls.key": true, "client.p12": true, "store.pfx": true,
 		"infra/prod.tfvars": true, "terraform.tfstate": true, "home/.ssh/id_rsa": true, "id_ed25519": true,
 		"admin.kubeconfig": true, "credentials.json": true, "gcp/Credentials.JSON": true, "CERT.PEM": true,
+		"infra.env": true, "local/ubuntu/env/app.env": true, "Prod.ENV": true,
 
 		"main.go": false, "README.md": false, "env.go": false, ".envrc": false, "id_rsa.pub": false, "keys.go": false,
 		"credentials.go": false, "tfvars.md": false, "Dockerfile": false, "deploy/key.yaml": false, "kubeconfig.go": false,
-		"docs/.env.md/readme": false, "": false,
+		"docs/.env.md/readme": false, "": false, "env.md": false, "environment.go": false, "envs/README.md": false,
 	}
 	for path, want := range cases {
 		if got := isCredentialFile(path); got != want {
