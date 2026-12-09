@@ -324,6 +324,9 @@ export const resourcesZh = {
     jobResult: { succeeded: "成功", failed: "失败" } as Record<string, string>,
     node_cordoned: "节点被封锁，不再接新的 Pod",
     node_uncordoned: "节点解除封锁",
+    node_rebooted: "节点重启",
+    kernelChanged: "内核 {from} → {to}",
+    kernelSame: "内核没变（{version}）",
     command: "AtlHyper 下发的操作：{action}",
     plan_executed: "方案执行：{change}",
     plan_rolled_back: "方案没达标，已改回：{change}",
@@ -357,7 +360,7 @@ export const resourcesZh = {
     empty: "这段时间没有变更。",
     kinds: {
       rollout: "发布", scale: "扩缩容", config_changed: "改了 ConfigMap / Secret", cronjob_started: "定时任务开始", job_finished: "Job 结束",
-      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
+      node_cordoned: "节点封锁", node_uncordoned: "节点解除封锁", node_rebooted: "节点重启", command: "AtlHyper 下发的操作", plan_executed: "方案执行", plan_rolled_back: "方案改回",
       setting_changed: "AtlHyper 的设置",
     } as Record<string, string>,
   },

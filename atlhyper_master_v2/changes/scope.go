@@ -18,7 +18,7 @@ func RecordsOwnerKind(kind string) bool { return recordedOwnerKinds[kind] }
 type PodScope struct {
 	// Owners 属主链（从近到远）；Pod 没有属主时为空
 	Owners []cluster.OwnerRef
-	// Keys 要查的变更对象键：Pod 自己（AtlHyper 下发的操作记在 Pod 上）+ 属主链上 AtlHyper 记变更的
+	// Keys 要查的变更对象键：Pod 自己（AtlHyper 下发的操作记在 Pod 上）+ 属主链上 AtlHyper 记变更的 + 所在的节点（重启、封锁记在节点上）
 	Keys []string
 	// Unrecorded 属主链的顶端是 AtlHyper 不记录变更的对象（自定义资源、不属于 Deployment 的 ReplicaSet 等）时为它；
 	// 这时这个 Pod 模板、副本数之类的改动没有记录，「没查到」不等于「没有变更」
@@ -54,8 +54,21 @@ func PodScopeOf(snap *cluster.ClusterSnapshot, namespace, name string) (PodScope
 			s.Keys = append(s.Keys, aiops.EntityKey(namespace, strings.ToLower(o.Kind), o.Name))
 		}
 	}
+	if node := podNode(snap, namespace, name); node != "" {
+		s.Keys = append(s.Keys, aiops.EntityKey("", "node", node))
+	}
 	if top := s.Top(); top != nil && !RecordsOwnerKind(top.Kind) {
 		s.Unrecorded = top
 	}
 	return s, true
+}
+
+// podNode Pod 所在的节点；不知道为空串
+func podNode(snap *cluster.ClusterSnapshot, namespace, name string) string {
+	for i := range snap.Pods {
+		if p := &snap.Pods[i].Summary; p.Namespace == namespace && p.Name == name {
+			return p.NodeName
+		}
+	}
+	return ""
 }

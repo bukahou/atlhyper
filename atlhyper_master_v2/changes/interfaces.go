@@ -28,6 +28,7 @@ const (
 	KindJobFinished    = "job_finished"
 	KindNodeCordoned   = "node_cordoned"
 	KindNodeUncordoned = "node_uncordoned"
+	KindNodeRebooted   = "node_rebooted"    // 节点重启（开机编号变了，或旧版 Agent 下内核版本变了）
 	KindCommand        = "command"          // AtlHyper 下发的写指令（来自指令历史）
 	KindPlanExecuted   = "plan_executed"    // 方案下发完成、进入观察（来自方案的步骤）
 	KindPlanRolledBack = "plan_rolled_back" // 方案没达标、已改回原值
@@ -36,7 +37,7 @@ const (
 
 // Kinds 全部种类（筛选校验与页面的可选项）
 var Kinds = []string{KindRollout, KindScale, KindConfigChanged, KindCronJobStarted, KindJobFinished, KindNodeCordoned, KindNodeUncordoned,
-	KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged}
+	KindNodeRebooted, KindCommand, KindPlanExecuted, KindPlanRolledBack, KindSettingChanged}
 
 // 变更的来源
 const (

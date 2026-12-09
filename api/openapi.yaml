@@ -8194,6 +8194,7 @@ components:
       - job_finished
       - node_cordoned
       - node_uncordoned
+      - node_rebooted
       - command
       - plan_executed
       - plan_rolled_back
@@ -8376,6 +8377,21 @@ components:
           type: integer
           format: int64
           description: job_finished：开始到结束（取得到时才有）
+        kernel:
+          type: object
+          additionalProperties: false
+          description: node_rebooted：这次重启换了内核时，前后的内核版本
+          required:
+          - from
+          - to
+          properties:
+            from:
+              type: string
+            to:
+              type: string
+        kernelVersion:
+          type: string
+          description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
         usualAtRelease:
           type: object
           description: rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务

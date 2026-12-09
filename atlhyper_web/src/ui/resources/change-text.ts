@@ -69,6 +69,11 @@ export function changeText(item: ChangeItem, s: Text): { title: string; sub: str
     case "cronjob_started":
       title = fill(c.cronjob_started, { job: d.job ?? "" });
       break;
+    case "node_rebooted":
+      title = c.node_rebooted;
+      if (d.kernel) sub.push(fill(c.kernelChanged, { from: d.kernel.from, to: d.kernel.to }));
+      else if (d.kernelVersion) sub.push(fill(c.kernelSame, { version: d.kernelVersion }));
+      break;
     case "command":
       title = fill(c.command, { action: (d.action && c.commandAction[d.action]) || d.action || "" });
       if (d.status) sub.push(c.commandStatus[d.status] ?? d.status);

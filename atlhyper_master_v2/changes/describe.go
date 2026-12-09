@@ -31,6 +31,9 @@ var phrases = map[string]string{
 	KindJobFinished:    "跑完了",
 	KindNodeCordoned:   "节点被封锁，不再接新的 Pod",
 	KindNodeUncordoned: "节点解除封锁",
+	KindNodeRebooted:   "节点重启",
+	"kernelChanged":    "内核 {from} → {to}",
+	"kernelSame":       "内核没变（{version}）",
 	KindCommand:        "AtlHyper 下发的操作：{action}",
 	KindPlanExecuted:   "方案执行：{change}",
 	KindPlanRolledBack: "方案没达标，已改回：{change}",
@@ -135,6 +138,14 @@ type describedDetail struct {
 	Op               string               `json:"op"`
 	ConditionName    string               `json:"conditionName"`
 	Fields           []model.SettingField `json:"fields"`
+	Kernel           *kernelChange        `json:"kernel"`
+	KernelVersion    string               `json:"kernelVersion"`
+}
+
+// kernelChange 节点重启前后的内核版本
+type kernelChange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // Describe 一条变更 → 标题与补充（与变更列表的粗体那行、补充那几行相同），来源是最后一行。
@@ -224,6 +235,14 @@ func describeWhat(kind string, d describedDetail) (title string, sub []string) {
 		}
 	case KindCronJobStarted:
 		title = fill(phrases[KindCronJobStarted], "job", d.Job)
+	case KindNodeRebooted:
+		title = phrases[KindNodeRebooted]
+		switch {
+		case d.Kernel != nil:
+			sub = append(sub, fill(phrases["kernelChanged"], "from", d.Kernel.From, "to", d.Kernel.To))
+		case d.KernelVersion != "":
+			sub = append(sub, fill(phrases["kernelSame"], "version", d.KernelVersion))
+		}
 	case KindCommand:
 		title = fill(phrases[KindCommand], "action", textOr(commandActionText, d.Action))
 		if d.Status != "" {

@@ -227,7 +227,7 @@ func NewMaster() (*Master, error) {
 	log.Info("AIOps 引擎初始化完成")
 
 	// 4.5 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点）
-	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command)
+	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
 
 	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)

@@ -1307,3 +1307,38 @@ func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
 		t.Errorf("种子行的读缓存为 0：%q", got)
 	}
 }
+
+// 第 61 版：节点上次见到的开机编号与内核版本（判重启用）。上一版本的已有库升级后是空表；空库可写可读
+func TestMigrate_NodeBoots_ExistingV60Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 60); err != nil {
+		t.Fatalf("迁到第 60 版: %v", err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT COUNT(*) FROM node_boots`); got != "0" {
+		t.Errorf("升级后是空表：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO node_boots (cluster_id, node, boot_id, kernel_version, seen_at)
+		VALUES ('c1', 'n1', '00000000-0000-0000-0000-000000000001', '6.8.0-1', '2026-12-09T09:00:00Z')`); err != nil {
+		t.Fatalf("新表应可写：%v", err)
+	}
+	if _, err := empty.Exec(`INSERT INTO node_boots (cluster_id, node, boot_id, kernel_version, seen_at)
+		VALUES ('c1', 'n1', 'x', 'y', '2026-12-09T09:00:00Z')`); err == nil {
+		t.Error("同一个集群同一台节点只有一行")
+	}
+	if got := scalar(t, empty, `SELECT kernel_version FROM node_boots WHERE cluster_id = 'c1' AND node = 'n1'`); got != "6.8.0-1" {
+		t.Errorf("读回：%q", got)
+	}
+}

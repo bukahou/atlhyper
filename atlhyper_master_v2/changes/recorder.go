@@ -34,8 +34,13 @@ type ChangeRecorder struct {
 	now       func() time.Time
 	newID     func() string
 
-	mu   sync.Mutex
-	prev map[string]snapshotState
+	// boots 可选：按开机编号 / 内核比出节点重启（node_boot.go）
+	boots database.NodeBootRepository
+
+	mu         sync.Mutex
+	prev       map[string]snapshotState
+	bootStates map[string]*nodeBootState
+	reboots    map[string][]aiops.NodeReboot // 集群 → 最近比出来的节点重启
 }
 
 // NewChangeRecorder 创建变更记录器
@@ -46,6 +51,9 @@ func NewChangeRecorder(source SnapshotSource, repo database.ChangeEventRepositor
 		now:    time.Now,
 		newID:  func() string { return uuid.New().String() },
 		prev:   map[string]snapshotState{},
+
+		bootStates: map[string]*nodeBootState{},
+		reboots:    map[string][]aiops.NodeReboot{},
 	}
 }
 
@@ -98,6 +106,14 @@ func (r *ChangeRecorder) OnSnapshot(clusterID string) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
 	defer cancel()
+	// 节点重启按落库的上一次比：主控启动后的第一份也比得出（不当基线）
+	if reboots := r.observeNodeBoots(ctx, clusterID, snap); len(reboots) > 0 {
+		if err := r.repo.InsertBatch(ctx, reboots); err != nil {
+			log.Error("节点重启写库失败，这一批没有记下", "cluster", clusterID, "count", len(reboots), "err", err)
+		} else {
+			log.Info("节点重启记成变更", "cluster", clusterID, "count", len(reboots))
+		}
+	}
 	if !seen {
 		// 第一份只当基线；停机期间的发布按 ReplicaSet 补记
 		if missed := r.baselineRollouts(ctx, clusterID, snap, curr.stale); len(missed) > 0 {

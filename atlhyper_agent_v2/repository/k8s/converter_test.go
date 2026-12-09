@@ -881,6 +881,7 @@ func TestConvertNode_BasicFields(t *testing.T) {
 			OperatingSystem:         "linux",
 			Architecture:            "amd64",
 			KernelVersion:           "5.15.0",
+			BootID:                  "00000000-0000-0000-0000-000000000001",
 			ContainerRuntimeVersion: "containerd://1.6.0",
 			KubeletVersion:          "v1.28.0",
 			KubeProxyVersion:        "v1.28.0",
@@ -919,6 +920,9 @@ func TestConvertNode_BasicFields(t *testing.T) {
 	}
 	if result.Info.KubeletVersion != "v1.28.0" {
 		t.Errorf("Info.KubeletVersion = %q", result.Info.KubeletVersion)
+	}
+	if result.Info.BootID != "00000000-0000-0000-0000-000000000001" || result.Info.KernelVersion != "5.15.0" {
+		t.Errorf("Info.BootID = %q, KernelVersion = %q", result.Info.BootID, result.Info.KernelVersion)
 	}
 	if result.Capacity.CPU != "8" {
 		t.Errorf("Capacity.CPU = %q, want %q", result.Capacity.CPU, "8")

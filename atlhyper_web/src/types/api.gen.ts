@@ -3754,7 +3754,7 @@ export interface components {
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
          * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/ none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。 作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
          * @enum {string}
@@ -3845,6 +3845,13 @@ export interface components {
              * @description job_finished：开始到结束（取得到时才有）
              */
             durationSeconds?: number;
+            /** @description node_rebooted：这次重启换了内核时，前后的内核版本 */
+            kernel?: {
+                from: string;
+                to: string;
+            };
+            /** @description node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有） */
+            kernelVersion?: string;
             /** @description rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务 */
             usualAtRelease?: {
                 [key: string]: components["schemas"]["ReleaseUsualRange"][];

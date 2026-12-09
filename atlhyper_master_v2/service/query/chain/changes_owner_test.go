@@ -72,3 +72,17 @@ func TestWithUnrecordedOwners(t *testing.T) {
 		t.Errorf("没有快照时不加：%+v", plain.ChangeSummary)
 	}
 }
+
+// Pod 所在节点的变更（重启、封锁）对这起事件算「有关」：不进「无关」的折叠
+func TestRelatedKeys_PodNode(t *testing.T) {
+	snap := ownerChainSnapshot()
+	for i := range snap.Pods {
+		if snap.Pods[i].Summary.Name == "cache-0" {
+			snap.Pods[i].Summary.NodeName = "n1"
+		}
+	}
+	c := &model.IncidentChain{Lanes: []model.ChainLane{ownerPodLane("cache-0")}}
+	if related := RelatedKeys(c, "", snap); !related["_cluster/node/n1"] {
+		t.Errorf("Pod 所在的节点有关：%v", related)
+	}
+}

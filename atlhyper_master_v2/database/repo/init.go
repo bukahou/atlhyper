@@ -72,4 +72,5 @@ func Init(db *database.DB, dialect database.Dialect) {
 	db.RepoConfig = newRepoConfigRepo(db.Conn, dialect.RepoConfig())
 	db.RepoServices = newRepoServiceRepo(db.Conn, dialect.RepoService())
 	db.ChangeEvents = newChangeEventRepo(db.Conn, dialect.ChangeEvent())
+	db.NodeBoots = newNodeBootRepo(db.Conn, dialect.NodeBoot())
 }

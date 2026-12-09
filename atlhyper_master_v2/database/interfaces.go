@@ -70,6 +70,8 @@ type DB struct {
 	RepoConfig    RepoConfigRepository
 	RepoServices  RepoServiceRepository
 	ChangeEvents  ChangeEventRepository // 接口定义见 interfaces_change.go
+	// NodeBoots 节点上次见到的开机编号与内核版本（接口定义见 interfaces_node_boot.go）
+	NodeBoots NodeBootRepository
 
 	Conn *sql.DB // 导出供 repo 包使用
 
@@ -434,6 +436,7 @@ type Dialect interface {
 	AlertCondition() AlertConditionDialect
 	Postmortem() IncidentPostmortemDialect
 	TracedServiceWorkload() TracedServiceWorkloadDialect
+	NodeBoot() NodeBootDialect
 	GitHubInstall() GitHubInstallDialect
 	RepoConfig() RepoConfigDialect
 	RepoService() RepoServiceDialect
