@@ -9810,6 +9810,7 @@ components:
         restartsTotal:
           type: integer
           nullable: true
+          description: 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内）；没有成员 Pod 在快照里时为 null
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false
@@ -18725,6 +18726,7 @@ components:
       - brief.incident_signal
       - brief.ingress_status
       - brief.incident_investigation
+      - brief.incident_investigation_earlier
       - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents

@@ -649,6 +649,11 @@ type IncidentEpisodes struct {
 	RoundFirstEpisode int `json:"roundFirstEpisode"`
 }
 
+// BeforeRound t（如一份调查结论的时刻）早于这一轮的起点：是上一轮的事，不能拿来解释这一轮。这一轮的起点不知道时为 false
+func (e IncidentEpisodes) BeforeRound(t time.Time) bool {
+	return !e.RoundStartedAt.IsZero() && t.Before(e.RoundStartedAt)
+}
+
 // IncidentSegment 事件出问题的一段：从什么时候开始、什么时候进入恢复观察（还在异常中为 nil）
 type IncidentSegment struct {
 	StartedAt time.Time
@@ -893,7 +898,7 @@ type IncidentHeadline struct {
 type IncidentImpact struct {
 	DesiredReplicas   *int `json:"desiredReplicas"`   // 只对 Deployment / StatefulSet / DaemonSet 主体
 	AvailableReplicas *int `json:"availableReplicas"` // 同上
-	RestartsTotal     *int `json:"restartsTotal"`     // 当前仍存在的成员 Pod 的重启次数之和
+	RestartsTotal     *int `json:"restartsTotal"`     // 当前仍存在的成员 Pod 各自建好以来累计的重启次数之和
 }
 
 // IncidentEvidence 一类信号的证据
