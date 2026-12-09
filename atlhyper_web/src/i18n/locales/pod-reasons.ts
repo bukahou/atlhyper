@@ -20,6 +20,7 @@ export const podReasonsZh: Record<string, string> = {
   DeadlineExceeded: "超过时限被终止",
   Evicted: "被驱逐",
   ContainerStatusUnknown: "状态不明",
+  Terminating: "Pod 正在被删除",
 };
 
 export const podReasonsJa: Record<string, string> = {
@@ -40,4 +41,5 @@ export const podReasonsJa: Record<string, string> = {
   DeadlineExceeded: "期限超過で終了",
   Evicted: "退避された",
   ContainerStatusUnknown: "状態不明",
+  Terminating: "Pod の削除中",
 };

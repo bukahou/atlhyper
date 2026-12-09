@@ -145,7 +145,12 @@ type AnomalyResult struct {
 	Detail string `json:"detail,omitempty"`
 	// Reason 原因码（K8s 的枚举等），与 Detail 分开给：要按原因显示、归类的地方读它，⛔ 不从 Detail 的文字里取
 	Reason string `json:"reason,omitempty"`
+	// Note 附注（如 Pod 正在被删除），DescribeAnomaly 接在原文后面；不影响是否异常与分数
+	Note string `json:"note,omitempty"`
 }
+
+// ReasonPodTerminating 原因码：Pod 正在被删除（K8s 没有这个原因，取 kubectl 状态一列的叫法）
+const ReasonPodTerminating = "Terminating"
 
 // EntityBaseline 实体基线汇总（API 响应）
 type EntityBaseline struct {

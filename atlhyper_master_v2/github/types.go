@@ -8,6 +8,9 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
+
+	"AtlHyper/common/truncate"
 )
 
 // ConnectionStatus GitHub 连接状态
@@ -47,6 +50,18 @@ type Commit struct {
 func (c Commit) Title() string {
 	title, _, _ := strings.Cut(c.Message, "\n")
 	return strings.TrimSpace(title)
+}
+
+// MaxCommitTitleRunes 列提交时标题行最多给多少个字符（标题行本身也可能很长）
+const MaxCommitTitleRunes = 200
+
+// ShortTitle 列提交时给的标题行：超过 MaxCommitTitleRunes 个字符的截短并接上「…」，clipped 表示截短过
+func (c Commit) ShortTitle() (title string, clipped bool) {
+	title = c.Title()
+	if utf8.RuneCountInString(title) <= MaxCommitTitleRunes {
+		return title, false
+	}
+	return truncate.Runes(title, MaxCommitTitleRunes, "…"), true
 }
 
 // CommitRange 两个提交之间的提交（按时间从旧到新）；Truncated = GitHub 没全给

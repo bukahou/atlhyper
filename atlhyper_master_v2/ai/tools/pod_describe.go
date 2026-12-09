@@ -7,6 +7,9 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+
+	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/model_v3/cluster"
 )
 
 // query_cluster describe Pod 交给模型的要点。Agent 读到的是 API Server 的原始 Pod 对象，字段名（restartCount 等）
@@ -17,9 +20,10 @@ import (
 type podBrief struct {
 	Namespace, Name string
 	Node            string
-	Phase           string // Running / Pending / Succeeded / Failed / Unknown
-	Reason          string // Pod 自己的原因（如 Evicted）
-	Ready, Total    int    // 就绪的业务容器 / 业务容器总数
+	Phase           string               // Running / Pending / Succeeded / Failed / Unknown
+	Reason          string               // Pod 自己的原因（如 Evicted）
+	Ready, Total    int                  // 就绪的业务容器 / 业务容器总数
+	Deletion        *cluster.PodDeletion // 正在被删除时才有
 	Containers      []containerBrief
 }
 
@@ -57,6 +61,10 @@ func describePod(raw string) (string, error) {
 
 func briefOfPod(pod *corev1.Pod) podBrief {
 	b := podBrief{Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Phase: string(pod.Status.Phase), Reason: pod.Status.Reason}
+	if pod.DeletionTimestamp != nil {
+		d := cluster.PodDeletionOf(pod.DeletionTimestamp.Time, pod.DeletionGracePeriodSeconds)
+		b.Deletion = &d
+	}
 	add := func(specs []corev1.Container, statuses []corev1.ContainerStatus, init bool) {
 		byName := make(map[string]corev1.ContainerStatus, len(statuses))
 		for _, st := range statuses {
@@ -102,7 +110,7 @@ func briefOfPod(pod *corev1.Pod) podBrief {
 	return b
 }
 
-// text 写成几行：第一行 Pod 与节点，第二行阶段与就绪，之后每个容器一行
+// text 写成几行：第一行 Pod 与节点，第二行阶段与就绪，正在被删除时接一行，之后每个容器一行
 func (b podBrief) text() string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "Pod %s/%s", b.Namespace, b.Name)
@@ -114,6 +122,9 @@ func (b podBrief) text() string {
 		fmt.Fprintf(&out, "（%s）", b.Reason)
 	}
 	fmt.Fprintf(&out, "；就绪 %d/%d\n", b.Ready, b.Total)
+	if b.Deletion != nil {
+		out.WriteString(aiops.DescribePodDeletion(*b.Deletion) + "\n")
+	}
 	for _, c := range b.Containers {
 		label := "容器"
 		if c.Init {

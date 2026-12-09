@@ -36,13 +36,13 @@ export const MOCK_AUTHORIZED_REPOS: MockAuthorizedRepo[] = [
   {
     fullName: "example-org/demo-app", defaultBranch: "main", private: false, mappingEnabled: true,
     services: [{ namespace: "shop", name: "checkout" }, { namespace: "shop", name: "catalog" }],
-    lastCommit: { sha: "0000000000000000000000000000000000000001", message: "修复购物车数量上限", author: "dev-a", avatarUrl: "", date: hoursAgo(5) },
+    lastCommit: { sha: "0000000000000000000000000000000000000001", title: "修复购物车数量上限", author: "dev-a", date: hoursAgo(5) },
     lastCommitStatus: "ok",
   },
   {
     fullName: "example-org/cluster-config", defaultBranch: "main", private: true, mappingEnabled: true,
     services: [],
-    lastCommit: { sha: "0000000000000000000000000000000000000002", message: "checkout 升到新版本", author: "dev-b", avatarUrl: "", date: hoursAgo(4) },
+    lastCommit: { sha: "0000000000000000000000000000000000000002", title: "checkout 升到新版本", author: "dev-b", date: hoursAgo(4) },
     lastCommitStatus: "ok",
   },
   {

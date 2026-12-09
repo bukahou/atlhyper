@@ -62,6 +62,7 @@ const (
 	CodeResourceNoJudgement       = "resource.no_judgement"        // {}：这一类还没有规则
 	CodeResourcePodImagePull      = "resource.pod_image_pull"      // {container, image}
 	CodeResourcePodOOM            = "resource.pod_oom"             // {container, restarts}
+	CodeResourcePodOOMEarlier     = "resource.pod_oom_earlier"     // {container, at, restarts}：上一次因内存超限被终止早于 RecentOOMWindow（at 为结束时刻）
 	CodeResourcePodCrashLoop      = "resource.pod_crashloop"       // {container, restarts}
 	CodeResourcePodPending        = "resource.pod_pending"         // {}
 	CodeResourcePodNotReady       = "resource.pod_not_ready"       // {container}
@@ -176,12 +177,15 @@ const (
 	CodeEvidenceNodePods       = "evidence.node_pods"
 	CodeEvidenceServiceNow     = "evidence.service_now"
 	CodeEvidenceDependencyNow  = "evidence.dependency_now" // {via}：这条调用现在的请求量、错误率、P95
+	CodeEvidencePodDeletion    = "evidence.pod_deletion"   // Pod：正在被删除
 	// 证据：list 的条目
 	CodeEvidenceEvent     = "evidence.event"      // {reason, count}：K8s 事件原因原样
 	CodeEvidenceLastAt    = "evidence.last_at"    // {at}
 	CodeEvidenceNoEvents  = "evidence.no_events"  // {}
 	CodeEvidencePodStatus = "evidence.pod_status" // {name, status}：status 是 K8s 原样的状态
 	CodeEvidenceOthersOK  = "evidence.others_ok"  // {ok, total}
+	// CodeEvidencePodTerminating {at, graceSeconds, deadlineAt}：at 为发起删除的时刻，deadlineAt 为宽限期到期的时刻
+	CodeEvidencePodTerminating = "evidence.pod_terminating"
 	// 证据：kv 的名称
 	CodeKVMemoryLimit     = "kv.memory_limit"     // {container}
 	CodeKVMemoryRequest   = "kv.memory_request"   // {container}
@@ -361,6 +365,8 @@ const (
 	IssuePending   = "pending"
 	IssueNotReady  = "not_ready"
 	IssueRestarted = "restarted"
+	// IssueOOMEarlier 上一次因内存超限被终止已超过 RecentOOMWindow、现在正常（与 IssueRestarted 一样不算有问题的 Pod）
+	IssueOOMEarlier = "oom_earlier"
 )
 
 // 按钮
@@ -405,7 +411,7 @@ func AllCodes() []string {
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
-		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodCrashLoop,
+		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
 		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending,
@@ -426,6 +432,7 @@ func AllCodes() []string {
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
+		CodeEvidencePodDeletion, CodeEvidencePodTerminating,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,

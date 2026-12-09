@@ -16,7 +16,7 @@ const TONE: Record<string, Tone> = { red: "crit", amber: "warn", gray: "" };
 /** 关键证据卡的锚点：故障链为空（Job 失败等画不成曲线的事件）时从那里跳过来 */
 export const EVIDENCE_ANCHOR = "incident-evidence";
 /** 原因码按语言文件写成话的信号（工作负载不可用的取值只是补上 %，不算） */
-const translated = (signal: string) => signal === "container_crash" || signal === "k8s_event" || signal === "alert_condition";
+const translated = (signal: string) => signal === "container_crash" || signal === "not_ready" || signal === "k8s_event" || signal === "alert_condition";
 
 export function IncidentEvidenceCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();

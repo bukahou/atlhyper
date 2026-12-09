@@ -64,6 +64,13 @@ describe("signalReasonText", () => {
     // 别的信号不拿这两张表翻
     expect(signalReasonText("workload_unavailable", "67", texts)).toBe("67%");
   });
+
+  it("容器没就绪的原因（Pod 正在被删除）与容器异常同一张表", () => {
+    const texts = { podReasons: podReasonsZh };
+    expect(signalReasonText("not_ready", "Terminating", texts)).toBe("Pod 正在被删除");
+    expect(signalReasonText("container_crash", "Terminating", texts)).toBe("Pod 正在被删除");
+    expect(signalReasonText("not_ready", "SomethingNew", texts)).toBe("SomethingNew");
+  });
 });
 
 describe("headlineSentence：原因写成话", () => {

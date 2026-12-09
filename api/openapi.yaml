@@ -7843,20 +7843,18 @@ components:
     GitHubCommit:
       type: object
       additionalProperties: false
+      description: 仓库列表里的最近一次提交；说明只给标题行（第一行，超过 200 个字符的截短并接上「…」），页面直接显示
       required:
       - sha
-      - message
+      - title
       - author
-      - avatarUrl
       - date
       properties:
         sha:
           type: string
-        message:
+        title:
           type: string
         author:
-          type: string
-        avatarUrl:
           type: string
         date:
           type: string
@@ -18597,6 +18595,7 @@ components:
       - resource.no_judgement
       - resource.pod_image_pull
       - resource.pod_oom
+      - resource.pod_oom_earlier
       - resource.pod_crashloop
       - resource.pod_pending
       - resource.pod_not_ready
@@ -18701,6 +18700,8 @@ components:
       - evidence.no_events
       - evidence.pod_status
       - evidence.others_ok
+      - evidence.pod_deletion
+      - evidence.pod_terminating
       - kv.memory_limit
       - kv.memory_request
       - kv.restarts

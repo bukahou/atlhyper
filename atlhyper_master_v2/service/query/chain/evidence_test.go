@@ -124,3 +124,27 @@ func TestEvidence_PodLastTerminationOutsideWindow(t *testing.T) {
 		t.Errorf("时间轴里：%+v", r)
 	}
 }
+
+// 正在被删除的 Pod：一环的证据先写明正在被删除（发起删除的时刻、宽限多久、什么时候到期），其余几节照旧
+func TestEvidence_PodBeingDeleted(t *testing.T) {
+	snap := evidenceSnap()
+	deadline := t0.Add(10 * time.Minute)
+	grace := int64(600)
+	snap.Pods[0].Summary.DeletionTimestamp, snap.Pods[0].Summary.DeletionGracePeriodSeconds = &deadline, &grace
+	e := Evidence(laneOf("pod", "data", "inventory-db-0", model.ChainRoleRoot), snap, evidenceWindow)
+	if len(e.Sections) != 3 || e.Sections[0].Title.Code != insight.CodeEvidencePodDeletion || e.Sections[1].Title.Code != insight.CodeEvidenceK8sEvents {
+		t.Fatalf("节：%+v", e.Sections)
+	}
+	items := e.Sections[0].Items
+	if len(items) != 1 || items[0].Tone != model.ToneWarn || items[0].Text.Code != insight.CodeEvidencePodTerminating {
+		t.Fatalf("条目：%+v", items)
+	}
+	p := items[0].Text.Params
+	if p["at"] != t0.Format(time.RFC3339) || p["graceSeconds"] != int64(600) || p["deadlineAt"] != deadline.Format(time.RFC3339) {
+		t.Errorf("参数：%+v", p)
+	}
+	// 没在删除的没有这一节
+	if e := Evidence(laneOf("pod", "data", "web-1", model.ChainRoleRoot), evidenceSnap(), evidenceWindow); len(e.Sections) != 2 {
+		t.Errorf("没在删除：%+v", e.Sections)
+	}
+}

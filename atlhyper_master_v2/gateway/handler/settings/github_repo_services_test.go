@@ -54,7 +54,8 @@ func TestRepos_IncludesServicesAndLastCommit(t *testing.T) {
 	gh := &fakeRepoReader{
 		repos: []github.Repository{{FullName: "example-org/shop", DefaultBranch: "main"}, {FullName: "example-org/platform", DefaultBranch: "main"}},
 		commits: map[string]github.Commit{
-			"example-org/shop": {SHA: "abc123", Message: "修复购物车数量上限", Author: "dev", Date: time.Date(2026, 11, 28, 6, 40, 0, 0, time.UTC)},
+			"example-org/shop": {SHA: "abc123", Message: "修复购物车数量上限\n\n" + strings.Repeat("正文", 20000), Author: "dev", AvatarURL: "https://example.com/a.png",
+				Date: time.Date(2026, 11, 28, 6, 40, 0, 0, time.UTC)},
 		},
 	}
 	store := &fakeRepoServiceStore{
@@ -72,7 +73,7 @@ func TestRepos_IncludesServicesAndLastCommit(t *testing.T) {
 		Data []struct {
 			FullName         string              `json:"fullName"`
 			Services         []map[string]string `json:"services"`
-			LastCommit       *github.Commit      `json:"lastCommit"`
+			LastCommit       map[string]any      `json:"lastCommit"`
 			LastCommitStatus string              `json:"lastCommitStatus"`
 		} `json:"data"`
 	}
@@ -82,6 +83,16 @@ func TestRepos_IncludesServicesAndLastCommit(t *testing.T) {
 	shop, platform := body.Data[0], body.Data[1]
 	if len(shop.Services) != 1 || shop.Services[0]["name"] != "checkout" || shop.LastCommit == nil || shop.LastCommitStatus != "ok" {
 		t.Errorf("shop = %+v", shop)
+	}
+	// 最近一次提交只给标题行（页面直接显示），不给整条说明与头像
+	if shop.LastCommit["title"] != "修复购物车数量上限" || shop.LastCommit["sha"] != "abc123" || shop.LastCommit["author"] != "dev" {
+		t.Errorf("lastCommit: title=%v sha=%v author=%v", shop.LastCommit["title"], shop.LastCommit["sha"], shop.LastCommit["author"])
+	}
+	if _, ok := shop.LastCommit["message"]; ok {
+		t.Error("lastCommit 不该带整条说明")
+	}
+	if n := rec.Body.Len(); n > 2000 {
+		t.Errorf("响应 %d 个字节：说明正文不该进响应", n)
 	}
 	if len(platform.Services) != 0 || platform.LastCommit != nil || platform.LastCommitStatus != "unavailable" {
 		t.Errorf("platform = %+v", platform)

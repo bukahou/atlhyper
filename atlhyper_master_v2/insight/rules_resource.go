@@ -23,6 +23,10 @@ var resourceLog = logger.Module("ResourceInsight")
 // jobIncidentWindow Job 开始与事件出事相差多久以内算「时间吻合」
 const jobIncidentWindow = 15 * time.Minute
 
+// RecentOOMWindow 容器上一次因内存超限被终止在这段时间内才标红；更早的写明时刻、当作提示
+// （上一次结束的原因会一直留在状态里，直到下一次结束）
+const RecentOOMWindow = 24 * time.Hour
+
 // resourceKey key = kind:namespace/name（集群级对象 kind:name）
 type resourceKey struct{ kind, namespace, name string }
 
@@ -72,28 +76,28 @@ func resourceInsight(snap *cluster.ClusterSnapshot, k resourceKey, active []*aio
 		for i := range snap.Pods {
 			p := &snap.Pods[i]
 			if p.Summary.Namespace == k.namespace && p.Summary.Name == k.name {
-				return podInsight(p), nil
+				return podInsight(p, now), nil
 			}
 		}
 	case "deployment":
 		for i := range snap.Deployments {
 			d := &snap.Deployments[i]
 			if d.Summary.Namespace == k.namespace && d.Summary.Name == k.name {
-				return workloadInsight(convert.DeploymentCounts(d), ownedPods(snap, k.namespace, "Deployment", k.name)), nil
+				return workloadInsight(convert.DeploymentCounts(d), ownedPods(snap, k.namespace, "Deployment", k.name), now), nil
 			}
 		}
 	case "statefulset":
 		for i := range snap.StatefulSets {
 			s := &snap.StatefulSets[i]
 			if s.Summary.Namespace == k.namespace && s.Summary.Name == k.name {
-				return workloadInsight(convert.StatefulSetCounts(s), ownedPods(snap, k.namespace, "StatefulSet", k.name)), nil
+				return workloadInsight(convert.StatefulSetCounts(s), ownedPods(snap, k.namespace, "StatefulSet", k.name), now), nil
 			}
 		}
 	case "daemonset":
 		for i := range snap.DaemonSets {
 			ds := &snap.DaemonSets[i]
 			if ds.Summary.Namespace == k.namespace && ds.Summary.Name == k.name {
-				return workloadInsight(convert.DaemonSetCounts(ds), ownedPods(snap, k.namespace, "DaemonSet", k.name)), nil
+				return workloadInsight(convert.DaemonSetCounts(ds), ownedPods(snap, k.namespace, "DaemonSet", k.name), now), nil
 			}
 		}
 	case "job":
@@ -206,7 +210,7 @@ type podIssue struct {
 	container *cluster.PodContainerDetail
 }
 
-func podIssueOf(p *cluster.Pod) podIssue {
+func podIssueOf(p *cluster.Pod, now time.Time) podIssue {
 	cs := p.Containers
 	for i := range cs {
 		if r := cs[i].StateReason; r == "ImagePullBackOff" || r == "ErrImagePull" {
@@ -214,7 +218,7 @@ func podIssueOf(p *cluster.Pod) podIssue {
 		}
 	}
 	for i := range cs {
-		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 {
+		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 && !oomBefore(&cs[i], now.Add(-RecentOOMWindow)) {
 			return podIssue{IssueOOM, model.ToneCrit, &cs[i]}
 		}
 	}
@@ -235,6 +239,11 @@ func podIssueOf(p *cluster.Pod) podIssue {
 		}
 	}
 	for i := range cs {
+		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 {
+			return podIssue{IssueOOMEarlier, model.ToneWarn, &cs[i]} // 走到这里的都早于 RecentOOMWindow
+		}
+	}
+	for i := range cs {
 		if cs[i].RestartCount > 0 {
 			return podIssue{IssueRestarted, model.ToneWarn, &cs[i]}
 		}
@@ -242,8 +251,14 @@ func podIssueOf(p *cluster.Pod) podIssue {
 	return podIssue{}
 }
 
-func podInsight(p *cluster.Pod) *model.Insight {
-	pi := podIssueOf(p)
+// oomBefore 上一次结束的时刻已知且早于 cutoff；时刻不知道的不算早（照近期的处理）
+func oomBefore(c *cluster.PodContainerDetail, cutoff time.Time) bool {
+	at, ok := c.LastTerminatedAt()
+	return ok && at.Before(cutoff)
+}
+
+func podInsight(p *cluster.Pod, now time.Time) *model.Insight {
+	pi := podIssueOf(p, now)
 	out := &model.Insight{Tone: pi.tone}
 	c := pi.container
 	switch pi.issue {
@@ -254,6 +269,12 @@ func podInsight(p *cluster.Pod) *model.Insight {
 		out.Headline = model.NewPhrase(CodeResourcePodImagePull, map[string]any{"container": c.Name, "image": c.Image})
 	case IssueOOM:
 		out.Headline = model.NewPhrase(CodeResourcePodOOM, map[string]any{"container": c.Name, "restarts": c.RestartCount})
+		if limit := c.Limits["memory"]; limit != "" {
+			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceMemoryLimit, map[string]any{"limit": limit}))
+		}
+	case IssueOOMEarlier:
+		at, _ := c.LastTerminatedAt() // 走到这一类的时刻都已知
+		out.Headline = model.NewPhrase(CodeResourcePodOOMEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339), "restarts": c.RestartCount})
 		if limit := c.Limits["memory"]; limit != "" {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeResourceMemoryLimit, map[string]any{"limit": limit}))
 		}
@@ -275,7 +296,7 @@ func podInsight(p *cluster.Pod) *model.Insight {
 	return out
 }
 
-func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod) *model.Insight {
+func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod, now time.Time) *model.Insight {
 	out := &model.Insight{Tone: c.Status.Tone}
 	switch c.Status.Code {
 	case model.WorkloadStopped:
@@ -289,10 +310,10 @@ func workloadInsight(c convert.WorkloadCounts, pods []*cluster.Pod) *model.Insig
 	default:
 		out.Headline = model.NewPhrase(CodeResourceOK, nil)
 	}
-	// 有问题的 Pod（只看会让服务受影响的几种，重启过但现在正常的不算）
+	// 有问题的 Pod（只看会让服务受影响的几种，重启过但现在正常的、早先因内存超限被终止但现在正常的不算）
 	for _, p := range pods {
-		pi := podIssueOf(p)
-		if pi.issue == "" || pi.issue == IssueRestarted {
+		pi := podIssueOf(p, now)
+		if pi.issue == "" || pi.issue == IssueRestarted || pi.issue == IssueOOMEarlier {
 			continue
 		}
 		ref := p.Summary.Namespace + "/" + p.Summary.Name

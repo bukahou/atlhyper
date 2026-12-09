@@ -18,8 +18,21 @@ import (
 type repoView struct {
 	github.AuthorizedRepo
 	Services         []repoServiceRef `json:"services"`
-	LastCommit       *github.Commit   `json:"lastCommit,omitempty"`
+	LastCommit       *repoLastCommit  `json:"lastCommit,omitempty"`
 	LastCommitStatus string           `json:"lastCommitStatus"` // ok / unavailable（GitHub 没返回，比如限流）
+}
+
+// repoLastCommit 列表里的最近一次提交：说明只给标题行（与列提交的工具同一条截短规则），正文可能长达几万字
+type repoLastCommit struct {
+	SHA    string    `json:"sha"`
+	Title  string    `json:"title"`
+	Author string    `json:"author"`
+	Date   time.Time `json:"date"`
+}
+
+func repoLastCommitOf(c github.Commit) *repoLastCommit {
+	title, _ := c.ShortTitle()
+	return &repoLastCommit{SHA: c.SHA, Title: title, Author: c.Author, Date: c.Date}
 }
 
 type repoServiceRef struct {

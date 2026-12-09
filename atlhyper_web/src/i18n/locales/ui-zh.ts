@@ -774,7 +774,7 @@ export const uiZh = {
     colLastCommit: "最近一次提交",
     private: "私有",
     noServices: "还没对应",
-    commitLine: "{time} · {message} · {author}",
+    commitLine: "{time} · {title} · {author}",
     commitUnavailable: "这次没从 GitHub 取到",
     noRepos: "GitHub 那边还没有授权任何仓库",
     editServices: "编辑对应的服务",
