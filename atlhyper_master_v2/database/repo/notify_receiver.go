@@ -115,7 +115,7 @@ func (r *notifyReceiverRepo) scanDecrypted(rows *sql.Rows) (*database.NotifyRece
 
 // encryptReceiverConfig 按类型取出配置，序列化后加密
 func encryptReceiverConfig(receiver *database.NotifyReceiver) (string, error) {
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		return "", database.ErrNotifyEncryptionUnavailable
 	}
 	var config any
@@ -137,7 +137,7 @@ func encryptReceiverConfig(receiver *database.NotifyReceiver) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("序列化接收人配置失败")
 	}
-	encrypted, err := globalEncryptor.Encrypt(string(plain))
+	encrypted, err := secretsKeyring.Encrypt(string(plain))
 	if err != nil {
 		return "", fmt.Errorf("加密接收人配置失败")
 	}
@@ -146,10 +146,10 @@ func encryptReceiverConfig(receiver *database.NotifyReceiver) (string, error) {
 
 // decryptReceiverConfig 解密并按类型填回 Slack / Email。错误信息不带密文与明文
 func decryptReceiverConfig(receiver *database.NotifyReceiver, encryptedConfig string) error {
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		return database.ErrNotifyEncryptionUnavailable
 	}
-	plain, err := globalEncryptor.Decrypt(encryptedConfig)
+	plain, err := secretsKeyring.Decrypt(encryptedConfig)
 	if err != nil {
 		return fmt.Errorf("解密失败")
 	}

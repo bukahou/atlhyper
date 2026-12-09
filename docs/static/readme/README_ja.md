@@ -195,6 +195,7 @@ Agent ──▶ 定期ハートビート ──▶ Master（接続状態維持�
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
@@ -229,6 +230,8 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | はい | - | 管理者ユーザー名 |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者パスワード |
 | `MASTER_JWT_SECRET` | はい | - | JWT 署名キー。32 バイト以上 |
+| `MASTER_ENCRYPTION_KEY` | はい | - | 保存済み認証情報（モデルの API キー、通知設定）の暗号化キー。32 バイト以上 |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | いいえ | - | `MASTER_ENCRYPTION_KEY` のローテーション中に復号にのみ使う旧キー（カンマ区切り）。起動時に現在のキーで再暗号化される |
 | `MASTER_SESSION_ACCESS_TTL` | いいえ | `15m` | Web のアクセストークンの有効期間。画面がリフレッシュトークン（`HttpOnly` Cookie）でバックグラウンド更新するため、使い続けている間はログアウトされません（1 分〜1 時間） |
 | `MASTER_SESSION_IDLE_TIMEOUT` | いいえ | `168h` | この期間使われなかったログインは期限切れ（10 分以上、`MASTER_SESSION_MAX_LIFETIME` 以下） |
 | `MASTER_SESSION_MAX_LIFETIME` | いいえ | `720h` | どれだけ使っていても、この期間を過ぎたら再ログインが必要（最長 1 年）。ログアウトやアカウント停止でログインは即座に無効になります |

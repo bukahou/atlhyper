@@ -69,7 +69,8 @@ type TimeoutConfig struct {
 	CommandPoll time.Duration `env:"MASTER_TIMEOUT_COMMAND_POLL" envDefault:"60s"` // 长轮询超时
 }
 
-// JWTConfig 访问令牌（JWT）的签名密钥；也用作 API Key 等的加密密钥
+// JWTConfig 访问令牌（JWT）的签名密钥。凭据加密另用 EncryptionConfig；
+// 此前的加密密钥由它派生，所以启动时它排在最后一把只用于解密的旧密钥（见 master.go）
 type JWTConfig struct {
 	SecretKey string `env:"MASTER_JWT_SECRET,required,notEmpty"` // JWT 密钥（凭证：无默认值，≥ 32 字节）
 }
@@ -98,6 +99,12 @@ type TelemetryConfig struct {
 	// PodNamespace / PodName 所在的命名空间与 Pod（Downward API 注入；没有时留空）
 	PodNamespace string `env:"POD_NAMESPACE"`
 	PodName      string `env:"POD_NAME"`
+}
+
+// EncryptionConfig 凭据加密（模型服务 API Key、通知发件与接收人配置落库前加密）
+type EncryptionConfig struct {
+	Key          string  `env:"MASTER_ENCRYPTION_KEY,required,notEmpty"` // 当前加密密钥（凭证：无默认值，≥ 32 字节）
+	PreviousKeys CSVList `env:"MASTER_ENCRYPTION_PREVIOUS_KEYS"`         // 只用于解密的旧密钥（轮换加密密钥时用，逗号分隔）
 }
 
 // AdminConfig 默认管理员配置
@@ -178,6 +185,7 @@ type AppConfig struct {
 	Timeout    TimeoutConfig
 	JWT        JWTConfig
 	Session    SessionConfig
+	Encryption EncryptionConfig
 	MCP        MCPConfig
 	Telemetry  TelemetryConfig
 	Admin      AdminConfig

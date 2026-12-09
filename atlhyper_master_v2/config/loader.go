@@ -32,6 +32,9 @@ const (
 	sessionMaxLifetimeMax = 365 * 24 * time.Hour
 )
 
+// encryptionKeyMinBytes 凭据加密密钥的最短长度（与 Cookie 签名密钥同一条线）
+const encryptionKeyMinBytes = 32
+
 // Load 从环境变量读取配置。
 // 格式写错、必填缺失都返回错误并指出变量名，⛔ 不静默用默认值；为空的变量按未设置处理（取默认值）。
 func Load() (AppConfig, error) {
@@ -69,6 +72,9 @@ func (c AppConfig) validate() error {
 	var errs []error
 	if len(c.JWT.SecretKey) < jwtSecretMinBytes {
 		errs = append(errs, fmt.Errorf("MASTER_JWT_SECRET: 过短（需 ≥ %d 字节）", jwtSecretMinBytes))
+	}
+	if len(c.Encryption.Key) < encryptionKeyMinBytes {
+		errs = append(errs, fmt.Errorf("MASTER_ENCRYPTION_KEY: 过短（需 ≥ %d 字节）", encryptionKeyMinBytes))
 	}
 	if c.AI.ToolTimeout <= 0 {
 		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))

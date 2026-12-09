@@ -18,7 +18,7 @@ var notifyQueryNow = time.Date(2026, 11, 15, 10, 0, 0, 0, time.UTC)
 // newNotifyQueryService 接在真实 SQLite（临时文件）上的查询服务，只装配通知相关的仓库
 func newNotifyQueryService(t *testing.T) (*QueryService, *database.DB) {
 	t.Helper()
-	if err := repo.SetEncryptionSecret("test-secret-not-real"); err != nil {
+	if err := repo.SetEncryptionKeys("test-secret-not-real"); err != nil {
 		t.Fatal(err)
 	}
 	db, err := database.NewDatabase(database.Config{Type: "sqlite", Path: filepath.Join(t.TempDir(), "t.db")}, sqlite.NewDialect())

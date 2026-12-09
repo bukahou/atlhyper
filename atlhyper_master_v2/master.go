@@ -160,12 +160,27 @@ func NewMaster() (*Master, error) {
 		return nil, fmt.Errorf("failed to init database: %w", err)
 	}
 
-	// 设置 API Key 加密密钥（使用 JWT Secret）
-	if err := repo.SetEncryptionSecret(cfg.JWT.SecretKey); err != nil {
-		return nil, fmt.Errorf("failed to set encryption secret: %w", err)
+	// 凭据加密：MASTER_ENCRYPTION_KEY 负责加密，旧密钥只用于解密。
+	// JWT 密钥排在最后一把旧密钥：此前的加密密钥由它派生，已存数据在重新加密前仍要能读出
+	previousKeys := append(append([]string{}, cfg.Encryption.PreviousKeys...), cfg.JWT.SecretKey)
+	if err := repo.SetEncryptionKeys(cfg.Encryption.Key, previousKeys...); err != nil {
+		return nil, fmt.Errorf("failed to set encryption keys: %w", err)
 	}
 
 	repo.Init(db, dialect)
+
+	// 用旧密钥加密的（及历史明文的）凭据改用当前密钥重新加密；之后再启动时各项都是 0
+	rekeyReport, err := repo.RekeyStoredSecrets(context.Background(), db, dialect)
+	if err != nil {
+		return nil, fmt.Errorf("failed to re-encrypt stored secrets: %w", err)
+	}
+	for _, store := range []string{"ai_providers", "notify_smtp", "notify_receivers"} {
+		counts := rekeyReport[store]
+		log.Info("凭据重新加密", "store", store, "rotated", counts.Rotated, "plaintext", counts.Plaintext, "undecryptable", counts.Undecryptable)
+		if counts.Undecryptable > 0 {
+			log.Warn("有凭据用哪把密钥都解不开，读取时按未填写处理：请在界面上重新填写", "store", store, "count", counts.Undecryptable)
+		}
+	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
 
 	// 3.3 种子 AI Provider（从环境变量自动创建，仅首次无数据时生效）

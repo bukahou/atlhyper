@@ -186,6 +186,10 @@ func (d *aiProviderDialect) IncrementUsage(id int64, requests, tokens int64, cos
 		[]any{requests, tokens, cost, utcStamp(time.Now()), id}
 }
 
+func (d *aiProviderDialect) UpdateAPIKey(id int64, sealedAPIKey string) (string, []any) {
+	return `UPDATE ai_providers SET api_key = ? WHERE id = ?`, []any{sealedAPIKey, id}
+}
+
 func (d *aiProviderDialect) UpdateStatus(id int64, status, errorMsg string) (string, []any) {
 	now := utcStamp(time.Now())
 	if errorMsg != "" {

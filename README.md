@@ -196,6 +196,7 @@ Agent ──▶ Periodic Heartbeat ──▶ Master (connection state maintenanc
 export MASTER_ADMIN_USERNAME=admin
 export MASTER_ADMIN_PASSWORD=$(openssl rand -base64 16)
 export MASTER_JWT_SECRET=$(openssl rand -base64 32)
+export MASTER_ENCRYPTION_KEY=$(openssl rand -base64 48)
 
 cd cmd/atlhyper_master_v2
 go run main.go
@@ -230,6 +231,8 @@ go run main.go
 | `MASTER_ADMIN_USERNAME` | Yes | - | Admin username |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
 | `MASTER_JWT_SECRET` | Yes | - | JWT signing key; at least 32 bytes |
+| `MASTER_ENCRYPTION_KEY` | Yes | - | Key for encrypting stored credentials (model API keys, notification settings); at least 32 bytes |
+| `MASTER_ENCRYPTION_PREVIOUS_KEYS` | No | - | Comma-separated old keys used only for decryption while rotating `MASTER_ENCRYPTION_KEY`; data is re-encrypted with the current key on startup |
 | `MASTER_SESSION_ACCESS_TTL` | No | `15m` | Lifetime of the web access token. The page renews it in the background with the refresh token (an `HttpOnly` cookie), so staying active never logs you out (1m–1h) |
 | `MASTER_SESSION_IDLE_TIMEOUT` | No | `168h` | A login not used for this long expires (at least 10m, at most `MASTER_SESSION_MAX_LIFETIME`) |
 | `MASTER_SESSION_MAX_LIFETIME` | No | `720h` | A login must be renewed by signing in again after this long, however active it is (at most 1 year). Logging out or disabling an account ends logins immediately |

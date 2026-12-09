@@ -142,10 +142,10 @@ func encryptAPIKey(p *database.AIProvider) error {
 	if p.APIKey == "" {
 		return nil
 	}
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		return database.ErrEncryptionUnavailable
 	}
-	encrypted, err := globalEncryptor.Encrypt(p.APIKey)
+	encrypted, err := secretsKeyring.Encrypt(p.APIKey)
 	if err != nil {
 		return fmt.Errorf("加密 API Key 失败: %w", err)
 	}
@@ -159,12 +159,12 @@ func decryptAPIKey(p *database.AIProvider) {
 	if p.APIKey == "" {
 		return
 	}
-	if globalEncryptor == nil {
+	if secretsKeyring == nil {
 		log.Error("没有加密器，无法读取 API Key", "provider", p.ID)
 		p.APIKey = ""
 		return
 	}
-	decrypted, err := globalEncryptor.Decrypt(p.APIKey)
+	decrypted, err := secretsKeyring.Decrypt(p.APIKey)
 	if err != nil {
 		log.Error("API Key 无法解密，按未填写处理（请在 AI 设置中重新填写）", "provider", p.ID)
 		p.APIKey = ""
