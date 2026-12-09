@@ -88,6 +88,21 @@ type MCPConfig struct {
 	Port               int `env:"MASTER_MCP_PORT" envDefault:"0"`                    // 监听端口；0 = 不启用
 	RateLimitPerMinute int `env:"MASTER_MCP_RATE_LIMIT_PER_MINUTE" envDefault:"120"` // 每枚令牌每分钟的请求数
 	MaxResultChars     int `env:"MASTER_MCP_MAX_RESULT_CHARS" envDefault:"20000"`    // 单次工具结果的字符上限（超出截断并标记）
+
+	OAuth MCPOAuthConfig
+}
+
+// MCPOAuthConfig MCP 入口当 OAuth 资源服务器：认外部授权服务器签给本入口的访问令牌（RFC 9068 JWT），按令牌里的人认出成员。
+// 三项都不配 = 关闭（只认服务账号令牌、不提供资源元数据）；配了就三项都要配，且都是 https 地址。⛔ 无默认值
+type MCPOAuthConfig struct {
+	Issuer   string `env:"MASTER_MCP_OAUTH_ISSUER"`   // 授权服务器的签发方：令牌的 iss 逐字等于它，也按它查外部身份
+	JWKSURL  string `env:"MASTER_MCP_OAUTH_JWKS_URL"` // 签发方的公钥集（JWKS）地址
+	Resource string `env:"MASTER_MCP_OAUTH_RESOURCE"` // 本入口的资源地址（客户端连的 MCP 地址，逐字）：令牌的 aud 与资源元数据的 resource
+}
+
+// Enabled 三项里配了任何一项即视为开启（缺的由校验报出）
+func (c MCPOAuthConfig) Enabled() bool {
+	return c.Issuer != "" || c.JWKSURL != "" || c.Resource != ""
 }
 
 // TelemetryConfig AtlHyper 自己的链路与运行时指标（OpenTelemetry 的标准变量；导出地址没配时不导出）

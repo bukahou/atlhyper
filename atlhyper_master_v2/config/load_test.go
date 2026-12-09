@@ -318,3 +318,76 @@ func TestLoad_EncryptionKeyTooShortFails(t *testing.T) {
 		t.Fatalf("加密密钥过短应失败，实际 %v", err)
 	}
 }
+
+// testMCPOAuth MCP 入口当资源服务器的三项（占位地址）
+var testMCPOAuth = map[string]string{
+	"MASTER_MCP_PORT":           "8090",
+	"MASTER_MCP_OAUTH_ISSUER":   "https://id.example.com",
+	"MASTER_MCP_OAUTH_JWKS_URL": "https://id.example.com/jwks",
+	"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp",
+}
+
+// 三项都不配 = 关闭；三项都配且合法 = 开启，值原样取到
+func TestLoad_MCPOAuth(t *testing.T) {
+	clearEnv(t)
+	setRequired(t)
+	if c := mustLoad(t); c.MCP.OAuth.Enabled() {
+		t.Fatalf("三项都不配时应关闭：%+v", c.MCP.OAuth)
+	}
+	for k, v := range testMCPOAuth {
+		t.Setenv(k, v)
+	}
+	c := mustLoad(t)
+	want := MCPOAuthConfig{Issuer: "https://id.example.com", JWKSURL: "https://id.example.com/jwks", Resource: "https://mcp.example.com/mcp"}
+	if !c.MCP.OAuth.Enabled() || c.MCP.OAuth != want {
+		t.Fatalf("MCP.OAuth = %+v, want %+v（开启）", c.MCP.OAuth, want)
+	}
+}
+
+// 配了就要三项都配且格式合法；MCP 入口没开却配了也启动失败。错误里指出变量名
+func TestLoad_MCPOAuthInvalid(t *testing.T) {
+	cases := []struct {
+		name string
+		env  map[string]string
+		key  string
+	}{
+		{"只配签发方", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "", "MASTER_MCP_OAUTH_RESOURCE": ""}, "MASTER_MCP_OAUTH_JWKS_URL"},
+		{"缺资源地址", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": ""}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址结尾斜杠", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp/"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址只有主机加斜杠", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址带查询", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp?x=1"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址带片段", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/mcp#a"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址路径里有特殊字符", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "https://mcp.example.com/m%20cp"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"资源地址是 http", map[string]string{"MASTER_MCP_OAUTH_RESOURCE": "http://mcp.example.com/mcp"}, "MASTER_MCP_OAUTH_RESOURCE"},
+		{"签发方是 http", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "http://id.example.com"}, "MASTER_MCP_OAUTH_ISSUER"},
+		{"签发方带查询", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https://id.example.com?x=1"}, "MASTER_MCP_OAUTH_ISSUER"},
+		{"签发方没有主机", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https:///path"}, "MASTER_MCP_OAUTH_ISSUER"},
+		{"签发方带用户名", map[string]string{"MASTER_MCP_OAUTH_ISSUER": "https://user@id.example.com"}, "MASTER_MCP_OAUTH_ISSUER"},
+		{"公钥地址是 http", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "http://id.example.com/jwks"}, "MASTER_MCP_OAUTH_JWKS_URL"},
+		{"公钥地址不是网址", map[string]string{"MASTER_MCP_OAUTH_JWKS_URL": "id.example.com/jwks"}, "MASTER_MCP_OAUTH_JWKS_URL"},
+		{"MCP 入口没开", map[string]string{"MASTER_MCP_PORT": "0"}, "MASTER_MCP_PORT"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			clearEnv(t)
+			setRequired(t)
+			for k, v := range testMCPOAuth {
+				t.Setenv(k, v)
+			}
+			for k, v := range c.env {
+				t.Setenv(k, v)
+			}
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), c.key) {
+				t.Fatalf("应失败并指出 %s，实际 %v", c.key, err)
+			}
+		})
+	}
+	// 阳性对照：同一组变量不改时能启动
+	clearEnv(t)
+	setRequired(t)
+	for k, v := range testMCPOAuth {
+		t.Setenv(k, v)
+	}
+	mustLoad(t)
+}

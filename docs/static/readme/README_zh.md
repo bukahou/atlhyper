@@ -237,9 +237,12 @@ go run main.go
 | `MASTER_SESSION_MAX_LIFETIME` | 否 | `720h` | 不管多活跃，登录满这么久都要重新登录（不超过 1 年）。退出登录、停用账号时登录立即失效 |
 | `MASTER_GATEWAY_PORT` | 否 | `8080` | Web/API 端口 |
 | `MASTER_AGENTSDK_PORT` | 否 | `8081` | Agent 数据端口 |
-| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口端口，供外部 AI 客户端调用只读工具（`/mcp`，Streamable HTTP）；`0` 为不启用。每个请求都要带服务账号的访问令牌（管理 → 服务账号 签发） |
-| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | 否 | `120` | 每枚访问令牌每分钟的 MCP 请求数 |
+| `MASTER_MCP_PORT` | 否 | `0` | MCP 入口端口，供外部 AI 客户端调用只读工具（`/mcp`，Streamable HTTP）；`0` 为不启用。每个请求都要带服务账号的访问令牌（管理 → 服务账号 签发），或在配了 `MASTER_MCP_OAUTH_*` 时带那个授权服务器签的访问令牌 |
+| `MASTER_MCP_RATE_LIMIT_PER_MINUTE` | 否 | `120` | 每枚服务账号令牌 / 每个成员每分钟的 MCP 请求数 |
 | `MASTER_MCP_MAX_RESULT_CHARS` | 否 | `20000` | 单次 MCP 工具结果的字符上限，超出截断并标记 |
+| `MASTER_MCP_OAUTH_ISSUER` | 否 | - | MCP 入口认的 OAuth 授权服务器的签发方（RFC 9068 的 JWT 访问令牌，`RS256`，范围 `read`）。三项 `MASTER_MCP_OAUTH_*` 要么都配、要么都不配；配了之后，Claude Code 等 MCP 客户端可以登录并同意后直接连接，不用服务账号令牌。令牌的 `iss` 须与此值逐字相同。令牌的 `iss` + `sub` 须对得上网页登录建的外部身份（`MASTER_OIDC_ISSUER`，同一个值），所以要先用同一身份登录一次网页；工具按这个成员当前的等级给，成员不存在或已停用时拒绝 |
+| `MASTER_MCP_OAUTH_JWKS_URL` | 否 | - | 该签发方的公钥集（JWKS）地址（`https`）；公钥最多缓存 1 小时 |
+| `MASTER_MCP_OAUTH_RESOURCE` | 否 | - | 本 MCP 入口的资源地址，即客户端连接的地址本身（如 `https://mcp.example.com/mcp`，不带结尾斜杠）。令牌的 `aud` 须是它。资源元数据（RFC 9728）在 `/.well-known/oauth-protected-resource/<路径>` 与 `/.well-known/oauth-protected-resource` 提供 |
 | `MASTER_PUBLIC_URL` | 否 | - | 用户从浏览器访问本系统的地址（如 `https://atlhyper.example.com`）。用于在通知里带上事件页面的链接；不配则通知不带链接 |
 | `MASTER_TIMEZONE` | 否 | `UTC` | 通知消息里时间的显示时区（IANA 名，如 `Asia/Tokyo`）。存储与接口一律 UTC；不合法时按 UTC 显示 |
 | `MASTER_AGENT_AUTH_MODE` | 否 | `enforce` | Agent 令牌认证模式：`off` / `warn`（没带有效令牌的请求照常接收并记告警）/ `enforce`（拒绝）。其他取值启动失败 |
