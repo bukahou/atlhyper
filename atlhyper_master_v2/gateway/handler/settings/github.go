@@ -329,7 +329,7 @@ func (h *GitHubHandler) Repos(w http.ResponseWriter, r *http.Request) {
 			v.Services = []repoServiceRef{}
 		}
 		if c, ok := commits[repo.FullName]; ok {
-			v.LastCommit, v.LastCommitStatus = &c, lastCommitOK
+			v.LastCommit, v.LastCommitStatus = repoLastCommitOf(c), lastCommitOK
 		}
 		result[i] = v
 	}

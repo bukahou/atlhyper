@@ -764,7 +764,7 @@ export const uiJa: UiTranslations = {
     colLastCommit: "最新のコミット",
     private: "非公開",
     noServices: "未設定",
-    commitLine: "{time} · {message} · {author}",
+    commitLine: "{time} · {title} · {author}",
     commitUnavailable: "今回は GitHub から取得できませんでした",
     noRepos: "GitHub 側でまだリポジトリが許可されていません",
     editServices: "対応するサービスを編集",

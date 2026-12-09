@@ -1,6 +1,7 @@
 package github
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -74,6 +75,25 @@ func TestCommitTitle(t *testing.T) {
 	} {
 		if got := (Commit{Message: msg}).Title(); got != want {
 			t.Errorf("Title(%q) = %q，want %q", msg, got, want)
+		}
+	}
+}
+
+// 列提交的地方给的标题行：超过 MaxCommitTitleRunes 个字符截短加「…」并标明截短过
+func TestCommitShortTitle(t *testing.T) {
+	long := strings.Repeat("长", MaxCommitTitleRunes+50)
+	cases := []struct {
+		msg, want string
+		clipped   bool
+	}{
+		{"修复购物车数量上限\n\n正文", "修复购物车数量上限", false},
+		{strings.Repeat("长", MaxCommitTitleRunes), strings.Repeat("长", MaxCommitTitleRunes), false},
+		{long + "\n正文", strings.Repeat("长", MaxCommitTitleRunes) + "…", true},
+	}
+	for _, c := range cases {
+		got, clipped := (Commit{Message: c.msg}).ShortTitle()
+		if got != c.want || clipped != c.clipped {
+			t.Errorf("ShortTitle(%d 个字符) = %d 个字符 / %v，want %d 个字符 / %v", len([]rune(c.msg)), len([]rune(got)), clipped, len([]rune(c.want)), c.clipped)
 		}
 	}
 }

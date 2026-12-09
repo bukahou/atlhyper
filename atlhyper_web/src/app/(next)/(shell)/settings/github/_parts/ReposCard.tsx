@@ -40,7 +40,7 @@ export function ReposCard({ repos, real, onEdit }: { repos: GitHubRepo[]; real: 
               services: r.services.length > 0 ? <span className="mono">{r.services.map(serviceRefText).join("、")}</span> : <span className="mut2">{g.noServices}</span>,
               commit:
                 r.lastCommitStatus === "ok" && r.lastCommit ? (
-                  <span className="mut2">{fill(g.commitLine, { time: shortDateTime(r.lastCommit.date, now), message: r.lastCommit.message.split("\n")[0], author: r.lastCommit.author })}</span>
+                  <span className="mut2">{fill(g.commitLine, { time: shortDateTime(r.lastCommit.date, now), title: r.lastCommit.title, author: r.lastCommit.author })}</span>
                 ) : (
                   <span className="mut2">{g.commitUnavailable}</span>
                 ),

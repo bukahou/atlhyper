@@ -118,7 +118,7 @@ func TestRecentCommits_TitleOnlyWithDateFirst(t *testing.T) {
 
 // 标题行本身太长：截短并标明
 func TestRecentCommits_LongTitleClipped(t *testing.T) {
-	long := strings.Repeat("长", maxCommitTitleRunes+50)
+	long := strings.Repeat("长", github.MaxCommitTitleRunes+50)
 	gh := &fakeCommitGitHub{commits: []github.Commit{{SHA: "abc1234", Author: "dev", Message: long}}}
 	out, err := execTool(context.Background(), commitRegistry(gh), "c1", allowAll, "github_recent_commits", `{"repo":"owner/repo"}`)
 	if err != nil {
@@ -134,7 +134,7 @@ func TestRecentCommits_LongTitleClipped(t *testing.T) {
 		t.Fatalf("%v：%s", err, out)
 	}
 	c := res.Commits[0]
-	if !c.TitleClipped || len([]rune(c.Title)) > maxCommitTitleRunes+10 || !strings.HasPrefix(c.Title, strings.Repeat("长", maxCommitTitleRunes)) {
+	if !c.TitleClipped || len([]rune(c.Title)) > github.MaxCommitTitleRunes+10 || !strings.HasPrefix(c.Title, strings.Repeat("长", github.MaxCommitTitleRunes)) {
 		t.Errorf("标题应截短并标明：clipped=%v 长 %d", c.TitleClipped, len([]rune(c.Title)))
 	}
 	// 阳性对照：短标题不标

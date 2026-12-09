@@ -9,13 +9,10 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/github"
-	"AtlHyper/common/truncate"
 )
 
 const (
 	maxRecentCommits = 30
-	// maxCommitTitleRunes 列提交时标题行最多给多少个字符
-	maxCommitTitleRunes = 200
 	// maxCommitMessageRunes 读一个提交时说明一段给多少个字符（小上下文窗口的模型一次也放得下）
 	maxCommitMessageRunes = 6000
 	readCommitToolName    = "github_read_commit"
@@ -40,7 +37,7 @@ type commitLine struct {
 	Date         time.Time `json:"date"`
 	Author       string    `json:"author"`
 	Title        string    `json:"title"`
-	TitleClipped bool      `json:"titleClipped,omitempty"` // 标题行超过 maxCommitTitleRunes，已截短
+	TitleClipped bool      `json:"titleClipped,omitempty"` // 标题行超过 github.MaxCommitTitleRunes，已截短
 	// FullMessageChars 说明不止标题行时全文多少个字符（全文用 github_read_commit 看）；只有一行时不给
 	FullMessageChars int `json:"fullMessageChars,omitempty"`
 }
@@ -68,12 +65,9 @@ type commitPage struct {
 
 // commitLineOf 列提交时的一条
 func commitLineOf(c github.Commit) commitLine {
-	title := c.Title()
-	line := commitLine{SHA: c.SHA, Date: c.Date, Author: c.Author, Title: title}
-	if n := len([]rune(title)); n > maxCommitTitleRunes {
-		line.Title, line.TitleClipped = truncate.Runes(title, maxCommitTitleRunes, "…"), true
-	}
-	if title != c.Message {
+	title, clipped := c.ShortTitle()
+	line := commitLine{SHA: c.SHA, Date: c.Date, Author: c.Author, Title: title, TitleClipped: clipped}
+	if c.Title() != c.Message {
 		line.FullMessageChars = len([]rune(c.Message))
 	}
 	return line

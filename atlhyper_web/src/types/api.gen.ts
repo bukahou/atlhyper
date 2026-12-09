@@ -3564,11 +3564,11 @@ export interface components {
              */
             lastCommitStatus: "ok" | "unavailable";
         };
+        /** @description 仓库列表里的最近一次提交；说明只给标题行（第一行，超过 200 个字符的截短并接上「…」），页面直接显示 */
         GitHubCommit: {
             sha: string;
-            message: string;
+            title: string;
             author: string;
-            avatarUrl: string;
             /** Format: date-time */
             date: string;
         };
