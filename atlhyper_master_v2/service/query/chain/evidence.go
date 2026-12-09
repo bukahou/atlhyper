@@ -16,15 +16,16 @@ const (
 	maxNodePods   = 6
 )
 
-// Evidence 一环的证据：按这一环的类型从快照取几节原始证据，再按规则给一句判断。snap 为 nil 时只有判断
-func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot) *model.LaneEvidence {
+// Evidence 一环的证据：按这一环的类型从快照取几节原始证据，再按规则给一句判断。snap 为 nil 时只有判断。
+// window 是故障链的时间轴：容器上一次被终止只有落在这里面才算这次的事
+func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot, window model.ChainWindow) *model.LaneEvidence {
 	out := &model.LaneEvidence{LaneKey: lane.Key, Sections: []model.EvidenceSection{}}
 	var nodeOK *nodeHealth
 	if snap != nil {
 		switch lane.Type {
 		case "pod":
 			if pod := findPod(snap, lane.Entity.Namespace, lane.Entity.Name); pod != nil {
-				out.Sections = append(out.Sections, podEvents(snap.Events, pod), podContainers(pod))
+				out.Sections = append(out.Sections, podEvents(snap.Events, pod), podContainers(pod, window))
 			}
 		case "node":
 			if node := findNode(snap, lane.Entity.Name); node != nil {
@@ -123,7 +124,7 @@ func podEvents(events []cluster.Event, pod *cluster.Pod) model.EvidenceSection {
 }
 
 // podContainers 各容器的内存上限与请求、重启次数、上次被终止的原因（K8s 原样）
-func podContainers(pod *cluster.Pod) model.EvidenceSection {
+func podContainers(pod *cluster.Pod, window model.ChainWindow) model.EvidenceSection {
 	sec := kv(insight.CodeEvidenceContainers)
 	text := func(code, container, value string, tone model.Tone) model.EvidenceRow {
 		if value == "" {
@@ -131,14 +132,11 @@ func podContainers(pod *cluster.Pod) model.EvidenceSection {
 		}
 		return model.EvidenceRow{Label: model.NewPhrase(code, map[string]any{"container": container}), Text: value, Tone: tone}
 	}
-	for i, c := range pod.Containers {
+	for i := range pod.Containers {
 		if i == maxContainers {
 			break
 		}
-		lastTone := model.ToneOK
-		if c.LastTerminationReason == "OOMKilled" || c.LastTerminationReason == "Error" {
-			lastTone = model.ToneCrit
-		}
+		c := &pod.Containers[i]
 		restartTone := model.ToneOK
 		if c.RestartCount > 0 {
 			restartTone = model.ToneWarn
@@ -148,10 +146,34 @@ func podContainers(pod *cluster.Pod) model.EvidenceSection {
 			text(insight.CodeKVMemoryLimit, c.Name, c.Limits["memory"], model.ToneOK),
 			text(insight.CodeKVMemoryRequest, c.Name, c.Requests["memory"], model.ToneOK),
 			model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVRestarts, map[string]any{"container": c.Name}), Value: &restarts, Tone: restartTone},
-			text(insight.CodeKVLastTermination, c.Name, c.LastTerminationReason, lastTone),
+			lastTerminationRow(c, window),
 		)
 	}
 	return sec
+}
+
+// lastTerminationRow 上次被终止的原因：结束时刻落在时间轴里才算这次的事（OOMKilled / Error 标红）；
+// 不在时间轴里的写明时刻、不标红（上一次的原因一直留在状态里，⛔ 不当作这次的原因）；时刻不知道或时间轴读不出时只提醒
+func lastTerminationRow(c *cluster.PodContainerDetail, window model.ChainWindow) model.EvidenceRow {
+	row := model.EvidenceRow{Label: model.NewPhrase(insight.CodeKVLastTermination, map[string]any{"container": c.Name}), Text: c.LastTerminationReason, Tone: model.ToneOK}
+	if c.LastTerminationReason == "" {
+		row.Text = "—"
+		return row
+	}
+	at, known := c.LastTerminatedAt()
+	from, errFrom := time.Parse(time.RFC3339, window.From)
+	to, errTo := time.Parse(time.RFC3339, window.To)
+	switch {
+	case !known || errFrom != nil || errTo != nil:
+		row.Tone = model.ToneWarn
+	case c.LastTerminationWithin(from, to):
+		if c.LastTerminationReason == "OOMKilled" || c.LastTerminationReason == "Error" {
+			row.Tone = model.ToneCrit
+		}
+	default:
+		row.Label = model.NewPhrase(insight.CodeKVLastTerminationEarlier, map[string]any{"container": c.Name, "at": at.UTC().Format(time.RFC3339)})
+	}
+	return row
 }
 
 // nodeHealth 节点的状况与上面的 Pod；排除节点的判断也用它

@@ -187,10 +187,12 @@ const (
 	CodeKVMemoryRequest   = "kv.memory_request"   // {container}
 	CodeKVRestarts        = "kv.restarts"         // {container}
 	CodeKVLastTermination = "kv.last_termination" // {container}
-	CodeKVCondition       = "kv.condition"        // {type}：节点状况的类型原样（MemoryPressure 等）
-	CodeKVRPS             = "kv.rps"
-	CodeKVErrorRate       = "kv.error_rate"
-	CodeKVP95             = "kv.p95"
+	// CodeKVLastTerminationEarlier {container, at}：上次被终止不在这次的时间轴里（at 为结束时刻），不是这次的原因
+	CodeKVLastTerminationEarlier = "kv.last_termination_earlier"
+	CodeKVCondition              = "kv.condition" // {type}：节点状况的类型原样（MemoryPressure 等）
+	CodeKVRPS                    = "kv.rps"
+	CodeKVErrorRate              = "kv.error_rate"
+	CodeKVP95                    = "kv.p95"
 	// 为什么说是它 / 为什么排除它
 	CodeWhyRootKilled   = "why.root_killed"        // {count}：源头被终止 / 退避了几次
 	CodeWhyRootFirst    = "why.root_first"         // {}：集群里最早出问题的一环（链上的成员中；外部探测不算）
@@ -424,7 +426,7 @@ func AllCodes() []string {
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
-		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
+		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,
 		CodeWhyBeforeRoot, CodeWhyExternalOK, CodeWhyExternalNone, CodeWhyExternalFirst,

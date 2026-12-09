@@ -153,6 +153,7 @@ export const insightJa: typeof insightZh = {
     "kv.memory_request": "{container} のメモリ要求",
     "kv.restarts": "{container} の再起動回数",
     "kv.last_termination": "{container} の前回の終了理由",
+    "kv.last_termination_earlier": "{container} の前回の終了理由（{at}、今回の時間帯の外なので今回の原因ではない）",
     "kv.condition": "{type}",
     "kv.rps": "リクエスト数",
     "kv.error_rate": "エラー率",

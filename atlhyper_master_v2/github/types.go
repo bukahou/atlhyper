@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 )
 
@@ -39,7 +40,13 @@ type Commit struct {
 	Author    string    `json:"author"`
 	AvatarURL string    `json:"avatarUrl"`
 	Date      time.Time `json:"date"`
-	URL       string    `json:"url,omitempty"` // 提交在 GitHub 上的页面（只由比较与按时间列的两个方法填）
+	URL       string    `json:"url,omitempty"` // 提交在 GitHub 上的页面（只由比较、按时间列与读一个提交的方法填）
+}
+
+// Title 说明的标题行：第一行、去掉首尾空白（列提交时只给它，正文可能长达几万字）
+func (c Commit) Title() string {
+	title, _, _ := strings.Cut(c.Message, "\n")
+	return strings.TrimSpace(title)
 }
 
 // CommitRange 两个提交之间的提交（按时间从旧到新）；Truncated = GitHub 没全给

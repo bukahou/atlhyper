@@ -62,7 +62,7 @@ func TestPodOwner_Resolution(t *testing.T) {
 	entities := []*database.AIOpsIncidentEntity{
 		{EntityKey: "ns/pod/web-7d9f-a"}, {EntityKey: "ns/pod/api-5c4b-b"}, {EntityKey: "ns/pod/db-0"}, {EntityKey: "ns/pod/store-0"},
 	}
-	got := buildPodStateContext(snap, entities)
+	got := buildPodStateContext(snap, entities, time.Time{})
 	for _, want := range []string{
 		"所属: Deployment ns/web（经 ReplicaSet web-7d9f）",
 		"所属: ReplicaSet api-5c4b（上级未知）",

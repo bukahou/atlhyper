@@ -159,8 +159,8 @@ func (d *aiProviderDialect) Update(p *database.AIProvider) (string, []any) {
 }
 
 func (d *aiProviderDialect) Delete(id int64) (string, []any) {
-	// 软删除
-	return "UPDATE ai_providers SET deleted_at = ? WHERE id = ?", []any{utcStamp(time.Now()), id}
+	// 软删除，同时清空 API Key：删掉的行没有读取方，密文不留在库里
+	return "UPDATE ai_providers SET deleted_at = ?, api_key = '' WHERE id = ?", []any{utcStamp(time.Now()), id}
 }
 
 func (d *aiProviderDialect) SelectByID(id int64) (string, []any) {

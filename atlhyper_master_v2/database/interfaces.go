@@ -217,7 +217,7 @@ type AIMessageRepository interface {
 type AIProviderRepository interface {
 	Create(ctx context.Context, p *AIProvider) error
 	Update(ctx context.Context, p *AIProvider) error
-	Delete(ctx context.Context, id int64) error // 软删除
+	Delete(ctx context.Context, id int64) error // 软删除，同时清空 API Key（没有恢复已删除的入口，再用要重新添加）
 	GetByID(ctx context.Context, id int64) (*AIProvider, error)
 	List(ctx context.Context) ([]*AIProvider, error) // deleted_at IS NULL
 
@@ -561,10 +561,11 @@ type AIMessageDialect interface {
 type AIProviderDialect interface {
 	Insert(p *AIProvider) (query string, args []any)
 	Update(p *AIProvider) (query string, args []any)
+	// Delete 软删除，同时清空 API Key
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectAll() (query string, args []any)
-	// SelectAllIncludingDeleted 连同软删除的行（换加密密钥后重新加密用：软删除行的密文也在库里）
+	// SelectAllIncludingDeleted 连同软删除的行（换加密密钥后重新加密时整张表都看；软删除的行删除时已清空 API Key，空值不写）
 	SelectAllIncludingDeleted() (query string, args []any)
 	UpdateRoles(id int64, rolesJSON string) (query string, args []any)
 	IncrementUsage(id int64, requests, tokens int64, cost float64) (query string, args []any)

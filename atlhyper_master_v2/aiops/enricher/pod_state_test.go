@@ -3,6 +3,7 @@ package enricher
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/model_v3/cluster"
@@ -30,7 +31,7 @@ func TestBuildPodStateContext(t *testing.T) {
 		{EntityKey: "smoke/service/web", Role: "affected"}, // 非 Pod 实体不处理
 	}
 
-	got := buildPodStateContext(snap, entities)
+	got := buildPodStateContext(snap, entities, time.Time{})
 	for _, want := range []string{"smoke/pod/crash-1", "app", "CrashLoopBackOff", "重启 5 次", "上次退出: Error", "2026-10-12T13:05:54Z"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺少 %q：\n%s", want, got)
@@ -43,10 +44,10 @@ func TestBuildPodStateContext(t *testing.T) {
 
 func TestBuildPodStateContext_EmptyWhenNoPodOrNoSnapshot(t *testing.T) {
 	entities := []*database.AIOpsIncidentEntity{{EntityKey: "smoke/pod/gone", Role: "root_cause"}}
-	if got := buildPodStateContext(nil, entities); got != "" {
+	if got := buildPodStateContext(nil, entities, time.Time{}); got != "" {
 		t.Errorf("无快照应为空：%q", got)
 	}
-	if got := buildPodStateContext(&cluster.ClusterSnapshot{}, entities); got != "" {
+	if got := buildPodStateContext(&cluster.ClusterSnapshot{}, entities, time.Time{}); got != "" {
 		t.Errorf("快照里找不到 Pod 应为空：%q", got)
 	}
 }
@@ -57,7 +58,7 @@ func TestBuildPodStateContext_NoTerminationMessage(t *testing.T) {
 		podWith("ns", "p", cluster.PodContainerDetail{Name: "c", LastTerminationReason: "Error", LastTerminationTime: "2026-12-06T01:02:03Z",
 			LastTerminationMessage: "DB_PASSWORD=<REDACTED>-placeholder", StateMessage: "<REDACTED>-state-message"}),
 	}}
-	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/p"}})
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/p"}}, time.Time{})
 	if !strings.Contains(got, "上次退出: Error") || !strings.Contains(got, "2026-12-06T01:02:03Z") {
 		t.Fatalf("阳性对照：原因与时间要在：\n%s", got)
 	}
@@ -88,5 +89,34 @@ func TestBuildPreviousRunHint(t *testing.T) {
 	}
 	if buildPreviousRunHint(nil, entities) != "" || buildPreviousRunHint(&cluster.ClusterSnapshot{Pods: []cluster.Pod{podWith("shop", "web-1", cluster.PodContainerDetail{Name: "app"})}}, entities) != "" {
 		t.Error("没有快照、没有被结束过的容器时为空")
+	}
+}
+
+// 上一次退出早于这次事件开始（超过刚崩溃的那段时间）：写明不是这次的原因，免得把留在状态里的旧原因当成这次的；
+// 阳性对照：事件开始前几分钟内退出的照常写、不加这句
+func TestBuildPodStateContext_EarlierTerminationMarked(t *testing.T) {
+	started := time.Date(2026, 12, 8, 5, 57, 53, 0, time.UTC)
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		podWith("ns", "old", cluster.PodContainerDetail{Name: "c", State: "terminated", StateReason: "Error", RestartCount: 1,
+			LastTerminationReason: "OOMKilled", LastTerminationTime: started.Add(-3*time.Hour - 34*time.Minute).Format(time.RFC3339)}),
+		podWith("ns", "fresh", cluster.PodContainerDetail{Name: "c", State: "running", RestartCount: 1,
+			LastTerminationReason: "OOMKilled", LastTerminationTime: started.Add(-2 * time.Minute).Format(time.RFC3339)}),
+	}}
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "ns/pod/old"}, {EntityKey: "ns/pod/fresh"}}, started)
+	lines := strings.Split(got, "\n")
+	var oldLine, freshLine string
+	for i, l := range lines {
+		if l == "ns/pod/old:" && i+1 < len(lines) {
+			oldLine = lines[i+1]
+		}
+		if l == "ns/pod/fresh:" && i+1 < len(lines) {
+			freshLine = lines[i+1]
+		}
+	}
+	if !strings.Contains(oldLine, "上次退出: OOMKilled") || !strings.Contains(oldLine, "早于这次事件") {
+		t.Errorf("早于事件的要写明：%q", oldLine)
+	}
+	if !strings.Contains(freshLine, "上次退出: OOMKilled") || strings.Contains(freshLine, "早于这次事件") {
+		t.Errorf("事件前刚退出的照常写：%q", freshLine)
 	}
 }

@@ -2,6 +2,7 @@ package baseline
 
 import (
 	"testing"
+	"time"
 
 	"AtlHyper/model_v3/cluster"
 )
@@ -59,20 +60,22 @@ func TestExtractPodMetrics_FinishedPods(t *testing.T) {
 }
 
 // 容器出问题同样不看正常跑完的 Pod：Job 的容器中途 OOM、原地重启后跑完（restartPolicy=OnFailure），
-// 上一次终止的原因一直留着 OOMKilled，Pod 留在历史里多久就会被当成 OOM 多久；还在跑的照判（对照）
+// 上一次终止的原因一直留着 OOMKilled，Pod 留在历史里多久就会被当成 OOM 多久；还在跑、刚 OOM 后重启回来的照判（对照）
 func TestExtractDeterministic_FinishedPodNoContainerAnomaly(t *testing.T) {
 	oomThenDone := makeContainer("k6", "terminated", "Completed", false, 1, "OOMKilled")
+	oomJustNow := makeContainerWithTime("k6", "running", "", true, 1, "OOMKilled", time.Now().Add(-time.Minute).Format(time.RFC3339))
 	cases := []struct {
 		name       string
 		phase      string
+		container  cluster.PodContainerDetail
 		wantReason string // 空 = 不该有容器异常
 	}{
-		{"正常跑完", "Succeeded", ""},
-		{"还没结束", "Running", "OOMKilled"},
+		{"正常跑完", "Succeeded", oomThenDone, ""},
+		{"还没结束", "Running", oomJustNow, "OOMKilled"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("sim", "k6-1-x", tc.phase, 1, oomThenDone)}}
+			snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{makePod("sim", "k6-1-x", tc.phase, 1, tc.container)}}
 			got := findResult(ExtractDeterministicAnomalies(snap), "sim/pod/k6-1-x", "container_anomaly")
 			switch {
 			case tc.wantReason == "" && got != nil:

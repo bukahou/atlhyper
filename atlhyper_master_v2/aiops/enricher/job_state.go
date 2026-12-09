@@ -95,7 +95,7 @@ func writeJobPods(b *strings.Builder, snap *cluster.ClusterSnapshot, job *cluste
 		n++
 		fmt.Fprintf(b, "  Pod %s（%s）:\n", pod.Summary.Name, pod.Status.Phase)
 		for _, c := range pod.Containers {
-			b.WriteString("  " + describeContainer(c))
+			b.WriteString("  " + describeContainer(c, time.Time{}))
 		}
 	}
 	if n == 0 {

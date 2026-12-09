@@ -154,6 +154,7 @@ export const insightZh = {
     "kv.memory_request": "{container} 内存请求",
     "kv.restarts": "{container} 重启次数",
     "kv.last_termination": "{container} 上次被终止的原因",
+    "kv.last_termination_earlier": "{container} 上次被终止的原因（{at}，不在这次的时间段内，不是这次的原因）",
     "kv.condition": "{type}",
     "kv.rps": "请求量",
     "kv.error_rate": "错误率",
