@@ -20,9 +20,12 @@ func clearEnv(t *testing.T) {
 	}
 }
 
+// testJWTSecret 测试用占位 JWT 密钥（⛔ 不是真实密钥；≥ 32 字节）
+const testJWTSecret = "jwt-secret-placeholder-not-real-0123456789"
+
 func setRequired(t *testing.T) {
 	t.Helper()
-	t.Setenv("MASTER_JWT_SECRET", "jwt-secret-placeholder-not-real")
+	t.Setenv("MASTER_JWT_SECRET", testJWTSecret)
 	t.Setenv("MASTER_ADMIN_USERNAME", "admin-placeholder")
 	t.Setenv("MASTER_ADMIN_PASSWORD", "password-placeholder")
 }
@@ -73,7 +76,7 @@ func TestLoad_Defaults(t *testing.T) {
 		{"Event.CleanupInterval", c.Event.CleanupInterval, time.Hour},
 		{"EventAlert.CheckInterval", c.EventAlert.CheckInterval, 30 * time.Second},
 		{"Timeout.CommandPoll", c.Timeout.CommandPoll, 60 * time.Second},
-		{"JWT.SecretKey", c.JWT.SecretKey, "jwt-secret-placeholder-not-real"},
+		{"JWT.SecretKey", c.JWT.SecretKey, testJWTSecret},
 		{"Session.AccessTTL", c.Session.AccessTTL, 15 * time.Minute},
 		{"Session.IdleTimeout", c.Session.IdleTimeout, 7 * 24 * time.Hour},
 		{"Session.MaxLifetime", c.Session.MaxLifetime, 30 * 24 * time.Hour},
@@ -239,6 +242,30 @@ func TestLoad_OIDCRequiresCredentials(t *testing.T) {
 	t.Setenv("MASTER_OIDC_COOKIE_SECRET", "too-short")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "MASTER_OIDC_COOKIE_SECRET") {
 		t.Fatalf("Cookie 密钥过短应失败，实际 %v", err)
+	}
+}
+
+// JWT 签名密钥是凭证：至少 32 字节，过短时启动失败并指出变量名；正好 32 字节可以启动
+func TestLoad_JWTSecretMinLength(t *testing.T) {
+	cases := []struct {
+		secret string
+		fail   bool
+	}{
+		{strings.Repeat("x", 31), true},
+		{"too-short-placeholder", true},
+		{strings.Repeat("x", 32), false},
+	}
+	for _, c := range cases {
+		clearEnv(t)
+		setRequired(t)
+		t.Setenv("MASTER_JWT_SECRET", c.secret)
+		_, err := Load()
+		if c.fail && (err == nil || !strings.Contains(err.Error(), "MASTER_JWT_SECRET")) {
+			t.Errorf("%d 字节的 JWT 密钥应失败并指出 MASTER_JWT_SECRET：%v", len(c.secret), err)
+		}
+		if !c.fail && err != nil {
+			t.Errorf("%d 字节的 JWT 密钥应能启动：%v", len(c.secret), err)
+		}
 	}
 }
 

@@ -228,7 +228,7 @@ go run main.go
 |------|------|-----------|------|
 | `MASTER_ADMIN_USERNAME` | はい | - | 管理者ユーザー名 |
 | `MASTER_ADMIN_PASSWORD` | はい | - | 管理者パスワード |
-| `MASTER_JWT_SECRET` | はい | - | JWT 署名キー |
+| `MASTER_JWT_SECRET` | はい | - | JWT 署名キー。32 バイト以上 |
 | `MASTER_SESSION_ACCESS_TTL` | いいえ | `15m` | Web のアクセストークンの有効期間。画面がリフレッシュトークン（`HttpOnly` Cookie）でバックグラウンド更新するため、使い続けている間はログアウトされません（1 分〜1 時間） |
 | `MASTER_SESSION_IDLE_TIMEOUT` | いいえ | `168h` | この期間使われなかったログインは期限切れ（10 分以上、`MASTER_SESSION_MAX_LIFETIME` 以下） |
 | `MASTER_SESSION_MAX_LIFETIME` | いいえ | `720h` | どれだけ使っていても、この期間を過ぎたら再ログインが必要（最長 1 年）。ログアウトやアカウント停止でログインは即座に無効になります |

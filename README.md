@@ -229,7 +229,7 @@ go run main.go
 |----------|----------|---------|-------------|
 | `MASTER_ADMIN_USERNAME` | Yes | - | Admin username |
 | `MASTER_ADMIN_PASSWORD` | Yes | - | Admin password |
-| `MASTER_JWT_SECRET` | Yes | - | JWT signing key |
+| `MASTER_JWT_SECRET` | Yes | - | JWT signing key; at least 32 bytes |
 | `MASTER_SESSION_ACCESS_TTL` | No | `15m` | Lifetime of the web access token. The page renews it in the background with the refresh token (an `HttpOnly` cookie), so staying active never logs you out (1m–1h) |
 | `MASTER_SESSION_IDLE_TIMEOUT` | No | `168h` | A login not used for this long expires (at least 10m, at most `MASTER_SESSION_MAX_LIFETIME`) |
 | `MASTER_SESSION_MAX_LIFETIME` | No | `720h` | A login must be renewed by signing in again after this long, however active it is (at most 1 year). Logging out or disabling an account ends logins immediately |

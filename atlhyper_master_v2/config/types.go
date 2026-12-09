@@ -71,7 +71,7 @@ type TimeoutConfig struct {
 
 // JWTConfig 访问令牌（JWT）的签名密钥；也用作 API Key 等的加密密钥
 type JWTConfig struct {
-	SecretKey string `env:"MASTER_JWT_SECRET,required,notEmpty"` // JWT 密钥（凭证：无默认值）
+	SecretKey string `env:"MASTER_JWT_SECRET,required,notEmpty"` // JWT 密钥（凭证：无默认值，≥ 32 字节）
 }
 
 // SessionConfig 网页登录的会话：短期的访问令牌 + 可轮换的刷新令牌（会话记在库里，见 auth/session）。
