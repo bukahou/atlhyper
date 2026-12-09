@@ -11,11 +11,13 @@
  *
  * 前端没有类型化的请求客户端，地址散在 get/post/put/del(url) 的各种写法里（字面值、模板、常量、按种类取值的对象、
  * 返回路径的小函数、包了一层的 fetch），所以读 TypeScript 的语法树、用类型检查器追到值的定义（api-calls-url.mjs），⛔ 不用正则。
- * 发请求的入口只认两个根：全局 fetch 与 axios 实例的 get/post/put/delete/patch；把地址参数原样转交给它们的函数
- * （request.ts 的 get/post/put/del、session.ts 的 postSession 等）自动认作同一种请求，调用它们的地方照样解析。
+ * 发请求的入口只认这几个根：全局 fetch、axios 实例的 get/post/put/delete/patch、整页跳转的 location.assign / replace（按 GET）；
+ * 把地址参数原样转交给它们的函数（request.ts 的 get/post/put/del、session.ts 的 postSession 等）自动认作同一种请求，
+ * 调用它们的地方照样解析。
  *
  * 认不出的写法（会漏或说不准）：地址经函数参数从调用方传进来、又不是原样转交（如先拼上前缀再转交）；
- * 地址来自运行时数据（接口返回、用户输入）；一个解析不出的部分跨了多段路径；axios 实例以外的请求库。
+ * 地址来自运行时数据（接口返回、用户输入）；一个解析不出的部分跨了多段路径；axios 实例以外的请求库；
+ * 给 location.href 赋值、window.open、<a href> 这类跳转（只认 location.assign / replace）。
  */
 import ts from "typescript";
 import path from "node:path";
@@ -25,6 +27,9 @@ import { reachableStatements, statementKey, topStatement } from "./api-calls-rea
 
 /** axios 实例的方法 → HTTP 方法 */
 const AXIOS_METHODS = { get: "GET", post: "POST", put: "PUT", delete: "DELETE", patch: "PATCH" };
+
+/** 整页跳转：浏览器按 GET 打开地址（如外部身份登录的发起地址） */
+const NAVIGATION_METHODS = new Set(["assign", "replace"]);
 
 /** 不算调用方的文件（相对前端目录）：每条写明原因 */
 export const EXCLUDED_FILES = [
@@ -67,6 +72,9 @@ export function extractApiCalls(program, relativeTarget) {
     if (ts.isPropertyAccessExpression(callee) && Object.hasOwn(AXIOS_METHODS, callee.name.text)) {
       const typeName = checker.typeToString(checker.getTypeAtLocation(callee.expression));
       if (typeName === "AxiosInstance" || typeName === "AxiosStatic") return { method: AXIOS_METHODS[callee.name.text], urlArg: 0 };
+    }
+    if (ts.isPropertyAccessExpression(callee) && NAVIGATION_METHODS.has(callee.name.text)) {
+      if (checker.typeToString(checker.getTypeAtLocation(callee.expression)) === "Location") return { method: "GET", urlArg: 0 };
     }
     const w = wrappers.get(url.functionOf(url.declOf(callee)));
     return w ? { method: w.method, urlArg: w.argIndex } : null;

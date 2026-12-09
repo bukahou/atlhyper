@@ -21,6 +21,9 @@ export const del = (url: string, params?: object) => request.delete(url, { param
 const GLOBALS = `
 declare function fetch(url: string, init?: { method?: string }): unknown;
 declare function encodeURIComponent(s: string): string;
+interface Location { href: string; assign(url: string): void; replace(url: string): void }
+declare const location: Location;
+declare const window: { location: Location };
 `;
 
 function programOf(files: Record<string, string>): ts.Program {
@@ -132,6 +135,22 @@ describe("extractApiCalls", () => {
       export const external = "https://example.com/api/v1/x";
     `);
     expect(r.calls.map((c) => [c.method, c.path, c.how])).toEqual([["", "/api/v2/oidc/start", "literal"]]);
+  });
+
+  it("整页跳转（location.assign / replace）按 GET 记；地址经返回路径的函数也追得到", () => {
+    const r = callsOf(`
+      export const loginUrl = (next: string) => \`/api/v2/oidc/start?next=\${encodeURIComponent(next)}\`;
+      export const go = (next: string) => window.location.assign(loginUrl(next));
+      export const swap = () => location.replace("/api/v2/oidc/other");
+      export const notNav = { assign: (u: string) => u };
+      export const plain = () => notNav.assign("/api/v2/not-navigation");
+    `);
+    expect(r.calls.filter((c) => c.how === "call").map((c) => [c.method, c.path])).toEqual([
+      ["GET", "/api/v2/oidc/other"],
+      ["GET", "/api/v2/oidc/start"],
+    ]);
+    expect(r.calls.some((c) => c.path === "/api/v2/oidc/start" && c.how === "literal")).toBe(false);
+    expect(r.calls.filter((c) => c.path === "/api/v2/not-navigation").map((c) => c.how)).toEqual(["literal"]);
   });
 
   it("认出在发请求但地址解析不出接口路径的，列进 unresolved", () => {
