@@ -49,8 +49,9 @@ func probeTool(d Deps) *toolkit.Tool {
 			"最近一次（状态码、没收到回应时的错误类别 dns / connect / tls / timeout / other、DNS / 连接 / TLS / 首字节各段耗时与总耗时，毫秒）、最近几次的结果、"+
 			"这段时间的探测次数、失败次数与成功比例，以及按格的次数、失败数与状态（ok 都打得开 / partial 有失败 / down 全部失败 / none 没有探测）。"+
 			"时间可以是最近一段（since，默认 %s），也可以是某一段（start / end），最短 %s、最长 %s。"+
-			"「从外面能不能打开」「用户那边是不是一半请求失败」看它；入口自己记下的请求与 5xx 用 query_slo。",
+			"「从外面能不能打开」「用户那边是不是一半请求失败」看它。",
 			spanMinutes(probeDefaultSpan), spanMinutes(probeMinSpan), spanText(probeMaxSpan)),
+		Mentions:    []toolkit.Mention{{Tools: []string{"query_slo"}, Text: "入口自己记下的请求与 5xx 用 %s。"}},
 		Permission:  toolkit.PermSLORead,
 		Sensitivity: toolkit.S0Shape,
 		Refine: func(s *jsonschema.Schema) {

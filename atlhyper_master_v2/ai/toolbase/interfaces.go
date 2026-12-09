@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/ai/llm"
@@ -74,6 +75,8 @@ type Caller struct {
 	Channel Channel
 	// Allow 按谁的权限执行：对话 = 本人当前等级；分析 / 复盘 = 报告读者那一级；MCP = 账号当前等级。nil 一律拒绝
 	Allow toolkit.PermissionCheck
+	// Only 这个调用方只能用这些工具（允许名单，如 MCP 的开放名单）：清单只在名单里取、名单外的按没注册拒绝；nil = 不另限
+	Only []string
 	// Via 经由什么：conv:<id> / incident:<id> / token:<id>（审计与下发者里写）
 	Via string
 	// About 这一次会话所在的对象：分析 / 复盘 = 那起事件；对话与 MCP 为 nil。调用自己的参数里没写对象时（如按链路编号查日志），
@@ -85,6 +88,11 @@ type Caller struct {
 	// nil = 原样（MCP：客户端自己按 UTC 读）
 	TimeZone *time.Location
 	Origin   Origin
+}
+
+// lists 允许名单里有没有这个工具（没有名单 = 都有）
+func (c Caller) lists(name string) bool {
+	return c.Only == nil || slices.Contains(c.Only, name)
 }
 
 // Call 模型（或 MCP 客户端）发起的一次调用
@@ -121,7 +129,8 @@ func (r *Result) Stored(createdAt time.Time) Stored {
 
 // Base 工具底座（对外唯一入口）
 type Base interface {
-	// Definitions 给模型的工具清单 = 已注册 ∩ 这个通道放行的效果 ∩ 调用者看得见 ∩ 至少一种用法不超过通道上限（按注册顺序）
+	// Definitions 给模型的工具清单 = 已注册 ∩ 调用者的允许名单 ∩ 这个通道放行的效果 ∩ 调用者看得见 ∩ 至少一种用法不超过通道上限（按注册顺序）；
+	// 说明里点名的别的工具都在这份清单上
 	Definitions(caller Caller) []llm.ToolDefinition
 	// Invoke 执行一次调用：权限 → 敏感上限 → 执行 → 审计 → 留存策略。
 	// 失败按类型返回：toolkit.ErrUnknownTool / ErrInvalidParams / ErrPermissionDenied / ErrWithheld（*WithheldError）/ 执行错误

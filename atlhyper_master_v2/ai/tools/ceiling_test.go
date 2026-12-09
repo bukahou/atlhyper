@@ -196,10 +196,10 @@ func TestDefinitionStable(t *testing.T) {
 	}
 }
 
-// 没有被拦下的用法时，清单里的定义就是工具自己的定义（说明、参数逐字不变）
+// 没有被拦下的用法、引用的工具都在清单上时，清单里的定义就是工具自己的定义（说明、参数逐字不变）
 func TestDefinitionForNoWithheldIsDefinition(t *testing.T) {
 	for _, tool := range catalog() {
-		full, plain := tool.DefinitionFor(toolkit.S2Credential), tool.Definition()
+		full, plain := tool.DefinitionFor(toolkit.S2Credential, allowEverything), tool.Definition()
 		if full.Description != plain.Description || string(full.Parameters) != string(plain.Parameters) {
 			t.Errorf("%s：上限放到凭据档时定义变了", tool.Name())
 		}
@@ -210,7 +210,7 @@ func TestDefinitionForNoWithheldIsDefinition(t *testing.T) {
 func TestDescribeConfigMapIsShape(t *testing.T) {
 	last := "2026-12-06T01:02:03Z"
 	detail := &model.ConfigMapDetail{Name: "web-config", Namespace: "shop", Keys: []string{"app.yaml", "LOG_LEVEL"},
-		KeySizes: []model.ConfigMapKeySize{{Key: "LOG_LEVEL", Bytes: 4}, {Key: "app.yaml", Bytes: 1200}},
+		KeySizes:   []model.ConfigMapKeySize{{Key: "LOG_LEVEL", Bytes: 4}, {Key: "app.yaml", Bytes: 1200}},
 		LastChange: &last, UsedBy: []model.DetailRef{{Kind: "deployment", Namespace: "shop", Name: "web"}}, CreatedAt: "2026-12-01T00:00:00Z"}
 	runner := &recordingRunner{}
 	b, _ := ceilingBase(t, Deps{Commands: runner, ToolTimeout: time.Second, ConfigMaps: fakeConfigMaps{detail: detail}})

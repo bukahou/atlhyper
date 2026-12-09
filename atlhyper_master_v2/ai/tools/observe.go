@@ -137,6 +137,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{
 			Name:        "query_slo",
 			Description: sloDescription(),
+			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces", "query_service"}, Text: "服务之间的调用质量用 %s。"}},
 			Permission:  toolkit.PermSLORead,
 			Sensitivity: toolkit.S0Shape,
 			Refine: func(s *jsonschema.Schema) {

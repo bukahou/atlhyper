@@ -45,7 +45,11 @@ func overviewTools(d Deps) []*toolkit.Tool {
 		toolkit.MustDefine(toolkit.Spec[clusterOverviewParams]{
 			Name: "get_cluster_overview",
 			Description: "集群概览：健康状态与原因、节点与 Pod 的就绪情况、各类工作负载数量、最近的告警。" +
-				"想知道「集群现在整体怎么样」时先用它；要找出最可疑的实体用 get_cluster_risk；节点的 CPU、内存、磁盘、温度用 query_nodes（与基础设施页同一份）。",
+				"想知道「集群现在整体怎么样」时先用它。",
+			Mentions: []toolkit.Mention{
+				{Tools: []string{"get_cluster_risk"}, Text: "要找出最可疑的实体用 %s。"},
+				{Tools: []string{"query_nodes"}, Text: "节点的 CPU、内存、磁盘、温度用 %s（与基础设施页同一份）。"},
+			},
 			Permission:  toolkit.PermClusterRead,
 			Sensitivity: toolkit.S0Shape,
 			Handler: func(ctx context.Context, clusterID string, _ clusterOverviewParams) (string, error) {

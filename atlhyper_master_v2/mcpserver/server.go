@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/httprate"
@@ -48,10 +49,15 @@ const (
 	remoteAddrExtraKey = "remoteAddr"
 )
 
-// instructions 给客户端模型看的用法说明
-const instructions = "AtlHyper 的只读运维查询。想了解集群整体状况先用 get_cluster_overview 或 get_cluster_risk，" +
-	"再按线索用其他工具深入。有多个集群时每次调用都要带 cluster_id（用 list_clusters 查看）。" +
-	"结果是 JSON 文本；调用失败时结果的 isError 为 true，元数据 atlhyper.io/errorCode 给出失败类别。"
+// startHint 用法说明里先用哪几个工具（清单上有的才点名）
+var startHint = toolkit.Mention{Tools: []string{"get_cluster_overview", "get_cluster_risk"}, Text: "想了解集群整体状况先用 %s，再按线索用其他工具深入。"}
+
+// instructionsFor 给客户端模型看的用法说明：点名的工具按这一级的清单（同一级每次逐字相同）
+func instructionsFor(offered func(string) bool) string {
+	return "AtlHyper 的只读运维查询。" + startHint.Render(offered) +
+		"有多个集群时每次调用都要带 cluster_id" + listClustersHint.Render(offered) + "。" +
+		"结果是 JSON 文本；调用失败时结果的 isError 为 true，元数据 atlhyper.io/errorCode 给出失败类别。"
+}
 
 // errVerifierUnavailable 暂时无法校验令牌时交给客户端的说明（原因只进日志）
 var errVerifierUnavailable = errors.New("暂时无法验证身份，请稍后重试")
@@ -59,6 +65,7 @@ var errVerifierUnavailable = errors.New("暂时无法验证身份，请稍后重
 // Server MCP 入口
 type Server struct {
 	cfg        Config
+	exposed    []string        // 开放名单：调用时交给底座（名单外的按没注册拒绝）
 	oauth      *resourceServer // 没配 OAuth 时为 nil
 	byLevel    map[int]*mcp.Server
 	noTools    *mcp.Server // 等级不在已知范围内的调用者：什么工具也看不到
@@ -106,7 +113,7 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 		return nil, fmt.Errorf("mcpserver: %w", err)
 	}
 
-	s := &Server{cfg: cfg, byLevel: make(map[int]*mcp.Server, len(cfg.Levels))}
+	s := &Server{cfg: cfg, exposed: slices.Clone(exposed), byLevel: make(map[int]*mcp.Server, len(cfg.Levels))}
 	if cfg.OAuth != nil {
 		rs, err := newResourceServer(cfg.OAuth)
 		if err != nil {
@@ -114,14 +121,15 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 		}
 		s.oauth = rs
 	}
-	s.noTools = s.newProtocolServer()
+	s.noTools = s.newProtocolServer(nil)
 	for _, level := range cfg.Levels {
-		server := s.newProtocolServer()
-		// 这一级的清单由底座给（与对话、分析同一套规则：看得见 ∩ 至少一种用法不超过 MCP 的上限；枚举已裁、说明写明拿不到什么）
-		tools, err := exposedFor(cfg.Tools, cfg.Base, exposed, s.allowFor(level))
+		// 这一级的清单由底座给（与对话、分析同一套规则：开放名单 ∩ 看得见 ∩ 至少一种用法不超过 MCP 的上限；枚举已裁、说明写明拿不到什么、
+		// 点名的工具都在这份清单上）
+		tools, offered, err := exposedFor(cfg.Tools, cfg.Base, exposed, s.allowFor(level))
 		if err != nil {
 			return nil, fmt.Errorf("mcpserver: %w", err)
 		}
+		server := s.newProtocolServer(offered)
 		for _, t := range tools {
 			server.AddTool(t.def, s.callHandler(t.tool))
 		}
@@ -131,9 +139,10 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) newProtocolServer() *mcp.Server {
+// newProtocolServer 一级的协议服务端；用法说明按这一级的清单点名（offered 为 nil = 什么工具也没有）
+func (s *Server) newProtocolServer(offered func(string) bool) *mcp.Server {
 	return mcp.NewServer(&mcp.Implementation{Name: "atlhyper", Version: s.cfg.Version},
-		&mcp.ServerOptions{Instructions: instructions})
+		&mcp.ServerOptions{Instructions: instructionsFor(offered)})
 }
 
 func (s *Server) allowFor(level int) toolkit.PermissionCheck {
@@ -225,6 +234,7 @@ func (s *Server) callerOf(req *mcp.CallToolRequest, who caller) toolbase.Caller 
 		Actor:       who.actor,
 		Channel:     toolbase.ChannelMCP,
 		Allow:       s.allowFor(who.actor.Level),
+		Only:        s.exposed,
 		Via:         who.via,
 		ResultLimit: s.cfg.MaxResultRunes,
 	}

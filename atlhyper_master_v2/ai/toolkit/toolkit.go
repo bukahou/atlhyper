@@ -69,7 +69,9 @@ var (
 //   - 按参数细分：Cases（Permission 是看得见这个工具要的权限，Sensitivity、Label 不填）
 type Spec[P any] struct {
 	Name        string
-	Description string // 做什么、何时用（系统提示词不再逐个介绍工具）
+	Description string // 做什么、何时用（系统提示词不再逐个介绍工具）；⛔ 不点名别的工具（点名经 Mentions）
+	// Mentions 接在说明后面的、对别的工具的引用（按顺序）：按这次的清单渲染，清单上没有的工具不点名
+	Mentions []Mention
 	// Permission 看得到、调得了这个工具所需的权限（只有一种用法时也是这种用法要的权限）
 	Permission string
 	// Sensitivity 只有一种用法时它的数据档；不标 = Define 报错（启动即失败）
@@ -111,6 +113,7 @@ type Tool struct {
 	caseKeys    []string     // 用法表细分用到的参数（排好序）
 	schema      *jsonschema.Schema
 	onlyWith    map[string]ParamValue
+	mentions    []Mention
 	effect      Effect
 	noCluster   bool
 	resolve     func(raw []byte) (*Resolved, error)
@@ -163,6 +166,12 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		}
 	}
 
+	for _, m := range spec.Mentions {
+		if err := m.validate(spec.Name); err != nil {
+			return nil, err
+		}
+	}
+
 	effect := spec.Effect
 	if effect == "" {
 		effect = EffectRead
@@ -178,6 +187,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 		caseKeys:    caseKeys,
 		schema:      schema,
 		onlyWith:    spec.UsedOnlyWith,
+		mentions:    slices.Clone(spec.Mentions),
 		effect:      effect,
 		noCluster:   spec.NoCluster,
 	}
@@ -281,10 +291,12 @@ func (t *Tool) VisibleTo(allow PermissionCheck) bool {
 	return t.permission == PermNone || allow(t.permission)
 }
 
-// Definition 发给模型的定义
+// Definition 发给模型的定义（说明里引用的工具都当作在清单上；按通道与清单给的用 DefinitionFor）
 func (t *Tool) Definition() llm.ToolDefinition {
-	return llm.ToolDefinition{Name: t.name, Description: t.description, Parameters: t.schemaJSON}
+	return llm.ToolDefinition{Name: t.name, Description: t.description + renderMentions(t.mentions, everyTool), Parameters: t.schemaJSON}
 }
+
+func everyTool(string) bool { return true }
 
 // Registry 工具注册表。启动时注册、运行中只读
 type Registry struct {

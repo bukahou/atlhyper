@@ -35,7 +35,7 @@ func sloDescription() string {
 		"给了 domain 时每个入口另带状态码分布（statusCodes）与 5xx 按后端拆开各占多少（errors5xxByBackend），以及 errorsOverTime（5xx 按时间的分布：每格的 5xx 与 4xx 个数，只列有 4xx / 5xx 的格；" +
 		"peaks 是 5xx 最多的几格与各占多少；target.bad 是目标窗口的坏请求数；backends 写明背后各服务有没有链路数据）：" +
 		"没给 window 时按这个入口的目标窗口分格（问「预算是哪段时间烧掉的」就看它），给了 window 时按那段时间；" +
-		"4xx 是调用方的问题，不算进错误预算。服务之间的调用质量用 query_traces 或 query_service。"
+		"4xx 是调用方的问题，不算进错误预算。"
 }
 
 // sloReading 一组读数（延迟写明毫秒）

@@ -43,8 +43,9 @@ func serviceTools(d Deps) []*toolkit.Tool {
 			Name: "query_service",
 			Description: fmt.Sprintf("一个服务的详情，与服务详情页同一份（默认最近 %s，与服务页一样可以给 time_range 或 start / end 看别的时间，数与服务页顶栏选同一段时间时相同）：每秒请求、错误率、P50 / P95 / P99 延迟（毫秒）、状态、"+
 				"它对应的工作负载（类型、名字、副本、容器的镜像与资源申请 / 上限）、接口按 P95 从慢到快（最多 %d 个）、谁调用它、它调用谁以及处理请求的时间里花在每个下游上的占比、"+
-				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。问「某服务慢不慢、慢在哪」时先用它；要看具体的慢请求再用 query_traces。",
+				"按基线判出的不正常指标、延迟目标（来自转到它的对外域名）。问「某服务慢不慢、慢在哪」时先用它。",
 				serviceWindowText, maxServiceOperations),
+			Mentions:    []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "要看具体的慢请求再用 %s。"}},
 			Permission:  toolkit.PermAPMSummaryRead,
 			Sensitivity: toolkit.S0Shape,
 			Refs:        func(p queryServiceParams) []toolkit.Ref { return serviceRef(p.Namespace + "/" + p.Name) },
@@ -61,7 +62,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}
 				if detail == nil {
-					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s（可以用 query_routing 查 K8s 名字对应的链路服务名）", toolkit.ErrInvalidParams, text, p.Namespace, p.Name)
+					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
 				}
 				return marshal(serviceForModel(detail, text))
 			},
@@ -112,6 +113,9 @@ func serviceTools(d Deps) []*toolkit.Tool {
 		}),
 	}
 }
+
+// routingHint 链路里找不到服务时指一条路（清单上有 query_routing 才点名）
+var routingHint = toolkit.Mention{Tools: []string{"query_routing"}, Text: "（可以用 %s 查 K8s 名字对应的链路服务名）"}
 
 // serviceWindowText 服务详情不带时间窗时的统计窗口（与服务页默认一致）
 const serviceWindowText = "15 分钟"
