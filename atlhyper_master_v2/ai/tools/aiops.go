@@ -60,9 +60,15 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Permission:  toolkit.PermAIOpsRead,
 			Sensitivity: toolkit.S0Shape,
 			Refine:      listLimit("top_n"),
-			Handler: func(_ context.Context, clusterID string, p clusterRiskParams) (string, error) {
+			Handler: func(ctx context.Context, clusterID string, p clusterRiskParams) (string, error) {
 				topN := orDefault(p.TopN, 10)
-				return describeClusterRisk(d.AIOps.GetClusterRisk(clusterID), d.AIOps.GetEntityRisks(clusterID, "r_final", topN)), nil
+				hidden := hiddenOf(ctx)
+				// 名单命名空间里的实体去掉后仍给满 topN（多取名单那几个命名空间可能占掉的位置）
+				top := visibleEntityRisks(hidden, d.AIOps.GetEntityRisks(clusterID, "r_final", topN*2))
+				if len(top) > topN {
+					top = top[:topN]
+				}
+				return describeClusterRisk(d.AIOps.GetClusterRisk(clusterID), top), nil
 			},
 		}),
 		recentIncidentsTool(d, listLimit),
@@ -77,7 +83,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Refine: func(s *jsonschema.Schema) {
 				s.Properties["entity_type"].Enum = []any{"pod", "service", "node", "ingress"}
 			},
-			Handler: func(_ context.Context, clusterID string, p entityDetailParams) (string, error) {
+			Handler: func(ctx context.Context, clusterID string, p entityDetailParams) (string, error) {
 				entityKey := entityKeyFor(p.EntityType, p.Namespace, p.EntityName)
 				if p.EntityType == "service" && d.Snapshots != nil {
 					// 引擎里 K8s Service 并到了链路名的实体上：给 K8s 名时换成那个实体（规则同 ClusterSnapshot.TracedName）
@@ -94,7 +100,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 				if detail == nil {
 					return fmt.Sprintf("没有 %s 的风险数据（不在依赖图中，或没有异常数据）", aiops.DescribeEntity(entityKey)), nil
 				}
-				return describeEntityRisk(detail), nil
+				return describeEntityRisk(visibleEntityDetail(hiddenOf(ctx), detail)), nil
 			},
 		}),
 	}

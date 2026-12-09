@@ -74,3 +74,52 @@ func (r visibleChangesReader) ListChanges(ctx context.Context, q model.ChangeLis
 	}
 	return visibleChanges(r.hidden, out), nil
 }
+
+// visibleEntityRisks 去掉名单命名空间里的实体
+func visibleEntityRisks(l testtools.List, list []*aiops.EntityRisk) []*aiops.EntityRisk {
+	if len(l.Namespaces) == 0 {
+		return list
+	}
+	out := make([]*aiops.EntityRisk, 0, len(list))
+	for _, r := range list {
+		if !entityKeyHidden(l, r.EntityKey) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// visibleEntityDetail 实体详情的上下游与传播路径去掉名单命名空间里的实体（返回副本）
+func visibleEntityDetail(l testtools.List, d *aiops.EntityRiskDetail) *aiops.EntityRiskDetail {
+	if len(l.Namespaces) == 0 || d == nil {
+		return d
+	}
+	out := *d
+	out.CausalTree = visibleCausalNodes(l, d.CausalTree)
+	out.Propagation = nil
+	for _, p := range d.Propagation {
+		if !entityKeyHidden(l, p.From) && !entityKeyHidden(l, p.To) {
+			out.Propagation = append(out.Propagation, p)
+		}
+	}
+	return &out
+}
+
+func visibleCausalNodes(l testtools.List, nodes []*aiops.CausalTreeNode) []*aiops.CausalTreeNode {
+	var out []*aiops.CausalTreeNode
+	for _, n := range nodes {
+		if n == nil || entityKeyHidden(l, n.EntityKey) {
+			continue
+		}
+		c := *n
+		c.Children = visibleCausalNodes(l, n.Children)
+		out = append(out, &c)
+	}
+	return out
+}
+
+// entityKeyHidden 实体键的命名空间在名单里
+func entityKeyHidden(l testtools.List, key string) bool {
+	ns, _, _ := aiops.SplitEntityKey(key)
+	return l.HasNamespace(ns)
+}

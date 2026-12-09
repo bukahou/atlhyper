@@ -27,7 +27,7 @@ var coverageHidden = testtools.List{Namespaces: testtools.Namespaces{hiddenNS}, 
 var hiddenCoverageCalls = map[string]string{
 	"get_cluster_overview": `{}`,
 	"get_cluster_risk":     `{}`,
-	"get_entity_detail":    `{"namespace":"` + hiddenNS + `","entity_type":"pod","entity_name":"tool-a"}`,
+	"get_entity_detail":    `{"namespace":"shop","entity_type":"pod","entity_name":"web"}`,
 	"get_recent_incidents": `{}`,
 	"get_incident":         `{"incident_id":"inc-hidden-0000001"}`,
 	"query_errors":         `{"action":"list"}`,
@@ -64,6 +64,18 @@ func hiddenCoverageFixture() *questionFixture {
 	f.overview.Alerts.Recent = []cluster.RecentAlert{{Kind: "Pod", Namespace: "shop", Name: "web", Reason: "BackOff"}, {Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"}}
 	f.service.Callees = append(f.service.Callees, model.ServiceCall{Name: "tool-a", Namespace: hiddenNS, Type: "service"})
 	return f
+}
+
+// hiddenAIOps 风险最高的实体与实体详情的上下游里混着名单命名空间的实体
+type hiddenAIOps struct{ fixtureAIOps }
+
+func (hiddenAIOps) GetEntityRisks(string, string, int) []*aiops.EntityRisk {
+	return []*aiops.EntityRisk{{EntityKey: hiddenNS + "/pod/tool-a", RFinal: 0.9}, {EntityKey: "shop/pod/web", RFinal: 0.5}}
+}
+func (hiddenAIOps) GetEntityRisk(_, key string) *aiops.EntityRiskDetail {
+	return &aiops.EntityRiskDetail{EntityRisk: aiops.EntityRisk{EntityKey: key, RFinal: 0.5},
+		CausalTree:  []*aiops.CausalTreeNode{{EntityKey: "shop/service/web"}, {EntityKey: hiddenNS + "/pod/tool-a"}},
+		Propagation: []*aiops.PropagationPath{{From: hiddenNS + "/pod/tool-a", To: key, EdgeType: "calls"}}}
 }
 
 type hiddenChanges struct{}
@@ -114,7 +126,7 @@ func hiddenCoverageRegistry(f *questionFixture, agent *hiddenAgent) *toolkit.Reg
 		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
 		Snapshots: fakeSnaps{f.snapshot},
 		SLORoutes: fakeSLORoutes{},
-		AIOps:     fixtureAIOps{f.incidents},
+		AIOps:     hiddenAIOps{fixtureAIOps{f.incidents}},
 		SLOView:   fixturePages{f},
 		Errors:    &fixtureErrors{f: f},
 		Capacity:  fixturePages{f},
