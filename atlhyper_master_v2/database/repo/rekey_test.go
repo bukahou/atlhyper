@@ -59,7 +59,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if err := db.NotifyReceiver.Create(ctx, receiver); err != nil {
 		t.Fatal(err)
 	}
-	// 已软删除的一行：界面上看不到，但密文仍在库里，也要改用当前密钥（否则一直依赖旧密钥）
+	// 已软删除的一行：删除时清空了 API Key，重新加密不写它
 	deletedProvider := &database.AIProvider{Name: "deleted", Provider: "openai", Model: "m", APIKey: "deleted-api-key-placeholder", CreatedAt: now, UpdatedAt: now}
 	if err := db.AIProvider.Create(ctx, deletedProvider); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]repo.RekeyCounts{
-		"ai_providers":     {Rotated: 2, Plaintext: 1, Undecryptable: 1},
+		"ai_providers":     {Rotated: 1, Plaintext: 1, Undecryptable: 1},
 		"notify_smtp":      {Rotated: 1},
 		"notify_receivers": {Rotated: 1},
 	}
@@ -114,17 +114,10 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if got, err := db.NotifyReceiver.GetByID(ctx, receiver.ID); err != nil || got == nil || got.Slack == nil || got.Slack.WebhookURL != testWebhookURL {
 		t.Errorf("接收人配置 = (%+v, %v)", got, err)
 	}
-	// 软删除的那行：只用当前密钥就能解开
-	var deletedSealed string
-	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", deletedProvider.ID).Scan(&deletedSealed); err != nil {
-		t.Fatal(err)
-	}
-	primaryOnly, err := crypto.NewKeyring(rekeyPrimaryKey)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, err := primaryOnly.Decrypt(deletedSealed); err != nil || got != "deleted-api-key-placeholder" {
-		t.Errorf("软删除行的 API Key 未改用当前密钥: (%q, %v)", got, err)
+	// 软删除的那行：仍是空的（删除时清空，重新加密不写空值）
+	var deletedStored string
+	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", deletedProvider.ID).Scan(&deletedStored); err != nil || deletedStored != "" {
+		t.Errorf("软删除行的 API Key 应为空: (%q, %v)", deletedStored, err)
 	}
 	// 解不开的那行原样保留（不覆盖、不清空）
 	var stored string

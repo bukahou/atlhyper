@@ -1233,3 +1233,44 @@ func TestMigrate_IncidentCoGroupRule_ExistingV57Database(t *testing.T) {
 		t.Errorf("读回：%q", got)
 	}
 }
+
+// 第 59 版：已经软删除的模型服务清空 API Key；没删的不动。上一版本的已有库升级，空库照常
+func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 58); err != nil {
+		t.Fatalf("迁到第 58 版: %v", err)
+	}
+	for _, row := range []struct {
+		name, deletedAt any
+	}{{"live", nil}, {"gone", "2026-12-01T00:00:00Z"}} {
+		if _, err := db.Exec(`INSERT INTO ai_providers (name, provider, api_key, model, created_at, updated_at, deleted_at)
+			VALUES (?, 'openai', 'enc:placeholder-ciphertext', 'm', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z', ?)`, row.name, row.deletedAt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT api_key FROM ai_providers WHERE name = 'gone'`); got != "" {
+		t.Errorf("软删除的行 api_key 应清空：%q", got)
+	}
+	if got := scalar(t, db, `SELECT api_key FROM ai_providers WHERE name = 'live'`); got != "enc:placeholder-ciphertext" {
+		t.Errorf("没删的行不动：%q", got)
+	}
+	if got := scalar(t, db, `SELECT deleted_at FROM ai_providers WHERE name = 'gone'`); got != "2026-12-01T00:00:00Z" {
+		t.Errorf("deleted_at 不动：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if got, want := schemaVersion(t, empty), latestVersion(t); got != want || got < 59 {
+		t.Errorf("空库版本 %d，want %d（≥ 59）", got, want)
+	}
+}
