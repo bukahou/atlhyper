@@ -45,6 +45,7 @@ export const insightJa: typeof insightZh = {
     "resource.no_judgement": "AtlHyper はこの種類のオブジェクトをまだ判定しません。",
     "resource.pod_image_pull": "{container} がイメージ {image} を取得できません。",
     "resource.pod_oom": "{container} がメモリ上限を超えて強制終了され、{restarts} 回再起動しています。",
+    "resource.pod_oom_earlier": "{container} が前回メモリ上限超過で強制終了されたのは {at} で、その後は終了していません（再起動は計 {restarts} 回）。",
     "resource.pod_crashloop": "{container} が終了を繰り返し、{restarts} 回再起動しています。",
     "resource.pod_pending": "まだ起動していません：ノードに割り当てられていないか、準備中です。",
     "resource.pod_not_ready": "{container} が準備完了になっていません。",
@@ -309,6 +310,7 @@ export const insightJa: typeof insightZh = {
   issues: {
     image_pull: "イメージを取得できません",
     oom: "メモリ上限を超えて強制終了されています",
+    oom_earlier: "以前メモリ上限超過で強制終了されたことがある",
     crashloop: "終了を繰り返しています",
     pending: "まだ起動していません",
     not_ready: "準備完了になっていません",

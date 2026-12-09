@@ -62,6 +62,7 @@ const (
 	CodeResourceNoJudgement       = "resource.no_judgement"        // {}：这一类还没有规则
 	CodeResourcePodImagePull      = "resource.pod_image_pull"      // {container, image}
 	CodeResourcePodOOM            = "resource.pod_oom"             // {container, restarts}
+	CodeResourcePodOOMEarlier     = "resource.pod_oom_earlier"     // {container, at, restarts}：上一次因内存超限被终止早于 RecentOOMWindow（at 为结束时刻）
 	CodeResourcePodCrashLoop      = "resource.pod_crashloop"       // {container, restarts}
 	CodeResourcePodPending        = "resource.pod_pending"         // {}
 	CodeResourcePodNotReady       = "resource.pod_not_ready"       // {container}
@@ -361,6 +362,8 @@ const (
 	IssuePending   = "pending"
 	IssueNotReady  = "not_ready"
 	IssueRestarted = "restarted"
+	// IssueOOMEarlier 上一次因内存超限被终止已超过 RecentOOMWindow、现在正常（与 IssueRestarted 一样不算有问题的 Pod）
+	IssueOOMEarlier = "oom_earlier"
 )
 
 // 按钮
@@ -405,7 +408,7 @@ func AllCodes() []string {
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
 		CodeNodePodRestarting, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
-		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodCrashLoop,
+		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
 		CodeResourceJobRunning, CodeResourceJobSucceeded, CodeResourceJobPending,

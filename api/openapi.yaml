@@ -18595,6 +18595,7 @@ components:
       - resource.no_judgement
       - resource.pod_image_pull
       - resource.pod_oom
+      - resource.pod_oom_earlier
       - resource.pod_crashloop
       - resource.pod_pending
       - resource.pod_not_ready

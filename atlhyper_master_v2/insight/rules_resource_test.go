@@ -46,7 +46,7 @@ func TestPodInsight(t *testing.T) {
 		"重启过现在正常": {running("a", cluster.PodContainerDetail{Name: "app", Ready: true, RestartCount: 1, LastTerminationReason: "Error"}), CodeResourcePodRestarted, model.ToneWarn, []string{CodeResourceLastExit}},
 		"已经跑完":    {cluster.Pod{Status: cluster.PodStatus{Phase: "Succeeded"}, Containers: []cluster.PodContainerDetail{{Name: "job"}}}, CodeResourceOK, model.ToneOK, nil},
 	} {
-		got := podInsight(&c.pod)
+		got := podInsight(&c.pod, time.Now())
 		if got.Headline.Code != c.code || got.Tone != c.tone {
 			t.Errorf("%s：%s %s", name, got.Headline.Code, got.Tone)
 		}
@@ -55,6 +55,70 @@ func TestPodInsight(t *testing.T) {
 		}
 	}
 }
+
+// 上一次因内存超限被终止：RecentOOMWindow 内照旧标红；更早的写明时刻、不标红；时刻不知道的照旧标红
+func TestPodInsight_OOMByTime(t *testing.T) {
+	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	oomAt := func(at string) cluster.Pod {
+		return running("a", cluster.PodContainerDetail{Name: "db", Ready: true, RestartCount: 2, LastTerminationReason: "OOMKilled", LastTerminationTime: at,
+			Limits: map[string]string{"memory": "512Mi"}})
+	}
+	recent := podInsight(ptr(oomAt(now.Add(-3*time.Hour).Format(time.RFC3339))), now)
+	if recent.Headline.Code != CodeResourcePodOOM || recent.Tone != model.ToneCrit {
+		t.Errorf("3 小时前：%s %s", recent.Headline.Code, recent.Tone)
+	}
+	edge := podInsight(ptr(oomAt(now.Add(-RecentOOMWindow).Format(time.RFC3339))), now)
+	if edge.Headline.Code != CodeResourcePodOOM || edge.Tone != model.ToneCrit {
+		t.Errorf("正好 24 小时：%s %s", edge.Headline.Code, edge.Tone)
+	}
+	earlier := podInsight(ptr(oomAt("2026-12-07T08:00:00Z")), now)
+	if earlier.Headline.Code != CodeResourcePodOOMEarlier || earlier.Tone == model.ToneCrit {
+		t.Errorf("两天前：%s %s", earlier.Headline.Code, earlier.Tone)
+	}
+	if earlier.Headline.Params["at"] != "2026-12-07T08:00:00Z" || earlier.Headline.Params["container"] != "db" || earlier.Headline.Params["restarts"] != int32(2) {
+		t.Errorf("两天前的参数：%+v", earlier.Headline.Params)
+	}
+	if len(earlier.Detail) != 1 || earlier.Detail[0].Code != CodeResourceMemoryLimit {
+		t.Errorf("两天前也带内存上限：%+v", earlier.Detail)
+	}
+	unknown := podInsight(ptr(oomAt("")), now)
+	if unknown.Headline.Code != CodeResourcePodOOM || unknown.Tone != model.ToneCrit {
+		t.Errorf("时刻不知道：%s %s", unknown.Headline.Code, unknown.Tone)
+	}
+	// 现在没就绪的仍先说没就绪
+	notReady := oomAt("2026-12-07T08:00:00Z")
+	notReady.Containers[0].Ready = false
+	if got := podInsight(&notReady, now); got.Headline.Code != CodeResourcePodNotReady {
+		t.Errorf("两天前 OOM、现在没就绪：%s", got.Headline.Code)
+	}
+}
+
+// 工作负载抽屉指出有问题的 Pod：更早因内存超限被终止、现在正常的不算；24 小时内的照旧算
+func TestWorkloadInsight_OldOOMNotBadPod(t *testing.T) {
+	now := time.Now()
+	replicas := int32(2)
+	pod := func(name, at string) cluster.Pod {
+		return cluster.Pod{Summary: cluster.PodSummary{Namespace: "shop", Name: name, OwnerKind: "ReplicaSet", OwnerName: "web-1"}, Status: cluster.PodStatus{Phase: "Running"},
+			Containers: []cluster.PodContainerDetail{{Name: "app", Ready: true, RestartCount: 1, LastTerminationReason: "OOMKilled", LastTerminationTime: at}}}
+	}
+	snap := func(p cluster.Pod) *cluster.ClusterSnapshot {
+		return &cluster.ClusterSnapshot{
+			Deployments: []cluster.Deployment{{Summary: cluster.DeploymentSummary{Namespace: "shop", Name: "web", Replicas: 2, Ready: 2, Updated: 2, Available: 2}, Spec: cluster.DeploymentSpec{Replicas: &replicas}}},
+			ReplicaSets: []cluster.ReplicaSet{{CommonMeta: model_v3.CommonMeta{Namespace: "shop", Name: "web-1", OwnerKind: "Deployment", OwnerName: "web"}}},
+			Pods:        []cluster.Pod{p},
+		}
+	}
+	old, _ := resourceInsight(snap(pod("web-1-a", now.Add(-48*time.Hour).UTC().Format(time.RFC3339))), resourceKey{"deployment", "shop", "web"}, nil, now)
+	if len(old.Detail) != 0 || old.Tone == model.ToneCrit {
+		t.Errorf("两天前 OOM：%+v %s", old.Detail, old.Tone)
+	}
+	recent, _ := resourceInsight(snap(pod("web-1-a", now.Add(-time.Hour).UTC().Format(time.RFC3339))), resourceKey{"deployment", "shop", "web"}, nil, now)
+	if len(recent.Detail) != 1 || recent.Detail[0].Params["issue"] != IssueOOM || recent.Tone != model.ToneCrit {
+		t.Errorf("1 小时前 OOM：%+v %s", recent.Detail, recent.Tone)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
 
 func TestWorkloadInsight_PointsAtBadPod(t *testing.T) {
 	replicas := int32(2)

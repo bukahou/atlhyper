@@ -46,6 +46,7 @@ export const insightZh = {
     "resource.no_judgement": "AtlHyper 对这一类对象还不做判断。",
     "resource.pod_image_pull": "{container} 拉不到镜像 {image}。",
     "resource.pod_oom": "{container} 内存超限被终止，已经重启 {restarts} 次。",
+    "resource.pod_oom_earlier": "{container} 上次因内存超限被终止是在 {at}，之后没有再被终止（共重启 {restarts} 次）。",
     "resource.pod_crashloop": "{container} 反复退出，已经重启 {restarts} 次。",
     "resource.pod_pending": "还没起来：没调度到节点上，或还在准备。",
     "resource.pod_not_ready": "{container} 没就绪。",
@@ -312,6 +313,7 @@ export const insightZh = {
   issues: {
     image_pull: "拉不到镜像",
     oom: "内存超限被终止",
+    oom_earlier: "以前因内存超限被终止过",
     crashloop: "反复退出",
     pending: "还没起来",
     not_ready: "没就绪",
