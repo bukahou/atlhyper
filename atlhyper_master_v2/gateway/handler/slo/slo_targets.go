@@ -1,5 +1,5 @@
 // atlhyper_master_v2/gateway/handler/slo_targets.go
-// SLO 目标管理与状态历史 Handler 方法
+// SLO 目标写入 Handler 方法
 package slo
 
 import (
@@ -16,35 +16,9 @@ import (
 
 // ==================== 目标管理 ====================
 
-// Targets 处理 /api/v2/slo/targets
-func (h *SLOHandler) Targets(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		h.getTargets(w, r)
-	case http.MethodPut:
-		h.updateTarget(w, r)
-	default:
-		handler.WriteError(w, http.StatusMethodNotAllowed, "method not allowed")
-	}
-}
-
-func (h *SLOHandler) getTargets(w http.ResponseWriter, r *http.Request) {
-	clusterID, ok := requireCluster(w, r)
-	if !ok {
-		return
-	}
-
-	targets, err := h.querySvc.GetSLOTargets(r.Context(), clusterID)
-	if err != nil {
-		sloLog.Error("获取 targets 失败", "err", err)
-		handler.WriteError(w, http.StatusInternalServerError, "读取 SLO 目标失败")
-		return
-	}
-
-	handler.WriteJSON(w, http.StatusOK, targets)
-}
-
-func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
+// UpdateTarget 设一个域名的 SLO 目标（没有就建）
+// PUT /api/v2/slo/targets（读目标没有单独的接口：SLO 入口列表里每个域名自带目标）
+func (h *SLOHandler) UpdateTarget(w http.ResponseWriter, r *http.Request) {
 	var req model.UpdateSLOTargetRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		handler.WriteViewError(w, http.StatusBadRequest, handler.CodeInvalidParams, "请求参数无效")
@@ -66,8 +40,6 @@ func (h *SLOHandler) updateTarget(w http.ResponseWriter, r *http.Request) {
 
 	handler.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
-
-// ==================== 状态历史 ====================
 
 // ==================== 写入校验 ====================
 

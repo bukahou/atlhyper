@@ -95,5 +95,19 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # 接口对账（tools/apireconcile）：网关路由表与前端实际调用对不上就失败 —— 后端有、前端没调用的，
+      # 页面该调就接上，不该由页面调的进 tools/apireconcile/no_ui.go，一时定不了的进 pending.go（只减不增），都写明原因。
+      # 前端调用要用这里装好的 typescript 解析，所以放在 web job；规格与路由表那一边由 go job 的测试守。
+      # cache: false —— 缓存键只看 go.sum，与 go job 是同一个键，这里只编对账工具，⛔ 别去抢着存那份（go job 的缓存会变少）
+      - name: Setup Go (API reconcile)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: API reconcile
+        working-directory: .
+        run: go run ./tools/apireconcile -check
+
       - name: Build
         run: npm run build

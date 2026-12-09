@@ -310,7 +310,8 @@ func (r *Router) registerRoutes() {
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", sessionH.Refresh)
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
 
-	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）
+	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）。
+	// 按模块条件注册的组（这里、AI 对话、GitHub）在 FullRouteTable 与测试路由器里都要打开，否则规格与权限守卫看不到
 	r.open(mGet, "/api/v2/auth/providers", r.oidc.Providers)
 	if r.oidc != nil {
 		r.open(mGet, "/api/v2/auth/oidc/start", loginLimited(r.oidc.Start))
@@ -388,7 +389,6 @@ func (r *Router) registerRoutes() {
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/history", sloH.DomainHistory)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/errors", sloH.DomainErrors)
 	r.route(mGet, pSLORead, "/api/v2/slo/domains/latency", sloH.LatencyDistribution)
-	r.route(mGet, pSLORead, "/api/v2/slo/targets", sloH.Targets)
 
 	probesH := handler.NewProbesHandler(r.probes)
 	r.route(mGet, pSLORead, "/api/v2/probes", probesH.List)
@@ -564,7 +564,7 @@ func (r *Router) registerRoutes() {
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences", "create", "notify_silence", notifyH.CreateSilence)
 	r.routeAudited(mPost, pNotifyManage, "/api/v2/notify/silences/{id}/expire", "update", "notify_silence", notifyH.ExpireSilence)
 
-	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.Targets)
+	r.routeAudited(mPut, pSLOManage, "/api/v2/slo/targets", "update", database.AuditResourceSLOTarget, sloH.UpdateTarget)
 
 	// AIOps AI 增强（有 LLM 调用成本）
 	r.routeAudited(mPost, pAIAnalyze, "/api/v2/aiops/ai/analyze", "execute", "ai_analysis", aiopsAIH.AnalyzeHandler)

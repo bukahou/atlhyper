@@ -11,12 +11,7 @@ import (
 	"strings"
 
 	"AtlHyper/api/contract"
-	"AtlHyper/atlhyper_master_v2/ai"
-	"AtlHyper/atlhyper_master_v2/auth/oidc"
-	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway"
-	"AtlHyper/atlhyper_master_v2/github"
-	"AtlHyper/atlhyper_master_v2/service"
 )
 
 // Route 路由表里的一条（方法 + 规格写法的路径 + 权限）
@@ -58,21 +53,9 @@ type WebCalls struct {
 	Unresolved []WebUnresolved `json:"unresolved"`
 }
 
-// 以下替身只为让路由注册走完：注册时只取处理函数，不调用任何方法
-type (
-	placeholderService  struct{ service.Service }
-	placeholderAI       struct{ ai.AIService }
-	placeholderGitHub   struct{ github.Client }
-	placeholderSessions struct{ gateway.Sessions }
-)
-
-// registeredRoutes 路由表：可选模块全部打开（AI 对话、GitHub、外部身份登录这几组路由只在模块存在时才注册）。
-// 路由表新增按模块条件注册的分组时，要在这里把那个模块也打开，否则那组路由不进对账
+// registeredRoutes 路由表：可选模块全部打开（见 gateway.FullRouteTable，规格守卫测试用的也是它）
 func registeredRoutes() []Route {
-	r := gateway.NewRouter(placeholderService{}, &database.DB{}, placeholderAI{}, nil, placeholderGitHub{}, placeholderSessions{})
-	r.SetOIDC(&oidc.Module{})
-	r.Handler()
-	return r.RegisteredRoutes()
+	return gateway.FullRouteTable()
 }
 
 // specOperations 规格（api/openapi.yaml）里的全部接口

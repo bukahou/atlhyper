@@ -16,7 +16,7 @@ import (
 	slomodel "AtlHyper/model_v3/slo"
 )
 
-// Source 组装用到的数据（service.Query 满足）
+// Source 组装用到的数据（*query.QueryService 满足）
 type Source interface {
 	GetOTelSnapshot(ctx context.Context, clusterID string) (*cluster.OTelSnapshot, error)
 	GetOTelTimeline(ctx context.Context, clusterID string, since time.Time) ([]cluster.OTelEntry, error)
