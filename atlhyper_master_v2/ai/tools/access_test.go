@@ -92,7 +92,7 @@ func TestQueryClusterAccessTable(t *testing.T) {
 // GitHub 工具要 code.read（与页面上看代码改动同一项权限）：没有时看不见、调不了；读文件、搜代码、看提交与读一个提交的说明是内容档
 func TestGitHubToolsNeedCodeRead(t *testing.T) {
 	gh := newScopeFake()
-	tools := githubTools(gh, NewGitHubRepoScope(gh, nil), nil)
+	tools := githubTools(gh, NewGitHubRepoScope(gh, nil), nil, nil)
 	if len(tools) != 5 {
 		t.Fatalf("GitHub 工具 %d 个", len(tools))
 	}

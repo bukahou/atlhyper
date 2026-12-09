@@ -52,7 +52,7 @@ func (f *fakeFileGitHub) IsPrivateRepo(context.Context, string) (bool, error) { 
 func githubBase(t *testing.T, gh *fakeFileGitHub) (toolbase.Base, *auditRows) {
 	t.Helper()
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
+	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil, nil)...)
 	audit := &auditRows{}
 	b, err := toolbase.NewToolBase(reg, audit, toolbase.Options{ContentRetention: 30 * 24 * time.Hour})
 	if err != nil {

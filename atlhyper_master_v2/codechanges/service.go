@@ -157,9 +157,7 @@ func (s *Service) snapshot(clusterID string) *cluster.ClusterSnapshot {
 	return snap
 }
 
-// repoOf 服务对应的仓库（GitHub 设置里按服务配的映射）；没有为空串。先找名字相同的映射，再按服务名对应规则
-// （ClusterSnapshot.ResolveService）找认到同一个工作负载的：映射写的链路名与页面上的 K8s 名、或反过来都对得上；
-// 按工作负载问时找认到这个工作负载的映射
+// repoOf 服务对应的仓库（GitHub 设置里按服务配的映射，对应规则见 ReposForService）；没有为空串
 func (s *Service) repoOf(ctx context.Context, snap *cluster.ClusterSnapshot, q Query) (string, error) {
 	rows, err := s.repos.ListRepoServices(ctx)
 	if err != nil {
@@ -170,24 +168,8 @@ func (s *Service) repoOf(ctx context.Context, snap *cluster.ClusterSnapshot, q Q
 		parts := strings.SplitN(q.Workload, "/", 3)
 		want = workloadKinds[parts[1]] + "/" + parts[2]
 	}
-	for _, r := range rows {
-		if r.Namespace == q.Namespace && q.Service != "" && r.Service == q.Service {
-			return r.Repo, nil
-		}
-	}
-	if snap == nil {
-		return "", nil
-	}
-	if want == "" {
-		want = snap.ResolveService(q.Namespace, q.Service).WorkloadKey()
-	}
-	if want == "" {
-		return "", nil
-	}
-	for _, r := range rows {
-		if r.Namespace == q.Namespace && snap.ResolveService(q.Namespace, r.Service).WorkloadKey() == want {
-			return r.Repo, nil
-		}
+	if repos := ReposForService(rows, snap, q.Namespace, q.Service, want); len(repos) > 0 {
+		return repos[0], nil
 	}
 	return "", nil
 }

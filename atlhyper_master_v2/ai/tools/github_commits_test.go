@@ -54,7 +54,7 @@ func releaseMessage(title string, runes int) string {
 
 func commitRegistry(gh *fakeCommitGitHub) *toolkit.Registry {
 	reg := toolkit.NewRegistry()
-	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil)...)
+	reg.Register(githubTools(gh, NewGitHubRepoScope(gh, nil), nil, nil)...)
 	return reg
 }
 
