@@ -2,6 +2,7 @@ package insight
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
@@ -30,16 +31,17 @@ func buildNode(ctx context.Context, src InfraSource, req Request) (*model.Insigh
 	if err != nil {
 		return nil, err
 	}
-	return nodeInsight(node, pods, health), nil
+	return nodeInsight(node, pods, health, time.Now()), nil
 }
 
-func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.HardwareHealthResponse) *model.Insight {
+func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.HardwareHealthResponse, now time.Time) *model.Insight {
 	out := &model.Insight{Tone: model.ToneOK}
 	top := ""
 	if len(pods) > 0 && pods[0].Status.MemoryUsage != "" {
 		top = pods[0].Summary.Name // 已按内存用量从高到低
 	}
-	restarting, restarts := mostRestarted(pods)
+	cutoff := now.Add(-RecentTerminationWindow)
+	restarting := mostRestartedRecently(pods, cutoff)
 
 	switch node.Status.Code {
 	case model.NodeStatusMemoryTight:
@@ -63,26 +65,27 @@ func nodeInsight(node *model.NodeMetricsView, pods []cluster.Pod, health *model.
 		out.Detail = append(out.Detail, model.NewPhrase(CodeNodeUsage, map[string]any{"cpuPct": round1(node.CPU.UsagePct), "memoryPct": round1(node.Memory.UsagePct)}))
 	}
 
-	if restarting != "" {
-		out.Detail = append(out.Detail, model.NewPhrase(CodeNodePodRestarting, map[string]any{"pod": restarting, "restarts": restarts}))
-		// 其余的分两种说（只数没结束的 Pod，与节点表的 Pod 数同一口径）：也重启过几个、没重启过几个
+	if restarting != nil {
+		out.Detail = append(out.Detail, restarting.phrase(CodeNodePodRestartedAt, CodeNodePodRestarting))
+		// 其余的分两种说（只数没结束的 Pod，与节点表的 Pod 数同一口径）：近期也重启过几个、近期没重启过几个
 		restarted, calm := 0, 0
 		for i := range pods {
 			p := &pods[i]
-			if p.Summary.Name == restarting || p.IsFinished() {
+			if p.Summary.Name == restarting.name || p.IsFinished() {
 				continue
 			}
-			if p.HasRestarts() {
+			if _, recent := recentRestartOf(p, cutoff); recent {
 				restarted++
 			} else {
 				calm++
 			}
 		}
+		span := int(RecentTerminationWindow / time.Second)
 		if restarted > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersRestarted, map[string]any{"count": restarted}))
+			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersRestarted, map[string]any{"count": restarted, "span": span}))
 		}
 		if calm > 0 {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersOK, map[string]any{"count": calm}))
+			out.Detail = append(out.Detail, model.NewPhrase(CodeNodeOthersOK, map[string]any{"count": calm, "span": span}))
 		}
 	}
 

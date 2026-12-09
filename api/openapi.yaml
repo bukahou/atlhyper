@@ -18577,6 +18577,7 @@ components:
       - infra.node_memory
       - infra.node_disk
       - infra.pod_restarting
+      - infra.pod_restarted_at
       - infra.usage
       - infra.hardware
       - infra.hardware_more
@@ -18588,6 +18589,7 @@ components:
       - node.no_reading
       - node.usage
       - node.pod_restarting
+      - node.pod_restarted_at
       - node.others_restarted
       - node.others_ok
       - node.hardware

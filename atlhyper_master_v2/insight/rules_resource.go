@@ -23,10 +23,6 @@ var resourceLog = logger.Module("ResourceInsight")
 // jobIncidentWindow Job 开始与事件出事相差多久以内算「时间吻合」
 const jobIncidentWindow = 15 * time.Minute
 
-// RecentOOMWindow 容器上一次因内存超限被终止在这段时间内才标红；更早的写明时刻、当作提示
-// （上一次结束的原因会一直留在状态里，直到下一次结束）
-const RecentOOMWindow = 24 * time.Hour
-
 // resourceKey key = kind:namespace/name（集群级对象 kind:name）
 type resourceKey struct{ kind, namespace, name string }
 
@@ -218,7 +214,7 @@ func podIssueOf(p *cluster.Pod, now time.Time) podIssue {
 		}
 	}
 	for i := range cs {
-		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 && !oomBefore(&cs[i], now.Add(-RecentOOMWindow)) {
+		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 && !oomBefore(&cs[i], now.Add(-RecentTerminationWindow)) {
 			return podIssue{IssueOOM, model.ToneCrit, &cs[i]}
 		}
 	}
@@ -240,7 +236,7 @@ func podIssueOf(p *cluster.Pod, now time.Time) podIssue {
 	}
 	for i := range cs {
 		if cs[i].LastTerminationReason == "OOMKilled" && cs[i].RestartCount > 0 {
-			return podIssue{IssueOOMEarlier, model.ToneWarn, &cs[i]} // 走到这里的都早于 RecentOOMWindow
+			return podIssue{IssueOOMEarlier, model.ToneWarn, &cs[i]} // 走到这里的都早于 RecentTerminationWindow
 		}
 	}
 	for i := range cs {

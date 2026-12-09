@@ -56,7 +56,7 @@ func TestPodInsight(t *testing.T) {
 	}
 }
 
-// 上一次因内存超限被终止：RecentOOMWindow 内照旧标红；更早的写明时刻、不标红；时刻不知道的照旧标红
+// 上一次因内存超限被终止：RecentTerminationWindow 内照旧标红；更早的写明时刻、不标红；时刻不知道的照旧标红
 func TestPodInsight_OOMByTime(t *testing.T) {
 	now := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
 	oomAt := func(at string) cluster.Pod {
@@ -67,7 +67,7 @@ func TestPodInsight_OOMByTime(t *testing.T) {
 	if recent.Headline.Code != CodeResourcePodOOM || recent.Tone != model.ToneCrit {
 		t.Errorf("3 小时前：%s %s", recent.Headline.Code, recent.Tone)
 	}
-	edge := podInsight(ptr(oomAt(now.Add(-RecentOOMWindow).Format(time.RFC3339))), now)
+	edge := podInsight(ptr(oomAt(now.Add(-RecentTerminationWindow).Format(time.RFC3339))), now)
 	if edge.Headline.Code != CodeResourcePodOOM || edge.Tone != model.ToneCrit {
 		t.Errorf("正好 24 小时：%s %s", edge.Headline.Code, edge.Tone)
 	}

@@ -66,7 +66,7 @@ func TestInfraInsight_MemoryTight(t *testing.T) {
 	views := okViews()
 	views[5] = view("node-06", model.ToneCrit, model.NodeStatusMemoryTight, 93.04)
 	views[2] = view("node-03", model.ToneWarn, model.NodeStatusDisk, 50)
-	got := infraInsight(infraInput{summary: summary(6, 6), views: views, health: slowDiskHealth(), topPod: "inventory-db-0", topRestarts: 6})
+	got := infraInsight(infraInput{summary: summary(6, 6), views: views, health: slowDiskHealth(), topRestart: &podRestart{name: "inventory-db-0", restarts: 6}})
 	if got.Tone != model.ToneCrit {
 		t.Errorf("tone %s", got.Tone)
 	}
