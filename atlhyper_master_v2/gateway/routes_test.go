@@ -11,6 +11,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai"
 	aitools "AtlHyper/atlhyper_master_v2/ai/tools"
+	"AtlHyper/atlhyper_master_v2/auth/oidc"
 	"AtlHyper/atlhyper_master_v2/auth/session"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/gateway/handler"
@@ -105,7 +106,9 @@ func testRouterWithSpecs(t *testing.T) (*Router, http.Handler) {
 	return r, h
 }
 
-// testRouterWithStub 同 testRouterWithSpecs，另返回 service 替身，供核对 handler 收到的参数
+// testRouterWithStub 同 testRouterWithSpecs，另返回 service 替身，供核对 handler 收到的参数。
+// 按模块条件注册的几组全部打开（AI 对话、GitHub、外部身份登录），与 FullRouteTable 注册同一批路由，
+// 遍历全部路由的守卫才看得到它们；外部身份登录的处理函数是空模块，⛔ 别在这里真的调用 oidc 的两个地址
 func testRouterWithStub(t *testing.T) (*Router, http.Handler, *stubRouterSvc) {
 	t.Helper()
 	svc := &stubRouterSvc{users: map[int64]*database.User{
@@ -115,6 +118,7 @@ func testRouterWithStub(t *testing.T) (*Router, http.Handler, *stubRouterSvc) {
 		4: {ID: 4, Username: "admin", Role: middleware.RoleAdmin, Status: 1},
 	}}
 	r := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc})
+	r.SetOIDC(&oidc.Module{})
 	return r, r.Handler(), svc
 }
 
@@ -365,8 +369,10 @@ func TestRoutes_OpenRoutesIgnoreBadToken(t *testing.T) {
 }
 
 // 未启用 OIDC：providers 返回空列表，start / callback 不存在 —— 对现有部署零影响
+// （testRouter 打开了外部身份登录，这里另建一个不设 OIDC 的）
 func TestRoutes_OIDCDisabled(t *testing.T) {
-	h := testRouter(t)
+	_, _, svc := testRouterWithStub(t)
+	h := NewRouter(svc, &database.DB{Audit: stubAudit{}}, stubAI{}, nil, stubGitHub{}, stubSessions{svc: svc}).Handler()
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v2/auth/providers", nil))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"data":[]`) {

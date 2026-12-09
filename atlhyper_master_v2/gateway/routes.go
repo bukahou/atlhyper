@@ -310,7 +310,8 @@ func (r *Router) registerRoutes() {
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/refresh", "revoke", "session", sessionH.Refresh)
 	r.openAuditedOnDemand(mPost, "/api/v2/auth/session/logout", "logout", "user", sessionH.Logout)
 
-	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）
+	// 外部身份登录（OIDC）：providers 恒注册（未启用时返回空列表，登录框据此隐藏按钮）。
+	// 按模块条件注册的组（这里、AI 对话、GitHub）在 FullRouteTable 与测试路由器里都要打开，否则规格与权限守卫看不到
 	r.open(mGet, "/api/v2/auth/providers", r.oidc.Providers)
 	if r.oidc != nil {
 		r.open(mGet, "/api/v2/auth/oidc/start", loginLimited(r.oidc.Start))

@@ -1268,6 +1268,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v2/auth/oidc/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 发起外部身份登录（登录框的按钮整页跳到这里，不是 XHR）：种上只在 /api/v2/auth/oidc/ 下出现的状态 Cookie，跳到身份提供方的授权页。 没启用外部登录时不注册这个地址（404）；同一来源按登录的次数限 */
+        get: operations["startOIDCLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v2/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 身份提供方登录完成后把浏览器跳回这里（页面不调用）：先核对状态 Cookie，再换取并验签身份，找到或建本地账号，建登录（刷新令牌进 Cookie，同刷新接口）， 最后跳回前端回调页，结果只放在 URL 片段里（片段不发往服务器，⛔ 不带令牌）。记审计（login / user）。 没启用外部登录时不注册这个地址（404）；同一来源按登录的次数限 */
+        get: operations["finishOIDCLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v2/auth/session/refresh": {
         parameters: {
             query?: never;
@@ -13528,6 +13562,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthProvidersResponse"];
+                };
+            };
+        };
+    };
+    startOIDCLogin: {
+        parameters: {
+            query?: {
+                /** @description 登录成功后回到的应用内路径；只认本站的绝对路径，不合格的丢掉（照常登录，回首页） */
+                next?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 跳到身份提供方的授权页；身份提供方暂时连不上时跳回前端回调页 /auth/callback#error=upstream */
+            302: {
+                headers: {
+                    /** @description 身份提供方的授权地址，或前端回调页 */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 同一来源试得太频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    finishOIDCLogin: {
+        parameters: {
+            query?: {
+                /** @description 授权码（身份提供方给） */
+                code?: string;
+                /** @description 与状态 Cookie 核对，防跨站伪造登录 */
+                state?: string;
+                /** @description 身份提供方报告的错误；access_denied 记为 cancelled，其余记为 upstream */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 跳回前端回调页 /auth/callback：成功为 #ok=1（带 next 时另有 &next=<应用内路径>）； 失败为 #error=<原因>，原因只有 cancelled、state、upstream、application、disabled（账号已停用）、rejected（不准入） */
+            302: {
+                headers: {
+                    /** @description 前端回调页，结果在片段里 */
+                    Location?: string;
+                    /** @description 成功时带刷新令牌（同刷新接口的 Cookie） */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 同一来源试得太频繁 */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
