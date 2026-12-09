@@ -171,6 +171,10 @@ func (d *aiProviderDialect) SelectAll() (string, []any) {
 	return selectAIProviderColumns + ` FROM ai_providers WHERE deleted_at IS NULL ORDER BY id ASC`, nil
 }
 
+func (d *aiProviderDialect) SelectAllIncludingDeleted() (string, []any) {
+	return selectAIProviderColumns + ` FROM ai_providers ORDER BY id ASC`, nil
+}
+
 func (d *aiProviderDialect) UpdateRoles(id int64, rolesJSON string) (string, []any) {
 	return `UPDATE ai_providers SET roles = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL`,
 		[]any{rolesJSON, utcStamp(time.Now()), id}

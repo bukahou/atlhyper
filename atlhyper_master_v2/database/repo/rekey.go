@@ -92,7 +92,7 @@ func execStatementsInTx(ctx context.Context, conn *sql.DB, statements []func() (
 
 func rekeyAIProviders(ctx context.Context, conn *sql.DB, dialect database.Dialect) (RekeyCounts, error) {
 	d := dialect.AIProvider()
-	query, args := d.SelectAll()
+	query, args := d.SelectAllIncludingDeleted()
 	rows, err := conn.QueryContext(ctx, query, args...)
 	if err != nil {
 		return RekeyCounts{}, err

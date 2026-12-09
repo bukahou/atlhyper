@@ -59,6 +59,14 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if err := db.NotifyReceiver.Create(ctx, receiver); err != nil {
 		t.Fatal(err)
 	}
+	// 已软删除的一行：界面上看不到，但密文仍在库里，也要改用当前密钥（否则一直依赖旧密钥）
+	deletedProvider := &database.AIProvider{Name: "deleted", Provider: "openai", Model: "m", APIKey: "deleted-api-key-placeholder", CreatedAt: now, UpdatedAt: now}
+	if err := db.AIProvider.Create(ctx, deletedProvider); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.AIProvider.Delete(ctx, deletedProvider.ID); err != nil {
+		t.Fatal(err)
+	}
 	// 历史明文一行、用谁都不认识的密钥加密的一行
 	plainProvider := &database.AIProvider{Name: "plain", Provider: "openai", Model: "m", CreatedAt: now, UpdatedAt: now}
 	lostProvider := &database.AIProvider{Name: "lost", Provider: "openai", Model: "m", CreatedAt: now, UpdatedAt: now}
@@ -82,7 +90,7 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]repo.RekeyCounts{
-		"ai_providers":     {Rotated: 1, Plaintext: 1, Undecryptable: 1},
+		"ai_providers":     {Rotated: 2, Plaintext: 1, Undecryptable: 1},
 		"notify_smtp":      {Rotated: 1},
 		"notify_receivers": {Rotated: 1},
 	}
@@ -106,6 +114,18 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 	if got, err := db.NotifyReceiver.GetByID(ctx, receiver.ID); err != nil || got == nil || got.Slack == nil || got.Slack.WebhookURL != testWebhookURL {
 		t.Errorf("接收人配置 = (%+v, %v)", got, err)
 	}
+	// 软删除的那行：只用当前密钥就能解开
+	var deletedSealed string
+	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", deletedProvider.ID).Scan(&deletedSealed); err != nil {
+		t.Fatal(err)
+	}
+	primaryOnly, err := crypto.NewKeyring(rekeyPrimaryKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := primaryOnly.Decrypt(deletedSealed); err != nil || got != "deleted-api-key-placeholder" {
+		t.Errorf("软删除行的 API Key 未改用当前密钥: (%q, %v)", got, err)
+	}
 	// 解不开的那行原样保留（不覆盖、不清空）
 	var stored string
 	if err := db.Conn.QueryRowContext(ctx, "SELECT api_key FROM ai_providers WHERE id = ?", lostProvider.ID).Scan(&stored); err != nil || stored != lostSealed {
@@ -126,5 +146,35 @@ func TestRekeyStoredSecrets_MovesEverythingToPrimaryKey(t *testing.T) {
 		if got != w {
 			t.Errorf("第二次 %s: %+v, want %+v", store, got, w)
 		}
+	}
+}
+
+// 新装的空库：三个存储都在报告里，各项为 0，什么都不写
+func TestRekeyStoredSecrets_EmptyDatabase(t *testing.T) {
+	setKeys(t, rekeyPrimaryKey, rekeyLegacyKey)
+	db := openTestDB(t)
+	report, err := repo.RekeyStoredSecrets(context.Background(), db, sqlite.NewDialect())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, store := range []string{"ai_providers", "notify_smtp", "notify_receivers"} {
+		got, ok := report[store]
+		if !ok || got != (repo.RekeyCounts{}) {
+			t.Errorf("%s: (%+v, 在报告里=%v), want 各项为 0", store, got, ok)
+		}
+	}
+	if len(report) != 3 {
+		t.Errorf("报告里有 %d 个存储，want 3", len(report))
+	}
+}
+
+// 没设密钥时拒绝重新加密（不会把明文当成已处理）
+func TestRekeyStoredSecrets_RequiresKeyring(t *testing.T) {
+	setKeys(t, rekeyPrimaryKey)
+	db := openTestDB(t)
+	restore := repo.DisableEncryptorForTest()
+	defer restore()
+	if _, err := repo.RekeyStoredSecrets(context.Background(), db, sqlite.NewDialect()); err == nil {
+		t.Fatal("没设密钥时应报错")
 	}
 }

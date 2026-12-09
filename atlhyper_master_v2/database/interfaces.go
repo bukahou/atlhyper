@@ -564,6 +564,8 @@ type AIProviderDialect interface {
 	Delete(id int64) (query string, args []any)
 	SelectByID(id int64) (query string, args []any)
 	SelectAll() (query string, args []any)
+	// SelectAllIncludingDeleted 连同软删除的行（换加密密钥后重新加密用：软删除行的密文也在库里）
+	SelectAllIncludingDeleted() (query string, args []any)
 	UpdateRoles(id int64, rolesJSON string) (query string, args []any)
 	IncrementUsage(id int64, requests, tokens int64, cost float64) (query string, args []any)
 	UpdateStatus(id int64, status, errorMsg string) (query string, args []any)

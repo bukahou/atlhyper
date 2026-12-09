@@ -29,8 +29,10 @@ import (
 	"AtlHyper/atlhyper_master_v2/incidentflow"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 	"time"
 
@@ -174,11 +176,11 @@ func NewMaster() (*Master, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to re-encrypt stored secrets: %w", err)
 	}
-	for _, store := range []string{"ai_providers", "notify_smtp", "notify_receivers"} {
-		counts := rekeyReport[store]
-		log.Info("凭据重新加密", "store", store, "rotated", counts.Rotated, "plaintext", counts.Plaintext, "undecryptable", counts.Undecryptable)
+	for _, storeName := range slices.Sorted(maps.Keys(rekeyReport)) {
+		counts := rekeyReport[storeName]
+		log.Info("凭据重新加密", "store", storeName, "rotated", counts.Rotated, "plaintext", counts.Plaintext, "undecryptable", counts.Undecryptable)
 		if counts.Undecryptable > 0 {
-			log.Warn("有凭据用哪把密钥都解不开，读取时按未填写处理：请在界面上重新填写", "store", store, "count", counts.Undecryptable)
+			log.Warn("有凭据用哪把密钥都解不开，读取时按未填写处理：请在界面上重新填写", "store", storeName, "count", counts.Undecryptable)
 		}
 	}
 	log.Info("数据库初始化完成", "type", cfg.Database.Type)
