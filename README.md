@@ -298,7 +298,7 @@ atlhyper/
 ├── model_v3/               # Shared Models (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # Utility Packages (logger/crypto/gzip)
 ├── cmd/                    # Entry Points
-└── docs/                   # Documentation
+└── docs/                   # Screenshots & translations
 ```
 
 ---

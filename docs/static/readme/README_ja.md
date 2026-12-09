@@ -297,7 +297,7 @@ atlhyper/
 ├── model_v3/               # 共有モデル (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # ユーティリティ (logger/crypto/gzip)
 ├── cmd/                    # エントリーポイント
-└── docs/                   # ドキュメント
+└── docs/                   # スクリーンショットと翻訳
 ```
 
 ---

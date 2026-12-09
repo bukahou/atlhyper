@@ -297,7 +297,7 @@ atlhyper/
 ├── model_v3/               # 共享模型 (cluster/agent/metrics/slo/command/apm/log)
 ├── common/                 # 工具包 (logger/crypto/gzip)
 ├── cmd/                    # 入口程序
-└── docs/                   # 文档
+└── docs/                   # 截图与译文
 ```
 
 ---
