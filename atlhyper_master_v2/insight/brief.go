@@ -11,6 +11,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/aiops/severity"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 // BriefSource 总览简报的数据（service.Query 满足）：除了调查结论，都是总览同样权限能看到的
@@ -20,6 +21,8 @@ type BriefSource interface {
 	GetAIOpsClusterRisk(ctx context.Context, clusterID string) (*aiops.ClusterRisk, error)
 	GetOverviewSignals(ctx context.Context, clusterID string) (*model.OverviewSignals, error)
 	GetIncidentInvestigation(ctx context.Context, incidentID string, allow func(permission string) bool) (*model.IncidentInvestigation, error)
+	// GetPods 当前快照里的 Pod（成员 Pod 上一次重启的时刻从容器状态读）
+	GetPods(ctx context.Context, clusterID string, opts model.PodQueryOpts) ([]cluster.Pod, error)
 	// GetSLOSummary 各入口按目标窗口达标与否的汇总（与 SLO 页顶上的四个数同一份）
 	GetSLOSummary(ctx context.Context, clusterID string) (*model.SLOSummary, error)
 }
@@ -72,25 +75,33 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 		sloSum = nil
 	}
 	var detail *aiops.IncidentDetail
-	var finding string
+	var restarts *memberRestarts
+	var finding *model.Phrase
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
 		if detail, err = b.src.GetAIOpsIncidentDetail(ctx, ov.ActiveFirst.ID); err != nil {
 			failed(model.BriefPartIncidentDetail, err)
 			detail = nil
+		}
+		if detail != nil && hasPodMember(detail) {
+			if pods, err := b.src.GetPods(ctx, clusterID, model.PodQueryOpts{}); err != nil {
+				failed(model.BriefPartIncidentDetail, err)
+			} else {
+				restarts = recentMemberRestarts(detail, pods, now.Add(-RecentTerminationWindow))
+			}
 		}
 		if withInvestigation {
 			inv, err := b.src.GetIncidentInvestigation(ctx, ov.ActiveFirst.ID, nil) // 只用结论，不用步骤
 			switch {
 			case err != nil:
 				failed(model.BriefPartInvestigation, err)
-			case inv != nil && inv.Status == model.InvestigationDone && inv.Structured:
-				finding = inv.Findings.RootCause.Statement
+			case inv != nil && inv.Status == model.InvestigationDone && inv.Structured && inv.Findings.RootCause.Statement != "":
+				finding = findingPhrase(inv, detail)
 			}
 		}
 	}
-	out := briefOf(ov, detail, risk, sig, sloSum, now)
-	if finding != "" && out.State == model.BriefStateIncident {
-		out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentInvestigation, map[string]any{"statement": finding}))
+	out := briefOf(ov, detail, restarts, risk, sig, sloSum, now)
+	if finding != nil && out.State == model.BriefStateIncident {
+		out.Body = append(out.Body, *finding)
 	}
 	if ov == nil && slices.Contains(missing, model.BriefPartIncidents) {
 		unknownBrief(out, sig)
@@ -101,8 +112,58 @@ func (b *Briefer) Brief(ctx context.Context, clusterID string, now time.Time, wi
 	return out, nil
 }
 
-// briefOf 规则本身（纯函数）。sloSum 为 nil = 入口达标情况没读到（不说入口那句）
-func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
+// findingPhrase 调查定的根因那句：结论早于这一轮的起点（复发后还没重新调查）时写明是上一轮（几点）的结论、这一轮还没有结论。
+// 详情读不到（不知道这一轮从哪起）时照旧那句
+func findingPhrase(inv *model.IncidentInvestigation, detail *aiops.IncidentDetail) *model.Phrase {
+	statement := inv.Findings.RootCause.Statement
+	if at, err := time.Parse(time.RFC3339, inv.StartedAt); err == nil && detail != nil && detail.BeforeRound(at) {
+		p := model.NewPhrase(CodeBriefIncidentInvestigationEarlier, map[string]any{"statement": statement, "at": inv.StartedAt})
+		return &p
+	}
+	p := model.NewPhrase(CodeBriefIncidentInvestigation, map[string]any{"statement": statement})
+	return &p
+}
+
+// memberRestarts 上一次重启在窗口内（或时刻不知道）的成员 Pod：几个、它们累计重启几次
+type memberRestarts struct {
+	pods, restarts int
+}
+
+func hasPodMember(detail *aiops.IncidentDetail) bool {
+	for i := range detail.Members {
+		if detail.Members[i].EntityType == "pod" {
+			return true
+		}
+	}
+	return false
+}
+
+// recentMemberRestarts 成员 Pod 里近期重启过的（与资源抽屉、节点结论同一条规则 recentRestartOf）；一个都没有为 nil
+func recentMemberRestarts(detail *aiops.IncidentDetail, pods []cluster.Pod, cutoff time.Time) *memberRestarts {
+	byKey := make(map[string]*cluster.Pod, len(pods))
+	for i := range pods {
+		byKey[aiops.EntityKey(pods[i].Summary.Namespace, "pod", pods[i].Summary.Name)] = &pods[i]
+	}
+	out := memberRestarts{}
+	for i := range detail.Members {
+		m := &detail.Members[i]
+		pod, ok := byKey[m.EntityKey]
+		if m.EntityType != "pod" || !ok {
+			continue
+		}
+		if r, recent := recentRestartOf(pod, cutoff); recent {
+			out.pods++
+			out.restarts += int(r.restarts)
+		}
+	}
+	if out.pods == 0 {
+		return nil
+	}
+	return &out
+}
+
+// briefOf 规则本身（纯函数）。restarts 为 nil = 没有近期重启过的成员 Pod（或读不到），不说重启那句；sloSum 为 nil = 入口达标情况没读到（不说入口那句）
+func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts, risk *aiops.ClusterRisk, sig *model.OverviewSignals, sloSum *model.SLOSummary, now time.Time) *model.OverviewBrief {
 	grid := kpiGrid(sig, now)
 	out := &model.OverviewBrief{GeneratedAt: now.UTC().Format(time.RFC3339), Basis: sig.Basis, Body: []model.Phrase{}, Minutes: make([]string, len(grid)), KPIs: briefKPIs(sig, risk, grid),
 		Unavailable: []string{}}
@@ -117,7 +178,7 @@ func briefOf(ov *model.IncidentsOverview, detail *aiops.IncidentDetail, risk *ai
 		out.Window, out.ValueWindow = model.WindowBetween(grid[0], end), model.WindowBetween(grid[n-1], end)
 	}
 	if ov != nil && ov.Active > 0 && ov.ActiveFirst != nil {
-		incidentBrief(out, ov, detail)
+		incidentBrief(out, ov, detail, restarts)
 	} else {
 		calmBrief(out, ov, risk, sig, sloSum)
 	}
@@ -138,7 +199,7 @@ func unknownBrief(out *model.OverviewBrief, sig *model.OverviewSignals) {
 	out.Body = body
 }
 
-func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail) {
+func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail *aiops.IncidentDetail, restarts *memberRestarts) {
 	first := ov.ActiveFirst
 	out.State = model.BriefStateIncident
 	out.Pill = model.BriefPillIncident
@@ -161,8 +222,9 @@ func incidentBrief(out *model.OverviewBrief, ov *model.IncidentsOverview, detail
 		if h := detail.Headline; h != nil && h.TotalMembers > 1 {
 			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentMembers, map[string]any{"affected": h.AffectedMembers, "total": h.TotalMembers}))
 		}
-		if detail.Impact.RestartsTotal != nil && *detail.Impact.RestartsTotal > 0 {
-			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts, map[string]any{"count": *detail.Impact.RestartsTotal}))
+		if restarts != nil {
+			out.Body = append(out.Body, model.NewPhrase(CodeBriefIncidentRestarts,
+				map[string]any{"pods": restarts.pods, "count": restarts.restarts, "span": int(RecentTerminationWindow / time.Second)}))
 		}
 	}
 	if ov.Active > 1 {

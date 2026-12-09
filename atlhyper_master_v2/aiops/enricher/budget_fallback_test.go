@@ -134,6 +134,7 @@ func TestAutoInvestigation_BudgetSkipWhenNoUsableFallback(t *testing.T) {
 	}{{"inc-nofb", nil}, {"inc-gone", &ids.bgFallback}} {
 		createBudgetIncident(t, db, c.id)
 		putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium", FallbackProviderID: c.fallback})
+		putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 		e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
 		budgetTrigger(e, db).process(triggerEvent{IncidentID: c.id, Severity: "high", Trigger: TriggerIncidentCreated})
 		if n := routeCallsTotal(); n != 0 {

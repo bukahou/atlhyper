@@ -46,7 +46,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   },
   impact: {
     replicas: "可用副本 {available} / {desired}",
-    restarts: "容器重启共 {count} 次",
+    restarts: "成员 Pod 累计重启 {count} 次",
     peakRisk: "整起事件的峰值风险 {risk}（满分 100）",
     conditionSeverity: "条件的严重度：{severity}（这类事件按条件定级，不打风险分）",
     detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
@@ -119,6 +119,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   leadBadge: "源头",
   leadBadgeHint: "故障链的源头：成员里最早出问题的一个（后来新起的成员不会取代它）。只按时间先后定，并不是分析出来的原因",
   memberGone: "已不存在",
+  memberCreatedAfterStart: "事件开始后新建（{time}），之前的重启看不到",
   memberStatus: { Terminating: "正在被删除" },
   noMembers: "暂无成员",
 
@@ -164,7 +165,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_replicas_unknown: "这一起与同一组副本先后出了同样问题的几起归成一组，只自动调查代表那一起",
     grouped_node: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，只自动调查节点那一起",
     grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
-    budget: "额度用完了，没有自动调查（「{role}」{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
+    budget: "额度用完了，「{role}」没有自动做（{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
   },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },
   budgetSkipLimits: { calls: "调用次数", input_tokens: "输入 token", output_tokens: "输出 token" },

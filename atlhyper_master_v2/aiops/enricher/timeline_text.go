@@ -64,7 +64,7 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
 			b := it.Skip.Budget
-			return fmt.Sprintf("额度用完了，没有自动调查（%s%s的%s上限）", budgetWords[b.Role], budgetWords[b.Period], budgetWords[b.Limit])
+			return fmt.Sprintf("额度用完了，没有自动做%s（%s的%s上限）", budgetWords[b.Role], budgetWords[b.Period], budgetWords[b.Limit])
 		}
 		if it.Skip != nil && it.Skip.Scope == aiops.InvestigationScopeSubject {
 			return fmt.Sprintf("新开的这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 %d 次（跨事件算）", it.Skip.Runs)

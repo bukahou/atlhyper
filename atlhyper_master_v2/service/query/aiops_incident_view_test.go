@@ -183,3 +183,40 @@ func TestEnrichIncidentDetail_JobMembers(t *testing.T) {
 		t.Errorf("还在的 Job：%v", got)
 	}
 }
+
+// 成员 Pod 在事件开始之后才建（被删掉重建过）：标出来并给创建时刻——它的重启次数只从重建算起，之前的看不到；
+// 事件开始之前就在的、创建时刻不知道的不标
+func TestEnrichIncidentDetail_MemberCreatedAfterStart(t *testing.T) {
+	started := time.Date(2026, 12, 9, 21, 24, 0, 0, time.UTC)
+	rebuilt, old, unknown := crashPod("db-0", 0), crashPod("db-1", 7), crashPod("db-2", 1)
+	rebuilt.Summary.CreatedAt = started.Add(3 * time.Minute)
+	old.Summary.CreatedAt = started.Add(-48 * time.Hour)
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{rebuilt, old, unknown}}
+	detail := detailWithMembers("shop/statefulset/db",
+		aiops.IncidentMember{EntityKey: "shop/pod/db-0", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-1", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-2", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-gone", EntityType: "pod"},
+	)
+	detail.StartedAt = started
+	enrichIncidentDetail(detail, snap)
+
+	if m := detail.Members[0]; !m.CreatedAfterStart || m.CreatedAt == nil || !m.CreatedAt.Equal(started.Add(3*time.Minute)) {
+		t.Errorf("事件开始后新建的应标出、带创建时刻：%+v", m)
+	}
+	if m := detail.Members[1]; m.CreatedAfterStart || m.CreatedAt == nil || !m.CreatedAt.Equal(started.Add(-48*time.Hour)) {
+		t.Errorf("事件开始前就在的不标、照给创建时刻：%+v", m)
+	}
+	for _, m := range detail.Members[2:] {
+		if m.CreatedAfterStart || m.CreatedAt != nil {
+			t.Errorf("创建时刻不知道 / 已不在的不标：%+v", m)
+		}
+	}
+	raw, err := json.Marshal(detail.Members[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"createdAfterStart":true`) || !strings.Contains(string(raw), `"createdAt":"2026-12-09T21:27:00Z"`) {
+		t.Errorf("JSON 字段：%s", raw)
+	}
+}

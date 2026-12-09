@@ -63,6 +63,7 @@ func TestAutoInvestigation_BudgetSkipRecorded(t *testing.T) {
 	db := openResumeDB(t)
 	createBudgetIncident(t, db, "inc-b")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 5, DailyCallsUsed: 5, AutoTriggerMinSeverity: "medium"})
+	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析（摘要没做成时深度分析照样判断，见 background_analysis_test.go）
 
 	svc, _ := routedAI(t, db) // 没配备用提供商
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, svc)
@@ -121,6 +122,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 	// 严重度不够（额度也用完了）：严重度先挡掉，不记
 	createBudgetIncident(t, db, "inc-low")
 	putBudget(t, db, &database.AIRoleBudget{Role: "background", DailyCallLimit: 1, DailyCallsUsed: 1, AutoTriggerMinSeverity: "critical"})
+	putBudget(t, db, analysisAuto("high", "manual")) // 只看后台分析
 	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
 	budgetTrigger(e, db).process(triggerEvent{IncidentID: "inc-low", Severity: "high", Trigger: TriggerIncidentCreated})
 	if n := len(budgetSkipsOf(t, db, "inc-low")); n != 0 {
@@ -151,7 +153,7 @@ func TestAutoInvestigation_BudgetSkipNotRecordedOtherwise(t *testing.T) {
 func TestTimelineText_BudgetSkip(t *testing.T) {
 	text := timelineText(&database.AIOpsIncidentTimeline{EventType: aiops.TimelineInvestigationSkipped,
 		Detail: `{"reason":"budget","lastAt":"0001-01-01T00:00:00Z","runs":0,"afterSeconds":0,"perDay":0,"budget":{"role":"analysis","period":"daily","limit":"calls","resetsAt":"2026-12-09T00:00:00Z"}}`})
-	for _, want := range []string{"额度", "深度分析", "每天", "次数"} {
+	for _, want := range []string{"额度", "没有自动做深度分析", "每天", "次数"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("缺「%s」：%s", want, text)
 		}
@@ -160,5 +162,31 @@ func TestTimelineText_BudgetSkip(t *testing.T) {
 		if strings.Contains(text, code) {
 			t.Errorf("不给代码「%s」：%s", code, text)
 		}
+	}
+}
+
+// 调查卡「还没查过」的原因只认深度分析的额度：后台分析（摘要）的额度用完不挡深度分析，不是没调查的原因
+func TestLatestBudgetSkip_OnlyAnalysisRole(t *testing.T) {
+	db := openResumeDB(t)
+	ctx := context.Background()
+	createBudgetIncident(t, db, "inc-l")
+	e := NewEnricher(db.AIOpsIncident, db.AIReport, newMockAIService(`{}`))
+	bg := &budget.Exhaustion{Role: "background", Period: budget.PeriodDaily, Limit: budget.LimitOutputTokens, ResetsAt: time.Now().Add(time.Hour)}
+	e.skipBudget("inc-l", bg)
+	got, err := e.LatestBudgetSkip(ctx, "inc-l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != nil {
+		t.Fatalf("只有摘要的额度用完：不算没调查的原因：%+v", got)
+	}
+	an := &budget.Exhaustion{Role: "analysis", Period: budget.PeriodMonthly, Limit: budget.LimitCalls, ResetsAt: time.Now().Add(time.Hour)}
+	e.skipBudget("inc-l", an)
+	got, err = e.LatestBudgetSkip(ctx, "inc-l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.Budget == nil || got.Budget.Role != "analysis" {
+		t.Fatalf("深度分析的额度用完：是没调查的原因：%+v", got)
 	}
 }

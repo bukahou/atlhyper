@@ -138,7 +138,7 @@ type incidentAnalyzer interface {
 	AnalysisStatus(incidentID string) (enricher.AnalysisJob, bool)
 	// LatestAnalysisFailure 最近一次没查完的深度分析（事件时间线里记下的；没有为 nil）
 	LatestAnalysisFailure(ctx context.Context, incidentID string) (*aiops.InvestigationFailedDetail, error)
-	// LatestBudgetSkip 最近一次因额度用完没有自动调查（事件时间线里记下的；没有为 nil）
+	// LatestBudgetSkip 最近一次因深度分析的额度用完没有自动调查（事件时间线里记下的；没有为 nil）
 	LatestBudgetSkip(ctx context.Context, incidentID string) (*aiops.InvestigationSkip, error)
 }
 

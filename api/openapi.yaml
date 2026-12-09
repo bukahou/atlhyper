@@ -9810,6 +9810,7 @@ components:
         restartsTotal:
           type: integer
           nullable: true
+          description: 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；没有成员 Pod 在快照里时为 null
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false
@@ -9841,7 +9842,7 @@ components:
     AIOpsIncidentMember:
       type: object
       additionalProperties: false
-      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone]
+      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone, createdAt, createdAfterStart]
       properties:
         entityKey:
           type: string
@@ -9872,6 +9873,14 @@ components:
           nullable: true
         ready:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Pod 的创建时刻；不是 Pod、已不在快照里、或创建时刻不知道时为 null
+        createdAfterStart:
+          type: boolean
+          description: Pod 在事件开始之后才建（被删掉重建过）：restarts 只从重建算起，之前的重启看不到
         host:
           type: string
           description: 入口：经过它的对外域名（字母序第一个）；按 K8s Ingress 名记的入口或对不上域名时没有
@@ -10040,7 +10049,7 @@ components:
         trigger:
           type: string
           enum: [manual, auto_escalation, auto_regroup, incident_created, state_escalated]
-          description: auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+          description: incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
         auto:
           type: boolean
           description: 自动发起的（不是人点的）
@@ -11854,7 +11863,7 @@ components:
           enum: ['', steps, rejections]
           description: 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步）；rejections = 上面的 rejections；空串 = 看不到（不是因为报告被退回，或旧记录没存）。页面据此决定原因那句话指不指向下面
         budgetSkip:
-          description: status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null
+          description: status = none 时：自动调查在调用前因深度分析的额度用完没有调用（事件时间线里 investigation_skipped、reason = budget、role = analysis 的最近那一条；后台分析的额度用完不挡深度分析，不算）；其余为 null
           nullable: true
           allOf:
           - $ref: '#/components/schemas/AIBudgetExhaustion'
@@ -18725,6 +18734,7 @@ components:
       - brief.incident_signal
       - brief.ingress_status
       - brief.incident_investigation
+      - brief.incident_investigation_earlier
       - brief.incidents_unknown
       - brief.quiet_week
       - brief.recent_incidents

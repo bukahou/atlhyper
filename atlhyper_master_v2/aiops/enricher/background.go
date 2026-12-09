@@ -132,34 +132,45 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		return
 	}
 
-	// 2. 预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控）。
-	// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）
+	// 2. 后台分析（摘要）。做成了（或冷却挡下 = 同一起的摘要刚由别的一次做完）：深度分析照原来的规则带出；
+	// 没做成（后台额度用完、严重度没到后台门槛、后台设为 off、读不出后台预算、调模型出错）：深度分析照样按它自己的规则判断，
+	// 这时它就是这次自动调查本身，记成这次开立 / 升级的触发（复发限次与按对象的每天上限按它计数，见 autoRunsOf）
+	if bt.summarize(evt) {
+		bt.maybeTriggerAnalysis(evt)
+		return
+	}
+	bt.maybeTriggerAnalysisAs(evt, evt.Trigger)
+}
+
+// summarize 后台分析：预算配置里的最低严重度 + 能不能调（跨日 / 跨月清零在 budget.Ledger 里；防止自动触发导致成本失控），再调模型。
+// 能不能调与人点的调查同一处判断（额度用完而备用提供商可用时照常查）；严重度够、额度用完又没有可用备用的在时间线记一条（budget_skip.go）。
+// 返回这起事件现在有没有摘要：做成了，或冷却挡下（同一起的摘要刚由别的一次做完，如人刚点过）
+func (bt *backgroundTrigger) summarize(evt triggerEvent) bool {
 	if bt.budgets != nil {
 		current, err := bt.budgets.Current(context.Background(), "background")
 		if err != nil {
-			log.Warn("读取后台分析预算失败，本次跳过", "incident", evt.IncidentID, "err", err)
-			return
+			log.Warn("读取后台分析预算失败，本次不做后台分析", "incident", evt.IncidentID, "err", err)
+			return false
 		}
 		if current != nil {
 			minSeverity := current.AutoTriggerMinSeverity
 			if minSeverity == "off" {
 				log.Info("后台分析已禁用（配置=off）", "incident", evt.IncidentID)
-				return
+				return false
 			}
 			if minSeverity != "" && !meetsMinSeverity(evt.Severity, minSeverity) {
 				log.Info("严重度不足，跳过后台分析",
 					"incident", evt.IncidentID,
 					"severity", evt.Severity,
 					"min", minSeverity)
-				return
+				return false
 			}
 		}
 		if !bt.enricher.autoCallable(evt.IncidentID, ai.RoleBackground) {
-			return
+			return false
 		}
 	}
 
-	// 4. 触发 background 分析
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
@@ -170,18 +181,12 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 	if err != nil {
 		bt.enricher.recordFailure(evt.IncidentID, failureOf(aiops.InvestigationRoleBackground, evt.Trigger, "", "", startedAt, err), err)
 		bt.logFailure(evt.IncidentID, err)
-		// 冷却挡下 = 同一起的摘要刚由别的一次做完（如人刚点过）：当作摘要已有，照常判断要不要带出深度分析
-		if errors.Is(err, ai.ErrCooldown) {
-			bt.maybeTriggerAnalysis(evt)
-		}
-		return
+		return errors.Is(err, ai.ErrCooldown)
 	}
 	bt.unconfigured.succeeded()
 
 	log.Info("后台分析完成", "incident", evt.IncidentID, "summary_len", len(result.Summary))
-
-	// 5. 检查是否需要触发 analysis 深度分析
-	bt.maybeTriggerAnalysis(evt)
+	return true
 }
 
 // maybeTriggerAnalysis 检查是否需要触发 analysis 深度分析

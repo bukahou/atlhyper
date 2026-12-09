@@ -8,6 +8,7 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/cluster"
 )
 
 var briefNow = time.Date(2026, 11, 30, 5, 32, 0, 0, time.UTC)
@@ -27,7 +28,7 @@ func TestBrief_Incident(t *testing.T) {
 	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-12 * time.Minute), RootCause: "data/pod/inventory-db-0"},
 		Headline: &aiops.IncidentHeadline{Signal: "container_crash", AffectedMembers: 1, TotalMembers: 3},
 		Impact:   aiops.IncidentImpact{RestartsTotal: &restarts}}
-	b := briefOf(ov, detail, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, nil, briefNow)
+	b := briefOf(ov, detail, &memberRestarts{pods: 1, restarts: restarts}, nil, &model.OverviewSignals{Basis: []string{"metrics"}}, nil, briefNow)
 	if b.State != model.BriefStateIncident || b.Pill != model.BriefPillIncident || b.Tone != model.ToneCrit || b.IncidentID == nil || *b.IncidentID != "inc-1" || b.Since == nil || *b.Since != "2026-11-30T05:20:00Z" {
 		t.Fatalf("状态：%+v", b)
 	}
@@ -47,11 +48,11 @@ func TestBrief_Incident(t *testing.T) {
 
 	// 源头就是主体自己：用主证据说
 	detail.RootCause = "shop/deployment/checkout"
-	if b := briefOf(ov, detail, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
+	if b := briefOf(ov, detail, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentSignal || b.Title.Params["signal"] != "container_crash" {
 		t.Errorf("源头是主体自己：%+v", b.Title)
 	}
 	// 详情取不到：只说主体
-	if b := briefOf(ov, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
+	if b := briefOf(ov, nil, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.Title.Code != CodeBriefIncidentPlain || b.Since != nil || b.Tone != model.ToneCrit {
 		t.Errorf("没有详情：%+v", b)
 	}
 }
@@ -61,7 +62,7 @@ func TestBrief_Calm(t *testing.T) {
 	ov := &model.IncidentsOverview{Last7d: 2, LastResolvedAt: &resolved}
 	sig := &model.OverviewSignals{Tightest: &model.NodeUsage{Name: "node-06", MemPct: 71}}
 	sloSum := &model.SLOSummary{Total: 6, Judged: 5, Passing: 5, NoData: 1, WindowDays: 7}
-	b := briefOf(ov, nil, &aiops.ClusterRisk{TotalEntities: 121}, sig, sloSum, briefNow)
+	b := briefOf(ov, nil, nil, &aiops.ClusterRisk{TotalEntities: 121}, sig, sloSum, briefNow)
 	if b.State != model.BriefStateCalm || b.Tone != model.ToneOK || b.IncidentID != nil || b.Since == nil || *b.Since != resolved {
 		t.Fatalf("状态：%+v", b)
 	}
@@ -81,13 +82,13 @@ func TestBrief_Calm(t *testing.T) {
 
 	// 有入口没达标：标题、色调、徽章都不说「一切正常」
 	sloSum.Passing = 4
-	if b := briefOf(&model.IncidentsOverview{}, nil, nil, sig, sloSum, briefNow); b.Tone != model.ToneWarn || b.Pill != model.BriefPillWatch ||
+	if b := briefOf(&model.IncidentsOverview{}, nil, nil, nil, sig, sloSum, briefNow); b.Tone != model.ToneWarn || b.Pill != model.BriefPillWatch ||
 		b.Title.Code != CodeBriefCalmIngress || b.Title.Params["count"] != 1 || b.Title.Params["total"] != 5 ||
 		b.Body[1].Code != CodeBriefQuietWeek || b.Since != nil {
 		t.Errorf("有入口没达标 / 7 天没事件 / 没有风险数据：%+v", b)
 	}
 	// AIOps 没开（汇总为 nil）也照样给
-	if b := briefOf(nil, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.State != model.BriefStateCalm || len(b.Body) != 0 {
+	if b := briefOf(nil, nil, nil, nil, &model.OverviewSignals{}, nil, briefNow); b.State != model.BriefStateCalm || len(b.Body) != 0 {
 		t.Errorf("AIOps 没开：%+v", b)
 	}
 }
@@ -132,7 +133,7 @@ func TestBriefKPIs(t *testing.T) {
 }
 
 func TestBrief_SharedAxis(t *testing.T) {
-	b := briefOf(nil, nil, nil, &model.OverviewSignals{}, nil, briefNow)
+	b := briefOf(nil, nil, nil, nil, &model.OverviewSignals{}, nil, briefNow)
 	if len(b.Minutes) != 60 || b.Minutes[59] != "2026-11-30T05:32:00Z" || b.Minutes[0] != "2026-11-30T04:33:00Z" {
 		t.Errorf("没有入口数据时轴到现在为止：%v … %v", b.Minutes[0], b.Minutes[59])
 	}
@@ -152,7 +153,7 @@ func TestBrief_SharedAxis(t *testing.T) {
 
 // 没有事件但有异常实体（还没到开事件）：标题不能说「一切正常」，语气是提醒
 func TestBrief_CalmWithAnomalies(t *testing.T) {
-	b := briefOf(&model.IncidentsOverview{}, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, nil, briefNow)
+	b := briefOf(&model.IncidentsOverview{}, nil, nil, &aiops.ClusterRisk{TotalEntities: 121, AnomalyCount: 3}, &model.OverviewSignals{}, nil, briefNow)
 	if b.Title.Code != CodeBriefCalmAnomalies || b.Title.Params["count"] != 3 || b.Tone != model.ToneWarn {
 		t.Errorf("有异常还没成事件：%+v %s", b.Title, b.Tone)
 	}
@@ -167,6 +168,12 @@ type briefSourceStub struct {
 	riskErr, detailErr, sigErr, ovErr, invErr error
 	inv                                       *model.IncidentInvestigation
 	invAsked                                  *int
+	detail                                    *aiops.IncidentDetail
+	pods                                      []cluster.Pod
+}
+
+func (s briefSourceStub) GetPods(context.Context, string, model.PodQueryOpts) ([]cluster.Pod, error) {
+	return s.pods, nil
 }
 
 func (s briefSourceStub) GetOverviewSignals(context.Context, string) (*model.OverviewSignals, error) {
@@ -191,7 +198,7 @@ func (s briefSourceStub) GetAIOpsClusterRisk(context.Context, string) (*aiops.Cl
 	return nil, s.riskErr
 }
 func (s briefSourceStub) GetAIOpsIncidentDetail(context.Context, string) (*aiops.IncidentDetail, error) {
-	return nil, s.detailErr
+	return s.detail, s.detailErr
 }
 func (s briefSourceStub) GetSLOSummary(context.Context, string) (*model.SLOSummary, error) {
 	return &model.SLOSummary{}, nil
@@ -249,6 +256,65 @@ func TestBrief_InvestigationSentence(t *testing.T) {
 	for _, p := range b.Body {
 		if p.Code == CodeBriefIncidentInvestigation {
 			t.Errorf("还没查完不给那句")
+		}
+	}
+}
+
+// 结论早于这一轮的起点（复发后还没重新调查）：写明是上一轮（几点）的结论、这一轮还没有结论；这一轮之内的照旧
+func TestBrief_InvestigationFromEarlierRound(t *testing.T) {
+	roundAt := briefNow.Add(-8 * time.Minute)
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-4 * time.Hour)}}
+	detail.RoundStartedAt = roundAt
+	earlier := briefNow.Add(-3 * time.Hour).Format(time.RFC3339)
+	src := briefSourceStub{detail: detail, inv: &model.IncidentInvestigation{Status: model.InvestigationDone, Structured: true, StartedAt: earlier,
+		Findings: model.InvestigationFindings{RootCause: model.InvestigationRoot{Statement: "节点重启"}}}}
+	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
+	last := b.Body[len(b.Body)-1]
+	if last.Code != CodeBriefIncidentInvestigationEarlier || last.Params["statement"] != "节点重启" || last.Params["at"] != earlier {
+		t.Errorf("上一轮的结论要写明：%+v", b.Body)
+	}
+
+	// 阳性对照：结论在这一轮开始之后 → 照旧那句
+	src.inv.StartedAt = briefNow.Add(-2 * time.Minute).Format(time.RFC3339)
+	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, true)
+	if last := b.Body[len(b.Body)-1]; last.Code != CodeBriefIncidentInvestigation {
+		t.Errorf("这一轮的结论照旧：%+v", b.Body)
+	}
+}
+
+// 重启那句按近 24 小时（与资源抽屉、节点结论同一个窗口）：只数上一次重启在窗口内（或时刻不知道）的成员 Pod，次数写明是累计
+func TestBrief_RestartsWithinRecentWindow(t *testing.T) {
+	member := func(name string) aiops.IncidentMember {
+		return aiops.IncidentMember{EntityKey: aiops.EntityKey("data", "pod", name), EntityType: "pod", Namespace: "data", Name: name, Present: true}
+	}
+	restarted := func(name string, restarts int32, ago time.Duration) cluster.Pod {
+		p := cluster.Pod{Summary: cluster.PodSummary{Namespace: "data", Name: name}, Status: cluster.PodStatus{Restarts: restarts}}
+		if restarts > 0 {
+			p.Containers = []cluster.PodContainerDetail{{Name: "c", RestartCount: restarts, LastTerminationTime: briefNow.Add(-ago).Format(time.RFC3339)}}
+		}
+		return p
+	}
+	detail := &aiops.IncidentDetail{Incident: aiops.Incident{StartedAt: briefNow.Add(-time.Hour)},
+		Members: []aiops.IncidentMember{member("db-0"), member("db-1"), member("db-2")}}
+	src := briefSourceStub{detail: detail, pods: []cluster.Pod{
+		restarted("db-0", 40, 2*time.Hour), restarted("db-1", 5, 72*time.Hour), restarted("db-2", 0, 0), restarted("other", 9, time.Hour)}}
+	b, _ := NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
+	var got *model.Phrase
+	for i := range b.Body {
+		if b.Body[i].Code == CodeBriefIncidentRestarts {
+			got = &b.Body[i]
+		}
+	}
+	if got == nil || got.Params["pods"] != 1 || got.Params["count"] != 40 || got.Params["span"] != int(RecentTerminationWindow/time.Second) {
+		t.Fatalf("只数 24 小时内重启过的成员、写累计：%+v", b.Body)
+	}
+
+	// 阳性对照：成员都很久没重启 → 不说重启
+	src.pods = []cluster.Pod{restarted("db-0", 40, 48*time.Hour), restarted("db-1", 5, 72*time.Hour)}
+	b, _ = NewBriefer(src).Brief(context.Background(), "c1", briefNow, false)
+	for _, p := range b.Body {
+		if p.Code == CodeBriefIncidentRestarts {
+			t.Errorf("都很久没重启，不说重启：%+v", p)
 		}
 	}
 }

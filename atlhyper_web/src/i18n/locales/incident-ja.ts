@@ -46,7 +46,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   },
   impact: {
     replicas: "利用可能レプリカ {available} / {desired}",
-    restarts: "コンテナ再起動 計 {count} 回",
+    restarts: "メンバー Pod の再起動 累計 {count} 回",
     peakRisk: "インシデント全体のピークリスク {risk}（満点 100）",
     conditionSeverity: "条件の重大度：{severity}（この種のインシデントは条件で重大度を決め、リスクスコアは付けません）",
     detectorSeverity: "組み込み検出の重大度：{severity}（この種のインシデントは検出で重大度を決め、リスクスコアは付けません）",
@@ -119,6 +119,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   leadBadge: "発生源",
   leadBadgeHint: "障害チェーンの発生源：メンバーの中で最も早く問題が出たもの（後から起動したメンバーには置き換わりません）。時間の前後だけで決めており、分析で特定した原因ではありません",
   memberGone: "既に存在しない",
+  memberCreatedAfterStart: "インシデント開始後に作り直されています（{time}）。それ以前の再起動は見えません",
   memberStatus: { Terminating: "削除中" },
   noMembers: "メンバーなし",
 
@@ -164,7 +165,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped_node: "このインシデントの対象は NotReady・再起動したノード上にあり、ほかの {others} 件と 1 グループにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_node_unknown: "このインシデントの対象は NotReady・再起動したノード上にあり、ノードのインシデントにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
-    budget: "利用枠を使い切ったため自動調査していません（「{role}」の {period}の{limit}の上限。{time} に回復します。回復後に自動で調査し直すことはありません）",
+    budget: "利用枠を使い切ったため「{role}」を自動で実行していません（{period}の{limit}の上限。{time} に回復します。回復後に自動でやり直すことはありません）",
   },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
   budgetSkipLimits: { calls: "呼び出し回数", input_tokens: "入力トークン", output_tokens: "出力トークン" },

@@ -13,6 +13,7 @@ import {
   signalReasonText,
   verdictMetaParts,
   impactLine,
+  memberRebuiltNote,
   memberStatusText,
   peakText,
 } from "./view-format";
@@ -145,7 +146,7 @@ describe("impactItems", () => {
   it("副本、重启、峰值风险都有", () => {
     expect(
       impactItems({ desiredReplicas: 3, availableReplicas: 0, restartsTotal: 18 }, engine(89.6), zhIncidentDetail),
-    ).toEqual(["可用副本 0 / 3", "容器重启共 18 次", "整起事件的峰值风险 90（满分 100）"]);
+    ).toEqual(["可用副本 0 / 3", "成员 Pod 累计重启 18 次", "整起事件的峰值风险 90（满分 100）"]);
   });
 
   it("为 null 的项不显示；副本数缺一项也不显示", () => {
@@ -155,7 +156,7 @@ describe("impactItems", () => {
   });
 
   it("重启为 0 仍显示（0 不是 null）", () => {
-    expect(impactItems({ ...NO_IMPACT, restartsTotal: 0 }, engine(10), zhIncidentDetail)).toContain("容器重启共 0 次");
+    expect(impactItems({ ...NO_IMPACT, restartsTotal: 0 }, engine(10), zhIncidentDetail)).toContain("成员 Pod 累计重启 0 次");
   });
 });
 
@@ -229,7 +230,21 @@ describe("headlineSentence：不可用比例的补充句", () => {
 
 describe("impactLine", () => {
   it("现在的状态标明「现在」，与峰值风险分开", () => {
-    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, engine(70), zhIncidentDetail)).toBe("整起事件的峰值风险 70（满分 100） · 现在：可用副本 1 / 1，容器重启共 3 次");
+    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, engine(70), zhIncidentDetail)).toBe("整起事件的峰值风险 70（满分 100） · 现在：可用副本 1 / 1，成员 Pod 累计重启 3 次");
     expect(impactLine({ desiredReplicas: null, availableReplicas: null, restartsTotal: null }, engine(40), zhIncidentDetail)).toBe("整起事件的峰值风险 40（满分 100）");
+  });
+});
+
+describe("memberRebuiltNote", () => {
+  const at = "2026-12-09T21:27:00Z";
+  it("事件开始后新建的成员 Pod：写明之前的重启看不到、带创建时刻（中日文）", () => {
+    expect(memberRebuiltNote({ createdAfterStart: true, createdAt: at }, zhIncidentDetail, () => "21:27")).toBe("事件开始后新建（21:27），之前的重启看不到");
+    expect(memberRebuiltNote({ createdAfterStart: true, createdAt: at }, jaIncidentDetail, () => "21:27")).toBe(
+      "インシデント開始後に作り直されています（21:27）。それ以前の再起動は見えません",
+    );
+  });
+  it("事件开始前就在的、创建时刻不知道的不写", () => {
+    expect(memberRebuiltNote({ createdAfterStart: false, createdAt: at }, zhIncidentDetail, () => "x")).toBeNull();
+    expect(memberRebuiltNote({ createdAfterStart: true, createdAt: null }, zhIncidentDetail, () => "x")).toBeNull();
   });
 });

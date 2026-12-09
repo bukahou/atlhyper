@@ -18,18 +18,19 @@ import (
 // autoRunWindow 「24 小时内最多自动调查几次」的窗口
 const autoRunWindow = 24 * time.Hour
 
-// autoRun 一次自动调查（库里一份自动触发的后台分析报告）：什么时候、当时事件的严重度与成员数（旧报告为空串 / 0）
+// autoRun 一次自动调查（库里一份开立 / 升级触发的报告）：什么时候、当时事件的严重度与成员数（旧报告为空串 / 0）
 type autoRun struct {
 	at       time.Time
 	severity string
 	members  int
 }
 
-// autoRunsOf 报告里的自动调查（新 → 旧）：只认自动触发的后台分析，它带出的深度分析算同一次
+// autoRunsOf 报告里的自动调查（新 → 旧）：认开立 / 升级触发的报告——后台分析，或后台分析没做成时直接做的深度分析
+// （两种角色都按这两个触发记）；后台分析做完后带出的深度分析（auto_escalation）与它算同一次，不另算
 func autoRunsOf(reports []*database.AIReport) []autoRun {
 	var out []autoRun
 	for _, r := range reports {
-		if r.Role != "background" || (r.Trigger != TriggerIncidentCreated && r.Trigger != TriggerStateEscalated) {
+		if r.Trigger != TriggerIncidentCreated && r.Trigger != TriggerStateEscalated {
 			continue
 		}
 		out = append(out, autoRun{at: r.CreatedAt, severity: r.IncidentSeverity, members: r.IncidentMembers})
