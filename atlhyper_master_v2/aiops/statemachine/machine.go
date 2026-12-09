@@ -29,8 +29,6 @@ const (
 	riskRaised    = 0.2  // 高于它：健康 → 警告、恢复观察 → 警告（复发）
 	riskEscalated = 0.5  // 高于它：警告 → 事件中
 	riskCleared   = 0.15 // 低于它：警告 / 事件中 → 恢复观察
-	// clusterRiskEscalated 集群整体风险高于它时，警告中的主体不论自身风险都升级
-	clusterRiskEscalated = 80.0
 
 	raisedHold          = 2 * time.Minute  // 建事件，以及没升级过的事件复发
 	escalatedHold       = 5 * time.Minute  // 升级

@@ -17,7 +17,6 @@ func (sm *StateMachine) Evaluate(
 	ctx context.Context,
 	clusterID string,
 	subjectRisks map[string]*aiops.SubjectRisk,
-	clusterRisk *aiops.ClusterRisk,
 ) {
 	sm.mu.Lock()
 	defer sm.mu.Unlock()
@@ -33,7 +32,7 @@ func (sm *StateMachine) Evaluate(
 		entry.LastEvaluatedAt = now.Unix()
 		entry.GoneSince = 0
 
-		sm.evaluateSubject(ctx, entry, risk, clusterRisk, now)
+		sm.evaluateSubject(ctx, entry, risk, now)
 	}
 
 	sm.handleGoneSubjects(ctx, clusterID, subjectRisks, now)
@@ -86,8 +85,8 @@ type exitCondition struct {
 }
 
 // matchExitCondition 当前状态下第一个满足的出口条件；都不满足返回 nil。
-// 警告有两个出口，先看恢复再看升级：风险已回落时，集群风险再高也不升级这个主体。
-func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, clusterRisk *aiops.ClusterRisk) *exitCondition {
+// 警告有两个出口，先看恢复再看升级。
+func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64) *exitCondition {
 	switch entry.CurrentState {
 	case aiops.StateHealthy:
 		if rFinal > riskRaised {
@@ -97,7 +96,7 @@ func matchExitCondition(entry *aiops.StateMachineEntry, rFinal float64, clusterR
 		if rFinal < riskCleared {
 			return &exitCondition{aiops.StateRecovery, warningClearedHold}
 		}
-		if rFinal > riskEscalated || (clusterRisk != nil && clusterRisk.Risk > clusterRiskEscalated) {
+		if rFinal > riskEscalated {
 			return &exitCondition{aiops.StateIncident, escalatedHold}
 		}
 	case aiops.StateIncident:
@@ -120,7 +119,6 @@ func (sm *StateMachine) evaluateSubject(
 	ctx context.Context,
 	entry *aiops.StateMachineEntry,
 	risk *aiops.SubjectRisk,
-	clusterRisk *aiops.ClusterRisk,
 	now time.Time,
 ) {
 	if entry.IncidentID != "" && risk.RFinal > entry.PeakRisk {
@@ -130,7 +128,7 @@ func (sm *StateMachine) evaluateSubject(
 		followRoot(entry, risk, now)
 	}
 
-	cond := matchExitCondition(entry, risk.RFinal, clusterRisk)
+	cond := matchExitCondition(entry, risk.RFinal)
 	if cond == nil {
 		entry.ConditionMetSince, entry.ConditionTarget = 0, ""
 	} else {

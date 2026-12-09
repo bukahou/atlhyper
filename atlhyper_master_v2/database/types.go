@@ -355,22 +355,26 @@ type AIRoleBudget struct {
 	DailyOutputTokenLimit int
 	DailyCallLimit        int
 
-	// 日消耗
+	// 日消耗（输入不含读缓存）
 	DailyInputTokensUsed  int
 	DailyOutputTokensUsed int
 	DailyCallsUsed        int
-	DailyResetAt          *time.Time
+	// DailyCacheReadTokensUsed 读缓存的 token：单独记，不设上限
+	DailyCacheReadTokensUsed int
+	DailyResetAt             *time.Time
 
 	// 月限额（0 = 无限制）
 	MonthlyInputTokenLimit  int
 	MonthlyOutputTokenLimit int
 	MonthlyCallLimit        int
 
-	// 月消耗
+	// 月消耗（输入不含读缓存）
 	MonthlyInputTokensUsed  int
 	MonthlyOutputTokensUsed int
 	MonthlyCallsUsed        int
-	MonthlyResetAt          *time.Time
+	// MonthlyCacheReadTokensUsed 读缓存的 token：单独记，不设上限
+	MonthlyCacheReadTokensUsed int
+	MonthlyResetAt             *time.Time
 
 	// 配置
 	FallbackProviderID *int64 // 降级 Provider（可选）
@@ -383,6 +387,13 @@ type AIRoleBudget struct {
 	ScheduleEndTime   string
 
 	UpdatedAt time.Time
+}
+
+// AIBudgetUsage 角色预算的一次记账（次数 +1）
+type AIBudgetUsage struct {
+	InputTokens     int // 计入输入上限：新的输入与写缓存，不含读缓存
+	OutputTokens    int
+	CacheReadTokens int // 读缓存：单独记，不计入任何上限
 }
 
 // AIReport AI 分析报告（background/analysis 的持久化产出）

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/model_v3/apm"
@@ -103,6 +104,20 @@ func TestPodDisplayStatus(t *testing.T) {
 	pod.Containers = []cluster.PodContainerDetail{{State: "running"}}
 	if got := pod.DisplayStatus(); got != "Running" {
 		t.Errorf("没有原因时用阶段，得到 %s", got)
+	}
+}
+
+// 正在被删除的成员 Pod：状态写 Terminating（与 kubectl 一致），配色按过渡中
+func TestEnrichIncidentDetail_TerminatingMember(t *testing.T) {
+	deadline := time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC)
+	pod := crashPod("api-a", 2)
+	pod.Containers = []cluster.PodContainerDetail{{Name: "app", State: "running", Ready: true}}
+	pod.Summary.DeletionTimestamp = &deadline
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod}}
+	detail := detailWithMembers("shop/deployment/api", aiops.IncidentMember{EntityKey: "shop/pod/api-a", EntityType: "pod"})
+	enrichIncidentDetail(detail, snap)
+	if m := detail.Members[0]; m.Status != cluster.PodStatusTerminating || m.StatusTone != aiops.MemberTonePending {
+		t.Errorf("正在被删除的成员：%+v", m)
 	}
 }
 

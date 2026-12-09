@@ -1274,3 +1274,36 @@ func TestMigrate_DeletedProviderKeysCleared_ExistingV58Database(t *testing.T) {
 		t.Errorf("空库版本 %d，want %d（≥ 59）", got, want)
 	}
 }
+
+// 第 60 版：角色预算加读缓存的日 / 月用量（已有行为 0，输入用量不动）。上一版本的已有库升级，空库照常
+func TestMigrate_BudgetCacheRead_ExistingV59Database(t *testing.T) {
+	ctx := context.Background()
+	db := openTestDB(t)
+	p, err := goose.NewProvider(goose.DialectSQLite3, db, schema.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.UpTo(ctx, 59); err != nil {
+		t.Fatalf("迁到第 59 版: %v", err)
+	}
+	if _, err := db.Exec(`INSERT INTO ai_role_budget (role, monthly_input_tokens_used, updated_at) VALUES ('chat', 123456, '2026-12-01T00:00:00Z')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if got := scalar(t, db, `SELECT monthly_cache_read_tokens_used || '/' || daily_cache_read_tokens_used || '/' || monthly_input_tokens_used FROM ai_role_budget WHERE role = 'chat'`); got != "0/0/123456" {
+		t.Errorf("已有行：读缓存为 0、输入用量不动：%q", got)
+	}
+
+	empty := openTestDB(t)
+	if err := migrate(empty); err != nil {
+		t.Fatalf("空库: %v", err)
+	}
+	if got, want := schemaVersion(t, empty), latestVersion(t); got != want || got < 60 {
+		t.Errorf("空库版本 %d，want %d（≥ 60）", got, want)
+	}
+	if got := scalar(t, empty, `SELECT COUNT(*) FROM ai_role_budget WHERE daily_cache_read_tokens_used = 0 AND monthly_cache_read_tokens_used = 0`); got != "3" {
+		t.Errorf("种子行的读缓存为 0：%q", got)
+	}
+}

@@ -152,7 +152,7 @@ func (s *aiServiceImpl) Analyze(ctx context.Context, req *AnalyzeRequest) (*Anal
 		Finish:        finish,
 		OnStep:        req.OnStep,
 	})
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, out.InputTokens, out.OutputTokens) // 失败与中止也记
+	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, llm.Usage{InputTokens: out.InputTokens, OutputTokens: out.OutputTokens, CacheReadInputTokens: out.CacheReadTokens}) // 失败与中止也记
 	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)

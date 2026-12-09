@@ -36,13 +36,14 @@ const (
 	CodeInfraDisk        = "infra.disk"         // {total, node}
 	CodeInfraOK          = "infra.ok"           // {total}
 	// 基础设施：补充句
-	CodeInfraNodeMemory    = "infra.node_memory"      // {pct}：吃紧的那个节点内存用到多少
-	CodeInfraNodeDisk      = "infra.node_disk"        // {pct}：吃紧的那个节点主磁盘用到多少
-	CodeInfraPodRestarting = "infra.pod_restarting"   // {pod, restarts}：那个节点上重启最多的 Pod
-	CodeInfraUsage         = "infra.usage"            // {cpuPct, memoryPct}：集群平均
-	CodeInfraHardware      = "infra.hardware"         // {node, part}：硬件要注意的第一处
-	CodeInfraHardwareMore  = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
-	CodeInfraNodesNoData   = "infra.nodes_no_reading" // {count}：几个节点没有读数
+	CodeInfraNodeMemory     = "infra.node_memory"      // {pct}：吃紧的那个节点内存用到多少
+	CodeInfraNodeDisk       = "infra.node_disk"        // {pct}：吃紧的那个节点主磁盘用到多少
+	CodeInfraPodRestarting  = "infra.pod_restarting"   // {pod, restarts}：那个节点上近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
+	CodeInfraPodRestartedAt = "infra.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
+	CodeInfraUsage          = "infra.usage"            // {cpuPct, memoryPct}：集群平均
+	CodeInfraHardware       = "infra.hardware"         // {node, part}：硬件要注意的第一处
+	CodeInfraHardwareMore   = "infra.hardware_more"    // {count}：另外还有几个节点硬件要注意
+	CodeInfraNodesNoData    = "infra.nodes_no_reading" // {count}：几个节点没有读数
 
 	// 节点详情
 	CodeNodeMemoryTight     = "node.memory_tight"     // {pct}：内存用到多少
@@ -51,9 +52,10 @@ const (
 	CodeNodeOK              = "node.ok"               // {}
 	CodeNodeNoReading       = "node.no_reading"       // {}
 	CodeNodeUsage           = "node.usage"            // {cpuPct, memoryPct}
-	CodeNodePodRestarting   = "node.pod_restarting"   // {pod, restarts}
-	CodeNodeOthersOK        = "node.others_ok"        // {count}：其余没重启过的 Pod 个数（不含已结束的）
-	CodeNodeOthersRestarted = "node.others_restarted" // {count}：除点名的那个外也重启过的 Pod 个数（不含已结束的）
+	CodeNodePodRestarting   = "node.pod_restarting"   // {pod, restarts}：近期重启过的 Pod 里累计最多的（上一次重启的时刻不知道）
+	CodeNodePodRestartedAt  = "node.pod_restarted_at" // {pod, at, restarts}：同上，at 为上一次重启（容器上一次结束）的时刻
+	CodeNodeOthersOK        = "node.others_ok"        // {count, span}：其余在 span 秒内没重启过的 Pod 个数（不含已结束的）
+	CodeNodeOthersRestarted = "node.others_restarted" // {count, span}：除点名的那个外在 span 秒内也重启过的 Pod 个数（不含已结束的）
 	CodeNodeHardware        = "node.hardware"         // {part}
 	CodeNodeHardwareOK      = "node.hardware_ok"      // {}
 
@@ -62,7 +64,7 @@ const (
 	CodeResourceNoJudgement       = "resource.no_judgement"        // {}：这一类还没有规则
 	CodeResourcePodImagePull      = "resource.pod_image_pull"      // {container, image}
 	CodeResourcePodOOM            = "resource.pod_oom"             // {container, restarts}
-	CodeResourcePodOOMEarlier     = "resource.pod_oom_earlier"     // {container, at, restarts}：上一次因内存超限被终止早于 RecentOOMWindow（at 为结束时刻）
+	CodeResourcePodOOMEarlier     = "resource.pod_oom_earlier"     // {container, at, restarts}：上一次因内存超限被终止早于 RecentTerminationWindow（at 为结束时刻）
 	CodeResourcePodCrashLoop      = "resource.pod_crashloop"       // {container, restarts}
 	CodeResourcePodPending        = "resource.pod_pending"         // {}
 	CodeResourcePodNotReady       = "resource.pod_not_ready"       // {container}
@@ -184,6 +186,8 @@ const (
 	CodeEvidenceNoEvents  = "evidence.no_events"  // {}
 	CodeEvidencePodStatus = "evidence.pod_status" // {name, status}：status 是 K8s 原样的状态
 	CodeEvidenceOthersOK  = "evidence.others_ok"  // {ok, total}
+	// CodeEvidencePodBeingDeleted {name}：节点上这个 Pod 正在被删除（kubectl 的 Terminating）
+	CodeEvidencePodBeingDeleted = "evidence.pod_being_deleted"
 	// CodeEvidencePodTerminating {at, graceSeconds, deadlineAt}：at 为发起删除的时刻，deadlineAt 为宽限期到期的时刻
 	CodeEvidencePodTerminating = "evidence.pod_terminating"
 	// 证据：kv 的名称
@@ -365,7 +369,7 @@ const (
 	IssuePending   = "pending"
 	IssueNotReady  = "not_ready"
 	IssueRestarted = "restarted"
-	// IssueOOMEarlier 上一次因内存超限被终止已超过 RecentOOMWindow、现在正常（与 IssueRestarted 一样不算有问题的 Pod）
+	// IssueOOMEarlier 上一次因内存超限被终止已超过 RecentTerminationWindow、现在正常（与 IssueRestarted 一样不算有问题的 Pod）
 	IssueOOMEarlier = "oom_earlier"
 )
 
@@ -407,10 +411,10 @@ const (
 func AllCodes() []string {
 	return []string{
 		CodeInfraOffline, CodeInfraMemoryTight, CodeInfraDisk, CodeInfraOK,
-		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraUsage,
+		CodeInfraNodeMemory, CodeInfraNodeDisk, CodeInfraPodRestarting, CodeInfraPodRestartedAt, CodeInfraUsage,
 		CodeInfraHardware, CodeInfraHardwareMore, CodeInfraNodesNoData,
 		CodeNodeMemoryTight, CodeNodePressureFrom, CodeNodeDisk, CodeNodeOK, CodeNodeNoReading, CodeNodeUsage,
-		CodeNodePodRestarting, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
+		CodeNodePodRestarting, CodeNodePodRestartedAt, CodeNodeOthersRestarted, CodeNodeOthersOK, CodeNodeHardware, CodeNodeHardwareOK,
 		CodeResourceOK, CodeResourceNoJudgement, CodeResourcePodImagePull, CodeResourcePodOOM, CodeResourcePodOOMEarlier, CodeResourcePodCrashLoop,
 		CodeResourcePodPending, CodeResourcePodNotReady, CodeResourcePodRestarted, CodeResourceWorkloadStopped,
 		CodeResourceWorkloadUpdating, CodeResourceWorkloadDown, CodeResourceWorkloadDegraded, CodeResourceJobFailed,
@@ -432,7 +436,7 @@ func AllCodes() []string {
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
-		CodeEvidencePodDeletion, CodeEvidencePodTerminating,
+		CodeEvidencePodDeletion, CodeEvidencePodTerminating, CodeEvidencePodBeingDeleted,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,

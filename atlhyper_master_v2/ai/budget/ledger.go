@@ -39,14 +39,14 @@ func (l *Ledger) Current(ctx context.Context, role string) (*database.AIRoleBudg
 		if err := l.repo.ResetDailyUsage(ctx, role); err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的日用量: %w", role, err)
 		}
-		b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed = 0, 0, 0
+		b.DailyInputTokensUsed, b.DailyOutputTokensUsed, b.DailyCallsUsed, b.DailyCacheReadTokensUsed = 0, 0, 0, 0
 		log.Info("角色预算跨日清零", "role", role)
 	}
 	if monthlyRolloverDue(b.MonthlyResetAt, now) {
 		if err := l.repo.ResetMonthlyUsage(ctx, role); err != nil {
 			return nil, fmt.Errorf("重置角色 %s 的月用量: %w", role, err)
 		}
-		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed = 0, 0, 0
+		b.MonthlyInputTokensUsed, b.MonthlyOutputTokensUsed, b.MonthlyCallsUsed, b.MonthlyCacheReadTokensUsed = 0, 0, 0, 0
 		log.Info("角色预算跨月清零", "role", role)
 	}
 	return b, nil

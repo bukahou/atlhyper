@@ -220,7 +220,7 @@ func (m *mockAIBudgetRepo) Upsert(ctx context.Context, budget *database.AIRoleBu
 	return nil
 }
 func (m *mockAIBudgetRepo) Delete(ctx context.Context, role string) error { return nil }
-func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, inputTokens, outputTokens int) error {
+func (m *mockAIBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
 	return nil
 }
 func (m *mockAIBudgetRepo) ResetDailyUsage(ctx context.Context, role string) error   { return nil }

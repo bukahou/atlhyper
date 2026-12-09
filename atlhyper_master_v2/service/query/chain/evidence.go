@@ -226,7 +226,11 @@ func nodeHealthOf(snap *cluster.ClusterSnapshot, node *cluster.Node) nodeHealth 
 			continue
 		}
 		if len(h.pods.Items) < maxNodePods {
-			h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneWarn, Text: model.NewPhrase(insight.CodeEvidencePodStatus, map[string]any{"name": p.Summary.Name, "status": status})})
+			text := model.NewPhrase(insight.CodeEvidencePodStatus, map[string]any{"name": p.Summary.Name, "status": status})
+			if status == cluster.PodStatusTerminating {
+				text = model.NewPhrase(insight.CodeEvidencePodBeingDeleted, map[string]any{"name": p.Summary.Name})
+			}
+			h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneWarn, Text: text})
 		}
 	}
 	h.pods.Items = append(h.pods.Items, model.EvidenceItem{Tone: model.ToneOK, Text: model.NewPhrase(insight.CodeEvidenceOthersOK, map[string]any{"ok": h.podsOK, "total": h.podsTotal})})

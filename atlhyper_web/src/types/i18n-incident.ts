@@ -102,6 +102,8 @@ export interface IncidentDetailTranslations {
   leadBadge: string;
   leadBadgeHint: string;
   memberGone: string;
+  /** 成员状态（后端给的代码）→ 话；没列到的显示原值（K8s 的叫法） */
+  memberStatus: Record<string, string>;
   noMembers: string;
 
   // 时间线

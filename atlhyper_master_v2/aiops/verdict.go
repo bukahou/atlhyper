@@ -1,6 +1,10 @@
 package aiops
 
-import "strconv"
+import (
+	"strconv"
+
+	"AtlHyper/model_v3/cluster"
+)
 
 // IncidentVerdict 详情顶上那句结论：用哪个模板、填什么。判断都在这里，页面只按 Template / Suffix 取模板填空
 type IncidentVerdict struct {
@@ -92,7 +96,7 @@ const (
 
 var (
 	okMemberStatuses      = map[string]bool{"Running": true, "Ready": true, "True": true, "Succeeded": true, "Completed": true, "Complete": true, "Active": true}
-	pendingMemberStatuses = map[string]bool{"Pending": true, "ContainerCreating": true, "PodInitializing": true, "Terminating": true}
+	pendingMemberStatuses = map[string]bool{"Pending": true, "ContainerCreating": true, "PodInitializing": true, cluster.PodStatusTerminating: true}
 )
 
 // MemberStatusTone 成员状态的配色分组；不在快照里的成员为空串

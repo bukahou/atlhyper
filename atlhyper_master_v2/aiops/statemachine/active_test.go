@@ -16,9 +16,9 @@ func TestActiveIncidents(t *testing.T) {
 	}
 	f.hold(2*time.Minute, both()...) // 建事件
 	f.hold(5*time.Minute, both()...) // svc 升级
-	f.evaluateIn("cluster-2", nil, selfRisk(svc, 0.3))
+	f.evaluateIn("cluster-2", selfRisk(svc, 0.3))
 	f.clock.Advance(3 * time.Minute)
-	f.evaluateIn("cluster-2", nil, selfRisk(svc, 0.3))
+	f.evaluateIn("cluster-2", selfRisk(svc, 0.3))
 
 	active := f.sm.ActiveIncidents(testCluster)
 	if len(active) != 2 || active[0].SubjectKey != api || active[1].SubjectKey != svc {

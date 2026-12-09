@@ -62,6 +62,7 @@ export function UsageTable({ budgets, canWrite, onEdit }: { budgets: RoleBudget[
               <span className="stack">
                 <UsedOf used={b.monthlyInputTokensUsed} limit={b.monthlyInputTokenLimit} label={a.input} unlimited={a.unlimited} tone={b.monthlyInputTone} />
                 <UsedOf used={b.monthlyOutputTokensUsed} limit={b.monthlyOutputTokenLimit} label={a.output} unlimited={a.unlimited} tone={b.monthlyOutputTone} />
+                <small className="mut2">{`${a.cacheRead} ${compactNumber(b.monthlyCacheReadTokensUsed)}`}</small>
               </span>
             ),
             calls: <span className="num">{`${grouped(b.monthlyCallsUsed)} / ${b.monthlyCallLimit > 0 ? grouped(b.monthlyCallLimit) : a.unlimited}`}</span>,

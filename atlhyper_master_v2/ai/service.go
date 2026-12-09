@@ -161,13 +161,12 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 
 	// 收集完整响应（流出错或没按约定收尾 → 报错，不把半截文本当结果）
 	res, err := llm.ReadStream(ctx, stream, nil)
-	var inputTokens, outputTokens int
+	var usage llm.Usage
 	if res.Usage != nil {
-		inputTokens = res.Usage.InputTokens
-		outputTokens = res.Usage.OutputTokens
+		usage = *res.Usage
 	}
 	// 调过模型就记账（失败也记）；用不随请求取消的 ctx
-	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, inputTokens, outputTokens)
+	s.RecordUsage(context.WithoutCancel(ctx), role, roleCfg.ProviderID, usage)
 	agent.end(err)
 	if err != nil {
 		s.recordProviderError(ctx, roleCfg.ProviderID, ErrorCode(err), err)
@@ -180,8 +179,8 @@ func (s *aiServiceImpl) Complete(ctx context.Context, req *CompleteRequest) (*Co
 
 	return &CompleteResult{
 		Response:     text,
-		InputTokens:  inputTokens,
-		OutputTokens: outputTokens,
+		InputTokens:  usage.InputTokens,
+		OutputTokens: usage.OutputTokens,
 		ProviderID:   roleCfg.ProviderID,
 		ProviderName: roleCfg.ProviderName,
 		Model:        roleCfg.Config.Model,

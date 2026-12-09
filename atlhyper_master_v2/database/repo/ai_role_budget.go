@@ -63,8 +63,8 @@ func (r *aiRoleBudgetRepo) Delete(ctx context.Context, role string) error {
 	return err
 }
 
-func (r *aiRoleBudgetRepo) IncrementUsage(ctx context.Context, role string, inputTokens, outputTokens int) error {
-	query, args := r.dialect.IncrementUsage(role, inputTokens, outputTokens)
+func (r *aiRoleBudgetRepo) IncrementUsage(ctx context.Context, role string, usage database.AIBudgetUsage) error {
+	query, args := r.dialect.IncrementUsage(role, usage)
 	_, err := r.db.ExecContext(ctx, query, args...)
 	return err
 }

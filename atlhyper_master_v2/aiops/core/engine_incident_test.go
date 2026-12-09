@@ -117,7 +117,7 @@ func TestEvaluateSubjects_PodsOfOneWorkloadShareOneIncident(t *testing.T) {
 		"shop/service/api": {EntityKey: "shop/service/api", EntityType: "service"},
 	}
 
-	e.evaluateSubjects("c1", snap, entityRisks, nil)
+	e.evaluateSubjects("c1", snap, entityRisks)
 
 	if len(received) != 1 {
 		t.Fatalf("两个 Pod 同属一个主体，应只有 1 条变化，实际 %d 条: %+v", len(received), received)

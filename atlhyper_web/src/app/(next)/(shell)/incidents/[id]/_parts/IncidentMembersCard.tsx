@@ -1,18 +1,29 @@
 "use client";
 
 /**
- * 成员：名字（点开到对应的资源 / 节点页）、风险最高的那个标出来、K8s 状态、重启次数、风险（百分制，后端给）。
+ * 成员：名字（点开到对应的资源 / 节点页）、风险最高的那个标出来、K8s 状态（正在被删除等后端给的代码写成话，悬停看原值）、重启次数、风险（百分制，后端给）。
  * 条件 / 自带检测开的事件（riskBasis = severity）没有风险列：成员的风险是引擎另打的分，与这起事件的严重度对不上
  */
 import type { IncidentDetail } from "@/api/aiops";
 import { useI18n } from "@/i18n/context";
-import { fillTemplate } from "@/lib/incident/view-format";
+import type { IncidentDetailTranslations } from "@/types/i18n-incident";
+import { fillTemplate, memberStatusText } from "@/lib/incident/view-format";
 import { MeterValue, Tag, UiLink, type Tone } from "@/ui/primitives/basic";
 import { Card } from "@/ui/primitives/layout";
 import { Table } from "@/ui/primitives/table";
 import { memberHref } from "@/ui/incidents/links";
 
 const STATUS_TONE: Record<string, Tone> = { ok: "", pending: "warn", bad: "crit" };
+
+/** 成员状态：写成话的悬停看原值 */
+function MemberStatus({ status, tone, texts }: { status: string; tone: IncidentDetail["members"][number]["statusTone"]; texts: IncidentDetailTranslations }) {
+  const text = status ? memberStatusText(status, texts) : "—";
+  return (
+    <span title={text !== status && status ? status : undefined}>
+      <Tag tone={STATUS_TONE[tone] ?? ""}>{text}</Tag>
+    </span>
+  );
+}
 
 export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
   const { t } = useI18n();
@@ -45,7 +56,7 @@ export function IncidentMembersCard({ detail }: { detail: IncidentDetail }) {
               key: m.entityKey,
               cells: {
                 name: href ? <UiLink href={href}>{name}</UiLink> : name,
-                status: m.present ? <Tag tone={STATUS_TONE[m.statusTone] ?? ""}>{m.status || "—"}</Tag> : <Tag>{d.memberGone}</Tag>,
+                status: m.present ? <MemberStatus status={m.status} tone={m.statusTone} texts={d} /> : <Tag>{d.memberGone}</Tag>,
                 restarts: <span className="num">{m.restarts ?? "—"}</span>,
                 risk: <MeterValue value={m.rFinal} tone={m.isLead ? "crit" : ""}>{Math.round(m.rFinal)}</MeterValue>,
               },

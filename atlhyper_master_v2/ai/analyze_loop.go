@@ -69,7 +69,9 @@ type loopOutcome struct {
 	ToolCalls    int
 	InputTokens  int
 	OutputTokens int
-	Steps        []AnalyzeStep
+	// CacheReadTokens 输入里读缓存的部分（预算单独记）
+	CacheReadTokens int
+	Steps           []AnalyzeStep
 	// ReportRejections 交报告的工具因参数不合格被退回了几次；LastReportIssues 最后一次退回的各处
 	ReportRejections int
 	LastReportIssues []toolkit.ParamIssue
@@ -132,6 +134,7 @@ func runToolLoop(ctx context.Context, client llm.LLMClient, exec toolExecFunc, p
 		if res.Usage != nil {
 			out.InputTokens += res.Usage.InputTokens
 			out.OutputTokens += res.Usage.OutputTokens
+			out.CacheReadTokens += res.Usage.CacheReadInputTokens
 		}
 		if err != nil {
 			return out, fmt.Errorf("第 %d 轮 LLM 流错误: %w", round, err)

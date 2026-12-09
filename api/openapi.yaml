@@ -9806,6 +9806,7 @@ components:
           description: 状态的配色分组；不在快照里或这类成员没有状态时为空串
         status:
           type: string
+          description: K8s 的叫法（与 kubectl 的 STATUS 一列相近）；正在被删除的 Pod 为 Terminating
         restarts:
           type: integer
           nullable: true
@@ -14920,7 +14921,7 @@ components:
     AIRoleBudget:
       type: object
       additionalProperties: false
-      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
+      required: [role, dailyInputTokenLimit, dailyOutputTokenLimit, dailyCallLimit, dailyInputTokensUsed, dailyOutputTokensUsed, dailyCallsUsed, dailyCacheReadTokensUsed, monthlyInputTokenLimit, monthlyOutputTokenLimit, monthlyCallLimit, monthlyInputTokensUsed, monthlyOutputTokensUsed, monthlyCallsUsed, monthlyCacheReadTokensUsed, autoTriggerMinSeverity, autoTriggerMode, fallbackProviderId, provider, monthlyInputTone, monthlyOutputTone]
       properties:
         role:
           type: string
@@ -14933,10 +14934,14 @@ components:
           type: integer
         dailyInputTokensUsed:
           type: integer
+          description: 今天的输入 token，不含读缓存（读缓存见 dailyCacheReadTokensUsed）
         dailyOutputTokensUsed:
           type: integer
         dailyCallsUsed:
           type: integer
+        dailyCacheReadTokensUsed:
+          type: integer
+          description: 今天从缓存读的输入 token；单独记，不计入输入上限，没有上限
         dailyResetAt:
           type: string
         monthlyInputTokenLimit:
@@ -14947,8 +14952,12 @@ components:
           type: integer
         monthlyInputTokensUsed:
           type: integer
+          description: 本月的输入 token，不含读缓存（读缓存见 monthlyCacheReadTokensUsed）
         monthlyOutputTokensUsed:
           type: integer
+        monthlyCacheReadTokensUsed:
+          type: integer
+          description: 本月从缓存读的输入 token；单独记，不计入输入上限，没有上限
         monthlyInputTone:
           type: string
           enum: [crit, warn, '']
@@ -18576,6 +18585,7 @@ components:
       - infra.node_memory
       - infra.node_disk
       - infra.pod_restarting
+      - infra.pod_restarted_at
       - infra.usage
       - infra.hardware
       - infra.hardware_more
@@ -18587,6 +18597,7 @@ components:
       - node.no_reading
       - node.usage
       - node.pod_restarting
+      - node.pod_restarted_at
       - node.others_restarted
       - node.others_ok
       - node.hardware
@@ -18702,6 +18713,7 @@ components:
       - evidence.others_ok
       - evidence.pod_deletion
       - evidence.pod_terminating
+      - evidence.pod_being_deleted
       - kv.memory_limit
       - kv.memory_request
       - kv.restarts

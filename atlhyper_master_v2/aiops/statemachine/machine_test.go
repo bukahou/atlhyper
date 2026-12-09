@@ -106,15 +106,15 @@ func selfRisk(key string, rFinal float64) *aiops.SubjectRisk {
 }
 
 func (f *fixture) evaluate(risks ...*aiops.SubjectRisk) {
-	f.evaluateIn(testCluster, nil, risks...)
+	f.evaluateIn(testCluster, risks...)
 }
 
-func (f *fixture) evaluateIn(clusterID string, clusterRisk *aiops.ClusterRisk, risks ...*aiops.SubjectRisk) {
+func (f *fixture) evaluateIn(clusterID string, risks ...*aiops.SubjectRisk) {
 	bySubject := make(map[string]*aiops.SubjectRisk, len(risks))
 	for _, r := range risks {
 		bySubject[r.SubjectKey] = r
 	}
-	f.sm.Evaluate(f.ctx, clusterID, bySubject, clusterRisk)
+	f.sm.Evaluate(f.ctx, clusterID, bySubject)
 }
 
 // hold 同一份风险持续 d：先评估一次，拨钟，再评估一次
@@ -237,11 +237,11 @@ func TestHealthyToWarning_ConditionResets(t *testing.T) {
 func TestSameSubjectKeyInTwoClusters_IndependentEntries(t *testing.T) {
 	f := newFixture(t)
 
-	f.evaluateIn("cluster-a", nil, selfRisk(svc, 0.4))
-	f.evaluateIn("cluster-b", nil, selfRisk(svc, 0))
+	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
+	f.evaluateIn("cluster-b", selfRisk(svc, 0))
 	f.clock.Advance(3 * time.Minute)
-	f.evaluateIn("cluster-a", nil, selfRisk(svc, 0.4))
-	f.evaluateIn("cluster-b", nil, selfRisk(svc, 0))
+	f.evaluateIn("cluster-a", selfRisk(svc, 0.4))
+	f.evaluateIn("cluster-b", selfRisk(svc, 0))
 
 	entryA, entryB := f.sm.GetEntry("cluster-a", svc), f.sm.GetEntry("cluster-b", svc)
 	if entryA == nil || entryA.CurrentState != aiops.StateWarning || entryA.ClusterID != "cluster-a" {
@@ -306,21 +306,6 @@ func TestWarningToIncident_AfterFiveMinutes(t *testing.T) {
 	}
 	if entry := f.sm.GetEntry(testCluster, svc); !entry.ReachedIncident {
 		t.Error("条目应记下升级过")
-	}
-}
-
-// 主体风险不到 0.5，但集群风险 > 80 也会升级
-func TestWarningToIncident_ClusterRiskTrigger(t *testing.T) {
-	f := newFixture(t)
-	f.openWarning(svc, 0.3)
-	critical := &aiops.ClusterRisk{Risk: 85}
-
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.3))
-	f.clock.Advance(5 * time.Minute)
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.3))
-
-	if f.state(svc) != aiops.StateIncident {
-		t.Fatalf("集群风险 > 80 应升级，实际 %s", f.state(svc))
 	}
 }
 
@@ -685,15 +670,14 @@ func TestSeverity_FoldedIntoStateTransition(t *testing.T) {
 	f := newFixture(t)
 	f.openWarning(svc, 0.3) // low
 
-	// 集群风险触发升级的那一轮，主体风险同时落入 medium
-	critical := &aiops.ClusterRisk{Risk: 85}
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.45))
+	// 开始满足升级条件的那一轮落入 medium（单独升档）；升级的那一轮同时落入 high：并进升级那一条
+	f.evaluate(selfRisk(svc, 0.55))
 	f.clock.Advance(5 * time.Minute)
-	f.evaluateIn(testCluster, critical, selfRisk(svc, 0.55))
+	f.evaluate(selfRisk(svc, 0.75))
 
-	f.wantKinds(aiops.TransitionCreated, aiops.TransitionEscalated)
-	if got := f.handler.last(t); got.Severity != "medium" {
-		t.Errorf("升级那一条应带上新的峰值严重度 medium: %+v", got)
+	f.wantKinds(aiops.TransitionCreated, aiops.TransitionSeverityRaised, aiops.TransitionEscalated)
+	if got := f.handler.last(t); got.Severity != "high" {
+		t.Errorf("升级那一条应带上新的峰值严重度 high: %+v", got)
 	}
 }
 
@@ -819,7 +803,7 @@ func TestCleanupStaleEntries_ClosesAsStale(t *testing.T) {
 	// 35 分钟里本集群没有任何评估（Agent 断连）；只有另一个集群还在上报。
 	// 本集群还在上报、只是主体不在了的情况是「对象已删除」，见 subject_gone_test.go
 	f.clock.Advance(35 * time.Minute)
-	f.evaluateIn("cluster-2", nil, selfRisk("shop/service/fresh", 0.3))
+	f.evaluateIn("cluster-2", selfRisk("shop/service/fresh", 0.3))
 
 	f.sm.CleanupStaleEntries(f.ctx, 30*time.Minute)
 

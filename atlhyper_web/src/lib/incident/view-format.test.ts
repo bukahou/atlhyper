@@ -13,6 +13,7 @@ import {
   signalReasonText,
   verdictMetaParts,
   impactLine,
+  memberStatusText,
   peakText,
 } from "./view-format";
 
@@ -204,6 +205,15 @@ describe("evidenceTone / memberStatusTone", () => {
     expect(evidenceTone("future_signal" as IncidentSignal)).toBe("gray");
   });
 
+});
+
+describe("memberStatusText", () => {
+  it("正在被删除的成员写成话（中日文），其余照 K8s 的叫法", () => {
+    expect(memberStatusText("Terminating", zhIncidentDetail)).toBe("正在被删除");
+    expect(memberStatusText("Terminating", jaIncidentDetail)).toBe("削除中");
+    expect(memberStatusText("CrashLoopBackOff", zhIncidentDetail)).toBe("CrashLoopBackOff");
+    expect(memberStatusText("Running", jaIncidentDetail)).toBe("Running");
+  });
 });
 
 describe("headlineSentence：不可用比例的补充句", () => {

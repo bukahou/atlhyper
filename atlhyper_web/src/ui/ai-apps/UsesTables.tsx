@@ -123,6 +123,7 @@ export function BudgetCard({ budgets }: { budgets: UseQueryResult<RoleBudget[]> 
                     <span className="stack">
                       {usedOf(r.monthlyInputTokensUsed, r.monthlyInputTokenLimit, `${t.ui.ai.input} `)}
                       {usedOf(r.monthlyOutputTokensUsed, r.monthlyOutputTokenLimit, `${t.ui.ai.output} `)}
+                      <small className="mut2">{`${t.ui.ai.cacheRead} ${compactNumber(r.monthlyCacheReadTokensUsed)}`}</small>
                     </span>
                   ),
                   calls: usedOf(r.monthlyCallsUsed, r.monthlyCallLimit),

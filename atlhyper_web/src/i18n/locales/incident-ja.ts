@@ -116,6 +116,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
   leadBadge: "発生源",
   leadBadgeHint: "障害チェーンの発生源：メンバーの中で最も早く問題が出たもの（後から起動したメンバーには置き換わりません）。時間の前後だけで決めており、分析で特定した原因ではありません",
   memberGone: "既に存在しない",
+  memberStatus: { Terminating: "削除中" },
   noMembers: "メンバーなし",
 
   timelineTitle: "タイムライン",

@@ -419,21 +419,21 @@ func TestAggregate_WithSLOContext(t *testing.T) {
 		"default/service/api": 0.6,
 	}
 
-	sloCtx := &SLOContext{
-		MaxBurnRate:     2.5,
-		ErrorGrowthRate: 0.8,
-	}
+	sloCtx := &SLOContext{MaxBurnRate: 2.5}
 	config := DefaultRiskConfig()
 	now := time.Now().Unix()
 
 	clusterRisk := Aggregate("test", entityRisks, finalRisks, sloCtx, config, now)
 
-	// Risk = 0.5×0.6×100 + 0.3×1.0×100 + 0.2×sigmoid(0.8)×100
-	// = 30 + 30 + 0.2×sigmoid×100
-	// BurnRate>=2.0 → sloBurnFactor=1.0
-	// sigmoid(-2*(0.8-0.5)) = sigmoid(-0.6) ≈ 0.354
-	if clusterRisk.Risk < 55 || clusterRisk.Risk > 75 {
-		t.Errorf("expected risk in [55, 75], got %.1f", clusterRisk.Risk)
+	// Risk = 0.5×0.6×100 + 0.3×1.0×100 = 30 + 30（BurnRate ≥ 2 → 燃烧因子 1）
+	if clusterRisk.Risk != 60 {
+		t.Errorf("expected risk 60, got %.1f", clusterRisk.Risk)
+	}
+
+	// 两项都满：最高实体风险 1、燃烧率 ≥ 2 → 80（默认权重下的最高分）
+	full := Aggregate("test", entityRisks, map[string]float64{"default/service/api": 1}, sloCtx, config, now)
+	if full.Risk != 80 || full.Level != "critical" {
+		t.Errorf("两项都满：%.1f %s", full.Risk, full.Level)
 	}
 }
 

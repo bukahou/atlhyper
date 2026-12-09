@@ -86,7 +86,7 @@ func TestSubjectGone_EmptyRoundIgnored(t *testing.T) {
 	f.openIncident(svc, 0.6)
 	for i := 0; i < 5; i++ {
 		f.clock.Advance(time.Minute)
-		f.sm.Evaluate(context.Background(), testCluster, map[string]*aiops.SubjectRisk{}, nil)
+		f.sm.Evaluate(context.Background(), testCluster, map[string]*aiops.SubjectRisk{})
 	}
 	if f.state(svc) != aiops.StateIncident {
 		t.Errorf("空的一轮不应判定删除，实际 %s", f.state(svc))
@@ -110,7 +110,7 @@ func TestSubjectGone_OtherClusterUntouched(t *testing.T) {
 	f.openIncident(svc, 0.6)
 	for i := 0; i < 4; i++ {
 		f.clock.Advance(time.Minute)
-		f.sm.Evaluate(context.Background(), "cluster-2", map[string]*aiops.SubjectRisk{other: selfRisk(other, 0)}, nil)
+		f.sm.Evaluate(context.Background(), "cluster-2", map[string]*aiops.SubjectRisk{other: selfRisk(other, 0)})
 	}
 	if f.state(svc) != aiops.StateIncident {
 		t.Errorf("别的集群的评估不应影响本集群的主体，实际 %s", f.state(svc))

@@ -83,6 +83,24 @@ func TestEvidence_Node(t *testing.T) {
 	}
 }
 
+// 节点上正在被删除的 Pod：列出来写「正在被删除」（提示色），不算正常运行，节点也就不按「Pod 都正常」排除
+func TestEvidence_NodePodBeingDeleted(t *testing.T) {
+	snap := evidenceSnap()
+	deadline := t0.Add(10 * time.Minute)
+	snap.Pods[1].Summary.DeletionTimestamp = &deadline // worker-1 上的 web-1，阶段仍是 Running
+	e := Evidence(laneOf("node", "", "worker-1", model.ChainRoleContext), snap, evidenceWindow)
+	items := e.Sections[1].Items
+	if len(items) != 2 || items[0].Text.Code != insight.CodeEvidencePodBeingDeleted || items[0].Text.Params["name"] != "web-1" || items[0].Tone != model.ToneWarn {
+		t.Fatalf("正在被删除的 Pod：%+v", items)
+	}
+	if last := items[1].Text.Params; last["ok"] != 1 || last["total"] != 2 {
+		t.Errorf("正常运行的只数没在删除的：%+v", last)
+	}
+	if e.Why != nil && e.Why.Phrase.Code == insight.CodeWhyNodeRuledOut {
+		t.Errorf("有 Pod 正在被删除时不说「Pod 都正常」：%+v", e.Why)
+	}
+}
+
 func TestEvidence_ServiceAndPropagated(t *testing.T) {
 	l := laneOf("service", "shop", "checkout", model.ChainRolePropagated)
 	d, i := 90, 9

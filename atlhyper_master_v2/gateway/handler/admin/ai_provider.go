@@ -493,27 +493,29 @@ func (h *AIProviderHandler) BudgetsHandler(w http.ResponseWriter, r *http.Reques
 	items := make([]RoleBudgetResponse, 0, len(budgets))
 	for _, b := range budgets {
 		item := RoleBudgetResponse{
-			Role:                    b.Role,
-			DailyInputTokenLimit:    b.DailyInputTokenLimit,
-			DailyOutputTokenLimit:   b.DailyOutputTokenLimit,
-			DailyCallLimit:          b.DailyCallLimit,
-			DailyInputTokensUsed:    b.DailyInputTokensUsed,
-			DailyOutputTokensUsed:   b.DailyOutputTokensUsed,
-			DailyCallsUsed:          b.DailyCallsUsed,
-			MonthlyInputTokenLimit:  b.MonthlyInputTokenLimit,
-			MonthlyOutputTokenLimit: b.MonthlyOutputTokenLimit,
-			MonthlyCallLimit:        b.MonthlyCallLimit,
-			MonthlyInputTokensUsed:  b.MonthlyInputTokensUsed,
-			MonthlyOutputTokensUsed: b.MonthlyOutputTokensUsed,
-			MonthlyCallsUsed:        b.MonthlyCallsUsed,
-			MonthlyInputTone:        usageTone(b.MonthlyInputTokensUsed, b.MonthlyInputTokenLimit),
-			MonthlyOutputTone:       usageTone(b.MonthlyOutputTokensUsed, b.MonthlyOutputTokenLimit),
-			AutoTriggerMinSeverity:  b.AutoTriggerMinSeverity,
-			AutoTriggerMode:         b.AutoTriggerMode,
-			ScheduleStartTime:       b.ScheduleStartTime,
-			ScheduleEndTime:         b.ScheduleEndTime,
-			FallbackProviderID:      b.FallbackProviderID,
-			Provider:                holders[b.Role],
+			Role:                       b.Role,
+			DailyInputTokenLimit:       b.DailyInputTokenLimit,
+			DailyOutputTokenLimit:      b.DailyOutputTokenLimit,
+			DailyCallLimit:             b.DailyCallLimit,
+			DailyInputTokensUsed:       b.DailyInputTokensUsed,
+			DailyOutputTokensUsed:      b.DailyOutputTokensUsed,
+			DailyCallsUsed:             b.DailyCallsUsed,
+			DailyCacheReadTokensUsed:   b.DailyCacheReadTokensUsed,
+			MonthlyInputTokenLimit:     b.MonthlyInputTokenLimit,
+			MonthlyOutputTokenLimit:    b.MonthlyOutputTokenLimit,
+			MonthlyCallLimit:           b.MonthlyCallLimit,
+			MonthlyInputTokensUsed:     b.MonthlyInputTokensUsed,
+			MonthlyOutputTokensUsed:    b.MonthlyOutputTokensUsed,
+			MonthlyCallsUsed:           b.MonthlyCallsUsed,
+			MonthlyCacheReadTokensUsed: b.MonthlyCacheReadTokensUsed,
+			MonthlyInputTone:           usageTone(b.MonthlyInputTokensUsed, b.MonthlyInputTokenLimit),
+			MonthlyOutputTone:          usageTone(b.MonthlyOutputTokensUsed, b.MonthlyOutputTokenLimit),
+			AutoTriggerMinSeverity:     b.AutoTriggerMinSeverity,
+			AutoTriggerMode:            b.AutoTriggerMode,
+			ScheduleStartTime:          b.ScheduleStartTime,
+			ScheduleEndTime:            b.ScheduleEndTime,
+			FallbackProviderID:         b.FallbackProviderID,
+			Provider:                   holders[b.Role],
 		}
 		if b.DailyResetAt != nil {
 			item.DailyResetAt = b.DailyResetAt.Format(time.RFC3339)
@@ -534,19 +536,21 @@ type RoleBudgetResponse struct {
 	DailyInputTokenLimit  int `json:"dailyInputTokenLimit"`
 	DailyOutputTokenLimit int `json:"dailyOutputTokenLimit"`
 	DailyCallLimit        int `json:"dailyCallLimit"`
-	// 日消耗
-	DailyInputTokensUsed  int    `json:"dailyInputTokensUsed"`
-	DailyOutputTokensUsed int    `json:"dailyOutputTokensUsed"`
-	DailyCallsUsed        int    `json:"dailyCallsUsed"`
-	DailyResetAt          string `json:"dailyResetAt,omitempty"`
+	// 日消耗（输入不含读缓存；读缓存单独给，没有上限）
+	DailyInputTokensUsed     int    `json:"dailyInputTokensUsed"`
+	DailyOutputTokensUsed    int    `json:"dailyOutputTokensUsed"`
+	DailyCallsUsed           int    `json:"dailyCallsUsed"`
+	DailyCacheReadTokensUsed int    `json:"dailyCacheReadTokensUsed"`
+	DailyResetAt             string `json:"dailyResetAt,omitempty"`
 	// 月限额
 	MonthlyInputTokenLimit  int `json:"monthlyInputTokenLimit"`
 	MonthlyOutputTokenLimit int `json:"monthlyOutputTokenLimit"`
 	MonthlyCallLimit        int `json:"monthlyCallLimit"`
-	// 月消耗
-	MonthlyInputTokensUsed  int `json:"monthlyInputTokensUsed"`
-	MonthlyOutputTokensUsed int `json:"monthlyOutputTokensUsed"`
-	MonthlyCallsUsed        int `json:"monthlyCallsUsed"`
+	// 月消耗（输入不含读缓存；读缓存单独给，没有上限）
+	MonthlyInputTokensUsed     int `json:"monthlyInputTokensUsed"`
+	MonthlyOutputTokensUsed    int `json:"monthlyOutputTokensUsed"`
+	MonthlyCallsUsed           int `json:"monthlyCallsUsed"`
+	MonthlyCacheReadTokensUsed int `json:"monthlyCacheReadTokensUsed"`
 	// 月用量的配色（门槛在后端）：crit / warn / 空串；上限 0 = 不限，不标
 	MonthlyInputTone  string `json:"monthlyInputTone"`
 	MonthlyOutputTone string `json:"monthlyOutputTone"`

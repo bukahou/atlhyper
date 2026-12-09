@@ -82,7 +82,7 @@ export const aiAppsZh = {
     colRole: "用途",
     colTokens: "本月 token",
     colCalls: "本月次数",
-    note: "预算只管 AtlHyper 自己调模型。其它服务这里只记录用了多少，不替它们设上限。输入 token 含从缓存读的部分；复盘起草算在深度分析里。",
+    note: "预算只管 AtlHyper 自己调模型。其它服务这里只记录用了多少，不替它们设上限。从缓存读的输入单独列出，不算进输入、也不设上限；复盘起草算在深度分析里。",
     unlimited: "不限",
     empty: "还没有预算设置。",
   },

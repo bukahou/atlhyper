@@ -2,9 +2,9 @@ package insight
 
 import (
 	"context"
+	"time"
 
 	"AtlHyper/atlhyper_master_v2/model"
-	"AtlHyper/model_v3/cluster"
 )
 
 // buildInfra 基础设施页：节点在不在线、谁吃紧（吃紧的原因来自哪个 Pod）、硬件要注意的
@@ -27,17 +27,16 @@ func buildInfra(ctx context.Context, src InfraSource, req Request) (*model.Insig
 		if err != nil {
 			return nil, err
 		}
-		in.topPod, in.topRestarts = mostRestarted(pods)
+		in.topRestart = mostRestartedRecently(pods, time.Now().Add(-RecentTerminationWindow))
 	}
 	return infraInsight(in), nil
 }
 
 type infraInput struct {
-	summary     *model.InfraSummary
-	views       []model.NodeMetricsView
-	health      *model.HardwareHealthResponse
-	topPod      string // 吃紧的节点上重启最多的 Pod（没有重启过的为空）
-	topRestarts int32
+	summary    *model.InfraSummary
+	views      []model.NodeMetricsView
+	health     *model.HardwareHealthResponse
+	topRestart *podRestart // 吃紧的节点上近期重启过的 Pod 里累计最多的；没有为 nil
 }
 
 // infraInput → 结论。优先级：有节点离线 > 有节点吃紧（内存先于磁盘，crit 先于 warn）> 都正常
@@ -66,8 +65,8 @@ func infraInsight(in infraInput) *model.Insight {
 		} else if i := tight.PrimaryDiskIndex; i != nil && *i < len(tight.Disks) {
 			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraNodeDisk, map[string]any{"pct": round1(tight.Disks[*i].UsagePct)}))
 		}
-		if in.topPod != "" {
-			out.Detail = append(out.Detail, model.NewPhrase(CodeInfraPodRestarting, map[string]any{"pod": in.topPod, "restarts": in.topRestarts}))
+		if in.topRestart != nil {
+			out.Detail = append(out.Detail, in.topRestart.phrase(CodeInfraPodRestartedAt, CodeInfraPodRestarting))
 		}
 		out.Actions = append(out.Actions, model.InsightAction{Code: ActionViewNode, Target: model.InsightTarget{Kind: "node", Ref: tight.NodeName}})
 	} else {
@@ -139,16 +138,6 @@ func hardwareAttention(health *model.HardwareHealthResponse) (node, part string,
 		}
 	}
 	return first.NodeName, first.Part, len(others)
-}
-
-func mostRestarted(pods []cluster.Pod) (string, int32) {
-	name, most := "", int32(0)
-	for i := range pods {
-		if r := pods[i].Status.Restarts; r > most {
-			name, most = pods[i].Summary.Name, r
-		}
-	}
-	return name, most
 }
 
 func round1(v float64) float64 {
