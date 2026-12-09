@@ -928,6 +928,10 @@ type IncidentMember struct {
 	StatusTone string `json:"statusTone"`
 	Restarts   *int   `json:"restarts"`
 	Ready      string `json:"ready"`
+	// CreatedAt Pod 的创建时刻（UTC）；不是 Pod、已不在快照里、或创建时刻不知道时为 nil
+	CreatedAt *time.Time `json:"createdAt"`
+	// CreatedAfterStart Pod 在事件开始之后才建（被删掉重建过）：Restarts 只从重建算起，之前的重启看不到
+	CreatedAfterStart bool `json:"createdAfterStart"`
 	// Host 入口：经过它的对外域名（有几个时取字母序第一个）；按 K8s Ingress 名记的入口、或对不上域名时为空
 	Host string `json:"host,omitempty"`
 }

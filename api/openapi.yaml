@@ -9810,7 +9810,7 @@ components:
         restartsTotal:
           type: integer
           nullable: true
-          description: 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内）；没有成员 Pod 在快照里时为 null
+          description: 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；没有成员 Pod 在快照里时为 null
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false
@@ -9842,7 +9842,7 @@ components:
     AIOpsIncidentMember:
       type: object
       additionalProperties: false
-      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone]
+      required: [entityKey, entityType, namespace, name, role, rFinal, isLead, present, status, restarts, ready, statusTone, createdAt, createdAfterStart]
       properties:
         entityKey:
           type: string
@@ -9873,6 +9873,14 @@ components:
           nullable: true
         ready:
           type: string
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Pod 的创建时刻；不是 Pod、已不在快照里、或创建时刻不知道时为 null
+        createdAfterStart:
+          type: boolean
+          description: Pod 在事件开始之后才建（被删掉重建过）：restarts 只从重建算起，之前的重启看不到
         host:
           type: string
           description: 入口：经过它的对外域名（字母序第一个）；按 K8s Ingress 名记的入口或对不上域名时没有

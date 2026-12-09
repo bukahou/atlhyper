@@ -60,6 +60,16 @@ export function memberStatusText(status: string, texts: IncidentDetailTranslatio
   return texts.memberStatus[status] ?? status;
 }
 
+/** 成员 Pod 在事件开始之后才建（后端判 createdAfterStart）：重启列只从重建算起，写明之前的看不到；其余为 null */
+export function memberRebuiltNote(
+  m: { createdAfterStart: boolean; createdAt: string | null },
+  texts: IncidentDetailTranslations,
+  formatTime: (iso: string) => string,
+): string | null {
+  if (!m.createdAfterStart || !m.createdAt) return null;
+  return fillTemplate(texts.memberCreatedAfterStart, { time: formatTime(m.createdAt) });
+}
+
 /** 结论用哪个模板、填什么：后端按证据与影响数字选好（IncidentDetail.verdict），这里只取模板填空 */
 export type IncidentVerdict = components["schemas"]["AIOpsIncidentVerdict"];
 

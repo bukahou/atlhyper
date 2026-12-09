@@ -41,6 +41,10 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 			}
 			restarts := int(pod.Status.Restarts)
 			member.Present, member.Status, member.Restarts, member.Ready = true, pod.DisplayStatus(), &restarts, pod.Status.Ready
+			if created := pod.Summary.CreatedAt; !created.IsZero() {
+				at := created.UTC()
+				member.CreatedAt, member.CreatedAfterStart = &at, !detail.StartedAt.IsZero() && created.After(detail.StartedAt)
+			}
 			restartsTotal += restarts
 			anyPod = true
 		case "job":

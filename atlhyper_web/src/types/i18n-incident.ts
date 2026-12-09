@@ -104,6 +104,8 @@ export interface IncidentDetailTranslations {
   leadBadge: string;
   leadBadgeHint: string;
   memberGone: string;
+  /** 成员 Pod 在事件开始之后才建：{time} 创建时刻 */
+  memberCreatedAfterStart: string;
   /** 成员状态（后端给的代码）→ 话；没列到的显示原值（K8s 的叫法） */
   memberStatus: Record<string, string>;
   noMembers: string;

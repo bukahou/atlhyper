@@ -85,6 +85,10 @@ interface IncidentMember {
   statusTone: "ok" | "pending" | "bad" | "";
   restarts: number | null;
   ready: string;
+  /** Pod 的创建时刻（RFC 3339）；不是 Pod、已不在、或不知道时为 null */
+  createdAt: string | null;
+  /** Pod 在事件开始之后才建（后端判）：restarts 只从重建算起 */
+  createdAfterStart: boolean;
   /** 入口：经过它的对外域名（后端对好）；按 K8s Ingress 名记的入口没有 */
   host?: string;
 }

@@ -4602,7 +4602,7 @@ export interface components {
         AIOpsIncidentImpact: {
             desiredReplicas: number | null;
             availableReplicas: number | null;
-            /** @description 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内）；没有成员 Pod 在快照里时为 null */
+            /** @description 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；没有成员 Pod 在快照里时为 null */
             restartsTotal: number | null;
         };
         AIOpsIncidentLinkRef: {
@@ -4637,6 +4637,13 @@ export interface components {
             status: string;
             restarts: number | null;
             ready: string;
+            /**
+             * Format: date-time
+             * @description Pod 的创建时刻；不是 Pod、已不在快照里、或创建时刻不知道时为 null
+             */
+            createdAt: string | null;
+            /** @description Pod 在事件开始之后才建（被删掉重建过）：restarts 只从重建算起，之前的重启看不到 */
+            createdAfterStart: boolean;
             /** @description 入口：经过它的对外域名（字母序第一个）；按 K8s Ingress 名记的入口或对不上域名时没有 */
             host?: string;
         };

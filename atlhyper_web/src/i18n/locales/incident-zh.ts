@@ -119,6 +119,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   leadBadge: "源头",
   leadBadgeHint: "故障链的源头：成员里最早出问题的一个（后来新起的成员不会取代它）。只按时间先后定，并不是分析出来的原因",
   memberGone: "已不存在",
+  memberCreatedAfterStart: "事件开始后新建（{time}），之前的重启看不到",
   memberStatus: { Terminating: "正在被删除" },
   noMembers: "暂无成员",
 
