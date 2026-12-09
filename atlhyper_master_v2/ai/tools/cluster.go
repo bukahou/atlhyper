@@ -13,6 +13,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 // query_cluster 能做的动作：允许名单，只在这里定义一份。能查的资源类型与系统命名空间是 Master 与 Agent 共用的那一份
@@ -104,12 +105,24 @@ func queryClusterTool(d Deps) *toolkit.Tool {
 			if err := command.CheckAINamespace(command.SourceAI, p.Namespace); err != nil {
 				return "", fmt.Errorf("%w：%v", toolkit.ErrInvalidParams, err)
 			}
+			inv, _ := toolkit.InvocationFrom(ctx)
+			var hidden testtools.List
+			if inv != nil {
+				hidden = inv.Hidden
+			}
+			// 名单里的命名空间本身：与查不到同样的回答（列表与事件里的由 Agent 按随指令带去的名单去掉）
+			if p.Kind == "Namespace" && hidden.HasNamespace(p.Name) {
+				return "", fmt.Errorf("%w：Namespace %s", toolkit.ErrNotFound, p.Name)
+			}
 			if p.Action == "describe" && p.Kind == "ConfigMap" {
 				return describeConfigMap(ctx, d, clusterID, p)
 			}
 			action, params, err := queryClusterCommand(p)
 			if err != nil {
 				return "", err
+			}
+			if !hidden.IsEmpty() && (p.Action == "list" || p.Action == "get_events") {
+				params["hidden"] = hidden
 			}
 			out, err := runCommand(ctx, d, &model.CreateCommandRequest{
 				ClusterID:       clusterID,
@@ -231,7 +244,7 @@ func agentFailure(result *command.Result) error {
 }
 
 // narrowForAI 按指令的动作对 Agent 的结果再收窄一次（command 包的名单与函数）：
-// 动态查询 get / describe 的对象去掉不交给 AI 的字段；不带命名空间的 get_events 去掉系统命名空间的行；日志搜索按属性名单收窄。
+// 动态查询 get / describe 的对象去掉不交给 AI 的字段；不带命名空间（或带了测试工具名单）的 get_events 去掉系统命名空间与名单的行；日志搜索按属性名单收窄。
 // list 的结果是 Agent 排好的表格（给人看的文字），不解析，只靠 Agent 那一道。收窄不了（形状不对）报错，⛔ 原样交出
 func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.Narrowing, error) {
 	var n command.Narrowing
@@ -240,11 +253,13 @@ func narrowForAI(req *model.CreateCommandRequest, out string) (string, command.N
 	switch req.Action {
 	case command.ActionDynamic:
 		verb, _ := req.Params["command"].(string)
+		hidden, _ := req.Params["hidden"].(testtools.List)
 		switch {
 		case verb == "get" || verb == "describe":
 			b, n.Fields, err = command.NarrowObjectForAI([]byte(out))
-		case verb == "get_events" && req.TargetNamespace == "":
-			b, n.Rows, err = command.FilterSystemNamespaceItems([]byte(out))
+		case verb == "get_events" && (req.TargetNamespace == "" || !hidden.IsEmpty()):
+			// Agent 已按同一份名单去过一遍；旧版 Agent 不认名单时由这里兜住
+			b, n.Rows, err = command.FilterAIItems([]byte(out), hidden)
 		default:
 			return out, n, nil
 		}

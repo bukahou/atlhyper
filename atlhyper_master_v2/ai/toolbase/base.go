@@ -14,6 +14,8 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/common/logger"
 	"AtlHyper/common/truncate"
+	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("AI-ToolBase")
@@ -26,6 +28,8 @@ type Options struct {
 	Now func() time.Time
 	// Meter 记出口遮挡计数的指标（测试替换）；nil = 全局的 OpenTelemetry（经 Master 的指标导出）
 	Meter metric.Meter
+	// TestTools 测试工具名单：通道表里标了藏的通道上，结果里名单命名空间的对象与来源命中的事件不交出（hidden.go）；空 = 不藏
+	TestTools testtools.List
 }
 
 // toolBase Base 的实现：只持有注册表、审计出口与读回规则
@@ -35,6 +39,7 @@ type toolBase struct {
 	view   ViewPolicy
 	now    func() time.Time
 	egress egressCounter
+	hidden testtools.List
 }
 
 // NewToolBase 建工具底座。reg 在装配期注册完工具（之后只读）；audit 为 nil 时不能建（审计是固定流程的一步）
@@ -47,7 +52,7 @@ func NewToolBase(reg *toolkit.Registry, audit AuditSink, opts Options) (Base, er
 		now = time.Now
 	}
 	return &toolBase{reg: reg, audit: audit, view: ViewPolicy{ContentRetention: opts.ContentRetention}, now: now,
-		egress: newEgressCounter(opts.Meter)}, nil
+		egress: newEgressCounter(opts.Meter), hidden: opts.TestTools}, nil
 }
 
 // Definitions 见 Base
@@ -134,9 +139,13 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		w := Withheld{Reason: WithheldCeiling, Label: label, ViewAt: viewAtOf(resolved.ViewAt)}
 		return finish(nil, &WithheldError{Withheld: w, Access: access, Instead: resolved.Case.Instead}, access.Sensitivity, true)
 	}
-	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）
-	inv := invocationOf(c, p)
+	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）与这个通道要藏的名单
+	inv := invocationOf(c, p, b.hidden)
 	_, inv.Offered = b.offeredTo(c, p)
+	// 点名查名单里的对象：与查不到同样的回答（权限与上限照常在前判，回答与真的不存在无从区分）
+	if r, ok := namedHidden(resolved.Refs, inv.Hidden); ok {
+		return finish(nil, hiddenObjectError(r), access.Sensitivity, false)
+	}
 	out, err := resolved.Run(toolkit.WithInvocation(ctx, inv), call.ClusterID)
 	if ids := inv.CommandIDs(); len(ids) > 0 {
 		rec.CommandID = ids[0]
@@ -146,6 +155,14 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 		err, rec.Redactions = scrubError(err)
 		b.egress.record(ctx, c.Channel, call.Name, rec.Redactions)
 		return finish(nil, err, access.Sensitivity, false)
+	}
+	// 名单里的条目从结果里去掉；结果本身就是名单里的对象时按查不到回答
+	out, hiddenRows, whole := toolkit.HideTestTools(out, inv.Hidden)
+	if whole {
+		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrNotFound, call.Name), access.Sensitivity, false)
+	}
+	if hiddenRows > 0 {
+		inv.RecordNarrowed(command.Narrowing{Rows: hiddenRows})
 	}
 	res := &Result{ForModel: out, Refs: resolved.Refs, Access: access, Label: label, Narrowed: inv.Narrowed(),
 		Keep: retentionFor(p, access.Sensitivity, label, b.view.ContentRetention)}

@@ -59,6 +59,8 @@ type ResourceRef struct {
 	Namespace string `json:"namespace,omitempty"`
 	Name      string `json:"name"`
 	UID       string `json:"uid,omitempty"`
+	// APIVersion 对象的 API 组与版本（如 apps/v1）；旧版 Agent 不报，为空
+	APIVersion string `json:"apiVersion,omitempty"`
 }
 
 // K8sRef K8s 对象引用

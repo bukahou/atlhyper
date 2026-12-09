@@ -62,6 +62,9 @@ func timelineText(row *database.AIOpsIncidentTimeline) string {
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipGrouped {
 			return groupedSkipText(it.Skip)
 		}
+		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipTestTool {
+			return "按设置这一起不自动调查（可以手动调查）"
+		}
 		if it.Skip != nil && it.Skip.Reason == aiops.InvestigationSkipBudget && it.Skip.Budget != nil {
 			b := it.Skip.Budget
 			return fmt.Sprintf("额度用完了，没有自动做%s（%s的%s上限）", budgetWords[b.Role], budgetWords[b.Period], budgetWords[b.Limit])

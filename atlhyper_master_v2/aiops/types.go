@@ -741,7 +741,7 @@ const (
 	TimelinePlanFailed         = "plan_failed"          // 失败（下发失败、对象不在、没法判或没达标又改不回去；原因在说明代码）
 	TimelinePlanRolledBack     = "plan_rolled_back"     // 没达标，已改回原值
 	TimelinePlanRollbackFailed = "plan_rollback_failed" // 没达标，改回原值也失败了
-	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完；
+	// TimelineInvestigationSkipped 没有（重新）自动调查：距上次太近、24 小时内次数够了、归成一组只查代表、调用前额度已用完、主体在测试工具名单里；
 	// Detail 为 InvestigationSkip 的 JSON。展示条目的种类与它同名
 	TimelineInvestigationSkipped = "investigation_skipped"
 	// TimelineFollowedBy 恢复后稳定够久又出问题，另开了一起，这一起到此结束（关闭，原因为已恢复）；
@@ -774,6 +774,8 @@ const (
 	// InvestigationSkipBudget 调用前额度已用完（后台分析的，或后台分析做完后深度分析的），没有调用；用完的是哪一项在 Budget。
 	// 同一起事件、同一个用途只记一次
 	InvestigationSkipBudget = "budget"
+	// InvestigationSkipTestTool 这起事件的主体在测试工具名单的命名空间里：照常检测、照常开事件，但不自动调查（人可以手动调查）
+	InvestigationSkipTestTool = "test_tool"
 )
 
 // InvestigationSkip 复发时没有重新自动调查那一条：为什么、上次自动调查在几点、当时的间隔与上限（结构化，读回时不解析文字）

@@ -114,10 +114,12 @@ func (e *Enricher) assembleIncidentContext(ctx context.Context, incidentID strin
 			ev.snapshot = snap
 		}
 	}
+	// 测试工具名单：成员、事件、同时段 / 同组 / 历史、快照里名单命名空间的对象去掉（之后的入口路径与资源都按去掉后的算）
+	ev.hideTestTools(e.contextHidden(incident))
 	if e.entryPaths != nil {
 		ev.entryPath = e.entryPaths.ForIncident(ctx, incident.ClusterID, incident.Subject, probeHostsOf(incident, ev.conditionTarget), ev.snapshot)
 	}
-	ev.resources = e.collectResources(ctx, incident, entities, timeline, ev.snapshot)
+	ev.resources = e.collectResources(ctx, incident, ev.entities, timeline, ev.snapshot)
 	return ev, nil
 }
 

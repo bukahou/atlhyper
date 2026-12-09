@@ -66,6 +66,16 @@ func LoadConfig() {
 		"sessionAccessTTL", cfg.Session.AccessTTL.String(),
 		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
 		"sessionMaxLifetime", cfg.Session.MaxLifetime.String())
+	// 名单本身（不是凭据）：空时写「空」，配了就能在启动日志里核对生效的是哪几项
+	log.Info("测试工具名单", "namespaces", listText(cfg.TestTools.Namespaces), "eventApiPrefixes", listText(cfg.TestTools.EventAPIPrefixes))
+}
+
+// listText 名单写进日志的样子：空为「空」
+func listText(items []string) string {
+	if len(items) == 0 {
+		return "空"
+	}
+	return strings.Join(items, ",")
 }
 
 // validate 取值范围与跨字段的校验（单个字段的必填已由标签声明）

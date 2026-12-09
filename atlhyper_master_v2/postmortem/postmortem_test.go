@@ -2,6 +2,7 @@ package postmortem
 
 import (
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
+	"AtlHyper/model_v3/testtools"
 	"context"
 	"encoding/json"
 	"errors"
@@ -326,4 +327,22 @@ func TestPostmortem_CoGroupOnlyRepresentativeDrafts(t *testing.T) {
 	if p, _ := s2.Get(context.Background(), "inc-1"); dr2.calls != 1 || p.GroupedWith != "" {
 		t.Errorf("代表照常自动起草：calls=%d %+v", dr2.calls, p)
 	}
+}
+
+// 主体在测试工具名单命名空间里的事件：恢复时补记录，但不自动起草（人可以手动起草）；名单外的照常（阳性对照见上一条）
+func TestPostmortem_TestToolSubjectNotAutoDrafted(t *testing.T) {
+	dr := &fakeDrafter{}
+	d := detail(aiops.StateRecovery, "critical")
+	d.Subject, d.SubjectNamespace = "example-testing/deployment/tool", "example-testing"
+	s, _ := newService(t, d, dr, 1)
+	s.testTools = testtools.List{Namespaces: testtools.Namespaces{"example-testing"}}
+	s.OnIncidentTransition(aiops.IncidentTransition{Kind: aiops.TransitionRecoveryStarted, IncidentID: "inc-1", ReachedIncident: true})
+	s.wg.Wait()
+	if dr.calls != 0 {
+		t.Errorf("主体在名单里的不自动起草：%d", dr.calls)
+	}
+	if p, err := s.Draft(context.Background(), "inc-1", toolbase.UserActor(7, "alice", 2)); err != nil || !p.Drafting {
+		t.Errorf("人手动起草照常：%+v %v", p, err)
+	}
+	s.wg.Wait()
 }

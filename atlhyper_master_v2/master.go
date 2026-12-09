@@ -198,6 +198,7 @@ func NewMaster() (*Master, error) {
 			RetentionDays:   cfg.Event.RetentionDays,
 			MaxCount:        cfg.Event.MaxCount,
 			CleanupInterval: cfg.Event.CleanupInterval,
+			TestTools:       cfg.TestTools.List(),
 		},
 	)
 	log.Info("事件持久化服务初始化完成")
@@ -283,6 +284,7 @@ func NewMaster() (*Master, error) {
 	aiopsEnricher.SetPodMetrics(podMetrics)    // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
 	aiopsEnricher.SetNodeHistory(agentQueries) // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
 	aiopsEnricher.SetEventSource(db.Event)     // 持久化 K8s event 进入分析上下文
+	aiopsEnricher.SetTestTools(cfg.TestTools.List())
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)
 	aiopsEnricher.SetAnalysisToolPolicy(analysisAudience, func(p string) bool {
@@ -339,7 +341,7 @@ func NewMaster() (*Master, error) {
 	aiopsEngine.SubscribeTransitions(profileHints.OnTransition)
 	// 7.4 复盘（A4）：升级过的事件恢复时补记录，按档位用分析模型自动起草
 	postmortems := postmortem.NewPostmortemService(postmortem.Deps{Repo: db.Postmortems, Incidents: aiopsEngine, Deliveries: db.NotifyDelivery,
-		Users: db.User, Drafter: aiopsEnricher, Level: autonomy, Reports: db.AIReport})
+		Users: db.User, Drafter: aiopsEnricher, Level: autonomy, Reports: db.AIReport, TestTools: cfg.TestTools.List()})
 	aiopsEngine.SubscribeTransitions(postmortems.OnIncidentTransition)
 	log.Info("AIOps Enricher 初始化完成（后台自动分析已启用）")
 
@@ -551,7 +553,7 @@ func NewMaster() (*Master, error) {
 	}
 	aitools.Register(aiService.Tools(), toolDeps)
 	// AI 工具底座：对话、深度分析、复盘起草、MCP 调工具的唯一门（权限、敏感上限、审计、下发者、留存都在那一处）
-	toolBase, err := toolbase.NewToolBase(aiService.Tools(), db.Audit, toolbase.Options{ContentRetention: cfg.Database.AIToolResultRetention})
+	toolBase, err := toolbase.NewToolBase(aiService.Tools(), db.Audit, toolbase.Options{ContentRetention: cfg.Database.AIToolResultRetention, TestTools: cfg.TestTools.List()})
 	if err != nil {
 		return nil, fmt.Errorf("初始化 AI 工具底座: %w", err)
 	}

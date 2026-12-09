@@ -1298,10 +1298,11 @@ func TestConvertEvent_BasicFields(t *testing.T) {
 		Count:   5,
 		Source:  corev1.EventSource{Component: "kubelet"},
 		InvolvedObject: corev1.ObjectReference{
-			Kind:      "Pod",
-			Name:      "web-abc",
-			Namespace: "default",
-			UID:       types.UID("pod-uid-456"),
+			APIVersion: "v1",
+			Kind:       "Pod",
+			Name:       "web-abc",
+			Namespace:  "default",
+			UID:        types.UID("pod-uid-456"),
 		},
 		FirstTimestamp: metav1.Time{Time: now.Add(-1 * time.Hour)},
 		LastTimestamp:  metav1.Time{Time: now},
@@ -1332,6 +1333,9 @@ func TestConvertEvent_BasicFields(t *testing.T) {
 	}
 	if result.Source != "kubelet" {
 		t.Errorf("Source = %q", result.Source)
+	}
+	if result.InvolvedObject.APIVersion != "v1" {
+		t.Errorf("InvolvedObject.APIVersion = %q", result.InvolvedObject.APIVersion)
 	}
 	if result.InvolvedObject.Kind != "Pod" {
 		t.Errorf("InvolvedObject.Kind = %q", result.InvolvedObject.Kind)

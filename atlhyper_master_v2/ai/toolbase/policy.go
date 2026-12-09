@@ -20,6 +20,8 @@ type channelPolicy struct {
 	// historySource 指令历史里记的来源
 	historySource string
 	audit         auditStyle
+	// keepsTestTools 不藏测试工具名单（MCP：外部客户端是用户自己用的）；其余通道按名单藏
+	keepsTestTools bool
 }
 
 // auditStyle 审计行里固定的几项
@@ -39,10 +41,10 @@ var channels = map[Channel]channelPolicy{
 	ChannelChat:       {ceiling: toolkit.S1Content, writes: true, persists: true, historySource: command.SourceAI, audit: aiAudit},
 	ChannelAnalysis:   {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
 	ChannelPostmortem: {ceiling: toolkit.S1Content, persists: true, historySource: command.SourceAI, audit: aiAudit},
-	ChannelMCP:        {ceiling: toolkit.S1Content, auditEvery: true, historySource: "mcp", audit: mcpAudit},
+	ChannelMCP:        {ceiling: toolkit.S1Content, auditEvery: true, historySource: "mcp", audit: mcpAudit, keepsTestTools: true},
 }
 
-// unknownChannel 没登记的通道：失败即关 —— 上限按形状档、不放行写、不存、每次都记审计
+// unknownChannel 没登记的通道：失败即关 —— 上限按形状档、不放行写、不存、每次都记审计、按名单藏
 var unknownChannel = channelPolicy{ceiling: toolkit.S0Shape, auditEvery: true, historySource: command.SourceAI, audit: aiAudit}
 
 func policyOf(ch Channel) channelPolicy {

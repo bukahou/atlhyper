@@ -32,6 +32,7 @@ import (
 	"AtlHyper/atlhyper_agent_v2/service"
 	model_v3 "AtlHyper/model_v3"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 // commandService 指令执行服务实现
@@ -377,7 +378,7 @@ func (s *commandService) handleGetSecret(ctx context.Context, cmd *command.Comma
 //   - involved_name: 事件关联资源名称 (get_events 时使用)
 //
 // 动态查询只有来源 AI 能发（command.CheckSource）：结果按 command 包的名单收窄（aiscope.go）——
-// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；不带命名空间的 list / get_events 去掉系统命名空间的行。
+// get / describe 的对象去掉 last-applied 注解与容器终止信息的文字；list / get_events 去掉系统命名空间（与指令带来的测试工具名单）的行。
 // 返回去掉了什么（只计数）
 func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command) (string, command.Narrowing, error) {
 	var narrowed command.Narrowing
@@ -387,6 +388,8 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 		LabelSelector string `json:"label_selector"`
 		InvolvedKind  string `json:"involved_kind"`
 		InvolvedName  string `json:"involved_name"`
+		// Hidden Master 的测试工具名单（只在交给 Master 自己的 AI 时带）：list / get_events 的结果再去掉这些行
+		Hidden testtools.List `json:"hidden"`
 	}
 	if err := s.parseParams(cmd.Params, &params); err != nil {
 		return "", narrowed, fmt.Errorf("%w: dynamic params: %v", errInvalidParams, err)
@@ -440,9 +443,10 @@ func (s *commandService) handleDynamic(ctx context.Context, cmd *command.Command
 	out := resp.Body
 	switch params.Command {
 	case "list", "get_events":
-		// 不带命名空间时去掉系统命名空间的行（带了命名空间的，查询本身只在那个命名空间里）
-		if cmd.Namespace == "" {
-			if out, narrowed.Rows, err = command.FilterSystemNamespaceItems(out); err != nil {
+		// 不带命名空间时去掉系统命名空间的行（带了命名空间的，查询本身只在那个命名空间里）；
+		// 带了测试工具名单时不论带不带命名空间都过一遍（事件按来源判，不看所在命名空间）
+		if cmd.Namespace == "" || !params.Hidden.IsEmpty() {
+			if out, narrowed.Rows, err = command.FilterAIItems(out, params.Hidden); err != nil {
 				return "", command.Narrowing{}, fmt.Errorf("narrow dynamic list: %w", err)
 			}
 		}
