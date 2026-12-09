@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/correlator"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
+	"AtlHyper/atlhyper_master_v2/aiops/nodedown"
 	"AtlHyper/atlhyper_master_v2/aiops/risk"
 	"AtlHyper/atlhyper_master_v2/aiops/statemachine"
 	"AtlHyper/atlhyper_master_v2/aiops/subject"
@@ -58,6 +59,10 @@ type engine struct {
 	// 同一时刻一起出问题的一组：归组规则的内存状态与组员变化的订阅者
 	coGroups           *cogroup.Tracker
 	coGroupSubscribers []func(aiops.IncidentCoGroupMember)
+
+	// 节点不就绪或重启当根因：各节点正在算的那一段；reboots 变更记录器比出来的重启（nil = 只看 Ready 条件）
+	nodeDowns *nodedown.Tracker
+	reboots   NodeReboots
 
 	// 异常结果缓存（供风险详情查询）
 	anomalyCache map[string][]*aiops.AnomalyResult // clusterID -> anomalies
@@ -187,9 +192,9 @@ func (e *engine) OnSnapshot(clusterID string) {
 			}
 		}
 
-		// 4. 状态机评估（以主体为单位）
+		// 4. 状态机评估（以主体为单位）；出事的节点直接给风险（不经评分，免得传给节点上所有的 Pod）
 		if e.sm != nil {
-			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID))
+			e.evaluateSubjects(clusterID, snap, e.scorer.GetEntityRiskMap(clusterID), e.observeNodeDowns(clusterID, snap, time.Now()))
 		}
 	}
 }
@@ -200,9 +205,11 @@ func (e *engine) evaluateSubjects(
 	clusterID string,
 	snap *cluster.ClusterSnapshot,
 	entityRisks map[string]*aiops.EntityRisk,
+	downs []nodedown.Episode,
 ) {
 	subjects := subject.ResolveSubjects(snap)
 	subjectRisks := subject.AggregateBySubject(entityRisks, subjects)
+	overlayNodeDowns(subjectRisks, snap, downs)
 	e.sm.Evaluate(e.bgCtx, clusterID, subjectRisks)
 	now := time.Now()
 	e.recordActiveSignals(clusterID, subjectRisks, now)

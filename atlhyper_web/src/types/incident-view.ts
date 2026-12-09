@@ -24,6 +24,8 @@ export type IncidentSignal =
   | "runtime"
   /** Job 判定失败；reason 为 K8s 的失败原因（BackoffLimitExceeded、DeadlineExceeded …） */
   | "job_failed"
+  /** 节点不就绪或重启过（主体是节点的那一起）；reason 为 not_ready / rebooted */
+  | "node_down"
   | "other";
 
 /** 结论那一句话的素材：主证据（evidence 里分数最高的一条） */

@@ -31,6 +31,8 @@ func SignalOf(metric string) string {
 		return aiops.SignalContainerCrash
 	case metric == "job_failed":
 		return aiops.SignalJobFailed
+	case metric == aiops.MetricNodeDown:
+		return aiops.SignalNodeDown
 	case metric == "deployment_impact":
 		return aiops.SignalWorkloadUnavailable
 	case metric == "critical_event":

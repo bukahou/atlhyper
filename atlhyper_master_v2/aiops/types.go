@@ -870,8 +870,13 @@ const (
 	SignalRuntime = "runtime"
 	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
 	SignalJobFailed = "job_failed"
-	SignalOther     = "other"
+	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
+	SignalNodeDown = "node_down"
+	SignalOther    = "other"
 )
+
+// MetricNodeDown 节点不就绪或重启的证据用的指标名（aiops/nodedown 写，归到 SignalNodeDown）
+const MetricNodeDown = "node_down"
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）
 type IncidentHeadline struct {

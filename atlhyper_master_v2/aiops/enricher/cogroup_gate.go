@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/aiops/incident"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
@@ -73,8 +74,11 @@ func describeCoGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident
 	if len(rows) < 2 {
 		return ""
 	}
-	if kind, _ := incident.CoGroupKindOf(rows); kind == model.CoGroupKindReplicas {
+	switch kind, _ := incident.CoGroupKindOf(rows); kind {
+	case model.CoGroupKindReplicas:
 		return describeReplicaGroup(inc, rows)
+	case model.CoGroupKindNode:
+		return describeNodeGroup(inc, rows)
 	}
 	var b strings.Builder
 	first := rows[0].CreatedAt
@@ -124,6 +128,31 @@ func describeReplicaGroup(inc *database.AIOpsIncident, rows []*database.AIOpsInc
 	return b.String()
 }
 
+// describeNodeGroup 「节点不就绪或重启时出的事」：哪台节点、各起的对象与开立时刻；代表（节点那一起）上请它从节点本身找原因
+func describeNodeGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncident) string {
+	node, rep := "", ""
+	for _, row := range rows {
+		if n, ok := cogroup.NodeOf(row.CoGroupRule); ok && node == "" {
+			node = n
+		}
+		if row.ID == row.CoGroupID {
+			rep = row.ID
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "节点 %s 不就绪或重启：下面 %d 起事件归成一组（节点自己那一起，与对象在这台节点上的：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）：\n", node, len(rows))
+	for _, row := range rows {
+		fmt.Fprintf(&b, "- %s：对象 %s，%s 开立\n", row.ID, aiops.DescribeEntity(row.Subject), stamp(row.CreatedAt))
+	}
+	if inc.ID == inc.CoGroupID {
+		b.WriteString("这一起是代表（节点自己那一起）：这一组只自动调查这一次。各对象出问题多半是因为节点不就绪或重启，请从节点本身找原因" +
+			"（不就绪从什么时候到什么时候、是不是重启过、重启前后内核版本变没变，见关键证据与这台节点的变更），不要逐个去查各对象。")
+	} else {
+		fmt.Fprintf(&b, "这一组的代表是 %s（节点自己那一起，自动调查在它那里）；这一次是人点的调查，同样请先看节点本身。", rep)
+	}
+	return b.String()
+}
+
 // minutesText 「N 分钟」（不到 1 分钟写「1 分钟」）
 func minutesText(d time.Duration) string {
 	return fmt.Sprintf("%d 分钟", max(int(d/time.Minute), 1))
@@ -131,6 +160,9 @@ func minutesText(d time.Duration) string {
 
 // groupedSkipText 时间线里「归成一组、只自动调查代表」那一条给模型的写法（按组的种类）
 func groupedSkipText(skip *aiops.InvestigationSkip) string {
+	if skip.GroupKind == model.CoGroupKindNode {
+		return fmt.Sprintf("这一起的对象在节点不就绪或重启的那台节点上，与另外 %d 起归成一组，只自动调查节点那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
+	}
 	if skip.GroupKind == model.CoGroupKindReplicas {
 		return fmt.Sprintf("这一起与另外 %d 起是同一组副本先后出同样的事，归成一组，只自动调查代表那一起（%s）", max(skip.GroupSize-1, 0), skip.GroupIncidentID)
 	}

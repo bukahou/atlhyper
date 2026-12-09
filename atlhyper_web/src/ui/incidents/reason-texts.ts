@@ -6,5 +6,5 @@ import type { ReasonTexts } from "@/lib/incident/view-format";
 
 export function useReasonTexts(): ReasonTexts {
   const { t } = useI18n();
-  return { conditionMetrics: t.ui.notify.cond.metrics, podReasons: t.ui.infra.node.pods.reasons, eventReasons: t.ui.resources.eventReason, jobReasons: t.aiops.detail.jobFailureReasons };
+  return { conditionMetrics: t.ui.notify.cond.metrics, podReasons: t.ui.infra.node.pods.reasons, eventReasons: t.ui.resources.eventReason, jobReasons: t.aiops.detail.jobFailureReasons, nodeDownReasons: t.aiops.detail.nodeDownReasons };
 }

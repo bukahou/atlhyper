@@ -16,8 +16,19 @@ const (
 	ReplicaGroupHighAtIncidents = 3 // 组员达到这么多起时，组的严重度至少到「高」
 )
 
+// 节点不就绪或重启当根因：节点不就绪、或重启后回来不到 NodeDownSettleSeconds，这台节点算「出事」，开一起以节点为主体的事件；
+// 这段时间里对象在这台节点上的事件（Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）归到以节点为代表的组，
+// 只调查代表。组员要在节点那一起开立前后 NodeGroupWindowSeconds 之内开立；还没等到节点那一起时，组员的自动调查最多等 NodeGroupWaitSeconds
+const (
+	NodeDownSettleSeconds  = 3 * 60
+	NodeDownRisk           = 0.7 // 节点那一起的风险（「高」那一档）：节点上的工作负载都受影响
+	NodeGroupWindowSeconds = 15 * 60
+	NodeGroupWaitSeconds   = 4 * 60
+)
+
 // 一组是哪一种（IncidentCoGroup.kind）
 const (
 	CoGroupKindSimultaneous = "simultaneous" // 同一时刻同一条检测在几个对象上一起触发
 	CoGroupKindReplicas     = "replicas"     // 同一组副本先后出同样的事
+	CoGroupKindNode         = "node"         // 同一台节点不就绪或重启时出的事（代表是节点那一起）
 )

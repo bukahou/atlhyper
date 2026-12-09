@@ -27,6 +27,8 @@ export interface ReasonTexts {
   eventReasons?: Record<string, string>;
   /** Job 失败的原因 */
   jobReasons?: Record<string, string>;
+  /** 节点不就绪或重启的原因 */
+  nodeDownReasons?: Record<string, string>;
 }
 
 /**
@@ -47,6 +49,8 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
       return texts.eventReasons?.[reason] ?? reason;
     case "job_failed":
       return texts.jobReasons?.[reason] ?? reason;
+    case "node_down":
+      return texts.nodeDownReasons?.[reason] ?? reason;
   }
   return reason;
 }
@@ -186,6 +190,7 @@ const EVIDENCE_TONES: Record<IncidentSignal, EvidenceTone> = {
   job_failed: "red",
   not_ready: "red",
   node_pressure: "red",
+  node_down: "red",
   restarts: "amber",
   resource: "amber",
   apm_errors: "amber",
