@@ -112,7 +112,7 @@ func gatherResources(ctx context.Context, in resourceInput) *resourceEvidence {
 	}
 	ev.peers = collectPeers(in.snap, pods, in.incidents)
 	if ev.peers != nil {
-		ev.peers.incidentsUnknown = in.incidentsUnknown
+		ev.peers.incidentsUnknown, ev.peers.since = in.incidentsUnknown, in.round
 	}
 	return ev
 }

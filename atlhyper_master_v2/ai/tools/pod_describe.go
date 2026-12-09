@@ -23,6 +23,7 @@ type podBrief struct {
 	Phase           string               // Running / Pending / Succeeded / Failed / Unknown
 	Reason          string               // Pod 自己的原因（如 Evicted）
 	Ready, Total    int                  // 就绪的业务容器 / 业务容器总数
+	Created         time.Time            // metadata.creationTimestamp：这个实例的创建时刻（重建过的 Pod 重启次数从 0 算）
 	Deletion        *cluster.PodDeletion // 正在被删除时才有
 	Containers      []containerBrief
 }
@@ -60,7 +61,7 @@ func describePod(raw string) (string, error) {
 }
 
 func briefOfPod(pod *corev1.Pod) podBrief {
-	b := podBrief{Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Phase: string(pod.Status.Phase), Reason: pod.Status.Reason}
+	b := podBrief{Namespace: pod.Namespace, Name: pod.Name, Node: pod.Spec.NodeName, Phase: string(pod.Status.Phase), Reason: pod.Status.Reason, Created: pod.CreationTimestamp.Time}
 	if pod.DeletionTimestamp != nil {
 		d := cluster.PodDeletionOf(pod.DeletionTimestamp.Time, pod.DeletionGracePeriodSeconds)
 		b.Deletion = &d
@@ -110,7 +111,8 @@ func briefOfPod(pod *corev1.Pod) podBrief {
 	return b
 }
 
-// text 写成几行：第一行 Pod 与节点，第二行阶段与就绪，正在被删除时接一行，之后每个容器一行
+// text 写成几行：第一行 Pod 与节点，第二行阶段与就绪，正在被删除时接一行，之后每个容器一行；
+// 有容器重启 0 次、没有上一次被终止的记录时最后接一行 Pod 的创建时刻（工具不知道要看哪一段，写明早于创建时刻的那段看不到）
 func (b podBrief) text() string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "Pod %s/%s", b.Namespace, b.Name)
@@ -125,6 +127,7 @@ func (b podBrief) text() string {
 	if b.Deletion != nil {
 		out.WriteString(aiops.DescribePodDeletion(*b.Deletion) + "\n")
 	}
+	noRecord := false
 	for _, c := range b.Containers {
 		label := "容器"
 		if c.Init {
@@ -135,16 +138,23 @@ func (b podBrief) text() string {
 			parts = append(parts, map[bool]string{true: "就绪", false: "没就绪"}[c.Ready])
 		}
 		parts = append(parts, fmt.Sprintf("重启 %d 次", c.Restarts))
-		if l := c.Last; l != nil {
+		switch l := c.Last; {
+		case l != nil:
 			parts = append(parts, fmt.Sprintf("上次被终止：%s（退出码 %d，%s）", orUnset(l.Reason, "原因不明"), l.ExitCode, stamp(l.At)))
-		} else {
-			parts = append(parts, "没有被终止过")
+		case c.Restarts == 0:
+			parts = append(parts, aiops.NoTerminationRecord)
+			noRecord = true
+		default:
+			parts = append(parts, "重启过，但没有上一次被终止的记录")
 		}
 		for _, r := range []struct{ key, name string }{{"cpu", "CPU"}, {"memory", "内存"}} {
 			pair := c.Resources[r.key]
 			parts = append(parts, fmt.Sprintf("%s 申请 %s、上限 %s", r.name, orUnset(pair[0], "没写"), orUnset(pair[1], "没写")))
 		}
 		fmt.Fprintf(&out, "%s %s：%s\n", label, c.Name, strings.Join(parts, "；"))
+	}
+	if noRecord {
+		out.WriteString(aiops.DescribePodInstance(b.Created, time.Time{}, "") + "\n")
 	}
 	return strings.TrimRight(out.String(), "\n")
 }

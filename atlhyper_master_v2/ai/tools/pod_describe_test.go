@@ -124,3 +124,34 @@ func TestDescribePod_BeingDeleted(t *testing.T) {
 		t.Errorf("正在被删除：\n%s", got)
 	}
 }
+
+// 重启 0 次、没有上一次被终止的记录：只说这个 Pod 实例上没有（⛔ 不写成没有被终止过 / 没有被结束过），给 Pod 的创建时刻，
+// 并写明要看的时间段早于创建时刻时之前实例的结束记录看不到（工具不知道要看哪一段）。
+// 阳性对照：有终止记录的容器照常写原因；所有容器都有记录时不加创建时刻那一行
+func TestDescribePod_NoTerminationRecord(t *testing.T) {
+	var pod corev1.Pod
+	if err := json.Unmarshal([]byte(rawPod(t)), &pod); err != nil {
+		t.Fatal(err)
+	}
+	pod.CreationTimestamp = metav1.NewTime(time.Date(2026, 12, 8, 5, 57, 30, 0, time.UTC))
+	if got := briefOfPod(&pod).text(); strings.Contains(got, "Pod 创建于") || strings.Contains(got, "没有上一次结束的记录") {
+		t.Errorf("每个容器都有终止记录时不加：\n%s", got)
+	}
+	pod.Status.ContainerStatuses[1] = corev1.ContainerStatus{Name: "sidecar", Ready: true,
+		State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{StartedAt: pod.CreationTimestamp}}}
+	got := briefOfPod(&pod).text()
+	for _, want := range []string{
+		"上次被终止：OOMKilled（退出码 137",
+		"容器 sidecar：运行中", "重启 0 次", "没有上一次结束的记录（只说明这个 Pod 实例上没有，不等于没被结束过）",
+		"Pod 创建于 2026-12-08T05:57:30Z", "早于这个时刻", "之前实例的结束记录在这里看不到",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("缺 %q：\n%s", want, got)
+		}
+	}
+	for _, bad := range []string{"没有被终止过", "没有被结束过"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("不得写 %q：\n%s", bad, got)
+		}
+	}
+}
