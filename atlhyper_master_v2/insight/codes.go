@@ -177,12 +177,15 @@ const (
 	CodeEvidenceNodePods       = "evidence.node_pods"
 	CodeEvidenceServiceNow     = "evidence.service_now"
 	CodeEvidenceDependencyNow  = "evidence.dependency_now" // {via}：这条调用现在的请求量、错误率、P95
+	CodeEvidencePodDeletion    = "evidence.pod_deletion"   // Pod：正在被删除
 	// 证据：list 的条目
 	CodeEvidenceEvent     = "evidence.event"      // {reason, count}：K8s 事件原因原样
 	CodeEvidenceLastAt    = "evidence.last_at"    // {at}
 	CodeEvidenceNoEvents  = "evidence.no_events"  // {}
 	CodeEvidencePodStatus = "evidence.pod_status" // {name, status}：status 是 K8s 原样的状态
 	CodeEvidenceOthersOK  = "evidence.others_ok"  // {ok, total}
+	// CodeEvidencePodTerminating {at, graceSeconds, deadlineAt}：at 为发起删除的时刻，deadlineAt 为宽限期到期的时刻
+	CodeEvidencePodTerminating = "evidence.pod_terminating"
 	// 证据：kv 的名称
 	CodeKVMemoryLimit     = "kv.memory_limit"     // {container}
 	CodeKVMemoryRequest   = "kv.memory_request"   // {container}
@@ -429,6 +432,7 @@ func AllCodes() []string {
 		CodeAskHowToFix, CodeAskWhoElseAffected, CodeAskHappenedBefore, CodeAskLast24h, CodeAskTightestNode, CodeAskErrorBudget,
 		CodeEvidenceK8sEvents, CodeEvidenceContainers, CodeEvidenceNodeConditions, CodeEvidenceNodePods, CodeEvidenceServiceNow,
 		CodeEvidenceEvent, CodeEvidenceLastAt, CodeEvidenceNoEvents, CodeEvidencePodStatus, CodeEvidenceOthersOK,
+		CodeEvidencePodDeletion, CodeEvidencePodTerminating,
 		CodeKVMemoryLimit, CodeKVMemoryRequest, CodeKVRestarts, CodeKVLastTermination, CodeKVLastTerminationEarlier, CodeKVCondition, CodeKVRPS, CodeKVErrorRate, CodeKVP95,
 		CodeWhyRootKilled, CodeWhyRootFirst, CodeWhyPropagated, CodeWhyNodeRuledOut, CodeWhyNoSignal,
 		CodeWhyInvestigationRoot, CodeWhyInvestigationConfirmed, CodeWhyInvestigationRuledOut, CodeWhyInvestigationOpen, CodeWhyDependency,

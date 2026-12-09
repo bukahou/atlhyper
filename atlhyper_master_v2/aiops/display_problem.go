@@ -21,7 +21,7 @@ var signalLabel = map[string]string{
 	SignalOther:               "其他指标异常",
 }
 
-// containerReasonLabel 容器 / Pod 的 K8s 原因（容器异常的原因码）
+// containerReasonLabel 容器 / Pod 的 K8s 原因（容器异常、容器未就绪的原因码）
 var containerReasonLabel = map[string]string{
 	"CrashLoopBackOff":           "反复被终止",
 	"OOMKilled":                  "内存超限被终止",
@@ -35,6 +35,7 @@ var containerReasonLabel = map[string]string{
 	"StartError":                 "启动出错",
 	"Error":                      "出错退出",
 	"Evicted":                    "被驱逐",
+	ReasonPodTerminating:         "Pod 正在被删除",
 }
 
 // jobFailureReasonLabel Job 失败的 K8s 原因
@@ -57,7 +58,7 @@ func ProblemLabel(signal, reason string) string {
 	switch signal {
 	case SignalWorkloadUnavailable:
 		reason += "%"
-	case SignalContainerCrash:
+	case SignalContainerCrash, SignalNotReady:
 		if l, ok := containerReasonLabel[reason]; ok {
 			reason = l
 		}

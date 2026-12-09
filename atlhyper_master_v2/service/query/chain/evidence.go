@@ -25,6 +25,9 @@ func Evidence(lane *model.ChainLane, snap *cluster.ClusterSnapshot, window model
 		switch lane.Type {
 		case "pod":
 			if pod := findPod(snap, lane.Entity.Namespace, lane.Entity.Name); pod != nil {
+				if d, ok := pod.Deletion(); ok {
+					out.Sections = append(out.Sections, podDeletion(d))
+				}
 				out.Sections = append(out.Sections, podEvents(snap.Events, pod), podContainers(pod, window))
 			}
 		case "node":
@@ -94,6 +97,14 @@ func findNode(snap *cluster.ClusterSnapshot, name string) *cluster.Node {
 		}
 	}
 	return nil
+}
+
+// podDeletion Pod 正在被删除：发起删除的时刻、宽限多久、什么时候到期（到期仍未结束会被强制结束）。
+// 放在最前：这一环的没就绪、容器被结束要先对照删除
+func podDeletion(d cluster.PodDeletion) model.EvidenceSection {
+	return withItem(list(insight.CodeEvidencePodDeletion), model.ToneWarn, insight.CodeEvidencePodTerminating, map[string]any{
+		"at": d.RequestedAt.UTC().Format(time.RFC3339), "graceSeconds": d.GraceSeconds, "deadlineAt": d.Deadline.UTC().Format(time.RFC3339),
+	})
 }
 
 // podEvents 这个 Pod 的 K8s 事件，最近的在前

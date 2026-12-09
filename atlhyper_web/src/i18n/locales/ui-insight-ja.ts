@@ -150,6 +150,8 @@ export const insightJa: typeof insightZh = {
     "evidence.no_events": "この対象の K8s イベントはありません",
     "evidence.pod_status": "{name}：{status}",
     "evidence.others_ok": "{total} 個の Pod のうち {ok} 個が正常に稼働中",
+    "evidence.pod_deletion": "削除中",
+    "evidence.pod_terminating": "{at} に削除が要求され、猶予は {graceSeconds}。{deadlineAt} までに終わらなければ強制終了される",
     "kv.memory_limit": "{container} のメモリ上限",
     "kv.memory_request": "{container} のメモリ要求",
     "kv.restarts": "{container} の再起動回数",

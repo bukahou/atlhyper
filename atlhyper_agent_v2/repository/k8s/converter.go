@@ -141,6 +141,16 @@ func ConvertPod(k8sPod *corev1.Pod) cluster.Pod {
 		Annotations: cluster.ReportableAnnotations(k8sPod.Annotations),
 	}
 
+	// 正在被删除：deletionTimestamp 是宽限期到期的时刻，连同宽限秒数一起带给主控（指针复制一份，不与 K8s 对象共用）
+	if k8sPod.DeletionTimestamp != nil {
+		deadline := k8sPod.DeletionTimestamp.Time
+		pod.Summary.DeletionTimestamp = &deadline
+		if g := k8sPod.DeletionGracePeriodSeconds; g != nil {
+			grace := *g
+			pod.Summary.DeletionGracePeriodSeconds = &grace
+		}
+	}
+
 	// Spec 补充字段
 	if k8sPod.Spec.RuntimeClassName != nil {
 		pod.Spec.RuntimeClassName = *k8sPod.Spec.RuntimeClassName

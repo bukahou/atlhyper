@@ -120,3 +120,19 @@ func TestBuildPodStateContext_EarlierTerminationMarked(t *testing.T) {
 		t.Errorf("事件前刚退出的照常写：%q", freshLine)
 	}
 }
+
+// 正在被删除的 Pod：容器状态一节写明（发起删除的时刻与宽限），不让模型把强制结束当成别的原因
+func TestBuildPodStateContext_PodBeingDeleted(t *testing.T) {
+	deadline := time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC)
+	grace := int64(600)
+	pod := podWith("data", "db-0", cluster.PodContainerDetail{Name: "db", State: "terminated", StateReason: "Error"})
+	pod.Summary.DeletionTimestamp, pod.Summary.DeletionGracePeriodSeconds = &deadline, &grace
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{pod, podWith("data", "db-1", cluster.PodContainerDetail{Name: "db", State: "running"})}}
+	got := buildPodStateContext(snap, []*database.AIOpsIncidentEntity{{EntityKey: "data/pod/db-0"}, {EntityKey: "data/pod/db-1"}}, time.Time{})
+	if !strings.Contains(got, "Pod 正在被删除（自 2026-12-09T05:57:53Z 起，宽限 600 秒") {
+		t.Errorf("缺少正在被删除：\n%s", got)
+	}
+	if strings.Count(got, "正在被删除") != 1 {
+		t.Errorf("只有正在删除的那个 Pod 写：\n%s", got)
+	}
+}

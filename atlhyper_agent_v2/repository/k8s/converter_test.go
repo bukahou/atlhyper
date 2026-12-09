@@ -310,6 +310,32 @@ func TestConvertPod_BasicFields(t *testing.T) {
 	}
 }
 
+// 正在被删除的 Pod：deletionTimestamp（宽限到期的时刻）与宽限秒数原样带给主控；没在删除的不带
+func TestConvertPod_Deletion(t *testing.T) {
+	deadline := metav1.NewTime(time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC))
+	grace := int64(600)
+	pod := makeK8sPod("db-0", "data", "Running", func(p *corev1.Pod) {
+		p.DeletionTimestamp = &deadline
+		p.DeletionGracePeriodSeconds = &grace
+	})
+	got := ConvertPod(pod)
+	if got.Summary.DeletionTimestamp == nil || !got.Summary.DeletionTimestamp.Equal(deadline.Time) {
+		t.Errorf("DeletionTimestamp = %v", got.Summary.DeletionTimestamp)
+	}
+	if got.Summary.DeletionGracePeriodSeconds == nil || *got.Summary.DeletionGracePeriodSeconds != 600 {
+		t.Fatalf("DeletionGracePeriodSeconds = %v", got.Summary.DeletionGracePeriodSeconds)
+	}
+	grace = 30 // 不与 K8s 对象共用同一个指针
+	if *got.Summary.DeletionGracePeriodSeconds != 600 {
+		t.Error("宽限秒数要复制，不与 K8s 对象共用")
+	}
+
+	plain := ConvertPod(makeK8sPod("db-1", "data", "Running"))
+	if plain.Summary.DeletionTimestamp != nil || plain.Summary.DeletionGracePeriodSeconds != nil {
+		t.Errorf("没在删除的不带：%+v", plain.Summary)
+	}
+}
+
 func TestConvertPod_ContainerMerge(t *testing.T) {
 	pod := makeK8sPod("merge-test", "ns", "Running", func(p *corev1.Pod) {
 		p.Spec.Containers = []corev1.Container{

@@ -157,6 +157,8 @@ func (e *engine) OnSnapshot(clusterID string) {
 	otelDeterministic := baseline.ExtractOTelDeterministicAnomalies(otel)
 	deterministicResults = append(deterministicResults, otelDeterministic...)
 	results = mergeAnomalyResults(results, deterministicResults)
+	// 正在被删除的 Pod：没就绪 / 不在运行的原因写成正在被删除（异常照报）
+	baseline.MarkPodDeletion(results, snap)
 
 	// 缓存异常结果
 	e.anomalyMu.Lock()

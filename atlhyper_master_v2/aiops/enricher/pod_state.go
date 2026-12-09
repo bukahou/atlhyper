@@ -55,6 +55,9 @@ func buildPodStateContext(snap *cluster.ClusterSnapshot, entities []*database.AI
 		if owner := describeOwner(pod, replicaSets); owner != "" {
 			b.WriteString("  " + owner + "\n")
 		}
+		if d, ok := pod.Deletion(); ok {
+			b.WriteString("  " + aiops.DescribePodDeletion(d) + "\n")
+		}
 		for _, c := range pod.Containers {
 			b.WriteString(describeContainer(c, startedAt))
 		}

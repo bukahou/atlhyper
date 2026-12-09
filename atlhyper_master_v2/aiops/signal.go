@@ -18,8 +18,16 @@ var signalCategory = map[string]string{
 	"job_failed":           "Job 失败",
 }
 
-// DescribeAnomaly 把一条异常渲染为一行文本
+// DescribeAnomaly 把一条异常渲染为一行文本；有附注时接在后面
 func DescribeAnomaly(a *AnomalyResult) string {
+	text := describeAnomalyBody(a)
+	if a.Note != "" {
+		text += "；" + a.Note
+	}
+	return text
+}
+
+func describeAnomalyBody(a *AnomalyResult) string {
 	if a.Detail != "" {
 		if cat, ok := signalCategory[a.MetricName]; ok {
 			if a.MetricName == "critical_event" {

@@ -18700,6 +18700,8 @@ components:
       - evidence.no_events
       - evidence.pod_status
       - evidence.others_ok
+      - evidence.pod_deletion
+      - evidence.pod_terminating
       - kv.memory_limit
       - kv.memory_request
       - kv.restarts

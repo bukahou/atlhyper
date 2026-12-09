@@ -106,3 +106,21 @@ func TestQueryCluster_DescriptionPrefersDescribeForPods(t *testing.T) {
 		t.Errorf("说明：%s\nschema：%s", tool.Description(), schema)
 	}
 }
+
+// 正在被删除的 Pod：要点里写明发起删除的时刻、宽限多久、什么时候到期；没在删除的不写
+func TestDescribePod_BeingDeleted(t *testing.T) {
+	var pod corev1.Pod
+	if err := json.Unmarshal([]byte(rawPod(t)), &pod); err != nil {
+		t.Fatal(err)
+	}
+	if got := briefOfPod(&pod).text(); strings.Contains(got, "正在被删除") {
+		t.Errorf("没在删除：\n%s", got)
+	}
+	deadline := metav1.NewTime(time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC))
+	grace := int64(600)
+	pod.DeletionTimestamp, pod.DeletionGracePeriodSeconds = &deadline, &grace
+	got := briefOfPod(&pod).text()
+	if !strings.Contains(got, "Pod 正在被删除（自 2026-12-09T05:57:53Z 起，宽限 600 秒，到 2026-12-09T06:07:53Z 仍未结束会被强制结束）") {
+		t.Errorf("正在被删除：\n%s", got)
+	}
+}

@@ -31,7 +31,7 @@ export interface ReasonTexts {
 
 /**
  * 信号的原因码 / 取值怎么显示：工作负载不可用的取值是百分比整数；告警条件的是指标键，换成指标名；
- * 容器异常与 K8s 事件的原因写成话；表里没有的原样
+ * 容器异常、容器没就绪（如 Pod 正在被删除）与 K8s 事件的原因写成话；表里没有的原样
  */
 export function signalReasonText(signal: IncidentSignal, reason: string, texts: ReasonTexts = {}): string {
   if (reason === "") return "";
@@ -41,6 +41,7 @@ export function signalReasonText(signal: IncidentSignal, reason: string, texts: 
     case "alert_condition":
       return texts.conditionMetrics?.[reason] ?? reason;
     case "container_crash":
+    case "not_ready":
       return texts.podReasons?.[reason] ?? reason;
     case "k8s_event":
       return texts.eventReasons?.[reason] ?? reason;

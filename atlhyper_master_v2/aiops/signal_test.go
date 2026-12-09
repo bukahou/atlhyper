@@ -3,6 +3,9 @@ package aiops
 import (
 	"strings"
 	"testing"
+	"time"
+
+	"AtlHyper/model_v3/cluster"
 )
 
 // 确定性异常：有 Detail 时用「类别: Detail」，人一眼能看出触发源
@@ -29,6 +32,31 @@ func TestDescribeAnomaly_StatisticalRendersValues(t *testing.T) {
 	got = DescribeAnomaly(&AnomalyResult{MetricName: "restart_count", CurrentValue: 6, Baseline: 5, Deviation: MaxDeviation})
 	if !strings.Contains(got, "从未波动") {
 		t.Errorf("封顶偏离应写成「从未波动」，got %q", got)
+	}
+}
+
+// 附注（如 Pod 正在被删除）接在原文后面：确定性与统计异常都一样，数值照写
+func TestDescribeAnomaly_Note(t *testing.T) {
+	got := DescribeAnomaly(&AnomalyResult{MetricName: "not_ready_containers", CurrentValue: 1, Baseline: 0, Deviation: 3, Note: "Pod 正在被删除"})
+	if !strings.Contains(got, "当前 1.00") || !strings.HasSuffix(got, "；Pod 正在被删除") {
+		t.Errorf("统计异常：%q", got)
+	}
+	got = DescribeAnomaly(&AnomalyResult{MetricName: "container_anomaly", Detail: "容器 db: NotReady", Note: "Pod 正在被删除"})
+	if got != "容器异常: 容器 db: NotReady；Pod 正在被删除" {
+		t.Errorf("确定性异常：%q", got)
+	}
+}
+
+// 正在被删除的写法：发起删除的时刻、宽限多久、什么时候到期（都是 UTC）
+func TestDescribePodDeletion(t *testing.T) {
+	deadline := time.Date(2026, 12, 9, 6, 7, 53, 0, time.UTC)
+	got := DescribePodDeletion(cluster.PodDeletion{RequestedAt: deadline.Add(-10 * time.Minute), GraceSeconds: 600, Deadline: deadline})
+	want := "Pod 正在被删除（自 2026-12-09T05:57:53Z 起，宽限 600 秒，到 2026-12-09T06:07:53Z 仍未结束会被强制结束）"
+	if got != want {
+		t.Errorf("got %q，want %q", got, want)
+	}
+	if got := DescribePodDeletion(cluster.PodDeletion{RequestedAt: deadline, Deadline: deadline}); got != "Pod 正在被删除（自 2026-12-09T06:07:53Z 起，没有宽限期）" {
+		t.Errorf("没有宽限：%q", got)
 	}
 }
 
