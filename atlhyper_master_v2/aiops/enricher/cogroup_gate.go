@@ -146,7 +146,7 @@ func describeNodeGroup(inc *database.AIOpsIncident, rows []*database.AIOpsIncide
 	}
 	if inc.ID == inc.CoGroupID {
 		b.WriteString("这一起是代表（节点自己那一起）：这一组只自动调查这一次。各对象出问题多半是因为节点不就绪或重启，请从节点本身找原因" +
-			"（不就绪从什么时候到什么时候、是不是重启过、重启前后内核版本变没变，见关键证据与这台节点的变更），不要逐个去查各对象。")
+			"（不就绪从什么时候到什么时候、是不是重启过见时间线；重启前后内核版本变没变按这台节点查变更），不要逐个去查各对象。")
 	} else {
 		fmt.Fprintf(&b, "这一组的代表是 %s（节点自己那一起，自动调查在它那里）；这一次是人点的调查，同样请先看节点本身。", rep)
 	}

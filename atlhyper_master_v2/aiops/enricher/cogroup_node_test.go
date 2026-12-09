@@ -30,12 +30,12 @@ func TestDescribeCoGroup_Node(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 3, 34, 0, time.UTC)
 	rows := nodeGroupRows(at, 3)
 	got := describeCoGroup(rows[0], rows)
-	for _, want := range []string{"节点 node-a", "不就绪或重启", "4 起", "Deployment ns-01/app-01", "这一起是代表", "节点本身"} {
+	for _, want := range []string{"节点 node-a", "不就绪或重启", "4 起", "Deployment ns-01/app-01", "这一起是代表", "节点本身", "按这台节点查变更"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("缺「%s」：\n%s", want, got)
 		}
 	}
-	if strings.Contains(got, "同一组副本") || strings.Contains(got, "同一时刻") {
+	if strings.Contains(got, "同一组副本") || strings.Contains(got, "同一时刻") || strings.Contains(got, "关键证据") {
 		t.Errorf("不按别的种类写：\n%s", got)
 	}
 	if member := describeCoGroup(rows[1], rows); !strings.Contains(member, "代表是 inc-node") {
