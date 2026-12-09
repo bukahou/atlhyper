@@ -1,5 +1,5 @@
 // atlhyper_master_v2/aiops/enricher/budget_skip.go
-// 自动调查在调用前因额度用完（且没有可用的备用提供商）而不调用（后台分析的额度，或后台分析做完后深度分析的额度）：事件时间线记一条
+// 自动调查在调用前因额度用完（且没有可用的备用提供商）而不调用（后台分析的额度，或深度分析的额度：深度分析不论后台分析做没做成都照自己的规则判断）：事件时间线记一条
 // investigation_skipped（reason = budget，带用完的是哪一项）。同一起事件、同一个用途只记一次；记过的重启后算已定，
 // 额度恢复后要查由人点。人点的调查不经这里（因额度失败记 investigation_failed）
 package enricher
@@ -60,13 +60,19 @@ func (e *Enricher) skipBudget(incidentID string, exhausted *budget.Exhaustion) {
 	e.recordSkip(ctx, incidentID, time.Now(), aiops.InvestigationSkip{Reason: aiops.InvestigationSkipBudget, Budget: exhausted})
 }
 
-// LatestBudgetSkip 这起事件最近一次因额度用完没有自动调查（时间线里记下的）；没有为 nil
+// LatestBudgetSkip 这起事件最近一次因深度分析的额度用完没有自动调查（时间线里记下的）；没有为 nil。
+// 后台分析（摘要）的额度用完不算：深度分析不论摘要做没做成都照自己的规则判断，摘要没做成不是没调查的原因
 func (e *Enricher) LatestBudgetSkip(ctx context.Context, incidentID string) (*aiops.InvestigationSkip, error) {
 	skips, err := e.budgetSkipsOf(ctx, incidentID)
-	if err != nil || len(skips) == 0 {
+	if err != nil {
 		return nil, err
 	}
-	return &skips[len(skips)-1], nil
+	for i := len(skips) - 1; i >= 0; i-- {
+		if skips[i].Budget.Role == ai.RoleAnalysis {
+			return &skips[i], nil
+		}
+	}
+	return nil, nil
 }
 
 // budgetSkipsOf 时间线里记下的额度用完（按时间先后；读不出来的那一条跳过：它在时间线上按原文显示）

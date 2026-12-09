@@ -177,10 +177,10 @@ func (e *Enricher) OnIncidentTransition(transition aiops.IncidentTransition) {
 
 // 分析的触发来源（写入报告的 trigger 字段，前端据此显示触发方式）
 const (
-	TriggerIncidentCreated = "incident_created" // 后台分析：建事件时
-	TriggerStateEscalated  = "state_escalated"  // 后台分析：事件升级时
+	TriggerIncidentCreated = "incident_created" // 自动调查：建事件时（后台分析；后台分析没做成时直接做的深度分析也记这个）
+	TriggerStateEscalated  = "state_escalated"  // 自动调查：事件升级时（同上）
 	TriggerManual          = "manual"           // 深度分析：用户点「深入调查」
-	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：事件升级后按角色预算配置自动触发
+	TriggerAutoEscalation  = "auto_escalation"  // 深度分析：后台分析做完后按角色预算配置自动带出
 	TriggerAutoRegroup     = "auto_regroup"     // 深度分析：一组的代表有结论之后又有组员加入，自动重查一次（每组最多一次）
 )
 

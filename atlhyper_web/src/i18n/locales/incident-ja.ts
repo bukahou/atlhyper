@@ -164,7 +164,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped_node: "このインシデントの対象は NotReady・再起動したノード上にあり、ほかの {others} 件と 1 グループにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_node_unknown: "このインシデントの対象は NotReady・再起動したノード上にあり、ノードのインシデントにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
-    budget: "利用枠を使い切ったため自動調査していません（「{role}」の {period}の{limit}の上限。{time} に回復します。回復後に自動で調査し直すことはありません）",
+    budget: "利用枠を使い切ったため「{role}」を自動で実行していません（{period}の{limit}の上限。{time} に回復します。回復後に自動でやり直すことはありません）",
   },
   budgetSkipPeriods: { daily: "1 日", monthly: "1 か月" },
   budgetSkipLimits: { calls: "呼び出し回数", input_tokens: "入力トークン", output_tokens: "出力トークン" },

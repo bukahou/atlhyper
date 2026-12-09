@@ -10040,7 +10040,7 @@ components:
         trigger:
           type: string
           enum: [manual, auto_escalation, auto_regroup, incident_created, state_escalated]
-          description: auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+          description: incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
         auto:
           type: boolean
           description: 自动发起的（不是人点的）
@@ -11854,7 +11854,7 @@ components:
           enum: ['', steps, rejections]
           description: 被退回的各处在下面哪里看得到：steps = 各步里（交报告那几步）；rejections = 上面的 rejections；空串 = 看不到（不是因为报告被退回，或旧记录没存）。页面据此决定原因那句话指不指向下面
         budgetSkip:
-          description: status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null
+          description: status = none 时：自动调查在调用前因深度分析的额度用完没有调用（事件时间线里 investigation_skipped、reason = budget、role = analysis 的最近那一条；后台分析的额度用完不挡深度分析，不算）；其余为 null
           nullable: true
           allOf:
           - $ref: '#/components/schemas/AIBudgetExhaustion'

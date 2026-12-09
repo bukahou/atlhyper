@@ -4724,7 +4724,7 @@ export interface components {
              */
             role: "analysis" | "background";
             /**
-             * @description auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
+             * @description incident_created / state_escalated = 事件开立 / 升级时的自动调查（后台分析；后台分析没做成时直接做的深度分析也是这两个）；auto_escalation = 后台分析做完后自动带出的深度分析；auto_regroup = 这一起是一组的代表，结论之后又有组员加入，自动重查的那一次（每组最多一次）
              * @enum {string}
              */
             trigger: "manual" | "auto_escalation" | "auto_regroup" | "incident_created" | "state_escalated";
@@ -5638,7 +5638,7 @@ export interface components {
              * @enum {string}
              */
             rejectedAt: "" | "steps" | "rejections";
-            /** @description status = none 时：自动调查在调用前因额度用完没有调用（事件时间线里 investigation_skipped、reason = budget 的最近那一条）；其余为 null */
+            /** @description status = none 时：自动调查在调用前因深度分析的额度用完没有调用（事件时间线里 investigation_skipped、reason = budget、role = analysis 的最近那一条；后台分析的额度用完不挡深度分析，不算）；其余为 null */
             budgetSkip: components["schemas"]["AIBudgetExhaustion"] | null;
         };
         /** @description 额度用完了：哪个用途、哪个周期、哪一项、什么时候恢复 */
