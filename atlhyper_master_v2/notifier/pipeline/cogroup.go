@@ -132,7 +132,8 @@ type coGroupView struct {
 	fingerprint string
 	subjects    map[string]string // 组员告警指纹 → 主体（没有告警的组员也在）
 	firing      []*alertState
-	replicas    bool // 同一组副本先后出同样的事（风险状态机开的）
+	replicas    bool   // 同一组副本先后出同样的事（风险状态机开的）
+	node        string // 节点不就绪或重启时出的事：哪台节点；其余为空串
 }
 
 // syncCoGroups 每一轮按组员告警的状态维护组的那一条：有组员在持续 → 持续（组员变多或严重度升高时更新，升高照发升级）；
@@ -149,12 +150,18 @@ func (p *AlertPipeline) syncCoGroups(now time.Time, timing reoccurTiming) {
 		g := view(u.group)
 		g.subjects[member] = u.subject
 		g.replicas = g.replicas || cogroup.IsReplicaRule(u.rule)
+		if node, ok := cogroup.NodeOf(u.rule); ok {
+			g.node = node
+		}
 	}
 	for _, fp := range p.sortedFingerprints() {
 		state := p.alerts[fp]
 		if check := state.alert.Details[alert.DetailCoGroupCheck]; check != "" {
 			g := view(fp) // 组的那一条（重启后组员变化还没到、组员又都已结束时，靠它收尾）
 			g.replicas = g.replicas || check == alert.CoGroupCheckReplicas
+			if check == alert.CoGroupCheckNode && g.node == "" {
+				g.node = state.alert.Details[alert.DetailCoGroupNode]
+			}
 		}
 		group := state.alert.Details[alert.DetailCoGroup]
 		if group == "" {
@@ -215,13 +222,16 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	if len(targets) > coGroupTargetLimit {
 		listed += " …"
 	}
-	check, title := coGroupCheckTitle(lead.alert, count, g.replicas)
+	check, title := coGroupCheckTitle(lead.alert, count, g)
 	details := map[string]string{
 		alert.DetailIncidentID: representative, alert.DetailCoGroupCheck: check,
 		alert.DetailCoGroupSize: strconv.Itoa(count), alert.DetailCoGroupTargets: listed,
 	}
 	if g.replicas {
 		details[alert.DetailProblemSignal], details[alert.DetailProblemReason] = lead.alert.Details[alert.DetailProblemSignal], lead.alert.Details[alert.DetailProblemReason]
+	}
+	if g.node != "" {
+		details[alert.DetailCoGroupNode] = g.node
 	}
 	if name := lead.alert.Details[alert.DetailConditionName]; name != "" {
 		details[alert.DetailConditionName] = name
@@ -235,7 +245,7 @@ func (p *AlertPipeline) coGroupAlert(g *coGroupView) alert.Alert {
 	return alert.Alert{
 		Fingerprint: g.fingerprint, Source: alert.SourceIncident, ClusterID: lead.alert.ClusterID, Severity: severity,
 		Status: alert.StatusFiring, Kind: alert.KindFiring, Title: title, StartsAt: startsAt, Labels: labels, Details: details,
-		Summary: coGroupSummary(listed, count, g.replicas),
+		Summary: coGroupSummary(listed, count, g),
 	}
 }
 

@@ -464,6 +464,21 @@ type IncidentTransition struct {
 	At      time.Time
 }
 
+// NodeReboot 一台节点的一次重启（变更记录器按开机编号 / 内核版本比出来的，见 changes 模块）
+type NodeReboot struct {
+	ClusterID string
+	Node      string
+	// At 重启后回来的时刻：Ready 条件变成 True 的时刻；取不到时为发现的那一份快照的时刻
+	At time.Time
+	// KernelFrom / KernelTo 重启前后的内核版本；没变时两者相同，不知道时为空串
+	KernelFrom, KernelTo string
+}
+
+// KernelChanged 这次重启换了内核
+func (r NodeReboot) KernelChanged() bool {
+	return r.KernelFrom != "" && r.KernelTo != "" && r.KernelFrom != r.KernelTo
+}
+
 // IncidentProblem 一个问题：证据信号类型（Signal*）+ 原因码（容器异常是 K8s 原因，工作负载不可用是百分比，Job 失败是失败原因；可为空）
 type IncidentProblem struct {
 	Signal string
@@ -855,8 +870,13 @@ const (
 	SignalRuntime = "runtime"
 	// SignalJobFailed Job 判定失败（Reason 为 K8s 的失败原因，如 BackoffLimitExceeded）
 	SignalJobFailed = "job_failed"
-	SignalOther     = "other"
+	// SignalNodeDown 节点不就绪或重启过（主体是节点的那一起；Reason 为 not_ready / rebooted）
+	SignalNodeDown = "node_down"
+	SignalOther    = "other"
 )
+
+// MetricNodeDown 节点不就绪或重启的证据用的指标名（aiops/nodedown 写，归到 SignalNodeDown）
+const MetricNodeDown = "node_down"
 
 // IncidentHeadline 结论那一句话的素材：主证据（分数最高的一条）
 type IncidentHeadline struct {

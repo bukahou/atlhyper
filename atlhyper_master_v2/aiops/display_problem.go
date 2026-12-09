@@ -18,6 +18,7 @@ var signalLabel = map[string]string{
 	SignalAlertCondition:      "告警条件",
 	SignalRuntime:             "运行时异常",
 	SignalJobFailed:           "Job 失败",
+	SignalNodeDown:            "节点不就绪 / 重启",
 	SignalOther:               "其他指标异常",
 }
 
@@ -46,6 +47,9 @@ var jobFailureReasonLabel = map[string]string{
 	"MaxFailedIndexesExceeded": "失败的分片超过上限",
 }
 
+// nodeDownReasonLabel 节点不就绪或重启的原因码（aiops/nodedown 的 Reason*）
+var nodeDownReasonLabel = map[string]string{"not_ready": "不就绪", "rebooted": "重启过"}
+
 // ProblemLabel 一个问题（信号类型 + 原因码）写成话，如「容器异常（内存超限被终止）」；没登记的原因码原样放进括号
 func ProblemLabel(signal, reason string) string {
 	label, ok := signalLabel[signal]
@@ -64,6 +68,10 @@ func ProblemLabel(signal, reason string) string {
 		}
 	case SignalJobFailed:
 		if l, ok := jobFailureReasonLabel[reason]; ok {
+			reason = l
+		}
+	case SignalNodeDown:
+		if l, ok := nodeDownReasonLabel[reason]; ok {
 			reason = l
 		}
 	}

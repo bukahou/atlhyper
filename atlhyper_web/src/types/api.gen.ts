@@ -3754,7 +3754,7 @@ export interface components {
         /** @enum {string} */
         ViewErrorCode: "invalid_params" | "not_found" | "cluster_offline" | "upstream_timeout" | "upstream_unavailable" | "forbidden_field" | "plan_state" | "plan_expired" | "target_busy" | "argo_managed" | "hpa_managed" | "target_missing" | "postmortem_state" | "drafting" | "internal" | "no_snapshot" | "bad_credentials" | "account_locked" | "analysis_not_configured" | "login_required" | "session_expired";
         /** @enum {string} */
-        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
+        ChangeKind: "rollout" | "scale" | "config_changed" | "cronjob_started" | "job_finished" | "node_cordoned" | "node_uncordoned" | "node_rebooted" | "command" | "plan_executed" | "plan_rolled_back" | "setting_changed";
         /**
          * @description 谁做的：atlhyper（AtlHyper 下发的指令、方案，或在 AtlHyper 里改的设置）/ argocd（Argo CD 同步：对象归的应用在这段时间同步过，或字段管理者是 Argo）/ restart（滚动重启：Pod 模板里只有重启注解变了，不是 AtlHyper 做的）/ hpa（HPA 自动伸缩）/ manual（kubectl 等交互式客户端，按字段管理者认）/ schedule（定时任务起的 Job 与它跑完）/ unknown（认不出，含早于记来源的记录）/ none（作业的开始与结束：既不是定时任务起的、也认不出是手动建的；不写来源，不在筛选的可选项里）。 作业是手动建的（Job 的字段管理者是 kubectl 等）时为 manual，detail.client 是那个客户端
          * @enum {string}
@@ -3845,6 +3845,13 @@ export interface components {
              * @description job_finished：开始到结束（取得到时才有）
              */
             durationSeconds?: number;
+            /** @description node_rebooted：这次重启换了内核时，前后的内核版本 */
+            kernel?: {
+                from: string;
+                to: string;
+            };
+            /** @description node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有） */
+            kernelVersion?: string;
             /** @description rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务 */
             usualAtRelease?: {
                 [key: string]: components["schemas"]["ReleaseUsualRange"][];
@@ -4231,10 +4238,10 @@ export interface components {
         };
         NotifyTitle: {
             /**
-             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+             * @description incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
              * @enum {string}
              */
-            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas";
+            code: "incident_risk" | "incident_problem" | "incident_condition" | "agent_offline" | "probe_unreachable" | "cert_expiring" | "k8s_event" | "cogroup_probe_unreachable" | "cogroup_cert_expiring" | "cogroup_condition" | "cogroup_replicas" | "cogroup_node";
             params: {
                 [key: string]: string;
             };
@@ -4574,7 +4581,7 @@ export interface components {
         };
         AIOpsIncidentEvidence: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "other";
             reason: string;
             affectedMembers: number;
             /** @description 最近一次的原文；signal = alert_condition 且看的人没有 notify.manage 时为空串（原文带条件名与阈值） */
@@ -4586,7 +4593,7 @@ export interface components {
         };
         AIOpsIncidentHeadline: {
             /** @enum {string} */
-            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "other";
+            signal: "container_crash" | "workload_unavailable" | "k8s_event" | "restarts" | "not_ready" | "resource" | "node_pressure" | "apm_errors" | "apm_latency" | "log_errors" | "alert_condition" | "runtime" | "job_failed" | "node_down" | "other";
             reason: string;
             affectedMembers: number;
             totalMembers: number;
@@ -4785,13 +4792,13 @@ export interface components {
             /** @description 这一起是不是代表 */
             representative: boolean;
             /**
-             * @description simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）
+             * @description simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 节点不就绪或重启时出的事（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）
              * @enum {string}
              */
-            kind: "simultaneous" | "replicas";
+            kind: "simultaneous" | "replicas" | "node";
             /** @description 组里一共几起（含代表） */
             size: number;
-            /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟） */
+            /** @description 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟） */
             windowSeconds: number;
             /** @description 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组 */
             members: components["schemas"]["AIOpsIncidentLinkRef"][];
@@ -4823,7 +4830,7 @@ export interface components {
              * @description reason = grouped：哪一种组（同 AIOpsIncidentCoGroup.kind）；旧记录与读不到时不给，按 simultaneous 写
              * @enum {string}
              */
-            groupKind?: "simultaneous" | "replicas";
+            groupKind?: "simultaneous" | "replicas" | "node";
             /** @description reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复 */
             budget?: components["schemas"]["AIBudgetExhaustion"];
         };

@@ -8194,6 +8194,7 @@ components:
       - job_finished
       - node_cordoned
       - node_uncordoned
+      - node_rebooted
       - command
       - plan_executed
       - plan_rolled_back
@@ -8376,6 +8377,21 @@ components:
           type: integer
           format: int64
           description: job_finished：开始到结束（取得到时才有）
+        kernel:
+          type: object
+          additionalProperties: false
+          description: node_rebooted：这次重启换了内核时，前后的内核版本
+          required:
+          - from
+          - to
+          properties:
+            from:
+              type: string
+            to:
+              type: string
+        kernelVersion:
+          type: string
+          description: node_rebooted：内核没变时的当前版本（旧版 Agent 不报开机编号、只能按内核认重启时也可能没有）
         usualAtRelease:
           type: object
           description: rollout：发布那一刻工作负载背后各链路服务（键为服务名）平时的范围，发布前后的对比按它判变没变坏；记这一项之前的发布没有；为空对象表示当时认不出背后的服务
@@ -9179,8 +9195,8 @@ components:
       properties:
         code:
           type: string
-          enum: [incident_risk, incident_problem, incident_condition, agent_offline, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas]
-          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
+          enum: [incident_risk, incident_problem, incident_condition, agent_offline, probe_unreachable, cert_expiring, k8s_event, cogroup_probe_unreachable, cogroup_cert_expiring, cogroup_condition, cogroup_replicas, cogroup_node]
+          description: incident_risk {type, target}（type 是主体的类型，如 deployment；target 是「命名空间/名字」，集群级的只有名字；说不出是什么问题时）/ incident_problem {type, target, signal, cause}（signal 是主证据的信号类型，同事件详情的 evidence.signal；cause 是原因码，可为空）/ incident_condition {type, target, condition}（告警条件开立或推进的事件，condition 是条件名）/ agent_offline {cluster} / probe_unreachable {host} / cert_expiring {host} / k8s_event {kind, resource, reason} / cogroup_probe_unreachable、cogroup_cert_expiring {count, targets}、cogroup_condition {count, targets, condition}（同一时刻一起出问题的一组合成的那一条：count 几起，targets 前几个对象，逗号分隔，多于几个时末尾是 …）/ cogroup_replicas {count, targets, signal, cause}（同一组副本先后出同样的事合成的那一条；signal、cause 同 incident_problem）/ cogroup_node {count, targets, node}（节点不就绪或重启时，对象在这台节点上的事件合成的那一条；count 含节点自己那一起，node 是节点名）。方案结果等说明类的记录另带 planChange（改动类型）与 planTarget（改的对象，「命名空间/名字」）
         params:
           type: object
           additionalProperties:
@@ -9747,7 +9763,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, other]
         reason:
           type: string
         affectedMembers:
@@ -9770,7 +9786,7 @@ components:
       properties:
         signal:
           type: string
-          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, other]
+          enum: [container_crash, workload_unavailable, k8s_event, restarts, not_ready, resource, node_pressure, apm_errors, apm_latency, log_errors, alert_condition, runtime, job_failed, node_down, other]
         reason:
           type: string
         affectedMembers:
@@ -10119,14 +10135,14 @@ components:
           description: 这一起是不是代表
         kind:
           type: string
-          enum: [simultaneous, replicas]
-          description: simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）
+          enum: [simultaneous, replicas, node]
+          description: simultaneous = 同一时刻同一条检测在几个对象上一起触发（同一个集群、同一条检测）；replicas = 同一组副本先后出同样的事（风险状态机开的事件：同一个集群、同一个命名空间、同一种问题且原因相同、同一个容器名）；node = 节点不就绪或重启时出的事（代表是节点自己那一起；组员是对象在这台节点上的事件：Pod 在这台节点上的工作负载 / Pod、端点里有这台节点上的 Pod 的 Service）
         size:
           type: integer
           description: 组里一共几起（含代表）
         windowSeconds:
           type: integer
-          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟）
+          description: 开立时间相隔多久之内算一组（simultaneous 120 秒，replicas 30 分钟，node 在节点那一起开立前后 15 分钟）
         members:
           type: array
           description: 组里各起（含代表，按开立先后）：详情总给；列表只在 grouped=true、且这一起是代表时给，其余为空数组
@@ -10165,7 +10181,7 @@ components:
           description: reason = grouped：组里一共几起（读不到时不给）
         groupKind:
           type: string
-          enum: [simultaneous, replicas]
+          enum: [simultaneous, replicas, node]
           description: reason = grouped：哪一种组（同 AIOpsIncidentCoGroup.kind）；旧记录与读不到时不给，按 simultaneous 写
         budget:
           description: reason = budget：哪个用途、每天还是每月、哪一项用完、什么时候恢复

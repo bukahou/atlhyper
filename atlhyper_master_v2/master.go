@@ -212,7 +212,10 @@ func NewMaster() (*Master, error) {
 		return nil, err
 	}
 
-	// 4.4 初始化 AIOps 引擎
+	// 4.4 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点、节点重启）；AIOps 引擎读它比出来的节点重启
+	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command).WithNodeBoots(db.NodeBoots)
+
+	// 4.5 初始化 AIOps 引擎
 	var aiopsEngine aiops.Engine
 	aiopsEngine = aiopscore.NewEngine(aiopscore.EngineConfig{
 		Detectors:    detectors,
@@ -223,11 +226,10 @@ func NewMaster() (*Master, error) {
 		SLORepo:      db.SLO,
 		// 总览「风险分」的曲线
 		RiskHistoryRepo: db.AIOpsRiskHistory,
+		// 节点不就绪或重启当根因：重启由变更记录器按开机编号比出来
+		NodeReboots: changeRecorder,
 	})
 	log.Info("AIOps 引擎初始化完成")
-
-	// 4.5 变更记录：比对前后两份快照（发布、扩缩容、改配置、任务、封锁节点）
-	changeRecorder := changes.NewChangeRecorder(store, db.ChangeEvents).WithCommands(db.Command)
 
 	// 4.6 链路服务名与 Deployment 的对应：Deployment 还在就一直记着（Agent 只带最近 7 天的），快照写入之前补进去
 	serviceWorkloads := serviceworkload.NewServiceWorkloadMemory(db.TracedServiceWorkloads)
@@ -277,10 +279,10 @@ func NewMaster() (*Master, error) {
 
 	// 7.1 初始化 AIOps Enricher（通过 ai.AIService 接口调用 LLM，不再直接操作 ai/llm）
 	aiopsEnricher := enricher.NewEnricher(db.AIOpsIncident, db.AIReport, aiService)
-	aiopsEnricher.SetStore(store)          // OTel 上下文丰富：读取 OTelSnapshot
-	aiopsEnricher.SetPodMetrics(podMetrics) // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
+	aiopsEnricher.SetStore(store)              // OTel 上下文丰富：读取 OTelSnapshot
+	aiopsEnricher.SetPodMetrics(podMetrics)    // 事件 Pod 的内存曲线进调查上下文（没采到时写明）
 	aiopsEnricher.SetNodeHistory(agentQueries) // 调查上下文的节点走势：快照盖不住起点前 2 小时时经 Agent 查节点历史
-	aiopsEnricher.SetEventSource(db.Event) // 持久化 K8s event 进入分析上下文
+	aiopsEnricher.SetEventSource(db.Event)     // 持久化 K8s event 进入分析上下文
 	// 深度分析报告只有拥有 ai.analyze 的人能看：工具按这一级的权限授权，不多给
 	analysisAudience := middleware.MinLevelFor(middleware.PermAIAnalyze)
 	aiopsEnricher.SetAnalysisToolPolicy(analysisAudience, func(p string) bool {
@@ -305,7 +307,7 @@ func NewMaster() (*Master, error) {
 	// 调查给的方案按改动的对象挂到它自己的事件；新结论按报告认这起事件的调查更早给的方案
 	planner.SetIncidentRouting(actions.IncidentRouting{Entities: db.AIOpsIncident, Reports: db.AIReport})
 	aiopsEnricher.SetPlanSink(planner)
-	aiopsEnricher.SetPlanSource(planner) // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
+	aiopsEnricher.SetPlanSource(planner)   // 事件里的方案（谁批准、改了什么、结果）进调查与复盘起草的上下文
 	aiopsEnricher.SetCoGroups(aiopsEngine) // 同一时刻同一条检测开的几起归成一组：只自动调查代表那一起
 	aiopsEngine.SubscribeTransitions(aiopsEnricher.OnIncidentTransition)
 	aiopsEngine.SubscribeCoGroups(aiopsEnricher.OnCoGroupMember) // 代表有结论后又有组员加入：自动重查一次

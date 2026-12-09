@@ -61,6 +61,18 @@ describe("changeText", () => {
     expect(changeText(item("cronjob_started", { job: "backup-1" }, { origin: "schedule" }), resourcesZh).sub).toEqual(["来源：定时任务"]);
   });
 
+  it("节点重启：换了内核写前后，没换写当前版本；来源认不出照写；日文同义", () => {
+    const node = { entity: { key: "_cluster/node/n1", kind: "node", namespace: "", name: "n1" } };
+    const r = changeText(item("node_rebooted", { kernel: { from: "7.0.0-43-generic", to: "7.0.0-44-generic" } }, { ...node, origin: "unknown" }), resourcesZh);
+    expect(r.title).toBe("节点重启");
+    expect(r.sub[0]).toBe("内核 7.0.0-43-generic → 7.0.0-44-generic");
+    expect(r.sub).toHaveLength(2);
+    expect(changeText(item("node_rebooted", { kernelVersion: "6.8.0-1" }, node), resourcesZh).sub).toEqual(["内核没变（6.8.0-1）"]);
+    expect(changeText(item("node_rebooted", {}, node), resourcesZh)).toEqual({ title: "节点重启", sub: [] });
+    const ja = changeText(item("node_rebooted", { kernel: { from: "a", to: "b" } }, node), resourcesJa);
+    expect(ja).toEqual({ title: "ノード再起動", sub: ["カーネル a → b"] });
+  });
+
   it("AtlHyper 的指令：动作、状态与操作人", () => {
     const r = changeText(item("command", { action: "restart", status: "success" }, { actor: "ops-a", source: "atlhyper" }), resourcesZh);
     expect(r.title).toBe("AtlHyper 下发的操作：滚动重启");

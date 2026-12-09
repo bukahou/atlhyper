@@ -92,6 +92,12 @@ const CoGroupCheckCondition = "condition"
 // CoGroupCheckReplicas 同一组副本先后出同样的事（风险状态机开的事件）合成的那一条
 const CoGroupCheckReplicas = "replicas"
 
+// CoGroupCheckNode 节点不就绪或重启时出的事合成的那一条（哪台节点在 DetailCoGroupNode）
+const CoGroupCheckNode = "node"
+
+// DetailCoGroupNode 节点组合成的那一条：哪台节点
+const DetailCoGroupNode = "coGroupNode"
+
 // 外部探测告警的两项
 const (
 	ProbeCheckUnreachable  = "unreachable"

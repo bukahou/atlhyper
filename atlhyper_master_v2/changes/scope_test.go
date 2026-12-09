@@ -60,3 +60,18 @@ func TestPodScopeOf(t *testing.T) {
 		t.Error("没有快照应为没找到")
 	}
 }
+
+// Pod 所在的节点也在要查的对象里（节点重启、封锁记在节点上）；不知道在哪台节点时不加
+func TestPodScopeOf_IncludesNode(t *testing.T) {
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{
+		{Summary: cluster.PodSummary{Namespace: "shop", Name: "a", NodeName: "n1"}},
+		{Summary: cluster.PodSummary{Namespace: "shop", Name: "b"}},
+	}}
+	s, ok := PodScopeOf(snap, "shop", "a")
+	if !ok || len(s.Keys) != 2 || s.Keys[0] != "shop/pod/a" || s.Keys[1] != "_cluster/node/n1" {
+		t.Errorf("Pod 自己 + 所在节点：%+v", s.Keys)
+	}
+	if s, _ := PodScopeOf(snap, "shop", "b"); len(s.Keys) != 1 {
+		t.Errorf("不知道在哪台节点：%+v", s.Keys)
+	}
+}

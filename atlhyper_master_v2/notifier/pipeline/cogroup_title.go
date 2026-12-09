@@ -9,8 +9,11 @@ import (
 )
 
 // coGroupCheckTitle 组那一条是哪一项检测、标题（发出去的消息用；送达记录按代码与参数写成各自语言）
-func coGroupCheckTitle(member alert.Alert, count int, replicas bool) (string, string) {
-	if replicas {
+func coGroupCheckTitle(member alert.Alert, count int, g *coGroupView) (string, string) {
+	if g.node != "" {
+		return alert.CoGroupCheckNode, fmt.Sprintf("节点 %s 不就绪或重启：%d 起事件归成一组", g.node, count)
+	}
+	if g.replicas {
 		problem := member.Details[alert.DetailProblemReason]
 		if problem == "" {
 			problem = member.Details[alert.DetailProblemSignal]
@@ -27,8 +30,11 @@ func coGroupCheckTitle(member alert.Alert, count int, replicas bool) (string, st
 }
 
 // coGroupSummary 组那一条的正文第一句
-func coGroupSummary(listed string, count int, replicas bool) string {
-	if replicas {
+func coGroupSummary(listed string, count int, g *coGroupView) string {
+	if g.node != "" {
+		return fmt.Sprintf("节点 %s 不就绪或重启时，对象在这台节点上的事件：%s（共 %d 个，含节点自己）；只自动调查节点那一起", g.node, listed, count)
+	}
+	if g.replicas {
 		return fmt.Sprintf("同一组副本先后出同样的事：%s（共 %d 个）；只自动调查代表那一起", listed, count)
 	}
 	return fmt.Sprintf("同一时刻：%s（共 %d 个）；只自动调查代表那一起", listed, count)

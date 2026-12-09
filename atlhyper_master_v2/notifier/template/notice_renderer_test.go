@@ -69,7 +69,7 @@ func TestRenderNotice_BodyEntitiesDescribed(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := &alert.Notice{Kind: aiops.ActivityPlanRolledBack, IncidentID: "inc-1", ClusterID: "prod", Subject: "shop/deployment/api",
-		Details: map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanTarget: "shop/statefulset/db"},
+		Details:   map[string]string{alert.NoticeDetailPlanTitle: "调大内存", alert.NoticeDetailPlanTarget: "shop/statefulset/db"},
 		CreatedAt: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)}
 	msg, err := r.RenderNotice(database.NotifyReceiverEmail, n, n.CreatedAt)
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -23,6 +24,8 @@ const (
 	settle = 5 * time.Second
 	// replicaPrefix 副本组的规则前缀（ReplicaRule）
 	replicaPrefix = "replica:"
+	// nodePrefix 节点组的规则前缀（NodeRule）
+	nodePrefix = "node:"
 )
 
 // limits 一种规则的窗口与起数
@@ -30,18 +33,47 @@ type limits struct {
 	window     time.Duration
 	min        int
 	waitWindow bool // 代表的自动调查等到窗口结束（同一时刻一起开立的那种）；副本组只等 settle，后来的组员加入后另行重查
+	// anchored 代表固定是节点那一起（Opened.Anchor），不按开立先后；组员在它开立前后 window 之内都算；
+	// 组员与它自己的自动调查都等 wait（组员等它来，它等组员陆续开立）
+	anchored bool
+	wait     time.Duration
 }
 
 var (
 	simultaneousLimits = limits{window: time.Duration(model.CoGroupWindowSeconds) * time.Second, min: model.CoGroupMinIncidents, waitWindow: true}
 	replicaLimits      = limits{window: time.Duration(model.ReplicaGroupWindowSeconds) * time.Second, min: model.ReplicaGroupMinIncidents}
+	nodeLimits         = limits{window: time.Duration(model.NodeGroupWindowSeconds) * time.Second, min: 2, anchored: true,
+		wait: time.Duration(model.NodeGroupWaitSeconds) * time.Second}
 )
 
 func limitsOf(rule string) limits {
-	if IsReplicaRule(rule) {
+	switch {
+	case IsReplicaRule(rule):
 		return replicaLimits
+	case IsNodeRule(rule):
+		return nodeLimits
 	}
 	return simultaneousLimits
+}
+
+// NodeRule 节点不就绪或重启时，对象在这台节点上的事件（与节点自己那一起）归组的规则
+func NodeRule(node string) string { return nodePrefix + node }
+
+// IsNodeRule 是不是节点组的规则
+func IsNodeRule(rule string) bool { return strings.HasPrefix(rule, nodePrefix) }
+
+// NodeOf 节点组的规则是哪台节点；不是节点组的规则时 ok 为假
+func NodeOf(rule string) (string, bool) {
+	if !IsNodeRule(rule) {
+		return "", false
+	}
+	return strings.TrimPrefix(rule, nodePrefix), true
+}
+
+// AnchorOf 节点组里这一起是不是节点自己那一起（代表）：主体就是规则里的节点
+func AnchorOf(rule, subject string) bool {
+	node, ok := NodeOf(rule)
+	return ok && subject == aiops.EntityKey("", "node", node)
 }
 
 // ReplicaRule 风险状态机开的事件按「同一组副本先后出同样的事」归组的规则：命名空间、信号、原因、容器名；
@@ -62,8 +94,11 @@ func IsReplicaRule(rule string) bool { return strings.HasPrefix(rule, replicaPre
 
 // KindOf 规则对应的组的种类（model.CoGroupKind*）
 func KindOf(rule string) string {
-	if IsReplicaRule(rule) {
+	switch {
+	case IsReplicaRule(rule):
 		return model.CoGroupKindReplicas
+	case IsNodeRule(rule):
+		return model.CoGroupKindNode
 	}
 	return model.CoGroupKindSimultaneous
 }
@@ -87,6 +122,7 @@ type Opened struct {
 	Subject    string
 	OpenedAt   time.Time // 开立的时刻（不是异常的起点）
 	GroupID    string    // 属于哪一组（= 代表的事件号）；不在组里为空串
+	Anchor     bool      // 节点组里节点自己那一起（AnchorOf）：固定当代表
 }
 
 // Change 一次开立带来的归组变化：哪一组、这次新归进去的事件（组刚组成时含之前开立的几起，按开立先后）与它们的主体
@@ -142,6 +178,9 @@ func (t *Tracker) Observe(o Opened) *Change {
 	key := bucketOf(o)
 	lim := limitsOf(o.Rule)
 	t.prune(key, o.OpenedAt, lim.window)
+	if lim.anchored {
+		return t.observeAnchored(key, o, lim)
+	}
 	entry := o
 	entry.GroupID = ""
 	list := append(t.recent[key], &entry)
@@ -178,6 +217,77 @@ func (t *Tracker) Observe(o Opened) *Change {
 		change.Subjects = append(change.Subjects, m.Subject)
 	}
 	return change
+}
+
+// observeAnchored 节点组：代表固定是节点那一起，不论谁先开立；已挂到因果源头下的也归进来（源头也在这台节点上）。
+// 同一起再来（节点那一起复发）只更新开立时刻，窗口从复发起算
+func (t *Tracker) observeAnchored(key string, o Opened, lim limits) *Change {
+	list := t.recent[key]
+	var entry *Opened
+	for _, other := range list {
+		if other.IncidentID == o.IncidentID {
+			entry = other
+			entry.OpenedAt = o.OpenedAt
+			if entry.GroupID == entry.IncidentID {
+				t.repAt[entry.GroupID] = o.OpenedAt
+			}
+		}
+	}
+	if entry == nil {
+		e := o
+		e.GroupID = t.groupOf[o.IncidentID] // 窗口外被清掉、又来了的（节点那一起复发）：还没关闭就仍在原组
+		if e.GroupID == e.IncidentID {
+			t.repAt[e.GroupID] = o.OpenedAt
+		}
+		entry = &e
+		t.recent[key] = append(list, entry)
+	}
+	near := func(a, b *Opened) bool { return absDuration(a.OpenedAt.Sub(b.OpenedAt)) <= lim.window }
+	if !entry.Anchor {
+		var anchor *Opened
+		for _, other := range t.recent[key] {
+			if other.Anchor && near(other, entry) && (anchor == nil || other.OpenedAt.After(anchor.OpenedAt)) {
+				anchor = other
+			}
+		}
+		if anchor == nil || entry.GroupID == anchor.IncidentID {
+			return nil
+		}
+		change := &Change{GroupID: anchor.IncidentID}
+		if anchor.GroupID != anchor.IncidentID {
+			t.formAnchored(anchor, o.Rule, change)
+		}
+		t.assign(entry, anchor.IncidentID)
+		change.Assigned, change.Subjects = append(change.Assigned, entry.IncidentID), append(change.Subjects, entry.Subject)
+		return change
+	}
+	var members []*Opened
+	for _, other := range t.recent[key] {
+		if other != entry && !other.Anchor && other.GroupID == "" && near(other, entry) {
+			members = append(members, other)
+		}
+	}
+	if len(members) == 0 {
+		return nil
+	}
+	sortOpened(members)
+	change := &Change{GroupID: entry.IncidentID}
+	if entry.GroupID != entry.IncidentID {
+		t.formAnchored(entry, o.Rule, change)
+	}
+	for _, m := range members {
+		t.assign(m, entry.IncidentID)
+		change.Assigned, change.Subjects = append(change.Assigned, m.IncidentID), append(change.Subjects, m.Subject)
+	}
+	return change
+}
+
+// formAnchored 节点那一起成为代表（排在这次归组的第一个）
+func (t *Tracker) formAnchored(anchor *Opened, rule string, change *Change) {
+	t.repAt[anchor.IncidentID] = anchor.OpenedAt
+	t.ruleOf[anchor.IncidentID] = rule
+	t.assign(anchor, anchor.IncidentID)
+	change.Assigned, change.Subjects = append(change.Assigned, anchor.IncidentID), append(change.Subjects, anchor.Subject)
 }
 
 func (t *Tracker) assign(o *Opened, groupID string) {
@@ -263,7 +373,9 @@ func (t *Tracker) Hold(incidentID string) Hold {
 	defer t.mu.Unlock()
 	if g := t.groupOf[incidentID]; g != "" {
 		if g == incidentID {
-			if lim := limitsOf(t.ruleOf[g]); lim.waitWindow {
+			if lim := limitsOf(t.ruleOf[g]); lim.anchored {
+				return Hold{Until: t.repAt[g].Add(lim.wait), GroupID: g, Representative: true}
+			} else if lim.waitWindow {
 				return Hold{Until: t.repAt[g].Add(lim.window), GroupID: g, Representative: true}
 			}
 			return Hold{Until: t.repAt[g].Add(settle), GroupID: g, Representative: true}
@@ -276,6 +388,9 @@ func (t *Tracker) Hold(incidentID string) Hold {
 				continue
 			}
 			lim := limitsOf(o.Rule)
+			if lim.anchored {
+				return Hold{Until: o.OpenedAt.Add(lim.wait)}
+			}
 			for _, other := range list {
 				if lim.waitWindow && other != o && other.GroupID == "" && absDuration(other.OpenedAt.Sub(o.OpenedAt)) <= lim.window {
 					return Hold{Until: o.OpenedAt.Add(lim.window)}

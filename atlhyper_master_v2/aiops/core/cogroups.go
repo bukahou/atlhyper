@@ -40,17 +40,32 @@ func (e *engine) trackCoGroup(ctx context.Context, t aiops.IncidentTransition, r
 		}
 		return
 	case aiops.TransitionCreated:
+	case aiops.TransitionRecurred:
+		// 节点那一起复发（又出事）：按复发的时刻重新算窗口，这一次的组员照样归到它下面
+		if rule := e.nodeRuleOf(t); cogroup.AnchorOf(rule, t.SubjectKey) {
+			e.observeCoGroup(ctx, t, rule)
+		}
+		return
 	default:
 		return
 	}
 	rule := ruleOfTransition(t)
 	if rule == "" {
-		// 副本组的规则开立时按快照算出、存下（重启后放回时照它判断，不用再认容器名）
-		if rule = e.replicaRule(t, risk); rule != "" {
+		// 状态机开的：对象在出事的节点上按节点归（代表是节点那一起），否则按副本组；规则开立时算出、存下（重启后放回时照它判断）
+		if rule = e.nodeRuleOf(t); rule == "" {
+			rule = e.replicaRule(t, risk)
+		}
+		if rule != "" {
 			e.incidentStore.ApplyCoGroupRule(ctx, t.IncidentID, rule)
 		}
 	}
-	change := e.coGroups.Observe(cogroup.Opened{IncidentID: t.IncidentID, ClusterID: t.ClusterID, Rule: rule, Subject: t.SubjectKey, OpenedAt: t.At})
+	e.observeCoGroup(ctx, t, rule)
+}
+
+// observeCoGroup 交给归组规则；组成或加入就落库、发给订阅者
+func (e *engine) observeCoGroup(ctx context.Context, t aiops.IncidentTransition, rule string) {
+	change := e.coGroups.Observe(cogroup.Opened{IncidentID: t.IncidentID, ClusterID: t.ClusterID, Rule: rule, Subject: t.SubjectKey, OpenedAt: t.At,
+		Anchor: cogroup.AnchorOf(rule, t.SubjectKey)})
 	if change == nil {
 		return
 	}
@@ -100,7 +115,7 @@ func (e *engine) reloadCoGroups() {
 			rule = cogroup.RestoredReplicaRule // 规则落库之前归的组：状态机开的事件只会归进副本组
 		}
 		opened = append(opened, cogroup.Opened{IncidentID: row.ID, ClusterID: row.ClusterID, Rule: rule, Subject: row.Subject,
-			OpenedAt: row.CreatedAt, GroupID: row.CoGroupID})
+			OpenedAt: row.CreatedAt, GroupID: row.CoGroupID, Anchor: cogroup.AnchorOf(rule, row.Subject)})
 		if row.CoGroupID != "" && row.ResolvedAt == nil {
 			members++
 			e.publishCoGroup(aiops.IncidentCoGroupMember{ClusterID: row.ClusterID, IncidentID: row.ID, GroupID: row.CoGroupID, Subject: row.Subject, Rule: rule, Restored: true})

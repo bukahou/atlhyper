@@ -61,10 +61,12 @@ type NodeAddr struct {
 
 // NodeInfo 节点系统信息
 type NodeInfo struct {
-	OSImage                 string `json:"osImage,omitempty"`
-	OperatingSystem         string `json:"operatingSystem,omitempty"`
-	Architecture            string `json:"architecture,omitempty"`
-	KernelVersion           string `json:"kernelVersion,omitempty"`
+	OSImage         string `json:"osImage,omitempty"`
+	OperatingSystem string `json:"operatingSystem,omitempty"`
+	Architecture    string `json:"architecture,omitempty"`
+	KernelVersion   string `json:"kernelVersion,omitempty"`
+	// BootID 这次开机的编号（kubelet 每次开机读到的新值）：变了 = 节点重启过；旧版 Agent 不带
+	BootID                  string `json:"bootId,omitempty"`
 	ContainerRuntimeVersion string `json:"containerRuntimeVersion,omitempty"`
 	KubeletVersion          string `json:"kubeletVersion,omitempty"`
 	KubeProxyVersion        string `json:"kubeProxyVersion,omitempty"`

@@ -14,11 +14,15 @@ export interface CoGroupTexts {
   fold: string;
   /** 同一组副本先后出同样的事：替换上面同名的几句 */
   replicas?: Partial<CoGroupTexts>;
+  /** 节点不就绪或重启时出的事（代表是节点那一起）：替换上面同名的几句 */
+  node?: Partial<CoGroupTexts>;
 }
 
-/** 按组的种类取文字：副本组用 replicas 里的几句，其余照旧 */
+/** 按组的种类取文字：副本组用 replicas 里的几句，节点组用 node 里的几句，其余照旧 */
 function textsFor(g: IncidentCoGroup, texts: CoGroupTexts): CoGroupTexts {
-  return g.kind === "replicas" && texts.replicas ? { ...texts, ...texts.replicas } : texts;
+  if (g.kind === "replicas" && texts.replicas) return { ...texts, ...texts.replicas };
+  if (g.kind === "node" && texts.node) return { ...texts, ...texts.node };
+  return texts;
 }
 
 /** 事件页那一块的标题（按组的种类） */
@@ -34,7 +38,7 @@ export function coGroupLines(
 ): { head: string; aside: string; representative: { id: string; name: string } | null } {
   texts = textsFor(g, texts);
   const aside = fillTemplate(texts.aside, { window: windowText(g.windowSeconds, span) });
-  if (g.representative) return { head: fillTemplate(texts.head, { n: g.size }), aside, representative: null };
+  if (g.representative) return { head: fillTemplate(texts.head, { n: g.size, others: g.size - 1 }), aside, representative: null };
   const rep = g.members.find((m) => m.incidentId === g.id);
   return { head: fillTemplate(texts.member, { others: g.size - 1 }), aside, representative: { id: g.id, name: rep?.subjectName || rep?.subject || g.id } };
 }
@@ -42,6 +46,9 @@ export function coGroupLines(
 /** 时间线里 grouped 那一条（没有自动调查：调查在代表那一起）；组里几起读不到时不写数 */
 export function groupedSkipText(skip: { groupSize?: number; groupIncidentId?: string; groupKind?: string }, texts: IncidentDetailTranslations): string {
   const t = texts.timelineInvestigationSkipped;
+  if (skip.groupKind === "node") {
+    return skip.groupSize ? fillTemplate(t.grouped_node, { others: skip.groupSize - 1 }) : t.grouped_node_unknown;
+  }
   if (skip.groupKind === "replicas") {
     return skip.groupSize ? fillTemplate(t.grouped_replicas, { others: skip.groupSize - 1 }) : t.grouped_replicas_unknown;
   }

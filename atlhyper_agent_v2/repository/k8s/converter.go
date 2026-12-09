@@ -409,6 +409,7 @@ func ConvertNode(k8sNode *corev1.Node) cluster.Node {
 			OperatingSystem:         k8sNode.Status.NodeInfo.OperatingSystem,
 			Architecture:            k8sNode.Status.NodeInfo.Architecture,
 			KernelVersion:           k8sNode.Status.NodeInfo.KernelVersion,
+			BootID:                  k8sNode.Status.NodeInfo.BootID,
 			ContainerRuntimeVersion: k8sNode.Status.NodeInfo.ContainerRuntimeVersion,
 			KubeletVersion:          k8sNode.Status.NodeInfo.KubeletVersion,
 			KubeProxyVersion:        k8sNode.Status.NodeInfo.KubeProxyVersion,

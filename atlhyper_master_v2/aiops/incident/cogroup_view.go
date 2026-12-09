@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/aiops/cogroup"
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 )
@@ -64,8 +65,14 @@ func refOf(view aiops.Incident) aiops.IncidentLinkRef {
 	}
 }
 
-// CoGroupKindOf 一组是哪一种、窗口多长：检测（自带检测 / 告警条件）开的是同一时刻一起触发；风险状态机开的是同一组副本先后出同样的事
+// CoGroupKindOf 一组是哪一种、窗口多长：按节点归的（规则存在库里）是节点不就绪或重启时出的事；
+// 检测（自带检测 / 告警条件）开的是同一时刻一起触发；其余风险状态机开的是同一组副本先后出同样的事
 func CoGroupKindOf(rows []*database.AIOpsIncident) (string, int) {
+	for _, row := range rows {
+		if cogroup.IsNodeRule(row.CoGroupRule) {
+			return model.CoGroupKindNode, model.NodeGroupWindowSeconds
+		}
+	}
 	for _, row := range rows {
 		if row.Source != database.IncidentSourceDetector && row.Source != database.IncidentSourceCondition {
 			return model.CoGroupKindReplicas, model.ReplicaGroupWindowSeconds

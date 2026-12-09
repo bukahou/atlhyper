@@ -76,6 +76,8 @@ export interface IncidentDetailTranslations {
   signalPhrase: Record<IncidentSignal, string>;
   /** Job 失败的原因（K8s 的 reason 原值 → 话）；没列到的显示原值 */
   jobFailureReasons: Record<string, string>;
+  /** 节点不就绪或重启的原因码（not_ready / rebooted） */
+  nodeDownReasons: Record<string, string>;
   evidenceAffected: string;
   evidenceFirstSeen: string;
   evidenceLastSeen: string;

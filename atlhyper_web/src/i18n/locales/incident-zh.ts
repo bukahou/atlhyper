@@ -69,6 +69,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     alert_condition: "告警条件",
     runtime: "运行时异常",
     job_failed: "Job 失败",
+    node_down: "节点不就绪 / 重启",
     other: "其他指标异常",
   },
   signalPhrase: {
@@ -85,8 +86,10 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     alert_condition: "满足告警条件",
     runtime: "运行时异常",
     job_failed: "Job 失败",
+    node_down: "不就绪或重启",
     other: "指标异常",
   },
+  nodeDownReasons: { not_ready: "不就绪", rebooted: "重启过" },
   jobFailureReasons: {
     BackoffLimitExceeded: "重试次数用完",
     DeadlineExceeded: "超过运行期限",
@@ -159,6 +162,8 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     grouped_unknown: "这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起",
     grouped_replicas: "这一起与同一组副本的另外 {others} 起先后出了同样的问题，归成一组，只自动调查代表那一起",
     grouped_replicas_unknown: "这一起与同一组副本先后出了同样问题的几起归成一组，只自动调查代表那一起",
+    grouped_node: "这一起的对象在节点不就绪或重启的那台节点上，与另外 {others} 起归成一组，只自动调查节点那一起",
+    grouped_node_unknown: "这一起的对象在节点不就绪或重启的那台节点上，归到节点那一起，只自动调查节点那一起",
     budget: "额度用完了，没有自动调查（「{role}」{period}的{limit}上限，{time} 恢复；恢复后不会自动补查）",
   },
   budgetSkipPeriods: { daily: "每天", monthly: "每月" },

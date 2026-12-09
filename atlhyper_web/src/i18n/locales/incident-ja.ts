@@ -69,6 +69,7 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     alert_condition: "アラート条件",
     runtime: "ランタイムの異常",
     job_failed: "Job の失敗",
+    node_down: "ノードの NotReady・再起動",
     other: "その他の指標異常",
   },
   signalPhrase: {
@@ -85,8 +86,10 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     alert_condition: "アラート条件に該当",
     runtime: "ランタイムの異常",
     job_failed: "Job が失敗",
+    node_down: "NotReady または再起動",
     other: "指標の異常",
   },
+  nodeDownReasons: { not_ready: "NotReady", rebooted: "再起動あり" },
   jobFailureReasons: {
     BackoffLimitExceeded: "再試行の回数を使い切った",
     DeadlineExceeded: "実行期限を超えた",
@@ -158,6 +161,8 @@ export const jaIncidentDetail: IncidentDetailTranslations = {
     grouped: "このインシデントは同じ検出で同時に発火したほかの {others} 件とグループにまとめられ、代表のインシデントだけを自動調査しました",
     grouped_replicas: "このインシデントは同じレプリカ群で相次いで同じ問題を起こしたほかの {others} 件とグループにまとめられ、代表のインシデントだけを自動調査しました",
     grouped_replicas_unknown: "このインシデントは同じレプリカ群で相次いで同じ問題を起こしたいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
+    grouped_node: "このインシデントの対象は NotReady・再起動したノード上にあり、ほかの {others} 件と 1 グループにまとめられ、ノードのインシデントだけを自動調査しました",
+    grouped_node_unknown: "このインシデントの対象は NotReady・再起動したノード上にあり、ノードのインシデントにまとめられ、ノードのインシデントだけを自動調査しました",
     grouped_unknown: "このインシデントは同じ検出で同時に発火したいくつかのインシデントとグループにまとめられ、代表のインシデントだけを自動調査しました",
     budget: "利用枠を使い切ったため自動調査していません（「{role}」の {period}の{limit}の上限。{time} に回復します。回復後に自動で調査し直すことはありません）",
   },

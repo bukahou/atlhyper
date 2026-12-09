@@ -317,6 +317,9 @@ export const resourcesJa: typeof resourcesZh = {
     jobResult: { succeeded: "成功", failed: "失敗" },
     node_cordoned: "ノードのスケジュールを停止（新しい Pod を受け付けない）",
     node_uncordoned: "ノードのスケジュールを再開",
+    node_rebooted: "ノード再起動",
+    kernelChanged: "カーネル {from} → {to}",
+    kernelSame: "カーネルは変わらず（{version}）",
     command: "AtlHyper からの操作：{action}",
     plan_executed: "プランを実行：{change}",
     plan_rolled_back: "プランが未達のため元に戻しました：{change}",
@@ -348,7 +351,7 @@ export const resourcesJa: typeof resourcesZh = {
     empty: "この期間に変更はありません。",
     kinds: {
       rollout: "リリース", scale: "スケール", config_changed: "ConfigMap / Secret の変更", cronjob_started: "定期ジョブ開始", job_finished: "Job 終了",
-      node_cordoned: "ノード封鎖", node_uncordoned: "ノード封鎖解除", command: "AtlHyper からの操作", plan_executed: "プラン実行", plan_rolled_back: "プランの差し戻し",
+      node_cordoned: "ノード封鎖", node_uncordoned: "ノード封鎖解除", node_rebooted: "ノード再起動", command: "AtlHyper からの操作", plan_executed: "プラン実行", plan_rolled_back: "プランの差し戻し",
       setting_changed: "AtlHyper の設定",
     },
   },

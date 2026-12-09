@@ -19,11 +19,13 @@ const (
 	TitleCoGroupCondition        = "cogroup_condition"
 	// TitleCoGroupReplicas 同一组副本先后出同样的事合成的那一条：{count} {targets}，{signal} {cause} 同 incident_problem
 	TitleCoGroupReplicas = "cogroup_replicas"
+	// TitleCoGroupNode 节点不就绪或重启时出的事合成的那一条：{count} {targets} {node}
+	TitleCoGroupNode = "cogroup_node"
 )
 
 // TitleCodes 全部标题代码（与规格的 NotifyTitle.code 一致，测试核对）
 var TitleCodes = []string{TitleIncidentRisk, TitleIncidentProblem, TitleIncidentCondition, TitleAgentOffline, TitleProbeUnreachable, TitleCertExpiring, TitleK8sEvent,
-	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas}
+	TitleCoGroupProbeUnreachable, TitleCoGroupCertExpiring, TitleCoGroupCondition, TitleCoGroupReplicas, TitleCoGroupNode}
 
 // TitlePhraseOf 告警的标题代码与参数：按来源与结构化字段取（⛔ 不解析 Title 原文）；认不出的来源给空代码
 func TitlePhraseOf(a Alert) (string, map[string]string) {
@@ -70,6 +72,9 @@ func coGroupTitle(a Alert, check string) (string, map[string]string) {
 	case CoGroupCheckReplicas:
 		params["signal"], params["cause"] = a.Details[DetailProblemSignal], a.Details[DetailProblemReason]
 		return TitleCoGroupReplicas, params
+	case CoGroupCheckNode:
+		params["node"] = a.Details[DetailCoGroupNode]
+		return TitleCoGroupNode, params
 	}
 	params["condition"] = a.Details[DetailConditionName]
 	return TitleCoGroupCondition, params
