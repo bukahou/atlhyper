@@ -1,6 +1,7 @@
 package postmortem
 
 import (
+	"AtlHyper/model_v3/testtools"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -29,6 +30,7 @@ type Service struct {
 	drafter    Drafter      // nil = 起草没有接上
 	level      LevelSource  // nil = 不自动起草
 	reports    ReportLister // nil = 不判草稿是否过时
+	testTools  testtools.List
 	now        func() time.Time
 
 	mu       sync.Mutex
@@ -49,12 +51,14 @@ type Deps struct {
 	Users      UserReader
 	Drafter    Drafter
 	Level      LevelSource
+	// TestTools 测试工具名单：主体在名单命名空间里的事件不自动起草复盘（人照常可以起草）
+	TestTools testtools.List
 }
 
 // NewPostmortemService 创建复盘服务
 func NewPostmortemService(d Deps) *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{repo: d.Repo, incidents: d.Incidents, deliveries: d.Deliveries, users: d.Users, drafter: d.Drafter, level: d.Level, reports: d.Reports,
+	return &Service{repo: d.Repo, incidents: d.Incidents, deliveries: d.Deliveries, users: d.Users, drafter: d.Drafter, level: d.Level, reports: d.Reports, testTools: d.TestTools,
 		now: time.Now, drafting: map[string]bool{}, sem: make(chan struct{}, 1), ctx: ctx, cancel: cancel}
 }
 

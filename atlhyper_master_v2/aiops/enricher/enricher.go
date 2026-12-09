@@ -17,6 +17,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("AIOps-Enricher")
@@ -41,6 +42,8 @@ type Enricher struct {
 	nodeHistory  AgentQuerySource            // 可选：调查上下文的节点走势在快照盖不住时经 Agent 查节点历史
 	regroup      regroupOnce                 // 一组的代表因组员加入自动重查过的（每组最多一次）
 	events       EventHistoryReader          // 持久化 K8s event（可选）
+	// testTools 测试工具名单：调查上下文里去掉名单命名空间的对象；主体在其中的事件不自动调查（空 = 不藏）
+	testTools testtools.List
 
 	// 后台自动触发器（可选）
 	bgTrigger *backgroundTrigger
@@ -137,6 +140,9 @@ func (e *Enricher) requester(by *toolbase.Actor) toolbase.Actor {
 
 // EnableBackgroundTrigger 启用后台自动触发器
 //
+// SetTestTools 设测试工具名单（装配期调用）
+func (e *Enricher) SetTestTools(l testtools.List) { e.testTools = l }
+
 // SetTimeZone 给模型的事件时间按这个时区写（运维时区 MASTER_TIMEZONE），并在证据最前面说明
 func (e *Enricher) SetTimeZone(loc *time.Location) { e.location = loc }
 

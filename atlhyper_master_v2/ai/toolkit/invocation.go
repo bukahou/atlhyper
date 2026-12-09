@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 // Invocation 一次工具调用替谁做（由 ai/toolbase 放进 ctx）：经 Agent 下发的指令按它填下发者，
@@ -19,6 +20,8 @@ type Invocation struct {
 	Ceiling Sensitivity
 	// Offered 这个调用方的工具清单里有没有某个工具：结果里点名别的工具按它（MentionIn）；nil = 一个都没有
 	Offered func(name string) bool
+	// Hidden 这一次要藏的测试工具名单（通道不藏时为空）：经 Agent 的列表随指令带给 Agent，按名单查的工具据此去掉
+	Hidden testtools.List
 
 	mu         sync.Mutex
 	commandIDs []string

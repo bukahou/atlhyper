@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/datahub"
 	"AtlHyper/common/logger"
 	"AtlHyper/model_v3/cluster"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("EventPersist")
@@ -27,6 +28,7 @@ type EventPersistService struct {
 	retentionDays   int
 	maxCount        int
 	cleanupInterval time.Duration
+	testTools       testtools.List
 
 	// 上次成功写库时各事件的状态（clusterID → 去重键 → 指纹）。
 	// 快照每 10 秒到一份而事件多数没变，据此只写有变化的事件。
@@ -50,6 +52,8 @@ type EventPersistConfig struct {
 	RetentionDays   int
 	MaxCount        int
 	CleanupInterval time.Duration
+	// TestTools 来源（involvedObject.apiVersion）命中名单前缀的事件不落库；空 = 都落
+	TestTools testtools.List
 }
 
 // NewEventPersistService 创建服务
@@ -64,6 +68,7 @@ func NewEventPersistService(
 		retentionDays:   cfg.RetentionDays,
 		maxCount:        cfg.MaxCount,
 		cleanupInterval: cfg.CleanupInterval,
+		testTools:       cfg.TestTools,
 		persisted:       make(map[string]map[string]eventFingerprint),
 		stopCh:          make(chan struct{}),
 	}
@@ -100,7 +105,7 @@ func (s *EventPersistService) Sync(clusterID string) error {
 	}
 
 	// 2. 过滤 Warning 事件，按去重键合并
-	current := mergeWarningEvents(clusterID, events)
+	current := mergeWarningEvents(clusterID, events, s.testTools)
 
 	// 3. 只留下相对上次写库有变化的事件
 	s.persistedMu.Lock()
@@ -144,11 +149,12 @@ func (s *EventPersistService) Sync(clusterID string) error {
 //
 // 同一对象同一原因在 K8s 里可能对应多条事件（消息不同，各自计数）：
 // 次数相加，首次时间取最早，其余字段取最后发生的那一条。
-func mergeWarningEvents(clusterID string, events []cluster.Event) map[string]*database.ClusterEvent {
+// 来源命中测试工具名单前缀的不取（不落库，也就不进通知与 AI）。
+func mergeWarningEvents(clusterID string, events []cluster.Event, testTools testtools.List) map[string]*database.ClusterEvent {
 	merged := make(map[string]*database.ClusterEvent)
 	for i := range events {
 		e := &events[i]
-		if e.Type != "Warning" {
+		if e.Type != "Warning" || testTools.HasEventSource(e.InvolvedObject.APIVersion) {
 			continue
 		}
 

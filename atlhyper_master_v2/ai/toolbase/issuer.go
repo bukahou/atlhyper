@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
+	"AtlHyper/model_v3/testtools"
 )
 
 // ViaConversation 经由页面上的一次对话
@@ -32,11 +33,15 @@ func issuerOf(c Caller) string {
 	return string(c.Channel) + ":" + c.Via + ":" + who
 }
 
-// invocationOf 这次调用替谁做（放进 ctx 交给经 Agent 的工具）
-func invocationOf(c Caller, p channelPolicy) *toolkit.Invocation {
+// invocationOf 这次调用替谁做（放进 ctx 交给经 Agent 的工具）；hidden 是测试工具名单，这个通道不藏时不带
+func invocationOf(c Caller, p channelPolicy, hidden testtools.List) *toolkit.Invocation {
 	userID := c.Actor.UserID
 	if c.Actor.Kind == ActorSystem {
 		userID = 0
 	}
-	return &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource, Allow: c.Allow, Ceiling: p.ceiling}
+	inv := &toolkit.Invocation{UserID: userID, Issuer: issuerOf(c), HistorySource: p.historySource, Allow: c.Allow, Ceiling: p.ceiling}
+	if !p.keepsTestTools {
+		inv.Hidden = hidden
+	}
+	return inv
 }

@@ -94,6 +94,13 @@ func (bt *backgroundTrigger) skipAuto(evt triggerEvent) bool {
 	return bt.enricher.skipSubjectCap(ctx, evt)
 }
 
+// skipTestTool 主体在测试工具名单里的事件不自动调查（见 Enricher.skipTestTool）
+func (bt *backgroundTrigger) skipTestTool(evt triggerEvent) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return bt.enricher.skipTestTool(ctx, evt.IncidentID)
+}
+
 // process 处理单个触发事件
 func (bt *backgroundTrigger) process(evt triggerEvent) {
 	// 0. 同一时刻一起出问题的一组：还说不准的先等（到点交回队列，不算已触发）
@@ -119,6 +126,11 @@ func (bt *backgroundTrigger) process(evt triggerEvent) {
 		}
 	}
 	bt.mu.Unlock()
+
+	// 主体在测试工具名单里的：不自动调查，时间线记一条（同上，只记一次）
+	if bt.skipTestTool(evt) {
+		return
+	}
 
 	// 组里不是代表的：不查，时间线记一条（建事件与紧接着的升级只记一次：上面的去重先挡掉第二次）
 	if grouped != "" {

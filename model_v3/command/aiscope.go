@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/testtools"
 )
 
 // 来源 AI 的查询能读什么：允许名单只在这一份，Master 与 Agent 共用（Agent 先收窄一次，Master 对结果再收窄一次，同一函数、幂等）。
@@ -219,9 +220,15 @@ func NarrowObjectForAI(raw []byte) ([]byte, int, error) {
 	return out, fields, nil
 }
 
-// FilterSystemNamespaceItems 一个 K8s 列表（带 items 的 JSON）去掉系统命名空间的行；返回去掉后的 JSON 与去掉了几行。
-// 集群级对象（没有命名空间）照留；没去掉什么时原样返回。不是列表报错
+// FilterSystemNamespaceItems 一个 K8s 列表（带 items 的 JSON）去掉系统命名空间的行（= FilterAIItems 不带测试工具名单）
 func FilterSystemNamespaceItems(raw []byte) ([]byte, int, error) {
+	return FilterAIItems(raw, testtools.List{})
+}
+
+// FilterAIItems 一个 K8s 列表（带 items 的 JSON）去掉不交给 AI 的行；返回去掉后的 JSON 与去掉了几行：
+// 系统命名空间与名单命名空间里的对象；命名空间列表里名单上的那几个；关联对象在名单命名空间里、或来源（apiVersion）命中名单前缀的事件。
+// 集群级对象（没有命名空间）照留；没去掉什么时原样返回。不是列表报错
+func FilterAIItems(raw []byte, hidden testtools.List) ([]byte, int, error) {
 	var list map[string]any
 	if err := json.Unmarshal(raw, &list); err != nil {
 		return nil, 0, fmt.Errorf("%w：列表解析失败: %v", ErrNotAIObject, err)
@@ -233,11 +240,11 @@ func FilterSystemNamespaceItems(raw []byte) ([]byte, int, error) {
 		}
 		return nil, 0, fmt.Errorf("%w：不是列表（没有 items）", ErrNotAIObject)
 	}
+	namespaceList := list["kind"] == "NamespaceList"
 	kept := make([]any, 0, len(items))
 	for _, item := range items {
 		m, _ := item.(map[string]any)
-		meta, _ := m["metadata"].(map[string]any)
-		if ns, _ := meta["namespace"].(string); IsAISystemNamespace(ns) {
+		if hiddenItem(m, namespaceList, hidden) {
 			continue
 		}
 		kept = append(kept, item)
@@ -252,6 +259,28 @@ func FilterSystemNamespaceItems(raw []byte) ([]byte, int, error) {
 		return nil, 0, err
 	}
 	return out, rows, nil
+}
+
+// hiddenItem 列表里的一行要不要去掉（按字段判）
+func hiddenItem(m map[string]any, namespaceList bool, hidden testtools.List) bool {
+	meta, _ := m["metadata"].(map[string]any)
+	ns, _ := meta["namespace"].(string)
+	if IsAISystemNamespace(ns) || hidden.HasNamespace(ns) {
+		return true
+	}
+	if name, _ := meta["name"].(string); namespaceList && hidden.HasNamespace(name) {
+		return true
+	}
+	// 事件：core/v1 的 involvedObject 与 events.k8s.io/v1 的 regarding
+	for _, key := range []string{"involvedObject", "regarding"} {
+		ref, _ := m[key].(map[string]any)
+		refNS, _ := ref["namespace"].(string)
+		apiVersion, _ := ref["apiVersion"].(string)
+		if hidden.HasNamespace(refNS) || hidden.HasEventSource(apiVersion) {
+			return true
+		}
+	}
+	return false
 }
 
 // CheckAINamespace 来源 AI 的指令显式指定了系统命名空间：拒绝（执行方自己守门）

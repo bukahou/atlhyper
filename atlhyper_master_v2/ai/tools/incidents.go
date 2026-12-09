@@ -90,7 +90,8 @@ func recentIncidents(ctx context.Context, d Deps, clusterID string, p recentInci
 		if err != nil {
 			return nil, 0, fmt.Errorf("读事件列表失败: %w", err)
 		}
-		return list, total, nil
+		list, dropped := visibleIncidents(hiddenOf(ctx), list)
+		return list, total - dropped, nil
 	}
 	active, activeTotal, err := query(aiops.IncidentQueryOpts{Phase: aiops.PhaseActive})
 	if err != nil {
@@ -207,7 +208,8 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			if err != nil {
 				return "", fmt.Errorf("读事件详情失败: %w", err)
 			}
-			if detail == nil {
+			// 主体在名单命名空间里的：与没有这起事件同样的回答
+			if detail == nil || incidentHidden(hiddenOf(ctx), &detail.Incident) {
 				return "", fmt.Errorf("%w：没有事件 %s", toolkit.ErrInvalidParams, p.IncidentID)
 			}
 			return marshal(incidentDetailForModel(ctx, d, detail))

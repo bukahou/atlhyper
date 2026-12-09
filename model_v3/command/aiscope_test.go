@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"AtlHyper/model_v3/testtools"
+
 	logmodel "AtlHyper/model_v3/log"
 )
 
@@ -163,5 +165,35 @@ func TestNarrowingAdd(t *testing.T) {
 	n := Narrowing{Attributes: 1}.Add(Narrowing{Fields: 2, Rows: 3})
 	if n != (Narrowing{Attributes: 1, Fields: 2, Rows: 3}) || n.IsZero() || !(Narrowing{}).IsZero() {
 		t.Errorf("%+v", n)
+	}
+}
+
+// 名单里的命名空间与事件来源：列表里的行、命名空间列表里的那一项、关联对象在名单里或来源命中的事件都去掉；
+// 同一命名空间里的普通事件（阳性对照）与名单外的照留；空名单只去系统命名空间
+func TestFilterAIItemsHidesTestTools(t *testing.T) {
+	hidden := testtools.List{Namespaces: testtools.Namespaces{"example-testing"}, EventAPIPrefixes: testtools.EventAPIPrefixes{"testing.example.com/"}}
+	pods := `{"kind":"PodList","items":[{"metadata":{"namespace":"shop","name":"a"}},{"metadata":{"namespace":"example-testing","name":"b"}}]}`
+	out, rows, err := FilterAIItems([]byte(pods), hidden)
+	if err != nil || rows != 1 || strings.Contains(string(out), "example-testing") || !strings.Contains(string(out), `"a"`) {
+		t.Fatalf("Pod 列表：rows=%d err=%v %s", rows, err, out)
+	}
+	nsList := `{"kind":"NamespaceList","items":[{"metadata":{"name":"shop"}},{"metadata":{"name":"example-testing"}}]}`
+	if out, rows, _ := FilterAIItems([]byte(nsList), hidden); rows != 1 || strings.Contains(string(out), "example-testing") {
+		t.Fatalf("命名空间列表：rows=%d %s", rows, out)
+	}
+	events := `{"kind":"EventList","items":[
+		{"metadata":{"namespace":"shop","name":"e1"},"involvedObject":{"kind":"Pod","namespace":"shop","name":"web","apiVersion":"v1"},"reason":"BackOff"},
+		{"metadata":{"namespace":"shop","name":"e2"},"involvedObject":{"kind":"PodFault","namespace":"shop","name":"f","apiVersion":"testing.example.com/v1alpha1"},"reason":"Applied"},
+		{"metadata":{"namespace":"shop","name":"e3"},"involvedObject":{"kind":"Pod","namespace":"example-testing","name":"g","apiVersion":"v1"}}]}`
+	out, rows, err = FilterAIItems([]byte(events), hidden)
+	if err != nil || rows != 2 || !strings.Contains(string(out), `"e1"`) || strings.Contains(string(out), "e2") || strings.Contains(string(out), "e3") {
+		t.Fatalf("事件：rows=%d err=%v %s", rows, err, out)
+	}
+	// 空名单：与原来只去系统命名空间一样
+	if _, rows, _ := FilterAIItems([]byte(events), testtools.List{}); rows != 0 {
+		t.Fatalf("空名单不应去掉任何行：%d", rows)
+	}
+	if _, rows, _ := FilterAIItems([]byte(pods), testtools.List{}); rows != 0 {
+		t.Fatalf("空名单不应去掉任何行：%d", rows)
 	}
 }

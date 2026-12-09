@@ -61,7 +61,8 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", fmt.Errorf("读服务详情失败: %w", err)
 				}
-				if detail == nil {
+				// 名单命名空间里的服务：与链路里没有这个服务同样的回答
+				if detail == nil || hiddenOf(ctx).HasNamespace(p.Namespace) {
 					return "", fmt.Errorf("%w：%s里链路中没有服务 %s/%s%s", toolkit.ErrInvalidParams, text, p.Namespace, p.Name, toolkit.MentionIn(ctx, routingHint))
 				}
 				return marshal(serviceForModel(detail, text))

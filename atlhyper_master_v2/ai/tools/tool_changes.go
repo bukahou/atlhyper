@@ -65,7 +65,7 @@ func changesTool(reader ChangesReader, incidents IncidentReader, snapshots Snaps
 				// 读不到快照时 snap 为 nil：只查给的对象本身，Pod 写明认不出属主
 				snap, _ = snapshots.GetSnapshot(clusterID)
 			}
-			return listChanges(ctx, reader, snap, clusterID, p, time.Now(), anchor)
+			return listChanges(ctx, visibleChangesReader{inner: reader, hidden: hiddenOf(ctx)}, snap, clusterID, p, time.Now(), anchor)
 		},
 	})
 }

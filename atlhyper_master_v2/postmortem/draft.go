@@ -52,6 +52,14 @@ func (s *Service) onRecovered(incidentID string) {
 	if row.Status != model.PostmortemNone || s.drafter == nil || s.level == nil {
 		return
 	}
+	ns := d.SubjectNamespace
+	if ns == "" {
+		ns, _, _ = aiops.SplitEntityKey(d.Subject)
+	}
+	if s.testTools.HasNamespace(ns) {
+		log.Info("主体在测试工具名单里，不自动起草复盘", "incident", incidentID)
+		return
+	}
 	if g := d.CoGroup; g != nil && !g.Representative {
 		// 同一时刻一起出问题的一组只自动起草代表那一起（人仍可以在这一起起草）
 		log.Info("同一组只自动起草代表的复盘，这一起不起草", "incident", incidentID, "group", g.ID)

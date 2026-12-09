@@ -391,3 +391,31 @@ func TestLoad_MCPOAuthInvalid(t *testing.T) {
 	}
 	mustLoad(t)
 }
+
+// 测试工具名单：不配 = 空（与没有这项时一样）；配了按逗号分隔取到；格式不对启动失败并指出变量名
+func TestLoad_TestTools(t *testing.T) {
+	clearEnv(t)
+	setRequired(t)
+	if c := mustLoad(t); !c.TestTools.List().IsEmpty() {
+		t.Fatalf("不配时应为空：%+v", c.TestTools)
+	}
+	t.Setenv("MASTER_TESTTOOL_NAMESPACES", "example-testing, example-tools")
+	t.Setenv("MASTER_TESTTOOL_EVENT_API_PREFIXES", "testing.example.com/")
+	l := mustLoad(t).TestTools.List()
+	if !l.HasNamespace("example-tools") || !l.HasEventSource("testing.example.com/v1") || l.HasNamespace("shop") {
+		t.Fatalf("名单没取对：%+v", l)
+	}
+	for key, bad := range map[string]string{
+		"MASTER_TESTTOOL_NAMESPACES":         "example-testing,,x",
+		"MASTER_TESTTOOL_EVENT_API_PREFIXES": "testing.example.com",
+	} {
+		t.Run(key, func(t *testing.T) {
+			clearEnv(t)
+			setRequired(t)
+			t.Setenv(key, bad)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("%s=%q 应启动失败并指出变量名：%v", key, bad, err)
+			}
+		})
+	}
+}

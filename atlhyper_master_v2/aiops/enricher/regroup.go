@@ -102,6 +102,9 @@ func (e *Enricher) reinvestigateOnRegroup(groupID string) {
 			sev = "high" // 与通知里组的严重度同一条规则
 		}
 	}
+	if e.skipTestTool(ctx, groupID) {
+		return
+	}
 	if e.bgTrigger.maybeTriggerAnalysisAs(triggerEvent{IncidentID: groupID, Severity: sev}, TriggerAutoRegroup) {
 		log.Info("组员加入：代表自动重查一次", "group", groupID)
 	}

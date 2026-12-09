@@ -1009,10 +1009,11 @@ func ConvertEvent(k8sEvent *corev1.Event) cluster.Event {
 		Count:   eventCount(k8sEvent),
 		Source:  k8sEvent.Source.Component,
 		InvolvedObject: model_v3.ResourceRef{
-			Kind:      k8sEvent.InvolvedObject.Kind,
-			Name:      k8sEvent.InvolvedObject.Name,
-			Namespace: k8sEvent.InvolvedObject.Namespace,
-			UID:       string(k8sEvent.InvolvedObject.UID),
+			Kind:       k8sEvent.InvolvedObject.Kind,
+			Name:       k8sEvent.InvolvedObject.Name,
+			Namespace:  k8sEvent.InvolvedObject.Namespace,
+			UID:        string(k8sEvent.InvolvedObject.UID),
+			APIVersion: k8sEvent.InvolvedObject.APIVersion,
 		},
 	}
 

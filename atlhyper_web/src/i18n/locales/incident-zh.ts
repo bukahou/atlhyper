@@ -159,6 +159,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
     interval: "复发了，没有重新自动调查：上次自动调查在 {time}，还不到 {after}",
     daily_cap: "复发了，没有重新自动调查：24 小时内已自动调查 {n} 次（最多 {perDay} 次），上次在 {time}",
     daily_cap_subject: "这一起没有自动调查：同一对象、同一条检测 24 小时内已自动调查 {n} 次（跨事件算，最多 {perDay} 次），上次在 {time}",
+    test_tool: "这一起没有自动调查：对象在测试工具名单的命名空间里（照常检测，可以手动调查）",
     grouped: "这一起与另外 {others} 起同一时刻由同一条检测触发，归成一组，只自动调查代表那一起",
     grouped_unknown: "这一起与同一时刻由同一条检测触发的几起归成一组，只自动调查代表那一起",
     grouped_replicas: "这一起与同一组副本的另外 {others} 起先后出了同样的问题，归成一组，只自动调查代表那一起",

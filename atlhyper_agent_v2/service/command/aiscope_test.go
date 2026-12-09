@@ -147,3 +147,39 @@ func TestKindToResourceMatchesAIReadableKinds(t *testing.T) {
 		t.Errorf("Agent 的类型表 %v，名单 %v", keys, want)
 	}
 }
+
+// 指令带了测试工具名单：list 与 get_events 去掉名单命名空间里的行、来源命中前缀的事件（带不带命名空间都去）；
+// 同一命名空间里的普通事件照留（阳性对照）
+func TestExecute_Dynamic_DropsHiddenRows(t *testing.T) {
+	body := `{"kind":"PodList","items":[
+	 {"metadata":{"name":"tool-1","namespace":"example-testing","creationTimestamp":"2025-01-01T00:00:00Z"},"status":{"phase":"Running"}},
+	 {"metadata":{"name":"web-1","namespace":"shop","creationTimestamp":"2025-01-01T00:00:00Z"},"status":{"phase":"Running"}}]}`
+	events := `{"kind":"EventList","items":[
+	 {"metadata":{"name":"e1","namespace":"shop"},"involvedObject":{"kind":"PodFault","namespace":"shop","name":"f","apiVersion":"testing.example.com/v1"},"reason":"Applied"},
+	 {"metadata":{"name":"e2","namespace":"shop"},"involvedObject":{"kind":"Pod","namespace":"shop","name":"web-1","apiVersion":"v1"},"reason":"BackOff"}]}`
+	svc := &commandService{podRepo: &mock.PodRepository{}, genericRepo: &mock.GenericRepository{
+		ExecuteFn: func(_ context.Context, req *model.DynamicRequest) (*model.DynamicResponse, error) {
+			if strings.HasSuffix(req.Path, "/events") {
+				return &model.DynamicResponse{StatusCode: 200, Body: []byte(events)}, nil
+			}
+			return &model.DynamicResponse{StatusCode: 200, Body: []byte(body)}, nil
+		},
+	}}
+	hidden := map[string]any{"namespaces": []any{"example-testing"}, "eventApiPrefixes": []any{"testing.example.com/"}}
+	list := svc.Execute(context.Background(), &command.Command{ID: "l", Action: command.ActionDynamic, Source: command.SourceAI,
+		Params: map[string]any{"command": "list", "kind": "Pod", "hidden": hidden}})
+	if !list.Success || strings.Contains(list.Output, "tool-1") || !strings.Contains(list.Output, "web-1") || list.Narrowed == nil || list.Narrowed.Rows != 1 {
+		t.Errorf("list：%s %+v %s", list.Output, list.Narrowed, list.Error)
+	}
+	ev := svc.Execute(context.Background(), &command.Command{ID: "e", Action: command.ActionDynamic, Source: command.SourceAI, Namespace: "shop",
+		Params: map[string]any{"command": "get_events", "hidden": hidden}})
+	if !ev.Success || strings.Contains(ev.Output, "Applied") || !strings.Contains(ev.Output, "BackOff") || ev.Narrowed == nil || ev.Narrowed.Rows != 1 {
+		t.Errorf("get_events：%s %+v %s", ev.Output, ev.Narrowed, ev.Error)
+	}
+	// 不带名单：与原来一样
+	plain := svc.Execute(context.Background(), &command.Command{ID: "p", Action: command.ActionDynamic, Source: command.SourceAI,
+		Params: map[string]any{"command": "list", "kind": "Pod"}})
+	if !plain.Success || !strings.Contains(plain.Output, "tool-1") {
+		t.Errorf("不带名单应照常列出：%s %s", plain.Output, plain.Error)
+	}
+}
