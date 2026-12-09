@@ -17,7 +17,7 @@ import (
 const maxAIOpsListSize = 50
 
 type analyzeIncidentParams struct {
-	IncidentID string `json:"incident_id" jsonschema:"事件 ID，如 inc-1737364200（从 get_recent_incidents 取）"`
+	IncidentID string `json:"incident_id" jsonschema:"事件 ID，如 inc-1737364200"`
 }
 
 type clusterRiskParams struct {
@@ -42,6 +42,7 @@ func aiopsTools(d Deps) []*toolkit.Tool {
 			Name:        "analyze_incident",
 			Refs:        func(p analyzeIncidentParams) []toolkit.Ref { return incidentRef(p.IncidentID) },
 			Description: "对指定事件做 AI 分析：根因、影响面、处置建议。用户要深入了解某个事件时用。",
+			Mentions:    []toolkit.Mention{{Tools: []string{"get_recent_incidents"}, Text: "事件 ID 从 %s 取。"}},
 			Permission:  toolkit.PermAIAnalyze,
 			Sensitivity: toolkit.S0Shape,     // 输出是模型写的摘要
 			Effect:      toolkit.EffectWrite, // 会调用大模型（有费用）并写入分析报告

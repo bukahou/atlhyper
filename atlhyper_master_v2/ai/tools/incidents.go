@@ -34,7 +34,7 @@ type recentIncidentsParams struct {
 }
 
 type incidentDetailParams struct {
-	IncidentID string `json:"incident_id" jsonschema:"事件编号，如 inc-1737364200（从 get_recent_incidents 或上下文里取）"`
+	IncidentID string `json:"incident_id" jsonschema:"事件编号，如 inc-1737364200"`
 }
 
 func phaseOf(state aiops.EntityState) string {
@@ -65,7 +65,8 @@ func recentIncidentsTool(d Deps, listLimit func(string) func(*jsonschema.Schema)
 			"有权限时带这起事件自己的调查结论（根因与把握）；counts 是进行中与恢复观察中各几起。" + coGroupFieldText +
 			"复发过的多给 segments（共几段）、segmentStartedAt（最后一段的开始）、roundStartedAt 与 roundFirstSegment（这一轮的起点、从第几段起：" +
 			"往前各段与上一段的恢复相隔不到 " + recurWithinText + " 的算同一轮）；判断什么时候开始、哪些变更在它之前，以 roundStartedAt 为准。" +
-			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准；要看一起的证据、时间线与方案用 get_incident。",
+			"问「现在有几起事件、各是什么原因」时先用它，原因以事件自己的结论为准。",
+		Mentions:    []toolkit.Mention{{Tools: []string{"get_incident"}, Text: "要看一起的证据、时间线与方案用 %s。"}},
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
 		Refine: func(s *jsonschema.Schema) {
@@ -189,8 +190,12 @@ func incidentDetailTool(d Deps) *toolkit.Tool {
 			"条件开的事件带条件名与它盯的对象（一种错误时是指纹、服务、类型、操作）、主证据与证据（最多 %d 条）、时间线（最近 %d 条）、处理人状态；"+coGroupFieldText+
 			"有读调查结论的权限（与事件页的调查同一个）时带调查结论（根因、把握、证实 / 排除 / 还不确定、做过的各步、时间；之后又查了一次没查完的带 lastFailure：原因代码、时间、谁、补充说明），"+
 			"没有时 conclusion 为 null、conclusionHidden 为真；有权限时带方案（改了什么、谁批准、执行与结果，最多 %d 个）。"+
-			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍；事件盯的是一种错误时再用 query_errors 按指纹看。",
+			"问某起事件的原因、现在怎么样时先用它，已经有的结论与方案不要重查一遍。",
 			maxIncidentEvidence, maxIncidentTimeline, maxIncidentPlans),
+		Mentions: []toolkit.Mention{
+			{Tools: []string{"get_recent_incidents"}, Text: "事件编号从 %s 或上下文里取。", Otherwise: "事件编号从上下文里取。"},
+			{Tools: []string{"query_errors"}, Text: "事件盯的是一种错误时再用 %s 按指纹看。"},
+		},
 		Permission:  toolkit.PermAIOpsRead,
 		Sensitivity: toolkit.S0Shape,
 		NoCluster:   true, // 按事件编号查，不用指定集群

@@ -13,17 +13,19 @@ import (
 
 var log = logger.Module("AI-Toolkit")
 
-// DefinitionFor 某个敏感上限下发给模型（或 MCP 客户端）的定义：
+// DefinitionFor 某个敏感上限、某份清单下发给模型（或 MCP 客户端）的定义：
+//   - 说明后面接上对别的工具的引用（Mentions）：offered 里有的才点名（offered 为 nil = 清单上没有别的工具）；
 //   - 档超过上限的用法从参数枚举里去掉（某个取值的全部组合都超过上限时去掉这个取值），只配被去掉的取值用的参数一起去掉；
 //   - 说明末尾写明这里拿不到什么、改看什么（按被拦下的用法的稳定键与替代办法渲染）。
 //
-// 只取决于上限：同一个上限每次渲染逐字相同（提示词缓存）。没有被拦下的用法时就是 Definition()
-func (t *Tool) DefinitionFor(ceiling Sensitivity) llm.ToolDefinition {
+// 只取决于上限与清单：同一个上限、同一份清单每次渲染逐字相同（提示词缓存）
+func (t *Tool) DefinitionFor(ceiling Sensitivity, offered func(name string) bool) llm.ToolDefinition {
+	description := t.description + renderMentions(t.mentions, offered)
 	note := t.withheldNote(ceiling)
 	if note == "" {
-		return t.Definition()
+		return llm.ToolDefinition{Name: t.name, Description: description, Parameters: t.schemaJSON}
 	}
-	def := llm.ToolDefinition{Name: t.name, Description: t.description + "\n" + note, Parameters: t.schemaJSON}
+	def := llm.ToolDefinition{Name: t.name, Description: description + "\n" + note, Parameters: t.schemaJSON}
 	if dropped := t.droppedValues(ceiling); len(dropped) > 0 {
 		if narrowed, err := t.narrowedSchema(dropped); err == nil {
 			def.Parameters = narrowed

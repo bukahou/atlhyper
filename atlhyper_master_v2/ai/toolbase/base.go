@@ -52,18 +52,30 @@ func NewToolBase(reg *toolkit.Registry, audit AuditSink, opts Options) (Base, er
 
 // Definitions 见 Base
 func (b *toolBase) Definitions(c Caller) []llm.ToolDefinition {
-	if c.Allow == nil {
-		return nil
-	}
 	p := policyOf(c.Channel)
+	tools, offered := b.offeredTo(c, p)
 	var defs []llm.ToolDefinition
-	for _, t := range b.reg.Tools() {
-		if b.offered(t, p, c.Allow) {
-			// 超过上限的用法从枚举里去掉、说明末尾写明这里拿不到什么（只取决于通道的上限，逐字稳定）
-			defs = append(defs, t.DefinitionFor(p.ceiling))
-		}
+	for _, t := range tools {
+		// 说明里引用的别的工具按这份清单点名；超过上限的用法从枚举里去掉、说明末尾写明这里拿不到什么（只取决于通道与清单，逐字稳定）
+		defs = append(defs, t.DefinitionFor(p.ceiling, offered))
 	}
 	return defs
+}
+
+// offeredTo 这个调用方的工具清单（按注册顺序）与「清单上有没有某个工具」：说明与结果里点名别的工具都按它
+func (b *toolBase) offeredTo(c Caller, p channelPolicy) ([]*toolkit.Tool, func(string) bool) {
+	if c.Allow == nil {
+		return nil, nil
+	}
+	var tools []*toolkit.Tool
+	names := map[string]bool{}
+	for _, t := range b.reg.Tools() {
+		if c.lists(t.Name()) && b.offered(t, p, c.Allow) {
+			tools = append(tools, t)
+			names[t.Name()] = true
+		}
+	}
+	return tools, func(name string) bool { return names[name] }
 }
 
 // offered 这个通道上给不给这个工具：效果放行、看得见、至少一种用法不超过上限
@@ -97,8 +109,8 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	}
 
 	tool, ok := b.reg.Lookup(call.Name)
-	if !ok || (tool.Effect() != toolkit.EffectRead && !p.writes) {
-		// 这个通道不放行的写工具按没注册拒绝（清单里本来就没有）
+	if !ok || (tool.Effect() != toolkit.EffectRead && !p.writes) || !c.lists(call.Name) {
+		// 这个通道不放行的写工具、调用方允许名单外的工具按没注册拒绝（清单里本来就没有）
 		return finish(nil, fmt.Errorf("%w：%s", toolkit.ErrUnknownTool, call.Name), 0, false)
 	}
 	if c.Allow == nil {
@@ -124,6 +136,7 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	}
 	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）
 	inv := invocationOf(c, p)
+	_, inv.Offered = b.offeredTo(c, p)
 	out, err := resolved.Run(toolkit.WithInvocation(ctx, inv), call.ClusterID)
 	if ids := inv.CommandIDs(); len(ids) > 0 {
 		rec.CommandID = ids[0]

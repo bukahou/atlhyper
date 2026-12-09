@@ -18,7 +18,7 @@ import (
 	"AtlHyper/common/truncate"
 )
 
-// exposedTools 经 MCP 开放的工具：允许名单，只此一份。
+// exposedTools 经 MCP 开放的工具：允许名单，只此一份（底座按它给清单、按它拒绝名单外的调用）。
 // 只放只读工具（启动时核对）；会调大模型、写报告的 analyze_incident 与读代码的 github_* 不在其中。
 var exposedTools = []string{
 	"list_clusters",
@@ -32,6 +32,13 @@ var exposedTools = []string{
 	"query_cluster",
 	"query_traces",
 	"query_logs",
+	"list_changes",
+	"query_errors",
+	"query_nodes",
+	"query_capacity",
+	"query_probes",
+	"query_routing",
+	"query_service",
 }
 
 // clusterArgument 针对集群的工具在 MCP 上多出的参数名（工具自己的参数里不能有它）
@@ -92,37 +99,41 @@ func checkExposedTools(registry *toolkit.Registry, base toolbase.Base, names []s
 		if !offered[name] {
 			return fmt.Errorf("工具 %s 在 MCP 上没有一种用法不超过敏感上限，不能开放", name)
 		}
-		if _, err := inputSchemaWithCluster(tool, tool.InputSchema()); err != nil {
+		if _, err := inputSchemaWithCluster(tool, tool.InputSchema(), nil); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// exposedFor 某一级看得到的开放工具：底座给这一级的清单 ∩ 开放名单（按开放名单的顺序）
-func exposedFor(registry *toolkit.Registry, base toolbase.Base, names []string, allow toolkit.PermissionCheck) ([]exposedTool, error) {
+// exposedFor 某一级看得到的开放工具：底座按开放名单给这一级的清单（说明里点名的工具都在这份清单上），按开放名单的顺序；
+// offered = 这份清单上有没有某个工具（入口自己的说明：cluster_id、用法说明也按它点名）
+func exposedFor(registry *toolkit.Registry, base toolbase.Base, names []string, allow toolkit.PermissionCheck) (tools []exposedTool, offered func(string) bool, err error) {
 	defs := map[string]llm.ToolDefinition{}
-	for _, d := range base.Definitions(toolbase.Caller{Channel: toolbase.ChannelMCP, Allow: allow}) {
+	for _, d := range base.Definitions(toolbase.Caller{Channel: toolbase.ChannelMCP, Allow: allow, Only: names}) {
 		defs[d.Name] = d
 	}
-	var out []exposedTool
+	offered = func(name string) bool { _, ok := defs[name]; return ok }
 	for _, name := range names {
 		d, ok := defs[name]
 		if !ok {
 			continue
 		}
 		tool, _ := registry.Lookup(name)
-		schema, err := inputSchemaWithCluster(tool, d.Parameters)
+		schema, err := inputSchemaWithCluster(tool, d.Parameters, offered)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		out = append(out, exposedTool{tool: tool, def: definitionOf(d, schema)})
+		tools = append(tools, exposedTool{tool: tool, def: definitionOf(d, schema)})
 	}
-	return out, nil
+	return tools, offered, nil
 }
 
-// inputSchemaWithCluster 工具的参数 schema；针对集群的工具再加一个可选的 cluster_id
-func inputSchemaWithCluster(tool *toolkit.Tool, params json.RawMessage) (json.RawMessage, error) {
+// listClustersHint 查有哪些集群（清单上有 list_clusters 才点名）
+var listClustersHint = toolkit.Mention{Tools: []string{"list_clusters"}, Text: "（用 %s 查看）"}
+
+// inputSchemaWithCluster 工具的参数 schema；针对集群的工具再加一个可选的 cluster_id（说明里点名的工具按 offered）
+func inputSchemaWithCluster(tool *toolkit.Tool, params json.RawMessage, offered func(string) bool) (json.RawMessage, error) {
 	if !tool.NeedsCluster() {
 		return params, nil
 	}
@@ -140,7 +151,7 @@ func inputSchemaWithCluster(tool *toolkit.Tool, params json.RawMessage) (json.Ra
 	}
 	properties[clusterArgument] = map[string]any{
 		"type":        "string",
-		"description": "集群 ID。只有一个集群在上报时可以不填；有多个时必须指定（用 list_clusters 查看）",
+		"description": "集群 ID。只有一个集群在上报时可以不填；有多个时必须指定" + listClustersHint.Render(offered),
 	}
 	return json.Marshal(schema)
 }

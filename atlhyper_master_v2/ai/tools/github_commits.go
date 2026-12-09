@@ -20,14 +20,20 @@ const (
 	shaParamPattern = `^[0-9a-f]{7,40}$`
 )
 
+// 看一个提交的完整说明（清单上有 github_read_commit 才点名）：列提交的说明里一处、结果里一处
+var (
+	readCommitHint     = toolkit.Mention{Tools: []string{readCommitToolName}, Text: "要看某一条的完整说明用 %s。"}
+	readCommitNoteHint = toolkit.Mention{Tools: []string{readCommitToolName}, Text: "；要看某一条的完整说明，用 %s 带上它的 sha"}
+)
+
 type githubCommitsParams struct {
-	Repo  string `json:"repo" jsonschema:"仓库全名 owner/repo（不知道时先用 github_repos_for_service）"`
+	Repo  string `json:"repo" jsonschema:"仓库全名 owner/repo"`
 	Limit int    `json:"limit,omitempty" jsonschema:"返回最近 N 条（不填为 10）"`
 }
 
 type githubReadCommitParams struct {
 	Repo   string `json:"repo" jsonschema:"仓库全名 owner/repo"`
-	SHA    string `json:"sha" jsonschema:"提交号（7–40 位，github_recent_commits 给的即可）"`
+	SHA    string `json:"sha" jsonschema:"提交号（7–40 位）"`
 	Offset int    `json:"offset,omitempty" jsonschema:"从说明的第几个字符起（0 起；上一段给的 nextOffset）"`
 }
 
@@ -76,8 +82,9 @@ func commitLineOf(c github.Commit) commitLine {
 func recentCommitsTool(client github.Client, check func(context.Context, string) error) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[githubCommitsParams]{
 		Name: "github_recent_commits",
-		Description: fmt.Sprintf("查看仓库 %s 分支最近的提交：每条给提交号、时间、作者与说明的第一行。了解最近的代码变更时用；要看某一条的完整说明用 %s。",
-			defaultGitHubBranch, readCommitToolName),
+		Description: fmt.Sprintf("查看仓库 %s 分支最近的提交：每条给提交号、时间、作者与说明的第一行。了解最近的代码变更时用。",
+			defaultGitHubBranch),
+		Mentions:    []toolkit.Mention{reposForServiceHint, readCommitHint},
 		Permission:  toolkit.PermCodeRead,
 		Sensitivity: toolkit.S1Content, // 提交说明与作者名
 		Label:       toolkit.LabelCode,
@@ -100,7 +107,7 @@ func recentCommitsTool(client github.Client, check func(context.Context, string)
 			for _, c := range commits {
 				line := commitLineOf(c)
 				if line.FullMessageChars > 0 {
-					out.Note = fmt.Sprintf("说明只给了第一行；要看某一条的完整说明，用 %s 带上它的 sha", readCommitToolName)
+					out.Note = "说明只给了第一行" + toolkit.MentionIn(ctx, readCommitNoteHint)
 				}
 				out.Commits = append(out.Commits, line)
 			}
@@ -114,6 +121,7 @@ func readCommitTool(client github.Client, check func(context.Context, string) er
 		Name: readCommitToolName,
 		Description: fmt.Sprintf("读关联 GitHub 仓库里一个提交的完整说明（一次给 %d 个字符；没给完时结果里有 nextOffset，带上它接着读）。提交说明很长（如一次发布合并了很多改动）、要看细节时用。",
 			maxCommitMessageRunes),
+		Mentions:    []toolkit.Mention{{Tools: []string{"github_recent_commits"}, Text: "提交号用 %s 给的即可。"}},
 		Permission:  toolkit.PermCodeRead,
 		Sensitivity: toolkit.S1Content, // 提交说明与作者名（与列提交同一档）
 		Label:       toolkit.LabelCode,

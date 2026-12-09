@@ -60,9 +60,9 @@ func eventHistoryTool(events EventLogReader) *toolkit.Tool {
 			}
 			return kindRef(kind, p.Namespace, p.InvolvedName)
 		},
-		Description: "查询 atlhyper 持久化的 K8s Warning 事件（不受 K8s 约 1 小时保留期限制）。" +
-			"query_cluster 的 get_events 只能看到最近约 1 小时；排查更早的问题（如已恢复的事件）用本工具。" +
+		Description: "查询 atlhyper 持久化的 K8s Warning 事件（不受 K8s 约 1 小时保留期限制），排查更早的问题（如已恢复的事件）用本工具。" +
 			"同资源同原因合并为一行，count 为自首次以来的累计次数。",
+		Mentions:    []toolkit.Mention{{Tools: []string{"query_cluster"}, Text: "%s 的 get_events 只能看到最近约 1 小时。"}},
 		Permission:  toolkit.PermEventsRead,
 		Sensitivity: toolkit.S0Shape,
 		Refine: func(s *jsonschema.Schema) {

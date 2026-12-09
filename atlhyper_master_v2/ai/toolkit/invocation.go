@@ -17,6 +17,8 @@ type Invocation struct {
 	// Allow 调用者当前的权限、Ceiling 通道的敏感上限：字段级的内容（如错误样例）给不给按它俩判（FieldAllowed）
 	Allow   PermissionCheck
 	Ceiling Sensitivity
+	// Offered 这个调用方的工具清单里有没有某个工具：结果里点名别的工具按它（MentionIn）；nil = 一个都没有
+	Offered func(name string) bool
 
 	mu         sync.Mutex
 	commandIDs []string

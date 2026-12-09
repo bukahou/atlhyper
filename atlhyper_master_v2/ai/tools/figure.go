@@ -30,7 +30,7 @@ type ChainReader interface {
 
 type figureParams struct {
 	Kind       string `json:"kind" jsonschema:"chain = 一起事件的故障链；series = 一个对象最近 1 小时的一条曲线；trace = 一条链路的瀑布图"`
-	TraceID    string `json:"trace_id,omitempty" jsonschema:"kind = trace 时必填：链路的 traceId（从 query_traces 的结果里取）"`
+	TraceID    string `json:"trace_id,omitempty" jsonschema:"kind = trace 时必填：链路的 traceId"`
 	IncidentID string `json:"incident_id,omitempty" jsonschema:"kind = chain 时必填：事件编号"`
 	Metric     string `json:"metric,omitempty" jsonschema:"kind = series 时必填：node.memory / node.cpu（节点）、service.p95（服务）、pod.memory（Pod）或 slo.error_rate（入口）"`
 	EntityKey  string `json:"entity_key,omitempty" jsonschema:"kind = series 时必填：实体键 namespace/type/name（节点是 _cluster/node/<名字> 或 /node/<名字>；Pod 是 <命名空间>/pod/<名字>；入口是 <命名空间>/ingress/<后端服务名>，也可以直接给域名）"`
@@ -81,6 +81,7 @@ func figureTool(chains ChainReader, snaps SnapshotReader, d Deps) *toolkit.Tool 
 		},
 		Description: "在回答里放一张图给用户看（故障链、最近 1 小时的一条曲线或一条链路的瀑布图），数据由系统取好直接显示，你只会收到一句确认。" +
 			"需要让用户看到「怎么传过来的」「什么时候开始变的」「慢在哪一段」时用，每个回答最多放两三张。",
+		Mentions:   []toolkit.Mention{{Tools: []string{"query_traces"}, Text: "trace 的 traceId 从 %s 的结果里取。"}},
 		Permission: toolkit.PermAIOpsRead,
 		Cases:      figureCases,
 		Refine: func(s *jsonschema.Schema) {

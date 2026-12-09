@@ -25,7 +25,8 @@ func infraTools(d Deps) []*toolkit.Tool {
 			Description: "各节点的 CPU、内存、磁盘、温度，与基础设施页、总览同一份（节点上采集的读数）：" +
 				"CPU 使用率与每核负载、内存使用率、主磁盘与其余分区的使用率、CPU 温度、Pod 数、页面给的状态（内存吃紧 / 磁盘 / 正常 / 没有读数）；" +
 				"节点按内存使用率从高到低排，mostMemoryUsed 是内存用得最多的那个（总览「最吃紧的节点」同一个取法）；summary 是整个集群的平均与合计。" +
-				"问「哪个节点最吃紧」「节点的磁盘、温度」时用它。磁盘多久会满用 query_capacity。",
+				"问「哪个节点最吃紧」「节点的磁盘、温度」时用它。",
+			Mentions:    []toolkit.Mention{{Tools: []string{"query_capacity"}, Text: "磁盘多久会满用 %s。"}},
 			Permission:  toolkit.PermMetricsRead,
 			Sensitivity: toolkit.S0Shape,
 			Refs: func(p queryNodesParams) []toolkit.Ref {
