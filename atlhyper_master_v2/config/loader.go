@@ -62,6 +62,7 @@ func LoadConfig() {
 		"dbType", cfg.Database.Type,
 		"admin", cfg.Admin.Username,
 		"oidc", cfg.OIDC.Enabled(),
+		"mcpOAuth", cfg.MCP.OAuth.Enabled(),
 		"sessionAccessTTL", cfg.Session.AccessTTL.String(),
 		"sessionIdleTimeout", cfg.Session.IdleTimeout.String(),
 		"sessionMaxLifetime", cfg.Session.MaxLifetime.String())
@@ -80,6 +81,7 @@ func (c AppConfig) validate() error {
 		errs = append(errs, fmt.Errorf("MASTER_AI_TOOL_TIMEOUT: 须大于 0（工具等结果的上限）"))
 	}
 	errs = append(errs, c.Session.validate()...)
+	errs = append(errs, c.MCP.validateOAuth()...)
 	if !c.OIDC.Enabled() {
 		return errors.Join(errs...)
 	}

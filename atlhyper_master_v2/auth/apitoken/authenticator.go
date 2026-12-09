@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"AtlHyper/atlhyper_master_v2/auth/opaquetoken"
@@ -65,7 +64,7 @@ func NewAuthenticator(store TokenStore, users UserLoader, now func() time.Time) 
 // （查失败与没查到是两回事：上层据此回 5xx 而不是 401）。
 // ⛔ 令牌明文与哈希都不进错误信息与日志。
 func (a *Authenticator) Authenticate(ctx context.Context, plaintext string) (Caller, error) {
-	if !strings.HasPrefix(plaintext, plaintextPrefix) || len(plaintext) == len(plaintextPrefix) {
+	if !HasPlaintextFormat(plaintext) {
 		return Caller{}, invalid("格式不对")
 	}
 

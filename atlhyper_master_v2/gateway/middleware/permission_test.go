@@ -99,3 +99,17 @@ func TestViewerCanDeleteOwnConversation(t *testing.T) {
 		t.Error("0 级不能删对话")
 	}
 }
+
+// 全部角色等级从低到高、连续：MCP 入口按它为每一级备工具清单（成员可以是任何一级）
+func TestRoleLevels_AllLevelsInOrder(t *testing.T) {
+	got := RoleLevels()
+	want := []int{RoleMember, RoleViewer, RoleOperator, RoleAdmin}
+	if len(got) != len(want) {
+		t.Fatalf("RoleLevels() = %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("RoleLevels() = %v, want %v", got, want)
+		}
+	}
+}

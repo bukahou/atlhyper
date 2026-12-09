@@ -76,6 +76,15 @@ var levelGrants = map[int][]Permission{
 	},
 }
 
+// RoleLevels 全部角色等级，从低到高
+func RoleLevels() []int {
+	levels := make([]int, 0, RoleAdmin-RoleMember+1)
+	for l := RoleMember; l <= RoleAdmin; l++ {
+		levels = append(levels, l)
+	}
+	return levels
+}
+
 // PermissionsFor 返回某一级拥有的全部权限（越界 level 返回空）
 func PermissionsFor(level int) []Permission {
 	if level < RoleMember || level > RoleAdmin {

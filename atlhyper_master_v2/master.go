@@ -561,21 +561,29 @@ func NewMaster() (*Master, error) {
 	aiService.SetErrorGroupNames(errorGroups) // 步骤里按指纹查错误时写这种错误的名字
 	log.Info("AI 工具注册完成", "tools", aiService.Tools().Names())
 
-	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，调用开放名单里的只读工具
+	// 11.7 MCP 入口（可选）：外部 AI 客户端凭服务账号的访问令牌，或（配了 OAuth 时）凭成员本人授权、
+	// 外部授权服务器签给本入口的访问令牌，调用开放名单里的只读工具
 	var mcpEntry *mcpserver.Server
 	if cfg.MCP.Port > 0 {
+		var mcpOAuth *mcpserver.OAuthConfig
+		if cfg.MCP.OAuth.Enabled() {
+			if mcpOAuth, err = newMCPOAuth(cfg, svc); err != nil {
+				return nil, fmt.Errorf("初始化 MCP 入口: %w", err)
+			}
+		}
 		mcpEntry, err = mcpserver.NewServer(mcpserver.Config{
 			Port:          cfg.MCP.Port,
 			Tools:         aiService.Tools(),
 			Base:          toolBase,
 			Authenticator: apitoken.NewAuthenticator(svc, svc, time.Now),
+			OAuth:         mcpOAuth,
 			Clusters:      svc,
 			Audit:         db.Audit,
 			Allowed: func(level int, permission string) bool {
 				return middleware.Allowed(level, middleware.Permission(permission))
 			},
-			// 服务账号能被授予的等级，每个等级一份工具清单
-			Levels:             model.CurrentServiceAccountLimits().AssignableRoles,
+			// 每个等级一份工具清单：服务账号最高到 Operator，成员可以是任何一级
+			Levels:             middleware.RoleLevels(),
 			RateLimitPerMinute: cfg.MCP.RateLimitPerMinute,
 			MaxResultRunes:     cfg.MCP.MaxResultChars,
 			// 比工具自己的执行超时多留一些，让工具先报出自己的超时
@@ -584,7 +592,7 @@ func NewMaster() (*Master, error) {
 		if err != nil {
 			return nil, fmt.Errorf("初始化 MCP 入口: %w", err)
 		}
-		log.Info("MCP 入口初始化完成", "port", cfg.MCP.Port)
+		log.Info("MCP 入口初始化完成", "port", cfg.MCP.Port, "oauth", mcpOAuth != nil)
 	}
 
 	// 12. 初始化 Gateway

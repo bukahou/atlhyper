@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/httprate"
@@ -17,7 +16,6 @@ import (
 
 	"AtlHyper/atlhyper_master_v2/ai/toolbase"
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
-	"AtlHyper/atlhyper_master_v2/auth/apitoken"
 	"AtlHyper/common/httpserve"
 	"AtlHyper/common/logger"
 )
@@ -41,6 +39,9 @@ const (
 	auditAction   = "execute"
 	auditResource = "mcp_tool"
 
+	// ScopeRead 本入口要求的范围：资源元数据的 scopes_supported、401 / 403 里的 scope、校验器要求的范围都用它
+	ScopeRead = "read"
+
 	// callerExtraKey 调用者在令牌信息附加字段里的键
 	callerExtraKey = "caller"
 	// remoteAddrExtraKey 对端地址在令牌信息附加字段里的键（工具处理函数拿不到 *http.Request）
@@ -58,6 +59,7 @@ var errVerifierUnavailable = errors.New("暂时无法验证身份，请稍后重
 // Server MCP 入口
 type Server struct {
 	cfg        Config
+	oauth      *resourceServer // 没配 OAuth 时为 nil
 	byLevel    map[int]*mcp.Server
 	noTools    *mcp.Server // 等级不在已知范围内的调用者：什么工具也看不到
 	handler    http.Handler
@@ -105,6 +107,13 @@ func newServer(cfg Config, exposed []string) (*Server, error) {
 	}
 
 	s := &Server{cfg: cfg, byLevel: make(map[int]*mcp.Server, len(cfg.Levels))}
+	if cfg.OAuth != nil {
+		rs, err := newResourceServer(cfg.OAuth)
+		if err != nil {
+			return nil, fmt.Errorf("mcpserver: %w", err)
+		}
+		s.oauth = rs
+	}
 	s.noTools = s.newProtocolServer()
 	for _, level := range cfg.Levels {
 		server := s.newProtocolServer()
@@ -132,16 +141,17 @@ func (s *Server) allowFor(level int) toolkit.PermissionCheck {
 }
 
 // Handler 入口的 HTTP 处理器。
-// 顺序：拒绝浏览器跨站请求 → 按对端地址限流 → 令牌校验 → 按令牌限流 → MCP 协议处理（无状态，JSON 响应，请求体有上限）
+// 顺序：拒绝浏览器跨站请求 → 按对端地址限流 → 令牌校验 → 按调用者限流 → MCP 协议处理（无状态，JSON 响应，请求体有上限）。
+// 配了 OAuth 时另有资源元数据（按对端地址限流，公开）
 func (s *Server) Handler() http.Handler { return s.handler }
 
 func (s *Server) buildHandler() http.Handler {
 	protocol := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		caller, ok := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
+		c, ok := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
 		if !ok {
 			return s.noTools
 		}
-		if server, known := s.byLevel[caller.Level]; known {
+		if server, known := s.byLevel[c.actor.Level]; known {
 			return server
 		}
 		return s.noTools
@@ -149,8 +159,8 @@ func (s *Server) buildHandler() http.Handler {
 
 	perToken := httprate.Limit(s.cfg.RateLimitPerMinute, time.Minute,
 		httprate.WithKeyFuncs(func(r *http.Request) (string, error) {
-			caller, _ := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
-			return "token:" + strconv.FormatInt(caller.TokenID, 10) + ":" + strconv.FormatInt(caller.UserID, 10), nil
+			c, _ := callerFromTokenInfo(auth.TokenInfoFromContext(r.Context()))
+			return c.rateKey, nil
 		}),
 		httprate.WithLimitHandler(tooManyRequests),
 	)
@@ -158,13 +168,16 @@ func (s *Server) buildHandler() http.Handler {
 		httprate.WithKeyFuncs(func(r *http.Request) (string, error) { return remoteHost(r), nil }),
 		httprate.WithLimitHandler(tooManyRequests),
 	)
-	bearer := auth.RequireBearerToken(s.verifyToken, &auth.RequireBearerTokenOptions{AllowMissingExpiration: true})
-
 	// 没有浏览器客户端：带着别处 Origin 的请求（浏览器里的跨站脚本、DNS 重绑定）一律拒绝
 	crossOrigin := http.NewCrossOriginProtection()
 
 	mux := http.NewServeMux()
-	mux.Handle(endpointPath, crossOrigin.Handler(perPeer(bearer(perToken(protocol)))))
+	mux.Handle(endpointPath, crossOrigin.Handler(perPeer(s.authenticate(perToken(protocol)))))
+	if s.oauth != nil {
+		metadata := perPeer(s.oauth)
+		mux.Handle(wellKnownResourceMetadata, metadata)
+		mux.Handle(wellKnownResourceMetadata+"/", metadata)
+	}
 	return mux
 }
 
@@ -182,45 +195,20 @@ func remoteHost(r *http.Request) string {
 	return host
 }
 
-// verifyToken 令牌 → 调用者。无效的令牌回 401；暂时无法校验回 5xx，原因只进日志
-func (s *Server) verifyToken(ctx context.Context, token string, r *http.Request) (*auth.TokenInfo, error) {
-	caller, err := s.cfg.Authenticator.Authenticate(ctx, token)
-	if err != nil {
-		if errors.Is(err, apitoken.ErrInvalidToken) {
-			return nil, auth.ErrInvalidToken
-		}
-		log.Error("校验访问令牌失败", "err", err)
-		return nil, errVerifierUnavailable
-	}
-	return &auth.TokenInfo{
-		UserID:     strconv.FormatInt(caller.UserID, 10),
-		Expiration: caller.ExpiresAt,
-		Extra:      map[string]any{callerExtraKey: caller, remoteAddrExtraKey: remoteHost(r)},
-	}, nil
-}
-
-func callerFromTokenInfo(info *auth.TokenInfo) (apitoken.Caller, bool) {
-	if info == nil {
-		return apitoken.Caller{}, false
-	}
-	caller, ok := info.Extra[callerExtraKey].(apitoken.Caller)
-	return caller, ok
-}
-
 // callHandler 一个工具的 MCP 处理函数：确定集群 → 经底座按调用者当前等级再查权限并执行（底座记审计）→ 结果
 func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 	return func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		started := time.Now()
-		caller, ok := callerFromTokenInfo(req.Extra.TokenInfo)
+		who, ok := callerFromTokenInfo(req.Extra.TokenInfo)
 		if !ok {
 			// 入口顺序保证了走到这里一定有调用者；没有就拒绝，不按匿名执行
 			return failureResult(CodePermissionDenied, "未识别出调用者"), nil
 		}
-		c := s.callerOf(req, caller)
+		c := s.callerOf(req, who)
 		res, call, reached, err := s.execute(ctx, tool, c, req.Params.Arguments)
 		if err != nil {
 			code, message := classifyFailure(err)
-			log.Warn("工具调用失败", "tool", tool.Name(), "caller", caller.Username, "cluster", call.ClusterID, "code", code, "err", err)
+			log.Warn("工具调用失败", "tool", tool.Name(), "caller", who.actor.Name, "cluster", call.ClusterID, "code", code, "err", err)
 			if !reached {
 				// 没走到底座（参数不是对象、集群不对）：入口自己记这一行，与底座同一个构造函数
 				s.recordAudit(ctx, c, call, code, started)
@@ -231,13 +219,13 @@ func (s *Server) callHandler(tool *toolkit.Tool) mcp.ToolHandler {
 	}
 }
 
-// callerOf 这次调用的调用方：服务账号、经由的令牌、它当前的等级、对端地址与客户端
-func (s *Server) callerOf(req *mcp.CallToolRequest, caller apitoken.Caller) toolbase.Caller {
+// callerOf 这次调用的调用方：服务账号或成员、经由的令牌或客户端、当前的等级、对端地址与客户端
+func (s *Server) callerOf(req *mcp.CallToolRequest, who caller) toolbase.Caller {
 	c := toolbase.Caller{
-		Actor:       toolbase.Actor{Kind: toolbase.ActorServiceAccount, UserID: caller.UserID, Name: caller.Username, Level: caller.Level},
+		Actor:       who.actor,
 		Channel:     toolbase.ChannelMCP,
-		Allow:       s.allowFor(caller.Level),
-		Via:         toolbase.ViaToken(caller.TokenID),
+		Allow:       s.allowFor(who.actor.Level),
+		Via:         who.via,
 		ResultLimit: s.cfg.MaxResultRunes,
 	}
 	if req.Extra != nil {

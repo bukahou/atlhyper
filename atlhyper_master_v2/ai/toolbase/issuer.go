@@ -12,12 +12,15 @@ func ViaConversation(id int64) string { return "conv:" + strconv.FormatInt(id, 1
 // ViaIncident 经由一起事件的分析或复盘
 func ViaIncident(id string) string { return "incident:" + id }
 
-// ViaToken 经由一枚访问令牌（MCP）
+// ViaToken 经由一枚服务账号的访问令牌（MCP）
 func ViaToken(id int64) string { return "token:" + strconv.FormatInt(id, 10) }
+
+// ViaOAuthClient 经由外部授权服务器签给某个客户端的访问令牌（MCP；成员本人授权的）
+func ViaOAuthClient(clientID string) string { return "oauth:" + clientID }
 
 // issuerOf 下发者说明（随指令给 Agent、存进指令历史），拼法只在这一处：
 // <通道>:<经由>:<谁>，谁 = user:<id> / service_account:<id> / system。
-// 例：chat:conv:42:user:7、analysis:incident:inc-1:system、mcp:token:3:service_account:9
+// 例：chat:conv:42:user:7、analysis:incident:inc-1:system、mcp:token:3:service_account:9、mcp:oauth:example-client:user:7
 func issuerOf(c Caller) string {
 	who := "system"
 	switch c.Actor.Kind {
