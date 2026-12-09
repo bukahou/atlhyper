@@ -47,8 +47,3 @@ func TestAPISpec_RoutesInSpec(t *testing.T) {
 		}
 	}
 }
-
-// specPath 路由模式在规格里的路径：Go 的 {$}（只认带斜杠的那一个路径）在规格里就是以 / 结尾的路径
-func specPath(pattern string) string {
-	return strings.TrimSuffix(pattern, "{$}")
-}
