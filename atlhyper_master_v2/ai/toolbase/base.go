@@ -142,8 +142,9 @@ func (b *toolBase) Invoke(ctx context.Context, c Caller, call Call) (*Result, er
 	// ③ 执行：ctx 带上替谁做（经 Agent 的指令按它填下发者）与这个通道要藏的名单
 	inv := invocationOf(c, p, b.hidden)
 	_, inv.Offered = b.offeredTo(c, p)
-	// 点名查名单里的对象：与查不到同样的回答（权限与上限照常在前判，回答与真的不存在无从区分）
-	if r, ok := namedHidden(resolved.Refs, inv.Hidden); ok {
+	// 点名查名单里的对象：与查不到同样的回答（权限与上限照常在前判，回答与真的不存在无从区分）；
+	// 读数据时就去掉名单行的工具由它自己按查不到回答
+	if r, ok := namedHidden(resolved.Refs, inv.Hidden); ok && !resolved.ReadsWithoutHidden {
 		return finish(nil, hiddenObjectError(r), access.Sensitivity, false)
 	}
 	out, err := resolved.Run(toolkit.WithInvocation(ctx, inv), call.ClusterID)

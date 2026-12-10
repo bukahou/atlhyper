@@ -3,6 +3,8 @@ package tools
 import (
 	"context"
 	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -35,7 +37,7 @@ var hiddenCoverageCalls = map[string]string{
 	"query_nodes":          `{}`,
 	"query_slo":            `{}`,
 	"query_service":        `{"namespace":"shop","name":"gateway"}`,
-	"query_routing":        `{"host":"shop.example.com"}`,
+	"query_routing":        `{}`,
 	"query_probes":         `{"host":"shop.example.com"}`,
 	"list_changes":         `{}`,
 	"get_event_history":    `{}`,
@@ -52,89 +54,174 @@ var hiddenCoverageExempt = map[string]string{
 }
 
 // hiddenCoverageFixture 推荐问题夹具 + 各处混进名单命名空间的对象
-func hiddenCoverageFixture() *questionFixture {
+func hiddenCoverageFixture() *questionFixture { return coverageFixture(true) }
+
+// coverageFixture 推荐问题夹具 + 名单外的几处对象；withHidden 时各处再混进名单命名空间的对象（汇总里的数按混进之后算，像真的读到的那样）
+func coverageFixture(withHidden bool) *questionFixture {
 	f := newQuestionFixture()
+	f.overview.Alerts.Recent = []cluster.RecentAlert{{Kind: "Pod", Namespace: "shop", Name: "web", Reason: "BackOff"}}
+	f.snapshot.Routes = []cluster.HostRoute{{Host: "shop.example.com", Backends: []string{"shop/gateway"}}}
+	if !withHidden {
+		return f
+	}
 	started := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	f.incidents = append(f.incidents, &aiops.Incident{ID: "inc-hidden-0000001", ClusterID: "c1", State: aiops.StateIncident, Severity: "high",
 		Subject: hiddenNS + "/deployment/tool-a", SubjectType: "deployment", SubjectNamespace: hiddenNS, SubjectName: "tool-a", PeakRisk: 0.9, StartedAt: started})
-	f.errors.Items = append(f.errors.Items, model.ErrorGroupItem{Fingerprint: "1111111111111111", Service: "tool-a", Namespace: hiddenNS, Count: 9, State: "new", Series: []int64{}})
-	f.capacity.Items = append(f.capacity.Items, model.CapacityForecast{Key: "volume:" + hiddenNS + "/data", Kind: model.CapacityKindVolume,
-		Subject: model.CapacitySubject{Namespace: hiddenNS, Name: "data"}, Eta: model.CapacityEta{State: model.CapacityEtaNever}})
+	errs := *f.errors
+	errs.Items = append(append([]model.ErrorGroupItem{}, errs.Items...), model.ErrorGroupItem{Fingerprint: "1111111111111111", Service: "tool-a", Namespace: hiddenNS, Count: 9, State: "new", Series: []int64{}})
+	errs.Summary.Kinds++
+	errs.Summary.Occurrences += 9
+	f.errors = &errs
+	capa := *f.capacity
+	capa.Items = append([]model.CapacityForecast{{Key: "volume:" + hiddenNS + "/data", Kind: model.CapacityKindVolume,
+		Subject: model.CapacitySubject{Namespace: hiddenNS, Name: "data"}, Eta: model.CapacityEta{State: model.CapacityEtaDays, Days: f64(3)}}}, capa.Items...)
+	capa.Summary.First = &model.CapacityFirst{Key: "volume:" + hiddenNS + "/data", Days: 3}
+	f.capacity = &capa
 	f.slo.Domains[0].Services = append(f.slo.Domains[0].Services, model.ServiceSLO{ServiceKey: hiddenNS + "/tool-a", ServiceName: "tool-a", Namespace: hiddenNS, Status: "healthy"})
-	f.overview.Alerts.Recent = []cluster.RecentAlert{{Kind: "Pod", Namespace: "shop", Name: "web", Reason: "BackOff"}, {Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"}}
+	f.overview.Alerts.Recent = append(f.overview.Alerts.Recent, cluster.RecentAlert{Kind: "Pod", Namespace: hiddenNS, Name: "tool-a", Reason: "BackOff"})
 	f.service.Callees = append(f.service.Callees, model.ServiceCall{Name: "tool-a", Namespace: hiddenNS, Type: "service"})
+	f.snapshot.Routes = append(f.snapshot.Routes, cluster.HostRoute{Host: "tool.example.com", Backends: []string{hiddenNS + "/tool-a"}})
 	return f
 }
 
-// hiddenAIOps 风险最高的实体与实体详情的上下游里混着名单命名空间的实体
-type hiddenAIOps struct{ fixtureAIOps }
-
-func (hiddenAIOps) GetEntityRisks(string, string, int) []*aiops.EntityRisk {
-	return []*aiops.EntityRisk{{EntityKey: hiddenNS + "/pod/tool-a", RFinal: 0.9}, {EntityKey: "shop/pod/web", RFinal: 0.5}}
-}
-func (hiddenAIOps) GetEntityRisk(_, key string) *aiops.EntityRiskDetail {
-	return &aiops.EntityRiskDetail{EntityRisk: aiops.EntityRisk{EntityKey: key, RFinal: 0.5},
-		CausalTree:  []*aiops.CausalTreeNode{{EntityKey: "shop/service/web"}, {EntityKey: hiddenNS + "/pod/tool-a"}},
-		Propagation: []*aiops.PropagationPath{{From: hiddenNS + "/pod/tool-a", To: key, EdgeType: "calls"}}}
+// hiddenAIOps 风险最高的实体与实体详情的上下游里混着名单命名空间的实体（withHidden 时）
+type hiddenAIOps struct {
+	fixtureAIOps
+	withHidden bool
 }
 
-type hiddenChanges struct{}
-
-func (hiddenChanges) ListChanges(context.Context, model.ChangeListQuery) (*model.ChangeListResponse, error) {
-	return &model.ChangeListResponse{Items: []model.ChangeItem{
-		{ID: "c1", Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/web", Kind: "deployment", Namespace: "shop", Name: "web"}},
-		{ID: "c2", Kind: "rollout", Entity: model.ChangeEntity{Key: hiddenNS + "/deployment/tool-a", Kind: "deployment", Namespace: hiddenNS, Name: "tool-a"}},
-	}}, nil
+func (a hiddenAIOps) GetEntityRisks(string, string, int) []*aiops.EntityRisk {
+	out := []*aiops.EntityRisk{{EntityKey: "shop/pod/web", RFinal: 0.5}}
+	if a.withHidden {
+		out = append([]*aiops.EntityRisk{{EntityKey: hiddenNS + "/pod/tool-a", RFinal: 0.9}}, out...)
+	}
+	return out
+}
+func (a hiddenAIOps) GetEntityRisk(_, key string) *aiops.EntityRiskDetail {
+	if key != "shop/pod/web" && !(a.withHidden && key == hiddenNS+"/pod/tool-a") {
+		return nil
+	}
+	d := &aiops.EntityRiskDetail{EntityRisk: aiops.EntityRisk{EntityKey: key, RFinal: 0.5},
+		CausalTree: []*aiops.CausalTreeNode{{EntityKey: "shop/service/web"}}}
+	if a.withHidden {
+		d.CausalTree = append(d.CausalTree, &aiops.CausalTreeNode{EntityKey: hiddenNS + "/pod/tool-a"})
+		d.Propagation = []*aiops.PropagationPath{{From: hiddenNS + "/pod/tool-a", To: key, EdgeType: "calls"}}
+	}
+	return d
 }
 
-type hiddenEvents struct{}
+type hiddenChanges struct{ withHidden bool }
 
-func (hiddenEvents) ListByInvolvedResource(context.Context, string, string, string, string) ([]*database.ClusterEvent, error) {
-	return nil, nil
-}
-func (hiddenEvents) ListByCluster(context.Context, string, database.EventQueryOpts) ([]*database.ClusterEvent, error) {
-	return []*database.ClusterEvent{
-		{InvolvedKind: "Pod", InvolvedNamespace: "shop", InvolvedName: "web", Reason: "BackOff", Type: "Warning"},
-		{InvolvedKind: "Pod", InvolvedNamespace: hiddenNS, InvolvedName: "tool-a", Reason: "BackOff", Type: "Warning"},
-	}, nil
+func (c hiddenChanges) ListChanges(_ context.Context, q model.ChangeListQuery) (*model.ChangeListResponse, error) {
+	all := []model.ChangeItem{{ID: "c1", Kind: "rollout", Entity: model.ChangeEntity{Key: "shop/deployment/web", Kind: "deployment", Namespace: "shop", Name: "web"}}}
+	if c.withHidden {
+		all = append(all, model.ChangeItem{ID: "c2", Kind: "rollout", Entity: model.ChangeEntity{Key: hiddenNS + "/deployment/tool-a", Kind: "deployment", Namespace: hiddenNS, Name: "tool-a"}})
+	}
+	out := &model.ChangeListResponse{Items: []model.ChangeItem{}}
+	for _, it := range all {
+		if (q.EntityKey != "" && q.EntityKey != it.Entity.Key) || (q.Namespace != "" && q.Namespace != it.Entity.Namespace) {
+			continue
+		}
+		out.Items = append(out.Items, it)
+	}
+	out.Total = int64(len(out.Items))
+	return out, nil
 }
 
-// hiddenAgent 经 Agent 的查询：事件列表、日志、链路里都混着名单命名空间的行（Agent 端的过滤另有测试，这里按旧版 Agent 不认名单算）
-type hiddenAgent struct{ seen []*model.CreateCommandRequest }
+// hiddenEvents 持久化的 K8s Warning 事件（withHidden 时混进名单命名空间的行）
+type hiddenEvents struct{ withHidden bool }
+
+// coverageSeen 夹具里事件的时刻（在默认回看窗口内，几次调用取同一个值）
+var coverageSeen = time.Now().Add(-10 * time.Minute).Truncate(time.Second).UTC()
+
+func (e hiddenEvents) rows() []*database.ClusterEvent {
+	seen := coverageSeen
+	out := []*database.ClusterEvent{{InvolvedKind: "Pod", InvolvedNamespace: "shop", InvolvedName: "web", Reason: "BackOff", Type: "Warning", Count: 3, FirstTimestamp: seen, LastTimestamp: seen}}
+	if e.withHidden {
+		for _, name := range []string{"tool-a", "tool-b"} {
+			out = append(out, &database.ClusterEvent{InvolvedKind: "Pod", InvolvedNamespace: hiddenNS, InvolvedName: name, Reason: "BackOff", Type: "Warning", Count: 4, FirstTimestamp: seen, LastTimestamp: seen})
+		}
+	}
+	return out
+}
+func (e hiddenEvents) ListByInvolvedResource(_ context.Context, _, kind, namespace, name string) ([]*database.ClusterEvent, error) {
+	var out []*database.ClusterEvent
+	for _, r := range e.rows() {
+		if r.InvolvedKind == kind && r.InvolvedNamespace == namespace && r.InvolvedName == name {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+func (e hiddenEvents) ListByCluster(context.Context, string, database.EventQueryOpts) ([]*database.ClusterEvent, error) {
+	return e.rows(), nil
+}
+
+// hiddenAgent 经 Agent 的查询：事件列表、日志、链路里都混着名单命名空间的行（withHidden 时）。
+// honorsHidden 为假时按旧版 Agent 不认随指令带去的名单算（Agent 端的过滤另有测试）；为真时按新版 Agent 去掉名单里的行
+type hiddenAgent struct {
+	seen         []*model.CreateCommandRequest
+	withHidden   bool
+	honorsHidden bool
+}
 
 func (a *hiddenAgent) ExecuteCommandSync(_ context.Context, req *model.CreateCommandRequest, _ time.Duration) (*command.Result, error) {
 	a.seen = append(a.seen, req)
+	hidden := a.withHidden && !(a.honorsHidden && agentGotHidden(req))
 	out := `{}`
 	switch req.Action {
 	case command.ActionDynamic:
-		out = `{"kind":"EventList","items":[
-		 {"metadata":{"namespace":"shop","name":"e1"},"involvedObject":{"kind":"Pod","namespace":"shop","name":"web","apiVersion":"v1"},"reason":"BackOff"},
-		 {"metadata":{"namespace":"` + hiddenNS + `","name":"e2"},"involvedObject":{"kind":"Pod","namespace":"` + hiddenNS + `","name":"tool-a","apiVersion":"v1"},"reason":"BackOff"},
-		 {"metadata":{"namespace":"shop","name":"e3"},"involvedObject":{"kind":"PodFault","namespace":"shop","name":"f","apiVersion":"testing.example.com/v1"},"reason":"Applied"}]}`
+		items := []string{`{"metadata":{"namespace":"shop","name":"e1"},"involvedObject":{"kind":"Pod","namespace":"shop","name":"web","apiVersion":"v1"},"reason":"BackOff"}`}
+		if hidden {
+			items = append(items,
+				`{"metadata":{"namespace":"`+hiddenNS+`","name":"e2"},"involvedObject":{"kind":"Pod","namespace":"`+hiddenNS+`","name":"tool-a","apiVersion":"v1"},"reason":"BackOff"}`,
+				`{"metadata":{"namespace":"shop","name":"e3"},"involvedObject":{"kind":"PodFault","namespace":"shop","name":"f","apiVersion":"testing.example.com/v1"},"reason":"Applied"}`)
+		}
+		if req.TargetNamespace != "" {
+			items = slices.DeleteFunc(items, func(s string) bool { return !strings.Contains(s, `"namespace":"`+req.TargetNamespace+`","name":"e`) })
+		}
+		out = `{"kind":"EventList","items":[` + strings.Join(items, ",") + `]}`
 	case command.ActionQueryLogs:
-		out = `{"logs":[{"body":"ok","serviceName":"web","resource":{"k8s.namespace.name":"shop"}},
-		 {"body":"tool","serviceName":"tool-a","resource":{"k8s.namespace.name":"` + hiddenNS + `"}}],"total":2,"facets":{}}`
+		logs := []string{`{"body":"ok","serviceName":"web","resource":{"k8s.namespace.name":"shop"}}`}
+		if hidden {
+			logs = append(logs, `{"body":"tool","serviceName":"tool-a","resource":{"k8s.namespace.name":"`+hiddenNS+`"}}`)
+		}
+		out = `{"logs":[` + strings.Join(logs, ",") + `],"total":` + strconv.Itoa(len(logs)) + `,"facets":{}}`
 	case command.ActionQueryTraces:
-		out = `[{"traceId":"t1","rootService":"web","namespace":"shop"},{"traceId":"t2","rootService":"tool-a","namespace":"` + hiddenNS + `"}]`
+		traces := []string{`{"traceId":"t1","rootService":"web","namespace":"shop"}`}
+		if hidden {
+			traces = append(traces, `{"traceId":"t2","rootService":"tool-a","namespace":"`+hiddenNS+`"}`)
+		}
+		out = `[` + strings.Join(traces, ",") + `]`
 	}
 	return &command.Result{Success: true, Output: out}, nil
 }
 
+// agentGotHidden 这条指令带了测试工具名单（经 Agent 的列表、事件带 hidden；日志带 hidden_namespaces）
+func agentGotHidden(req *model.CreateCommandRequest) bool {
+	if _, ok := req.Params["hidden"]; ok {
+		return true
+	}
+	ns, _ := req.Params["hidden_namespaces"].([]any)
+	return len(ns) > 0
+}
+
 func hiddenCoverageRegistry(f *questionFixture, agent *hiddenAgent) *toolkit.Registry {
+	withHidden := len(f.incidents) > len(newQuestionFixture().incidents)
 	reg := toolkit.NewRegistry()
 	Register(reg, Deps{
 		Overview:  fakeOverviewReader{overviews: map[string]*cluster.ClusterOverview{"c1": f.overview}},
 		Snapshots: fakeSnaps{f.snapshot},
 		SLORoutes: fakeSLORoutes{},
-		AIOps:     hiddenAIOps{fixtureAIOps{f.incidents}},
+		AIOps:     hiddenAIOps{fixtureAIOps{f.incidents}, withHidden},
 		SLOView:   fixturePages{f},
 		Errors:    &fixtureErrors{f: f},
 		Capacity:  fixturePages{f},
 		Nodes:     fixturePages{f},
 		Services:  fixturePages{f},
 		Incidents: fixturePages{f},
-		Changes:   hiddenChanges{},
-		Events:    hiddenEvents{},
+		Changes:   hiddenChanges{withHidden},
+		Events:    hiddenEvents{withHidden},
 		Commands:  agent, ToolTimeout: time.Second,
 		Probes: &fakeProbes{},
 	})
@@ -144,7 +231,7 @@ func hiddenCoverageRegistry(f *questionFixture, agent *hiddenAgent) *toolkit.Reg
 // 对话、深度分析、复盘：每个返回集群对象的工具的结果里都没有名单命名空间（点名查的按查不到回答）；MCP 照常看得到（阳性对照）
 func TestEveryToolHidesTestToolNamespaces(t *testing.T) {
 	f := hiddenCoverageFixture()
-	agent := &hiddenAgent{}
+	agent := &hiddenAgent{withHidden: true}
 	reg := hiddenCoverageRegistry(f, agent)
 	for _, tool := range reg.Tools() {
 		if _, ok := hiddenCoverageCalls[tool.Name()]; !ok {
@@ -204,7 +291,7 @@ func TestEveryToolHidesTestToolNamespaces(t *testing.T) {
 func TestQueryServiceNamedHiddenIsMissing(t *testing.T) {
 	f := hiddenCoverageFixture()
 	f.service.Service.Namespace = hiddenNS
-	reg := hiddenCoverageRegistry(f, &hiddenAgent{})
+	reg := hiddenCoverageRegistry(f, &hiddenAgent{withHidden: true})
 	b, err := toolbase.NewToolBase(reg, &auditRows{}, toolbase.Options{TestTools: coverageHidden})
 	if err != nil {
 		t.Fatal(err)

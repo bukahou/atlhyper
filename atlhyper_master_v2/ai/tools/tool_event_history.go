@@ -52,7 +52,8 @@ type eventHistoryParams struct {
 
 func eventHistoryTool(events EventLogReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[eventHistoryParams]{
-		Name: "get_event_history",
+		Name:               "get_event_history",
+		ReadsWithoutHidden: true,
 		Refs: func(p eventHistoryParams) []toolkit.Ref {
 			kind := p.InvolvedKind
 			if kind == "" {
@@ -103,6 +104,7 @@ func eventHistory(ctx context.Context, events EventLogReader, clusterID string, 
 
 	items := make([]eventHistoryItem, 0, limit)
 	var hidden int
+	testTools := hiddenOf(ctx)
 	for _, ev := range rows {
 		if len(items) == limit {
 			break
@@ -110,6 +112,11 @@ func eventHistory(ctx context.Context, events EventLogReader, clusterID string, 
 		if ev.LastTimestamp.Before(since) ||
 			(namespace != "" && ev.InvolvedNamespace != namespace) ||
 			(kind != "" && ev.InvolvedKind != kind) {
+			continue
+		}
+		// 测试工具名单命名空间的行在读到时就去掉：条数与查一个不存在的命名空间相同
+		if testTools.HasNamespace(ev.InvolvedNamespace) {
+			hidden++
 			continue
 		}
 		// 系统命名空间的行不交给 AI（与经 Agent 的查询同一份名单）

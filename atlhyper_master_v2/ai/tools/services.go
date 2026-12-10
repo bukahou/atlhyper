@@ -14,6 +14,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 const (
@@ -102,7 +103,7 @@ func serviceTools(d Deps) []*toolkit.Tool {
 				if p.Name != "" {
 					return marshal(serviceMapping(snap, p.Namespace, p.Name))
 				}
-				routes := hostRoutes(snap, p.Host)
+				routes := hostRoutes(snap, p.Host, hiddenOf(ctx))
 				if p.Host != "" && routes["count"] == 0 && len(snap.Routes) > 0 {
 					return "", fmt.Errorf("%w：集群里没有对外域名 %q（host 写域名；按服务查给 namespace 与 name）", toolkit.ErrNotFound, p.Host)
 				}
@@ -229,7 +230,8 @@ func entryPathForModel(p *entrypath.Path) map[string]any {
 	return map[string]any{"routes": p.Routes, "gateways": p.Gateways, "declared": declared, "note": note}
 }
 
-func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {
+// hostRoutes 对外域名 → 后端；测试工具名单命名空间里的后端在读到时就去掉，后端全在名单里的域名整条不列（条数随之）
+func hostRoutes(snap *cluster.ClusterSnapshot, host string, hidden testtools.List) map[string]any {
 	type route struct {
 		Host     string          `json:"host"`
 		Backends []routedBackend `json:"backends"`
@@ -241,7 +243,13 @@ func hostRoutes(snap *cluster.ClusterSnapshot, host string) map[string]any {
 		}
 		rt := route{Host: r.Host, Backends: []routedBackend{}}
 		for _, b := range r.Backends {
+			if ns, _, _ := strings.Cut(b, "/"); hidden.HasNamespace(ns) {
+				continue
+			}
 			rt.Backends = append(rt.Backends, backendOf(snap, b))
+		}
+		if len(rt.Backends) == 0 && len(r.Backends) > 0 {
+			continue
 		}
 		routes = append(routes, rt)
 		if len(routes) == maxRoutingHosts {

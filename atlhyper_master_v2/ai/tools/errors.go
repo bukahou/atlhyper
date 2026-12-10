@@ -84,7 +84,7 @@ func errorsTool(d Deps) *toolkit.Tool {
 				}
 				return marshal(errorDetailForModel(detail))
 			default:
-				list, err := d.Errors.List(ctx, errorgroups.ListQuery{ClusterID: clusterID, From: from, To: to, Service: p.Service, State: p.State, CanReadContent: content})
+				list, err := d.Errors.List(ctx, errorgroups.ListQuery{ClusterID: clusterID, From: from, To: to, Service: p.Service, State: p.State, CanReadContent: content, Hidden: hiddenOf(ctx)})
 				if err != nil {
 					return "", fmt.Errorf("读错误分组失败: %w", err)
 				}

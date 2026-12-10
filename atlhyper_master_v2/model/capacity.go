@@ -163,6 +163,19 @@ type CapacityFirst struct {
 	Days float64 `json:"days"`
 }
 
+// FirstToRunOut 排好序（先满的在前）的预测里最先用完的那一项：已经满的，或按天数会满的第一项；都不会满为 nil
+func FirstToRunOut(items []CapacityForecast) *CapacityFirst {
+	for _, it := range items {
+		if it.Eta.State == CapacityEtaAlready {
+			return &CapacityFirst{Key: it.Key}
+		}
+		if it.Eta.State == CapacityEtaDays && it.Eta.Days != nil {
+			return &CapacityFirst{Key: it.Key, Days: *it.Eta.Days}
+		}
+	}
+	return nil
+}
+
 // CapacityOverRequested 申请多了的合计（只算内存）
 type CapacityOverRequested struct {
 	Bytes    int64 `json:"bytes"`

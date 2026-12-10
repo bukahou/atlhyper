@@ -17,31 +17,48 @@ const hiddenNS = "example-testing"
 
 var hiddenList = testtools.List{Namespaces: testtools.Namespaces{hiddenNS}}
 
-// hiddenEvidenceEnricher 一起名单外的事件：成员、同时段事件、快照（同节点的 Pod）里都混着名单命名空间的对象
-func hiddenEvidenceEnricher(l testtools.List) (*Enricher, string) {
+// hiddenEvidenceEnricher 一起名单外的事件：成员、时间线、同时段事件、快照（同节点的 Pod）里都混着名单命名空间的对象
+func hiddenEvidenceEnricher(l testtools.List) (*Enricher, string) { return evidenceEnricher(l, true) }
+
+// evidenceEnricher withHidden 为假时集群里根本没有名单命名空间的对象（其余相同）
+func evidenceEnricher(l testtools.List, withHidden bool) (*Enricher, string) {
 	inc := makeTestIncident()
 	inc.Subject, inc.RootCause = "default/deployment/api", "default/pod/api-abc"
 	toolPod := podWith(hiddenNS, "tool-1", cluster.PodContainerDetail{Name: "t", State: "running", RestartCount: 4})
 	toolPod.Summary.NodeName = "worker-3"
 	apiPod := podWith("default", "api-abc", cluster.PodContainerDetail{Name: "app", State: "running", RestartCount: 2})
 	apiPod.Summary.NodeName = "worker-3"
+	started := time.Now().Add(-20 * time.Minute).Truncate(time.Minute)
 	repo := &mockIncidentRepo{
 		incident: inc,
-		entities: []*database.AIOpsIncidentEntity{
-			{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"},
-			{IncidentID: inc.ID, EntityKey: hiddenNS + "/pod/tool-1", Role: "affected"},
-		},
+		entities: []*database.AIOpsIncidentEntity{{IncidentID: inc.ID, EntityKey: "default/pod/api-abc", Role: "root_cause"}},
 		timeline: makeTestTimeline(),
 		listed: []*database.AIOpsIncident{
-			{ID: "inc-other", ClusterID: inc.ClusterID, Subject: "shop/deployment/web", State: "warning", Severity: "medium", StartedAt: time.Now().Add(-20 * time.Minute)},
-			{ID: "inc-tool", ClusterID: inc.ClusterID, Subject: hiddenNS + "/deployment/tool", State: "warning", Severity: "medium", StartedAt: time.Now().Add(-20 * time.Minute)},
+			{ID: "inc-other", ClusterID: inc.ClusterID, Subject: "shop/deployment/web", State: "warning", Severity: "medium", StartedAt: started},
 		},
 	}
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{apiPod}, Namespaces: []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "default"}}}}
+	if withHidden {
+		repo.entities = append(repo.entities, &database.AIOpsIncidentEntity{IncidentID: inc.ID, EntityKey: hiddenNS + "/pod/tool-1", Role: "affected"})
+		repo.timeline = append(repo.timeline, &database.AIOpsIncidentTimeline{ID: 4, IncidentID: inc.ID, Timestamp: repo.timeline[2].Timestamp.Add(time.Minute),
+			EventType: "anomaly_detected", EntityKey: hiddenNS + "/pod/tool-1", Detail: "重启次数超过基线"})
+		repo.listed = append(repo.listed, &database.AIOpsIncident{ID: "inc-tool", ClusterID: inc.ClusterID, Subject: hiddenNS + "/deployment/tool", State: "warning", Severity: "medium", StartedAt: started})
+		snap.Pods = append(snap.Pods, toolPod)
+		snap.Namespaces = append(snap.Namespaces, cluster.Namespace{Summary: cluster.NamespaceSummary{Name: hiddenNS}})
+	}
 	e := NewEnricher(repo, nil, newMockAIService("{}"))
-	e.SetStore(&snapshotStore{snap: &cluster.ClusterSnapshot{Pods: []cluster.Pod{apiPod, toolPod},
-		Namespaces: []cluster.Namespace{{Summary: cluster.NamespaceSummary{Name: "default"}}, {Summary: cluster.NamespaceSummary{Name: hiddenNS}}}}})
+	e.SetStore(&snapshotStore{snap: snap})
 	e.SetTestTools(l)
 	return e, inc.ID
+}
+
+// 调查上下文按名单藏之后，与集群里根本没有名单对象时逐字相同：成员个数、时间线条数、同时段事件个数等「数」跟着减
+func TestIncidentContextHiddenMatchesClusterWithoutThem(t *testing.T) {
+	hidden, id := evidenceEnricher(hiddenList, true)
+	clean, cleanID := evidenceEnricher(testtools.List{}, false)
+	if got, want := renderedContext(t, hidden, id), renderedContext(t, clean, cleanID); got != want {
+		t.Errorf("与集群里没有名单对象时不同：\n%s", lineDiff(got, want))
+	}
 }
 
 func renderedContext(t *testing.T, e *Enricher, id string) string {
@@ -114,4 +131,29 @@ func TestBackgroundTrigger_TestToolSubjectSkipped(t *testing.T) {
 			t.Errorf("名单外的不应记跳过：%+v", row)
 		}
 	}
+}
+
+// lineDiff 两段文字里不同的行（- 藏之后有、+ 应有）
+func lineDiff(got, want string) string {
+	g, w := strings.Split(got, "\n"), strings.Split(want, "\n")
+	inWant := map[string]int{}
+	for _, l := range w {
+		inWant[l]++
+	}
+	inGot := map[string]int{}
+	for _, l := range g {
+		inGot[l]++
+	}
+	var b strings.Builder
+	for _, l := range g {
+		if inWant[l] == 0 {
+			b.WriteString("- " + l + "\n")
+		}
+	}
+	for _, l := range w {
+		if inGot[l] == 0 {
+			b.WriteString("+ " + l + "\n")
+		}
+	}
+	return b.String()
 }

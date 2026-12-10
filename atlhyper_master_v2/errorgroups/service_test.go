@@ -19,6 +19,7 @@ import (
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/testtools"
 )
 
 func openRepo(t *testing.T) database.ErrorGroupRepository {
@@ -502,5 +503,49 @@ func TestIncidentFor_ByServiceRule(t *testing.T) {
 	}
 	if got := incidentFor(nil, byK8sName, "shop", "gateway"); got != "inc-2" {
 		t.Errorf("没有快照时照旧按同名：%q", got)
+	}
+}
+
+// 测试工具名单：名单命名空间里的错误不列、不算进种数 / 次数 / 按服务计数 / 每格次数；名单为空时照算（阳性对照）
+func TestList_HidesTestToolNamespaces(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
+	from, to := t0.Add(-time.Hour), t0
+	keyTool := apm.ErrorGroupKey{Service: "tool-a", ErrorType: "Injected", Operation: "GET /fault"}
+	agent := &fakeAgent{groups: func(p command.QueryTracesParams) apm.ErrorGroupsResult {
+		g1 := stat(keyTimeout, 40, from)
+		g1.Buckets = []int64{10, 30}
+		g2 := stat(keyTool, 7, from)
+		g2.Namespace = "example-testing"
+		g2.Buckets = []int64{3, 4}
+		return apm.ErrorGroupsResult{From: from, To: to, StepSeconds: 1800, Groups: []apm.ErrorGroupStat{g1, g2},
+			ServiceRequests: map[string]int64{keyTimeout.Service: 400, "tool-a": 100}}
+	}}
+	s, _ := newTestService(t, agent, t0)
+	ctx := context.Background()
+	hidden := testtools.List{Namespaces: testtools.Namespaces{"example-testing"}}
+	l, err := s.List(ctx, ListQuery{ClusterID: "c1", From: from, To: to, Hidden: hidden})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(l.Items) != 1 || l.Items[0].Service != keyTimeout.Service {
+		t.Fatalf("名单里的错误不应列出：%+v", l.Items)
+	}
+	if l.Summary.Kinds != 1 || l.Summary.Occurrences != 40 || l.Summary.TopService != keyTimeout.Service || l.Summary.TopServicePct != 100 {
+		t.Errorf("汇总不应算名单里的：%+v", l.Summary)
+	}
+	if got := l.PerStep.Fresh[0] + l.PerStep.Old[0] + l.PerStep.Fresh[1] + l.PerStep.Old[1]; got != 40 {
+		t.Errorf("每格次数不应算名单里的：%d", got)
+	}
+	for _, svc := range l.Services {
+		if svc.Name == "tool-a" {
+			t.Errorf("服务下拉不应有名单里的服务：%+v", l.Services)
+		}
+	}
+	all, err := s.List(ctx, ListQuery{ClusterID: "c1", From: from, To: to})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all.Summary.Kinds != 2 || all.Summary.Occurrences != 47 {
+		t.Errorf("阳性对照：名单为空时照算：%+v", all.Summary)
 	}
 }

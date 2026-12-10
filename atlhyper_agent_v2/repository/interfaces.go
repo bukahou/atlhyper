@@ -220,6 +220,8 @@ type LogQueryOptions struct {
 	Since     time.Duration // 时间范围（相对）
 	StartTime string        // 绝对开始时间（RFC3339，brush 选区）
 	EndTime   string        // 绝对结束时间（RFC3339，brush 选区）
+	// ExcludeNamespaces 不查这些命名空间（与 Namespace 同一取法）；空 = 不排除
+	ExcludeNamespaces []string
 }
 
 // LogQueryRepository Log 查询仓库（按需查询）

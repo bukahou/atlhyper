@@ -135,6 +135,12 @@ func (r *logRepository) buildWhere(since int64, opts repository.LogQueryOptions)
 		conditions = append(conditions, serviceNamespaceExpr("")+" = ?")
 		args = append(args, opts.Namespace)
 	}
+	if len(opts.ExcludeNamespaces) > 0 {
+		conditions = append(conditions, serviceNamespaceExpr("")+" NOT IN ("+strings.TrimSuffix(strings.Repeat("?, ", len(opts.ExcludeNamespaces)), ", ")+")")
+		for _, ns := range opts.ExcludeNamespaces {
+			args = append(args, ns)
+		}
+	}
 	if opts.Level != "" {
 		// 级别按类别展开（选「错误」= ERROR、SEVERE、FATAL 与 CRITICAL），与各处的错误计数同一张表
 		// 「其他」= 不属于三类的（含没写级别的空串），与计数的归类同一张表

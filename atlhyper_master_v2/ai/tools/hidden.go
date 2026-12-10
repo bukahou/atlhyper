@@ -6,6 +6,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
 	"AtlHyper/atlhyper_master_v2/aiops"
 	"AtlHyper/atlhyper_master_v2/model"
+	"AtlHyper/model_v3/command"
 	"AtlHyper/model_v3/testtools"
 )
 
@@ -18,6 +19,18 @@ func hiddenOf(ctx context.Context) testtools.List {
 		return inv.Hidden
 	}
 	return testtools.List{}
+}
+
+// withoutHidden 经 Agent 的 JSON 结果在计数之前按名单去掉条目（与底座同一条规则 toolkit.HideTestTools）；名单为空或没去掉时原样
+func withoutHidden(ctx context.Context, raw string) string {
+	out, dropped, _ := toolkit.HideTestTools(raw, hiddenOf(ctx))
+	if dropped == 0 {
+		return raw
+	}
+	if inv, ok := toolkit.InvocationFrom(ctx); ok {
+		inv.RecordNarrowed(command.Narrowing{Rows: dropped})
+	}
+	return out
 }
 
 // incidentHidden 事件的主体在名单命名空间里

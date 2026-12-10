@@ -14,6 +14,7 @@ import (
 	agentmodel "AtlHyper/model_v3/agent"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/command"
+	"AtlHyper/model_v3/testtools"
 )
 
 // ErrorGroups 对外入口（网关与每页结论只认它）
@@ -33,6 +34,8 @@ type ListQuery struct {
 	Class     string // 空 = 两类都要；model.ErrorClassServer / ErrorClassClient 只要这一类
 	// CanReadContent 调用者有 traces.read：给样例信息原文
 	CanReadContent bool
+	// Hidden 测试工具名单：名单命名空间里的错误不列、不算进任何计数（交给 AtlHyper 自己的 AI 时带；空 = 都算）
+	Hidden testtools.List
 }
 
 // DetailQuery 详情的条件

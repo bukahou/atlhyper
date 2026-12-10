@@ -222,7 +222,21 @@ type fixtureErrors struct {
 
 func (e *fixtureErrors) List(_ context.Context, q errorgroups.ListQuery) (*model.ErrorGroupList, error) {
 	e.listContent = append(e.listContent, q.CanReadContent)
-	return e.f.errors, nil
+	if q.Hidden.IsEmpty() {
+		return e.f.errors, nil
+	}
+	// 像错误页的服务那样：名单命名空间里的错误不列、不算进汇总
+	out := *e.f.errors
+	out.Items = nil
+	for _, it := range e.f.errors.Items {
+		if q.Hidden.HasNamespace(it.Namespace) {
+			out.Summary.Kinds--
+			out.Summary.Occurrences -= it.Count
+			continue
+		}
+		out.Items = append(out.Items, it)
+	}
+	return &out, nil
 }
 func (e *fixtureErrors) Detail(_ context.Context, q errorgroups.DetailQuery) (*model.ErrorGroupDetail, error) {
 	e.detailQ = append(e.detailQ, q)
