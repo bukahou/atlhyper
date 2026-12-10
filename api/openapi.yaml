@@ -9799,7 +9799,7 @@ components:
     AIOpsIncidentImpact:
       type: object
       additionalProperties: false
-      required: [desiredReplicas, availableReplicas, restartsTotal]
+      required: [desiredReplicas, availableReplicas, restartedPods, restartsTotal, restartWindowSeconds]
       properties:
         desiredReplicas:
           type: integer
@@ -9807,10 +9807,17 @@ components:
         availableReplicas:
           type: integer
           nullable: true
+        restartedPods:
+          type: integer
+          nullable: true
+          description: 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数（与总览简报同一条规则）；没有这样的成员 Pod 时为 null
         restartsTotal:
           type: integer
           nullable: true
-          description: 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；没有成员 Pod 在快照里时为 null
+          description: restartedPods 那几个成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；restartedPods 为 null 时为 null
+        restartWindowSeconds:
+          type: integer
+          description: 算「近期重启过」的窗口（秒）
     AIOpsIncidentLinkRef:
       type: object
       additionalProperties: false

@@ -91,7 +91,7 @@ func TestEnrichIncidentDetail_NotApplicable(t *testing.T) {
 	}
 	// 影响项始终是对象（各项为 null = 不知道），⛔ 不是 null：界面直接读它的字段
 	body, _ := json.Marshal(untouched)
-	if !strings.Contains(string(body), `"impact":{"desiredReplicas":null,"availableReplicas":null,"restartsTotal":null}`) {
+	if !strings.Contains(string(body), `"impact":{"desiredReplicas":null,"availableReplicas":null,"restartedPods":null,"restartsTotal":null,"restartWindowSeconds":0}`) {
 		t.Errorf("快照不可用时 impact 应是各项为 null 的对象: %s", body)
 	}
 }
@@ -218,5 +218,40 @@ func TestEnrichIncidentDetail_MemberCreatedAfterStart(t *testing.T) {
 	}
 	if !strings.Contains(string(raw), `"createdAfterStart":true`) || !strings.Contains(string(raw), `"createdAt":"2026-12-09T21:27:00Z"`) {
 		t.Errorf("JSON 字段：%s", raw)
+	}
+}
+
+// restartedAt 一个成员 Pod：累计重启 restarts 次，上一次结束在 at
+func restartedAt(name string, restarts int32, at time.Time) cluster.Pod {
+	pod := crashPod(name, restarts)
+	pod.Containers[0].RestartCount = restarts
+	pod.Containers[0].LastTerminationTime = at.UTC().Format(time.RFC3339)
+	return pod
+}
+
+// 影响一栏的重启与总览简报同一口径：只数上一次重启在近 24 小时内（或时刻不知道）的成员 Pod，写几个、累计几次；都很久没重启时不写
+func TestEnrichIncidentDetail_RestartsWithinRecentWindow(t *testing.T) {
+	now := time.Now()
+	recent, old, unknown := restartedAt("db-0", 3, now.Add(-time.Hour)), restartedAt("db-1", 5, now.Add(-72*time.Hour)), crashPod("db-2", 2)
+	snap := &cluster.ClusterSnapshot{Pods: []cluster.Pod{recent, old, unknown, crashPod("db-3", 0)}}
+	detail := detailWithMembers("shop/statefulset/db",
+		aiops.IncidentMember{EntityKey: "shop/pod/db-0", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-1", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-2", EntityType: "pod"},
+		aiops.IncidentMember{EntityKey: "shop/pod/db-3", EntityType: "pod"},
+	)
+	enrichIncidentDetail(detail, snap)
+	im := detail.Impact
+	if im.RestartedPods == nil || *im.RestartedPods != 2 || im.RestartsTotal == nil || *im.RestartsTotal != 5 || im.RestartWindowSeconds != 86400 {
+		t.Errorf("24 小时内与时刻不知道的数进去、3 天前的不数：pods=%v total=%v window=%d", im.RestartedPods, im.RestartsTotal, im.RestartWindowSeconds)
+	}
+	if m := detail.Members[1]; m.Restarts == nil || *m.Restarts != 5 {
+		t.Errorf("成员表照旧写各自的累计重启：%+v", m)
+	}
+
+	longAgo := detailWithMembers("shop/statefulset/db", aiops.IncidentMember{EntityKey: "shop/pod/db-1", EntityType: "pod"})
+	enrichIncidentDetail(longAgo, snap)
+	if longAgo.Impact.RestartedPods != nil || longAgo.Impact.RestartsTotal != nil {
+		t.Errorf("都很久没重启：不写这一句：%+v", longAgo.Impact)
 	}
 }

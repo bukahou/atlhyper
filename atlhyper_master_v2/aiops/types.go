@@ -900,7 +900,11 @@ type IncidentHeadline struct {
 type IncidentImpact struct {
 	DesiredReplicas   *int `json:"desiredReplicas"`   // 只对 Deployment / StatefulSet / DaemonSet 主体
 	AvailableReplicas *int `json:"availableReplicas"` // 同上
-	RestartsTotal     *int `json:"restartsTotal"`     // 当前仍存在的成员 Pod 各自建好以来累计的重启次数之和
+	// RestartedPods / RestartsTotal 上一次重启在近 RestartWindowSeconds 内（或时刻不知道）的成员 Pod 几个、它们累计重启几次
+	// （与总览简报同一条规则 cluster.Pod.RecentRestart）；没有这样的成员 Pod 时都为 nil（不写这一句）
+	RestartedPods        *int `json:"restartedPods"`
+	RestartsTotal        *int `json:"restartsTotal"`
+	RestartWindowSeconds int  `json:"restartWindowSeconds"`
 }
 
 // IncidentEvidence 一类信号的证据

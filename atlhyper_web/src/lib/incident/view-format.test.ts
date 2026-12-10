@@ -18,7 +18,7 @@ import {
   peakText,
 } from "./view-format";
 
-const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartsTotal: null };
+const NO_IMPACT: IncidentImpact = { desiredReplicas: null, availableReplicas: null, restartedPods: null, restartsTotal: null, restartWindowSeconds: 86400 };
 const ALL_SIGNALS: IncidentSignal[] = [
   "container_crash", "workload_unavailable", "k8s_event", "restarts", "not_ready", "resource",
   "node_pressure", "apm_errors", "apm_latency", "log_errors", "alert_condition", "runtime", "job_failed", "other",
@@ -145,18 +145,21 @@ describe("peakText", () => {
 describe("impactItems", () => {
   it("副本、重启、峰值风险都有", () => {
     expect(
-      impactItems({ desiredReplicas: 3, availableReplicas: 0, restartsTotal: 18 }, engine(89.6), zhIncidentDetail),
-    ).toEqual(["可用副本 0 / 3", "成员 Pod 累计重启 18 次", "整起事件的峰值风险 90（满分 100）"]);
+      impactItems({ ...NO_IMPACT, desiredReplicas: 3, availableReplicas: 0, restartedPods: 2, restartsTotal: 18 }, engine(89.6), zhIncidentDetail),
+    ).toEqual(["可用副本 0 / 3", "近 24 小时内重启过的成员 Pod 2 个，累计重启 18 次", "整起事件的峰值风险 90（满分 100）"]);
   });
 
   it("为 null 的项不显示；副本数缺一项也不显示", () => {
-    expect(impactItems({ desiredReplicas: 3, availableReplicas: null, restartsTotal: null }, engine(40), zhIncidentDetail)).toEqual([
+    expect(impactItems({ ...NO_IMPACT, desiredReplicas: 3 }, engine(40), zhIncidentDetail)).toEqual([
       "整起事件的峰值风险 40（满分 100）",
     ]);
   });
 
-  it("重启为 0 仍显示（0 不是 null）", () => {
-    expect(impactItems({ ...NO_IMPACT, restartsTotal: 0 }, engine(10), zhIncidentDetail)).toContain("成员 Pod 累计重启 0 次");
+  it("都很久没重启（后端给 null）时不写重启这一句；窗口按后端给的写", () => {
+    expect(impactItems(NO_IMPACT, engine(10), zhIncidentDetail)).toEqual(["整起事件的峰值风险 10（满分 100）"]);
+    expect(impactItems({ ...NO_IMPACT, restartedPods: 1, restartsTotal: 3, restartWindowSeconds: 6 * 3600 }, engine(10), jaIncidentDetail)).toContain(
+      "直近 6 時間に再起動したメンバー Pod 1 個（累計 3 回）",
+    );
   });
 });
 
@@ -230,8 +233,8 @@ describe("headlineSentence：不可用比例的补充句", () => {
 
 describe("impactLine", () => {
   it("现在的状态标明「现在」，与峰值风险分开", () => {
-    expect(impactLine({ desiredReplicas: 1, availableReplicas: 1, restartsTotal: 3 }, engine(70), zhIncidentDetail)).toBe("整起事件的峰值风险 70（满分 100） · 现在：可用副本 1 / 1，成员 Pod 累计重启 3 次");
-    expect(impactLine({ desiredReplicas: null, availableReplicas: null, restartsTotal: null }, engine(40), zhIncidentDetail)).toBe("整起事件的峰值风险 40（满分 100）");
+    expect(impactLine({ ...NO_IMPACT, desiredReplicas: 1, availableReplicas: 1, restartedPods: 1, restartsTotal: 3 }, engine(70), zhIncidentDetail)).toBe("整起事件的峰值风险 70（满分 100） · 现在：可用副本 1 / 1，近 24 小时内重启过的成员 Pod 1 个，累计重启 3 次");
+    expect(impactLine(NO_IMPACT, engine(40), zhIncidentDetail)).toBe("整起事件的峰值风险 40（满分 100）");
   });
 });
 

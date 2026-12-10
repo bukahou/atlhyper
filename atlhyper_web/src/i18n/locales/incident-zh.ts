@@ -46,7 +46,7 @@ export const zhIncidentDetail: IncidentDetailTranslations = {
   },
   impact: {
     replicas: "可用副本 {available} / {desired}",
-    restarts: "成员 Pod 累计重启 {count} 次",
+    restarts: "近 {hours} 小时内重启过的成员 Pod {pods} 个，累计重启 {count} 次",
     peakRisk: "整起事件的峰值风险 {risk}（满分 100）",
     conditionSeverity: "条件的严重度：{severity}（这类事件按条件定级，不打风险分）",
     detectorSeverity: "自带检测的严重度：{severity}（这类事件按检测定级，不打风险分）",
