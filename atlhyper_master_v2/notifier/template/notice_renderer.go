@@ -99,6 +99,8 @@ func NoticeSentence(n *alert.Notice) string {
 			return fmt.Sprintf("方案%s要改的对象已经不在了", plan)
 		case model.PlanCodeTooFewRequests:
 			return fmt.Sprintf("方案%s观察期满，判定窗口里请求太少，没法判延迟 / 错误率；没有改回，需要人看", plan)
+		case model.PlanCodePodsRebuilt:
+			return fmt.Sprintf("方案%s观察期满，滚动完成之后 Pod 又被删掉重建过，重启 / 内存超限看不全，没法判断；没有改回，需要人看", plan)
 		}
 		return fmt.Sprintf("方案%s观察期满没达标，这次改动改不回去，需要人看", plan)
 	case aiops.ActivityPlanRolledBack:

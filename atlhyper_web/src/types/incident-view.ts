@@ -48,8 +48,12 @@ export interface IncidentImpact {
   desiredReplicas: number | null;
   /** 只对 Deployment / StatefulSet / DaemonSet 主体 */
   availableReplicas: number | null;
-  /** 当前仍存在的成员 Pod 的重启次数之和 */
+  /** 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数；没有时为 null（不写这一句） */
+  restartedPods: number | null;
+  /** restartedPods 那几个成员 Pod 的累计重启次数之和 */
   restartsTotal: number | null;
+  /** 算「近期重启过」的窗口（秒，后端给） */
+  restartWindowSeconds: number;
 }
 
 /** 关键证据：按信号类型去重，按最高分数从高到低 */

@@ -126,8 +126,14 @@ export function impactItems(impact: IncidentImpact, peak: string, texts: Inciden
       fillTemplate(texts.impact.replicas, { available: impact.availableReplicas, desired: impact.desiredReplicas }),
     );
   }
-  if (impact.restartsTotal !== null) {
-    items.push(fillTemplate(texts.impact.restarts, { count: impact.restartsTotal }));
+  if (impact.restartedPods !== null && impact.restartsTotal !== null) {
+    items.push(
+      fillTemplate(texts.impact.restarts, {
+        hours: Math.round(impact.restartWindowSeconds / 3600),
+        pods: impact.restartedPods,
+        count: impact.restartsTotal,
+      }),
+    );
   }
   items.push(peak);
   return items;

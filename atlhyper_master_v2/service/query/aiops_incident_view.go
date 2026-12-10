@@ -3,7 +3,10 @@
 package query
 
 import (
+	"time"
+
 	"AtlHyper/atlhyper_master_v2/aiops"
+	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/cluster"
 	"AtlHyper/model_v3/slo"
 )
@@ -30,7 +33,8 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		nodes[aiops.EntityKey("", "node", node.Summary.Name)] = node
 	}
 
-	restartsTotal, anyPod, presentCount := 0, false, 0
+	cutoff := time.Now().Add(-model.RecentTerminationWindow)
+	restartedPods, restartsTotal, presentCount := 0, 0, 0
 	for i := range detail.Members {
 		member := &detail.Members[i]
 		switch member.EntityType {
@@ -45,8 +49,10 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 				at := created.UTC()
 				member.CreatedAt, member.CreatedAfterStart = &at, !detail.StartedAt.IsZero() && created.After(detail.StartedAt)
 			}
-			restartsTotal += restarts
-			anyPod = true
+			if _, recent := pod.RecentRestart(cutoff); recent {
+				restartedPods++
+				restartsTotal += restarts
+			}
 		case "job":
 			if job, ok := jobs[member.EntityKey]; ok {
 				member.Present, member.Status = true, jobMemberStatus(job)
@@ -76,9 +82,9 @@ func enrichIncidentDetail(detail *aiops.IncidentDetail, snap *cluster.ClusterSna
 		detail.Headline.TotalMembers = max(presentCount, detail.Headline.AffectedMembers)
 	}
 
-	impact := aiops.IncidentImpact{}
-	if anyPod {
-		impact.RestartsTotal = &restartsTotal
+	impact := aiops.IncidentImpact{RestartWindowSeconds: int(model.RecentTerminationWindow / time.Second)}
+	if restartedPods > 0 {
+		impact.RestartedPods, impact.RestartsTotal = &restartedPods, &restartsTotal
 	}
 	impact.DesiredReplicas, impact.AvailableReplicas = workloadReplicas(detail.Subject, snap)
 	detail.Impact = impact

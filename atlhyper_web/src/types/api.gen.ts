@@ -4602,8 +4602,12 @@ export interface components {
         AIOpsIncidentImpact: {
             desiredReplicas: number | null;
             availableReplicas: number | null;
-            /** @description 当前还在的成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；没有成员 Pod 在快照里时为 null */
+            /** @description 上一次重启在近 restartWindowSeconds 内（或时刻不知道）的成员 Pod 个数（与总览简报同一条规则）；没有这样的成员 Pod 时为 null */
+            restartedPods: number | null;
+            /** @description restartedPods 那几个成员 Pod 各自建好以来累计的重启次数之和（事件开始后重建的 Pod，重建前的不在内，见成员的 createdAfterStart）；restartedPods 为 null 时为 null */
             restartsTotal: number | null;
+            /** @description 算「近期重启过」的窗口（秒） */
+            restartWindowSeconds: number;
         };
         AIOpsIncidentLinkRef: {
             incidentId: string;
@@ -5804,7 +5808,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;
