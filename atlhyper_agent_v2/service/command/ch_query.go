@@ -144,8 +144,10 @@ func (s *commandService) handleQueryLogs(ctx context.Context, cmd *command.Comma
 		Level:     p.Level,
 		Scope:     p.Scope,
 		Since:     p.SinceOr(15 * time.Minute),
-		StartTime: p.StartTime,
-		EndTime:   p.EndTime,
+		// 测试工具名单的命名空间：查询里就排除，总数与条目都不含
+		ExcludeNamespaces: p.HiddenNamespaces,
+		StartTime:         p.StartTime,
+		EndTime:           p.EndTime,
 	}
 	if p.SubAction == command.LogsHistogram {
 		res, err := s.logQueryRepo.QueryHistogram(ctx, opts)

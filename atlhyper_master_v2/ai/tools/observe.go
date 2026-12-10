@@ -95,7 +95,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipTraces(out)
+				return clipTraces(withoutHidden(ctx, out))
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[queryLogsParams]{
@@ -121,6 +121,8 @@ func observeTools(d Deps) []*toolkit.Tool {
 					Limit:      maxLogs,
 					TimeWindow: window,
 					Query:      p.Query, Service: p.Service, Level: p.Level, TraceID: p.TraceID,
+					// 名单命名空间的日志由 Agent 在查询里就排除：总数与列出的都不含它们
+					HiddenNamespaces: hiddenOf(ctx).Namespaces,
 				}
 				if err := query.Validate(); err != nil {
 					return "", fmt.Errorf("%w: %v", toolkit.ErrInvalidParams, err)
@@ -131,7 +133,7 @@ func observeTools(d Deps) []*toolkit.Tool {
 				if err != nil {
 					return "", err
 				}
-				return clipLogs(out)
+				return clipLogs(withoutHidden(ctx, out))
 			},
 		}),
 		toolkit.MustDefine(toolkit.Spec[querySLOParams]{

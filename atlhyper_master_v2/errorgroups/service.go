@@ -13,6 +13,7 @@ import (
 	"AtlHyper/model_v3/apm"
 	"AtlHyper/model_v3/command"
 	logmodel "AtlHyper/model_v3/log"
+	"AtlHyper/model_v3/testtools"
 )
 
 var log = logger.Module("ErrorGroups")
@@ -207,9 +208,10 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 		From: stamp(res.From), To: stamp(res.To), StepSeconds: res.StepSeconds, Rules: rules,
 		Items: []model.ErrorGroupItem{}, Truncated: res.Truncated, ContentHidden: !q.CanReadContent,
 	}
+	groups := visibleGroups(res.Groups, q.Hidden)
 	buckets := 0
-	if len(res.Groups) > 0 {
-		buckets = len(res.Groups[0].Buckets)
+	if len(groups) > 0 {
+		buckets = len(groups[0].Buckets)
 	}
 	out.PerStep = model.ErrorStepCounts{Fresh: make([]int64, buckets), Old: make([]int64, buckets)}
 
@@ -218,10 +220,10 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	seenService := map[string]bool{}
 	var related map[string][]model.ErrorRelation
 	if q.CanReadContent {
-		related = relatedOf(res.Groups)
+		related = relatedOf(groups)
 	}
-	for i := range res.Groups {
-		it := s.item(&res.Groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
+	for i := range groups {
+		it := s.item(&groups[i], stored, baseline, res, res.From, rules, q.CanReadContent)
 		it.Related = relatedFor(related, it.Fingerprint)
 		countClass(&out.Summary.ByClass, it)
 		if it.Class == model.ErrorClassClient && it.State == model.ErrorStateRising {
@@ -274,6 +276,20 @@ func (s *Service) List(ctx context.Context, q ListQuery) (*model.ErrorGroupList,
 	return out, nil
 }
 
+// visibleGroups 去掉测试工具名单命名空间里的错误（名单为空时原样）
+func visibleGroups(groups []apm.ErrorGroupStat, hidden testtools.List) []apm.ErrorGroupStat {
+	if hidden.IsEmpty() {
+		return groups
+	}
+	out := make([]apm.ErrorGroupStat, 0, len(groups))
+	for _, g := range groups {
+		if !hidden.HasNamespace(g.Namespace) {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
 // serviceOptions 「服务」下拉：没按服务筛时就是这次的按服务计数；按服务筛时另取不筛的那份（与列表页同一个查询、同一份缓存），
 // 取不到时只列当前这个服务（不让整页失败）
 func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.ErrorGroupRules, byService map[string]int64) []model.ErrorServiceCount {
@@ -286,7 +302,7 @@ func (s *Service) serviceOptions(ctx context.Context, q ListQuery, rules model.E
 			return []model.ErrorServiceCount{{Name: q.Service, Count: byService[q.Service]}}
 		}
 		byService = map[string]int64{}
-		for _, g := range all.Groups {
+		for _, g := range visibleGroups(all.Groups, q.Hidden) {
 			byService[g.Service] += g.Count
 		}
 	}

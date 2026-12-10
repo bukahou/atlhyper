@@ -75,8 +75,8 @@ const (
 	MaxTraceLimit = 2000
 	MaxLogLimit   = 500
 	// MaxLogRows 日志列表往前翻最多到第几条（offset + limit 不超过它）：再往前请缩小时间范围或加筛选
-	MaxLogRows = 2000
-	maxIDLength   = 128
+	MaxLogRows  = 2000
+	maxIDLength = 128
 	// maxUseNameLength 大模型调用的用途名（智能体名、入口段名）最多多少字节
 	maxUseNameLength = 256
 	// MaxCapacitySince 容量两个子动作最多回看多久（ClickHouse 只留 7 天，多给也取不到）
@@ -334,6 +334,8 @@ type QueryLogsParams struct {
 	SpanID    string `json:"span_id,omitempty"`
 	Limit     int    `json:"limit,omitempty"`
 	Offset    int    `json:"offset,omitempty"`
+	// HiddenNamespaces 不查这些命名空间的日志（测试工具名单；与 Namespace 同一取法），总数与条目都不含它们；空 = 不排除
+	HiddenNamespaces []string `json:"hidden_namespaces,omitempty"`
 }
 
 // ToParams 转成 Command.Params

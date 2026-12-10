@@ -89,6 +89,9 @@ type Spec[P any] struct {
 	Handler   func(ctx context.Context, clusterID string, p P) (string, error)
 	// Refs 这次调用查过哪些对象（回答旁「引用的数据」、审计的对象用）；不填 = 不算引用
 	Refs func(P) []Ref
+	// ReadsWithoutHidden 处理函数读数据时就按 Invocation.Hidden 去掉测试工具名单里的行：点名查名单里的对象，
+	// 由它按查一个不存在的对象那样回答（条数、说明都与真的不存在相同），底座不再代答「查不到」
+	ReadsWithoutHidden bool
 	// ViewAt 这种用法被拦下时，人在资源页上去哪儿看（「到资源页查看」）；不填或返回 nil = 没有链接
 	ViewAt func(P, AccessCase) *ViewTarget
 	// UsedOnlyWith 只配某个枚举取值用的参数（参数名 → 那个取值）：那个取值在某个通道上被拦下、从清单的枚举里去掉时，
@@ -123,6 +126,8 @@ type Tool struct {
 type Resolved struct {
 	Case AccessCase
 	Refs []Ref
+	// ReadsWithoutHidden 见 Spec.ReadsWithoutHidden
+	ReadsWithoutHidden bool
 	// ViewAt 这种用法被拦下时人在资源页上去哪儿看；没有为 nil
 	ViewAt *ViewTarget
 	run    func(ctx context.Context, clusterID string) (string, error)
@@ -201,7 +206,7 @@ func Define[P any](spec Spec[P]) (*Tool, error) {
 			// Define 核对过枚举组合全覆盖，走到这里说明用法表与参数对不上：不执行（失败即关）
 			return nil, fmt.Errorf("%w：%s 的这种用法没有登记", ErrInvalidParams, spec.Name)
 		}
-		r := &Resolved{Case: c, run: func(ctx context.Context, clusterID string) (string, error) {
+		r := &Resolved{Case: c, ReadsWithoutHidden: spec.ReadsWithoutHidden, run: func(ctx context.Context, clusterID string) (string, error) {
 			return spec.Handler(ctx, clusterID, params)
 		}}
 		if spec.Refs != nil {

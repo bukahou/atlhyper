@@ -10,7 +10,7 @@ import (
 	"AtlHyper/model_v3/testtools"
 )
 
-// 测试工具名单在调查上下文上的规则：上下文里名单命名空间的对象一律去掉（成员、K8s 事件、同时段事件、同一组的事件、快照）。
+// 测试工具名单在调查上下文上的规则：上下文里名单命名空间的对象一律去掉（成员、时间线里写成员的条目、K8s 事件、同时段事件、同一组的事件、快照）。
 // 这一起事件自己的主体所在的命名空间除外（只有人手动调查主体在名单里的事件时才会碰到）。工具结果另由工具底座按同一份名单去掉。
 
 // contextHidden 这一起事件的上下文要藏的名单：去掉主体自己的命名空间
@@ -77,12 +77,27 @@ func hideEvents(l testtools.List, rows []*database.ClusterEvent) []*database.Clu
 	return out
 }
 
+// hideTimeline 去掉写的是名单命名空间里成员的时间线条目（事件自己的状态变化记在主体 / 根因上，不受影响）
+func hideTimeline(l testtools.List, rows []*database.AIOpsIncidentTimeline) []*database.AIOpsIncidentTimeline {
+	if len(l.Namespaces) == 0 {
+		return rows
+	}
+	out := make([]*database.AIOpsIncidentTimeline, 0, len(rows))
+	for _, r := range rows {
+		if !l.HasNamespace(namespaceOf(r.EntityKey)) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // hideTestTools 证据里去掉名单命名空间的对象（快照按工具结果的同一条规则，toolkit.HideTestToolsIn）
 func (ev *incidentEvidence) hideTestTools(l testtools.List) {
 	if l.IsEmpty() {
 		return
 	}
 	ev.entities = hideEntities(l, ev.entities)
+	ev.timeline = hideTimeline(l, ev.timeline)
 	ev.historical = hideIncidents(l, ev.historical)
 	ev.events = hideEvents(l, ev.events)
 	ev.concurrent = hideIncidents(l, ev.concurrent)

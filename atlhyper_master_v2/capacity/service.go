@@ -444,16 +444,7 @@ func (s *Service) Forecasts(ctx context.Context, clusterID string) (*model.Capac
 		}
 	}
 	sortForecasts(out.Items)
-	for _, it := range out.Items {
-		if it.Eta.State == model.CapacityEtaAlready {
-			out.Summary.First = &model.CapacityFirst{Key: it.Key}
-			break
-		}
-		if it.Eta.State == model.CapacityEtaDays {
-			out.Summary.First = &model.CapacityFirst{Key: it.Key, Days: *it.Eta.Days}
-			break
-		}
-	}
+	out.Summary.First = model.FirstToRunOut(out.Items)
 	if !latest.IsZero() {
 		out.ComputedAt = latest.UTC().Format(time.RFC3339)
 	}

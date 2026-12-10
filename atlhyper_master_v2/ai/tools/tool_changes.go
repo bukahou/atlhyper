@@ -41,8 +41,9 @@ type changesParams struct {
 
 func changesTool(reader ChangesReader, incidents IncidentReader, snapshots SnapshotReader) *toolkit.Tool {
 	return toolkit.MustDefine(toolkit.Spec[changesParams]{
-		Name: "list_changes",
-		Refs: func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
+		Name:               "list_changes",
+		ReadsWithoutHidden: true,
+		Refs:               func(p changesParams) []toolkit.Ref { return entityKeyRef(p.Entity) },
 		Description: "查询最近的变更：发布（镜像、资源、环境变量个数的前后，Pod 模板里改了哪一类）、扩缩容、ConfigMap / Secret 改过、定时任务开始与 Job 结束、封锁节点，" +
 			"AtlHyper 下发的写指令，以及 AtlHyper 自己的设置修改（外部探测的配置、SLO 目标、告警条件、自带检测的开关、AI 档位；入口事件要看对外域名的探测配置有没有被改）。" +
 			"每条写明来源（AtlHyper 下发、Argo CD 同步、HPA、滚动重启、手动、认不出）。按时间倒序。排查故障时先看出事前后改过什么；" +
@@ -64,6 +65,10 @@ func changesTool(reader ChangesReader, incidents IncidentReader, snapshots Snaps
 			if p.Entity != "" && snapshots != nil {
 				// 读不到快照时 snap 为 nil：只查给的对象本身，Pod 写明认不出属主
 				snap, _ = snapshots.GetSnapshot(clusterID)
+				// 名单命名空间里的对象按集群里没有它来认：与点名一个不存在的对象同样回答
+				if ns, _, _ := aiops.SplitEntityKey(p.Entity); hiddenOf(ctx).HasNamespace(ns) {
+					snap, _ = toolkit.HideTestToolsIn(snap, hiddenOf(ctx))
+				}
 			}
 			return listChanges(ctx, visibleChangesReader{inner: reader, hidden: hiddenOf(ctx)}, snap, clusterID, p, time.Now(), anchor)
 		},

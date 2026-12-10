@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 
 	"AtlHyper/atlhyper_master_v2/ai/toolkit"
@@ -155,7 +156,17 @@ func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (s
 		return "", fmt.Errorf("读容量预测失败: %w", err)
 	}
 	items := make([]capacityItem, 0, len(page.Items))
-	for _, it := range page.Items {
+	first := page.Summary.First
+	hidden := hiddenOf(ctx)
+	visible := page.Items
+	if !hidden.IsEmpty() {
+		// 名单命名空间里的卷在读到时就去掉，「最先用完的」按留下的重新认
+		visible = slices.DeleteFunc(slices.Clone(page.Items), func(it model.CapacityForecast) bool { return hidden.HasNamespace(it.Subject.Namespace) })
+		if len(visible) != len(page.Items) {
+			first = model.FirstToRunOut(visible)
+		}
+	}
+	for _, it := range visible {
 		subject := it.Subject.Name
 		if it.Subject.Namespace != "" {
 			subject = it.Subject.Namespace + "/" + it.Subject.Name
@@ -165,7 +176,7 @@ func queryCapacity(ctx context.Context, src CapacityReader, clusterID string) (s
 	}
 	p := page.Params
 	return marshal(map[string]any{
-		"computedAt": page.ComputedAt, "first": page.Summary.First, "items": items,
+		"computedAt": page.ComputedAt, "first": first, "items": items,
 		"basis": map[string]any{"historyDays": p.HistoryDays, "minDays": p.MinDays, "horizonDays": p.HorizonDays, "diskFullPct": p.DiskFullPct,
 			"jumpMinPct": p.JumpMinPct, "jumpFactor": p.JumpFactor},
 		"requestedMemoryPct": page.Summary.RequestedPct,
