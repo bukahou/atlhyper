@@ -5804,7 +5804,7 @@ export interface components {
                 actor: string;
                 commandId: string;
                 /** @enum {string} */
-                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "profile_captured" | "profile_unreached" | "no_profile_target";
+                code: "" | "criteria_met" | "criteria_not_met" | "command_failed" | "resumed" | "not_delivered" | "result_unknown" | "changed_elsewhere" | "no_data" | "target_missing" | "incident_closed" | "not_approved_in_time" | "superseded" | "rollout_done" | "too_few_requests" | "pods_rebuilt" | "profile_captured" | "profile_unreached" | "no_profile_target";
             }[];
             /** @description 看的人没有查看 AI 分析的权限，调查给出的标题与理由已清空 */
             reasonHidden: boolean;

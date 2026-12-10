@@ -7,6 +7,7 @@ import (
 	"AtlHyper/atlhyper_master_v2/database"
 	"AtlHyper/atlhyper_master_v2/model"
 	"AtlHyper/model_v3/apm"
+	"AtlHyper/model_v3/cluster"
 )
 
 // noDataGrace 观察期满后读不到快照时最多再等多久（Master 刚重启时快照要等 Agent 推上来）
@@ -64,21 +65,25 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 		}
 		return
 	}
-	dueFrom := countFrom
-	if plan.WatchFrom == model.WatchFromRolloutDone {
-		if at := rolloutDoneAt(plan, countFrom); !at.IsZero() {
-			dueFrom = at
-		} else if rolledOut(snap, plan.Change) {
-			s.transition(plan.ID, model.PlanWatching, model.PlanWatching, actorSystem, "", model.PlanCodeRolloutDone)
+	// 滚动完成不论从哪起盯都记一步：之后才建的 Pod 是被删掉重建的（重启、内存超限看不全）；从滚动完成起盯的从这一刻起算
+	rolloutDone := rolloutDoneAt(plan, countFrom)
+	if rolloutDone.IsZero() && freshSince(snap, countFrom) && rolledOut(snap, plan.Change) {
+		s.transition(plan.ID, model.PlanWatching, model.PlanWatching, actorSystem, "", model.PlanCodeRolloutDone)
+		if plan.WatchFrom == model.WatchFromRolloutDone {
 			return
 		}
+		rolloutDone = now
+	}
+	dueFrom := countFrom
+	if plan.WatchFrom == model.WatchFromRolloutDone && !rolloutDone.IsZero() {
+		dueFrom = rolloutDone
 	}
 	due := now.Sub(dueFrom) >= watch
 	var service map[string]Reading
 	if due && dueFrom != countFrom {
 		service = s.readServiceCriteria(plan, dueFrom, now)
 	}
-	outcome, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, due, service)
+	outcome, missing := evaluate(snap, plan.Change, plan.Criteria, countFrom, rolloutDone, due, service)
 	switch {
 	case missing:
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTargetMissing)
@@ -94,6 +99,10 @@ func (s *PlanService) judge(plan *model.ActionPlan) {
 	case outcome == OutcomeNoData:
 		if now.Sub(dueFrom) >= watch+noDataGrace {
 			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeNoData)
+		}
+	case outcome == OutcomePartial:
+		if now.Sub(dueFrom) >= watch+noDataGrace {
+			s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodePodsRebuilt)
 		}
 	case outcome == OutcomeTooFew:
 		s.transition(plan.ID, model.PlanWatching, model.PlanFailed, actorSystem, "", model.PlanCodeTooFewRequests)
@@ -222,6 +231,11 @@ func watchStart(plan *model.ActionPlan) time.Time {
 		}
 	}
 	return at
+}
+
+// freshSince 快照是不是在 at 之后取的：进入观察前取的快照还是改动之前的样子，不能据此认滚动完成（没有取的时刻时照常认）
+func freshSince(snap *cluster.ClusterSnapshot, at time.Time) bool {
+	return snap.FetchedAt.IsZero() || !snap.FetchedAt.Before(at)
 }
 
 // rolloutDoneAt 进入观察之后滚动完成的时刻（说明为 rollout_done 的那一步）；还没滚动完为零值

@@ -46,10 +46,12 @@ const (
 	PlanCodeNotApprovedInTime = "not_approved_in_time"
 	// PlanCodeSuperseded 同一事件有了新的调查结论：更早报告里还待批准的方案作废
 	PlanCodeSuperseded = "superseded"
-	// PlanCodeRolloutDone 滚动完成，从这一刻起盯（有服务指标条件时；状态仍是观察中）
+	// PlanCodeRolloutDone 滚动完成（状态仍是观察中）；有服务指标条件时从这一刻起盯
 	PlanCodeRolloutDone = "rollout_done"
 	// PlanCodeTooFewRequests 判定窗口里请求太少，没法判延迟 / 错误率：不改回
 	PlanCodeTooFewRequests = "too_few_requests"
+	// PlanCodePodsRebuilt 滚动完成之后对象的 Pod 又被删掉重建过：读容器结束记录的条件（重启、内存超限）看不全，期满顺延后仍看不全，不改回
+	PlanCodePodsRebuilt = "pods_rebuilt"
 	// PlanCodeProfileCaptured 抓剖析：抓到了
 	PlanCodeProfileCaptured = "profile_captured"
 	// PlanCodeProfileUnreached 抓剖析：连不上剖析端口或超时
